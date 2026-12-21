@@ -411,12 +411,24 @@ core extension behavior through one adapter. For example, see the Minecraft guid
 - Preserve dependency boundaries rather than adding cross-layer dependencies merely to share report classes.
   Cross-module bootstrap entry points remain public when callers require them; module-local implementation
   details stay internal.
-- Bootstrap is one-shot. Failure aborts startup; earlier writes or previously completed layers are not rolled
+- Loaders load each declared third-party extension on its own. An extension whose class is missing, does not
+  implement the declared type, cannot be linked or fails to construct is skipped with one error log naming the
+  extension and the mod that declared it; the other extensions and the game continue. Failures the
+  `ExtensionFailurePolicy` does not isolate are rethrown.
+- Calls into registered extension code during play go through `isolatedExtensionCall`, usually by wrapping the
+  implementation when the registry stores it. A failure the policy isolates is passed to
+  `ExtensionCallFailureReporter` and the caller continues with a stated default, such as no lines, no table
+  props, an absent field or the fallback formatter. Name that default in the registry's KDoc and test it.
+- Bootstrap is one-shot. A loaded extension whose registration callback fails still aborts startup, and the
+  log names the mod that declared it. Failure aborts startup; earlier writes or previously completed layers are not rolled
   back, and partially initialized registries must not be reused for retry. Tests cover invalid and duplicate
   IDs, callback order, no-op sources, snapshot differences, shared instances, and successful or failed
   freeze paths.
 
 ## Public API Compatibility
+
+Version numbers, the rules for compatible changes, deprecation and changelogs are in
+[Versions and Compatibility](versioning.md).
 
 ### What is protected
 
@@ -425,7 +437,8 @@ is a promise to extensions. Everything else may change without notice.
 
 - Each module lists its protected packages in `publicApiAbi.includedNames`, normally as whole packages
   (`package.**`; a single `*` does not reach nested classes). `publicApiAbi.excludedNames` leaves out
-  subpackages that are not part of the promise.
+  subpackages that are not part of the promise. The full name of one type covers its members and nested
+  classes too.
 - Public declarations in the core modules fall into three layers:
   - **Extension API**: the protected packages. Extensions and MahjongCraft's own modules both use them.
   - **Platform API**: `platform` subpackages, for example `flow.common.room.model.platform.Room`. They
@@ -438,6 +451,9 @@ is a promise to extensions. Everything else may change without notice.
     code cannot use the platform API. The marker does not cover other public declarations outside the
     protected packages; for the built-in rules and the examples, `verifyPublicApiUsage` below checks
     that.
+    The libraries `mahjong-flow-server`, `mahjong-flow-client` and `mahjong-storage-history-sqlite` are platform
+    API as a whole. Extensions do not get them through `mahjong-extension-api`, so their declarations need no
+    marker; their READMEs and published descriptions say that nothing in them is kept compatible.
   - **Internal**: `internal` subpackages, shared only between the core modules. They are never
     protected, even inside a protected package, and platform code does not import them.
 - A nested class or companion object of a platform API declaration needs its own marker; without one it
@@ -448,10 +464,14 @@ is a promise to extensions. Everything else may change without notice.
     `api.extension.v0` for core extension points, and `api.<area>.v0` in the Minecraft modules, for
     example `api.tile.v0`. Their original packages also hold internal code, so whole-package protection
     would promise too much.
-  - Match data that rules read and produce, such as tiles, hands, tables, rounds and history, stays in
-    its own packages, for example `logic.base` and `flow.common.game.model`, and those packages are
-    protected as a whole. Public types in them that extensions do not need move to a `platform`
-    subpackage when a platform uses them, otherwise to an `internal` one.
+  - Match data that rules read and produce, such as tiles, hands, tables and rounds, stays in its own
+    packages, for example `logic.base` and `flow.common.game.model`, and those packages are protected as
+    a whole. New public types that extensions do not need go to a `platform` subpackage when a platform
+    uses them, otherwise to an `internal` one. The types that `flow.common.game.model` already holds for
+    the server and platforms, such as the complete `Game` and the settlement presentation requests, stay
+    there and are listed in `excludedNames`.
+  - Match records, `flow.common.game.history`, and seeds, `flow.common.game.random`, are not protected.
+    Extensions do not receive them.
 - Each subpackage directly under an `api` package is one subsystem, and its last segment is the
   subsystem's version, for example `api.tile.v0` or `api.registration.v0`:
   - Every subsystem starts at `v0`, and nothing sits directly in `api` or in the unversioned subsystem
@@ -487,7 +507,8 @@ in its own guide rather than extending this shared policy with platform-specific
   reference signatures in each module's `api/` directory. `check`, and therefore `build`, checks them
   automatically; normal builds must not regenerate them.
 - `check` also runs two reference checks that read compiled class files, including types that appear
-  only in type arguments:
+  only in type arguments. Both compare against the JVM reference signatures (`*.api`) and ignore the
+  `*.klib.api` dumps:
   - `verifyPublicApiReferences`, in each protected module, fails when a protected signature uses a
     MahjongCraft type that no module's reference signatures list.
   - `verifyPublicApiUsage`, in each built-in rule module and each example module, fails when their
@@ -504,8 +525,9 @@ in its own guide rather than extending this shared policy with platform-specific
   targets: a JVM check does not validate a Native binary, and target inference does not replace
   validation on a suitable host.
 - After reviewing an intentional API change, run `./gradlew updateKotlinAbi` for the intended target,
-  inspect the diff, and commit it with the implementation. Updating the reference acknowledges a change;
-  it does not prove compatibility.
+  inspect the diff, and commit it with the implementation. A core module keeps a JVM dump and one
+  `*.klib.api` dump for its other targets. Updating the reference acknowledges a change; it does not
+  prove compatibility.
 - Preserve existing names, types and listener methods. Prefer additive read-only properties, and retain
   deprecated declarations when removing a released API would break consumers.
 - Signature checks do not guarantee runtime behavior, constant values, nullability or generic contracts

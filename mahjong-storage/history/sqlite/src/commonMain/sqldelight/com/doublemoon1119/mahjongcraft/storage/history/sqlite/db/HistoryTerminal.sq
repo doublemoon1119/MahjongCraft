@@ -1,0 +1,33 @@
+-- 已結束的對局與牌桌，completed 為 1 表示正常結束、0 表示中斷。
+CREATE TABLE history_terminal (
+    match_id TEXT NOT NULL,
+    table_id TEXT NOT NULL,
+    ended_at_epoch_millis INTEGER NOT NULL,
+    completed INTEGER NOT NULL,
+    CONSTRAINT pk_history_terminal PRIMARY KEY (match_id, table_id)
+);
+
+insertIgnoringDuplicate:
+INSERT INTO history_terminal (match_id, table_id, ended_at_epoch_millis, completed) VALUES (?, ?, ?, ?)
+ON CONFLICT (match_id, table_id) DO NOTHING;
+
+selectByKey:
+SELECT ended_at_epoch_millis, completed FROM history_terminal WHERE match_id = ? AND table_id = ?;
+
+selectIn:
+SELECT * FROM history_terminal WHERE match_id IN ?;
+
+selectAll:
+SELECT * FROM history_terminal;
+
+matchIds:
+SELECT match_id FROM history_terminal;
+
+incompleteMatchIds:
+SELECT match_id FROM history_terminal WHERE completed = 0;
+
+hasIncomplete:
+SELECT EXISTS (SELECT 1 FROM history_terminal WHERE match_id = ? AND completed = 0);
+
+deleteForMatch:
+DELETE FROM history_terminal WHERE match_id = ?;

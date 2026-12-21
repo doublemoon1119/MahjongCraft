@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.rules.taiwan.platform.minecraft
 
+import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.judgment.WaitingTileAvailabilityIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.action.GameActionVocabularyRegistryImpl
@@ -7,6 +8,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.BuiltInRo
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.RoundInfoArgument
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.DecisionStatusDisplayNameRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.BuiltInMinecraftMahjongExtension
+import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.failure.ExtensionCallFailureReporter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.player.PublicPlayerIndicatorDisplayRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.sound.GameActionSoundPresentationRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.info.RoundInfoLineDisplayRegistryImpl
@@ -44,7 +46,7 @@ class TaiwanReadyPresentationTest {
     /** 局況資訊依序是圈風與局數、連莊一次以上時的連莊次數，以及活牌剩餘張數。每一行都有顯示文字。 */
     @Test
     fun `round info lists the round, the streak only when there is one and the wall`() {
-        val registry = RoundInfoLineDisplayRegistryImpl().also(BuiltInMinecraftMahjongExtension::registerRoundInfoPresentations).also(TaiwanMinecraftMahjongExtension::registerRoundInfoPresentations)
+        val registry = RoundInfoLineDisplayRegistryImpl(ExtensionFailurePolicy.Default, ExtensionCallFailureReporter.NONE).also(BuiltInMinecraftMahjongExtension::registerRoundInfoPresentations).also(TaiwanMinecraftMahjongExtension::registerRoundInfoPresentations)
         val state = FakeTableStateFactory.create(config = TaiwanRuleConfig(), comboCount = 3)
 
         val lines = registry.buildLines(TaiwanRuleModuleIds.TAIWAN, state)
@@ -59,7 +61,7 @@ class TaiwanReadyPresentationTest {
     /** 牌數行使用內建的中立局況行。可以胡牌的狀態改用台麻的胡牌說法。 */
     @Test
     fun `wall line uses neutral wording and win availability uses taiwan wording`() {
-        val roundInfo = RoundInfoLineDisplayRegistryImpl().also(BuiltInMinecraftMahjongExtension::registerRoundInfoPresentations).also(TaiwanMinecraftMahjongExtension::registerRoundInfoPresentations)
+        val roundInfo = RoundInfoLineDisplayRegistryImpl(ExtensionFailurePolicy.Default, ExtensionCallFailureReporter.NONE).also(BuiltInMinecraftMahjongExtension::registerRoundInfoPresentations).also(TaiwanMinecraftMahjongExtension::registerRoundInfoPresentations)
         val statuses = DecisionStatusDisplayNameRegistryImpl().also(TaiwanMinecraftMahjongExtension::registerDecisionStatusDisplayNames)
 
         assertEquals(MinecraftMessageKeys.ROUND_INFO_WALL_REMAINING, roundInfo.find(BuiltInRoundInfoLineKeys.WALL_REMAINING)?.translationKey)

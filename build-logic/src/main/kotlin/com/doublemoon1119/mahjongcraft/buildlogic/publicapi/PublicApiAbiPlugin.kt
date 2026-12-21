@@ -7,6 +7,7 @@ import java.io.File
 import org.gradle.api.Plugin
 import org.gradle.api.Project
 import org.gradle.api.file.FileCollection
+import org.gradle.api.file.FileTree
 import org.gradle.kotlin.dsl.configure
 import org.gradle.kotlin.dsl.create
 import org.gradle.kotlin.dsl.getByType
@@ -47,6 +48,21 @@ class PublicApiAbiPlugin : Plugin<Project> {
 }
 
 /**
+ * 一個模組的 JVM ABI 傾印檔。公開 API 的引用檢查與使用檢查讀取 class 檔，都只對照 JVM 的傾印，經由這裡取得。
+ *
+ * @param moduleDirectory 模組目錄。
+ * @return 模組 [ABI_DUMP_DIRECTORY] 中的 JVM 傾印，不含 klib 傾印。
+ */
+private fun Project.jvmAbiDumps(moduleDirectory: File): FileTree =
+    fileTree(moduleDirectory.resolve(ABI_DUMP_DIRECTORY)) { include(JVM_ABI_DUMP_PATTERN).exclude(KLIB_ABI_DUMP_PATTERN) }
+
+/** JVM 的 ABI 傾印檔名。 */
+private const val JVM_ABI_DUMP_PATTERN: String = "*.api"
+
+/** 多平台 klib 的 ABI 傾印檔名；同樣以 `.api` 結尾，但格式不同，不列入。 */
+private const val KLIB_ABI_DUMP_PATTERN: String = "*.klib.api"
+
+/**
  * 註冊公開 API 引用檢查並接到 `check`。
  *
  * @param mainClasses 取得主要程式 class 檔目錄；在任務設定時才呼叫，build script 宣告的 Kotlin target 已經建立。
@@ -55,8 +71,8 @@ private fun Project.registerPublicApiReferenceCheck(mainClasses: () -> FileColle
     val verify = tasks.register("verifyPublicApiReferences", VerifyPublicApiReferencesTask::class.java) {
         group = "verification"
         description = "Verifies that protected public API signatures reference only protected types."
-        ownAbiDumps.from(fileTree(layout.projectDirectory.dir(ABI_DUMP_DIRECTORY)) { include("*.api") })
-        allAbiDumps.from(provider { abiDumpModuleDirectories().map { dir -> fileTree(dir.resolve(ABI_DUMP_DIRECTORY)) { include("*.api") } } })
+        ownAbiDumps.from(jvmAbiDumps(projectDir))
+        allAbiDumps.from(provider { abiDumpModuleDirectories().map(::jvmAbiDumps) })
         classesDirectories.from(provider { mainClasses() })
         referencePackagePrefix.set(PUBLIC_API_REFERENCE_PREFIX)
     }
@@ -77,7 +93,7 @@ internal fun Project.registerExtensionSidePublicApiUsageCheck(mainClasses: () ->
     val verify = tasks.register("verifyPublicApiUsage", VerifyPublicApiUsageTask::class.java) {
         group = "verification"
         description = "Verifies that extension-side code uses only MahjongCraft types protected as public API."
-        allAbiDumps.from(provider { abiDumpModuleDirectories().map { dir -> fileTree(dir.resolve(ABI_DUMP_DIRECTORY)) { include("*.api") } } })
+        allAbiDumps.from(provider { abiDumpModuleDirectories().map(::jvmAbiDumps) })
         classesDirectories.from(provider { mainClasses() })
         referencePackagePrefix.set(PUBLIC_API_REFERENCE_PREFIX)
         this.allowedPackagePrefixes.set(allowedPackagePrefixes)
@@ -113,6 +129,16 @@ internal fun Project.abiDumpModuleDirectories(): Set<File> {
         targets.flatMap { it.modules + it.exampleModules }.mapTo(this) { root.resolve(it) }
     }
 }
+
+/**
+ * 讓型別的完整名稱同時涵蓋它的成員與巢狀類別。
+ *
+ * JVM 的比對只看類別名稱，klib 的比對則逐一比對成員的完整名稱；只列出類別時，klib 的基準會少了全部成員。
+ *
+ * @param name ABI filter 的完整名稱或 glob pattern。
+ * @return 要交給 Kotlin ABI 驗證的名稱。已含萬用字元時只有原本的名稱。
+ */
+private fun withMembers(name: String): List<String> = if ('*' in name) listOf(name) else listOf(name, "$name.**")
 
 /** 一律不承諾的 `internal` 子套件：MahjongCraft 模組之間共用、但不給擴充使用的公開型別放在這裡。 */
 private const val INTERNAL_PACKAGES = "**.internal.**"
@@ -154,7 +180,7 @@ private fun Project.configurePublicApiAbi(extension: PublicApiAbiExtension) {
                             require(names.none { it.isBlank() }) {
                                 "publicApiAbi.includedNames must not contain blank ABI filters"
                             }
-                            names.toSet()
+                            names.flatMapTo(mutableSetOf(), ::withMembers)
                         },
                     )
                 }
@@ -164,7 +190,7 @@ private fun Project.configurePublicApiAbi(extension: PublicApiAbiExtension) {
                             require(names.none { it.isBlank() }) {
                                 "publicApiAbi.excludedNames must not contain blank ABI filters"
                             }
-                            names.toSet() + INTERNAL_PACKAGES
+                            names.flatMapTo(mutableSetOf(INTERNAL_PACKAGES), ::withMembers)
                         },
                     )
                     // 平台 API 不承諾相容；以標記排除，不以套件名稱排除（Minecraft 端的套件本來就以 `platform` 開頭）。

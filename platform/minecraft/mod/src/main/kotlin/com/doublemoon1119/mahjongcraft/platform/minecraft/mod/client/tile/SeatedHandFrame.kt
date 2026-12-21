@@ -14,6 +14,7 @@ import kotlin.uuid.Uuid
  * @property matchId 那一幀桌子的場次。
  * @property openingGeneration 那一幀對局快照的開局世代。
  * @property worldTime 那一幀的世界時間，包含部分 tick。
+ * @property handMoving 那一幀本人的手牌是否還有牌在移動，例如理牌換位還沒落定。
  */
 @MahjongCraftPlatformApi
 data class SeatedHandFrame(
@@ -23,4 +24,5 @@ data class SeatedHandFrame(
     val matchId: Uuid,
     val openingGeneration: Long,
     val worldTime: Double,
+    val handMoving: Boolean,
 )

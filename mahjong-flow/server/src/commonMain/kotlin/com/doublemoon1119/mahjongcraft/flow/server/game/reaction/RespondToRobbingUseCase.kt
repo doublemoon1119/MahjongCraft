@@ -29,6 +29,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.step.publishAdoptedSteps
 import com.doublemoon1119.mahjongcraft.flow.server.game.step.recordAbortiveDraw
 import com.doublemoon1119.mahjongcraft.flow.server.game.step.recordingPresentedSteps
 import com.doublemoon1119.mahjongcraft.flow.server.game.step.tableSteps
+import com.doublemoon1119.mahjongcraft.flow.server.id.IdSource
 import com.doublemoon1119.mahjongcraft.logic.base.ExhaustiveDrawReason
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
@@ -73,6 +74,7 @@ import kotlin.uuid.Uuid
  * @property winCelebrationCueResolverRegistry 胡牌慶祝 cue 解析器 registry。
  * @property winSettlementDetailResolverRegistry 胡牌詳情解析器 registry。
  * @property componentRegistry 正式組件定義與純效果來源。
+ * @property ids 新副露與搶和視窗識別碼的來源。
  */
 class RespondToRobbingUseCase(
     private val gameRepository: GameRepository,
@@ -82,6 +84,7 @@ class RespondToRobbingUseCase(
     private val winCelebrationCueResolverRegistry: WinCelebrationCueResolverRegistry,
     private val winSettlementDetailResolverRegistry: WinSettlementDetailResolverRegistry,
     private val componentRegistry: ComponentRegistry,
+    private val ids: IdSource = IdSource.RANDOM,
 ) {
     /**
      * 執行搶和反應回應邏輯。
@@ -137,6 +140,7 @@ class RespondToRobbingUseCase(
             },
             afterReleased = presentationPublisher.publishAdoptedSteps(gameId, presented),
             concludedWinSettlement = { it.settlement },
+            actionPayments = { it.actionPayments },
         ) { state, basis ->
             val pending = state?.pendingRobbingReaction
             when {
@@ -272,6 +276,7 @@ class RespondToRobbingUseCase(
                                 incomingTile = pending.robbedTile,
                                 module = module,
                                 componentRegistry = componentRegistry,
+                                ids = ids,
                             )
                             is GameAction.Extension -> SelfDeclarationApplier.applyTileSetAside(
                                 state = stateAfterPasses,
@@ -303,6 +308,7 @@ class RespondToRobbingUseCase(
                                 module = module,
                                 resumedDraws = pending.pendingFollowUpDraws.mapNotNull { draw -> heldTiles[draw.tileId]?.let { it to draw.source } },
                                 componentRegistry = componentRegistry,
+                                ids = ids,
                             )
                         } else {
                             null

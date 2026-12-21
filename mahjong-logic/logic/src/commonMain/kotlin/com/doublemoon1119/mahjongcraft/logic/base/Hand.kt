@@ -88,6 +88,7 @@ data class Hand(
      * @param direction 鳴取來源的方位。對於暗槓 [MeldType.ClosedKan]，必須傳入 [RelativeDirection.Self]。
      * @param publiclyRevealedTileIds 可讓一般觀察者看到牌面的牌張 ID。必須包含來源牌。
      * @param faceDownTileIds 需要朝下呈現的牌張 ID。
+     * @param meldId 新副露的識別碼。
      * @return 完成鳴牌後的新 [Hand] 實例。
      * @throws IllegalArgumentException 牌張重複、來源牌錯誤或使用了非本人持有的牌時拋出。
      */
@@ -98,6 +99,7 @@ data class Hand(
         direction: RelativeDirection,
         publiclyRevealedTileIds: Set<Uuid>,
         faceDownTileIds: Set<Uuid>,
+        meldId: Uuid = Uuid.random(),
     ): Hand {
         val tileIds = tiles.map { it.id }
         val ownedTiles = standingTiles.associateBy { it.id }
@@ -114,6 +116,7 @@ data class Hand(
         // 將完整的副露組合（包含拿別人的那張）加入副露清單
         return hand.copy(
             melds = hand.melds + Meld(
+                id = meldId,
                 type = type,
                 tiles = tiles,
                 sourceTile = source,

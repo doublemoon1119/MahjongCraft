@@ -23,7 +23,7 @@ sealed interface WinRoundDirectivePersistenceDto {
      * @property winnerHandAudience 演出之後贏家手牌公開範圍的列舉名稱。
      */
     @Serializable
-    @SerialName("continue_round")
+    @SerialName(CONTINUE_ROUND_TYPE)
     data class ContinueRound(
         val newlyFinishedPlayerIds: Set<String>,
         val nextPlayerId: String,
@@ -32,4 +32,9 @@ sealed interface WinRoundDirectivePersistenceDto {
         val winnerHandPose: String,
         val winnerHandAudience: String,
     ) : WinRoundDirectivePersistenceDto
+
+    companion object {
+        /** 本局繼續的種類識別碼。 */
+        const val CONTINUE_ROUND_TYPE = "continue_round"
+    }
 }

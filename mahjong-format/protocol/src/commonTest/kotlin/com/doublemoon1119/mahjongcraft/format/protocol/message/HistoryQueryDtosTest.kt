@@ -133,6 +133,7 @@ class HistoryQueryDtosTest {
                 removals = listOf(HistoryReplayFactDto.TileReplacementRound.Removal(seat = 0, tiles = listOf(4, 5))),
             ),
             HistoryReplayFactDto.Completion("c", null),
+            HistoryReplayFactDto.WinContinuation("w", roundContinues = true, revealsWinnerHands = false),
             HistoryReplayFactDto.RuleEffect("e", "mahjongcraft:effect", null),
             HistoryReplayFactDto.ActionScored("f", 0, "kan", null, "test:payment", mapOf(0 to 2000, 1 to -2000), 0),
             HistoryReplayFactDto.Opaque("x", null, emptyList(), listOf(3)),

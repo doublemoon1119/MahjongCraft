@@ -9,6 +9,7 @@ import javax.inject.Inject
  *
  * - 名稱使用 Kotlin ABI filter 的完整名稱或 glob pattern：`*` 不跨越 `.`，所以 `套件.*` 不含巢狀類別；
  *   納入整個套件用 `套件.**`，再以 [excludedNames] 排除不承諾的子套件。
+ * - 型別的完整名稱涵蓋它的成員與巢狀類別，不必另外列出。
  * - [includedNames] 為空清單時 ABI 任務執行時報錯，避免模組套用了外掛卻沒有實際檢查任何公開介面。
  *
  * @param objects Gradle 建立清單屬性的工廠。

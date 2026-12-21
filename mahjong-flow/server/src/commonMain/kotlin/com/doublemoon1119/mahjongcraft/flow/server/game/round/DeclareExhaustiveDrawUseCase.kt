@@ -12,6 +12,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.api.settlement.v0.ScoreChange
 import com.doublemoon1119.mahjongcraft.flow.server.api.settlement.v0.SettlementExtrasResolver
 import com.doublemoon1119.mahjongcraft.flow.server.game.abort.GameAbortHandler
 import com.doublemoon1119.mahjongcraft.flow.server.game.abort.abortIfCurrent
+import com.doublemoon1119.mahjongcraft.flow.server.game.accounting.RoundAccountingRecording
 import com.doublemoon1119.mahjongcraft.flow.server.game.declaration.DeclareTsumoUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.acceptedActionHistoryDraft
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
@@ -136,7 +137,7 @@ class DeclareExhaustiveDrawUseCase(
                             before = before.tableState,
                             after = after.tableState,
                         ),
-                    )
+                    ) + after.roundCompletion?.let(RoundAccountingRecording::totalHistoryDrafts).orEmpty()
                 } else {
                     emptyList<HistoryEventDraft>()
                 }
@@ -208,6 +209,9 @@ class DeclareExhaustiveDrawUseCase(
                             exhaustiveDrawReason = settlement.reason,
                         ),
                     )
+                    val drawLines = (settlement.paymentReasonsByPlayerId.keys + extras?.paymentReasons.orEmpty().keys).associateWith { playerId ->
+                        settlement.paymentReasonsByPlayerId[playerId].orEmpty() + extras?.paymentReasons?.get(playerId).orEmpty()
+                    }
                     val settled = game.copy(
                         tableState = newState,
                         // 排定的結算在同一筆寫入中換成局末接續，重複接續也不會再結算一次。
@@ -221,6 +225,12 @@ class DeclareExhaustiveDrawUseCase(
                             nextComboCountOverride = null,
                             settlementStatusIdsByPlayerId = settlement.statusIdsByPlayerId,
                             paymentReasonsByPlayerId = settlement.paymentReasonsByPlayerId,
+                            roundTotal = RoundAccountingRecording.totalAfterRoundEnd(
+                                game = game.copy(tableState = newState),
+                                lines = drawLines,
+                                reasonIds = module.settlementPaymentReasonIds,
+                                scoresBeforeEnd = state.players.associate { it.id to it.score },
+                            ),
                         ),
                     )
                     settled to Outcome.Success(ExhaustiveDrawResult(settled, state, settlement))

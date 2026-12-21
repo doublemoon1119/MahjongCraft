@@ -211,6 +211,44 @@ class ConcludeRoundUseCaseTest {
         )
     }
 
+    /**
+     * 歷史記下這次胡牌是否倒牌，與胡牌演出相同：
+     *
+     * - 規則選擇直接成立的和牌照該規則選擇的決定，不看本局是否繼續。
+     * - 其他和牌在本局繼續時照續局判定，本局結束時一律倒牌。
+     */
+    @Test
+    fun `the history records whether the winner hands were laid down`() = runTest {
+        val win = concludedWinGame()
+        val decided = win.withRuleDecisionWin()
+        val (winner, next) = win.tableState.players
+        val hidden = WinRoundDirective.ContinueRound(
+            newlyFinishedPlayerIds = setOf(winner.id),
+            nextPlayerId = next.id,
+            settlementDetail = ContinuingWinSettlementDetail.DETAILS_AT_ROUND_END,
+            revealsWinnerHands = false,
+        )
+        fun decidedBy(reveals: Boolean) = decided.copy(ruleDecisionWin = decided.ruleDecisionWin!!.copy(revealsWinnerHands = reveals))
+        val cases = listOf(
+            Triple(win, hidden, false),
+            Triple(win, hidden.copy(revealsWinnerHands = true), true),
+            Triple(win, WinRoundDirective.EndRound, true),
+            Triple(decidedBy(reveals = true), hidden, true),
+            Triple(decidedBy(reveals = false), hidden.copy(revealsWinnerHands = true), false),
+            Triple(decidedBy(reveals = false), WinRoundDirective.EndRound, false),
+        )
+        cases.forEach { (game, directive, expected) ->
+            val repository = FakeGameRepository()
+            repository.setGame(game)
+
+            invoke(repository, game, resolution = resolvers(directive))
+
+            val recorded = assertIs<HistoryFact.WinContinuationResolved>(repository.historyDrafts.first().fact)
+            assertEquals(directive, recorded.directive)
+            assertEquals(expected, recorded.revealsWinnerHands, "$directive for rule decision ${game.ruleDecisionWin?.revealsWinnerHands}")
+        }
+    }
+
     /** 規則把詳情留到本局結束時，同一筆寫入把這次保存的結算接在已保存的結算之後；其他詳情範圍不保存。兩種情況都清除這次的結算。 */
     @Test
     fun `a continuing win keeps its settlement for the round end only when the rule asks for it`() = runTest {

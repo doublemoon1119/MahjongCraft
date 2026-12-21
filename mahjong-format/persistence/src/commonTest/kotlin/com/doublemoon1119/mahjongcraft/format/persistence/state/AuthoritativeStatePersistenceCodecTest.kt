@@ -20,8 +20,9 @@ import com.doublemoon1119.mahjongcraft.flow.common.room.model.platform.Room
 import com.doublemoon1119.mahjongcraft.format.persistence.core.PersistenceDtoRegistry
 import com.doublemoon1119.mahjongcraft.format.persistence.core.PersistenceEnvelopeDto
 import com.doublemoon1119.mahjongcraft.format.persistence.core.UnregisteredPersistenceTypeException
-import com.doublemoon1119.mahjongcraft.format.persistence.migration.InvalidPersistenceSchemaVersionException
-import com.doublemoon1119.mahjongcraft.format.persistence.migration.UnsupportedPersistenceSchemaVersionException
+import com.doublemoon1119.mahjongcraft.format.persistence.version.InvalidPersistenceSchemaVersionException
+import com.doublemoon1119.mahjongcraft.format.persistence.version.MalformedPersistenceSchemaVersionException
+import com.doublemoon1119.mahjongcraft.format.persistence.version.UnsupportedPersistenceSchemaVersionException
 import com.doublemoon1119.mahjongcraft.logic.base.Wind
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentSet
 import com.doublemoon1119.mahjongcraft.logic.config.MahjongRuleConfig
@@ -81,16 +82,17 @@ class AuthoritativeStatePersistenceCodecTest {
         assertEquals(recording, codec.decode(encoded).historyRecordingState)
     }
 
-    /** 無法辨識的歷史資料不得被靜默清除。 */
+    /** 無法辨識、沒有版本的歷史資料不得被靜默清除，錯誤指出是歷史記錄快照缺少版本。 */
     @Test
     fun `unknown unversioned history is rejected`() {
         val envelope = json.decodeFromString(PersistenceEnvelopeDto.serializer(), codec.encode(emptyList(), emptyList()))
         val unknown = json.parseToJsonElement("""{"unexpected":true}""")
         val saved = envelope.copy(state = JsonObject(envelope.state + ("historyRecordingState" to unknown)))
 
-        assertFailsWith<SerializationException> {
+        val failure = assertFailsWith<MalformedPersistenceSchemaVersionException> {
             codec.decode(json.encodeToString(PersistenceEnvelopeDto.serializer(), saved))
         }
+        assertEquals("history recording", failure.formatName)
     }
 
     /** persistence 測試使用的 JSON 編解碼器。 */

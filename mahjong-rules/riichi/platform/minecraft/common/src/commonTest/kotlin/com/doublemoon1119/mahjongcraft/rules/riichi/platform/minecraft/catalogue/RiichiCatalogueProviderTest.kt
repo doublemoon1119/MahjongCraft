@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.catalogue
 
+import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.logic.base.Hand
 import com.doublemoon1119.mahjongcraft.logic.base.Meld
 import com.doublemoon1119.mahjongcraft.logic.base.MeldType
@@ -192,7 +193,7 @@ class RiichiCatalogueProviderTest {
     /** 一般說明仍標記為預設配置，台麻不冒用日麻目錄。 */
     @Test
     fun `built in registration resolves only riichi and remains frozen`() {
-        val registry = RuleCatalogueRegistryImpl()
+        val registry = RuleCatalogueRegistryImpl(ExtensionFailurePolicy.Default)
         RiichiMinecraftMahjongExtension.registerRuleCatalogues(registry)
         registry.freeze()
         assertTrue(assertIs<RuleCatalogueResolution.Available>(registry.resolve(RiichiRuleModuleIds.RIICHI)).usesDefaultConfig)

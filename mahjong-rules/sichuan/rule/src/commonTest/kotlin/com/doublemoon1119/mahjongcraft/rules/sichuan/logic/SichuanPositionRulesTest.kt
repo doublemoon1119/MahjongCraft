@@ -28,6 +28,7 @@ import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.component.registerSic
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanRuleModuleIds
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanScoreConfig
+import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanSelfDrawBonus
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlin.test.Test
@@ -91,6 +92,23 @@ class SichuanPositionRulesTest {
         val strictConfig = SichuanRuleConfig(minimumWinConstraint = 1)
         val plain = table(plainHand(), config = strictConfig)
         assertEquals(WinValue.NotWinnable, module(strictConfig).createPositionRules().winValue(view(plain), plain.players[SUBJECT].hand, WINNING_VALUE, isTsumo = false))
+    }
+
+    /** 自摸改成多算一番時，未封頂與已封頂的自摸價值都等於正式結算的收入。 */
+    @Test
+    fun `self-draw value matches the formal settlement when the bonus adds a fan`() {
+        listOf(
+            SichuanScoreConfig(selfDrawBonus = SichuanSelfDrawBonus.ADD_FAN) to plainHand(),
+            SichuanScoreConfig(selfDrawBonus = SichuanSelfDrawBonus.ADD_FAN, fanCap = 1) to fullFlushHand(),
+        ).forEach { (scoreConfig, hand) ->
+            val module = module(SichuanRuleConfig(scoreConfig = scoreConfig))
+            val table = table(hand, config = module.config)
+            val subject = table.players[SUBJECT]
+
+            val formal = checkNotNull(module.declareTsumo(table, subject.copy(hand = subject.hand.copy(lastDrawn = winningTile()))))
+
+            assertEquals(WinValue.Points(formal.totalGained), module.createPositionRules().winValue(view(table), subject.hand, WINNING_VALUE, isTsumo = true))
+        }
     }
 
     /** 手上還有定缺那門的牌時不能和。 */

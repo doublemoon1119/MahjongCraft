@@ -572,6 +572,9 @@ object MinecraftHistoryScreenKeys {
     /** 有名稱的選擇步驟完成並接著另一個有名稱的步驟，例如「換三張完成，接著定缺」。 */
     const val RULE_DECISION_NAMED_NEXT = "mahjongcraft.history_screen.round.rule_decision.named.next"
 
+    /** 有名稱的選擇步驟完成並接著沒有登記名稱的步驟，例如「換三張完成，接續下一個選擇步驟」。 */
+    const val RULE_DECISION_NAMED_NEXT_UNNAMED = "mahjongcraft.history_screen.round.rule_decision.named.next_unnamed"
+
     /** 單局完成事件格式。 */
     const val ROUND_COMPLETION = "mahjongcraft.history_screen.round.completion"
 

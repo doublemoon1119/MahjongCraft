@@ -114,7 +114,6 @@ internal class HistoryReplayScreen(
             eventPresenter = session.eventPresenter,
             actorText = { seat -> session.controller.state.value.replay?.state?.identity?.let { actorText(it, seat) } ?: Component.translatable(MinecraftHistoryScreenKeys.ROUND_SEAT, seat + 1) },
             participant = { seat -> session.controller.state.value.replay?.state?.identity?.let { participant(it, seat) } },
-            paymentReasonIds = { replay -> replay.state?.let { session.ruleModule(it) }?.settlementPaymentReasonIds },
         )
     }
 

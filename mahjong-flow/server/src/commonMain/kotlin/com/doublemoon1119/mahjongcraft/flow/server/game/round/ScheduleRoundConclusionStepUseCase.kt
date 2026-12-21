@@ -17,6 +17,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.rulecall.contractCall
 import com.doublemoon1119.mahjongcraft.flow.server.game.ruledecision.RuleDecisionResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.ruledecision.RuleDecisionWindows
 import com.doublemoon1119.mahjongcraft.flow.server.game.step.isSameRoundAs
+import com.doublemoon1119.mahjongcraft.flow.server.id.IdSource
 import com.doublemoon1119.mahjongcraft.logic.registry.MahjongModuleRegistry
 import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
 import kotlin.uuid.Uuid
@@ -32,6 +33,7 @@ import kotlin.uuid.Uuid
  * @property resolverRegistry 取得規則提供的選擇流程解析器。
  * @property abortGameHandler 規則契約無法安全繼續時，以交易讀到的對局版本為條件中止它。
  * @property failurePolicy 判斷開窗時規則丟出的失敗能否當成違反契約處理。
+ * @property ids 規則選擇視窗識別碼的來源。
  */
 class ScheduleRoundConclusionStepUseCase(
     private val gameRepository: GameRepository,
@@ -39,6 +41,7 @@ class ScheduleRoundConclusionStepUseCase(
     private val resolverRegistry: RuleDecisionResolverRegistry,
     private val abortGameHandler: GameAbortHandler,
     private val failurePolicy: ExtensionFailurePolicy,
+    private val ids: IdSource = IdSource.RANDOM,
 ) {
     /**
      * 排定 [step] 並開啟對應的規則選擇。
@@ -66,7 +69,7 @@ class ScheduleRoundConclusionStepUseCase(
                     if (!applicable) return@updateGameConcluding game to Update(Result.NotApplicable, emptyList())
                     val scheduled = game.copy(pendingTransition = step.scheduled)
                     val opened = failurePolicy.contractCall(GameAbortReasonIds.RULE_EXECUTION_FAILED, { "Opening the ${step.timing} rule decision failed" }) {
-                        RuleDecisionWindows.open(scheduled, step.timing, moduleRegistry.getModule(game.tableState.config), resolverRegistry)
+                        RuleDecisionWindows.open(scheduled, step.timing, moduleRegistry.getModule(game.tableState.config), resolverRegistry, ids)
                     }
                     // 排定一定改變待完成流程，這筆寫入提交後的決策修訂是下一個。
                     val outcome = if (opened.game.pendingRuleDecision != null) Result.Opened else Result.Scheduled(opened.game.copy(decisionRevision = game.nextDecisionRevision()))

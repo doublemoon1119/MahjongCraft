@@ -1,0 +1,710 @@
+## messages
+roots: automatic_control_resync_reply, automatic_control_resync_request, automatic_control_update_request, automatic_control_update_result, begin_epoch_payload, history_archive_status_request, history_archive_status_response, history_list_request, history_list_response, history_round_events_request, history_round_events_response, history_round_state_request, history_round_state_response, history_rule_settings_request, history_rule_settings_response, history_summary_request, history_summary_response, observer_view_payload, room_action
+OBJECT across
+CLASS action_scored
+  typeKey: kotlin.String
+  actorSeat: kotlin.Int?
+  actionType: kotlin.String
+  extensionTypeId: kotlin.String?
+  reasonId: kotlin.String
+  scoreDeltasBySeat: Map<kotlin.Int, kotlin.Int>
+  potDeposit: kotlin.Int
+CLASS action_time_control
+  base: kotlin.time.Duration
+  reserve: kotlin.time.Duration
+CLASS active
+  snapshot: automatic_control_snapshot
+CLASS add_ai
+  venueId: kotlin.String
+  strategyKey: kotlin.String? (optional)
+OBJECT added_kan
+CLASS after_transaction
+  index: kotlin.Int
+CLASS allow_all_participants
+  venueId: kotlin.String
+CLASS allow_participant
+  venueId: kotlin.String
+  targetPlayerId: kotlin.String
+CLASS automatic_control_resync_reply
+  requestId: kotlin.String
+  snapshot: automatic_control_snapshot?
+CLASS automatic_control_resync_request
+  requestId: kotlin.String
+  gameId: kotlin.String
+  matchId: kotlin.String
+CLASS automatic_control_snapshot
+  gameId: kotlin.String
+  matchId: kotlin.String
+  ruleModuleId: kotlin.String
+  revision: kotlin.Long
+  supportedControlIds: List<kotlin.String>
+  enabledControlIds: List<kotlin.String>
+  forcedControlIds: List<kotlin.String>
+CLASS automatic_control_update_request
+  requestId: kotlin.String
+  gameId: kotlin.String
+  matchId: kotlin.String
+  expectedRevision: kotlin.Long
+  enabledControlIds: List<kotlin.String>
+CLASS automatic_control_update_result
+  requestId: kotlin.String
+  gameId: kotlin.String
+  result: com.doublemoon1119.mahjongcraft.format.protocol.message.AutomaticControlUpdateResultKindDto
+  snapshot: automatic_control_snapshot?
+CLASS begin_epoch_payload
+  epoch: kotlin.Long
+CLASS change_ai_strategy
+  venueId: kotlin.String
+  targetPlayerId: kotlin.String
+  strategyKey: kotlin.String
+OBJECT chi
+CLASS choice
+  optionId: kotlin.String
+OBJECT closed_kan
+ENUM com.doublemoon1119.mahjongcraft.flow.common.game.model.DecisionTimeoutPolicy
+  FORCED_AUTO_PLAY
+ENUM com.doublemoon1119.mahjongcraft.flow.common.game.model.SpectatingPolicy
+  DISABLED
+  ENABLED
+ENUM com.doublemoon1119.mahjongcraft.flow.common.game.model.SpectatorHandVisibility
+  HIDDEN
+  REVEALED
+ENUM com.doublemoon1119.mahjongcraft.format.protocol.message.AutomaticControlUpdateResultKindDto
+  ACCEPTED
+  REJECTED
+  STALE
+  UNAVAILABLE
+ENUM com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryAiFilterDto
+  contains
+  none
+ENUM com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryArchiveStatusDto
+  pending
+  saved
+  excluded
+  disabled
+  failed
+  missing
+  denied
+ENUM com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryIntegrityFilterDto
+  complete
+  incomplete
+ENUM com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryOutcomeFilterDto
+  completed
+  interrupted
+ENUM com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryPageDirectionDto
+  after
+  before
+ENUM com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryQueryErrorCodeDto
+  query_disabled
+  access_denied
+  invalid_request
+  not_available
+  busy
+  rate_limited
+  timeout
+  disconnected
+  content_too_large
+ENUM com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryQueryScopeDto
+  own
+  all
+  stress_test
+ENUM com.doublemoon1119.mahjongcraft.format.protocol.message.HistorySortDirectionDto
+  asc
+  desc
+ENUM com.doublemoon1119.mahjongcraft.format.protocol.message.HistorySortFieldDto
+  ended_at
+  duration
+  own_rank
+  own_score
+ENUM com.doublemoon1119.mahjongcraft.format.protocol.model.RuleDecisionTimingDto
+  ROUND_START
+  DRAW_FOLLOW_UP
+  BEFORE_EXHAUSTIVE_DRAW
+  WIN_CONTINUES
+  ROUND_END
+ENUM com.doublemoon1119.mahjongcraft.format.protocol.model.SuitDto
+  CHARACTER
+  DOT
+  BAMBOO
+ENUM com.doublemoon1119.mahjongcraft.format.protocol.model.WindDto
+  EAST
+  SOUTH
+  WEST
+  NORTH
+ENUM com.doublemoon1119.mahjongcraft.format.protocol.snapshot.MatchRoundPhaseDto
+  REGULAR
+  EXTRA
+ENUM com.doublemoon1119.mahjongcraft.format.protocol.snapshot.TilePoseDto
+  UPRIGHT
+  FACE_UP
+  FACE_DOWN
+ENUM com.doublemoon1119.mahjongcraft.format.protocol.snapshot.TileWallPlacementOrientationDto
+  DEFAULT
+  CLOCKWISE_90
+  HALF_TURN
+  COUNTERCLOCKWISE_90
+CLASS completion
+  typeKey: kotlin.String
+  outcome: history_round_outcome?
+OBJECT confirmation
+OBJECT confirmed
+CLASS create
+  venueId: kotlin.String
+CLASS dice_rolled
+  typeKey: kotlin.String
+  rollIndex: kotlin.Int
+  actorSeat: kotlin.Int
+  dice: List<kotlin.Int>
+CLASS disband
+  venueId: kotlin.String
+CLASS discard_entry_snapshot
+  tile: identified_tile_snapshot
+  isTaken: kotlin.Boolean
+  publicMarkerIds: List<kotlin.String>
+CLASS discard_pile_snapshot
+  entries: List<discard_entry_snapshot>
+  sidewaysTileId: kotlin.String?
+OBJECT east
+CLASS entries
+  entries: List<entry>
+CLASS entry
+  id: kotlin.String
+  quantity: history_win_detail_quantity?
+  nameQuantity: history_win_detail_quantity?
+  appliesToSomePayersOnly: kotlin.Boolean
+CLASS extension
+  typeId: kotlin.String
+CLASS game
+  matchId: kotlin.String
+  openingGeneration: kotlin.Long
+  revision: kotlin.Long
+  config: game_config
+  snapshot: table_state_snapshot
+  aiPlayerIds: List<kotlin.String>
+  ruleDecision: rule_decision_snapshot?
+  handReadinessAnalysis: hand_readiness_analysis?
+CLASS game_config
+  ruleConfig: kotlinx.serialization.Polymorphic<MahjongRuleConfigDto>
+  flowConfig: game_flow_config
+CLASS game_flow_config
+  timeControl: action_time_control
+  ruleDecision: rule_decision_config?
+  decisionTimeoutPolicy: com.doublemoon1119.mahjongcraft.flow.common.game.model.DecisionTimeoutPolicy
+  spectatingPolicy: com.doublemoon1119.mahjongcraft.flow.common.game.model.SpectatingPolicy
+  spectatorHandVisibility: com.doublemoon1119.mahjongcraft.flow.common.game.model.SpectatorHandVisibility
+OBJECT green
+CLASS hand_readiness_analysis
+  ruleModuleId: kotlin.String
+  waitingTiles: List<waiting_tile_availability>
+  statusIndicatorId: kotlin.String?
+CLASS hand_snapshot
+  standingTiles: List<identified_tile_snapshot>
+  lastDrawn: identified_tile_snapshot?
+  melds: List<meld_snapshot>
+OBJECT hidden
+CLASS history_archive_status_request
+  requestId: kotlin.String
+  matchId: kotlin.String
+CLASS history_archive_status_response
+  requestId: kotlin.String
+  status: com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryArchiveStatusDto
+  errorCode: com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryQueryErrorCodeDto?
+CLASS history_list_request
+  requestId: kotlin.String
+  scope: com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryQueryScopeDto
+  sortField: com.doublemoon1119.mahjongcraft.format.protocol.message.HistorySortFieldDto
+  sortDirection: com.doublemoon1119.mahjongcraft.format.protocol.message.HistorySortDirectionDto
+  filters: history_query_filters
+  pageSize: kotlin.Int
+  cursor: kotlin.String?
+  direction: com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryPageDirectionDto
+CLASS history_list_response
+  requestId: kotlin.String
+  entries: List<history_match_summary>
+  nextCursor: kotlin.String?
+  previousCursor: kotlin.String?
+  totalCount: kotlin.Int
+  firstEntryIndex: kotlin.Int
+  errorCode: com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryQueryErrorCodeDto?
+  allowAll: kotlin.Boolean
+  allowStressTest: kotlin.Boolean
+CLASS history_match_detail
+  summary: history_match_summary
+  rounds: List<history_round_summary>
+CLASS history_match_summary
+  matchId: kotlin.String
+  ruleId: kotlin.String?
+  startedAtEpochMillis: kotlin.Long?
+  endedAtEpochMillis: kotlin.Long?
+  outcome: com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryOutcomeFilterDto?
+  integrity: com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryIntegrityFilterDto
+  integrityDiagnostic: kotlin.String?
+  duration: kotlin.time.Duration?
+  participants: List<history_participant_summary>
+  roundCount: kotlin.Int?
+  resultsAvailable: kotlin.Boolean
+  results: List<history_result_summary>
+CLASS history_participant_summary
+  seatIndex: kotlin.Int
+  playerId: kotlin.String
+  aiStrategyId: kotlin.String?
+CLASS history_payment_reason
+  reasonId: kotlin.String
+  amount: kotlin.Int
+CLASS history_query_filters
+  ruleId: kotlin.String?
+  outcome: com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryOutcomeFilterDto?
+  integrity: com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryIntegrityFilterDto?
+  ai: com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryAiFilterDto?
+  endedAtFromEpochMillis: kotlin.Long?
+  endedAtBeforeEpochMillis: kotlin.Long?
+  ownRankMin: kotlin.Int?
+  ownRankMax: kotlin.Int?
+  playerName: kotlin.String?
+  matchId: kotlin.String?
+CLASS history_replay_discard
+  tile: kotlin.Int
+  isTaken: kotlin.Boolean
+  markers: List<kotlin.String>
+SEALED history_replay_fact
+  | action_scored
+  | completion
+  | dice_rolled
+  | known_action
+  | opaque
+  | reaction
+  | rule_decision
+  | rule_effect
+  | tile_replacement_round
+  | win_continuation
+CLASS history_replay_identity
+  matchId: kotlin.String
+  venueId: kotlin.String
+  players: List<history_replay_player_identity>
+CLASS history_replay_meld
+  type: meld_type
+  tiles: List<kotlin.Int>
+  sourceTile: kotlin.Int?
+  sourceDirection: relative_direction?
+  faceDownTileIds: List<kotlin.Int>
+  publiclyRevealedTileIds: List<kotlin.Int>
+CLASS history_replay_player_identity
+  initialSeatIndex: kotlin.Int
+  playerId: kotlin.String?
+  aiStrategyId: kotlin.String?
+CLASS history_replay_player_state
+  initialSeatIndex: kotlin.Int
+  handTiles: List<kotlin.Int>
+  melds: List<history_replay_meld>
+  lastDrawn: kotlin.Int?
+  discards: List<history_replay_discard>
+  score: kotlin.Int
+  seatWind: com.doublemoon1119.mahjongcraft.format.protocol.model.WindDto
+  tileAreas: List<history_replay_tile_area>
+CLASS history_replay_step_frame
+  players: List<history_replay_player_state>
+  wallTiles: List<kotlin.Int>
+  reservedTiles: List<kotlin.Int>
+  currentPlayerSeat: kotlin.Int
+  wallPlacements: Map<kotlin.Int, tile_wall_placement>?
+  discardOrder: List<kotlin.Int>
+  tilePoses: Map<kotlin.Int, com.doublemoon1119.mahjongcraft.format.protocol.snapshot.TilePoseDto>
+  presentationNotes: kotlin.String?
+  sortedSeats: List<kotlin.Int>
+  tileFaces: Map<kotlin.Int, tile_face_view> (optional)
+CLASS history_replay_tile_area
+  areaId: kotlin.String
+  tiles: List<kotlin.Int>
+CLASS history_replay_transaction
+  index: kotlin.Int
+  occurredAtEpochMillis: kotlin.Long
+  isOpening: kotlin.Boolean
+  declaredTileCountAfter: kotlin.Int
+  facts: List<history_replay_fact>
+CLASS history_replay_winning_hand
+  standingTiles: List<kotlin.Int>
+  winningTile: kotlin.Int?
+CLASS history_result_summary
+  playerId: kotlin.String
+  finalScore: kotlin.Int?
+  finalRank: kotlin.Int?
+CLASS history_round_events
+  identity: history_replay_identity
+  roundNumber: kotlin.Int
+  transactions: List<history_replay_transaction>
+  nextTransactionIndex: kotlin.Int?
+  transactionCount: kotlin.Int
+  tileCatalog: List<tile_face_view>
+CLASS history_round_events_request
+  requestId: kotlin.String
+  matchId: kotlin.String
+  scope: com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryQueryScopeDto
+  roundNumber: kotlin.Int
+  startTransactionIndex: kotlin.Int
+  limit: kotlin.Int
+CLASS history_round_events_response
+  requestId: kotlin.String
+  matchId: kotlin.String
+  roundNumber: kotlin.Int
+  startTransactionIndex: kotlin.Int
+  events: history_round_events?
+  errorCode: com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryQueryErrorCodeDto?
+CLASS history_round_outcome
+  reasonId: kotlin.String
+  beneficiarySeats: List<kotlin.Int>
+  scoresBySeat: Map<kotlin.Int, kotlin.Int>
+  classification: kotlin.String?
+  responsibleSeats: List<kotlin.Int>
+  transitionDirective: kotlin.String?
+  nextDealerSeat: kotlin.Int?
+  scoreChangesBySeat: Map<kotlin.Int, kotlin.Int>
+  winnerDetails: List<history_winner_details>
+  earlierWinnerSeats: List<kotlin.Int>
+  winningTile: kotlin.Int?
+  settlementStatusIdsBySeat: Map<kotlin.Int, kotlin.String>
+  paymentReasonsBySeat: Map<kotlin.Int, List<history_payment_reason>>
+  roundTotal: List<history_round_total_row>
+SEALED history_round_position
+  | after_transaction
+  | initial
+CLASS history_round_state
+  identity: history_replay_identity
+  roundNumber: kotlin.Int
+  position: history_round_position
+  tileCatalog: List<tile_face_view>
+  players: List<history_replay_player_state>
+  wallTiles: List<kotlin.Int>
+  reservedTiles: List<kotlin.Int>
+  currentPlayerSeat: kotlin.Int
+  dealerSeat: kotlin.Int
+  prevalentWind: com.doublemoon1119.mahjongcraft.format.protocol.model.WindDto
+  roundPosition: match_round_position
+  comboCount: kotlin.Int
+  finishedPlayerSeats: List<kotlin.Int>
+  hasPendingReaction: kotlin.Boolean
+  hasPendingRobbingReaction: kotlin.Boolean
+  outcome: history_round_outcome?
+  wallPlacements: Map<kotlin.Int, tile_wall_placement>?
+  discardOrder: List<kotlin.Int>
+  tilePoses: Map<kotlin.Int, com.doublemoon1119.mahjongcraft.format.protocol.snapshot.TilePoseDto>
+  presentationNotes: kotlin.String?
+  stepFrames: List<history_replay_step_frame> (optional)
+CLASS history_round_state_request
+  requestId: kotlin.String
+  matchId: kotlin.String
+  scope: com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryQueryScopeDto
+  roundNumber: kotlin.Int
+  position: history_round_position
+  count: kotlin.Int
+  includeStepFrames: kotlin.Boolean (optional)
+CLASS history_round_state_response
+  requestId: kotlin.String
+  matchId: kotlin.String
+  roundNumber: kotlin.Int
+  position: history_round_position
+  states: List<history_round_state>
+  errorCode: com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryQueryErrorCodeDto?
+CLASS history_round_summary
+  roundNumber: kotlin.Int
+  startedAtEpochMillis: kotlin.Long?
+  endedAtEpochMillis: kotlin.Long?
+CLASS history_round_total_row
+  seat: kotlin.Int
+  previousScore: kotlin.Int
+  currentScore: kotlin.Int
+  lines: List<history_payment_reason>
+CLASS history_rule_settings_request
+  requestId: kotlin.String
+  matchId: kotlin.String
+  scope: com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryQueryScopeDto
+CLASS history_rule_settings_response
+  requestId: kotlin.String
+  config: game_config?
+  errorCode: com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryQueryErrorCodeDto?
+CLASS history_summary_request
+  requestId: kotlin.String
+  matchId: kotlin.String
+  scope: com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryQueryScopeDto
+CLASS history_summary_response
+  requestId: kotlin.String
+  detail: history_match_detail?
+  errorCode: com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryQueryErrorCodeDto?
+CLASS history_win_detail_field
+  id: kotlin.String
+  value: history_win_detail_value
+CLASS history_win_detail_quantity
+  unitId: kotlin.String
+  amount: kotlin.Int
+SEALED history_win_detail_value
+  | entries
+  | quantities
+  | tile_faces
+CLASS history_winner_details
+  seatIndex: kotlin.Int
+  detailFields: List<history_win_detail_field>
+  hand: history_replay_winning_hand?
+CLASS identified_tile_snapshot
+  id: kotlin.String
+  face: tile_face_view?
+OBJECT initial
+CLASS join
+  venueId: kotlin.String
+CLASS kick
+  venueId: kotlin.String
+  targetPlayerId: kotlin.String
+CLASS known_action
+  typeKey: kotlin.String
+  actorSeat: kotlin.Int?
+  actionType: kotlin.String
+  directTiles: List<kotlin.Int>
+  revealedTiles: List<kotlin.Int>
+  extensionTypeId: kotlin.String?
+OPEN kotlinx.serialization.Polymorphic<ComponentViewDto>
+OPEN kotlinx.serialization.Polymorphic<MahjongRuleConfigDto>
+CLASS leave
+  venueId: kotlin.String
+OBJECT left
+CLASS mahjong_player_snapshot
+  id: kotlin.String
+  initialSeatIndex: kotlin.Int
+  seatWind: com.doublemoon1119.mahjongcraft.format.protocol.model.WindDto
+  hand: hand_snapshot
+  discardPile: discard_pile_snapshot
+  tileAreas: List<player_tile_area_snapshot>
+  score: kotlin.Int
+  componentViews: List<kotlinx.serialization.Polymorphic<ComponentViewDto>>
+CLASS match_round_position
+  sequenceIndex: kotlin.Int
+  prevalentWind: com.doublemoon1119.mahjongcraft.format.protocol.model.WindDto
+  localRoundNumber: kotlin.Int
+  phase: com.doublemoon1119.mahjongcraft.format.protocol.snapshot.MatchRoundPhaseDto
+CLASS meld_snapshot
+  id: kotlin.String
+  type: meld_type
+  tiles: List<identified_tile_snapshot>
+  sourceTile: identified_tile_snapshot?
+  sourceDirection: relative_direction
+  faceDownTileIds: List<kotlin.String>
+  componentViews: List<kotlinx.serialization.Polymorphic<ComponentViewDto>>
+SEALED meld_type
+  | added_kan
+  | chi
+  | closed_kan
+  | extension
+  | open_kan
+  | pon
+OBJECT none
+OBJECT north
+CLASS numeric
+  suit: com.doublemoon1119.mahjongcraft.format.protocol.model.SuitDto
+  value: kotlin.Int
+SEALED observer_automatic_control
+  | active
+  | none
+SEALED observer_base
+  | game
+  | hidden
+  | removed
+  | room
+  | vacant
+CLASS observer_view_payload
+  venueId: kotlin.String
+  epoch: kotlin.Long?
+  base: observer_base?
+  automaticControl: observer_automatic_control?
+CLASS opaque
+  typeKey: kotlin.String
+  actorSeat: kotlin.Int?
+  directTiles: List<kotlin.Int>
+  revealedTiles: List<kotlin.Int>
+OBJECT open_kan
+CLASS opening_dice_roll
+  rollIndex: kotlin.Int
+  playerId: kotlin.String
+  dice: List<kotlin.Int>
+CLASS player_tile_area_snapshot
+  id: kotlin.String
+  tiles: List<identified_tile_snapshot>
+OBJECT pon
+CLASS quantities
+  quantities: List<history_win_detail_quantity>
+CLASS reaction
+  typeKey: kotlin.String
+  actionType: kotlin.String?
+  resolvedActorSeat: kotlin.Int?
+OBJECT red
+SEALED relative_direction
+  | across
+  | left
+  | right
+  | self
+CLASS removal
+  seat: kotlin.Int
+  tiles: List<kotlin.Int>
+OBJECT removed
+OBJECT right
+CLASS room
+  snapshot: room_snapshot
+SEALED room_action
+  | add_ai
+  | allow_all_participants
+  | allow_participant
+  | change_ai_strategy
+  | create
+  | disband
+  | join
+  | kick
+  | leave
+  | start
+  | toggle_ready
+  | update_config
+CLASS room_participant_identity
+  sourceId: kotlin.String
+  subjectId: kotlin.String
+CLASS room_snapshot
+  id: kotlin.String
+  hostId: kotlin.String
+  gameConfig: game_config
+  playerIds: List<kotlin.String>
+  readyPlayerIds: List<kotlin.String>
+  aiPlayerIds: List<kotlin.String>
+  aiPlayerStrategyKeys: Map<kotlin.String, kotlin.String>
+  canStart: kotlin.Boolean
+  isHost: kotlin.Boolean
+  isInRoom: kotlin.Boolean
+  excludedPlayerIds: List<kotlin.String>
+  excludedAiPlayerIds: List<kotlin.String>
+  excludedParticipantIdentities: Map<kotlin.String, room_participant_identity>
+CLASS rule_decision
+  typeKey: kotlin.String
+  timing: com.doublemoon1119.mahjongcraft.format.protocol.model.RuleDecisionTimingDto
+  stepId: kotlin.String
+  stepIndex: kotlin.Int
+  nextStepId: kotlin.String?
+  actorSeat: kotlin.Int?
+  optionId: kotlin.String?
+  passed: kotlin.Boolean
+CLASS rule_decision_config
+  base: kotlin.time.Duration
+SEALED rule_decision_input_spec
+  | confirmation
+  | single_choice
+  | tile_selection
+CLASS rule_decision_snapshot
+  stepId: kotlin.String
+  stepIndex: kotlin.Int
+  ownInputSpec: rule_decision_input_spec?
+  ownSubmission: rule_decision_submission?
+SEALED rule_decision_submission
+  | choice
+  | confirmed
+  | tiles
+CLASS rule_effect
+  typeKey: kotlin.String
+  reasonId: kotlin.String
+  outcome: history_round_outcome?
+OBJECT self
+CLASS single_choice
+  optionIds: List<kotlin.String>
+  previewTileIdsByOptionId: Map<kotlin.String, List<kotlin.String>>
+  passOptionId: kotlin.String?
+OBJECT south
+CLASS start
+  venueId: kotlin.String
+CLASS table_state_snapshot
+  id: kotlin.String
+  players: List<mahjong_player_snapshot>
+  config: kotlinx.serialization.Polymorphic<MahjongRuleConfigDto>
+  tileWall: tile_wall_snapshot
+  dealerPlayerId: kotlin.String
+  prevalentWind: com.doublemoon1119.mahjongcraft.format.protocol.model.WindDto
+  roundNumber: kotlin.Int
+  roundPosition: match_round_position
+  comboCount: kotlin.Int
+  currentPlayerIndex: kotlin.Int
+  finishedPlayerIds: List<kotlin.String>
+  physicalWallLayout: tile_wall_physical_layout?
+  openingDiceRolls: List<opening_dice_roll>
+  publicTileIds: List<kotlin.String>
+  publicEvidenceTileIds: List<kotlin.String>
+  tilePoseStates: List<tile_pose_state>
+  latestDiscardTileId: kotlin.String?
+  componentViews: List<kotlinx.serialization.Polymorphic<ComponentViewDto>>
+SEALED tile
+  | east
+  | extension
+  | green
+  | north
+  | numeric
+  | red
+  | south
+  | west
+  | white
+CLASS tile_face_view
+  tile: tile
+  views: List<kotlinx.serialization.Polymorphic<ComponentViewDto>>
+  appearanceId: kotlin.String?
+CLASS tile_faces
+  faces: List<tile_face_view>
+CLASS tile_pose_state
+  tileId: kotlin.String
+  pose: com.doublemoon1119.mahjongcraft.format.protocol.snapshot.TilePoseDto
+CLASS tile_replacement_round
+  typeKey: kotlin.String
+  timing: com.doublemoon1119.mahjongcraft.format.protocol.model.RuleDecisionTimingDto
+  round: kotlin.Int
+  removals: List<removal>
+CLASS tile_selection
+  eligibleTileIds: List<kotlin.String>
+  minCount: kotlin.Int
+  maxCount: kotlin.Int
+  groupByTileId: Map<kotlin.String, kotlin.String>
+CLASS tile_wall_physical_layout
+  placements: Map<kotlin.String, tile_wall_placement>
+CLASS tile_wall_placement
+  side: kotlin.Int
+  stack: kotlin.Int
+  layer: kotlin.Int
+  alongWallStacks: kotlin.Double
+  towardTableCenterTiles: kotlin.Double
+  upwardLayers: kotlin.Double
+  orientation: com.doublemoon1119.mahjongcraft.format.protocol.snapshot.TileWallPlacementOrientationDto
+CLASS tile_wall_snapshot
+  tiles: List<identified_tile_snapshot>
+CLASS tiles
+  tileIds: List<kotlin.String>
+CLASS toggle_ready
+  venueId: kotlin.String
+CLASS update_config
+  venueId: kotlin.String
+  config: game_config
+OBJECT vacant
+CLASS waiting_tile_availability
+  tile: tile
+  remainingCount: kotlin.Int
+  winAvailability: kotlin.String
+OBJECT west
+OBJECT white
+CLASS win_continuation
+  typeKey: kotlin.String
+  roundContinues: kotlin.Boolean
+  revealsWinnerHands: kotlin.Boolean
+
+## networkJson
+encodeDefaults = false
+ignoreUnknownKeys = false
+isLenient = false
+allowStructuredMapKeys = false
+prettyPrint = false
+prettyPrintIndent = "    "
+explicitNulls = true
+coerceInputValues = false
+useArrayPolymorphism = false
+classDiscriminator = "type"
+classDiscriminatorMode = POLYMORPHIC
+allowSpecialFloatingPointValues = false
+useAlternativeNames = true
+namingStrategy = null
+decodeEnumsCaseInsensitive = false
+allowTrailingComma = false
+allowComments = false

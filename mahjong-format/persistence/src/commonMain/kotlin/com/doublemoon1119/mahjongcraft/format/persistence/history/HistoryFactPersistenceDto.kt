@@ -5,6 +5,7 @@ import com.doublemoon1119.mahjongcraft.format.persistence.config.GameFlowConfigP
 import com.doublemoon1119.mahjongcraft.format.persistence.game.GameActionPersistenceDto
 import com.doublemoon1119.mahjongcraft.format.persistence.game.OpeningDiceRollPersistenceDto
 import com.doublemoon1119.mahjongcraft.format.persistence.game.RoundCompletionSummaryPersistenceDto
+import com.doublemoon1119.mahjongcraft.format.persistence.game.RoundTotalPersistenceDto
 import com.doublemoon1119.mahjongcraft.format.persistence.game.RuleDecisionSubmissionPersistenceDto
 import com.doublemoon1119.mahjongcraft.format.persistence.game.RuleDecisionTimingPersistenceDto
 import com.doublemoon1119.mahjongcraft.format.persistence.game.SettlementPaymentReasonPersistenceDto
@@ -189,6 +190,19 @@ sealed interface HistoryFactPersistenceDto {
     ) : HistoryFactPersistenceDto
 
     /**
+     * 結束本局的那筆寫入算出的整局合計。
+     *
+     * @property outcomeId 結束本局的結果 ID。
+     * @property total 整局合計。
+     */
+    @Serializable
+    @SerialName(HistoryFactTypeKeys.ROUND_TOTAL_SETTLED)
+    data class RoundTotalSettled(
+        val outcomeId: String,
+        val total: RoundTotalPersistenceDto,
+    ) : HistoryFactPersistenceDto
+
+    /**
      * 和牌結算交易內的規則詳情。
      *
      * @property outcomeId 和牌結算原因識別碼。
@@ -237,11 +251,13 @@ sealed interface HistoryFactPersistenceDto {
      * 胡牌後續流程完成決策後的結果。
      *
      * @property directive 胡牌後決定的本局後續。
+     * @property revealsWinnerHands 這次胡牌是否倒下贏家的手牌。
      */
     @Serializable
     @SerialName(HistoryFactTypeKeys.WIN_CONTINUATION_RESOLVED)
     data class WinContinuationResolved(
         val directive: WinRoundDirectivePersistenceDto,
+        val revealsWinnerHands: Boolean,
     ) : HistoryFactPersistenceDto
 
     /**

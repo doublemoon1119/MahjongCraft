@@ -14,6 +14,11 @@
 The module does not own authoritative rules, accept commands, implement
 transport, or contain Minecraft rendering code.
 
+## Compatibility
+
+This library is platform API: it is for programs that host MahjongCraft, such as the Minecraft mod, not for
+extensions. All of it may change in any release without notice.
+
 ## Dependencies
 
 It depends on [mahjong-logic](../../mahjong-logic/README.md),

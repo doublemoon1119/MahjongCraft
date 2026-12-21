@@ -5,7 +5,6 @@ import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryParticipan
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryReplayFactDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRoundEventsDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRoundOutcomeDto
-import com.doublemoon1119.mahjongcraft.logic.module.SettlementPaymentReasonIds
 import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionClassification
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.MinecraftHistoryScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.scroll.ScrollbarLayout
@@ -40,7 +39,6 @@ import kotlin.math.max
  * @property eventPresenter 交易的呈現。
  * @property actorText 依初始座位取得玩家名稱。
  * @property participant 依初始座位取得頭像來源。
- * @property paymentReasonIds 依目前回放取得規則的收付原因，整局合計用來補回只有和牌、放槍或被自摸一項的玩家。不知道時為 null。
  */
 internal class HistoryReplaySettlementCard(
     private val session: HistoryBrowseSession,
@@ -50,13 +48,12 @@ internal class HistoryReplaySettlementCard(
     private val eventPresenter: HistoryRoundEventPresenter,
     private val actorText: (Int) -> Component,
     private val participant: (Int) -> HistoryParticipantSummaryDto?,
-    private val paymentReasonIds: (HistoryBrowseReplayState) -> SettlementPaymentReasonIds?,
 ) {
     /** 卡片是否收起。 */
     var collapsed = true
 
-    /** 目前顯示的局序號與結算所在的交易索引。換局時收起，換一筆結算時捲回頂端。 */
-    private var shownSettlement: Pair<Int, Int>? = null
+    /** 目前顯示的局序號與頁面。換局時收起，頁面換了時捲回頂端；之後的步驟頁面不變時維持目前的頁。 */
+    private var shownSettlement: Pair<Int, List<HistoryReplaySettlementPages.Page>>? = null
 
     /** 目前顯示第幾頁，從 0 起算。 */
     private var page = 0
@@ -248,22 +245,6 @@ internal class HistoryReplaySettlementCard(
     }
 
     /**
-     * 到目前這一步為止最近一筆帶結算的交易。
-     *
-     * @param replay 目前回放。
-     * @return 交易索引。還沒有結算時為 null。
-     */
-    private fun latestSettlementIndex(replay: HistoryBrowseReplayState): Int? = replay.eventPages
-        .flatMap { it.transactions }
-        .filter { transaction ->
-            transaction.index < replay.step &&
-                transaction.facts.any { fact ->
-                    (fact as? HistoryReplayFactDto.Completion)?.outcome != null || (fact as? HistoryReplayFactDto.RuleEffect)?.outcome != null
-                }
-        }
-        .maxOfOrNull { it.index }
-
-    /**
      * 一筆交易中帶結算的事實。
      *
      * @param replay 目前回放。
@@ -300,15 +281,15 @@ internal class HistoryReplaySettlementCard(
     }
 
     /**
-     * 跟上目前顯示的結算：換局時收起並回到第一頁，換到另一筆結算時回到第一頁。
+     * 跟上目前顯示的結算：換局時收起並回到第一頁，頁面換了時回到第一頁，例如又有人胡牌或記下了整局合計。
      *
      * @param replay 目前回放。
      */
     private fun follow(replay: HistoryBrowseReplayState) {
-        val index = latestSettlementIndex(replay)
+        val shown = replay.roundNumber to pages(replay)
         if (replay.roundNumber != shownSettlement?.first) collapsed = true
-        if (replay.roundNumber to (index ?: -1) != shownSettlement) {
-            shownSettlement = replay.roundNumber to (index ?: -1)
+        if (shown != shownSettlement) {
+            shownSettlement = shown
             scroll = 0.0
             page = 0
         }
@@ -322,38 +303,7 @@ internal class HistoryReplaySettlementCard(
      */
     private fun pages(replay: HistoryBrowseReplayState): List<HistoryReplaySettlementPages.Page> {
         pagesCache?.takeIf { it.first === replay.eventPages && it.second == replay.step }?.let { return it.third }
-        return HistoryReplaySettlementPages.pages(settlementEntries(replay), replay.step).also { pagesCache = Triple(replay.eventPages, replay.step, it) }
-    }
-
-    /**
-     * 本局所有帶結算的交易，包含目前這一步之後的，用來判斷本局之後是否還會繼續。
-     *
-     * @param replay 目前回放。
-     * @return 依先後排列的交易。
-     */
-    private fun settlementEntries(replay: HistoryBrowseReplayState): List<HistoryReplaySettlementPages.Entry> = replay.eventPages
-        .flatMap { it.transactions }
-        .sortedBy { it.index }
-        .mapNotNull { transaction ->
-            val outcomes = transaction.facts.mapNotNull(::typedOutcome)
-            if (outcomes.isEmpty()) return@mapNotNull null
-            HistoryReplaySettlementPages.Entry(
-                transactionIndex = transaction.index,
-                win = outcomes.any { it.first == HistoryFactTypeKeys.WIN_SETTLED },
-                roundEnd = outcomes.firstOrNull { it.first == HistoryFactTypeKeys.ROUND_COMPLETED }?.second?.classification,
-            )
-        }
-
-    /**
-     * 帶結算的事實與它的種類。規則效果結束本局時當成局完成。
-     *
-     * @param fact 事實。
-     * @return 事實種類與結算。沒有結算時為 null。
-     */
-    private fun typedOutcome(fact: HistoryReplayFactDto): Pair<String, HistoryRoundOutcomeDto>? = when (fact) {
-        is HistoryReplayFactDto.Completion -> fact.outcome?.let { fact.typeKey to it }
-        is HistoryReplayFactDto.RuleEffect -> fact.outcome?.let { HistoryFactTypeKeys.ROUND_COMPLETED to it }
-        else -> null
+        return HistoryReplaySettlementPages.pages(HistoryReplaySettlementPages.entries(replay.eventPages.flatMap { it.transactions }), replay.step).also { pagesCache = Triple(replay.eventPages, replay.step, it) }
     }
 
     /**
@@ -384,7 +334,7 @@ internal class HistoryReplaySettlementCard(
         .flatMap { it.transactions }
         .firstOrNull { it.index == index }
         ?.facts
-        ?.mapNotNull(::typedOutcome)
+        ?.mapNotNull(HistoryReplaySettlementPages::typedOutcome)
         .orEmpty()
 
     /**
@@ -453,35 +403,18 @@ internal class HistoryReplaySettlementCard(
     }
 
     /**
-     * 整局合計：每位玩家的最後分數、整局的分數變化與依先後接起的收付。
+     * 整局合計：照結束本局時記下的合計列出每位玩家的最後分數、整局的分數變化與依先後列出的收付。
      *
      * @param replay 目前回放。
      * @param page 合計頁。
      * @param builder 卡片內容。
      */
     private fun addRoundTotal(replay: HistoryBrowseReplayState, page: HistoryReplaySettlementPages.Page.RoundTotal, builder: HistoryCardRowsBuilder) {
-        val segments = page.transactionIndices.mapNotNull { index ->
-            val outcomes = transactionOutcomes(replay, index)
-            val (type, outcome) = outcomes.firstOrNull { it.first == HistoryFactTypeKeys.WIN_SETTLED }
-                ?: outcomes.firstOrNull { it.first == HistoryFactTypeKeys.ROUND_COMPLETED }
-                ?: return@mapNotNull null
-            outcome to HistoryReplaySettlementPages.Segment(
-                scoreChanges = outcome.scoreChangesBySeat,
-                reasons = outcome.paymentReasonsBySeat,
-                win = type == HistoryFactTypeKeys.WIN_SETTLED,
-                tsumo = outcome.responsibleSeats.isEmpty(),
-            )
-        }
-        val finalScores = segments.lastOrNull()?.first?.scoresBySeat.orEmpty()
-        // 整段的實際分數變化：最後的分數減去第一筆結算之前的分數，包含結算之間的即時收付。
-        val first = segments.firstOrNull()?.first
-        val spanChanges = first?.let { outcome ->
-            finalScores.mapValues { (seat, score) -> score - ((outcome.scoresBySeat[seat] ?: score) - (outcome.scoreChangesBySeat[seat] ?: 0)) }
-        }
+        val rows = transactionOutcomes(replay, page.transactionIndex).firstOrNull { it.first == HistoryFactTypeKeys.ROUND_TOTAL_SETTLED }?.second?.roundTotal ?: return
         outcomeRows.addRoundTotal(
             builder = builder,
-            totals = HistoryReplaySettlementPages.roundTotal(segments.map { it.second }, paymentReasonIds(replay), spanChanges),
-            scores = finalScores,
+            totals = HistoryReplaySettlementPages.roundTotal(rows),
+            scores = rows.associate { it.seat to it.currentScore },
             actorText = actorText,
             participant = participant,
         )

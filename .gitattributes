@@ -15,3 +15,9 @@ gradlew.bat text eol=crlf
 *.png binary
 *.ogg binary
 *.jar binary
+
+# Golden format samples are compared byte for byte.
+*.nbt binary
+*.bin binary
+*.gz binary
+*.sqlite binary

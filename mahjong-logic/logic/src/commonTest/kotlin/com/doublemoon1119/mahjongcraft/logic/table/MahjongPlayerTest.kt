@@ -7,6 +7,7 @@ import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeDiscardPile
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
 
@@ -43,7 +44,7 @@ class MahjongPlayerTest {
         assertEquals(0, player.score, "Initial score should be 0 by default.")
 
         // 驗證牌河是否已正確持有（透過工廠注入）
-        assert(player.discardPile is FakeDiscardPile)
+        assertIs<FakeDiscardPile>(player.discardPile)
     }
 
     /**
@@ -91,28 +92,5 @@ class MahjongPlayerTest {
         assertTrue(player.actionHistory[0] is GameAction.Draw, "First action should be Draw.")
         assertTrue(player.actionHistory[1] is GameAction.Discard, "Second action should be Discard.")
         assertTrue(player.actionHistory[2] is GameAction.Kan, "Third action should be Kan.")
-    }
-
-    /**
-     * 驗證動作歷史的清除功能。
-     *
-     * 確保清除歷史記錄後，動作歷史會被正確重設。
-     */
-    @Test
-    fun `test action history clearing`() {
-        var player = FakeMahjongPlayerFactory.create(initialSeat = Wind.EAST)
-
-        // 記錄動作
-        player = player.recordAction(GameAction.Draw)
-        player = player.recordAction(GameAction.Tsumo)
-
-        // 驗證有記錄
-        assertEquals(2, player.actionHistory.size, "Action history should contain 2 actions before clearing.")
-
-        // 清除歷史
-        player = player.clearActionHistory()
-
-        // 驗證已清除
-        assertTrue(player.actionHistory.isEmpty(), "Action history should be empty after clearing.")
     }
 }

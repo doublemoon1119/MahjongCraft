@@ -8,6 +8,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinRoundDirective
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.OpeningDiceRoll
 import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionSummary
+import com.doublemoon1119.mahjongcraft.logic.table.RoundTotal
 import com.doublemoon1119.mahjongcraft.logic.table.SettlementPaymentReason
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import kotlin.uuid.Uuid
@@ -143,6 +144,17 @@ sealed interface HistoryFact {
     ) : HistoryFact
 
     /**
+     * 本局有多筆結算時，結束本局的那筆寫入算出的整局合計，與當下顯示的合計相同。
+     *
+     * @property outcomeId 結束本局的結果 ID。
+     * @property total 整局合計。
+     */
+    data class RoundTotalSettled(
+        val outcomeId: String,
+        val total: RoundTotal,
+    ) : HistoryFact
+
+    /**
      * 胡牌結算交易內保存的規則詳情。本局稍後是否繼續不影響此事實。
      *
      * @property outcomeId 胡牌結算原因識別碼。
@@ -186,9 +198,12 @@ sealed interface HistoryFact {
      * 胡牌結算後，規則決定本局繼續或結束的權威結果。
      *
      * @property directive 本局後續的規則決策。
+     * @property revealsWinnerHands 這次胡牌是否倒下贏家的手牌，與當下的胡牌演出相同。規則選擇直接成立的和牌照該規則選擇的決定，
+     *   其他和牌在本局繼續時照 [directive]，本局結束時一律倒牌。
      */
     data class WinContinuationResolved(
         val directive: WinRoundDirective,
+        val revealsWinnerHands: Boolean,
     ) : HistoryFact
 
     /**

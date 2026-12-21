@@ -26,6 +26,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.step.match.AutotestReplayStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.step.match.AutotestResultChatStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.step.match.AutotestScoreChangeStep
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.step.match.AutotestSichuanContinuingWinStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.step.match.AutotestSichuanOpeningStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.step.match.AutotestUnsortedHandSortStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.step.presentation.AutotestDrawPresentationStep
@@ -73,6 +74,7 @@ internal val autotestClientSteps: List<AutotestStep> = buildList {
     add(AutotestClosedKanWinStep)
     add(AutotestCrowdedLateRoundStep)
     add(AutotestSichuanOpeningStep)
+    add(AutotestSichuanContinuingWinStep)
     add(AutotestReplayStep)
     add(AutotestOfflinePauseStep)
     add(AutotestNorthSecondRowStep)

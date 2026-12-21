@@ -6,6 +6,7 @@ import com.doublemoon1119.mahjongcraft.buildlogic.platform.CI_ARTIFACTS_TASK_NAM
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.packaging.MinecraftModLibrariesExtension
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.packaging.MinecraftModPackagingExtension
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.packaging.MinecraftRemapSerializationService
+import com.doublemoon1119.mahjongcraft.buildlogic.serializeTypeResolvedDetekt
 import com.doublemoon1119.mahjongcraft.buildlogic.targetJavaRelease
 import com.doublemoon1119.mahjongcraft.buildlogic.targetJavaToolchain
 import org.gradle.api.GradleException
@@ -34,6 +35,7 @@ class MahjongCraftMinecraftLoaderPlugin : Plugin<Project> {
     /** 套用 JVM convention 並設定 loader-specific build 行為。 */
     override fun apply(project: Project) = with(project) {
         pluginManager.apply("mahjongcraft.kotlin-jvm")
+        serializeTypeResolvedDetekt()
         configureKotlinJvm(targetJavaToolchain(), targetJavaRelease(), overrideDefaults = true)
         val packaging = extensions.create("minecraftModPackaging", MinecraftModPackagingExtension::class.java)
         packaging.dependencyRequirements.convention(emptyMap())

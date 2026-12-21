@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.forge.loader
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.DeclaredExtension
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ModPropertyClasses
 import net.minecraftforge.fml.ModList
 
@@ -14,9 +15,17 @@ internal object ForgeModPropertyClasses {
      * @return 依 Forge 的 mod 順序、每個 mod 內依宣告順序排列的實例。
      * @throws IllegalStateException 宣告的值格式錯誤、類別不存在、沒有實作 [type] 或無法建立。
      */
-    fun <T : Any> instances(property: String, type: Class<T>): List<T> = ModList.get().mods.flatMap { mod ->
-        ModPropertyClasses.classNames(mod.modId, property, mod.modProperties[property]).map { className ->
-            ModPropertyClasses.instantiate(mod.modId, className, type)
-        }
+    fun <T : Any> instances(property: String, type: Class<T>): List<T> = declarations(property, type).map { it.load() }
+
+    /**
+     * 讀出所有 mod 以 [property] 宣告的類別，尚未載入。
+     *
+     * @param T 宣告的類別必須實作的型別。
+     * @param property `modproperties` 中的屬性名稱。
+     * @param type 宣告的類別必須實作的型別。
+     * @return 依 Forge 的 mod 順序、每個 mod 內依宣告順序排列的宣告。
+     */
+    fun <T : Any> declarations(property: String, type: Class<T>): List<DeclaredExtension<T>> = ModList.get().mods.flatMap { mod ->
+        ModPropertyClasses.declarations(mod.modId, property, mod.modProperties[property], type)
     }
 }

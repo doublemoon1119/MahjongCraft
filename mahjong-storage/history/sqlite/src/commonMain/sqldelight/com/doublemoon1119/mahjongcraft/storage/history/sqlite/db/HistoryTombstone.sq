@@ -1,0 +1,24 @@
+-- 已完成保留清理的場次墓碑，阻止延遲寫入重新建立資料。
+CREATE TABLE history_tombstone (
+    match_id TEXT NOT NULL PRIMARY KEY,
+    pruned_at_epoch_millis INTEGER NOT NULL,
+    reason TEXT NOT NULL
+);
+
+isTombstoned:
+SELECT EXISTS (SELECT 1 FROM history_tombstone WHERE match_id = :matchId);
+
+insert:
+INSERT INTO history_tombstone (match_id, pruned_at_epoch_millis, reason) VALUES (?, ?, ?);
+
+selectAll:
+SELECT * FROM history_tombstone;
+
+matchIds:
+SELECT match_id FROM history_tombstone;
+
+matchIdsIn:
+SELECT match_id FROM history_tombstone WHERE match_id IN ?;
+
+countAll:
+SELECT COUNT(*) FROM history_tombstone;

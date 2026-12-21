@@ -11,6 +11,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameCommand
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingRuleDecision
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionSnapshot
 import com.doublemoon1119.mahjongcraft.flow.common.game.random.MatchSeed
@@ -21,11 +22,16 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.automation.AiDecisionExe
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.HistoryTilePresentationResolverImpl
 import com.doublemoon1119.mahjongcraft.flow.server.headless.HeadlessFlowRegistries
 import com.doublemoon1119.mahjongcraft.flow.server.headless.HeadlessFlowSession
+import com.doublemoon1119.mahjongcraft.flow.server.id.IdSource
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateSnapshot
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.format.persistence.state.AuthoritativeStatePersistenceCodec
 import com.doublemoon1119.mahjongcraft.format.protocol.conversion.platform.NetworkJson
 import com.doublemoon1119.mahjongcraft.format.protocol.rule.MahjongRuleConfigDto
+import com.doublemoon1119.mahjongcraft.format.protocol.snapshot.TableStateSnapshotDto
+import com.doublemoon1119.mahjongcraft.format.protocol.snapshot.toDomain
+import com.doublemoon1119.mahjongcraft.format.protocol.snapshot.toDto
+import com.doublemoon1119.mahjongcraft.logic.MahjongCraftPlatformApi
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.component.table.platform.AuthoritativeComponentValidatorImpl
 import com.doublemoon1119.mahjongcraft.logic.config.MahjongRuleConfig
@@ -44,7 +50,7 @@ import kotlin.uuid.Uuid
  * - 只登記 [create] 傳入的 extension 與規則中立的內建整合，不載入任何隨 MahjongCraft 發布的規則。
  * - 權威狀態只屬於這張桌子；保存與讀檔走正式的存檔格式。
  * - 時間是虛擬的，只在 [advanceTime] 時前進；歷史記錄的時間戳也跟著虛擬時間。
- * - 房間、真人玩家與場次的識別碼依建立順序固定，AI 決策在呼叫端的協程裡同步完成，沒有等待上限。
+ * - 房間、玩家、場次、副露、反應視窗與規則選擇視窗的識別碼依建立順序固定，AI 決策在呼叫端的協程裡同步完成，沒有等待上限。
  * - 命令只做那一個命令，之後的 AI 與自動步驟要另外呼叫 [runAutomatic]。
  */
 class ExtensionTestTable private constructor(
@@ -99,9 +105,9 @@ class ExtensionTestTable private constructor(
      * 房主更新房間設定，走正式的房間用例。
      *
      * @param config 新的設定。
-     * @return 成功或房間拒絕的原因，例如設定不適合目前的玩家人數。
+     * @return 房間實際套用的設定，或房間拒絕的原因，例如設定不適合目前的玩家人數。
      */
-    suspend fun updateConfig(config: GameConfig): Outcome<Unit, ApplicationError> = session.updateConfig(venueId, hostId, config).withoutValue()
+    suspend fun updateConfig(config: GameConfig): Outcome<GameConfig, ApplicationError> = session.updateConfig(venueId, hostId, config)
 
     /**
      * 房主開局，走正式的開局用例。場次識別碼依建立順序固定，種子固定為建立時的種子。
@@ -128,10 +134,25 @@ class ExtensionTestTable private constructor(
     }
 
     /**
-     * 目前的權威對局。
+     * 目前的桌況。
+     *
+     * @return 桌況；場地是房間時為 null。
+     */
+    suspend fun tableState(): TableState? = game()?.tableState
+
+    /**
+     * 目前開著的規則選擇。
+     *
+     * @return 規則選擇；場地是房間或沒有開著的規則選擇時為 null。
+     */
+    suspend fun pendingRuleDecision(): PendingRuleDecision? = game()?.pendingRuleDecision
+
+    /**
+     * 目前的完整權威對局，給 MahjongCraft 自己的測試使用。擴充的測試使用 [tableState] 與 [pendingRuleDecision]。
      *
      * @return 對局；場地是房間時為 null。
      */
+    @MahjongCraftPlatformApi
     suspend fun game(): Game? = session.gameRepository.getGame(venueId)
 
     /**
@@ -141,6 +162,17 @@ class ExtensionTestTable private constructor(
      * @return 觀察者看到的桌況；場地是房間時為 null。
      */
     suspend fun viewFor(observerId: Uuid): TableStateSnapshot? = game()?.let { session.visibilityPolicy.snapshotFor(it, observerId) }
+
+    /**
+     * 觀察者經過正式網路格式收到的桌況，例如確認只有擁有者看得到的規則資料不會送給其他玩家或旁觀者。
+     *
+     * @param observerId 觀察者，可以是玩家或旁觀者。
+     * @return 送出再收回的桌況；場地是房間時為 null。
+     */
+    suspend fun networkViewFor(observerId: Uuid): TableStateSnapshot? = viewFor(observerId)?.let { view ->
+        val encoded = networkJson.encodeToString(TableStateSnapshotDto.serializer(), view.toDto(registries.networkRegistries))
+        networkJson.decodeFromString(TableStateSnapshotDto.serializer(), encoded).toDomain(registries.networkRegistries)
+    }
 
     /**
      * 觀察者依正式可見性規則看到的規則選擇，例如確認尚未公開的選牌只有提交者自己看得到。
@@ -197,7 +229,7 @@ class ExtensionTestTable private constructor(
     /**
      * 執行 AI 與自動步驟，直到輪到真人做決定或沒有事可做為止。
      *
-     * 自動步驟包含局與局之間的銜接，以及終局後回到房間；對局結束後場地回到房間，[game] 變成 null。
+     * 自動步驟包含局與局之間的銜接，以及終局後回到房間；對局結束後場地回到房間，[tableState] 變成 null。
      *
      * @param drawForHumans 輪到真人摸牌時是否由伺服器代摸，如同 Minecraft 的自動摸牌；false 時停在真人摸牌前。
      * @param maxSteps 最多執行的步驟數。
@@ -259,10 +291,18 @@ class ExtensionTestTable private constructor(
     )
 
     /**
-     * 目前還在等待寫入牌譜的歷史事實，依發生順序排列。
+     * 目前還在等待寫入牌譜的玩家動作，依發生順序排列，例如確認擴充動作有進入牌譜、讀檔後也讀得回來。
+     *
+     * @return 玩家動作。
+     */
+    suspend fun recordedActions(): List<GameAction> = historyFacts().filterIsInstance<HistoryFact.ActionAccepted>().map { it.action }
+
+    /**
+     * 目前還在等待寫入牌譜的歷史事實，依發生順序排列，給 MahjongCraft 自己的測試使用。擴充的測試使用 [recordedActions]。
      *
      * @return 歷史事實。
      */
+    @MahjongCraftPlatformApi
     suspend fun historyFacts(): List<HistoryFact> = session.store.snapshot().historyRecordingState.pendingEvents.map { it.fact }
 
     /**
@@ -315,7 +355,7 @@ class ExtensionTestTable private constructor(
             enforcesVenueWriteProofs = true,
             startsInitializing = startsInitializing,
         )
-        return HeadlessFlowSession(registries = flowRegistries, store = store, decisionExecutor = decisionExecutor, clock = clock.monotonic)
+        return HeadlessFlowSession(registries = flowRegistries, store = store, decisionExecutor = decisionExecutor, clock = clock.monotonic, ids = ids)
     }
 
     /**
@@ -402,15 +442,14 @@ class ExtensionTestTable private constructor(
  *
  * @param seed 識別碼的前半段。
  */
-private class IdSequence(seed: Int) {
+private class IdSequence(seed: Int) : IdSource {
     /** 識別碼的前半段。 */
     private val high = ID_PREFIX or seed.toLong().and(SEED_MASK)
 
     /** 下一個識別碼的後半段。 */
     private var low = 0L
 
-    /** 下一個識別碼。 */
-    fun next(): Uuid = Uuid.fromLongs(high, ++low)
+    override fun next(): Uuid = Uuid.fromLongs(high, ++low)
 
     private companion object {
         /** 前半段的固定開頭，讓測試識別碼一眼可認。 */

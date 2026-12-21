@@ -26,7 +26,7 @@ import kotlin.time.Duration
 class HistoryGenerationRetentionStressTest {
     /** 驗證十場上限會保留最新資料，並為至少九十場留下清理 tombstone。 */
     @Test
-    fun `retention policy prunes copied hundred match database`() = runBlocking {
+    fun `retention policy prunes copied hundred match database`() = runBlocking<Unit> {
         val source = stressDatabase() ?: return@runBlocking
         val copy = copyDatabase(source)
         val writer = writer(AuthoritativeStateStore(historyRecordingEnabled = true), maxMatches = 10)
@@ -34,7 +34,7 @@ class HistoryGenerationRetentionStressTest {
             writer.attach(copy)
             val session = checkNotNull(writer.currentSessionId)
             writer.runCleanup(session)
-            val database = SqliteHistoryStore.open(copy)
+            val database = openHistory(copy)
             assertEquals(10, database.readReplayIds().size, "The max-matches policy must retain exactly ten replays.")
             assertEquals(90, database.readTombstones().size, "Exactly ninety removed matches must have tombstones.")
         } finally {
@@ -44,7 +44,7 @@ class HistoryGenerationRetentionStressTest {
 
     /** 驗證一 MiB 上限會回收資料或暫停儲存並拒絕新的歷史轉移。 */
     @Test
-    fun `disk policy prunes or pauses copied hundred match database`() = runBlocking {
+    fun `disk policy prunes or pauses copied hundred match database`() = runBlocking<Unit> {
         val source = stressDatabase() ?: return@runBlocking
         val copy = copyDatabase(source)
         val store = AuthoritativeStateStore(historyRecordingEnabled = true)
@@ -52,7 +52,7 @@ class HistoryGenerationRetentionStressTest {
         try {
             writer.attach(copy)
             val session = checkNotNull(writer.currentSessionId)
-            val database = SqliteHistoryStore.open(copy)
+            val database = openHistory(copy)
             val usage = database.measureDiskUsage()
             val status = writer.status()
             if (usage.totalBytes > 1L * 1024L * 1024L) {
@@ -83,13 +83,13 @@ class HistoryGenerationRetentionStressTest {
      * @param source 已完成百場資料庫的主檔路徑。
      * @return 複製後獨立資料庫的主檔路徑。
      */
-    private fun copyDatabase(source: Path): Path {
+    private suspend fun copyDatabase(source: Path): Path {
         val directory = createTempDirectory("mahjongcraft-history-retention-stress-")
         listOf(source, Path.of("$source-wal"), Path.of("$source-shm")).filter(Files::exists).forEach { file ->
             Files.copy(file, directory.resolve(file.fileName.toString()))
         }
         return directory.resolve(source.fileName.toString()).also { copy ->
-            assertEquals(100, SqliteHistoryStore.open(copy).readReplayIds().size, "The supplied stress database must contain exactly 100 archived matches.")
+            assertEquals(100, openHistory(copy).readReplayIds().size, "The supplied stress database must contain exactly 100 archived matches.")
         }
     }
 
@@ -123,6 +123,7 @@ class HistoryGenerationRetentionStressTest {
             presentationNotes = ReplayPresentationNotes.NONE,
             settings = { history },
             retentionCoordinator = HistoryRetentionCoordinator(historySettings().retention),
+            log = Slf4jHistoryLog,
             shutdownFlushTimeout = Duration.INFINITE,
             timeSource = ManualTimeSource(),
         )

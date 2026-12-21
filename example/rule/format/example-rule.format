@@ -1,0 +1,86 @@
+## network registrations
+exhaustiveDrawReason/mahjongcraft_example:pairing/exhaustive_draw -> mahjongcraft_example:pairing/exhaustive_draw
+extensionGameAction/mahjongcraft_example:pairing/reveal_hand -> mahjongcraft_example:pairing/reveal_hand
+extensionGameCommand/mahjongcraft_example:pairing/reveal_hand_command -> mahjongcraft_example:pairing/reveal_hand_command
+gameLength/mahjongcraft_example:pairing/game_length -> mahjongcraft_example:pairing/game_length
+ruleConfig/mahjongcraft_example:pairing/rule_config -> mahjongcraft_example:pairing/rule_config
+scoreConfig/mahjongcraft_example:pairing/score_config -> mahjongcraft_example:pairing/score_config
+
+## network types
+roots: mahjongcraft_example:pairing/exhaustive_draw, mahjongcraft_example:pairing/game_length, mahjongcraft_example:pairing/reveal_hand, mahjongcraft_example:pairing/reveal_hand_command, mahjongcraft_example:pairing/rule_config, mahjongcraft_example:pairing/score_config
+OBJECT mahjongcraft_example:pairing/exhaustive_draw
+CLASS mahjongcraft_example:pairing/game_length
+  totalRounds: kotlin.Int
+OBJECT mahjongcraft_example:pairing/reveal_hand
+OBJECT mahjongcraft_example:pairing/reveal_hand_command
+CLASS mahjongcraft_example:pairing/rule_config
+  exchangeEnabled: kotlin.Boolean
+  paymentPerPlayer: kotlin.Int
+  roundCount: kotlin.Int
+  wallTileValues: List<kotlin.Int>
+  publicFacesEnabled: kotlin.Boolean
+CLASS mahjongcraft_example:pairing/score_config
+  initialScore: kotlin.Int
+  bustThreshold: kotlin.Int?
+
+## persistence registrations
+components/mahjongcraft_example:pairing/component/bonus_tiles -> com.doublemoon1119.mahjongcraft.example.format.persistence.ExamplePairingBonusTilesPersistenceDto
+components/mahjongcraft_example:pairing/component/hand_revealed -> com.doublemoon1119.mahjongcraft.example.format.persistence.ExamplePairingHandRevealedPersistenceDto
+components/mahjongcraft_example:pairing/component/public_face -> com.doublemoon1119.mahjongcraft.example.format.persistence.ExamplePairingPublicFacePersistenceDto
+discardPiles/mahjongcraft_example:pairing/discard_pile -> com.doublemoon1119.mahjongcraft.example.format.persistence.ExamplePairingDiscardPilePersistenceDto (compact in replay)
+exhaustiveDrawReasons/mahjongcraft_example:pairing/exhaustive_draw -> com.doublemoon1119.mahjongcraft.example.format.persistence.ExamplePairingExhaustiveDrawReasonPersistenceDto (compact in replay)
+extensionGameActions/mahjongcraft_example:pairing/reveal_hand -> com.doublemoon1119.mahjongcraft.example.format.persistence.ExamplePairingRevealHandActionPersistenceDto (compact in replay)
+ruleConfigs/mahjongcraft_example:pairing/rule_config -> com.doublemoon1119.mahjongcraft.example.format.persistence.ExamplePairingRuleConfigPersistenceDto (compact in replay)
+
+## persistence types
+roots: com.doublemoon1119.mahjongcraft.example.format.persistence.ExamplePairingBonusTilesPersistenceDto, com.doublemoon1119.mahjongcraft.example.format.persistence.ExamplePairingDiscardPilePersistenceDto, com.doublemoon1119.mahjongcraft.example.format.persistence.ExamplePairingExhaustiveDrawReasonPersistenceDto, com.doublemoon1119.mahjongcraft.example.format.persistence.ExamplePairingHandRevealedPersistenceDto, com.doublemoon1119.mahjongcraft.example.format.persistence.ExamplePairingPublicFacePersistenceDto, com.doublemoon1119.mahjongcraft.example.format.persistence.ExamplePairingRevealHandActionPersistenceDto, com.doublemoon1119.mahjongcraft.example.format.persistence.ExamplePairingRuleConfigPersistenceDto
+CLASS com.doublemoon1119.mahjongcraft.example.format.persistence.ExamplePairingBonusTilesPersistenceDto
+  values: List<kotlin.Int>
+CLASS com.doublemoon1119.mahjongcraft.example.format.persistence.ExamplePairingDiscardPilePersistenceDto
+  entries: List<discard_entry>
+OBJECT com.doublemoon1119.mahjongcraft.example.format.persistence.ExamplePairingExhaustiveDrawReasonPersistenceDto
+OBJECT com.doublemoon1119.mahjongcraft.example.format.persistence.ExamplePairingHandRevealedPersistenceDto
+OBJECT com.doublemoon1119.mahjongcraft.example.format.persistence.ExamplePairingPublicFacePersistenceDto
+OBJECT com.doublemoon1119.mahjongcraft.example.format.persistence.ExamplePairingRevealHandActionPersistenceDto
+CLASS com.doublemoon1119.mahjongcraft.example.format.persistence.ExamplePairingRuleConfigPersistenceDto
+  exchangeEnabled: kotlin.Boolean
+  paymentPerPlayer: kotlin.Int
+  roundCount: kotlin.Int
+  wallTileValues: List<kotlin.Int>
+  publicFacesEnabled: kotlin.Boolean
+ENUM com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.HonorPersistenceValue
+  EAST
+  SOUTH
+  WEST
+  NORTH
+  RED
+  GREEN
+  WHITE
+ENUM com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.SuitPersistenceDto
+  CHARACTER
+  DOT
+  BAMBOO
+CLASS discard_entry
+  tile: identified_tile
+  isTaken: kotlin.Boolean
+  components: List<typed>
+CLASS extension
+  typeId: kotlin.String
+CLASS honor
+  value: com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.HonorPersistenceValue
+CLASS identified_tile
+  id: kotlin.String
+  tile: tile
+  components: List<typed>
+SEALED kotlinx.serialization.json.JsonElement
+CLASS numeric
+  suit: com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.SuitPersistenceDto
+  value: kotlin.Int
+SEALED tile
+  | extension
+  | honor
+  | numeric
+CLASS typed
+  typeKey: kotlin.String
+  payload: Map<kotlin.String, kotlinx.serialization.json.JsonElement>
+  typeVersion: kotlin.Int (optional)

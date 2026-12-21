@@ -523,6 +523,11 @@ internal object AutotestReplayStep : AutotestStep {
         it is HistoryReplayFactDto.KnownAction && it.actionType == "tsumo"
     }
 
+    /** 胡牌後判定本局繼續，倒下的手牌收起來。 */
+    private val HAND_PUT_AWAY = ReplayTarget("round continues", roundContinues = true) {
+        it is HistoryReplayFactDto.WinContinuation && it.roundContinues
+    }
+
     /** 自摸。 */
     private val TSUMO = ReplayTarget("tsumo") { it is HistoryReplayFactDto.KnownAction && it.actionType == "tsumo" }
 
@@ -610,8 +615,11 @@ internal object AutotestReplayStep : AutotestStep {
             element = RoundTour(
                 name = "sichuan",
                 round = 1,
-                targets = listOf(action("open kan", "kan", framed = true), CONTINUING_TSUMO, action("closed kan", "kan", framed = true), SETTLEMENT),
+                targets = listOf(action("open kan", "kan", framed = true), CONTINUING_TSUMO, HAND_PUT_AWAY, action("closed kan", "kan", framed = true), SETTLEMENT),
             ),
+        ),
+        HistoryFixtures.SICHUAN_BLOOD_FLOW_WIN to listOf(
+            element = RoundTour(name = "sichuan-blood-flow", round = 1, targets = listOf(CONTINUING_TSUMO, HAND_PUT_AWAY)),
         ),
     )
 

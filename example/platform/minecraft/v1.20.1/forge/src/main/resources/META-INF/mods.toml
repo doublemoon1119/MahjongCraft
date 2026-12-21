@@ -19,7 +19,7 @@ description = """${description}"""
 [[dependencies.${id}]]
 modId = "mahjongcraft"
 mandatory = true
-versionRange = "[${version}]"
+versionRange = "${dependencyRequirements.mahjongcraft}"
 ordering = "AFTER"
 side = "BOTH"
 

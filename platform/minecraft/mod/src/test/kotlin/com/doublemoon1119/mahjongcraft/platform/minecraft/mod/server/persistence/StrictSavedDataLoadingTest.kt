@@ -1,7 +1,17 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence
 
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
+import com.doublemoon1119.mahjongcraft.flow.common.room.model.platform.Room
+import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateSnapshot
+import com.doublemoon1119.mahjongcraft.format.persistence.state.AuthoritativeStatePersistenceCodec
+import com.doublemoon1119.mahjongcraft.format.persistence.version.ConsecutiveMigrations
+import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterMetadataCodec
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.dimensionDataStorage
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.saveToFile
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledComponentValidator
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledPersistenceRegistries
+import com.doublemoon1119.mahjongcraft.testing.flow.bundled.failOnSkippedHistoryEvent
 import com.mojang.datafixers.DSL
 import com.mojang.datafixers.DataFixer
 import com.mojang.datafixers.schemas.Schema
@@ -18,6 +28,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
+import kotlin.uuid.Uuid
 
 /** 使用真正的原生管理器驗證解碼失敗不會觸發建立空資料或覆寫原檔。 */
 class StrictSavedDataLoadingTest {
@@ -85,6 +96,120 @@ class StrictSavedDataLoadingTest {
         assertContentEquals(corrupt, Files.readAllBytes(file))
     }
 
+    /** 世界資料的升級步驟失敗時，讀取以那個錯誤結束，不建立空資料，之後的保存也不改寫原檔。 */
+    @Test
+    fun `a failing authoritative upgrade step keeps the file`() = withManager { directory, manager ->
+        val file = directory.resolve(FILE_NAME)
+        RawState(authoritativeSave().apply { putInt(MahjongAuthoritativeSavedData.NBT_KEY_VERSION, 1) }).apply {
+            setDirty()
+            saveToFile(file)
+        }
+        val before = Files.readAllBytes(file)
+        val migrations = ConsecutiveMigrations<CompoundTag>(
+            formatName = "authoritative saved data",
+            currentVersion = 3,
+            steps = mapOf(
+                1 to { nbt -> nbt.apply { remove(MahjongAuthoritativeSavedData.NBT_KEY_STATE) } },
+                2 to { _ -> throw StepFailure() },
+            ),
+        )
+        var created = false
+
+        assertFailsWith<StepFailure> {
+            loadSavedDataStrict(
+                manager = manager,
+                dataFile = file,
+                key = KEY,
+                decode = { nbt -> MahjongAuthoritativeSavedData.fromNbt(nbt, codec, testCharacterRegistry(), migrations, AiCharacterMetadataCodec()) },
+                create = {
+                    created = true
+                    MahjongAuthoritativeSavedData.create(codec, testCharacterRegistry())
+                },
+            )
+        }
+        assertFalse(created)
+        manager.save()
+        assertContentEquals(before, Files.readAllBytes(file))
+    }
+
+    /** 舊版世界資料只在記憶體中升級：讀取後不標記為待保存，保存時不改寫原檔。 */
+    @Test
+    fun `an upgraded authoritative state does not rewrite the file by itself`() = withManager { directory, manager ->
+        val file = directory.resolve(FILE_NAME)
+        RawState(
+            content = authoritativeSave().apply {
+                putInt(MahjongAuthoritativeSavedData.NBT_KEY_VERSION, 1)
+                put(OLD_STATE_KEY, checkNotNull(get(MahjongAuthoritativeSavedData.NBT_KEY_STATE)))
+                remove(MahjongAuthoritativeSavedData.NBT_KEY_STATE)
+            },
+        ).apply {
+            setDirty()
+            saveToFile(file)
+        }
+        val before = Files.readAllBytes(file)
+        val migrations = ConsecutiveMigrations<CompoundTag>(
+            formatName = "authoritative saved data",
+            currentVersion = 2,
+            steps = mapOf(
+                pair = 1 to { nbt ->
+                    nbt.apply {
+                        put(MahjongAuthoritativeSavedData.NBT_KEY_STATE, checkNotNull(get(OLD_STATE_KEY)))
+                        remove(OLD_STATE_KEY)
+                    }
+                },
+            ),
+        )
+
+        val loaded = loadSavedDataStrict(
+            manager = manager,
+            dataFile = file,
+            key = KEY,
+            decode = { nbt -> MahjongAuthoritativeSavedData.fromNbt(nbt, codec, testCharacterRegistry(), migrations, AiCharacterMetadataCodec()) },
+            create = { error("Saved data must not use the create function") },
+        )
+
+        assertEquals(AuthoritativeStateSnapshot(rooms = mapOf(room.id to room)), loaded.snapshot)
+        assertFalse(loaded.isDirty)
+        manager.save()
+        assertContentEquals(before, Files.readAllBytes(file))
+    }
+
+    /**
+     * 以目前格式寫出只含一個房間的世界資料。
+     *
+     * @return 世界資料 NBT。
+     */
+    private fun authoritativeSave(): CompoundTag = MahjongAuthoritativeSavedData.create(codec, testCharacterRegistry()).apply {
+        update(AuthoritativeStateSnapshot(rooms = mapOf(room.id to room)))
+    }.writeData(CompoundTag())
+
+    /** 權威牌局 codec。 */
+    private val codec = AuthoritativeStatePersistenceCodec(
+        registries = bundledPersistenceRegistries(),
+        componentValidator = bundledComponentValidator(),
+        skippedHistoryEventReporter = failOnSkippedHistoryEvent,
+    )
+
+    /** 固定 ID 的等待中房間。 */
+    private val room = Room(
+        id = Uuid.parse("00000000-0000-0000-0000-000000000001"),
+        hostId = Uuid.parse("00000000-0000-0000-0000-000000000002"),
+        gameConfig = GameConfig(RiichiRuleConfig()),
+    )
+
+    /**
+     * 原樣保存一份 NBT 的原生狀態，用來寫出指定內容的檔案。
+     *
+     * @property content 要保存的 NBT。
+     */
+    private class RawState(private val content: CompoundTag) : MahjongSavedData() {
+        /** 把內容的每個欄位寫入原生 NBT 容器。 */
+        override fun writeData(nbt: CompoundTag): CompoundTag = nbt.merge(content)
+    }
+
+    /** 測試中升級步驟丟出的錯誤。 */
+    private class StepFailure : RuntimeException("step failed")
+
     /**
      * 建立隔離的原生管理器，只刪除本測試建立的單一檔案與空目錄。
      *
@@ -143,5 +268,8 @@ class StrictSavedDataLoadingTest {
 
         /** 測試 NBT 的內容欄位。 */
         const val VALUE_KEY = "value"
+
+        /** 假的舊版中牌局區段的欄位名稱。 */
+        const val OLD_STATE_KEY = "match_state"
     }
 }

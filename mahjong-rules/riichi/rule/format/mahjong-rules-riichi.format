@@ -1,0 +1,256 @@
+## network registrations
+componentViews/mahjongcraft:riichi/player_view/declaration -> mahjongcraft:riichi/player_view/declaration
+componentViews/mahjongcraft:riichi/player_view/pao_liability -> mahjongcraft:riichi/player_view/pao_liability
+componentViews/mahjongcraft:riichi/player_view/permanent_furiten -> mahjongcraft:riichi/player_view/permanent_furiten
+componentViews/mahjongcraft:riichi/table_view/pot_points -> mahjongcraft:riichi/table_view/pot_points
+componentViews/mahjongcraft:riichi/tile_view/dora_indicator -> mahjongcraft:riichi/tile_view/dora_indicator
+componentViews/mahjongcraft:riichi/tile_view/red_dora -> mahjongcraft:riichi/tile_view/red_dora
+exhaustiveDrawReason/mahjongcraft:riichi/exhaustive_draw_reason/double_ron_abort -> mahjongcraft:riichi/exhaustive_draw_reason/double_ron_abort
+exhaustiveDrawReason/mahjongcraft:riichi/exhaustive_draw_reason/kyuushu_kyuuhai -> mahjongcraft:riichi/exhaustive_draw_reason/kyuushu_kyuuhai
+exhaustiveDrawReason/mahjongcraft:riichi/exhaustive_draw_reason/normal -> mahjongcraft:riichi/exhaustive_draw_reason/normal
+exhaustiveDrawReason/mahjongcraft:riichi/exhaustive_draw_reason/sancha_hou -> mahjongcraft:riichi/exhaustive_draw_reason/sancha_hou
+exhaustiveDrawReason/mahjongcraft:riichi/exhaustive_draw_reason/suucha_riichi -> mahjongcraft:riichi/exhaustive_draw_reason/suucha_riichi
+exhaustiveDrawReason/mahjongcraft:riichi/exhaustive_draw_reason/suufon_renda -> mahjongcraft:riichi/exhaustive_draw_reason/suufon_renda
+exhaustiveDrawReason/mahjongcraft:riichi/exhaustive_draw_reason/suukan_nagare -> mahjongcraft:riichi/exhaustive_draw_reason/suukan_nagare
+extensionGameAction/mahjongcraft:riichi/game_action/pull_north -> mahjongcraft:riichi/game_action/pull_north
+extensionGameAction/mahjongcraft:riichi/game_action/riichi -> mahjongcraft:riichi/game_action/riichi
+extensionGameCommand/mahjongcraft:riichi/game_command/pull_north -> mahjongcraft:riichi/game_command/pull_north
+extensionGameCommand/mahjongcraft:riichi/game_command/riichi -> mahjongcraft:riichi/game_command/riichi
+gameLength/mahjongcraft:riichi/game_length/east -> mahjongcraft:riichi/game_length/east
+gameLength/mahjongcraft:riichi/game_length/one_game -> mahjongcraft:riichi/game_length/one_game
+gameLength/mahjongcraft:riichi/game_length/two_winds -> mahjongcraft:riichi/game_length/two_winds
+ruleConfig/mahjongcraft:riichi/rule_config -> mahjongcraft:riichi/rule_config
+ruleConfig/mahjongcraft:riichi_three_player/rule_config -> mahjongcraft:riichi_three_player/rule_config
+scoreConfig/mahjongcraft:riichi/score_config -> mahjongcraft:riichi/score_config
+
+## network types
+roots: mahjongcraft:riichi/exhaustive_draw_reason/double_ron_abort, mahjongcraft:riichi/exhaustive_draw_reason/kyuushu_kyuuhai, mahjongcraft:riichi/exhaustive_draw_reason/normal, mahjongcraft:riichi/exhaustive_draw_reason/sancha_hou, mahjongcraft:riichi/exhaustive_draw_reason/suucha_riichi, mahjongcraft:riichi/exhaustive_draw_reason/suufon_renda, mahjongcraft:riichi/exhaustive_draw_reason/suukan_nagare, mahjongcraft:riichi/game_action/pull_north, mahjongcraft:riichi/game_action/riichi, mahjongcraft:riichi/game_command/pull_north, mahjongcraft:riichi/game_command/riichi, mahjongcraft:riichi/game_length/east, mahjongcraft:riichi/game_length/one_game, mahjongcraft:riichi/game_length/two_winds, mahjongcraft:riichi/player_view/declaration, mahjongcraft:riichi/player_view/pao_liability, mahjongcraft:riichi/player_view/permanent_furiten, mahjongcraft:riichi/rule_config, mahjongcraft:riichi/score_config, mahjongcraft:riichi/table_view/pot_points, mahjongcraft:riichi/tile_view/dora_indicator, mahjongcraft:riichi/tile_view/red_dora, mahjongcraft:riichi_three_player/rule_config
+OBJECT across
+ENUM com.doublemoon1119.mahjongcraft.format.protocol.rule.RonResolutionDto
+  NEAREST_WINNER
+  ALL_WINNERS
+  ABORTIVE_DRAW
+ENUM com.doublemoon1119.mahjongcraft.rules.riichi.format.protocol.RiichiPaoYakuDto
+  Daisangen
+  Daisuushii
+OPEN kotlinx.serialization.Polymorphic<GameLengthDto>
+OBJECT left
+OBJECT mahjongcraft:riichi/exhaustive_draw_reason/double_ron_abort
+OBJECT mahjongcraft:riichi/exhaustive_draw_reason/kyuushu_kyuuhai
+OBJECT mahjongcraft:riichi/exhaustive_draw_reason/normal
+OBJECT mahjongcraft:riichi/exhaustive_draw_reason/sancha_hou
+OBJECT mahjongcraft:riichi/exhaustive_draw_reason/suucha_riichi
+OBJECT mahjongcraft:riichi/exhaustive_draw_reason/suufon_renda
+OBJECT mahjongcraft:riichi/exhaustive_draw_reason/suukan_nagare
+OBJECT mahjongcraft:riichi/game_action/pull_north
+OBJECT mahjongcraft:riichi/game_action/riichi
+OBJECT mahjongcraft:riichi/game_command/pull_north
+CLASS mahjongcraft:riichi/game_command/riichi
+  tileId: kotlin.String
+OBJECT mahjongcraft:riichi/game_length/east
+OBJECT mahjongcraft:riichi/game_length/one_game
+OBJECT mahjongcraft:riichi/game_length/two_winds
+CLASS mahjongcraft:riichi/player_view/declaration
+  kind: kotlin.String
+  discardTileId: kotlin.String
+  isIppatsu: kotlin.Boolean
+CLASS mahjongcraft:riichi/player_view/pao_liability
+  liability: riichi_pao_liability
+OBJECT mahjongcraft:riichi/player_view/permanent_furiten
+CLASS mahjongcraft:riichi/rule_config
+  initialHandSize: kotlin.Int
+  reservedTileCount: kotlin.Int
+  scoreConfig: mahjongcraft:riichi/score_config
+  gameLength: kotlinx.serialization.Polymorphic<GameLengthDto>
+  minimumWinConstraint: kotlin.Int
+  minPlayers: kotlin.Int
+  maxPlayers: kotlin.Int
+  multiRonPolicy: multi_ron_policy
+  redDoraCount: kotlin.Int
+  allowOpenTanyao: kotlin.Boolean
+  useLocalYaku: kotlin.Boolean
+  revealsClosedKanTiles: kotlin.Boolean
+  transparentTiles: kotlin.Boolean
+  buildsWall: kotlin.Boolean
+CLASS mahjongcraft:riichi/score_config
+  initialScore: kotlin.Int
+  bustThreshold: kotlin.Int?
+  minPointsToWin: kotlin.Int
+  notenPenaltyUnit: kotlin.Int
+CLASS mahjongcraft:riichi/table_view/pot_points
+  points: kotlin.Int
+OBJECT mahjongcraft:riichi/tile_view/dora_indicator
+OBJECT mahjongcraft:riichi/tile_view/red_dora
+CLASS mahjongcraft:riichi_three_player/rule_config
+  initialHandSize: kotlin.Int
+  reservedTileCount: kotlin.Int
+  scoreConfig: mahjongcraft:riichi/score_config
+  gameLength: kotlinx.serialization.Polymorphic<GameLengthDto>
+  minimumWinConstraint: kotlin.Int
+  minPlayers: kotlin.Int
+  maxPlayers: kotlin.Int
+  multiRonPolicy: multi_ron_policy
+  redDoraCount: kotlin.Int
+  allowOpenTanyao: kotlin.Boolean
+  useLocalYaku: kotlin.Boolean
+  revealsClosedKanTiles: kotlin.Boolean
+  transparentTiles: kotlin.Boolean
+  buildsWall: kotlin.Boolean
+CLASS multi_ron_policy
+  doubleRonResolution: com.doublemoon1119.mahjongcraft.format.protocol.rule.RonResolutionDto
+  tripleRonResolution: com.doublemoon1119.mahjongcraft.format.protocol.rule.RonResolutionDto
+SEALED relative_direction
+  | across
+  | left
+  | right
+  | self
+OBJECT right
+CLASS riichi_pao_liability
+  yaku: com.doublemoon1119.mahjongcraft.rules.riichi.format.protocol.RiichiPaoYakuDto
+  direction: relative_direction
+OBJECT self
+
+## persistence registrations
+componentViews/mahjongcraft:riichi/tile_view/dora_indicator -> component_unit
+componentViews/mahjongcraft:riichi/tile_view/red_dora -> component_unit
+components/mahjongcraft:riichi/discard/riichi_declared -> component_unit
+components/mahjongcraft:riichi/player/declaration -> riichi_declaration
+components/mahjongcraft:riichi/player/pao_liability -> riichi_pao_liability
+components/mahjongcraft:riichi/player/permanent_furiten -> component_unit
+components/mahjongcraft:riichi/table/pot_points -> component_int
+components/mahjongcraft:riichi/table/wall_progress -> riichi_wall_progress
+components/mahjongcraft:riichi/tile/dora_indicator -> component_unit
+components/mahjongcraft:riichi/tile/red_dora -> component_unit
+discardPiles/mahjongcraft:riichi/discard_pile -> riichi_discard_pile (compact in replay)
+exhaustiveDrawReasons/mahjongcraft:riichi/exhaustive_draw/double_ron_abort -> riichi_exhaustive_draw_reason
+exhaustiveDrawReasons/mahjongcraft:riichi/exhaustive_draw/kyuushu_kyuuhai -> riichi_exhaustive_draw_reason
+exhaustiveDrawReasons/mahjongcraft:riichi/exhaustive_draw/normal -> riichi_exhaustive_draw_reason
+exhaustiveDrawReasons/mahjongcraft:riichi/exhaustive_draw/sancha_hou -> riichi_exhaustive_draw_reason
+exhaustiveDrawReasons/mahjongcraft:riichi/exhaustive_draw/suucha_riichi -> riichi_exhaustive_draw_reason
+exhaustiveDrawReasons/mahjongcraft:riichi/exhaustive_draw/suufon_renda -> riichi_exhaustive_draw_reason
+exhaustiveDrawReasons/mahjongcraft:riichi/exhaustive_draw/suukan_nagare -> riichi_exhaustive_draw_reason
+extensionGameActions/mahjongcraft:riichi/declare_riichi -> riichi_game_action
+extensionGameActions/mahjongcraft:riichi/pull_north -> riichi_pull_north_action
+ruleConfigs/mahjongcraft:riichi/rule_config -> riichi_rule_config (compact in replay)
+ruleConfigs/mahjongcraft:riichi_three_player/rule_config -> three_player_riichi_rule_config (compact in replay)
+
+## persistence types
+roots: component_int, component_unit, component_unit, component_unit, component_unit, component_unit, component_unit, riichi_declaration, riichi_discard_pile, riichi_exhaustive_draw_reason, riichi_exhaustive_draw_reason, riichi_exhaustive_draw_reason, riichi_exhaustive_draw_reason, riichi_exhaustive_draw_reason, riichi_exhaustive_draw_reason, riichi_exhaustive_draw_reason, riichi_game_action, riichi_pao_liability, riichi_pull_north_action, riichi_rule_config, riichi_wall_progress, three_player_riichi_rule_config
+ENUM com.doublemoon1119.mahjongcraft.format.persistence.api.config.v0.RonResolutionPersistenceDto
+  NEAREST_WINNER
+  ALL_WINNERS
+  ABORTIVE_DRAW
+ENUM com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.HonorPersistenceValue
+  EAST
+  SOUTH
+  WEST
+  NORTH
+  RED
+  GREEN
+  WHITE
+ENUM com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.RelativeDirectionPersistenceDto
+  LEFT
+  ACROSS
+  RIGHT
+  SELF
+ENUM com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.SuitPersistenceDto
+  CHARACTER
+  DOT
+  BAMBOO
+ENUM com.doublemoon1119.mahjongcraft.rules.riichi.format.persistence.RiichiExhaustiveDrawReasonPersistenceValue
+  NORMAL
+  KYUUSHU_KYUUHAI
+  SUUFON_RENDA
+  SUUKAN_NAGARE
+  SUUCHA_RIICHI
+  SANCHA_HOU
+  DOUBLE_RON_ABORT
+ENUM com.doublemoon1119.mahjongcraft.rules.riichi.format.persistence.RiichiGameLengthPersistenceDto
+  ONE_GAME
+  EAST
+  TWO_WINDS
+ENUM com.doublemoon1119.mahjongcraft.rules.riichi.format.persistence.RiichiPaoYakuPersistenceDto
+  DAISANGEN
+  DAISUUSHII
+ENUM com.doublemoon1119.mahjongcraft.rules.riichi.format.persistence.RiichiPendingKanTypePersistenceDto
+  OPEN_KAN
+  CLOSED_KAN
+  ADDED_KAN
+CLASS component_int
+  value: kotlin.Int
+OBJECT component_unit
+CLASS discard_entry
+  tile: identified_tile
+  isTaken: kotlin.Boolean
+  components: List<typed>
+CLASS extension
+  typeId: kotlin.String
+CLASS honor
+  value: com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.HonorPersistenceValue
+CLASS identified_tile
+  id: kotlin.String
+  tile: tile
+  components: List<typed>
+SEALED kotlinx.serialization.json.JsonElement
+CLASS multi_ron_policy
+  doubleRonResolution: com.doublemoon1119.mahjongcraft.format.persistence.api.config.v0.RonResolutionPersistenceDto
+  tripleRonResolution: com.doublemoon1119.mahjongcraft.format.persistence.api.config.v0.RonResolutionPersistenceDto
+CLASS numeric
+  suit: com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.SuitPersistenceDto
+  value: kotlin.Int
+CLASS riichi_declaration
+  kind: kotlin.String
+  discardTileId: kotlin.String
+  isIppatsu: kotlin.Boolean
+CLASS riichi_discard_pile
+  entries: List<discard_entry>
+CLASS riichi_exhaustive_draw_reason
+  value: com.doublemoon1119.mahjongcraft.rules.riichi.format.persistence.RiichiExhaustiveDrawReasonPersistenceValue
+OBJECT riichi_game_action
+CLASS riichi_pao_liability
+  yaku: com.doublemoon1119.mahjongcraft.rules.riichi.format.persistence.RiichiPaoYakuPersistenceDto
+  direction: com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.RelativeDirectionPersistenceDto
+CLASS riichi_pending_kan_dora_reveal
+  actorPlayerId: kotlin.String
+  sourceKanType: com.doublemoon1119.mahjongcraft.rules.riichi.format.persistence.RiichiPendingKanTypePersistenceDto
+  supplementalDrawNumber: kotlin.Int
+OBJECT riichi_pull_north_action
+CLASS riichi_rule_config
+  redDoraCount: kotlin.Int
+  allowOpenTanyao: kotlin.Boolean
+  useLocalYaku: kotlin.Boolean
+  minimumWinConstraint: kotlin.Int
+  initialScore: kotlin.Int
+  bustThreshold: kotlin.Int?
+  minPointsToWin: kotlin.Int
+  notenPenaltyUnit: kotlin.Int
+  gameLength: com.doublemoon1119.mahjongcraft.rules.riichi.format.persistence.RiichiGameLengthPersistenceDto
+  multiRonPolicy: multi_ron_policy
+  transparentTiles: kotlin.Boolean
+  buildsWall: kotlin.Boolean
+CLASS riichi_wall_progress
+  completedSupplementalDrawCount: kotlin.Int
+  revealedKanDoraCount: kotlin.Int
+  pendingKanDoraReveals: List<riichi_pending_kan_dora_reveal>
+  completedNorthDrawCount: kotlin.Int
+CLASS three_player_riichi_rule_config
+  redDoraCount: kotlin.Int
+  allowOpenTanyao: kotlin.Boolean
+  useLocalYaku: kotlin.Boolean
+  minimumWinConstraint: kotlin.Int
+  initialScore: kotlin.Int
+  bustThreshold: kotlin.Int?
+  minPointsToWin: kotlin.Int
+  notenPenaltyUnit: kotlin.Int
+  gameLength: com.doublemoon1119.mahjongcraft.rules.riichi.format.persistence.RiichiGameLengthPersistenceDto
+  multiRonPolicy: multi_ron_policy
+  transparentTiles: kotlin.Boolean
+  buildsWall: kotlin.Boolean
+SEALED tile
+  | extension
+  | honor
+  | numeric
+CLASS typed
+  typeKey: kotlin.String
+  payload: Map<kotlin.String, kotlinx.serialization.json.JsonElement>
+  typeVersion: kotlin.Int (optional)

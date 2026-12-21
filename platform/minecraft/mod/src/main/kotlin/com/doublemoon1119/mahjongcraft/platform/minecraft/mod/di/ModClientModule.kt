@@ -76,6 +76,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tile.TileLa
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.time.PauseAwareClientMonotonicClock
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.time.RealTimeClientMonotonicClock
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.ClientDisplayConfirmationObservers
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.ReportedClientVersion
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.LoaderPlatform
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -121,6 +122,7 @@ val modClientModule = module {
     single<GuideScreenCommand>()
     single<GuideScreenController>()
     single { MahjongClientConfigStore(get<LoaderPlatform>()) }
+    single { ReportedClientVersion(get<LoaderPlatform>().modVersion) }
     single<MahjongHudPreviewRenderer>()
 
     single<ClientDecisionPromptStore>()

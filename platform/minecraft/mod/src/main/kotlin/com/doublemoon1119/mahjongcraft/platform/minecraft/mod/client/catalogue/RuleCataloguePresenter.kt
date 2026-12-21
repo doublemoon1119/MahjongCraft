@@ -428,6 +428,7 @@ internal fun catalogueStatusKey(status: RuleCatalogueBrowseStatus): String? = wh
     RuleCatalogueBrowseStatus.CONFIG_UNAVAILABLE -> MinecraftRuleCatalogueScreenKeys.STATUS_CONFIG_UNAVAILABLE
     RuleCatalogueBrowseStatus.MISSING_PROVIDER -> MinecraftRuleCatalogueScreenKeys.STATUS_MISSING_PROVIDER
     RuleCatalogueBrowseStatus.UNSUPPORTED_CONFIG -> MinecraftRuleCatalogueScreenKeys.STATUS_UNSUPPORTED_CONFIG
+    RuleCatalogueBrowseStatus.PROVIDER_FAILED -> MinecraftRuleCatalogueScreenKeys.STATUS_PROVIDER_FAILED
     RuleCatalogueBrowseStatus.EMPTY_CATALOGUE -> MinecraftRuleCatalogueScreenKeys.STATUS_EMPTY_CATALOGUE
     RuleCatalogueBrowseStatus.NO_RESULTS -> MinecraftRuleCatalogueScreenKeys.STATUS_NO_RESULTS
     RuleCatalogueBrowseStatus.AVAILABLE -> null

@@ -13,6 +13,11 @@ public final class com/doublemoon1119/mahjongcraft/flow/server/api/extension/v0/
 	public fun toString ()Ljava/lang/String;
 }
 
+public abstract interface class com/doublemoon1119/mahjongcraft/flow/server/api/extension/v0/ExtensionActionState {
+	public abstract fun getTableState ()Lcom/doublemoon1119/mahjongcraft/logic/table/TableState;
+	public abstract fun getWallExhausted ()Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/GameError$WallExhausted;
+}
+
 public abstract interface class com/doublemoon1119/mahjongcraft/flow/server/api/extension/v0/ExtensionGameActionCommandFactory {
 	public abstract fun create (Lcom/doublemoon1119/mahjongcraft/logic/base/ExtensionGameAction;Ljava/util/List;)Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/ExtensionGameCommand;
 }

@@ -10,6 +10,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.settlement.
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongPlayerInfoEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongRoundInfoEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTileEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTilePose
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.ManagedTileEntityIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvents
 import net.minecraft.core.BlockPos
@@ -164,7 +165,7 @@ internal class DebugTableTickRecorder(
         }
         table.tiles.forEach { (key, samples) ->
             val state = ManagedTileEntityIds.find(level, key.matchId, key.tileId)?.let { tile ->
-                DebugTileState(invisible = tile.isInvisible, position = tile.position(), queuedSteps = tile.queuedSteps())
+                DebugTileState(invisible = tile.isInvisible, pose = tile.tilePose, position = tile.position(), queuedSteps = tile.queuedSteps())
             }
             if (samples.isEmpty() || samples.last().state != state) samples += DebugTileSample(sample, gameTime, state)
         }
@@ -435,10 +436,11 @@ internal data class DebugOverlaySample(val sequence: Long, val gameTime: Long, v
  * 一張牌在伺服器上的狀態。
  *
  * @property invisible 是否隱形。
+ * @property pose 姿態。
  * @property position 位置。
  * @property queuedSteps 佇列中還沒執行的動畫步驟。
  */
-internal data class DebugTileState(val invisible: Boolean, val position: Vec3, val queuedSteps: List<AnimationStep<*>>)
+internal data class DebugTileState(val invisible: Boolean, val pose: MahjongTilePose, val position: Vec3, val queuedSteps: List<AnimationStep<*>>)
 
 /** 記錄的演出實體種類。 */
 internal enum class DebugPresentationEntityKind {

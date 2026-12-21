@@ -7,8 +7,9 @@ import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeSavePublic
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateSnapshot
 import com.doublemoon1119.mahjongcraft.format.persistence.core.PersistenceDtoRegistry
 import com.doublemoon1119.mahjongcraft.format.persistence.core.PersistenceEnvelopeDto
-import com.doublemoon1119.mahjongcraft.format.persistence.migration.UnsupportedPersistenceSchemaVersionException
+import com.doublemoon1119.mahjongcraft.format.persistence.core.UnregisteredPersistenceTypeException
 import com.doublemoon1119.mahjongcraft.format.persistence.state.AuthoritativeStatePersistenceCodec
+import com.doublemoon1119.mahjongcraft.format.persistence.version.UnsupportedPersistenceSchemaVersionException
 import com.doublemoon1119.mahjongcraft.logic.config.MahjongRuleConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterParticipantCapture
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterSnapshot
@@ -74,9 +75,9 @@ class MahjongAuthoritativeSavedDataTest {
     /** 既有 NBT 缺少 payload 時不得偽裝成新世界，空狀態只能由 create 建立。 */
     @Test
     fun `missing payload is rejected instead of creating empty state`() {
-        assertFailsWith<IllegalArgumentException> { MahjongAuthoritativeSavedData.fromNbt(CompoundTag(), codec, testCharacterRegistry()) }
+        assertFailsWith<IllegalArgumentException> { MahjongAuthoritativeSavedData.fromNbt(versionedNbt(), codec, testCharacterRegistry()) }
         assertFailsWith<IllegalArgumentException> {
-            MahjongAuthoritativeSavedData.fromNbt(CompoundTag().apply { putString(MahjongAuthoritativeSavedData.NBT_KEY_STATE, "invalid") }, codec, testCharacterRegistry())
+            MahjongAuthoritativeSavedData.fromNbt(versionedNbt().apply { putString(MahjongAuthoritativeSavedData.NBT_KEY_STATE, "invalid") }, codec, testCharacterRegistry())
         }
         val created = MahjongAuthoritativeSavedData.create(codec, testCharacterRegistry())
         assertEquals(AuthoritativeStateSnapshot(), created.snapshot)
@@ -192,7 +193,8 @@ class MahjongAuthoritativeSavedDataTest {
     fun `state is written as a byte array`() {
         val nbt = MahjongAuthoritativeSavedData.create(codec, testCharacterRegistry()).writeData(CompoundTag())
 
-        assertEquals(setOf(MahjongAuthoritativeSavedData.NBT_KEY_STATE, MahjongAuthoritativeSavedData.NBT_KEY_CHARACTERS), nbt.allKeys)
+        assertEquals(setOf(MahjongAuthoritativeSavedData.NBT_KEY_VERSION, MahjongAuthoritativeSavedData.NBT_KEY_STATE, MahjongAuthoritativeSavedData.NBT_KEY_CHARACTERS), nbt.allKeys)
+        assertEquals(MahjongAuthoritativeSavedData.FORMAT_VERSION, nbt.getInt(MahjongAuthoritativeSavedData.NBT_KEY_VERSION))
         assertEquals(Tag.TAG_BYTE_ARRAY, nbt.getTagType(MahjongAuthoritativeSavedData.NBT_KEY_CHARACTERS))
         assertEquals(Tag.TAG_BYTE_ARRAY, nbt.getTagType(MahjongAuthoritativeSavedData.NBT_KEY_STATE))
     }
@@ -200,7 +202,7 @@ class MahjongAuthoritativeSavedDataTest {
     /** 驗證損壞 JSON 不會被當成空存檔而靜默接受。 */
     @Test
     fun `malformed payload fails loading`() {
-        val nbt = CompoundTag().apply { putByteArray(MahjongAuthoritativeSavedData.NBT_KEY_STATE, "{not-json".encodeToByteArray()) }
+        val nbt = versionedNbt().apply { putByteArray(MahjongAuthoritativeSavedData.NBT_KEY_STATE, "{not-json".encodeToByteArray()) }
 
         assertFailsWith<SerializationException> {
             MahjongAuthoritativeSavedData.fromNbt(nbt, codec, testCharacterRegistry())
@@ -213,7 +215,7 @@ class MahjongAuthoritativeSavedDataTest {
         val encoded = codec.encode(emptyList(), emptyList())
         val envelope = Json.decodeFromString(PersistenceEnvelopeDto.serializer(), encoded)
             .copy(schemaVersion = Int.MAX_VALUE)
-        val nbt = CompoundTag().apply {
+        val nbt = versionedNbt().apply {
             putByteArray(
                 MahjongAuthoritativeSavedData.NBT_KEY_STATE,
                 Json.encodeToString(PersistenceEnvelopeDto.serializer(), envelope).encodeToByteArray(),
@@ -238,11 +240,12 @@ class MahjongAuthoritativeSavedDataTest {
             componentValidator = bundledComponentValidator(),
             skippedHistoryEventReporter = failOnSkippedHistoryEvent,
         )
-        val nbt = CompoundTag().apply { putByteArray(MahjongAuthoritativeSavedData.NBT_KEY_STATE, encoded.encodeToByteArray()) }
+        val nbt = versionedNbt().apply { putByteArray(MahjongAuthoritativeSavedData.NBT_KEY_STATE, encoded.encodeToByteArray()) }
 
-        assertFailsWith<IllegalStateException> {
+        val failure = assertFailsWith<UnregisteredPersistenceTypeException> {
             MahjongAuthoritativeSavedData.fromNbt(nbt, codecWithoutRules, testCharacterRegistry())
         }
+        assertEquals(bundledPersistenceRegistries().ruleConfigs.encode(room.gameConfig.ruleConfig).typeKey, failure.typeKey)
     }
 
     /**
@@ -267,5 +270,14 @@ class MahjongAuthoritativeSavedDataTest {
 
         /** 讓編碼結果超過 NBT 字串上限的房間數。 */
         const val LARGE_ROOM_COUNT: Int = 500
+    }
+
+    /**
+     * 建立只有目前外層格式版本的 NBT，讓測試直接檢查之後的欄位。
+     *
+     * @return 帶目前外層格式版本的空 NBT。
+     */
+    private fun versionedNbt(): CompoundTag = CompoundTag().apply {
+        putInt(MahjongAuthoritativeSavedData.NBT_KEY_VERSION, MahjongAuthoritativeSavedData.FORMAT_VERSION)
     }
 }

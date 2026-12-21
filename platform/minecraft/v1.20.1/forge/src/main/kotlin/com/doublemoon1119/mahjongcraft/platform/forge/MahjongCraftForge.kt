@@ -42,7 +42,7 @@ object MahjongCraftForge {
             nativeRegistries = koin.get<NativeExtensionRegistries>(),
             mahjongStoolSeatProvider = koin.get<MahjongStoolSeatProvider>(),
             failurePolicy = koin.get<ExtensionFailurePolicy>(),
-            extensions = ForgeExtensionDiscovery.discover(),
+            extensions = ForgeExtensionDiscovery.discover(koin.get<ExtensionFailurePolicy>()),
         )
         MahjongCraftBootstrap(koin = koin, events = ForgeServerEvents, registrar = registrar).initialize(developmentTools)
         if (ForgeLoaderPlatform.isClient) MahjongCraftForgeClient.initialize(MOD_BUS)

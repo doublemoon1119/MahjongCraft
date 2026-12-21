@@ -1,0 +1,174 @@
+## network registrations
+componentViews/mahjongcraft:taiwan/player_view/passed_win -> mahjongcraft:taiwan/player_view/passed_win
+componentViews/mahjongcraft:taiwan/player_view/ready_declaration -> mahjongcraft:taiwan/player_view/ready_declaration
+exhaustiveDrawReason/mahjongcraft:taiwan/exhaustive_draw_reason/four_kans -> mahjongcraft:taiwan/exhaustive_draw_reason/four_kans
+exhaustiveDrawReason/mahjongcraft:taiwan/exhaustive_draw_reason/four_winds -> mahjongcraft:taiwan/exhaustive_draw_reason/four_winds
+exhaustiveDrawReason/mahjongcraft:taiwan/exhaustive_draw_reason/no_supplemental_tile -> mahjongcraft:taiwan/exhaustive_draw_reason/no_supplemental_tile
+exhaustiveDrawReason/mahjongcraft:taiwan/exhaustive_draw_reason/normal -> mahjongcraft:taiwan/exhaustive_draw_reason/normal
+extensionGameAction/mahjongcraft:taiwan/game_action/declare_ready -> mahjongcraft:taiwan/game_action/declare_ready
+extensionGameAction/mahjongcraft:taiwan/game_action/reveal_flower -> mahjongcraft:taiwan/game_action/reveal_flower
+extensionGameCommand/mahjongcraft:taiwan/game_command/declare_ready -> mahjongcraft:taiwan/game_command/declare_ready
+gameLength/mahjongcraft:taiwan/game_length/east -> mahjongcraft:taiwan/game_length/east
+gameLength/mahjongcraft:taiwan/game_length/four_winds -> mahjongcraft:taiwan/game_length/four_winds
+gameLength/mahjongcraft:taiwan/game_length/one_game -> mahjongcraft:taiwan/game_length/one_game
+gameLength/mahjongcraft:taiwan/game_length/two_winds -> mahjongcraft:taiwan/game_length/two_winds
+ruleConfig/mahjongcraft:taiwan/rule_config -> mahjongcraft:taiwan/rule_config
+scoreConfig/mahjongcraft:taiwan/score_config -> mahjongcraft:taiwan/score_config
+
+## network types
+roots: mahjongcraft:taiwan/exhaustive_draw_reason/four_kans, mahjongcraft:taiwan/exhaustive_draw_reason/four_winds, mahjongcraft:taiwan/exhaustive_draw_reason/no_supplemental_tile, mahjongcraft:taiwan/exhaustive_draw_reason/normal, mahjongcraft:taiwan/game_action/declare_ready, mahjongcraft:taiwan/game_action/reveal_flower, mahjongcraft:taiwan/game_command/declare_ready, mahjongcraft:taiwan/game_length/east, mahjongcraft:taiwan/game_length/four_winds, mahjongcraft:taiwan/game_length/one_game, mahjongcraft:taiwan/game_length/two_winds, mahjongcraft:taiwan/player_view/passed_win, mahjongcraft:taiwan/player_view/ready_declaration, mahjongcraft:taiwan/rule_config, mahjongcraft:taiwan/score_config
+ENUM com.doublemoon1119.mahjongcraft.format.protocol.rule.RonResolutionDto
+  NEAREST_WINNER
+  ALL_WINNERS
+  ABORTIVE_DRAW
+OPEN kotlinx.serialization.Polymorphic<GameLengthDto>
+OBJECT mahjongcraft:taiwan/exhaustive_draw_reason/four_kans
+OBJECT mahjongcraft:taiwan/exhaustive_draw_reason/four_winds
+OBJECT mahjongcraft:taiwan/exhaustive_draw_reason/no_supplemental_tile
+OBJECT mahjongcraft:taiwan/exhaustive_draw_reason/normal
+OBJECT mahjongcraft:taiwan/game_action/declare_ready
+OBJECT mahjongcraft:taiwan/game_action/reveal_flower
+CLASS mahjongcraft:taiwan/game_command/declare_ready
+  tileId: kotlin.String
+OBJECT mahjongcraft:taiwan/game_length/east
+OBJECT mahjongcraft:taiwan/game_length/four_winds
+OBJECT mahjongcraft:taiwan/game_length/one_game
+OBJECT mahjongcraft:taiwan/game_length/two_winds
+OBJECT mahjongcraft:taiwan/player_view/passed_win
+CLASS mahjongcraft:taiwan/player_view/ready_declaration
+  kind: kotlin.String
+CLASS mahjongcraft:taiwan/rule_config
+  initialHandSize: kotlin.Int
+  reservedTileCount: kotlin.Int
+  scoreConfig: mahjongcraft:taiwan/score_config
+  gameLength: kotlinx.serialization.Polymorphic<GameLengthDto>
+  minimumWinConstraint: kotlin.Int
+  minPlayers: kotlin.Int
+  maxPlayers: kotlin.Int
+  multiRonPolicy: multi_ron_policy
+  useFlowerTiles: kotlin.Boolean
+  fourWindsAbortiveDraw: kotlin.Boolean
+  kanClearsPassedWin: kotlin.Boolean
+  generalReadyDeclaration: kotlin.Boolean
+  paoLiability: kotlin.Boolean
+  revealsClosedKanTiles: kotlin.Boolean
+CLASS mahjongcraft:taiwan/score_config
+  baseScore: kotlin.Int
+  pointPerTai: kotlin.Int
+  initialScore: kotlin.Int
+  bustThreshold: kotlin.Int?
+CLASS multi_ron_policy
+  doubleRonResolution: com.doublemoon1119.mahjongcraft.format.protocol.rule.RonResolutionDto
+  tripleRonResolution: com.doublemoon1119.mahjongcraft.format.protocol.rule.RonResolutionDto
+
+## persistence registrations
+components/mahjongcraft:taiwan/player/pao_liability -> taiwan_pao_liability
+components/mahjongcraft:taiwan/player/passed_win -> component_unit
+components/mahjongcraft:taiwan/player/ready_declaration -> taiwan_ready_declaration
+components/mahjongcraft:taiwan/table/pending_flower_follow_up -> taiwan_pending_flower_follow_up
+discardPiles/mahjongcraft:taiwan/discard_pile -> taiwan_discard_pile (compact in replay)
+exhaustiveDrawReasons/mahjongcraft:taiwan/exhaustive_draw/four_kans -> taiwan_exhaustive_draw_reason
+exhaustiveDrawReasons/mahjongcraft:taiwan/exhaustive_draw/four_winds -> taiwan_exhaustive_draw_reason
+exhaustiveDrawReasons/mahjongcraft:taiwan/exhaustive_draw/no_supplemental_tile -> taiwan_exhaustive_draw_reason
+exhaustiveDrawReasons/mahjongcraft:taiwan/exhaustive_draw/normal -> taiwan_exhaustive_draw_reason
+extensionGameActions/mahjongcraft:taiwan/declare_ready -> declare_ready
+extensionGameActions/mahjongcraft:taiwan/reveal_flower -> reveal_flower
+ruleConfigs/mahjongcraft:taiwan/rule_config -> taiwan_rule_config (compact in replay)
+
+## persistence types
+roots: component_unit, declare_ready, reveal_flower, taiwan_discard_pile, taiwan_exhaustive_draw_reason, taiwan_exhaustive_draw_reason, taiwan_exhaustive_draw_reason, taiwan_exhaustive_draw_reason, taiwan_pao_liability, taiwan_pending_flower_follow_up, taiwan_ready_declaration, taiwan_rule_config
+ENUM com.doublemoon1119.mahjongcraft.format.persistence.api.config.v0.RonResolutionPersistenceDto
+  NEAREST_WINNER
+  ALL_WINNERS
+  ABORTIVE_DRAW
+ENUM com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.HonorPersistenceValue
+  EAST
+  SOUTH
+  WEST
+  NORTH
+  RED
+  GREEN
+  WHITE
+ENUM com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.RelativeDirectionPersistenceDto
+  LEFT
+  ACROSS
+  RIGHT
+  SELF
+ENUM com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.SuitPersistenceDto
+  CHARACTER
+  DOT
+  BAMBOO
+ENUM com.doublemoon1119.mahjongcraft.rules.taiwan.format.persistence.TaiwanExhaustiveDrawReasonPersistenceValue
+  NORMAL
+  NO_SUPPLEMENTAL_TILE
+  FOUR_KANS
+  FOUR_WINDS
+ENUM com.doublemoon1119.mahjongcraft.rules.taiwan.format.persistence.TaiwanGameLengthPersistenceDto
+  ONE_GAME
+  EAST
+  TWO_WINDS
+  FOUR_WINDS
+ENUM com.doublemoon1119.mahjongcraft.rules.taiwan.format.persistence.TaiwanPaoHandPersistenceValue
+  BIG_DRAGONS
+  BIG_WINDS
+ENUM com.doublemoon1119.mahjongcraft.rules.taiwan.format.persistence.TaiwanReadyKindPersistenceValue
+  GENERAL
+  HEAVENLY
+  EARTHLY
+OBJECT component_unit
+OBJECT declare_ready
+CLASS discard_entry
+  tile: identified_tile
+  isTaken: kotlin.Boolean
+  components: List<typed>
+CLASS extension
+  typeId: kotlin.String
+CLASS honor
+  value: com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.HonorPersistenceValue
+CLASS identified_tile
+  id: kotlin.String
+  tile: tile
+  components: List<typed>
+SEALED kotlinx.serialization.json.JsonElement
+CLASS multi_ron_policy
+  doubleRonResolution: com.doublemoon1119.mahjongcraft.format.persistence.api.config.v0.RonResolutionPersistenceDto
+  tripleRonResolution: com.doublemoon1119.mahjongcraft.format.persistence.api.config.v0.RonResolutionPersistenceDto
+CLASS numeric
+  suit: com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.SuitPersistenceDto
+  value: kotlin.Int
+OBJECT reveal_flower
+CLASS taiwan_discard_pile
+  entries: List<discard_entry>
+CLASS taiwan_exhaustive_draw_reason
+  value: com.doublemoon1119.mahjongcraft.rules.taiwan.format.persistence.TaiwanExhaustiveDrawReasonPersistenceValue
+CLASS taiwan_pao_liability
+  hand: com.doublemoon1119.mahjongcraft.rules.taiwan.format.persistence.TaiwanPaoHandPersistenceValue
+  direction: com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.RelativeDirectionPersistenceDto
+CLASS taiwan_pending_flower_follow_up
+  playerId: kotlin.String
+  tileId: kotlin.String
+  replacementsDue: kotlin.Int
+  resumeRound: kotlin.Int
+CLASS taiwan_ready_declaration
+  kind: com.doublemoon1119.mahjongcraft.rules.taiwan.format.persistence.TaiwanReadyKindPersistenceValue
+CLASS taiwan_rule_config
+  useFlowerTiles: kotlin.Boolean
+  fourWindsAbortiveDraw: kotlin.Boolean
+  kanClearsPassedWin: kotlin.Boolean
+  generalReadyDeclaration: kotlin.Boolean
+  paoLiability: kotlin.Boolean
+  minimumWinConstraint: kotlin.Int
+  baseScore: kotlin.Int
+  pointPerTai: kotlin.Int
+  initialScore: kotlin.Int
+  bustThreshold: kotlin.Int?
+  gameLength: com.doublemoon1119.mahjongcraft.rules.taiwan.format.persistence.TaiwanGameLengthPersistenceDto
+  multiRonPolicy: multi_ron_policy
+SEALED tile
+  | extension
+  | honor
+  | numeric
+CLASS typed
+  typeKey: kotlin.String
+  payload: Map<kotlin.String, kotlinx.serialization.json.JsonElement>
+  typeVersion: kotlin.Int (optional)

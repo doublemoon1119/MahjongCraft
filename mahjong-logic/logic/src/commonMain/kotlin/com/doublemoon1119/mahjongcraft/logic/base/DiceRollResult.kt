@@ -1,5 +1,7 @@
 package com.doublemoon1119.mahjongcraft.logic.base
 
+import kotlin.jvm.JvmInline
+
 /**
  * 一次伺服器權威擲骰的個別點數。
  *

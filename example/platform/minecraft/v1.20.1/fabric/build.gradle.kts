@@ -6,6 +6,7 @@ import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.clientRunDi
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.includeSharedVersionSources
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.includeSourcesOf
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.modrinth
+import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.packaging.MahjongCraftDependencyRange
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.packaging.MinecraftModPackagingExtension
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.packaging.ModPackagingTestArguments
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.packaging.UnpackLibraryJars
@@ -26,6 +27,8 @@ configure<MinecraftModPackagingExtension> {
     archiveBaseName.set("mahjongcraft-example-fabric-1.20.1")
     // 範例模組不是交付給玩家的成品，CI 不收集它的 JAR。
     distributable.set(false)
+    // 依賴本體的範圍照 docs/contributing/versioning.md 的寫法，接受同一系列的版本。
+    dependencyRequirements.put("mahjongcraft", MahjongCraftDependencyRange.fabric(version.toString()))
     dependencyRequirements.put("minecraft", mc1201.versions.require.fabric.minecraft)
     dependencyRequirements.put("fabricLoader", mc1201.versions.require.fabric.loader)
     dependencyRequirements.put("fabricApi", mc1201.versions.require.fabric.api)

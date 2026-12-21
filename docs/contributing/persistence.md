@@ -45,8 +45,54 @@ Rules that apply to all of them:
 - **Document the recovery path** where the format is loaded: what is rejected, what is skipped, and what
   restores the skipped data.
 
+Upgrade chains share one shape, `ConsecutiveMigrations` in the persistence format module. It checks the whole
+chain from the stored version before running any step, so a newer version or a missing step fails before data
+is changed, and the error names the format. Stored JSON objects use `migrateJson`; Minecraft NBT uses the mod's
+`migrateNbt`.
+
+The SQLite history database uses the same shape at three levels, each with its own version:
+
+- **The database** records its version in a version row. Opening an older file runs the SQL steps, the
+  version update and a check of the resulting tables in one transaction, so a failure leaves the file as it
+  was. A newer file, a missing step or an invalid version row is refused before anything is written.
+- **Each pending event row** records its payload version. Rows are upgraded when read, so archiving and
+  comparisons always see the current event. A row this build cannot read stays in the database and holds
+  back only its own match.
+- **Each archived replay row** records its storage version, which decides how the stored bytes are
+  unpacked. A replay with an unknown version is reported as unreadable and kept unchanged.
+
+Extensions version their own stored payloads. A persistence definition, such as a rule configuration or a tile
+component, takes a `PersistenceDtoVersioning` with its current version and one JSON step per older version. The
+registry writes the current version beside the payload, upgrades older payloads before decoding them, and
+rejects newer ones with the type key in the error. Version 1 is not written, so a type that never changed
+stores no version at all.
+
 Platform storage details belong with the platform code that owns them, not here. Each platform decides how a
 class is stored; this policy only fixes which class a format belongs to and how it may evolve.
+
+## Format Contracts
+
+Every module that owns a stored or network format commits a description of it, so a change to the format shows
+up in review instead of in players' worlds or between mismatched clients and servers.
+
+- **Structure files** (`<module>/format/*.format`) list each format's fields, their types and the constant
+  keys and identifiers it uses. Their tests (`*FormatSnapshotTest`) render the current code and compare it with
+  the committed file.
+- **Golden samples** (`<module>/format/samples/`) are encoded examples of real data, such as an authoritative
+  save, a history database or a network message. Their tests (`*FormatSampleTest`) check that today's code
+  still reads each sample to the same value and writes the same bytes.
+- **Updating**: when a change to a format is intended, run the module's `updateFormatContracts` task, for
+  example `./gradlew :mahjong-format:mahjong-format-persistence:updateFormatContracts`, and commit the changed
+  files with the change. Ordinary test runs never rewrite them. Files shared by several Minecraft targets are
+  written only by the 1.21.1 target.
+- **From the first release (0.4.0) on**, an incompatible change to a released authoritative format needs all
+  of the following, as described under [Persistence Evolution](#persistence-evolution):
+  - a version step and its migration;
+  - the samples of the old version kept and frozen, so the migration is tested against real old data;
+  - a CHANGELOG entry.
+
+Compatible changes, such as a new field that older data's defaults already cover, and version-free player
+configuration keep following the policy above; they only update the committed files.
 
 ## Minecraft Version Upgrades
 

@@ -900,11 +900,11 @@ class WinSettlementPresentationEntityRenderer(
         if (alpha <= MIN_VISIBLE_ALPHA) return
         val players = entity.rankings
             .filter { it.currentScore != it.previousScore }
-            .sortedWith(compareByDescending<WinSettlementRankingSnapshot> { it.currentScore - it.previousScore }.thenBy { it.seatIndex })
+            .sortedWith(compareByDescending<WinSettlementRankingSnapshot> { it.currentScore.toLong() - it.previousScore }.thenBy { it.seatIndex })
         if (players.isEmpty()) return
         val names = players.associate { it.playerId to fitPlayerName(playerName(it.playerId)) }
         val nameWidth = names.values.maxOf { textRenderer.width(it) }.toFloat()
-        val deltaWidth = SettlementPaymentBreakdown.deltaColumnWidth(players.maxOf { textRenderer.width(SettlementRankingLayout.formatDelta(it.currentScore - it.previousScore)) }.toFloat())
+        val deltaWidth = SettlementPaymentBreakdown.deltaColumnWidth(players.maxOf { textRenderer.width(SettlementRankingLayout.formatDelta(it.currentScore.toLong() - it.previousScore)) }.toFloat())
         val faceSize = PresentationLayoutSolver.FACE_SIZE
         val contentWidth = faceSize + COMPACT_COLUMN_GAP + nameWidth + COMPACT_DELTA_GAP + deltaWidth
         val halfWidth = contentWidth / 2f + COMPACT_PADDING
@@ -919,7 +919,7 @@ class WinSettlementPresentationEntityRenderer(
             draw(Component.literal(names.getValue(player.playerId)), nameLeftX, textTop, Align.LEFT, color(0xFFFFFF, alpha), 1f, matrices, consumers)
             matrices.pushPose()
             matrices.translate(0f, textTop, 0f)
-            SettlementPaymentBreakdown.drawTotalDelta(textRenderer, player.currentScore - player.previousScore, deltaRightX, alpha, matrices, consumers)
+            SettlementPaymentBreakdown.drawTotalDelta(textRenderer, player.currentScore.toLong() - player.previousScore, deltaRightX, alpha, matrices, consumers)
             matrices.popPose()
         }
     }

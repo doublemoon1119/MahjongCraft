@@ -32,14 +32,15 @@ import kotlin.test.assertTrue
 
 /** 驗證牌譜回放的攤牌判斷與共用的倒牌步驟。 */
 class HistoryReplayHandRevealsTest {
-    /** 記下手牌的胡牌從那一步之後倒牌，不記手牌的胡牌不倒。之後有人出手時倒牌收起來，下一次胡牌只倒新的贏家。 */
+    /** 判定倒牌的胡牌從那一步之後倒牌，不記手牌的胡牌不倒。之後有人出手時倒牌收起來，下一次胡牌只倒新的贏家。 */
     @Test
     fun `winners stay revealed until play continues`() {
         val transactions = listOf(
             transaction(index = 0, winner(seat = 1, standing = listOf(3, 4), winningTile = 9)),
-            transaction(index = 1, winner(seat = 2, standing = emptyList(), winningTile = null)),
+            continuation(index = 1, roundContinues = false, revealsWinnerHands = true),
+            transaction(index = 2, winner(seat = 2, standing = emptyList(), winningTile = null)),
             HistoryReplayTransactionDto(
-                index = 2,
+                index = 3,
                 occurredAtEpochMillis = 0L,
                 isOpening = false,
                 declaredTileCountAfter = 0,
@@ -54,13 +55,76 @@ class HistoryReplayHandRevealsTest {
                     ),
                 ),
             ),
-            transaction(index = 3, winner(seat = 3, standing = listOf(5), winningTile = null)),
+            transaction(index = 4, winner(seat = 3, standing = listOf(5), winningTile = null)),
+            continuation(index = 5, roundContinues = false, revealsWinnerHands = true),
         )
         assertEquals(emptyMap(), HistoryReplayHandReveals.revealedWinners(transactions, step = 0))
         assertEquals(mapOf(1 to 9), HistoryReplayHandReveals.revealedWinners(transactions, step = 1))
         assertEquals(mapOf(1 to 9), HistoryReplayHandReveals.revealedWinners(transactions, step = 2))
-        assertEquals(emptyMap(), HistoryReplayHandReveals.revealedWinners(transactions, step = 3))
-        assertEquals(mapOf(3 to null), HistoryReplayHandReveals.revealedWinners(transactions, step = 4))
+        assertEquals(mapOf(1 to 9), HistoryReplayHandReveals.revealedWinners(transactions, step = 3))
+        assertEquals(emptyMap(), HistoryReplayHandReveals.revealedWinners(transactions, step = 4))
+        assertEquals(mapOf(3 to null), HistoryReplayHandReveals.revealedWinners(transactions, step = 5))
+    }
+
+    /** 胡牌之後對局在判定前中止時不倒牌：對局中也沒有演出。 */
+    @Test
+    fun `a win without a decision is not laid down`() {
+        val transactions = listOf(transaction(index = 0, winner(seat = 1, standing = listOf(3, 4), winningTile = 9)))
+        assertEquals(emptyMap(), HistoryReplayHandReveals.revealedWinners(transactions, step = 1))
+    }
+
+    /** 同一局先有倒牌的胡牌、再有不倒牌的胡牌：前一次在自己的步驟倒下、繼續時收起來，後一次的任何一步都不倒。 */
+    @Test
+    fun `a revealed win followed by a hidden win is laid down only at its own step`() {
+        val transactions = listOf(
+            transaction(index = 0, winner(seat = 1, standing = listOf(3, 4), winningTile = 9)),
+            continuation(index = 1, roundContinues = true, revealsWinnerHands = true),
+            transaction(index = 2, winner(seat = 2, standing = listOf(5, 6), winningTile = 7)),
+            continuation(index = 3, roundContinues = true, revealsWinnerHands = false),
+        )
+        assertEquals(mapOf(1 to 9), HistoryReplayHandReveals.revealedWinners(transactions, step = 1))
+        (2..4).forEach { step -> assertEquals(emptyMap(), HistoryReplayHandReveals.revealedWinners(transactions, step), "step $step") }
+    }
+
+    /** 規則不攤牌的胡牌不倒，例如血流成河。前一次胡牌的倒牌也已經在它判定本局繼續時收起來。 */
+    @Test
+    fun `a win decided not to show the hand is not laid down`() {
+        val transactions = listOf(
+            transaction(index = 0, winner(seat = 1, standing = listOf(3, 4), winningTile = 9)),
+            continuation(index = 1, roundContinues = true, revealsWinnerHands = false),
+            transaction(index = 2, winner(seat = 2, standing = listOf(5, 6), winningTile = 7)),
+            continuation(index = 3, roundContinues = true, revealsWinnerHands = false),
+        )
+        (0..4).forEach { step -> assertEquals(emptyMap(), HistoryReplayHandReveals.revealedWinners(transactions, step), "step $step") }
+    }
+
+    /** 倒牌的胡牌在判定本局繼續的那一步收起來，例如血戰到底。判定本局結束時一直倒著。 */
+    @Test
+    fun `a laid down hand is put away when the round continues`() {
+        val continuing = listOf(
+            transaction(index = 0, winner(seat = 1, standing = listOf(3, 4), winningTile = 9)),
+            continuation(index = 1, roundContinues = true, revealsWinnerHands = true),
+        )
+        assertEquals(mapOf(1 to 9), HistoryReplayHandReveals.revealedWinners(continuing, step = 1))
+        assertEquals(emptyMap(), HistoryReplayHandReveals.revealedWinners(continuing, step = 2))
+
+        val ending = continuing.dropLast(1) + continuation(index = 1, roundContinues = false, revealsWinnerHands = true)
+        assertEquals(mapOf(1 to 9), HistoryReplayHandReveals.revealedWinners(ending, step = 2))
+    }
+
+    /** 每次胡牌只看自己的判定：前一次沒有判定時，不拿下一次胡牌的判定來用，下一次沒有記下手牌也一樣。 */
+    @Test
+    fun `each win follows its own decision`() {
+        val transactions = listOf(
+            transaction(index = 0, winner(seat = 1, standing = listOf(3, 4), winningTile = 9)),
+            transaction(index = 1, winner(seat = 2, standing = listOf(5, 6), winningTile = 7)),
+            continuation(index = 2, roundContinues = false, revealsWinnerHands = true),
+        )
+        assertEquals(emptyMap(), HistoryReplayHandReveals.revealedWinners(transactions, step = 1))
+        assertEquals(mapOf(2 to 7), HistoryReplayHandReveals.revealedWinners(transactions, step = 2))
+
+        val withoutHand = transactions.toMutableList().also { it[1] = transaction(index = 1, winner(seat = 2, standing = emptyList(), winningTile = null)) }
+        assertEquals(emptyMap(), HistoryReplayHandReveals.revealedWinners(withoutHand, step = 2))
     }
 
     /** 自摸時自摸那張先倒，其餘的牌等它倒完再停一下才倒。榮和時理好後停一下全部一起倒。 */
@@ -200,6 +264,22 @@ class HistoryReplayHandRevealsTest {
     )
 
     /**
+     * 建立只有一筆胡牌後判定的交易。
+     *
+     * @param index 交易索引。
+     * @param roundContinues 本局是否繼續。
+     * @param revealsWinnerHands 前面的胡牌是否倒牌。
+     * @return 交易。
+     */
+    private fun continuation(index: Int, roundContinues: Boolean, revealsWinnerHands: Boolean): HistoryReplayTransactionDto = HistoryReplayTransactionDto(
+        index = index,
+        occurredAtEpochMillis = 0L,
+        isOpening = false,
+        declaredTileCountAfter = 0,
+        facts = listOf(HistoryReplayFactDto.WinContinuation("test:continuation", roundContinues, revealsWinnerHands)),
+    )
+
+    /**
      * 建立只有一筆胡牌結算的交易。
      *
      * @param index 交易索引。
@@ -228,6 +308,7 @@ class HistoryReplayHandRevealsTest {
                     winningTile = null,
                     settlementStatusIdsBySeat = emptyMap(),
                     paymentReasonsBySeat = emptyMap(),
+                    roundTotal = emptyList(),
                 ),
             ),
         ),

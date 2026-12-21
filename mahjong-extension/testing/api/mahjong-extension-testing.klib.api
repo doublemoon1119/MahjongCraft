@@ -1,0 +1,134 @@
+// Klib ABI Dump
+// Targets: [wasmJs]
+// Rendering settings:
+// - Signature version: 2
+// - Show manifest properties: true
+// - Show declarations: true
+
+// Library unique name: <com.doublemoon1119.mahjongcraft:mahjong-extension-testing>
+sealed interface com.doublemoon1119.mahjongcraft.extension.testing.v0/ExtensionTestSeat { // com.doublemoon1119.mahjongcraft.extension.testing.v0/ExtensionTestSeat|null[0]
+    final class Ai : com.doublemoon1119.mahjongcraft.extension.testing.v0/ExtensionTestSeat { // com.doublemoon1119.mahjongcraft.extension.testing.v0/ExtensionTestSeat.Ai|null[0]
+        constructor <init>(kotlin/String? = ...) // com.doublemoon1119.mahjongcraft.extension.testing.v0/ExtensionTestSeat.Ai.<init>|<init>(kotlin.String?){}[0]
+
+        final val strategyKey // com.doublemoon1119.mahjongcraft.extension.testing.v0/ExtensionTestSeat.Ai.strategyKey|{}strategyKey[0]
+            final fun <get-strategyKey>(): kotlin/String? // com.doublemoon1119.mahjongcraft.extension.testing.v0/ExtensionTestSeat.Ai.strategyKey.<get-strategyKey>|<get-strategyKey>(){}[0]
+
+        final fun component1(): kotlin/String? // com.doublemoon1119.mahjongcraft.extension.testing.v0/ExtensionTestSeat.Ai.component1|component1(){}[0]
+        final fun copy(kotlin/String? = ...): com.doublemoon1119.mahjongcraft.extension.testing.v0/ExtensionTestSeat.Ai // com.doublemoon1119.mahjongcraft.extension.testing.v0/ExtensionTestSeat.Ai.copy|copy(kotlin.String?){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.doublemoon1119.mahjongcraft.extension.testing.v0/ExtensionTestSeat.Ai.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.doublemoon1119.mahjongcraft.extension.testing.v0/ExtensionTestSeat.Ai.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.doublemoon1119.mahjongcraft.extension.testing.v0/ExtensionTestSeat.Ai.toString|toString(){}[0]
+    }
+
+    final object Human : com.doublemoon1119.mahjongcraft.extension.testing.v0/ExtensionTestSeat { // com.doublemoon1119.mahjongcraft.extension.testing.v0/ExtensionTestSeat.Human|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.doublemoon1119.mahjongcraft.extension.testing.v0/ExtensionTestSeat.Human.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.doublemoon1119.mahjongcraft.extension.testing.v0/ExtensionTestSeat.Human.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.doublemoon1119.mahjongcraft.extension.testing.v0/ExtensionTestSeat.Human.toString|toString(){}[0]
+    }
+}
+
+final class com.doublemoon1119.mahjongcraft.extension.testing.v0.rule/MinimalTestRuleConfig : com.doublemoon1119.mahjongcraft.logic.config/MahjongRuleConfig { // com.doublemoon1119.mahjongcraft.extension.testing.v0.rule/MinimalTestRuleConfig|null[0]
+    constructor <init>(kotlin/Int = ..., kotlin/Int = ..., kotlin/Int = ..., kotlin/Boolean = ...) // com.doublemoon1119.mahjongcraft.extension.testing.v0.rule/MinimalTestRuleConfig.<init>|<init>(kotlin.Int;kotlin.Int;kotlin.Int;kotlin.Boolean){}[0]
+
+    final val forcesDrawnTileDiscard // com.doublemoon1119.mahjongcraft.extension.testing.v0.rule/MinimalTestRuleConfig.forcesDrawnTileDiscard|{}forcesDrawnTileDiscard[0]
+        final fun <get-forcesDrawnTileDiscard>(): kotlin/Boolean // com.doublemoon1119.mahjongcraft.extension.testing.v0.rule/MinimalTestRuleConfig.forcesDrawnTileDiscard.<get-forcesDrawnTileDiscard>|<get-forcesDrawnTileDiscard>(){}[0]
+    final val gameLength // com.doublemoon1119.mahjongcraft.extension.testing.v0.rule/MinimalTestRuleConfig.gameLength|{}gameLength[0]
+        final fun <get-gameLength>(): com.doublemoon1119.mahjongcraft.logic.config/GameLength // com.doublemoon1119.mahjongcraft.extension.testing.v0.rule/MinimalTestRuleConfig.gameLength.<get-gameLength>|<get-gameLength>(){}[0]
+    final val initialHandSize // com.doublemoon1119.mahjongcraft.extension.testing.v0.rule/MinimalTestRuleConfig.initialHandSize|{}initialHandSize[0]
+        final fun <get-initialHandSize>(): kotlin/Int // com.doublemoon1119.mahjongcraft.extension.testing.v0.rule/MinimalTestRuleConfig.initialHandSize.<get-initialHandSize>|<get-initialHandSize>(){}[0]
+    final val initialScore // com.doublemoon1119.mahjongcraft.extension.testing.v0.rule/MinimalTestRuleConfig.initialScore|{}initialScore[0]
+        final fun <get-initialScore>(): kotlin/Int // com.doublemoon1119.mahjongcraft.extension.testing.v0.rule/MinimalTestRuleConfig.initialScore.<get-initialScore>|<get-initialScore>(){}[0]
+    final val maxPlayers // com.doublemoon1119.mahjongcraft.extension.testing.v0.rule/MinimalTestRuleConfig.maxPlayers|{}maxPlayers[0]
+        final fun <get-maxPlayers>(): kotlin/Int // com.doublemoon1119.mahjongcraft.extension.testing.v0.rule/MinimalTestRuleConfig.maxPlayers.<get-maxPlayers>|<get-maxPlayers>(){}[0]
+    final val minPlayers // com.doublemoon1119.mahjongcraft.extension.testing.v0.rule/MinimalTestRuleConfig.minPlayers|{}minPlayers[0]
+        final fun <get-minPlayers>(): kotlin/Int // com.doublemoon1119.mahjongcraft.extension.testing.v0.rule/MinimalTestRuleConfig.minPlayers.<get-minPlayers>|<get-minPlayers>(){}[0]
+    final val minimumWinConstraint // com.doublemoon1119.mahjongcraft.extension.testing.v0.rule/MinimalTestRuleConfig.minimumWinConstraint|{}minimumWinConstraint[0]
+        final fun <get-minimumWinConstraint>(): kotlin/Int // com.doublemoon1119.mahjongcraft.extension.testing.v0.rule/MinimalTestRuleConfig.minimumWinConstraint.<get-minimumWinConstraint>|<get-minimumWinConstraint>(){}[0]
+    final val multiRonPolicy // com.doublemoon1119.mahjongcraft.extension.testing.v0.rule/MinimalTestRuleConfig.multiRonPolicy|{}multiRonPolicy[0]
+        final fun <get-multiRonPolicy>(): com.doublemoon1119.mahjongcraft.logic.config/MultiRonPolicy // com.doublemoon1119.mahjongcraft.extension.testing.v0.rule/MinimalTestRuleConfig.multiRonPolicy.<get-multiRonPolicy>|<get-multiRonPolicy>(){}[0]
+    final val paymentPerPlayer // com.doublemoon1119.mahjongcraft.extension.testing.v0.rule/MinimalTestRuleConfig.paymentPerPlayer|{}paymentPerPlayer[0]
+        final fun <get-paymentPerPlayer>(): kotlin/Int // com.doublemoon1119.mahjongcraft.extension.testing.v0.rule/MinimalTestRuleConfig.paymentPerPlayer.<get-paymentPerPlayer>|<get-paymentPerPlayer>(){}[0]
+    final val reservedTileCount // com.doublemoon1119.mahjongcraft.extension.testing.v0.rule/MinimalTestRuleConfig.reservedTileCount|{}reservedTileCount[0]
+        final fun <get-reservedTileCount>(): kotlin/Int // com.doublemoon1119.mahjongcraft.extension.testing.v0.rule/MinimalTestRuleConfig.reservedTileCount.<get-reservedTileCount>|<get-reservedTileCount>(){}[0]
+    final val revealsClosedKanTiles // com.doublemoon1119.mahjongcraft.extension.testing.v0.rule/MinimalTestRuleConfig.revealsClosedKanTiles|{}revealsClosedKanTiles[0]
+        final fun <get-revealsClosedKanTiles>(): kotlin/Boolean // com.doublemoon1119.mahjongcraft.extension.testing.v0.rule/MinimalTestRuleConfig.revealsClosedKanTiles.<get-revealsClosedKanTiles>|<get-revealsClosedKanTiles>(){}[0]
+    final val roundCount // com.doublemoon1119.mahjongcraft.extension.testing.v0.rule/MinimalTestRuleConfig.roundCount|{}roundCount[0]
+        final fun <get-roundCount>(): kotlin/Int // com.doublemoon1119.mahjongcraft.extension.testing.v0.rule/MinimalTestRuleConfig.roundCount.<get-roundCount>|<get-roundCount>(){}[0]
+    final val scoreConfig // com.doublemoon1119.mahjongcraft.extension.testing.v0.rule/MinimalTestRuleConfig.scoreConfig|{}scoreConfig[0]
+        final fun <get-scoreConfig>(): com.doublemoon1119.mahjongcraft.logic.config/ScoreConfig // com.doublemoon1119.mahjongcraft.extension.testing.v0.rule/MinimalTestRuleConfig.scoreConfig.<get-scoreConfig>|<get-scoreConfig>(){}[0]
+
+    final fun component1(): kotlin/Int // com.doublemoon1119.mahjongcraft.extension.testing.v0.rule/MinimalTestRuleConfig.component1|component1(){}[0]
+    final fun component2(): kotlin/Int // com.doublemoon1119.mahjongcraft.extension.testing.v0.rule/MinimalTestRuleConfig.component2|component2(){}[0]
+    final fun component3(): kotlin/Int // com.doublemoon1119.mahjongcraft.extension.testing.v0.rule/MinimalTestRuleConfig.component3|component3(){}[0]
+    final fun component4(): kotlin/Boolean // com.doublemoon1119.mahjongcraft.extension.testing.v0.rule/MinimalTestRuleConfig.component4|component4(){}[0]
+    final fun copy(kotlin/Int = ..., kotlin/Int = ..., kotlin/Int = ..., kotlin/Boolean = ...): com.doublemoon1119.mahjongcraft.extension.testing.v0.rule/MinimalTestRuleConfig // com.doublemoon1119.mahjongcraft.extension.testing.v0.rule/MinimalTestRuleConfig.copy|copy(kotlin.Int;kotlin.Int;kotlin.Int;kotlin.Boolean){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.doublemoon1119.mahjongcraft.extension.testing.v0.rule/MinimalTestRuleConfig.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.doublemoon1119.mahjongcraft.extension.testing.v0.rule/MinimalTestRuleConfig.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.doublemoon1119.mahjongcraft.extension.testing.v0.rule/MinimalTestRuleConfig.toString|toString(){}[0]
+}
+
+final class com.doublemoon1119.mahjongcraft.extension.testing.v0/ExtensionTestTable { // com.doublemoon1119.mahjongcraft.extension.testing.v0/ExtensionTestTable|null[0]
+    final val hostId // com.doublemoon1119.mahjongcraft.extension.testing.v0/ExtensionTestTable.hostId|{}hostId[0]
+        final fun <get-hostId>(): kotlin.uuid/Uuid // com.doublemoon1119.mahjongcraft.extension.testing.v0/ExtensionTestTable.hostId.<get-hostId>|<get-hostId>(){}[0]
+    final val venueId // com.doublemoon1119.mahjongcraft.extension.testing.v0/ExtensionTestTable.venueId|{}venueId[0]
+        final fun <get-venueId>(): kotlin.uuid/Uuid // com.doublemoon1119.mahjongcraft.extension.testing.v0/ExtensionTestTable.venueId.<get-venueId>|<get-venueId>(){}[0]
+
+    final fun defaultRuleDecision(kotlin/String, com.doublemoon1119.mahjongcraft.logic.config/MahjongRuleConfig): com.doublemoon1119.mahjongcraft.flow.common.game.model/RuleDecisionConfig? // com.doublemoon1119.mahjongcraft.extension.testing.v0/ExtensionTestTable.defaultRuleDecision|defaultRuleDecision(kotlin.String;com.doublemoon1119.mahjongcraft.logic.config.MahjongRuleConfig){}[0]
+    final fun networkRoundTrip(com.doublemoon1119.mahjongcraft.logic.config/MahjongRuleConfig): com.doublemoon1119.mahjongcraft.logic.config/MahjongRuleConfig // com.doublemoon1119.mahjongcraft.extension.testing.v0/ExtensionTestTable.networkRoundTrip|networkRoundTrip(com.doublemoon1119.mahjongcraft.logic.config.MahjongRuleConfig){}[0]
+    final suspend fun abort(kotlin/String = ...): kotlin/Boolean // com.doublemoon1119.mahjongcraft.extension.testing.v0/ExtensionTestTable.abort|abort(kotlin.String){}[0]
+    final suspend fun advanceTime(kotlin.time/Duration): kotlin/Boolean // com.doublemoon1119.mahjongcraft.extension.testing.v0/ExtensionTestTable.advanceTime|advanceTime(kotlin.time.Duration){}[0]
+    final suspend fun dispatch(kotlin.uuid/Uuid, com.doublemoon1119.mahjongcraft.flow.common.game.model/GameCommand): com.doublemoon1119.mahjongcraft.flow.common.result/Outcome<kotlin/Unit, com.doublemoon1119.mahjongcraft.flow.common.game.model/GameError> // com.doublemoon1119.mahjongcraft.extension.testing.v0/ExtensionTestTable.dispatch|dispatch(kotlin.uuid.Uuid;com.doublemoon1119.mahjongcraft.flow.common.game.model.GameCommand){}[0]
+    final suspend fun legalActions(kotlin.uuid/Uuid): com.doublemoon1119.mahjongcraft.flow.common.result/Outcome<kotlin.collections/List<com.doublemoon1119.mahjongcraft.logic.base/GameAction>, com.doublemoon1119.mahjongcraft.flow.common.game.model/GameError> // com.doublemoon1119.mahjongcraft.extension.testing.v0/ExtensionTestTable.legalActions|legalActions(kotlin.uuid.Uuid){}[0]
+    final suspend fun networkViewFor(kotlin.uuid/Uuid): com.doublemoon1119.mahjongcraft.logic.table/TableStateSnapshot? // com.doublemoon1119.mahjongcraft.extension.testing.v0/ExtensionTestTable.networkViewFor|networkViewFor(kotlin.uuid.Uuid){}[0]
+    final suspend fun pendingRuleDecision(): com.doublemoon1119.mahjongcraft.flow.common.game.model/PendingRuleDecision? // com.doublemoon1119.mahjongcraft.extension.testing.v0/ExtensionTestTable.pendingRuleDecision|pendingRuleDecision(){}[0]
+    final suspend fun perform(kotlin.uuid/Uuid, com.doublemoon1119.mahjongcraft.logic.base/GameAction, kotlin.collections/List<kotlin.uuid/Uuid> = ...): com.doublemoon1119.mahjongcraft.flow.common.result/Outcome<kotlin/Unit, com.doublemoon1119.mahjongcraft.flow.common.game.model/GameError> // com.doublemoon1119.mahjongcraft.extension.testing.v0/ExtensionTestTable.perform|perform(kotlin.uuid.Uuid;com.doublemoon1119.mahjongcraft.logic.base.GameAction;kotlin.collections.List<kotlin.uuid.Uuid>){}[0]
+    final suspend fun playerIds(): kotlin.collections/List<kotlin.uuid/Uuid> // com.doublemoon1119.mahjongcraft.extension.testing.v0/ExtensionTestTable.playerIds|playerIds(){}[0]
+    final suspend fun prepareTable(kotlin/Function1<com.doublemoon1119.mahjongcraft.logic.table/TableState, com.doublemoon1119.mahjongcraft.logic.table/TableState>): com.doublemoon1119.mahjongcraft.logic.table/TableState // com.doublemoon1119.mahjongcraft.extension.testing.v0/ExtensionTestTable.prepareTable|prepareTable(kotlin.Function1<com.doublemoon1119.mahjongcraft.logic.table.TableState,com.doublemoon1119.mahjongcraft.logic.table.TableState>){}[0]
+    final suspend fun recordedActions(): kotlin.collections/List<com.doublemoon1119.mahjongcraft.logic.base/GameAction> // com.doublemoon1119.mahjongcraft.extension.testing.v0/ExtensionTestTable.recordedActions|recordedActions(){}[0]
+    final suspend fun returnToRoom(): com.doublemoon1119.mahjongcraft.flow.common.result/Outcome<kotlin/Unit, com.doublemoon1119.mahjongcraft.flow.common.error/ApplicationError> // com.doublemoon1119.mahjongcraft.extension.testing.v0/ExtensionTestTable.returnToRoom|returnToRoom(){}[0]
+    final suspend fun roomConfig(): com.doublemoon1119.mahjongcraft.flow.common.game.model/GameConfig? // com.doublemoon1119.mahjongcraft.extension.testing.v0/ExtensionTestTable.roomConfig|roomConfig(){}[0]
+    final suspend fun ruleDecisionViewFor(kotlin.uuid/Uuid): com.doublemoon1119.mahjongcraft.flow.common.game.model/RuleDecisionSnapshot? // com.doublemoon1119.mahjongcraft.extension.testing.v0/ExtensionTestTable.ruleDecisionViewFor|ruleDecisionViewFor(kotlin.uuid.Uuid){}[0]
+    final suspend fun runAutomatic(kotlin/Boolean = ..., kotlin/Int = ...): kotlin/Int // com.doublemoon1119.mahjongcraft.extension.testing.v0/ExtensionTestTable.runAutomatic|runAutomatic(kotlin.Boolean;kotlin.Int){}[0]
+    final suspend fun saveAndReload(): kotlin/String // com.doublemoon1119.mahjongcraft.extension.testing.v0/ExtensionTestTable.saveAndReload|saveAndReload(){}[0]
+    final suspend fun start(kotlin.collections/List<kotlin.uuid/Uuid>? = ...): com.doublemoon1119.mahjongcraft.flow.common.result/Outcome<kotlin/Unit, com.doublemoon1119.mahjongcraft.flow.common.error/ApplicationError> // com.doublemoon1119.mahjongcraft.extension.testing.v0/ExtensionTestTable.start|start(kotlin.collections.List<kotlin.uuid.Uuid>?){}[0]
+    final suspend fun tableState(): com.doublemoon1119.mahjongcraft.logic.table/TableState? // com.doublemoon1119.mahjongcraft.extension.testing.v0/ExtensionTestTable.tableState|tableState(){}[0]
+    final suspend fun updateConfig(com.doublemoon1119.mahjongcraft.flow.common.game.model/GameConfig): com.doublemoon1119.mahjongcraft.flow.common.result/Outcome<com.doublemoon1119.mahjongcraft.flow.common.game.model/GameConfig, com.doublemoon1119.mahjongcraft.flow.common.error/ApplicationError> // com.doublemoon1119.mahjongcraft.extension.testing.v0/ExtensionTestTable.updateConfig|updateConfig(com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig){}[0]
+    final suspend fun viewFor(kotlin.uuid/Uuid): com.doublemoon1119.mahjongcraft.logic.table/TableStateSnapshot? // com.doublemoon1119.mahjongcraft.extension.testing.v0/ExtensionTestTable.viewFor|viewFor(kotlin.uuid.Uuid){}[0]
+
+    final object Companion { // com.doublemoon1119.mahjongcraft.extension.testing.v0/ExtensionTestTable.Companion|null[0]
+        final const val ABORT_REASON_ID // com.doublemoon1119.mahjongcraft.extension.testing.v0/ExtensionTestTable.Companion.ABORT_REASON_ID|{}ABORT_REASON_ID[0]
+            final fun <get-ABORT_REASON_ID>(): kotlin/String // com.doublemoon1119.mahjongcraft.extension.testing.v0/ExtensionTestTable.Companion.ABORT_REASON_ID.<get-ABORT_REASON_ID>|<get-ABORT_REASON_ID>(){}[0]
+        final const val DEFAULT_MAX_STEPS // com.doublemoon1119.mahjongcraft.extension.testing.v0/ExtensionTestTable.Companion.DEFAULT_MAX_STEPS|{}DEFAULT_MAX_STEPS[0]
+            final fun <get-DEFAULT_MAX_STEPS>(): kotlin/Int // com.doublemoon1119.mahjongcraft.extension.testing.v0/ExtensionTestTable.Companion.DEFAULT_MAX_STEPS.<get-DEFAULT_MAX_STEPS>|<get-DEFAULT_MAX_STEPS>(){}[0]
+
+        final suspend fun create(kotlin.collections/List<com.doublemoon1119.mahjongcraft.extension/MahjongExtension>, com.doublemoon1119.mahjongcraft.flow.common.game.model/GameConfig, kotlin.collections/List<com.doublemoon1119.mahjongcraft.extension.testing.v0/ExtensionTestSeat>, kotlin/Int = ...): com.doublemoon1119.mahjongcraft.extension.testing.v0/ExtensionTestTable // com.doublemoon1119.mahjongcraft.extension.testing.v0/ExtensionTestTable.Companion.create|create(kotlin.collections.List<com.doublemoon1119.mahjongcraft.extension.MahjongExtension>;com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig;kotlin.collections.List<com.doublemoon1119.mahjongcraft.extension.testing.v0.ExtensionTestSeat>;kotlin.Int){}[0]
+    }
+}
+
+final object com.doublemoon1119.mahjongcraft.extension.testing.v0.rule/MinimalTestRuleExtension : com.doublemoon1119.mahjongcraft.extension/MahjongExtension { // com.doublemoon1119.mahjongcraft.extension.testing.v0.rule/MinimalTestRuleExtension|null[0]
+    final val id // com.doublemoon1119.mahjongcraft.extension.testing.v0.rule/MinimalTestRuleExtension.id|{}id[0]
+        final fun <get-id>(): kotlin/String // com.doublemoon1119.mahjongcraft.extension.testing.v0.rule/MinimalTestRuleExtension.id.<get-id>|<get-id>(){}[0]
+
+    final fun registerNetworkDtos(com.doublemoon1119.mahjongcraft.format.protocol.api.registration.v0/NetworkDtoRegistrars) // com.doublemoon1119.mahjongcraft.extension.testing.v0.rule/MinimalTestRuleExtension.registerNetworkDtos|registerNetworkDtos(com.doublemoon1119.mahjongcraft.format.protocol.api.registration.v0.NetworkDtoRegistrars){}[0]
+    final fun registerPersistenceDtos(com.doublemoon1119.mahjongcraft.format.persistence.api.registration.v0/PersistenceRegistrars) // com.doublemoon1119.mahjongcraft.extension.testing.v0.rule/MinimalTestRuleExtension.registerPersistenceDtos|registerPersistenceDtos(com.doublemoon1119.mahjongcraft.format.persistence.api.registration.v0.PersistenceRegistrars){}[0]
+    final fun registerRuleModules(com.doublemoon1119.mahjongcraft.logic.api.registration.v0/MahjongModuleRegistrar) // com.doublemoon1119.mahjongcraft.extension.testing.v0.rule/MinimalTestRuleExtension.registerRuleModules|registerRuleModules(com.doublemoon1119.mahjongcraft.logic.api.registration.v0.MahjongModuleRegistrar){}[0]
+}
+
+final object com.doublemoon1119.mahjongcraft.extension.testing.v0.rule/MinimalTestRuleIds { // com.doublemoon1119.mahjongcraft.extension.testing.v0.rule/MinimalTestRuleIds|null[0]
+    final const val DISCARD_PILE // com.doublemoon1119.mahjongcraft.extension.testing.v0.rule/MinimalTestRuleIds.DISCARD_PILE|{}DISCARD_PILE[0]
+        final fun <get-DISCARD_PILE>(): kotlin/String // com.doublemoon1119.mahjongcraft.extension.testing.v0.rule/MinimalTestRuleIds.DISCARD_PILE.<get-DISCARD_PILE>|<get-DISCARD_PILE>(){}[0]
+    final const val EXHAUSTIVE_DRAW // com.doublemoon1119.mahjongcraft.extension.testing.v0.rule/MinimalTestRuleIds.EXHAUSTIVE_DRAW|{}EXHAUSTIVE_DRAW[0]
+        final fun <get-EXHAUSTIVE_DRAW>(): kotlin/String // com.doublemoon1119.mahjongcraft.extension.testing.v0.rule/MinimalTestRuleIds.EXHAUSTIVE_DRAW.<get-EXHAUSTIVE_DRAW>|<get-EXHAUSTIVE_DRAW>(){}[0]
+    final const val EXTENSION // com.doublemoon1119.mahjongcraft.extension.testing.v0.rule/MinimalTestRuleIds.EXTENSION|{}EXTENSION[0]
+        final fun <get-EXTENSION>(): kotlin/String // com.doublemoon1119.mahjongcraft.extension.testing.v0.rule/MinimalTestRuleIds.EXTENSION.<get-EXTENSION>|<get-EXTENSION>(){}[0]
+    final const val GAME_LENGTH // com.doublemoon1119.mahjongcraft.extension.testing.v0.rule/MinimalTestRuleIds.GAME_LENGTH|{}GAME_LENGTH[0]
+        final fun <get-GAME_LENGTH>(): kotlin/String // com.doublemoon1119.mahjongcraft.extension.testing.v0.rule/MinimalTestRuleIds.GAME_LENGTH.<get-GAME_LENGTH>|<get-GAME_LENGTH>(){}[0]
+    final const val NAMESPACE // com.doublemoon1119.mahjongcraft.extension.testing.v0.rule/MinimalTestRuleIds.NAMESPACE|{}NAMESPACE[0]
+        final fun <get-NAMESPACE>(): kotlin/String // com.doublemoon1119.mahjongcraft.extension.testing.v0.rule/MinimalTestRuleIds.NAMESPACE.<get-NAMESPACE>|<get-NAMESPACE>(){}[0]
+    final const val RULE_CONFIG // com.doublemoon1119.mahjongcraft.extension.testing.v0.rule/MinimalTestRuleIds.RULE_CONFIG|{}RULE_CONFIG[0]
+        final fun <get-RULE_CONFIG>(): kotlin/String // com.doublemoon1119.mahjongcraft.extension.testing.v0.rule/MinimalTestRuleIds.RULE_CONFIG.<get-RULE_CONFIG>|<get-RULE_CONFIG>(){}[0]
+    final const val RULE_MODULE // com.doublemoon1119.mahjongcraft.extension.testing.v0.rule/MinimalTestRuleIds.RULE_MODULE|{}RULE_MODULE[0]
+        final fun <get-RULE_MODULE>(): kotlin/String // com.doublemoon1119.mahjongcraft.extension.testing.v0.rule/MinimalTestRuleIds.RULE_MODULE.<get-RULE_MODULE>|<get-RULE_MODULE>(){}[0]
+    final const val SCORE_CONFIG // com.doublemoon1119.mahjongcraft.extension.testing.v0.rule/MinimalTestRuleIds.SCORE_CONFIG|{}SCORE_CONFIG[0]
+        final fun <get-SCORE_CONFIG>(): kotlin/String // com.doublemoon1119.mahjongcraft.extension.testing.v0.rule/MinimalTestRuleIds.SCORE_CONFIG.<get-SCORE_CONFIG>|<get-SCORE_CONFIG>(){}[0]
+}

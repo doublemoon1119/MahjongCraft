@@ -48,6 +48,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.character.BuiltInAiCha
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.DecisionStatusDisplayNameRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.RuleDecisionDisplayNameRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.RuleDecisionDisplayNameRegistryImpl
+import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.failure.ExtensionCallFailureReporter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.HistoryDiscardMarkerDisplayRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.HistoryTileSetAsideDisplayRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.hud.HudPreviewScenarioRegistryImpl
@@ -160,13 +161,13 @@ class MinecraftMahjongExtensionBootstrapTest {
         tileEmojiRegistry: TileEmojiRegistry,
         tileLabelRegistry: TileLabelRegistry,
         automaticControlDisplayRegistry: AutomaticControlDisplayRegistry = AutomaticControlDisplayRegistryImpl(),
-        ruleCatalogueRegistry: RuleCatalogueRegistryImpl = RuleCatalogueRegistryImpl(),
+        ruleCatalogueRegistry: RuleCatalogueRegistryImpl = RuleCatalogueRegistryImpl(ExtensionFailurePolicy.Default),
         gameAchievementResolverRegistry: GameAchievementResolverRegistryImpl = GameAchievementResolverRegistryImpl(),
         characterRegistry: AiCharacterRegistry = AiCharacterRegistryImpl(),
         gameActionVocabularyRegistry: GameActionVocabularyRegistry = GameActionVocabularyRegistryImpl(),
         ruleDecisionDisplayNameRegistry: RuleDecisionDisplayNameRegistry = RuleDecisionDisplayNameRegistryImpl(),
         roundOutcomeDisplayNameRegistry: RoundOutcomeDisplayNameRegistry = RoundOutcomeDisplayNameRegistryImpl(),
-        winSettlementTemplateRegistry: WinSettlementPresentationTemplateRegistry = WinSettlementPresentationTemplateRegistryImpl(),
+        winSettlementTemplateRegistry: WinSettlementPresentationTemplateRegistry = WinSettlementPresentationTemplateRegistryImpl(ExtensionFailurePolicy.Default, ExtensionCallFailureReporter.NONE),
     ): MinecraftMahjongExtensionRegistrationResult = MinecraftMahjongExtensionBootstrap.registerAndFreeze(
         extensions = extensions,
         registries = MinecraftPresentationRegistries(
@@ -185,8 +186,8 @@ class MinecraftMahjongExtensionBootstrapTest {
             historyDiscardMarkerDisplayRegistry = HistoryDiscardMarkerDisplayRegistryImpl(),
             historyTileSetAsideDisplayRegistry = HistoryTileSetAsideDisplayRegistryImpl(),
             ruleDecisionDisplayNameRegistry = ruleDecisionDisplayNameRegistry,
-            roundInfoLineDisplayRegistry = RoundInfoLineDisplayRegistryImpl(),
-            tablePropDescriberRegistry = TablePropDescriberRegistryImpl(),
+            roundInfoLineDisplayRegistry = RoundInfoLineDisplayRegistryImpl(ExtensionFailurePolicy.Default, ExtensionCallFailureReporter.NONE),
+            tablePropDescriberRegistry = TablePropDescriberRegistryImpl(ExtensionFailurePolicy.Default, ExtensionCallFailureReporter.NONE),
             tableTileLayoutProfileRegistry = TableTileLayoutProfileRegistryImpl(),
             winCelebrationShowcaseRegistry = WinCelebrationShowcaseRegistryImpl(),
             winSettlementTemplateRegistry = winSettlementTemplateRegistry,
@@ -354,11 +355,11 @@ class MinecraftMahjongExtensionBootstrapTest {
         val ruleModuleDisplayNameRegistry = RuleModuleDisplayNameRegistryImpl()
         val tileEmojiRegistry = TileEmojiRegistryImpl()
         val tileLabelRegistry = TileLabelRegistryImpl()
-        val ruleCatalogueRegistry = RuleCatalogueRegistryImpl()
+        val ruleCatalogueRegistry = RuleCatalogueRegistryImpl(ExtensionFailurePolicy.Default)
         val gameActionVocabularyRegistry = GameActionVocabularyRegistryImpl()
         val ruleDecisionDisplayNameRegistry = RuleDecisionDisplayNameRegistryImpl()
         val roundOutcomeDisplayNameRegistry = RoundOutcomeDisplayNameRegistryImpl()
-        val winSettlementTemplateRegistry = WinSettlementPresentationTemplateRegistryImpl()
+        val winSettlementTemplateRegistry = WinSettlementPresentationTemplateRegistryImpl(ExtensionFailurePolicy.Default, ExtensionCallFailureReporter.NONE)
 
         val result = registerAndFreeze(
             extensions = BundledMinecraftTestExtensions.all,

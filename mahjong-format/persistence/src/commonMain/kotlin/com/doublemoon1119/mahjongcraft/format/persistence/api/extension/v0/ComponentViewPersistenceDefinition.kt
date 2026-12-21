@@ -12,10 +12,12 @@ import kotlinx.serialization.KSerializer
  * @property serializer 保存 DTO 序列化器。
  * @property toDto 領域值轉保存值，不修改原值。
  * @property toDomain 保存值還原為領域值。
+ * @property versioning 保存資料的格式版本與升級步驟。
  */
 class ComponentViewPersistenceDefinition<V : Any, D : Any>(
     val viewType: ComponentViewType<V>,
     val serializer: KSerializer<D>,
     val toDto: (V) -> D,
     val toDomain: (D) -> V,
+    val versioning: PersistenceDtoVersioning = PersistenceDtoVersioning.INITIAL,
 )

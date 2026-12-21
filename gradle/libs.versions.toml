@@ -29,9 +29,14 @@ kotlinx-serialization = "1.11.0"
 # 移除條件：ktoml 發布包含 https://github.com/orchestr7/ktoml/pull/404 的版本後升級 ktoml，移除這個項目、它的函式庫項目與
 # tomlDateTimeTypes。
 kotlinx-datetime = "0.8.0-0.6.x-compat"
+kotlinx-io = "0.9.3"
+# 只用在 wasmJs 目標：WebCrypto 沒有同步的 HMAC。
+kotlincrypto-hmac-sha2 = "0.8.0"
 ktoml = "0.7.1"
-exposed = "1.6.2"
 sqlite-jdbc = "3.55.0.0"
+sqldelight = "2.4.1"
+# 只用來編譯：執行時由 Minecraft 提供，不附帶在 mod 裡。取支援的 Minecraft 版本中最舊的附帶版本（1.20.1）。
+slf4j = "2.0.1"
 
 # Dependency injection and build tooling
 koin-bom = "4.2.2"
@@ -73,12 +78,18 @@ pmd-kotlin = { group = "net.sourceforge.pmd", name = "pmd-kotlin", version.ref =
 # Kotlin ecosystem libraries
 kotlinx-coroutines = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-core", version.ref = "kotlinx-coroutines" }
 kotlinx-coroutines-test = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-test", version.ref = "kotlinx-coroutines" }
+kotlinx-serialization-core = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-core", version.ref = "kotlinx-serialization" }
 kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-json", version.ref = "kotlinx-serialization" }
 ktoml-core = { group = "com.akuleshov7", name = "ktoml-core", version.ref = "ktoml" }
 kotlinx-datetime = { group = "org.jetbrains.kotlinx", name = "kotlinx-datetime", version.ref = "kotlinx-datetime" }
-exposed-core = { group = "org.jetbrains.exposed", name = "exposed-core", version.ref = "exposed" }
-exposed-jdbc = { group = "org.jetbrains.exposed", name = "exposed-jdbc", version.ref = "exposed" }
+kotlinx-io = { group = "org.jetbrains.kotlinx", name = "kotlinx-io-core", version.ref = "kotlinx-io" }
+kotlincrypto-hmac-sha2 = { group = "org.kotlincrypto.macs", name = "hmac-sha2", version.ref = "kotlincrypto-hmac-sha2" }
 sqlite-jdbc = { group = "org.xerial", name = "sqlite-jdbc", version.ref = "sqlite-jdbc" }
+sqldelight-runtime = { group = "app.cash.sqldelight", name = "runtime", version.ref = "sqldelight" }
+sqldelight-async-extensions = { group = "app.cash.sqldelight", name = "async-extensions", version.ref = "sqldelight" }
+sqldelight-jdbc-driver = { group = "app.cash.sqldelight", name = "jdbc-driver", version.ref = "sqldelight" }
+sqldelight-dialect-sqlite = { group = "app.cash.sqldelight", name = "sqlite-3-38-dialect", version.ref = "sqldelight" }
+slf4j-api = { group = "org.slf4j", name = "slf4j-api", version.ref = "slf4j" }
 
 # Dependency injection libraries
 koin-bom = { module = "io.insert-koin:koin-bom", version.ref = "koin-bom" }
@@ -90,6 +101,10 @@ koin-core = { module = "io.insert-koin:koin-core" }
 jvm-koin-core = { group = "io.insert-koin", name = "koin-core-jvm", version.ref = "koin-bom" }
 jvm-ktoml-core = { group = "com.akuleshov7", name = "ktoml-core-jvm", version.ref = "ktoml" }
 jvm-kotlinx-datetime = { group = "org.jetbrains.kotlinx", name = "kotlinx-datetime-jvm", version.ref = "kotlinx-datetime" }
+jvm-sqldelight-runtime = { group = "app.cash.sqldelight", name = "runtime-jvm", version.ref = "sqldelight" }
+jvm-sqldelight-async-extensions = { group = "app.cash.sqldelight", name = "async-extensions-jvm", version.ref = "sqldelight" }
+jvm-kotlinx-io-core = { group = "org.jetbrains.kotlinx", name = "kotlinx-io-core-jvm", version.ref = "kotlinx-io" }
+jvm-kotlinx-io-bytestring = { group = "org.jetbrains.kotlinx", name = "kotlinx-io-bytestring-jvm", version.ref = "kotlinx-io" }
 
 [plugins]
 
@@ -97,6 +112,8 @@ jvm-kotlinx-datetime = { group = "org.jetbrains.kotlinx", name = "kotlinx-dateti
 # 由 build-logic included build 提供，因此不宣告外部版本。
 mahjongcraft-base = { id = "mahjongcraft.base" }
 mahjongcraft-public-api-abi = { id = "mahjongcraft.public-api-abi" }
+mahjongcraft-published-library = { id = "mahjongcraft.published-library" }
+mahjongcraft-format-contracts = { id = "mahjongcraft.format-contracts" }
 mahjongcraft-kotlin-multiplatform = { id = "mahjongcraft.kotlin-multiplatform" }
 mahjongcraft-minecraft-mod = { id = "mahjongcraft.minecraft-mod" }
 mahjongcraft-minecraft-loader = { id = "mahjongcraft.minecraft-loader" }
@@ -109,6 +126,7 @@ kotlin-multiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref 
 kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
 kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
 koin-compiler = { id = "io.insert-koin.compiler.plugin", version.ref = "koin-plugin" }
+sqldelight = { id = "app.cash.sqldelight", version.ref = "sqldelight" }
 ktlint = { id = "org.jlleitschuh.gradle.ktlint", version.ref = "ktlint-gradle" }
 
 # Minecraft loader plugins

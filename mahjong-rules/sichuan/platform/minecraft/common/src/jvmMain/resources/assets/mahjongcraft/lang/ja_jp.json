@@ -81,7 +81,7 @@
   "mahjongcraft.sichuan.room.config.kan_transfer": "槓料の移転",
   "mahjongcraft.sichuan.room.config.kan_transfer.description": "槓の後に捨てた牌で和了されたとき、その槓で受け取った点を和了した人に渡します",
   "mahjongcraft.sichuan.room.config.minimum_fan": "最低和了翻数",
-  "mahjongcraft.sichuan.room.config.minimum_fan.description": "封頂後の番数がこれ未満の手では和了できません\n0 なら平胡でも和了できます",
+  "mahjongcraft.sichuan.room.config.minimum_fan.description": "封頂後の番数がこれ未満の手では和了できません\n0 なら平胡でも和了できます\n封頂の番数より高くはできません",
   "mahjongcraft.sichuan.room.config.not_ready_check": "不聴の確認",
   "mahjongcraft.sichuan.room.config.not_ready_check.description": "流局時に聴牌していない人は、聴牌している人それぞれにその人が和了できる最大の番数分を払います",
   "mahjongcraft.sichuan.room.config.passed_win_restriction": "見逃しの制限",

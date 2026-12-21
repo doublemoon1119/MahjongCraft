@@ -26,6 +26,7 @@ private data class PlatformTargetCatalogDocument(
  * @property platform 平台種類。
  * @property javaToolchain JDK toolchain。
  * @property javaRelease JVM bytecode release。
+ * @property runtimeEnvironments 產物執行的環境，以 Kotlin Multiplatform 的目標名稱表示。
  * @property additionalJavaToolchains 建置工具另外需要的 JDK 版本。
  * @property modules 應載入的 module paths。
  * @property exampleModules 啟用範例建置時額外載入的 module paths。
@@ -41,6 +42,8 @@ private data class PlatformTargetDefinition(
     val javaToolchain: Int,
     @SerialName("java-release")
     val javaRelease: Int,
+    @SerialName("runtime-environments")
+    val runtimeEnvironments: List<String>,
     @SerialName("additional-java-toolchains")
     val additionalJavaToolchains: List<Int> = emptyList(),
     val modules: List<String>,
@@ -123,6 +126,7 @@ object PlatformTargetCatalog {
                 platform = definition.platform.trim(),
                 javaToolchain = definition.javaToolchain,
                 javaRelease = definition.javaRelease,
+                runtimeEnvironments = definition.runtimeEnvironments.mapTo(linkedSetOf(), String::trim),
                 additionalJavaToolchains = definition.additionalJavaToolchains,
                 modules = definition.modules.map(::normalizeModulePath),
                 exampleModules = definition.exampleModules.map(::normalizeModulePath),
@@ -212,6 +216,14 @@ object PlatformTargetCatalog {
             }
             target.additionalJavaToolchains.firstOrNull { it !in JAVA_VERSION_RANGE }?.let { version ->
                 throw GradleException("Platform target ${target.id} has invalid additional-java-toolchains entry: $version")
+            }
+            if (target.runtimeEnvironments.isEmpty()) throw GradleException("Platform target ${target.id} has no runtime-environments")
+            val unknownEnvironments = target.runtimeEnvironments - RUNTIME_ENVIRONMENTS
+            if (unknownEnvironments.isNotEmpty()) {
+                throw GradleException(
+                    "Platform target ${target.id} has unknown runtime-environments: ${unknownEnvironments.sorted()}; " +
+                        "expected some of ${RUNTIME_ENVIRONMENTS.sorted()}",
+                )
             }
             val missingAttributes = REQUIRED_ATTRIBUTES_BY_PLATFORM[target.platform].orEmpty() - target.attributes.keys
             if (missingAttributes.isNotEmpty()) {
@@ -330,6 +342,9 @@ object PlatformTargetCatalog {
 
     /** 支援的 Java toolchain 與 release 數值範圍。 */
     private val JAVA_VERSION_RANGE = 8..99
+
+    /** 核心模組可以建置的執行環境，以 Kotlin Multiplatform 的目標名稱表示。核心模組新增目標時一併加入。 */
+    private val RUNTIME_ENVIRONMENTS = setOf("jvm", "wasmJs")
 
     /** 各已知平台必須提供的 attribute 名稱。 */
     private val REQUIRED_ATTRIBUTES_BY_PLATFORM = mapOf(

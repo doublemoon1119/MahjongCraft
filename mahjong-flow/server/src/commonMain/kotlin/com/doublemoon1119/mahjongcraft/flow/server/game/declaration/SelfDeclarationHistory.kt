@@ -20,6 +20,10 @@ internal interface SelfDeclarationDraw {
 
     /** 補牌之後的自動處理。沒有補牌時為 null。 */
     val followUp: DrawFollowUpApplier.Result?
+
+    /** 宣告與補牌後的自動處理依先後套用的即時收付。 */
+    val actionPayments: List<AppliedActionScoring>
+        get() = listOfNotNull(scoring) + followUp?.actionPayments.orEmpty()
 }
 
 /**

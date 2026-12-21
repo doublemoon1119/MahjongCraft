@@ -23,6 +23,14 @@
   platform targets are declared in `gradle/platform/<platform>/<version>/targets.toml`; directory presence
   alone does not
   make a platform releasable.
+- The core modules are Kotlin Multiplatform libraries. Each module declares its targets in its own build
+  script, and every target compiles in every build, so code in `commonMain` and `commonTest` must work on
+  all of them. Code for one target belongs in that target's source set, such as `jvmMain` or `jvmTest`, or
+  behind an `expect`/`actual` pair with an actual for every target.
+- A platform target lists the environments its artifacts run in under `runtime-environments` in
+  `targets.toml`, using Kotlin target names. Its builds run the core modules' tests for those environments
+  only; the `core` target runs the tests of every environment. Changes to core modules therefore need a
+  `core` build besides the platform builds.
 - Target selection precedence is `-PmahjongcraftTarget`,
   `ORG_GRADLE_PROJECT_mahjongcraftTarget`, `MAHJONGCRAFT_TARGET`, `local.dev.properties`, then
   `core`. On PowerShell, quote target properties containing dots, for example:
@@ -123,6 +131,31 @@
 - In shared guides, present version/loader-specific commands and paths as examples. An adapter's own
   guide can describe its implementation directly.
 
+## Published Libraries
+
+- A module that other projects can depend on applies the `mahjongcraft.published-library` convention, which
+  publishes it for every Kotlin target under the group `com.doublemoon1119.mahjongcraft`. A module without the convention is
+  not published. Publishing a module is a decision of its own, because its public declarations then have users.
+- A published library may depend only on other published libraries.
+- Declare a dependency with `api` when its types appear in the module's public declarations, and with
+  `implementation` otherwise. A user of the library cannot compile against a type that arrives through
+  `implementation`. The exception is `mahjong-flow-server` in `mahjong-extension-api` and
+  `mahjong-extension-testing`: only their platform API, such as `CoreExtensionRegistries`, exposes its types.
+  Extension authors do not see the server's internals, and a platform declares `mahjong-flow-server` itself.
+- `verifyPublishedLibraries` publishes the libraries into `build/published-libraries` and runs the tests of
+  [`published-library-test`](../../published-library-test/README.md) against them, on every target. That
+  project is a separate Gradle build that takes MahjongCraft only from that folder, so a missing dependency or
+  target fails there:
+
+  ```shell
+  ./gradlew verifyPublishedLibraries --stacktrace "-PmahjongcraftTarget=core"
+  ```
+
+- The README and the published description of every library say what is kept compatible (see
+  [What is protected](extensions-and-registries.md#what-is-protected)). A library that only hosting platforms use
+  promises nothing and says so in the module's `description`; the others use the convention's default text.
+- The convention does not set up a remote repository, signing or documentation JARs.
+
 ## Test Coverage
 
 - `-PmahjongcraftCoverage=true` measures test coverage with [Kover](https://github.com/Kotlin/kotlinx-kover). Without
@@ -136,8 +169,23 @@
 
   The reports are written to `build/reports/kover/html/index.html` and `build/reports/kover/report.xml`. Use the
   root task paths: a bare `koverHtmlReport` also writes a report for every module.
-- Coverage is measured on the JVM, the only target of the core modules. Debug and example modules are included;
-  the HTML report lists them under their own packages.
+- Coverage is measured on the JVM; tests run on other platforms, such as wasmJs, are not measured.
+- The root report leaves out debug code: every class in a package with a `debug` segment, which is where the
+  debug modules keep their code. Their tests still run with coverage, so released code they reach still counts.
+  Example code stays in the report under `com.doublemoon1119.mahjongcraft.example`.
+- It also leaves out the database code SQLDelight generates from the `.sq` files: generated code nobody calls is not a
+  missing test.
+- In-game runs are measured too when they run in the same Gradle invocation as the root report. With the switch,
+  every in-game run task carries the same agent, writes its record to `build/kover/runs/<task>.ic` when the game
+  exits, and the root report merges it with the unit tests. A report built without the run leaves out the record
+  an earlier run left behind. For example, on one target:
+
+  ```shell
+  ./gradlew autotestClient :koverHtmlReport --stacktrace "-PmahjongcraftCoverage=true" "-PmahjongcraftTarget=<target>" "-PmahjongcraftAutotest=true" "-PmahjongcraftAutotestAccelerate=true"
+  ```
+
+  This shows released code that not even the in-game tests reach. Mixin classes always show as not covered: their
+  code runs inside the Minecraft classes they change. Without the switch, and in CI, in-game runs carry no agent.
 - When targets of two Minecraft versions are built together, a class compiled from the shared source by both
   version modules appears once, covered if either version's tests ran it. Build one target to see a single
   version.
@@ -226,5 +274,8 @@ MAHJONGCRAFT_REPLAY_MEASUREMENT_BATCHES=5 ./gradlew -PmahjongcraftTarget=core \
     detekt rules. The root build only compiles them. A change to Markdown alone skips it.
 - Each target is verified in its own job. CI sets the `CI` environment variable, so modules that start Koin
   recheck their whole dependency graph on every build, as `-PmahjongcraftKoinStrictSafety=true` does locally.
+- The `core` target runs the core modules' tests in every environment they support, so its job grows with each
+  environment. Keep it within about ten minutes. When it takes more than fifteen, first give the tests of the
+  slowest environment, such as wasmJs, their own job.
 - What a platform's workflow adds is described in that platform's build guide; for Minecraft see
   [Continuous Integration](minecraft-build.md#continuous-integration).

@@ -7,6 +7,7 @@ import com.doublemoon1119.mahjongcraft.logic.base.Wind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.RoundInfoArgument
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.RoundInfoLine
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.descriptors.SerialDescriptor
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 /**
@@ -17,7 +18,13 @@ import kotlinx.serialization.json.JsonElement
  */
 object RoundInfoLineCodec {
     /** 局況資訊 JSON 編解碼器。 */
-    private val json = Json
+    internal val json = Json
+
+    /** 顯示行的結構，給格式結構檔比對。參數各自編碼，結構另見 [argumentDescriptor]。 */
+    internal val lineDescriptor: SerialDescriptor = EncodedLine.serializer().descriptor
+
+    /** 單一參數的結構，給格式結構檔比對。 */
+    internal val argumentDescriptor: SerialDescriptor = EncodedArgument.serializer().descriptor
 
     /**
      * 將局況顯示行編碼為 JSON。

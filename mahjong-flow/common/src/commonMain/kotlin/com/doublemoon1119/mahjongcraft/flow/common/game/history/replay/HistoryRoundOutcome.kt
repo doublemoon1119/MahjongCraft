@@ -18,6 +18,7 @@ import com.doublemoon1119.mahjongcraft.logic.table.SettlementPaymentReason
  * @property winningTile 胡牌結算的和牌張，不論是否攤牌。其他結算或沒有和牌張時為 null。
  * @property settlementStatusIdsBySeat 規則自訂的玩家結算狀態，依座位索引。沒有時為空。
  * @property paymentReasonsBySeat 各玩家因各原因收付的分數，依座位索引，原因依規則的結算順序排列。沒有時為空。
+ * @property roundTotal 整局合計事實的每位玩家，依座位順序排列。其他結算為空。
  */
 data class HistoryRoundOutcome(
     val reasonId: String,
@@ -32,4 +33,5 @@ data class HistoryRoundOutcome(
     val winningTile: HistoryTileReference? = null,
     val settlementStatusIdsBySeat: Map<Int, String> = emptyMap(),
     val paymentReasonsBySeat: Map<Int, List<SettlementPaymentReason>> = emptyMap(),
+    val roundTotal: List<HistoryRoundTotalRow> = emptyList(),
 )

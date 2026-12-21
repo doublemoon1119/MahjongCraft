@@ -11,6 +11,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.preference.HandSortPrefe
 import com.doublemoon1119.mahjongcraft.flow.server.game.presentation.RuleDecisionPresentationUpdate
 import com.doublemoon1119.mahjongcraft.flow.server.game.presentation.RuleDecisionWinPresentationStager
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
+import com.doublemoon1119.mahjongcraft.flow.server.id.IdSource
 import com.doublemoon1119.mahjongcraft.logic.registry.MahjongModuleRegistry
 import kotlin.uuid.Uuid
 
@@ -23,6 +24,7 @@ import kotlin.uuid.Uuid
  * @property presentationPublisher 更新規則選擇結果改變的牌區與局況。
  * @property winPresentationStager 將規則選擇步驟直接成立的和牌交給共用胡牌演出與結算呈現。
  * @property handSortPreferenceStore 規則選擇過程中玩家整理手牌時，查詢是否依規則牌序整理。
+ * @property ids 規則選擇視窗識別碼的來源。
  */
 class AdvanceAutomaticRuleDecisionUseCase(
     private val gameRepository: GameRepository,
@@ -31,6 +33,7 @@ class AdvanceAutomaticRuleDecisionUseCase(
     private val presentationPublisher: GamePresentationPublisher,
     private val winPresentationStager: RuleDecisionWinPresentationStager,
     private val handSortPreferenceStore: HandSortPreferenceStore,
+    private val ids: IdSource = IdSource.RANDOM,
 ) {
     /**
      * 收斂目前連續的自動步驟。交易讀到的對局正在等待續打的和牌呈現（[PendingGameTransition.AwaitContinuationPresentation]）時不收斂。
@@ -68,7 +71,7 @@ class AdvanceAutomaticRuleDecisionUseCase(
                         ?: return@repeat
                     if (currentRuleDecision.participantPlayerIds.isNotEmpty()) return@repeat
                     val resolution = resolver.resolve(updated.tableState, currentRuleDecision, module)
-                    updated = RuleDecisionWindows.advance(updated, currentRuleDecision, resolution, module, resolverRegistry, handSortPreferenceStore::isEnabled)
+                    updated = RuleDecisionWindows.advance(updated, currentRuleDecision, resolution, module, resolverRegistry, handSortPreferenceStore::isEnabled, ids)
                     presentationSteps += RuleDecisionWindows.presentedSteps(resolution, module, handSortPreferenceStore::isEnabled) + TableStep(updated.tableState, emptyList())
                     add(
                         element = HistoryEventDraft(

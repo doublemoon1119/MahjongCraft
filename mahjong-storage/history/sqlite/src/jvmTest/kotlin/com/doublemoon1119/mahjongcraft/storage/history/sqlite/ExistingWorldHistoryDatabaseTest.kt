@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.storage.history.sqlite
 
 import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryStoredMatchState
+import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import java.nio.file.Files
@@ -21,9 +22,9 @@ import kotlin.test.assertTrue
 class ExistingWorldHistoryDatabaseTest {
     /** 已封存的對局、統計、角色外觀與 Replay 都讀得到，沒有殘留的待寫事件。 */
     @Test
-    fun `archived match of an existing world stays readable`() {
+    fun `archived match of an existing world stays readable`() = runBlocking<Unit> {
         val path = extractFixture()
-        val database = SqliteHistoryStore.open(path)
+        val database = openHistory(path)
         try {
             assertEquals(setOf(MATCH_ID), database.readReplayIds())
             assertEquals(HistoryStoredMatchState.COMPLETED, database.readStatistics().matchStates[MATCH_ID])

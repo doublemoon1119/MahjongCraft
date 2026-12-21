@@ -32,7 +32,7 @@ import java.security.MessageDigest
  */
 internal object AutotestReplayFile {
     /** 支援的整理格式版本。 */
-    const val NORMALIZATION: Long = 2L
+    const val NORMALIZATION: Long = 3L
 
     /** 寫出端允許的字元數（UTF-16 字元）上限。 */
     const val MAX_CHARS: Long = 32L * 1024 * 1024

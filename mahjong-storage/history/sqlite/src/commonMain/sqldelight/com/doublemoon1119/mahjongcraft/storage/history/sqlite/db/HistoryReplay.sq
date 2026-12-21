@@ -1,0 +1,38 @@
+-- 已封存的牌譜，內容以 GZIP 壓縮。
+CREATE TABLE history_replay (
+    match_id TEXT NOT NULL PRIMARY KEY,
+    format_version INTEGER NOT NULL,
+    created_at_epoch_millis INTEGER NOT NULL,
+    payload BLOB NOT NULL,
+    CONSTRAINT chk_history_replay_signed_integer_format_version CHECK (format_version BETWEEN -2147483648 AND 2147483647)
+);
+
+insert:
+INSERT INTO history_replay (match_id, format_version, created_at_epoch_millis, payload) VALUES (?, ?, ?, ?);
+
+updatePayload:
+UPDATE history_replay SET payload = :payload WHERE match_id = :matchId;
+
+storedSize:
+SELECT format_version, length(CAST(payload AS BLOB)) AS stored_bytes FROM history_replay WHERE match_id = ?;
+
+storedBytesByMatchIn:
+SELECT match_id, length(CAST(payload AS BLOB)) AS stored_bytes FROM history_replay WHERE match_id IN ?;
+
+storedBytesIn:
+SELECT COALESCE(SUM(length(CAST(payload AS BLOB))), 0) FROM history_replay WHERE match_id IN ?;
+
+payloadForMatch:
+SELECT format_version, payload FROM history_replay WHERE match_id = ?;
+
+matchIds:
+SELECT match_id FROM history_replay;
+
+matchIdsIn:
+SELECT match_id FROM history_replay WHERE match_id IN ?;
+
+existsForMatch:
+SELECT EXISTS (SELECT 1 FROM history_replay WHERE match_id = ?);
+
+deleteForMatch:
+DELETE FROM history_replay WHERE match_id = ?;

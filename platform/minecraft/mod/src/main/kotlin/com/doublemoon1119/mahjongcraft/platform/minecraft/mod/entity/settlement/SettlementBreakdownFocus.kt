@@ -7,6 +7,8 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.settlement
  * - 玩家蹲下看著有明細的一行時跳到那一行，播放時間從 0 開始。
  * - 玩家蹲下看著某一行或看著明細區時暫停，播放時間停住不走。
  * - 視線離開後從停住的地方繼續，播完換下一位。
+ * - 面板不在畫面上時沒有被畫出來，玩家也不可能看著它；兩次畫面之間隔超過 [OFF_SCREEN_GAP_TICKS] 時，
+ *   這段時間照常播放，不因為離開畫面前的暫停而停住。
  *
  * 只在用戶端畫面板時使用，每個面板一份；暫停只影響輪流，面板何時消失仍由伺服器決定。
  *
@@ -68,8 +70,9 @@ class SettlementBreakdownFocus<K : Any> {
             // 輪流從開始的時間算起，第一次畫出來時已經過的時間也算進去。
             focus(start, players.first().first)
             played = elapsed - start
-        } else if (!paused) {
-            played += (elapsed - last).coerceAtLeast(0.0)
+        } else {
+            val gap = (elapsed - last).coerceAtLeast(0.0)
+            if (!paused || gap > OFF_SCREEN_GAP_TICKS) played += gap
         }
         lastElapsed = elapsed
         val gazedPlayer = gazed?.takeIf { key -> players.any { it.first == key } }
@@ -140,5 +143,10 @@ class SettlementBreakdownFocus<K : Any> {
             previous -> previousLevel * (1f - progress)
             else -> 0f
         }
+    }
+
+    private companion object {
+        /** 兩次畫面之間超過這個 tick 數就當作面板曾離開畫面。正常畫面之間遠小於這個間隔。 */
+        const val OFF_SCREEN_GAP_TICKS = 5.0
     }
 }

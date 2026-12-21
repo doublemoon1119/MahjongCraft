@@ -1,0 +1,87 @@
+SELECT name, sql FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name
+history_gap	CREATE TABLE history_gap (
+    match_id TEXT NOT NULL PRIMARY KEY,
+    first_missing_sequence INTEGER NOT NULL
+)
+history_match	CREATE TABLE history_match (
+    match_id TEXT NOT NULL PRIMARY KEY,
+    table_id TEXT NOT NULL,
+    rule_id TEXT NOT NULL,
+    dimension_id TEXT,
+    status TEXT NOT NULL,
+    started_at_epoch_millis INTEGER NOT NULL,
+    ended_at_epoch_millis INTEGER
+)
+history_participant	CREATE TABLE history_participant (
+    match_id TEXT NOT NULL,
+    seat_index INTEGER NOT NULL,
+    player_id TEXT NOT NULL,
+    ai_strategy_id TEXT,
+    character_appearance TEXT,
+    CONSTRAINT pk_history_participant PRIMARY KEY (match_id, seat_index),
+    CONSTRAINT chk_history_participant_signed_integer_seat_index CHECK (seat_index BETWEEN -2147483648 AND 2147483647)
+)
+history_participant_result	CREATE TABLE history_participant_result (
+    match_id TEXT NOT NULL,
+    seat_index INTEGER NOT NULL,
+    final_score INTEGER,
+    final_rank INTEGER,
+    CONSTRAINT pk_history_participant_result PRIMARY KEY (match_id, seat_index),
+    CONSTRAINT chk_history_participant_result_signed_integer_seat_index CHECK (seat_index BETWEEN -2147483648 AND 2147483647),
+    CONSTRAINT chk_history_participant_result_signed_integer_final_score CHECK (final_score BETWEEN -2147483648 AND 2147483647),
+    CONSTRAINT chk_history_participant_result_signed_integer_final_rank CHECK (final_rank BETWEEN -2147483648 AND 2147483647)
+)
+history_pending_event	CREATE TABLE history_pending_event (
+    match_id TEXT NOT NULL,
+    "sequence" INTEGER NOT NULL,
+    round_number INTEGER NOT NULL,
+    occurred_at_epoch_millis INTEGER NOT NULL,
+    payload_version INTEGER NOT NULL,
+    payload TEXT NOT NULL,
+    CONSTRAINT pk_history_pending_event PRIMARY KEY (match_id, "sequence"),
+    CONSTRAINT chk_history_pending_event_signed_integer_round_number CHECK (round_number BETWEEN -2147483648 AND 2147483647),
+    CONSTRAINT chk_history_pending_event_signed_integer_payload_version CHECK (payload_version BETWEEN -2147483648 AND 2147483647)
+)
+history_recording_stop	CREATE TABLE history_recording_stop (
+    match_id TEXT NOT NULL PRIMARY KEY,
+    reason TEXT NOT NULL
+)
+history_replay	CREATE TABLE history_replay (
+    match_id TEXT NOT NULL PRIMARY KEY,
+    format_version INTEGER NOT NULL,
+    created_at_epoch_millis INTEGER NOT NULL,
+    payload BLOB NOT NULL,
+    CONSTRAINT chk_history_replay_signed_integer_format_version CHECK (format_version BETWEEN -2147483648 AND 2147483647)
+)
+history_result_projection	CREATE TABLE history_result_projection (
+    match_id TEXT NOT NULL PRIMARY KEY,
+    duration_millis INTEGER
+)
+history_round	CREATE TABLE history_round (
+    match_id TEXT NOT NULL,
+    round_number INTEGER NOT NULL,
+    started_at_epoch_millis INTEGER NOT NULL,
+    ended_at_epoch_millis INTEGER,
+    CONSTRAINT pk_history_round PRIMARY KEY (match_id, round_number),
+    CONSTRAINT chk_history_round_signed_integer_round_number CHECK (round_number BETWEEN -2147483648 AND 2147483647)
+)
+history_schema_version	CREATE TABLE history_schema_version (
+    id INTEGER NOT NULL PRIMARY KEY CHECK (id = 1),
+    version INTEGER NOT NULL,
+    CONSTRAINT chk_history_schema_version_signed_integer_version CHECK (version BETWEEN -2147483648 AND 2147483647)
+)
+history_terminal	CREATE TABLE history_terminal (
+    match_id TEXT NOT NULL,
+    table_id TEXT NOT NULL,
+    ended_at_epoch_millis INTEGER NOT NULL,
+    completed INTEGER NOT NULL,
+    CONSTRAINT pk_history_terminal PRIMARY KEY (match_id, table_id)
+)
+history_tombstone	CREATE TABLE history_tombstone (
+    match_id TEXT NOT NULL PRIMARY KEY,
+    pruned_at_epoch_millis INTEGER NOT NULL,
+    reason TEXT NOT NULL
+)
+
+SELECT match_id, format_version, typeof(payload) FROM history_replay
+00000000-0000-4000-8000-0000000000c1	1	blob

@@ -1,7 +1,6 @@
 package com.doublemoon1119.mahjongcraft.logic.table
 
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
-import kotlin.uuid.Uuid
 
 /**
  * 玩家各個移出牌區的不可變集合，同一張當前牌不能同時放在兩個區域。
@@ -43,23 +42,6 @@ class PlayerTileAreas(areas: List<PlayerTileArea>) {
         val replacement = PlayerTileArea(id, tiles)
         val updated = if (contents.any { it.id == id }) contents.map { if (it.id == id) replacement else it } else contents + replacement
         return PlayerTileAreas(updated)
-    }
-
-    /**
-     * 將一張當前牌替換為相同身分的新版本，不搬動其區域或位置。
-     *
-     * @param tileId 要更新的牌張身分。
-     * @param replacement 保持身分與基本牌面的新版本。
-     * @return 更新後的區域集合。
-     */
-    fun replaceTile(tileId: Uuid, replacement: IdentifiedTile): PlayerTileAreas {
-        val original = requireNotNull(allTiles.singleOrNull { it.id == tileId }) { "Tile is not held in a player area" }
-        require(replacement.id == original.id && replacement.tile == original.tile) { "Area tile replacement must preserve identity and face" }
-        return PlayerTileAreas(
-            areas = contents.map { area ->
-                PlayerTileArea(area.id, area.tiles.map { if (it.id == tileId) replacement else it })
-            },
-        )
     }
 
     /** 依有序區域與牌張比較。 */

@@ -103,6 +103,25 @@ class SichuanSettlementTest {
         )
     }
 
+    /** 關閉呼叫轉移時，槓後打出的牌被和下也沒有轉出槓錢，沒聽牌的槓牌者流局時照樣全數退還。 */
+    @Test
+    fun `kan money that was not transferred is refunded when transfers are off`() {
+        val kanTile = tile(Tile.Suit.Dot, 9)
+        val discarded = tile(Tile.Suit.Dot, 8)
+        val payer = player(Wind.EAST)
+        val notReady = player(Wind.SOUTH, hand = hand(Tile.Suit.Character to listOf(1, 3, 5, 7, 9, 2, 4), Tile.Suit.Dot to listOf(1, 3, 5, 7, 9, 2)))
+            .copy(actionHistory = listOf(GameAction.Kan(GameAction.KanType.CLOSED_KAN, kanTile.id, emptyList()), GameAction.Draw, GameAction.Discard(discarded.id), GameAction.Draw))
+        val winner = player(Wind.WEST).copy(actionHistory = listOf(GameAction.Ron(discarded.id)))
+        val state = table(listOf(payer, notReady, winner), payments = listOf(SichuanKanPayment(notReady.id, kanTile.id, mapOf(payer.id to 2))))
+            .copy(finishedPlayerIds = setOf(winner.id))
+        val config = SichuanRuleConfig(kanTransfer = false, flowerPigCheck = false, notReadyCheck = false)
+
+        val result = module(config).declareExhaustiveDraw(state)!!
+
+        assertEquals(listOf(SettlementPaymentReason(SichuanSettlementIds.KAN_REFUND, -2)), result.paymentReasonsByPlayerId[notReady.id])
+        assertEquals(listOf(SettlementPaymentReason(SichuanSettlementIds.KAN_REFUND, 2)), result.paymentReasonsByPlayerId[payer.id])
+    }
+
     /** 關閉查花豬、查大叫與退槓錢時流局不收付。 */
     @Test
     fun `exhaustive draw pays nothing when every check is off`() {

@@ -18,6 +18,8 @@ import com.doublemoon1119.mahjongcraft.rules.testing.bundledCoreExtensionRegistr
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.componentValidatedGameRepository
 import com.doublemoon1119.mahjongcraft.testing.logic.config.FakeMahjongRuleConfig
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertFalse
@@ -100,6 +102,49 @@ class ServerSessionStateCleanerTest {
         assertFalse(cleaner.clearIfDrained())
 
         assertNotNull(memberships.getVenueId(playerId))
+    }
+
+    /** 關閉時仍持有的場地寫入結束之前不清除，結束之後才清除。 */
+    @Test
+    fun `memberships stay until the write held at close ends`() = runTest {
+        val store = AuthoritativeStateStore()
+        val gameRepository = componentValidatedGameRepository(store, bundledCoreExtensionRegistries().componentRegistry)
+        val memberships = PlayerMembershipRepositoryImpl()
+        val clock = FixedMonotonicClock()
+        val cleaner = ServerSessionStateCleaner(
+            stateStore = store,
+            membershipRepository = memberships,
+            decisionTimerManager = GameDecisionTimerManager(
+                gameRepository = gameRepository,
+                authorityResolver = GameDecisionAuthorityResolver(),
+                timerFactory = PlayerDecisionTimerFactory(clock),
+                clock = clock,
+            ),
+            offlineMatchPause = OfflineMatchPause(gameRepository, PlayerPresence.ALWAYS_ONLINE, clock),
+        )
+        val playerId = Uuid.random()
+        val venueId = Uuid.random()
+        memberships.claim(playerId, venueId)
+        val holding = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        val write = launch {
+            store.writeVenue(venueId) {
+                holding.complete(Unit)
+                release.await()
+            }
+        }
+        holding.await()
+
+        try {
+            store.closeVenueWrites()
+            assertFalse(cleaner.clearIfDrained())
+            assertNotNull(memberships.getVenueId(playerId))
+        } finally {
+            release.complete(Unit)
+            write.join()
+        }
+        assertTrue(cleaner.clearIfDrained())
+        assertNull(memberships.getVenueId(playerId))
     }
 }
 

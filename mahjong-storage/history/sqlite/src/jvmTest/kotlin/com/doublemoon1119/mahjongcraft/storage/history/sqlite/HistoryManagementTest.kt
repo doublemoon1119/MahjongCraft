@@ -55,7 +55,7 @@ class HistoryManagementTest {
         try {
             writer.attach(path)
             runCurrent()
-            val database = SqliteHistoryStore.open(path)
+            val database = openHistory(path)
             val id = Uuid.random().toString()
             database.recordTerminals(listOf(HistoryTerminalRecord(id, Uuid.random().toString(), 100L, false)))
             database.appendPending(PendingHistoryRecord(id, 1L, 1, 100L, 1, "龍"))
@@ -90,7 +90,7 @@ class HistoryManagementTest {
         try {
             writer.attach(path)
             runCurrent()
-            val database = SqliteHistoryStore.open(path)
+            val database = openHistory(path)
             val id = Uuid.random().toString()
             database.recordTerminals(listOf(HistoryTerminalRecord(id, Uuid.random().toString(), 100L, false)))
             DriverManager.getConnection("jdbc:sqlite:$path").use { connection ->
@@ -216,6 +216,7 @@ class HistoryManagementTest {
         presentationNotes = ReplayPresentationNotes.NONE,
         settings = { historySettings(includeInterruptedMatches = true, retention = Duration.ZERO) },
         retentionCoordinator = coordinator,
+        log = Slf4jHistoryLog,
         dispatchers = object : CoroutineDispatchers {
             override val default = dispatcher
             override val io = dispatcher

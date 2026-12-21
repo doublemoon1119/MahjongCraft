@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.logic.tile.component.resolution
 
+import com.doublemoon1119.mahjongcraft.logic.MahjongCraftPlatformApi
 import com.doublemoon1119.mahjongcraft.logic.api.registration.v0.ComponentRegistrar
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentSet
 import com.doublemoon1119.mahjongcraft.logic.component.definition.ComponentEffectDefinition
@@ -19,6 +20,7 @@ import com.doublemoon1119.mahjongcraft.logic.tile.component.platform.BuiltInTile
  *
  * @param registry 本次執行尚未凍結的組件登記。
  */
+@MahjongCraftPlatformApi
 fun registerBuiltInTileComponents(registry: ComponentRegistrar) {
     registry.register(BuiltInTileComponents.FACE_ACCESS)
     registry.register(BuiltInTileComponents.POSE)

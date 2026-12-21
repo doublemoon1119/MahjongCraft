@@ -19,6 +19,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.repository.checkGameplay
 import com.doublemoon1119.mahjongcraft.flow.server.game.rulecall.contractCall
 import com.doublemoon1119.mahjongcraft.flow.server.game.ruledecision.RuleDecisionResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.ruledecision.RuleDecisionWindows
+import com.doublemoon1119.mahjongcraft.flow.server.id.IdSource
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateBusyException
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdate
@@ -53,6 +54,7 @@ import kotlin.uuid.Uuid
  * @property resolverRegistry 取得規則提供的局前選擇流程。
  * @property failurePolicy 判斷開局時規則或擴充的失敗能否轉成開局被規則拒絕。
  * @property roundRandomnessSource 第一局的亂數來源。
+ * @property ids 規則選擇視窗識別碼的來源。
  */
 class StartGameUseCase(
     private val authoritativeStateStore: AuthoritativeStateStore,
@@ -63,6 +65,7 @@ class StartGameUseCase(
     private val resolverRegistry: RuleDecisionResolverRegistry,
     private val failurePolicy: ExtensionFailurePolicy,
     private val roundRandomnessSource: RoundRandomnessSource = RoundRandomnessSource.SEEDED,
+    private val ids: IdSource = IdSource.RANDOM,
 ) {
     /**
      * 執行開始遊戲邏輯。
@@ -230,7 +233,7 @@ class StartGameUseCase(
                                 // 存入複本：呼叫端之後改動自己的集合不影響已提交的對局。
                                 enabledAutomaticControlIdsByPlayerId = initialAutomaticControls.mapValues { (_, ids) -> ids.toSet() },
                             )
-                            val opened = RuleDecisionWindows.open(created, RuleDecisionTiming.ROUND_START, module, resolverRegistry)
+                            val opened = RuleDecisionWindows.open(created, RuleDecisionTiming.ROUND_START, module, resolverRegistry, ids)
                             // 開局就公開的牌牆牌在交易內算好；查詢會呼叫擴充，失敗時開局被規則拒絕。
                             val publicFaceUpWallTileIds = if (organizedResult.initialPhysicalWallLayout == null) {
                                 emptySet()

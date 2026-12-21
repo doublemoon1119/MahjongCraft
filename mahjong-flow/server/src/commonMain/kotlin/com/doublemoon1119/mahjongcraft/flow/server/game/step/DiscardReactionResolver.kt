@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.flow.server.game.step
 import com.doublemoon1119.mahjongcraft.flow.server.game.reaction.DeclaredRonResolver
 import com.doublemoon1119.mahjongcraft.flow.server.game.turn.DeclareAndDiscardUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.turn.DiscardTileUseCase
+import com.doublemoon1119.mahjongcraft.flow.server.id.IdSource
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
@@ -31,6 +32,7 @@ internal object DiscardReactionResolver {
      * @param module 該對局採用的規則模組。
      * @param discarderId 打出 [discardedTile] 的玩家 Uuid。
      * @param discardedTile 剛打出的牌。
+     * @param ids 反應視窗識別碼的來源。
      * @return 開啟反應視窗或推進回合後的桌況。
      */
     fun resolve(
@@ -38,6 +40,7 @@ internal object DiscardReactionResolver {
         module: MahjongRuleModule<*>,
         discarderId: Uuid,
         discardedTile: IdentifiedTile,
+        ids: IdSource,
     ): TableState {
         val legalActionsByOtherPlayer = stateAfterDiscard.players
             .filter { it.id != discarderId && stateAfterDiscard.isPlayerActive(it.id) }
@@ -77,7 +80,7 @@ internal object DiscardReactionResolver {
                     tileId = discardedTile.id,
                     eligiblePlayerIds = eligiblePlayerIds,
                     ronPlayerIds = ronPlayerIds,
-                    id = Uuid.random(),
+                    id = ids.next(),
                 ),
             ),
         )

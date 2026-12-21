@@ -18,10 +18,12 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.sto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.history.HistoryGenerationRuntimeFactory
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.history.HistoryGenerationStartResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.history.fixture.HistoryFixtureRuntimeFactory
-import com.doublemoon1119.mahjongcraft.rules.testing.bundledHeadlessFlowRegistries
 import com.doublemoon1119.mahjongcraft.rules.testing.bundledPersistenceRegistries
 import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledRuleModules
+import com.doublemoon1119.mahjongcraft.rules.testing.seededRandomMoveHeadlessFlowRegistries
 import com.doublemoon1119.mahjongcraft.storage.history.sqlite.HistoryOutboxWriter
+import com.doublemoon1119.mahjongcraft.storage.history.sqlite.JdbcHistoryConnections
+import com.doublemoon1119.mahjongcraft.storage.history.sqlite.Slf4jHistoryLog
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.testMatchSeed
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
@@ -57,7 +59,7 @@ class HistoryGenerationControllerTest {
         val config = MinecraftServerConfigState(MinecraftServerConfig(history = MinecraftHistoryConfig(enabled = false, includeAiMatches = true)))
         val writer = writer(store, config)
         val path = createTempDirectory("history-controller-").resolve("history.sqlite")
-        writer.attach(path)
+        writer.attach(JdbcHistoryConnections(path))
         try {
             val scope = TestAppScope()
             val controller = HistoryGenerationController(
@@ -87,7 +89,7 @@ class HistoryGenerationControllerTest {
         val config = MinecraftServerConfigState(MinecraftServerConfig(history = MinecraftHistoryConfig(enabled = true, includeAiMatches = true)))
         val writer = writer(store, config)
         val path = createTempDirectory("history-controller-sequential-").resolve("history.sqlite")
-        writer.attach(path)
+        writer.attach(JdbcHistoryConnections(path))
         var creations = 0
         val scope = TestAppScope()
         val controller = HistoryGenerationController(
@@ -96,7 +98,7 @@ class HistoryGenerationControllerTest {
                 creations++
                 HeadlessFlowHistoryRuntime.create(
                     scenario = scenario,
-                    registries = bundledHeadlessFlowRegistries(),
+                    registries = seededRandomMoveHeadlessFlowRegistries(creations),
                     decisionExecutor = AiDecisionExecutor.direct(failurePolicy = ExtensionFailurePolicy.Default),
                     matchSeed = testMatchSeed(creations),
                 )
@@ -130,7 +132,7 @@ class HistoryGenerationControllerTest {
         val config = MinecraftServerConfigState(MinecraftServerConfig(history = MinecraftHistoryConfig(enabled = true, includeAiMatches = true)))
         val writer = writer(store, config)
         val path = createTempDirectory("history-controller-busy-").resolve("history.sqlite")
-        writer.attach(path)
+        writer.attach(JdbcHistoryConnections(path))
         val entered = CompletableDeferred<Unit>()
         val release = CompletableDeferred<Unit>()
         var creations = 0
@@ -143,7 +145,7 @@ class HistoryGenerationControllerTest {
                 release.await()
                 HeadlessFlowHistoryRuntime.create(
                     scenario = scenario,
-                    registries = bundledHeadlessFlowRegistries(),
+                    registries = seededRandomMoveHeadlessFlowRegistries(creations),
                     decisionExecutor = AiDecisionExecutor.direct(failurePolicy = ExtensionFailurePolicy.Default),
                     matchSeed = testMatchSeed(creations),
                 )
@@ -188,7 +190,7 @@ class HistoryGenerationControllerTest {
         val writer = writer(store, config)
         val firstPath = createTempDirectory("history-controller-stale-").resolve("history.sqlite")
         val secondPath = createTempDirectory("history-controller-fresh-").resolve("history.sqlite")
-        writer.attach(firstPath)
+        writer.attach(JdbcHistoryConnections(firstPath))
         val entered = CompletableDeferred<Unit>()
         val release = CompletableDeferred<Unit>()
         val scope = TestAppScope()
@@ -214,7 +216,7 @@ class HistoryGenerationControllerTest {
             val stale = assertIs<HistoryGenerationStartResult.Started>(controller.start("mahjongcraft:riichi/history_scenario/east", 1))
             awaitFactoryEntry(entered, controller)
             writer.detach()
-            writer.attach(secondPath)
+            writer.attach(JdbcHistoryConnections(secondPath))
             // 立即執行到它開始等前一個 session 的批次為止。
             val freshStart = async(start = CoroutineStart.UNDISPATCHED) { controller.start("mahjongcraft:riichi/history_scenario/east", 1) }
 
@@ -261,6 +263,7 @@ class HistoryGenerationControllerTest {
         presentationNotes = ReplayPresentationNotes.NONE,
         settings = { configState.current.history.storageSettings() },
         retentionCoordinator = HistoryRetentionCoordinator(MinecraftHistoryConfig().retentionPolicy()),
+        log = Slf4jHistoryLog,
         shutdownFlushTimeout = Duration.INFINITE,
         timeSource = TestTimeSource(),
     )

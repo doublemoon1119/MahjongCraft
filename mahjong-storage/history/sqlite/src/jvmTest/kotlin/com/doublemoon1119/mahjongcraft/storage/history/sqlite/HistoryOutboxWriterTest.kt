@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.storage.history.sqlite
 
+import app.cash.sqldelight.db.SqlDriver
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.CoroutineDispatchers
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryEventDraft
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
@@ -21,6 +22,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.history.storage.cachedSnapsho
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateSnapshot
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdate
+import com.doublemoon1119.mahjongcraft.format.persistence.history.HistoryRecordingPersistenceMapper
 import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.ReplayPresentationNotes
 import com.doublemoon1119.mahjongcraft.logic.MahjongCraftPlatformApi
 import com.doublemoon1119.mahjongcraft.logic.registry.platform.MahjongModuleRegistryImpl
@@ -44,6 +46,7 @@ import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import java.nio.file.Path
 import java.sql.DriverManager
 import java.sql.SQLException
@@ -67,6 +70,7 @@ import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
 
 /** 驗證背景 writer 在 SQLite 提交後才確認權威 outbox。 */
@@ -95,7 +99,7 @@ class HistoryOutboxWriterTest {
             val recording = store.snapshot().historyRecordingState
             assertTrue(recording.pendingEvents.isEmpty())
             assertTrue(recording.nextSequenceByMatchId.isEmpty())
-            val database = SqliteHistoryStore.open(path)
+            val database = openHistory(path)
             assertEquals(setOf(pending.matchId.toString()), database.readTerminalPartialIds())
             assertEquals(2L, database.readGaps()[pending.matchId.toString()])
             assertEquals(1, database.readPending(pending.matchId.toString()).size)
@@ -112,7 +116,7 @@ class HistoryOutboxWriterTest {
         val store = AuthoritativeStateStore()
         store.load(AuthoritativeStateSnapshot(historyRecordingState = HistoryRecordingState(pendingEvents = listOf(pending))))
         val path = createTempDirectory("history-tombstone-restart-").resolve("history.sqlite")
-        val database = SqliteHistoryStore.open(path)
+        val database = openHistory(path)
         database.recordTerminals(listOf(HistoryTerminalRecord(pending.matchId.toString(), pending.venueId.toString(), 100L, false)))
         database.pruneMatches(mapOf(pending.matchId.toString() to "EXPIRED"), 101L)
         val writer = writer(store)
@@ -205,7 +209,7 @@ class HistoryOutboxWriterTest {
     @Test
     fun `oversized unknown data pauses storage without disabling policy`() = runBlocking<Unit> {
         val path = createTempDirectory("history-capacity-pause-").resolve("history.sqlite")
-        val database = SqliteHistoryStore.open(path)
+        val database = openHistory(path)
         val id = Uuid.random().toString()
         database.appendPending(PendingHistoryRecord(id, 1L, 1, 100L, 1, "x".repeat(2 * 1024 * 1024)))
         val store = AuthoritativeStateStore(historyRecordingEnabled = true)
@@ -244,10 +248,10 @@ class HistoryOutboxWriterTest {
         while (store.snapshot().historyRecordingState.pendingEvents.isNotEmpty()) delay(10.milliseconds)
         writer.detach()
 
-        assertEquals(1, SqliteHistoryStore.open(path).readPending(event.matchId.toString()).size)
+        assertEquals(1, openHistory(path).readPending(event.matchId.toString()).size)
         assertEquals(3L, store.snapshot().historyRecordingState.nextSequenceByMatchId[event.matchId])
         assertEquals(2L, store.snapshot().historyRecordingState.firstMissingSequenceByMatchId[event.matchId])
-        assertEquals(2L, SqliteHistoryStore.open(path).readGaps()[event.matchId.toString()])
+        assertEquals(2L, openHistory(path).readGaps()[event.matchId.toString()])
         assertFalse(store.isHistoryRecordingEnabled)
     }
 
@@ -446,7 +450,7 @@ class HistoryOutboxWriterTest {
             val event = event()
             store.load(AuthoritativeStateSnapshot(historyRecordingState = HistoryRecordingState(nextSequenceByMatchId = mapOf(event.matchId to 2L), pendingEvents = listOf(event))))
             while (store.snapshot().historyRecordingState.pendingEvents.isNotEmpty()) delay(10.milliseconds)
-            val written = SqliteHistoryStore.open(path)
+            val written = openHistory(path)
             try {
                 assertEquals(listOf(event.sequence), written.readPending(event.matchId.toString()).map { it.sequence })
             } finally {
@@ -458,23 +462,39 @@ class HistoryOutboxWriterTest {
         }
     }
 
-    /** 已寫入的同鍵異內容不可被重送覆寫，待寫事件與原始資料均保留。 */
+    /**
+     * 資料庫中同鍵的事件與待寫佇列的事件不同時，不以重送覆寫；待寫事件與原始資料都保留，該場記為缺口：
+     *
+     * - 資料庫的內容是有效、但不同的事件（真正的衝突）；
+     * - 資料庫的內容損壞、無法讀取。
+     */
     @Test
-    fun `conflicting startup event remains pending and blocks its match`() = runBlocking<Unit> {
+    fun `a differing or unreadable startup event remains pending and blocks its match`() = runBlocking<Unit> {
         val event = event()
-        val store = AuthoritativeStateStore()
-        store.load(AuthoritativeStateSnapshot(historyRecordingState = HistoryRecordingState(pendingEvents = listOf(event))))
-        val path = createTempDirectory("mahjongcraft-history-writer-").resolve("history.sqlite")
-        val database = SqliteHistoryStore.open(path)
-        database.appendPending(PendingHistoryRecord(event.matchId.toString(), 1, 1, 100, 1, "different"))
+        val mapper = HistoryRecordingPersistenceMapper(bundledPersistenceRegistries())
+        val differing = mapper.encodePendingRecord(event.copy(actorPlayerId = Uuid.random()))
+        val unreadable = PendingHistoryRecord(event.matchId.toString(), 1, 1, 100, 1, "different")
+        listOf(
+            "conflict" to (differing to "History event identity conflicts with SQLite content"),
+            "unreadable" to (unreadable to "History event in SQLite could not be read for comparison"),
+        ).forEach { (name, case) ->
+            val (stored, diagnostic) = case
+            val store = AuthoritativeStateStore()
+            store.load(AuthoritativeStateSnapshot(historyRecordingState = HistoryRecordingState(pendingEvents = listOf(event))))
+            val path = createTempDirectory("mahjongcraft-history-writer-").resolve("history.sqlite")
+            val database = openHistory(path)
+            database.appendPending(stored)
 
-        val writer = writer(store)
-        writer.attach(path)
+            val writer = writer(store)
+            writer.attach(path)
 
-        assertEquals(listOf(event), store.snapshot().historyRecordingState.pendingEvents)
-        assertEquals("different", database.readPending(event.matchId.toString()).single().payload)
-        assertTrue(writer.status().knownGapCount > 0)
-        writer.detach()
+            assertEquals(listOf(event), store.snapshot().historyRecordingState.pendingEvents, name)
+            assertEquals(listOf(stored), database.readPending(event.matchId.toString()), name)
+            assertTrue(writer.status().knownGapCount > 0, name)
+            assertEquals(diagnostic, writer.status().lastError, name)
+            writer.detach()
+            database.close()
+        }
     }
 
     /** 資料庫無法開啟時不啟用記錄，也不移除既有待寫事件。 */
@@ -556,7 +576,7 @@ class HistoryOutboxWriterTest {
 
         assertEquals(
             expected = mapOf(matchId.toString() to "PARTIAL_CONFIG_DISABLED"),
-            actual = SqliteHistoryStore.open(path).readRecordingStops(),
+            actual = openHistory(path).readRecordingStops(),
         )
     }
 
@@ -629,7 +649,7 @@ class HistoryOutboxWriterTest {
         try {
             while (store.snapshot().historyRecordingState.pendingEvents.isNotEmpty()) delay(10.milliseconds)
             assertTrue(store.isHistoryStorageAvailable)
-            assertEquals(1, SqliteHistoryStore.open(path).readPending(pending.matchId.toString()).size)
+            assertEquals(1, openHistory(path).readPending(pending.matchId.toString()).size)
         } finally {
             writer.detach()
         }
@@ -663,9 +683,9 @@ class HistoryOutboxWriterTest {
      *
      * @return 無法通過結構驗證的資料庫檔案位置。
      */
-    private fun databaseMissingResultTables(): Path {
+    private suspend fun databaseMissingResultTables(): Path {
         val path = createTempDirectory("history-missing-tables-").resolve("history.sqlite")
-        SqliteHistoryStore.open(path)
+        openHistory(path)
         dropTable(path, "history_participant_result")
         dropTable(path, "history_result_projection")
         return path
@@ -726,6 +746,33 @@ class HistoryOutboxWriterTest {
             awaitWhileWorkerHealthy(writer, writerField("worker").get(writer) as Job) { withDatabase(path) { it.readPending(matchId).isEmpty() } }
         } finally {
             writer.detach()
+        }
+    }
+
+    /** 資料庫的連線關不掉時，detachAndAwaitClosed 只等呼叫端指定的時間，不再另外等最後寫入的時限。 */
+    @Test
+    fun `a stuck close waits only as long as the caller asked`() = runBlocking<Unit> {
+        val release = CountDownLatch(1)
+        val writer = writer(AuthoritativeStateStore())
+        val workerField = HistoryOutboxWriter::class.java.getDeclaredField("worker").apply { isAccessible = true }
+        // 開啟資料庫的過程，以及背景 writer 被取消時，也會關閉連線。接上而且背景 writer 結束之後才開始卡住，只影響最後的關閉。
+        val attached = AtomicBoolean(false)
+        val path = createTempDirectory("mahjongcraft-history-stuck-close-").resolve("history.sqlite")
+        val connections = WrappedHistoryConnections(fileConnections(path.toString())) { connection ->
+            object : SqlDriver by connection {
+                override fun close() {
+                    if (attached.get() && workerField.get(writer) == null) release.await()
+                    connection.close()
+                }
+            }
+        }
+        try {
+            assertTrue(writer.attach(connections, null))
+            attached.set(true)
+            val closed = withTimeout(30.seconds) { writer.detachAndAwaitClosed(100.milliseconds) }
+            assertFalse(closed)
+        } finally {
+            release.countDown()
         }
     }
 
@@ -830,7 +877,7 @@ class HistoryOutboxWriterTest {
 
             assertTrue(writer.attach(path))
             while (store.snapshot().historyRecordingState.pendingEvents.isNotEmpty()) delay(10.milliseconds)
-            val written = SqliteHistoryStore.open(path)
+            val written = openHistory(path)
             try {
                 assertEquals(listOf(event.sequence), written.readPending(event.matchId.toString()).map { it.sequence })
             } finally {
@@ -1591,7 +1638,7 @@ class HistoryOutboxWriterTest {
 
             assertEquals(listOf(held), committed.toList())
             assertTrue(store.snapshot().historyRecordingState.pendingEvents.isEmpty())
-            val written = SqliteHistoryStore.open(path)
+            val written = openHistory(path)
             try {
                 assertEquals(listOf(1L, 2L), written.readPending(first.matchId.toString()).map { it.sequence })
             } finally {
@@ -1618,7 +1665,7 @@ class HistoryOutboxWriterTest {
         assertTrue(detached)
         assertEquals(listOf(sessionId), acknowledgedBy.toList())
         assertTrue(store.snapshot().historyRecordingState.pendingEvents.isEmpty())
-        val written = SqliteHistoryStore.open(path)
+        val written = openHistory(path)
         try {
             assertEquals(listOf(event.sequence), written.readPending(event.matchId.toString()).map { it.sequence })
         } finally {
@@ -1811,7 +1858,7 @@ class HistoryOutboxWriterTest {
      * @param worker 受測 session 的背景工作。
      * @param waiting 還要繼續等待時為 `true`。
      */
-    private suspend fun awaitWhileWorkerHealthy(writer: HistoryOutboxWriter, worker: Job, waiting: () -> Boolean) {
+    private suspend fun awaitWhileWorkerHealthy(writer: HistoryOutboxWriter, worker: Job, waiting: suspend () -> Boolean) {
         while (true) {
             check(writer.lastError == null) { "The background writer failed: ${writer.lastError}" }
             check(worker.isActive) { "The background writer stopped" }
@@ -1858,8 +1905,8 @@ class HistoryOutboxWriterTest {
      * @param block 使用資料庫的操作。
      * @return [block] 傳回的值。
      */
-    private fun <T> withDatabase(path: Path, block: (SqliteHistoryStore) -> T): T {
-        val database = SqliteHistoryStore.open(path)
+    private suspend fun <T> withDatabase(path: Path, block: suspend (SqliteHistoryStore) -> T): T {
+        val database = openHistory(path)
         try {
             return block(database)
         } finally {
@@ -1942,6 +1989,7 @@ class HistoryOutboxWriterTest {
         presentationNotes = ReplayPresentationNotes.NONE,
         settings = { storageSettings },
         retentionCoordinator = retentionCoordinator,
+        log = Slf4jHistoryLog,
         dispatchers = object : CoroutineDispatchers {
             override val default: CoroutineDispatcher = Dispatchers.Default
             override val io: CoroutineDispatcher = io

@@ -43,6 +43,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.text.RuleWordingRegist
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.minecraftAbortReasonTranslationKey
 import net.minecraft.ChatFormatting
 import net.minecraft.network.chat.Component
+import kotlin.math.sign
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.v0.BuiltInGameActionIds as MinecraftBuiltInGameActionIds
 
 /**
@@ -288,14 +289,24 @@ internal class HistoryRoundEventPresenter(
                     HistoryFactTypeKeys.MATCH_COMPLETED -> Component.translatable(MinecraftHistoryScreenKeys.ROUND_MATCH_COMPLETION, outcome?.let { outcomeText(it.reasonId, ruleId) } ?: Component.translatable(MinecraftHistoryScreenKeys.ROUND_OUTCOME_OTHER))
                     HistoryFactTypeKeys.MATCH_ABORTED -> Component.translatable(MinecraftHistoryScreenKeys.ROUND_MATCH_ABORTED, outcome?.let { outcomeText(it.reasonId, ruleId) } ?: Component.translatable(MinecraftHistoryScreenKeys.ROUND_OUTCOME_OTHER))
                     HistoryFactTypeKeys.WIN_SETTLED -> Component.translatable(MinecraftHistoryScreenKeys.ROUND_WIN_SETTLEMENT, outcome?.let { outcomeText(it.reasonId, ruleId) } ?: Component.translatable(MinecraftHistoryScreenKeys.ROUND_OUTCOME_OTHER))
+                    HistoryFactTypeKeys.ROUND_TOTAL_SETTLED -> Component.translatable(MinecraftHistoryScreenKeys.REPLAY_SETTLEMENT_ROUND_END)
                     else -> completionText(outcome, ruleId)
                 },
                 actorSeat = null,
                 directTiles = emptyList(),
                 revealedTiles = emptyList(),
+                // 整局合計只在結算卡片的合計頁列出，不當成一筆結算。
                 outcome = outcome
-                    ?.takeUnless { typeKey == HistoryFactTypeKeys.MATCH_ABORTED }
+                    ?.takeUnless { typeKey == HistoryFactTypeKeys.MATCH_ABORTED || typeKey == HistoryFactTypeKeys.ROUND_TOTAL_SETTLED }
                     ?.let { result -> result.toPresentation(identitySeats, completionOutcomeText(result, ruleId)) },
+            )
+            is HistoryReplayFactDto.WinContinuation -> HistoryFactPresentation(
+                source = this,
+                text = eventText(typeKey),
+                actorSeat = null,
+                directTiles = emptyList(),
+                revealedTiles = emptyList(),
+                outcome = null,
             )
             is HistoryReplayFactDto.RuleEffect -> HistoryFactPresentation(
                 source = this,
@@ -330,6 +341,7 @@ internal class HistoryRoundEventPresenter(
             is HistoryReplayFactDto.TileReplacementRound -> emptyList()
             is HistoryReplayFactDto.DiceRolled -> emptyList()
             is HistoryReplayFactDto.Completion -> listOfNotNull(outcome?.reasonId, outcome?.classification)
+            is HistoryReplayFactDto.WinContinuation -> emptyList()
             is HistoryReplayFactDto.RuleEffect -> listOfNotNull(reasonId, outcome?.reasonId, outcome?.classification)
             is HistoryReplayFactDto.Opaque -> emptyList()
         }
@@ -352,8 +364,10 @@ internal class HistoryRoundEventPresenter(
     )
 
     /**
-     * 以規則登記的步驟名稱描述規則選擇狀態，例如「開始換三張」「換三張完成，接著定缺」。規則替步驟登記了完成文字時，
-     * 自動完成那一筆直接用該文字，例如「和牌後繼續本局」。
+     * 以規則登記的步驟名稱描述規則選擇狀態，例如「開始換三張」「換三張完成，接著定缺」。
+     *
+     * - 自動完成後還有下一步、但下一步沒有登記名稱時，仍說明接續下一個步驟，例如「換三張完成，接續下一個選擇步驟」。
+     * - 規則替步驟登記了完成文字時，沒有下一步的自動完成直接用該文字，例如「和牌後繼續本局」。
      *
      * @param fact 規則選擇事實。
      * @return 本地化文字。規則沒有登記這個步驟的名稱，或事實種類未知時為 null。
@@ -363,10 +377,13 @@ internal class HistoryRoundEventPresenter(
         return when (fact.typeKey) {
             HistoryFactTypeKeys.RULE_DECISION_STARTED -> Component.translatable(MinecraftHistoryScreenKeys.RULE_DECISION_NAMED_STARTED, stepName)
             HistoryFactTypeKeys.RULE_DECISION_SUBMITTED -> Component.translatable(MinecraftHistoryScreenKeys.RULE_DECISION_NAMED_SUBMITTED, stepName)
-            HistoryFactTypeKeys.RULE_DECISION_AUTOMATIC_RESOLVED -> fact.nextStepId?.let(ruleDecisionNames::find)
-                ?.let { next -> Component.translatable(MinecraftHistoryScreenKeys.RULE_DECISION_NAMED_NEXT, stepName, Component.translatable(next)) }
-                ?: ruleDecisionNames.findHistoryCompleted(fact.stepId)?.let(Component::translatable)
-                ?: Component.translatable(MinecraftHistoryScreenKeys.RULE_DECISION_NAMED_COMPLETED, stepName)
+            HistoryFactTypeKeys.RULE_DECISION_AUTOMATIC_RESOLVED -> when (val nextStepId = fact.nextStepId) {
+                null -> ruleDecisionNames.findHistoryCompleted(fact.stepId)?.let(Component::translatable)
+                    ?: Component.translatable(MinecraftHistoryScreenKeys.RULE_DECISION_NAMED_COMPLETED, stepName)
+                else -> ruleDecisionNames.find(nextStepId)
+                    ?.let { next -> Component.translatable(MinecraftHistoryScreenKeys.RULE_DECISION_NAMED_NEXT, stepName, Component.translatable(next)) }
+                    ?: Component.translatable(MinecraftHistoryScreenKeys.RULE_DECISION_NAMED_NEXT_UNNAMED, stepName)
+            }
             else -> null
         }
     }
@@ -411,13 +428,21 @@ internal class HistoryRoundEventPresenter(
      * @param change 該次交易前後分數差。
      * @return 可附加於玩家分數列的差額文字。
      */
-    fun scoreChangeText(change: Int): Component = Component.literal(
+    fun scoreChangeText(change: Int): Component = scoreChangeText(change.toLong())
+
+    /**
+     * 將分數差轉成具正負號與柔和配色的文字，例如整局合計跨多筆結算的分數差。
+     *
+     * @param change 分數差。
+     * @return 可附加於玩家分數列的差額文字。
+     */
+    fun scoreChangeText(change: Long): Component = Component.literal(
         when {
             change > 0 -> "+$change"
-            change < 0 -> "−${-change.toLong()}"
+            change < 0 -> "−${-change}"
             else -> "±0"
         },
-    ).withStyle { it.withColor(scoreChangeColor(change)) }
+    ).withStyle { it.withColor(scoreChangeColor(change.sign)) }
 
     /**
      * 解析已保存的玩家結算身分。流局原因有登記結算身分用語時（例如日麻一般荒牌流局的聽牌與未聽）使用該用語，

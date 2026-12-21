@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.history
 
+import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
 import com.doublemoon1119.mahjongcraft.format.persistence.history.HistoryRecordingPersistenceMapper
 import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.CompactReplayCodec
@@ -7,6 +8,7 @@ import com.doublemoon1119.mahjongcraft.format.protocol.conversion.platform.Defau
 import com.doublemoon1119.mahjongcraft.logic.registry.ComponentRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.registry.platform.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
+import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.failure.ExtensionCallFailureReporter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.info.RoundInfoLineDisplayRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.prop.TablePropDescriberRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.TableTileLayoutProfileRegistryImpl
@@ -35,13 +37,13 @@ class MinecraftReplayCapacityTest {
     private val moduleRegistry = MahjongModuleRegistryImpl().also(::registerBundledRuleModules)
 
     /** 內建日麻的本局資訊內容。 */
-    private val roundInfoLines = RoundInfoLineDisplayRegistryImpl().apply { RiichiMinecraftMahjongExtension.registerRoundInfoPresentations(this) }
+    private val roundInfoLines = RoundInfoLineDisplayRegistryImpl(ExtensionFailurePolicy.Default, ExtensionCallFailureReporter.NONE).apply { RiichiMinecraftMahjongExtension.registerRoundInfoPresentations(this) }
 
     /** 讀寫牌面所用的網路資料登記。 */
     private val networkRegistries = DefaultNetworkDtoRegistries().also(::registerBundledNetworkDtos)
 
     /** 內建日麻的桌上物件描述。 */
-    private val tablePropDescribers = TablePropDescriberRegistryImpl().apply { RiichiMinecraftMahjongExtension.registerTablePropDescribers(this) }
+    private val tablePropDescribers = TablePropDescriberRegistryImpl(ExtensionFailurePolicy.Default, ExtensionCallFailureReporter.NONE).apply { RiichiMinecraftMahjongExtension.registerTablePropDescribers(this) }
 
     /** 與遊戲中相同的呈現附註來源。 */
     private val recorder = ReplayTableNotesRecorder(

@@ -58,6 +58,35 @@ class RawAuthoritativeWriteOptInTest {
         assertEquals(TaskOutcome.SUCCESS, result.task(":$VERIFY_RAW_AUTHORITATIVE_WRITE_OPT_IN_TASK_NAME")?.outcome)
     }
 
+    /** 建置腳本執行完之後才加上的 opt-in 也抓得到，重用建置設定快取時同樣失敗。 */
+    @Test
+    fun `check fails for a late opt in with and without a reused configuration`() = withFixture { root ->
+        prepareFixture(root, extra = "afterEvaluate { kotlin { compilerOptions { freeCompilerArgs.add(\"-opt-in=$RAW_AUTHORITATIVE_WRITE_MARKER\") } } }")
+
+        val stored = runner(root, VERIFY_RAW_AUTHORITATIVE_WRITE_OPT_IN_TASK_NAME, "--configuration-cache").buildAndFail()
+        val reused = runner(root, VERIFY_RAW_AUTHORITATIVE_WRITE_OPT_IN_TASK_NAME, "--configuration-cache").buildAndFail()
+
+        assertTrue(stored.output.contains("task compileKotlin"), stored.output)
+        assertTrue(reused.output.contains("task compileKotlin"), reused.output)
+        assertTrue(reused.output.contains("Reusing configuration cache"), reused.output)
+    }
+
+    /** 兩次執行之間才改寫的原始碼，重用建置設定快取時仍檢查得到。 */
+    @Test
+    fun `a reused configuration still checks sources changed since`() = withFixture { root ->
+        prepareFixture(root, extra = "")
+        val source = root.resolve("src/main/kotlin/Example.kt")
+        source.parentFile.mkdirs()
+        source.writeText("fun example() = Unit\n")
+
+        runner(root, VERIFY_RAW_AUTHORITATIVE_WRITE_OPT_IN_TASK_NAME, "--configuration-cache").build()
+        source.writeText("@Suppress(\"$RAW_WRITE_RULE_NAME\")\nfun example() = Unit\n")
+        val reused = runner(root, VERIFY_RAW_AUTHORITATIVE_WRITE_OPT_IN_TASK_NAME, "--configuration-cache").buildAndFail()
+
+        assertTrue(reused.output.contains("Example.kt:1"), reused.output)
+        assertTrue(reused.output.contains("Reusing configuration cache"), reused.output)
+    }
+
     /**
      * 建立套用 JVM 慣例的 fixture。
      *

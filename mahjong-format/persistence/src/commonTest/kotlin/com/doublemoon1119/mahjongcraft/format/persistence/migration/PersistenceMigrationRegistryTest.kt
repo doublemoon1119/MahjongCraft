@@ -1,6 +1,9 @@
 package com.doublemoon1119.mahjongcraft.format.persistence.migration
 
 import com.doublemoon1119.mahjongcraft.format.persistence.core.PersistenceEnvelopeDto
+import com.doublemoon1119.mahjongcraft.format.persistence.version.InvalidPersistenceSchemaVersionException
+import com.doublemoon1119.mahjongcraft.format.persistence.version.MissingPersistenceMigrationException
+import com.doublemoon1119.mahjongcraft.format.persistence.version.UnsupportedPersistenceSchemaVersionException
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
@@ -48,15 +51,15 @@ class PersistenceMigrationRegistryTest {
                 pair = 1 to PersistenceMigration { state ->
                     val migratedRooms = state.getValue("rooms").jsonObject.mapValues { (_, roomElement) ->
                         buildJsonObject {
-                            roomElement.jsonObject.forEach(::put)
+                            roomElement.jsonObject.forEach { (key, value) -> put(key, value) }
                             put("flowConfig", defaultFlowConfig)
                         }
                     }
                     val gameFlowConfigs = state.getValue("games").jsonObject.keys.associateWith { defaultFlowConfig }
                     buildJsonObject {
-                        state.forEach(::put)
-                        put("rooms", buildJsonObject { migratedRooms.forEach(::put) })
-                        put("gameFlowConfigs", buildJsonObject { gameFlowConfigs.forEach(::put) })
+                        state.forEach { (key, value) -> put(key, value) }
+                        put("rooms", buildJsonObject { migratedRooms.forEach { (key, value) -> put(key, value) } })
+                        put("gameFlowConfigs", buildJsonObject { gameFlowConfigs.forEach { (key, value) -> put(key, value) } })
                     }
                 },
             ),

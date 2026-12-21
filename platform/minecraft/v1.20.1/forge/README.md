@@ -36,6 +36,15 @@ vanilla sends anything, as Fabric's do. A click a listener handles sends only an
 the entity, which does not run the entity's own interaction on the server, and the server listeners for
 entity use receive both kinds of interaction.
 
+## Networking
+
+Each channel is a Forge event channel that also accepts a client or server without the mod. The channel
+protocol version is the mod version without the build metadata after `+`, so when both sides have the mod but
+different versions, Forge refuses the connection. On a direct connection Forge's mismatch screen has no server
+mod data and can leave the server's version blank, so when MahjongCraft is the only mismatched mod, the client
+records the server's channel version during the check and a mixin on the login listener shows the mod's own
+message with both versions instead. When other mods also differ, Forge's screen stays so it can list them all.
+
 ## Dependencies
 
 - Kotlin for Forge provides the Kotlin standard library, kotlin-reflect, kotlinx-coroutines and

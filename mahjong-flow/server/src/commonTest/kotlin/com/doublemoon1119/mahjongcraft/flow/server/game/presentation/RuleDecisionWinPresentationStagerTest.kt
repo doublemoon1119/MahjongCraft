@@ -146,5 +146,28 @@ class RuleDecisionWinPresentationStagerTest {
         ).winDetails.single().hand
         assertEquals(winner.hand.standingTiles.map { it.id }.toSet(), assertNotNull(revealed).standingTileIds.toSet())
         assertEquals(winningFlowerId, revealed.winningTileId)
+
+        // 兩位贏家各自的展示理由依座位交給各自的演出，不會互換。
+        val secondWinner = others.first()
+        val bothWin = hidden.copy(
+            outcome = hidden.outcome.copy(winnerPlayerIds = setOf(winner.id, secondWinner.id)),
+            celebrationCueIds = mapOf(
+                winner.id to listOf(TaiwanWinCelebrationCueIds.bigHand(TaiwanTaiType.SevenFlowers)),
+                secondWinner.id to listOf(TaiwanWinCelebrationCueIds.bigHand(TaiwanTaiType.EightFlowers)),
+            ),
+        )
+        val bothCredential = credential.copy(roundSerial = credential.roundSerial + 1)
+        val bothStaged = RoundConclusionClaims().withScope(previous.id) { scope ->
+            scope.accept(bothCredential)
+            stager.stage(credential = bothCredential, currentState = current, win = bothWin, settlement = hiddenSettlement)
+            assertNotNull(handoff.take(bothCredential))
+        }
+        assertEquals(
+            expected = mapOf(
+                current.players.indexOfFirst { it.id == winner.id } to listOf(TaiwanWinCelebrationCueIds.bigHand(TaiwanTaiType.SevenFlowers)),
+                current.players.indexOfFirst { it.id == secondWinner.id } to listOf(TaiwanWinCelebrationCueIds.bigHand(TaiwanTaiType.EightFlowers)),
+            ),
+            actual = bothStaged.celebration.winners.associate { it.seatIndex to it.cueIds },
+        )
     }
 }

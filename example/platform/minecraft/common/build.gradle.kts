@@ -18,10 +18,10 @@ kotlin {
             implementation(kotlin("test"))
             implementation(project(":mahjong-extension:mahjong-extension-testing"))
             implementation(libs.kotlinx.coroutines.test)
+            implementation(project(":mahjong-logic:mahjong-logic-testing"))
         }
 
         jvmTest.dependencies {
-            implementation(project(":mahjong-logic:mahjong-logic-testing"))
             implementation(libs.kotlinx.serialization.json)
         }
     }

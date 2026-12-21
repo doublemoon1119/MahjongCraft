@@ -24,6 +24,8 @@ import com.doublemoon1119.mahjongcraft.storage.history.sqlite.HISTORY_SHUTDOWN_F
 import com.doublemoon1119.mahjongcraft.storage.history.sqlite.HISTORY_WRITER_IDLE_POLL_INTERVAL
 import com.doublemoon1119.mahjongcraft.storage.history.sqlite.HISTORY_WRITE_BATCH_SIZE
 import com.doublemoon1119.mahjongcraft.storage.history.sqlite.HistoryOutboxWriter
+import com.doublemoon1119.mahjongcraft.storage.history.sqlite.JdbcHistoryConnections
+import com.doublemoon1119.mahjongcraft.storage.history.sqlite.Slf4jHistoryLog
 import com.doublemoon1119.mahjongcraft.storage.history.sqlite.encodePendingRecord
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -201,6 +203,7 @@ class StressTestEnvironmentFactory(
             presentationNotes = presentationNotes,
             settings = { STRESS_HISTORY_CONFIG.storageSettings() },
             retentionCoordinator = retention,
+            log = Slf4jHistoryLog,
             observer = writerTimer,
             shutdownFlushTimeout = shutdownFlushTimeout,
         )
@@ -212,7 +215,7 @@ class StressTestEnvironmentFactory(
         )
         // 交出接收器之前由這裡負責它：取消時放棄寫入器，不留下背景工作或資料庫登記。
         val connected = try {
-            writer.attach(path)
+            writer.attach(JdbcHistoryConnections(path))
             writer.status().databaseConnected
         } catch (cancelled: CancellationException) {
             sink.abandon()

@@ -17,6 +17,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.applyTa
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.scroll.PixelScrollState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.scroll.VerticalScrollbar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile.MahjongTileFaceRenderer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import net.minecraft.ChatFormatting
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.GuiGraphics
@@ -37,6 +38,7 @@ import net.minecraft.util.FormattedCharSequence
  * @property tileFaces 牌面繪製。
  * @property openingContext 開啟時的設定來源。
  * @property exit 關閉後回到哪裡，以及開啟它的畫面是否仍然有效。
+ * @property loggedProviderFailures 目錄來源失敗已寫入記錄的規則 ID，每次開啟的畫面共用，同一個規則只記錄一次。
  */
 internal class RuleCatalogueScreen(
     private val browser: RuleCatalogueBrowser,
@@ -44,12 +46,13 @@ internal class RuleCatalogueScreen(
     private val tileFaces: MahjongTileFaceRenderer,
     private val openingContext: RuleCatalogueBrowseContext,
     private val exit: RuleCatalogueExit,
+    private val loggedProviderFailures: MutableSet<String?>,
 ) : MahjongScreen(Component.translatable(MinecraftRuleCatalogueScreenKeys.TITLE)) {
     /** 返回時回到的畫面。直接關回遊戲時為 null。 */
     internal val returnScreen: Screen? get() = exit.returnScreen
 
     /** 目前的瀏覽快照。 */
-    private var state: RuleCatalogueBrowseState = browser.snapshot(presenter::translation)
+    private var state: RuleCatalogueBrowseState = snapshot()
 
     /** 目前的畫面幾何。 */
     private var layout = RuleCatalogueScreenLayout.measure(
@@ -105,7 +108,7 @@ internal class RuleCatalogueScreen(
         dropdown.close()
         presenter.clearResourceCaches()
         language = Language.getInstance()
-        state = browser.snapshot(presenter::translation)
+        state = snapshot()
         layout = RuleCatalogueScreenLayout.measure(
             width = width,
             height = height,
@@ -310,9 +313,21 @@ internal class RuleCatalogueScreen(
         scroll.reset()
     }
 
+    /**
+     * 取得瀏覽快照；目錄來源失敗時，每個規則寫一次錯誤記錄，畫面顯示說明無法載入。
+     *
+     * @return 目前的瀏覽快照。
+     */
+    private fun snapshot(): RuleCatalogueBrowseState = browser.snapshot(presenter::translation).also { snapshot ->
+        val failure = snapshot.providerFailure
+        if (failure != null && loggedProviderFailures.add(snapshot.selectedRuleModuleId)) {
+            logger.error("Rule catalogue of {} failed; the screen shows that it could not be loaded", snapshot.selectedRuleModuleId, failure)
+        }
+    }
+
     /** 依目前瀏覽快照重新測量所有 card。 */
     private fun remeasureContent() {
-        state = browser.snapshot(presenter::translation)
+        state = snapshot()
         cards = state.entries.map { presenter.measure(entry = it, width = layout.cardWidth) }
         contentHeight = (cards.sumOf { it.height + CARD_GAP } - CARD_GAP).coerceAtLeast(0)
     }
@@ -515,6 +530,9 @@ internal class RuleCatalogueScreen(
 
     /** 畫面配色與尺寸。 */
     private companion object {
+        /** 寫出目錄來源失敗的記錄器。 */
+        val logger = mahjongCraftLogger(RuleCatalogueScreen::class)
+
         /** 沒有任何規則可選時按鈕上顯示的值。 */
         const val NO_SELECTION = "-"
 

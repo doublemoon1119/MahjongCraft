@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.his
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.generation.HeadlessHistoryScenario
 import com.doublemoon1119.mahjongcraft.logic.base.Wind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.history.scenario.HeadlessHistoryScenarios
+import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanAfterWin
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanRuleConfig
 
 /** 內建的測試牌譜，每一份涵蓋幾種要在牌譜與回放中檢查的情況。 */
@@ -297,10 +298,10 @@ object HistoryFixtures {
     )
 
     /**
-     * 四川麻將血流成河一局，不換三張，讓配牌照腳本留在各家手上。四家都選第一個選項，定缺萬子：
+     * 四川麻將血戰到底一局，不換三張，讓配牌照腳本留在各家手上。四家都選第一個選項，定缺萬子：
      *
      * - 東家打出七筒，南家明槓（刮風）。
-     * - 北家第一次摸牌摸到五筒自摸，之後只能打出剛摸到的牌，繼續打到流局。
+     * - 北家第一次摸牌摸到五筒自摸，離開牌局，其他三家繼續打到流局。
      * - 東家摸到第四張一筒暗槓（下雨），之後聽八索與九索。
      * - 西家手上全是萬子，每巡只能先打萬子，又一直摸到萬子，流局時仍拿著萬子（花豬）。
      * - 南家沒有聽牌，流局時退回收到的槓錢。
@@ -328,6 +329,34 @@ object HistoryFixtures {
         ),
     )
 
+    /**
+     * 四川麻將血流成河一局，不換三張。北家第一次摸牌摸到五筒自摸，手牌不倒、照常立著，之後只能打出剛摸到的牌，繼續打到牌牆摸完。
+     */
+    val SICHUAN_BLOOD_FLOW_WIN = HistoryFixture(
+        id = "mahjongcraft:sichuan/blood_flow_win",
+        scenario = HeadlessHistoryScenario(
+            identifier = "mahjongcraft:sichuan/history_scenario/blood_flow",
+            ruleConfig = SichuanRuleConfig(afterWin = SichuanAfterWin.BLOOD_FLOW, exchangeThree = false),
+        ),
+        rounds = listOf(
+            element = HistoryFixtureRound(
+                dice = listOf(3, 4),
+                hands = mapOf(
+                    Wind.EAST to "111p 234p 7p 567s 88s 9s",
+                    Wind.SOUTH to "777p 2p 56p 89p 1s 345s 9s",
+                    Wind.WEST to "1234567891234m",
+                    Wind.NORTH to "123s 456s 789s 345p 5p",
+                ),
+                draws = "9s 5m 5p",
+                steps = listOf(
+                    HistoryFixtureStep(Wind.EAST, HistoryFixtureAction.Discard(tile("7p"))),
+                    HistoryFixtureStep(Wind.SOUTH, HistoryFixtureAction.OpenKan(tile("7p"))),
+                    HistoryFixtureStep(Wind.NORTH, HistoryFixtureAction.Tsumo),
+                ),
+            ),
+        ),
+    )
+
     /** 全部內建的測試牌譜。 */
     val ALL: List<HistoryFixture> = listOf(
         RIICHI_PON_RIICHI_IPPATSU_TSUMO,
@@ -338,6 +367,7 @@ object HistoryFixtures {
         TAIWAN_FLOWERS_TSUMO_RON_DRAW,
         TAIWAN_EIGHT_FLOWERS_AND_ROBBING,
         SICHUAN_KANS_CONTINUING_WIN_AND_CHECKS,
+        SICHUAN_BLOOD_FLOW_WIN,
     )
 
     /**

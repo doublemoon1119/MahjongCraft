@@ -15,11 +15,13 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.applyTo
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.RuleContractViolationException
 import com.doublemoon1119.mahjongcraft.flow.server.game.abort.GameAbortHandler
 import com.doublemoon1119.mahjongcraft.flow.server.game.abort.abortIfCurrent
+import com.doublemoon1119.mahjongcraft.flow.server.game.accounting.RoundAccountingRecording
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.RuleFailureLedger
 import com.doublemoon1119.mahjongcraft.flow.server.game.ruledecision.RuleDecisionResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.ruledecision.RuleDecisionWindows
 import com.doublemoon1119.mahjongcraft.flow.server.game.step.isSameRoundAs
+import com.doublemoon1119.mahjongcraft.flow.server.id.IdSource
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
 import com.doublemoon1119.mahjongcraft.logic.registry.MahjongModuleRegistry
 import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionClassification
@@ -47,6 +49,7 @@ import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
  * @property resolution 和牌後本局要不要繼續的判定。
  * @property ruleDecisionResolverRegistry 取得規則提供的選擇流程。
  * @property abortGameHandler 規則契約無法安全繼續時，以交易讀到的對局版本為條件中止它。
+ * @property ids 規則選擇視窗識別碼的來源。
  */
 class ConcludeRoundUseCase(
     private val gameRepository: GameRepository,
@@ -54,6 +57,7 @@ class ConcludeRoundUseCase(
     private val resolution: WinRoundContinuationResolution,
     private val ruleDecisionResolverRegistry: RuleDecisionResolverRegistry,
     private val abortGameHandler: GameAbortHandler,
+    private val ids: IdSource = IdSource.RANDOM,
 ) {
     /**
      * 接手 [transition]。
@@ -121,8 +125,9 @@ class ConcludeRoundUseCase(
         if (conclusion !is RoundConclusion.Win) {
             if (winBasis != null) contractViolation("A drawn round must not carry a win basis")
             val roundEnd = roundEnd(game)
-            val ended = game.copy(roundCompletion = drawCompletion(game, module), pendingTransition = roundEnd, concludedWinSettlement = null)
-            return ended to Update(Result.Ended(ended, roundEnd), emptyList())
+            val summary = drawCompletion(game, module)
+            val ended = game.copy(roundCompletion = summary, pendingTransition = roundEnd, concludedWinSettlement = null)
+            return ended to Update(Result.Ended(ended, roundEnd), RoundAccountingRecording.totalHistoryDrafts(summary))
         }
         if (winBasis == null || winBasis.winnerPlayerIds != conclusion.winnerPlayerIds) {
             contractViolation("A concluded win must carry a win basis with the same winners")
@@ -137,17 +142,24 @@ class ConcludeRoundUseCase(
             ),
             ruleModule = module,
         )
-        val resolved = HistoryEventDraft(actorPlayerId = null, fact = HistoryFact.WinContinuationResolved(directive = directive))
+        val resolved = HistoryEventDraft(
+            actorPlayerId = null,
+            fact = HistoryFact.WinContinuationResolved(
+                directive = directive,
+                revealsWinnerHands = game.ruleDecisionWin?.revealsWinnerHands ?: (directive as? WinRoundDirective.ContinueRound)?.revealsWinnerHands ?: true,
+            ),
+        )
         return when (directive) {
             WinRoundDirective.EndRound -> {
                 val roundEnd = roundEnd(game)
+                val summary = winCompletion(game, winBasis, module)
                 val ended = game.copy(
-                    roundCompletion = winCompletion(game, winBasis, module),
+                    roundCompletion = summary,
                     pendingTransition = roundEnd,
                     ruleDecisionWin = null,
                     concludedWinSettlement = null,
                 )
-                ended to Update(Result.Ended(ended, roundEnd), listOf(resolved))
+                ended to Update(Result.Ended(ended, roundEnd), listOf(resolved) + RoundAccountingRecording.totalHistoryDrafts(summary))
             }
 
             is WinRoundDirective.ContinueRound -> {
@@ -169,9 +181,12 @@ class ConcludeRoundUseCase(
                     pendingTransition = null,
                     ruleDecisionWin = null,
                     deferredWinSettlements = game.deferredWinSettlements + listOfNotNull(deferred),
+                    roundAccounting = game.concludedWinSettlement?.let { settlement ->
+                        RoundAccountingRecording.withContinuingWin(game, settlement, keptForRoundEnd = keepsSettlement, reasonIds = module.settlementPaymentReasonIds)
+                    } ?: game.roundAccounting,
                     concludedWinSettlement = null,
                 )
-                val opened = RuleDecisionWindows.open(continued, RuleDecisionTiming.WIN_CONTINUES, module, ruleDecisionResolverRegistry)
+                val opened = RuleDecisionWindows.open(continued, RuleDecisionTiming.WIN_CONTINUES, module, ruleDecisionResolverRegistry, ids)
                 val wait = PendingGameTransition.AwaitContinuationPresentation(instance = game.nextDecisionRevision())
                 val waiting = opened.game.copy(pendingTransition = wait)
                 waiting to Update(Result.Continued(waiting, directive, wait, wallExhausted), listOf(resolved) + opened.historyDrafts)
@@ -216,6 +231,7 @@ class ConcludeRoundUseCase(
                 transitionDirective = directive,
                 settledScoresByPlayerId = state.players.associate { it.id to it.score },
                 nextComboCountOverride = null,
+                roundTotal = RoundAccountingRecording.totalAfterRoundEnd(game, emptyMap(), module.settlementPaymentReasonIds),
             )
         }
     }
@@ -248,6 +264,9 @@ class ConcludeRoundUseCase(
                 transitionDirective = directive,
                 settledScoresByPlayerId = state.players.associate { it.id to it.score },
                 nextComboCountOverride = null,
+                roundTotal = game.concludedWinSettlement
+                    ?.let { settlement -> RoundAccountingRecording.totalAfterWin(game, settlement, module.settlementPaymentReasonIds) }
+                    ?: RoundAccountingRecording.totalAfterRoundEnd(game, emptyMap(), module.settlementPaymentReasonIds),
             )
         }
     }

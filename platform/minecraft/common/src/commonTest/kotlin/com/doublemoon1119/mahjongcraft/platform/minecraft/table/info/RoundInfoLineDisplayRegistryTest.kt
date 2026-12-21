@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.table.info
 
+import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.Wind
 import com.doublemoon1119.mahjongcraft.logic.table.TileWall
@@ -10,6 +11,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.RoundInfo
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.RoundInfoLineProvider
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.RoundInfoLineProviderDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.RoundInfoMessageDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.failure.ExtensionCallFailureReporter
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleModuleIds
 import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.RiichiMinecraftMahjongExtension
 import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
@@ -24,7 +26,7 @@ class RoundInfoLineDisplayRegistryTest {
     /** 驗證內建日麻與第三方 key 都透過同一個 registry 解析。 */
     @Test
     fun `built-in and third-party keys resolve registered displays`() {
-        val registry = RoundInfoLineDisplayRegistryImpl().apply {
+        val registry = RoundInfoLineDisplayRegistryImpl(ExtensionFailurePolicy.Default, ExtensionCallFailureReporter.NONE).apply {
             RiichiMinecraftMahjongExtension.registerRoundInfoPresentations(this)
             register(RoundInfoLineDisplayDefinition("example:custom", RoundInfoLineDisplay("example.message.custom")))
             register(RoundInfoMessageDefinition("example:rule_text", "example.round_info.rule_text"))
@@ -48,7 +50,7 @@ class RoundInfoLineDisplayRegistryTest {
             comboCount = 1,
             components = riichiTableComponents(potPoints = 2000),
         )
-        val registry = RoundInfoLineDisplayRegistryImpl().apply { RiichiMinecraftMahjongExtension.registerRoundInfoPresentations(this) }
+        val registry = RoundInfoLineDisplayRegistryImpl(ExtensionFailurePolicy.Default, ExtensionCallFailureReporter.NONE).apply { RiichiMinecraftMahjongExtension.registerRoundInfoPresentations(this) }
 
         assertEquals(
             expected = listOf(
@@ -71,7 +73,7 @@ class RoundInfoLineDisplayRegistryTest {
     @Test
     fun `custom and missing providers are independent of riichi`() {
         val state = FakeRiichiTableStateFactory.create()
-        val registry = RoundInfoLineDisplayRegistryImpl().apply {
+        val registry = RoundInfoLineDisplayRegistryImpl(ExtensionFailurePolicy.Default, ExtensionCallFailureReporter.NONE).apply {
             register(RoundInfoLineDisplayDefinition("example:custom", RoundInfoLineDisplay("example.message.custom")))
             register(RoundInfoLineProviderDefinition("example:rule", RoundInfoLineProvider { listOf(RoundInfoLine("example:custom", listOf(RoundInfoArgument.Number(it.comboCount)))) }))
         }
@@ -83,7 +85,7 @@ class RoundInfoLineDisplayRegistryTest {
     /** 驗證 registry 凍結後禁止第三方延遲修改。 */
     @Test
     fun `frozen registry rejects late registration`() {
-        val registry = RoundInfoLineDisplayRegistryImpl().apply { freeze() }
+        val registry = RoundInfoLineDisplayRegistryImpl(ExtensionFailurePolicy.Default, ExtensionCallFailureReporter.NONE).apply { freeze() }
 
         assertFailsWith<IllegalStateException> {
             registry.register(RoundInfoLineDisplayDefinition("example:late", RoundInfoLineDisplay("example.message.late")))
@@ -96,7 +98,7 @@ class RoundInfoLineDisplayRegistryTest {
     /** 驗證重複登記同一個 key 會被拒絕，避免第三方無意間覆蓋內建顯示。 */
     @Test
     fun `duplicate key registration is rejected`() {
-        val registry = RoundInfoLineDisplayRegistryImpl().apply {
+        val registry = RoundInfoLineDisplayRegistryImpl(ExtensionFailurePolicy.Default, ExtensionCallFailureReporter.NONE).apply {
             register(RoundInfoLineDisplayDefinition("example:duplicate", RoundInfoLineDisplay("example.message.a")))
         }
 
@@ -112,7 +114,7 @@ class RoundInfoLineDisplayRegistryTest {
     /** 顯示行與 provider 使用同一 ID 時仍保留可辨識的診斷前綴。 */
     @Test
     fun `registration keys distinguish display and provider entries`() {
-        val registry = RoundInfoLineDisplayRegistryImpl().apply {
+        val registry = RoundInfoLineDisplayRegistryImpl(ExtensionFailurePolicy.Default, ExtensionCallFailureReporter.NONE).apply {
             register(RoundInfoLineDisplayDefinition("example:same", RoundInfoLineDisplay("example.message.same")))
             register(RoundInfoMessageDefinition("example:same", "example.message.same"))
             register(RoundInfoLineProviderDefinition("example:same", RoundInfoLineProvider { emptyList() }))
@@ -124,7 +126,7 @@ class RoundInfoLineDisplayRegistryTest {
     /** 顯示行 key 與規則模組 ID 都必須是完整 namespaced ID。 */
     @Test
     fun `registration rejects ids without namespace`() {
-        val registry = RoundInfoLineDisplayRegistryImpl()
+        val registry = RoundInfoLineDisplayRegistryImpl(ExtensionFailurePolicy.Default, ExtensionCallFailureReporter.NONE)
 
         assertFailsWith<IllegalArgumentException> {
             registry.register(RoundInfoLineDisplayDefinition("missing_namespace", RoundInfoLineDisplay("example.message")))
@@ -140,7 +142,7 @@ class RoundInfoLineDisplayRegistryTest {
     /** 不同 namespace 可以使用相同 path，彼此不會覆蓋。 */
     @Test
     fun `different namespaces can reuse the same path`() {
-        val registry = RoundInfoLineDisplayRegistryImpl().apply {
+        val registry = RoundInfoLineDisplayRegistryImpl(ExtensionFailurePolicy.Default, ExtensionCallFailureReporter.NONE).apply {
             register(RoundInfoLineDisplayDefinition("first:round", RoundInfoLineDisplay("first.message")))
             register(RoundInfoLineDisplayDefinition("second:round", RoundInfoLineDisplay("second.message")))
             register(RoundInfoMessageDefinition("first:notice", "first.notice"))
@@ -164,5 +166,21 @@ class RoundInfoLineDisplayRegistryTest {
             ),
             actual = registry.registrationKeys,
         )
+    }
+
+    /** Provider 失敗時沒有局況行，失敗交給回報器記錄；失敗判斷不隔離的錯誤照樣往外丟。 */
+    @Test
+    fun `a failing provider builds no lines and is reported`() {
+        val state = FakeRiichiTableStateFactory.create()
+        val reported = mutableListOf<Pair<String, String>>()
+        val registry = RoundInfoLineDisplayRegistryImpl(ExtensionFailurePolicy.Default) { extensionPoint, registrationId, _ -> reported += extensionPoint to registrationId }
+        registry.register(RoundInfoLineProviderDefinition("example:rule", RoundInfoLineProvider { error("broken provider") }))
+
+        assertEquals(emptyList(), registry.buildLines("example:rule", state))
+        assertEquals(listOf("round info line provider" to "example:rule"), reported)
+
+        val strict = RoundInfoLineDisplayRegistryImpl(ExtensionFailurePolicy { false }, ExtensionCallFailureReporter.NONE)
+        strict.register(RoundInfoLineProviderDefinition("example:rule", RoundInfoLineProvider { error("broken provider") }))
+        assertFailsWith<IllegalStateException> { strict.buildLines("example:rule", state) }
     }
 }

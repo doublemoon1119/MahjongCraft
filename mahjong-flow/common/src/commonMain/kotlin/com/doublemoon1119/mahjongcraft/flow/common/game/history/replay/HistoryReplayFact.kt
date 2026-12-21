@@ -122,6 +122,19 @@ sealed interface HistoryReplayFact {
     data class Completion(override val typeKey: String, val outcome: HistoryRoundOutcome?) : HistoryReplayFact
 
     /**
+     * 胡牌結算後，本局繼續或結束的判定。
+     *
+     * @property typeKey 事實種類。
+     * @property roundContinues 本局是否繼續。
+     * @property revealsWinnerHands 這次胡牌是否倒下贏家的手牌。
+     */
+    data class WinContinuation(
+        override val typeKey: String,
+        val roundContinues: Boolean,
+        val revealsWinnerHands: Boolean,
+    ) : HistoryReplayFact
+
+    /**
      * 已完成的規則效果。
      *
      * @property typeKey 事實種類。

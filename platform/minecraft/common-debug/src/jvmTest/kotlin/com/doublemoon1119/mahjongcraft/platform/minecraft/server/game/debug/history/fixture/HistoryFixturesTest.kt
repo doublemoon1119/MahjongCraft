@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.his
 
 import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinRoundDirective
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.generation.HeadlessHistoryMatchRunner
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.Wind
@@ -18,6 +19,8 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
 /** 測試牌譜照腳本打完整場，內容固定，並包含各自要涵蓋的情況。 */
@@ -120,12 +123,24 @@ class HistoryFixturesTest {
     fun `sichuan kans continuing win and exhaustive draw checks follow the script`() = runTest {
         val round = play(HistoryFixtures.SICHUAN_KANS_CONTINUING_WIN_AND_CHECKS).split().single()
         assertEquals(listOf(SichuanSettlementIds.KAN_WIND, SichuanSettlementIds.KAN_RAIN), round.filterIsInstance<HistoryFact.ActionScored>().map { it.reasonId })
-        assertTrue(round.any { it is HistoryFact.WinContinuationResolved }, "The self-drawn win must let the round continue")
+        val continuation = round.filterIsInstance<HistoryFact.WinContinuationResolved>().single()
+        assertIs<WinRoundDirective.ContinueRound>(continuation.directive, "The self-drawn win must let the round continue")
+        assertTrue(continuation.revealsWinnerHands, "A blood battle winner lays the hand down")
         val summary = round.filterIsInstance<HistoryFact.RoundCompleted>().single().summary
         assertEquals(RoundCompletionClassification.WALL_EXHAUSTED_AFTER_WINS, summary.classification)
         assertEquals(listOf(SichuanSettlementIds.FLOWER_PIG), summary.settlementStatusIdsByPlayerId.values.toList())
         val reasons = summary.paymentReasonsByPlayerId.values.flatten().map { it.reasonId }.toSet()
         assertEquals(setOf(SichuanSettlementIds.FLOWER_PIG_CHECK, SichuanSettlementIds.NOT_READY_CHECK, SichuanSettlementIds.KAN_REFUND), reasons)
+    }
+
+    /** 川麻血流成河的贏家不倒牌、留在牌局中繼續打，一直打到牌牆摸完。 */
+    @Test
+    fun `a sichuan blood flow winner keeps the hand standing and plays on`() = runTest {
+        val round = play(HistoryFixtures.SICHUAN_BLOOD_FLOW_WIN).split().single()
+        val continuation = round.filterIsInstance<HistoryFact.WinContinuationResolved>().first()
+        assertEquals(emptySet(), assertIs<WinRoundDirective.ContinueRound>(continuation.directive).newlyFinishedPlayerIds)
+        assertFalse(continuation.revealsWinnerHands, "A blood flow winner keeps the hand standing")
+        assertEquals(RoundCompletionClassification.WALL_EXHAUSTED_AFTER_WINS, round.filterIsInstance<HistoryFact.RoundCompleted>().single().summary.classification)
     }
 
     /**

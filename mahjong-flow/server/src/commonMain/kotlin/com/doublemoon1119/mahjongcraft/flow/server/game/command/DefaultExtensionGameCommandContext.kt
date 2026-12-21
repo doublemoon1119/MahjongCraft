@@ -4,8 +4,10 @@ import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.TableStep
 import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.TableStepEvent
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.RoundDecisionBasis
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.ExtensionActionState
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.ExtensionGameCommandContext
 import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.ExhaustedWallRecording
 import com.doublemoon1119.mahjongcraft.flow.server.game.declaration.DeclareTileSetAsideUseCase
@@ -18,6 +20,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.repository.reportedExhau
 import com.doublemoon1119.mahjongcraft.flow.server.game.step.PostActionExhaustiveDrawResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.step.publishAdoptedSteps
 import com.doublemoon1119.mahjongcraft.flow.server.game.turn.DeclareAndDiscardUseCase
+import com.doublemoon1119.mahjongcraft.flow.server.id.IdSource
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.registry.ComponentRegistry
 import com.doublemoon1119.mahjongcraft.logic.registry.MahjongModuleRegistry
@@ -34,6 +37,7 @@ import kotlin.uuid.Uuid
  * @param postActionExhaustiveDrawResolverRegistry 動作完成後主動觸發途中流局的判定 registry。
  * @property presentationPublisher 對局呈現通知服務。
  * @param componentRegistry 本環境已凍結的組件與效果來源。
+ * @param ids 反應視窗與搶和視窗識別碼的來源。
  */
 class DefaultExtensionGameCommandContext(
     private val gameRepository: GameRepository,
@@ -42,6 +46,7 @@ class DefaultExtensionGameCommandContext(
     postActionExhaustiveDrawResolverRegistry: PostActionExhaustiveDrawResolverRegistry,
     private val presentationPublisher: GamePresentationPublisher,
     componentRegistry: ComponentRegistry,
+    ids: IdSource = IdSource.RANDOM,
 ) : ExtensionGameCommandContext {
     /** 宣告並捨牌的共用流程。 */
     private val declareAndDiscardUseCase = DeclareAndDiscardUseCase(
@@ -51,6 +56,7 @@ class DefaultExtensionGameCommandContext(
         postActionExhaustiveDrawResolverRegistry = postActionExhaustiveDrawResolverRegistry,
         presentationPublisher = presentationPublisher,
         componentRegistry = componentRegistry,
+        ids = ids,
     )
 
     /** 移出手牌的共用流程。 */
@@ -59,6 +65,7 @@ class DefaultExtensionGameCommandContext(
         moduleRegistry = moduleRegistry,
         presentationPublisher = presentationPublisher,
         componentRegistry = componentRegistry,
+        ids = ids,
     )
 
     override suspend fun declareAndDiscard(
@@ -83,7 +90,7 @@ class DefaultExtensionGameCommandContext(
         gameId: Uuid,
         playerId: Uuid,
         action: GameAction.Extension,
-        transform: (Game) -> Outcome<TableState, GameError>,
+        transform: (ExtensionActionState) -> Outcome<TableState, GameError>,
     ): Outcome<Unit, GameError> {
         val outcome = withContext(ExplicitDecisionAdoption(playerId)) { applyActionWrite(gameId, playerId, action, transform) }
         return if (outcome is Outcome.Error) outcome else Outcome.Success(Unit)
@@ -114,7 +121,7 @@ class DefaultExtensionGameCommandContext(
         gameId: Uuid,
         playerId: Uuid,
         action: GameAction.Extension,
-        transform: (Game) -> Outcome<TableState, GameError>,
+        transform: (ExtensionActionState) -> Outcome<TableState, GameError>,
     ): Outcome<Game, GameError> = gameRepository.updateGameConcluding<Outcome<Game, GameError>>(
         gameId = gameId,
         history = { before, after, result ->
@@ -133,10 +140,20 @@ class DefaultExtensionGameCommandContext(
             game.tableState.players.none { it.id == playerId } -> game to Outcome.Error(GameError.PlayerNotInGame(playerId, gameId))
             game.isMatchOver || game.pendingTransition != null || game.pendingRuleDecision != null ->
                 game to Outcome.Error(GameError.UnsupportedAction(gameId, playerId))
-            else -> when (val result = transform(game)) {
+            else -> when (val result = transform(GameActionState(game))) {
                 is Outcome.Success -> game.copy(tableState = result.value).let { applied -> applied to Outcome.Success(applied) }
                 is Outcome.Error -> game to result
             }
         }
     }.result
+
+    /**
+     * 交易讀到的對局中，提供給擴充動作的部分。
+     *
+     * @param game 交易讀到的對局。
+     */
+    private class GameActionState(game: Game) : ExtensionActionState {
+        override val tableState: TableState = game.tableState
+        override val wallExhausted: GameError.WallExhausted = GameError.WallExhausted(game.id, RoundDecisionBasis.of(game))
+    }
 }

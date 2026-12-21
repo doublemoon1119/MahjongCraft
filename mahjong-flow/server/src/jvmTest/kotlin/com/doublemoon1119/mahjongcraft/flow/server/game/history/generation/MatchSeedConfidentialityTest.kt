@@ -16,7 +16,7 @@ import com.doublemoon1119.mahjongcraft.rules.testing.bundledPersistenceRegistrie
 import com.doublemoon1119.mahjongcraft.rules.testing.seededRandomMoveHeadlessFlowRegistries
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.testMatchSeed
 import kotlinx.coroutines.test.runTest
-import java.util.Base64
+import kotlin.io.encoding.Base64
 import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -78,7 +78,7 @@ class MatchSeedConfidentialityTest {
         return listOf(
             bytes.toHexString(),
             bytes.toHexString(HexFormat.UpperCase),
-            Base64.getEncoder().encodeToString(bytes),
+            Base64.encode(bytes),
             bytes.joinToString(separator = ","),
         )
     }

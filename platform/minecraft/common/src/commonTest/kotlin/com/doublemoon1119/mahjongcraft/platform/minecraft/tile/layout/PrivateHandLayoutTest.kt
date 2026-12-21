@@ -373,6 +373,7 @@ class PrivateHandLayoutTest {
         val unsortedOrder = listOf(firstId, secondId, thirdId, replacementId)
         layout.update(time = 0.0, standingOrder = unsortedOrder, drawnId = null, inputs = waiting, releaseHand = false, unsortedIds = listOf(replacementId))
         val settled = layout.update(time = 30.0, standingOrder = unsortedOrder, drawnId = null, inputs = waiting, releaseHand = false, unsortedIds = listOf(replacementId))
+        assertFalse(layout.isMoving(), "A hand standing in place is not moving.")
 
         assertEquals(transform(1.5).position.x, settled.getValue(replacementId).position.x, 0.000001, "The unsorted tile stays at the right end.")
         assertEquals(transform(-1.5).position.x, settled.getValue(firstId).position.x, 0.000001)
@@ -383,6 +384,9 @@ class PrivateHandLayoutTest {
 
         assertTrue(inserting.getValue(replacementId).position.y > 0.0, "Sorting carries the tile over the hand.")
         assertEquals(0.0, inserting.getValue(firstId).position.y, "The rest of the hand slides without lifting.")
+        assertTrue(layout.isMoving(), "Tiles on their way to new places are moving.")
+        layout.update(time = 31.0 + SETTLED_AFTER_TICKS, standingOrder = sortedOrder, drawnId = null, inputs = sorted, releaseHand = false)
+        assertFalse(layout.isMoving(), "Tiles that reached their new places are not moving.")
     }
 
     /**
@@ -1435,5 +1439,8 @@ class PrivateHandLayoutTest {
     private companion object {
         /** 縮小牌桌的牌縮放倍率。 */
         const val SCALE = 0.8
+
+        /** 遠長於任何一次理牌過渡的 tick 數，過了這段時間每張牌都已到位。 */
+        const val SETTLED_AFTER_TICKS = 200.0
     }
 }

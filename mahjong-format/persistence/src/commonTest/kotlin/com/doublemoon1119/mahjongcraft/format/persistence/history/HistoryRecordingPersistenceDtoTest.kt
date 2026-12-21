@@ -33,6 +33,8 @@ import com.doublemoon1119.mahjongcraft.logic.base.Wind
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentViewSet
 import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
 import com.doublemoon1119.mahjongcraft.logic.table.RevealedHandSettlement
+import com.doublemoon1119.mahjongcraft.logic.table.RoundTotal
+import com.doublemoon1119.mahjongcraft.logic.table.RoundTotalPlayer
 import com.doublemoon1119.mahjongcraft.logic.table.SettlementPaymentReason
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.TilePose
@@ -347,6 +349,45 @@ class HistoryRecordingPersistenceDtoTest {
                             settlementDetail = ContinuingWinSettlementDetail.SCORE_CHANGES_ONLY,
                             revealsWinnerHands = false,
                             winnerHand = WinnerHand(WinnerHandPose.STANDING, WinnerHandAudience.OWNER),
+                        ),
+                        revealsWinnerHands = false,
+                    ),
+                ),
+            ),
+        )
+        val mapper = HistoryRecordingPersistenceMapper(bundledPersistenceRegistries())
+        val encoded = Json.encodeToString(HistoryRecordingPersistenceDto.serializer(), mapper.encode(state, failOnSkippedHistoryEvent))
+
+        assertEquals(
+            expected = state,
+            actual = mapper.decode(
+                dto = Json.decodeFromString(HistoryRecordingPersistenceDto.serializer(), encoded),
+                skippedEventReporter = failOnSkippedHistoryEvent,
+            ),
+        )
+    }
+
+    /** 整局合計事實在 JSON 與 DTO 往返後保留每位玩家的分數與依先後列出的收付。 */
+    @Test
+    fun `round total fact round trips`() {
+        val matchId = Uuid.random()
+        val playerIds = List(2) { Uuid.random() }
+        val state = HistoryRecordingState(
+            pendingEvents = listOf(
+                element = HistoryOutboxEvent(
+                    matchId = matchId,
+                    venueId = Uuid.random(),
+                    roundNumber = 1,
+                    sequence = 1L,
+                    occurredAtEpochMillis = 1L,
+                    actorPlayerId = null,
+                    fact = HistoryFact.RoundTotalSettled(
+                        outcomeId = "test:draw",
+                        total = RoundTotal(
+                            players = listOf(
+                                RoundTotalPlayer(playerIds[0], 25000, 25010, listOf(SettlementPaymentReason("test:win", 8), SettlementPaymentReason("test:kan", 2))),
+                                RoundTotalPlayer(playerIds[1], 25000, 24990, emptyList()),
+                            ),
                         ),
                     ),
                 ),

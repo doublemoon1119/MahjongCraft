@@ -426,7 +426,7 @@ class GameEventProjectorTest {
         assertIs<RoundCompletedEvent>(events.single())
         val won = game(scores(33_000, 25_000, 25_000, 17_000))
         val decided = won.copy(roundCompletion = summary(BuiltInRoundOutcomeIds.TSUMO, RoundCompletionClassification.WIN, won, beneficiaries = setOf(east)))
-        assertEquals(emptyList(), project(won, decided, HistoryFact.WinContinuationResolved(WinRoundDirective.EndRound)))
+        assertEquals(emptyList(), project(won, decided, HistoryFact.WinContinuationResolved(WinRoundDirective.EndRound, revealsWinnerHands = true)))
         assertEquals(1, eventCount)
     }
 

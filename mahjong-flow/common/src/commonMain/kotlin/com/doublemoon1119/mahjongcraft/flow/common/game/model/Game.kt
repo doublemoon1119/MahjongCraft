@@ -31,6 +31,8 @@ import kotlin.uuid.Uuid
  * @property roundCompletion 最近一次本局結算的權威摘要。進入下一局後清除。
  * @property deferredWinSettlements 本局的胡牌留到本局結束才列出的完整結算，依胡牌先後排列，見
  *   [ContinuingWinSettlementDetail.DETAILS_AT_ROUND_END]。判定本局繼續的那筆寫入加入，本局結束的結算呈現取用，進入下一局後清除。
+ * @property roundAccounting 本局從第一筆留到本局結束列出的胡牌起記下的分數變化，供整局合計使用。還沒有這種胡牌時為 null，
+ *   進入下一局後清除。
  * @property concludedWinSettlement 以和牌結束本局的那一筆寫入建立的完整結算，等判定本局要不要繼續的寫入取用後清除。
  *   跟著權威狀態保存，判定前伺服器中斷時，恢復後的判定照樣能把它留到本局結束列出。沒有時為 null。
  * @property matchEndReasonId 整場終局的完整 namespaced 原因。尚未終局時為 null。
@@ -81,6 +83,7 @@ data class Game(
     val pendingTransition: PendingGameTransition? = null,
     val roundCompletion: RoundCompletionSummary? = null,
     val deferredWinSettlements: List<WinSettlementPresentationRequest> = emptyList(),
+    val roundAccounting: RoundAccounting? = null,
     val concludedWinSettlement: WinSettlementPresentationRequest? = null,
     val matchEndReasonId: String? = null,
     val matchResult: MatchResult? = null,

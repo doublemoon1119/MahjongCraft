@@ -4,11 +4,13 @@ import com.doublemoon1119.mahjongcraft.flow.client.automatic.ClientAutomaticCont
 import com.doublemoon1119.mahjongcraft.flow.client.game.ClientDecisionTimerState
 import com.doublemoon1119.mahjongcraft.flow.client.game.ClientDecisionTimerStateStore
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ActionTimeControl
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.PlayerAutomaticControlSnapshot
 import com.doublemoon1119.mahjongcraft.format.protocol.conversion.platform.NetworkJson
 import com.doublemoon1119.mahjongcraft.format.protocol.message.ObserverBaseDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.ObserverViewPayloadDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.RoomActionDto
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.v0.BuiltInGameActionIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.metadata.v0.MinecraftModMetadata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterClientStateStore
@@ -21,15 +23,20 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.applyRoomSettings
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.currentPrompt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.endMatchAt
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.offeredActions
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.serverDecisionKey
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.submit
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.waitForAction
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.network.sendToServer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.room.RoomScreen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientDecisionPromptStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientMahjongStateStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.table.ClientTableSpaceObstructionStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTileEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTilePose
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.MahjongChannels
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.autotest.AutotestPacketRecorder
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.support.findManagedTile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.source.state.TableSource
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.TableOccupancyPayloadDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocation
@@ -78,6 +85,8 @@ import kotlin.uuid.toKotlinUuid
  * - 清掉阻擋、讓第二輪的新桌開局，確認本機玩家收到第一個操作提示與計時。
  * - 保留政策下以非玩家的方式拆掉對局中的桌子：對局留著、場地不可用、桌上的牌清掉、決策計時暫停寫回。放回同一個 ID 的桌子後
  *   場地重建：同一局、同一個桌況，牌的數量與拆掉前相同，計時恢復，本機玩家仍收到同一個操作提示。
+ * - 同樣的保留政策下載入血戰到底的場景並自摸，和牌演出一排定就拆掉桌子：放回後贏家的手牌已經蓋好、牌的數量與拆掉前相同，
+ *   沒有還在播放或隱形的牌，其他玩家繼續打牌。
  * - 最後中止這一局，在東邊兩格（兩張桌子的搜尋範圍重疊）複製一張同 ID 的桌子；複製的桌子登記後開局，確認有些牌也在舊桌附近，
  *   再以非玩家的方式拆掉原位置的舊桌：複製的桌子仍是同一個位置登記項目、同一局還在、它的牌一張都沒被移除。之後中止對局並移除
  *   複製的桌子。
@@ -100,6 +109,7 @@ internal object AutotestTableReplacementStep : AutotestStep {
         if (!clearObstruction(context, tableId, secondObstruction)) return
         if (!startMatch(context, tableId)) return
         if (!pauseAndRebuildRetainedTable(context, tableId)) return
+        if (!rebuildDuringWinPresentation(context, tableId)) return
         if (!removeStaleCopy(context, tableId)) return
         cleanUp(context, tableId)
     }
@@ -113,10 +123,7 @@ internal object AutotestTableReplacementStep : AutotestStep {
      */
     private suspend fun pauseAndRebuildRetainedTable(context: AutotestContext, tableId: Uuid): Boolean {
         val playerId = checkNotNull(context.client.player).uuid.toKotlinUuid()
-        val configState = context.onServer { server -> AutotestWorldServices.services(server).configState }
-        val original = configState.current
-        context.onServer { configState.replace(original.copy(orphanedTablePolicy = OrphanedTablePolicy.KEEP_AND_WARN)) }
-        try {
+        return retainingTables(context) {
             val promptKey = context.currentPrompt?.decisionKey
             val before = context.onServer { server ->
                 Triple(server.overworld().getBlockState(TABLE), AutotestWorldServices.services(server).authoritativeStore.state.value.games[tableId], managedTiles(server, tableId).size)
@@ -148,9 +155,85 @@ internal object AutotestTableReplacementStep : AutotestStep {
                 }
             }
             if (!context.check("The returned table is rebuilt with the same match and tiles and its timers resume", rebuilt, describeSource(context, tableId))) return false
-            return context.check("The player still has the same decision after the rebuild", awaitDecision(context, tableId) && context.currentPrompt?.decisionKey == promptKey, "prompt ${context.currentPrompt?.decisionKey} (was $promptKey)")
+            context.check("The player still has the same decision after the rebuild", awaitDecision(context, tableId) && context.currentPrompt?.decisionKey == promptKey, "prompt ${context.currentPrompt?.decisionKey} (was $promptKey)")
+        }
+    }
+
+    /**
+     * 在保留失去桌子的對局的政策下執行 [block]，結束時還原伺服器設定。
+     *
+     * @param context 自動測試的環境。
+     * @param block 要執行的檢查。
+     * @return [block] 的結果。
+     */
+    private suspend inline fun retainingTables(context: AutotestContext, block: () -> Boolean): Boolean {
+        val configState = context.onServer { server -> AutotestWorldServices.services(server).configState }
+        val original = configState.current
+        context.onServer { configState.replace(original.copy(orphanedTablePolicy = OrphanedTablePolicy.KEEP_AND_WARN)) }
+        return try {
+            block()
         } finally {
             withContext(NonCancellable) { context.onServer { configState.replace(original) } }
+        }
+    }
+
+    /**
+     * 保留政策下，在和牌演出播放途中拆掉 [TABLE] 的桌子再放回，確認重建後的牌桌是演出結束的樣子，而且對局繼續。
+     *
+     * @param context 自動測試的環境。
+     * @param tableId 桌子 ID。
+     * @return 每一項都成立時為 true。
+     */
+    private suspend fun rebuildDuringWinPresentation(context: AutotestContext, tableId: Uuid): Boolean {
+        val playerId = checkNotNull(context.client.player).uuid.toKotlinUuid()
+        if (!context.runCheckedCommand("${MinecraftModMetadata.MOD_ID} debug scenario load $CONTINUING_WIN_SCENARIO_ID")) return false
+        val tsumo = context.waitForAction(BuiltInGameActionIds.TSUMO, tableId)
+        if (!context.check("Tsumo is offered before the rebuild", tsumo != null, context.offeredActions()) || tsumo == null) return false
+        return retainingTables(context) {
+            val removal = CompletableDeferred<WinRemoval>()
+            context.onServer {
+                AutotestWorldServices.debug().winPresentationProbe.afterNextWinInstalled(tableId) { server ->
+                    val level = server.overworld()
+                    val busyUntil = (level.getBlockEntity(TABLE) as? MahjongTableController)?.mahjongTableState?.continuingWinPresentationBusyUntilGameTime
+                    val removed = WinRemoval(
+                        placedState = level.getBlockState(TABLE),
+                        game = AutotestWorldServices.services(server).authoritativeStore.state.value.games[tableId],
+                        tileCount = managedTiles(server, tableId).size,
+                        playing = busyUntil != null && busyUntil > level.gameTime,
+                    )
+                    level.setBlock(TABLE, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL)
+                    removal.complete(removed)
+                }
+            }
+            if (!context.check("Tsumo is accepted before the rebuild", context.submit(tsumo))) return false
+            if (!context.check("The table is removed when the win presentation starts", context.waitUntil { removal.isCompleted })) return false
+            val removed = removal.await()
+            val hand = removed.game?.tableState?.players?.firstOrNull { it.id == playerId }?.hand?.tiles.orEmpty()
+            val won = removed.game != null && playerId in removed.game.tableState.finishedPlayerIds && hand.isNotEmpty()
+            if (!context.check("The win presentation is still playing when the table is removed", won && removed.playing, "won $won, playing ${removed.playing}")) return false
+            val matchId = checkNotNull(removed.game).matchId
+            val paused = context.waitUntil {
+                context.onServer { server -> AutotestWorldServices.services(server).tableSourceRegistry.get(tableId) is TableSource.Missing && managedTiles(server, tableId).isEmpty() }
+            }
+            if (!context.check("Removing the table during the win clears its tiles", paused, describeSource(context, tableId))) return false
+            context.onServer { server -> placeReplacement(server, tableId, removed.placedState) }
+            val rebuilt = context.waitUntil {
+                context.onServer { server ->
+                    val tiles = managedTiles(server, tableId)
+                    val winnerTiles = hand.map { tile -> findManagedTile(server, matchId, tile.id) }
+                    AutotestWorldServices.services(server).tableSourceRegistry.get(tableId) is TableSource.Ready &&
+                        winnerTiles.all { it != null && it.tilePose == MahjongTilePose.FACE_DOWN && !it.isAnimating } &&
+                        tiles.none { it.isInvisible } &&
+                        tiles.size == removed.tileCount
+                }
+            }
+            if (!context.check("The rebuilt table shows the winner's hand put away and all its tiles", rebuilt, describeSource(context, tableId))) return false
+            val discardsAtRemoval = removed.game.tableState.players.sumOf { it.discardPile.entries.size }
+            val continued = context.waitUntil {
+                val game = AutotestWorldServices.services().gameRepository.getGame(tableId)
+                game?.matchId == matchId && game.tableState.players.sumOf { it.discardPile.entries.size } > discardsAtRemoval
+            }
+            context.check("The others play on after the rebuild", continued, describeSource(context, tableId))
         }
     }
 
@@ -772,6 +855,16 @@ internal object AutotestTableReplacementStep : AutotestStep {
      */
     private fun roomsWith(server: MinecraftServer, playerId: Uuid): List<Uuid> = AutotestWorldServices.services(server).authoritativeStore.state.value.rooms.values.filter { playerId in it.playerIds }.map { it.id }
 
+    /**
+     * 和牌演出播放途中拆掉桌子的那一刻。
+     *
+     * @property placedState 拆掉前的方塊狀態。
+     * @property game 當時的對局。
+     * @property tileCount 拆掉前桌上的牌數。
+     * @property playing 演出是否還沒播完。
+     */
+    private class WinRemoval(val placedState: BlockState, val game: Game?, val tileCount: Int, val playing: Boolean)
+
     /** 被換掉的舊桌在換桌前的情況。 */
     private sealed interface OldTable {
         /**
@@ -849,6 +942,9 @@ internal object AutotestTableReplacementStep : AutotestStep {
 
     /** 範例模組單格麻將桌的物品與方塊 ID。 */
     private const val TABLE_ITEM = "mahjongcraft_example:one_block_table"
+
+    /** 血戰到底自摸的場景，和牌後本局繼續。 */
+    private const val CONTINUING_WIN_SCENARIO_ID = "mahjongcraft:sichuan/debug/blood_battle_win"
 
     /** 中止新桌對局使用的原因。不是正式原因，訊息與牌譜顯示為未知原因。 */
     private const val ABORT_REASON_ID = "mahjongcraft:autotest_table_replacement"

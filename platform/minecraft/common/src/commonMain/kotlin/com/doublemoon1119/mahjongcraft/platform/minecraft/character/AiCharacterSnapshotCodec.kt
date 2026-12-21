@@ -1,15 +1,19 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.character
 
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.descriptors.SerialDescriptor
 import kotlinx.serialization.json.Json
 
 /** 單一角色開局描述的保存格式。歷史封存不依賴目前世界或角色登記內容。 */
 class AiCharacterSnapshotCodec {
     /** 與線路設定分離的嚴格保存格式。 */
-    private val format = Json {
+    internal val format = Json {
         encodeDefaults = true
         explicitNulls = true
     }
+
+    /** 保存內容的結構，給格式結構檔比對。 */
+    internal val descriptor: SerialDescriptor = SnapshotDto.serializer().descriptor
 
     /**
      * 保存一名角色的完整描述。

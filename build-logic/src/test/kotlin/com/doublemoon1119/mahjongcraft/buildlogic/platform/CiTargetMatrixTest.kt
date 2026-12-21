@@ -101,6 +101,7 @@ class CiTargetMatrixTest {
         platform = "minecraft",
         javaToolchain = javaToolchain,
         javaRelease = javaToolchain,
+        runtimeEnvironments = setOf("jvm"),
         additionalJavaToolchains = additionalJavaToolchains,
         modules = emptyList(),
         exampleModules = exampleModules,

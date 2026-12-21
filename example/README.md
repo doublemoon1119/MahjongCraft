@@ -32,15 +32,16 @@ require a particular registration style. The example passes its registration thr
 does not need it.
 
 The example's build scripts depend on MahjongCraft's projects in this repository, and their
-development runs are set up for that. A separate mod depends on a MahjongCraft release instead, so
-those parts of the build scripts are not meant to be copied.
+development runs are set up for that. A separate mod depends on MahjongCraft releases instead, so those
+parts of the build scripts are not meant to be copied. [Depending on
+MahjongCraft](../docs/contributing/versioning.md#depending-on-mahjongcraft) shows how to depend on the libraries.
 
 ## What the examples cover
 
 | Capability | Example | Where to look |
 | --- | --- | --- |
 | Rule, tile wall and tile interpretation | Pairing Mahjong and inverted 1-man | [pairing tests](rule/src/commonTest/kotlin/com/doublemoon1119/mahjongcraft/example/pairing) |
-| Multi-choice room setting | Selected ranks build the actual wall | [submission and save test](platform/minecraft/common/src/jvmTest/kotlin/com/doublemoon1119/mahjongcraft/example/minecraft/ExamplePairingMultiChoiceSubmissionTest.kt) |
+| Multi-choice room setting | Selected ranks build the actual wall | [submission and save test](platform/minecraft/common/src/commonTest/kotlin/com/doublemoon1119/mahjongcraft/example/minecraft/ExamplePairingMultiChoiceSubmissionTest.kt) |
 | Multi-roll opening | Temporary dealer, final dealer and wall opening | [opening tests](rule/src/commonTest/kotlin/com/doublemoon1119/mahjongcraft/example/pairing/ExamplePairingRoundOpeningProcedureTest.kt) |
 | Optional rule decision | Two-tile exchange | [rule decision tests](rule/src/commonTest/kotlin/com/doublemoon1119/mahjongcraft/example/decision) |
 | Extension action and command | Once-per-round hand reveal | [action tests](rule/src/commonTest/kotlin/com/doublemoon1119/mahjongcraft/example/action) |

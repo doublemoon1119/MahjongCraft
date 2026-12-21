@@ -147,6 +147,7 @@ private fun HistoryReplayFact.toDto(registries: NetworkDtoConverter): HistoryRep
     )
     is HistoryReplayFact.DiceRolled -> HistoryReplayFactDto.DiceRolled(typeKey, rollIndex, actorSeat, dice)
     is HistoryReplayFact.Completion -> HistoryReplayFactDto.Completion(typeKey, outcome?.toDto(registries))
+    is HistoryReplayFact.WinContinuation -> HistoryReplayFactDto.WinContinuation(typeKey, roundContinues, revealsWinnerHands)
     is HistoryReplayFact.RuleEffect -> HistoryReplayFactDto.RuleEffect(typeKey, reasonId, outcome?.toDto(registries))
     is HistoryReplayFact.Opaque -> HistoryReplayFactDto.Opaque(typeKey, actorSeat, directTiles.map { it.tileIndex }, revealedTiles.map { it.tileIndex })
 }
@@ -171,6 +172,14 @@ private fun HistoryRoundOutcome.toDto(registries: NetworkDtoConverter): HistoryR
     winningTile = winningTile?.tileIndex,
     settlementStatusIdsBySeat = settlementStatusIdsBySeat,
     paymentReasonsBySeat = paymentReasonsBySeat.mapValues { (_, reasons) -> reasons.map { HistoryPaymentReasonDto(it.reasonId, it.amount) } },
+    roundTotal = roundTotal.map { row ->
+        HistoryRoundTotalRowDto(
+            seat = row.seatIndex,
+            previousScore = row.previousScore,
+            currentScore = row.currentScore,
+            lines = row.lines.map { HistoryPaymentReasonDto(it.reasonId, it.amount) },
+        )
+    },
 )
 
 /**

@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.round
 
+import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.HistoryFactTypeKeys
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryReplayFactDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryReplayIdentityDto
@@ -15,6 +16,7 @@ import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionClassification
 import com.doublemoon1119.mahjongcraft.platform.minecraft.action.GameActionVocabularyRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.RuleDecisionDisplayNameRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.BuiltInMinecraftMahjongExtension
+import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.failure.ExtensionCallFailureReporter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.HistoryTileSetAsideDisplayRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.MinecraftHistoryScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryOutcomePresentation
@@ -41,7 +43,7 @@ class HistoryWinDetailPresentationTest {
     /** 指示牌欄位標題來自正式規則模板，未知欄位或模板不冒用內建名稱。 */
     @Test
     fun `indicator labels come from registered settlement templates`() {
-        val templates = WinSettlementPresentationTemplateRegistryImpl().apply {
+        val templates = WinSettlementPresentationTemplateRegistryImpl(ExtensionFailurePolicy.Default, ExtensionCallFailureReporter.NONE).apply {
             BuiltInMinecraftMahjongExtension.registerWinSettlementPresentationTemplates(this)
             BundledMinecraftMahjongExtensions.all.forEach { it.registerWinSettlementPresentationTemplates(this) }
         }
@@ -87,6 +89,7 @@ class HistoryWinDetailPresentationTest {
             winningTile = null,
             settlementStatusIdsBySeat = emptyMap(),
             paymentReasonsBySeat = emptyMap(),
+            roundTotal = emptyList(),
         )
         val result = present(outcome)
         assertEquals(listOf(-5000, 3000, 2000), result.rows.map { it.scoreChange })
@@ -98,7 +101,7 @@ class HistoryWinDetailPresentationTest {
     /** 缺少分差或和牌明細的歷史不從初始分數猜測，也不補出役種。 */
     @Test
     fun `missing saved information remains absent`() {
-        val result = present(HistoryRoundOutcomeDto("mahjongcraft:tsumo", listOf(0), mapOf(0 to 26100), RoundCompletionClassification.WIN.name, emptyList(), null, nextDealerSeat = null, scoreChangesBySeat = emptyMap(), winnerDetails = emptyList(), earlierWinnerSeats = emptyList(), winningTile = null, settlementStatusIdsBySeat = emptyMap(), paymentReasonsBySeat = emptyMap()))
+        val result = present(HistoryRoundOutcomeDto("mahjongcraft:tsumo", listOf(0), mapOf(0 to 26100), RoundCompletionClassification.WIN.name, emptyList(), null, nextDealerSeat = null, scoreChangesBySeat = emptyMap(), winnerDetails = emptyList(), earlierWinnerSeats = emptyList(), winningTile = null, settlementStatusIdsBySeat = emptyMap(), paymentReasonsBySeat = emptyMap(), roundTotal = emptyList()))
         assertNull(result.rows[0].scoreChange)
         assertTrue(result.rows.all { it.detailFields.isEmpty() })
     }
@@ -106,7 +109,7 @@ class HistoryWinDetailPresentationTest {
     /** 日麻詳情依登記的格式化器轉成既有翻譯鍵與參數。 */
     @Test
     fun `riichi detail values use the registered formatters`() {
-        val templates = WinSettlementPresentationTemplateRegistryImpl().apply {
+        val templates = WinSettlementPresentationTemplateRegistryImpl(ExtensionFailurePolicy.Default, ExtensionCallFailureReporter.NONE).apply {
             BuiltInMinecraftMahjongExtension.registerWinSettlementPresentationTemplates(this)
             BundledMinecraftMahjongExtensions.all.forEach { it.registerWinSettlementPresentationTemplates(this) }
         }
@@ -133,7 +136,7 @@ class HistoryWinDetailPresentationTest {
     /** 沒有登記格式化器的第三方欄位以 ID 與原始數值顯示，不套用日麻翻數。 */
     @Test
     fun `unregistered detail values show identifiers and raw amounts`() {
-        val templates = WinSettlementPresentationTemplateRegistryImpl().apply {
+        val templates = WinSettlementPresentationTemplateRegistryImpl(ExtensionFailurePolicy.Default, ExtensionCallFailureReporter.NONE).apply {
             BuiltInMinecraftMahjongExtension.registerWinSettlementPresentationTemplates(this)
             BundledMinecraftMahjongExtensions.all.forEach { it.registerWinSettlementPresentationTemplates(this) }
         }

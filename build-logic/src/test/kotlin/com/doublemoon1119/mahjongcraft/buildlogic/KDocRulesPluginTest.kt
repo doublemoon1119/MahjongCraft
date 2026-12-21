@@ -85,6 +85,24 @@ class KDocRulesPluginTest {
         assertTrue(result.output.contains("KDocTagSpacing"), result.output)
     }
 
+    /** 核心模組的 detekt 任務不排隊，照常並行；排隊只給 Minecraft 模組。 */
+    @Test
+    fun `core modules run detekt without the shared queue`() = withFixture { root ->
+        prepareFixture(root, KOTLIN_JVM_PLUGIN)
+        root.resolve("build.gradle.kts").appendText(
+            text = """
+            tasks.register("printDetektQueue") {
+                val registered = gradle.sharedServices.registrations.names.contains("detektTypeResolution")
+                doLast { println("detekt queue registered: " + registered) }
+            }
+            """.trimIndent() + "\n",
+        )
+
+        val result = runner(root, "printDetektQueue").build()
+
+        assertTrue(result.output.contains("detekt queue registered: false"), result.output)
+    }
+
     /** 自訂規則的 detektAll 可以在 configuration cache 中重用。 */
     @Test
     fun `detektAll reuses configuration cache`() = withFixture { root ->

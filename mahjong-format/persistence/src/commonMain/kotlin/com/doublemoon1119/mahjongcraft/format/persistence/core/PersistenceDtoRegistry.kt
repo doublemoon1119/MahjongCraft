@@ -5,6 +5,7 @@ import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.Persi
 import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.PersistenceDtoDefinition
 import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.TypedPersistenceDto
 import com.doublemoon1119.mahjongcraft.format.persistence.api.registration.v0.PersistenceDtoRegistrar
+import com.doublemoon1119.mahjongcraft.format.persistence.version.PersistenceVersionException
 import com.doublemoon1119.mahjongcraft.logic.id.NamespacedId
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.JsonObject
@@ -30,11 +31,13 @@ class PersistenceDtoRegistry<Domain : Any>(
      * @property serializer DTO 的序列化器。
      * @property toDto 將領域物件轉成 DTO 的函式。
      * @property toDomain 將 DTO 還原成領域物件的函式。
+     * @property versions 此 type key 的版本與升級鏈。
      */
     private inner class Entry<D : Domain, T : Any>(
         val serializer: KSerializer<T>,
         val toDto: (D, PersistenceConverter) -> T,
         val toDomain: (T, PersistenceConverter) -> D,
+        val versions: VersionedPayloads,
     ) {
         /**
          * 將領域物件轉成 JSON 物件。
@@ -80,7 +83,7 @@ class PersistenceDtoRegistry<Domain : Any>(
      * @param T 對應的存檔 DTO 型別。
      * @param definition 穩定 type key、領域型別、serializer 與雙向 mapper 的完整定義。
      * @throws IllegalArgumentException 若 definition 的 type key 不是 namespaced ID，或領域類別／type key 已被註冊。
-     * @throws IllegalStateException 註冊表已凍結時拋出。
+     * @throws IllegalStateException 註冊表已凍結，或版本設定缺少升級步驟時拋出。
      */
     override fun <D : Domain, T : Any> register(definition: PersistenceDtoDefinition<D, T>) {
         check(!frozen) { "Persistence DTO registry is frozen" }
@@ -88,7 +91,7 @@ class PersistenceDtoRegistry<Domain : Any>(
         require(definition.domainClass !in byDomainClass) { "Persistence DTO already registered for ${definition.domainClass}" }
         require(definition.typeKey !in byTypeKey) { "Persistence type key already registered: ${definition.typeKey}" }
 
-        val entry = Entry(definition.serializer, definition.toDto, definition.toDomain)
+        val entry = Entry(definition.serializer, definition.toDto, definition.toDomain, VersionedPayloads(definition.typeKey, definition.versioning))
         byDomainClass[definition.domainClass] = definition.typeKey to entry
         byTypeKey[definition.typeKey] = entry
         if (definition.compactInReplay) compactTypeKeys += definition.typeKey
@@ -111,20 +114,21 @@ class PersistenceDtoRegistry<Domain : Any>(
         val (typeKey, rawEntry) = byDomainClass[domain::class]
             ?: error("No persistence DTO registered for ${domain::class}")
         val entry = rawEntry as Entry<Domain, Any>
-        return TypedPersistenceDto(typeKey, entry.encode(domain))
+        return TypedPersistenceDto(typeKey, entry.encode(domain), entry.versions.currentVersion)
     }
 
     /**
-     * 依型別識別碼將存檔 DTO 還原成領域物件。
+     * 依型別識別碼將存檔 DTO 還原成領域物件。舊版內容先升級到目前版本。
      *
      * @param dto 型別識別碼與已保存的內容。
      * @return 還原後的領域物件。
      * @throws UnregisteredPersistenceTypeException 型別識別碼尚未註冊時拋出。
+     * @throws PersistenceVersionException 版本無效或比目前版本新時拋出。
      */
     @Suppress("UNCHECKED_CAST")
     override fun decode(dto: TypedPersistenceDto): Domain {
         val entry = byTypeKey[dto.typeKey] as? Entry<Domain, Any>
             ?: throw UnregisteredPersistenceTypeException(dto.typeKey)
-        return entry.decode(dto.payload)
+        return entry.decode(entry.versions.currentPayload(dto))
     }
 }

@@ -202,8 +202,8 @@ public final class com/doublemoon1119/mahjongcraft/logic/base/Hand {
 	public fun <init> (Ljava/util/List;Ljava/util/List;Lcom/doublemoon1119/mahjongcraft/logic/base/IdentifiedTile;)V
 	public synthetic fun <init> (Ljava/util/List;Ljava/util/List;Lcom/doublemoon1119/mahjongcraft/logic/base/IdentifiedTile;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun addTile (Lcom/doublemoon1119/mahjongcraft/logic/base/IdentifiedTile;)Lcom/doublemoon1119/mahjongcraft/logic/base/Hand;
-	public final fun call (Lcom/doublemoon1119/mahjongcraft/logic/base/MeldType;Ljava/util/List;Lcom/doublemoon1119/mahjongcraft/logic/base/IdentifiedTile;Lcom/doublemoon1119/mahjongcraft/logic/base/RelativeDirection;Ljava/util/Set;Ljava/util/Set;)Lcom/doublemoon1119/mahjongcraft/logic/base/Hand;
-	public static synthetic fun call$default (Lcom/doublemoon1119/mahjongcraft/logic/base/Hand;Lcom/doublemoon1119/mahjongcraft/logic/base/MeldType;Ljava/util/List;Lcom/doublemoon1119/mahjongcraft/logic/base/IdentifiedTile;Lcom/doublemoon1119/mahjongcraft/logic/base/RelativeDirection;Ljava/util/Set;Ljava/util/Set;ILjava/lang/Object;)Lcom/doublemoon1119/mahjongcraft/logic/base/Hand;
+	public final fun call (Lcom/doublemoon1119/mahjongcraft/logic/base/MeldType;Ljava/util/List;Lcom/doublemoon1119/mahjongcraft/logic/base/IdentifiedTile;Lcom/doublemoon1119/mahjongcraft/logic/base/RelativeDirection;Ljava/util/Set;Ljava/util/Set;Lkotlin/uuid/Uuid;)Lcom/doublemoon1119/mahjongcraft/logic/base/Hand;
+	public static synthetic fun call$default (Lcom/doublemoon1119/mahjongcraft/logic/base/Hand;Lcom/doublemoon1119/mahjongcraft/logic/base/MeldType;Ljava/util/List;Lcom/doublemoon1119/mahjongcraft/logic/base/IdentifiedTile;Lcom/doublemoon1119/mahjongcraft/logic/base/RelativeDirection;Ljava/util/Set;Ljava/util/Set;Lkotlin/uuid/Uuid;ILjava/lang/Object;)Lcom/doublemoon1119/mahjongcraft/logic/base/Hand;
 	public final fun component1 ()Ljava/util/List;
 	public final fun component2 ()Ljava/util/List;
 	public final fun component3 ()Lcom/doublemoon1119/mahjongcraft/logic/base/IdentifiedTile;
@@ -1752,57 +1752,6 @@ public final class com/doublemoon1119/mahjongcraft/logic/module/WinValue$Unknown
 	public fun toString ()Ljava/lang/String;
 }
 
-public abstract interface class com/doublemoon1119/mahjongcraft/logic/registry/ComponentRegistry : com/doublemoon1119/mahjongcraft/logic/api/registration/v0/ComponentRegistrar {
-	public abstract fun effectIds ()Ljava/util/Set;
-	public abstract fun find (Ljava/lang/String;)Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentType;
-	public abstract fun findOwner (Ljava/lang/String;)Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentOwnerType;
-	public abstract fun freeze ()V
-	public abstract fun getAll ()Ljava/util/List;
-	public abstract fun getAllOwners ()Ljava/util/List;
-	public abstract fun getAllViews ()Ljava/util/List;
-	public abstract fun initialize (Lcom/doublemoon1119/mahjongcraft/logic/component/definition/ComponentLifecycleContext;)Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentSet;
-	public abstract fun lifecycleIds ()Ljava/util/Set;
-	public abstract fun project (Lcom/doublemoon1119/mahjongcraft/logic/component/definition/ComponentProjectionContext;Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentSet;)Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentViewSet;
-	public abstract fun projectionIds ()Ljava/util/Set;
-	public abstract fun resolveEffects (Lcom/doublemoon1119/mahjongcraft/logic/component/definition/ComponentEffectContext;)Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentSet;
-	public abstract fun transitionRound (Lcom/doublemoon1119/mahjongcraft/logic/component/definition/ComponentLifecycleContext;Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentSet;)Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentSet;
-	public fun validate (Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentSet;)V
-	public abstract fun validateState (Lcom/doublemoon1119/mahjongcraft/logic/component/definition/ComponentLifecycleContext;Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentSet;)V
-}
-
-public final class com/doublemoon1119/mahjongcraft/logic/registry/ComponentRegistryImpl : com/doublemoon1119/mahjongcraft/logic/registry/ComponentRegistry {
-	public fun <init> ()V
-	public fun effectIds ()Ljava/util/Set;
-	public fun find (Ljava/lang/String;)Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentType;
-	public fun findOwner (Ljava/lang/String;)Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentOwnerType;
-	public fun freeze ()V
-	public fun getAll ()Ljava/util/List;
-	public fun getAllOwners ()Ljava/util/List;
-	public fun getAllViews ()Ljava/util/List;
-	public fun initialize (Lcom/doublemoon1119/mahjongcraft/logic/component/definition/ComponentLifecycleContext;)Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentSet;
-	public fun isFrozen ()Z
-	public fun lifecycleIds ()Ljava/util/Set;
-	public fun project (Lcom/doublemoon1119/mahjongcraft/logic/component/definition/ComponentProjectionContext;Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentSet;)Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentViewSet;
-	public fun projectionIds ()Ljava/util/Set;
-	public fun register (Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentType;)V
-	public fun registerEffect (Lcom/doublemoon1119/mahjongcraft/logic/component/definition/ComponentEffectDefinition;)V
-	public fun registerLifecycle (Lcom/doublemoon1119/mahjongcraft/logic/component/definition/ComponentLifecycleDefinition;)V
-	public fun registerLifecycleScope (Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentLifecycleScope;)V
-	public fun registerOwner (Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentOwnerType;)V
-	public fun registerProjection (Lcom/doublemoon1119/mahjongcraft/logic/component/definition/ComponentProjectionDefinition;)V
-	public fun registerView (Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentViewType;)V
-	public fun resolveEffects (Lcom/doublemoon1119/mahjongcraft/logic/component/definition/ComponentEffectContext;)Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentSet;
-	public fun transitionRound (Lcom/doublemoon1119/mahjongcraft/logic/component/definition/ComponentLifecycleContext;Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentSet;)Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentSet;
-	public fun validateState (Lcom/doublemoon1119/mahjongcraft/logic/component/definition/ComponentLifecycleContext;Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentSet;)V
-}
-
-public abstract interface class com/doublemoon1119/mahjongcraft/logic/registry/MahjongModuleRegistry : com/doublemoon1119/mahjongcraft/logic/api/registration/v0/MahjongModuleRegistrar {
-	public abstract fun freeze ()V
-	public abstract fun getAllModuleIds ()Ljava/util/Set;
-	public abstract fun getConfigClass (Ljava/lang/String;)Lkotlin/reflect/KClass;
-	public abstract fun getModule (Lcom/doublemoon1119/mahjongcraft/logic/config/MahjongRuleConfig;)Lcom/doublemoon1119/mahjongcraft/logic/module/MahjongRuleModule;
-}
-
 public final class com/doublemoon1119/mahjongcraft/logic/table/BuiltInComponentOwners {
 	public static final field INSTANCE Lcom/doublemoon1119/mahjongcraft/logic/table/BuiltInComponentOwners;
 	public final fun getALL ()Ljava/util/List;
@@ -2118,7 +2067,6 @@ public final class com/doublemoon1119/mahjongcraft/logic/table/MahjongPlayer : c
 	public fun <init> (Lkotlin/uuid/Uuid;ILcom/doublemoon1119/mahjongcraft/logic/base/Hand;Lcom/doublemoon1119/mahjongcraft/logic/table/DiscardPile;ILcom/doublemoon1119/mahjongcraft/logic/base/Wind;Ljava/util/Set;Ljava/util/List;Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentSet;Lcom/doublemoon1119/mahjongcraft/logic/table/PlayerTileAreas;)V
 	public synthetic fun <init> (Lkotlin/uuid/Uuid;ILcom/doublemoon1119/mahjongcraft/logic/base/Hand;Lcom/doublemoon1119/mahjongcraft/logic/table/DiscardPile;ILcom/doublemoon1119/mahjongcraft/logic/base/Wind;Ljava/util/Set;Ljava/util/List;Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentSet;Lcom/doublemoon1119/mahjongcraft/logic/table/PlayerTileAreas;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun addPassedTile (Lcom/doublemoon1119/mahjongcraft/logic/base/Tile;)Lcom/doublemoon1119/mahjongcraft/logic/table/MahjongPlayer;
-	public final fun clearActionHistory ()Lcom/doublemoon1119/mahjongcraft/logic/table/MahjongPlayer;
 	public final fun clearPassedTiles ()Lcom/doublemoon1119/mahjongcraft/logic/table/MahjongPlayer;
 	public final fun component1 ()Lkotlin/uuid/Uuid;
 	public final fun component10 ()Lcom/doublemoon1119/mahjongcraft/logic/table/PlayerTileAreas;
@@ -2403,7 +2351,6 @@ public final class com/doublemoon1119/mahjongcraft/logic/table/PlayerTileAreas {
 	public final fun getAllTiles ()Ljava/util/List;
 	public final fun getAreas ()Ljava/util/List;
 	public fun hashCode ()I
-	public final fun replaceTile (Lkotlin/uuid/Uuid;Lcom/doublemoon1119/mahjongcraft/logic/base/IdentifiedTile;)Lcom/doublemoon1119/mahjongcraft/logic/table/PlayerTileAreas;
 	public fun toString ()Ljava/lang/String;
 	public final fun withArea (Ljava/lang/String;Ljava/util/List;)Lcom/doublemoon1119/mahjongcraft/logic/table/PlayerTileAreas;
 }
@@ -2473,9 +2420,10 @@ public final class com/doublemoon1119/mahjongcraft/logic/table/RoundCompletionCl
 
 public final class com/doublemoon1119/mahjongcraft/logic/table/RoundCompletionSummary {
 	public static final field Companion Lcom/doublemoon1119/mahjongcraft/logic/table/RoundCompletionSummary$Companion;
-	public fun <init> (Ljava/lang/String;Lcom/doublemoon1119/mahjongcraft/logic/table/RoundCompletionClassification;Ljava/util/Set;Ljava/util/Set;Lcom/doublemoon1119/mahjongcraft/logic/table/RoundTransitionDirective;Ljava/util/Map;Ljava/lang/Integer;Ljava/util/Map;Ljava/util/Map;)V
-	public synthetic fun <init> (Ljava/lang/String;Lcom/doublemoon1119/mahjongcraft/logic/table/RoundCompletionClassification;Ljava/util/Set;Ljava/util/Set;Lcom/doublemoon1119/mahjongcraft/logic/table/RoundTransitionDirective;Ljava/util/Map;Ljava/lang/Integer;Ljava/util/Map;Ljava/util/Map;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Ljava/lang/String;Lcom/doublemoon1119/mahjongcraft/logic/table/RoundCompletionClassification;Ljava/util/Set;Ljava/util/Set;Lcom/doublemoon1119/mahjongcraft/logic/table/RoundTransitionDirective;Ljava/util/Map;Ljava/lang/Integer;Ljava/util/Map;Ljava/util/Map;Lcom/doublemoon1119/mahjongcraft/logic/table/RoundTotal;)V
+	public synthetic fun <init> (Ljava/lang/String;Lcom/doublemoon1119/mahjongcraft/logic/table/RoundCompletionClassification;Ljava/util/Set;Ljava/util/Set;Lcom/doublemoon1119/mahjongcraft/logic/table/RoundTransitionDirective;Ljava/util/Map;Ljava/lang/Integer;Ljava/util/Map;Ljava/util/Map;Lcom/doublemoon1119/mahjongcraft/logic/table/RoundTotal;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Ljava/lang/String;
+	public final fun component10 ()Lcom/doublemoon1119/mahjongcraft/logic/table/RoundTotal;
 	public final fun component2 ()Lcom/doublemoon1119/mahjongcraft/logic/table/RoundCompletionClassification;
 	public final fun component3 ()Ljava/util/Set;
 	public final fun component4 ()Ljava/util/Set;
@@ -2484,8 +2432,8 @@ public final class com/doublemoon1119/mahjongcraft/logic/table/RoundCompletionSu
 	public final fun component7 ()Ljava/lang/Integer;
 	public final fun component8 ()Ljava/util/Map;
 	public final fun component9 ()Ljava/util/Map;
-	public final fun copy (Ljava/lang/String;Lcom/doublemoon1119/mahjongcraft/logic/table/RoundCompletionClassification;Ljava/util/Set;Ljava/util/Set;Lcom/doublemoon1119/mahjongcraft/logic/table/RoundTransitionDirective;Ljava/util/Map;Ljava/lang/Integer;Ljava/util/Map;Ljava/util/Map;)Lcom/doublemoon1119/mahjongcraft/logic/table/RoundCompletionSummary;
-	public static synthetic fun copy$default (Lcom/doublemoon1119/mahjongcraft/logic/table/RoundCompletionSummary;Ljava/lang/String;Lcom/doublemoon1119/mahjongcraft/logic/table/RoundCompletionClassification;Ljava/util/Set;Ljava/util/Set;Lcom/doublemoon1119/mahjongcraft/logic/table/RoundTransitionDirective;Ljava/util/Map;Ljava/lang/Integer;Ljava/util/Map;Ljava/util/Map;ILjava/lang/Object;)Lcom/doublemoon1119/mahjongcraft/logic/table/RoundCompletionSummary;
+	public final fun copy (Ljava/lang/String;Lcom/doublemoon1119/mahjongcraft/logic/table/RoundCompletionClassification;Ljava/util/Set;Ljava/util/Set;Lcom/doublemoon1119/mahjongcraft/logic/table/RoundTransitionDirective;Ljava/util/Map;Ljava/lang/Integer;Ljava/util/Map;Ljava/util/Map;Lcom/doublemoon1119/mahjongcraft/logic/table/RoundTotal;)Lcom/doublemoon1119/mahjongcraft/logic/table/RoundCompletionSummary;
+	public static synthetic fun copy$default (Lcom/doublemoon1119/mahjongcraft/logic/table/RoundCompletionSummary;Ljava/lang/String;Lcom/doublemoon1119/mahjongcraft/logic/table/RoundCompletionClassification;Ljava/util/Set;Ljava/util/Set;Lcom/doublemoon1119/mahjongcraft/logic/table/RoundTransitionDirective;Ljava/util/Map;Ljava/lang/Integer;Ljava/util/Map;Ljava/util/Map;Lcom/doublemoon1119/mahjongcraft/logic/table/RoundTotal;ILjava/lang/Object;)Lcom/doublemoon1119/mahjongcraft/logic/table/RoundCompletionSummary;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getBeneficiaryPlayerIds ()Ljava/util/Set;
 	public final fun getClassification ()Lcom/doublemoon1119/mahjongcraft/logic/table/RoundCompletionClassification;
@@ -2493,6 +2441,7 @@ public final class com/doublemoon1119/mahjongcraft/logic/table/RoundCompletionSu
 	public final fun getOutcomeId ()Ljava/lang/String;
 	public final fun getPaymentReasonsByPlayerId ()Ljava/util/Map;
 	public final fun getResponsiblePlayerIds ()Ljava/util/Set;
+	public final fun getRoundTotal ()Lcom/doublemoon1119/mahjongcraft/logic/table/RoundTotal;
 	public final fun getSettledScoresByPlayerId ()Ljava/util/Map;
 	public final fun getSettlementStatusIdsByPlayerId ()Ljava/util/Map;
 	public final fun getTransitionDirective ()Lcom/doublemoon1119/mahjongcraft/logic/table/RoundTransitionDirective;
@@ -2558,6 +2507,34 @@ public final class com/doublemoon1119/mahjongcraft/logic/table/RoundRandomness {
 	public final fun getSeatOrder ()Lkotlin/random/Random;
 	public final fun getWall ()Lkotlin/random/Random;
 	public final fun getWallArrangement ()Lcom/doublemoon1119/mahjongcraft/logic/table/TileWallArrangement;
+}
+
+public final class com/doublemoon1119/mahjongcraft/logic/table/RoundTotal {
+	public fun <init> (Ljava/util/List;)V
+	public final fun component1 ()Ljava/util/List;
+	public final fun copy (Ljava/util/List;)Lcom/doublemoon1119/mahjongcraft/logic/table/RoundTotal;
+	public static synthetic fun copy$default (Lcom/doublemoon1119/mahjongcraft/logic/table/RoundTotal;Ljava/util/List;ILjava/lang/Object;)Lcom/doublemoon1119/mahjongcraft/logic/table/RoundTotal;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getPlayers ()Ljava/util/List;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/doublemoon1119/mahjongcraft/logic/table/RoundTotalPlayer {
+	public fun <init> (Lkotlin/uuid/Uuid;IILjava/util/List;)V
+	public final fun component1 ()Lkotlin/uuid/Uuid;
+	public final fun component2 ()I
+	public final fun component3 ()I
+	public final fun component4 ()Ljava/util/List;
+	public final fun copy (Lkotlin/uuid/Uuid;IILjava/util/List;)Lcom/doublemoon1119/mahjongcraft/logic/table/RoundTotalPlayer;
+	public static synthetic fun copy$default (Lcom/doublemoon1119/mahjongcraft/logic/table/RoundTotalPlayer;Lkotlin/uuid/Uuid;IILjava/util/List;ILjava/lang/Object;)Lcom/doublemoon1119/mahjongcraft/logic/table/RoundTotalPlayer;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCurrentScore ()I
+	public final fun getLines ()Ljava/util/List;
+	public final fun getPlayerId ()Lkotlin/uuid/Uuid;
+	public final fun getPreviousScore ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
 }
 
 public final class com/doublemoon1119/mahjongcraft/logic/table/RoundTransitionContext {
@@ -3595,10 +3572,6 @@ public abstract interface class com/doublemoon1119/mahjongcraft/logic/table/open
 	public abstract fun resolve-yYhEPLo (Ljava/util/List;)Lcom/doublemoon1119/mahjongcraft/logic/table/layout/WallOpening;
 }
 
-public final class com/doublemoon1119/mahjongcraft/logic/table/resolution/BuiltInPlayerComponentRegistrationKt {
-	public static final fun registerBuiltInPlayerComponents (Lcom/doublemoon1119/mahjongcraft/logic/api/registration/v0/ComponentRegistrar;)V
-}
-
 public final class com/doublemoon1119/mahjongcraft/logic/table/seat/SeatWindAssignmentContext {
 	public fun <init> (Ljava/util/List;Lkotlin/uuid/Uuid;Ljava/util/List;Lcom/doublemoon1119/mahjongcraft/logic/table/layout/WallOpening;)V
 	public final fun component1 ()Ljava/util/List;
@@ -3765,10 +3738,6 @@ public final class com/doublemoon1119/mahjongcraft/logic/tile/component/TileRegi
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public static fun valueOf (Ljava/lang/String;)Lcom/doublemoon1119/mahjongcraft/logic/tile/component/TileRegion;
 	public static fun values ()[Lcom/doublemoon1119/mahjongcraft/logic/tile/component/TileRegion;
-}
-
-public final class com/doublemoon1119/mahjongcraft/logic/tile/component/resolution/BuiltInTileComponentRegistrationKt {
-	public static final fun registerBuiltInTileComponents (Lcom/doublemoon1119/mahjongcraft/logic/api/registration/v0/ComponentRegistrar;)V
 }
 
 public final class com/doublemoon1119/mahjongcraft/logic/util/TileExtensionsKt {

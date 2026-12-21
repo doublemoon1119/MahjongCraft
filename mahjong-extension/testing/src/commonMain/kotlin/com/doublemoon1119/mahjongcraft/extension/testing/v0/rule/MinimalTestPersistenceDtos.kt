@@ -13,12 +13,14 @@ import kotlinx.serialization.Serializable
  * @property roundCount 整場的局數。
  * @property paymentPerPlayer 自摸時每位其他玩家支付的點數。
  * @property initialScore 每位玩家的起始分數。
+ * @property forcesDrawnTileDiscard 規則是否替每位玩家強制打開自動摸切。
  */
 @Serializable
 internal data class MinimalTestRuleConfigPersistenceDto(
     val roundCount: Int,
     val paymentPerPlayer: Int,
     val initialScore: Int,
+    val forcesDrawnTileDiscard: Boolean,
 )
 
 /**
@@ -44,8 +46,8 @@ internal fun registerMinimalTestPersistenceDtos(registries: PersistenceRegistrar
             typeKey = MinimalTestRuleIds.RULE_CONFIG,
             domainClass = MinimalTestRuleConfig::class,
             serializer = MinimalTestRuleConfigPersistenceDto.serializer(),
-            toDto = { MinimalTestRuleConfigPersistenceDto(roundCount = it.roundCount, paymentPerPlayer = it.paymentPerPlayer, initialScore = it.initialScore) },
-            toDomain = { MinimalTestRuleConfig(roundCount = it.roundCount, paymentPerPlayer = it.paymentPerPlayer, initialScore = it.initialScore) },
+            toDto = { MinimalTestRuleConfigPersistenceDto(roundCount = it.roundCount, paymentPerPlayer = it.paymentPerPlayer, initialScore = it.initialScore, forcesDrawnTileDiscard = it.forcesDrawnTileDiscard) },
+            toDomain = { MinimalTestRuleConfig(roundCount = it.roundCount, paymentPerPlayer = it.paymentPerPlayer, initialScore = it.initialScore, forcesDrawnTileDiscard = it.forcesDrawnTileDiscard) },
         ),
     )
     registries.discardPiles.register(

@@ -4,6 +4,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.ScoreRankingPlayer
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ScoreRankingPresentation
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
 
 /** [ScoreRankingAnimation] 的規則中立動畫測試。 */
@@ -33,6 +34,17 @@ class ScoreRankingAnimationTest {
         assertEquals(1, finalRanks.getValue(players[3].playerId))
     }
 
+    /** 分數從極低變到極高時，動畫中途的分數與變化量照實際方向前進，不會溢位反轉。 */
+    @Test
+    fun `extreme score changes animate in the right direction`() {
+        val player = ScoreRankingPlayer(Uuid.random(), 0, false, -1_500_000_000, 1_500_000_000, 1, 1)
+
+        val row = ScoreRankingAnimation.rows(ScoreRankingPresentation(listOf(player)), 0.5).single()
+
+        assertTrue(row.score > -1_500_000_000)
+        assertTrue(row.delta in 1L..3_000_000_000L)
+    }
+
     /** 驗證最後一幀的分數與變化量精確等於權威終點。 */
     @Test
     fun `converges exactly to authoritative scores`() {
@@ -41,7 +53,7 @@ class ScoreRankingAnimationTest {
         val row = ScoreRankingAnimation.rows(ScoreRankingPresentation(listOf(player)), 1.0).single()
 
         assertEquals(Int.MAX_VALUE, row.score)
-        assertEquals(10, row.delta)
+        assertEquals(10L, row.delta)
         assertEquals(1.0, row.position)
     }
 }

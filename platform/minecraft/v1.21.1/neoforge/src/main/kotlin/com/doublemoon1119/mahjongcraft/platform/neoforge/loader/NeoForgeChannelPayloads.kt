@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.neoforge.loader
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ChannelDirection
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.version.ConnectionVersions
 import io.netty.buffer.Unpooled
 import net.minecraft.network.FriendlyByteBuf
 import net.minecraft.network.RegistryFriendlyByteBuf
@@ -19,10 +20,17 @@ import java.util.concurrent.ConcurrentHashMap
  * - NeoForge 只在登記封包的事件中接受類型與處理方式，因此宣告的頻道先記下，事件發生時一次登記。
  * - 處理方式在收到封包時才查詢登記的接收者，接收者可以在事件之前或之後登記。
  * - 頻道是選用的：連到沒有安裝本 mod 的另一端時照常連線。
+ * - 協定版本是本 mod 的版本，不含 `+` 之後的建置資訊。雙方都安裝本 mod 而版本不同時，NeoForge 在連線時拒絕，並顯示
+ *   雙方的版本。
  */
 internal object NeoForgeChannelPayloads {
-    /** 封包協定的版本。兩端版本不同時 NeoForge 拒絕連線。 */
-    private const val PROTOCOL_VERSION = "1"
+    /**
+     * 由 mod 版本得到封包協定的版本。
+     *
+     * @param modVersion 本 mod 的完整版本。
+     * @return 不含建置資訊的版本。
+     */
+    internal fun protocolVersion(modVersion: String): String = ConnectionVersions.comparable(modVersion)
 
     /** 宣告的頻道與方向，依宣告順序排列。 */
     private val declared = ConcurrentHashMap<ResourceLocation, Declaration>()
@@ -36,6 +44,17 @@ internal object NeoForgeChannelPayloads {
     /** NeoForge 是否已登記過封包；之後宣告的頻道無法使用。 */
     @Volatile
     private var registered = false
+
+    /**
+     * 頻道封包的編碼方式：封包內容就是頻道自己的位元組，不加長度或其他前綴。
+     *
+     * @param type 頻道的封包型別。
+     * @return 讀寫封包內容的 codec。
+     */
+    internal fun codec(type: CustomPacketPayload.Type<ChannelPayload>): StreamCodec<RegistryFriendlyByteBuf, ChannelPayload> = StreamCodec.of(
+        { buf, payload -> buf.writeBytes(payload.bytes) },
+        { buf -> ChannelPayload(type, ByteArray(buf.readableBytes()).also(buf::readBytes)) },
+    )
 
     /**
      * 接上本 mod 的事件匯流排，在 NeoForge 登記封包時登記所有宣告的頻道。
@@ -98,12 +117,9 @@ internal object NeoForgeChannelPayloads {
      */
     private fun register(event: RegisterPayloadHandlersEvent) {
         registered = true
-        val registrar = event.registrar(PROTOCOL_VERSION).optional()
+        val registrar = event.registrar(protocolVersion(NeoForgeLoaderPlatform.modVersion)).optional()
         declared.values.forEach { declaration ->
-            val codec = StreamCodec.of<RegistryFriendlyByteBuf, ChannelPayload>(
-                { buf, payload -> buf.writeBytes(payload.bytes) },
-                { buf -> ChannelPayload(declaration.type, ByteArray(buf.readableBytes()).also(buf::readBytes)) },
-            )
+            val codec = codec(declaration.type)
             val id = declaration.type.id()
             when (declaration.direction) {
                 ChannelDirection.TO_CLIENT -> registrar.playToClient(declaration.type, codec) { payload, context ->

@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.step
 
 import com.doublemoon1119.mahjongcraft.flow.server.game.rulecall.RuleHookResultValidator
+import com.doublemoon1119.mahjongcraft.flow.server.id.IdSource
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
@@ -68,6 +69,7 @@ internal object TileSetAsideResolver {
      * @param module 對局採用的規則模組。
      * @param pendingFollowUpDraws 摸牌後自動處理還沒詢問過規則的牌與來源。開啟搶和視窗時保存在視窗中，放過後繼續詢問。
      * @param componentRegistry 正式組件定義與純效果來源。
+     * @param ids 搶和視窗識別碼的來源。
      * @return 這次動作的去向。
      */
     fun resolve(
@@ -78,6 +80,7 @@ internal object TileSetAsideResolver {
         module: MahjongRuleModule<*>,
         pendingFollowUpDraws: List<PendingFollowUpDraw> = emptyList(),
         componentRegistry: ComponentRegistry,
+        ids: IdSource,
     ): Resolution {
         RuleHookResultValidator.requireHeldSetAsideTile(state, playerId, action, setAsideTile)
         val ronEligiblePlayerIds = RobbingEligibility.ronEligiblePlayerIds(
@@ -96,14 +99,14 @@ internal object TileSetAsideResolver {
                             declaredAction = action,
                             robbedTile = setAsideTile,
                             eligiblePlayerIds = ronEligiblePlayerIds,
-                            id = Uuid.random(),
+                            id = ids.next(),
                             pendingFollowUpDraws = pendingFollowUpDraws,
                         ),
                     ),
                     publicTileEvidenceIds = state.publicTileEvidenceIds + setAsideTile.id,
                 ),
                 setAsideTile = setAsideTile,
-                declaredState = SelfDeclarationApplier.declaredState(state, playerId, action, setAsideTile, module, componentRegistry),
+                declaredState = SelfDeclarationApplier.declaredState(state, playerId, action, setAsideTile, module, componentRegistry, ids),
             )
         }
         return when (val applied = SelfDeclarationApplier.applyTileSetAside(state, playerId, action, module, componentRegistry = componentRegistry)) {

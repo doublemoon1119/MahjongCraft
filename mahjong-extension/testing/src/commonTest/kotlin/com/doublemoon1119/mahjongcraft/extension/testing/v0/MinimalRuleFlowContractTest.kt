@@ -73,6 +73,20 @@ class MinimalRuleFlowContractTest {
         assertEquals(HistoryFact.ReturnedToRoom, facts.last())
     }
 
+    /** 規則強制打開自動摸切時，真人的捨牌也由自動推進代打；能自摸時停下來讓真人決定。 */
+    @Test
+    fun `rule-forced automatic controls play human discards`() = runTest {
+        val table = table(ExtensionTestSeat.Human, ExtensionTestSeat.Human, config = MinimalTestRuleConfig(forcesDrawnTileDiscard = true))
+        assertIs<Outcome.Success<Unit>>(table.start(seatOrder = table.playerIds()))
+
+        table.runAutomatic()
+
+        val state = assertNotNull(table.game()).tableState
+        assertTrue(state.players.all { player -> player.discardPile.entries.isNotEmpty() })
+        val legal = assertIs<Outcome.Success<List<GameAction>>>(table.legalActions(state.currentPlayer.id)).value
+        assertTrue(GameAction.Tsumo in legal)
+    }
+
     /** 對局中存檔再讀檔，讀回同一個對局並能接著打完。 */
     @Test
     fun `save and reload in the middle of a match continues the same game`() = runTest {

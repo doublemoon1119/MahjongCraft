@@ -16,6 +16,7 @@ import kotlin.uuid.Uuid
  * 只有 [RoundCompletionClassification.FORCED_END] 可以指定；沒有指定時為 null。
  * @property settlementStatusIdsByPlayerId 規則自訂的玩家結算狀態，例如川麻流局時的花豬。沒有時為空。
  * @property paymentReasonsByPlayerId 各玩家本局結算因各原因收付的分數，依規則的結算順序排列。沒有時為空。
+ * @property roundTotal 本局較早有列出的胡牌時，從那筆胡牌之前到本局結束的整局合計。沒有時為 null。
  */
 data class RoundCompletionSummary(
     val outcomeId: String,
@@ -27,6 +28,7 @@ data class RoundCompletionSummary(
     val nextComboCountOverride: Int?,
     val settlementStatusIdsByPlayerId: Map<Uuid, String> = emptyMap(),
     val paymentReasonsByPlayerId: Map<Uuid, List<SettlementPaymentReason>> = emptyMap(),
+    val roundTotal: RoundTotal? = null,
 ) {
     init {
         NamespacedId.requireValid(outcomeId) { "Round completion outcomeId must be a full namespaced id: $outcomeId" }
@@ -35,6 +37,10 @@ data class RoundCompletionSummary(
         require(paymentReasonsByPlayerId.keys.all { it in settledScoresByPlayerId }) { "Round completion payment reasons must belong to the table" }
         require(paymentReasonsByPlayerId.values.all { it.isNotEmpty() && it.map(SettlementPaymentReason::reasonId).distinct().size == it.size }) {
             "Round completion payment reasons must not repeat"
+        }
+        roundTotal?.let { total ->
+            require(total.players.map { it.playerId }.toSet() == settledScoresByPlayerId.keys) { "Round total must list exactly the table players" }
+            require(total.players.all { it.currentScore == settledScoresByPlayerId[it.playerId] }) { "Round total must end at the settled scores" }
         }
         require(beneficiaryPlayerIds.all { it in settledScoresByPlayerId }) { "Round completion beneficiaries must belong to the table" }
         require(responsiblePlayerIds.all { it in settledScoresByPlayerId }) { "Round completion responsible players must belong to the table" }

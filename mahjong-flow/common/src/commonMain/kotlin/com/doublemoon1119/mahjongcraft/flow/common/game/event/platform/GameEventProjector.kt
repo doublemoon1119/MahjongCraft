@@ -166,6 +166,7 @@ class GameEventProjector(
                 is HistoryFact.ActionScored,
                 is HistoryFact.ReactionResolved,
                 is HistoryFact.WinContinuationResolved,
+                is HistoryFact.RoundTotalSettled,
                 is HistoryFact.TableChanged,
                 is HistoryFact.TilePresentationChanged,
                 is HistoryFact.TableStepsPresented,

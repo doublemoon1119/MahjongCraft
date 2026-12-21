@@ -1,6 +1,8 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.location
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.MahjongDiceRollPresenter
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.table.v0.unreadableReason
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.findComplete
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.LocatedMahjongTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.MahjongTableLookup
@@ -87,7 +89,8 @@ class TableLocationValidationService(
         // 載入事件只排入待驗證的佇列，在早期（權威資料載入前）也收；消費時再確認 session、區塊與桌子。
         val collecting = events.withEntryKind(WorldEntryKind.COLLECT)
         collecting.onBlockEntityLoad { blockEntity, world ->
-            if (MahjongTableLookup.of(blockEntity) != null) nextTableLoads.add(PendingTableLoad(world, blockEntity.blockPos))
+            // 這時存檔資料還沒讀完，只看是不是控制點；資料是否可用留到 tick 邊界處理時判斷。
+            if (blockEntity is MahjongTableController) nextTableLoads.add(PendingTableLoad(world, blockEntity.blockPos))
         }
         collecting.onChunkLoad { world, chunk ->
             validationQueue.enqueueChunk(world, chunk.pos.x, chunk.pos.z)
@@ -143,6 +146,15 @@ class TableLocationValidationService(
      */
     private fun processTableLoad(request: PendingTableLoad) {
         if (!isUsable(request.world, request.pos.x shr 4, request.pos.z shr 4)) return
+        (request.world.getBlockEntity(request.pos) as? MahjongTableController)?.mahjongTableState?.unreadableReason?.let { reason ->
+            logger.error(
+                "Mahjong table at {} in {} has unreadable data ({}); it stays out of matches and keeps its data unchanged",
+                request.pos,
+                request.world.dimension().location(),
+                reason,
+            )
+            return
+        }
         val table = MahjongTableLookup.find(request.world, request.pos) ?: return
         register(request.world, table)
     }
@@ -251,15 +263,16 @@ class TableLocationValidationService(
         isChunkLoaded(world, chunkX, chunkZ)
 
     /**
-     * 定點確認位置上是 UUID 符合索引的麻將桌控制點。內建桌另外確認整個結構完整。
+     * 定點確認位置上是 UUID 符合索引的麻將桌控制點。內建桌另外確認整個結構完整。存檔資料讀不懂的控制點無法確認 UUID，一律當成仍在。
      *
      * @param world 預期桌子所在世界。
      * @param entry 位置索引中的桌子 UUID 與座標。
-     * @return 指定位置為 UUID 相符的麻將桌，且內建桌結構完整時為 true。
+     * @return 指定位置為 UUID 相符的麻將桌且內建桌結構完整，或是資料讀不懂的控制點時為 true。
      */
     private fun matchesExpectedTable(world: ServerLevel, entry: TableLocationEntry): Boolean {
         val location: TableLocation = entry.location
         val pos = BlockPos(location.x, location.y, location.z)
+        if (MahjongTableLookup.isUnreadable(world, pos)) return true
         if (MahjongTableLookup.find(world, pos, entry.tableId) == null) return false
         val complete = MahjongTableLookup.findComplete(world, pos, entry.tableId) != null
         if (!complete) logger.warn("Found incomplete Mahjong table {} at {}", entry.tableId, entry.location)

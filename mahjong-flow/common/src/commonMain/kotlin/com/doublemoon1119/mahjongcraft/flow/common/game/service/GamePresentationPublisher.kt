@@ -298,8 +298,16 @@ interface GamePresentationPublisher {
      * @param openingGeneration 這次胡牌所屬的開局世代，取自產生結果的那次提交。
      * @param roundSerial 這次胡牌所屬的局（`TableState.roundSerial`），取自產生結果的那次提交。
      * @param request 胡牌結算呈現資料。
+     * @param earlierWinSettlements 本局較早、留到本局結束才列出的胡牌結算，依胡牌先後排在 [request] 之前呈現。
      */
-    fun publishWinSettlement(gameId: Uuid, matchId: Uuid, openingGeneration: Long, roundSerial: Int, request: WinSettlementPresentationRequest) = Unit
+    fun publishWinSettlement(
+        gameId: Uuid,
+        matchId: Uuid,
+        openingGeneration: Long,
+        roundSerial: Int,
+        request: WinSettlementPresentationRequest,
+        earlierWinSettlements: List<WinSettlementPresentationRequest> = emptyList(),
+    ) = Unit
 
     /**
      * 通知平台一次完整的胡牌呈現：胡牌演出與結算**依序**呈現。

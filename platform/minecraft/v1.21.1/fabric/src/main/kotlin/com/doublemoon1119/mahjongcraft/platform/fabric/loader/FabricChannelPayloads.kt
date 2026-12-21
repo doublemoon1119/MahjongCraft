@@ -21,6 +21,17 @@ internal object FabricChannelPayloads {
     private val types = ConcurrentHashMap<ResourceLocation, CustomPacketPayload.Type<ChannelPayload>>()
 
     /**
+     * 頻道封包的編碼方式：封包內容就是頻道自己的位元組，不加長度或其他前綴。
+     *
+     * @param type 頻道的封包型別。
+     * @return 讀寫封包內容的 codec。
+     */
+    internal fun codec(type: CustomPacketPayload.Type<ChannelPayload>): StreamCodec<RegistryFriendlyByteBuf, ChannelPayload> = StreamCodec.of(
+        { buf, payload -> buf.writeBytes(payload.bytes) },
+        { buf -> ChannelPayload(type, ByteArray(buf.readableBytes()).also(buf::readBytes)) },
+    )
+
+    /**
      * 把頻道登記成指定方向的封包型別。
      *
      * @param channelId 頻道識別碼。
@@ -29,10 +40,7 @@ internal object FabricChannelPayloads {
     fun declare(channelId: ResourceLocation, direction: ChannelDirection) {
         val type = CustomPacketPayload.Type<ChannelPayload>(channelId)
         check(types.putIfAbsent(channelId, type) == null) { "Channel $channelId is declared twice" }
-        val codec = StreamCodec.of<RegistryFriendlyByteBuf, ChannelPayload>(
-            { buf, payload -> buf.writeBytes(payload.bytes) },
-            { buf -> ChannelPayload(type, ByteArray(buf.readableBytes()).also(buf::readBytes)) },
-        )
+        val codec = codec(type)
         when (direction) {
             ChannelDirection.TO_CLIENT -> PayloadTypeRegistry.playS2C().register(type, codec)
             ChannelDirection.TO_SERVER -> PayloadTypeRegistry.playC2S().register(type, codec)

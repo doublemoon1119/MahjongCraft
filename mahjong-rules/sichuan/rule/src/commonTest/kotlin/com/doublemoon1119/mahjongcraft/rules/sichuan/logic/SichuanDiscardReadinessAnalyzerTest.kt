@@ -13,6 +13,7 @@ import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.SichuanTestTables.til
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.component.SichuanPlayerComponents
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanScoreConfig
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -71,7 +72,7 @@ class SichuanDiscardReadinessAnalyzerTest {
     /** 牌型成立但番數不夠時標示未達最低番數。 */
     @Test
     fun `a wait below the minimum fan is marked as such`() {
-        val config = SichuanRuleConfig(minimumWinConstraint = UNREACHABLE_FAN)
+        val config = SichuanRuleConfig(minimumWinConstraint = UNREACHABLE_FAN, scoreConfig = SichuanScoreConfig(fanCap = UNREACHABLE_FAN))
         val subject = player(Wind.SOUTH, Hand(tiles = fullFlushWait), voidBamboo)
 
         val analysis = assertNotNull(analyzer(config).analyzeCurrentHand(table(subject, config), subject, subject.hand.allTiles))
@@ -94,7 +95,7 @@ class SichuanDiscardReadinessAnalyzerTest {
         /** 放過那一次和牌的番數，不低於清一色單吊的番數。 */
         const val PASSED_FAN: Int = 10
 
-        /** 任何手牌都達不到的最低番數。 */
+        /** 任何手牌都達不到的最低番數，封頂也設成這個番數。 */
         const val UNREACHABLE_FAN: Int = 99
     }
 }

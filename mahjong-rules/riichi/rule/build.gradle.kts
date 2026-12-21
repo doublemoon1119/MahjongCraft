@@ -1,12 +1,19 @@
+import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
+
 plugins {
     alias(libs.plugins.mahjongcraft.kotlin.multiplatform)
     alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.mahjongcraft.format.contracts)
 }
 
 version = libs.versions.rules.version.get()
 
 kotlin {
     jvm()
+    @OptIn(ExperimentalWasmDsl::class)
+    wasmJs {
+        nodejs()
+    }
 
     sourceSets {
         commonMain.dependencies {
@@ -15,6 +22,7 @@ kotlin {
         }
 
         commonTest.dependencies {
+            implementation(project(":mahjong-format:mahjong-format-testing"))
             implementation(kotlin("test"))
             implementation(libs.kotlinx.coroutines.test)
             implementation(project(":mahjong-logic:mahjong-logic-testing"))

@@ -20,6 +20,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.step.SelfDeclarationAppl
 import com.doublemoon1119.mahjongcraft.flow.server.game.step.publishAdoptedSteps
 import com.doublemoon1119.mahjongcraft.flow.server.game.step.recordingPresentedSteps
 import com.doublemoon1119.mahjongcraft.flow.server.game.step.tableSteps
+import com.doublemoon1119.mahjongcraft.flow.server.id.IdSource
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
 import com.doublemoon1119.mahjongcraft.logic.config.MahjongRuleConfig
@@ -64,12 +65,14 @@ import kotlin.uuid.Uuid
  * @property moduleRegistry 麻將規則模組註冊中心，用於解析當前對局的合法動作判定器。
  * @property presentationPublisher 對局 in-process 呈現觸發器。
  * @property componentRegistry 正式組件定義與純效果來源。
+ * @property ids 新副露與搶和視窗識別碼的來源。
  */
 class DeclareKanUseCase(
     private val gameRepository: GameRepository,
     private val moduleRegistry: MahjongModuleRegistry,
     private val presentationPublisher: GamePresentationPublisher,
     private val componentRegistry: ComponentRegistry,
+    private val ids: IdSource = IdSource.RANDOM,
 ) {
     /**
      * 執行暗槓/加槓宣告邏輯。
@@ -95,6 +98,7 @@ class DeclareKanUseCase(
                 selfDeclarationHistoryDrafts(playerId, acceptedActionHistoryDraft(playerId, kan, before, after, kan.withTiles + kan.tileId), before, after, value)
             },
             afterReleased = presentationPublisher.publishAdoptedSteps(gameId, presented),
+            actionPayments = { it.actionPayments },
         ) { state, basis ->
             when {
                 state == null -> state to Outcome.Error(GameError.GameNotFound(gameId))
@@ -142,7 +146,7 @@ class DeclareKanUseCase(
                                     declaredAction = kanAction,
                                     robbedTile = declaredTile,
                                     eligiblePlayerIds = ronEligiblePlayerIds,
-                                    id = Uuid.random(),
+                                    id = ids.next(),
                                 ),
                             ),
                             publicTileEvidenceIds = buildSet {
@@ -152,7 +156,7 @@ class DeclareKanUseCase(
                             },
                         )
                         // 先呈現槓完成的樣子（牌移入副露、尚未補牌），其他玩家看到後才決定要不要搶；權威桌況要等反應結束才套用。
-                        val declaredState = SelfDeclarationApplier.declaredState(state, playerId, kanAction, declaredTile, module, componentRegistry)
+                        val declaredState = SelfDeclarationApplier.declaredState(state, playerId, kanAction, declaredTile, module, componentRegistry, ids)
                         return@updateTableStateWithBasis newState to Outcome.Success(
                             value = KanResult(
                                 tableState = newState,
@@ -162,7 +166,7 @@ class DeclareKanUseCase(
                         )
                     }
 
-                    val applied = SelfDeclarationApplier.apply(state, playerId, kanAction, declaredTile, module, componentRegistry = componentRegistry)
+                    val applied = SelfDeclarationApplier.apply(state, playerId, kanAction, declaredTile, module, componentRegistry = componentRegistry, ids = ids)
                     if (applied is SelfDeclarationApplier.Result.Rejected) {
                         val error = if (applied.reasonId == SupplementalDrawReasonIds.WALL_EXHAUSTED) {
                             GameError.WallExhausted(gameId, checkNotNull(basis))
@@ -173,7 +177,7 @@ class DeclareKanUseCase(
                     }
                     applied as SelfDeclarationApplier.Result.Applied
                     val followUp = if (applied.drawnTiles.isNotEmpty()) {
-                        DrawFollowUpApplier.run(applied.tableState, playerId, DrawSource.Supplemental(kanAction), applied.drawnTiles, module, componentRegistry = componentRegistry)
+                        DrawFollowUpApplier.run(applied.tableState, playerId, DrawSource.Supplemental(kanAction), applied.drawnTiles, module, componentRegistry = componentRegistry, ids = ids)
                     } else {
                         null
                     }

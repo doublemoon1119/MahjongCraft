@@ -1,7 +1,9 @@
 package com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft
 
+import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.platform.minecraft.action.GameActionVocabularyRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.DecisionStatusDisplayNameRegistryImpl
+import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.failure.ExtensionCallFailureReporter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.WinSettlementPresentationTemplateRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.sound.GameActionSoundPresentationRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.prop.TablePropDescriberRegistryImpl
@@ -13,7 +15,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
-import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 /** 驗證日麻呈現可以綁定到任意規則模組 ID。 */
@@ -37,9 +38,9 @@ class RiichiFamilyMinecraftPresentationTest {
     fun `bindings follow the registered rule module id`() {
         val statuses = DecisionStatusDisplayNameRegistryImpl().apply { RiichiFamilyMinecraftPresentation.registerDecisionStatusDisplayNames(this, VARIANT_ID) }
         val sounds = GameActionSoundPresentationRegistryImpl().apply { RiichiFamilyMinecraftPresentation.registerGameActionSounds(this, VARIANT_ID) }
-        val props = TablePropDescriberRegistryImpl().apply { RiichiFamilyMinecraftPresentation.registerTableProps(this, VARIANT_ID) }
+        val props = TablePropDescriberRegistryImpl(ExtensionFailurePolicy.Default, ExtensionCallFailureReporter.NONE).apply { RiichiFamilyMinecraftPresentation.registerTableProps(this, VARIANT_ID) }
         val tiles = MinecraftTileAssetRegistryImpl().apply { RiichiFamilyMinecraftPresentation.registerTileAppearance(this, VARIANT_ID) }
-        val templates = WinSettlementPresentationTemplateRegistryImpl().apply {
+        val templates = WinSettlementPresentationTemplateRegistryImpl(ExtensionFailurePolicy.Default, ExtensionCallFailureReporter.NONE).apply {
             register(RiichiWinSettlementTemplates.RIICHI)
             RiichiFamilyMinecraftPresentation.registerWinSettlementTemplate(this, VARIANT_ID)
         }
@@ -47,7 +48,7 @@ class RiichiFamilyMinecraftPresentationTest {
         assertNotNull(statuses.find(VARIANT_ID, RiichiDiscardReadinessAnalyzer.StatusIds.PERMANENT_FURITEN))
         assertNull(statuses.find(OTHER_VARIANT_ID, RiichiDiscardReadinessAnalyzer.StatusIds.PERMANENT_FURITEN))
         assertEquals(RiichiGameActionVoiceSoundIds.RIICHI, sounds.find(VARIANT_ID, RIICHI_GAME_ACTION)?.soundId)
-        assertSame(RiichiTableProps, props.find(VARIANT_ID))
+        assertTrue(VARIANT_ID in props.registrationKeys)
         assertNull(props.find(OTHER_VARIANT_ID))
         assertTrue(VARIANT_ID in tiles.ruleAppearanceBindingKeys)
         assertEquals(RiichiWinSettlementTemplates.RIICHI.key, templates.findTemplateForRule(VARIANT_ID)?.key)

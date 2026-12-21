@@ -13,6 +13,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.step.DrawFollowUpApplier
 import com.doublemoon1119.mahjongcraft.flow.server.game.step.publishAdoptedSteps
 import com.doublemoon1119.mahjongcraft.flow.server.game.step.recordingPresentedSteps
 import com.doublemoon1119.mahjongcraft.flow.server.game.step.tableSteps
+import com.doublemoon1119.mahjongcraft.flow.server.id.IdSource
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
 import com.doublemoon1119.mahjongcraft.logic.registry.ComponentRegistry
@@ -32,12 +33,14 @@ import kotlin.uuid.Uuid
  * @property moduleRegistry 麻將規則模組註冊中心，用於解析當前對局的規則模組。
  * @property presentationPublisher 對局 in-process 呈現觸發器。
  * @property componentRegistry 正式組件定義與純效果來源。
+ * @property ids 搶和視窗識別碼的來源。
  */
 class DrawTileUseCase(
     private val gameRepository: GameRepository,
     private val moduleRegistry: MahjongModuleRegistry,
     private val presentationPublisher: GamePresentationPublisher,
     private val componentRegistry: ComponentRegistry,
+    private val ids: IdSource = IdSource.RANDOM,
 ) {
     /**
      * 執行摸牌邏輯。
@@ -56,6 +59,7 @@ class DrawTileUseCase(
                     value.followUp.historyDrafts(playerId, before, after)
             },
             afterReleased = presentationPublisher.publishAdoptedSteps(gameId, presented),
+            actionPayments = { it.followUp.actionPayments },
         ) { state, basis ->
             when {
                 state == null -> state to Outcome.Error(GameError.GameNotFound(gameId))
@@ -79,7 +83,7 @@ class DrawTileUseCase(
                             source = "onPlayerDrew",
                         )
                         val drawnState = draw.tableState.copy(players = draw.tableState.players.map { if (it.id == playerId) updatedPlayer else it })
-                        val followUp = DrawFollowUpApplier.run(drawnState, playerId, DrawSource.LiveWall, listOf(draw.tile), module, componentRegistry = componentRegistry)
+                        val followUp = DrawFollowUpApplier.run(drawnState, playerId, DrawSource.LiveWall, listOf(draw.tile), module, componentRegistry = componentRegistry, ids = ids)
 
                         followUp.tableState to Outcome.Success(DrawResult(draw.tile, drawnState, followUp))
                     }

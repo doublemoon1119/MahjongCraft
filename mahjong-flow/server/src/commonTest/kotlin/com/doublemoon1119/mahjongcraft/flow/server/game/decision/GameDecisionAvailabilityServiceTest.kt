@@ -90,6 +90,34 @@ class GameDecisionAvailabilityServiceTest {
         assertEquals(List(3) { RecordingObserverVenueSynchronizer.Synchronization(game.id, false) }, synchronizer.synchronizations)
     }
 
+    /** 指定暫停時不論場地是否可用都停止計時並同步；之後校正時從原剩餘時間恢復。 */
+    @Test
+    fun `an explicit pause keeps the time left for the next reconcile`() = runTest {
+        val repository = FakeGameRepository()
+        val clock = MutableAvailabilityClock()
+        val playerId = Uuid.random()
+        val game = Game(
+            tableState = FakeTableStateFactory.create(
+                players = listOf(element = FakeMahjongPlayerFactory.create(id = playerId, hand = FakeHandFactory.create(lastDrawn = Tile.Honor.East))),
+            ),
+            flowConfig = GameFlowConfig(),
+        )
+        repository.setGame(game)
+        val timerManager = GameDecisionTimerManager(repository, GameDecisionAuthorityResolver(), PlayerDecisionTimerFactory(clock), clock)
+        val synchronizer = RecordingObserverVenueSynchronizer()
+        val service = GameDecisionAvailabilityService(busyGate = FakeGamePresentationBusyGate(), timerManager = timerManager, synchronizer = synchronizer)
+        assertTrue(service.reconcile(game.id))
+        clock.now = 2_000.milliseconds
+
+        service.pause(game.id)
+
+        assertEquals(emptyMap(), timerManager.samples.value.timersOf(game.id))
+        assertEquals(List(2) { RecordingObserverVenueSynchronizer.Synchronization(game.id, false) }, synchronizer.synchronizations)
+        clock.now = 12_000.milliseconds
+        assertTrue(service.reconcile(game.id))
+        assertEquals(3_000.milliseconds, assertNotNull(timerManager.samples.value.timersOf(game.id)[playerId]).timer.statusAt(clock.now).baseRemaining)
+    }
+
     /** 排隊等待寫入期間才開始的呈現在交易內被看到：計時器暫停，場地回報不可用。 */
     @Test
     fun `a presentation seen inside the reconcile write pauses and reports the venue busy`() = runTest {

@@ -5,6 +5,7 @@ id = "minecraft-v1.21.1-fabric"
 platform = "minecraft"
 java-toolchain = 21
 java-release = 21
+runtime-environments = ["jvm"]
 modules = [
     "platform/minecraft/api",
     "mahjong-rules/riichi/platform/minecraft/common",
@@ -44,6 +45,7 @@ id = "minecraft-v1.21.1-neoforge"
 platform = "minecraft"
 java-toolchain = 21
 java-release = 21
+runtime-environments = ["jvm"]
 modules = [
     "platform/minecraft/api",
     "mahjong-rules/riichi/platform/minecraft/common",

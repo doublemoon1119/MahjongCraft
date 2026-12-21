@@ -35,6 +35,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.step.recordAbortiveDraw
 import com.doublemoon1119.mahjongcraft.flow.server.game.step.recordingPresentedSteps
 import com.doublemoon1119.mahjongcraft.flow.server.game.step.tableSteps
 import com.doublemoon1119.mahjongcraft.flow.server.game.turn.DiscardTileUseCase
+import com.doublemoon1119.mahjongcraft.flow.server.id.IdSource
 import com.doublemoon1119.mahjongcraft.logic.base.ExhaustiveDrawReason
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
@@ -75,6 +76,7 @@ import kotlin.uuid.Uuid
  * @property winSettlementDetailResolverRegistry 胡牌詳情解析器 registry。
  * @property postActionExhaustiveDrawResolverRegistry 捨牌反應後流局解析器 registry。
  * @property componentRegistry 正式組件定義與純效果來源。
+ * @property ids 新副露與搶和視窗識別碼的來源。
  */
 class RespondToDiscardUseCase(
     private val gameRepository: GameRepository,
@@ -86,6 +88,7 @@ class RespondToDiscardUseCase(
     private val winSettlementDetailResolverRegistry: WinSettlementDetailResolverRegistry,
     private val postActionExhaustiveDrawResolverRegistry: PostActionExhaustiveDrawResolverRegistry,
     private val componentRegistry: ComponentRegistry,
+    private val ids: IdSource = IdSource.RANDOM,
 ) {
     /**
      * 執行捨牌反應回應邏輯。
@@ -143,6 +146,7 @@ class RespondToDiscardUseCase(
             },
             afterReleased = presentationPublisher.publishAdoptedSteps(gameId, presented),
             concludedWinSettlement = { it.settlement },
+            actionPayments = { it.actionPayments },
         ) { state, basis ->
             val pendingReaction = state?.pendingReaction
             when {
@@ -515,6 +519,7 @@ class RespondToDiscardUseCase(
             direction = winnerDirection,
             publiclyRevealedTileIds = effect.publiclyRevealedTileIds,
             faceDownTileIds = effect.faceDownTileIds,
+            meldId = ids.next(),
         )
         // 明槓得標後緊接著補摸嶺上牌（見下方 lastDrawn 賦值），這裡先不整理——理由同 DeclareKanUseCase
         // 沒有整理手牌時機點的說明：整理只在 lastDrawn == null（沒有還沒決定的摸牌）時才適用。
@@ -624,6 +629,7 @@ class RespondToDiscardUseCase(
                     drawnTiles = applied.drawnTiles,
                     module = module,
                     componentRegistry = componentRegistry,
+                    ids = ids,
                 )
                 RespondResult(
                     tableState = followUp.tableState,

@@ -4,6 +4,7 @@ import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.AUTOTEST_SE
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.AUTOTEST_STARTUP_FAULT_RUN_DIRECTORY
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.autotestSystemProperties
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.clientRunDirectory
+import com.doublemoon1119.mahjongcraft.buildlogic.measureRunCoverage
 import com.doublemoon1119.mahjongcraft.buildlogic.targetIndex
 import org.gradle.api.GradleException
 import org.gradle.api.Project
@@ -167,6 +168,7 @@ internal fun Project.autotestServerPort(offset: Int): Int {
  * - 屬於一輪自動測試的遊戲（[startsRun]）依賴開始任務 [AUTOTEST_START_TASK]，單獨執行這個任務時也會開始新的一輪、寫出清單。
  *   伺服器第二段單獨執行時沒有同一輪第一段的紀錄，第二段不執行測試。
  * - 遊戲以非零代碼結束時不中斷建置：總報告記為沒有報告，其他目標照常執行。
+ * - 開啟測試覆蓋率量測時，遊戲跑過的程式併入根專案的合併報告，見 [measureRunCoverage]。
  *
  * @param taskName 遊戲執行任務名稱。
  * @param startsRun 遊戲是否屬於一輪自動測試、需要這一輪的清單。
@@ -178,6 +180,7 @@ internal fun Project.limitAutotestRun(taskName: String, startsRun: Boolean) {
         if (startsRun) dependsOn(":$AUTOTEST_START_TASK") else mustRunAfter(":$AUTOTEST_START_TASK")
         (this as? JavaExec)?.isIgnoreExitValue = true
     }
+    measureRunCoverage(taskName)
 }
 
 /**

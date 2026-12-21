@@ -4,6 +4,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailu
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.Runnable
@@ -11,10 +12,12 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.yield
 import kotlin.coroutines.ContinuationInterceptor
 import kotlin.coroutines.CoroutineContext
 import kotlin.test.Test
@@ -25,6 +28,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
 
@@ -129,6 +133,42 @@ class AiDecisionExecutorTest {
         assertEquals(TIMEOUT.inWholeMilliseconds, testScheduler.currentTime)
         assertFalse(gate.isCompleted, "The strategy must still be running")
         gate.complete(Unit)
+    }
+
+    /** 真實時間下，一直計算但定期讓出執行的策略也會在上限到時停止，包括只有一條執行緒的平台。 */
+    @Test
+    fun `a strategy that keeps yielding is stopped at the timeout in real time`() = runTest {
+        val reporter = RecordingReporter()
+        val executor = AiDecisionExecutor(
+            dispatcher = Dispatchers.Default,
+            capacity = 1,
+            failurePolicy = ExtensionFailurePolicy.Default,
+            timeout = 50.milliseconds,
+            reporter = reporter,
+        )
+        val ended = CompletableDeferred<Unit>()
+
+        val result = withContext(Dispatchers.Default) {
+            executor.decide(
+                gameId = gameId,
+                matchId = matchId,
+                playerId = playerId,
+                strategyKey = STRATEGY_KEY,
+                decide = {
+                    try {
+                        while (currentCoroutineContext().isActive) yield()
+                        "late"
+                    } finally {
+                        ended.complete(Unit)
+                    }
+                },
+                fallback = { "fallback" },
+            )
+        }
+
+        assertEquals("fallback", result)
+        assertEquals(listOf("timeout:$gameId"), reporter.events)
+        ended.await()
     }
 
     /** 換掉等待上限的對局依換上的上限等待；其他對局照用執行器的上限。 */

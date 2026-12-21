@@ -121,7 +121,7 @@ class WinPresentationSequence(
      * @param pausesContinuingRound 展示是否要求續打的玩家等它播完。
      * @param progress 已安裝的部分。
      * @param startGameTime 演出最早開始的絕對世界遊戲時間。
-     * @return 演出保留的牌收尾時放到的位置與姿態。呼叫端以此更新桌面最後呈現的擺放，之後的步驟從這裡接續。沒有時為空。
+     * @return 演出管理的牌收尾時放到的位置與姿態。呼叫端以此更新桌面最後呈現的擺放，之後的步驟從這裡接續。沒有時為空。
      */
     internal fun finish(
         gameId: Uuid,
@@ -362,7 +362,7 @@ class WinPresentationSequence(
      * 翻開的暗槓一律蓋回，其他副露與榮和張不動。
      *
      * - 轉姿態：所有贏家的立牌，以及攤牌時翻開的暗槓牌，依桌況決定。已經是目標姿態的牌不排動畫，例如沒有倒牌、照常立著的贏家。
-     * - 演出保留的牌（[heldTileIds]）放到桌況算出的位置，轉成桌況的姿態。
+     * - 演出管理的牌（[heldTileIds]）放到桌況算出的位置，轉成桌況的姿態。
      * - 恢復可見：只恢復 [progress] 記錄的隱形牌。排入恢復失敗時，當場移除這次演出排入的隱形步驟並設為可見，
      *   不動牌上其他待執行的動畫。
      * - 「動畫不阻塞全桌」租約涵蓋慶祝動到的牌、隱形的牌與轉姿態的對象，到 [cleanupEndGameTime] 為止。
@@ -376,7 +376,7 @@ class WinPresentationSequence(
      * @param progress 已安裝的部分。
      * @param cleanupStartGameTime 開始收尾的絕對世界遊戲時間。
      * @param cleanupEndGameTime 轉姿態結束的絕對世界遊戲時間。
-     * @return 演出保留的牌放到的位置與姿態。
+     * @return 演出管理的牌放到的位置與姿態。
      */
     private fun restoreAndSettleWinnerHands(
         gameId: Uuid,
@@ -422,7 +422,7 @@ class WinPresentationSequence(
                 }
             }
         }
-        // 演出保留的牌在演出期間沒有隨桌面步驟移動，收尾時直接放到桌況的位置並轉成桌況的姿態，之後的步驟從這裡接續。
+        // 演出理過、倒下的牌收尾時直接放到桌況的位置並轉成桌況的姿態，之後的步驟從這裡接續。
         val heldTileIds = heldTileIds(state, request)
         val arranged = if (heldTileIds.isEmpty()) emptyMap() else arranger.arrange(resolved.location, resolved.facing, state, emptyList(), arranger.roundWallReach(state))
         (plan.settleTilePoses.keys + heldTileIds).forEach { tileId ->
@@ -453,14 +453,14 @@ class WinPresentationSequence(
     }
 
     /**
-     * 本局繼續、這次胡牌倒下手牌時由演出保留的牌：每位贏家的立牌與副露，不論贏家是否離場。演出會理牌、倒牌，
-     * 演出期間一般的桌面步驟不動這些牌，收尾時放到桌況的位置與姿態。
+     * 本局繼續、這次胡牌倒下手牌時由演出管理的牌：每位贏家的立牌與副露，不論贏家是否離場。演出會理牌、倒牌，
+     * 收尾時放回桌況的位置與姿態。
      *
      * @param state 演出使用的桌況，已套用本局繼續的設定。
      * @param request 胡牌呈現請求。
-     * @return 保留的牌。不保留時為空集合。
+     * @return 演出管理的牌。沒有倒下手牌或本局結束時為空集合。
      */
-    internal fun heldTileIds(state: TableState, request: WinPresentationRequest): Set<Uuid> {
+    private fun heldTileIds(state: TableState, request: WinPresentationRequest): Set<Uuid> {
         if (!request.roundContinues || !request.celebration.revealsWinnerHands) return emptySet()
         return state.players
             .filter { it.id in request.winnerPlayerIds }

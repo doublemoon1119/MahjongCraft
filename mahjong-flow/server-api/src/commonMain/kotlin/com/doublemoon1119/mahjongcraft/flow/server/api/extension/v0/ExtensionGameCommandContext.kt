@@ -1,6 +1,5 @@
 package com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0
 
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
@@ -48,20 +47,20 @@ interface ExtensionGameCommandContext {
      * - 成功時 MahjongCraft 在寫入之後排入這位玩家宣告這個動作的桌面呈現；牌桌狀態改變時另外把動作寫入牌譜。
      *   排入呈現失敗只回報，不改變成功的結果。
      * - 以下情況直接拒絕，不呼叫 [transform]：玩家不在對局中、對局已結束、正在等待流程轉換或規則決策。
-     * - [transform] 回傳 [GameError.WallExhausted]、而且它的場地與局面依據（[GameError.WallExhausted.basis]）都等於這次讀到的對局時，
-     *   同一筆交易記下牌山已摸完，由 MahjongCraft 接著處理流局；之後這個命令的寫入都被拒絕，見 [ExtensionGameCommandHandler]。
-     *   不相符的回報照一般錯誤處理，不寫入。
+     * - [transform] 回傳它收到的 [ExtensionActionState.wallExhausted] 時，同一筆交易記下牌山已摸完，由 MahjongCraft 接著處理流局；
+     *   之後這個命令的寫入都被拒絕，見 [ExtensionGameCommandHandler]。其他場地或其他局面的 [GameError.WallExhausted] 照一般錯誤處理，
+     *   不寫入。
      *
      * @param gameId 對局識別碼。
      * @param playerId 執行動作的玩家。
      * @param action 執行的動作，寫入牌譜並通知觀察者。
-     * @param transform 依目前的對局回傳套用後的牌桌狀態，或拒絕的原因。
+     * @param transform 依目前的局面回傳套用後的牌桌狀態，或拒絕的原因。
      * @return 成功時為 Unit，被拒絕時為原因。
      */
     suspend fun applyAction(
         gameId: Uuid,
         playerId: Uuid,
         action: GameAction.Extension,
-        transform: (Game) -> Outcome<TableState, GameError>,
+        transform: (ExtensionActionState) -> Outcome<TableState, GameError>,
     ): Outcome<Unit, GameError>
 }

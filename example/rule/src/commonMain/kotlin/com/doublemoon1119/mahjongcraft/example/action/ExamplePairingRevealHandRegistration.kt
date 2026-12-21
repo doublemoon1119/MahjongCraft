@@ -57,8 +57,8 @@ private class ExamplePairingRevealHandHandler(
         command: ExamplePairingRevealHandCommand,
     ): Outcome<Unit, GameError> {
         val action = GameAction.Extension(ExamplePairingRevealHandAction)
-        return context.applyAction(gameId = gameId, playerId = playerId, action = action) { game ->
-            val state = game.tableState
+        return context.applyAction(gameId = gameId, playerId = playerId, action = action) { current ->
+            val state = current.tableState
             val player = state.players.first { it.id == playerId }
             val allowed = state.config is ExamplePairingRuleConfig &&
                 state.isOwnTurnWindowOpenFor(playerId) &&

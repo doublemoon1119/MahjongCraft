@@ -50,6 +50,7 @@ class PlatformTargetsSettingsPlugin : Plugin<Settings> {
         }
         val extras = (settings.gradle as ExtensionAware).extensions.extraProperties
         extras[SELECTED_TARGET_IDS_EXTRA] = selectedIds
+        extras[TESTED_ENVIRONMENTS_EXTRA] = selectedTargets.takeIf { it.isNotEmpty() }?.flatMapTo(sortedSetOf(), PlatformTarget::runtimeEnvironments)
         // 多個 target 共用的模組以其中最新的 toolchain 編譯成最舊的 release，每個 target 都能載入。
         extras[TARGET_JAVA_TOOLCHAIN_EXTRA] = modules.entries.associate { (path, owners) ->
             projectPaths.getValue(path) to owners.maxOf(PlatformTarget::javaToolchain)
@@ -89,6 +90,13 @@ class PlatformTargetsSettingsPlugin : Plugin<Settings> {
     companion object {
         /** Gradle extra 中選擇的 target ID 清單的 key。core 時只有 `core`。 */
         const val SELECTED_TARGET_IDS_EXTRA: String = "mahjongcraft.selectedTargetIds"
+
+        /**
+         * Gradle extra 的 key，值是核心模組要執行測試的環境：選擇的 target 使用的執行環境。
+         *
+         * - core 時為 null，核心模組執行自己宣告的每個環境的測試。
+         */
+        const val TESTED_ENVIRONMENTS_EXTRA: String = "mahjongcraft.testedEnvironments"
 
         /** Gradle extra 中依 project path 排列的 target toolchain 的 key。 */
         const val TARGET_JAVA_TOOLCHAIN_EXTRA: String = "mahjongcraft.targetJavaToolchain"

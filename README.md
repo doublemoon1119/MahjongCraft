@@ -27,6 +27,7 @@ does not promise future rules, platforms, interfaces, or release schedules.
 | [Built-in rules](mahjong-rules/README.md) | The rules that ship with MahjongCraft, built only on the extension API. |
 | [Platforms](platform/README.md) | Runtime adapters, currently including Minecraft. |
 | [Examples](example/README.md) | Opt-in extension examples and their platform adapters. |
+| [Published library tests](published-library-test/README.md) | A separate Gradle build that checks the published libraries. |
 | [Build logic](build-logic/README.md) | Gradle conventions and platform-target selection. |
 
 ## 🛠️ Building
@@ -54,7 +55,8 @@ alone do not establish supported releases.
 `build` compiles, tests, packages, and runs the configured checks for the selected modules;
 detekt is a separate command. See [CONTRIBUTING.md](CONTRIBUTING.md) for toolchain policy,
 target-selection precedence, conventions, and the complete verification workflow.
-The Kotlin Multiplatform modules currently declare only the JVM target.
+The platform-independent modules target the JVM and Kotlin/Wasm on Node.js. [Depending on
+MahjongCraft](docs/contributing/versioning.md#depending-on-mahjongcraft) shows how to use them as libraries.
 
 ## 📄 License
 

@@ -6,6 +6,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.di.minecraftCommonModu
 import com.doublemoon1119.mahjongcraft.platform.minecraft.di.networkDtoModule
 import com.doublemoon1119.mahjongcraft.platform.minecraft.di.persistenceFormatModule
 import com.doublemoon1119.mahjongcraft.platform.minecraft.environment.MinecraftEnvironment
+import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.failure.ExtensionCallFailureReporter
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.extension.LoggingExtensionCallFailureReporter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.metadata.RuntimeMetadata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.environment.LoaderMinecraftEnvironment
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.report.LoggingWinCelebrationCueFailureReporter
@@ -23,6 +25,7 @@ import org.koin.plugin.module.dsl.single
  *   - 啟動訊息使用的執行環境資訊。
  *   - 把存檔時略過的歷史事件寫進日誌的回報。
  *   - 把和牌展示理由解析失敗寫進日誌的回報。
+ *   - 把第三方擴充在遊戲進行中的呼叫失敗寫進日誌的回報。
  * - 載入器資訊本身由各載入器的模組提供。
  */
 val modCommonModule = module {
@@ -35,4 +38,6 @@ val modCommonModule = module {
     single<LoggingSkippedHistoryEventReporter>() bind SkippedHistoryEventReporter::class
 
     single<LoggingWinCelebrationCueFailureReporter>() bind WinCelebrationCueFailureReporter::class
+
+    single<LoggingExtensionCallFailureReporter>() bind ExtensionCallFailureReporter::class
 }

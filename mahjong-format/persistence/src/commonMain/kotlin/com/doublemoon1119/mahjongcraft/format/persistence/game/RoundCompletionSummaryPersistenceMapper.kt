@@ -25,6 +25,7 @@ fun RoundCompletionSummary.toPersistenceDto(): RoundCompletionSummaryPersistence
     paymentReasonsByPlayerId = paymentReasonsByPlayerId.entries.associate { (playerId, reasons) ->
         playerId.toString() to reasons.map { SettlementPaymentReasonPersistenceDto(it.reasonId, it.amount) }
     },
+    roundTotal = roundTotal?.toPersistenceDto(),
 )
 
 /**
@@ -44,4 +45,5 @@ fun RoundCompletionSummaryPersistenceDto.toDomain(): RoundCompletionSummary = Ro
     paymentReasonsByPlayerId = paymentReasonsByPlayerId.entries.associate { (playerId, reasons) ->
         parseCanonicalUuid(playerId) to reasons.map { SettlementPaymentReason(it.reasonId, it.amount) }
     },
+    roundTotal = roundTotal?.toDomain(),
 )

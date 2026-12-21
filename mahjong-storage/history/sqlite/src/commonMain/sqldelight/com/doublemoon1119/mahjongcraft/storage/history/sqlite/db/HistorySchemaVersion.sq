@@ -1,0 +1,12 @@
+-- 資料庫結構版本，只有編號 1 這一列。
+CREATE TABLE history_schema_version (
+    id INTEGER NOT NULL PRIMARY KEY CHECK (id = 1),
+    version INTEGER NOT NULL,
+    CONSTRAINT chk_history_schema_version_signed_integer_version CHECK (version BETWEEN -2147483648 AND 2147483647)
+);
+
+insert:
+INSERT INTO history_schema_version (id, version) VALUES (1, ?);
+
+selectAll:
+SELECT * FROM history_schema_version;

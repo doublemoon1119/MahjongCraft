@@ -38,6 +38,13 @@ encoding, is limited to:
   form, so rules register nothing for replay.
 - Persistence migrations, which rewrite older stored shapes as JSON.
 
+## Compatibility
+
+The public declarations in [`api/mahjong-format-persistence.api`](api/mahjong-format-persistence.api) (JVM) and
+[`api/mahjong-format-persistence.klib.api`](api/mahjong-format-persistence.klib.api) (Kotlin/Wasm) are kept compatible as described in
+[Versions and Compatibility](../../docs/contributing/versioning.md). Every other public declaration may change in any
+release without notice.
+
 ## Dependencies
 
 It depends on [mahjong-logic](../../mahjong-logic/README.md),

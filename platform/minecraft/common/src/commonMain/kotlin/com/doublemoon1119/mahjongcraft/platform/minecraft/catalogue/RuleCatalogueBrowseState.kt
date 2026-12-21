@@ -13,6 +13,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.v0.RuleC
  * @property status 內容狀態。
  * @property catalogue 已解析的原目錄。無法解析時為 null。
  * @property entries 篩選後的條目，順序與來源一致。
+ * @property providerFailure 目錄來源丟出的失敗，供記錄使用。沒有失敗時為 null。
  */
 data class RuleCatalogueBrowseState(
     val ruleOptions: List<RuleCatalogueRuleOption>,
@@ -23,4 +24,5 @@ data class RuleCatalogueBrowseState(
     val status: RuleCatalogueBrowseStatus,
     val catalogue: RuleCatalogue?,
     val entries: List<RuleCatalogueEntry>,
+    val providerFailure: Throwable? = null,
 )

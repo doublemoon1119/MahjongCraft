@@ -5,6 +5,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateSaveT
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateSnapshot
 import com.doublemoon1119.mahjongcraft.flow.server.state.PreparedAuthoritativeSave
 import com.doublemoon1119.mahjongcraft.format.persistence.state.AuthoritativeStatePersistenceCodec
+import com.doublemoon1119.mahjongcraft.format.persistence.version.ConsecutiveMigrations
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.metadata.v0.MinecraftModMetadata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterMetadata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterMetadataCodec
@@ -14,6 +15,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterS
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterStateSnapshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterStateStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.nbt.migrateNbt
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import net.minecraft.nbt.CompoundTag
@@ -25,6 +27,8 @@ import kotlin.uuid.Uuid
  * 在同一份世界資料保存權威牌局與對應的角色快照。
  *
  * 寫入只讀取一次完整封套。角色區段無法解碼時保留其原始 NBT，牌局仍可更新。
+ *
+ * 外層 NBT、牌局區段與角色區段各自記錄格式版本，讀取時各自經自己的升級鏈升到目前版本。
  *
  * [close] 之後內容凍結：之後的牌局更新、等待角色刷新與角色切換都不生效，世界保存只寫出關閉當下的內容。
  *
@@ -210,6 +214,7 @@ class MahjongAuthoritativeSavedData private constructor(
         if (encoded.size > LARGE_STATE_WARNING_BYTES) {
             logger.warn("Authoritative state is unusually large and slows world saving: bytes={}, rooms={}, games={}, pendingHistoryEvents={}", encoded.size, authoritative.rooms.size, authoritative.games.size, authoritative.historyRecordingState.pendingEvents.size)
         }
+        nbt.putInt(NBT_KEY_VERSION, FORMAT_VERSION)
         nbt.putByteArray(NBT_KEY_STATE, encoded)
         val metadata = current.characters
         when {
@@ -228,8 +233,24 @@ class MahjongAuthoritativeSavedData private constructor(
         /** 權威區段的容量警告門檻。 */
         internal const val LARGE_STATE_WARNING_BYTES: Int = 1024 * 1024
 
+        /** 外層 NBT 的格式版本。 */
+        internal const val NBT_KEY_VERSION: String = "version"
+
+        /** 目前寫出的外層 NBT 格式版本。 */
+        const val FORMAT_VERSION: Int = 1
+
         /** 權威區段的 JSON UTF-8 位元組。 */
         internal const val NBT_KEY_STATE: String = "state"
+
+        /**
+         * 建立外層 NBT 的內建升級鏈。
+         *
+         * @return 目前版本為 [FORMAT_VERSION] 的升級鏈。
+         */
+        internal fun builtInMigrations(): ConsecutiveMigrations<CompoundTag> = ConsecutiveMigrations(
+            formatName = "authoritative saved data",
+            currentVersion = FORMAT_VERSION,
+        )
 
         /** 角色區段的 JSON UTF-8 位元組。 */
         internal const val NBT_KEY_CHARACTERS: String = "characters"
@@ -262,15 +283,41 @@ class MahjongAuthoritativeSavedData private constructor(
             nbt: CompoundTag,
             codec: AuthoritativeStatePersistenceCodec,
             registry: AiCharacterRegistry,
+        ): MahjongAuthoritativeSavedData = fromNbt(
+            nbt = nbt,
+            codec = codec,
+            registry = registry,
+            migrations = builtInMigrations(),
+            characterCodec = AiCharacterMetadataCodec(),
+        )
+
+        /**
+         * 以指定的升級鏈讀取世界資料。先檢查並升級外層 NBT，再讀牌局區段與角色區段。
+         *
+         * @param nbt 已存在的世界資料。
+         * @param codec 權威牌局 codec。
+         * @param registry 已登記的角色描述。
+         * @param migrations 外層 NBT 的升級鏈。
+         * @param characterCodec 讀取角色區段的 codec，含角色區段自己的升級鏈。
+         * @return 包含角色讀取狀態的保存容器。
+         */
+        internal fun fromNbt(
+            nbt: CompoundTag,
+            codec: AuthoritativeStatePersistenceCodec,
+            registry: AiCharacterRegistry,
+            migrations: ConsecutiveMigrations<CompoundTag>,
+            characterCodec: AiCharacterMetadataCodec,
         ): MahjongAuthoritativeSavedData {
-            require(nbt.contains(NBT_KEY_STATE, Tag.TAG_BYTE_ARRAY.toInt())) { "Authoritative saved state is missing its byte array payload" }
-            val decoded = codec.decode(nbt.getByteArray(NBT_KEY_STATE).decodeToString())
+            require(nbt.contains(NBT_KEY_VERSION, Tag.TAG_INT.toInt())) { "Authoritative saved data is missing its format version" }
+            val current = migrations.migrateNbt(nbt, NBT_KEY_VERSION)
+            require(current.contains(NBT_KEY_STATE, Tag.TAG_BYTE_ARRAY.toInt())) { "Authoritative saved state is missing its byte array payload" }
+            val decoded = codec.decode(current.getByteArray(NBT_KEY_STATE).decodeToString())
             val snapshot = AuthoritativeStateSnapshot(decoded.rooms, decoded.games, decoded.historyRecordingState)
-            val original = nbt.get(NBT_KEY_CHARACTERS)?.copy()
+            val original = current.get(NBT_KEY_CHARACTERS)?.copy()
             var failure: Throwable? = null
             val metadata = try {
-                require(nbt.contains(NBT_KEY_CHARACTERS, Tag.TAG_BYTE_ARRAY.toInt())) { "Character saved state is missing its byte array payload" }
-                AiCharacterMetadataCodec().decode(nbt.getByteArray(NBT_KEY_CHARACTERS).decodeToString(throwOnInvalidSequence = true)).also { loaded ->
+                require(current.contains(NBT_KEY_CHARACTERS, Tag.TAG_BYTE_ARRAY.toInt())) { "Character saved state is missing its byte array payload" }
+                characterCodec.decode(current.getByteArray(NBT_KEY_CHARACTERS).decodeToString(throwOnInvalidSequence = true)).also { loaded ->
                     val rosters = snapshot.rooms.mapValues { (_, room) -> room.aiPlayerStrategyKeys.keys } +
                         snapshot.games.mapValues { (_, game) -> game.aiPlayerStrategyKeys.keys }
                     require(loaded.selections.mapValues { (_, players) -> players.keys } == rosters) { "Character selections do not match the saved rosters" }

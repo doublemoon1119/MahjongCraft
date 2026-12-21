@@ -152,12 +152,12 @@ internal object SettlementPaymentBreakdown {
      * @param matrices 目前的模型矩陣，原點在名稱那一行。
      * @param consumers 文字頂點緩衝。
      */
-    fun drawTotalDelta(font: Font, delta: Int, rightX: Float, alpha: Float, matrices: PoseStack, consumers: MultiBufferSource) {
+    fun drawTotalDelta(font: Font, delta: Long, rightX: Float, alpha: Float, matrices: PoseStack, consumers: MultiBufferSource) {
         matrices.pushPose()
         matrices.translate(rightX, -(DELTA_SCALE - 1f) * WorldPanelRenderer.VISIBLE_TEXT_HEIGHT / 2f, 0f)
         matrices.scale(DELTA_SCALE, DELTA_SCALE, 1f)
         val text = Component.literal(SettlementRankingLayout.formatDelta(delta)).withStyle(ChatFormatting.BOLD)
-        drawRight(font, text, 0f, 0f, WorldPanelRenderer.withAlpha(deltaColor(delta), alpha), matrices, consumers)
+        drawRight(font, text, 0f, 0f, WorldPanelRenderer.withAlpha(deltaColor(delta.sign), alpha), matrices, consumers)
         matrices.popPose()
     }
 

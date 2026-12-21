@@ -13,6 +13,6 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.ScoreRankingPlayer
 data class AnimatedScoreRankingRow(
     val player: ScoreRankingPlayer,
     val score: Int,
-    val delta: Int,
+    val delta: Long,
     val position: Double,
 )

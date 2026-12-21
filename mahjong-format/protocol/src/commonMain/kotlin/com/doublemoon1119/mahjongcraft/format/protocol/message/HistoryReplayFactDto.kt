@@ -159,6 +159,21 @@ sealed interface HistoryReplayFactDto {
     ) : HistoryReplayFactDto
 
     /**
+     * 胡牌後本局繼續或結束的安全事實。
+     *
+     * @property typeKey 事實種類識別碼。
+     * @property roundContinues 本局是否繼續。
+     * @property revealsWinnerHands 這次胡牌是否倒下贏家的手牌。
+     */
+    @SerialName("win_continuation")
+    @Serializable
+    data class WinContinuation(
+        override val typeKey: String,
+        val roundContinues: Boolean,
+        val revealsWinnerHands: Boolean,
+    ) : HistoryReplayFactDto
+
+    /**
      * 規則效果的安全事實。
      *
      * @property typeKey 事實種類識別碼。

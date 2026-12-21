@@ -53,6 +53,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.service.WinCelebrationCu
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.WinCelebrationCueResolverRegistryImpl
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.common.time.MonotonicClock
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.ExtensionActionState
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.ExtensionGameCommandContext
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.ExtensionGameCommandHandler
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.ExtensionGameCommandHandlerDefinition
@@ -125,6 +126,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.round.ResolvePostReactio
 import com.doublemoon1119.mahjongcraft.flow.server.game.round.RoundConclusionFollowUp
 import com.doublemoon1119.mahjongcraft.flow.server.game.round.ScheduleRoundConclusionStepUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.round.WinRoundContinuationResolverRegistry
+import com.doublemoon1119.mahjongcraft.flow.server.game.round.testWinSettlement
 import com.doublemoon1119.mahjongcraft.flow.server.game.ruledecision.AdvanceAutomaticRuleDecisionUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.ruledecision.BeginRuleDecisionUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.ruledecision.RuleDecisionResolverRegistry
@@ -538,7 +540,6 @@ class GameFlowCoordinatorTest {
                 exhaustiveDrawSettlementPresentationService = ExhaustiveDrawSettlementPresentationService(presentationPublisher, moduleRegistry),
                 winPresentationHandoff = winPresentationHandoff,
                 presentationPublisher = presentationPublisher,
-                moduleRegistry = moduleRegistry,
                 diagnostics = diagnostics,
                 failurePolicy = ExtensionFailurePolicy.Default,
             ),
@@ -5204,13 +5205,13 @@ class GameFlowCoordinatorTest {
     }
 
     /**
-     * 建立先寫入一筆結束本局的桌況、再回報 [error] 的處理器。[error] 收到寫入前的對局。
+     * 建立先寫入一筆結束本局的桌況、再回報 [error] 的處理器。[error] 收到寫入前的局面。
      *
-     * @param error 由寫入前的對局算出要回報的錯誤。
+     * @param error 由寫入前的局面算出要回報的錯誤。
      * @return 處理器定義。
      */
-    private fun concludingHandler(error: (Game) -> GameError) = scriptedHandler { context, gameId, playerId ->
-        var before: Game? = null
+    private fun concludingHandler(error: (ExtensionActionState) -> GameError) = scriptedHandler { context, gameId, playerId ->
+        var before: ExtensionActionState? = null
         context.applyAction(gameId, playerId, GameAction.Extension(DoubleWriteAction)) { game ->
             before = game
             Outcome.Success(game.tableState.copy(turnPhase = TurnPhase.RoundOver(RoundConclusion.AbortiveDraw(RiichiExhaustiveDrawReason.SuuchaRiichi))))
@@ -5226,10 +5227,10 @@ class GameFlowCoordinatorTest {
     fun `a wall exhaustion after a concluding write still follows the conclusion`() = runTest {
         val playerId = Uuid.random()
         val seeded = Game(tableState = exhaustedWallTable(playerId), flowConfig = GameFlowConfig(), matchSeed = testMatchSeed(0))
-        val wallExhausted = { game: Game -> GameError.WallExhausted(game.id, RoundDecisionBasis.of(game)) }
+        val wallExhausted = GameError.WallExhausted(gameId, RoundDecisionBasis.of(seeded))
 
         for (onBehalf in listOf(false, true)) {
-            val fixtures = Fixtures(extraCommandHandlers = { registry -> registry.register(definition = concludingHandler(wallExhausted)) })
+            val fixtures = Fixtures(extraCommandHandlers = { registry -> registry.register(definition = concludingHandler(ExtensionActionState::wallExhausted)) })
             fixtures.gameRepo.setGame(seeded)
             val command = GameCommand.Extension(ScriptedCommand)
 
@@ -5240,7 +5241,7 @@ class GameFlowCoordinatorTest {
             }
 
             assertEquals(
-                expected = GameCommandResult(Outcome.Error(wallExhausted(seeded)), applied = true, followUp = CommandFollowUp.Stopped),
+                expected = GameCommandResult(Outcome.Error(wallExhausted), applied = true, followUp = CommandFollowUp.Stopped),
                 actual = result,
                 message = "on behalf: $onBehalf",
             )
@@ -5255,7 +5256,7 @@ class GameFlowCoordinatorTest {
         val playerId = Uuid.random()
         val fixtures = Fixtures(
             extraCommandHandlers = { registry ->
-                registry.register(definition = concludingHandler { game -> GameError.InvalidMatchProgression(game.id, "test contradiction") })
+                registry.register(definition = concludingHandler { game -> GameError.InvalidMatchProgression(game.tableState.id, "test contradiction") })
             },
         )
         fixtures.gameRepo.setGame(Game(tableState = exhaustedWallTable(playerId), flowConfig = GameFlowConfig(), matchSeed = testMatchSeed(0)))
@@ -6474,7 +6475,7 @@ class GameFlowCoordinatorTest {
                                 command: DoubleWriteCommand,
                             ): Outcome<Unit, GameError> {
                                 val action = GameAction.Extension(DoubleWriteAction)
-                                val nextSerial: (Game) -> Outcome<TableState, GameError> = { Outcome.Success(it.tableState.copy(roundSerial = it.tableState.roundSerial + 1)) }
+                                val nextSerial: (ExtensionActionState) -> Outcome<TableState, GameError> = { Outcome.Success(it.tableState.copy(roundSerial = it.tableState.roundSerial + 1)) }
                                 context.applyAction(gameId, playerId, action, nextSerial)
                                 runCatching { context.applyAction(gameId, playerId, action, nextSerial) }
                                 return Outcome.Success(Unit)
@@ -7537,7 +7538,7 @@ class GameFlowCoordinatorTest {
     /** 驗證牌山摸完的回報指向別的場地時，不解析、不排程也不結算任何一桌，也不調整計時，原樣回傳命令結果。 */
     @Test
     fun `a wall exhaustion reported for another venue is not followed up`() = runTest {
-        var report: (Game) -> GameError = { GameError.UnsupportedAction(it.id, Uuid.random()) }
+        var report: (ExtensionActionState) -> GameError = { GameError.UnsupportedAction(it.tableState.id, Uuid.random()) }
         val gate = CountingBusyGate()
         var checksAtReport = -1
         val fixtures = Fixtures(
@@ -8253,6 +8254,23 @@ class GameFlowCoordinatorTest {
         assertEquals(listOf(3L to 6), fixtures.resultIdentities("publishWinSettlement"))
     }
 
+    /** 本局先有人胡牌、最後以等同胡牌的特殊結果結束時，較早的胡牌結算依序排在特殊結果之前，編號接續，排行從本局開始合計。 */
+    @Test
+    fun `a special outcome after an earlier win lists the earlier win first`() = runTest {
+        val playerId = Uuid.random()
+        val fixtures = Fixtures(postReactionResolvers = winEquivalentOutcomeResolvers(playerId))
+        val table = exhaustedWallTable(playerId)
+        val earlier = testWinSettlement(table, RiichiRuleModuleIds.RIICHI, outcomeId = "test:earlier_win")
+        fixtures.gameRepo.setGame(Game(tableState = table, flowConfig = GameFlowConfig(), matchSeed = testMatchSeed(0), deferredWinSettlements = listOf(earlier)))
+
+        fixtures.coordinator.dispatch(gameId, playerId, GameCommand.Draw)
+
+        val published = fixtures.presentationPublisher.getPublishedWinSettlements(gameId).single()
+        assertEquals(listOf("test:earlier_win"), published.earlierWinSettlements.map { it.outcomeId })
+        assertEquals("test:win_equivalent", published.request.outcomeId)
+        assertEquals(earlier.winners.size + 1, published.request.firstWinnerPosition)
+    }
+
     /** 本局繼續的和牌，呈現帶這一局目前的開局世代與局。 */
     @Test
     fun `a continuing win presents the current opening and round`() = runTest {
@@ -8578,7 +8596,7 @@ class GameFlowCoordinatorTest {
     fun `a stale wall exhaustion keeps the feedback for a player without settling`() = runTest {
         val fixtures = Fixtures(
             extraCommandHandlers = { registry ->
-                registry.register(definition = reportingHandler { game -> GameError.WallExhausted(game.id, RoundDecisionBasis.of(game).copy(decisionRevision = game.decisionRevision - 1)) })
+                registry.register(definition = reportingHandler { game -> GameError.WallExhausted(gameId, game.wallExhausted.basis.let { it.copy(decisionRevision = it.decisionRevision - 1) }) })
             },
         )
         val playerId = Uuid.random()
@@ -8599,7 +8617,7 @@ class GameFlowCoordinatorTest {
         val fixtures = Fixtures(
             extraStrategies = mapOf(FIXED_STRATEGY_KEY to strategy),
             extraCommandHandlers = { registry ->
-                registry.register(definition = reportingHandler { game -> GameError.WallExhausted(game.id, RoundDecisionBasis.of(game).copy(decisionRevision = game.decisionRevision - 1)) })
+                registry.register(definition = reportingHandler { game -> GameError.WallExhausted(gameId, game.wallExhausted.basis.let { it.copy(decisionRevision = it.decisionRevision - 1) }) })
             },
         )
         val seeded = fixtures.seedAiTurn(aiId = Uuid.random(), strategyKey = FIXED_STRATEGY_KEY)
@@ -8864,7 +8882,7 @@ class GameFlowCoordinatorTest {
     fun `a write after the recorded wall exhaustion is rejected whether or not the handler catches it`() = runTest {
         for (catching in listOf(true, false)) {
             var caught = false
-            val sortHand: (Game) -> Outcome<TableState, GameError> = { game ->
+            val sortHand: (ExtensionActionState) -> Outcome<TableState, GameError> = { game ->
                 Outcome.Success(game.tableState.copy(players = game.tableState.players.map { it.copy(hand = it.hand.copy(tiles = it.hand.tiles.reversed())) }))
             }
             val fixtures = Fixtures(
@@ -9261,7 +9279,7 @@ class GameFlowCoordinatorTest {
         val otherVenue = Uuid.random()
         val fixtures = Fixtures(
             extraCommandHandlers = { registry ->
-                registry.register(definition = reportingHandler { game -> GameError.WallExhausted(otherVenue, RoundDecisionBasis.of(game)) })
+                registry.register(definition = reportingHandler { game -> GameError.WallExhausted(otherVenue, game.wallExhausted.basis) })
             },
         )
         val playerId = Uuid.random()
@@ -9805,7 +9823,7 @@ class GameFlowCoordinatorTest {
                 registry.register(
                     definition = scriptedHandler { context, gameId, playerId ->
                         context.applyAction(gameId, playerId, GameAction.Extension(DoubleWriteAction), NEXT_COMBO)
-                        context.applyAction(gameId, playerId, GameAction.Extension(DoubleWriteAction)) { game -> Outcome.Error(GameError.WallExhausted(game.id, RoundDecisionBasis.of(game))) }
+                        context.applyAction(gameId, playerId, GameAction.Extension(DoubleWriteAction)) { game -> Outcome.Error(game.wallExhausted) }
                     },
                 )
             },
@@ -9875,7 +9893,7 @@ class GameFlowCoordinatorTest {
     private fun exhaustingProducers(): List<ExhaustingProducer> {
         val pullNorth = scriptedHandler { context, gameId, playerId -> context.declareTileSetAside(gameId, playerId, RIICHI_PULL_NORTH_GAME_ACTION) }
         val applyAction = scriptedHandler { context, gameId, playerId ->
-            context.applyAction(gameId, playerId, GameAction.Extension(DoubleWriteAction)) { game -> Outcome.Error(GameError.WallExhausted(game.id, RoundDecisionBasis.of(game))) }
+            context.applyAction(gameId, playerId, GameAction.Extension(DoubleWriteAction)) { game -> Outcome.Error(game.wallExhausted) }
         }
         return listOf(
             ExhaustingProducer("draw", { Fixtures() }) { fixtures ->
@@ -10013,7 +10031,7 @@ class GameFlowCoordinatorTest {
     private fun recordingWallHandler(
         after: suspend (context: ExtensionGameCommandContext, gameId: Uuid, playerId: Uuid) -> Outcome<Unit, GameError>,
     ) = scriptedHandler { context, gameId, playerId ->
-        context.applyAction(gameId, playerId, GameAction.Extension(DoubleWriteAction)) { game -> Outcome.Error(GameError.WallExhausted(game.id, RoundDecisionBasis.of(game))) }
+        context.applyAction(gameId, playerId, GameAction.Extension(DoubleWriteAction)) { game -> Outcome.Error(game.wallExhausted) }
         after(context, gameId, playerId)
     }
 
@@ -10908,7 +10926,7 @@ class GameFlowCoordinatorTest {
      * @param error 由目前的對局算出要回報的錯誤。
      * @return 處理器定義。
      */
-    private fun reportingHandler(error: (Game) -> GameError) = ExtensionGameCommandHandlerDefinition(ReportingCommand::class) { context ->
+    private fun reportingHandler(error: (ExtensionActionState) -> GameError) = ExtensionGameCommandHandlerDefinition(ReportingCommand::class) { context ->
         object : ExtensionGameCommandHandler<ReportingCommand> {
             override suspend fun execute(
                 gameId: Uuid,
@@ -11177,10 +11195,10 @@ class GameFlowCoordinatorTest {
         const val FIXED_STRATEGY_KEY = "test:fixed_command"
 
         /** 把連莊數加一的寫入，同一局內一筆會生效的寫入。 */
-        val NEXT_COMBO: (Game) -> Outcome<TableState, GameError> = { game -> Outcome.Success(game.tableState.copy(comboCount = game.tableState.comboCount + 1)) }
+        val NEXT_COMBO: (ExtensionActionState) -> Outcome<TableState, GameError> = { game -> Outcome.Success(game.tableState.copy(comboCount = game.tableState.comboCount + 1)) }
 
         /** 把局序加一的寫入，測試用的一筆會生效的寫入。 */
-        val NEXT_ROUND_SERIAL: (Game) -> Outcome<TableState, GameError> = { game -> Outcome.Success(game.tableState.copy(roundSerial = game.tableState.roundSerial + 1)) }
+        val NEXT_ROUND_SERIAL: (ExtensionActionState) -> Outcome<TableState, GameError> = { game -> Outcome.Success(game.tableState.copy(roundSerial = game.tableState.roundSerial + 1)) }
 
         /** [CancellingStrategy] 的策略識別碼。 */
         const val CANCELLING_STRATEGY_KEY = "test:cancelling"

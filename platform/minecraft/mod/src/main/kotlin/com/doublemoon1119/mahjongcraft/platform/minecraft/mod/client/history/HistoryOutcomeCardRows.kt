@@ -106,7 +106,7 @@ internal class HistoryOutcomeCardRows(
     }
 
     /**
-     * 把整局合計加進卡片：每位玩家最後的分數、整局的分數變化，以及依先後接起的收付。
+     * 把整局合計加進卡片：每位玩家最後的分數、整局的分數變化，以及依先後列出的收付。
      *
      * @param builder 卡片內容。
      * @param totals 依座位的合計。

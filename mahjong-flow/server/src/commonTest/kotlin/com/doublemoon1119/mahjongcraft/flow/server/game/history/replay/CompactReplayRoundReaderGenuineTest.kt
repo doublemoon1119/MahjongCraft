@@ -8,11 +8,13 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryTilePrese
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryWinDetails
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.HistoryFactTypeKeys
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.HistoryOutboxEvent
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.query.HistoryQueryLimits
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryActionTypeKeys
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryReplayFact
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryRoundEvents
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryRoundPosition
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryRoundState
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryRoundTotalRow
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryWinDetailValue
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionSubmission
@@ -28,6 +30,7 @@ import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.Compact
 import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.CompactReplayDictionary
 import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.CompactReplayRoundReader
 import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.ReplayPresentationNotes
+import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.ReplayReadDiagnostics
 import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.ReplayReadError
 import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.ReplayReadLimits
 import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.ReplayReadResult
@@ -46,6 +49,8 @@ import com.doublemoon1119.mahjongcraft.logic.table.PlayerTileAreas
 import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionClassification
 import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionSummary
 import com.doublemoon1119.mahjongcraft.logic.table.RoundConclusion
+import com.doublemoon1119.mahjongcraft.logic.table.RoundTotal
+import com.doublemoon1119.mahjongcraft.logic.table.RoundTotalPlayer
 import com.doublemoon1119.mahjongcraft.logic.table.RoundTransitionDirective
 import com.doublemoon1119.mahjongcraft.logic.table.SettlementPaymentReason
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
@@ -481,6 +486,10 @@ class CompactReplayRoundReaderGenuineTest {
 
         assertEquals(single.take(3), fromStart)
         assertEquals(single.drop(2), tail)
+        // 數量大到加上起點會超出 Int 時，同樣讀到本局結束。
+        val last = HistoryRoundPosition.AfterTransaction(2)
+        val largest = assertIs<ReplayReadResult.Success<List<HistoryRoundState>>>(reader().readStates(fixture.document, fixture.matchId, 1, last, Int.MAX_VALUE)).value
+        assertEquals(single.drop(3), largest)
     }
 
     /** 驗證真實桌況檢查點產生的差異能重建玩家分數與牌參照。 */
@@ -557,6 +566,25 @@ class CompactReplayRoundReaderGenuineTest {
 
         assertEquals(mapOf(1 to "test:pig"), completion.outcome?.settlementStatusIdsBySeat)
         assertEquals(mapOf(0 to listOf(SettlementPaymentReason("test:check", 2_000), SettlementPaymentReason("test:refund", -1_000)), 1 to listOf(SettlementPaymentReason("test:refund", 1_000), SettlementPaymentReason("test:check", -2_000))), completion.outcome?.paymentReasonsBySeat)
+    }
+
+    /** 整局合計事實經過正式 Replay 編碼後，依座位讀出每位玩家的起點、最後分數與收付，不算成一筆結算。 */
+    @Test
+    fun `reader keeps the stored round total by seat`() = runTest {
+        val lines = mapOf(0 to listOf(SettlementPaymentReason("test:win", 2_000), SettlementPaymentReason("test:kan", -1_000)))
+        val fixture = exhaustiveDrawFixture(scores = listOf(26_000, 24_000), roundTotalLinesBySeat = lines)
+        val page = assertIs<ReplayReadResult.Success<HistoryRoundEvents>>(
+            value = reader().readEvents(fixture.document, fixture.matchId, 1, 2, 1),
+        ).value
+        val facts = page.transactions.single().facts.filterIsInstance<HistoryReplayFact.Completion>()
+        val total = facts.single { it.typeKey == HistoryFactTypeKeys.ROUND_TOTAL_SETTLED }.outcome
+
+        assertEquals(
+            expected = listOf(HistoryRoundTotalRow(0, 25_000, 26_000, lines.getValue(0)), HistoryRoundTotalRow(1, 25_000, 24_000, emptyList())),
+            actual = total?.roundTotal?.sortedBy { it.seatIndex },
+        )
+        assertEquals(emptyMap(), total?.scoreChangesBySeat)
+        assertEquals(1, facts.count { it.typeKey == HistoryFactTypeKeys.ROUND_COMPLETED })
     }
 
     /** 流局前後分數相同時仍保留合法的零分差，不虛構非零結算。 */
@@ -907,6 +935,45 @@ class CompactReplayRoundReaderGenuineTest {
         assertTrue(lastRound.first().facts.none { it is HistoryReplayFact.Completion }, "The final round opening must not carry the previous completion")
     }
 
+    /** 整份檢查的上限剛好等於用量最多的一次查詢：這時通過，再少一單位就回報超過上限。讀完一整局需要的工作量則更多。 */
+    @Test
+    fun `the whole read accepts exactly the replays every query can read`() = runTest {
+        val table = FakeRiichiTableStateFactory.create(
+            players = List(2) { FakeMahjongPlayerFactory.create(discardPile = RiichiDiscardPile()) },
+            config = RiichiRuleConfig(),
+        )
+        val matchId = Uuid.random()
+        val transactionCount = HistoryQueryLimits.MAX_ROUND_STATES * 2
+        val events = List(transactionCount) { index ->
+            val fact = when (index) {
+                0 -> HistoryFact.MatchStarted(table, GameFlowConfig(), emptyMap())
+                transactionCount - 1 -> HistoryFact.MatchCompleted("test:completed", table.players.associate { it.id to index - 1 }, emptyMap())
+                else -> HistoryFact.TableChanged(HistoryTableResult.Checkpoint("test:checkpoint", table.reversedScores(index)))
+            }
+            event(matchId, table.id, index + 1L, index * 100L, fact)
+        }
+        val registries = bundledPersistenceRegistries()
+        val document = CompactReplayCodec.encodeCompact(events, HistoryRecordingPersistenceMapper(registries), registries, ReplayPresentationNotes.NONE)
+        suspend fun usage(first: Int, count: Int): ReplayReadDiagnostics {
+            val start = if (first < 0) HistoryRoundPosition.Initial else HistoryRoundPosition.AfterTransaction(first)
+            return assertIs<ReplayReadResult.Success<*>>(reader().readStates(document, matchId, 1, start, count, includeStepFrames = true)).diagnostics
+        }
+
+        val queries = (-1 until transactionCount).map { usage(it, HistoryQueryLimits.MAX_ROUND_STATES) }
+        val largestStates = queries.maxOf { it.workUnits }
+        val largestStrings = queries.maxOf { it.expandedStringBytes }
+        val largestEvents = (0 until transactionCount).maxOf { start ->
+            assertIs<ReplayReadResult.Success<*>>(reader().readEvents(document, matchId, 1, start, 20)).diagnostics.workUnits
+        }
+
+        assertTrue(largestEvents <= largestStates, "An event page needs more work than any page of states")
+        assertTrue(usage(-1, transactionCount + 1).workUnits > largestStates, "The round is too short to tell a query from a whole read")
+        assertIs<ReplayReadResult.Success<Unit>>(reader(ReplayReadLimits(maxWorkUnits = largestStates)).readAll(document, matchId))
+        assertEquals(ReplayReadResult.Failure(ReplayReadError.LIMIT_EXCEEDED), reader(ReplayReadLimits(maxWorkUnits = largestStates - 1)).readAll(document, matchId))
+        assertIs<ReplayReadResult.Success<Unit>>(reader(ReplayReadLimits(maxExpandedStringBytes = largestStrings)).readAll(document, matchId))
+        assertEquals(ReplayReadResult.Failure(ReplayReadError.LIMIT_EXCEEDED), reader(ReplayReadLimits(maxExpandedStringBytes = largestStrings - 1)).readAll(document, matchId))
+    }
+
     /** 建立由正式 [CompactReplayCodec] 產生的重播文件。 */
     private fun fixture(): Fixture {
         val base = FakeRiichiTableStateFactory.create(players = listOf(FakeMahjongPlayerFactory.create(discardPile = RiichiDiscardPile()), FakeMahjongPlayerFactory.create(discardPile = RiichiDiscardPile())), currentPlayerIndex = 1, config = RiichiRuleConfig())
@@ -933,6 +1000,8 @@ class CompactReplayRoundReaderGenuineTest {
      * @param intermediateScores 流局結算後、局完成前的額外分數。沒有時為 null。
      * @param statusesBySeat 局完成摘要中規則自訂的玩家結算狀態，依初始座位。
      * @param paymentReasonsBySeat 局完成摘要中各玩家因各原因收付的分數，依初始座位。
+     * @param roundTotalLinesBySeat 整局合計中各玩家的收付，依初始座位，每位玩家從 25,000 分開始。有值時局完成摘要帶著整局合計，
+     *   同一筆交易另記一筆整局合計事實。沒有時為 null。
      * @return 正式編碼的流局測試 Replay fixture。
      */
     private fun exhaustiveDrawFixture(
@@ -940,6 +1009,7 @@ class CompactReplayRoundReaderGenuineTest {
         intermediateScores: List<Int>? = null,
         statusesBySeat: Map<Int, String> = emptyMap(),
         paymentReasonsBySeat: Map<Int, List<SettlementPaymentReason>> = emptyMap(),
+        roundTotalLinesBySeat: Map<Int, List<SettlementPaymentReason>>? = null,
     ): Fixture {
         require(scores.size == 2)
         require(intermediateScores == null || intermediateScores.size == 2)
@@ -966,6 +1036,14 @@ class CompactReplayRoundReaderGenuineTest {
         }
         val matchId = Uuid.random()
         val settledScores = settled.players.associate { it.id to it.score }
+        val roundTotal = roundTotalLinesBySeat?.let { lines ->
+            RoundTotal(
+                players = settled.players.map { player ->
+                    RoundTotalPlayer(player.id, previousScore = 25_000, currentScore = player.score, lines = lines[player.initialSeatIndex].orEmpty())
+                },
+            )
+        }
+        val completionSequence = if (intermediate == null) 4L else 5L
         val actionResult = HistoryActionResult(
             affectedTileIds = emptyList(),
             newlyRevealedTileIds = emptyList(),
@@ -985,7 +1063,7 @@ class CompactReplayRoundReaderGenuineTest {
                 element = event(
                     matchId = matchId,
                     venueId = table.id,
-                    sequence = if (intermediate == null) 4 else 5,
+                    sequence = completionSequence,
                     time = 200L,
                     fact = HistoryFact.RoundCompleted(
                         summary = RoundCompletionSummary(
@@ -997,11 +1075,18 @@ class CompactReplayRoundReaderGenuineTest {
                             nextComboCountOverride = null,
                             settlementStatusIdsByPlayerId = statusesBySeat.mapKeys { (seat, _) -> settled.players.single { it.initialSeatIndex == seat }.id },
                             paymentReasonsByPlayerId = paymentReasonsBySeat.mapKeys { (seat, _) -> settled.players.single { it.initialSeatIndex == seat }.id },
+                            roundTotal = roundTotal,
                         ),
                     ),
                 ),
             )
-            add(event(matchId, table.id, if (intermediate == null) 5 else 6, 300L, HistoryFact.MatchCompleted("test:completed", settledScores, emptyMap())))
+            if (roundTotal != null) {
+                add(
+                    element = event(matchId, table.id, completionSequence + 1, 200L, HistoryFact.RoundTotalSettled("test:exhaustive_draw", roundTotal))
+                        .copy(transactionFirstSequence = completionSequence),
+                )
+            }
+            add(event(matchId, table.id, completionSequence + if (roundTotal == null) 1 else 2, 300L, HistoryFact.MatchCompleted("test:completed", settledScores, emptyMap())))
         }
         val registries = bundledPersistenceRegistries()
         return Fixture(CompactReplayCodec.encodeCompact(events, HistoryRecordingPersistenceMapper(registries), registries, ReplayPresentationNotes.NONE), matchId, table, settled, settled)

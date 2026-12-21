@@ -14,6 +14,7 @@ class AutotestUpgradeTest {
         platform = "minecraft",
         javaToolchain = 21,
         javaRelease = 21,
+        runtimeEnvironments = setOf("jvm"),
         modules = emptyList(),
         attributes = emptyMap(),
         upgradeSources = listOf("minecraft-v1.20.1-fabric"),

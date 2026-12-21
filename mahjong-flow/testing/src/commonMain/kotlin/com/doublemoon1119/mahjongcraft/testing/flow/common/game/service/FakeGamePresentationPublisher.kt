@@ -390,9 +390,16 @@ class FakeGamePresentationPublisher : GamePresentationPublisher {
         winCelebrations.getOrPut(gameId) { mutableListOf() } += WinCelebrationContext(request)
     }
 
-    override fun publishWinSettlement(gameId: Uuid, matchId: Uuid, openingGeneration: Long, roundSerial: Int, request: WinSettlementPresentationRequest) {
+    override fun publishWinSettlement(
+        gameId: Uuid,
+        matchId: Uuid,
+        openingGeneration: Long,
+        roundSerial: Int,
+        request: WinSettlementPresentationRequest,
+        earlierWinSettlements: List<WinSettlementPresentationRequest>,
+    ) {
         recordOpening("publishWinSettlement", gameId, matchId, openingGeneration, roundSerial)
-        winSettlements.getOrPut(gameId) { mutableListOf() } += WinSettlementContext(request)
+        winSettlements.getOrPut(gameId) { mutableListOf() } += WinSettlementContext(request, earlierWinSettlements)
     }
 
     override fun publishWinPresentation(gameId: Uuid, matchId: Uuid, openingGeneration: Long, roundSerial: Int, request: WinPresentationRequest) {
@@ -400,7 +407,7 @@ class FakeGamePresentationPublisher : GamePresentationPublisher {
         winPresentations.getOrPut(gameId) { mutableListOf() } += request
         // 依序記錄成兩段，讓既有斷言與「celebration 一定先於 settlement」的驗證都能直接沿用。
         winCelebrations.getOrPut(gameId) { mutableListOf() } += WinCelebrationContext(request.celebration)
-        winSettlements.getOrPut(gameId) { mutableListOf() } += WinSettlementContext(request.settlement)
+        winSettlements.getOrPut(gameId) { mutableListOf() } += WinSettlementContext(request.settlement, request.earlierWinSettlements)
         val segments = listOf(WinPresentationSegment.CELEBRATION, WinPresentationSegment.SETTLEMENT)
         publishOrder.getOrPut(gameId) { mutableListOf() }.add(segments)
     }
@@ -452,6 +459,9 @@ class FakeGamePresentationPublisher : GamePresentationPublisher {
 
     /** 取得指定對局收到的全部胡牌慶祝演出呼叫，依呼叫順序排列，沒有紀錄時為空清單。 */
     fun getPublishedWinCelebrations(gameId: Uuid): List<WinCelebrationContext> = winCelebrations[gameId].orEmpty()
+
+    /** 取得指定對局收到的全部胡牌結算，含完整胡牌呈現中的結算段落，依呼叫順序排列，沒有紀錄時為空清單。 */
+    fun getPublishedWinSettlements(gameId: Uuid): List<WinSettlementContext> = winSettlements[gameId].orEmpty()
 
     /** 取得指定對局收到的全部完整胡牌呈現請求，依呼叫順序排列，沒有紀錄時為空清單。 */
     fun getPublishedWinPresentations(gameId: Uuid): List<WinPresentationRequest> = winPresentations[gameId].orEmpty()

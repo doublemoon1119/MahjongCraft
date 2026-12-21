@@ -10,6 +10,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftHistor
 import com.doublemoon1119.mahjongcraft.rules.testing.bundledPersistenceRegistries
 import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.storage.history.sqlite.HistoryOutboxWriter
+import com.doublemoon1119.mahjongcraft.storage.history.sqlite.Slf4jHistoryLog
 import com.doublemoon1119.mahjongcraft.testing.flow.time.ManualTimeSource
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -67,6 +68,7 @@ class HistoryDataSourceTest {
                 presentationNotes = ReplayPresentationNotes.NONE,
                 settings = { MinecraftHistoryConfig().storageSettings() },
                 retentionCoordinator = HistoryRetentionCoordinator(MinecraftHistoryConfig().retentionPolicy()),
+                log = Slf4jHistoryLog,
                 shutdownFlushTimeout = Duration.INFINITE,
                 timeSource = ManualTimeSource(),
             ),

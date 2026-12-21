@@ -8,6 +8,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.GameAbort
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.RuleContractViolationException
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.acceptedActionHistoryDraft
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.actionScoredHistoryDraft
+import com.doublemoon1119.mahjongcraft.flow.server.id.IdSource
 import com.doublemoon1119.mahjongcraft.logic.base.ExhaustiveDrawReason
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
@@ -91,6 +92,10 @@ internal object DrawFollowUpApplier {
         val steps: List<CompletedStep>,
         val ending: Ending,
     ) {
+        /** 這串處理依先後套用的即時收付。 */
+        val actionPayments: List<AppliedActionScoring>
+            get() = steps.mapNotNull { it.applied.scoring } + listOfNotNull((ending as? Ending.RuleDecisionRequired)?.scoring)
+
         /** 這串處理是否沒有做任何事。 */
         val isEmpty: Boolean
             get() = steps.isEmpty() && ending == Ending.PlayerTurn
@@ -175,6 +180,7 @@ internal object DrawFollowUpApplier {
      * @param module 對局採用的規則模組。
      * @param resumedDraws 搶和視窗暫停前還沒詢問過的牌與它們各自的來源。排在 [drawnTiles] 之前詢問。
      * @param componentRegistry 正式組件定義與純效果來源。
+     * @param ids 搶和視窗識別碼的來源。
      * @return 整串自動處理的結果。規則不處理時沒有任何步驟。
      * @throws RuleContractViolationException 規則要求的處理無法完成時。
      */
@@ -186,6 +192,7 @@ internal object DrawFollowUpApplier {
         module: MahjongRuleModule<*>,
         resumedDraws: List<Pair<IdentifiedTile, DrawSource>> = emptyList(),
         componentRegistry: ComponentRegistry,
+        ids: IdSource,
     ): Result {
         val policy = module.createDrawFollowUpPolicy()
         val steps = mutableListOf<CompletedStep>()
@@ -228,6 +235,7 @@ internal object DrawFollowUpApplier {
                         module = module,
                         pendingFollowUpDraws = unchecked.map { (tile, tileSource) -> PendingFollowUpDraw(tile.id, tileSource) },
                         componentRegistry = componentRegistry,
+                        ids = ids,
                     )
                     when (resolution) {
                         is TileSetAsideResolver.Resolution.RobbingWindowOpened -> return Result(

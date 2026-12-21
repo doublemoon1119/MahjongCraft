@@ -2,10 +2,13 @@ package com.doublemoon1119.mahjongcraft.example.neoforge
 
 import com.electronwill.nightconfig.core.Config
 import com.electronwill.nightconfig.toml.TomlFormat
+import org.apache.maven.artifact.versioning.DefaultArtifactVersion
+import org.apache.maven.artifact.versioning.VersionRange
 import java.util.zip.ZipFile
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 /** 檢查轉成 NeoForge 執行時名稱後的兩份 mod JAR，確保範例內容不滲入正式產物。 */
 class ExampleModPackagingTest {
@@ -42,7 +45,7 @@ class ExampleModPackagingTest {
         }
     }
 
-    /** 範例以 `modproperties` 宣告擴充，並要求同一版本的本體先載入。 */
+    /** 範例以 `modproperties` 宣告擴充，並要求同一系列版本的本體先載入。 */
     @Test
     fun `example metadata declares the extensions and requires the main mod`() {
         val metadata = readNeoForgeModsToml(System.getProperty("mahjongcraft.exampleJar"))
@@ -59,7 +62,7 @@ class ExampleModPackagingTest {
         )
         val dependencies = metadata.get<List<Config>>(listOf("dependencies", "mahjongcraft_example")).associateBy { it.get<String>("modId") }
         val mainMod = dependencies.getValue("mahjongcraft")
-        assertEquals("[${mod.get<String>("version")}]", mainMod.get<String>("versionRange"))
+        assertVersionRange(mainMod.get<String>("versionRange"), mainVersion = mod.get<String>("version"))
         assertEquals("AFTER", mainMod.get<String>("ordering"))
         assertEquals("required", mainMod.get<String>("type"))
         assertNeoForgeDependencyRequirements(dependencies)
@@ -107,5 +110,34 @@ class ExampleModPackagingTest {
             assertEquals(requirement, dependencies.getValue(id).get<String>("versionRange"), id)
         }
         assertFalse(dependencies.values.any { it.get<String>("versionRange").contains("\${") }, dependencies.toString())
+    }
+
+    /** 版本字串帶著目標與建置資訊時，正式版本仍被接受，下限之前的預發布版本與自動建置版本仍被拒絕。 */
+    @Test
+    fun `build information does not change which versions a range accepts`() {
+        val range = VersionRange.createFromVersionSpec("[0.4.0,0.5.0-alpha)")
+
+        listOf("0.4.0+1.21.1-neoforge", "0.4.0+1.21.1-neoforge.ci.local", "0.4.1-beta.1+1.21.1-neoforge")
+            .forEach { assertTrue(range.containsVersion(DefaultArtifactVersion(it)), it) }
+        listOf("0.4.0-beta.1+1.21.1-neoforge", "0.4.0-alpha.20261214.1+1.21.1-neoforge.a1b2c3d", "0.5.0-beta.1+1.21.1-neoforge")
+            .forEach { assertFalse(range.containsVersion(DefaultArtifactVersion(it)), it) }
+    }
+
+    /**
+     * 以載入器使用的 Maven 版本比較判斷範例依賴本體的範圍：接受建置出的本體版本與同一系列之後的版本，
+     * 拒絕下一個不相容系列與它的預發布版本。
+     *
+     * @param spec 範例宣告的範圍。
+     * @param mainVersion 一起建置的本體版本。
+     */
+    private fun assertVersionRange(spec: String, mainVersion: String) {
+        val range = VersionRange.createFromVersionSpec(spec)
+        val (major, minor) = mainVersion.split('.').take(2).map { it.takeWhile(Char::isDigit).toInt() }
+        val next = if (major == 0) "0.${minor + 1}.0" else "${major + 1}.0.0"
+
+        assertTrue(range.containsVersion(DefaultArtifactVersion(mainVersion)), "$spec accepts $mainVersion")
+        assertTrue(range.containsVersion(DefaultArtifactVersion("$major.$minor.99")), spec)
+        assertFalse(range.containsVersion(DefaultArtifactVersion("$next-beta.1")), spec)
+        assertFalse(range.containsVersion(DefaultArtifactVersion(next)), spec)
     }
 }

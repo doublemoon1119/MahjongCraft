@@ -41,6 +41,7 @@ fun Game.toRuntimeStatePersistenceDto(registries: PersistenceRegistries): GameRu
     },
     roundCompletion = roundCompletion?.toPersistenceDto(),
     deferredWinSettlements = deferredWinSettlements.map { it.toDeferredPersistenceDto(registries.componentViews) },
+    roundAccounting = roundAccounting?.toPersistenceDto(),
     concludedWinSettlement = concludedWinSettlement?.toDeferredPersistenceDto(registries.componentViews),
     matchEndReasonId = matchEndReasonId,
     matchResult = matchResult?.toPersistenceDto(),

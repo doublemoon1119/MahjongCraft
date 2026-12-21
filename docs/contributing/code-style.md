@@ -54,6 +54,11 @@
 - **Test Language**: Test method names and assertion failure messages must be written in **English**, so a
   failing build reads consistently with the framework's own output. Comments and KDoc inside test files still
   follow the Traditional Chinese rule above.
+- **Test placement**: Tests of core modules go in `commonTest`, so they run in every environment the module
+  supports. Put a test in `jvmTest` when it uses a JVM API, or when it plays whole matches or repeats heavy
+  work many times: those check the rules and the flow, which are the same code everywhere, and other
+  environments run them many times slower. Keep at least one whole match and the format samples in
+  `commonTest`, so differences between environments still show.
 - **Test expectations**: Use explicit expected outcomes and valid behavior properties. Do not retain copied
   historical implementations as permanent test oracles or hide them behind a reference helper. Temporary
   comparisons used during a refactor must leave focused behavior tests rather than a second implementation

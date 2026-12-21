@@ -7,6 +7,8 @@ import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailu
 import com.doublemoon1119.mahjongcraft.logic.id.NamespacedId
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.character.ClientAiCharacterPreviewRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tableprop.ClientTablePropPreviewRegistry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.extension.DeclaredExtensions
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.extension.LoadedExtension
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.extension.NativeMahjongClientExtension
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.extension.NativeMahjongExtensionRegistrationException
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.MinecraftTileAssetRegistry
@@ -20,20 +22,26 @@ internal object NativeMahjongClientExtensionBootstrap {
      * 從客戶端的 Koin 取得登記表與內建能力，登記並凍結後把登記結果寫進記錄。各 loader 的客戶端入口共用。
      *
      * @param koin 客戶端的 Koin。
-     * @param extensions 第三方入口，沿用 loader 提供順序。
+     * @param extensions 第三方入口與宣告它們的 mod，沿用 loader 提供順序。登記失敗時，記錄寫出失敗的擴充由哪個 mod 宣告。
      * @param logger 寫出登記摘要的記錄器；開啟除錯記錄時另寫明細。
      */
-    fun registerAndReport(koin: Koin, extensions: Iterable<NativeMahjongClientExtension>, logger: Logger) {
-        val sources = registerAndFreeze(
-            extensions = extensions,
-            registry = koin.get<ClientAiCharacterPreviewRegistry>(),
-            tablePropRegistry = koin.get<ClientTablePropPreviewRegistry>(),
-            builtIn = BuiltInNativeMahjongClientExtension(
-                tileAssets = koin.get<MinecraftTileAssetRegistry>(),
-                tileLayoutProfiles = koin.get<TableTileLayoutProfileRegistry>(),
-            ),
-            failurePolicy = koin.get(),
-        )
+    fun registerAndReport(koin: Koin, extensions: List<LoadedExtension<NativeMahjongClientExtension>>, logger: Logger) {
+        val sources = try {
+            registerAndFreeze(
+                extensions = extensions.map { it.instance },
+                registry = koin.get<ClientAiCharacterPreviewRegistry>(),
+                tablePropRegistry = koin.get<ClientTablePropPreviewRegistry>(),
+                builtIn = BuiltInNativeMahjongClientExtension(
+                    tileAssets = koin.get<MinecraftTileAssetRegistry>(),
+                    tileLayoutProfiles = koin.get<TableTileLayoutProfileRegistry>(),
+                ),
+                failurePolicy = koin.get(),
+            )
+        } catch (cause: Exception) {
+            val source = DeclaredExtensions.failedExtensionSource(cause, extensions) { it.id }
+            logger.error("Failed to initialize Mahjong client extensions$source", cause)
+            throw cause
+        }
         val report = ExtensionRegistrationReport(sources)
         logger.info(ExtensionRegistrationReportFormatter.formatSummary(report))
         if (logger.isDebugEnabled) logger.debug(ExtensionRegistrationReportFormatter.formatDetails(report))

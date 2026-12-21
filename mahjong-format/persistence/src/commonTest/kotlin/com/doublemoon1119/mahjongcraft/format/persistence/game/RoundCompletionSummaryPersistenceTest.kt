@@ -6,6 +6,8 @@ import com.doublemoon1119.mahjongcraft.format.persistence.core.persistenceJson
 import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionClassification
 import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionSummary
 import com.doublemoon1119.mahjongcraft.logic.table.RoundConclusion
+import com.doublemoon1119.mahjongcraft.logic.table.RoundTotal
+import com.doublemoon1119.mahjongcraft.logic.table.RoundTotalPlayer
 import com.doublemoon1119.mahjongcraft.logic.table.RoundTransitionDirective
 import com.doublemoon1119.mahjongcraft.logic.table.SettlementPaymentReason
 import kotlinx.serialization.SerializationException
@@ -60,6 +62,32 @@ class RoundCompletionSummaryPersistenceTest {
             paymentReasonsByPlayerId = mapOf(
                 playerIds[0] to listOf(SettlementPaymentReason("test:check", 16), SettlementPaymentReason("test:refund", -4)),
                 playerIds[2] to listOf(SettlementPaymentReason("test:refund", 4), SettlementPaymentReason("test:check", -16)),
+            ),
+        )
+        val encoded = persistenceJson.encodeToString(RoundCompletionSummaryPersistenceDto.serializer(), summary.toPersistenceDto())
+
+        val decoded = persistenceJson.decodeFromString(RoundCompletionSummaryPersistenceDto.serializer(), encoded).toDomain()
+
+        assertEquals(summary, decoded)
+    }
+
+    /** 整局合計連同每位玩家的起點分數、最後分數與依先後列出的收付原樣存讀。 */
+    @Test
+    fun `the round total round-trips`() {
+        val playerIds = List(3) { Uuid.random() }
+        val summary = RoundCompletionSummary(
+            outcomeId = "test:draw",
+            classification = RoundCompletionClassification.EXHAUSTIVE_DRAW,
+            beneficiaryPlayerIds = emptySet(),
+            transitionDirective = RoundTransitionDirective.RepeatDealer,
+            settledScoresByPlayerId = mapOf(playerIds[0] to 25008, playerIds[1] to 24990, playerIds[2] to 25002),
+            nextComboCountOverride = null,
+            roundTotal = RoundTotal(
+                players = listOf(
+                    RoundTotalPlayer(playerIds[0], 25000, 25008, listOf(SettlementPaymentReason("test:win", 8))),
+                    RoundTotalPlayer(playerIds[1], 25000, 24990, listOf(SettlementPaymentReason("test:win", -8), SettlementPaymentReason("test:kan", -2))),
+                    RoundTotalPlayer(playerIds[2], 25000, 25002, emptyList()),
+                ),
             ),
         )
         val encoded = persistenceJson.encodeToString(RoundCompletionSummaryPersistenceDto.serializer(), summary.toPersistenceDto())
@@ -127,6 +155,7 @@ class RoundCompletionSummaryPersistenceTest {
             nextComboCountOverride = 3,
             settlementStatusIdsByPlayerId = emptyMap(),
             paymentReasonsByPlayerId = emptyMap(),
+            roundTotal = null,
         )
 
         assertFailsWith<IllegalArgumentException> { dto.toDomain() }

@@ -37,7 +37,7 @@ internal object MahjongCraftExtensions {
      * @param nativeRegistries 原生整合 registry 集合。
      * @param mahjongStoolSeatProvider 內建麻將凳座位 provider。
      * @param failurePolicy 判斷登記回呼丟出的失敗能否包成帶擴充識別碼的註冊例外。
-     * @param extensions 載入器找出的第三方擴充。
+     * @param extensions 載入器找出的第三方擴充與宣告它們的 mod。登記失敗時，記錄寫出失敗的擴充由哪個 mod 宣告。
      */
     fun initializeAndReport(
         coreRegistries: CoreExtensionRegistries,
@@ -45,7 +45,7 @@ internal object MahjongCraftExtensions {
         nativeRegistries: NativeExtensionRegistries,
         mahjongStoolSeatProvider: MahjongStoolSeatProvider,
         failurePolicy: ExtensionFailurePolicy,
-        extensions: Iterable<MahjongExtension>,
+        extensions: List<LoadedExtension<MahjongExtension>>,
     ) {
         try {
             val result = initialize(
@@ -54,7 +54,7 @@ internal object MahjongCraftExtensions {
                 nativeRegistries = nativeRegistries,
                 mahjongStoolSeatProvider = mahjongStoolSeatProvider,
                 failurePolicy = failurePolicy,
-                extensions = extensions,
+                extensions = extensions.map { it.instance },
             )
             val report = ExtensionRegistrationReport(result.sources)
             logger.info(ExtensionRegistrationReportFormatter.formatSummary(report))
@@ -62,7 +62,8 @@ internal object MahjongCraftExtensions {
                 logger.debug(ExtensionRegistrationReportFormatter.formatDetails(report))
             }
         } catch (cause: Exception) {
-            logger.error("Failed to initialize Mahjong extensions", cause)
+            val source = DeclaredExtensions.failedExtensionSource(cause, extensions) { it.id }
+            logger.error("Failed to initialize Mahjong extensions$source", cause)
             throw cause
         }
     }

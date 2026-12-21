@@ -35,7 +35,6 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.ruledecision.BeginRuleDe
 import com.doublemoon1119.mahjongcraft.flow.server.state.venue.VenueCommitReceipt
 import com.doublemoon1119.mahjongcraft.flow.server.state.venue.collectingCommitReceipts
 import com.doublemoon1119.mahjongcraft.logic.base.ExhaustiveDrawReason
-import com.doublemoon1119.mahjongcraft.logic.registry.MahjongModuleRegistry
 import com.doublemoon1119.mahjongcraft.logic.table.RoundConclusion
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
@@ -72,7 +71,6 @@ import kotlin.uuid.Uuid
  * @property exhaustiveDrawSettlementPresentationService 建立並發布流局結算呈現資料的服務。
  * @property winPresentationHandoff 胡牌 use case 建構好的呈現內容交接點，見 [WinPresentationHandoff]。
  * @property presentationPublisher 發布不依賴特定平台的呈現請求。
- * @property moduleRegistry 合計本局結算時查詢規則的和牌收付原因。
  * @property diagnostics 接收呈現發布時的可隔離失敗。
  * @property failurePolicy 判斷失敗能否隔離。
  */
@@ -87,7 +85,6 @@ class RoundConclusionFollowUp(
     private val exhaustiveDrawSettlementPresentationService: ExhaustiveDrawSettlementPresentationService,
     private val winPresentationHandoff: WinPresentationHandoff,
     private val presentationPublisher: GamePresentationPublisher,
-    private val moduleRegistry: MahjongModuleRegistry,
     private val diagnostics: GameFailureDiagnosticsReporter,
     private val failurePolicy: ExtensionFailurePolicy,
 ) {
@@ -122,19 +119,7 @@ class RoundConclusionFollowUp(
      */
     private suspend fun resolveReservedExhaustedWall(exhaustedWall: RoundConclusionCredential): RoundFollowUpResult {
         val gameId = exhaustedWall.venueId
-        val special = resolvePostReactionRoundOutcomeUseCase(exhaustedWall) { adopted, applied ->
-            applied.winSettlement?.let { settlement ->
-                presenting(gameId, SPECIAL_OUTCOME_PRESENTATION_STEP) {
-                    presentationPublisher.publishWinSettlement(
-                        gameId = gameId,
-                        matchId = adopted.matchId,
-                        openingGeneration = adopted.openingGeneration,
-                        roundSerial = adopted.tableState.roundSerial,
-                        request = settlement,
-                    )
-                }
-            }
-        }
+        val special = resolvePostReactionRoundOutcomeUseCase(exhaustedWall) { adopted, applied -> specialOutcomePresentation(adopted, applied) }
         when (special) {
             is ResolvePostReactionRoundOutcomeUseCase.Result.Applied -> return followUpOf(special.game, scheduleRoundChange(special.game, special.roundEnd, exhaustedWall.loadGeneration))
             ResolvePostReactionRoundOutcomeUseCase.Result.Stale -> return RoundFollowUpResult.Stale
@@ -376,6 +361,7 @@ class RoundConclusionFollowUp(
                         tenpaiPlayerIds = settlement.tenpaiPlayerIds.takeIf { settlement.stickPotCollectorPlayerIds.isEmpty() },
                         revealedHands = settlement.revealedHands,
                         earlierWinSettlements = settled.deferredWinSettlements,
+                        roundTotal = settled.roundCompletion?.roundTotal,
                         statusIdsByPlayerId = settlement.statusIdsByPlayerId,
                         paymentReasonsByPlayerId = settlement.paymentReasonsByPlayerId,
                     )
@@ -503,7 +489,7 @@ class RoundConclusionFollowUp(
         val settlement = shownSettlement(presentation, continuing, includesWinnerDetails = detail == ContinuingWinSettlementDetail.WINNER_DETAILS)
         // 本局就此結束時，較早的胡牌只列贏家詳情，分數排行在最後一筆合計整局。
         val (earlier, shown) = if (continuing == null) {
-            RoundEndScoreTotal.ofWins(round.deferredWinSettlements, settlement, moduleRegistry.getModule(round.tableState.config).settlementPaymentReasonIds)
+            RoundEndScoreTotal.ofWins(round.deferredWinSettlements, settlement, round.roundCompletion?.roundTotal)
         } else {
             emptyList<WinSettlementPresentationRequest>() to settlement
         }
@@ -557,6 +543,52 @@ class RoundConclusionFollowUp(
     )
 
     /**
+     * 建立排入反應後特殊結果的結算呈現的動作。
+     *
+     * - 等同胡牌的結果呈現它的胡牌結算；本局較早有列出的胡牌時，排行與收付改成整局合計。
+     * - 等同流局的結果在本局較早有列出的胡牌時呈現整局合計的流局結算；沒有時不呈現結算。
+     *
+     * @param adopted 採用的對局。
+     * @param applied 套用的特殊結果。
+     * @return 排入呈現的動作。沒有要呈現的結算時為 null。
+     */
+    private fun specialOutcomePresentation(adopted: Game, applied: ResolvePostReactionRoundOutcomeUseCase.Result.Applied): (() -> Unit)? {
+        val gameId = adopted.id
+        val total = adopted.roundCompletion?.roundTotal
+        val settlement = applied.winSettlement
+        if (settlement != null) {
+            // 與結束本局的胡牌相同：較早的胡牌依序列出贏家詳情，分數排行在最後一筆合計整局。
+            val (earlier, shown) = RoundEndScoreTotal.ofWins(adopted.deferredWinSettlements, settlement, total)
+            return presenting(gameId, SPECIAL_OUTCOME_PRESENTATION_STEP) {
+                presentationPublisher.publishWinSettlement(
+                    gameId = gameId,
+                    matchId = adopted.matchId,
+                    openingGeneration = adopted.openingGeneration,
+                    roundSerial = adopted.tableState.roundSerial,
+                    request = shown,
+                    earlierWinSettlements = earlier,
+                )
+            }
+        }
+        if (adopted.deferredWinSettlements.isEmpty()) return null
+        return presenting(gameId, SPECIAL_OUTCOME_PRESENTATION_STEP) {
+            exhaustiveDrawSettlementPresentationService.publish(
+                gameId = gameId,
+                matchId = adopted.matchId,
+                openingGeneration = adopted.openingGeneration,
+                previousState = adopted.tableState,
+                currentState = adopted.tableState,
+                aiPlayerIds = adopted.aiPlayerIds,
+                reasonId = applied.outcome.id,
+                tenpaiPlayerIds = null,
+                revealedHands = adopted.tableState.revealedHandSettlements,
+                earlierWinSettlements = adopted.deferredWinSettlements,
+                roundTotal = total,
+            )
+        }
+    }
+
+    /**
      * 建立排入這次結束本局的流局的統一回合結算呈現的動作。場次、開局世代、局與 AI 名單取自 [round]，不另外按場地讀取。
      *
      * @param round 補上流局摘要的寫入採用的對局。
@@ -584,6 +616,7 @@ class RoundConclusionFollowUp(
                 // 公開名單與等待牌都取自產生流局時保存的第一次 resolver 結果；呈現階段不能重算。
                 revealedHands = currentState.revealedHandSettlements,
                 earlierWinSettlements = round.deferredWinSettlements,
+                roundTotal = round.roundCompletion?.roundTotal,
             )
         }
     }

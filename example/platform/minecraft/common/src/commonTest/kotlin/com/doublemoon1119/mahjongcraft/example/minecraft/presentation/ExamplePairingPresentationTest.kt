@@ -9,6 +9,7 @@ import com.doublemoon1119.mahjongcraft.example.pairing.ExamplePairingDiscardPile
 import com.doublemoon1119.mahjongcraft.example.pairing.ExamplePairingIds
 import com.doublemoon1119.mahjongcraft.example.pairing.ExamplePairingRuleConfig
 import com.doublemoon1119.mahjongcraft.example.pairing.ExamplePairingTileType
+import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementQuantity
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
@@ -35,6 +36,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.RoundInfo
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.TablePropContent
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.TablePropLocation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableTileLayoutProfile
+import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.failure.ExtensionCallFailureReporter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.PresentationLayoutSolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.PresentationTextMeasurer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.WinSettlementPresentationTemplateRegistryImpl
@@ -109,7 +111,7 @@ class ExamplePairingPresentationTest {
     /** 局況 registry 註冊牌參數、規則文字與範例規則 provider。 */
     @Test
     fun `round info registers displays and provider`() {
-        val registry = RoundInfoLineDisplayRegistryImpl()
+        val registry = RoundInfoLineDisplayRegistryImpl(ExtensionFailurePolicy.Default, ExtensionCallFailureReporter.NONE)
 
         registerExamplePairingRoundInfo(registry)
 
@@ -171,7 +173,7 @@ class ExamplePairingPresentationTest {
     /** 尚未有人捨牌時不顯示最近捨牌行，其他局況行仍照順序輸出。 */
     @Test
     fun `round info omits the latest discard before anyone discards`() {
-        val registry = RoundInfoLineDisplayRegistryImpl().apply { registerExamplePairingRoundInfo(this) }
+        val registry = RoundInfoLineDisplayRegistryImpl(ExtensionFailurePolicy.Default, ExtensionCallFailureReporter.NONE).apply { registerExamplePairingRoundInfo(this) }
         val players = listOf(Wind.EAST, Wind.WEST).mapIndexed { index, wind ->
             MahjongPlayer(
                 id = Uuid.random(),
@@ -202,7 +204,7 @@ class ExamplePairingPresentationTest {
     /** 結算 registry 同時收到模板、規則綁定與付款詳情格式器。 */
     @Test
     fun `settlement registration keeps template and payment formatter`() {
-        val registry = WinSettlementPresentationTemplateRegistryImpl()
+        val registry = WinSettlementPresentationTemplateRegistryImpl(ExtensionFailurePolicy.Default, ExtensionCallFailureReporter.NONE)
 
         registerExamplePairingSettlementTemplates(registry)
 
@@ -218,7 +220,7 @@ class ExamplePairingPresentationTest {
     /** 面板能解析加分與牌面並保留總得分，不重複顯示每人付款。 */
     @Test
     fun `settlement resolves bonus faces and points without per player payment row`() {
-        val registry = WinSettlementPresentationTemplateRegistryImpl().apply { registerExamplePairingSettlementTemplates(this) }
+        val registry = WinSettlementPresentationTemplateRegistryImpl(ExtensionFailurePolicy.Default, ExtensionCallFailureReporter.NONE).apply { registerExamplePairingSettlementTemplates(this) }
         val paymentId = PresentationFieldId(ExamplePairingWinSettlementDetailResolver.PAYMENT_PER_PLAYER)
         val bonusId = PresentationFieldId(ExamplePairingWinSettlementDetailResolver.BONUS_TILE_COUNT)
         val facesId = PresentationFieldId(ExamplePairingWinSettlementDetailResolver.BONUS_TILES)

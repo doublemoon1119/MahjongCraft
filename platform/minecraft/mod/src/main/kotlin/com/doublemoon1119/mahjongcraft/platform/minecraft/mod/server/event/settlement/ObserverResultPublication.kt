@@ -17,6 +17,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.ResultMatc
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.RoundResultKey
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.queue.MinecraftPresentationServerThread
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.queue.PresentationServerThread
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.network.ResultNameDescriptors
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.delivery.TableStateDelivery
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.delivery.TableStateTicket
@@ -168,11 +169,21 @@ class ObserverResultPublication(
         return MatchResultCapture(source, game.aiPlayerIds.toList(), names)
     }
 
-    /** 以最近一次擷取時的工作階段排一次取用，在伺服器下一次處理工作時執行。工作階段已不是那一個時不排，排了的那次取用也不做事。 */
+    /** 在目前伺服器的執行緒排一次取用，規則見 [wake]。沒有運行中的伺服器時不排。 */
     override fun available() {
-        val sessionId = capturedSession?.takeIf { it == tableStateDelivery.sessionId } ?: return
         val server = serverHolder.current() ?: return
-        MinecraftPresentationServerThread(server).post {
+        wake(MinecraftPresentationServerThread(server))
+    }
+
+    /**
+     * 以最近一次擷取時的工作階段排一次取用，在伺服器下一次處理工作時執行。工作階段已不是那一個時不排，排了的那次取用執行時
+     * 工作階段已換掉也不做事。
+     *
+     * @param thread 排定取用的伺服器執行緒。
+     */
+    internal fun wake(thread: PresentationServerThread) {
+        val sessionId = capturedSession?.takeIf { it == tableStateDelivery.sessionId } ?: return
+        thread.post {
             if (tableStateDelivery.sessionId == sessionId) drain()
         }
     }

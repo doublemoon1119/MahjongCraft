@@ -19,6 +19,7 @@ import kotlinx.serialization.Serializable
  * @property winningTile 胡牌結算的和牌張索引，不論是否攤牌。其他結算或沒有和牌張時為 null。
  * @property settlementStatusIdsBySeat 規則自訂的玩家結算狀態，依座位索引。
  * @property paymentReasonsBySeat 各玩家因各原因收付的分數，依座位索引，原因依規則的結算順序排列。
+ * @property roundTotal 整局合計事實的每位玩家，依座位順序排列。其他結算為空。
  */
 @Serializable
 @SerialName("history_round_outcome")
@@ -36,4 +37,5 @@ data class HistoryRoundOutcomeDto(
     val winningTile: Int?,
     val settlementStatusIdsBySeat: Map<Int, String>,
     val paymentReasonsBySeat: Map<Int, List<HistoryPaymentReasonDto>>,
+    val roundTotal: List<HistoryRoundTotalRowDto>,
 )

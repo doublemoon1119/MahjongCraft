@@ -24,6 +24,7 @@ import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.flower.TAIWAN_REVEAL_F
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.flower.TaiwanFlowerReplacement
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tile.TaiwanTileTypes
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
+import com.doublemoon1119.mahjongcraft.testing.logic.coversEveryCase
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlin.math.abs
 import kotlin.math.floor
@@ -224,6 +225,7 @@ class TaiwanPhysicalWallLayoutPolicyTest {
      * - 全部開門位置、有無花牌都檢查。
      * - 第一次補牌前先摸 [FIRST_SUPPLEMENT_OFFSETS] 張活牌，之後每兩次補牌之間摸 [LIVE_DRAW_GAPS] 張活牌。
      * - 補滿規則上限後繼續摸活牌到牌牆耗盡。
+     * - 不跑完每種情況的平台只檢查最密與最疏的兩種補牌方式，見 [coversEveryCase]。
      */
     @Test
     fun `every interleaving of live draws and replacements keeps placements distinct`() {
@@ -231,44 +233,42 @@ class TaiwanPhysicalWallLayoutPolicyTest {
             val stacksPerSide = if (useFlowerTiles) STACKS_PER_SIDE_WITH_FLOWERS else STACKS_PER_SIDE_WITHOUT_FLOWERS
             val maximumDraws = if (useFlowerTiles) MAX_FLOWER_AND_KAN_DRAWS else MAX_KAN_DRAWS
             allOpenings(stacksPerSide).forEach { opening ->
-                FIRST_SUPPLEMENT_OFFSETS.forEach { firstOffset ->
-                    LIVE_DRAW_GAPS.forEach { gap ->
-                        val case = "$opening flowers=$useFlowerTiles first=$firstOffset gap=$gap"
-                        var fixture = fixture(opening, useFlowerTiles)
-                        var supplementalDraws = 0
-                        var liveDrawsUntilSupplement = firstOffset
-                        while (fixture.tableState.tileWall.getAllTiles().isNotEmpty()) {
-                            val before = fixture.tableState
-                            val supplement = liveDrawsUntilSupplement == 0 && supplementalDraws < maximumDraws
-                            val after = if (supplement) {
-                                withSupplementalDraw(before)
-                            } else {
-                                before.copy(tileWall = TileWall(before.tileWall.getAllTiles().drop(1)), physicalWallLayout = null)
-                            }
-                            val decision = runCatching {
-                                fixture.policy.resolveTransitionValidated(
-                                    context = PhysicalWallLayoutTransitionContext(
-                                        tableStateBeforeAction = before,
-                                        tableStateAfterAction = after,
-                                        currentLayout = fixture.layout,
-                                        actorPlayerId = before.currentPlayer.id,
-                                        action = if (supplement) TAIWAN_REVEAL_FLOWER_ACTION else GameAction.Draw,
-                                    ),
-                                )
-                            }.getOrElse { error -> throw AssertionError("Transition threw at $case after $supplementalDraws draws", error) }
-                            val layout = when (decision) {
-                                is PhysicalWallLayoutTransitionDecision.Completed -> decision.layout
-                                PhysicalWallLayoutTransitionDecision.Unchanged -> fixture.layout
-                                is PhysicalWallLayoutTransitionDecision.Rejected -> error("Rejected at $case after $supplementalDraws draws: ${decision.reasonId}")
-                            }
-                            fixture = fixture.copy(tableState = after.copy(physicalWallLayout = layout), layout = layout)
-                            assertNoOverlap(layout, fixture.tableState, "$case after $supplementalDraws draws")
-                            if (supplement) {
-                                supplementalDraws++
-                                liveDrawsUntilSupplement = gap
-                            } else if (liveDrawsUntilSupplement > 0) {
-                                liveDrawsUntilSupplement--
-                            }
+                SUPPLEMENT_SCHEDULES.forEach { (firstOffset, gap) ->
+                    val case = "$opening flowers=$useFlowerTiles first=$firstOffset gap=$gap"
+                    var fixture = fixture(opening, useFlowerTiles)
+                    var supplementalDraws = 0
+                    var liveDrawsUntilSupplement = firstOffset
+                    while (fixture.tableState.tileWall.getAllTiles().isNotEmpty()) {
+                        val before = fixture.tableState
+                        val supplement = liveDrawsUntilSupplement == 0 && supplementalDraws < maximumDraws
+                        val after = if (supplement) {
+                            withSupplementalDraw(before)
+                        } else {
+                            before.copy(tileWall = TileWall(before.tileWall.getAllTiles().drop(1)), physicalWallLayout = null)
+                        }
+                        val decision = runCatching {
+                            fixture.policy.resolveTransitionValidated(
+                                context = PhysicalWallLayoutTransitionContext(
+                                    tableStateBeforeAction = before,
+                                    tableStateAfterAction = after,
+                                    currentLayout = fixture.layout,
+                                    actorPlayerId = before.currentPlayer.id,
+                                    action = if (supplement) TAIWAN_REVEAL_FLOWER_ACTION else GameAction.Draw,
+                                ),
+                            )
+                        }.getOrElse { error -> throw AssertionError("Transition threw at $case after $supplementalDraws draws", error) }
+                        val layout = when (decision) {
+                            is PhysicalWallLayoutTransitionDecision.Completed -> decision.layout
+                            PhysicalWallLayoutTransitionDecision.Unchanged -> fixture.layout
+                            is PhysicalWallLayoutTransitionDecision.Rejected -> error("Rejected at $case after $supplementalDraws draws: ${decision.reasonId}")
+                        }
+                        fixture = fixture.copy(tableState = after.copy(physicalWallLayout = layout), layout = layout)
+                        assertNoOverlap(layout, fixture.tableState, "$case after $supplementalDraws draws")
+                        if (supplement) {
+                            supplementalDraws++
+                            liveDrawsUntilSupplement = gap
+                        } else if (liveDrawsUntilSupplement > 0) {
+                            liveDrawsUntilSupplement--
                         }
                     }
                 }
@@ -533,6 +533,13 @@ class TaiwanPhysicalWallLayoutPolicyTest {
 
         /** 窮舉時兩次補牌之間摸的活牌張數。0 代表連續補牌。 */
         val LIVE_DRAW_GAPS: List<Int> = (0..3).toList()
+
+        /** 檢查的補牌方式：第一次補牌前與兩次補牌之間的活牌張數。 */
+        val SUPPLEMENT_SCHEDULES: List<Pair<Int, Int>> = if (coversEveryCase) {
+            FIRST_SUPPLEMENT_OFFSETS.flatMap { first -> LIVE_DRAW_GAPS.map { first to it } }
+        } else {
+            listOf(FIRST_SUPPLEMENT_OFFSETS.first() to LIVE_DRAW_GAPS.first(), FIRST_SUPPLEMENT_OFFSETS.last() to LIVE_DRAW_GAPS.last())
+        }
 
         /** 環狀座標的精度倍數。 */
         const val COORDINATE_SCALE = 1000

@@ -64,10 +64,11 @@ internal fun AutotestContext.offeredActions(): String = currentPrompt?.actions?.
  * - 沒有送出時，擋住在步驟結束時關掉並記為失敗，見 [AutotestContext.checkDecisionTimeoutsReleased]。
  *
  * @param actionId 動作識別碼，例如 `mahjongcraft:riichi/declare_riichi`。
+ * @param table 玩家所在的牌桌。預設為自動測試的標準牌桌。
  * @return 動作與它的操作提示。沒有牌桌、伺服器與用戶端的提示不同或無法暫停時為 null，失敗已記為檢查。
  */
-internal suspend fun AutotestContext.waitForAction(actionId: String): AutotestDecision? {
-    val tableId = AutotestTable.tableId ?: return null.also { check("A table is set up before waiting for $actionId", passed = false) }
+internal suspend fun AutotestContext.waitForAction(actionId: String, table: Uuid? = AutotestTable.tableId): AutotestDecision? {
+    val tableId = table ?: return null.also { check("A table is set up before waiting for $actionId", passed = false) }
     val playerId = client.player?.uuid?.toKotlinUuid() ?: return null.also { check("The local player exists before waiting for $actionId", passed = false) }
     val idle = onServer { server -> !AutotestObservationPauses.holding(server) && !AutotestObservationPauses.pending(server) }
     if (!check("No other observation pause is in use while waiting for $actionId", idle)) return null
@@ -179,6 +180,7 @@ private suspend fun AutotestContext.serverIdleForLocalPlayer(): Boolean {
  * - 以伺服器採用的真人命令判斷（見 [DebugHumanCommandLog]）：送出後這位玩家多了一筆自己送出的命令才算接受。
  * - 伺服器的決策版本變了而沒有採用時以失敗結束：採用與版本改變在同一個交易內，所以先讀版本再讀紀錄，讀到版本變了時紀錄裡一定已有
  *   這次採用。以伺服器的版本判斷，不受用戶端提示送達時機影響。
+ * - 伺服器跑過 [MAX_ADOPTION_TICKS] 刻仍沒有採用、版本也沒有變時以失敗結束：伺服器拒絕了這次送出，而逾時擋住時對局不會自己前進。
  * - 結束時（含失敗）關掉 [AutotestDecision.timeoutHold]。
  *
  * @param decision 要送出的動作。
@@ -221,13 +223,20 @@ private suspend fun AutotestContext.submitHeld(decision: AutotestDecision): Bool
             panelMatchId = null,
         ),
     )
+    val server = client.singleplayerServer ?: return false
+    val sentAt = server.tickCount
     val result = awaitOutcome("The server adopts ${decision.action.actionId}") {
+        val elapsed = server.tickCount - sentAt
         val moved = AutotestWorldServices.services().gameRepository.getGame(gameId)?.decisionRevision != decision.decisionRevision
         when {
             ownCommands() > before -> AutotestWaitOutcome.Ready(Unit)
             moved -> AutotestWaitOutcome.Failed("The prompt moved on without adopting ${decision.action.actionId}: ${AutotestHumanCommands.summary(commands.commands(matchId).filter { it.playerId == playerId })}")
+            elapsed > MAX_ADOPTION_TICKS -> AutotestWaitOutcome.Failed("Not adopted after $elapsed server ticks")
             else -> AutotestWaitOutcome.Pending("Not adopted yet")
         }
     }
     return result is AutotestWaitResult.Ready || check("The server adopts ${decision.action.actionId}", passed = false, detail = (result as AutotestWaitResult.Failed).reason)
 }
+
+/** [submit] 等伺服器採用時，最多等的伺服器刻數。 */
+private const val MAX_ADOPTION_TICKS = 6000

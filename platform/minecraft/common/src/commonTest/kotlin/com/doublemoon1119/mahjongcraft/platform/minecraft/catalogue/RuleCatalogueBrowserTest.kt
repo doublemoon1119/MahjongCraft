@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.catalogue
 
+import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.TileFaceView
 import com.doublemoon1119.mahjongcraft.logic.base.TileTypeId
@@ -21,6 +22,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 /** 驗證規則目錄瀏覽器的選擇、搜尋、分類、配置來源與失敗狀態。 */
 class RuleCatalogueBrowserTest {
@@ -48,7 +50,7 @@ class RuleCatalogueBrowserTest {
         )
 
         assertEquals(PROVIDER_C, browser.snapshot(::translate).selectedRuleModuleId)
-        val fallback = RuleCatalogueBrowser(RuleCatalogueRegistryImpl(), names(), listOf(PROVIDER_D))
+        val fallback = RuleCatalogueBrowser(RuleCatalogueRegistryImpl(ExtensionFailurePolicy.Default), names(), listOf(PROVIDER_D))
         assertEquals(PROVIDER_D, fallback.snapshot(::translate).selectedRuleModuleId)
     }
 
@@ -119,7 +121,7 @@ class RuleCatalogueBrowserTest {
         assertEquals(
             expected = RuleCatalogueBrowseStatus.MISSING_PROVIDER,
             actual = RuleCatalogueBrowser(
-                catalogues = RuleCatalogueRegistryImpl(),
+                catalogues = RuleCatalogueRegistryImpl(ExtensionFailurePolicy.Default),
                 ruleNames = names(),
                 knownRuleIds = listOf(PROVIDER_A),
                 context = RuleCatalogueBrowseContext(PROVIDER_A),
@@ -139,7 +141,7 @@ class RuleCatalogueBrowserTest {
         assertTrue(noResults.setSearch("not-present"))
         assertEquals(RuleCatalogueBrowseStatus.NO_RESULTS, noResults.snapshot(::translate).status)
 
-        val noRules = RuleCatalogueBrowser(RuleCatalogueRegistryImpl(), names(), emptyList())
+        val noRules = RuleCatalogueBrowser(RuleCatalogueRegistryImpl(ExtensionFailurePolicy.Default), names(), emptyList())
         assertEquals(RuleCatalogueBrowseStatus.NO_RULES, noRules.snapshot(::translate).status)
     }
 
@@ -267,11 +269,11 @@ class RuleCatalogueBrowserTest {
         assertTrue(state.entries.last().examples.isEmpty())
     }
 
-    /** Provider 來源例外不被瀏覽器誤轉成空目錄。 */
+    /** 無法隔離的來源失敗不被瀏覽器誤轉成空目錄。 */
     @Test
     fun `provider exceptions remain visible to caller`() {
         val provider = RecordingProvider(PROVIDER_A, TaiwanRuleConfig()) { error("provider failure") }
-        assertFailsWith<IllegalStateException> { browserFor(provider) }
+        assertFailsWith<IllegalStateException> { browserFor(provider, failurePolicy = NOTHING_ISOLATED) }
     }
 
     /** 解析失敗不應切換選擇或遺失原本已成功的內容。 */
@@ -279,7 +281,7 @@ class RuleCatalogueBrowserTest {
     fun `failed rule selection keeps previous snapshot`() {
         val original = RecordingProvider(PROVIDER_A, TaiwanRuleConfig())
         val failing = RecordingProvider(PROVIDER_C, TaiwanRuleConfig()) { error("provider failure") }
-        val browser = browserFor(original, failing)
+        val browser = browserFor(original, failing, failurePolicy = NOTHING_ISOLATED)
         val before = browser.snapshot(::translate)
 
         assertFailsWith<IllegalStateException> { browser.selectRule(PROVIDER_C) }
@@ -308,6 +310,24 @@ class RuleCatalogueBrowserTest {
         assertTrue(browser.restoreOpeningConfig())
         assertEquals(RuleCatalogueBrowseStatus.UNSUPPORTED_CONFIG, browser.snapshot(::translate).status)
         assertEquals(RuleCatalogueConfigSource.HISTORY, browser.snapshot(::translate).configSource)
+    }
+
+    /** 目錄來源失敗時顯示無法載入的狀態並帶出失敗，不留下條目。 */
+    @Test
+    fun `a failing provider shows that the explanation could not be loaded`() {
+        val failure = IllegalStateException("broken catalogue")
+        val provider = RecordingProvider(PROVIDER_A, TaiwanRuleConfig()) { throw failure }
+        val browser = RuleCatalogueBrowser(
+            catalogues = registry(provider),
+            ruleNames = names(),
+            knownRuleIds = emptyList(),
+            context = RuleCatalogueBrowseContext(PROVIDER_A, RuleCatalogueConfigSource.HISTORY, TaiwanRuleConfig()),
+        )
+
+        val snapshot = browser.snapshot(::translate)
+        assertEquals(RuleCatalogueBrowseStatus.PROVIDER_FAILED, snapshot.status)
+        assertSame(failure, snapshot.providerFailure)
+        assertTrue(snapshot.entries.isEmpty())
     }
 
     /** 無目錄規則不能殘留原條目，返回原規則後仍保留搜尋但已清除分類。 */
@@ -364,7 +384,7 @@ class RuleCatalogueBrowserTest {
             sampleCatalogue()
         }
         val browser = RuleCatalogueBrowser(
-            catalogues = registry(provider),
+            catalogues = registry(provider, failurePolicy = NOTHING_ISOLATED),
             ruleNames = names(),
             knownRuleIds = emptyList(),
             context = RuleCatalogueBrowseContext(PROVIDER_A, RuleCatalogueConfigSource.ROOM_DRAFT, RiichiRuleConfig()),
@@ -386,7 +406,7 @@ class RuleCatalogueBrowserTest {
     @Test
     fun `invalid known and context identifiers are rejected`() {
         assertFailsWith<IllegalArgumentException> {
-            RuleCatalogueBrowser(RuleCatalogueRegistryImpl(), names(), listOf("invalid"))
+            RuleCatalogueBrowser(RuleCatalogueRegistryImpl(ExtensionFailurePolicy.Default), names(), listOf("invalid"))
         }
         assertFailsWith<IllegalArgumentException> {
             RuleCatalogueBrowseContext("invalid")
@@ -403,10 +423,11 @@ class RuleCatalogueBrowserTest {
      * 建立只有指定來源的瀏覽器。
      *
      * @param providers 測試目錄來源，第一個來源作為開啟規則。
+     * @param failurePolicy 判斷來源失敗能否隔離。
      * @return 使用測試名稱 registry 的瀏覽器。
      */
-    private fun browserFor(vararg providers: RecordingProvider): RuleCatalogueBrowser = RuleCatalogueBrowser(
-        catalogues = registry(*providers),
+    private fun browserFor(vararg providers: RecordingProvider, failurePolicy: ExtensionFailurePolicy = ExtensionFailurePolicy.Default): RuleCatalogueBrowser = RuleCatalogueBrowser(
+        catalogues = registry(*providers, failurePolicy = failurePolicy),
         ruleNames = names(),
         knownRuleIds = providers.map { it.ruleModuleId },
         context = RuleCatalogueBrowseContext(providers.first().ruleModuleId),
@@ -416,9 +437,10 @@ class RuleCatalogueBrowserTest {
      * 建立測試用目錄 registry。
      *
      * @param providers 要登記的測試來源。
+     * @param failurePolicy 判斷來源失敗能否隔離。
      * @return 可供瀏覽器解析的 registry。
      */
-    private fun registry(vararg providers: RecordingProvider): RuleCatalogueRegistry = RuleCatalogueRegistryImpl().also { registry ->
+    private fun registry(vararg providers: RecordingProvider, failurePolicy: ExtensionFailurePolicy = ExtensionFailurePolicy.Default): RuleCatalogueRegistry = RuleCatalogueRegistryImpl(failurePolicy).also { registry ->
         providers.forEach(registry::register)
     }
 
@@ -498,6 +520,9 @@ class RuleCatalogueBrowserTest {
 
     /** 測試用的固定規則識別碼。 */
     private companion object {
+        /** 不隔離任何失敗的判斷，用來測試失敗往外傳時瀏覽器保留原本的狀態。 */
+        val NOTHING_ISOLATED = ExtensionFailurePolicy { false }
+
         /** 第一個測試規則 ID。 */
         const val PROVIDER_A = "example:alpha"
 

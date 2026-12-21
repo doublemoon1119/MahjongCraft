@@ -5,7 +5,7 @@ import com.doublemoon1119.mahjongcraft.logic.base.TileOrder
 
 /** 簡易配對麻將依牌面與倒置一萬排序的規則。 */
 object ExamplePairingTileOrder : TileOrder {
-    override fun compare(first: Tile, second: Tile): Int = weight(first).compareTo(weight(second))
+    override fun compare(a: Tile, b: Tile): Int = weight(a).compareTo(weight(b))
 
     /** 將牌面轉成穩定排序權重。 */
     private fun weight(tile: Tile): Int = when (tile) {

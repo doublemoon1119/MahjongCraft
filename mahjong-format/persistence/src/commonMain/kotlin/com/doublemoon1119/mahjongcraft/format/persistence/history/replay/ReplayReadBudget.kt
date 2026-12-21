@@ -16,7 +16,8 @@ internal class ReplayReadBudget(
     private val checkCancellation: () -> Unit,
 ) {
     /** 目前讀取作業已消耗的工作單位。 */
-    private var workUnits = 0L
+    var workUnits = 0L
+        private set
 
     /** 上次取消檢查後累積的工作單位。 */
     private var unitsSinceCancellation = 0L
@@ -25,7 +26,8 @@ internal class ReplayReadBudget(
     private var expandedNodes = 0L
 
     /** 累積展開字串的 UTF-8 位元組數。 */
-    private var expandedStringBytes = 0L
+    var expandedStringBytes = 0L
+        private set
 
     /** 累積重建的交易數。 */
     private var transactionsRebuilt = 0

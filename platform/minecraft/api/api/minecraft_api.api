@@ -2453,6 +2453,7 @@ public final class com/doublemoon1119/mahjongcraft/platform/minecraft/api/table/
 	public final fun getTableId ()Lkotlin/uuid/Uuid;
 	public final fun isPresenting (J)Z
 	public final fun isPresentingContinuingWin (J)Z
+	public final fun isUnreadable ()Z
 }
 
 public final class com/doublemoon1119/mahjongcraft/platform/minecraft/api/table/v0/MahjongTableFacing : java/lang/Enum {

@@ -20,6 +20,8 @@ import com.doublemoon1119.mahjongcraft.rules.testing.bundledPersistenceRegistrie
 import com.doublemoon1119.mahjongcraft.testing.logic.table.testRoundRandomness
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlin.test.Test
@@ -123,17 +125,90 @@ class CompactReplayStepFramesTest {
     @Test
     fun `step frame with an unknown field is rejected`() {
         val fixture = fixture()
-        val document = fixture.encode(includeStepFrames = true)
-        val content = CompactReplayDictionary.decode(document.getValue(ReplayFormatKeys.PAYLOAD) as JsonObject) as JsonObject
-        val tampered = content.toString().replace("\"${ReplayFormatKeys.FRAME_SORTED_SEATS}\":", "\"unknown\":")
-        val broken = JsonObject(
-            content = mapOf(
-                ReplayFormatKeys.FORMAT_VERSION to JsonPrimitive(CompactReplayCodec.FORMAT_VERSION),
-                ReplayFormatKeys.PAYLOAD to CompactReplayDictionary.encode(Json.parseToJsonElement(tampered)),
-            ),
-        )
+        val broken = fixture.encode(includeStepFrames = true).tampered { it.replace("\"${ReplayFormatKeys.FRAME_SORTED_SEATS}\":", "\"unknown\":") }
 
         assertTrue(runCatching { CompactReplayCodec.decodeCompact(broken) }.isFailure)
+    }
+
+    /** 段落整理手牌的座位超出玩家數時，結構解碼、封存前的完整讀取與查詢時的段落讀取都拒絕。 */
+    @Test
+    fun `a step frame with a seat out of range is rejected by every reader`() = runTest {
+        val fixture = fixture()
+        val sortedSeats = "\"${ReplayFormatKeys.FRAME_SORTED_SEATS}\":[0]"
+        val broken = fixture.encode(includeStepFrames = true).tampered { content ->
+            assertTrue(sortedSeats in content, "The fixture lost its sorted seat")
+            content.replace(sortedSeats, "\"${ReplayFormatKeys.FRAME_SORTED_SEATS}\":[9]")
+        }
+
+        assertTrue(runCatching { CompactReplayCodec.decodeCompact(broken) }.isFailure)
+        val reader = CompactReplayRoundReader(bundledPersistenceRegistries().componentViews)
+        assertEquals(ReplayReadResult.Failure(ReplayReadError.INVALID_DOCUMENT), reader.readFrames(broken, fixture.matchId, 1, STEP_TRANSACTION))
+        assertEquals(ReplayReadResult.Failure(ReplayReadError.INVALID_DOCUMENT), reader.readAll(broken, fixture.matchId))
+    }
+
+    /** 完整讀取走過每個位置與段落，正常的牌譜整份讀得回來。 */
+    @Test
+    fun `a whole replay with step frames reads back`() = runTest {
+        val fixture = fixture()
+        val reader = CompactReplayRoundReader(bundledPersistenceRegistries().componentViews)
+
+        assertIs<ReplayReadResult.Success<Unit>>(reader.readAll(fixture.encode(includeStepFrames = true), fixture.matchId))
+    }
+
+    /** 完整讀取的上限以一局計算，和查詢相同；局數多的對局不會因為累計而讀不完。 */
+    @Test
+    fun `reading a whole replay does not add up the limits of its rounds`() = runTest {
+        val single = fixture()
+        val document = single.withRounds(ROUND_COUNT).encode(includeStepFrames = true)
+        val limits = ReplayReadLimits(maxInputNodes = nodeCount(document), maxWorkUnits = Long.MAX_VALUE)
+        val reader = CompactReplayRoundReader(bundledPersistenceRegistries().componentViews, limits)
+
+        assertIs<ReplayReadResult.Success<HistoryRoundState>>(reader.readState(document, single.matchId, ROUND_COUNT, HistoryRoundPosition.Initial))
+        assertIs<ReplayReadResult.Success<Unit>>(reader.readAll(document, single.matchId))
+    }
+
+    /** 手牌參照到不存在的牌時，結構解碼看不出來，完整讀取會拒絕。 */
+    @Test
+    fun `a tile reference out of range is found only by the whole read`() = runTest {
+        val fixture = fixture()
+        val hand = "\"${ReplaySourceKeys.HAND}\":{\"${ReplaySourceKeys.HAND_TILES}\":["
+        val broken = fixture.encode(includeStepFrames = true).tampered { content ->
+            // 改最後一位玩家開局手牌的第一張：這一家之後沒有變化，交易的 patch 不受影響。
+            val start = content.lastIndexOf(hand).also { assertTrue(it >= 0, "The fixture lost its hand tiles") } + hand.length
+            content.substring(0, start) + "9999" + content.substring(content.indexOfAny(charArrayOf(',', ']'), start))
+        }
+
+        CompactReplayCodec.decodeCompact(broken)
+        val reader = CompactReplayRoundReader(bundledPersistenceRegistries().componentViews)
+        assertEquals(ReplayReadResult.Failure(ReplayReadError.INVALID_DOCUMENT), reader.readAll(broken, fixture.matchId))
+    }
+
+    /**
+     * 改寫牌譜文件展開字典後的內容，再照原格式包回去。
+     *
+     * @param edit 改寫展開後的 JSON 文字。
+     * @return 改寫後的牌譜文件。
+     */
+    private fun JsonObject.tampered(edit: (String) -> String): JsonObject {
+        val content = CompactReplayDictionary.decode(getValue(ReplayFormatKeys.PAYLOAD) as JsonObject) as JsonObject
+        return JsonObject(
+            content = mapOf(
+                ReplayFormatKeys.FORMAT_VERSION to JsonPrimitive(CompactReplayCodec.FORMAT_VERSION),
+                ReplayFormatKeys.PAYLOAD to CompactReplayDictionary.encode(Json.parseToJsonElement(edit(content.toString()))),
+            ),
+        )
+    }
+
+    /**
+     * 文件的 JSON 節點數，計算方式與讀取上限相同。
+     *
+     * @param element 文件或其中一部分。
+     * @return 節點數。
+     */
+    private fun nodeCount(element: JsonElement): Long = 1L + when (element) {
+        is JsonObject -> element.values.sumOf(::nodeCount)
+        is JsonArray -> element.sumOf(::nodeCount)
+        is JsonPrimitive -> 0L
     }
 
     /**
@@ -204,6 +279,35 @@ class CompactReplayStepFramesTest {
         val events: List<HistoryOutboxEvent>,
     ) {
         /**
+         * 同一份開局桌況換成另一局。
+         *
+         * @receiver 第 1 局的桌況。
+         * @param round 局數，從 1 起算。
+         * @return 指定局的桌況。
+         */
+        private fun TableState.atRound(round: Int): TableState = copy(
+            roundNumber = round,
+            roundPosition = roundPosition.copy(sequenceIndex = round - 1, localRoundNumber = (round - 1) % players.size + 1),
+        )
+
+        /**
+         * 在開局之後加上只有開局桌況的局，湊成多局的對局。
+         *
+         * @param count 總局數。
+         * @return 同一場對局，局序號從 1 起連續。
+         */
+        fun withRounds(count: Int): Fixture {
+            val opening = events.first()
+            val table = (opening.fact as HistoryFact.MatchStarted).tableState
+            val facts = List(count - 1) { HistoryFact.RoundStarted(table.atRound(it + 2)) } + events.takeLast(2).map { it.fact }
+            val following = facts.mapIndexed { index, fact ->
+                val sequence = index + 2L
+                opening.copy(roundNumber = minOf(index + 2, count), sequence = sequence, transactionFirstSequence = sequence, occurredAtEpochMillis = 100L * sequence, fact = fact)
+            }
+            return Fixture(matchId, listOf(opening) + following)
+        }
+
+        /**
          * 編碼成牌譜文件。
          *
          * @param includeStepFrames 是否保存中間段落。
@@ -228,5 +332,8 @@ class CompactReplayStepFramesTest {
 
         /** 開局時座位 0 的手牌張數。 */
         const val HAND_SIZE = 13
+
+        /** 多局對局的局數。 */
+        const val ROUND_COUNT = 16
     }
 }

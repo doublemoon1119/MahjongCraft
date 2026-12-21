@@ -1,11 +1,13 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.settlement
 
+import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.BuiltInWinSettlementFieldIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.PresentationAnimationEffect
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.PresentationFieldId
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.PresentationLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.PresentationTimeline
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.PresentationTimelineAnchor
+import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.failure.ExtensionCallFailureReporter
 import com.doublemoon1119.mahjongcraft.rules.riichi.flow.RiichiWinSettlementIds
 import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.RiichiWinSettlementTemplates
 import kotlin.test.Test
@@ -48,7 +50,7 @@ class WinSettlementRevealTimelineTest {
      * @return 該模板的根版面。模板不存在時失敗。
      */
     private fun builtInLayout(key: String): PresentationLayout {
-        val registry = WinSettlementPresentationTemplateRegistryImpl().apply { registerBundledWinSettlementTemplates() }
+        val registry = WinSettlementPresentationTemplateRegistryImpl(ExtensionFailurePolicy.Default, ExtensionCallFailureReporter.NONE).apply { registerBundledWinSettlementTemplates() }
         return requireNotNull(registry.findTemplate(key)).root
     }
 

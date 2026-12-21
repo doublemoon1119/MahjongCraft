@@ -15,6 +15,13 @@ sealed interface RuleCatalogueResolution {
     data object UnsupportedConfig : RuleCatalogueResolution
 
     /**
+     * 來源提供說明時丟出例外。說明無法顯示，畫面照常運作。
+     *
+     * @property cause 來源丟出的失敗。
+     */
+    data class ProviderFailed(val cause: Throwable) : RuleCatalogueResolution
+
+    /**
      * 已解析的規則說明。
      *
      * @property catalogue 來源提供的目錄。

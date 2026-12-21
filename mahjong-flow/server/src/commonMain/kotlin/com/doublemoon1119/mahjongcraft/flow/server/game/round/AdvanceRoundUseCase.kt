@@ -31,6 +31,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.ruledecision.RuleDecisio
 import com.doublemoon1119.mahjongcraft.flow.server.game.ruledecision.RuleDecisionWindows
 import com.doublemoon1119.mahjongcraft.flow.server.game.start.StartGameUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.step.isSameRoundAs
+import com.doublemoon1119.mahjongcraft.flow.server.id.IdSource
 import com.doublemoon1119.mahjongcraft.logic.component.table.platform.initializeRuleComponents
 import com.doublemoon1119.mahjongcraft.logic.config.dealBatchSizes
 import com.doublemoon1119.mahjongcraft.logic.module.SettlementExtrasOccasion
@@ -83,6 +84,7 @@ import kotlin.uuid.Uuid
  * @property failurePolicy 判斷規則失敗能否回報為無法推進。取消與致命錯誤不得轉成一般錯誤。
  * @property roundRandomnessSource 新一局的亂數來源。
  * @property absenceSettings 連續幾局無人主動操作就結束這場的伺服器設定，見 [MatchAbsenceSettings]。
+ * @property ids 規則選擇視窗識別碼的來源。
  */
 class AdvanceRoundUseCase(
     private val gameRepository: GameRepository,
@@ -95,6 +97,7 @@ class AdvanceRoundUseCase(
     private val failurePolicy: ExtensionFailurePolicy,
     private val roundRandomnessSource: RoundRandomnessSource = RoundRandomnessSource.SEEDED,
     private val absenceSettings: MatchAbsenceSettings,
+    private val ids: IdSource = IdSource.RANDOM,
 ) {
     /**
      * 執行連莊/過莊、開下一局邏輯。
@@ -238,6 +241,7 @@ class AdvanceRoundUseCase(
                                     pendingTransition = PendingGameTransition.ReturnToRoom,
                                     roundCompletion = null,
                                     deferredWinSettlements = emptyList(),
+                                    roundAccounting = null,
                                     concludedWinSettlement = null,
                                     matchEndReasonId = decision.reasonId,
                                     matchResult = MatchResult(
@@ -310,11 +314,12 @@ class AdvanceRoundUseCase(
                                     pendingTransition = null,
                                     roundCompletion = null,
                                     deferredWinSettlements = emptyList(),
+                                    roundAccounting = null,
                                     concludedWinSettlement = null,
                                     matchEndReasonId = null,
                                 )
                                 // 規則違反契約時例外離開交易，不寫入新局。
-                                val opened = RuleDecisionWindows.open(nextRound, RuleDecisionTiming.ROUND_START, module, resolverRegistry)
+                                val opened = RuleDecisionWindows.open(nextRound, RuleDecisionTiming.ROUND_START, module, resolverRegistry, ids)
                                 // 開局就公開的牌牆牌在交易內算好；查詢會呼叫擴充，失敗時以規則執行失敗中止。
                                 val publicFaceUpWallTileIds = if (initializationResult.initialPhysicalWallLayout == null) {
                                     emptySet()

@@ -7,6 +7,8 @@ package com.doublemoon1119.mahjongcraft.buildlogic.platform
  * @property platform 平台種類。核心載入器不假設任何特定平台。
  * @property javaToolchain 編譯此 target 使用的 JDK toolchain。
  * @property javaRelease 此 target 產出的最低 JVM bytecode 版本。
+ * @property runtimeEnvironments 這個 target 的產物在哪些執行環境中執行，以 Kotlin Multiplatform 的目標名稱表示，例如 `jvm`。核心
+ *   模組在這個 target 的建置中只執行這些環境的測試。
  * @property additionalJavaToolchains 建置此 target 的工具另外需要的 JDK 版本，不用來編譯 target 本身。
  * @property modules Settings 階段必須載入的模組目錄。
  * @property exampleModules 啟用範例建置時額外載入的模組目錄。
@@ -20,6 +22,7 @@ data class PlatformTarget(
     val platform: String,
     val javaToolchain: Int,
     val javaRelease: Int,
+    val runtimeEnvironments: Set<String>,
     val additionalJavaToolchains: List<Int> = emptyList(),
     val modules: List<String>,
     val exampleModules: List<String> = emptyList(),

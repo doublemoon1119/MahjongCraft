@@ -14,6 +14,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.GameAbort
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.RuleContractViolationException
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.RuleDecisionResolution
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.RuleDecisionWin
+import com.doublemoon1119.mahjongcraft.flow.server.id.IdSource
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
 import com.doublemoon1119.mahjongcraft.logic.table.RoundConclusion
@@ -42,6 +43,7 @@ internal object RuleDecisionWindows {
      * @param timing 目前的時間點。
      * @param module 對局採用的規則模組。
      * @param resolverRegistry 規則提供的選擇流程。
+     * @param ids 新視窗識別碼的來源。
      * @return 開窗後的對局，或原本的對局。
      * @throws RuleContractViolationException 需要玩家選擇卻沒有時間設定時。
      */
@@ -50,13 +52,14 @@ internal object RuleDecisionWindows {
         timing: RuleDecisionTiming,
         module: MahjongRuleModule<*>,
         resolverRegistry: RuleDecisionResolverRegistry,
+        ids: IdSource,
     ): Update {
         check(game.pendingRuleDecision == null) { "A rule decision window is already open" }
         val resolver = resolverRegistry.find(module.id) ?: return Update(game, emptyList())
         val step = resolver.begin(timing, game.tableState, module) ?: return Update(game, emptyList())
         requireTimeConfiguration(game, step, module, resolverRegistry)
         return Update(
-            game = game.copy(pendingRuleDecision = PendingRuleDecision.open(step, timing)),
+            game = game.copy(pendingRuleDecision = PendingRuleDecision.open(step, timing, ids.next())),
             historyDrafts = listOf(HistoryEventDraft(actorPlayerId = null, fact = HistoryFact.RuleDecisionStarted(timing, step.stepId, step.stepIndex))),
         )
     }
@@ -80,6 +83,7 @@ internal object RuleDecisionWindows {
      * @param module 對局採用的規則模組。
      * @param resolverRegistry 規則提供的選擇流程。
      * @param sortsHand 玩家是否啟用自動理牌。
+     * @param ids 下一步新視窗識別碼的來源。
      * @return 推進或關閉視窗後的對局。
      * @throws RuleContractViolationException 下一步需要玩家選擇卻沒有時間設定時、本局結算後的選擇改變了分數或本局的階段時、
      * 處理結果結束了本局卻仍要求下一步時，或直接成立的和牌不符合 [RuleDecisionResolution.win] 的條件時。
@@ -91,6 +95,7 @@ internal object RuleDecisionWindows {
         module: MahjongRuleModule<*>,
         resolverRegistry: RuleDecisionResolverRegistry,
         sortsHand: (Uuid) -> Boolean,
+        ids: IdSource,
     ): Game {
         if (decision.timing == RuleDecisionTiming.ROUND_END && scoresOf(resolution.tableState) != scoresOf(game.tableState)) {
             throw RuleContractViolationException(
@@ -113,7 +118,7 @@ internal object RuleDecisionWindows {
         val replacesDrawSettlement = pending == PendingGameTransition.SettleExhaustiveDraw && endsRound
         val next = resolution.nextStep?.let { step ->
             requireTimeConfiguration(game, step, module, resolverRegistry)
-            PendingRuleDecision.open(step, decision.timing)
+            PendingRuleDecision.open(step, decision.timing, ids.next())
         }
         val sortedPlayerIds = resolution.steps.flatMap { step -> step.events.filterIsInstance<TableStepEvent.HandsSorted>() }
             .flatMapTo(mutableSetOf()) { it.playerIds }

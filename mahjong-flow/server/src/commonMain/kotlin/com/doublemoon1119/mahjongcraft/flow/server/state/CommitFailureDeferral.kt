@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.flow.server.state
 
+import com.doublemoon1119.mahjongcraft.flow.common.concurrent.internal.synchronizedOn
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -23,7 +24,7 @@ internal class CommitFailureDeferral : AbstractCoroutineContextElement(Key) {
 
     /** 是否已記下任何錯誤。 */
     val hasFailures: Boolean
-        get() = synchronized(failures) { failures.isNotEmpty() }
+        get() = synchronizedOn(failures) { failures.isNotEmpty() }
 
     /**
      * 記下一個提交之後發生的錯誤。
@@ -31,7 +32,7 @@ internal class CommitFailureDeferral : AbstractCoroutineContextElement(Key) {
      * @param failure 不可隔離的錯誤。
      */
     fun record(failure: Throwable) {
-        synchronized(failures) { failures += failure }
+        synchronizedOn(failures) { failures += failure }
     }
 
     /**
@@ -41,7 +42,7 @@ internal class CommitFailureDeferral : AbstractCoroutineContextElement(Key) {
      * @return 同一個取消例外。
      */
     fun attachTo(cancelled: CancellationException): CancellationException {
-        cancelled.attachSuppressedOnce(synchronized(failures) { failures.toList() })
+        cancelled.attachSuppressedOnce(synchronizedOn(failures) { failures.toList() })
         return cancelled
     }
 
@@ -57,7 +58,7 @@ internal class CommitFailureDeferral : AbstractCoroutineContextElement(Key) {
      * @param primary 收尾過程本身丟出的錯誤。沒有時為 null。
      */
     fun rethrow(primary: Throwable? = null) {
-        val recorded = synchronized(failures) { failures.toList() }
+        val recorded = synchronizedOn(failures) { failures.toList() }
         val outermost = recorded.firstOrNull() ?: primary ?: return
         outermost.attachSuppressedOnce(recorded.drop(1) + listOfNotNull(primary))
         throw outermost
@@ -130,7 +131,7 @@ suspend fun <T> deferringCommitFailures(block: suspend () -> T): T {
  * @param failures 要附加的錯誤，依發生順序排列。
  */
 internal fun Throwable.attachSuppressedOnce(failures: List<Throwable>) {
-    synchronized(this) {
+    synchronizedOn(this) {
         val attached = suppressedExceptions.toMutableList()
         failures.forEach { failure ->
             if (failure !== this && attached.none { it === failure }) {

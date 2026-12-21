@@ -14,4 +14,12 @@ import kotlinx.serialization.json.Json
  * @param registries 網路訊息與擴充功能共用的 DTO 執行期間註冊表。
  */
 @MahjongCraftPlatformApi
-class NetworkJson(registries: NetworkDtoRegistries) : StringFormat by Json(builderAction = { serializersModule = buildMahjongDtoSerializersModule(registries) })
+class NetworkJson(registries: NetworkDtoRegistries) : StringFormat by networkJsonFormat(registries)
+
+/**
+ * 建立 [NetworkJson] 實際使用的 JSON 設定。
+ *
+ * @param registries 網路訊息與擴充功能共用的 DTO 執行期間註冊表。
+ * @return 以 [registries] 解析多型 DTO 的 JSON 格式。
+ */
+internal fun networkJsonFormat(registries: NetworkDtoRegistries): Json = Json(builderAction = { serializersModule = buildMahjongDtoSerializersModule(registries) })

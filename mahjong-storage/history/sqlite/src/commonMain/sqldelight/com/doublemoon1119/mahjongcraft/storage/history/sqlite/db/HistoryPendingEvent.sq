@@ -1,0 +1,60 @@
+-- 尚未封存成牌譜的歷史事件。
+CREATE TABLE history_pending_event (
+    match_id TEXT NOT NULL,
+    "sequence" INTEGER NOT NULL,
+    round_number INTEGER NOT NULL,
+    occurred_at_epoch_millis INTEGER NOT NULL,
+    payload_version INTEGER NOT NULL,
+    payload TEXT NOT NULL,
+    CONSTRAINT pk_history_pending_event PRIMARY KEY (match_id, "sequence"),
+    CONSTRAINT chk_history_pending_event_signed_integer_round_number CHECK (round_number BETWEEN -2147483648 AND 2147483647),
+    CONSTRAINT chk_history_pending_event_signed_integer_payload_version CHECK (payload_version BETWEEN -2147483648 AND 2147483647)
+);
+
+CREATE INDEX history_pending_event_match_id_round_number ON history_pending_event (match_id, round_number);
+
+insertIgnoringDuplicate:
+INSERT INTO history_pending_event (match_id, sequence, round_number, occurred_at_epoch_millis, payload_version, payload)
+VALUES (?, ?, ?, ?, ?, ?)
+ON CONFLICT (match_id, sequence) DO NOTHING;
+
+selectByKey:
+SELECT * FROM history_pending_event WHERE match_id = ? AND sequence = ?;
+
+sequenceSummaries:
+SELECT match_id, COUNT(*) AS event_count, MIN(sequence) AS first_sequence, MAX(sequence) AS last_sequence
+FROM history_pending_event
+GROUP BY match_id;
+
+sequencesForMatch:
+SELECT sequence FROM history_pending_event WHERE match_id = ? ORDER BY sequence;
+
+selectAfter:
+SELECT * FROM history_pending_event WHERE match_id = :matchId AND sequence > :afterSequence ORDER BY sequence;
+
+selectAt:
+SELECT * FROM history_pending_event WHERE match_id = :matchId AND sequence IN :sequences ORDER BY sequence;
+
+selectForMatch:
+SELECT * FROM history_pending_event WHERE match_id = ? ORDER BY sequence;
+
+selectAll:
+SELECT * FROM history_pending_event ORDER BY match_id, sequence;
+
+existsForMatch:
+SELECT EXISTS (SELECT 1 FROM history_pending_event WHERE match_id = ?);
+
+earliestOccurredAt:
+SELECT MIN(occurred_at_epoch_millis) AS earliest FROM history_pending_event WHERE match_id = ?;
+
+distinctMatchIds:
+SELECT DISTINCT match_id FROM history_pending_event;
+
+countAll:
+SELECT COUNT(*) FROM history_pending_event;
+
+storedBytesIn:
+SELECT COALESCE(SUM(length(CAST(payload AS BLOB))), 0) FROM history_pending_event WHERE match_id IN ?;
+
+deleteForMatch:
+DELETE FROM history_pending_event WHERE match_id = ?;

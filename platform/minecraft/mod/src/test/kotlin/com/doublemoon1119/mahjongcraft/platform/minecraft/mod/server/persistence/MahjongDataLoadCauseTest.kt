@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence
 
 import com.doublemoon1119.mahjongcraft.format.persistence.core.UnregisteredPersistenceTypeException
-import com.doublemoon1119.mahjongcraft.format.persistence.migration.UnsupportedPersistenceSchemaVersionException
+import com.doublemoon1119.mahjongcraft.format.persistence.version.UnsupportedPersistenceSchemaVersionException
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -21,7 +21,7 @@ class MahjongDataLoadCauseTest {
     /** 較新版本保存的資料帶出資料版本與目前支援的版本。 */
     @Test
     fun `newer schema version is a newer format`() {
-        val cause = classifyDataLoadFailure(UnsupportedPersistenceSchemaVersionException(version = 9, currentVersion = 3))
+        val cause = classifyDataLoadFailure(UnsupportedPersistenceSchemaVersionException(formatName = "authoritative state", version = 9, currentVersion = 3))
 
         assertEquals(MahjongDataLoadCause.NewerFormat(savedVersion = 9, supportedVersion = 3), cause)
     }

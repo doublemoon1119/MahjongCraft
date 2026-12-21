@@ -267,6 +267,10 @@ class HistoryRecordingPersistenceMapper(
         is HistoryFact.RoundCompleted -> HistoryFactPersistenceDto.RoundCompleted(
             summary = fact.summary.toPersistenceDto(),
         )
+        is HistoryFact.RoundTotalSettled -> HistoryFactPersistenceDto.RoundTotalSettled(
+            outcomeId = fact.outcomeId,
+            total = fact.total.toPersistenceDto(),
+        )
         is HistoryFact.WinSettled -> HistoryFactPersistenceDto.WinSettled(
             outcomeId = fact.outcomeId,
             winDetails = fact.winDetails.map { it.toPersistenceDto(registries.componentViews) },
@@ -284,6 +288,7 @@ class HistoryRecordingPersistenceMapper(
         is HistoryFact.MatchAborted -> HistoryFactPersistenceDto.MatchAborted(fact.reasonId)
         is HistoryFact.WinContinuationResolved -> HistoryFactPersistenceDto.WinContinuationResolved(
             directive = fact.directive.toPersistenceDto(),
+            revealsWinnerHands = fact.revealsWinnerHands,
         )
         is HistoryFact.RuleEffectResolved -> HistoryFactPersistenceDto.RuleEffectResolved(
             reasonId = fact.reasonId,
@@ -365,6 +370,10 @@ class HistoryRecordingPersistenceMapper(
         is HistoryFactPersistenceDto.RoundCompleted -> HistoryFact.RoundCompleted(
             summary = dto.summary.toDomain(),
         )
+        is HistoryFactPersistenceDto.RoundTotalSettled -> HistoryFact.RoundTotalSettled(
+            outcomeId = dto.outcomeId,
+            total = dto.total.toDomain(),
+        )
         is HistoryFactPersistenceDto.WinSettled -> HistoryFact.WinSettled(
             outcomeId = dto.outcomeId,
             winDetails = dto.winDetails.map { it.toDomain(registries.componentViews) },
@@ -382,6 +391,7 @@ class HistoryRecordingPersistenceMapper(
         is HistoryFactPersistenceDto.MatchAborted -> HistoryFact.MatchAborted(dto.reasonId)
         is HistoryFactPersistenceDto.WinContinuationResolved -> HistoryFact.WinContinuationResolved(
             directive = dto.directive.toDomain(),
+            revealsWinnerHands = dto.revealsWinnerHands,
         )
         is HistoryFactPersistenceDto.RuleEffectResolved -> HistoryFact.RuleEffectResolved(
             reasonId = dto.reasonId,

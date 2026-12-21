@@ -32,7 +32,8 @@ jobs:
         uses: ./.github/actions/detect-changes
 
   # Checks the repository's documentation on every change, a change to Markdown alone included: links between
-  # Markdown files and the README every module needs. The checks read files only, so no target JDK is installed.
+  # Markdown files, the README every module needs and the format of the changelogs. The checks read files only,
+  # so no target JDK is installed.
   repository:
     name: Repository checks
     runs-on: ubuntu-latest
@@ -43,9 +44,9 @@ jobs:
           distribution: temurin
           java-version: "25"
       - uses: ./.github/actions/setup-gradle
-      - name: Check links and READMEs
+      - name: Check links, READMEs and changelogs
         run: >-
-          ./gradlew verifyMarkdownLinks verifyModuleReadmes --continue --stacktrace
+          ./gradlew verifyMarkdownLinks verifyModuleReadmes verifyChangelogs --continue --stacktrace
           "-PmahjongcraftTarget=core"
           "-Porg.gradle.java.installations.auto-download=false"
 
@@ -63,6 +64,15 @@ jobs:
           distribution: temurin
           java-version: "25"
       - uses: ./.github/actions/setup-gradle
+      # The tests start Gradle builds of their own, whose Gradle user home is TestKit's folder in the test task's
+      # working folder. Without these files they download from Maven Central directly, which rate-limits busy runners.
+      - name: Share the download settings with the builds the tests start
+        run: |
+          test_kit_home="build-logic/build/tmp/test/work/.gradle-test-kit"
+          mkdir -p "$test_kit_home/init.d"
+          cp .github/actions/setup-gradle/maven-central-mirror.init.gradle.kts "$test_kit_home/init.d/"
+          grep '^systemProp.org.gradle.internal.repository' "${GRADLE_USER_HOME:-$HOME/.gradle}/gradle.properties" \
+            >> "$test_kit_home/gradle.properties"
       - name: Build and test
         run: >-
           ./gradlew -p build-logic build --continue --stacktrace
@@ -130,6 +140,9 @@ jobs:
       - uses: ./.github/actions/verify-target
         with:
           target: ${{ matrix.target }}
+          # Also publishes the libraries into the build directory and tests them from a separate Gradle project, as a
+          # project that depends on them would.
+          gradle-arguments: verifyPublishedLibraries
 
   # Always runs and passes when every job passed or was skipped, so a required check can name this one job whatever
   # the targets are and whether the change skipped them.

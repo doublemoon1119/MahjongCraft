@@ -7,7 +7,9 @@ import dev.detekt.gradle.Detekt
 import dev.detekt.gradle.extensions.DetektExtension
 import org.gradle.api.Plugin
 import org.gradle.api.Project
+import org.gradle.api.tasks.TaskCollection
 import org.gradle.api.tasks.TaskProvider
+import org.gradle.api.tasks.testing.AbstractTestTask
 import org.gradle.kotlin.dsl.configure
 import org.gradle.kotlin.dsl.getByType
 import org.gradle.kotlin.dsl.withType
@@ -15,6 +17,7 @@ import org.gradle.language.base.plugins.LifecycleBasePlugin
 import org.jetbrains.kotlin.gradle.dsl.KotlinJvmProjectExtension
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 import org.jlleitschuh.gradle.ktlint.KtlintExtension
+import java.io.File
 
 /** 套用 MahjongCraft KMP module 的核心 Java baseline 與格式設定。 */
 class MahjongCraftKotlinMultiplatformPlugin : Plugin<Project> {
@@ -40,6 +43,7 @@ class MahjongCraftKotlinMultiplatformPlugin : Plugin<Project> {
             catalogVersion("core-java-release").toInt(),
             overrideDefaults = false,
         )
+        limitTestsToTestedEnvironments()
     }
 }
 
@@ -70,12 +74,52 @@ class MahjongCraftKotlinJvmPlugin : Plugin<Project> {
     }
 }
 
+/**
+ * 只執行這次建置要測試的執行環境的測試，見 [testedEnvironments]。
+ *
+ * 其他環境的程式照常編譯，也照常檢查樣式與公開 API。
+ */
+private fun Project.limitTestsToTestedEnvironments() {
+    val tested = testedEnvironments() ?: return
+    extensions.getByType<KotlinMultiplatformExtension>().targets.configureEach {
+        val environment = name
+        if (environment in tested) return@configureEach
+        tasks.withType<AbstractTestTask>().configureEach {
+            if (isTestOf(name, environment)) enabled = false
+        }
+    }
+}
+
+/**
+ * 判斷測試任務是否屬於某個 Kotlin 目標。Kotlin Multiplatform 以目標名稱開頭命名測試任務，例如 `jvmTest` 與 `wasmJsNodeTest`。
+ *
+ * @param taskName 測試任務的名稱。
+ * @param targetName Kotlin 目標的名稱。
+ * @return 屬於這個目標時為 `true`。
+ */
+internal fun isTestOf(taskName: String, targetName: String): Boolean =
+    taskName.startsWith(targetName) && taskName.getOrNull(targetName.length)?.isUpperCase() == true
+
 /** 排除所有 convention 共用的 generated source。 */
 private fun Project.configureKtlint() {
     extensions.configure<KtlintExtension> {
-        filter { exclude("**/generated/**") }
+        filter {
+            exclude("**/generated/**")
+            // 產生器自己登記的 source 資料夾（例如 SQLDelight）本身就在 build/generated 底下，相對路徑看不到 generated。
+            exclude { element -> element.file.isGeneratedSource() }
+        }
     }
 }
+
+/**
+ * 是否為建置時產生、放在 `build/generated` 底下的原始碼。
+ *
+ * @return 產生的原始碼時為 `true`。
+ */
+private fun File.isGeneratedSource(): Boolean = invariantSeparatorsPath.contains(GENERATED_SOURCE_PATH)
+
+/** 建置時產生的原始碼所在的路徑片段。 */
+private const val GENERATED_SOURCE_PATH: String = "/build/generated/"
 
 /**
  * 套用 detekt，只執行共用設定檔明確啟用的規則，並註冊手動執行的 [DETEKT_ALL_TASK_NAME] 任務。
@@ -92,18 +136,44 @@ private fun Project.configureDetekt() {
         buildUponDefaultConfig.set(false)
         config.setFrom(rootProject.layout.projectDirectory.file(DETEKT_CONFIG_PATH))
     }
-    val typeResolvedDetektTasks = tasks.withType<Detekt>().matching { task ->
-        task.name != PLAIN_DETEKT_TASK_NAME && !task.name.endsWith(SOURCE_SET_DETEKT_TASK_SUFFIX)
-    }
+    tasks.withType<Detekt>().configureEach { exclude { element -> element.file.isGeneratedSource() } }
     tasks.register(DETEKT_ALL_TASK_NAME) {
         group = LifecycleBasePlugin.VERIFICATION_GROUP
         description = "Runs detekt with type resolution on every compilation of this project."
-        dependsOn(typeResolvedDetektTasks)
+        dependsOn(typeResolvedDetektTasks())
     }
     tasks.named(LifecycleBasePlugin.CHECK_TASK_NAME) {
         setDependsOn(dependsOn.filterNot { (it as? TaskProvider<*>)?.name == PLAIN_DETEKT_TASK_NAME })
     }
 }
+
+/** 這個專案帶型別解析的 detekt 任務，也就是 [DETEKT_ALL_TASK_NAME] 彙整的任務。 */
+private fun Project.typeResolvedDetektTasks(): TaskCollection<Detekt> = tasks.withType<Detekt>().matching { task ->
+    task.name != PLAIN_DETEKT_TASK_NAME && !task.name.endsWith(SOURCE_SET_DETEKT_TASK_SUFFIX)
+}
+
+/**
+ * 讓這個專案帶型別解析的 detekt 任務使用 [DetektTypeResolutionService] 整個建置共用的單一名額。
+ *
+ * 只給各自帶一份 Minecraft 類別的 Minecraft 模組使用；核心模組的 classpath 沒有同名但內容不同的類別，照常並行。
+ */
+internal fun Project.serializeTypeResolvedDetekt() {
+    val typeResolution = gradle.sharedServices.registerIfAbsent(
+        DETEKT_TYPE_RESOLUTION_SERVICE,
+        DetektTypeResolutionService::class.java,
+    ) {
+        maxParallelUsages.set(1)
+    }
+    pluginManager.withPlugin(DETEKT_PLUGIN_ID) {
+        typeResolvedDetektTasks().configureEach { usesService(typeResolution) }
+    }
+}
+
+/** detekt 的 plugin ID。 */
+private const val DETEKT_PLUGIN_ID: String = "dev.detekt"
+
+/** 整個建置共用的 detekt 型別解析排隊服務名稱。 */
+internal const val DETEKT_TYPE_RESOLUTION_SERVICE: String = "detektTypeResolution"
 
 /** 共用 detekt 設定檔相對於 root project 的路徑。 */
 internal const val DETEKT_CONFIG_PATH: String = "config/detekt/detekt.yml"

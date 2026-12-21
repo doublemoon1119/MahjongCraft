@@ -31,6 +31,9 @@ class RuleCatalogueScreenController internal constructor(
     /** 尚未執行的畫面開啟要求。 */
     private var pending: OpenRequest? = null
 
+    /** 目錄來源失敗已寫入記錄的規則 ID。只在 client 執行緒使用。 */
+    private val loggedProviderFailures = mutableSetOf<String?>()
+
     /** 避免重複註冊客戶端 tick 事件。 */
     private var registered = false
 
@@ -106,6 +109,7 @@ class RuleCatalogueScreenController internal constructor(
             tileFaces = tileFaces,
             openingContext = context,
             exit = exit,
+            loggedProviderFailures = loggedProviderFailures,
         )
     }
 

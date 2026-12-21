@@ -370,6 +370,11 @@ internal object HistoryRoundResponseValidator {
                 outcome.paymentReasonsBySeat.values.all { reasons ->
                     reasons.isNotEmpty() && reasons.map { it.reasonId }.distinct().size == reasons.size && reasons.all { NamespacedId.isValid(it.reasonId) }
                 } &&
+                outcome.roundTotal.map { it.seat }.let { totalSeats -> totalSeats.distinct().size == totalSeats.size && totalSeats.all(seats::contains) } &&
+                outcome.roundTotal.all { row ->
+                    row.lines.all { NamespacedId.isValid(it.reasonId) } &&
+                        (row.lines.isEmpty() || row.lines.sumOf { it.amount.toLong() } == row.currentScore.toLong() - row.previousScore)
+                } &&
                 outcome.winnerDetails.map { it.seatIndex }.let { winnerSeats ->
                     winnerSeats.distinct().size == winnerSeats.size &&
                         winnerSeats.all(seats::contains) &&

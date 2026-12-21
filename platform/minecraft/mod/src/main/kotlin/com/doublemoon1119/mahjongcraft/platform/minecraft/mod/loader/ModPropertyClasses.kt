@@ -26,6 +26,34 @@ internal object ModPropertyClasses {
     }
 
     /**
+     * 讀出屬性值中宣告的擴充，尚未載入。
+     *
+     * - 每個類別名稱一個宣告，載入時才取得實例。
+     * - 格式錯誤的值也成為宣告，載入時丟出格式錯誤，與載入失敗一樣處理：陣列中不是字串的項目只影響該項目，
+     *   既不是字串也不是陣列的值是一個以屬性名稱為名的宣告。
+     *
+     * @param T 類別必須實作的型別。
+     * @param modId 宣告的 mod。
+     * @param property 屬性名稱。
+     * @param value 屬性值。沒有宣告時為 null。
+     * @param type 類別必須實作的型別。
+     * @return 依宣告順序排列的宣告。
+     */
+    fun <T : Any> declarations(modId: String, property: String, value: Any?, type: Class<T>): List<DeclaredExtension<T>> {
+        val entries = when (value) {
+            null -> return emptyList()
+            is List<*> -> value.mapIndexed { index, entry -> "$property[$index]" to entry }
+            else -> listOf(property to value)
+        }
+        return entries.map { (name, entry) ->
+            when (entry) {
+                is String -> entry.trim().let { className -> DeclaredExtension(modId, className) { instantiate(modId, className, type) } }
+                else -> DeclaredExtension(modId, name) { error("Mod $modId declares $name as neither a class name nor a list of class names: $entry") }
+            }
+        }
+    }
+
+    /**
      * 載入類別並取得實例。
      *
      * @param T 類別必須實作的型別。

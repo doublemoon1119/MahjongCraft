@@ -542,6 +542,8 @@ internal object AutotestAccelerationStep : AutotestStep {
     /**
      * 預期被拒的取得；意外取得時照常釋放並檢查改回責任。
      *
+     * 兩種沒有寫入的結束都算被拒：取得任務自己檢查出不能取得，或伺服器在任務執行之前就先讓這個世代失效。暫停中的伺服器兩者都可能先到。
+     *
      * @param context 自動測試的環境。
      * @param name 檢查名稱。
      * @return 意外取得而已釋放的租約，由呼叫端在可以觀察時確認回到原速；被拒時為 null。
@@ -550,7 +552,13 @@ internal object AutotestAccelerationStep : AutotestStep {
         val acquisition = acquire(context)
         context.check(
             name = name,
-            passed = acquisition.lease == null && acquisition.result?.outcome == TickLeaseOutcome.INELIGIBLE,
+            passed = acquisition.lease == null &&
+                acquisition.result?.let { result ->
+                    result.outcome == TickLeaseOutcome.INELIGIBLE ||
+                        result.outcome == TickLeaseOutcome.NOT_WRITTEN &&
+                        result.interference != null &&
+                        result.acquireError == null
+                } == true,
             detail = "${acquisition.failure} ${acquisition.result}",
         )
         val lease = acquisition.lease ?: return null

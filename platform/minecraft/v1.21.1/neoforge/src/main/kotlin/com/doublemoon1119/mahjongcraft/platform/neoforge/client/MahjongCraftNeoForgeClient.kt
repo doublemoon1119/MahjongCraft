@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.neoforge.client
 
+import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.metadata.v0.MinecraftModMetadata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.bootstrap.MahjongCraftClientBootstrap
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.screen.MahjongClientConfigScreenController
@@ -92,7 +93,7 @@ internal object MahjongCraftNeoForgeClient {
      */
     private fun start(registrar: NeoForgeClientRegistrar) {
         val koin = GlobalContext.get()
-        NativeMahjongClientExtensionBootstrap.registerAndReport(koin, NeoForgeExtensionDiscovery.discoverClient(), logger)
+        NativeMahjongClientExtensionBootstrap.registerAndReport(koin, NeoForgeExtensionDiscovery.discoverClient(koin.get<ExtensionFailurePolicy>()), logger)
         MahjongCraftClientBootstrap(koin = koin, events = NeoForgeClientEvents, registrar = registrar).initialize()
     }
 }

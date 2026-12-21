@@ -81,7 +81,7 @@
   "mahjongcraft.sichuan.room.config.kan_transfer": "呼叫转移",
   "mahjongcraft.sichuan.room.config.kan_transfer.description": "杠后打出的牌被和时，那次杠收的钱转给和牌的人",
   "mahjongcraft.sichuan.room.config.minimum_fan": "最低胡牌番数",
-  "mahjongcraft.sichuan.room.config.minimum_fan.description": "封顶后番数低于这个数的牌不能和\n0 表示平胡也能和",
+  "mahjongcraft.sichuan.room.config.minimum_fan.description": "封顶后番数低于这个数的牌不能和\n0 表示平胡也能和\n不能高于封顶番数",
   "mahjongcraft.sichuan.room.config.not_ready_check": "查大叫",
   "mahjongcraft.sichuan.room.config.not_ready_check.description": "流局时没听牌的人，付给每个听牌的人他能和的最大番数",
   "mahjongcraft.sichuan.room.config.passed_win_restriction": "放过和牌限制",

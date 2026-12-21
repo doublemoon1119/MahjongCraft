@@ -96,24 +96,27 @@ class GameActionEventProjectorTest {
     @Test
     fun `unresolved response stays hidden`() {
         val discarded = tile(Tile.Numeric(Tile.Suit.Dot, 5))
-        val base = game()
-        val before = base.copy(
-            tableState = base.tableState.copy(
-                turnPhase = TurnPhase.AwaitingDiscardReaction(
-                    reaction = PendingReaction(
-                        discarderId = otherPlayerId,
-                        tileId = discarded.id,
-                        eligiblePlayerIds = setOf(actorId),
-                        ronPlayerIds = emptySet(),
-                        id = Uuid.random(),
-                    ),
-                ),
-            ),
-        )
+        val before = waitingForReaction(discarded)
         val after = replacePlayer(before, player())
         val submitted = GameAction.Pon(discarded.id, listOf(Uuid.random(), Uuid.random()))
 
         assertEquals(emptyList(), project(before, after, draft(actorId, accepted(submitted))))
+    }
+
+    /** 第三方規則以擴充動作鳴牌時，公開成副露，而且只公開規則標記為公開的牌面。 */
+    @Test
+    fun `an extension claim is shown as a meld with only its revealed faces`() {
+        val claimedTiles = List(3) { tile(Tile.Numeric(Tile.Suit.Dot, 5)) }
+        val claim = GameAction.Extension(DeclarationAction)
+        val before = waitingForReaction(claimedTiles.first())
+        val claimed = meld(MeldType.Pon, claimedTiles, revealAll = true).copy(publiclyRevealedTileIds = setOf(claimedTiles.first().id))
+        val after = replacePlayer(before, player(hand = Hand(melds = listOf(claimed)), actionHistory = listOf(claim)))
+
+        val result = project(before, after, draft(actorId, HistoryFact.ReactionResolved(claim, actorId))).single()
+
+        assertEquals(DeclarationAction.id, result.actionId)
+        assertEquals(PerformedActionKind.MELD, result.kind)
+        assertEquals(listOf("mahjongcraft:tile/numeric/dot/5", null, null), result.tiles.map { it?.typeId })
     }
 
     /** 榮和事件的執行者使用實際贏家，不會誤用最後回應者。 */
@@ -260,6 +263,28 @@ class GameActionEventProjectorTest {
         flowConfig = GameFlowConfig(),
         matchId = Uuid.random(),
     )
+
+    /**
+     * 建立等待 [actorId] 回應 [otherPlayerId] 捨牌的測試場次。
+     *
+     * @param discarded 等待回應的捨牌。
+     * @return 開著反應視窗的場次。
+     */
+    private fun waitingForReaction(discarded: IdentifiedTile): Game = game().let { base ->
+        base.copy(
+            tableState = base.tableState.copy(
+                turnPhase = TurnPhase.AwaitingDiscardReaction(
+                    reaction = PendingReaction(
+                        discarderId = otherPlayerId,
+                        tileId = discarded.id,
+                        eligiblePlayerIds = setOf(actorId),
+                        ronPlayerIds = emptySet(),
+                        id = Uuid.random(),
+                    ),
+                ),
+            ),
+        )
+    }
 
     /** 只替換指定玩家，保留其餘對局資料。 */
     private fun replacePlayer(game: Game, replacement: MahjongPlayer): Game = game.copy(

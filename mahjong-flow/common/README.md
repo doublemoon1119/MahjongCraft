@@ -19,6 +19,13 @@
 
 This module does not execute authoritative commands, persist files, send packets, or render platform UI.
 
+## Compatibility
+
+The public declarations in [`api/mahjong-flow-common.api`](api/mahjong-flow-common.api) (JVM) and
+[`api/mahjong-flow-common.klib.api`](api/mahjong-flow-common.klib.api) (Kotlin/Wasm) are kept compatible as described in
+[Versions and Compatibility](../../docs/contributing/versioning.md). Every other public declaration may change in any
+release without notice.
+
 ## Dependencies
 
 It depends on [mahjong-logic](../../mahjong-logic/README.md) and coroutines. It does not

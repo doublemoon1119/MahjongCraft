@@ -9,6 +9,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationBusyGate
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.PresentationReservation
+import com.doublemoon1119.mahjongcraft.flow.server.game.accounting.RoundAccountingRecording
 import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.RoundConclusionWriteSource
 import com.doublemoon1119.mahjongcraft.flow.server.game.presentation.ExhaustiveDrawSettlementPresentationService
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
@@ -100,7 +101,7 @@ class ForceEndRoundUseCase(
                         actorPlayerId = null,
                         fact = HistoryFact.RuleEffectResolved(reasonId = RoundConclusion.ForcedEnd.OUTCOME_ID, roundCompletion = attempt.game.roundCompletion),
                     ),
-                )
+                ) + attempt.game.roundCompletion?.let(RoundAccountingRecording::totalHistoryDrafts).orEmpty()
             } else {
                 emptyList()
             }
@@ -150,6 +151,7 @@ class ForceEndRoundUseCase(
             transitionDirective = accepted.transitionDirective,
             settledScoresByPlayerId = ended.players.associate { it.id to it.score },
             nextComboCountOverride = accepted.nextComboCount,
+            roundTotal = RoundAccountingRecording.totalAfterRoundEnd(game.copy(tableState = ended), emptyMap(), module.settlementPaymentReasonIds),
         )
         return Attempt.Ended(game.copy(tableState = ended, roundCompletion = summary), state)
     }
@@ -231,6 +233,7 @@ class ForceEndRoundUseCase(
             tenpaiPlayerIds = null,
             revealedHands = emptyList(),
             earlierWinSettlements = adopted.deferredWinSettlements,
+            roundTotal = adopted.roundCompletion?.roundTotal,
         )
     }
 

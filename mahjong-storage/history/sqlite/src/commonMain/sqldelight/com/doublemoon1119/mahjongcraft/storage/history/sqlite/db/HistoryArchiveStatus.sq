@@ -1,0 +1,6 @@
+-- 跨資料表的封存狀態查詢。
+
+unarchivableMatchIdsIn:
+SELECT match_id FROM history_gap WHERE match_id IN :matchIds
+UNION SELECT match_id FROM history_recording_stop WHERE match_id IN :matchIds
+UNION SELECT match_id FROM history_terminal WHERE completed = 0 AND match_id IN :matchIds;

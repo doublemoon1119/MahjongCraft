@@ -28,6 +28,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.wai
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.time.DebugRealTimeClock
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.DebugCameraAccess
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.performCommand
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.autotest.AutotestReplayArchive
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -78,6 +79,9 @@ internal class AutotestContext(
     private val stepId: String,
     private val pendingWaits: AutotestPendingWaits,
 ) {
+    /** 失敗的檢查寫進遊戲記錄用的 logger。 */
+    private val logger = mahjongCraftLogger(AutotestContext::class)
+
     /** 目前步驟的檢查。遊戲關閉時由另一條執行緒複製，所以是同步的清單。 */
     val checks: MutableList<AutotestCheck> = Collections.synchronizedList(mutableListOf())
 
@@ -154,7 +158,7 @@ internal class AutotestContext(
     }
 
     /**
-     * 記錄一項檢查。
+     * 記錄一項檢查。失敗時同時寫進遊戲記錄，之後的步驟卡住而沒有報告時仍看得出是哪一項。
      *
      * @param name 檢查內容。
      * @param passed 是否通過。
@@ -163,6 +167,7 @@ internal class AutotestContext(
      */
     fun check(name: String, passed: Boolean, detail: String? = null): Boolean {
         checks += AutotestCheck(name, passed, detail)
+        if (!passed) logger.warn("Autotest step {} check failed: {} ({})", stepId, name, detail)
         return passed
     }
 

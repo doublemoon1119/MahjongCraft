@@ -1,5 +1,8 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.settlement
 
+import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementDetailEntry
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementQuantity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.BuiltInWinSettlementFieldIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.ExtensionPresentationField
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.FallbackWinSettlementDetailTextFormatter
@@ -14,11 +17,13 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.Pres
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.PresentationTimelineAnchor
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.PresentationValue
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.ScaleKeyframe
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.WinSettlementDetailTextFormatter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.WinSettlementDetailTextFormatterDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.WinSettlementPresentationFieldProviderDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.WinSettlementPresentationFieldSnapshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.WinSettlementPresentationTemplate
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.WinSettlementRuleTemplateBindingDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.failure.ExtensionCallFailureReporter
 import com.doublemoon1119.mahjongcraft.rules.riichi.flow.RiichiWinSettlementIds
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleModuleIds
 import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.RiichiWinSettlementTemplates
@@ -47,7 +52,7 @@ class WinSettlementPresentationTemplateRegistryTest {
     /** 內建通用模板不包含日麻專屬的寶牌、翻數或符數欄位。 */
     @Test
     fun `built in generic template stays rule neutral`() {
-        val registry = WinSettlementPresentationTemplateRegistryImpl()
+        val registry = WinSettlementPresentationTemplateRegistryImpl(ExtensionFailurePolicy.Default, ExtensionCallFailureReporter.NONE)
         registry.registerBundledWinSettlementTemplates()
         val rendered = registry.findTemplate("mahjongcraft:generic").toString()
         assertFalse(rendered.contains(":dora", ignoreCase = true))
@@ -58,7 +63,7 @@ class WinSettlementPresentationTemplateRegistryTest {
     /** 日麻模板沿用共用的玩家身分、版面及動畫節點。 */
     @Test
     fun `built in riichi template uses the same public animation and identity primitives`() {
-        val registry = WinSettlementPresentationTemplateRegistryImpl()
+        val registry = WinSettlementPresentationTemplateRegistryImpl(ExtensionFailurePolicy.Default, ExtensionCallFailureReporter.NONE)
         registry.registerBundledWinSettlementTemplates()
         val rendered = registry.findTemplate(RiichiWinSettlementTemplates.RIICHI_KEY).toString()
 
@@ -72,7 +77,7 @@ class WinSettlementPresentationTemplateRegistryTest {
     /** 未揭示的指示牌欄位以牌背填滿固定槽位。 */
     @Test
     fun `riichi indicator providers fill unrevealed slots with tile backs`() {
-        val registry = WinSettlementPresentationTemplateRegistryImpl()
+        val registry = WinSettlementPresentationTemplateRegistryImpl(ExtensionFailurePolicy.Default, ExtensionCallFailureReporter.NONE)
         registry.registerBundledWinSettlementTemplates()
         val doraId = PresentationFieldId(RiichiWinSettlementIds.DORA_FIELD)
         val snapshot = WinSettlementPresentationFieldSnapshot(
@@ -101,7 +106,7 @@ class WinSettlementPresentationTemplateRegistryTest {
     /** 不攤牌的贏家沒有手牌欄位，版面可以整行省略。台麻的花牌欄位只在規則提供時存在。 */
     @Test
     fun `hidden hand and missing flowers leave their fields absent`() {
-        val registry = WinSettlementPresentationTemplateRegistryImpl()
+        val registry = WinSettlementPresentationTemplateRegistryImpl(ExtensionFailurePolicy.Default, ExtensionCallFailureReporter.NONE)
         registry.registerBundledWinSettlementTemplates()
         val flowers = TaiwanWinSettlementTemplates.FLOWERS
         val winningFlower = TaiwanWinSettlementTemplates.WINNING_FLOWER
@@ -133,7 +138,7 @@ class WinSettlementPresentationTemplateRegistryTest {
     /** 內建日麻模板明確提供兩種指示牌的本地化欄位標題。 */
     @Test
     fun `built in riichi template exposes localized indicator labels`() {
-        val registry = WinSettlementPresentationTemplateRegistryImpl()
+        val registry = WinSettlementPresentationTemplateRegistryImpl(ExtensionFailurePolicy.Default, ExtensionCallFailureReporter.NONE)
         registry.registerBundledWinSettlementTemplates()
         val template = registry.findTemplate(RiichiWinSettlementTemplates.RIICHI_KEY) ?: error("Missing built-in riichi template")
 
@@ -150,7 +155,7 @@ class WinSettlementPresentationTemplateRegistryTest {
     /** 內建台麻模板只把贏家花牌標為贏家桌前的牌，並為搶到的花提供標題。 */
     @Test
     fun `built in taiwan template marks only the winner flowers as winner tiles`() {
-        val registry = WinSettlementPresentationTemplateRegistryImpl()
+        val registry = WinSettlementPresentationTemplateRegistryImpl(ExtensionFailurePolicy.Default, ExtensionCallFailureReporter.NONE)
         registry.registerBundledWinSettlementTemplates()
         val template = registry.findTemplate(TaiwanWinSettlementTemplates.TEMPLATE_KEY) ?: error("Missing built-in taiwan template")
 
@@ -195,7 +200,7 @@ class WinSettlementPresentationTemplateRegistryTest {
                 PresentationAnimationEffect.HighlightSweep(),
             ),
         )
-        val registry = WinSettlementPresentationTemplateRegistryImpl()
+        val registry = WinSettlementPresentationTemplateRegistryImpl(ExtensionFailurePolicy.Default, ExtensionCallFailureReporter.NONE)
         registry.register(
             definition = WinSettlementPresentationFieldProviderDefinition(identity) {
                 PresentationValue.PlayerIdentityValue("player", "Player", isAi = false)
@@ -232,7 +237,7 @@ class WinSettlementPresentationTemplateRegistryTest {
     /** 日麻規則使用日麻模板，沒有綁定的規則使用通用模板。 */
     @Test
     fun `templates are selected by rule module`() {
-        val registry = WinSettlementPresentationTemplateRegistryImpl()
+        val registry = WinSettlementPresentationTemplateRegistryImpl(ExtensionFailurePolicy.Default, ExtensionCallFailureReporter.NONE)
         registry.registerBundledWinSettlementTemplates()
 
         assertEquals(RiichiWinSettlementTemplates.RIICHI_KEY, registry.findTemplateForRule(RiichiRuleModuleIds.RIICHI)?.key)
@@ -242,7 +247,7 @@ class WinSettlementPresentationTemplateRegistryTest {
     /** 日麻詳情欄位登記了格式化器。同一欄位不得重複登記。 */
     @Test
     fun `riichi detail formatters are registered once per field`() {
-        val registry = WinSettlementPresentationTemplateRegistryImpl()
+        val registry = WinSettlementPresentationTemplateRegistryImpl(ExtensionFailurePolicy.Default, ExtensionCallFailureReporter.NONE)
         registry.registerBundledWinSettlementTemplates()
 
         listOf(RiichiWinSettlementIds.YAKU_FIELD, RiichiWinSettlementIds.HAN_FU_FIELD, RiichiWinSettlementIds.YAKUMAN_TOTAL_FIELD).forEach { id ->
@@ -257,7 +262,7 @@ class WinSettlementPresentationTemplateRegistryTest {
 
     @Test
     fun `frozen registry rejects later registration`() {
-        val registry = WinSettlementPresentationTemplateRegistryImpl()
+        val registry = WinSettlementPresentationTemplateRegistryImpl(ExtensionFailurePolicy.Default, ExtensionCallFailureReporter.NONE)
         registry.registerBundledWinSettlementTemplates()
         registry.freeze()
         assertFailsWith<IllegalStateException> {
@@ -265,5 +270,70 @@ class WinSettlementPresentationTemplateRegistryTest {
                 template = WinSettlementPresentationTemplate("example:late", PresentationLayout.Spacer()),
             )
         }
+    }
+
+    /** 擴充的欄位 provider 失敗時欄位視為沒有內容，格式器失敗時改用預設格式；兩者都只交給回報器記錄。 */
+    @Test
+    fun `failing extension providers and formatters fall back and are reported`() {
+        val reported = mutableListOf<Pair<String, String>>()
+        val registry = WinSettlementPresentationTemplateRegistryImpl(ExtensionFailurePolicy.Default) { extensionPoint, registrationId, _ ->
+            reported += extensionPoint to registrationId
+        }
+        val field = PresentationFieldId("example:broken")
+        registry.register(WinSettlementPresentationFieldProviderDefinition(field) { error("broken provider") })
+        registry.register(WinSettlementDetailTextFormatterDefinition("example:detail", FailingFormatter))
+        val quantities = listOf(WinSettlementQuantity("example:points", 3))
+        val entries = listOf(WinSettlementDetailEntry("example:entry"))
+
+        assertNull(assertNotNull(registry.findFieldProvider(field)).provide(emptySnapshot()))
+        val formatter = assertNotNull(registry.findDetailTextFormatter("example:detail"))
+        assertEquals(FallbackWinSettlementDetailTextFormatter.quantities(quantities), formatter.quantities(quantities))
+        assertEquals(FallbackWinSettlementDetailTextFormatter.entries(entries), formatter.entries(entries))
+        assertEquals(
+            expected = listOf(
+                "win settlement field provider" to "example:broken",
+                "win settlement detail formatter" to "example:detail",
+                "win settlement detail formatter" to "example:detail",
+            ),
+            actual = reported,
+        )
+    }
+
+    /** 失敗判斷不隔離的錯誤照樣往外丟，不改用預設內容。 */
+    @Test
+    fun `failures the policy does not isolate still propagate`() {
+        val registry = WinSettlementPresentationTemplateRegistryImpl(ExtensionFailurePolicy { false }, ExtensionCallFailureReporter.NONE)
+        val field = PresentationFieldId("example:broken")
+        registry.register(WinSettlementPresentationFieldProviderDefinition(field) { error("broken provider") })
+
+        assertFailsWith<IllegalStateException> { assertNotNull(registry.findFieldProvider(field)).provide(emptySnapshot()) }
+    }
+
+    /**
+     * 建立沒有任何欄位內容的結算快照。
+     *
+     * @return 測試用快照。
+     */
+    private fun emptySnapshot(): WinSettlementPresentationFieldSnapshot = WinSettlementPresentationFieldSnapshot(
+        outcomeId = "example:outcome",
+        isTsumo = true,
+        winActionLabelKey = "test.win_action",
+        winnerId = "winner",
+        winnerDisplayName = "Winner",
+        winnerIsAi = false,
+        responsiblePlayerId = null,
+        responsiblePlayerDisplayName = null,
+        responsiblePlayerIsAi = false,
+        totalScore = 8_000,
+        tileAssetKeys = emptyList(),
+        tileGroups = emptyList(),
+        winningTileAssetKey = null,
+    )
+
+    /** 每次呼叫都失敗的詳情格式器。 */
+    private object FailingFormatter : WinSettlementDetailTextFormatter {
+        override fun quantities(quantities: List<WinSettlementQuantity>): PresentationValue.TextValue = error("broken formatter")
+
+        override fun entries(entries: List<WinSettlementDetailEntry>): PresentationValue.EntryListValue = error("broken formatter")
     }
 }
