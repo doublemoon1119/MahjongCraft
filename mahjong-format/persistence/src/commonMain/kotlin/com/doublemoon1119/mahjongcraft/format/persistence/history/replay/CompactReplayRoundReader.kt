@@ -290,7 +290,7 @@ class CompactReplayRoundReader(
             HistoryRoundPosition.Initial -> -1
             is HistoryRoundPosition.AfterTransaction -> start.index.also { if (it !in round.transactions.indices) missing() }
         }
-        val last = minOf(first + count - 1, round.transactions.lastIndex)
+        val last = minOf(first.toLong() + count - 1, round.transactions.lastIndex.toLong()).toInt()
         val cursor = cursor(source, round, budget)
         val opened = budget.usage()
         if (first < 0) visit(snapshot(cursor, source, round.number, HistoryRoundPosition.Initial, budget))

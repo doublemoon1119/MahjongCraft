@@ -486,6 +486,10 @@ class CompactReplayRoundReaderGenuineTest {
 
         assertEquals(single.take(3), fromStart)
         assertEquals(single.drop(2), tail)
+        // 數量大到加上起點會超出 Int 時，同樣讀到本局結束。
+        val last = HistoryRoundPosition.AfterTransaction(2)
+        val largest = assertIs<ReplayReadResult.Success<List<HistoryRoundState>>>(reader().readStates(fixture.document, fixture.matchId, 1, last, Int.MAX_VALUE)).value
+        assertEquals(single.drop(3), largest)
     }
 
     /** 驗證真實桌況檢查點產生的差異能重建玩家分數與牌參照。 */

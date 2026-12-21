@@ -160,6 +160,27 @@ class DamagedReplayRepairTest {
         store.close()
     }
 
+    /** 事件分散在資料庫與存檔、合起來完整時，即使重建的牌譜超過讀取上限，存檔中的事件仍要存下來，損壞的牌譜原樣保留。 */
+    @Test
+    fun `events of a match too large to repair are still kept`() = runTest {
+        val path = databaseWithArchivedMatch()
+        // 內容要小於上限，才會判定為損壞而不是太大。
+        executeSql(path, "UPDATE history_replay SET payload = x'00'")
+        val damaged = replayBytes(path)
+        val store = openHistory(path)
+        val missing = events[1]
+        store.appendPendingBatch(storedEvents().filterIndexed { index, _ -> index != 1 })
+        val service = archiveService(replayQueryBytes = 100)
+
+        assertEquals(setOf(matchId.toString()), service.findRecoverable(store, archived = setOf(matchId.toString()), pending = listOf(missing)))
+        store.appendPendingBatch(listOf(PendingHistoryEvents().encode(missing, mapper)))
+        assertEquals(0, service.archiveReady(store, AuthoritativeStateSnapshot(), scanAllPending = false))
+
+        assertEquals(storedEvents(), store.readPending(matchId.toString()))
+        store.close()
+        assertContentEquals(damaged, replayBytes(path))
+    }
+
     /** 檢查之後牌譜或事件有變動時，交易中會發現而不替換。 */
     @Test
     fun `a change after the check is not overwritten`() = runTest {

@@ -128,6 +128,7 @@ internal class HistoryArchiveService(
      * - 這些場次的待寫事件是最後一份完整的紀錄，應該存進資料庫，不能以牌譜為準而移除。全部存入後用來重建牌譜，見 [archiveReady]。
      * - 只有內容無法還原或讀不成牌譜才算損壞。較新版本寫出的牌譜與超過讀取上限的牌譜仍算已經保存。
      * - 合起來的事件要通過和封存相同的檢查。缺少事件、有事件讀不懂，或與資料庫中同一序號的內容不同時，無法還原整場，不在結果中。
+     * - 事件完整而重建的牌譜超過讀取上限時仍在結果中：損壞的牌譜不替換，但事件是最後一份完整的紀錄，要存下來。
      *
      * @param database 目前連線的資料庫。
      * @param archived 資料庫已有牌譜的場次。
@@ -205,7 +206,7 @@ internal class HistoryArchiveService(
      * @param database 目前連線的資料庫。
      * @param matchId 場次識別字串。
      * @param events 這場的待寫事件。
-     * @return 合起來通過和封存相同的檢查時為 true。
+     * @return 合起來通過和封存相同的檢查時為 true。只有重建的牌譜超過讀取上限時也為 true，見 [findRecoverable]。
      */
     private suspend fun completesMatch(database: SqliteHistoryStore, matchId: String, events: List<HistoryOutboxEvent>): Boolean {
         val staged = events.associateBy { it.sequence }
@@ -227,6 +228,9 @@ internal class HistoryArchiveService(
             sameContent
         } catch (cancelled: CancellationException) {
             throw cancelled
+        } catch (_: OversizedReplayException) {
+            // 事件的順序與內容都已通過檢查，只是現在的上限放不下重建的牌譜；之後由重建流程說明原因並保留事件。
+            true
         } catch (error: Exception) {
             logger.warn("The saved replay of history match $matchId is damaged and its events cannot restore the match", error)
             false
@@ -570,13 +574,14 @@ internal class HistoryArchiveService(
     /**
      * 把牌譜照存放格式壓縮後再還原，確認用查詢時的讀取方式打得開。寫入牌譜後原始事件會移除，不能換成一份打不開的牌譜。
      *
+     * 先檢查大小再逐步讀取，不會為了檢查而同時持有整場的桌況。
+     *
      * @param replay 準備封存的 Replay 文件。
      * @param matchId 對局 ID。
      * @throws OversizedReplayException 牌譜超過查詢時的讀取上限時。
      * @throws IllegalStateException 還原不出原本的內容，或有牌與座位參照讀不回來時。
      */
     private suspend fun requireReadableWhenStored(replay: JsonObject, matchId: Uuid) {
-        CompactReplayCodec.decodeCompact(replay)
         val payload = persistenceJson.encodeToString(JsonObject.serializer(), replay)
         val restored = HistoryReplayPayloadCodec.decompress(HistoryReplayPayloadCodec.compress(payload), replayQueryBytes)
         if (restored == HistoryReplayPayloadRead.TooLarge) throw OversizedReplayException()
