@@ -2,6 +2,7 @@ import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 
 plugins {
     alias(libs.plugins.mahjongcraft.kotlin.multiplatform)
+    alias(libs.plugins.mahjongcraft.published.library)
     alias(libs.plugins.mahjongcraft.public.api.abi)
     alias(libs.plugins.kotlin.serialization)
 }
@@ -27,7 +28,7 @@ kotlin {
             api(project(":mahjong-extension:mahjong-extension-api"))
             implementation(project(":mahjong-flow:mahjong-flow-server"))
             implementation(libs.kotlinx.coroutines)
-            implementation(libs.kotlinx.serialization.json)
+            api(libs.kotlinx.serialization.json)
         }
 
         commonTest.dependencies {

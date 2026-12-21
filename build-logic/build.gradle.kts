@@ -53,6 +53,10 @@ gradlePlugin {
             id = "mahjongcraft.format-contracts"
             implementationClass = "com.doublemoon1119.mahjongcraft.buildlogic.formatcontracts.FormatContractsPlugin"
         }
+        register("publishedLibrary") {
+            id = "mahjongcraft.published-library"
+            implementationClass = "com.doublemoon1119.mahjongcraft.buildlogic.PublishedLibraryPlugin"
+        }
         register("publicApiAbi") {
             id = "mahjongcraft.public-api-abi"
             implementationClass = "com.doublemoon1119.mahjongcraft.buildlogic.publicapi.PublicApiAbiPlugin"

@@ -5,7 +5,7 @@
 // - Show manifest properties: true
 // - Show declarations: true
 
-// Library unique name: <com.doublemoon1119.mahjongcraft:mahjong-ai>
+// Library unique name: <com.doublemoon1119:mahjong-ai>
 final enum class com.doublemoon1119.mahjongcraft.ai.api.expectation.v0/DefenseScope : kotlin/Enum<com.doublemoon1119.mahjongcraft.ai.api.expectation.v0/DefenseScope> { // com.doublemoon1119.mahjongcraft.ai.api.expectation.v0/DefenseScope|null[0]
     enum entry ALL // com.doublemoon1119.mahjongcraft.ai.api.expectation.v0/DefenseScope.ALL|null[0]
     enum entry HIGH_THREAT_ONLY // com.doublemoon1119.mahjongcraft.ai.api.expectation.v0/DefenseScope.HIGH_THREAT_ONLY|null[0]

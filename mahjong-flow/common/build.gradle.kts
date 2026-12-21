@@ -2,6 +2,7 @@ import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 
 plugins {
     alias(libs.plugins.mahjongcraft.kotlin.multiplatform)
+    alias(libs.plugins.mahjongcraft.published.library)
     alias(libs.plugins.mahjongcraft.public.api.abi)
 }
 
@@ -34,8 +35,8 @@ kotlin {
 
     sourceSets {
         commonMain.dependencies {
-            implementation(libs.kotlinx.coroutines)
-            implementation(project(":mahjong-logic:mahjong-logic"))
+            api(libs.kotlinx.coroutines)
+            api(project(":mahjong-logic:mahjong-logic"))
         }
 
         wasmJsMain.dependencies {

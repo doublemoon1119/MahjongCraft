@@ -5,5 +5,5 @@
 // - Show manifest properties: true
 // - Show declarations: true
 
-// Library unique name: <com.doublemoon1119.mahjongcraft:mahjong-extension-api>
+// Library unique name: <com.doublemoon1119:mahjong-extension-api>
 abstract interface com.doublemoon1119.mahjongcraft.extension/MahjongExtension // com.doublemoon1119.mahjongcraft.extension/MahjongExtension|null[0]

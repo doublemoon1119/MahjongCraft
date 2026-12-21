@@ -130,6 +130,16 @@ jobs:
       - uses: ./.github/actions/verify-target
         with:
           target: ${{ matrix.target }}
+      # Publishes the libraries into the build directory and tests them from a separate Gradle project, as a project
+      # that depends on them would.
+      - name: Verify the published libraries
+        env:
+          TARGET: ${{ matrix.target }}
+        run: >-
+          ./gradlew verifyPublishedLibraries --stacktrace --no-daemon
+          "-PmahjongcraftTarget=${TARGET}"
+          "-Porg.gradle.java.installations.fromEnv=${JAVA_TOOLCHAIN_VARIABLES}"
+          "-Porg.gradle.java.installations.auto-download=false"
 
   # Always runs and passes when every job passed or was skipped, so a required check can name this one job whatever
   # the targets are and whether the change skipped them.

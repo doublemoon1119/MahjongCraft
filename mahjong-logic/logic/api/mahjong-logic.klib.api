@@ -5,7 +5,7 @@
 // - Show manifest properties: true
 // - Show declarations: true
 
-// Library unique name: <com.doublemoon1119.mahjongcraft:mahjong-logic>
+// Library unique name: <com.doublemoon1119:mahjong-logic>
 final enum class com.doublemoon1119.mahjongcraft.logic.base/Wind : kotlin/Enum<com.doublemoon1119.mahjongcraft.logic.base/Wind> { // com.doublemoon1119.mahjongcraft.logic.base/Wind|null[0]
     enum entry EAST // com.doublemoon1119.mahjongcraft.logic.base/Wind.EAST|null[0]
     enum entry NORTH // com.doublemoon1119.mahjongcraft.logic.base/Wind.NORTH|null[0]

@@ -1,5 +1,6 @@
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.autotest.registerAutotestAggregate
 import com.doublemoon1119.mahjongcraft.buildlogic.registerCoverageAggregate
+import com.doublemoon1119.mahjongcraft.buildlogic.registerPublishedLibraryVerification
 
 plugins {
     base
@@ -18,7 +19,7 @@ plugins {
     alias(libs.plugins.sqldelight) apply false
 }
 
-group = "com.doublemoon1119.mahjongcraft"
+group = "com.doublemoon1119"
 version = "0.0.0-dev"
 
 val projectId = "mahjongcraft"
@@ -31,3 +32,6 @@ registerAutotestAggregate()
 
 // -PmahjongcraftCoverage=true 時合併各模組的測試覆蓋率，koverHtmlReport 與 koverXmlReport 寫出總報告。
 registerCoverageAggregate()
+
+// verifyPublishedLibraries：把要發布的函式庫發布到 build 目錄，再由獨立的小專案引用並執行測試。
+registerPublishedLibraryVerification()

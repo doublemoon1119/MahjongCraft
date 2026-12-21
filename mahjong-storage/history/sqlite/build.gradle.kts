@@ -3,6 +3,7 @@ import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 
 plugins {
     alias(libs.plugins.mahjongcraft.kotlin.multiplatform)
+    alias(libs.plugins.mahjongcraft.published.library)
     alias(libs.plugins.mahjongcraft.format.contracts)
     alias(libs.plugins.sqldelight)
 }
@@ -38,11 +39,11 @@ kotlin {
             implementation(libs.sqldelight.async.extensions)
             implementation(libs.kotlinx.coroutines)
             implementation(libs.kotlinx.io)
-            implementation(libs.kotlinx.serialization.json)
-            implementation(project(":mahjong-logic:mahjong-logic"))
-            implementation(project(":mahjong-flow:mahjong-flow-common"))
+            api(libs.kotlinx.serialization.json)
+            api(project(":mahjong-logic:mahjong-logic"))
+            api(project(":mahjong-flow:mahjong-flow-common"))
             api(project(":mahjong-flow:mahjong-flow-server"))
-            implementation(project(":mahjong-format:mahjong-format-persistence"))
+            api(project(":mahjong-format:mahjong-format-persistence"))
         }
 
         commonTest.dependencies {

@@ -111,6 +111,7 @@ jvm-kotlinx-io-bytestring = { group = "org.jetbrains.kotlinx", name = "kotlinx-i
 # 由 build-logic included build 提供，因此不宣告外部版本。
 mahjongcraft-base = { id = "mahjongcraft.base" }
 mahjongcraft-public-api-abi = { id = "mahjongcraft.public-api-abi" }
+mahjongcraft-published-library = { id = "mahjongcraft.published-library" }
 mahjongcraft-format-contracts = { id = "mahjongcraft.format-contracts" }
 mahjongcraft-kotlin-multiplatform = { id = "mahjongcraft.kotlin-multiplatform" }
 mahjongcraft-minecraft-mod = { id = "mahjongcraft.minecraft-mod" }

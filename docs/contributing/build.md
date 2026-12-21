@@ -131,6 +131,26 @@
 - In shared guides, present version/loader-specific commands and paths as examples. An adapter's own
   guide can describe its implementation directly.
 
+## Published Libraries
+
+- A module that other projects can depend on applies the `mahjongcraft.published-library` convention, which
+  publishes it for every Kotlin target under the group `com.doublemoon1119`. A module without the convention is
+  not published. Publishing a module is a decision of its own, because its public declarations then have users.
+- A published library may depend only on other published libraries.
+- Declare a dependency with `api` when its types appear in the module's public declarations, and with
+  `implementation` otherwise. A user of the library cannot compile against a type that arrives through
+  `implementation`.
+- `verifyPublishedLibraries` publishes the libraries into `build/published-libraries` and runs the tests of
+  `gradle/published-library-consumer` against them, on the JVM and on wasmJs. That project is a separate Gradle
+  build that takes MahjongCraft only from that folder, so a missing dependency or target fails there. Give a
+  new library a test in it:
+
+  ```shell
+  ./gradlew verifyPublishedLibraries --stacktrace "-PmahjongcraftTarget=core"
+  ```
+
+- The convention does not set up a remote repository, signing or documentation JARs.
+
 ## Test Coverage
 
 - `-PmahjongcraftCoverage=true` measures test coverage with [Kover](https://github.com/Kotlin/kotlinx-kover). Without

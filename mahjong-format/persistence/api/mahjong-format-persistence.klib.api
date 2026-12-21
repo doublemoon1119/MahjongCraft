@@ -5,7 +5,7 @@
 // - Show manifest properties: true
 // - Show declarations: true
 
-// Library unique name: <com.doublemoon1119.mahjongcraft:mahjong-format-persistence>
+// Library unique name: <com.doublemoon1119:mahjong-format-persistence>
 final enum class com.doublemoon1119.mahjongcraft.format.persistence.api.config.v0/RonResolutionPersistenceDto : kotlin/Enum<com.doublemoon1119.mahjongcraft.format.persistence.api.config.v0/RonResolutionPersistenceDto> { // com.doublemoon1119.mahjongcraft.format.persistence.api.config.v0/RonResolutionPersistenceDto|null[0]
     enum entry ABORTIVE_DRAW // com.doublemoon1119.mahjongcraft.format.persistence.api.config.v0/RonResolutionPersistenceDto.ABORTIVE_DRAW|null[0]
     enum entry ALL_WINNERS // com.doublemoon1119.mahjongcraft.format.persistence.api.config.v0/RonResolutionPersistenceDto.ALL_WINNERS|null[0]
