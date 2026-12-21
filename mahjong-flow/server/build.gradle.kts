@@ -8,7 +8,14 @@ plugins {
 version = libs.versions.flow.version.get()
 
 kotlin {
-    jvm()
+    jvm {
+        // 這個模組的 JVM 測試有許多整場對局，分成兩個程序執行可明顯縮短時間；同一個程序內仍依序執行。
+        testRuns.named("test") {
+            executionTask.configure {
+                maxParallelForks = 2
+            }
+        }
+    }
     @OptIn(ExperimentalWasmDsl::class)
     wasmJs {
         nodejs()
