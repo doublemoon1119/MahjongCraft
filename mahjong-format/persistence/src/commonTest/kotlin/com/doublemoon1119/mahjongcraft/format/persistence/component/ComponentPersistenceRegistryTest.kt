@@ -132,6 +132,58 @@ class ComponentPersistenceRegistryTest {
         assertFailsWith<UnsupportedPersistenceSchemaVersionException> { registry.decode(listOf(registry.encode(original).single().copy(typeVersion = 3))) }
     }
 
+    /** 同一份存檔混有舊版與目前版本的組件時各自升級，每一步只執行一次；後面的步驟失敗時整份都不還原。 */
+    @Test
+    fun `mixed component versions upgrade in order and a failing later step restores nothing`() {
+        val trace = mutableListOf<Int>()
+        var failing = false
+        val registry = ComponentPersistenceRegistry().apply {
+            register(
+                definition = ComponentPersistenceDefinition(
+                    component = BuiltInTileComponents.POSE,
+                    serializer = AppearanceDto.serializer(),
+                    toDto = { AppearanceDto(it.name) },
+                    toDomain = { TilePose.valueOf(it.id) },
+                ),
+            )
+            register(
+                definition = ComponentPersistenceDefinition(
+                    component = BuiltInTileComponents.APPEARANCE,
+                    serializer = AppearanceDto.serializer(),
+                    toDto = { AppearanceDto(it) },
+                    toDomain = { it.id },
+                    versioning = PersistenceDtoVersioning.of(currentVersion = 3) {
+                        step(fromVersion = 1) { payload -> JsonObject(mapOf("title" to payload.getValue("name"))).also { trace += 1 } }
+                        step(fromVersion = 2) { payload ->
+                            check(!failing) { "step failed after ${payload.keys}" }
+                            JsonObject(mapOf("id" to payload.getValue("title"))).also { trace += 2 }
+                        }
+                    },
+                ),
+            )
+        }
+        val older = saved(BuiltInTileComponents.APPEARANCE.id, """{"name":"example:readable"}""")
+        val pose = registry.encode(ComponentSet.EMPTY.with(BuiltInTileComponents.POSE, TilePose.FACE_DOWN)).single()
+        val expected = ComponentSet.EMPTY.with(BuiltInTileComponents.POSE, TilePose.FACE_DOWN).with(BuiltInTileComponents.APPEARANCE, "example:readable")
+
+        assertEquals(expected, registry.decode(listOf(older, pose)))
+        assertEquals(listOf(1, 2), trace)
+
+        failing = true
+        val failure = assertFailsWith<IllegalStateException> { registry.decode(listOf(pose, older)) }
+        assertEquals("step failed after [title]", failure.message)
+        assertEquals(listOf(1, 2, 1), trace)
+    }
+
+    /**
+     * 讀取沒有寫出版本的組件存檔文字，也就是第 1 版。
+     *
+     * @param typeKey 組件 ID。
+     * @param payload 內容的 JSON 文字。
+     * @return 存檔資料。
+     */
+    private fun saved(typeKey: String, payload: String): TypedPersistenceDto = persistenceJson.decodeFromString(TypedPersistenceDto.serializer(), """{"typeKey":"$typeKey","payload":$payload}""")
+
     /**
      * 測試用的外觀保存 DTO。
      *
