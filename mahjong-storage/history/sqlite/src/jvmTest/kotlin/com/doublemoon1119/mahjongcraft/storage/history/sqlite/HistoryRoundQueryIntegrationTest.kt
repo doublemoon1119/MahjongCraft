@@ -9,6 +9,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.history.query.HistoryQue
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.query.HistoryQueryScope
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryRoundPosition
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryRoundState
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
 import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryManagementResult
 import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryRetentionCoordinator
@@ -17,6 +18,7 @@ import com.doublemoon1119.mahjongcraft.format.persistence.history.HistoryRecordi
 import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.CompactReplayCodec
 import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.ReplayPresentationNotes
 import com.doublemoon1119.mahjongcraft.logic.registry.platform.MahjongModuleRegistryImpl
+import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RiichiDiscardPile
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
@@ -26,6 +28,8 @@ import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFact
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
 import java.nio.file.Path
 import java.sql.DriverManager
 import kotlin.io.path.createTempDirectory
@@ -39,7 +43,77 @@ import kotlin.uuid.Uuid
 class HistoryRoundQueryIntegrationTest {
     /** 真實 compact Replay 能查閱事件與初始桌況，detach 後舊 session 不再讀取。 */
     @Test
-    fun `formal writer reads encoded rounds and rejects detached session`(): Unit = runBlocking {
+    fun `formal writer reads encoded rounds and rejects detached session`() = withArchivedMatch { writer, path, matchId, table, payload ->
+        val session = writer.currentSessionId
+        val access = HistoryQueryAccess(table.players.first().id, false)
+        val page = assertIs<HistoryManagementResult.Success<*>>(writer.queryRoundEvents(access, matchId, HistoryQueryScope.OWN, 1, 0, 20, session))
+        assertIs<HistoryQueryResult.Success<*>>(page.value)
+        val state = writer.queryRoundStates(access, matchId, HistoryQueryScope.OWN, 1, HistoryRoundPosition.Initial, 1, session)
+        val value = assertIs<HistoryQueryResult.Success<*>>(assertIs<HistoryManagementResult.Success<*>>(state).value)
+        assertEquals(table.players.size, assertIs<List<*>>(value.value).filterIsInstance<HistoryRoundState>().single().players.size)
+        assertIs<HistoryQueryResult.Success<*>>(
+            value = assertIs<HistoryManagementResult.Success<*>>(writer.confirmRoundPublication(access, matchId, HistoryQueryScope.OWN, session)).value,
+        )
+        // 同一場只改存放版本：每個讀取入口都回報讀不到，資料列保留。
+        setReplayVersion(path, matchId, HistoryReplayPayloadCodec.FORMAT_VERSION + 1)
+        val unsupportedEvents = assertIs<HistoryManagementResult.Success<*>>(writer.queryRoundEvents(access, matchId, HistoryQueryScope.OWN, 1, 0, 20, session))
+        assertEquals(HistoryQueryErrorCode.NOT_AVAILABLE, assertIs<HistoryQueryResult.Failure>(unsupportedEvents.value).error.code)
+        val unsupportedState = assertIs<HistoryManagementResult.Success<*>>(
+            value = writer.queryRoundStates(access, matchId, HistoryQueryScope.OWN, 1, HistoryRoundPosition.Initial, 1, session),
+        )
+        assertEquals(HistoryQueryErrorCode.NOT_AVAILABLE, assertIs<HistoryQueryResult.Failure>(unsupportedState.value).error.code)
+        assertEquals(
+            expected = HistoryReplayDocumentRead.Unsupported(HistoryReplayPayloadCodec.FORMAT_VERSION + 1),
+            actual = assertIs<HistoryManagementResult.Success<*>>(writer.replayDocument(matchId, Int.MAX_VALUE, checkNotNull(session))).value,
+        )
+        assertIs<HistoryManagementResult.Failed>(writer.readRuleSettings(matchId, Int.MAX_VALUE, session))
+        assertEquals(payload, readStoredReplay(path, matchId.toString()))
+        setReplayVersion(path, matchId, HistoryReplayPayloadCodec.FORMAT_VERSION)
+        // 讀取完成後出現清理收據，最後公開確認必須拒絕先前已讀入的內容。
+        DriverManager.getConnection("jdbc:sqlite:$path").use { connection ->
+            connection.prepareStatement("INSERT INTO history_tombstone(match_id, pruned_at_epoch_millis, reason) VALUES (?, 3, 'test')").use {
+                it.setString(1, matchId.toString())
+                it.executeUpdate()
+            }
+        }
+        val confirmation = assertIs<HistoryManagementResult.Success<*>>(writer.confirmRoundPublication(access, matchId, HistoryQueryScope.OWN, session))
+        assertEquals(HistoryQueryErrorCode.NOT_AVAILABLE, assertIs<HistoryQueryResult.Failure>(confirmation.value).error.code)
+        writer.detach()
+        assertIs<HistoryManagementResult.SessionChanged>(writer.queryRoundStates(access, matchId, HistoryQueryScope.OWN, 1, HistoryRoundPosition.Initial, 1, session))
+    }
+
+    /** 每一種讀不到牌譜的原因各自回報，而且都沒有開局設定可用；內容完好時兩者都讀得到。 */
+    @Test
+    fun `each reason a stored replay cannot be read is reported on its own`() = withArchivedMatch { writer, path, matchId, table, payload ->
+        val session = checkNotNull(writer.currentSessionId)
+
+        suspend fun read(id: Uuid = matchId, maximumBytes: Int = Int.MAX_VALUE): Any? = assertIs<HistoryManagementResult.Success<*>>(writer.replayDocument(id, maximumBytes, session)).value
+
+        assertEquals(HistoryReplayDocumentRead.Found(Json.parseToJsonElement(payload).jsonObject), read())
+        assertEquals(table.config, assertIs<HistoryManagementResult.Success<GameConfig>>(writer.readRuleSettings(matchId, Int.MAX_VALUE, session)).value.ruleConfig)
+
+        assertEquals(HistoryReplayDocumentRead.TooLarge, read(maximumBytes = 1))
+        assertIs<HistoryManagementResult.Failed>(writer.readRuleSettings(matchId, 1, session))
+
+        val unknownMatchId = Uuid.random()
+        assertEquals(HistoryReplayDocumentRead.Missing, read(id = unknownMatchId))
+        assertIs<HistoryManagementResult.Failed>(writer.readRuleSettings(unknownMatchId, Int.MAX_VALUE, session))
+
+        setReplayPayload(path, matchId, payload.encodeToByteArray())
+        assertEquals(HistoryReplayDocumentRead.Unreadable, read())
+        assertIs<HistoryManagementResult.Failed>(writer.readRuleSettings(matchId, Int.MAX_VALUE, session))
+
+        setReplayPayload(path, matchId, HistoryReplayPayloadCodec.compress("not a document"))
+        assertEquals(HistoryReplayDocumentRead.Unparseable, read())
+        assertIs<HistoryManagementResult.Failed>(writer.readRuleSettings(matchId, Int.MAX_VALUE, session))
+    }
+
+    /**
+     * 以一場已封存的對局執行 [block]，結束後中斷 writer。
+     *
+     * @param block 依序收到已接上資料庫的 writer、資料庫檔案、場次、開局桌況與存入的牌譜文字。
+     */
+    private fun withArchivedMatch(block: suspend (HistoryOutboxWriter, Path, Uuid, TableState, String) -> Unit): Unit = runBlocking {
         val registries = bundledPersistenceRegistries()
         val table = FakeRiichiTableStateFactory.create(players = List(2) { FakeMahjongPlayerFactory.create(discardPile = RiichiDiscardPile()) }, config = RiichiRuleConfig())
         val matchId = Uuid.random()
@@ -80,44 +154,26 @@ class HistoryRoundQueryIntegrationTest {
         )
         try {
             writer.attach(path)
-            val session = writer.currentSessionId
-            val access = HistoryQueryAccess(table.players.first().id, false)
-            val page = assertIs<HistoryManagementResult.Success<*>>(writer.queryRoundEvents(access, matchId, HistoryQueryScope.OWN, 1, 0, 20, session))
-            assertIs<HistoryQueryResult.Success<*>>(page.value)
-            val state = writer.queryRoundStates(access, matchId, HistoryQueryScope.OWN, 1, HistoryRoundPosition.Initial, 1, session)
-            val value = assertIs<HistoryQueryResult.Success<*>>(assertIs<HistoryManagementResult.Success<*>>(state).value)
-            assertEquals(table.players.size, assertIs<List<*>>(value.value).filterIsInstance<HistoryRoundState>().single().players.size)
-            assertIs<HistoryQueryResult.Success<*>>(
-                value = assertIs<HistoryManagementResult.Success<*>>(writer.confirmRoundPublication(access, matchId, HistoryQueryScope.OWN, session)).value,
-            )
-            // 同一場只改存放版本：每個讀取入口都回報讀不到，資料列保留。
-            setReplayVersion(path, matchId, HistoryReplayPayloadCodec.FORMAT_VERSION + 1)
-            val unsupportedEvents = assertIs<HistoryManagementResult.Success<*>>(writer.queryRoundEvents(access, matchId, HistoryQueryScope.OWN, 1, 0, 20, session))
-            assertEquals(HistoryQueryErrorCode.NOT_AVAILABLE, assertIs<HistoryQueryResult.Failure>(unsupportedEvents.value).error.code)
-            val unsupportedState = assertIs<HistoryManagementResult.Success<*>>(
-                value = writer.queryRoundStates(access, matchId, HistoryQueryScope.OWN, 1, HistoryRoundPosition.Initial, 1, session),
-            )
-            assertEquals(HistoryQueryErrorCode.NOT_AVAILABLE, assertIs<HistoryQueryResult.Failure>(unsupportedState.value).error.code)
-            assertEquals(
-                expected = HistoryReplayDocumentRead.Unsupported(HistoryReplayPayloadCodec.FORMAT_VERSION + 1),
-                actual = assertIs<HistoryManagementResult.Success<*>>(writer.replayDocument(matchId, Int.MAX_VALUE, checkNotNull(session))).value,
-            )
-            assertIs<HistoryManagementResult.Failed>(writer.readRuleSettings(matchId, Int.MAX_VALUE, session))
-            assertEquals(payload, readStoredReplay(path, matchId.toString()))
-            setReplayVersion(path, matchId, HistoryReplayPayloadCodec.FORMAT_VERSION)
-            // 讀取完成後出現清理收據，最後公開確認必須拒絕先前已讀入的內容。
-            DriverManager.getConnection("jdbc:sqlite:$path").use { connection ->
-                connection.prepareStatement("INSERT INTO history_tombstone(match_id, pruned_at_epoch_millis, reason) VALUES (?, 3, 'test')").use {
-                    it.setString(1, matchId.toString())
-                    it.executeUpdate()
-                }
-            }
-            val confirmation = assertIs<HistoryManagementResult.Success<*>>(writer.confirmRoundPublication(access, matchId, HistoryQueryScope.OWN, session))
-            assertEquals(HistoryQueryErrorCode.NOT_AVAILABLE, assertIs<HistoryQueryResult.Failure>(confirmation.value).error.code)
-            writer.detach()
-            assertIs<HistoryManagementResult.SessionChanged>(writer.queryRoundStates(access, matchId, HistoryQueryScope.OWN, 1, HistoryRoundPosition.Initial, 1, session))
+            block(writer, path, matchId, table, payload)
         } finally {
             writer.detach()
+        }
+    }
+
+    /**
+     * 直接改寫一場 Replay 資料列存放的內容。
+     *
+     * @param path 歷史資料庫檔案位置。
+     * @param matchId 對局 ID。
+     * @param payload 新的存放內容。
+     */
+    private fun setReplayPayload(path: Path, matchId: Uuid, payload: ByteArray) {
+        DriverManager.getConnection("jdbc:sqlite:$path").use { connection ->
+            connection.prepareStatement("UPDATE history_replay SET payload = ? WHERE match_id = ?").use {
+                it.setBytes(1, payload)
+                it.setString(2, matchId.toString())
+                check(it.executeUpdate() == 1) { "The replay row is missing" }
+            }
         }
     }
 

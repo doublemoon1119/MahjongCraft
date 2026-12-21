@@ -29,6 +29,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdate
 import com.doublemoon1119.mahjongcraft.logic.base.Hand
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
+import com.doublemoon1119.mahjongcraft.logic.base.Wind
 import com.doublemoon1119.mahjongcraft.logic.config.MahjongRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
 import com.doublemoon1119.mahjongcraft.logic.registry.platform.MahjongModuleRegistryImpl
@@ -642,6 +643,83 @@ class SubmitRuleDecisionUseCaseTest {
 
         assertEquals(Outcome.Error(GameError.RuleDecisionUnavailable(table.id, playerId)), result)
         assertEquals(game, repository.getGame(table.id))
+    }
+
+    /**
+     * 對局不存在、不是參與者、規則沒有登記選擇流程，或規則不接受內容時都拒絕，不改變對局。
+     */
+    @Test
+    fun `submissions that cannot apply are rejected without side effects`() = runTest {
+        val repository = FakeGameRepository()
+        val bystanderId = Uuid.random()
+        val table = FakeRiichiTableStateFactory.create(
+            players = listOf(FakeMahjongPlayerFactory.create(id = playerId), FakeMahjongPlayerFactory.create(id = bystanderId, initialSeat = Wind.SOUTH)),
+            config = RiichiRuleConfig(),
+        )
+        val window = PendingRuleDecision.open(
+            step = RuleDecisionStep(stepId = "test:confirm", stepIndex = 0, inputSpecsByPlayerId = mapOf(playerId to RuleDecisionInputSpec.Confirmation)),
+            timing = RuleDecisionTiming.ROUND_START,
+        )
+        val game = Game(tableState = table, flowConfig = GameFlowConfig(ruleDecision = RuleDecisionConfig(30.seconds)), pendingRuleDecision = window)
+        repository.setGame(game)
+        val accepting = useCase(repository, ConfirmationResolver)
+        val missingGameId = Uuid.random()
+
+        assertEquals(
+            expected = Outcome.Error(GameError.GameNotFound(missingGameId)),
+            actual = accepting(missingGameId, playerId, window.id, RuleDecisionSubmission.Confirmed),
+        )
+        assertEquals(
+            expected = Outcome.Error(GameError.RuleDecisionUnavailable(table.id, bystanderId)),
+            actual = accepting(table.id, bystanderId, window.id, RuleDecisionSubmission.Confirmed),
+        )
+        listOf(useCase(repository, resolver = null), useCase(repository, RefusingResolver)).forEach { refusing ->
+            assertEquals(
+                expected = Outcome.Error(GameError.InvalidRuleDecisionSubmission(table.id, playerId)),
+                actual = refusing(table.id, playerId, window.id, RuleDecisionSubmission.Confirmed),
+            )
+        }
+        assertEquals(game, repository.getGame(table.id))
+        assertTrue(repository.historyDrafts.isEmpty())
+    }
+
+    /**
+     * 建立只登記 [resolver] 的提交流程。
+     *
+     * @param repository 對局來源。
+     * @param resolver 日麻的規則選擇流程；null 表示沒有登記。
+     * @return 提交流程。
+     */
+    private fun useCase(repository: FakeGameRepository, resolver: RuleDecisionResolver?): SubmitRuleDecisionUseCase = SubmitRuleDecisionUseCase(
+        gameRepository = repository,
+        moduleRegistry = MahjongModuleRegistryImpl().also(::registerBundledRuleModules),
+        resolverRegistry = RuleDecisionResolverRegistry().apply { resolver?.let(::register) },
+        presentationPublisher = FakeGamePresentationPublisher(),
+        winPresentationStager = RuleDecisionWinPresentationStager(WinPresentationHandoff(), WinSettlementDetailResolverRegistry(bundledCoreExtensionRegistries().componentRegistry, ExtensionFailurePolicy.Default, WinSettlementDetailFailureReporter.NONE)),
+        handSortPreferenceStore = HandSortPreferenceStore(),
+    )
+
+    /** 測試用解析器：不接受任何內容。 */
+    private object RefusingResolver : RuleDecisionResolver {
+        override val ruleModuleId: String = RiichiRuleModuleIds.RIICHI
+
+        override fun ruleDecisionConfig(ruleConfig: MahjongRuleConfig): RuleDecisionConfig = RuleDecisionConfig(30.seconds)
+
+        override fun begin(timing: RuleDecisionTiming, tableState: TableState, ruleModule: MahjongRuleModule<*>): RuleDecisionStep? = null
+
+        override fun accepts(
+            tableState: TableState,
+            decision: PendingRuleDecision,
+            playerId: Uuid,
+            submission: RuleDecisionSubmission,
+            ruleModule: MahjongRuleModule<*>,
+        ): Boolean = false
+
+        override fun resolve(
+            tableState: TableState,
+            decision: PendingRuleDecision,
+            ruleModule: MahjongRuleModule<*>,
+        ): RuleDecisionResolution = error("A refused submission must not resolve the step")
     }
 
     /** 本局結算後的選擇改變分數時，當場以契約錯誤中止，不改變對局。 */
