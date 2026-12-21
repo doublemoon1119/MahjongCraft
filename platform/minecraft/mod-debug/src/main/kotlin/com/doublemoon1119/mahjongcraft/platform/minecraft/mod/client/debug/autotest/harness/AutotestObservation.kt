@@ -183,15 +183,24 @@ private suspend fun AutotestContext.holdNextTick(subject: String): String? {
 }
 
 /**
- * 結束暫停並取消登記中的暫停時刻。伺服器已停止時不做事。在 `finally` 呼叫時由呼叫端放在 [NonCancellable] 中。
+ * 結束暫停並取消登記中的暫停時刻，等到伺服器重新准許遊戲推進。伺服器已停止時不做事。在 `finally` 呼叫時由呼叫端放在
+ * [NonCancellable] 中。
+ *
+ * 解除凍結到下一刻開始之間，伺服器仍拒絕玩家的操作；不等的話，放行後立刻送出的操作可能在這段空檔被拒絕。
  */
 internal suspend fun AutotestContext.releaseWorld() {
     val server = client.singleplayerServer ?: return
     if (!server.isRunning) return
-    onServer { current ->
+    val released = onServer { current ->
         AutotestObservationPauses.cancelTarget(current)
         AutotestObservationPauses.release(current)
     }
+    if (!released) return
+    val admission = AutotestWorldServices.debug().gameplayAdmission
+    val admitted = awaitOutcome("the server admits gameplay after the hold") {
+        if (admission.isOpen()) AutotestWaitOutcome.Ready(Unit) else AutotestWaitOutcome.Pending("Gameplay is still held")
+    }
+    if (admitted is AutotestWaitResult.Failed) check("The server admits gameplay after the hold", passed = false, detail = admitted.reason)
 }
 
 /**
