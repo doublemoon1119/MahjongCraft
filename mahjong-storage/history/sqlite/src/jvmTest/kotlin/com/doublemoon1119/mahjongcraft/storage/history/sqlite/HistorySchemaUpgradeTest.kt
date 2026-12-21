@@ -10,12 +10,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.runBlocking
+import java.io.IOException
 import java.lang.management.ManagementFactory
 import java.nio.file.Files
 import java.nio.file.Path
 import java.sql.Connection
 import java.sql.DriverManager
 import java.sql.ResultSet
+import java.sql.SQLException
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
@@ -142,13 +144,13 @@ class HistorySchemaUpgradeTest {
     @Test
     fun `a step that leaves the wrong structure is rolled back`() {
         val cases = listOf(
-            "DROP TABLE history_gap" to "History database is missing required schema tables: history_gap",
-            "ALTER TABLE history_gap DROP COLUMN first_missing_sequence" to "History database is missing required schema columns",
+            "DROP TABLE history_gap" to "is missing required tables: history_gap",
+            "ALTER TABLE history_gap DROP COLUMN first_missing_sequence" to "is missing required columns of history_gap: first_missing_sequence",
             "ALTER TABLE history_match DROP COLUMN dimension_id; " +
                 "ALTER TABLE history_match ADD COLUMN dimension_id TEXT NOT NULL DEFAULT 'overworld'"
-                to "History database has an incompatible dimension column",
+                to "requires a dimension for every match",
         )
-        cases.forEach { (statements, expectedMessage) ->
+        cases.forEach { (statements, reason) ->
             val path = newPath()
             SqliteHistoryStore.open(path).close()
             val before = structure(path)
@@ -162,7 +164,7 @@ class HistorySchemaUpgradeTest {
 
             val failure = assertFailsWith<IllegalStateException> { SqliteHistoryStore.open(path, migrations) }
 
-            assertEquals(expectedMessage, failure.message)
+            assertMessageNamesFileAndRecovery(path, failure, reason)
             assertEquals(before, structure(path), statements)
         }
     }
@@ -306,8 +308,98 @@ class HistorySchemaUpgradeTest {
 
         val failure = assertFailsWith<IllegalStateException> { SqliteHistoryStore.open(path) }
 
-        assertEquals("History database is missing required schema tables: history_gap", failure.message)
+        assertMessageNamesFileAndRecovery(path, failure, "is missing required tables: history_gap")
         assertUnchanged(path, before)
+    }
+
+    /** 結構不完整的資料庫在寫入之前拒絕：說明檔案、缺少的內容與處理方式，檔案不變。 */
+    @Test
+    fun `incomplete structures are refused with the file and what is missing`() {
+        val cases = listOf(
+            "ALTER TABLE history_gap RENAME COLUMN match_id TO other_id" to "is missing required columns of history_gap: match_id",
+            "DROP TABLE history_schema_version" to "is missing required tables: history_schema_version",
+            "ALTER TABLE history_schema_version RENAME COLUMN version TO other_version" to "the version table has columns [id, other_version]",
+        )
+        cases.forEach { (change, reason) ->
+            val path = newPath()
+            SqliteHistoryStore.open(path).close()
+            execute(path, change)
+            useRollbackJournal(path)
+            val before = Files.readAllBytes(path)
+
+            val failure = assertFailsWith<IllegalStateException>(change) { SqliteHistoryStore.open(path) }
+
+            assertMessageNamesFileAndRecovery(path, failure, reason)
+            assertUnchanged(path, before)
+        }
+    }
+
+    /** 讀得到但沒通過完整性檢查的資料庫，不執行任何升級步驟就拒絕，檔案不變。 */
+    @Test
+    fun `a readable database that fails its integrity check is refused before any step`() {
+        val path = newPath()
+        SqliteHistoryStore.open(path).close()
+        connect(path).use { connection ->
+            connection.createStatement().use { statement ->
+                // 內容有 null 的欄位事後宣告成不可為 null：每一列都還讀得到，完整性檢查會回報。
+                statement.executeUpdate("CREATE TABLE damaged (value)")
+                statement.executeUpdate("INSERT INTO damaged (value) VALUES (NULL)")
+                statement.execute("PRAGMA writable_schema = ON")
+                statement.executeUpdate("UPDATE sqlite_master SET sql = 'CREATE TABLE damaged (value NOT NULL)' WHERE name = 'damaged'")
+            }
+        }
+        useRollbackJournal(path)
+        val before = Files.readAllBytes(path)
+
+        val failure = assertFailsWith<IllegalStateException> {
+            SqliteHistoryStore.open(path, chain(currentVersion = 2, 1 to { _ -> throw AssertionError("No step may run") }))
+        }
+
+        assertMessageNamesFileAndRecovery(path, failure, "failed its integrity check: NULL value in damaged.value")
+        assertUnchanged(path, before)
+    }
+
+    /** 不是 SQLite 資料庫的檔案在完整性檢查中途就失敗，仍說明檔案位置與處理方式，保留原始例外與檔案。 */
+    @Test
+    fun `a file that is not a database is refused with its path and what to do`() {
+        val path = newPath()
+        Files.createDirectories(path.parent)
+        val content = "This is not a database. ".repeat(100).toByteArray()
+        Files.write(path, content)
+
+        val failure = assertFailsWith<IllegalStateException> { SqliteHistoryStore.open(path) }
+
+        assertMessageNamesFileAndRecovery(path, failure, "is damaged or is not a history database")
+        assertIs<SQLException>(failure.cause)
+        assertContentEquals(content, Files.readAllBytes(path))
+    }
+
+    /** 檔案無法開啟但不是內容的問題時，說明要檢查什麼，不叫玩家移走檔案。 */
+    @Test
+    fun `a database that cannot be opened names its path and what to check`() {
+        val path = newPath()
+        Files.createDirectories(path)
+
+        val failure = assertFailsWith<IllegalStateException> { SqliteHistoryStore.open(path) }
+
+        val message = failure.message.orEmpty()
+        assertTrue(message.contains(path.toAbsolutePath().normalize().toString()) && message.contains("are writable"), message)
+        assertFalse(message.contains("move the file away", ignoreCase = true), message)
+        assertIs<SQLException>(failure.cause)
+    }
+
+    /** 資料夾的位置被檔案占用而無法建立時，同樣說明資料庫位置與要檢查什麼。 */
+    @Test
+    fun `a folder that cannot be created names the database path and what to check`() {
+        val folder = newPath()
+        Files.createFile(folder)
+        val path = folder.resolve("history.sqlite")
+
+        val failure = assertFailsWith<IllegalStateException> { SqliteHistoryStore.open(path) }
+
+        val message = failure.message.orEmpty()
+        assertTrue(message.contains(path.toAbsolutePath().normalize().toString()) && message.contains("are writable"), message)
+        assertIs<IOException>(failure.cause)
     }
 
     /** 升級在取得寫入鎖之後重新讀取版本：開啟檢查之後另一個連線已升級時，不再執行任何一步。 */

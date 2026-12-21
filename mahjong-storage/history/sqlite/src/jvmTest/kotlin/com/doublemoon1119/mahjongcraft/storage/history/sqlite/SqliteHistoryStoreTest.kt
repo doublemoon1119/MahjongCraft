@@ -454,7 +454,7 @@ class SqliteHistoryStoreTest {
         }
 
         val failure = assertFailsWith<IllegalStateException> { SqliteHistoryStore.open(path) }
-        assertEquals("History database is missing required schema tables: history_replay", failure.message)
+        assertTrue(failure.message.orEmpty().contains("is missing required tables: history_replay"), failure.message)
         assertTrue(Files.exists(path))
     }
 
@@ -499,7 +499,7 @@ class SqliteHistoryStoreTest {
         }
 
         val failure = assertFailsWith<IllegalStateException> { SqliteHistoryStore.open(path) }
-        assertEquals("History database is missing required schema tables: history_recording_stop", failure.message)
+        assertTrue(failure.message.orEmpty().contains("is missing required tables: history_recording_stop"), failure.message)
         assertTrue(Files.exists(path))
         DriverManager.getConnection("jdbc:sqlite:$path").use { connection ->
             connection.createStatement().use { statement ->

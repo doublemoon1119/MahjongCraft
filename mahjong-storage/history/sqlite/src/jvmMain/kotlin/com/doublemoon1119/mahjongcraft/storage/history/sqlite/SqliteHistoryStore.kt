@@ -18,6 +18,7 @@ import kotlinx.io.files.SystemFileSystem
 import org.sqlite.SQLiteConfig
 import org.sqlite.SQLiteDataSource
 import org.sqlite.SQLiteOpenMode
+import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Path
 import java.sql.Connection
@@ -312,34 +313,55 @@ class SqliteHistoryStore private constructor(
          * @param path 歷史資料庫檔案位置。
          * @param migrations 資料庫結構的升級鏈；新建的資料庫記錄它的目前版本。
          * @return 已驗證並準備交易的資料庫邊界。
+         * @throws IllegalStateException 資料庫無法使用時。SQLite 回報的失敗與建立資料夾的失敗也轉成含檔案位置與處理方式的訊息，原因保留原始例外。
          */
         internal fun open(path: Path, migrations: ConsecutiveMigrations<SqlDriver>): SqliteHistoryStore = synchronized(openLock) {
             val normalized = path.toAbsolutePath().normalize()
+            try {
+                openNormalized(normalized, migrations)
+            } catch (failure: SQLException) {
+                throw historyDatabaseOpenFailure(normalized, failure)
+            } catch (failure: IOException) {
+                throw blockedHistoryDatabase(normalized, "its folder could not be created ($failure)", failure)
+            }
+        }
+
+        /**
+         * 開啟並驗證資料庫。呼叫端持有 [openLock]。
+         *
+         * @param normalized 正規化後的絕對檔案位置。
+         * @param migrations 資料庫結構的升級鏈。
+         * @return 已驗證並準備交易的資料庫邊界。
+         * @throws IOException 無法建立資料庫所在的資料夾時。
+         * @throws SQLException SQLite 無法開啟、讀取、升級或設定資料庫時。
+         */
+        private fun openNormalized(normalized: Path, migrations: ConsecutiveMigrations<SqlDriver>): SqliteHistoryStore {
             val existed = Files.exists(normalized)
             if (!existed) Files.createDirectories(normalized.parent)
             val dataSource = SQLiteDataSource().apply { url = "jdbc:sqlite:$normalized" }
             dataSource.connection.use { connection ->
                 connection.createStatement().use { statement ->
                     statement.executeQuery("PRAGMA integrity_check").use { result ->
-                        check(result.next() && result.getString(1) == "ok") { "History database integrity check failed" }
+                        val outcome = if (result.next()) result.getString(1) else "no result"
+                        if (outcome != "ok") throw unusableHistoryDatabase(normalized, "failed its integrity check: $outcome")
                     }
                 }
                 if (existed) {
                     val version = connection.readHistorySchemaVersion(normalized)
                     if (version == null) {
-                        connection.requireCurrentSchemaShape()
-                        error("History database has invalid schema metadata")
+                        connection.requireCurrentSchemaShape(normalized)
+                        throw unusableHistoryDatabase(normalized, "has no version information")
                     }
                     migrations.requireUpgradable(normalized, version)
                     if (version != migrations.currentVersion) migrations.upgrade(connection, normalized)
-                    connection.requireCurrentSchemaShape()
+                    connection.requireCurrentSchemaShape(normalized)
                 } else {
                     connection.createStatement().use { it.execute("PRAGMA auto_vacuum = INCREMENTAL") }
                 }
                 connection.createStatement().use { statement ->
                     statement.executeQuery("PRAGMA journal_mode = WAL").use { result ->
-                        check(result.next() && result.getString(1).equals("wal", ignoreCase = true)) {
-                            "History database cannot use write-ahead logging"
+                        if (!result.next() || !result.getString(1).equals("wal", ignoreCase = true)) {
+                            throw blockedHistoryDatabase(normalized, "write-ahead logging is not available", cause = null)
                         }
                     }
                 }
@@ -358,7 +380,7 @@ class SqliteHistoryStore private constructor(
                 store.close()
                 throw failure
             }
-            store
+            return store
         }
 
         /**
