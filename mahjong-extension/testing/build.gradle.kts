@@ -26,9 +26,10 @@ kotlin {
         commonMain.dependencies {
             // 測試輔助只給測試原始碼使用，正式程式不得依賴這個模組。
             api(project(":mahjong-extension:mahjong-extension-api"))
+            // 只有平台 API 會露出伺服器流程的型別，與 mahjong-extension-api 相同。
             implementation(project(":mahjong-flow:mahjong-flow-server"))
             implementation(libs.kotlinx.coroutines)
-            api(libs.kotlinx.serialization.json)
+            implementation(libs.kotlinx.serialization.json)
         }
 
         commonTest.dependencies {

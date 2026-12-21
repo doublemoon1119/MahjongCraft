@@ -30,7 +30,9 @@ kotlin {
         commonMain.dependencies {
             api(project(":mahjong-logic:mahjong-logic"))
             api(project(":mahjong-flow:mahjong-flow-common"))
-            api(libs.kotlinx.serialization.json)
+            // 公開的 DTO 都帶有序列化型別；JSON 只在模組內部使用。
+            api(libs.kotlinx.serialization.core)
+            implementation(libs.kotlinx.serialization.json)
         }
 
         commonTest.dependencies {

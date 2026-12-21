@@ -5,7 +5,7 @@
 // - Show manifest properties: true
 // - Show declarations: true
 
-// Library unique name: <com.doublemoon1119:mahjong-flow-server-api>
+// Library unique name: <com.doublemoon1119.mahjongcraft:mahjong-flow-server-api>
 abstract fun interface <#A: com.doublemoon1119.mahjongcraft.flow.common.game.model/ExtensionGameCommand> com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0/ExtensionGameCommandHandlerFactory { // com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0/ExtensionGameCommandHandlerFactory|null[0]
     abstract fun create(com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0/ExtensionGameCommandContext): com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0/ExtensionGameCommandHandler<#A> // com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0/ExtensionGameCommandHandlerFactory.create|create(com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.ExtensionGameCommandContext){}[0]
 }

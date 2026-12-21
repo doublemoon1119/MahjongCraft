@@ -51,8 +51,8 @@ platform.
 
 It implements the storage contract of [mahjong-flow-server](../../../mahjong-flow/server/README.md) and stores
 the formats of [mahjong-format-persistence](../../../mahjong-format/persistence/README.md). It uses SQLDelight.
-On the JVM it also uses SQLite JDBC, and `Slf4jHistoryLog` logs through SLF4J, which the platform provides at
-run time.
+On the JVM it also uses SQLite JDBC. `Slf4jHistoryLog` logs through SLF4J, which this library does not bring
+along: a program that uses that object adds SLF4J itself, and other programs do not need it.
 
 ## Testing
 

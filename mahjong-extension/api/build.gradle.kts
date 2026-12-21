@@ -29,6 +29,8 @@ kotlin {
             api(project(":mahjong-format:mahjong-format-persistence"))
             api(project(":mahjong-ai"))
             api(project(":mahjong-flow:mahjong-flow-server-api"))
+            // 只有平台 API（例如 CoreExtensionRegistries）會露出伺服器流程的型別。撰寫擴充不需要伺服器的內部，因此不用 api 帶出，
+            // 承載平台自己宣告這個依賴。
             implementation(project(":mahjong-flow:mahjong-flow-server"))
         }
 

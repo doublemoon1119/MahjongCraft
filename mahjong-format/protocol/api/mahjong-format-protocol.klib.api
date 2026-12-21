@@ -5,7 +5,7 @@
 // - Show manifest properties: true
 // - Show declarations: true
 
-// Library unique name: <com.doublemoon1119:mahjong-format-protocol>
+// Library unique name: <com.doublemoon1119.mahjongcraft:mahjong-format-protocol>
 final enum class com.doublemoon1119.mahjongcraft.format.protocol.rule/RonResolutionDto : kotlin/Enum<com.doublemoon1119.mahjongcraft.format.protocol.rule/RonResolutionDto> { // com.doublemoon1119.mahjongcraft.format.protocol.rule/RonResolutionDto|null[0]
     enum entry ABORTIVE_DRAW // com.doublemoon1119.mahjongcraft.format.protocol.rule/RonResolutionDto.ABORTIVE_DRAW|null[0]
     enum entry ALL_WINNERS // com.doublemoon1119.mahjongcraft.format.protocol.rule/RonResolutionDto.ALL_WINNERS|null[0]

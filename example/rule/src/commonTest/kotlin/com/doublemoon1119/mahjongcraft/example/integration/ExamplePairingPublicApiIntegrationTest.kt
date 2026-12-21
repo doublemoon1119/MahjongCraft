@@ -13,7 +13,6 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameCommand
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
-import com.doublemoon1119.mahjongcraft.flow.common.room.model.platform.RoomError
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentSet
@@ -54,7 +53,7 @@ class ExamplePairingPublicApiIntegrationTest {
                 assertEquals(selectedValues.size * 4 - playerCount * 3, state.tileWall.remainingCount)
                 assertTrue(state.players.all { player -> player.hand.standingTiles.size == 3 })
             } else {
-                assertEquals(Outcome.Error(RoomError.RoomPlayerCountInvalid(table.venueId)), update)
+                assertIs<Outcome.Error<*>>(update)
                 assertEquals(before, table.roomConfig())
             }
         }

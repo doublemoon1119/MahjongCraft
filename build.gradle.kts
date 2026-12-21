@@ -19,7 +19,7 @@ plugins {
     alias(libs.plugins.sqldelight) apply false
 }
 
-group = "com.doublemoon1119"
+group = "com.doublemoon1119.mahjongcraft"
 version = "0.0.0-dev"
 
 val projectId = "mahjongcraft"

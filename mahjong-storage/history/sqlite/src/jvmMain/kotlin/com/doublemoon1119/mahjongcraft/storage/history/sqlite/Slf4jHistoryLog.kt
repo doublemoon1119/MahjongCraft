@@ -10,6 +10,8 @@ import java.util.concurrent.ConcurrentHashMap
  *
  * 記錄器名稱為 `MahjongCraft/<來源>`，例如 `MahjongCraft/SqliteHistoryStore`，與 MahjongCraft 其他記錄的格式相同，可以用同一組
  * 名稱篩選記錄。
+ *
+ * SLF4J 不隨這個函式庫帶出，使用這個物件的程式要自己提供。
  */
 object Slf4jHistoryLog : HistoryLog {
     /** 各來源的記錄器。 */

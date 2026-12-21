@@ -5,7 +5,7 @@
 // - Show manifest properties: true
 // - Show declarations: true
 
-// Library unique name: <com.doublemoon1119:mahjong-extension-testing>
+// Library unique name: <com.doublemoon1119.mahjongcraft:mahjong-extension-testing>
 sealed interface com.doublemoon1119.mahjongcraft.extension.testing.v0/ExtensionTestSeat { // com.doublemoon1119.mahjongcraft.extension.testing.v0/ExtensionTestSeat|null[0]
     final class Ai : com.doublemoon1119.mahjongcraft.extension.testing.v0/ExtensionTestSeat { // com.doublemoon1119.mahjongcraft.extension.testing.v0/ExtensionTestSeat.Ai|null[0]
         constructor <init>(kotlin/String? = ...) // com.doublemoon1119.mahjongcraft.extension.testing.v0/ExtensionTestSeat.Ai.<init>|<init>(kotlin.String?){}[0]

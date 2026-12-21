@@ -28,6 +28,7 @@ import com.doublemoon1119.mahjongcraft.logic.registry.platform.TileTypeRegistry
  *
  * - 一般遊戲服務仍應只依賴實際需要的單一 registry。
  * - 這個集合只用於 extension 註冊，以及統一凍結。
+ * - 部分 registry 屬於 `mahjong-flow-server`。這個函式庫不隨擴充 API 帶出，使用這個集合的平台要自己宣告依賴。
  *
  * @property moduleRegistry 規則模組 registry。
  * @property tileTypeRegistry 牌種類型 registry。

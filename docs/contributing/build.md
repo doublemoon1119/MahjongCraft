@@ -134,16 +134,18 @@
 ## Published Libraries
 
 - A module that other projects can depend on applies the `mahjongcraft.published-library` convention, which
-  publishes it for every Kotlin target under the group `com.doublemoon1119`. A module without the convention is
+  publishes it for every Kotlin target under the group `com.doublemoon1119.mahjongcraft`. A module without the convention is
   not published. Publishing a module is a decision of its own, because its public declarations then have users.
 - A published library may depend only on other published libraries.
 - Declare a dependency with `api` when its types appear in the module's public declarations, and with
   `implementation` otherwise. A user of the library cannot compile against a type that arrives through
-  `implementation`.
+  `implementation`. The exception is `mahjong-flow-server` in `mahjong-extension-api` and
+  `mahjong-extension-testing`: only their platform API, such as `CoreExtensionRegistries`, exposes its types.
+  Extension authors do not see the server's internals, and a platform declares `mahjong-flow-server` itself.
 - `verifyPublishedLibraries` publishes the libraries into `build/published-libraries` and runs the tests of
-  `gradle/published-library-consumer` against them, on the JVM and on wasmJs. That project is a separate Gradle
-  build that takes MahjongCraft only from that folder, so a missing dependency or target fails there. Give a
-  new library a test in it:
+  [`published-library-test`](../../published-library-test/README.md) against them, on every target. That
+  project is a separate Gradle build that takes MahjongCraft only from that folder, so a missing dependency or
+  target fails there:
 
   ```shell
   ./gradlew verifyPublishedLibraries --stacktrace "-PmahjongcraftTarget=core"

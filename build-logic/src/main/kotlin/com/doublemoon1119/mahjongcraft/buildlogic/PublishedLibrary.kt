@@ -2,16 +2,19 @@ package com.doublemoon1119.mahjongcraft.buildlogic
 
 import org.gradle.api.Plugin
 import org.gradle.api.Project
+import org.gradle.api.provider.ListProperty
 import org.gradle.api.publish.PublishingExtension
 import org.gradle.api.publish.maven.MavenPublication
 import org.gradle.api.tasks.Delete
 import org.gradle.api.tasks.Exec
+import org.gradle.api.tasks.Input
 import org.gradle.internal.os.OperatingSystem
 import org.gradle.kotlin.dsl.configure
 import org.gradle.kotlin.dsl.maven
 import org.gradle.kotlin.dsl.register
 import org.gradle.kotlin.dsl.withType
 import org.gradle.language.base.plugins.LifecycleBasePlugin
+import org.gradle.process.CommandLineArgumentProvider
 
 /** 對外發布的函式庫使用的 plugin ID。 */
 internal const val PUBLISHED_LIBRARY_PLUGIN_ID: String = "mahjongcraft.published-library"
@@ -32,7 +35,10 @@ private const val PUBLISH_TO_VERIFICATION_TASK_NAME: String = "publishAllPublica
 private const val VERIFICATION_REPOSITORY_PATH: String = "published-libraries"
 
 /** 引用發布內容的獨立專案相對於根目錄的路徑。 */
-private const val CONSUMER_PROJECT_PATH: String = "gradle/published-library-consumer"
+private const val CONSUMER_PROJECT_PATH: String = "published-library-test"
+
+/** 告訴獨立專案這次應該發布哪些函式庫的 Gradle property，內容是以逗號分隔的完整名稱。 */
+private const val EXPECTED_LIBRARIES_PROPERTY: String = "mahjongcraft.expectedLibraries"
 
 /** 指定 JDK 來源的 Gradle property，驗證時原樣交給獨立專案。 */
 private val TOOLCHAIN_PROPERTIES: List<String> = listOf(
@@ -85,10 +91,20 @@ class PublishedLibraryPlugin : Plugin<Project> {
 }
 
 /**
+ * 把應該發布的函式庫交給獨立專案。
+ *
+ * @property coordinates 每個函式庫的完整名稱，格式為 `group:name:version`。
+ */
+private class ExpectedLibrariesArgument(@get:Input val coordinates: ListProperty<String>) : CommandLineArgumentProvider {
+    /** 取得獨立專案的參數。 */
+    override fun asArguments(): Iterable<String> = listOf("-P$EXPECTED_LIBRARIES_PROPERTY=${coordinates.get().sorted().joinToString(",")}")
+}
+
+/**
  * 在根專案登記 [VERIFY_PUBLISHED_LIBRARIES_TASK_NAME]：把每個套用 [PublishedLibraryPlugin] 的模組發布到 build 目錄中的 Maven
  * repository，再讓 [CONSUMER_PROJECT_PATH] 這個獨立專案只從那裡取得它們，並在每個平台執行測試。
  *
- * 缺少發布的依賴、該用 `api` 卻用了 `implementation`，或某個平台沒有發布，都會讓獨立專案失敗。
+ * 缺少發布的函式庫或依賴、該用 `api` 卻用了 `implementation`、某個平台沒有發布，或獨立專案沒有測到發布的每個平台，都會讓獨立專案失敗。
  */
 fun Project.registerPublishedLibraryVerification() {
     val repository = layout.buildDirectory.dir(VERIFICATION_REPOSITORY_PATH)
@@ -96,6 +112,7 @@ fun Project.registerPublishedLibraryVerification() {
         description = "Deletes the libraries published by the previous verification."
         delete(repository)
     }
+    val expected = objects.listProperty(String::class.java)
     val verify = tasks.register<Exec>(VERIFY_PUBLISHED_LIBRARIES_TASK_NAME) {
         group = LifecycleBasePlugin.VERIFICATION_GROUP
         description = "Publishes the libraries to the build directory and tests them from a separate project."
@@ -105,16 +122,18 @@ fun Project.registerPublishedLibraryVerification() {
             layout.projectDirectory.file(wrapper).asFile.absolutePath,
             "--project-dir",
             layout.projectDirectory.dir(CONSUMER_PROJECT_PATH).asFile.absolutePath,
-            "allTests",
+            "check",
             "--no-daemon",
             "--stacktrace",
             "--console=plain",
         )
+        argumentProviders.add(ExpectedLibrariesArgument(expected))
         // 獨立專案與這次建置使用同一組 JDK。
         TOOLCHAIN_PROPERTIES.forEach { property -> providers.gradleProperty(property).orNull?.let { args("-P$property=$it") } }
     }
     subprojects.forEach { module ->
         module.pluginManager.withPlugin(PUBLISHED_LIBRARY_PLUGIN_ID) {
+            expected.add(module.provider { "${module.group}:${module.name}:${module.version}" })
             module.tasks.matching { it.name.startsWith("publish") }.configureEach { mustRunAfter(clean) }
             verify.configure { dependsOn("${module.path}:$PUBLISH_TO_VERIFICATION_TASK_NAME") }
         }

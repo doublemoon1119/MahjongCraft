@@ -5,7 +5,7 @@
 // - Show manifest properties: true
 // - Show declarations: true
 
-// Library unique name: <com.doublemoon1119:mahjong-flow-common>
+// Library unique name: <com.doublemoon1119.mahjongcraft:mahjong-flow-common>
 final enum class com.doublemoon1119.mahjongcraft.flow.api.event.v0/MatchCompletion : kotlin/Enum<com.doublemoon1119.mahjongcraft.flow.api.event.v0/MatchCompletion> { // com.doublemoon1119.mahjongcraft.flow.api.event.v0/MatchCompletion|null[0]
     enum entry ABORTED // com.doublemoon1119.mahjongcraft.flow.api.event.v0/MatchCompletion.ABORTED|null[0]
     enum entry COMPLETED // com.doublemoon1119.mahjongcraft.flow.api.event.v0/MatchCompletion.COMPLETED|null[0]
