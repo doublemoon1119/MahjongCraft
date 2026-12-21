@@ -24,8 +24,9 @@ Kotlin/Wasm. All the storage logic is shared; a platform only supplies the conne
 
 ## Connections
 
-The store asks `SqliteHistoryConnections` for a new connection and closes it again. The interface documents
-what an implementation must provide.
+The store asks `SqliteHistoryConnections` for connections and closes them. It keeps one open between operations,
+so the database file stays in use until the store is closed. The interface documents what an implementation
+must provide.
 
 - **JVM**: `JdbcHistoryConnections`.
 - **Node.js**: `NodeHistoryConnections`. It needs Node.js 22.16 or later within version 22, or version 24 or

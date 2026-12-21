@@ -60,6 +60,16 @@ class SqliteHistoryStore private constructor(
     /** 是否已經要求關閉。只在持有 [lease] 時讀寫。 */
     private var closing = false
 
+    /** 是否已經開始收尾。只在持有 [lease] 時讀寫，讓收尾只做一次。 */
+    private var finishing = false
+
+    /**
+     * 上一次操作留下、可以直接重複使用的連線。只在持有 [lease] 時讀寫。
+     *
+     * 關閉最後一條連線時，SQLite 會把 WAL 寫回主檔並刪除 sidecar，下一次操作又要重建。留著一條連線可以省去每次操作的這些成本。
+     */
+    private var idle: SqlDriver? = null
+
     /** 最後一個使用權歸還、資料庫關閉時完成。 */
     private val closedSignal = CompletableDeferred<Unit>()
 
@@ -70,16 +80,30 @@ class SqliteHistoryStore private constructor(
      * 要求關閉：之後新的使用權請求拋出 [IllegalStateException]；已取得使用權的操作全部結束後才算關閉。可重複呼叫，可從任何執行緒呼叫。
      */
     fun close() {
-        synchronizedOn(lease) {
-            closing = true
-            if (users == 0) closedSignal.complete(Unit)
+        synchronizedOn(lease) { closing = true }
+        finishIfUnused()
+    }
+
+    /** 已要求關閉而且沒有使用者時，關閉留著的連線並完成關閉。連線關閉失敗時記錄警告，仍算關閉。 */
+    private fun finishIfUnused() {
+        val unused = synchronizedOn(lease) {
+            if (!closing || users > 0 || finishing) return
+            finishing = true
+            idle.also { idle = null }
+        }
+        try {
+            unused?.close()
+        } catch (failure: Exception) {
+            logger.warn("History database $location could not close its connection", failure)
+        } finally {
+            closedSignal.complete(Unit)
         }
     }
 
     /**
      * 在使用權內執行一次交易。
      *
-     * - 取得一條連線，以 `BEGIN DEFERRED` 開始交易後執行 [statement]：正常結束時提交，拋出任何例外時回滾再原樣拋出，最後關閉連線。
+     * - 取得一條連線，以 `BEGIN DEFERRED` 開始交易後執行 [statement]：正常結束時提交，拋出任何例外時回滾再原樣拋出。
      * - 提交之前被取消時回滾；已經開始的提交與回滾會執行到結束。
      * - 回滾本身失敗時，那個失敗附在原本的例外上。
      * - 同一個協程工作已在這個資料庫的交易中時，直接在原本的交易裡執行：內層的例外若被呼叫端接住，不影響外層提交；外層失敗時
@@ -140,15 +164,32 @@ class SqliteHistoryStore private constructor(
     }
 
     /**
-     * 取得使用權與一條連線後執行 [action]，結束時關閉連線並歸還使用權。
+     * 取得使用權與一條連線後執行 [action]，結束時歸還使用權。
+     *
+     * - 有留著的連線時直接使用，否則開新的連線。
+     * - 成功之後留著一條連線給下一次使用，多出來的關閉。失敗或被取消時關閉連線，不留下狀態不明的連線。
      *
      * @param T 結果型別。
-     * @param createIfMissing 資料庫不存在時是否建立。
+     * @param createIfMissing 開新的連線時，資料庫不存在是否建立。
      * @param action 使用連線的操作。
      * @return [action] 的結果。
      */
+    @Suppress("SuspendFunSwallowedCancellation") // 失敗或被取消時先關閉連線，再原樣拋出。
     internal suspend fun <T> withConnection(createIfMissing: Boolean, action: suspend (SqlDriver) -> T): T = withLease {
-        connections.connect(createIfMissing).closing { connection -> action(connection) }
+        val connection = synchronizedOn(lease) { idle.also { idle = null } } ?: connections.connect(createIfMissing)
+        val result = try {
+            action(connection)
+        } catch (failure: Throwable) {
+            try {
+                connection.close()
+            } catch (closeFailure: Throwable) {
+                failure.addSuppressed(closeFailure)
+            }
+            throw failure
+        }
+        val kept = synchronizedOn(lease) { (idle == null && !closing).also { if (it) idle = connection } }
+        if (!kept) connection.close()
+        result
     }
 
     /**
@@ -167,10 +208,8 @@ class SqliteHistoryStore private constructor(
         try {
             return action()
         } finally {
-            synchronizedOn(lease) {
-                users--
-                if (closing && users == 0) closedSignal.complete(Unit)
-            }
+            synchronizedOn(lease) { users-- }
+            finishIfUnused()
         }
     }
 

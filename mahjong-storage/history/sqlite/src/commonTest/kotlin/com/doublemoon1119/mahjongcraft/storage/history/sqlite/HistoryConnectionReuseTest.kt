@@ -1,0 +1,103 @@
+package com.doublemoon1119.mahjongcraft.storage.history.sqlite
+
+import app.cash.sqldelight.db.SqlDriver
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.test.runTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
+
+/** 驗證資料庫留著一條連線重複使用，並在失敗與關閉時收掉。 */
+class HistoryConnectionReuseTest {
+    /** 依序執行的操作共用同一條連線；資料庫關閉時收掉它。 */
+    @Test
+    fun `operations in sequence share one connection`() = runTest {
+        val tracked = TrackedConnections()
+        val store = SqliteHistoryStore.open(tracked.connections, SilentHistoryLog)
+        val afterOpen = tracked.opened
+
+        repeat(3) { store.readReplayIds() }
+        store.measureDiskUsage()
+
+        assertEquals(1, tracked.opened - afterOpen)
+        assertEquals(1, tracked.active)
+        store.close()
+        assertTrue(store.awaitClosed(1.seconds))
+        assertEquals(0, tracked.active)
+    }
+
+    /** 失敗的操作關閉自己的連線，下一次操作使用新的連線。 */
+    @Test
+    fun `a failed operation does not leave its connection behind`() = runTest {
+        val tracked = TrackedConnections()
+        val store = SqliteHistoryStore.open(tracked.connections, SilentHistoryLog)
+        store.readReplayIds()
+        val before = tracked.opened
+
+        assertFailsWith<IllegalArgumentException> { store.leasedTransaction { throw IllegalArgumentException("The operation failed") } }
+        assertEquals(0, tracked.active)
+        store.readReplayIds()
+
+        assertEquals(1, tracked.opened - before)
+        store.close()
+    }
+
+    /** 同時進行的操作各用一條連線，結束後只留一條；關閉途中才結束的操作也收掉自己的連線。 */
+    @Test
+    fun `operations at the same time leave one connection`() = runTest {
+        val tracked = TrackedConnections()
+        val store = SqliteHistoryStore.open(tracked.connections, SilentHistoryLog)
+        suspend fun runTogether(whileRunning: () -> Unit) {
+            val release = CompletableDeferred<Unit>()
+            val started = List(3) { CompletableDeferred<Unit>() }
+            val operations = started.map { signal ->
+                async {
+                    store.leasedTransaction {
+                        signal.complete(Unit)
+                        release.await()
+                    }
+                }
+            }
+            started.awaitAll()
+            whileRunning()
+            release.complete(Unit)
+            operations.awaitAll()
+        }
+
+        runTogether { assertEquals(3, tracked.active) }
+        assertEquals(1, tracked.active)
+        runTogether(store::close)
+
+        assertTrue(store.awaitClosed(1.seconds))
+        assertEquals(0, tracked.active)
+    }
+
+    /** 計算開啟與尚未關閉的連線。 */
+    private class TrackedConnections {
+        /** 開過的連線數。 */
+        var opened = 0
+            private set
+
+        /** 尚未關閉的連線數。 */
+        var active = 0
+            private set
+
+        /** 加上計數的正式連線來源。 */
+        val connections: SqliteHistoryConnections = WrappedHistoryConnections(
+            connections = fileConnections(createHistoryDirectory("mahjongcraft-history-reuse-").resolve("history.sqlite").toString()),
+        ) { connection ->
+            opened++
+            active++
+            object : SqlDriver by connection {
+                override fun close() {
+                    active--
+                    connection.close()
+                }
+            }
+        }
+    }
+}
