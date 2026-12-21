@@ -13,6 +13,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.conte
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.context.TableContextResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.support.findManagedTile
 import kotlinx.coroutines.CancellationException
+import net.minecraft.server.MinecraftServer
+import net.minecraft.server.TickTask
 import kotlin.uuid.Uuid
 
 /**
@@ -72,6 +74,17 @@ internal class DebugWinPresentationProbe(
     }
 
     /**
+     * 桌子下一次和牌演出排定之後，在伺服器執行緒執行一次 [action]。演出工作結束後的下一個伺服器工作就執行，這時演出還在播放。
+     *
+     * @param tableId 牌桌。
+     * @param action 要執行的工作。
+     */
+    @Synchronized
+    fun afterNextWinInstalled(tableId: Uuid, action: (MinecraftServer) -> Unit) {
+        record(tableId).afterWinInstalled = action
+    }
+
+    /**
      * 清掉桌子的所有紀錄與還沒發生的故意失敗。
      *
      * @param tableId 牌桌。
@@ -95,6 +108,7 @@ internal class DebugWinPresentationProbe(
         record.adjusterFault = false
         record.reorderFault = false
         record.hideFault = null
+        record.afterWinInstalled = null
         // 已排入哨兵的恢復可見故障保留，供測試檢查哨兵的清理，但之後不再觸發。
         record.restoreFault?.let { restore -> if (restore.targetTileId == null) record.restoreFault = null else restore.cancelled = true }
     }
@@ -222,7 +236,12 @@ internal class DebugWinPresentationProbe(
             pendingOperations = busyTracker.pendingOperations(tableId),
             tiles = tileIds.associateWith { tileId -> matchId?.let { findTile(it, tileId) }?.let(::tileSnapshot) },
         )
-        synchronized(this) { record(tableId).wins += snapshot }
+        val afterInstalled = synchronized(this) {
+            val record = record(tableId)
+            record.wins += snapshot
+            record.afterWinInstalled.also { record.afterWinInstalled = null }
+        } ?: return
+        serverHolder.current()?.let { server -> server.tell(TickTask(server.tickCount) { afterInstalled(server) }) }
     }
 
     override fun onSettled(venueId: Uuid, matchId: Uuid, operation: String, failure: Throwable?) {
@@ -315,6 +334,9 @@ internal class DebugWinPresentationProbe(
 
         /** 恢復可見的故障。 */
         var restoreFault: RestoreFault? = null
+
+        /** 下一次和牌演出排定之後要執行的工作。 */
+        var afterWinInstalled: ((MinecraftServer) -> Unit)? = null
 
         /** 和牌演出結算前的快照。 */
         val wins = mutableListOf<DebugWinSettledSnapshot>()

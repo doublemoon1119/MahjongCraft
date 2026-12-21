@@ -64,10 +64,11 @@ internal fun AutotestContext.offeredActions(): String = currentPrompt?.actions?.
  * - 沒有送出時，擋住在步驟結束時關掉並記為失敗，見 [AutotestContext.checkDecisionTimeoutsReleased]。
  *
  * @param actionId 動作識別碼，例如 `mahjongcraft:riichi/declare_riichi`。
+ * @param table 玩家所在的牌桌。預設為自動測試的標準牌桌。
  * @return 動作與它的操作提示。沒有牌桌、伺服器與用戶端的提示不同或無法暫停時為 null，失敗已記為檢查。
  */
-internal suspend fun AutotestContext.waitForAction(actionId: String): AutotestDecision? {
-    val tableId = AutotestTable.tableId ?: return null.also { check("A table is set up before waiting for $actionId", passed = false) }
+internal suspend fun AutotestContext.waitForAction(actionId: String, table: Uuid? = AutotestTable.tableId): AutotestDecision? {
+    val tableId = table ?: return null.also { check("A table is set up before waiting for $actionId", passed = false) }
     val playerId = client.player?.uuid?.toKotlinUuid() ?: return null.also { check("The local player exists before waiting for $actionId", passed = false) }
     val idle = onServer { server -> !AutotestObservationPauses.holding(server) && !AutotestObservationPauses.pending(server) }
     if (!check("No other observation pause is in use while waiting for $actionId", idle)) return null
