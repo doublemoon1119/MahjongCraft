@@ -93,7 +93,7 @@ class SqliteHistoryStore private constructor(
     /**
      * 只讓之後新的使用權請求拋出 [IllegalStateException]，不關閉留著的連線。
      *
-     * 關閉連線可能要把 WAL 寫回主檔。不能等待磁碟的執行緒先呼叫這裡，再到別的執行緒呼叫 [close]。
+     * 關閉連線可能要把 WAL 寫回主檔。不能等待磁碟的執行緒先呼叫這裡，再以 [onDispatcher] 呼叫 [close]。
      */
     internal fun refuseNewOperations() {
         synchronizedOn(lease) { closing = true }

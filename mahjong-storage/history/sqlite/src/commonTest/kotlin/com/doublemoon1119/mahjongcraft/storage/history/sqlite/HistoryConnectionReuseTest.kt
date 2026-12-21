@@ -4,14 +4,17 @@ import app.cash.sqldelight.db.SqlDriver
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
 /** 驗證資料庫留著一條連線重複使用，並在失敗與關閉時收掉。 */
@@ -128,6 +131,7 @@ class HistoryConnectionReuseTest {
         val opening = CompletableDeferred<Unit>()
         val release = CompletableDeferred<Unit>()
         var opened = 0
+        var failedToClose = false
         val failing = WrappedHistoryConnections(
             connections = fileConnections(createHistoryDirectory("mahjongcraft-history-ending-").resolve("history.sqlite").toString()),
         ) { connection ->
@@ -136,6 +140,7 @@ class HistoryConnectionReuseTest {
             object : SqlDriver by connection {
                 override fun close() {
                     connection.close()
+                    failedToClose = failedToClose || reportsFailure
                     check(!reportsFailure) { "The connection could not close" }
                 }
             }
@@ -149,13 +154,17 @@ class HistoryConnectionReuseTest {
         }
         val writer = historyWriter(AuthoritativeStateStore())
 
-        val attaching = async { writer.attach(connections) }
-        opening.await()
-        val ending = async(start = CoroutineStart.UNDISPATCHED) { writer.detachAndAwaitClosed(1.seconds) }
-        release.complete(Unit)
+        // 背景 writer 在真實的執行緒上工作，虛擬時間會讓等待提早到期。
+        withContext(Dispatchers.Default) {
+            val attaching = async { writer.attach(connections) }
+            opening.await()
+            val ending = async(start = CoroutineStart.UNDISPATCHED) { writer.detachAndAwaitClosed(Duration.INFINITE) }
+            release.complete(Unit)
 
-        assertTrue(attaching.await())
-        assertFalse(ending.await())
+            assertTrue(attaching.await())
+            assertFalse(ending.await())
+        }
+        assertTrue(failedToClose, "The result must come from closing the database, not from giving up on it")
     }
 
     /** 計算開啟與尚未關閉的連線。 */

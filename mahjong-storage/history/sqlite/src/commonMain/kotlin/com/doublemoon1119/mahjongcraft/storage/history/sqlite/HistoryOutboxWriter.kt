@@ -36,6 +36,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.currentCoroutineContext
@@ -830,7 +831,8 @@ class HistoryOutboxWriter(
                     publishForSession(sessionId) { lastError = error.message ?: error::class.simpleName } ?: return@launch
                     logger.error("History database connection failed; $PAUSED_RECORDING_CONSEQUENCE", error)
                     disableStorageForSession(sessionId)
-                    if (releaseConnection(sessionId, opened)) opened.close()
+                    // 重新連線會先取消並等待這個工作。被取消也要等關閉完成，才不會在舊連線關閉前重新開啟同一個檔案。
+                    if (releaseConnection(sessionId, opened)) withContext(NonCancellable) { closeInBackground(opened).join() }
                     return@launch
                 } catch (error: Exception) {
                     beforeWorkerFailurePublish(error, coroutineContext.job)
@@ -897,7 +899,7 @@ class HistoryOutboxWriter(
      * - 取得 session 鎖後，取消並等待背景工作，再結束進行中的移轉。
      * - 最後寫入有自己的時限；未確認的事件留在權威存檔的待寫佇列。
      * - 取得鎖之後，不論結果都在離開前清理 session。外部取消向呼叫端傳遞。
-     * - 資料庫的連線在 I/O dispatcher 上關閉，不占用呼叫端的執行緒；最多等 [shutdownFlushTimeout]。
+     * - 資料庫的連線在它自己的 dispatcher 上關閉，不占用呼叫端的執行緒；最多等 [shutdownFlushTimeout]。
      *
      * @return 沒有接上的資料庫，或最後寫入在期限內正常結束（包含因容量或儲存端不可用而停止）時為 `true`；最後寫入失敗或逾時時為 `false`。
      */
@@ -1012,7 +1014,7 @@ class HistoryOutboxWriter(
     }
 
     /**
-     * 立即拒絕新的使用者，並在 I/O dispatcher 上關閉資料庫。
+     * 立即拒絕新的使用者，並在資料庫自己的 dispatcher 上關閉它。
      *
      * 關閉最後一條連線時 SQLite 可能要把 WAL 寫回主檔，所以不在呼叫端的執行緒進行，例如正在關閉的伺服器執行緒。不屬於任何
      * session，呼叫端被取消也會完成。
@@ -1022,7 +1024,7 @@ class HistoryOutboxWriter(
      */
     private fun closeInBackground(opened: SqliteHistoryStore): Job {
         opened.refuseNewOperations()
-        return CoroutineScope(dispatchers.io).launch { opened.close() }
+        return CoroutineScope(dispatchers.io).launch { opened.onDispatcher { opened.close() } }
     }
 
     /**

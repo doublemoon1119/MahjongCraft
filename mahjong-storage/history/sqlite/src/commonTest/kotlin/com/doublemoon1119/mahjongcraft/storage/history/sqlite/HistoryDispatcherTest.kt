@@ -2,16 +2,20 @@ package com.doublemoon1119.mahjongcraft.storage.history.sqlite
 
 import app.cash.sqldelight.db.SqlDriver
 import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryDiskUsage
+import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Runnable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import kotlin.coroutines.ContinuationInterceptor
 import kotlin.coroutines.CoroutineContext
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertSame
+import kotlin.test.assertTrue
+import kotlin.time.Duration
 
 /** 驗證歷史資料庫自己切換到連線來源提供的 dispatcher。 */
 class HistoryDispatcherTest {
@@ -47,6 +51,21 @@ class HistoryDispatcherTest {
         store.close()
     }
 
+    /** 背景 writer 結束 session 時，留著的連線也在資料庫的 dispatcher 上關閉，不在 writer 的 dispatcher 上。 */
+    @Test
+    fun `ending a session closes the connection on the dispatcher of the connections`() = runTest {
+        val connections = CheckedConnections(fileConnections(newDatabase()))
+        val writer = historyWriter(AuthoritativeStateStore())
+        // 背景 writer 在真實的執行緒上工作，虛擬時間會讓等待提早到期。
+        withContext(Dispatchers.Default) {
+            assertTrue(writer.attach(connections))
+            assertTrue(writer.detachAndAwaitClosed(Duration.INFINITE))
+        }
+
+        assertTrue(connections.closes.isNotEmpty())
+        assertTrue(connections.closes.all { it }, "A connection was closed outside the dispatcher: ${connections.closes}")
+    }
+
     /** 目前協程的 dispatcher。 */
     private suspend fun currentDispatcher(): ContinuationInterceptor? = currentCoroutineContext()[ContinuationInterceptor]
 
@@ -62,13 +81,40 @@ class HistoryDispatcherTest {
         /** 依序收到的呼叫。 */
         val calls = mutableListOf<String>()
 
+        /** 依序關閉的每一條連線，關閉時 [dispatcher] 是否正在執行工作。 */
+        val closes = mutableListOf<Boolean>()
+
+        /** [dispatcher] 是否正在執行工作。 */
+        private var running = false
+
+        /** 一次只執行一件工作的執行環境。 */
+        private val single = Dispatchers.Default.limitedParallelism(1)
+
         override val dispatcher: CoroutineDispatcher = object : CoroutineDispatcher() {
-            override fun dispatch(context: CoroutineContext, block: Runnable) = Dispatchers.Default.dispatch(context, block)
+            override fun dispatch(context: CoroutineContext, block: Runnable) = single.dispatch(
+                context = context,
+                block = Runnable {
+                    running = true
+                    try {
+                        block.run()
+                    } finally {
+                        running = false
+                    }
+                },
+            )
         }
 
         override suspend fun prepareLocation(): Boolean = connections.prepareLocation().also { record("prepareLocation") }
 
-        override suspend fun connect(createIfMissing: Boolean): SqlDriver = connections.connect(createIfMissing).also { record("connect") }
+        override suspend fun connect(createIfMissing: Boolean): SqlDriver = connections.connect(createIfMissing).let { connection ->
+            record("connect")
+            object : SqlDriver by connection {
+                override fun close() {
+                    closes += running
+                    connection.close()
+                }
+            }
+        }
 
         override suspend fun diskUsage(): HistoryDiskUsage = connections.diskUsage().also { record("diskUsage") }
 
