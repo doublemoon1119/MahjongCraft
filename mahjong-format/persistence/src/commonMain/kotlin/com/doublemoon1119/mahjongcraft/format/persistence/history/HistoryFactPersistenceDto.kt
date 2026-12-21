@@ -251,11 +251,13 @@ sealed interface HistoryFactPersistenceDto {
      * 胡牌後續流程完成決策後的結果。
      *
      * @property directive 胡牌後決定的本局後續。
+     * @property revealsWinnerHands 這次胡牌是否倒下贏家的手牌。
      */
     @Serializable
     @SerialName(HistoryFactTypeKeys.WIN_CONTINUATION_RESOLVED)
     data class WinContinuationResolved(
         val directive: WinRoundDirectivePersistenceDto,
+        val revealsWinnerHands: Boolean,
     ) : HistoryFactPersistenceDto
 
     /**

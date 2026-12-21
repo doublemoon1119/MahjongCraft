@@ -350,6 +350,7 @@ class HistoryRecordingPersistenceDtoTest {
                             revealsWinnerHands = false,
                             winnerHand = WinnerHand(WinnerHandPose.STANDING, WinnerHandAudience.OWNER),
                         ),
+                        revealsWinnerHands = false,
                     ),
                 ),
             ),

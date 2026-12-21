@@ -134,6 +134,7 @@ class HistoryRoundEventPresentationTest {
         val facts = listOf(
             HistoryReplayFactDto.Reaction(HistoryFactTypeKeys.REACTION_RESOLVED, "custom:reaction", 0),
             HistoryReplayFactDto.RuleDecision(HistoryFactTypeKeys.RULE_DECISION_STARTED, RuleDecisionTimingDto.ROUND_START, "custom:step", 1, null, null, null, false),
+            HistoryReplayFactDto.WinContinuation(HistoryFactTypeKeys.WIN_CONTINUATION_RESOLVED, roundContinues = true, revealsWinnerHands = false),
             HistoryReplayFactDto.RuleEffect(HistoryFactTypeKeys.RULE_EFFECT_RESOLVED, "custom:effect", null),
             HistoryReplayFactDto.Opaque("custom:opaque", 0, emptyList(), emptyList()),
         )
@@ -142,11 +143,20 @@ class HistoryRoundEventPresentationTest {
             ruleId = null,
         )
 
-        assertEquals(4, presentation.transactions.single().facts.size)
+        assertEquals(5, presentation.transactions.single().facts.size)
         assertTrue(presentation.transactions.single().facts.all { it.outcome == null })
         val result = presentation.transactions.single().facts
-        assertEquals(listOf(MinecraftHistoryScreenKeys.ROUND_REACTION, MinecraftHistoryScreenKeys.RULE_DECISION, MinecraftHistoryScreenKeys.ROUND_RULE_EFFECT, MinecraftHistoryScreenKeys.ROUND_UNKNOWN_FACT), result.map { (it.text.contents as TranslatableContents).key })
-        listOf("custom:reaction", "custom:step", "custom:effect", "custom:opaque").forEachIndexed { index, id ->
+        assertEquals(
+            expected = listOf(
+                MinecraftHistoryScreenKeys.ROUND_REACTION,
+                MinecraftHistoryScreenKeys.RULE_DECISION,
+                MinecraftHistoryScreenKeys.ROUND_EVENT_WIN_CONTINUATION,
+                MinecraftHistoryScreenKeys.ROUND_RULE_EFFECT,
+                MinecraftHistoryScreenKeys.ROUND_UNKNOWN_FACT,
+            ),
+            actual = result.map { (it.text.contents as TranslatableContents).key },
+        )
+        listOf("custom:reaction", "custom:step", HistoryFactTypeKeys.WIN_CONTINUATION_RESOLVED, "custom:effect", "custom:opaque").forEachIndexed { index, id ->
             assertTrue(id in result[index].identifiers, "Raw identifier must remain available in tooltip")
             assertTrue(!result[index].text.string.contains(id), "Raw identifier must not leak into player wording")
         }
@@ -213,7 +223,7 @@ class HistoryRoundEventPresentationTest {
     /** 內建流程事件即使經由 opaque DTO 傳送，也不能誤標為未知事件。 */
     @Test
     fun `built in opaque events have player wording`() {
-        val mappings = mapOf(HistoryFactTypeKeys.WIN_CONTINUATION_RESOLVED to MinecraftHistoryScreenKeys.ROUND_EVENT_WIN_CONTINUATION, HistoryFactTypeKeys.RETURNED_TO_ROOM to MinecraftHistoryScreenKeys.ROUND_EVENT_RETURNED_TO_ROOM, HistoryFactTypeKeys.MATCH_STARTED to MinecraftHistoryScreenKeys.ROUND_EVENT_MATCH_STARTED, HistoryFactTypeKeys.ROUND_STARTED to MinecraftHistoryScreenKeys.ROUND_EVENT_ROUND_STARTED)
+        val mappings = mapOf(HistoryFactTypeKeys.RETURNED_TO_ROOM to MinecraftHistoryScreenKeys.ROUND_EVENT_RETURNED_TO_ROOM, HistoryFactTypeKeys.MATCH_STARTED to MinecraftHistoryScreenKeys.ROUND_EVENT_MATCH_STARTED, HistoryFactTypeKeys.ROUND_STARTED to MinecraftHistoryScreenKeys.ROUND_EVENT_ROUND_STARTED)
         mappings.forEach { (id, key) ->
             val fact = presenter().present(events(HistoryReplayFactDto.Opaque(id, null, emptyList(), emptyList())), null).transactions.single().facts.single()
             assertEquals(key, fact.text.string)

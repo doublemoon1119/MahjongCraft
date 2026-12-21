@@ -288,6 +288,7 @@ class HistoryRecordingPersistenceMapper(
         is HistoryFact.MatchAborted -> HistoryFactPersistenceDto.MatchAborted(fact.reasonId)
         is HistoryFact.WinContinuationResolved -> HistoryFactPersistenceDto.WinContinuationResolved(
             directive = fact.directive.toPersistenceDto(),
+            revealsWinnerHands = fact.revealsWinnerHands,
         )
         is HistoryFact.RuleEffectResolved -> HistoryFactPersistenceDto.RuleEffectResolved(
             reasonId = fact.reasonId,
@@ -390,6 +391,7 @@ class HistoryRecordingPersistenceMapper(
         is HistoryFactPersistenceDto.MatchAborted -> HistoryFact.MatchAborted(dto.reasonId)
         is HistoryFactPersistenceDto.WinContinuationResolved -> HistoryFact.WinContinuationResolved(
             directive = dto.directive.toDomain(),
+            revealsWinnerHands = dto.revealsWinnerHands,
         )
         is HistoryFactPersistenceDto.RuleEffectResolved -> HistoryFact.RuleEffectResolved(
             reasonId = dto.reasonId,

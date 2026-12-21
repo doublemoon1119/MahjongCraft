@@ -739,12 +739,14 @@ public final class com/doublemoon1119/mahjongcraft/flow/common/game/history/Hist
 }
 
 public final class com/doublemoon1119/mahjongcraft/flow/common/game/history/HistoryFact$WinContinuationResolved : com/doublemoon1119/mahjongcraft/flow/common/game/history/HistoryFact {
-	public fun <init> (Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/WinRoundDirective;)V
+	public fun <init> (Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/WinRoundDirective;Z)V
 	public final fun component1 ()Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/WinRoundDirective;
-	public final fun copy (Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/WinRoundDirective;)Lcom/doublemoon1119/mahjongcraft/flow/common/game/history/HistoryFact$WinContinuationResolved;
-	public static synthetic fun copy$default (Lcom/doublemoon1119/mahjongcraft/flow/common/game/history/HistoryFact$WinContinuationResolved;Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/WinRoundDirective;ILjava/lang/Object;)Lcom/doublemoon1119/mahjongcraft/flow/common/game/history/HistoryFact$WinContinuationResolved;
+	public final fun component2 ()Z
+	public final fun copy (Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/WinRoundDirective;Z)Lcom/doublemoon1119/mahjongcraft/flow/common/game/history/HistoryFact$WinContinuationResolved;
+	public static synthetic fun copy$default (Lcom/doublemoon1119/mahjongcraft/flow/common/game/history/HistoryFact$WinContinuationResolved;Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/WinRoundDirective;ZILjava/lang/Object;)Lcom/doublemoon1119/mahjongcraft/flow/common/game/history/HistoryFact$WinContinuationResolved;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getDirective ()Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/WinRoundDirective;
+	public final fun getRevealsWinnerHands ()Z
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }

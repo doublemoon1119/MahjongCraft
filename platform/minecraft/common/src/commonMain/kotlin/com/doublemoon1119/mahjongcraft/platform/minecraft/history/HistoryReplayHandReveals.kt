@@ -11,25 +11,48 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.celebration.HandR
 /**
  * 牌譜回放中哪幾家攤牌，與對局中的演出相同：
  *
- * - 胡牌：胡牌紀錄中有記下手牌的贏家倒牌，例如自摸、榮和、搶槓。規則決定不攤牌的胡牌不記手牌，不倒。胡牌後這一局繼續時，
- *   有人再出手之後倒牌就收起來，贏家的手牌照牌面記下的姿態擺放，例如血戰到底的贏家蓋起來。
+ * - 胡牌：胡牌紀錄中有記下手牌的贏家倒牌，例如自摸、榮和、搶槓。規則決定不攤牌的胡牌不倒，例如血流成河的贏家手牌照常立著。
+ *   胡牌後這一局繼續時，判定本局繼續的那一步倒牌就收起來，贏家的手牌照牌面記下的姿態擺放，例如血戰到底的贏家蓋起來。
  * - 流局：附註記下公開的人倒牌，其他人的手牌蓋起來。
  * - 倒牌的贏家整組朝下擺放的暗槓（規則不公開暗槓時）同時翻開，之後一直朝上。
  */
 object HistoryReplayHandReveals {
     /**
-     * 這一步倒牌的贏家：最近一次記下手牌的胡牌，之後還沒有人出手時倒著。
+     * 這一步倒牌的贏家：最近一次倒牌的胡牌，之後本局還沒有繼續時倒著。
      *
-     * @param transactions 這一局依序的交易。
+     * 是否倒牌記在胡牌之後的判定，所以會看這一步之後的交易。沒有判定的胡牌不倒，例如胡牌之後對局在判定前中止：對局中也沒有演出倒牌。
+     *
+     * @param transactions 這一局依序的交易，包含這一步之後的。
      * @param step 步數。0 是初始牌面，k 是第 k - 1 筆交易完成後。
      * @return 依初始座位的和牌張。胡牌紀錄沒有和牌張時為 null。
      */
     fun revealedWinners(transactions: List<HistoryReplayTransactionDto>, step: Int): Map<Int, Int?> {
         val done = transactions.filter { it.index < step }
-        val lastWin = done.lastOrNull { transaction -> winningHands(transaction).isNotEmpty() } ?: return emptyMap()
-        val playedAfter = done.any { it.index > lastWin.index && it.facts.any(::isPlay) }
-        return if (playedAfter) emptyMap() else winningHands(lastWin)
+        val lastWin = done.lastOrNull { transaction -> winningHands(transaction).isNotEmpty() && continuationOf(transactions, transaction)?.revealsWinnerHands == true } ?: return emptyMap()
+        val continued = done.any { it.index > lastWin.index && it.facts.any(::resumesRound) }
+        return if (continued) emptyMap() else winningHands(lastWin)
     }
+
+    /**
+     * 一次胡牌之後，本局繼續或結束的判定。
+     *
+     * @param transactions 這一局依序的交易。
+     * @param win 胡牌的交易。
+     * @return 判定。下一次胡牌之前沒有判定時為 null。
+     */
+    private fun continuationOf(transactions: List<HistoryReplayTransactionDto>, win: HistoryReplayTransactionDto): HistoryReplayFactDto.WinContinuation? = transactions
+        .filter { it.index > win.index }
+        .firstOrNull { transaction -> transaction.facts.any { it is HistoryReplayFactDto.WinContinuation || isWin(it) } }
+        ?.facts
+        ?.firstNotNullOfOrNull { it as? HistoryReplayFactDto.WinContinuation }
+
+    /**
+     * 是否為胡牌的紀錄，沒有記下手牌的也算。
+     *
+     * @param fact 事實。
+     * @return 是時為 true。
+     */
+    private fun isWin(fact: HistoryReplayFactDto): Boolean = fact is HistoryReplayFactDto.Completion && fact.outcome?.beneficiarySeats.orEmpty().isNotEmpty()
 
     /**
      * 一筆交易中記下手牌的贏家。
@@ -47,12 +70,13 @@ object HistoryReplayHandReveals {
     }
 
     /**
-     * 是否為有人出手或牌局往下進行的事實，例如摸打、鳴牌、規則選擇或擲骰。結算與其他紀錄不算。
+     * 是否為本局往下進行的事實，例如判定胡牌後本局繼續、摸打、鳴牌、規則選擇或擲骰。結算與其他紀錄不算。
      *
      * @param fact 事實。
      * @return 是時為 true。
      */
-    private fun isPlay(fact: HistoryReplayFactDto): Boolean = when (fact) {
+    private fun resumesRound(fact: HistoryReplayFactDto): Boolean = when (fact) {
+        is HistoryReplayFactDto.WinContinuation -> fact.roundContinues
         is HistoryReplayFactDto.KnownAction,
         is HistoryReplayFactDto.Reaction,
         is HistoryReplayFactDto.RuleDecision,

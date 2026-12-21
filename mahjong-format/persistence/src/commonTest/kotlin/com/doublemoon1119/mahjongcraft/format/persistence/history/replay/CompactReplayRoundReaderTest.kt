@@ -16,6 +16,8 @@ import com.doublemoon1119.mahjongcraft.format.persistence.component.platform.Com
 import com.doublemoon1119.mahjongcraft.format.persistence.core.persistenceJson
 import com.doublemoon1119.mahjongcraft.format.persistence.game.MeldTypePersistenceDto
 import com.doublemoon1119.mahjongcraft.format.persistence.game.TurnPhaseSerialNames
+import com.doublemoon1119.mahjongcraft.format.persistence.history.HistoryFactPersistenceDto
+import com.doublemoon1119.mahjongcraft.format.persistence.history.WinRoundDirectivePersistenceDto
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.TileFaceView
 import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionClassification
@@ -194,6 +196,41 @@ class CompactReplayRoundReaderTest {
             summary("test:draw", "EXHAUSTIVE_DRAW", emptyList(), JsonPrimitive(0)),
             summary(forcedId, "FORCED_END", emptyList(), null),
         ).forEach { invalid -> assertFails { map(invalid) } }
+    }
+
+    /** 胡牌後的判定照保存的內容讀出本局是否繼續，以及那次胡牌是否倒牌。 */
+    @Test
+    fun `win continuation mapping reads the stored decision`() {
+        val continuing = WinRoundDirectivePersistenceDto.ContinueRound(
+            newlyFinishedPlayerIds = emptySet(),
+            nextPlayerId = "1",
+            settlementDetail = "DETAILS_AT_ROUND_END",
+            revealsWinnerHands = false,
+            winnerHandPose = "STANDING",
+            winnerHandAudience = "OWNER",
+        )
+        val stored = listOf(
+            HistoryFactPersistenceDto.WinContinuationResolved(continuing, revealsWinnerHands = false),
+            HistoryFactPersistenceDto.WinContinuationResolved(continuing, revealsWinnerHands = true),
+            HistoryFactPersistenceDto.WinContinuationResolved(WinRoundDirectivePersistenceDto.EndRound, revealsWinnerHands = true),
+        )
+
+        val mapped = HistoryReplayProjectionMapper.mapFacts(
+            facts = stored.map { persistenceJson.encodeToJsonElement(HistoryFactPersistenceDto.serializer(), it) as JsonObject },
+            actorSeats = stored.map { null },
+            identity = identity(),
+            roundNumber = 1,
+            tileCatalog = HistoryRoundTileCatalog(emptyList()),
+            budget = ReplayReadBudget(ReplayReadLimits()) {},
+            componentViews = ComponentViewPersistenceRegistry(),
+        )
+
+        assertEquals(
+            expected = listOf(true to false, true to true, false to true).map { (continues, reveals) ->
+                HistoryReplayFact.WinContinuation(HistoryFactTypeKeys.WIN_CONTINUATION_RESOLVED, roundContinues = continues, revealsWinnerHands = reveals)
+            },
+            actual = mapped,
+        )
     }
 
     /** 局結算與規則效果使用已保存結果，不重新計算分數或丟失責任座位。 */

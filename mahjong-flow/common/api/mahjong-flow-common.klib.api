@@ -636,13 +636,16 @@ sealed interface com.doublemoon1119.mahjongcraft.flow.common.game.history/Histor
     }
 
     final class WinContinuationResolved : com.doublemoon1119.mahjongcraft.flow.common.game.history/HistoryFact { // com.doublemoon1119.mahjongcraft.flow.common.game.history/HistoryFact.WinContinuationResolved|null[0]
-        constructor <init>(com.doublemoon1119.mahjongcraft.flow.common.game.model/WinRoundDirective) // com.doublemoon1119.mahjongcraft.flow.common.game.history/HistoryFact.WinContinuationResolved.<init>|<init>(com.doublemoon1119.mahjongcraft.flow.common.game.model.WinRoundDirective){}[0]
+        constructor <init>(com.doublemoon1119.mahjongcraft.flow.common.game.model/WinRoundDirective, kotlin/Boolean) // com.doublemoon1119.mahjongcraft.flow.common.game.history/HistoryFact.WinContinuationResolved.<init>|<init>(com.doublemoon1119.mahjongcraft.flow.common.game.model.WinRoundDirective;kotlin.Boolean){}[0]
 
         final val directive // com.doublemoon1119.mahjongcraft.flow.common.game.history/HistoryFact.WinContinuationResolved.directive|{}directive[0]
             final fun <get-directive>(): com.doublemoon1119.mahjongcraft.flow.common.game.model/WinRoundDirective // com.doublemoon1119.mahjongcraft.flow.common.game.history/HistoryFact.WinContinuationResolved.directive.<get-directive>|<get-directive>(){}[0]
+        final val revealsWinnerHands // com.doublemoon1119.mahjongcraft.flow.common.game.history/HistoryFact.WinContinuationResolved.revealsWinnerHands|{}revealsWinnerHands[0]
+            final fun <get-revealsWinnerHands>(): kotlin/Boolean // com.doublemoon1119.mahjongcraft.flow.common.game.history/HistoryFact.WinContinuationResolved.revealsWinnerHands.<get-revealsWinnerHands>|<get-revealsWinnerHands>(){}[0]
 
         final fun component1(): com.doublemoon1119.mahjongcraft.flow.common.game.model/WinRoundDirective // com.doublemoon1119.mahjongcraft.flow.common.game.history/HistoryFact.WinContinuationResolved.component1|component1(){}[0]
-        final fun copy(com.doublemoon1119.mahjongcraft.flow.common.game.model/WinRoundDirective = ...): com.doublemoon1119.mahjongcraft.flow.common.game.history/HistoryFact.WinContinuationResolved // com.doublemoon1119.mahjongcraft.flow.common.game.history/HistoryFact.WinContinuationResolved.copy|copy(com.doublemoon1119.mahjongcraft.flow.common.game.model.WinRoundDirective){}[0]
+        final fun component2(): kotlin/Boolean // com.doublemoon1119.mahjongcraft.flow.common.game.history/HistoryFact.WinContinuationResolved.component2|component2(){}[0]
+        final fun copy(com.doublemoon1119.mahjongcraft.flow.common.game.model/WinRoundDirective = ..., kotlin/Boolean = ...): com.doublemoon1119.mahjongcraft.flow.common.game.history/HistoryFact.WinContinuationResolved // com.doublemoon1119.mahjongcraft.flow.common.game.history/HistoryFact.WinContinuationResolved.copy|copy(com.doublemoon1119.mahjongcraft.flow.common.game.model.WinRoundDirective;kotlin.Boolean){}[0]
         final fun equals(kotlin/Any?): kotlin/Boolean // com.doublemoon1119.mahjongcraft.flow.common.game.history/HistoryFact.WinContinuationResolved.equals|equals(kotlin.Any?){}[0]
         final fun hashCode(): kotlin/Int // com.doublemoon1119.mahjongcraft.flow.common.game.history/HistoryFact.WinContinuationResolved.hashCode|hashCode(){}[0]
         final fun toString(): kotlin/String // com.doublemoon1119.mahjongcraft.flow.common.game.history/HistoryFact.WinContinuationResolved.toString|toString(){}[0]

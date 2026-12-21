@@ -419,6 +419,12 @@ internal object ReplaySourceKeys {
     /** 胡牌明細封套。 */
     const val WIN_DETAILS = "winDetails"
 
+    /** 胡牌後本局繼續或結束的判定。 */
+    const val DIRECTIVE = "directive"
+
+    /** 胡牌時是否倒下贏家的手牌。 */
+    const val REVEALS_WINNER_HANDS = "revealsWinnerHands"
+
     /** 明細有單位數值清單。 */
     const val QUANTITIES = "quantities"
 

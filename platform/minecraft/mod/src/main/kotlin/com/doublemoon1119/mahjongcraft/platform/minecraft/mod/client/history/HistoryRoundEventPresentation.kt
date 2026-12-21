@@ -300,6 +300,14 @@ internal class HistoryRoundEventPresenter(
                     ?.takeUnless { typeKey == HistoryFactTypeKeys.MATCH_ABORTED || typeKey == HistoryFactTypeKeys.ROUND_TOTAL_SETTLED }
                     ?.let { result -> result.toPresentation(identitySeats, completionOutcomeText(result, ruleId)) },
             )
+            is HistoryReplayFactDto.WinContinuation -> HistoryFactPresentation(
+                source = this,
+                text = eventText(typeKey),
+                actorSeat = null,
+                directTiles = emptyList(),
+                revealedTiles = emptyList(),
+                outcome = null,
+            )
             is HistoryReplayFactDto.RuleEffect -> HistoryFactPresentation(
                 source = this,
                 text = Component.translatable(MinecraftHistoryScreenKeys.ROUND_RULE_EFFECT, outcomeText(reasonId, ruleId)),
@@ -333,6 +341,7 @@ internal class HistoryRoundEventPresenter(
             is HistoryReplayFactDto.TileReplacementRound -> emptyList()
             is HistoryReplayFactDto.DiceRolled -> emptyList()
             is HistoryReplayFactDto.Completion -> listOfNotNull(outcome?.reasonId, outcome?.classification)
+            is HistoryReplayFactDto.WinContinuation -> emptyList()
             is HistoryReplayFactDto.RuleEffect -> listOfNotNull(reasonId, outcome?.reasonId, outcome?.classification)
             is HistoryReplayFactDto.Opaque -> emptyList()
         }

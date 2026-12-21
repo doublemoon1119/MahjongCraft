@@ -681,6 +681,7 @@ CLASS win
   winnerPlayerIds: List<kotlin.String>
 CLASS win_continuation_resolved
   directive: win_round_directive
+  revealsWinnerHands: kotlin.Boolean
 SEALED win_round_directive
   | continue_round
   | end_round
@@ -1207,6 +1208,7 @@ CLASS win
   winnerPlayerIds: List<kotlin.String>
 CLASS win_continuation_resolved
   directive: win_round_directive
+  revealsWinnerHands: kotlin.Boolean
 SEALED win_round_directive
   | continue_round
   | end_round

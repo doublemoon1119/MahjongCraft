@@ -142,7 +142,13 @@ class ConcludeRoundUseCase(
             ),
             ruleModule = module,
         )
-        val resolved = HistoryEventDraft(actorPlayerId = null, fact = HistoryFact.WinContinuationResolved(directive = directive))
+        val resolved = HistoryEventDraft(
+            actorPlayerId = null,
+            fact = HistoryFact.WinContinuationResolved(
+                directive = directive,
+                revealsWinnerHands = game.ruleDecisionWin?.revealsWinnerHands ?: (directive as? WinRoundDirective.ContinueRound)?.revealsWinnerHands ?: true,
+            ),
+        )
         return when (directive) {
             WinRoundDirective.EndRound -> {
                 val roundEnd = roundEnd(game)

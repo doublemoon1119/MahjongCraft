@@ -276,6 +276,7 @@ SEALED history_replay_fact
   | rule_decision
   | rule_effect
   | tile_replacement_round
+  | win_continuation
 CLASS history_replay_identity
   matchId: kotlin.String
   venueId: kotlin.String
@@ -684,6 +685,10 @@ CLASS waiting_tile_availability
   winAvailability: kotlin.String
 OBJECT west
 OBJECT white
+CLASS win_continuation
+  typeKey: kotlin.String
+  roundContinues: kotlin.Boolean
+  revealsWinnerHands: kotlin.Boolean
 
 ## networkJson
 encodeDefaults = false

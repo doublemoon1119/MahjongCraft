@@ -198,9 +198,12 @@ sealed interface HistoryFact {
      * 胡牌結算後，規則決定本局繼續或結束的權威結果。
      *
      * @property directive 本局後續的規則決策。
+     * @property revealsWinnerHands 這次胡牌是否倒下贏家的手牌，與當下的胡牌演出相同。規則選擇直接成立的和牌照該規則選擇的決定，
+     *   其他和牌在本局繼續時照 [directive]，本局結束時一律倒牌。
      */
     data class WinContinuationResolved(
         val directive: WinRoundDirective,
+        val revealsWinnerHands: Boolean,
     ) : HistoryFact
 
     /**

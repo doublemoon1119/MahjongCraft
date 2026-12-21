@@ -147,6 +147,7 @@ private fun HistoryReplayFact.toDto(registries: NetworkDtoConverter): HistoryRep
     )
     is HistoryReplayFact.DiceRolled -> HistoryReplayFactDto.DiceRolled(typeKey, rollIndex, actorSeat, dice)
     is HistoryReplayFact.Completion -> HistoryReplayFactDto.Completion(typeKey, outcome?.toDto(registries))
+    is HistoryReplayFact.WinContinuation -> HistoryReplayFactDto.WinContinuation(typeKey, roundContinues, revealsWinnerHands)
     is HistoryReplayFact.RuleEffect -> HistoryReplayFactDto.RuleEffect(typeKey, reasonId, outcome?.toDto(registries))
     is HistoryReplayFact.Opaque -> HistoryReplayFactDto.Opaque(typeKey, actorSeat, directTiles.map { it.tileIndex }, revealedTiles.map { it.tileIndex })
 }

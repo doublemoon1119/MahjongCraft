@@ -34,6 +34,7 @@ import com.doublemoon1119.mahjongcraft.format.persistence.game.MeldTypePersisten
 import com.doublemoon1119.mahjongcraft.format.persistence.game.TileFaceViewPersistenceDto
 import com.doublemoon1119.mahjongcraft.format.persistence.game.TurnPhaseSerialNames
 import com.doublemoon1119.mahjongcraft.format.persistence.game.toDomain
+import com.doublemoon1119.mahjongcraft.format.persistence.history.WinRoundDirectivePersistenceDto
 import com.doublemoon1119.mahjongcraft.logic.base.MeldType
 import com.doublemoon1119.mahjongcraft.logic.base.MeldTypeId
 import com.doublemoon1119.mahjongcraft.logic.base.RelativeDirection
@@ -240,6 +241,11 @@ internal object HistoryReplayProjectionMapper {
                 HistoryFactTypeKeys.ROUND_COMPLETED -> HistoryReplayFact.Completion(type, outcome(obj(fact.getValue(ReplaySourceKeys.SUMMARY)), context))
                 HistoryFactTypeKeys.WIN_SETTLED -> HistoryReplayFact.Completion(type, winSettledOutcome(fact, context))
                 HistoryFactTypeKeys.ROUND_TOTAL_SETTLED -> HistoryReplayFact.Completion(type, roundTotalOutcome(fact, context))
+                HistoryFactTypeKeys.WIN_CONTINUATION_RESOLVED -> HistoryReplayFact.WinContinuation(
+                    typeKey = type,
+                    roundContinues = string(obj(fact.getValue(ReplaySourceKeys.DIRECTIVE)).getValue(ReplaySourceKeys.TYPE)) == WinRoundDirectivePersistenceDto.CONTINUE_ROUND_TYPE,
+                    revealsWinnerHands = boolean(fact.getValue(ReplaySourceKeys.REVEALS_WINNER_HANDS)),
+                )
                 HistoryFactTypeKeys.RULE_EFFECT_RESOLVED -> HistoryReplayFact.RuleEffect(
                     typeKey = type,
                     reasonId = string(fact.getValue(ReplaySourceKeys.REASON_ID)),
