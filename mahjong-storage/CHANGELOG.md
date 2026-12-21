@@ -9,6 +9,12 @@ Changes to the MahjongCraft storage library. The rules for versions and for this
 
 ### Deprecated
 
+## 0.4.0 - 2026-12-22
+
+### Breaking changes
+
+### Deprecated
+
 ### Added
 
 - First published release.

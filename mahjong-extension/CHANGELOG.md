@@ -9,7 +9,12 @@ Changes to the MahjongCraft extension API. The rules for versions and for this f
 
 ### Deprecated
 
+## 0.4.0 - 2026-12-22
+
+### Breaking changes
+
+### Deprecated
+
 ### Added
 
 - First published release.
-- `MahjongExtensionRegistrationException.extensionId` names the extension that failed to register.
