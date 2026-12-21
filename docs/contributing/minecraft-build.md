@@ -65,10 +65,12 @@ modules. General Gradle configuration, targets, examples and CI are in [Build](b
   path and fails when two projects define the same key; `verifyPackagedMinecraftJsonResources` checks that the
   mod JAR contains every key. `includeTestSourcesOf` adds a test folder that only loader modules compile, such as
   the debug assembly test shared by the loader debug modules.
-- Modules that use the version mod module's access transformer, such as Forge modules, debug modules and the
-  example's version module, read it through `minecraftModAccessTransformer()`. Forge and NeoForge modules call
-  `hideForgeDeprecationsOfVanillaApis()`, as the [Forge adapter](../../platform/minecraft/v1.20.1/forge/README.md)
-  explains.
+- Modules that use the version mod module's access transformer, such as Forge modules and debug modules, read it
+  through `minecraftModAccessTransformer()`. The example's version modules have a small access transformer of their
+  own instead, because an extension must not depend on what MahjongCraft opens for itself; only the
+  example's Forge and NeoForge modules read the shared one, to run the mod during development.
+- Forge and NeoForge modules call `hideForgeDeprecationsOfVanillaApis()`, as the
+  [Forge adapter](../../platform/minecraft/v1.20.1/forge/README.md) explains.
 - Logic that does not need Minecraft classes belongs in the cross-version common layer instead, so the code each
   new Minecraft version copies stays small.
 

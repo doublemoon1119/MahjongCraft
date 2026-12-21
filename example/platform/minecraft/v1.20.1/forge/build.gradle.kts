@@ -77,7 +77,7 @@ dependencies {
     // 對本體編譯；開發執行時本體由下方的開發用 mod 載入，不放在啟動 classpath，以免同一個 mod 出現兩次。
     compileOnly(project(":minecraft_v1.20.1_forge"))
     compileOnly(project(":mahjong-extension:mahjong-extension-api"))
-    compileOnly(project(":minecraft_common"))
+    compileOnly(project(":minecraft_api"))
     compileOnly(project(":example:example-rule"))
     compileOnly(project(":example-minecraft_common"))
     exampleLibraries(project(":example:example-rule"))
