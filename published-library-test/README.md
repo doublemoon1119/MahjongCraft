@@ -12,16 +12,18 @@ Run it from the repository root; the task publishes the libraries first:
 
 Each project declares only the libraries it uses directly:
 
-- `all`: resolves every published library for every target, and checks that this build tests every target the
-  libraries are published for. The main build passes the list of libraries, so a library that was not published
-  fails, and a new one needs no entry here. It depends on all of them at once, so a dependency that one library
-  leaves out on another shows only in the other projects, for the parts they use.
+- `all`: resolves every published library for every target, all at once and each one alone, and checks that this
+  build tests every target the libraries are published for. It lists the libraries that are meant to be
+  published, because a release on Maven Central cannot be withdrawn: publishing one more or one less fails until
+  the list changes.
 - `extension`: registers a rule and plays a match through the real server flow.
 - `example`: compiles the [example rule](../example/README.md) and runs its test that uses only public APIs.
   The main build compiles the same files against the source modules.
 - `client`: uses the client flow types.
 - `platform`: sets up the extension registries the way a platform does, with the platform API.
 - `storage`: writes a match record into a database file and reads it back.
+- `maven`: runs the tests of `client`, `extension` and `storage` with the `-jvm` libraries and only their POM
+  files, the way Maven and other tools that do not read Gradle's metadata resolve them.
 
 When the libraries get a new target, add it to `build.gradle.kts` in this folder, and add the parts of the
 `storage` tests that depend on the platform.

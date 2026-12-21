@@ -32,7 +32,8 @@ jobs:
         uses: ./.github/actions/detect-changes
 
   # Checks the repository's documentation on every change, a change to Markdown alone included: links between
-  # Markdown files and the README every module needs. The checks read files only, so no target JDK is installed.
+  # Markdown files, the README every module needs and the format of the changelogs. The checks read files only,
+  # so no target JDK is installed.
   repository:
     name: Repository checks
     runs-on: ubuntu-latest
@@ -43,9 +44,9 @@ jobs:
           distribution: temurin
           java-version: "25"
       - uses: ./.github/actions/setup-gradle
-      - name: Check links and READMEs
+      - name: Check links, READMEs and changelogs
         run: >-
-          ./gradlew verifyMarkdownLinks verifyModuleReadmes --continue --stacktrace
+          ./gradlew verifyMarkdownLinks verifyModuleReadmes verifyChangelogs --continue --stacktrace
           "-PmahjongcraftTarget=core"
           "-Porg.gradle.java.installations.auto-download=false"
 

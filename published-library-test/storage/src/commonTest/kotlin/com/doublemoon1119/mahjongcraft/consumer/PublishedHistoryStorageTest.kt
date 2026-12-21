@@ -3,7 +3,6 @@ package com.doublemoon1119.mahjongcraft.consumer
 import com.doublemoon1119.mahjongcraft.storage.history.sqlite.HistoryLog
 import com.doublemoon1119.mahjongcraft.storage.history.sqlite.HistoryLogLevel
 import com.doublemoon1119.mahjongcraft.storage.history.sqlite.PendingHistoryRecord
-import com.doublemoon1119.mahjongcraft.storage.history.sqlite.SqliteHistoryConnections
 import com.doublemoon1119.mahjongcraft.storage.history.sqlite.SqliteHistoryStore
 import com.doublemoon1119.mahjongcraft.storage.history.sqlite.appendPending
 import kotlinx.coroutines.test.runTest
@@ -49,11 +48,3 @@ class PublishedHistoryStorageTest {
         override fun log(source: String, level: HistoryLogLevel, message: String, cause: Throwable?) = Unit
     }
 }
-
-/**
- * 這個平台連線到檔案的方式。
- *
- * @param path 資料庫檔案位置。
- * @return 連線來源。
- */
-internal expect fun fileConnections(path: String): SqliteHistoryConnections

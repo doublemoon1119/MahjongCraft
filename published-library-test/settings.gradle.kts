@@ -25,4 +25,4 @@ dependencyResolutionManagement {
 rootProject.name = "published-library-test"
 
 // 每個子專案只引用一種用途的函式庫，缺少的依賴才不會剛好由別的函式庫帶進來。
-include("all", "client", "example", "extension", "platform", "storage")
+include("all", "client", "example", "extension", "maven", "platform", "storage")
