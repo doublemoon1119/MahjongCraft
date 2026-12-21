@@ -71,7 +71,7 @@ class SqliteHistoryStore private constructor(
     private var idle: SqlDriver? = null
 
     /** 第一個沒有成功關閉的連線的失敗。只在持有 [lease] 時讀寫。 */
-    private var closeFailure: Exception? = null
+    private var closeFailure: Throwable? = null
 
     /** 最後一個使用權歸還、連線都關閉時完成；有連線沒有成功關閉時以那個失敗結束。 */
     private val closedSignal = CompletableDeferred<Unit>()
@@ -118,8 +118,17 @@ class SqliteHistoryStore private constructor(
             connection.close()
         } catch (failure: Exception) {
             logger.warn("History database $location could not close its connection", failure)
-            synchronizedOn(lease) { if (closeFailure == null) closeFailure = failure }
+            rememberCloseFailure(failure)
         }
+    }
+
+    /**
+     * 記住第一個沒有成功關閉的連線的失敗，等待關閉的一方會得知檔案可能仍被占用。
+     *
+     * @param failure 關閉連線時的失敗。
+     */
+    private fun rememberCloseFailure(failure: Throwable) {
+        synchronizedOn(lease) { if (closeFailure == null) closeFailure = failure }
     }
 
     /**
@@ -206,6 +215,7 @@ class SqliteHistoryStore private constructor(
                 connection.close()
             } catch (closeFailure: Throwable) {
                 failure.addSuppressed(closeFailure)
+                rememberCloseFailure(closeFailure)
             }
             throw failure
         }

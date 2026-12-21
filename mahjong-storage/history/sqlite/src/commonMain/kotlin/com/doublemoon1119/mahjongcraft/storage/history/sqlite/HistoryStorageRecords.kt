@@ -76,6 +76,18 @@ internal data class HistoryParticipantRecord(
  */
 internal data class HistoryRoundRecord(val roundNumber: Int, val startedAtEpochMillis: Long, val endedAtEpochMillis: Long?)
 
+/** 以保留的事件重建損壞牌譜的結果。 */
+internal enum class ReplayRepairOutcome {
+    /** 牌譜已換成重建的內容，事件已移除。 */
+    REPAIRED,
+
+    /** 牌譜或事件在檢查之後有變動，或場次已清理、已停止記錄或有缺口，沒有修改任何內容。 */
+    CHANGED,
+
+    /** 已保存的對局摘要不存在，或與事件推出的摘要不同，沒有修改任何內容。 */
+    SUMMARY_DIFFERS,
+}
+
 /** 受大小限制的 Replay 讀取結果。 */
 sealed interface HistoryReplayPayloadRead {
     /** 查無已完成 Replay。 */

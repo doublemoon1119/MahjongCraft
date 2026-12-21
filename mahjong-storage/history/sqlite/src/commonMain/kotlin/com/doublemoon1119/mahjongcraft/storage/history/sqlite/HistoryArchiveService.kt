@@ -82,11 +82,20 @@ internal class HistoryArchiveService(
     private val damagedReplays = HashMap<String, Boolean>()
 
     /**
-     * 本次資料庫連線中，已確認牌譜損壞、而事件能還原整場的場次。
+     * 本次資料庫連線中，已確認牌譜損壞、而事件能還原整場的場次，以及確認當時待寫佇列中的事件序號。
      *
-     * 確認之後，事件一批批從待寫佇列移進資料庫，兩邊合起來的內容不變，因此不再重新檢查。每次開啟資料庫時清空。
+     * 確認之後，事件一批批從待寫佇列移進資料庫，兩邊合起來的內容不變，因此只剩那些序號時不再重新檢查。每次開啟資料庫時清空。
      */
-    private val recoverableMatches = mutableSetOf<String>()
+    private val recoverableMatches = mutableMapOf<String, Set<Long>>()
+
+    /** 本次資料庫連線中，Replay 可能損壞、而資料庫還留有事件的場次。條件具備時嘗試重建，見 [repairDamagedReplay]。 */
+    private val repairCandidates = mutableSetOf<String>()
+
+    /** 本次資料庫連線中，已重建或確定無法重建的場次，不再嘗試，也不重複警告。之後待寫佇列的事件湊齊整場時移除，見 [findRecoverable]。 */
+    private val settledRepairs = mutableSetOf<String>()
+
+    /** 這個存檔 session 中，存檔記錄過停止原因或缺口的場次。同步後存檔不再保留這些記錄，因此在這裡記住，不用它們的事件重建牌譜。 */
+    private val incompleteMatches = mutableSetOf<String>()
 
     /** 在開始另一個存檔 session 前清除錯誤與逐場對帳快取，不修改資料庫。 */
     fun resetSession() {
@@ -95,6 +104,7 @@ internal class HistoryArchiveService(
         warnedOrphanMatchIds = emptySet()
         reportedEventProblems = emptySet()
         warnedSupersededMatchIds = emptySet()
+        incompleteMatches.clear()
         beginConnection()
     }
 
@@ -115,22 +125,36 @@ internal class HistoryArchiveService(
     /**
      * 找出資料庫中的牌譜已經損壞，而待寫事件與資料庫合起來仍是完整一場的場次。例如載入較舊的世界存檔，存檔中還有整場的事件。
      *
-     * - 這些場次的待寫事件是最後一份完整的紀錄，應該存進資料庫，不能以牌譜為準而移除。
+     * - 這些場次的待寫事件是最後一份完整的紀錄，應該存進資料庫，不能以牌譜為準而移除。全部存入後用來重建牌譜，見 [archiveReady]。
      * - 只有內容無法還原或讀不成牌譜才算損壞。較新版本寫出的牌譜與超過讀取上限的牌譜仍算已經保存。
      * - 合起來的事件要通過和封存相同的檢查。缺少事件、有事件讀不懂，或與資料庫中同一序號的內容不同時，無法還原整場，不在結果中。
      *
      * @param database 目前連線的資料庫。
      * @param archived 資料庫已有牌譜的場次。
      * @param pending 全部待寫事件。
-     * @return 需要保留待寫事件的場次。
+     * @param incomplete 存檔記錄了停止原因或缺口的場次。它們沒有完整的紀錄，這個 session 之後都不在結果中，也不重建。
+     * @return 需要保留待寫事件的場次。讀取資料庫失敗時拋出，呼叫端這次不移除任何事件，之後重試。
      */
-    suspend fun findRecoverable(database: SqliteHistoryStore, archived: Set<String>, pending: List<HistoryOutboxEvent>): Set<String> = pending
-        .groupBy { it.matchId.toString() }
-        .filterKeys { it in archived }
-        .filterTo(mutableMapOf()) { (matchId, events) ->
-            matchId in recoverableMatches || (isReplayDamaged(database, matchId) && completesMatch(database, matchId, events)).also { if (it) recoverableMatches += matchId }
-        }
-        .keys
+    suspend fun findRecoverable(
+        database: SqliteHistoryStore,
+        archived: Set<String>,
+        pending: List<HistoryOutboxEvent>,
+        incomplete: Set<String> = emptySet(),
+    ): Set<String> {
+        incompleteMatches += incomplete
+        val candidates = pending.groupBy { it.matchId.toString() }.filterKeys { it in archived && it !in incompleteMatches }
+        return candidates.filterTo(mutableMapOf()) { (matchId, events) ->
+            val sequences = events.mapTo(mutableSetOf()) { it.sequence }
+            val verified = recoverableMatches[matchId]
+            (verified != null && verified.containsAll(sequences)) ||
+                (isReplayDamaged(database, matchId) && completesMatch(database, matchId, events)).also { complete ->
+                    if (!complete) return@also
+                    recoverableMatches[matchId] = sequences
+                    // 先前可能因為資料庫只有部分事件而判定無法重建；現在湊得齊整場，存入後再試一次。
+                    settledRepairs -= matchId
+                }
+        }.keys
+    }
 
     /**
      * 資料庫中的牌譜是否已經損壞。第一次發現時記錄警告。
@@ -140,13 +164,24 @@ internal class HistoryArchiveService(
      * @return 內容無法還原，或還原後不是這場對局的牌譜時為 true。
      */
     private suspend fun isReplayDamaged(database: SqliteHistoryStore, matchId: String): Boolean = damagedReplays.getOrPut(matchId) {
-        when (val payload = database.readReplayPayload(matchId, replayQueryBytes)) {
-            is HistoryReplayPayloadRead.Unreadable -> true
-            is HistoryReplayPayloadRead.Found -> isInvalidReplay(payload.payload, Uuid.parse(matchId)).also { invalid ->
-                if (invalid) logger.warn("The saved replay of history match $matchId is not a valid replay of that match")
-            }
-            else -> false
+        val read = database.readReplayPayload(matchId, replayQueryBytes)
+        isDamaged(read, matchId).also { damaged ->
+            // 無法還原的內容在讀取時已經記錄過。
+            if (damaged && read is HistoryReplayPayloadRead.Found) logger.warn("The saved replay of history match $matchId is not a valid replay of that match")
         }
+    }
+
+    /**
+     * 判斷讀出的牌譜是否損壞：內容無法還原，或還原後不是這場對局的牌譜。版本較新或超過讀取上限的牌譜不算損壞。
+     *
+     * @param read 讀取的結果。
+     * @param matchId 場次識別字串。
+     * @return 損壞時為 true。
+     */
+    private suspend fun isDamaged(read: HistoryReplayPayloadRead, matchId: String): Boolean = when (read) {
+        is HistoryReplayPayloadRead.Unreadable -> true
+        is HistoryReplayPayloadRead.Found -> isInvalidReplay(read.payload, Uuid.parse(matchId))
+        else -> false
     }
 
     /**
@@ -173,10 +208,14 @@ internal class HistoryArchiveService(
      * @return 合起來通過和封存相同的檢查時為 true。
      */
     private suspend fun completesMatch(database: SqliteHistoryStore, matchId: String, events: List<HistoryOutboxEvent>): Boolean {
-        if (events.maxBy { it.sequence }.fact !is HistoryFact.ReturnedToRoom) return false
         val staged = events.associateBy { it.sequence }
+        // 在 try 之外讀取：暫時讀不到資料庫不代表事件無法還原，要讓呼叫端重試，不能因此移除事件。
+        val stored = database.readPending(matchId)
+        val lastStaged = events.maxBy { it.sequence }
         return try {
-            val stored = database.readPending(matchId)
+            // 終局事件可能已經在資料庫，待寫事件只補上缺少的部分。
+            val last = stored.maxByOrNull { it.sequence }?.takeIf { it.sequence > lastStaged.sequence }?.let { pendingEvents.decode(it, mapper) } ?: lastStaged
+            if (last.fact !is HistoryFact.ReturnedToRoom) return false
             val sameContent = stored.all { record ->
                 val event = staged[record.sequence] ?: return@all true
                 compareStagedHistoryEvent(record, pendingEvents::sameEvent) { pendingEvents.encode(event, mapper) } == StagedHistoryEventComparison.Matches
@@ -199,6 +238,8 @@ internal class HistoryArchiveService(
         validatedThrough.clear()
         damagedReplays.clear()
         recoverableMatches.clear()
+        repairCandidates.clear()
+        settledRepairs.clear()
     }
 
     /**
@@ -354,12 +395,14 @@ internal class HistoryArchiveService(
     /**
      * 將已返回房間且無待寫事件的完整對局封存。單場失敗不阻止其他場次。
      *
+     * 資料庫中的牌譜已經損壞、而事件都已存進資料庫的場次，也在這裡重建牌譜，見 [repairDamagedReplay]。
+     *
      * @param database 目前連線的資料庫。
      * @param snapshot 權威狀態。
      * @param scanAllPending 為 true 時讀出資料庫所有待寫事件找出可封存的場次，用於開啟資料庫時。為 false 時只讀取已有
      *   終局紀錄（權威狀態或資料庫）的場次，用於連線期間。兩者的封存條件相同。
-     * @param onArchived 接收每一場完成的封存。
-     * @return 封存的場數。
+     * @param onArchived 接收每一場完成的封存。不包含重建的牌譜。
+     * @return 封存與重建的場數。
      */
     suspend fun archiveReady(
         database: SqliteHistoryStore,
@@ -372,7 +415,9 @@ internal class HistoryArchiveService(
             snapshot.historyRecordingState.transfersByMatchId.keys.map { it.toString() }
         val gaps = database.readGaps().keys
         val stopped = database.readRecordingStops().keys
-        val archived = database.readReplayIds() + database.readTombstones()
+        val replays = database.readReplayIds()
+        val tombstones = database.readTombstones()
+        val archived = replays + tombstones
         var completed = 0
         val pendingByMatch = if (scanAllPending) {
             database.readAllPending().groupBy(PendingHistoryRecord::matchId)
@@ -404,7 +449,66 @@ internal class HistoryArchiveService(
                 logger.error("History match $matchId could not be archived; original events were retained", error)
             }
         }
+        // 開啟資料庫時找出先前留下的場次；連線期間只看這次連線已知的場次。這時還不能處理的場次留到之後再看。
+        if (scanAllPending) repairCandidates += pendingByMatch.keys.filter { it in replays }
+        repairCandidates += recoverableMatches.keys
+        repairCandidates -= settledRepairs + tombstones
+        (repairCandidates - staged - active - gaps - stopped - incompleteMatches).forEach { matchId -> if (repairDamagedReplay(database, matchId)) completed++ }
         return completed
+    }
+
+    /**
+     * 以資料庫中保留的完整事件，重建同一場已經損壞的牌譜，讓打不開的對局紀錄可以再次開啟。
+     *
+     * - 牌譜確實損壞、事件通過和封存相同的檢查、重建的內容在讀取上限內，而且與已保存的對局摘要相符時才替換，見
+     *   [SqliteHistoryStore.repairReplay]。較舊的世界存檔可能把同一場打出不同的結果，這時以清單顯示的結果為準，不替換。
+     * - 確定無法重建時記錄一次警告並保留事件。暫時讀寫失敗時留到之後再試。
+     *
+     * @param database 目前連線的資料庫。
+     * @param matchId 場次識別字串。
+     * @return 是否重建了牌譜。
+     */
+    private suspend fun repairDamagedReplay(database: SqliteHistoryStore, matchId: String): Boolean {
+        val outcome = try {
+            val records = database.readPending(matchId)
+            if (records.isEmpty()) {
+                // 待寫佇列與資料庫都沒有事件，例如另一條連線已經重建。
+                settledRepairs += matchId
+                return false
+            }
+            val stored = database.readStoredReplayBytes(matchId, replayQueryBytes)
+            val damaged = stored != null && isDamaged(HistoryReplayPayloadCodec.decode(HistoryReplayPayloadCodec.FORMAT_VERSION, stored, replayQueryBytes), matchId)
+            if (stored == null || !damaged) {
+                settledRepairs += matchId
+                return false
+            }
+            val events = records.map { pendingEvents.decode(it, mapper) }
+            val rebuilt = buildArchive(events, encodeVerifiedReplay(events))
+            requireReadableWhenStored(rebuilt)
+            database.repairReplay(record = rebuilt, damaged = stored, events = records)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: SqliteFailureException) {
+            lastArchiveError = error.message ?: "History replay could not be repaired"
+            logger.error("The damaged replay of history match $matchId could not be repaired yet; its events were retained", error)
+            return false
+        } catch (error: Exception) {
+            settledRepairs += matchId
+            logger.warn("The damaged replay of history match $matchId cannot be rebuilt from its retained events", error)
+            return false
+        }
+        when (outcome) {
+            ReplayRepairOutcome.CHANGED -> return false
+            ReplayRepairOutcome.SUMMARY_DIFFERS ->
+                logger.warn("The damaged replay of history match $matchId is kept: the saved match summary is missing or differs from its retained events")
+            ReplayRepairOutcome.REPAIRED -> {
+                logger.info("Repaired the damaged replay of history match $matchId from its retained events")
+                damagedReplays[matchId] = false
+                recoverableMatches.remove(matchId)
+            }
+        }
+        settledRepairs += matchId
+        return outcome == ReplayRepairOutcome.REPAIRED
     }
 
     /**
@@ -435,6 +539,22 @@ internal class HistoryArchiveService(
     private suspend fun requireReadable(replay: JsonObject, matchId: Uuid) {
         val result = readWholeReplay(replay, matchId)
         check(result is ReplayReadResult.Success) { "Replay cannot be read back: ${(result as ReplayReadResult.Failure).error}" }
+    }
+
+    /**
+     * 把重建的牌譜照存放格式壓縮後再還原，確認在查詢時的全部上限內讀得回來。重建後事件會移除，不能換成一份打不開的牌譜。
+     *
+     * @param record 由事件重建的封存資料。
+     * @throws IllegalStateException 還原不出原本的內容時。
+     * @throws IllegalArgumentException 超過讀取上限時。
+     */
+    private suspend fun requireReadableWhenStored(record: HistoryArchiveRecord) {
+        val restored = HistoryReplayPayloadCodec.decompress(HistoryReplayPayloadCodec.compress(record.replayPayload), replayQueryBytes)
+        check(restored is HistoryReplayPayloadRead.Found) { "The rebuilt replay cannot be restored within the read limits" }
+        val document = parseBoundedReplayJson(restored.payload)
+        check(document is ReplayReadResult.Success) { "The rebuilt replay exceeds the read limits" }
+        CompactReplayCodec.visitRounds(document.value, IgnoredRounds, replayReadLimits)
+        requireReadable(document.value, Uuid.parse(record.matchId))
     }
 
     /**

@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.storage.history.sqlite
 
+import app.cash.sqldelight.db.SqlDriver
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.CoroutineDispatchers
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryEventDraft
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
@@ -45,6 +46,7 @@ import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import java.nio.file.Path
 import java.sql.DriverManager
 import java.sql.SQLException
@@ -68,6 +70,7 @@ import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
 
 /** 驗證背景 writer 在 SQLite 提交後才確認權威 outbox。 */
@@ -743,6 +746,33 @@ class HistoryOutboxWriterTest {
             awaitWhileWorkerHealthy(writer, writerField("worker").get(writer) as Job) { withDatabase(path) { it.readPending(matchId).isEmpty() } }
         } finally {
             writer.detach()
+        }
+    }
+
+    /** 資料庫的連線關不掉時，detachAndAwaitClosed 只等呼叫端指定的時間，不再另外等最後寫入的時限。 */
+    @Test
+    fun `a stuck close waits only as long as the caller asked`() = runBlocking<Unit> {
+        val release = CountDownLatch(1)
+        val writer = writer(AuthoritativeStateStore())
+        val workerField = HistoryOutboxWriter::class.java.getDeclaredField("worker").apply { isAccessible = true }
+        // 開啟資料庫的過程，以及背景 writer 被取消時，也會關閉連線。接上而且背景 writer 結束之後才開始卡住，只影響最後的關閉。
+        val attached = AtomicBoolean(false)
+        val path = createTempDirectory("mahjongcraft-history-stuck-close-").resolve("history.sqlite")
+        val connections = WrappedHistoryConnections(JdbcHistoryConnections(path)) { connection ->
+            object : SqlDriver by connection {
+                override fun close() {
+                    if (attached.get() && workerField.get(writer) == null) release.await()
+                    connection.close()
+                }
+            }
+        }
+        try {
+            assertTrue(writer.attach(connections, null))
+            attached.set(true)
+            val closed = withTimeout(30.seconds) { writer.detachAndAwaitClosed(100.milliseconds) }
+            assertFalse(closed)
+        } finally {
+            release.countDown()
         }
     }
 

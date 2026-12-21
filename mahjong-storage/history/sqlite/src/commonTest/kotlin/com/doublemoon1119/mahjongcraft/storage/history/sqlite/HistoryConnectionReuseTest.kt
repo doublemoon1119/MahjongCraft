@@ -90,6 +90,20 @@ class HistoryConnectionReuseTest {
         assertFalse(store.awaitClosed(1.seconds))
     }
 
+    /** 操作失敗後收掉連線時也沒有關閉成功，之後等待關閉的一方同樣得知檔案可能仍被占用；操作拋出的仍是原本的失敗。 */
+    @Test
+    fun `a failed close after a failed operation is reported too`() = runTest {
+        val tracked = TrackedConnections()
+        val store = SqliteHistoryStore.open(tracked.connections, SilentHistoryLog)
+        tracked.closeFailure = IllegalStateException("The connection could not close")
+
+        val failure = assertFailsWith<IllegalArgumentException> { store.leasedTransaction { throw IllegalArgumentException("The operation failed") } }
+        store.close()
+
+        assertEquals("The operation failed", failure.message)
+        assertFalse(store.awaitClosed(1.seconds))
+    }
+
     /** 不能等待磁碟的執行緒只拒絕新的操作，留著的連線到真正關閉時才收掉。 */
     @Test
     fun `refusing new operations leaves the connection open`() = runTest {

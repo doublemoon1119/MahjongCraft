@@ -145,6 +145,92 @@ internal suspend fun SqliteHistoryStore.archive(record: HistoryArchiveRecord): B
     }
 }
 
+/**
+ * 讀取一場 Replay 的存放位元組，不解壓。
+ *
+ * @param matchId 場次 ID。
+ * @param maximumBytes 允許載入的存放位元組上限。
+ * @return 存放位元組。沒有 Replay、存放版本不是這個版本的程式讀得懂的版本，或超過上限時為 null。
+ */
+internal suspend fun SqliteHistoryStore.readStoredReplayBytes(matchId: String, maximumBytes: Int): ByteArray? = leasedTransaction {
+    val size = database.historyReplayQueries.storedSize(matchId).awaitAsOneOrNull() ?: return@leasedTransaction null
+    if (size.format_version.toStoredInt() != HistoryReplayPayloadCodec.FORMAT_VERSION || size.stored_bytes > maximumBytes.toLong()) return@leasedTransaction null
+    database.historyReplayQueries.payloadForMatch(matchId).awaitAsOne().payload
+}
+
+/**
+ * 以同一場保留的事件重建出的內容，換掉已確認損壞的 Replay，並移除那些事件。全部在同一筆交易中完成，失敗時維持原狀。
+ *
+ * - 交易中再次確認 Replay 仍是檢查過的那份內容、事件仍是重建所用的那些，因此不會覆蓋完好或較新的 Replay。
+ * - 已保存的對局摘要維持不變；摘要與重建的內容不符時不替換，清單顯示的結果與打開的牌譜才不會矛盾。
+ *
+ * @param record 由事件建立並驗證過的封存資料。
+ * @param damaged 檢查後確認損壞的存放位元組。
+ * @param events 建立 [record] 所用的事件，依序號排列。
+ * @return 重建的結果。
+ */
+internal suspend fun SqliteHistoryStore.repairReplay(record: HistoryArchiveRecord, damaged: ByteArray, events: List<PendingHistoryRecord>): ReplayRepairOutcome {
+    val compressedReplay = HistoryReplayPayloadCodec.compress(record.replayPayload)
+    return leasedWriteTransaction {
+        val replays = database.historyReplayQueries
+        val stored = replays.payloadForMatch(record.matchId).awaitAsOneOrNull()
+        val unchanged = stored != null &&
+            stored.format_version.toStoredInt() == HistoryReplayPayloadCodec.FORMAT_VERSION &&
+            stored.payload.contentEquals(damaged) &&
+            database.historyPendingEventQueries.selectForMatch(record.matchId).awaitAsList().map { it.toPendingRecord() } == events
+        val excluded = isTombstoned(record.matchId) ||
+            database.historyRecordingStopQueries.existsForMatch(record.matchId).awaitAsOne() ||
+            database.historyGapQueries.existsForMatch(record.matchId).awaitAsOne()
+        when {
+            !unchanged || excluded -> ReplayRepairOutcome.CHANGED
+            !hasSameSummary(record) -> ReplayRepairOutcome.SUMMARY_DIFFERS
+            else -> {
+                replays.updatePayload(payload = compressedReplay, matchId = record.matchId)
+                database.historyPendingEventQueries.deleteForMatch(record.matchId)
+                ReplayRepairOutcome.REPAIRED
+            }
+        }
+    }
+}
+
+/**
+ * 已保存的對局摘要是否與 [record] 相同。
+ *
+ * 不比較名次、維度與角色外觀：名次由規則推算，後兩者不是由事件取得。
+ *
+ * @param record 由事件建立的封存資料。
+ * @return 牌桌、規則、起訖時間、每個座位的玩家與分數，以及每一局的起訖時間都相同時為 true。
+ */
+private suspend fun HistoryTransaction.hasSameSummary(record: HistoryArchiveRecord): Boolean {
+    val match = database.historyMatchQueries.selectForMatch(record.matchId).awaitAsOneOrNull() ?: return false
+    val sameMatch = match.status == COMPLETED_STATUS &&
+        match.table_id == record.tableId &&
+        match.rule_id == record.ruleId &&
+        match.started_at_epoch_millis == record.startedAtEpochMillis &&
+        match.ended_at_epoch_millis == record.endedAtEpochMillis
+    if (!sameMatch) return false
+    val scores = record.participantResults.associate { it.seatIndex to it.finalScore }
+    val expectedSeats = record.participants.sortedBy { it.seatIndex }.map { SeatSummary(it.seatIndex, it.playerId, it.aiStrategyId, scores[it.seatIndex]) }
+    val storedSeats = database.historyParticipantQueries.withResultsForMatch(record.matchId).awaitAsList()
+        .map { SeatSummary(it.seat_index.toStoredInt(), it.player_id, it.ai_strategy_id, it.final_score?.toStoredInt()) }
+    val storedRounds = database.historyRoundQueries.selectForMatch(record.matchId).awaitAsList()
+        .map { HistoryRoundRecord(it.round_number.toStoredInt(), it.started_at_epoch_millis, it.ended_at_epoch_millis) }
+    return storedSeats == expectedSeats && storedRounds == record.rounds
+}
+
+/**
+ * 比對摘要時一個座位的內容。
+ *
+ * @property seatIndex 開局座位。
+ * @property playerId 玩家 ID。
+ * @property aiStrategyId AI 策略 key。真人玩家為 null。
+ * @property finalScore 最終分數。沒有保存時為 null。
+ */
+private data class SeatSummary(val seatIndex: Int, val playerId: String, val aiStrategyId: String?, val finalScore: Int?)
+
+/** 完整結束的對局在 `history_match` 中的狀態。 */
+private const val COMPLETED_STATUS = "COMPLETED"
+
 /** 封存交易的結果。 */
 private sealed interface ArchiveOutcome {
     /** 已寫入新的封存。 */
@@ -194,7 +280,7 @@ private suspend fun HistoryTransaction.archiveInTransaction(record: HistoryArchi
         table_id = record.tableId,
         rule_id = record.ruleId,
         dimension_id = record.dimensionId,
-        status = "COMPLETED",
+        status = COMPLETED_STATUS,
         started_at_epoch_millis = record.startedAtEpochMillis,
         ended_at_epoch_millis = record.endedAtEpochMillis,
     )

@@ -889,7 +889,7 @@ class HistoryOutboxWriter(
      */
     suspend fun detachAndAwaitClosed(timeout: Duration): Boolean {
         val opened = lastOpenedDatabase
-        val flushed = detach()
+        val flushed = endSession().flushed
         val closed = opened?.awaitClosed(timeout) ?: true
         return flushed && closed
     }
@@ -904,7 +904,18 @@ class HistoryOutboxWriter(
      *
      * @return 沒有接上的資料庫，或最後寫入在期限內正常結束（包含因容量或儲存端不可用而停止）時為 `true`；最後寫入失敗或逾時時為 `false`。
      */
-    suspend fun detach(): Boolean = sessionMutex.withLock {
+    suspend fun detach(): Boolean {
+        val ended = endSession()
+        withTimeoutOrNull(shutdownFlushTimeout) { ended.closing?.join() }
+        return ended.flushed
+    }
+
+    /**
+     * 結束目前 session 並提出關閉資料庫的要求，不等待關閉完成。
+     *
+     * @return 最後寫入的結果與關閉資料庫的工作。
+     */
+    private suspend fun endSession(): EndedSession = sessionMutex.withLock {
         var closing: Job? = null
         val flushed = try {
             flushBeforeDetach()
@@ -912,8 +923,7 @@ class HistoryOutboxWriter(
             // 中途被取消也要回到未接上的狀態，下一次 attach 才能重新接上。detach 持有 session 鎖，這段期間不會有新 session。
             closing = revokeSession(retire = false)
         }
-        withTimeoutOrNull(shutdownFlushTimeout) { closing?.join() }
-        flushed
+        EndedSession(flushed, closing)
     }
 
     /**
@@ -1277,7 +1287,12 @@ class HistoryOutboxWriter(
         }
         val recordedGaps = recording.firstMissingSequenceByMatchId.mapKeys { it.key.toString() }
         superseded += recordedGaps.keys.filter { it in archived }
-        val recoverable = archiveService.findRecoverable(database = activeDatabase, archived = archived, pending = recording.pendingEvents)
+        val recoverable = archiveService.findRecoverable(
+            database = activeDatabase,
+            archived = archived,
+            pending = recording.pendingEvents,
+            incomplete = stops.keys + recordedGaps.keys,
+        )
         superseded += recording.pendingEvents.map { it.matchId.toString() }.filter { it in archived && it !in recoverable }
         archiveService.reportSupersededByReplay(superseded)
         val gaps = recordedGaps
@@ -1345,6 +1360,14 @@ val HISTORY_SHUTDOWN_FLUSH_TIMEOUT = 5.seconds
 
 /** 背景寫入閒置時的輪詢間隔。 */
 val HISTORY_WRITER_IDLE_POLL_INTERVAL = 250.milliseconds
+
+/**
+ * 結束一個 session 的結果。
+ *
+ * @property flushed 沒有資料庫，或最後寫入在期限內正常結束時為 `true`。
+ * @property closing 關閉資料庫的工作。沒有資料庫時為 null。
+ */
+private class EndedSession(val flushed: Boolean, val closing: Job?)
 
 /**
  * 保留已提交刪除結果的內部管理失敗，不直接傳送給玩家。

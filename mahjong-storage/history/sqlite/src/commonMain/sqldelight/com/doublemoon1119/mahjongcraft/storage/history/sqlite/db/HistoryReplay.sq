@@ -10,6 +10,9 @@ CREATE TABLE history_replay (
 insert:
 INSERT INTO history_replay (match_id, format_version, created_at_epoch_millis, payload) VALUES (?, ?, ?, ?);
 
+updatePayload:
+UPDATE history_replay SET payload = :payload WHERE match_id = :matchId;
+
 storedSize:
 SELECT format_version, length(CAST(payload AS BLOB)) AS stored_bytes FROM history_replay WHERE match_id = ?;
 

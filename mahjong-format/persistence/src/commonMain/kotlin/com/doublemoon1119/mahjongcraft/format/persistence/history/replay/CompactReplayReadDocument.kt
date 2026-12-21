@@ -53,12 +53,13 @@ internal data class CompactReplayReadDocument(
          */
         fun open(document: JsonObject, expectedMatchId: Uuid, budget: ReplayReadBudget): CompactReplayReadDocument {
             budget.inspectInput(document)
-            require(document.keys == setOf(ReplayFormatKeys.FORMAT_VERSION, ReplayFormatKeys.PAYLOAD)) { "Replay envelope contains unexpected fields" }
+            // 版本先於欄位檢查：較新的版本可能有這裡不認得的欄位，仍要回報為版本較新，而不是內容損壞。
             checkVersion(document.getValue(ReplayFormatKeys.FORMAT_VERSION))
+            require(document.keys == setOf(ReplayFormatKeys.FORMAT_VERSION, ReplayFormatKeys.PAYLOAD)) { "Replay envelope contains unexpected fields" }
             val dictionary = CompactReplayDictionary.open(document.getValue(ReplayFormatKeys.PAYLOAD) as? JsonObject ?: error("Replay payload must be an object"), budget)
             val root = dictionary.fields(dictionary.data)
-            require(root.keys == setOf(ReplayFormatKeys.VERSION, ReplayFormatKeys.HEADER, ReplayFormatKeys.ROUNDS)) { "Replay content contains unexpected fields" }
             checkVersion(dictionary.expand(root.getValue(ReplayFormatKeys.VERSION)))
+            require(root.keys == setOf(ReplayFormatKeys.VERSION, ReplayFormatKeys.HEADER, ReplayFormatKeys.ROUNDS)) { "Replay content contains unexpected fields" }
             val header = dictionary.expand(root.getValue(ReplayFormatKeys.HEADER)) as? JsonObject ?: error("Replay header must be an object")
             require(header.keys == setOf(ReplayFormatKeys.MATCH, ReplayFormatKeys.VENUE, ReplayFormatKeys.PLAYERS, ReplayFormatKeys.RULE, ReplayFormatKeys.FLOW, ReplayFormatKeys.TIME, ReplayFormatKeys.TYPES, ReplayFormatKeys.FACT_TYPES, ReplayFormatKeys.ACTION_TYPES, ReplayFormatKeys.PRESENTATION_TYPES, ReplayFormatKeys.PATCH_PATHS)) { "Replay header contains missing or unexpected fields" }
             val match = parseCanonicalUuid(string(header.getValue(ReplayFormatKeys.MATCH)))
