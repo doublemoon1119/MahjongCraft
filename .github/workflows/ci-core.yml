@@ -64,6 +64,15 @@ jobs:
           distribution: temurin
           java-version: "25"
       - uses: ./.github/actions/setup-gradle
+      # The tests start Gradle builds of their own, whose Gradle user home is TestKit's folder in the test task's
+      # working folder. Without these files they download from Maven Central directly, which rate-limits busy runners.
+      - name: Share the download settings with the builds the tests start
+        run: |
+          test_kit_home="build-logic/build/tmp/test/work/.gradle-test-kit"
+          mkdir -p "$test_kit_home/init.d"
+          cp .github/actions/setup-gradle/maven-central-mirror.init.gradle.kts "$test_kit_home/init.d/"
+          grep '^systemProp.org.gradle.internal.repository' "${GRADLE_USER_HOME:-$HOME/.gradle}/gradle.properties" \
+            >> "$test_kit_home/gradle.properties"
       - name: Build and test
         run: >-
           ./gradlew -p build-logic build --continue --stacktrace
