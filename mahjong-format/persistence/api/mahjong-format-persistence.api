@@ -400,14 +400,6 @@ public abstract interface class com/doublemoon1119/mahjongcraft/format/persisten
 	public abstract fun getRuleConfigs ()Lcom/doublemoon1119/mahjongcraft/format/persistence/api/registration/v0/PersistenceDtoRegistrar;
 }
 
-public final class com/doublemoon1119/mahjongcraft/format/persistence/component/BuiltInComponentPersistenceKt {
-	public static final fun registerBuiltInComponentPersistence (Lcom/doublemoon1119/mahjongcraft/format/persistence/api/registration/v0/ComponentPersistenceRegistrar;)V
-}
-
-public final class com/doublemoon1119/mahjongcraft/format/persistence/component/BuiltInComponentViewPersistenceKt {
-	public static final fun registerBuiltInComponentViewPersistence (Lcom/doublemoon1119/mahjongcraft/format/persistence/api/registration/v0/ComponentViewPersistenceRegistrar;)V
-}
-
 public final class com/doublemoon1119/mahjongcraft/format/persistence/component/ComponentIntPersistenceDto {
 	public static final field Companion Lcom/doublemoon1119/mahjongcraft/format/persistence/component/ComponentIntPersistenceDto$Companion;
 	public fun <init> (I)V

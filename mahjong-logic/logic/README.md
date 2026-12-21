@@ -38,9 +38,10 @@ player model.
 
 ## Compatibility
 
-The public declarations in [`api/mahjong-logic.api`](api/mahjong-logic.api) are kept compatible as
-described in [Versions and Compatibility](../../docs/contributing/versioning.md). Every other public declaration may change
-in any release without notice.
+The public declarations in [`api/mahjong-logic.api`](api/mahjong-logic.api) (JVM) and
+[`api/mahjong-logic.klib.api`](api/mahjong-logic.klib.api) (Kotlin/Wasm) are kept compatible as described in
+[Versions and Compatibility](../../docs/contributing/versioning.md). Every other public declaration may change in any
+release without notice.
 
 ## Dependencies
 

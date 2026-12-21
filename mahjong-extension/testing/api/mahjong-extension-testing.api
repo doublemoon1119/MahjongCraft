@@ -30,17 +30,17 @@ public final class com/doublemoon1119/mahjongcraft/extension/testing/v0/Extensio
 	public final fun advanceTime-VtjQ1oo (JLkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun defaultRuleDecision (Ljava/lang/String;Lcom/doublemoon1119/mahjongcraft/logic/config/MahjongRuleConfig;)Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/RuleDecisionConfig;
 	public final fun dispatch (Lkotlin/uuid/Uuid;Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/GameCommand;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public final fun game (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun getHostId ()Lkotlin/uuid/Uuid;
 	public final fun getVenueId ()Lkotlin/uuid/Uuid;
-	public final fun historyFacts (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun legalActions (Lkotlin/uuid/Uuid;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun networkRoundTrip (Lcom/doublemoon1119/mahjongcraft/logic/config/MahjongRuleConfig;)Lcom/doublemoon1119/mahjongcraft/logic/config/MahjongRuleConfig;
 	public final fun networkViewFor (Lkotlin/uuid/Uuid;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun pendingRuleDecision (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun perform (Lkotlin/uuid/Uuid;Lcom/doublemoon1119/mahjongcraft/logic/base/GameAction;Ljava/util/List;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun perform$default (Lcom/doublemoon1119/mahjongcraft/extension/testing/v0/ExtensionTestTable;Lkotlin/uuid/Uuid;Lcom/doublemoon1119/mahjongcraft/logic/base/GameAction;Ljava/util/List;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public final fun playerIds (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun prepareTable (Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun recordedActions (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun returnToRoom (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun roomConfig (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun ruleDecisionViewFor (Lkotlin/uuid/Uuid;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -49,6 +49,7 @@ public final class com/doublemoon1119/mahjongcraft/extension/testing/v0/Extensio
 	public final fun saveAndReload (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun start (Ljava/util/List;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun start$default (Lcom/doublemoon1119/mahjongcraft/extension/testing/v0/ExtensionTestTable;Ljava/util/List;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public final fun tableState (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun updateConfig (Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/GameConfig;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun viewFor (Lkotlin/uuid/Uuid;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }

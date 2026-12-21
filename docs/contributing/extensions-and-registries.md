@@ -437,7 +437,8 @@ is a promise to extensions. Everything else may change without notice.
 
 - Each module lists its protected packages in `publicApiAbi.includedNames`, normally as whole packages
   (`package.**`; a single `*` does not reach nested classes). `publicApiAbi.excludedNames` leaves out
-  subpackages that are not part of the promise.
+  subpackages that are not part of the promise. The full name of one type covers its members and nested
+  classes too.
 - Public declarations in the core modules fall into three layers:
   - **Extension API**: the protected packages. Extensions and MahjongCraft's own modules both use them.
   - **Platform API**: `platform` subpackages, for example `flow.common.room.model.platform.Room`. They
@@ -463,10 +464,14 @@ is a promise to extensions. Everything else may change without notice.
     `api.extension.v0` for core extension points, and `api.<area>.v0` in the Minecraft modules, for
     example `api.tile.v0`. Their original packages also hold internal code, so whole-package protection
     would promise too much.
-  - Match data that rules read and produce, such as tiles, hands, tables, rounds and history, stays in
-    its own packages, for example `logic.base` and `flow.common.game.model`, and those packages are
-    protected as a whole. Public types in them that extensions do not need move to a `platform`
-    subpackage when a platform uses them, otherwise to an `internal` one.
+  - Match data that rules read and produce, such as tiles, hands, tables and rounds, stays in its own
+    packages, for example `logic.base` and `flow.common.game.model`, and those packages are protected as
+    a whole. New public types that extensions do not need go to a `platform` subpackage when a platform
+    uses them, otherwise to an `internal` one. The types that `flow.common.game.model` already holds for
+    the server and platforms, such as the complete `Game` and the settlement presentation requests, stay
+    there and are listed in `excludedNames`.
+  - Match records, `flow.common.game.history`, and seeds, `flow.common.game.random`, are not protected.
+    Extensions do not receive them.
 - Each subpackage directly under an `api` package is one subsystem, and its last segment is the
   subsystem's version, for example `api.tile.v0` or `api.registration.v0`:
   - Every subsystem starts at `v0`, and nothing sits directly in `api` or in the unversioned subsystem

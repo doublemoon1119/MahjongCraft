@@ -70,10 +70,6 @@ public final class com/doublemoon1119/mahjongcraft/format/protocol/component/Com
 	public final fun getViewType ()Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentViewType;
 }
 
-public final class com/doublemoon1119/mahjongcraft/format/protocol/conversion/BuiltInComponentViewNetworkKt {
-	public static final fun registerBuiltInComponentViewNetworkDtos (Lcom/doublemoon1119/mahjongcraft/format/protocol/api/registration/v0/ComponentViewNetworkRegistrar;)V
-}
-
 public final class com/doublemoon1119/mahjongcraft/format/protocol/conversion/ExhaustiveDrawReasonMapperKt {
 	public static final fun toDomain (Lcom/doublemoon1119/mahjongcraft/format/protocol/rule/ExhaustiveDrawReasonDto;Lcom/doublemoon1119/mahjongcraft/format/protocol/api/extension/v0/NetworkDtoConverter;)Lcom/doublemoon1119/mahjongcraft/logic/base/ExhaustiveDrawReason;
 	public static final fun toDto (Lcom/doublemoon1119/mahjongcraft/logic/base/ExhaustiveDrawReason;Lcom/doublemoon1119/mahjongcraft/format/protocol/api/extension/v0/NetworkDtoConverter;)Lcom/doublemoon1119/mahjongcraft/format/protocol/rule/ExhaustiveDrawReasonDto;

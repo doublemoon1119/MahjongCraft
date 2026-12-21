@@ -15,7 +15,6 @@ publicApiAbi {
         "com.doublemoon1119.mahjongcraft.logic.id.**",
         "com.doublemoon1119.mahjongcraft.logic.judgment.**",
         "com.doublemoon1119.mahjongcraft.logic.module.**",
-        "com.doublemoon1119.mahjongcraft.logic.registry.**",
         "com.doublemoon1119.mahjongcraft.logic.table.**",
         "com.doublemoon1119.mahjongcraft.logic.tile.**",
         "com.doublemoon1119.mahjongcraft.logic.util.**",

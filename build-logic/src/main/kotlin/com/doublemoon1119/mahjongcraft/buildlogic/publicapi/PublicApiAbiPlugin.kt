@@ -130,6 +130,16 @@ internal fun Project.abiDumpModuleDirectories(): Set<File> {
     }
 }
 
+/**
+ * 讓型別的完整名稱同時涵蓋它的成員與巢狀類別。
+ *
+ * JVM 的比對只看類別名稱，klib 的比對則逐一比對成員的完整名稱；只列出類別時，klib 的基準會少了全部成員。
+ *
+ * @param name ABI filter 的完整名稱或 glob pattern。
+ * @return 要交給 Kotlin ABI 驗證的名稱。已含萬用字元時只有原本的名稱。
+ */
+private fun withMembers(name: String): List<String> = if ('*' in name) listOf(name) else listOf(name, "$name.**")
+
 /** 一律不承諾的 `internal` 子套件：MahjongCraft 模組之間共用、但不給擴充使用的公開型別放在這裡。 */
 private const val INTERNAL_PACKAGES = "**.internal.**"
 
@@ -170,7 +180,7 @@ private fun Project.configurePublicApiAbi(extension: PublicApiAbiExtension) {
                             require(names.none { it.isBlank() }) {
                                 "publicApiAbi.includedNames must not contain blank ABI filters"
                             }
-                            names.toSet()
+                            names.flatMapTo(mutableSetOf(), ::withMembers)
                         },
                     )
                 }
@@ -180,7 +190,7 @@ private fun Project.configurePublicApiAbi(extension: PublicApiAbiExtension) {
                             require(names.none { it.isBlank() }) {
                                 "publicApiAbi.excludedNames must not contain blank ABI filters"
                             }
-                            names.toSet() + INTERNAL_PACKAGES
+                            names.flatMapTo(mutableSetOf(INTERNAL_PACKAGES), ::withMembers)
                         },
                     )
                     // 平台 API 不承諾相容；以標記排除，不以套件名稱排除（Minecraft 端的套件本來就以 `platform` 開頭）。

@@ -26,19 +26,19 @@ class ExamplePairingRevealHandHandlerTest {
     fun `hand reveal is accepted once and duplicate is rejected without another history event`() = runTest {
         val table = startedTable()
         table.runAutomatic()
-        val before = assertNotNull(table.game()).tableState
+        val before = assertNotNull(table.tableState())
         val playerId = before.currentPlayer.id
 
         assertIs<Outcome.Success<Unit>>(table.revealHand(playerId))
-        val revealed = assertNotNull(table.game()).tableState
+        val revealed = assertNotNull(table.tableState())
         val actionCount = revealed.players.single { it.id == playerId }.actionHistory.size
-        val historyCount = table.historyFacts().size
+        val recordedCount = table.recordedActions().size
         val change = assertNotNull(HistoryTableChange.between(before, revealed))
         assertEquals(revealed, change.applyTo(before))
 
         assertIs<Outcome.Error<*>>(table.revealHand(playerId))
-        assertEquals(actionCount, assertNotNull(table.game()).tableState.players.single { it.id == playerId }.actionHistory.size)
-        assertEquals(historyCount, table.historyFacts().size)
+        assertEquals(actionCount, assertNotNull(table.tableState()).players.single { it.id == playerId }.actionHistory.size)
+        assertEquals(recordedCount, table.recordedActions().size)
     }
 
     /** 即使已持有摸牌張，其他玩家回合也不能提前攤牌。 */
@@ -46,11 +46,11 @@ class ExamplePairingRevealHandHandlerTest {
     fun `hand reveal outside own turn is rejected without changing the game`() = runTest {
         val table = startedTable()
         table.runAutomatic()
-        val waiting = assertNotNull(table.game()).tableState.let { state -> state.players.first { it.id != state.currentPlayer.id } }
+        val waiting = assertNotNull(table.tableState()).let { state -> state.players.first { it.id != state.currentPlayer.id } }
         val prepared = table.prepareTable { state -> state.withHand(waiting.id, waiting.hand.copy(lastDrawn = FakeIdentifiedTileFactory.create(Tile.Numeric(Tile.Suit.Dot, 1)))) }
 
         assertIs<Outcome.Error<*>>(table.revealHand(waiting.id))
-        assertEquals(prepared, assertNotNull(table.game()).tableState)
+        assertEquals(prepared, assertNotNull(table.tableState()))
     }
 
     /** 尚未摸牌時攤牌應被拒絕，且不得修改桌況。 */
@@ -58,10 +58,10 @@ class ExamplePairingRevealHandHandlerTest {
     fun `hand reveal before drawing is rejected without changing the game`() = runTest {
         val table = startedTable()
         table.runAutomatic(drawForHumans = false)
-        val before = assertNotNull(table.game()).tableState
+        val before = assertNotNull(table.tableState())
 
         assertIs<Outcome.Error<*>>(table.revealHand(before.currentPlayer.id))
-        assertEquals(before, assertNotNull(table.game()).tableState)
+        assertEquals(before, assertNotNull(table.tableState()))
     }
 
     /** 非該對局玩家不得提交攤牌命令。 */
@@ -69,10 +69,10 @@ class ExamplePairingRevealHandHandlerTest {
     fun `hand reveal from a different player is rejected`() = runTest {
         val table = startedTable()
         table.runAutomatic()
-        val before = assertNotNull(table.game()).tableState
+        val before = assertNotNull(table.tableState())
 
         assertIs<Outcome.Error<*>>(table.revealHand(Uuid.random()))
-        assertEquals(before, assertNotNull(table.game()).tableState)
+        assertEquals(before, assertNotNull(table.tableState()))
     }
 
     /** 攤牌後換手牌與摸牌位時，觀察者看到的桌況只保留最新的公開牌。 */
@@ -80,7 +80,7 @@ class ExamplePairingRevealHandHandlerTest {
     fun `revealed hand view follows successive hand replacements`() = runTest {
         val table = startedTable()
         table.runAutomatic()
-        val state = assertNotNull(table.game()).tableState
+        val state = assertNotNull(table.tableState())
         val playerId = state.currentPlayer.id
         val observerId = state.players.first { it.id != playerId }.id
         assertIs<Outcome.Success<Unit>>(table.revealHand(playerId))

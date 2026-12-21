@@ -11,6 +11,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameCommand
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingRuleDecision
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionSnapshot
 import com.doublemoon1119.mahjongcraft.flow.common.game.random.MatchSeed
@@ -30,6 +31,7 @@ import com.doublemoon1119.mahjongcraft.format.protocol.rule.MahjongRuleConfigDto
 import com.doublemoon1119.mahjongcraft.format.protocol.snapshot.TableStateSnapshotDto
 import com.doublemoon1119.mahjongcraft.format.protocol.snapshot.toDomain
 import com.doublemoon1119.mahjongcraft.format.protocol.snapshot.toDto
+import com.doublemoon1119.mahjongcraft.logic.MahjongCraftPlatformApi
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.component.table.platform.AuthoritativeComponentValidatorImpl
 import com.doublemoon1119.mahjongcraft.logic.config.MahjongRuleConfig
@@ -132,10 +134,25 @@ class ExtensionTestTable private constructor(
     }
 
     /**
-     * 目前的權威對局。
+     * 目前的桌況。
+     *
+     * @return 桌況；場地是房間時為 null。
+     */
+    suspend fun tableState(): TableState? = game()?.tableState
+
+    /**
+     * 目前開著的規則選擇。
+     *
+     * @return 規則選擇；場地是房間或沒有開著的規則選擇時為 null。
+     */
+    suspend fun pendingRuleDecision(): PendingRuleDecision? = game()?.pendingRuleDecision
+
+    /**
+     * 目前的完整權威對局，給 MahjongCraft 自己的測試使用。擴充的測試使用 [tableState] 與 [pendingRuleDecision]。
      *
      * @return 對局；場地是房間時為 null。
      */
+    @MahjongCraftPlatformApi
     suspend fun game(): Game? = session.gameRepository.getGame(venueId)
 
     /**
@@ -212,7 +229,7 @@ class ExtensionTestTable private constructor(
     /**
      * 執行 AI 與自動步驟，直到輪到真人做決定或沒有事可做為止。
      *
-     * 自動步驟包含局與局之間的銜接，以及終局後回到房間；對局結束後場地回到房間，[game] 變成 null。
+     * 自動步驟包含局與局之間的銜接，以及終局後回到房間；對局結束後場地回到房間，[tableState] 變成 null。
      *
      * @param drawForHumans 輪到真人摸牌時是否由伺服器代摸，如同 Minecraft 的自動摸牌；false 時停在真人摸牌前。
      * @param maxSteps 最多執行的步驟數。
@@ -274,10 +291,18 @@ class ExtensionTestTable private constructor(
     )
 
     /**
-     * 目前還在等待寫入牌譜的歷史事實，依發生順序排列。
+     * 目前還在等待寫入牌譜的玩家動作，依發生順序排列，例如確認擴充動作有進入牌譜、讀檔後也讀得回來。
+     *
+     * @return 玩家動作。
+     */
+    suspend fun recordedActions(): List<GameAction> = historyFacts().filterIsInstance<HistoryFact.ActionAccepted>().map { it.action }
+
+    /**
+     * 目前還在等待寫入牌譜的歷史事實，依發生順序排列，給 MahjongCraft 自己的測試使用。擴充的測試使用 [recordedActions]。
      *
      * @return 歷史事實。
      */
+    @MahjongCraftPlatformApi
     suspend fun historyFacts(): List<HistoryFact> = session.store.snapshot().historyRecordingState.pendingEvents.map { it.fact }
 
     /**

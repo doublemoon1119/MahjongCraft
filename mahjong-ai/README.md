@@ -26,9 +26,10 @@ module only supplies strategy and opponent-model behavior.
 
 ## Compatibility
 
-The public declarations in [`api/mahjong-ai.api`](api/mahjong-ai.api) are kept compatible as
-described in [Versions and Compatibility](../docs/contributing/versioning.md). Every other public declaration may change
-in any release without notice.
+The public declarations in [`api/mahjong-ai.api`](api/mahjong-ai.api) (JVM) and
+[`api/mahjong-ai.klib.api`](api/mahjong-ai.klib.api) (Kotlin/Wasm) are kept compatible as described in
+[Versions and Compatibility](../docs/contributing/versioning.md). Every other public declaration may change in any
+release without notice.
 
 ## Dependencies
 

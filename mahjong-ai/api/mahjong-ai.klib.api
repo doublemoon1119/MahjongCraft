@@ -366,7 +366,17 @@ final class com.doublemoon1119.mahjongcraft.ai.api.extension.v0/ThreatEstimate {
     final fun toString(): kotlin/String // com.doublemoon1119.mahjongcraft.ai.api.extension.v0/ThreatEstimate.toString|toString(){}[0]
 }
 
-final class com.doublemoon1119.mahjongcraft.ai.expectation/ExpectedValueAiStrategy : com.doublemoon1119.mahjongcraft.ai.api.extension.v0/MahjongAiStrategy // com.doublemoon1119.mahjongcraft.ai.expectation/ExpectedValueAiStrategy|null[0]
+final class com.doublemoon1119.mahjongcraft.ai.expectation/ExpectedValueAiStrategy : com.doublemoon1119.mahjongcraft.ai.api.extension.v0/MahjongAiStrategy { // com.doublemoon1119.mahjongcraft.ai.expectation/ExpectedValueAiStrategy|null[0]
+    constructor <init>(com.doublemoon1119.mahjongcraft.ai.api.expectation.v0/InformationLevel, com.doublemoon1119.mahjongcraft.ai.api.extension.v0/AiStrategyServices, com.doublemoon1119.mahjongcraft.ai.api.expectation.v0/ExpectationParameters = ...) // com.doublemoon1119.mahjongcraft.ai.expectation/ExpectedValueAiStrategy.<init>|<init>(com.doublemoon1119.mahjongcraft.ai.api.expectation.v0.InformationLevel;com.doublemoon1119.mahjongcraft.ai.api.extension.v0.AiStrategyServices;com.doublemoon1119.mahjongcraft.ai.api.expectation.v0.ExpectationParameters){}[0]
+
+    final val level // com.doublemoon1119.mahjongcraft.ai.expectation/ExpectedValueAiStrategy.level|{}level[0]
+        final fun <get-level>(): com.doublemoon1119.mahjongcraft.ai.api.expectation.v0/InformationLevel // com.doublemoon1119.mahjongcraft.ai.expectation/ExpectedValueAiStrategy.level.<get-level>|<get-level>(){}[0]
+    final val parameters // com.doublemoon1119.mahjongcraft.ai.expectation/ExpectedValueAiStrategy.parameters|{}parameters[0]
+        final fun <get-parameters>(): com.doublemoon1119.mahjongcraft.ai.api.expectation.v0/ExpectationParameters // com.doublemoon1119.mahjongcraft.ai.expectation/ExpectedValueAiStrategy.parameters.<get-parameters>|<get-parameters>(){}[0]
+
+    final suspend fun decideGameCommand(com.doublemoon1119.mahjongcraft.ai.api.extension.v0/AiDecisionContext): com.doublemoon1119.mahjongcraft.flow.common.game.model/GameCommand // com.doublemoon1119.mahjongcraft.ai.expectation/ExpectedValueAiStrategy.decideGameCommand|decideGameCommand(com.doublemoon1119.mahjongcraft.ai.api.extension.v0.AiDecisionContext){}[0]
+    final suspend fun decideRuleDecision(com.doublemoon1119.mahjongcraft.ai.api.extension.v0/RuleDecisionAiContext): com.doublemoon1119.mahjongcraft.flow.common.game.model/RuleDecisionSubmission // com.doublemoon1119.mahjongcraft.ai.expectation/ExpectedValueAiStrategy.decideRuleDecision|decideRuleDecision(com.doublemoon1119.mahjongcraft.ai.api.extension.v0.RuleDecisionAiContext){}[0]
+}
 
 final fun (com.doublemoon1119.mahjongcraft.ai.api.extension.v0/RuleDecisionAiContext).com.doublemoon1119.mahjongcraft.ai.api.extension.v0/defaultSubmission(): com.doublemoon1119.mahjongcraft.flow.common.game.model/RuleDecisionSubmission // com.doublemoon1119.mahjongcraft.ai.api.extension.v0/defaultSubmission|defaultSubmission@com.doublemoon1119.mahjongcraft.ai.api.extension.v0.RuleDecisionAiContext(){}[0]
 final fun (com.doublemoon1119.mahjongcraft.logic.base/HandSnapshot).com.doublemoon1119.mahjongcraft.ai.api.extension.v0/toOwnHand(com.doublemoon1119.mahjongcraft.logic.tile/TileInterpretationPolicy): com.doublemoon1119.mahjongcraft.logic.base/Hand // com.doublemoon1119.mahjongcraft.ai.api.extension.v0/toOwnHand|toOwnHand@com.doublemoon1119.mahjongcraft.logic.base.HandSnapshot(com.doublemoon1119.mahjongcraft.logic.tile.TileInterpretationPolicy){}[0]

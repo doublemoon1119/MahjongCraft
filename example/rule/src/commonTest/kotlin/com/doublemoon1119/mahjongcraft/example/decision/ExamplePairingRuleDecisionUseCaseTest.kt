@@ -35,10 +35,9 @@ class ExamplePairingRuleDecisionUseCaseTest {
         )
         assertIs<Outcome.Success<Unit>>(table.start(seatOrder = table.playerIds()))
         table.runAutomatic()
-        val opened = assertNotNull(table.game())
-        val ruleDecision = assertNotNull(opened.pendingRuleDecision)
+        val ruleDecision = assertNotNull(table.pendingRuleDecision())
         assertEquals(ExamplePairingIds.RULE_MODULE + "/exchange", ruleDecision.stepId)
-        val initialTable = opened.tableState
+        val initialTable = assertNotNull(table.tableState())
         val playerIds = initialTable.players.map { it.id }
         val selected = initialTable.players.associate { player -> player.id to player.hand.standingTiles.take(2).map { it.id }.toSet() }
 
@@ -52,24 +51,24 @@ class ExamplePairingRuleDecisionUseCaseTest {
         assertIs<Outcome.Error<*>>(submit(playerIds[0], setOf(Uuid.random(), Uuid.random())))
 
         assertIs<Outcome.Success<Unit>>(submit(playerIds[0], selected.getValue(playerIds[0])))
-        assertEquals(initialTable.players.map { it.hand }, assertNotNull(table.game()).tableState.players.map { it.hand })
+        assertEquals(initialTable.players.map { it.hand }, assertNotNull(table.tableState()).players.map { it.hand })
         assertEquals(RuleDecisionSubmission.Tiles(selected.getValue(playerIds[0])), assertNotNull(table.ruleDecisionViewFor(playerIds[0])).ownSubmission)
         assertNull(assertNotNull(table.ruleDecisionViewFor(playerIds[1])).ownSubmission)
 
         assertIs<Outcome.Success<Unit>>(submit(playerIds[1], selected.getValue(playerIds[1])))
-        assertEquals(initialTable.players.map { it.hand }, assertNotNull(table.game()).tableState.players.map { it.hand })
+        assertEquals(initialTable.players.map { it.hand }, assertNotNull(table.tableState()).players.map { it.hand })
 
         assertIs<Outcome.Success<Unit>>(submit(playerIds[2], selected.getValue(playerIds[2])))
-        val resolved = assertNotNull(table.game())
-        assertNull(resolved.pendingRuleDecision)
+        assertNull(table.pendingRuleDecision())
+        val resolved = assertNotNull(table.tableState())
         playerIds.forEachIndexed { index, playerId ->
             val sourceId = playerIds[(index - 1 + playerIds.size) % playerIds.size]
             val incoming = selected.getValue(sourceId)
-            val standing = resolved.tableState.players.single { it.id == playerId }.hand.standingTiles.map { it.id }.toSet()
+            val standing = resolved.players.single { it.id == playerId }.hand.standingTiles.map { it.id }.toSet()
             assertEquals(incoming, standing intersect incoming)
         }
         val before = initialTable.players.flatMap { it.hand.standingTiles }.map { it.id }
-        val after = resolved.tableState.players.flatMap { it.hand.standingTiles }.map { it.id }
+        val after = resolved.players.flatMap { it.hand.standingTiles }.map { it.id }
         assertEquals(before.toSet(), after.toSet())
         assertEquals(9, after.distinct().size)
     }

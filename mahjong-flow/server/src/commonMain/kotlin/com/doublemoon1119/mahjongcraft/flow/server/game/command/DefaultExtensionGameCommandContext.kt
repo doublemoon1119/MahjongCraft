@@ -4,8 +4,10 @@ import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.TableStep
 import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.TableStepEvent
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.RoundDecisionBasis
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.ExtensionActionState
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.ExtensionGameCommandContext
 import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.ExhaustedWallRecording
 import com.doublemoon1119.mahjongcraft.flow.server.game.declaration.DeclareTileSetAsideUseCase
@@ -88,7 +90,7 @@ class DefaultExtensionGameCommandContext(
         gameId: Uuid,
         playerId: Uuid,
         action: GameAction.Extension,
-        transform: (Game) -> Outcome<TableState, GameError>,
+        transform: (ExtensionActionState) -> Outcome<TableState, GameError>,
     ): Outcome<Unit, GameError> {
         val outcome = withContext(ExplicitDecisionAdoption(playerId)) { applyActionWrite(gameId, playerId, action, transform) }
         return if (outcome is Outcome.Error) outcome else Outcome.Success(Unit)
@@ -119,7 +121,7 @@ class DefaultExtensionGameCommandContext(
         gameId: Uuid,
         playerId: Uuid,
         action: GameAction.Extension,
-        transform: (Game) -> Outcome<TableState, GameError>,
+        transform: (ExtensionActionState) -> Outcome<TableState, GameError>,
     ): Outcome<Game, GameError> = gameRepository.updateGameConcluding<Outcome<Game, GameError>>(
         gameId = gameId,
         history = { before, after, result ->
@@ -138,10 +140,20 @@ class DefaultExtensionGameCommandContext(
             game.tableState.players.none { it.id == playerId } -> game to Outcome.Error(GameError.PlayerNotInGame(playerId, gameId))
             game.isMatchOver || game.pendingTransition != null || game.pendingRuleDecision != null ->
                 game to Outcome.Error(GameError.UnsupportedAction(gameId, playerId))
-            else -> when (val result = transform(game)) {
+            else -> when (val result = transform(GameActionState(game))) {
                 is Outcome.Success -> game.copy(tableState = result.value).let { applied -> applied to Outcome.Success(applied) }
                 is Outcome.Error -> game to result
             }
         }
     }.result
+
+    /**
+     * 交易讀到的對局中，提供給擴充動作的部分。
+     *
+     * @param game 交易讀到的對局。
+     */
+    private class GameActionState(game: Game) : ExtensionActionState {
+        override val tableState: TableState = game.tableState
+        override val wallExhausted: GameError.WallExhausted = GameError.WallExhausted(game.id, RoundDecisionBasis.of(game))
+    }
 }

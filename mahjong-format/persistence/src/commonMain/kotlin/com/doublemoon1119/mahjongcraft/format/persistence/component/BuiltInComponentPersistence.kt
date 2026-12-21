@@ -6,6 +6,7 @@ import com.doublemoon1119.mahjongcraft.format.persistence.api.registration.v0.Co
 import com.doublemoon1119.mahjongcraft.format.persistence.component.internal.ComponentStringPersistenceDto
 import com.doublemoon1119.mahjongcraft.format.persistence.component.internal.TileFaceAccessPersistenceDto
 import com.doublemoon1119.mahjongcraft.format.persistence.component.internal.WinnerHandPersistenceDto
+import com.doublemoon1119.mahjongcraft.logic.MahjongCraftPlatformApi
 import com.doublemoon1119.mahjongcraft.logic.table.BuiltInPlayerComponents
 import com.doublemoon1119.mahjongcraft.logic.table.TilePose
 import com.doublemoon1119.mahjongcraft.logic.table.WinnerHand
@@ -19,6 +20,7 @@ import kotlin.uuid.Uuid
  *
  * @param registry 要登記的保存 registry。
  */
+@MahjongCraftPlatformApi
 fun registerBuiltInComponentPersistence(registry: ComponentPersistenceRegistrar) {
     registry.register(
         definition = ComponentPersistenceDefinition(

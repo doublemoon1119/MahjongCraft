@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.logic.table.resolution
 
+import com.doublemoon1119.mahjongcraft.logic.MahjongCraftPlatformApi
 import com.doublemoon1119.mahjongcraft.logic.api.registration.v0.ComponentRegistrar
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentRoundTransition
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentSet
@@ -24,6 +25,7 @@ import com.doublemoon1119.mahjongcraft.logic.tile.component.TileFaceAccess
  *
  * @param registry 本次執行尚未凍結的組件登記。
  */
+@MahjongCraftPlatformApi
 fun registerBuiltInPlayerComponents(registry: ComponentRegistrar) {
     registry.register(BuiltInPlayerComponents.WINNER_HAND)
     registry.registerLifecycle(

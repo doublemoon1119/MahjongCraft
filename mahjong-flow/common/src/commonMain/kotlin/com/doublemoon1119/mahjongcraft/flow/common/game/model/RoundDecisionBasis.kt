@@ -1,9 +1,10 @@
 package com.doublemoon1119.mahjongcraft.flow.common.game.model
 
+import com.doublemoon1119.mahjongcraft.logic.MahjongCraftPlatformApi
 import kotlin.uuid.Uuid
 
 /**
- * 某一筆交易讀到的局與決策修訂，用來確認之後的處理仍針對同一個局面。
+ * 某一筆交易讀到的局與決策修訂，用來確認之後的處理仍針對同一個局面。只給 MahjongCraft 與平台使用。
  *
  * @property gameId 場地。
  * @property matchId 場次。
@@ -11,6 +12,7 @@ import kotlin.uuid.Uuid
  * @property openingGeneration 開局世代。
  * @property decisionRevision 決策修訂。
  */
+@MahjongCraftPlatformApi
 data class RoundDecisionBasis(
     val gameId: Uuid,
     val matchId: Uuid,
@@ -37,6 +39,8 @@ data class RoundDecisionBasis(
      */
     fun matches(game: Game): Boolean = isSameRound(game) && game.decisionRevision == decisionRevision
 
+    /** 從對局取得依據的建立方式。 */
+    @MahjongCraftPlatformApi
     companion object {
         /**
          * 取 [game] 目前的局與決策修訂。

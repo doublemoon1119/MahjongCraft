@@ -1752,57 +1752,6 @@ public final class com/doublemoon1119/mahjongcraft/logic/module/WinValue$Unknown
 	public fun toString ()Ljava/lang/String;
 }
 
-public abstract interface class com/doublemoon1119/mahjongcraft/logic/registry/ComponentRegistry : com/doublemoon1119/mahjongcraft/logic/api/registration/v0/ComponentRegistrar {
-	public abstract fun effectIds ()Ljava/util/Set;
-	public abstract fun find (Ljava/lang/String;)Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentType;
-	public abstract fun findOwner (Ljava/lang/String;)Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentOwnerType;
-	public abstract fun freeze ()V
-	public abstract fun getAll ()Ljava/util/List;
-	public abstract fun getAllOwners ()Ljava/util/List;
-	public abstract fun getAllViews ()Ljava/util/List;
-	public abstract fun initialize (Lcom/doublemoon1119/mahjongcraft/logic/component/definition/ComponentLifecycleContext;)Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentSet;
-	public abstract fun lifecycleIds ()Ljava/util/Set;
-	public abstract fun project (Lcom/doublemoon1119/mahjongcraft/logic/component/definition/ComponentProjectionContext;Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentSet;)Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentViewSet;
-	public abstract fun projectionIds ()Ljava/util/Set;
-	public abstract fun resolveEffects (Lcom/doublemoon1119/mahjongcraft/logic/component/definition/ComponentEffectContext;)Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentSet;
-	public abstract fun transitionRound (Lcom/doublemoon1119/mahjongcraft/logic/component/definition/ComponentLifecycleContext;Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentSet;)Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentSet;
-	public fun validate (Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentSet;)V
-	public abstract fun validateState (Lcom/doublemoon1119/mahjongcraft/logic/component/definition/ComponentLifecycleContext;Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentSet;)V
-}
-
-public final class com/doublemoon1119/mahjongcraft/logic/registry/ComponentRegistryImpl : com/doublemoon1119/mahjongcraft/logic/registry/ComponentRegistry {
-	public fun <init> ()V
-	public fun effectIds ()Ljava/util/Set;
-	public fun find (Ljava/lang/String;)Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentType;
-	public fun findOwner (Ljava/lang/String;)Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentOwnerType;
-	public fun freeze ()V
-	public fun getAll ()Ljava/util/List;
-	public fun getAllOwners ()Ljava/util/List;
-	public fun getAllViews ()Ljava/util/List;
-	public fun initialize (Lcom/doublemoon1119/mahjongcraft/logic/component/definition/ComponentLifecycleContext;)Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentSet;
-	public fun isFrozen ()Z
-	public fun lifecycleIds ()Ljava/util/Set;
-	public fun project (Lcom/doublemoon1119/mahjongcraft/logic/component/definition/ComponentProjectionContext;Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentSet;)Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentViewSet;
-	public fun projectionIds ()Ljava/util/Set;
-	public fun register (Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentType;)V
-	public fun registerEffect (Lcom/doublemoon1119/mahjongcraft/logic/component/definition/ComponentEffectDefinition;)V
-	public fun registerLifecycle (Lcom/doublemoon1119/mahjongcraft/logic/component/definition/ComponentLifecycleDefinition;)V
-	public fun registerLifecycleScope (Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentLifecycleScope;)V
-	public fun registerOwner (Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentOwnerType;)V
-	public fun registerProjection (Lcom/doublemoon1119/mahjongcraft/logic/component/definition/ComponentProjectionDefinition;)V
-	public fun registerView (Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentViewType;)V
-	public fun resolveEffects (Lcom/doublemoon1119/mahjongcraft/logic/component/definition/ComponentEffectContext;)Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentSet;
-	public fun transitionRound (Lcom/doublemoon1119/mahjongcraft/logic/component/definition/ComponentLifecycleContext;Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentSet;)Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentSet;
-	public fun validateState (Lcom/doublemoon1119/mahjongcraft/logic/component/definition/ComponentLifecycleContext;Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentSet;)V
-}
-
-public abstract interface class com/doublemoon1119/mahjongcraft/logic/registry/MahjongModuleRegistry : com/doublemoon1119/mahjongcraft/logic/api/registration/v0/MahjongModuleRegistrar {
-	public abstract fun freeze ()V
-	public abstract fun getAllModuleIds ()Ljava/util/Set;
-	public abstract fun getConfigClass (Ljava/lang/String;)Lkotlin/reflect/KClass;
-	public abstract fun getModule (Lcom/doublemoon1119/mahjongcraft/logic/config/MahjongRuleConfig;)Lcom/doublemoon1119/mahjongcraft/logic/module/MahjongRuleModule;
-}
-
 public final class com/doublemoon1119/mahjongcraft/logic/table/BuiltInComponentOwners {
 	public static final field INSTANCE Lcom/doublemoon1119/mahjongcraft/logic/table/BuiltInComponentOwners;
 	public final fun getALL ()Ljava/util/List;
@@ -3623,10 +3572,6 @@ public abstract interface class com/doublemoon1119/mahjongcraft/logic/table/open
 	public abstract fun resolve-yYhEPLo (Ljava/util/List;)Lcom/doublemoon1119/mahjongcraft/logic/table/layout/WallOpening;
 }
 
-public final class com/doublemoon1119/mahjongcraft/logic/table/resolution/BuiltInPlayerComponentRegistrationKt {
-	public static final fun registerBuiltInPlayerComponents (Lcom/doublemoon1119/mahjongcraft/logic/api/registration/v0/ComponentRegistrar;)V
-}
-
 public final class com/doublemoon1119/mahjongcraft/logic/table/seat/SeatWindAssignmentContext {
 	public fun <init> (Ljava/util/List;Lkotlin/uuid/Uuid;Ljava/util/List;Lcom/doublemoon1119/mahjongcraft/logic/table/layout/WallOpening;)V
 	public final fun component1 ()Ljava/util/List;
@@ -3793,10 +3738,6 @@ public final class com/doublemoon1119/mahjongcraft/logic/tile/component/TileRegi
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public static fun valueOf (Ljava/lang/String;)Lcom/doublemoon1119/mahjongcraft/logic/tile/component/TileRegion;
 	public static fun values ()[Lcom/doublemoon1119/mahjongcraft/logic/tile/component/TileRegion;
-}
-
-public final class com/doublemoon1119/mahjongcraft/logic/tile/component/resolution/BuiltInTileComponentRegistrationKt {
-	public static final fun registerBuiltInTileComponents (Lcom/doublemoon1119/mahjongcraft/logic/api/registration/v0/ComponentRegistrar;)V
 }
 
 public final class com/doublemoon1119/mahjongcraft/logic/util/TileExtensionsKt {

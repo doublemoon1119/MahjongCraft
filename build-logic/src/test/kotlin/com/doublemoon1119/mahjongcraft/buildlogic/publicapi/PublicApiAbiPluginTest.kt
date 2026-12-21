@@ -100,6 +100,40 @@ class PublicApiAbiPluginTest {
         assertTrue(!baselineText.contains("fixture/api/seating/internal/SharedHelper"), baselineText)
     }
 
+    /** 以完整名稱納入或排除的型別涵蓋它的成員與巢狀類別，JVM 與 klib 的基準都一樣。 */
+    @Test
+    fun `exact names cover members and nested classes in jvm and klib baselines`() = withFixture { root ->
+        writeMultiplatformFixture(
+            root,
+            publicApiConfiguration = """
+                publicApiAbi {
+                    includedNames.add("fixture.extension.PublicExtension")
+                    includedNames.add("fixture.api.seating.**")
+                    excludedNames.add("fixture.api.seating.HiddenSeat")
+                }
+            """.trimIndent(),
+            targets = "jvm()\n    wasmJs { nodejs() }",
+        )
+        val sources = root.resolve("src/commonMain/kotlin/fixture")
+        sources.resolve("extension/PublicExtension.kt").writeText(
+            "package fixture.extension\n\nclass PublicExtension {\n    fun stable(): String = \"\"\n\n    class Nested {\n        fun nestedStable(): String = \"\"\n    }\n}\n",
+        )
+        sources.resolve("api/seating/HiddenSeat.kt").writeText(
+            "package fixture.api.seating\n\nclass HiddenSeat {\n    fun hidden(): String = \"\"\n\n    class Nested {\n        fun nestedHidden(): String = \"\"\n    }\n}\n",
+        )
+
+        runner(root, "updateKotlinAbi").build()
+
+        listOf("api/fixture.api", "api/fixture.klib.api").forEach { path ->
+            val baseline = root.resolve(path).readText()
+            assertTrue(baseline.contains("PublicSeat"), "$path: $baseline")
+            assertTrue(baseline.contains(" stable") || baseline.contains("/stable"), "$path: $baseline")
+            assertTrue(baseline.contains("nestedStable"), "$path: $baseline")
+            assertTrue(!baseline.contains("HiddenSeat"), "$path: $baseline")
+            assertTrue(!baseline.contains("idden()"), "$path: $baseline")
+        }
+    }
+
     /** 未設定或明確設定空範圍時，ABI 任務應明確報錯而不是跳過檢查。 */
     @Test
     fun `missing and empty public api ranges fail clearly`() = withFixture { root ->
@@ -159,11 +193,17 @@ class PublicApiAbiPluginTest {
     }
 
     /**
-     * 建立帶有 JVM target 的 Kotlin Multiplatform TestKit fixture。
+     * 建立 Kotlin Multiplatform TestKit fixture。
      *
      * @param root fixture 根目錄。
+     * @param publicApiConfiguration 明確指定範圍的 Gradle 設定。
+     * @param targets `kotlin` 區塊中的 target 宣告。
      */
-    private fun writeMultiplatformFixture(root: File) {
+    private fun writeMultiplatformFixture(
+        root: File,
+        publicApiConfiguration: String = defaultPublicApiConfiguration(),
+        targets: String = "jvm()",
+    ) {
         writeCommonFixture(root)
         root.resolve("build.gradle.kts").writeText(
             """
@@ -172,14 +212,14 @@ class PublicApiAbiPluginTest {
                 id("mahjongcraft.public-api-abi")
             }
 
-            ${defaultPublicApiConfiguration()}
+            $publicApiConfiguration
 
             repositories {
                 mavenCentral()
             }
 
             kotlin {
-                jvm()
+                $targets
             }
             """.trimIndent() + "\n",
         )

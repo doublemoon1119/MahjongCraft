@@ -40,9 +40,10 @@ encoding, is limited to:
 
 ## Compatibility
 
-The public declarations in [`api/mahjong-format-persistence.api`](api/mahjong-format-persistence.api) are kept compatible as
-described in [Versions and Compatibility](../../docs/contributing/versioning.md). Every other public declaration may change
-in any release without notice.
+The public declarations in [`api/mahjong-format-persistence.api`](api/mahjong-format-persistence.api) (JVM) and
+[`api/mahjong-format-persistence.klib.api`](api/mahjong-format-persistence.klib.api) (Kotlin/Wasm) are kept compatible as described in
+[Versions and Compatibility](../../docs/contributing/versioning.md). Every other public declaration may change in any
+release without notice.
 
 ## Dependencies
 

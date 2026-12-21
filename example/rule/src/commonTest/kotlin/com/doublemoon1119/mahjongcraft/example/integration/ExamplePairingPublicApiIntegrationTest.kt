@@ -9,14 +9,12 @@ import com.doublemoon1119.mahjongcraft.example.pairing.ExamplePairingRevealHandA
 import com.doublemoon1119.mahjongcraft.example.pairing.ExamplePairingRuleConfig
 import com.doublemoon1119.mahjongcraft.extension.testing.v0.ExtensionTestSeat
 import com.doublemoon1119.mahjongcraft.extension.testing.v0.ExtensionTestTable
-import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameCommand
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentSet
-import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -48,7 +46,7 @@ class ExamplePairingPublicApiIntegrationTest {
             if (accepted) {
                 assertEquals(table.roomConfig(), assertIs<Outcome.Success<GameConfig>>(update).value)
                 assertIs<Outcome.Success<Unit>>(table.start(seatOrder = table.playerIds()))
-                val state = assertNotNull(table.game()).tableState
+                val state = assertNotNull(table.tableState())
                 assertEquals(playerCount, state.players.size)
                 assertEquals(selectedValues.size * 4 - playerCount * 3, state.tileWall.remainingCount)
                 assertTrue(state.players.all { player -> player.hand.standingTiles.size == 3 })
@@ -65,17 +63,19 @@ class ExamplePairingPublicApiIntegrationTest {
         val table = table(2, seed = 2)
         assertIs<Outcome.Success<Unit>>(table.start(seatOrder = table.playerIds()))
         table.runAutomatic()
-        val actor = assertNotNull(table.game()).tableState.currentPlayer
+        val actor = assertNotNull(table.tableState()).currentPlayer
         val drawn = assertNotNull(actor.hand.lastDrawn)
         assertIs<Outcome.Success<Unit>>(table.dispatch(actor.id, GameCommand.Extension(ExamplePairingRevealHandCommand)))
         assertIs<Outcome.Success<Unit>>(table.perform(actor.id, GameAction.Discard(drawn.id)))
 
         table.playUntilReturnedToRoom()
 
-        assertNull(table.game())
-        assertHistoryKeepsExampleFacts(table.historyFacts())
-        table.saveAndReload()
-        assertHistoryKeepsExampleFacts(table.historyFacts())
+        assertNull(table.tableState())
+        val recorded = table.recordedActions()
+        assertTrue(GameAction.Extension(ExamplePairingRevealHandAction) in recorded)
+        val saved = table.saveAndReload()
+        assertTrue(ExamplePairingIds.INVERTED_ONE_MAN.path in saved)
+        assertEquals(recorded, table.recordedActions())
     }
 
     /** 合法動作查詢列出的自摸能被真正的自摸流程接受，並依範例的加分牌計分。 */
@@ -84,7 +84,7 @@ class ExamplePairingPublicApiIntegrationTest {
         val table = table(2, seed = 3)
         assertIs<Outcome.Success<Unit>>(table.start(seatOrder = table.playerIds()))
         table.runAutomatic()
-        val actor = assertNotNull(table.game()).tableState.currentPlayer.id
+        val actor = assertNotNull(table.tableState()).currentPlayer.id
         val oneMan = Tile.Numeric(Tile.Suit.Character, 1)
         val twoMan = Tile.Numeric(Tile.Suit.Character, 2)
         table.prepareTable { state ->
@@ -107,7 +107,7 @@ class ExamplePairingPublicApiIntegrationTest {
         assertTrue(GameAction.Tsumo in legalActions)
         assertIs<Outcome.Success<Unit>>(table.perform(actor, GameAction.Tsumo))
 
-        val players = assertNotNull(table.game()).tableState.players
+        val players = assertNotNull(table.tableState()).players
         assertTrue(GameAction.Tsumo in players.single { it.id == actor }.actionHistory)
         assertEquals(111, players.single { it.id == actor }.score)
         assertEquals(89, players.single { it.id != actor }.score)
@@ -131,41 +131,17 @@ class ExamplePairingPublicApiIntegrationTest {
     private suspend fun ExtensionTestTable.playUntilReturnedToRoom() {
         while (true) {
             runAutomatic()
-            val game = game() ?: return
-            val current = game.tableState.currentPlayer
+            val state = tableState() ?: return
+            val current = state.currentPlayer
             val drawn = current.hand.lastDrawn
             if (drawn != null) {
                 assertIs<Outcome.Success<Unit>>(perform(current.id, GameAction.Discard(drawn.id)))
                 continue
             }
-            val passing = game.tableState.players.first { player ->
+            val passing = state.players.first { player ->
                 (legalActions(player.id) as? Outcome.Success)?.value?.contains(GameAction.Pass) == true
             }
             assertIs<Outcome.Success<Unit>>(perform(passing.id, GameAction.Pass))
         }
     }
-
-    /**
-     * 確認歷史保留範例的攤牌動作，以及開局時含有範例牌面的牌牆。
-     *
-     * @param facts 測試桌的歷史事實。
-     */
-    private fun assertHistoryKeepsExampleFacts(facts: List<HistoryFact>) {
-        assertTrue(facts.any { it is HistoryFact.ActionAccepted && it.action == GameAction.Extension(ExamplePairingRevealHandAction) })
-        assertTrue(
-            actual = facts.filterIsInstance<HistoryFact.MatchStarted>().any { fact ->
-                fact.tableState.allIdentifiedTiles().any { tile -> tile.tile == Tile.Extension(ExamplePairingIds.INVERTED_ONE_MAN) }
-            },
-        )
-        assertTrue(facts.any { it is HistoryFact.MatchCompleted })
-        assertEquals(HistoryFact.ReturnedToRoom, facts.last())
-    }
-
-    /**
-     * 收集開局桌況中的全部牌張，包含牌山、王牌與玩家手上的牌。
-     *
-     * @receiver 要收集牌張的桌況。
-     * @return 桌況中目前可識別的全部牌張。
-     */
-    private fun TableState.allIdentifiedTiles() = tileWall.getAllTiles() + reservedWallTiles + players.flatMap { it.hand.allTiles }
 }

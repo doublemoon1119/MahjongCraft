@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.flow.common.game.model
 
 import com.doublemoon1119.mahjongcraft.flow.common.error.ApplicationError
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
+import com.doublemoon1119.mahjongcraft.logic.MahjongCraftPlatformApi
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import kotlin.uuid.Uuid
 
@@ -76,10 +77,21 @@ sealed interface GameError : ApplicationError {
      * - 後續的特殊結果與一般流局只在對局仍記著這次的牌山已摸完時進行。
      * - 只回傳、沒有在交易內回報的牌山摸盡沒有後續處理。
      *
+     * 擴充只會收到並原樣回傳由 MahjongCraft 建立的錯誤，[basis] 與建立方式不屬於公開 API。
+     *
      * @property gameId 對局 Uuid。
      * @property basis 發現牌山摸盡的交易讀到的局與決策修訂。
      */
-    data class WallExhausted(val gameId: Uuid, val basis: RoundDecisionBasis) : GameError
+    class WallExhausted @MahjongCraftPlatformApi constructor(
+        val gameId: Uuid,
+        @property:MahjongCraftPlatformApi val basis: RoundDecisionBasis,
+    ) : GameError {
+        override fun equals(other: Any?): Boolean = other is WallExhausted && other.gameId == gameId && other.basis == basis
+
+        override fun hashCode(): Int = 31 * gameId.hashCode() + basis.hashCode()
+
+        override fun toString(): String = "WallExhausted(gameId=$gameId, basis=$basis)"
+    }
 
     /**
      * 對局尚未結束，不能把場地從 Game 轉回 Room。

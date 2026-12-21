@@ -18,9 +18,10 @@ connections, authorize commands, or mutate game state.
 
 ## Compatibility
 
-The public declarations in [`api/mahjong-format-protocol.api`](api/mahjong-format-protocol.api) are kept compatible as
-described in [Versions and Compatibility](../../docs/contributing/versioning.md). Every other public declaration may change
-in any release without notice.
+The public declarations in [`api/mahjong-format-protocol.api`](api/mahjong-format-protocol.api) (JVM) and
+[`api/mahjong-format-protocol.klib.api`](api/mahjong-format-protocol.klib.api) (Kotlin/Wasm) are kept compatible as described in
+[Versions and Compatibility](../../docs/contributing/versioning.md). Every other public declaration may change in any
+release without notice.
 
 ## Dependencies
 
