@@ -5,6 +5,8 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import net.fabricmc.loader.api.SemanticVersion
+import net.fabricmc.loader.api.metadata.version.VersionPredicate
 import java.util.zip.ZipFile
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -84,6 +86,34 @@ class ExampleModPackagingTest {
                 actual = metadata.getValue("entrypoints").jsonObject.getValue("client").jsonArray.single().jsonPrimitive.content,
             )
         }
+    }
+
+    /**
+     * 範例依賴本體的範圍由 Fabric Loader 自己判斷：接受建置出的本體版本與同一系列之後的版本，
+     * 拒絕下一個不相容系列與它的預發布版本。
+     */
+    @Test
+    fun `example accepts the main mod version and stops before the next series`() {
+        val mainVersion = readFabricModJson(System.getProperty("mahjongcraft.mainJar")).getValue("version").jsonPrimitive.content
+        val range = readFabricModJson(System.getProperty("mahjongcraft.exampleJar")).getValue("depends").jsonObject.getValue("mahjongcraft").jsonPrimitive.content
+        val predicate = VersionPredicate.parse(range)
+        val (major, minor) = mainVersion.split('.').take(2).map { it.takeWhile(Char::isDigit).toInt() }
+        val next = if (major == 0) "0.${minor + 1}.0" else "${major + 1}.0.0"
+
+        assertTrue(predicate.test(SemanticVersion.parse(mainVersion)), "$range accepts $mainVersion")
+        assertTrue(predicate.test(SemanticVersion.parse("$major.$minor.99")), range)
+        assertFalse(predicate.test(SemanticVersion.parse("$next-beta.1")), range)
+        assertFalse(predicate.test(SemanticVersion.parse(next)), range)
+    }
+
+    /**
+     * 讀出 JAR 中的 `fabric.mod.json`。
+     *
+     * @param path JAR 路徑。
+     * @return metadata 內容。
+     */
+    private fun readFabricModJson(path: String): JsonObject = ZipFile(path).use { jar ->
+        Json.parseToJsonElement(jar.getInputStream(jar.getEntry("fabric.mod.json")).reader().readText()).jsonObject
     }
 
     /** 正式 mod 即使與範例一起建置，也不能含有範例類別或資源。 */

@@ -8,6 +8,7 @@ import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.includeSour
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.kotlinForForge
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.minecraftModAccessTransformer
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.modrinth
+import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.packaging.MahjongCraftDependencyRange
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.packaging.MinecraftModPackagingExtension
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.packaging.ModPackagingTestArguments
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.packaging.UnpackLibraryJars
@@ -32,6 +33,8 @@ configure<MinecraftModPackagingExtension> {
     archiveBaseName.set("mahjongcraft-example-neoforge-1.21.1")
     // 範例模組不是交付給玩家的成品，CI 不收集它的 JAR。
     distributable.set(false)
+    // 依賴本體的範圍照 docs/contributing/versioning.md 的寫法，接受同一系列的版本。
+    dependencyRequirements.put("mahjongcraft", MahjongCraftDependencyRange.maven(version.toString()))
     dependencyRequirements.put("minecraft", mc1211.versions.require.neoforge.minecraft)
     dependencyRequirements.put("neoforge", mc1211.versions.require.neoforge.loader)
     dependencyRequirements.put("kotlinForForge", mc1211.versions.require.neoforge.kotlinforforge)

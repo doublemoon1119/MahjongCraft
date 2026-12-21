@@ -138,6 +138,11 @@ Rules that only apply to one platform.
     pre-release label in Maven ordering, so the range excludes every pre-release of `0.5.0`; `[0.4.0,0.5.0)`
     would accept `0.5.0-beta.1`.
   - Both ranges still accept pre-releases of later patch versions, such as `0.4.1-beta.1`.
+  - `-SNAPSHOT` builds are for local development and are never given to players. On Forge and NeoForge a
+    range that starts at `0.4.0` also accepts a local `0.4.0-SNAPSHOT` build, because Maven ordering reads
+    `SNAPSHOT+` as an unknown label and sorts it after the release.
 - Declare the Minecraft versions the extension supports separately.
 - When the installed version is outside the range, the loader refuses to start the game and names the
   version that is needed.
+- The example extension declares its range with `MahjongCraftDependencyRange` from the build logic, and its
+  packaging tests check the range with each loader's own version comparison.
