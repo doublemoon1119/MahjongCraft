@@ -103,6 +103,8 @@ class RepositoryVerificationPlugin : Plugin<Project> {
             description = "Verifies that every version line has a CHANGELOG.md in the format of the versioning guide."
             this.rootDirectory.set(rootDirectory)
             versionLineDirectories.set(VERSION_LINE_DIRECTORIES.map { rootDirectory.dir(it).asFile }.toSet())
+            // 平台發行版的更新說明給玩家看，以兩種語言撰寫；函式庫的給開發者看，只有英文。
+            bilingualDirectories.set(VERSION_LINE_DIRECTORIES.filter { it.startsWith("platform/") }.map { rootDirectory.dir(it).asFile }.toSet())
         }
         val verifyMarkdownLinks = project.tasks.register("verifyMarkdownLinks", VerifyMarkdownLinksTask::class.java) {
             group = "verification"
