@@ -76,6 +76,9 @@ internal class HistoryArchiveService(
      */
     private val validatedThrough = HashMap<String, Long>()
 
+    /** 本次資料庫連線中，已確認牌譜是否損壞的場次。只用來省略重複解壓與重複警告，每次開啟資料庫時清空。 */
+    private val damagedReplays = HashMap<String, Boolean>()
+
     /** 在開始另一個存檔 session 前清除錯誤與逐場對帳快取，不修改資料庫。 */
     fun resetSession() {
         lastArchiveError = null
@@ -84,6 +87,7 @@ internal class HistoryArchiveService(
         reportedEventProblems = emptySet()
         warnedSupersededMatchIds = emptySet()
         validatedThrough.clear()
+        damagedReplays.clear()
     }
 
     /**
@@ -100,9 +104,59 @@ internal class HistoryArchiveService(
         warnedSupersededMatchIds = matchIds
     }
 
+    /**
+     * 找出資料庫中的牌譜已經損壞，而待寫事件與資料庫合起來仍是完整一場的場次。例如載入較舊的世界存檔，存檔中還有整場的事件。
+     *
+     * - 這些場次的待寫事件是最後一份完整的紀錄，應該存進資料庫，不能以牌譜為準而移除。
+     * - 只有內容無法還原才算損壞。較新版本寫出的牌譜仍算已經保存。
+     * - 事件不從第 1 筆起連續、沒有返回房間，或與資料庫中同一序號的內容不同時，無法還原整場，不在結果中。
+     *
+     * @param database 目前連線的資料庫。
+     * @param archived 資料庫已有牌譜的場次。
+     * @param pending 全部待寫事件。
+     * @return 需要保留待寫事件的場次。
+     */
+    suspend fun findRecoverable(database: SqliteHistoryStore, archived: Set<String>, pending: List<HistoryOutboxEvent>): Set<String> = pending
+        .groupBy { it.matchId.toString() }
+        .filterKeys { it in archived }
+        .filterTo(mutableMapOf()) { (matchId, events) -> isReplayDamaged(database, matchId) && completesMatch(database, matchId, events) }
+        .keys
+
+    /**
+     * 資料庫中的牌譜是否已經損壞。第一次發現時記錄警告。
+     *
+     * @param database 目前連線的資料庫。
+     * @param matchId 場次識別字串。
+     * @return 內容無法還原時為 true。
+     */
+    private suspend fun isReplayDamaged(database: SqliteHistoryStore, matchId: String): Boolean = damagedReplays.getOrPut(matchId) {
+        database.readReplayPayload(matchId, replayQueryBytes) is HistoryReplayPayloadRead.Unreadable
+    }
+
+    /**
+     * 待寫事件與資料庫中同場的待寫事件合起來是否為完整的一場，而且重疊的序號內容相同。
+     *
+     * @param database 目前連線的資料庫。
+     * @param matchId 場次識別字串。
+     * @param events 這場的待寫事件。
+     * @return 合起來從第 1 筆起連續、並以返回房間結束時為 true。
+     */
+    private suspend fun completesMatch(database: SqliteHistoryStore, matchId: String, events: List<HistoryOutboxEvent>): Boolean {
+        val staged = events.associateBy { it.sequence }
+        val last = events.maxBy { it.sequence }
+        if (last.fact !is HistoryFact.ReturnedToRoom) return false
+        val stored = database.readPendingSequences(matchId)
+        if ((stored + staged.keys).toSet() != (1L..last.sequence).toSet()) return false
+        return database.readPendingAt(matchId, stored.filter { it in staged }).all { record ->
+            val event = staged.getValue(record.sequence)
+            compareStagedHistoryEvent(record, pendingEvents::sameEvent) { pendingEvents.encode(event, mapper) } == StagedHistoryEventComparison.Matches
+        }
+    }
+
     /** 開啟資料庫（包含重新連線）時清空已驗證的序號，讓接下來的對帳完整解碼這次連線的所有待寫事件。 */
     fun beginConnection() {
         validatedThrough.clear()
+        damagedReplays.clear()
     }
 
     /**

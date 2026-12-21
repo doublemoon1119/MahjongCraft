@@ -1,29 +1,18 @@
 package com.doublemoon1119.mahjongcraft.storage.history.sqlite
 
-import com.doublemoon1119.mahjongcraft.flow.common.concurrency.CoroutineDispatchers
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.HistoryOutboxEvent
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.HistoryRecordingState
-import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryRetentionCoordinator
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateSnapshot
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
-import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.ReplayPresentationNotes
-import com.doublemoon1119.mahjongcraft.logic.registry.platform.MahjongModuleRegistryImpl
-import com.doublemoon1119.mahjongcraft.rules.testing.bundledPersistenceRegistries
-import com.doublemoon1119.mahjongcraft.testing.flow.time.ManualTimeSource
-import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import kotlinx.io.files.Path
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
-import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlin.time.Duration
-import kotlin.time.Duration.Companion.milliseconds
 import kotlin.uuid.Uuid
 
 /** 驗證連線的每段語句都真的暫停時，建立、升級、寫入、封存、查詢、清理與背景寫入都照常運作。 */
@@ -96,13 +85,10 @@ class SuspendingHistoryStoreTest {
                 )
                 val state = AuthoritativeStateStore()
                 state.load(AuthoritativeStateSnapshot(historyRecordingState = HistoryRecordingState(nextSequenceByMatchId = mapOf(event.matchId to 2L), pendingEvents = listOf(event))))
-                val writer = writer(state)
+                val writer = historyWriter(state)
                 try {
                     assertTrue(writer.attach(connect(path), null))
-                    while (state.snapshot().historyRecordingState.pendingEvents.isNotEmpty()) {
-                        assertNull(writer.lastError)
-                        delay(10.milliseconds)
-                    }
+                    awaitPendingWritten(writer, state)
                 } finally {
                     writer.detach()
                 }
@@ -121,30 +107,4 @@ class SuspendingHistoryStoreTest {
      * @return 連線來源。
      */
     private fun suspendingConnections(path: Path): SqliteHistoryConnections = WrappedHistoryConnections(fileConnections(path.toString()), ::SuspendingDriver)
-
-    /**
-     * 建立與正式環境相同的背景 writer。
-     *
-     * @param state 權威歷史來源。
-     * @return 尚未接上資料庫的 writer。
-     */
-    private fun writer(state: AuthoritativeStateStore): HistoryOutboxWriter = HistoryOutboxWriter(
-        store = state,
-        registries = bundledPersistenceRegistries(),
-        moduleRegistry = MahjongModuleRegistryImpl(),
-        venueDimension = { null },
-        presentationNotes = ReplayPresentationNotes.NONE,
-        settings = { historySettings() },
-        retentionCoordinator = HistoryRetentionCoordinator(historySettings().retention),
-        log = SilentHistoryLog,
-        dispatchers = object : CoroutineDispatchers {
-            override val default: CoroutineDispatcher = Dispatchers.Default
-            override val io: CoroutineDispatcher = Dispatchers.Default
-            override val main: CoroutineDispatcher = Dispatchers.Default
-            override val aiDecision: CoroutineDispatcher = Dispatchers.Default
-            override val aiDecisionParallelism: Int = 1
-        },
-        shutdownFlushTimeout = Duration.INFINITE,
-        timeSource = ManualTimeSource(),
-    )
 }

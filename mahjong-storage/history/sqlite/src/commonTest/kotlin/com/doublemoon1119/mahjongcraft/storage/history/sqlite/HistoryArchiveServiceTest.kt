@@ -822,41 +822,11 @@ class HistoryArchiveServiceTest {
         }
 
         /**
-         * 建立開局、一局、終局與返回房間的完整事件序列。
+         * 建立這場對局的完整事件序列。
          *
          * @return 依序排列的場次與牌局事件。
          */
-        fun matchEvents(): List<HistoryOutboxEvent> {
-            val table = FakeRiichiTableStateFactory.create(
-                id = tableId,
-                players = listOf(
-                    FakeMahjongPlayerFactory.create(Wind.EAST, discardPile = RiichiDiscardPile()),
-                    FakeMahjongPlayerFactory.create(Wind.SOUTH, discardPile = RiichiDiscardPile()),
-                    FakeMahjongPlayerFactory.create(Wind.WEST, discardPile = RiichiDiscardPile()),
-                    FakeMahjongPlayerFactory.create(Wind.NORTH, discardPile = RiichiDiscardPile()),
-                ),
-                config = RiichiRuleConfig(),
-                roundNumber = 1,
-            )
-            val facts = listOf(
-                HistoryFact.MatchStarted(table, GameFlowConfig(), emptyMap()),
-                HistoryFact.RoundStarted(table),
-                HistoryFact.MatchCompleted("test:complete", emptyMap(), emptyMap()),
-                HistoryFact.ReturnedToRoom,
-            )
-            return facts.mapIndexed { index, fact ->
-                HistoryOutboxEvent(
-                    matchId = matchId,
-                    venueId = tableId,
-                    roundNumber = 1,
-                    sequence = index + 1L,
-                    transactionFirstSequence = index + 1L,
-                    occurredAtEpochMillis = (index + 1L) * 100,
-                    actorPlayerId = null,
-                    fact = fact,
-                )
-            }
-        }
+        fun matchEvents(): List<HistoryOutboxEvent> = completeMatchEvents(matchId, tableId)
 
         /**
          * 將事件編碼成可寫入資料庫的待寫紀錄。

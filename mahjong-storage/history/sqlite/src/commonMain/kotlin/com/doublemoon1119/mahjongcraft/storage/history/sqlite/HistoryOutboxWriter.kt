@@ -1143,6 +1143,7 @@ class HistoryOutboxWriter(
      *
      * - 權威紀錄狀態自上次同步後有變更時先同步診斷。有可嘗試提交的待寫事件時，才在同一次交易讀取這些候選場次中已清理與已有 Replay 的場次。
      * - 已有 Replay 的場次以資料庫為準：存檔中的事件不寫入，直接確認移除；同一場也有墓碑時以墓碑為準，不以 Replay 為由移除。
+     *   Replay 已經損壞，而事件仍能湊成完整的一場時照常寫入，見 [HistoryArchiveService.findRecoverable]。
      * - 背景寫入不寫 [writeProbe] 留下的事件；最後寫入照常寫入，提交後通知 [writeProbe]。
      *
      * @param activeDatabase 目前 session 的固定資料庫。
@@ -1165,11 +1166,13 @@ class HistoryOutboxWriter(
         val (pruned, archived) = measured(HistoryWriterStage.TOMBSTONES) {
             activeDatabase.classifyPendingMatches(candidates.mapTo(mutableSetOf()) { it.matchId.toString() })
         }
-        val superseded = candidates.filter { it.matchId.toString() !in pruned && it.matchId.toString() in archived }
+        val recoverable = archiveService.findRecoverable(database = activeDatabase, archived = archived - pruned, pending = pending)
+        val superseding = archived - recoverable
+        val superseded = candidates.filter { it.matchId.toString() !in pruned && it.matchId.toString() in superseding }
         if (superseded.isNotEmpty()) {
             store.acknowledgeHistoryEvents(superseded.map { it.matchId to it.sequence }.toSet()) { owns(sessionId, finalWrite) }
         }
-        val batch = candidates.filterNot { it.matchId.toString() in pruned || it.matchId.toString() in archived }.take(HISTORY_WRITE_BATCH_SIZE)
+        val batch = candidates.filterNot { it.matchId.toString() in pruned || it.matchId.toString() in superseding }.take(HISTORY_WRITE_BATCH_SIZE)
         // 只移除了已有 Replay 場次的事件時也算處理過，呼叫端會接著檢查封存並再呼叫一次。
         if (batch.isEmpty()) return superseded.isNotEmpty() && owns(sessionId, finalWrite)
         val records = measured(HistoryWriterStage.ENCODE) { batch.map { event -> archiveService.pendingEvents.encode(event, mapper) } }
@@ -1198,7 +1201,7 @@ class HistoryOutboxWriter(
      * 將終點、停止原因與缺口冪等同步至資料庫，再確認已離開權威狀態的診斷。
      *
      * - 資料庫已有 Replay 的場次以資料庫為準：只補寫資料庫還沒有的終點，不寫停止原因與缺口，
-     *   存檔中與資料庫不同的資料與待寫事件記一次警告後照常確認移除（事件由寫入批次移除）。
+     *   存檔中與資料庫不同的資料與待寫事件記一次警告後照常確認移除（事件由寫入批次移除或保留）。
      * - 確認只移除取樣之後沒有再變動的項目；之後的變動留到下一次實際寫入前的同步。
      *
      * @param activeDatabase 目前 session 的固定資料庫。
@@ -1242,7 +1245,8 @@ class HistoryOutboxWriter(
         }
         val recordedGaps = recording.firstMissingSequenceByMatchId.mapKeys { it.key.toString() }
         superseded += recordedGaps.keys.filter { it in archived }
-        superseded += recording.pendingEvents.map { it.matchId.toString() }.filter { it in archived }
+        val recoverable = archiveService.findRecoverable(database = activeDatabase, archived = archived, pending = recording.pendingEvents)
+        superseded += recording.pendingEvents.map { it.matchId.toString() }.filter { it in archived && it !in recoverable }
         archiveService.reportSupersededByReplay(superseded)
         val gaps = recordedGaps
             .filter { (matchId, sequence) -> matchId !in archived && sequence < (knownGaps[matchId] ?: Long.MAX_VALUE) }

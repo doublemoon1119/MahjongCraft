@@ -1,0 +1,125 @@
+package com.doublemoon1119.mahjongcraft.storage.history.sqlite
+
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.HistoryOutboxEvent
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.HistoryRecordingState
+import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateSnapshot
+import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
+import com.doublemoon1119.mahjongcraft.format.persistence.history.HistoryRecordingPersistenceMapper
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledPersistenceRegistries
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
+import kotlinx.io.files.Path
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+import kotlin.uuid.Uuid
+
+/** 驗證資料庫中的牌譜已經損壞，而載入的較舊世界存檔還留有同一場的待寫事件時，不丟掉最後一份完整的紀錄。 */
+class DamagedHistoryReplayTest {
+    /** 測試中的對局。 */
+    private val matchId = Uuid.random()
+
+    /** 這場對局的完整事件。 */
+    private val events = completeMatchEvents(matchId, Uuid.random())
+
+    /** 存檔還有完整的一場時，事件改存進資料庫，損壞的牌譜原樣保留。 */
+    @Test
+    fun `a whole match is kept when its replay is damaged`() = runTest {
+        val path = databaseWithReplay("UPDATE history_replay SET payload = substr(payload, 1, length(payload) - 4)")
+
+        writePending(path, events)
+
+        assertEquals(events.map { it.sequence }, storedSequences(path))
+        assertEquals(1, querySql(path, "SELECT match_id FROM history_replay") { it.getString(0) }.size)
+    }
+
+    /** 前半場在關閉前已經存進資料庫時，剩下的事件也照常存入，合起來仍是完整的一場。 */
+    @Test
+    fun `the rest of a partly kept match is kept too`() = runTest {
+        val path = databaseWithReplay("UPDATE history_replay SET payload = x'00'")
+        val store = openHistory(path)
+        store.appendPendingBatch(events.take(2).map { PendingHistoryEvents().encode(it, historyMapper()) })
+        store.close()
+
+        writePending(path, events.drop(2))
+
+        assertEquals(events.map { it.sequence }, storedSequences(path))
+    }
+
+    /** 存檔與資料庫合起來都缺少前面的事件時無法還原整場，照常以資料庫為準。 */
+    @Test
+    fun `an incomplete match is still dropped when its replay is damaged`() = runTest {
+        val path = databaseWithReplay("UPDATE history_replay SET payload = x'00'")
+
+        writePending(path, events.drop(1))
+
+        assertEquals(emptyList(), storedSequences(path))
+    }
+
+    /** 完好的牌譜與較新版本寫出的牌譜都算已經保存，存檔中的事件照常移除。 */
+    @Test
+    fun `a readable or newer replay still replaces the pending events`() = runTest {
+        listOf(null, "UPDATE history_replay SET format_version = 99, payload = x'00'").forEach { change ->
+            val path = databaseWithReplay(change)
+
+            writePending(path, events)
+
+            assertEquals(emptyList(), storedSequences(path), "change: $change")
+        }
+    }
+
+    /**
+     * 建立一個已有這場牌譜的資料庫，再改動牌譜的資料列。
+     *
+     * @param change 改動資料列的 SQL。null 時不改動。
+     * @return 資料庫檔案位置。
+     */
+    private suspend fun databaseWithReplay(change: String?): Path {
+        val path = createHistoryDirectory("mahjongcraft-history-damaged-replay-").resolve("history.sqlite")
+        openHistory(path).close()
+        insertStoredReplay(path = path, matchId = matchId.toString(), json = "{}")
+        if (change != null) executeSql(path, change)
+        return path
+    }
+
+    /**
+     * 以背景 writer 處理存檔中的待寫事件，處理完就結束。
+     *
+     * @param path 資料庫檔案位置。
+     * @param pending 存檔中的待寫事件。
+     */
+    private suspend fun writePending(path: Path, pending: List<HistoryOutboxEvent>) {
+        val recording = HistoryRecordingState(nextSequenceByMatchId = mapOf(matchId to events.size + 1L), pendingEvents = pending)
+        val state = AuthoritativeStateStore()
+        state.load(AuthoritativeStateSnapshot(historyRecordingState = recording))
+        // 背景 writer 以真實時間等待，不使用測試的虛擬時間。
+        withContext(Dispatchers.Default) {
+            val writer = historyWriter(state)
+            try {
+                assertTrue(writer.attach(fileConnections(path.toString()), null))
+                awaitPendingWritten(writer, state)
+            } finally {
+                writer.detach()
+            }
+        }
+    }
+
+    /**
+     * 資料庫中這場對局的待寫事件序號。
+     *
+     * @param path 資料庫檔案位置。
+     * @return 由小到大的序號。
+     */
+    private suspend fun storedSequences(path: Path): List<Long> {
+        val store = openHistory(path)
+        return store.readPending(matchId.toString()).map { it.sequence }.also { store.close() }
+    }
+
+    /**
+     * 正式的事件轉換器。
+     *
+     * @return 事件轉換器。
+     */
+    private fun historyMapper(): HistoryRecordingPersistenceMapper = HistoryRecordingPersistenceMapper(bundledPersistenceRegistries())
+}
