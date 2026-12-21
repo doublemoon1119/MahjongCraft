@@ -245,6 +245,21 @@ class HistoryArchiveServiceTest {
         assertEquals(1, fixture.service.archiveReady(fixture.database, AuthoritativeStateSnapshot(), scanAllPending = true))
     }
 
+    /** 位元組數在上限內、但查詢需要的工作量超過上限的牌譜同樣打不開，因此保留原始事件。 */
+    @Test
+    fun `a match whose replay needs more work than a query allows keeps its events`() = runTest {
+        val fixture = openArchive("mahjongcraft-history-query-work-")
+        val records = fixture.matchEvents().map(fixture::record)
+        fixture.database.appendPendingBatch(records)
+        val limited = fixture.newService(PendingHistoryEvents(), replayReadLimits = ReplayReadLimits(maxWorkUnits = 100L))
+
+        assertEquals(0, limited.archiveReady(fixture.database, AuthoritativeStateSnapshot(), scanAllPending = true))
+
+        assertEquals("The replay exceeds the read limits", limited.lastArchiveError)
+        assertEquals(records, fixture.database.readPending(fixture.matchId.toString()))
+        assertEquals(emptySet(), fixture.database.readReplayIds())
+    }
+
     /** 平台提供的角色外觀含 NUL 字元時不保存那段文字，整場仍然封存。 */
     @Test
     fun `platform text with a nul character does not block the archive`() = runTest {
@@ -453,13 +468,22 @@ class HistoryArchiveServiceTest {
         assertSame(failure, assertIs<StagedHistoryEventComparison.StoredUnreadable>(comparison).error)
     }
 
-    /** 舊版本的待寫事件先升級再解碼，可以封存。 */
+    /** 舊版本的待寫事件先升級再解碼，封存的內容與以目前版本寫入的同一場相同。 */
     @Test
     fun `older pending events are upgraded before archiving`() = runTest {
-        val fixture = openArchive("mahjongcraft-history-older-pending-", pendingEvents = PendingHistoryEvents(renamingChain()))
-        fixture.database.appendPendingBatch(fixture.matchEvents().map { fixture.olderRecord(it) })
+        val older = openArchive("mahjongcraft-history-older-pending-", pendingEvents = PendingHistoryEvents(renamingChain()))
+        val current = openArchive("mahjongcraft-history-current-pending-", pendingEvents = PendingHistoryEvents(renamingChain()))
+        val events = older.matchEvents()
+        older.database.appendPendingBatch(events.map { older.olderRecord(it) })
+        current.database.appendPendingBatch(events.map { current.currentRecord(it) })
 
-        assertEquals(1, fixture.service.archiveReady(fixture.database, AuthoritativeStateSnapshot(), scanAllPending = true))
+        assertEquals(1, older.service.archiveReady(older.database, AuthoritativeStateSnapshot(), scanAllPending = true))
+        assertEquals(1, current.service.archiveReady(current.database, AuthoritativeStateSnapshot(), scanAllPending = true))
+
+        val matchId = older.matchId.toString()
+        assertEquals(setOf(matchId), older.database.readReplayIds())
+        assertEquals(emptyList(), older.database.readPending(matchId))
+        assertEquals(readStoredReplay(current.path, matchId), readStoredReplay(older.path, matchId))
     }
 
     /** 有待寫事件的版本比這個版本新時，該場保留原始事件不封存，其他場次照常封存。 */
@@ -815,9 +839,14 @@ class HistoryArchiveServiceTest {
          *
          * @param pendingEvents 新服務讀取待寫事件的方式。
          * @param replayQueryBytes 查詢時讀取牌譜的位元組上限。
+         * @param replayReadLimits 查詢時讀取牌譜的資源上限。
          * @return 新的對帳服務。
          */
-        fun newService(pendingEvents: PendingHistoryEvents, replayQueryBytes: Int = HISTORY_REPLAY_QUERY_BYTES): HistoryArchiveService = HistoryArchiveService(
+        fun newService(
+            pendingEvents: PendingHistoryEvents,
+            replayQueryBytes: Int = HISTORY_REPLAY_QUERY_BYTES,
+            replayReadLimits: ReplayReadLimits = ReplayReadLimits(),
+        ): HistoryArchiveService = HistoryArchiveService(
             mapper = mapper,
             registries = registries,
             moduleRegistry = MahjongModuleRegistryImpl().also(::registerBundledRuleModules),
@@ -825,6 +854,7 @@ class HistoryArchiveServiceTest {
             presentationNotes = ReplayPresentationNotes.NONE,
             log = SilentHistoryLog,
             appearanceFor = appearance,
+            replayReadLimits = replayReadLimits,
             replayQueryBytes = replayQueryBytes,
             pendingEvents = pendingEvents,
         )

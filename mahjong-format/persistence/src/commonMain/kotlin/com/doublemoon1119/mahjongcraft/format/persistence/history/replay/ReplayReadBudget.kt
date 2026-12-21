@@ -16,7 +16,8 @@ internal class ReplayReadBudget(
     private val checkCancellation: () -> Unit,
 ) {
     /** 目前讀取作業已消耗的工作單位。 */
-    private var workUnits = 0L
+    var workUnits = 0L
+        private set
 
     /** 上次取消檢查後累積的工作單位。 */
     private var unitsSinceCancellation = 0L

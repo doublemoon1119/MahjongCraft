@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.format.persistence.history.replay
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.HistoryFactTypeKeys
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.query.HistoryQueryLimits
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryActionTypeKeys
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryReplayFact
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryReplayTransaction
@@ -44,8 +45,11 @@ class CompactReplayRoundReader(
     /**
      * 依查詢的方式重建整份牌譜：每一局的每個位置、每筆交易的事實與中間段落，確認所有牌與座位參照都讀得回來。
      *
-     * 用於封存前的檢查。查詢一次只讀一局，因此每一局各用一份建立時 limits 的預算，局數多的對局不會因為累計而超過上限。
-     * 一局內仍共用同一份預算，讀完一整局通常需要比單次查詢更大的工作量上限。
+     * 用於封存前的檢查：
+     * - 查詢一次只讀一局，因此每一局各用一份建立時 limits 的預算，局數多的對局不會因為累計而超過上限。
+     * - 工作量上限以單次查詢計算：一次最多取 [HistoryQueryLimits.MAX_ROUND_STATES] 個連續位置與它們的中間段落，每一種取法都要在上限內。
+     *   只讀事件的查詢走過同樣的交易、整理的內容更少，不必另外計算。
+     * - 內容錯誤優先於工作量超過上限回報。
      *
      * @param document 已解析的 Replay 文件。
      * @param expectedMatchId 欲讀取的對局識別碼。
@@ -57,18 +61,25 @@ class CompactReplayRoundReader(
             is ReplayReadResult.Failure -> return opened
             is ReplayReadResult.Success -> opened.value
         }
+        var exceeded = false
         rounds.forEach { (roundNumber, transactionCount) ->
-            val states = readStates(
-                document = document,
-                expectedMatchId = expectedMatchId,
-                roundNumber = roundNumber,
-                start = HistoryRoundPosition.Initial,
-                count = transactionCount + 1,
-                includeStepFrames = true,
-            )
+            val work = RoundReadWork()
+            val states = read(limits.copy(maxWorkUnits = Long.MAX_VALUE)) { budget ->
+                collectStates(
+                    document = document,
+                    expectedMatchId = expectedMatchId,
+                    roundNumber = roundNumber,
+                    start = HistoryRoundPosition.Initial,
+                    count = transactionCount + 1,
+                    includeStepFrames = true,
+                    budget = budget,
+                    work = work,
+                )
+            }
             if (states is ReplayReadResult.Failure) return states
+            if (work.largestQuery() > limits.maxWorkUnits) exceeded = true
         }
-        return ReplayReadResult.Success(Unit, opened.diagnostics)
+        return if (exceeded) ReplayReadResult.Failure(ReplayReadError.LIMIT_EXCEEDED) else ReplayReadResult.Success(Unit, opened.diagnostics)
     }
 
     /**
@@ -232,6 +243,7 @@ class CompactReplayRoundReader(
      * @param count 最多幾個位置，至少一個。
      * @param includeStepFrames 是否一併重建中間段落。
      * @param budget 本次讀取的工作預算。
+     * @param work 從初始位置讀完整局時，記錄每個位置用掉的工作量；null 時不記錄。
      * @return 依位置先後排列的桌況。
      */
     private suspend fun collectStates(
@@ -242,6 +254,7 @@ class CompactReplayRoundReader(
         count: Int,
         includeStepFrames: Boolean,
         budget: ReplayReadBudget,
+        work: RoundReadWork? = null,
     ): List<HistoryRoundState> {
         require(count >= 1) { "Replay state count must be positive" }
         val source = CompactReplayReadDocument.open(document, expectedMatchId, budget)
@@ -253,11 +266,18 @@ class CompactReplayRoundReader(
         val last = minOf(first + count - 1, round.transactions.lastIndex)
         val cursor = cursor(source, round, budget)
         val states = mutableListOf<HistoryRoundState>()
+        val opened = budget.workUnits
         if (first < 0) states += snapshot(cursor, source, round.number, HistoryRoundPosition.Initial, budget)
+        work?.add(walked = opened, shown = budget.workUnits - opened)
         for (index in 0..last) {
             yield()
-            val frames = if (includeStepFrames && index >= first) stepFrames(source, round, cursor, index, budget) else emptyList()
+            val before = budget.workUnits
+            // 記錄工作量時，中間段落解開的牌張呈現不留給之後的交易使用：只查詢後面位置時沒有讀過這些段落，要自己解開。
+            val framesFrom = if (work == null) cursor else cursor.copy(decodedPresentationTypes = cursor.decodedPresentationTypes.toMutableMap())
+            val frames = if (includeStepFrames && index >= first) stepFrames(source, round, framesFrom, index, budget) else emptyList()
+            val framed = budget.workUnits
             val (_, facts) = advanceWithFacts(source, round, cursor, index, budget)
+            val walked = budget.workUnits
             facts.mapNotNull { fact ->
                 when (fact) {
                     is HistoryReplayFact.Completion -> fact.outcome.takeUnless { fact.typeKey in NON_ROUND_OUTCOME_TYPES }
@@ -266,6 +286,7 @@ class CompactReplayRoundReader(
                 }
             }.lastOrNull()?.let { cursor.outcome = it }
             if (index >= first) states += snapshot(cursor, source, round.number, HistoryRoundPosition.AfterTransaction(index), budget).copy(stepFrames = frames)
+            work?.add(walked = walked - framed, shown = framed - before + budget.workUnits - walked)
         }
         return states
     }
@@ -317,10 +338,11 @@ class CompactReplayRoundReader(
      * 建立隔離預算並轉換格式錯誤，保留協程取消語意。
      *
      * @param T 讀取結果型別。
+     * @param limits 本次讀取的資源上限。
      * @param operation 本次有界讀取作業。
      * @return 完整成功值或分類錯誤。
      */
-    private suspend fun <T> read(operation: suspend (ReplayReadBudget) -> T): ReplayReadResult<T> {
+    private suspend fun <T> read(limits: ReplayReadLimits = this.limits, operation: suspend (ReplayReadBudget) -> T): ReplayReadResult<T> {
         val context = currentCoroutineContext()
         val budget = ReplayReadBudget(limits) { context.ensureActive() }
         return try {
@@ -630,6 +652,44 @@ class CompactReplayRoundReader(
 
     /** 回報不存在的局或交易位置。 */
     private fun missing(): Nothing = throw ReplayReadException(ReplayReadError.SELECTION_NOT_FOUND)
+
+    /** 從頭讀完一局時，各位置用掉的工作量，用來算出單次查詢最多需要多少。 */
+    private class RoundReadWork {
+        /** 走到各位置的工作量：第一項包含開啟文件，之後每一項是套用一筆交易。 */
+        private val walked = mutableListOf<Long>()
+
+        /** 整理出各位置的桌況與中間段落的工作量。 */
+        private val shown = mutableListOf<Long>()
+
+        /**
+         * 加入下一個位置。
+         *
+         * @param walked 從前一個位置走到這裡的工作量。
+         * @param shown 整理這個位置的工作量。
+         */
+        fun add(walked: Long, shown: Long) {
+            this.walked += walked
+            this.shown += shown
+        }
+
+        /**
+         * 單次查詢最多需要的工作量：走到最後一個取得的位置，加上整理取得的每個位置。
+         *
+         * @return 所有取法中最大的工作量。
+         */
+        fun largestQuery(): Long {
+            var reached = 0L
+            var window = 0L
+            var largest = 0L
+            walked.indices.forEach { position ->
+                reached += walked[position]
+                window += shown[position]
+                if (position >= HistoryQueryLimits.MAX_ROUND_STATES) window -= shown[position - HistoryQueryLimits.MAX_ROUND_STATES]
+                largest = maxOf(largest, reached + window)
+            }
+            return largest
+        }
+    }
 
     /**
      * 單局重建時的唯一可變游標。

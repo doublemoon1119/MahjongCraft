@@ -225,7 +225,7 @@ internal class HistoryArchiveService(
             }
             if (sameContent) {
                 val storedOnly = stored.filter { it.sequence !in staged }.map { pendingEvents.decode(it, mapper) }
-                requireReadable(encodeCompleteReplay((storedOnly + events).sortedBy { it.sequence }), events.first().matchId)
+                encodeReadableReplay((storedOnly + events).sortedBy { it.sequence })
             }
             sameContent
         } catch (cancelled: CancellationException) {
@@ -441,8 +441,7 @@ internal class HistoryArchiveService(
             try {
                 val events = records.map { record -> pendingEvents.decode(record, mapper) }
                 if (events.lastOrNull()?.fact !is HistoryFact.ReturnedToRoom) return@forEach
-                val archive = buildArchive(events, encodeCompleteReplay(events))
-                requireReadableWhenStored(archive)
+                val archive = buildArchive(events, encodeReadableReplay(events))
                 if (database.archive(archive)) {
                     completed++
                     onArchived(archive)
@@ -501,8 +500,7 @@ internal class HistoryArchiveService(
                 return false
             }
             val events = records.map { pendingEvents.decode(it, mapper) }
-            val rebuilt = buildArchive(events, encodeCompleteReplay(events))
-            requireReadableWhenStored(rebuilt)
+            val rebuilt = buildArchive(events, encodeReadableReplay(events))
             database.repairReplay(record = rebuilt, damaged = stored, events = records)
         } catch (cancelled: CancellationException) {
             throw cancelled
@@ -530,18 +528,30 @@ internal class HistoryArchiveService(
     }
 
     /**
-     * 確認一場事件完整後編碼成 Replay 文件，並確認文件結構正確。
+     * 確認一場事件完整後編碼成 Replay 文件，並確認存放後查詢打得開。
+     *
+     * 含中間段落的牌譜要超過讀取上限才能查詢時，改用不含中間段落的牌譜。
      *
      * @param events 同一場對局依序號排列的事件。
      * @return 封存時寫入的 Replay 文件。
-     * @throws IllegalStateException 事件不從第 1 筆起連續、沒有以返回房間結束，或文件結構不正確時。
+     * @throws OversizedReplayException 不含中間段落仍超過查詢時的讀取上限時。
+     * @throws IllegalStateException 事件不從第 1 筆起連續、沒有以返回房間結束，或文件讀不回來時。
      */
-    private fun encodeCompleteReplay(events: List<HistoryOutboxEvent>): JsonObject {
+    private suspend fun encodeReadableReplay(events: List<HistoryOutboxEvent>): JsonObject {
         check(events.first().sequence == 1L && events.zipWithNext().all { (a, b) -> a.sequence + 1 == b.sequence }) { "History event sequence is incomplete" }
         check(events.last().fact is HistoryFact.ReturnedToRoom) { "History match does not end with the return to the room" }
+        val matchId = events.first().matchId
         val replay = encodeReplay(events)
-        CompactReplayCodec.decodeCompact(replay)
-        return replay
+        try {
+            requireReadableWhenStored(replay, matchId)
+            return replay
+        } catch (oversized: OversizedReplayException) {
+            val withoutFrames = encodeReplay(events, includeStepFrames = false)
+            if (withoutFrames == replay) throw oversized
+            requireReadableWhenStored(withoutFrames, matchId)
+            logger.warn("History match $matchId exceeds the replay query limits with its step frames; archiving it without them")
+            return withoutFrames
+        }
     }
 
     /**
@@ -563,30 +573,33 @@ internal class HistoryArchiveService(
     /**
      * 把牌譜照存放格式壓縮後再還原，確認用查詢時的讀取方式打得開。寫入牌譜後原始事件會移除，不能換成一份打不開的牌譜。
      *
-     * @param record 由事件建立的封存資料。
+     * @param replay 準備封存的 Replay 文件。
+     * @param matchId 對局 ID。
      * @throws OversizedReplayException 牌譜超過查詢時的讀取上限時。
      * @throws IllegalStateException 還原不出原本的內容，或有牌與座位參照讀不回來時。
      */
-    private suspend fun requireReadableWhenStored(record: HistoryArchiveRecord) {
-        val restored = HistoryReplayPayloadCodec.decompress(HistoryReplayPayloadCodec.compress(record.replayPayload), replayQueryBytes)
+    private suspend fun requireReadableWhenStored(replay: JsonObject, matchId: Uuid) {
+        CompactReplayCodec.decodeCompact(replay)
+        val payload = persistenceJson.encodeToString(JsonObject.serializer(), replay)
+        val restored = HistoryReplayPayloadCodec.decompress(HistoryReplayPayloadCodec.compress(payload), replayQueryBytes)
         if (restored == HistoryReplayPayloadRead.TooLarge) throw OversizedReplayException()
         check(restored is HistoryReplayPayloadRead.Found) { "The replay cannot be restored from its stored form" }
         val document = parseBoundedReplayJson(restored.payload)
         if (document is ReplayReadResult.Failure && document.error == ReplayReadError.LIMIT_EXCEEDED) throw OversizedReplayException()
         check(document is ReplayReadResult.Success) { "The replay cannot be parsed from its stored form" }
-        requireReadable(document.value, Uuid.parse(record.matchId))
+        requireReadable(document.value, matchId)
     }
 
     /**
      * 用查詢時的讀取方式讀完整份牌譜。
      *
-     * 查詢只重建一局中的幾個位置，這裡一次重建整局的每個位置，所以不套用 [replayReadLimits] 的工作量上限，其餘上限照常檢查。
+     * [replayReadLimits] 的工作量上限以單次查詢計算，見 [CompactReplayRoundReader.readAll]。
      *
      * @param replay Replay 文件。
      * @param matchId 文件應該屬於的對局 ID。
      * @return 讀得完時為成功，否則為失敗原因。
      */
-    private suspend fun readWholeReplay(replay: JsonObject, matchId: Uuid): ReplayReadResult<Unit> = CompactReplayRoundReader(registries.componentViews, replayReadLimits.copy(maxWorkUnits = Long.MAX_VALUE)).readAll(replay, matchId)
+    private suspend fun readWholeReplay(replay: JsonObject, matchId: Uuid): ReplayReadResult<Unit> = CompactReplayRoundReader(registries.componentViews, replayReadLimits).readAll(replay, matchId)
 
     /**
      * 把一場完整的事件編碼成封存用的 Replay 文件。

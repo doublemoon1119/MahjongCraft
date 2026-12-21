@@ -1,11 +1,15 @@
 package com.doublemoon1119.mahjongcraft.storage.history.sqlite
 
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.query.HistoryQueryAccess
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.query.HistoryQueryResult
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.query.HistoryQueryScope
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryReplayIdentity
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryRoundPosition
 import com.doublemoon1119.mahjongcraft.format.persistence.core.persistenceJson
 import com.doublemoon1119.mahjongcraft.format.persistence.history.HistoryRecordingPersistenceMapper
 import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.CompactReplayRoundReader
-import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.ReplayReadLimits
 import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.ReplayReadResult
+import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.parseBoundedReplayJson
 import com.doublemoon1119.mahjongcraft.format.testing.FormatContractFiles
 import com.doublemoon1119.mahjongcraft.rules.testing.bundledPersistenceRegistries
 import kotlinx.coroutines.test.runTest
@@ -53,7 +57,7 @@ class HistoryDatabaseExchangeTest {
     }
 
     /**
-     * 資料庫唯一的牌譜可以照查詢的方式讀出每一局，每個位置也都讀得回來。
+     * 資料庫唯一的牌譜可以經由公開的查詢讀出每一局的事件與最後的桌況，每個位置也都讀得回來。
      *
      * @param database 已開啟的資料庫。
      * @param roundCount 牌譜的局數。
@@ -63,11 +67,37 @@ class HistoryDatabaseExchangeTest {
         val payload = assertIs<HistoryReplayPayloadRead.Found>(database.readReplayPayload(matchId, HISTORY_REPLAY_QUERY_BYTES)).payload
         val document = persistenceJson.decodeFromString(JsonObject.serializer(), payload)
         val reader = CompactReplayRoundReader(bundledPersistenceRegistries().componentViews)
+        val id = Uuid.parse(matchId)
         (1..roundCount).forEach { round ->
-            assertIs<ReplayReadResult.Success<*>>(reader.readState(document, Uuid.parse(matchId), round, HistoryRoundPosition.Initial))
+            val events = database.query(id, read = { reader.readEvents(it, id, round, 0, 1) }, identity = { it.identity })
+            val last = HistoryRoundPosition.AfterTransaction(events.transactionCount - 1)
+            val state = database.query(id, read = { reader.readState(it, id, round, last) }, identity = { it.identity })
+            assertEquals(last, state.position)
         }
-        val wholeReader = CompactReplayRoundReader(bundledPersistenceRegistries().componentViews, ReplayReadLimits(maxWorkUnits = Long.MAX_VALUE))
-        assertIs<ReplayReadResult.Success<*>>(wholeReader.readAll(document, Uuid.parse(matchId)))
+        assertIs<ReplayReadResult.Success<*>>(reader.readAll(document, id))
+    }
+
+    /**
+     * 以管理員身分經由公開查詢的檢查與上限讀取一局。
+     *
+     * @param matchId 對局識別碼。
+     * @param read 要讀取的內容。
+     * @param identity 讀到的內容所屬的對局與參與者。
+     * @return 讀到的內容。
+     */
+    private suspend fun <T> SqliteHistoryStore.query(matchId: Uuid, read: suspend (JsonObject) -> ReplayReadResult<T>, identity: (T) -> HistoryReplayIdentity): T {
+        val result = readAuthorizedHistoryRound(
+            database = this,
+            access = HistoryQueryAccess(Uuid.random(), isAdministrator = true),
+            policy = historySettings().query,
+            matchId = matchId,
+            scope = HistoryQueryScope.ALL,
+            excluded = emptySet(),
+            parse = { parseBoundedReplayJson(it) },
+            read = read,
+            identity = identity,
+        )
+        return assertIs<HistoryQueryResult.Success<T>>(result).value
     }
 }
 
