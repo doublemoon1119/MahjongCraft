@@ -31,6 +31,9 @@ private const val LIBRARY_BUNDLE_PROPERTY: String = "mahjongcraftLibraryBundle"
 /** 告訴獨立專案從哪個 Maven repository 取得函式庫的 Gradle property。 */
 private const val LIBRARY_REPOSITORY_PROPERTY: String = "mahjongcraft.libraryRepository"
 
+/** 告訴獨立專案能不能有 Maven repository 自己的索引檔的 Gradle property。 */
+private const val REPOSITORY_INDEX_ALLOWED_PROPERTY: String = "mahjongcraft.repositoryIndexAllowed"
+
 /** 清除上一次驗證留下的發布內容的任務名稱。 */
 private const val CLEAN_PUBLISHED_LIBRARIES_TASK_NAME: String = "cleanPublishedLibraries"
 
@@ -141,7 +144,7 @@ fun Project.registerPublishedLibraryVerification() {
         group = LifecycleBasePlugin.VERIFICATION_GROUP
         description = "Tests the published libraries in the folder given by -P$LIBRARY_BUNDLE_PROPERTY from a separate project."
         runConsumer(rootProject, expected)
-        bundle?.let { args("-P$LIBRARY_REPOSITORY_PROPERTY=${it.absolutePath}") }
+        bundle?.let { args("-P$LIBRARY_REPOSITORY_PROPERTY=${it.absolutePath}", "-P$REPOSITORY_INDEX_ALLOWED_PROPERTY=false") }
         doFirst { require(bundle?.isDirectory == true) { "Pass the folder to check with -P$LIBRARY_BUNDLE_PROPERTY=<folder>; got $bundle" } }
     }
     subprojects.forEach { module ->

@@ -129,6 +129,10 @@ abstract class CheckPublishedLibraries : DefaultTask() {
     @get:Internal
     abstract val repository: DirectoryProperty
 
+    /** 是否可以有 Maven repository 自己的索引檔。發布到資料夾時會產生，要上傳的檔案中不能有。 */
+    @get:Input
+    abstract val indexAllowed: Property<Boolean>
+
     /** 比對平台與 POM，並取得每個平台的檔案。 */
     @TaskAction
     fun check() {
@@ -169,12 +173,18 @@ abstract class CheckPublishedLibraries : DefaultTask() {
      */
     private fun fileProblems(): List<String> {
         val root = repository.get().asFile
-        val remaining = root.walk().filter { it.isFile && !it.name.startsWith(REPOSITORY_INDEX) }.toMutableSet()
+        val remaining = root.walk().filter { it.isFile }.toMutableSet()
         val problems = publishedTargets.get().flatMap { (coordinates, targets) ->
             val (group, name, version) = coordinates.split(":")
             (listOf(null) + targets).flatMap { target ->
                 val module = if (target == null) name else "$name-$target"
                 val folder = root.resolve("${group.replace('.', '/')}/$module/$version")
+                if (indexAllowed.get()) {
+                    listOf(folder.parentFile, folder).forEach { location ->
+                        remaining -= location.resolve(REPOSITORY_INDEX)
+                        CHECKSUMS.keys.forEach { ending -> remaining -= location.resolve("$REPOSITORY_INDEX.$ending") }
+                    }
+                }
                 val fileVersion = folder.listFiles { file -> file.extension == "pom" }.orEmpty().singleOrNull()?.name?.removePrefix("$module-")?.removeSuffix(".pom")
                     ?: return@flatMap listOf("$module does not have exactly one POM")
                 val endings = PUBLISHED_FILES[target] ?: return@flatMap listOf("$module: the files of the target $target are not listed in PUBLISHED_FILES")
@@ -223,7 +233,7 @@ abstract class CheckPublishedLibraries : DefaultTask() {
         val rootMetadata = published(name, "module") ?: return listOf("$name has no Gradle module file")
         // 不分平台的發布供 Gradle 選擇平台，POM 以 runtime 列出各平台共用程式碼的依賴，同樣不含平台。
         val rootExpected = mapOf("runtime" to moduleDependencies(rootMetadata, "metadata", emptyMap()))
-        val rootProblems = pomSettingProblems(name, rootPom) +
+        val rootProblems = pomSettingProblems(name, rootPom, coordinates, target = null) +
             listOfNotNull("$name: POM ${pomDependencies(rootPom)}, Gradle $rootExpected".takeIf { pomDependencies(rootPom) != rootExpected })
         return rootProblems + targets.flatMap { target ->
             val module = "$name-$target"
@@ -235,25 +245,31 @@ abstract class CheckPublishedLibraries : DefaultTask() {
             // POM 的 runtime 只列編譯時用不到的依賴，Gradle 的則是執行時的全部依賴。
             val runtimeOnly = moduleDependencies(metadata, "runtime", selected) - api
             val expectedScopes = mapOf("compile" to api, "runtime" to runtimeOnly).filterValues { it.isNotEmpty() }
-            pomSettingProblems(module, pom) + listOfNotNull("$module: POM $pomScopes, Gradle $expectedScopes".takeIf { pomScopes != expectedScopes })
+            pomSettingProblems(module, pom, "$group:$module:$version", target) + listOfNotNull("$module: POM $pomScopes, Gradle $expectedScopes".takeIf { pomScopes != expectedScopes })
         }
     }
 
     /**
-     * 找出 POM 中不該有的設定，例如上層 POM、依賴管理，或依賴的 optional、排除、種類與分類。這些設定會改變取得的依賴，但不會改變依賴的
-     * 名稱與用途。
+     * 找出 POM 中不符的名稱、版本與檔案種類，以及不該有的設定，例如上層 POM、依賴管理，或依賴的 optional、排除、種類與分類。這些設定會
+     * 改變取得的依賴，但不會改變依賴的名稱與用途。
      *
      * @param module 發布的名稱。
      * @param pom POM 檔。
+     * @param coordinates 這份發布的完整名稱。
+     * @param target 發布的平台；不分平台的發布為 null。
      * @return 每個問題的說明；沒有問題時為空。
      */
-    private fun pomSettingProblems(module: String, pom: File): List<String> {
+    private fun pomSettingProblems(module: String, pom: File, coordinates: String, target: String?): List<String> {
         val project = XmlSlurper().parse(pom)
+        val declared = listOf("groupId", "artifactId", "version").joinToString(":") { "${project.getProperty(it)}" }
+        val packaging = "${project.getProperty("packaging")}".ifEmpty { "jar" }
         val settings = project.children().map { (it as GPathResult).name() }.toSet() - POM_SETTINGS
         val dependencySettings = (project.getProperty("dependencies") as GPathResult).children()
             .flatMap { dependency -> (dependency as GPathResult).children().map { (it as GPathResult).name() } }
             .toSet() - DEPENDENCY_SETTINGS
         return listOfNotNull(
+            "$module: the POM names $declared".takeIf { declared != coordinates },
+            "$module: the POM has the packaging $packaging, expected ${PACKAGING[target]}".takeIf { packaging != PACKAGING[target] },
             "$module: the POM has unexpected settings $settings".takeIf { settings.isNotEmpty() },
             "$module: dependencies in the POM have unexpected settings $dependencySettings".takeIf { dependencySettings.isNotEmpty() },
         )
@@ -298,8 +314,8 @@ abstract class CheckPublishedLibraries : DefaultTask() {
     }
 
     private companion object {
-        /** Maven repository 自己的索引檔的名稱開頭，不屬於任何一份發布。 */
-        const val REPOSITORY_INDEX: String = "maven-metadata"
+        /** Maven repository 自己的索引檔，不屬於任何一份發布。 */
+        const val REPOSITORY_INDEX: String = "maven-metadata.xml"
 
         /** 每份發布應有的檔案，以平台索引，內容是檔名在版本之後的部分。null 是不分平台的發布。 */
         val PUBLISHED_FILES: Map<String?, List<String>> = mapOf(
@@ -307,6 +323,9 @@ abstract class CheckPublishedLibraries : DefaultTask() {
             "jvm" to listOf(".pom", ".module", ".jar", "-sources.jar"),
             "wasm-js" to listOf(".pom", ".module", ".klib", "-sources.jar"),
         )
+
+        /** 每份發布的 POM 應寫的檔案種類，以平台索引。null 是不分平台的發布。沒有寫的是 jar。 */
+        val PACKAGING: Map<String?, String> = mapOf(null to "jar", "jvm" to "jar", "wasm-js" to "klib")
 
         /** 校驗檔的副檔名與演算法。 */
         val CHECKSUMS: Map<String, String> = mapOf("md5" to "MD5", "sha1" to "SHA-1", "sha256" to "SHA-256", "sha512" to "SHA-512")
@@ -330,6 +349,7 @@ val checkPublishedLibraries = tasks.register<CheckPublishedLibraries>("checkPubl
     description = "Resolves every published library for every target and compares the targets."
     publishedTargets.set(libraries.associate { it.coordinates to it.targets })
     repository.set(libraryRepository)
+    indexAllowed.set(providers.gradleProperty("mahjongcraft.repositoryIndexAllowed").map(String::toBooleanStrict))
 }
 testedTargets.all {
     val target = this
