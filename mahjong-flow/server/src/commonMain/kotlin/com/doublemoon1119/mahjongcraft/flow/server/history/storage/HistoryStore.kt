@@ -14,21 +14,21 @@ interface HistoryStore {
      *
      * @return 儲存檔案的大小摘要。
      */
-    fun measureDiskUsage(): HistoryDiskUsage
+    suspend fun measureDiskUsage(): HistoryDiskUsage
 
     /**
      * 讀取已提交的清理確認，供權威狀態對帳。
      *
      * @return 已提交的清理確認清單。
      */
-    fun readPruningConfirmations(): List<HistoryPruningConfirmation>
+    suspend fun readPruningConfirmations(): List<HistoryPruningConfirmation>
 
     /**
      * 讀取保留政策要評估的候選場次。
      *
      * @return 依終局時間排序的保留候選。
      */
-    fun readRetentionCandidates(): List<HistoryRetentionCandidate>
+    suspend fun readRetentionCandidates(): List<HistoryRetentionCandidate>
 
     /**
      * 原子地重新確認可清理條件、刪除場次資料並留下清理紀錄。
@@ -37,19 +37,19 @@ interface HistoryStore {
      * @param prunedAtEpochMillis 清理時間，UTC 毫秒。
      * @return 實際清理的場次數量。
      */
-    fun pruneMatches(reasons: Map<String, String>, prunedAtEpochMillis: Long): Int
+    suspend fun pruneMatches(reasons: Map<String, String>, prunedAtEpochMillis: Long): Int
 
     /**
      * 回收一批刪除資料後留下的空間。
      *
      * @return 回收是否延後、是否支援漸進回收，以及回收前後的空頁數。
      */
-    fun recoverDiskSpace(): HistoryDiskRecovery
+    suspend fun recoverDiskSpace(): HistoryDiskRecovery
 
     /**
      * 讀取保存分類與數量，不載入事件或牌譜內容。
      *
      * @return 一次讀取取得的統計。
      */
-    fun readStatistics(): HistoryDatabaseStatistics
+    suspend fun readStatistics(): HistoryDatabaseStatistics
 }

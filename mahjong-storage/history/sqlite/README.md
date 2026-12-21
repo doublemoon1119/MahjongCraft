@@ -2,11 +2,12 @@
 
 ## Purpose
 
-`mahjong-storage-history-sqlite` stores game records in one SQLite database file. It is used on the JVM.
+`mahjong-storage-history-sqlite` stores game records in one SQLite database file, on the JVM and on
+Kotlin/Wasm. All the storage logic is shared; a platform only supplies the connection.
 
 ## Responsibilities
 
-- Create and open the database, and keep one connection lease per file so a file is not opened twice.
+- Create, open and upgrade the database.
 - Write pending history events, archive finished matches as compact replays, and keep partial records of
   interrupted matches.
 - Answer the history list, match summary, rule settings and round queries.
@@ -16,18 +17,28 @@
 
 ## Layout
 
-- The top-level package holds the schema, the store, the stored records, the replay payload codec, the SQL
-  logger and logging.
-- `writer`: the history writer, its queries and the pending events it moves.
-- `archive`: compact replay archiving and archive status evidence.
-- `query`: the list, summary, round and replay queries.
-- `maintenance`: retention, disk maintenance and the disk limit tracker.
+- `commonMain`: the schema, the store, the history writer, archiving, queries and retention, written against
+  the SQLDelight `SqlDriver`. Every database call suspends.
+- `jvmMain`: `JdbcHistoryConnections`, which opens a file with SQLite JDBC, and the SLF4J log.
+- `wasmJsMain`: `NodeHistoryConnections`, which opens a file with `node:sqlite`.
+
+## Connections
+
+The store asks `SqliteHistoryConnections` for a new connection and closes it again. The interface documents
+what an implementation must provide.
+
+- **JVM**: `JdbcHistoryConnections`.
+- **Node.js**: `NodeHistoryConnections`. It needs Node.js 22.16 or later within version 22, or version 24 or
+  later. Opening a database on another version fails with a message that names the supported versions.
+- **Browsers**: no connection is included. Implement `SqliteHistoryConnections` with a `SqlDriver` for the
+  SQLite build of your choice; a driver whose calls suspend is supported.
 
 ## Boundaries
 
 The module does not depend on a platform. The platform gives it:
 
-- the database file location,
+- the database connections, which include the file location,
+- a `HistoryLog` that receives the diagnostics,
 - the storage settings, built from the platform's own configuration,
 - the venue description and the already encoded character appearance of each archived player,
 - an opaque token for the world that owns the session, which the writer compares when it retries.
@@ -38,10 +49,12 @@ platform.
 ## Dependencies
 
 It implements the storage contract of [mahjong-flow-server](../../../mahjong-flow/server/README.md) and stores
-the formats of [mahjong-format-persistence](../../../mahjong-format/persistence/README.md). It uses SQLDelight
-and SQLite JDBC, and logs through SLF4J, which the platform provides at run time.
+the formats of [mahjong-format-persistence](../../../mahjong-format/persistence/README.md). It uses SQLDelight.
+On the JVM it also uses SQLite JDBC, and `Slf4jHistoryLog` logs through SLF4J, which the platform provides at
+run time.
 
 ## Testing
 
 The tests use real SQLite files in temporary directories. They cover the schema, archiving, retention,
-queries and the writer's lifecycle.
+queries and the writer's lifecycle. Tests of shared behaviour run on the JVM and on Node.js; tests that need
+threads or JDBC run on the JVM only.

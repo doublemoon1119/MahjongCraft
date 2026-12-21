@@ -25,11 +25,11 @@ class HistoryGenerationIntegrationTest {
     private val fixture = HistoryGenerationFixture()
 
     /** 測試用 logger。壓力測試只輸出彙總，不逐事件污染測試 log。 */
-    private val logger = historyLogger(HistoryGenerationIntegrationTest::class)
+    private val logger = HistoryLogger(Slf4jHistoryLog, "HistoryGenerationIntegrationTest")
 
     /** 驗證東風戰完整生成超過有界佇列容量後，SQLite replay 仍連續且沒有序號缺口。 */
     @Test
-    fun `real east generation archives more than bounded queue without gaps`() = runBlocking {
+    fun `real east generation archives more than bounded queue without gaps`() = runBlocking<Unit> {
         val runtime = fixture.runtime(MATCH_SEED)
         val liveStore = fixture.liveStore()
         val path = createTempDirectory("mahjongcraft-history-generation-").resolve("history.sqlite")
@@ -86,7 +86,7 @@ class HistoryGenerationIntegrationTest {
 
     /** 在明確環境變數啟用時，實際寫入一百場並記錄 SQLite 主檔與 sidecar 用量。 */
     @Test
-    fun `opt in one hundred match SQLite history stress`() = runBlocking {
+    fun `opt in one hundred match SQLite history stress`() = runBlocking<Unit> {
         if (System.getenv("MAHJONGCRAFT_HISTORY_STRESS") != "true") return@runBlocking
         val liveStore = fixture.liveStore()
         val path = createTempDirectory("mahjongcraft-history-stress-").resolve("history.sqlite")
@@ -116,14 +116,9 @@ class HistoryGenerationIntegrationTest {
             assertEquals(100, generatedMatchIds.size, "Exactly 100 matches should be generated.")
             assertTrue(generatedMatchIds.all { it in archived }, "Every generated match should be archived.")
             logger.info(
-                "History stress completed: matches=100, events={}, elapsedMs={}, avgReplayBytes={}, largestReplayBytes={}, dbBytes={}, walBytes={}, shmBytes={}",
-                events,
-                started.elapsedNow().inWholeMilliseconds,
-                replayBytes / 100,
-                largestReplayBytes,
-                usage.dbBytes,
-                usage.walBytes,
-                usage.shmBytes,
+                message = "History stress completed: matches=100, events=$events, elapsedMs=${started.elapsedNow().inWholeMilliseconds}, " +
+                    "avgReplayBytes=${replayBytes / 100}, largestReplayBytes=$largestReplayBytes, " +
+                    "dbBytes=${usage.dbBytes}, walBytes=${usage.walBytes}, shmBytes=${usage.shmBytes}",
             )
         } finally {
             writer.detach()
@@ -132,7 +127,7 @@ class HistoryGenerationIntegrationTest {
 
     /** 驗證 AI 對局在停用 AI 記錄政策時被拒絕，且不會寫入生成資料。 */
     @Test
-    fun `real writer rejects AI generation when policy excludes AI matches`() = runBlocking {
+    fun `real writer rejects AI generation when policy excludes AI matches`() = runBlocking<Unit> {
         val runtime = fixture.runtime(MATCH_SEED)
         val liveStore = fixture.liveStore()
         val path = createTempDirectory("mahjongcraft-history-ai-policy-").resolve("history.sqlite")
@@ -155,7 +150,7 @@ class HistoryGenerationIntegrationTest {
 
     /** 驗證小容量保留政策實際清理舊 replay，且兩場生成均無序號缺口或 live 狀態污染。 */
     @Test
-    fun `real SQLite retention prunes the oldest match at max matches one`() = runBlocking {
+    fun `real SQLite retention prunes the oldest match at max matches one`() = runBlocking<Unit> {
         val liveStore = fixture.liveStore()
         val path = createTempDirectory("mahjongcraft-history-retention-").resolve("history.sqlite")
         val writer = fixture.writer(liveStore, historySettings(includeAiMatches = true, maxMatches = 1))
@@ -186,7 +181,7 @@ class HistoryGenerationIntegrationTest {
 
     /** 驗證轉移只確認 writer 實際接受的事件，未保存批次仍留在隔離來源 outbox。 */
     @Test
-    fun `partial generation transfer acknowledges only events accepted by writer`() = runBlocking {
+    fun `partial generation transfer acknowledges only events accepted by writer`() = runBlocking<Unit> {
         val runtime = fixture.runtime(MATCH_SEED)
         val liveStore = fixture.liveStore()
         val path = createTempDirectory("mahjongcraft-history-partial-").resolve("history.sqlite")
@@ -217,7 +212,7 @@ class HistoryGenerationIntegrationTest {
 
     /** 驗證 writer 中止時會清除轉移並保留不可完成的中止證據。 */
     @Test
-    fun `detaching active generation marks interrupted transfer`() = runBlocking {
+    fun `detaching active generation marks interrupted transfer`() = runBlocking<Unit> {
         val runtime = fixture.runtime(MATCH_SEED)
         val liveStore = fixture.liveStore()
         val path = createTempDirectory("mahjongcraft-history-detach-").resolve("history.sqlite")

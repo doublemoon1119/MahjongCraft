@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.storage.history.sqlite
 
 import com.doublemoon1119.mahjongcraft.format.testing.FormatContractFiles
 import com.doublemoon1119.mahjongcraft.format.testing.FormatSnapshot
+import kotlinx.coroutines.runBlocking
 import java.sql.DriverManager
 import kotlin.io.path.createTempDirectory
 import kotlin.test.Test
@@ -10,9 +11,9 @@ import kotlin.test.Test
 class FormatSnapshotTest {
     /** 新建的歷史資料庫，其資料表、索引、檔案設定與版本，與已提交的結構檔一致。 */
     @Test
-    fun `the history database matches the committed structure file`() {
+    fun `the history database matches the committed structure file`() = runBlocking<Unit> {
         val path = createTempDirectory("mahjongcraft-history-format-").resolve("history.sqlite")
-        SqliteHistoryStore.open(path)
+        openHistory(path)
         val snapshot = FormatSnapshot()
         DriverManager.getConnection("jdbc:sqlite:$path").use { connection ->
             connection.createStatement().use { statement ->

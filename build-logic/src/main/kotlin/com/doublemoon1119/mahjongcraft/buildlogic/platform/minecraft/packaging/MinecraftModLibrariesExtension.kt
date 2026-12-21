@@ -85,6 +85,7 @@ abstract class MinecraftModLibrariesExtension(private val project: Project) {
             "jvm-kotlinx-datetime",
             "sqlite-jdbc",
             "jvm-sqldelight-runtime",
+            "jvm-sqldelight-async-extensions",
             "sqldelight-jdbc-driver",
             "jvm-kotlinx-io-core",
             // kotlinx-io-core 需要的位元組字串函式庫；有的打包方式不帶入間接依賴，因此另外列出。

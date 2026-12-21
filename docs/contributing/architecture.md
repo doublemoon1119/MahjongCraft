@@ -73,7 +73,7 @@ Storage backend layer.
 - **Package**: `com.doublemoon1119.mahjongcraft.storage.*`
 - **Sub-modules**:
   - `:mahjong-storage:history:mahjong-storage-history-sqlite` (`mahjong-storage/history/sqlite`): Game
-    record storage in one SQLite database file, and the history writer that fills it. JVM only.
+    record storage in one SQLite database file, and the history writer that fills it.
 - **Dependencies**: Implements storage contracts defined in `:mahjong-flow:mahjong-flow-server` and stores the
   formats of `:mahjong-format:mahjong-format-persistence`.
 - **Boundary**: Does not depend on a platform. The platform gives it file locations, settings and other

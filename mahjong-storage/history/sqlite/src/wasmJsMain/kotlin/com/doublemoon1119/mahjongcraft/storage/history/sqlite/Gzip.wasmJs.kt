@@ -2,129 +2,108 @@
 
 package com.doublemoon1119.mahjongcraft.storage.history.sqlite
 
+import kotlinx.coroutines.await
 import kotlin.js.ExperimentalWasmJsInterop
+import kotlin.js.Promise
 
-// wasmJs 只在 Node 上執行，所以使用 Node 內建 zlib 的同步 API；輸出上限交給 zlib 的 maxOutputLength。
-internal actual fun gzip(bytes: ByteArray): ByteArray = toByteArray(nodeGzip(toUint8Array(bytes)))
+// 使用瀏覽器與 Node 共有的壓縮串流。串流只有非同步的介面，因此逐塊等待並在 Kotlin 端累計大小。
 
-internal actual fun gunzip(stored: ByteArray, maximumBytes: Int): GunzipResult {
-    val outcome = nodeGunzip(toUint8Array(stored), maximumBytes)
-    val failureCode = failureCode(outcome) ?: return GunzipResult.Restored(toByteArray(restoredBytes(outcome)))
-    return if (failureCode == "ERR_BUFFER_TOO_LARGE") {
-        GunzipResult.TooLarge
-    } else {
-        GunzipResult.Unreadable(IllegalStateException("gzip data cannot be restored: ${failureMessage(outcome)}"))
-    }
+internal actual suspend fun gzip(bytes: ByteArray): ByteArray = when (val result = readAll(gzipReader(bytes.toUint8Array()), Int.MAX_VALUE)) {
+    is GunzipResult.Restored -> result.bytes
+    is GunzipResult.Unreadable -> throw result.cause
+    GunzipResult.TooLarge -> error("Compressed data exceeds the largest possible array")
 }
 
-/**
- * 把位元組複製成 `Uint8Array`。
- *
- * @param bytes 位元組。
- * @return 內容相同的 `Uint8Array`。
- */
-private fun toUint8Array(bytes: ByteArray): JsAny {
-    val array = newUint8Array(bytes.size)
-    bytes.forEachIndexed { index, byte -> setByte(array, index, byte.toInt() and 0xFF) }
-    return array
-}
+internal actual suspend fun inflateGzip(stored: ByteArray, maximumBytes: Int): GunzipResult = readAll(gunzipReader(stored.toUint8Array()), maximumBytes)
 
 /**
- * 把 `Uint8Array` 複製成位元組。
+ * 逐塊讀完一個串流。超過上限、讀取失敗或被取消時取消串流，不再處理剩下的內容。
  *
- * @param array `Uint8Array`。
- * @return 內容相同的位元組。
+ * @param reader 串流的 `ReadableStreamDefaultReader`。
+ * @param maximumBytes 輸出位元組上限。
+ * @return 全部輸出、超過上限，或串流回報的失敗。
  */
-private fun toByteArray(array: JsAny): ByteArray = ByteArray(lengthOf(array)) { index -> byteAt(array, index).toByte() }
-
-/**
- * 以 Node 的 `zlib.gzipSync` 壓縮。
- *
- * @param input `Uint8Array`。
- * @return 壓縮後的 `Buffer`。
- */
-@Suppress("UNUSED_PARAMETER") // 參數由 js() 內的程式碼使用。
-private fun nodeGzip(input: JsAny): JsAny = js("globalThis.process.getBuiltinModule('node:zlib').gzipSync(input)")
-
-/**
- * 以 Node 的 `zlib.gunzipSync` 在輸出上限內解壓，把例外轉成物件。
- *
- * @param input `Uint8Array`。
- * @param limit 輸出位元組上限。
- * @return 成功時為 `{ bytes }`；失敗時為 `{ code, message }`。
- */
-@Suppress("UNUSED_PARAMETER") // 參數由 js() 內的程式碼使用。
-private fun nodeGunzip(input: JsAny, limit: Int): JsAny = js(
-    """(() => {
-        try {
-            return { bytes: globalThis.process.getBuiltinModule('node:zlib').gunzipSync(input, { maxOutputLength: limit }) };
-        } catch (error) {
-            return { code: String(error.code ?? ''), message: String(error.message) };
+private suspend fun readAll(reader: JsAny, maximumBytes: Int): GunzipResult {
+    val chunks = mutableListOf<ByteArray>()
+    var size = 0L
+    var finished = false
+    try {
+        while (true) {
+            val step: JsAny = readChunk(reader).await()
+            val failure = failureMessage(step)
+            if (failure != null) return GunzipResult.Unreadable(IllegalStateException("gzip data cannot be processed: $failure"))
+            val chunk = chunkBytes(step) ?: break
+            size += uint8ArrayLength(chunk)
+            if (size > maximumBytes) return GunzipResult.TooLarge
+            chunks += chunk.uint8ArrayToByteArray()
         }
-    })()""",
+        finished = true
+    } finally {
+        if (!finished) cancelReader(reader)
+    }
+    val output = ByteArray(size.toInt())
+    var offset = 0
+    chunks.forEach { chunk ->
+        chunk.copyInto(output, offset)
+        offset += chunk.size
+    }
+    return GunzipResult.Restored(output)
+}
+
+/**
+ * 開始壓縮。
+ *
+ * @param input `Uint8Array`。
+ * @return 壓縮結果的 `ReadableStreamDefaultReader`。
+ */
+@Suppress("UNUSED_PARAMETER") // 參數由 js() 內的程式碼使用。
+private fun gzipReader(input: JsAny): JsAny = js("new Blob([input]).stream().pipeThrough(new CompressionStream('gzip')).getReader()")
+
+/**
+ * 開始解壓。
+ *
+ * @param input `Uint8Array`。
+ * @return 解壓結果的 `ReadableStreamDefaultReader`。
+ */
+@Suppress("UNUSED_PARAMETER") // 參數由 js() 內的程式碼使用。
+private fun gunzipReader(input: JsAny): JsAny = js("new Blob([input]).stream().pipeThrough(new DecompressionStream('gzip')).getReader()")
+
+/**
+ * 讀取下一塊輸出，把串流的失敗轉成一般結果。
+ *
+ * @param reader `ReadableStreamDefaultReader`。
+ * @return 完成後為 `{ bytes }`，讀完時 `bytes` 為 null；失敗時為 `{ failure }`。
+ */
+@Suppress("UNUSED_PARAMETER") // 參數由 js() 內的程式碼使用。
+private fun readChunk(reader: JsAny): Promise<JsAny> = js(
+    """reader.read().then(
+        (step) => ({ bytes: step.done ? null : step.value }),
+        (error) => ({ failure: String(error?.message ?? error) })
+    )""",
 )
 
 /**
- * 讀取 [nodeGunzip] 失敗時的錯誤代碼。
+ * 讀取 [readChunk] 的失敗訊息。
  *
- * @param outcome [nodeGunzip] 的結果。
- * @return 錯誤代碼；成功時為 null。
+ * @param step [readChunk] 的結果。
+ * @return 失敗訊息；成功時為 null。
  */
 @Suppress("UNUSED_PARAMETER") // 參數由 js() 內的程式碼使用。
-private fun failureCode(outcome: JsAny): String? = js("outcome.code ?? null")
+private fun failureMessage(step: JsAny): String? = js("step.failure ?? null")
 
 /**
- * 讀取 [nodeGunzip] 失敗時的錯誤訊息。
+ * 讀取 [readChunk] 的輸出。
  *
- * @param outcome [nodeGunzip] 的結果。
- * @return 錯誤訊息。
+ * @param step [readChunk] 的結果。
+ * @return 這一塊的 `Uint8Array`；已讀完時為 null。
  */
 @Suppress("UNUSED_PARAMETER") // 參數由 js() 內的程式碼使用。
-private fun failureMessage(outcome: JsAny): String = js("outcome.message")
+private fun chunkBytes(step: JsAny): JsAny? = js("step.bytes")
 
 /**
- * 讀取 [nodeGunzip] 成功時的輸出。
+ * 放棄剩下的輸出。串流已經失敗時沒有其他動作。
  *
- * @param outcome [nodeGunzip] 的結果。
- * @return 解壓後的 `Buffer`。
+ * @param reader `ReadableStreamDefaultReader`。
  */
 @Suppress("UNUSED_PARAMETER") // 參數由 js() 內的程式碼使用。
-private fun restoredBytes(outcome: JsAny): JsAny = js("outcome.bytes")
-
-/**
- * 建立指定長度的 `Uint8Array`。
- *
- * @param size 長度。
- * @return 全為 0 的 `Uint8Array`。
- */
-@Suppress("UNUSED_PARAMETER") // 參數由 js() 內的程式碼使用。
-private fun newUint8Array(size: Int): JsAny = js("new Uint8Array(size)")
-
-/**
- * 寫入 `Uint8Array` 的一個元素。
- *
- * @param array `Uint8Array`。
- * @param index 索引。
- * @param value 0 到 255 的值。
- */
-@Suppress("UNUSED_PARAMETER") // 參數由 js() 內的程式碼使用。
-private fun setByte(array: JsAny, index: Int, value: Int): Unit = js("{ array[index] = value; }")
-
-/**
- * 讀取 `Uint8Array` 的一個元素。
- *
- * @param array `Uint8Array`。
- * @param index 索引。
- * @return 0 到 255 的值。
- */
-@Suppress("UNUSED_PARAMETER") // 參數由 js() 內的程式碼使用。
-private fun byteAt(array: JsAny, index: Int): Int = js("array[index]")
-
-/**
- * 讀取 `Uint8Array` 的長度。
- *
- * @param array `Uint8Array`。
- * @return 元素數。
- */
-@Suppress("UNUSED_PARAMETER") // 參數由 js() 內的程式碼使用。
-private fun lengthOf(array: JsAny): Int = js("array.length")
+private fun cancelReader(reader: JsAny): Unit = js("{ reader.cancel().catch(() => {}); }")

@@ -39,7 +39,7 @@ class HistoryDatabaseFormatSampleTest {
 
     /** 寫出的資料庫與重播資料與範例一致，已提交的範例也能由目前的讀取程式完整讀回。 */
     @Test
-    fun `a seeded history database and its replays match their samples`() = runBlocking {
+    fun `a seeded history database and its replays match their samples`() = runBlocking<Unit> {
         val generated = generate()
         assertEquals(
             expected = decode(encodeReplay(generated.archivedEvents, includeStepFrames = true)),
@@ -133,7 +133,7 @@ class HistoryDatabaseFormatSampleTest {
      * @param matchId 對局 ID。
      * @return 重播 JSON。
      */
-    private fun readReplayText(database: Path, matchId: String): String = withDatabase(database) { store ->
+    private suspend fun readReplayText(database: Path, matchId: String): String = withDatabase(database) { store ->
         val read = store.readReplayPayload(matchId, HISTORY_REPLAY_QUERY_BYTES)
         checkNotNull(read as? HistoryReplayPayloadRead.Found) { "The replay of match $matchId is not readable: $read" }.payload
     }
@@ -144,7 +144,7 @@ class HistoryDatabaseFormatSampleTest {
      * @param path 範例位置。
      * @param expected 目前寫出的重播 JSON。
      */
-    private fun assertReplaySampleReadable(path: String, expected: String) {
+    private suspend fun assertReplaySampleReadable(path: String, expected: String) {
         val read = HistoryReplayPayloadCodec.decompress(FormatContractFiles.read(path), HISTORY_REPLAY_QUERY_BYTES)
         val text = checkNotNull(read as? HistoryReplayPayloadRead.Found) { "Sample $path is not readable: $read" }.payload
         assertEquals(decode(expected), decode(text), "Sample $path reads differently from the current replay")
@@ -156,7 +156,7 @@ class HistoryDatabaseFormatSampleTest {
      *
      * @param replay 目前寫出的封存對局重播 JSON。
      */
-    private fun assertDatabaseSampleReadable(replay: String) {
+    private suspend fun assertDatabaseSampleReadable(replay: String) {
         val copy = createTempDirectory("mahjongcraft-history-sample-read-").resolve("history.sqlite")
         copy.writeBytes(FormatContractFiles.read(DATABASE))
         val description = FormatContractFiles.read(DATABASE_DESCRIPTION).decodeToString()
@@ -204,7 +204,7 @@ class HistoryDatabaseFormatSampleTest {
      * @param database 資料庫檔。
      * @return 內容描述。
      */
-    private fun describe(database: Path): String = buildString {
+    private suspend fun describe(database: Path): String = buildString {
         DriverManager.getConnection("jdbc:sqlite:${database.toAbsolutePath()}").use { connection ->
             val tables = connection.createStatement().use { statement ->
                 statement.executeQuery("SELECT name, sql FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name").use { rows ->
@@ -218,7 +218,7 @@ class HistoryDatabaseFormatSampleTest {
                     statement.executeQuery("SELECT * FROM $table ORDER BY rowid").use { rows ->
                         val columns = (1..rows.metaData.columnCount).map(rows.metaData::getColumnName)
                         while (rows.next()) {
-                            appendLine(columns.indices.joinToString("\t") { index -> "${columns[index]}=${cell(rows.getObject(index + 1))}" })
+                            appendLine(columns.mapIndexed { index, column -> "$column=${cell(rows.getObject(index + 1))}" }.joinToString("\t"))
                         }
                     }
                 }
@@ -233,7 +233,7 @@ class HistoryDatabaseFormatSampleTest {
      * @param value 欄位值。
      * @return 描述文字。
      */
-    private fun cell(value: Any?): String = when (value) {
+    private suspend fun cell(value: Any?): String = when (value) {
         null -> "NULL"
         is ByteArray -> {
             val read = HistoryReplayPayloadCodec.decompress(value, HISTORY_REPLAY_QUERY_BYTES)

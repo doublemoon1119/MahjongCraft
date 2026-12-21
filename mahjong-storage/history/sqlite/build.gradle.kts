@@ -11,7 +11,8 @@ sqldelight {
     databases {
         create("HistoryDatabase") {
             packageName.set("com.doublemoon1119.mahjongcraft.storage.history.sqlite.db")
-            // 寫入時用 ON CONFLICT DO NOTHING 只忽略主鍵重複；sqlite-jdbc 內建的 SQLite 遠新於 3.38。
+            generateAsync.set(true)
+            // 寫入時用 ON CONFLICT DO NOTHING 只忽略主鍵重複；各平台使用的 SQLite 都新於 3.38。
             dialect(libs.sqldelight.dialect.sqlite)
         }
     }
@@ -33,8 +34,10 @@ kotlin {
 
     sourceSets {
         commonMain.dependencies {
-            implementation(libs.sqldelight.runtime)
+            api(libs.sqldelight.runtime)
+            implementation(libs.sqldelight.async.extensions)
             implementation(libs.kotlinx.coroutines)
+            implementation(libs.kotlinx.io)
             implementation(libs.kotlinx.serialization.json)
             implementation(project(":mahjong-logic:mahjong-logic"))
             implementation(project(":mahjong-flow:mahjong-flow-common"))
@@ -44,23 +47,22 @@ kotlin {
 
         commonTest.dependencies {
             implementation(kotlin("test"))
-        }
-
-        jvmMain.dependencies {
-            implementation(libs.sqldelight.jdbc.driver)
-            implementation(libs.kotlinx.io)
-            implementation(libs.sqlite.jdbc)
-            compileOnly(libs.slf4j.api)
-        }
-
-        jvmTest.dependencies {
-            implementation(libs.slf4j.api)
             implementation(libs.kotlinx.coroutines.test)
             implementation(project(":mahjong-logic:mahjong-logic-testing"))
             implementation(project(":mahjong-flow:mahjong-flow-testing"))
             implementation(project(":mahjong-rules:mahjong-rules-testing"))
             implementation(project(":mahjong-rules:riichi:mahjong-rules-riichi-testing"))
             implementation(project(":mahjong-format:mahjong-format-testing"))
+        }
+
+        jvmMain.dependencies {
+            implementation(libs.sqldelight.jdbc.driver)
+            implementation(libs.sqlite.jdbc)
+            compileOnly(libs.slf4j.api)
+        }
+
+        jvmTest.dependencies {
+            implementation(libs.slf4j.api)
         }
     }
 }

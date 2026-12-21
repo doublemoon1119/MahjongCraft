@@ -70,7 +70,7 @@ internal class HistoryGenerationFixture(private val clock: Clock = SteppingClock
         path: Path,
         session: Uuid,
         maxBatches: Int = Int.MAX_VALUE,
-        onTransferred: (List<HistoryOutboxEvent>) -> Unit = {},
+        onTransferred: suspend (List<HistoryOutboxEvent>) -> Unit = {},
     ): Int = DriverManager.getConnection("jdbc:sqlite:${path.toAbsolutePath()}").use { connection ->
         var begun = false
         var acknowledged = 0
@@ -142,6 +142,7 @@ internal class HistoryGenerationFixture(private val clock: Clock = SteppingClock
         presentationNotes = ReplayPresentationNotes.NONE,
         settings = { historyConfig },
         retentionCoordinator = HistoryRetentionCoordinator(historySettings().retention),
+        log = Slf4jHistoryLog,
         shutdownFlushTimeout = Duration.INFINITE,
         clock = clock,
         timeSource = ManualTimeSource(),
@@ -265,8 +266,8 @@ internal class HistoryGenerationFixture(private val clock: Clock = SteppingClock
  * @param block 讀取資料庫的動作。
  * @return [block] 的結果。
  */
-internal inline fun <T> withDatabase(path: Path, block: (SqliteHistoryStore) -> T): T {
-    val database = SqliteHistoryStore.open(path)
+internal suspend inline fun <T> withDatabase(path: Path, block: (SqliteHistoryStore) -> T): T {
+    val database = openHistory(path)
     try {
         return block(database)
     } finally {

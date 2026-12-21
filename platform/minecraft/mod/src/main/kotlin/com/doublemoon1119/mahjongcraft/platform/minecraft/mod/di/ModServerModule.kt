@@ -248,6 +248,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftPlayerFe
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongPlayerAreaPresenter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.wall.MahjongTileWallPresenter
 import com.doublemoon1119.mahjongcraft.storage.history.sqlite.HistoryOutboxWriter
+import com.doublemoon1119.mahjongcraft.storage.history.sqlite.Slf4jHistoryLog
 import net.minecraft.server.MinecraftServer
 import org.koin.core.scope.Scope
 import org.koin.dsl.bind
@@ -445,6 +446,7 @@ val modServerModule = module {
                 presentationNotes = get(),
                 settings = { configState.current.history.storageSettings() },
                 retentionCoordinator = get(),
+                log = Slf4jHistoryLog,
                 characterAppearance = { matchId, playerId -> persistence.characterSnapshot()?.characters?.matchPlayers(matchId)?.get(playerId)?.let(AiCharacterSnapshotCodec()::encode) },
                 shutdownFlushTimeout = checkNotNull(getSource<WorldScopeSource>()).prepared(WorldStopTimings::class).historyFinalWrite,
             )

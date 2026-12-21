@@ -113,7 +113,7 @@ class HistoryRoundQueryIntegrationTest {
      *
      * @param block 依序收到已接上資料庫的 writer、資料庫檔案、場次、開局桌況與存入的牌譜文字。
      */
-    private fun withArchivedMatch(block: suspend (HistoryOutboxWriter, Path, Uuid, TableState, String) -> Unit): Unit = runBlocking {
+    private fun withArchivedMatch(block: suspend (HistoryOutboxWriter, Path, Uuid, TableState, String) -> Unit): Unit = runBlocking<Unit> {
         val registries = bundledPersistenceRegistries()
         val table = FakeRiichiTableStateFactory.create(players = List(2) { FakeMahjongPlayerFactory.create(discardPile = RiichiDiscardPile()) }, config = RiichiRuleConfig())
         val matchId = Uuid.random()
@@ -123,7 +123,7 @@ class HistoryRoundQueryIntegrationTest {
         )
         val payload = CompactReplayCodec.encodeCompact(events, HistoryRecordingPersistenceMapper(registries), registries, ReplayPresentationNotes.NONE).toString()
         val path = createTempDirectory("history-round-integration-").resolve("history.sqlite")
-        SqliteHistoryStore.open(path)
+        openHistory(path)
         insertStoredReplay(path = path, matchId = matchId.toString(), json = payload, createdAtEpochMillis = 2L)
         DriverManager.getConnection("jdbc:sqlite:$path").use { connection ->
             connection.prepareStatement("INSERT INTO history_match(match_id, table_id, rule_id, status, started_at_epoch_millis, ended_at_epoch_millis) VALUES (?, ?, 'mahjongcraft:riichi', 'COMPLETED', 1, 2)").use {
@@ -149,6 +149,7 @@ class HistoryRoundQueryIntegrationTest {
             presentationNotes = ReplayPresentationNotes.NONE,
             settings = { historySettings(retention = Duration.ZERO, includeAiMatches = true) },
             retentionCoordinator = HistoryRetentionCoordinator(historySettings().retention),
+            log = Slf4jHistoryLog,
             shutdownFlushTimeout = Duration.INFINITE,
             timeSource = ManualTimeSource(),
         )

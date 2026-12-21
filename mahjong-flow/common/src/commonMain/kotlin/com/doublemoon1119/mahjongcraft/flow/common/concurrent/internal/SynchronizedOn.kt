@@ -10,4 +10,4 @@ package com.doublemoon1119.mahjongcraft.flow.common.concurrent.internal
  * @param block 在鎖內執行的工作。
  * @return [block] 的結果。
  */
-expect fun <T> synchronizedOn(lock: Any, block: () -> T): T
+expect inline fun <T> synchronizedOn(lock: Any, block: () -> T): T
