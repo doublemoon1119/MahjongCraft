@@ -3016,7 +3016,6 @@ final class com.doublemoon1119.mahjongcraft.logic.table/MahjongPlayer : com.doub
         final fun <get-tileAreas>(): com.doublemoon1119.mahjongcraft.logic.table/PlayerTileAreas // com.doublemoon1119.mahjongcraft.logic.table/MahjongPlayer.tileAreas.<get-tileAreas>|<get-tileAreas>(){}[0]
 
     final fun addPassedTile(com.doublemoon1119.mahjongcraft.logic.base/Tile): com.doublemoon1119.mahjongcraft.logic.table/MahjongPlayer // com.doublemoon1119.mahjongcraft.logic.table/MahjongPlayer.addPassedTile|addPassedTile(com.doublemoon1119.mahjongcraft.logic.base.Tile){}[0]
-    final fun clearActionHistory(): com.doublemoon1119.mahjongcraft.logic.table/MahjongPlayer // com.doublemoon1119.mahjongcraft.logic.table/MahjongPlayer.clearActionHistory|clearActionHistory(){}[0]
     final fun clearPassedTiles(): com.doublemoon1119.mahjongcraft.logic.table/MahjongPlayer // com.doublemoon1119.mahjongcraft.logic.table/MahjongPlayer.clearPassedTiles|clearPassedTiles(){}[0]
     final fun component1(): kotlin.uuid/Uuid // com.doublemoon1119.mahjongcraft.logic.table/MahjongPlayer.component1|component1(){}[0]
     final fun component10(): com.doublemoon1119.mahjongcraft.logic.table/PlayerTileAreas // com.doublemoon1119.mahjongcraft.logic.table/MahjongPlayer.component10|component10(){}[0]
@@ -3272,7 +3271,6 @@ final class com.doublemoon1119.mahjongcraft.logic.table/PlayerTileAreas { // com
     final fun equals(kotlin/Any?): kotlin/Boolean // com.doublemoon1119.mahjongcraft.logic.table/PlayerTileAreas.equals|equals(kotlin.Any?){}[0]
     final fun get(kotlin/String): com.doublemoon1119.mahjongcraft.logic.table/PlayerTileArea? // com.doublemoon1119.mahjongcraft.logic.table/PlayerTileAreas.get|get(kotlin.String){}[0]
     final fun hashCode(): kotlin/Int // com.doublemoon1119.mahjongcraft.logic.table/PlayerTileAreas.hashCode|hashCode(){}[0]
-    final fun replaceTile(kotlin.uuid/Uuid, com.doublemoon1119.mahjongcraft.logic.base/IdentifiedTile): com.doublemoon1119.mahjongcraft.logic.table/PlayerTileAreas // com.doublemoon1119.mahjongcraft.logic.table/PlayerTileAreas.replaceTile|replaceTile(kotlin.uuid.Uuid;com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile){}[0]
     final fun toString(): kotlin/String // com.doublemoon1119.mahjongcraft.logic.table/PlayerTileAreas.toString|toString(){}[0]
     final fun withArea(kotlin/String, kotlin.collections/List<com.doublemoon1119.mahjongcraft.logic.base/IdentifiedTile>): com.doublemoon1119.mahjongcraft.logic.table/PlayerTileAreas // com.doublemoon1119.mahjongcraft.logic.table/PlayerTileAreas.withArea|withArea(kotlin.String;kotlin.collections.List<com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile>){}[0]
 

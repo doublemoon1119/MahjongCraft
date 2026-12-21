@@ -93,27 +93,4 @@ class MahjongPlayerTest {
         assertTrue(player.actionHistory[1] is GameAction.Discard, "Second action should be Discard.")
         assertTrue(player.actionHistory[2] is GameAction.Kan, "Third action should be Kan.")
     }
-
-    /**
-     * 驗證動作歷史的清除功能。
-     *
-     * 確保清除歷史記錄後，動作歷史會被正確重設。
-     */
-    @Test
-    fun `test action history clearing`() {
-        var player = FakeMahjongPlayerFactory.create(initialSeat = Wind.EAST)
-
-        // 記錄動作
-        player = player.recordAction(GameAction.Draw)
-        player = player.recordAction(GameAction.Tsumo)
-
-        // 驗證有記錄
-        assertEquals(2, player.actionHistory.size, "Action history should contain 2 actions before clearing.")
-
-        // 清除歷史
-        player = player.clearActionHistory()
-
-        // 驗證已清除
-        assertTrue(player.actionHistory.isEmpty(), "Action history should be empty after clearing.")
-    }
 }

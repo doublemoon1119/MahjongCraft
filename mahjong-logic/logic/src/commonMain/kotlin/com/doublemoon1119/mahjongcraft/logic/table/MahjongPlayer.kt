@@ -73,14 +73,4 @@ data class MahjongPlayer(
      * @see actionHistory
      */
     fun recordAction(action: GameAction): MahjongPlayer = copy(actionHistory = actionHistory + action)
-
-    /**
-     * 清除動作歷史記錄。
-     *
-     * 通常在一局結束時呼叫，以重置記錄避免與下一局資料混淆。
-     *
-     * @return 清除後的新 [MahjongPlayer] 實例。
-     * @see actionHistory
-     */
-    fun clearActionHistory(): MahjongPlayer = copy(actionHistory = emptyList())
 }

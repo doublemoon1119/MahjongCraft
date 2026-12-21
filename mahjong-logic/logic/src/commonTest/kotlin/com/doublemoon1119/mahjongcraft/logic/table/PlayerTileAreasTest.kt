@@ -3,9 +3,6 @@ package com.doublemoon1119.mahjongcraft.logic.table
 import com.doublemoon1119.mahjongcraft.logic.base.Hand
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
-import com.doublemoon1119.mahjongcraft.logic.component.ComponentSet
-import com.doublemoon1119.mahjongcraft.logic.tile.component.BuiltInTileComponents
-import com.doublemoon1119.mahjongcraft.logic.tile.component.TileFaceAccess
 import com.doublemoon1119.mahjongcraft.logic.tile.component.resolution.platform.resolveTileAreas
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
@@ -64,20 +61,6 @@ class PlayerTileAreasTest {
             tileAreas = PlayerTileAreas(listOf(first)),
         )
         assertFailsWith<IllegalArgumentException> { FakeTableStateFactory.create(players = listOf(player)).resolveTileAreas() }
-    }
-
-    /** 替換組件版本不得順便改牌面、換身分或搬動區域。 */
-    @Test
-    fun `component replacement preserves the exact area and physical identity`() {
-        val originalTile = tile()
-        val areas = PlayerTileAreas.EMPTY.withArea("test:area", listOf(originalTile))
-        val replacement = originalTile.copy(components = ComponentSet.EMPTY.with(BuiltInTileComponents.FACE_ACCESS, TileFaceAccess.Public))
-        val updated = areas.replaceTile(originalTile.id, replacement)
-        assertEquals(listOf(replacement), updated["test:area"]?.tiles)
-        assertEquals(listOf(originalTile), areas["test:area"]?.tiles)
-        assertFailsWith<IllegalArgumentException> { areas.replaceTile(originalTile.id, replacement.copy(id = Uuid.random())) }
-        assertFailsWith<IllegalArgumentException> { areas.replaceTile(originalTile.id, replacement.copy(tile = Tile.Honor.White)) }
-        assertFailsWith<IllegalArgumentException> { areas.replaceTile(Uuid.random(), replacement) }
     }
 
     /** 建立獨立的北牌，不與其他案例共用局內身分。 */

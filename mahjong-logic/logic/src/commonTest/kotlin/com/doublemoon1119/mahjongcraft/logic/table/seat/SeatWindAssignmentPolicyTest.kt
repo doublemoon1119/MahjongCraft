@@ -3,7 +3,6 @@ package com.doublemoon1119.mahjongcraft.logic.table.seat
 import com.doublemoon1119.mahjongcraft.logic.base.Wind
 import com.doublemoon1119.mahjongcraft.logic.table.layout.WallOpening
 import com.doublemoon1119.mahjongcraft.logic.table.seat.internal.DealerAnchoredSeatWindAssignmentPolicy
-import com.doublemoon1119.mahjongcraft.logic.table.seat.internal.FourPlayerWallOpeningAnchoredSeatWindAssignmentPolicy
 import com.doublemoon1119.mahjongcraft.logic.table.seat.internal.assignValidated
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -30,32 +29,6 @@ class SeatWindAssignmentPolicyTest {
         val assignment = DealerAnchoredSeatWindAssignmentPolicy.assignValidated(context(players, players[0]))
 
         assertEquals(mapOf(players[0] to Wind.EAST, players[1] to Wind.SOUTH), assignment)
-    }
-
-    /** 四人開門 policy 讓從莊家偏移兩席的開門者取得東。 */
-    @Test
-    fun `wall opening anchored policy assigns east to opening player`() {
-        val players = List(4) { Uuid.random() }
-        val assignment = FourPlayerWallOpeningAnchoredSeatWindAssignmentPolicy.assignValidated(
-            context = context(players, players[0], WallOpening(wallSideOffsetFromDealer = 2, stacksFromRight = 3)),
-        )
-
-        assertEquals(Wind.EAST, assignment[players[2]])
-        assertEquals(Wind.SOUTH, assignment[players[3]])
-        assertEquals(Wind.WEST, assignment[players[0]])
-        assertEquals(Wind.NORTH, assignment[players[1]])
-    }
-
-    /** 四面牌牆的開門 offset 不可直接套到三人桌。 */
-    @Test
-    fun `wall opening anchored policy rejects three players`() {
-        val players = List(3) { Uuid.random() }
-
-        assertFailsWith<IllegalArgumentException> {
-            FourPlayerWallOpeningAnchoredSeatWindAssignmentPolicy.assignValidated(
-                context = context(players, players[0], WallOpening(wallSideOffsetFromDealer = 1, stacksFromRight = 3)),
-            )
-        }
     }
 
     /** 第三方 policy 可以為三人開門規則提供自己的映射。 */
