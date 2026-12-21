@@ -11,4 +11,4 @@ Changes to the MahjongCraft built-in rules. The rules for versions and for this 
 
 ### Added
 
-- First published release.
+- First release, bundled with the platform distributions. The rules are not published as libraries yet.

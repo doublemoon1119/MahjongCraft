@@ -112,8 +112,44 @@ Subsystems live in versioned packages such as `api.tile.v0` (see
 
 ## Depending on MahjongCraft
 
-Third-party extensions depend on the platform distribution the player installed and never bundle MahjongCraft
-libraries themselves, so only one copy of each library is loaded.
+Released versions of the libraries are on Maven Central, in the group `com.doublemoon1119.mahjongcraft`. In a Kotlin
+Multiplatform or Kotlin JVM project built with Gradle:
+
+```kotlin
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    // Kotlin Multiplatform: inside commonMain.dependencies { } and commonTest.dependencies { }
+    implementation("com.doublemoon1119.mahjongcraft:mahjong-extension-api:<version>")
+    testImplementation("com.doublemoon1119.mahjongcraft:mahjong-extension-testing:<version>")
+}
+```
+
+Tools that do not read Gradle's metadata, such as Maven, use the JVM libraries, whose names end in `-jvm`, for
+example `mahjong-extension-api-jvm`. Each version line has its own version number; a library brings the versions of
+the other MahjongCraft libraries it was released with.
+
+Requirements:
+
+- JVM: Java 17 or later.
+- Kotlin/Wasm (`wasmJs`): Node.js. `mahjong-storage-history-sqlite` needs the versions listed in
+  [its guide](../../mahjong-storage/history/sqlite/README.md#connections).
+- Kotlin: the version MahjongCraft is built with, `kotlin` in `gradle/libs.versions.toml`, or a later one. This is the
+  only version the libraries are tested with. The Kotlin compiler does not promise that an older one can read them.
+
+### Standalone Projects
+
+A project that runs without a MahjongCraft platform, such as a server or a tool, bundles the libraries like any
+other dependency and chooses their versions itself.
+
+### Extensions
+
+Third-party extensions run inside a platform distribution, such as the Minecraft mod. They compile against the
+libraries, but depend at run time on the distribution the player installed and never bundle MahjongCraft
+libraries themselves, so only one copy of each library is loaded. In Gradle, use `compileOnly` instead of
+`implementation`, and add the library to the tests separately.
 
 - The lower bound is the first distribution version that contains every API the extension uses. Building
   against `extension-api:0.4.1` and running on a distribution that still bundles `0.4.0` fails with

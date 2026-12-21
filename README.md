@@ -55,7 +55,8 @@ alone do not establish supported releases.
 `build` compiles, tests, packages, and runs the configured checks for the selected modules;
 detekt is a separate command. See [CONTRIBUTING.md](CONTRIBUTING.md) for toolchain policy,
 target-selection precedence, conventions, and the complete verification workflow.
-The Kotlin Multiplatform modules currently declare only the JVM target.
+The platform-independent modules target the JVM and Kotlin/Wasm on Node.js. [Depending on
+MahjongCraft](docs/contributing/versioning.md#depending-on-mahjongcraft) shows how to use them as libraries.
 
 ## 📄 License
 

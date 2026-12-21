@@ -32,8 +32,9 @@ require a particular registration style. The example passes its registration thr
 does not need it.
 
 The example's build scripts depend on MahjongCraft's projects in this repository, and their
-development runs are set up for that. A separate mod depends on a MahjongCraft release instead, so
-those parts of the build scripts are not meant to be copied.
+development runs are set up for that. A separate mod depends on MahjongCraft releases instead, so those
+parts of the build scripts are not meant to be copied. [Depending on
+MahjongCraft](../docs/contributing/versioning.md#depending-on-mahjongcraft) shows how to depend on the libraries.
 
 ## What the examples cover
 
