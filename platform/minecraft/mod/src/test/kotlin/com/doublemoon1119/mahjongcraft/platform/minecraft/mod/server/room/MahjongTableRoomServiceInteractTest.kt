@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room
 
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.AppCoroutineScope
+import com.doublemoon1119.mahjongcraft.flow.common.concurrency.CoroutineDispatchers
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
@@ -27,6 +28,7 @@ import com.doublemoon1119.mahjongcraft.rules.testing.testServerSessionAuthority
 import com.doublemoon1119.mahjongcraft.testing.logic.config.FakeMahjongRuleConfig
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
@@ -124,12 +126,29 @@ class MahjongTableRoomServiceInteractTest {
     /** 世界暫停時拒絕開局並提示稍後再試，房間不變。 */
     @Test
     fun `a start while the world is paused is refused`() = runTest {
-        val fixture = Fixture(this, VenueKind.ROOM, admitted = false)
+        val fixture = Fixture(this, VenueKind.ROOM, admittedChecks = 0)
 
         fixture.start(expectedRoom = { it })
 
         assertEquals(listOf<MinecraftPlayerFeedback>(MinecraftPlayerFeedback.WorldPaused), fixture.feedback)
         assertEquals(fixture.seatedRoom, fixture.currentRoom())
+    }
+
+    /**
+     * 通過第一次檢查之後才不准許遊戲推進時，在入座與開局之前停下並提示稍後再試，權威狀態與玩家歸屬不變。
+     *
+     * 開局操作沒有接上任何依賴，流程走到那裡就會失敗。
+     */
+    @Test
+    fun `a start is refused when admission closes after the first check`() = runTest {
+        val fixture = Fixture(this, VenueKind.GAME, admittedChecks = 1)
+
+        fixture.startWithoutRoom()
+
+        assertEquals(listOf<MinecraftPlayerFeedback>(MinecraftPlayerFeedback.WorldPaused), fixture.feedback)
+        assertEquals(2, fixture.admissionChecks)
+        assertEquals(fixture.stateBeforeStart, fixture.currentState())
+        assertEquals(fixture.tableId, fixture.memberships.getVenueId(fixture.playerId))
     }
 
     /** 玩家所在桌子的階段。 */
@@ -146,9 +165,13 @@ class MahjongTableRoomServiceInteractTest {
      *
      * @property testScope 執行互動工作的測試範圍。
      * @property kind 桌子目前的階段。
-     * @param admitted 是否准許遊戲推進。
+     * @param admittedChecks 前幾次詢問准許遊戲推進，之後都不准許。
      */
-    private class Fixture(private val testScope: TestScope, private val kind: VenueKind, admitted: Boolean = true) {
+    private class Fixture(private val testScope: TestScope, private val kind: VenueKind, admittedChecks: Int = Int.MAX_VALUE) {
+        /** 房間服務詢問是否准許遊戲推進的次數。 */
+        var admissionChecks: Int = 0
+            private set
+
         /** 右鍵桌子的玩家。 */
         val playerId: Uuid = Uuid.random()
 
@@ -207,7 +230,7 @@ class MahjongTableRoomServiceInteractTest {
             advanceManager = allocate(),
             serverHolder = ServerHolder(),
             tableStateDelivery = allocate(),
-            dispatchers = unused(),
+            dispatchers = TestDispatchers(testScope),
             json = allocate(),
             networkRegistries = unused(),
             dataStatus = MahjongDataStatus(),
@@ -218,9 +241,9 @@ class MahjongTableRoomServiceInteractTest {
             actionContextResolver = allocate(),
             occupancyReplies = allocate(),
             gameplayAdmission = object : GameplayAdmission {
-                override fun isOpen(): Boolean = admitted
+                override fun isOpen(): Boolean = ++admissionChecks <= admittedChecks
 
-                override suspend fun awaitOpen() = check(admitted) { "The room service never waits for admission" }
+                override suspend fun awaitOpen() = error("The room service never waits for admission")
             },
             tableLayoutFit = TableLayoutFitChecker(moduleRegistry = unused(), tileLayoutProfiles = unused()),
         )
@@ -238,6 +261,22 @@ class MahjongTableRoomServiceInteractTest {
             service.start(player = WorldRuntimeTestSupport.player(playerId), expectedRoom = expectedRoom(room))
             testScope.advanceUntilIdle()
         }
+
+        /** 玩家在對局中的桌子要求開局：沒有房間可以複核席位，開局前只剩遊戲推進的檢查。 */
+        suspend fun startWithoutRoom() {
+            seat()
+            memberships.claim(playerId, tableId)
+            stateBeforeStart = store.snapshot()
+            service.start(player = WorldRuntimeTestSupport.player(playerId))
+            testScope.advanceUntilIdle()
+        }
+
+        /** [startWithoutRoom] 要求開局之前的權威狀態。 */
+        var stateBeforeStart: AuthoritativeStateSnapshot? = null
+            private set
+
+        /** @return 目前的權威狀態。 */
+        suspend fun currentState(): AuthoritativeStateSnapshot = store.snapshot()
 
         /** [start] 寫入的房間。 */
         var seatedRoom: Room? = null
@@ -307,6 +346,19 @@ class MahjongTableRoomServiceInteractTest {
             coroutineContext.cancel()
             return true
         }
+    }
+
+    /**
+     * 每一種調度都使用測試排程。
+     *
+     * @param testScope 提供測試排程的範圍。
+     */
+    private class TestDispatchers(testScope: TestScope) : CoroutineDispatchers {
+        override val main: CoroutineDispatcher = StandardTestDispatcher(testScope.testScheduler)
+        override val default: CoroutineDispatcher = main
+        override val io: CoroutineDispatcher = main
+        override val aiDecision: CoroutineDispatcher = main
+        override val aiDecisionParallelism: Int = 1
     }
 
     private companion object {
