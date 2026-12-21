@@ -9,6 +9,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.character.v0.A
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.character.v0.AiCharacterProvider
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.character.v0.RoomParticipant
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.character.v0.RoomParticipantProvider
+import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.DebugScriptedAiStrategy
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.decoration.ArmorStand
 import kotlin.uuid.Uuid
@@ -24,15 +25,26 @@ internal object DebugSeatedParticipantAdapter {
     /** 將測試工作授權綁到指定房主，而非任意附近房間。 */
     const val OWNER_TAG_PREFIX: String = "mahjongcraft_debug_owner_"
 
+    /** 有這個標記的護甲座要求只適用三麻的策略，用來驗證房間規則對加入資格的影響。 */
+    const val RULE_BOUND_TAG: String = "mahjongcraft_debug_rule_bound"
+
     /** 不依賴現場實體的公開外觀描述，頭像驗證模型備援。 */
     val CHARACTER: AiCharacterDefinition = AiCharacterDefinition(ID, BuiltInAiCharacters.TILE_MASCOT_NAME_KEY, null, ID, AiCharacterPreview(ID, emptyMap()))
 
     /** 只描述與驗證，不在辨識時接管或改動世界。 */
     val PARTICIPANT: RoomParticipantProvider = object : RoomParticipantProvider {
-        override fun describe(entity: Entity): RoomParticipant? = if (entity is ArmorStand && TAG in entity.tags) RoomParticipant(CHARACTER, RandomAiStrategy.KEY) else null
+        override fun describe(entity: Entity): RoomParticipant? = if (entity is ArmorStand && TAG in entity.tags) RoomParticipant(CHARACTER, strategyKey(entity.tags)) else null
 
         override fun canJoin(entity: Entity, hostId: Uuid): Boolean = authorized(entity.tags, hostId)
     }
+
+    /**
+     * 測試實體要求的策略。
+     *
+     * @param tags 實體已保存的測試標記。
+     * @return 有 [RULE_BOUND_TAG] 時為只適用三麻的策略，否則為任何規則都能用的隨機策略。
+     */
+    private fun strategyKey(tags: Set<String>): String = if (RULE_BOUND_TAG in tags) DebugScriptedAiStrategy.PULL_NORTH_FIRST_KEY else RandomAiStrategy.KEY
 
     /** 護甲座沒有尋路 AI，借用期間無須改動原生行為或保存旗標。 */
     val WORLD: AiCharacterProvider = AiCharacterProvider { context ->

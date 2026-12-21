@@ -23,6 +23,9 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
 - When a third-party extension fails during play, for example while describing table props, round information,
   win settlement details or a rule explanation, the game uses the default instead and writes the error to the
   log once.
+- An extension can state which rules an AI strategy is for, and which strategy a rule uses by default. A room lists
+  only the strategies for its rule. When the rule changes, an AI whose strategy is not for the new rule switches to
+  the default strategy of that rule, and the players in the room are told in chat.
 
 ### 不相容改動
 
@@ -36,3 +39,5 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
 - 第三方附加模組的 MahjongCraft 擴充如果無法載入（例如檔案不完整，或與目前的 MahjongCraft 不相容），會被跳過並寫入錯誤記錄，
   遊戲與其他擴充照常執行。
 - 第三方擴充在遊戲中出錯時（例如描述桌面擺設、局況資訊、和牌結算明細或規則說明），遊戲改用預設內容，並在記錄中寫一次錯誤。
+- 擴充可以標明 AI 策略適用哪些規則，也可以指定規則的預設策略。房間只列出適用目前規則的策略；換規則時，策略不適用新規則的 AI 會改用
+  新規則的預設策略，並在聊天欄告訴房間裡的玩家。

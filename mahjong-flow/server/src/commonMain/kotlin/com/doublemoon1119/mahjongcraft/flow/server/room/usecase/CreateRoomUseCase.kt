@@ -8,6 +8,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.room.model.platform.RoomError
 import com.doublemoon1119.mahjongcraft.flow.server.id.IdSource
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.MembershipAttempt
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepository
+import com.doublemoon1119.mahjongcraft.flow.server.room.RoomAiStrategies
 import com.doublemoon1119.mahjongcraft.flow.server.room.repository.publishedVenue
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdate
@@ -20,11 +21,13 @@ import kotlin.uuid.Uuid
  *
  * @property authoritativeStateStore Room 與 Game 共用的權威狀態儲存。
  * @property membershipRepository 玩家唯一場地歸屬倉庫。
+ * @property aiStrategies 確認 AI 房主的策略已登記，而且適用房間的規則。
  * @property ids 這次房間識別碼的來源。
  */
 class CreateRoomUseCase(
     private val authoritativeStateStore: AuthoritativeStateStore,
     private val membershipRepository: PlayerMembershipRepository,
+    private val aiStrategies: RoomAiStrategies,
     private val ids: IdSource = IdSource.RANDOM,
 ) {
     /**
@@ -33,7 +36,8 @@ class CreateRoomUseCase(
      * @param roomId 房間的唯一識別碼。
      * @param hostId 房主的玩家 Uuid。
      * @param gameConfig 房間開局時採用的完整遊戲設定。
-     * @param hostAiStrategyKey 房主的 AI 策略識別碼。為 null 時維持真人房主，否則保存 AI 身分並自動準備。
+     * @param hostAiStrategyKey 房主的 AI 策略識別碼。為 null 時維持真人房主，否則保存 AI 身分。
+     *   策略沒有登記或不適用規則時拒絕建立。
      * @return 創建結果，成功時包含 [Room] 實例，失敗時為 [RoomError]。
      */
     suspend operator fun invoke(
@@ -42,6 +46,9 @@ class CreateRoomUseCase(
         gameConfig: GameConfig,
         hostAiStrategyKey: String? = null,
     ): Outcome<Room, RoomError> {
+        hostAiStrategyKey?.let { key ->
+            aiStrategies.rejectionOf(roomId, gameConfig.ruleConfig, key)?.let { return Outcome.Error(it) }
+        }
         // 歸屬在建立期間保留。建立失敗而玩家也沒有因同一玩家的其他請求進入這個場地時退回。
         val attempt = membershipRepository.attemptWithClaim(
             playerId = hostId,

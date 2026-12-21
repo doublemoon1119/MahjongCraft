@@ -92,6 +92,9 @@ object MinecraftMessageKeys {
     /** 指定的 AI 策略沒有登記。 */
     const val AI_STRATEGY_NOT_FOUND = "mahjongcraft.message.ai_strategy_not_found"
 
+    /** 指定的 AI 策略不適用房間目前的規則。 */
+    const val AI_STRATEGY_NOT_FOR_RULE = "mahjongcraft.message.ai_strategy_not_for_rule"
+
     /** 指定的麻將桌不存在，或已超出目前可互動的範圍。 */
     const val TABLE_NOT_REACHABLE = "mahjongcraft.message.table_not_reachable"
 
@@ -133,6 +136,9 @@ object MinecraftMessageKeys {
      * [READY_TOGGLE_PREFIX] 準備狀態切換訊息的「舊狀態 → 新狀態」呈現方式。
      */
     const val AI_STRATEGY_CHANGED = "mahjongcraft.message.ai_strategy_changed"
+
+    /** 房間改成 AI 的策略不適用的規則，AI 改用新規則的預設策略。依序帶 AI 名稱、原策略名稱、規則名稱與改用的策略名稱四個參數。 */
+    const val AI_STRATEGY_REPLACED = "mahjongcraft.message.ai_strategy_replaced"
 
     /** 指定的新策略與目前策略相同，操作仍成功（冪等）。依序帶序號與策略顯示名稱兩個參數（各一個 `%s`）。 */
     const val AI_STRATEGY_UNCHANGED = "mahjongcraft.message.ai_strategy_unchanged"
@@ -592,6 +598,7 @@ object MinecraftMessageKeys {
         RULE_NOT_OPEN,
         GAME_CONFIG_INVALID,
         AI_STRATEGY_NOT_FOUND,
+        AI_STRATEGY_NOT_FOR_RULE,
         TABLE_NOT_REACHABLE,
         START_BLOCKED_OFFLINE_PLAYERS,
         START_BLOCKED_DISTANT_PLAYERS,
@@ -610,6 +617,7 @@ object MinecraftMessageKeys {
         AI_STRATEGY_INTERMEDIATE,
         AI_STRATEGY_ADVANCED,
         AI_STRATEGY_CHANGED,
+        AI_STRATEGY_REPLACED,
         AI_STRATEGY_UNCHANGED,
         TARGET_NOT_AI,
         PLAYER_INDICATOR_PAO,

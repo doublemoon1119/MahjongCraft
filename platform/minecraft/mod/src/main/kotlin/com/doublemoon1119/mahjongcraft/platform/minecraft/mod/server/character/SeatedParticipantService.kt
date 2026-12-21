@@ -2,6 +2,7 @@
 
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.character
 
+import com.doublemoon1119.mahjongcraft.ai.AiStrategyAvailability
 import com.doublemoon1119.mahjongcraft.ai.MahjongAiStrategyRegistry
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.AppCoroutineScope
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.CoroutineDispatchers
@@ -14,6 +15,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverViewRequeste
 import com.doublemoon1119.mahjongcraft.flow.server.room.RoomRosterChangePolicy
 import com.doublemoon1119.mahjongcraft.flow.server.room.usecase.JoinExternalRoomParticipantUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.room.usecase.LeaveRoomUseCase
+import com.doublemoon1119.mahjongcraft.logic.registry.MahjongModuleRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.character.v0.AiCharacterDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.seating.v0.SeatState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterParticipantCapture
@@ -66,6 +68,7 @@ import kotlin.uuid.toKotlinUuid
  * @property characters 已登記角色描述。
  * @property capabilities 已登記世界角色能力。
  * @property strategies 可使用的策略。
+ * @property modules 判斷房間設定屬於哪條規則，提供者的策略必須適用才能入房。
  * @property sessions 共用固定席位與 provider 驗證。
  * @property locations 已載入桌子的位置索引。
  * @property bindings 已由遊戲接管的實體，避免重複認領。
@@ -83,6 +86,7 @@ internal class SeatedParticipantService(
     private val characters: AiCharacterRegistry,
     private val capabilities: AiCharacterCapabilityRegistry,
     private val strategies: MahjongAiStrategyRegistry,
+    private val modules: MahjongModuleRegistry,
     private val sessions: SeatingSessionFactory,
     private val locations: TableLocationRegistry,
     private val bindings: AiCharacterBindings,
@@ -271,7 +275,7 @@ internal class SeatedParticipantService(
                     return@flatMap emptySequence()
                 }
                 val room = state.authoritative.rooms[entry.tableId] ?: return@flatMap emptySequence()
-                if (room.isFull || identity in room.admission.excludedParticipants || describe(entity, room.hostId) !is ParticipantCheck.Eligible) return@flatMap emptySequence()
+                if (room.isFull || identity in room.admission.excludedParticipants || describe(entity, room.hostId, admittingTo = room) !is ParticipantCheck.Eligible) return@flatMap emptySequence()
                 val proposed = room.copy(playerIds = room.playerIds + id)
                 if (!rosterPolicy.allows(room, proposed)) return@flatMap emptySequence()
                 val seating = sessions.prepareTable(room.id) ?: return@flatMap emptySequence()
@@ -368,7 +372,7 @@ internal class SeatedParticipantService(
                 if (!entity.isPassenger || !validEntity(entity, seating.world) || seating.coordinator.inspectSeat(seating.world, entity, request).state != SeatState.SEATED) return@mapNotNull null
                 val identity = RoomParticipantIdentity(SeatedParticipantSources.WORLD_ENTITY, entity.uuid.toKotlinUuid())
                 if (identity in expected.admission.excludedParticipants || isClaimed(identity)) return@mapNotNull null
-                val participant = (describe(entity, expected.hostId) as? ParticipantCheck.Eligible)?.participant ?: return@mapNotNull null
+                val participant = (describe(entity, expected.hostId, admittingTo = expected) as? ParticipantCheck.Eligible)?.participant ?: return@mapNotNull null
                 Triple(entity, identity, participant)
             }
             if (eligible.size != 1) continue
@@ -390,7 +394,7 @@ internal class SeatedParticipantService(
                         validEntity(entity, seating.world) &&
                         entity.isPassenger &&
                         seating.coordinator.inspectSeat(seating.world, entity, request).state == SeatState.SEATED &&
-                        (describe(entity, expected.hostId) as? ParticipantCheck.Eligible)?.participant?.let {
+                        (describe(entity, expected.hostId, admittingTo = expected) as? ParticipantCheck.Eligible)?.participant?.let {
                             it.strategyKey == participant.strategyKey && captureAppearance(entity, it.character) == appearance
                         } == true
                 },
@@ -537,16 +541,18 @@ internal class SeatedParticipantService(
      *
      * @param entity 當下實體。
      * @param hostId 房主。
+     * @param admittingTo 準備讓實體加入的房間，提供者的策略必須適用它的規則。實體已是成員時為 null：
+     *   房間換規則後，成員改用房間指派的策略，提供者原本的策略不再影響資格。
      * @return 已確認資格、不合格或無法確認三種結果。
      */
-    private fun describe(entity: Entity, hostId: Uuid): ParticipantCheck {
+    private fun describe(entity: Entity, hostId: Uuid, admittingTo: Room? = null): ParticipantCheck {
         for (definition in participants.definitions()) {
             try {
                 val description = definition.provider.describe(entity) ?: continue
                 if (!definition.provider.canJoin(entity, hostId)) return ParticipantCheck.Ineligible
                 if (characters.find(description.character.id) == null ||
                     capabilities.find(description.character.worldCapabilityId ?: return ParticipantCheck.Ineligible) == null ||
-                    description.strategyKey !in strategies.getAllStrategyKeys()
+                    !strategies.acceptsParticipant(description.strategyKey, admittingTo?.let { modules.getModule(it.gameConfig.ruleConfig).id })
                 ) {
                     return ParticipantCheck.Ineligible
                 }
@@ -628,4 +634,18 @@ internal class SeatedParticipantService(
         /** 限流記錄容量。 */
         const val MAX_QUERY_SUBJECTS: Int = 4096
     }
+}
+
+/**
+ * 判斷參與者提供者的策略是否允許實體參與房間。
+ *
+ * @param strategyKey 提供者要求的策略。
+ * @param admittingRuleModuleId 準備加入的房間使用的規則。實體已是成員時為 null，只要求策略有登記。
+ * @receiver 已登記的策略。
+ * @return 可以參與時為 true。
+ */
+internal fun MahjongAiStrategyRegistry.acceptsParticipant(strategyKey: String, admittingRuleModuleId: String?): Boolean = if (admittingRuleModuleId == null) {
+    strategyKey in getAllStrategyKeys()
+} else {
+    availabilityOf(strategyKey, admittingRuleModuleId) == AiStrategyAvailability.AVAILABLE
 }

@@ -1,12 +1,16 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.step.table
 
+import com.doublemoon1119.mahjongcraft.ai.MahjongAiStrategyRegistry
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.format.protocol.conversion.platform.NetworkJson
 import com.doublemoon1119.mahjongcraft.format.protocol.message.RoomActionDto
+import com.doublemoon1119.mahjongcraft.logic.registry.MahjongModuleRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.ai.AiStrategyDisplayNameRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.metadata.v0.MinecraftModMetadata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.v0.GameConfigEditorSpec
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestContext
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestCursor
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestRuntime
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestWorldServices
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.SCREEN_SETTLE_TICKS
@@ -26,15 +30,21 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.Clien
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.MahjongChannels
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.character.DebugSeatedParticipantAdapter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.resourceId
+import com.doublemoon1119.mahjongcraft.platform.minecraft.player.aiPlayerDisplayName
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.GameConfigPresentationRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.MinecraftRoomScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.RuleModuleDisplayNameRegistry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.DebugScriptedAiStrategy
+import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftMessageKeys
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.threeplayer.ThreePlayerRiichiRuleConfig
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import net.minecraft.client.gui.components.AbstractButton
 import net.minecraft.core.BlockPos
 import net.minecraft.core.Direction
 import net.minecraft.core.registries.BuiltInRegistries
+import net.minecraft.network.chat.Component
+import net.minecraft.network.chat.contents.TranslatableContents
 import net.minecraft.world.InteractionHand
 import net.minecraft.world.entity.decoration.ArmorStand
 import net.minecraft.world.level.block.Blocks
@@ -51,6 +61,7 @@ import kotlin.uuid.Uuid
  *
  * - 放下麻將桌後不等待就右鍵，確認剛放下的桌子也能打開房間畫面。
  * - 再右鍵打開房間畫面，經網路送出建立房間、加入三個 AI 與開始的操作。開局後入座玩家的房間畫面自動關閉，再等發牌演出結束。
+ * - 只有一個 AI 時把房間改成三麻再改回來，看只適用三麻的策略何時列出，以及它何時被換掉並通知，見 [tourRuleBoundStrategy]。
  * - 開局前讓本人坐上凳子，看房間卡片上的人物仍以站姿畫出、只有頭跟著游標上下看，展開下拉選單時也跟著游標。
  * - 開局後的牌桌由之後的步驟沿用。
  * - 本機玩家不開自動操作，牌局停在等玩家操作，讓之後的步驟在同一局中進行。
@@ -96,11 +107,12 @@ internal object AutotestTableStep : AutotestStep {
         val venueId = tableId.toString()
         MahjongChannels.roomAction.sendToServer(json, RoomActionDto.Create(venueId))
         if (!context.check("Created a room", context.waitUntil { states.roomSnapshot(tableId)?.isInRoom == true })) return
-        if (!context.tourExcludedParticipants(tableId)) return
+        if (!context.tourRuleBoundParticipant(tableId)) return
         for (index in 1..AI_COUNT) {
             MahjongChannels.roomAction.sendToServer(json, RoomActionDto.AddAi(venueId))
             val added = context.waitUntil { states.roomSnapshot(tableId)?.playerIds?.size == index + 1 }
             if (!context.check("Added AI player $index", added)) return
+            if (index == 1 && !context.tourRuleBoundStrategy(tableId, roomScreen)) return
         }
         context.screenshot("room-full", expectedScreen = roomScreen)
         if (!context.tourSeatedFigures(tableId, roomScreen)) return
@@ -117,17 +129,17 @@ internal object AutotestTableStep : AutotestStep {
     }
 
     /**
-     * 查看已排除玩家清單，在房間只有房主時進行。
+     * 入座參與者的加入資格與已排除玩家清單，在房間只有房主時進行。
      *
      * - 測試世界只有房主一位真人，踢出 AI 不會記進排除清單，所以在第二個座位放一張凳子，用 debug 指令讓一座盔甲座
-     *   以入座參與者的身分坐上去加入房間，再以房主身分踢出它，它就和真人一樣記進排除清單。
+     *   以入座參與者的身分坐上去加入房間，它要求只適用三麻的策略，先確認規則對資格的影響，見 [admitRuleBoundParticipant]。再以房主身分踢出它，它就和真人一樣記進排除清單。
      * - 從房間畫面按清單按鈕打開清單截圖，再關回房間畫面。
      * - 結束時（包括失敗）移除盔甲座與凳子，並以房主身分解除整份排除清單，之後的步驟看到的房間只有房主，與開始時相同。
      *
      * @param tableId 牌桌。
      * @return 清單正常開啟與關閉，而且房間回到只有房主、沒有排除記錄時為 true。
      */
-    private suspend fun AutotestContext.tourExcludedParticipants(tableId: Uuid): Boolean {
+    private suspend fun AutotestContext.tourRuleBoundParticipant(tableId: Uuid): Boolean {
         val koin = GlobalContext.get()
         val json = koin.get<NetworkJson>()
         val states = koin.get<ClientMahjongStateStore>()
@@ -140,10 +152,10 @@ internal object AutotestTableStep : AutotestStep {
                     ?.also { position -> server.overworld().setBlockAndUpdate(position, BuiltInRegistries.BLOCK.get(resourceId(MinecraftModMetadata.MOD_ID, STOOL_BLOCK)).defaultBlockState()) }
             }
             if (!check("A stool is placed at the participant's seat", stool != null)) return false
-            val feedback = runCommand("mahjongcraft debug seated_participant")
+            val feedback = runCommand("mahjongcraft debug seated_participant rule_bound")
             val answered = waitUntil { feedback.answered }
             if (!check("A seated participant is created", answered && feedback.succeeded, feedback.failures.joinToString())) return false
-            if (!check("The seated participant joins the room", waitUntil { states.roomSnapshot(tableId)?.playerIds?.size == 2 })) return false
+            if (!admitRuleBoundParticipant(tableId)) return false
             val room = checkNotNull(states.roomSnapshot(tableId))
             val participant = room.playerIds.first { it != room.hostId }
             MahjongChannels.roomAction.sendToServer(json, RoomActionDto.Kick(venueId, participant.toString()))
@@ -173,6 +185,146 @@ internal object AutotestTableStep : AutotestStep {
         }
         return check("The room is back to the host alone with no exclusions", restored)
     }
+
+    /**
+     * 要求只適用三麻的策略的參與者，只在房間是三麻時能加入，加入後房間換規則仍留在房間裡。
+     *
+     * - 參與者已入座、房間是原本的規則時，等伺服器掃描過幾次，它仍沒有加入。
+     * - 房間改成三麻後它加入，並使用自己要求的策略。
+     * - 房間改回原本的設定後，它改用規則的預設策略。再等伺服器掃描過幾次，它仍在房間裡。
+     *
+     * @param tableId 牌桌。
+     * @return 每一步都成立時為 true。
+     */
+    private suspend fun AutotestContext.admitRuleBoundParticipant(tableId: Uuid): Boolean {
+        val koin = GlobalContext.get()
+        val states = koin.get<ClientMahjongStateStore>()
+        val room = checkNotNull(states.roomSnapshot(tableId))
+        if (!waitForParticipantScans()) return false
+        if (!check("A participant whose strategy is for another rule stays out", states.roomSnapshot(tableId)?.playerIds?.size == 1)) return false
+
+        if (!submitRoomSettings(room.gameConfig.copy(ruleConfig = ThreePlayerRiichiRuleConfig()))) return false
+        if (!check("The participant joins once the rule fits", waitUntil { states.roomSnapshot(tableId)?.playerIds?.size == 2 })) return false
+        val participant = checkNotNull(states.roomSnapshot(tableId)).playerIds.first { it != room.hostId }
+        val requested = states.roomSnapshot(tableId)?.aiPlayerStrategyKeys?.get(participant)
+        if (!check("The participant uses the strategy it asked for", requested == DebugScriptedAiStrategy.PULL_NORTH_FIRST_KEY, "strategy $requested")) return false
+
+        if (!submitRoomSettings(room.gameConfig)) return false
+        if (!check("The room returns to its settings with the participant", waitUntil { states.roomSnapshot(tableId)?.gameConfig == room.gameConfig })) return false
+        val expected = koin.get<MahjongAiStrategyRegistry>().defaultKey
+        val replaced = states.roomSnapshot(tableId)?.aiPlayerStrategyKeys?.get(participant)
+        if (!check("The participant uses the default strategy", replaced == expected, "strategy $replaced")) return false
+        if (!waitForParticipantScans()) return false
+        return check("The participant stays after the rule change", states.roomSnapshot(tableId)?.playerIds?.contains(participant) == true)
+    }
+
+    /**
+     * 等伺服器的入座掃描至少完整跑過兩次。
+     *
+     * @return 伺服器走過足夠的 tick 時為 true。
+     */
+    private suspend fun AutotestContext.waitForParticipantScans(): Boolean {
+        val server = checkNotNull(client.singleplayerServer) { "No singleplayer server is running" }
+        val until = server.tickCount + PARTICIPANT_SCAN_TICKS
+        return check("The server scans the seats", waitUntil { server.tickCount >= until })
+    }
+
+    /**
+     * 只適用三麻的策略只在三麻的房間能選，房間改成別的規則時換成預設策略，並在聊天欄通知。
+     *
+     * - 在房間只有一個 AI 時進行：指令補全與房間畫面的策略選單在原本的規則不列出這個策略，改成三麻後才列出，改回來後又不列出。
+     * - 讓 AI 改用這個策略，再把房間改回原本的設定。規則以房主身分從正式的設定入口更換。
+     *
+     * @param tableId 牌桌。
+     * @param roomScreen 開著的房間畫面。
+     * @return AI 換回預設策略、聊天欄出現一則通知，而且房間回到原本的設定時為 true。
+     */
+    private suspend fun AutotestContext.tourRuleBoundStrategy(tableId: Uuid, roomScreen: RoomScreen): Boolean {
+        val koin = GlobalContext.get()
+        val states = koin.get<ClientMahjongStateStore>()
+        val room = checkNotNull(states.roomSnapshot(tableId))
+        val aiId = room.aiPlayerIds.single()
+        val strategyKey = DebugScriptedAiStrategy.PULL_NORTH_FIRST_KEY
+        val defaultKey = checkNotNull(room.aiPlayerStrategyKeys[aiId])
+        val target = commandSuggestions(STRATEGY_COMMAND).firstOrNull()
+        if (!check("The strategy command lists the AI", target != null)) return false
+        if (!check("A strategy for another rule is not listed", commandSuggestions("$target ").let { it.isNotEmpty() && it.none { command -> strategyKey in command } })) return false
+        if (!strategyMenuLists(roomScreen, current = defaultKey, strategyKey = strategyKey, expected = false)) return false
+
+        if (!submitRoomSettings(room.gameConfig.copy(ruleConfig = ThreePlayerRiichiRuleConfig()))) return false
+        if (!check("The room switches to three-player riichi", waitUntil { states.roomSnapshot(tableId)?.gameConfig?.ruleConfig is ThreePlayerRiichiRuleConfig })) return false
+        if (!check("A strategy for the room's rule is listed", commandSuggestions("$target ").any { strategyKey in it })) return false
+        if (!strategyMenuLists(roomScreen, current = defaultKey, strategyKey = strategyKey, expected = true)) return false
+        MahjongChannels.roomAction.sendToServer(koin.get<NetworkJson>(), RoomActionDto.ChangeAiStrategy(tableId.toString(), aiId.toString(), strategyKey))
+        if (!check("The AI uses the three-player strategy", waitUntil { states.roomSnapshot(tableId)?.aiPlayerStrategyKeys?.get(aiId) == strategyKey })) return false
+
+        AutotestRuntime.clearChat()
+        if (!submitRoomSettings(room.gameConfig)) return false
+        if (!check("The room returns to its settings", waitUntil { states.roomSnapshot(tableId)?.gameConfig == room.gameConfig })) return false
+        val replaced = states.roomSnapshot(tableId)?.aiPlayerStrategyKeys?.get(aiId)
+        if (!check("The AI uses the default strategy again", replaced == defaultKey, "strategy $replaced")) return false
+        val notified = waitUntil { replacementNotices().isNotEmpty() }
+        if (!check("The chat tells once about the replaced strategy", notified && replacementNotices().size == 1, replacementNotices().joinToString { it.string })) return false
+        val told = (replacementNotices().single().contents as TranslatableContents).args.map { (it as? Component)?.string ?: it.toString() }
+        val ruleModuleId = koin.get<MahjongModuleRegistry>().getModule(room.gameConfig.ruleConfig).id
+        val ruleName = koin.get<RuleModuleDisplayNameRegistry>().find(ruleModuleId)?.let(Component::translatable)?.string ?: ruleModuleId
+        val aiName = aiPlayerDisplayName(aiId, room.aiPlayerIds, emptyMap())
+        val expected = listOf(aiName, strategyName(strategyKey), ruleName, strategyName(defaultKey))
+        if (!check("The notice names the AI, both strategies and the rule", told == expected, "told $told, expected $expected")) return false
+        return strategyMenuLists(roomScreen, current = defaultKey, strategyKey = strategyKey, expected = false)
+    }
+
+    /**
+     * 展開房間畫面上唯一一個 AI 的策略選單，看它有沒有列出 [strategyKey]，再收合。
+     *
+     * 房間剛更新時畫面可能還沒重建，重建會收合選單，所以收合時重新展開再看。
+     *
+     * @param roomScreen 開著的房間畫面。
+     * @param current AI 目前的策略，它的名稱就是選單按鈕上的文字。
+     * @param strategyKey 要找的策略。
+     * @param expected 應該列出時為 true。
+     * @return 選單的內容符合預期並已收合時為 true。
+     */
+    private suspend fun AutotestContext.strategyMenuLists(
+        roomScreen: RoomScreen,
+        current: String,
+        strategyKey: String,
+        expected: Boolean,
+    ): Boolean {
+        val name = strategyName(strategyKey)
+        val selector = strategyName(current)
+        val listed = waitUntil {
+            if (!roomScreen.isDropdownOpen) pressButtonShowing(selector)
+            val labels = roomScreen.dropdownLabels.map { it.string }
+            selector in labels && (name in labels) == expected
+        }
+        val menu = roomScreen.dropdownLabels.joinToString { it.string }
+        if (roomScreen.isDropdownOpen) pressButtonShowing(selector)
+        return check("The strategy menu ${if (expected) "lists" else "does not list"} the strategy", listed, "menu: $menu")
+    }
+
+    /**
+     * 策略顯示給玩家的名稱。
+     *
+     * @param strategyKey 策略識別碼。
+     * @return 登記的名稱。沒有登記時為識別碼本身。
+     */
+    private fun strategyName(strategyKey: String): String = GlobalContext.get().get<AiStrategyDisplayNameRegistry>().find(strategyKey)?.let(Component::translatable)?.string ?: strategyKey
+
+    /**
+     * 以房主身分送出房間設定，走和房間畫面相同的檢查與通知。
+     *
+     * @param config 新的設定。
+     * @return 送出的工作結束時為 true。
+     */
+    private suspend fun AutotestContext.submitRoomSettings(config: GameConfig): Boolean {
+        val playerId = checkNotNull(client.player).uuid
+        val job = onServer { server -> AutotestWorldServices.services(server).roomService.updateConfig(checkNotNull(server.playerList.getPlayer(playerId)), config) }
+        return awaitJob("The room settings request finishes", job)
+    }
+
+    /** @return 聊天欄收到的「策略已更換」通知。 */
+    private fun replacementNotices(): List<Component> = AutotestRuntime.peekChat().filter { (it.contents as? TranslatableContents)?.key == MinecraftMessageKeys.AI_STRATEGY_REPLACED }
 
     /**
      * 本人坐在凳子上時查看房間卡片上的人物。
@@ -325,6 +477,9 @@ internal object AutotestTableStep : AutotestStep {
     /** 房間設定頁規則名稱旁開啟規則目錄的按鈕文字。 */
     private const val RULE_CATALOGUE_LABEL = "?"
 
+    /** 更換 AI 策略的指令，到目標 AI 之前為止。 */
+    private const val STRATEGY_COMMAND: String = "mahjongcraft room ai strategy "
+
     /** 加入的 AI 數量。 */
     private const val AI_COUNT = 3
 
@@ -336,6 +491,9 @@ internal object AutotestTableStep : AutotestStep {
 
     /** 已排除玩家清單截圖時，入座參與者坐的座位。 */
     private const val PARTICIPANT_SEAT = 1
+
+    /** 確認入座參與者的資格時等待的伺服器 tick 數。伺服器每 20 tick 掃描一次，這段時間內至少完整掃描兩次。 */
+    private const val PARTICIPANT_SCAN_TICKS = 60
 
     /** 入座參與者坐的凳子。 */
     private const val STOOL_BLOCK = "wooden_mahjong_stool"

@@ -60,6 +60,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.observer.DefaultObserverViewP
 import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverDecisionProjector
 import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverResultDelivery
 import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverViewReplicator
+import com.doublemoon1119.mahjongcraft.flow.server.room.RoomAiStrategies
 import com.doublemoon1119.mahjongcraft.flow.server.room.repository.RoomRepositoryImpl
 import com.doublemoon1119.mahjongcraft.flow.server.room.usecase.AddAiPlayerUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.room.usecase.AllowRoomParticipantUseCase
@@ -633,10 +634,17 @@ class ServerSession(
         )
     }
 
+    private val roomAiStrategies: RoomAiStrategies by lazy {
+        RoomAiStrategies(
+            registry = ports.mahjongAiStrategyRegistry,
+            moduleRegistry = ports.mahjongModuleRegistry,
+        )
+    }
+
     val joinExternalRoomParticipantUseCase: JoinExternalRoomParticipantUseCase by lazy {
         JoinExternalRoomParticipantUseCase(
             store = authoritativeStateStore,
-            strategies = ports.mahjongAiStrategyRegistry,
+            aiStrategies = roomAiStrategies,
             rosterPolicy = ports.roomRosterChangePolicy,
         )
     }
@@ -650,7 +658,7 @@ class ServerSession(
     val addAiPlayerUseCase: AddAiPlayerUseCase by lazy {
         AddAiPlayerUseCase(
             roomRepository = roomRepository,
-            strategyRegistry = ports.mahjongAiStrategyRegistry,
+            aiStrategies = roomAiStrategies,
             rosterPolicy = ports.roomRosterChangePolicy,
         )
     }
@@ -658,7 +666,7 @@ class ServerSession(
     val changeAiStrategyUseCase: ChangeAiStrategyUseCase by lazy {
         ChangeAiStrategyUseCase(
             roomRepository = roomRepository,
-            strategyRegistry = ports.mahjongAiStrategyRegistry,
+            aiStrategies = roomAiStrategies,
         )
     }
 
@@ -666,6 +674,7 @@ class ServerSession(
         CreateRoomUseCase(
             authoritativeStateStore = authoritativeStateStore,
             membershipRepository = playerMembershipRepository,
+            aiStrategies = roomAiStrategies,
         )
     }
 
@@ -701,6 +710,7 @@ class ServerSession(
     val updateConfigUseCase: UpdateConfigUseCase by lazy {
         UpdateConfigUseCase(
             roomRepository = roomRepository,
+            aiStrategies = roomAiStrategies,
             rosterPolicy = ports.roomRosterChangePolicy,
         )
     }
@@ -753,6 +763,7 @@ class ServerSession(
             decisionTimerManager = gameDecisionTimerManager,
             decisionAvailabilityService = gameDecisionAvailabilityService,
             offlineMatchPause = offlineMatchPause,
+            aiStrategies = roomAiStrategies,
         )
     }
 }

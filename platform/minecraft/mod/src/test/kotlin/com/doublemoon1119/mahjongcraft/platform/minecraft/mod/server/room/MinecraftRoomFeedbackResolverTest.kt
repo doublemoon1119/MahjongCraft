@@ -28,6 +28,15 @@ class MinecraftRoomFeedbackResolverTest {
         assertEquals(MinecraftPlayerFeedback.GameJoinFailed, feedback)
     }
 
+    /** 策略不適用房間規則時，新增與更換 AI 策略都說明原因。 */
+    @Test
+    fun `a strategy for another rule has its own feedback`() {
+        val error = RoomError.AiStrategyNotForRule(Uuid.random())
+
+        assertEquals(MinecraftPlayerFeedback.AiStrategyNotForRule, MinecraftRoomFeedbackResolver.addAiError(error))
+        assertEquals(MinecraftPlayerFeedback.AiStrategyNotForRule, MinecraftRoomFeedbackResolver.changeAiStrategyError(error))
+    }
+
     /** 房主成功離開時應回饋遊戲解散。 */
     @Test
     fun `host leave uses game dissolved feedback`() {

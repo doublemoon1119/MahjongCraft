@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.ai
 
 import com.doublemoon1119.mahjongcraft.ai.api.extension.v0.MahjongAiStrategy
 import com.doublemoon1119.mahjongcraft.ai.api.registration.v0.MahjongAiStrategyRegistrar
+
 /**
  * AI 策略登記中心介面，管理策略 key 與其建構方式的對照關係。
  *
@@ -11,18 +12,61 @@ import com.doublemoon1119.mahjongcraft.ai.api.registration.v0.MahjongAiStrategyR
  */
 interface MahjongAiStrategyRegistry : MahjongAiStrategyRegistrar {
 
-    /** 禁止後續註冊。由啟動流程在所有內建與第三方登記完成後呼叫。 */
+    /** 預設策略的識別碼，適用所有規則。規則沒有可用的預設策略時使用它。 */
+    val defaultKey: String
+
+    /** 以 [registerRuleDefault] 指定的規則預設策略，以規則模組識別碼索引，不論策略能不能使用。 */
+    val ruleDefaults: Map<String, String>
+
+    /**
+     * 取得 [ruleModuleId] 的預設策略。
+     *
+     * @param ruleModuleId 規則模組識別碼。
+     * @return 規則指定的策略。沒有指定，或指定的策略沒有登記、不適用這條規則時為 [defaultKey]。
+     */
+    fun defaultKeyFor(ruleModuleId: String): String
+
+    /**
+     * 列出不能使用的規則預設策略。在所有登記完成後呼叫。
+     *
+     * @return 策略沒有登記或不適用該規則的項目，依指定的順序排列。
+     */
+    fun unusableRuleDefaults(): List<UnusableRuleDefault>
+
+    /**
+     * 禁止後續註冊。由啟動流程在所有內建與第三方登記完成後呼叫。
+     *
+     * @throws IllegalStateException 預設策略沒有登記，或只適用部分規則。
+     */
     fun freeze()
 
     /**
-     * 解析指定策略。[key] 為 null 或未登記時改用預設策略。
+     * 解析 [ruleModuleId] 使用的策略。[key] 為 null、未登記或不適用這條規則時改用 [defaultKeyFor] 的策略。
      *
-     * @param key 要求的策略識別碼。null 表示使用預設策略。
+     * @param key 要求的策略識別碼。null 表示使用規則的預設策略。
+     * @param ruleModuleId 對局使用的規則模組識別碼。
      * @return 對應建構函式產生的策略。
-     * @throws NoSuchElementException 要求的策略不存在，且預設策略也尚未登記。
+     * @throws NoSuchElementException 要求的策略不能使用，且預設策略也尚未登記。
      */
-    fun resolve(key: String?): MahjongAiStrategy
+    fun resolve(key: String?, ruleModuleId: String): MahjongAiStrategy
 
-    /** 目前已註冊的策略 key 集合，依註冊順序排列。 */
+    /**
+     * 判斷 [key] 能不能用在 [ruleModuleId]，不建立策略。
+     *
+     * @param key 要檢查的策略識別碼。
+     * @param ruleModuleId 規則模組識別碼。
+     * @return 可以使用、只適用其他規則，或沒有登記。
+     */
+    fun availabilityOf(key: String, ruleModuleId: String): AiStrategyAvailability
+
+    /**
+     * 列出適用 [ruleModuleId] 的策略。
+     *
+     * @param ruleModuleId 規則模組識別碼。
+     * @return 策略識別碼，依註冊順序排列。
+     */
+    fun getStrategyKeysFor(ruleModuleId: String): Set<String>
+
+    /** 目前已註冊的所有策略 key，不分適用的規則，依註冊順序排列。 */
     fun getAllStrategyKeys(): Set<String>
 }

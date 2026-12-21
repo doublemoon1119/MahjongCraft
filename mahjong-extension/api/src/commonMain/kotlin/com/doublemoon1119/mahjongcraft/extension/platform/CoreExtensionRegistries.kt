@@ -100,7 +100,7 @@ class CoreExtensionRegistries(
                 registrationKeys = winCelebrationCueResolverRegistry.registrationKeys,
             ),
             snapshotCategory(CoreExtensionRegistrationCategoryIds.GAME_ACTION_AI, "Game Action AI", gameActionAiRegistry.registrationKeys),
-            snapshotCategory(CoreExtensionRegistrationCategoryIds.AI_STRATEGY, "AI Strategy", aiStrategyRegistry.getAllStrategyKeys()),
+            snapshotCategory(CoreExtensionRegistrationCategoryIds.AI_STRATEGY, "AI Strategy", aiStrategyRegistrationKeys()),
             snapshotCategory(CoreExtensionRegistrationCategoryIds.OPPONENT_MODEL, "Opponent Model", opponentModelRegistry.registrationKeys),
             snapshotCategory(CoreExtensionRegistrationCategoryIds.RULE_DECISION_AI, "Rule Decision AI", ruleDecisionAiRegistry.registrationKeys),
             snapshotCategory(
@@ -173,6 +173,12 @@ class CoreExtensionRegistries(
         gameEventPublicMarkerResolverRegistry.freeze()
     }
 
+    /** 彙整 AI 策略與各規則的預設策略。規則的預設策略見 [aiRuleDefaultRegistrationId]。 */
+    private fun aiStrategyRegistrationKeys(): Set<String> = buildSet {
+        addAll(aiStrategyRegistry.getAllStrategyKeys())
+        aiStrategyRegistry.ruleDefaults.keys.mapTo(this, ::aiRuleDefaultRegistrationId)
+    }
+
     /** 彙整所有 network DTO 子 registry 的穩定 key。 */
     private fun networkRegistrationKeys(): Set<String> = buildSet {
         addPrefixed("component_view", networkRegistries.componentViews.registrationKeys)
@@ -194,6 +200,14 @@ class CoreExtensionRegistries(
         addPrefixed("component_view", persistenceRegistries.componentViews.registrationKeys)
     }
 }
+
+/**
+ * 規則的預設 AI 策略在診斷快照中的識別字串。
+ *
+ * @param ruleModuleId 指定了預設策略的規則。
+ * @return 在 [CoreExtensionRegistrationCategoryIds.AI_STRATEGY] 類別中的識別字串。
+ */
+fun aiRuleDefaultRegistrationId(ruleModuleId: String): String = "rule_default:$ruleModuleId"
 
 /**
  * 建立固定 ID 與顯示名稱的診斷快照類別。

@@ -10,6 +10,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.presence.PlayerPresence
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepository
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepositoryImpl
+import com.doublemoon1119.mahjongcraft.flow.server.room.RoomAiStrategies
 import com.doublemoon1119.mahjongcraft.flow.server.room.repository.RoomRepository
 import com.doublemoon1119.mahjongcraft.flow.server.room.repository.RoomRepositoryImpl
 import com.doublemoon1119.mahjongcraft.flow.server.session.ServerSessionAuthority
@@ -37,6 +38,7 @@ fun testServerSessionAuthority(
     games: GameRepository = componentValidatedGameRepository(store, bundledCoreExtensionRegistries().componentRegistry),
     rooms: RoomRepository = RoomRepositoryImpl(store),
 ): ServerSessionAuthority {
+    val registries = bundledCoreExtensionRegistries()
     val clock = object : MonotonicClock {
         override fun now(): Duration = Duration.ZERO
     }
@@ -64,5 +66,6 @@ fun testServerSessionAuthority(
             offlinePause = offlinePause,
         ),
         offlineMatchPause = offlinePause,
+        aiStrategies = RoomAiStrategies(registries.aiStrategyRegistry, registries.moduleRegistry),
     )
 }

@@ -51,6 +51,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.presentation.watchTableTicks
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestWaitOutcome
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestWaitResult
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.TableHelperWaits
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.executeDeferred
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.nestedDeferredOutcome
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.ExhaustiveDrawOutcome
@@ -260,15 +261,17 @@ internal object AutotestDrawPresentationStep : AutotestStep {
      */
     private suspend fun AutotestContext.restoreRoomSettings(name: String, tableId: Uuid, original: GameConfig, owned: CaseResources): Boolean {
         val playerId = checkNotNull(client.player).uuid.toKotlinUuid()
-        val outcome = withContext(owned.services.dispatchers.main) {
+        val failure = withContext(owned.services.dispatchers.main) {
             // 在寫入的執行緒上重讀一次：交過來的途中有人改了房間時不寫。
             val room = owned.services.roomRepository.getPublishedRoom(tableId)
             if (!owned.baseline.cameBackFromCase(room, owned.returnConfigs)) {
                 return@withContext "The room is no longer the one the case's match came back to (last match ${room?.lastMatchId})"
             }
-            owned.debug.updateRoomConfig(roomId = tableId, operatorId = playerId, newConfig = original)
+            TableHelperWaits.settingsWriteFailure(original) {
+                owned.debug.updateRoomConfig(roomId = tableId, operatorId = playerId, newConfig = original)
+            }
         }
-        return check("[$name] The room uses its original settings", (outcome as? Outcome.Success<*>)?.value == original, outcome.toString())
+        return check("[$name] The room uses its original settings", failure == null, failure)
     }
 
     /** 目前案例停住演出時的表演識別碼，收拾時確認它已失效。案例收拾時清掉。 */

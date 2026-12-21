@@ -73,11 +73,11 @@ class TaiwanFlowerWinSimulationTest {
         }
         // 隨機出牌策略改用固定種子，讓整場結果每次相同。
         val seededRandom = RandomAiStrategy(runtime.aiStrategyServices, Random(RANDOM_MOVE_SEED))
+        val module = runtime.moduleRegistry.getModule(TaiwanRuleConfig())
         source.getAllStrategyKeys().forEach { strategyKey ->
-            val strategy = if (strategyKey == RandomAiStrategy.KEY) seededRandom else source.resolve(strategyKey)
+            val strategy = if (strategyKey == RandomAiStrategy.KEY) seededRandom else source.resolve(strategyKey, module.id)
             runtime.aiStrategyRegistry.register(MahjongAiStrategyDefinition(strategyKey) { strategy })
         }
-        val module = runtime.moduleRegistry.getModule(TaiwanRuleConfig())
         val dealt = GameInitializer.initialize(id = Uuid.random(), playerIds = List(4) { Uuid.random() }, module = module, randomness = testRoundRandomness())
             .initializeRuleComponents(module.id, bundledCoreExtensionRegistries().componentRegistry, random = testRoundRandomness().components)
             .tableState

@@ -132,12 +132,13 @@ class AiTurnDriver(
         val legalActions = (legalActionsResult as? Outcome.Success)?.value ?: emptyList()
         val player = state.players.first { it.id == aiId }
         val strategyKey = game.aiPlayerStrategyKeys[aiId]
+        val module = moduleRegistry.getModule(state.config)
         val context = AiDecisionContext(
             snapshot = outsideRule { visibilityPolicy.snapshotFor(game, aiId) },
             selfId = aiId,
             phase = phase,
             legalActions = legalActions,
-            discardableTileIds = moduleRegistry.getModule(state.config).discardableTileIds(state, player),
+            discardableTileIds = module.discardableTileIds(state, player),
             reactionId = when (phase) {
                 AiDecisionPhase.RespondingToDiscard -> state.pendingReaction?.id
                 AiDecisionPhase.RespondingToRobbing -> state.pendingRobbingReaction?.id
@@ -176,7 +177,7 @@ class AiTurnDriver(
             playerId = aiId,
             basis = game,
             strategyKey = strategyKey,
-            strategy = aiStrategyRegistry.resolve(strategyKey),
+            strategy = aiStrategyRegistry.resolve(strategyKey, module.id),
             context = context,
         )
     }

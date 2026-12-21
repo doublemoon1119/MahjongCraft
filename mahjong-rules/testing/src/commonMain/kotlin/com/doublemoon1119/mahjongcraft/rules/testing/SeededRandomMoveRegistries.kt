@@ -21,7 +21,7 @@ fun seededRandomMoveHeadlessFlowRegistries(seed: Int): HeadlessFlowRegistries {
     val core = bundledCoreExtensionRegistries()
     val strategy = RandomAiStrategy(core.aiStrategyServices(), Random(seed))
     val strategies = object : MahjongAiStrategyRegistry by core.aiStrategyRegistry {
-        override fun resolve(key: String?): MahjongAiStrategy = strategy
+        override fun resolve(key: String?, ruleModuleId: String): MahjongAiStrategy = strategy
     }
     return bundledHeadlessFlowRegistries(core).copy(aiStrategyRegistry = strategies)
 }

@@ -84,7 +84,7 @@ class RuleDecisionAiDriver(
         return RuleDecisionCapture.Pending(
             request = request,
             strategyKey = strategyKey,
-            strategy = aiStrategyRegistry.resolve(strategyKey),
+            strategy = aiStrategyRegistry.resolve(strategyKey, module.id),
             context = RuleDecisionAiContext(
                 snapshot = outsideRule { visibilityPolicy.snapshotFor(game, player.id) },
                 selfId = player.id,

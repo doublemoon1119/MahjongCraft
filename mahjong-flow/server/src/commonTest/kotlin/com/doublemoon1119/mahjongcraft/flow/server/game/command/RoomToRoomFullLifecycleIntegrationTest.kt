@@ -71,6 +71,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.step.PostActionExhaustiv
 import com.doublemoon1119.mahjongcraft.flow.server.game.turn.DiscardTileUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.turn.DrawTileUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepositoryImpl
+import com.doublemoon1119.mahjongcraft.flow.server.room.RoomAiStrategies
 import com.doublemoon1119.mahjongcraft.flow.server.room.repository.RoomRepositoryImpl
 import com.doublemoon1119.mahjongcraft.flow.server.room.usecase.AddAiPlayerUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.room.usecase.CreateRoomUseCase
@@ -199,11 +200,12 @@ class RoomToRoomFullLifecycleIntegrationTest {
         val moduleRegistry = MahjongModuleRegistryImpl().also(::registerBundledRuleModules)
         val handSortPreferenceStore = HandSortPreferenceStore()
 
-        val createRoomUseCase = CreateRoomUseCase(store, membershipRepo)
         val aiStrategyRegistry = MahjongAiStrategyRegistryImpl(defaultKey = FakeAiStrategy.KEY, services = emptyAiStrategyServices()).apply {
             register(MahjongAiStrategyDefinition(FakeAiStrategy.KEY) { FakeAiStrategy() })
         }
-        val addAiPlayerUseCase = AddAiPlayerUseCase(roomRepo, aiStrategyRegistry)
+        val roomAiStrategies = RoomAiStrategies(aiStrategyRegistry, moduleRegistry)
+        val createRoomUseCase = CreateRoomUseCase(store, membershipRepo, roomAiStrategies)
+        val addAiPlayerUseCase = AddAiPlayerUseCase(roomRepo, roomAiStrategies)
         val winSettlementDetailResolverRegistry = WinSettlementDetailResolverRegistry(bundledCoreExtensionRegistries().componentRegistry, ExtensionFailurePolicy.Default, WinSettlementDetailFailureReporter.NONE).apply {
             RiichiMahjongExtension.registerWinSettlementDetailResolvers(this)
             freeze()

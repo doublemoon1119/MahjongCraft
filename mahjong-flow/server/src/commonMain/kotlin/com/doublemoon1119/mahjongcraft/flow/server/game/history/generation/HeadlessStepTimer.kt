@@ -188,7 +188,7 @@ internal class TimedAiStrategyRegistry(
     private val delegate: MahjongAiStrategyRegistry,
     private val timer: HeadlessStepTimer,
 ) : MahjongAiStrategyRegistry by delegate {
-    override fun resolve(key: String?): MahjongAiStrategy = TimedAiStrategy(delegate.resolve(key), timer)
+    override fun resolve(key: String?, ruleModuleId: String): MahjongAiStrategy = TimedAiStrategy(delegate.resolve(key, ruleModuleId), timer)
 }
 
 /**

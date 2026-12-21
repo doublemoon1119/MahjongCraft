@@ -6,6 +6,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.room.model.platform.Room
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.platform.RoomError
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepositoryImpl
 import com.doublemoon1119.mahjongcraft.flow.server.room.repository.RoomRepositoryImpl
+import com.doublemoon1119.mahjongcraft.flow.server.room.testRoomAiStrategies
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.logic.config.MahjongRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.testing.bundledCoreExtensionRegistries
@@ -41,7 +42,7 @@ class CreateRoomUseCaseTest {
         val store = AuthoritativeStateStore(enforcesVenueWriteProofs = true)
         val roomRepo = RoomRepositoryImpl(store)
         val memberships = PlayerMembershipRepositoryImpl()
-        val useCase = CreateRoomUseCase(store, memberships)
+        val useCase = CreateRoomUseCase(store, memberships, testRoomAiStrategies())
 
         val result = useCase(roomId, hostId, GameConfig(config))
         assertTrue(result is Outcome.Success, "Expected Success but got $result")
@@ -62,6 +63,7 @@ class CreateRoomUseCaseTest {
         val useCase = CreateRoomUseCase(
             authoritativeStateStore = store,
             membershipRepository = PlayerMembershipRepositoryImpl(),
+            aiStrategies = testRoomAiStrategies("test:host_ai"),
         )
         val strategyKey = "test:host_ai"
         val result = useCase(roomId, hostId, GameConfig(config), hostAiStrategyKey = strategyKey)
@@ -72,12 +74,26 @@ class CreateRoomUseCaseTest {
         assertEquals(listOf(hostId), savedRoom.playerIds)
     }
 
+    /** AI 房主的策略沒有登記或不適用規則時不建立房間，房主也不占用場地。 */
+    @Test
+    fun `an ai host with an unusable strategy creates no room`() = runTest {
+        val store = AuthoritativeStateStore(enforcesVenueWriteProofs = true)
+        val memberships = PlayerMembershipRepositoryImpl()
+        val useCase = CreateRoomUseCase(store, memberships, testRoomAiStrategies(ruleBoundKeys = mapOf("test:other_rule_ai" to setOf("test:rule_9"))))
+
+        assertEquals(Outcome.Error(RoomError.UnknownAiStrategy(roomId)), useCase(roomId, hostId, GameConfig(config), hostAiStrategyKey = "test:missing"))
+        assertEquals(Outcome.Error(RoomError.AiStrategyNotForRule(roomId)), useCase(roomId, hostId, GameConfig(config), hostAiStrategyKey = "test:other_rule_ai"))
+
+        assertEquals(null, store.getRoom(roomId))
+        assertEquals(null, memberships.getVenueId(hostId))
+    }
+
     /** 測試當房間 ID 已存在時，應回傳 [RoomError.RoomAlreadyExists]。 */
     @Test
     fun `test create room fails when room id already exists`() = runTest {
         val store = AuthoritativeStateStore(enforcesVenueWriteProofs = true)
         val roomRepo = RoomRepositoryImpl(store)
-        val useCase = CreateRoomUseCase(store, PlayerMembershipRepositoryImpl())
+        val useCase = CreateRoomUseCase(store, PlayerMembershipRepositoryImpl(), testRoomAiStrategies())
 
         val existingRoom = Room(
             id = roomId,
@@ -97,7 +113,7 @@ class CreateRoomUseCaseTest {
         val store = AuthoritativeStateStore(enforcesVenueWriteProofs = true)
         val roomRepo = RoomRepositoryImpl(store)
         val gameRepo = componentValidatedGameRepository(store, bundledCoreExtensionRegistries().componentRegistry)
-        val useCase = CreateRoomUseCase(store, PlayerMembershipRepositoryImpl())
+        val useCase = CreateRoomUseCase(store, PlayerMembershipRepositoryImpl(), testRoomAiStrategies())
 
         gameRepo.setTableState(FakeTableStateFactory.create(id = roomId))
 
@@ -119,6 +135,7 @@ class CreateRoomUseCaseTest {
         val useCase = CreateRoomUseCase(
             authoritativeStateStore = store,
             membershipRepository = memberships,
+            aiStrategies = testRoomAiStrategies(),
         )
 
         val result = useCase(roomId, hostId, GameConfig(config))
@@ -138,6 +155,7 @@ class CreateRoomUseCaseTest {
         val useCase = CreateRoomUseCase(
             authoritativeStateStore = store,
             membershipRepository = memberships,
+            aiStrategies = testRoomAiStrategies(),
         )
 
         val result = useCase(roomId, hostId, GameConfig(config))

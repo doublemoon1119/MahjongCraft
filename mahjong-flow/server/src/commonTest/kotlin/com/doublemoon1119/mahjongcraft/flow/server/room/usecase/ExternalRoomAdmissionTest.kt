@@ -1,7 +1,5 @@
 package com.doublemoon1119.mahjongcraft.flow.server.room.usecase
 
-import com.doublemoon1119.mahjongcraft.ai.MahjongAiStrategyRegistryImpl
-import com.doublemoon1119.mahjongcraft.ai.api.extension.v0.MahjongAiStrategyDefinition
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RoomAdmissionState
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RoomParticipantIdentity
@@ -9,10 +7,10 @@ import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.platform.Room
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.platform.RoomError
 import com.doublemoon1119.mahjongcraft.flow.server.room.repository.RoomRepositoryImpl
+import com.doublemoon1119.mahjongcraft.flow.server.room.testRoomAiStrategies
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdate
 import com.doublemoon1119.mahjongcraft.flow.server.state.venue.VenueWriteSequenceClosedException
-import com.doublemoon1119.mahjongcraft.rules.testing.emptyAiStrategyServices
 import com.doublemoon1119.mahjongcraft.testing.logic.config.FakeMahjongRuleConfig
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
@@ -28,11 +26,8 @@ import kotlin.uuid.Uuid
 
 /** 外部實體的來源唯一性、過期預檢與排除不得依臨時成員編號繞過。 */
 class ExternalRoomAdmissionTest {
-    /** 不建立策略實例，只驗證登記狀態。 */
-    private val strategies = MahjongAiStrategyRegistryImpl(defaultKey = "example:strategy", services = emptyAiStrategyServices()).apply {
-        register(MahjongAiStrategyDefinition("example:strategy") { error("Strategy creation is not part of admission") })
-        freeze()
-    }
+    /** 不建立策略實例，只驗證登記狀態與適用的規則。 */
+    private val strategies = testRoomAiStrategies("example:strategy", ruleBoundKeys = mapOf("example:other_rule" to setOf("test:rule_9")))
 
     /** 忙碌時立即拒絕外部入房，交易結束後不會遲到地提交舊預檢。 */
     @Test
@@ -127,6 +122,27 @@ class ExternalRoomAdmissionTest {
         assertEquals(RoomError.ParticipantExcluded(before.id), assertIs<Outcome.Error<RoomError>>(join(excluded, player, identity, "example:strategy", before.playerIds + player)).error)
         assertEquals(excluded, rooms.getRoom(before.id))
         assertTrue(rooms.getRoom(before.id)!!.aiPlayerIds.isEmpty())
+    }
+
+    /** 不適用房間規則的策略不能加入。 */
+    @Test
+    fun `an external participant with a strategy for another rule is refused`() = runTest {
+        val store = AuthoritativeStateStore(enforcesVenueWriteProofs = true)
+        val rooms = RoomRepositoryImpl(store)
+        val room = room()
+        rooms.setRoom(room)
+        val player = Uuid.random()
+
+        val result = JoinExternalRoomParticipantUseCase(store, strategies)(
+            expected = room,
+            playerId = player,
+            identity = RoomParticipantIdentity("example:actors", Uuid.random()),
+            strategyKey = "example:other_rule",
+            playerOrder = room.playerIds + player,
+        )
+
+        assertEquals(Outcome.Error(RoomError.AiStrategyNotForRule(room.id)), result)
+        assertEquals(room, rooms.getRoom(room.id))
     }
 
     /**

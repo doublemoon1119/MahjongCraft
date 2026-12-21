@@ -113,6 +113,9 @@ sealed interface MinecraftPlayerFeedback {
     /** 指定的 AI 策略沒有登記。 */
     data object AiStrategyNotFound : MinecraftPlayerFeedback
 
+    /** 指定的 AI 策略不適用房間目前的規則。 */
+    data object AiStrategyNotForRule : MinecraftPlayerFeedback
+
     /** 房主尚未解除此房間的暫時排除。 */
     data object RoomParticipantExcluded : MinecraftPlayerFeedback
 
@@ -181,6 +184,23 @@ sealed interface MinecraftPlayerFeedback {
         val aiSequence: Int,
         val oldStrategyKey: String,
         val newStrategyKey: String,
+    ) : MinecraftPlayerFeedback
+
+    /**
+     * 房間改成 AI 的策略不適用的規則，那位 AI 已改用新規則的預設策略。
+     *
+     * @property aiName AI 的名稱，或沒有自訂名稱時的編號。
+     * @property aiNameTranslationKey 由客戶端翻譯的角色名稱，有值時取代 [aiName]。
+     * @property oldStrategyKey 不適用新規則的策略。
+     * @property newStrategyKey 改用的策略。
+     * @property ruleModuleId 房間的新規則。
+     */
+    data class AiStrategyReplaced(
+        val aiName: String,
+        val aiNameTranslationKey: String?,
+        val oldStrategyKey: String,
+        val newStrategyKey: String,
+        val ruleModuleId: String,
     ) : MinecraftPlayerFeedback
 
     /** 目標玩家不是 AI，無法更換策略。 */

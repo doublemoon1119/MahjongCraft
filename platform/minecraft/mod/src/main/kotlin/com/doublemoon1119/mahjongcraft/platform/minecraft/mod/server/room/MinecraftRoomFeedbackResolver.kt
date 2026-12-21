@@ -66,6 +66,7 @@ internal object MinecraftRoomFeedbackResolver {
         is RoomError.NotHost -> MinecraftPlayerFeedback.NotGameHost
         is RoomError.RoomIsFull -> MinecraftPlayerFeedback.GameFull
         is RoomError.UnknownAiStrategy -> MinecraftPlayerFeedback.AiStrategyNotFound
+        is RoomError.AiStrategyNotForRule -> MinecraftPlayerFeedback.AiStrategyNotForRule
         else -> MinecraftPlayerFeedback.AddAiFailed
     }
 
@@ -95,6 +96,7 @@ internal object MinecraftRoomFeedbackResolver {
         is RoomError.PlayerNotInRoom -> MinecraftPlayerFeedback.PlayerNotInGame
         is RoomError.NotAiPlayer -> MinecraftPlayerFeedback.TargetNotAi
         is RoomError.UnknownAiStrategy -> MinecraftPlayerFeedback.AiStrategyNotFound
+        is RoomError.AiStrategyNotForRule -> MinecraftPlayerFeedback.AiStrategyNotForRule
         else -> MinecraftPlayerFeedback.ChangeAiStrategyFailed
     }
 

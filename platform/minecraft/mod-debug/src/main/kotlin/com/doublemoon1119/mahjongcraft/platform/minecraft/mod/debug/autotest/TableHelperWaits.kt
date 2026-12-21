@@ -4,6 +4,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.platform.RoomError
+import com.doublemoon1119.mahjongcraft.flow.server.room.usecase.UpdateConfigResult
 import kotlinx.coroutines.CancellationException
 import kotlin.uuid.Uuid
 
@@ -103,7 +104,7 @@ internal object TableHelperWaits {
      * @param write 寫入，回傳寫入後的設定或拒絕的原因。
      * @return 照要求套用時為 null；被拒絕、套用的設定不同或寫入丟出例外時為原因。呼叫端被取消時照樣丟出取消。
      */
-    suspend fun settingsWriteFailure(config: GameConfig, write: suspend () -> Outcome<GameConfig, RoomError>): String? {
+    suspend fun settingsWriteFailure(config: GameConfig, write: suspend () -> Outcome<UpdateConfigResult, RoomError>): String? {
         val outcome = try {
             write()
         } catch (cancelled: CancellationException) {
@@ -113,7 +114,7 @@ internal object TableHelperWaits {
         }
         return when {
             outcome !is Outcome.Success -> "The update was refused: $outcome"
-            outcome.value != config -> "The update applied other settings: ${outcome.value}"
+            outcome.value.room.gameConfig != config -> "The update applied other settings: ${outcome.value.room.gameConfig}"
             else -> null
         }
     }

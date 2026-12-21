@@ -34,7 +34,7 @@ class MahjongAiStrategyRegistryImplTest {
             register(MahjongAiStrategyDefinition("test:custom") { strategy })
         }
 
-        assertSame(strategy, registry.resolve("test:custom"))
+        assertSame(strategy, registry.resolve("test:custom", RULE))
     }
 
     /**
@@ -47,7 +47,7 @@ class MahjongAiStrategyRegistryImplTest {
             register(MahjongAiStrategyDefinition("test:default") { defaultStrategy })
         }
 
-        assertSame(defaultStrategy, registry.resolve(null))
+        assertSame(defaultStrategy, registry.resolve(null, RULE))
     }
 
     /**
@@ -61,7 +61,7 @@ class MahjongAiStrategyRegistryImplTest {
             register(MahjongAiStrategyDefinition("test:default") { defaultStrategy })
         }
 
-        assertSame(defaultStrategy, registry.resolve("unknown"))
+        assertSame(defaultStrategy, registry.resolve("unknown", RULE))
     }
 
     /** 驗證 [MahjongAiStrategyRegistryImpl.getAllStrategyKeys] 依註冊順序列出所有 key。 */
@@ -84,7 +84,7 @@ class MahjongAiStrategyRegistryImplTest {
         }
 
         assertFailsWith<IllegalArgumentException> { registry.register(MahjongAiStrategyDefinition("test:custom") { RandomAiStrategy(services) }) }
-        assertSame(original, registry.resolve("test:custom"))
+        assertSame(original, registry.resolve("test:custom", RULE))
     }
 
     /** 驗證凍結後不能再註冊策略，已註冊的策略仍可解析。 */
@@ -97,7 +97,7 @@ class MahjongAiStrategyRegistryImplTest {
         }
 
         assertFailsWith<IllegalStateException> { registry.register(MahjongAiStrategyDefinition("test:late") { strategy }) }
-        assertSame(strategy, registry.resolve("test:default"))
+        assertSame(strategy, registry.resolve("test:default", RULE))
     }
 
     /** 解析策略時，工廠收到建立登記表時提供的執行期服務。 */
@@ -108,8 +108,130 @@ class MahjongAiStrategyRegistryImplTest {
             register(MahjongAiStrategyDefinition("test:default") { given -> RandomAiStrategy(given).also { received += given } })
         }
 
-        registry.resolve("test:default")
+        registry.resolve("test:default", RULE)
 
         assertSame(services, received.single())
+    }
+
+    /** 只適用部分規則的策略只在那些規則列出與解析，其他規則改用預設策略。 */
+    @Test
+    fun `a rule bound strategy is only usable in its rules`() {
+        val default = RandomAiStrategy(services)
+        val bound = RandomAiStrategy(services)
+        val registry = MahjongAiStrategyRegistryImpl(defaultKey = "test:default", services = services).apply {
+            register(MahjongAiStrategyDefinition("test:bound", setOf(RULE)) { bound })
+            register(MahjongAiStrategyDefinition("test:default") { default })
+            freeze()
+        }
+
+        assertEquals(listOf("test:bound", "test:default"), registry.getStrategyKeysFor(RULE).toList())
+        assertEquals(listOf("test:default"), registry.getStrategyKeysFor(OTHER_RULE).toList())
+        assertEquals(listOf("test:bound", "test:default"), registry.getAllStrategyKeys().toList())
+        assertSame(bound, registry.resolve("test:bound", RULE))
+        assertSame(default, registry.resolve("test:bound", OTHER_RULE))
+        assertEquals(AiStrategyAvailability.AVAILABLE, registry.availabilityOf("test:bound", RULE))
+        assertEquals(AiStrategyAvailability.NOT_FOR_RULE, registry.availabilityOf("test:bound", OTHER_RULE))
+        assertEquals(AiStrategyAvailability.UNKNOWN, registry.availabilityOf("test:missing", RULE))
+    }
+
+    /** 適用規則不能是空集合，識別碼也必須有 namespace。 */
+    @Test
+    fun `register rejects invalid rules`() {
+        val registry = MahjongAiStrategyRegistryImpl(defaultKey = "test:default", services = services)
+
+        assertFailsWith<IllegalArgumentException> { registry.register(MahjongAiStrategyDefinition("test:none", emptySet()) { RandomAiStrategy(services) }) }
+        assertFailsWith<IllegalArgumentException> { registry.register(MahjongAiStrategyDefinition("test:plain", setOf("riichi")) { RandomAiStrategy(services) }) }
+        assertEquals(emptySet(), registry.getAllStrategyKeys())
+    }
+
+    /** 登記後再修改原本的集合，不影響策略適用的規則。 */
+    @Test
+    fun `a definition keeps its own copy of the rules`() {
+        val rules = mutableSetOf(RULE)
+        val definition = MahjongAiStrategyDefinition("test:bound", rules) { RandomAiStrategy(services) }
+
+        rules += OTHER_RULE
+
+        assertEquals(setOf(RULE), definition.ruleModuleIds)
+    }
+
+    /** 預設策略沒有登記或只適用部分規則時不能完成登記。 */
+    @Test
+    fun `freeze requires a default strategy for every rule`() {
+        assertFailsWith<IllegalStateException> { MahjongAiStrategyRegistryImpl(defaultKey = "test:default", services = services).freeze() }
+        assertFailsWith<IllegalStateException> {
+            MahjongAiStrategyRegistryImpl(defaultKey = "test:default", services = services).apply {
+                register(MahjongAiStrategyDefinition("test:default", setOf(RULE)) { RandomAiStrategy(services) })
+                freeze()
+            }
+        }
+    }
+
+    /** 規則指定的預設策略只用在那條規則，與登記的先後順序無關。 */
+    @Test
+    fun `a rule can name its own default strategy`() {
+        val default = RandomAiStrategy(services)
+        val ruleDefault = RandomAiStrategy(services)
+        val registry = MahjongAiStrategyRegistryImpl(defaultKey = "test:default", services = services).apply {
+            registerRuleDefault(RULE, "test:bound")
+            register(MahjongAiStrategyDefinition("test:default") { default })
+            register(MahjongAiStrategyDefinition("test:bound", setOf(RULE)) { ruleDefault })
+            freeze()
+        }
+
+        assertEquals("test:bound", registry.defaultKeyFor(RULE))
+        assertEquals("test:default", registry.defaultKeyFor(OTHER_RULE))
+        assertSame(ruleDefault, registry.resolve(null, RULE))
+        assertSame(ruleDefault, registry.resolve("test:missing", RULE))
+        assertSame(default, registry.resolve("test:missing", OTHER_RULE))
+        assertEquals(mapOf(RULE to "test:bound"), registry.ruleDefaults)
+        assertEquals(emptyList(), registry.unusableRuleDefaults())
+    }
+
+    /** 指定的策略沒有登記或不適用規則時，仍可完成登記並使用所有規則共用的預設策略。 */
+    @Test
+    fun `an unusable rule default falls back and is reported`() {
+        val default = RandomAiStrategy(services)
+        val registry = MahjongAiStrategyRegistryImpl(defaultKey = "test:default", services = services).apply {
+            register(MahjongAiStrategyDefinition("test:default") { default })
+            register(MahjongAiStrategyDefinition("test:bound", setOf(RULE)) { RandomAiStrategy(services) })
+            registerRuleDefault(RULE, "test:missing")
+            registerRuleDefault(OTHER_RULE, "test:bound")
+            freeze()
+        }
+
+        assertSame(default, registry.resolve(null, RULE))
+        assertSame(default, registry.resolve(null, OTHER_RULE))
+        assertEquals(
+            expected = listOf(
+                UnusableRuleDefault(RULE, "test:missing", AiStrategyAvailability.UNKNOWN),
+                UnusableRuleDefault(OTHER_RULE, "test:bound", AiStrategyAvailability.NOT_FOR_RULE),
+            ),
+            actual = registry.unusableRuleDefaults(),
+        )
+    }
+
+    /** 同一條規則只能指定一次預設策略，識別碼必須有 namespace，凍結後不能再指定。 */
+    @Test
+    fun `invalid rule defaults are refused`() {
+        val registry = MahjongAiStrategyRegistryImpl(defaultKey = "test:default", services = services).apply {
+            register(MahjongAiStrategyDefinition("test:default") { RandomAiStrategy(services) })
+            registerRuleDefault(RULE, "test:first")
+        }
+
+        assertFailsWith<IllegalArgumentException> { registry.registerRuleDefault(RULE, "test:second") }
+        assertFailsWith<IllegalArgumentException> { registry.registerRuleDefault("plain", "test:first") }
+        assertFailsWith<IllegalArgumentException> { registry.registerRuleDefault(OTHER_RULE, "plain") }
+        registry.freeze()
+        assertFailsWith<IllegalStateException> { registry.registerRuleDefault(OTHER_RULE, "test:first") }
+        assertEquals(mapOf(RULE to "test:first"), registry.ruleDefaults)
+    }
+
+    private companion object {
+        /** 測試使用的規則。 */
+        const val RULE = "test:rule"
+
+        /** 策略不適用的另一條規則。 */
+        const val OTHER_RULE = "test:other_rule"
     }
 }

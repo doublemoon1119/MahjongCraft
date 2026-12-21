@@ -17,6 +17,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.start.StartGameUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.step.GameplayAdmission
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.MembershipClaimResult
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepository
+import com.doublemoon1119.mahjongcraft.flow.server.room.AiStrategyReplacement
 import com.doublemoon1119.mahjongcraft.flow.server.room.repository.claimPublishedParticipant
 import com.doublemoon1119.mahjongcraft.flow.server.room.usecase.AddAiPlayerUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.room.usecase.AllowRoomParticipantUseCase
@@ -875,12 +876,13 @@ class MahjongTableRoomService internal constructor(
                     return@launch
                 }
             }
-            val oldConfig = room.gameConfig
             // 審查以讀到的房間為基礎，只套用到同一個房間實例。
             when (val result = updateConfig(tableId, playerId, reviewedConfig, expectedInstanceId = room.admission.instanceId)) {
                 is Outcome.Success -> {
-                    val newConfigJson = json.encodeToString(result.value.toDto(networkRegistries))
-                    if (oldConfig == result.value) {
+                    val oldConfig = result.value.previousConfig
+                    val updated = result.value.room
+                    val newConfigJson = json.encodeToString(updated.gameConfig.toDto(networkRegistries))
+                    if (oldConfig == updated.gameConfig) {
                         feedbackPublisher.publish(playerId, MinecraftPlayerFeedback.GameConfigUnchanged(newConfigJson))
                     } else {
                         val oldConfigJson = json.encodeToString(oldConfig.toDto(networkRegistries))
@@ -889,11 +891,30 @@ class MahjongTableRoomService internal constructor(
                             feedback = MinecraftPlayerFeedback.GameConfigChanged(oldConfigJson, newConfigJson),
                         )
                     }
+                    publishStrategyReplacements(updated, result.value.strategyReplacements)
                 }
                 is Outcome.Error ->
                     feedbackPublisher.publish(playerId, MinecraftRoomFeedbackResolver.updateConfigError(result.error))
             }
         }
+    }
+
+    /**
+     * 告訴房間裡的每位玩家，哪些 AI 因為換了規則而改用預設策略。
+     *
+     * @param room 更換後的房間，通知對象是當時的成員。
+     * @param replacements 這次更換的 AI。沒有時不通知。
+     */
+    private fun publishStrategyReplacements(room: Room, replacements: List<AiStrategyReplacement>) {
+        if (replacements.isEmpty()) return
+        val characters = persistence.characterSnapshot()?.characters
+        val messages = aiStrategyReplacementFeedback(
+            room = room,
+            replacements = replacements,
+            ruleModuleId = moduleRegistry.getModule(room.gameConfig.ruleConfig).id,
+            characters = room.aiPlayerIds.mapNotNull { id -> characters?.participant(id)?.let { id to it } }.toMap(),
+        )
+        room.humanPlayerIds.forEach { playerId -> messages.forEach { feedbackPublisher.publish(playerId, it) } }
     }
 
     /**

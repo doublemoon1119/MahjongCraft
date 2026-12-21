@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.flow.server.room.usecase
 
+import com.doublemoon1119.mahjongcraft.ai.BuiltInAiStrategyKeys
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.SpectatingPolicy
@@ -7,7 +8,9 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.SpectatorHandVisib
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.platform.Room
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.platform.RoomError
+import com.doublemoon1119.mahjongcraft.flow.server.room.AiStrategyReplacement
 import com.doublemoon1119.mahjongcraft.flow.server.room.repository.FakeRoomRepository
+import com.doublemoon1119.mahjongcraft.flow.server.room.testRoomAiStrategies
 import com.doublemoon1119.mahjongcraft.logic.config.MahjongRuleConfig
 import com.doublemoon1119.mahjongcraft.testing.logic.config.FakeMahjongRuleConfig
 import kotlinx.coroutines.test.runTest
@@ -42,7 +45,7 @@ class UpdateConfigUseCaseTest {
     @Test
     fun `test host updates config successfully`() = runTest {
         val roomRepo = FakeRoomRepository()
-        val useCase = UpdateConfigUseCase(roomRepo)
+        val useCase = UpdateConfigUseCase(roomRepo, testRoomAiStrategies())
 
         val guestId = Uuid.random()
         val room = Room(
@@ -56,7 +59,7 @@ class UpdateConfigUseCaseTest {
         // Act: 房主發起配置更新
         val result = useCase(roomId, hostId, GameConfig(newConfig))
         assertTrue(result is Outcome.Success, "Expected Success but got $result")
-        assertEquals(newConfig, result.value.ruleConfig, "Should return the config that was applied.")
+        assertEquals(newConfig, result.value.room.gameConfig.ruleConfig, "Should return the config that was applied.")
 
         // Assert: 檢查持久化數據是否更新
         val updatedRoom = roomRepo.getRoom(roomId)
@@ -70,7 +73,7 @@ class UpdateConfigUseCaseTest {
     @Test
     fun `test update config fails when operator is not host`() = runTest {
         val roomRepo = FakeRoomRepository()
-        val useCase = UpdateConfigUseCase(roomRepo)
+        val useCase = UpdateConfigUseCase(roomRepo, testRoomAiStrategies())
 
         val guestId = Uuid.random()
         val room = Room(id = roomId, hostId = hostId, gameConfig = GameConfig(initialConfig), playerIds = listOf(hostId, guestId))
@@ -89,7 +92,7 @@ class UpdateConfigUseCaseTest {
     @Test
     fun `an update for another room instance is refused`() = runTest {
         val roomRepo = FakeRoomRepository()
-        val useCase = UpdateConfigUseCase(roomRepo)
+        val useCase = UpdateConfigUseCase(roomRepo, testRoomAiStrategies())
         val room = Room(id = roomId, hostId = hostId, gameConfig = GameConfig(initialConfig), playerIds = listOf(hostId))
         roomRepo.setRoom(room)
 
@@ -99,7 +102,7 @@ class UpdateConfigUseCaseTest {
         )
         assertEquals(room, roomRepo.getRoom(roomId))
         assertEquals(
-            expected = Outcome.Success(GameConfig(newConfig)),
+            expected = Outcome.Success(UpdateConfigResult(room.copy(gameConfig = GameConfig(newConfig)), room.gameConfig, emptyList())),
             actual = useCase(roomId, hostId, GameConfig(newConfig), expectedInstanceId = room.admission.instanceId),
         )
     }
@@ -110,7 +113,7 @@ class UpdateConfigUseCaseTest {
     @Test
     fun `test update config fails when room does not exist`() = runTest {
         val roomRepo = FakeRoomRepository()
-        val useCase = UpdateConfigUseCase(roomRepo)
+        val useCase = UpdateConfigUseCase(roomRepo, testRoomAiStrategies())
 
         // Act & Assert
         val result = useCase(roomId, hostId, GameConfig(newConfig))
@@ -121,7 +124,7 @@ class UpdateConfigUseCaseTest {
     @Test
     fun `changed config clears human ready state but preserves AI ready state`() = runTest {
         val roomRepo = FakeRoomRepository()
-        val useCase = UpdateConfigUseCase(roomRepo)
+        val useCase = UpdateConfigUseCase(roomRepo, testRoomAiStrategies())
         val humanId = Uuid.random()
         val aiId = Uuid.random()
         roomRepo.setRoom(
@@ -144,7 +147,7 @@ class UpdateConfigUseCaseTest {
     @Test
     fun `config with smaller maximum player count is rejected atomically`() = runTest {
         val roomRepo = FakeRoomRepository()
-        val useCase = UpdateConfigUseCase(roomRepo)
+        val useCase = UpdateConfigUseCase(roomRepo, testRoomAiStrategies())
         val original = Room(
             id = roomId,
             hostId = hostId,
@@ -163,7 +166,7 @@ class UpdateConfigUseCaseTest {
     @Test
     fun `disabling spectating also hides spectator hands`() = runTest {
         val roomRepo = FakeRoomRepository()
-        val useCase = UpdateConfigUseCase(roomRepo)
+        val useCase = UpdateConfigUseCase(roomRepo, testRoomAiStrategies())
         roomRepo.setRoom(Room(roomId, hostId, GameConfig(initialConfig), listOf(hostId)))
         val contradictory = GameConfig(
             ruleConfig = newConfig,
@@ -176,7 +179,109 @@ class UpdateConfigUseCaseTest {
         val result = useCase(roomId, hostId, contradictory)
 
         assertTrue(result is Outcome.Success)
-        assertEquals(SpectatorHandVisibility.HIDDEN, result.value.flowConfig.spectatorHandVisibility)
+        assertEquals(SpectatorHandVisibility.HIDDEN, result.value.room.gameConfig.flowConfig.spectatorHandVisibility)
         assertEquals(SpectatorHandVisibility.HIDDEN, roomRepo.getRoom(roomId)?.gameConfig?.flowConfig?.spectatorHandVisibility)
+    }
+
+    /** 改成策略不適用的規則時，同一次寫入把那位 AI 改成預設策略；適用所有規則與沒有登記的策略不變，改回原規則也不恢復。 */
+    @Test
+    fun `a rule change moves AI players off strategies made for other rules`() = runTest {
+        val roomRepo = FakeRoomRepository()
+        val useCase = UpdateConfigUseCase(roomRepo, testRoomAiStrategies("test:any", ruleBoundKeys = mapOf("test:rule_one_only" to setOf("test:rule_1"))))
+        val (bound, any, missing) = List(3) { Uuid.random() }
+        val original = Room(
+            id = roomId,
+            hostId = hostId,
+            gameConfig = GameConfig(FakeMahjongRuleConfig(minimumWinConstraint = 1)),
+            playerIds = listOf(hostId, bound, any, missing),
+            readyPlayerIds = listOf(bound, any, missing),
+            aiPlayerStrategyKeys = mapOf(bound to "test:rule_one_only", any to "test:any", missing to "test:missing"),
+        )
+        roomRepo.setRoom(original)
+        val changed = GameConfig(FakeMahjongRuleConfig(minimumWinConstraint = 2))
+
+        val result = useCase(roomId, hostId, changed)
+
+        assertTrue(result is Outcome.Success, "Expected Success but got $result")
+        assertEquals(original.gameConfig, result.value.previousConfig)
+        assertEquals(roomRepo.getRoom(roomId), result.value.room)
+        assertEquals(listOf(AiStrategyReplacement(bound, "test:rule_one_only", BuiltInAiStrategyKeys.BEGINNER)), result.value.strategyReplacements)
+        val expectedKeys = mapOf(bound to BuiltInAiStrategyKeys.BEGINNER, any to "test:any", missing to "test:missing")
+        assertEquals(expectedKeys, result.value.room.aiPlayerStrategyKeys)
+        assertTrue(result.value.room.canStart, "AI players must stay ready after their strategy changed.")
+
+        val back = useCase(roomId, hostId, original.gameConfig)
+
+        assertTrue(back is Outcome.Success, "Expected Success but got $back")
+        assertEquals(emptyList(), back.value.strategyReplacements)
+        assertEquals(expectedKeys, roomRepo.getRoom(roomId)?.aiPlayerStrategyKeys)
+    }
+
+    /** 新規則指定了預設策略時，不適用的 AI 改用它；原本就適用的 AI 不變。 */
+    @Test
+    fun `a rule change uses the default strategy of the new rule`() = runTest {
+        val roomRepo = FakeRoomRepository()
+        val strategies = testRoomAiStrategies(
+            "test:any",
+            ruleBoundKeys = mapOf("test:rule_one_only" to setOf("test:rule_1"), "test:rule_two_default" to setOf("test:rule_2")),
+            ruleDefaults = mapOf("test:rule_2" to "test:rule_two_default"),
+        )
+        val (bound, any) = List(2) { Uuid.random() }
+        val room = Room(
+            id = roomId,
+            hostId = hostId,
+            gameConfig = GameConfig(FakeMahjongRuleConfig(minimumWinConstraint = 1)),
+            playerIds = listOf(hostId, bound, any),
+            aiPlayerStrategyKeys = mapOf(bound to "test:rule_one_only", any to "test:any"),
+        )
+        roomRepo.setRoom(room)
+
+        val result = UpdateConfigUseCase(roomRepo, strategies)(roomId, hostId, GameConfig(FakeMahjongRuleConfig(minimumWinConstraint = 2)))
+
+        assertTrue(result is Outcome.Success, "Expected Success but got $result")
+        assertEquals(listOf(AiStrategyReplacement(bound, "test:rule_one_only", "test:rule_two_default")), result.value.strategyReplacements)
+        assertEquals(mapOf(bound to "test:rule_two_default", any to "test:any"), roomRepo.getRoom(roomId)?.aiPlayerStrategyKeys)
+    }
+
+    /** 更新被拒絕時不更換任何策略。 */
+    @Test
+    fun `a rejected rule change keeps every strategy`() = runTest {
+        val roomRepo = FakeRoomRepository()
+        val useCase = UpdateConfigUseCase(roomRepo, testRoomAiStrategies(ruleBoundKeys = mapOf("test:rule_one_only" to setOf("test:rule_1"))))
+        val aiIds = List(2) { Uuid.random() }
+        val original = Room(
+            id = roomId,
+            hostId = hostId,
+            gameConfig = GameConfig(FakeMahjongRuleConfig(minimumWinConstraint = 1)),
+            playerIds = listOf(hostId) + aiIds,
+            aiPlayerStrategyKeys = aiIds.associateWith { "test:rule_one_only" },
+        )
+        roomRepo.setRoom(original)
+
+        assertTrue(useCase(roomId, hostId, GameConfig(FakeMahjongRuleConfig(minimumWinConstraint = 2, minPlayers = 2, maxPlayers = 2))) is Outcome.Error)
+        assertEquals(original, roomRepo.getRoom(roomId))
+    }
+
+    /** AI 當房主時，更新設定後房主不進入準備集合，房間仍可開局。 */
+    @Test
+    fun `a room hosted by an AI can still start after a config change`() = runTest {
+        val roomRepo = FakeRoomRepository()
+        val aiIds = List(3) { Uuid.random() }
+        roomRepo.setRoom(
+            room = Room(
+                id = roomId,
+                hostId = hostId,
+                gameConfig = GameConfig(FakeMahjongRuleConfig(minimumWinConstraint = 1)),
+                playerIds = listOf(hostId) + aiIds,
+                readyPlayerIds = aiIds,
+                aiPlayerStrategyKeys = (listOf(hostId) + aiIds).associateWith { BuiltInAiStrategyKeys.BEGINNER },
+            ),
+        )
+
+        val result = UpdateConfigUseCase(roomRepo, testRoomAiStrategies())(roomId, hostId, GameConfig(FakeMahjongRuleConfig(minimumWinConstraint = 2)))
+
+        assertTrue(result is Outcome.Success, "Expected Success but got $result")
+        assertEquals(aiIds, result.value.room.readyPlayerIds)
+        assertTrue(result.value.room.canStart)
     }
 }

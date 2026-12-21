@@ -228,26 +228,26 @@ internal class InstrumentedAiStrategy(
 }
 
 /**
- * 把 [source] 中 [keys] 的策略包裝成 [InstrumentedAiStrategy] 後登記到這個 registry。
+ * 把 [source] 中適用 [ruleModuleId] 的策略包裝成 [InstrumentedAiStrategy] 後登記到這個 registry。
  *
  * @param source 提供原始策略的 registry。
- * @param keys 要包裝的策略 key。
+ * @param ruleModuleId 模擬的規則。
  * @param extensionActionRegistry 產生擴充動作命令候選的 registry。
  * @param recorder 決策紀錄。
  * @receiver 要登記包裝後策略的 registry。
  */
 internal fun MahjongAiStrategyRegistry.registerInstrumented(
     source: MahjongAiStrategyRegistry,
-    keys: Collection<String>,
+    ruleModuleId: String,
     extensionActionRegistry: ExtensionGameActionAiRegistry,
     recorder: DecisionRecorder,
 ) {
-    keys.forEach { key ->
+    source.getStrategyKeysFor(ruleModuleId).forEach { key ->
         register(
             definition = MahjongAiStrategyDefinition(key) {
                 InstrumentedAiStrategy(
                     strategyKey = key,
-                    delegate = source.resolve(key),
+                    delegate = source.resolve(key, ruleModuleId),
                     extensionActionRegistry = extensionActionRegistry,
                     recorder = recorder,
                 )
