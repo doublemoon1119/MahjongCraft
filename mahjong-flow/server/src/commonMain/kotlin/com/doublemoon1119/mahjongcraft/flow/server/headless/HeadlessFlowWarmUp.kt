@@ -2,10 +2,11 @@ package com.doublemoon1119.mahjongcraft.flow.server.headless
 
 import com.doublemoon1119.mahjongcraft.ai.BuiltInAiStrategyKeys
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
+import com.doublemoon1119.mahjongcraft.flow.common.game.random.MatchSeed
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.server.game.automation.AiDecisionExecutor
+import com.doublemoon1119.mahjongcraft.flow.server.id.IdSource
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
-import kotlin.uuid.Uuid
 
 /**
  * 在隔離的權威狀態裡跑一場全 AI 對局的開局與前幾步，讓伺服器第一次真正開局前，開局會用到的程式已經載入並執行過。
@@ -18,11 +19,15 @@ import kotlin.uuid.Uuid
  * @property registries 執行環境已完成登記並凍結的規則整合。
  * @property decisionExecutor 呼叫 AI 策略的執行器。
  * @property maxSteps 開局後最多推進的自動步驟數。
+ * @property matchSeed 每場使用的對局種子，null 時每場以安全亂數產生。
+ * @property ids 每場產生識別碼的來源。種子相同，而且開始時來源的狀態也相同，才會得到同樣的對局。
  */
 class HeadlessFlowWarmUp(
     private val registries: HeadlessFlowRegistries,
     private val decisionExecutor: AiDecisionExecutor,
     private val maxSteps: Int = DEFAULT_MAX_STEPS,
+    private val matchSeed: MatchSeed? = null,
+    private val ids: IdSource = IdSource.RANDOM,
 ) {
     init {
         require(maxSteps >= 0) { "maxSteps must not be negative: $maxSteps" }
@@ -40,16 +45,17 @@ class HeadlessFlowWarmUp(
             registries = registries,
             store = AuthoritativeStateStore(),
             decisionExecutor = decisionExecutor,
+            ids = ids,
         )
-        val venueId = Uuid.random()
-        val host = Uuid.random()
+        val venueId = ids.next()
+        val host = ids.next()
         val created = session.createRoom(venueId, host, config, hostAiStrategyKey = BuiltInAiStrategyKeys.BEGINNER)
         check(created is Outcome.Success) { "Warm-up room was rejected: $created" }
         repeat(config.ruleConfig.maxPlayers - 1) {
             val added = session.addAiPlayer(venueId, host, BuiltInAiStrategyKeys.BEGINNER)
             check(added is Outcome.Success) { "Warm-up AI seat was rejected: $added" }
         }
-        val started = session.startGame(roomId = venueId, operatorId = host)
+        val started = session.startGame(roomId = venueId, operatorId = host, matchSeed = matchSeed)
         check(started is Outcome.Success) { "Warm-up opening was rejected: $started" }
         var steps = 0
         while (steps < maxSteps && session.step(started.value)) steps++
