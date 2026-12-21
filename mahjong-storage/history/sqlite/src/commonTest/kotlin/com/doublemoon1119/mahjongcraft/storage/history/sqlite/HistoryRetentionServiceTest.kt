@@ -158,6 +158,23 @@ class HistoryRetentionServiceTest {
         assertTrue(result.diskAfter.totalBytes <= DISK_LIMIT_BYTES)
     }
 
+    /** 沒有到期的對局、回收完空頁仍超過上限時，從最舊的對局開始刪除，回到上限內就停止。 */
+    @Test
+    fun `test cleanup removes the oldest matches while the disk limit is exceeded`() = runTest {
+        val database = database()
+        val oldest = archive(Uuid.random(), 600L, payloadBytes = LARGE_PAYLOAD_BYTES)
+        val older = archive(Uuid.random(), 700L, payloadBytes = LARGE_PAYLOAD_BYTES)
+        val kept = archive(Uuid.random(), 900L)
+        listOf(oldest, older, kept).forEach { database.archive(it) }
+
+        val result = HistoryRetentionService(AuthoritativeStateStore(), fixedClock()).run(database, diskLimitPolicy())
+
+        assertEquals(2, result.removedMatches)
+        assertEquals(setOf(kept.matchId), database.readReplayIds())
+        assertEquals(setOf(oldest.matchId, older.matchId), database.readTombstones())
+        assertTrue(result.storageAvailable)
+    }
+
     /** 回收批數用完時暫停新增且不刪除其他牌譜，之後的維護接續回收直到回到上限內。 */
     @Test
     fun `test cleanup continues reclaiming in later runs when the batch limit is reached`() = runTest {

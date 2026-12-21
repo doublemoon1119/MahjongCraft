@@ -20,6 +20,32 @@ import kotlin.test.assertNull
  */
 class RiichiHonorYakuTest : RiichiHandValueCalculatorTestBase() {
 
+    /** 每種風的刻子都在同名的場風與自風成立，其他風不成立。 */
+    @Test
+    fun `every wind counts only as its own round and seat wind`() {
+        val tiles = mapOf(
+            Wind.EAST to Tile.Honor.East,
+            Wind.SOUTH to Tile.Honor.South,
+            Wind.WEST to Tile.Honor.West,
+            Wind.NORTH to Tile.Honor.North,
+        )
+        Wind.entries.forEach { wind ->
+            Wind.entries.forEach { roundWind ->
+                Wind.entries.forEach { seatWind ->
+                    val expected = listOfNotNull(
+                        RiichiYakuType.RoundWind.takeIf { roundWind == wind },
+                        RiichiYakuType.SeatWind.takeIf { seatWind == wind },
+                    )
+
+                    val tile = tiles.getValue(wind)
+                    val results = calculateRiichiHonorYaku(listOf(tile, tile), winningTile = tile, fuuro = emptyList(), roundWind = roundWind, seatWind = seatWind)
+
+                    assertEquals(expected, results.map { it.yaku }, "tile: $wind, round: $roundWind, seat: $seatWind")
+                }
+            }
+        }
+    }
+
     /**
      * 測試場風 - 東場。
      *

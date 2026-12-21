@@ -1,7 +1,9 @@
 package com.doublemoon1119.mahjongcraft.format.persistence.game
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryTableResult
 import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.toDomain
 import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.toPersistenceDto
 import com.doublemoon1119.mahjongcraft.format.persistence.core.persistenceJson
+import com.doublemoon1119.mahjongcraft.format.persistence.history.HistoryTableChangeMapper
 import com.doublemoon1119.mahjongcraft.logic.base.DiceRollResult
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.Hand
@@ -54,6 +56,15 @@ class TableStatePersistenceTest {
 
     /** 內建流局原因的 persistence registry。 */
     private val exhaustiveDrawReasonRegistry = bundledPersistenceRegistries().exhaustiveDrawReasons
+
+    /** 歷史記錄無法以差異表示變化時保存整個桌況，原因與桌況都讀回相同內容。 */
+    @Test
+    fun `a history checkpoint restores its reason and the whole table`() {
+        val mapper = HistoryTableChangeMapper(bundledPersistenceRegistries())
+        val checkpoint = HistoryTableResult.Checkpoint(reasonId = "test:unsupported", tableState = createTableState())
+
+        assertEquals(checkpoint, mapper.decode(mapper.encode(checkpoint)))
+    }
 
     /** 驗證一般摸打狀態保留完整牌山、隱藏手牌與實體牌牆配置。 */
     @Test

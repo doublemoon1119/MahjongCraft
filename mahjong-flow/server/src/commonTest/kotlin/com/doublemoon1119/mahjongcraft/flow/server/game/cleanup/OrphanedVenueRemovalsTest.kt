@@ -1,6 +1,8 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.cleanup
 
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.platform.Room
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepositoryImpl
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
@@ -9,6 +11,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.state.venue.OrphanedVenueRemo
 import com.doublemoon1119.mahjongcraft.flow.server.state.venue.OrphanedVenueRemovalScope
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.testing.logic.config.FakeMahjongRuleConfig
+import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -35,6 +38,28 @@ class OrphanedVenueRemovalsTest {
         assertNull(store.snapshot().rooms[room.id])
         assertTrue(memberships.releaseRemovedVenueMemberships(store, room.id, setOf(room.hostId)) { true })
         assertNull(memberships.getVenueId(room.hostId))
+    }
+
+    /** 只清理等待中的房間時保留對局；清理全部時移除對局，並交出被移除的那一場的呈現清除。 */
+    @Test
+    fun `removes a game only when the scope covers it`() = runTest {
+        val store = AuthoritativeStateStore()
+        val table = FakeTableStateFactory.create()
+        val aiId = table.players.last().id
+        val game = Game(table, GameFlowConfig(), aiPlayerStrategyKeys = mapOf(aiId to "test:ai"))
+        store.update { state -> AuthoritativeStateUpdate(state.copy(games = state.games + (game.id to game)), Unit) }
+        val presentation = FakeGamePresentationPublisher()
+
+        assertEquals(OrphanedVenueRemoval.Retained, store.removeOrphanedVenue(game.id, OrphanedVenueRemovalScope.WAITING_ROOM, ABORT_REASON, presentation) { true })
+        assertNotNull(store.getGame(game.id))
+        assertEquals(emptyList(), presentation.getRemovedMatchClears(game.id))
+
+        val removal = store.removeOrphanedVenue(game.id, OrphanedVenueRemovalScope.ALL, ABORT_REASON, presentation) { true }
+
+        val playerIds = table.players.map { it.id }.toSet()
+        assertEquals(OrphanedVenueRemoval.Removed(game = true, playerIds = playerIds, humanPlayerIds = playerIds - aiId), removal)
+        assertNull(store.getGame(game.id))
+        assertEquals(listOf(game.matchId), presentation.getRemovedMatchClears(game.id))
     }
 
     /** 來源已被取代時不修改。 */

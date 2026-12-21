@@ -122,6 +122,27 @@ class RiichiPinfuTest : RiichiHandValueCalculatorTestBase() {
         completionType = RiichiCompletionType.Ryanmen,
     )
 
+    /** 雀頭是場風或自風時不成立平和，是其他風牌時成立。 */
+    @Test
+    fun `a pair of the round or seat wind is not pinfu`() {
+        val tiles = mapOf(
+            Wind.EAST to Tile.Honor.East,
+            Wind.SOUTH to Tile.Honor.South,
+            Wind.WEST to Tile.Honor.West,
+            Wind.NORTH to Tile.Honor.North,
+        )
+        Wind.entries.forEach { pair ->
+            val structure = standardStructure(fuuro = emptyList()).copy(pair = RiichiJanto(tiles.getValue(pair)))
+            Wind.entries.forEach { roundWind ->
+                Wind.entries.forEach { seatWind ->
+                    val result = calculateRiichiPinfu(structure, isMenzen = true, roundWind = roundWind, seatWind = seatWind)
+
+                    assertEquals(pair != roundWind && pair != seatWind, result != null, "pair: $pair, round: $roundWind, seat: $seatWind")
+                }
+            }
+        }
+    }
+
     /**
      * 即使呼叫端把 `isMenzen` 蓋成 `true`（`RiichiFuCalculator.isFuuroPinfuRon` 借用
      * [calculateRiichiPinfu] 檢查「若門前清是否為平和形」時就是這樣做），只要副露（`fuuro`）裡混有

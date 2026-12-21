@@ -251,6 +251,41 @@ class HistoryQueryUseCasesTest {
         assertFailsWith<IllegalArgumentException> { HistoryQueryFilters(playerName = "x".repeat(17)) }
     }
 
+    /** 每種篩選條件都有效的清單要求會抵達 repository。 */
+    @Test
+    fun `valid filters reach the repository`() = runTest {
+        val repository = RecordingHistoryQueryRepository()
+        val useCase = ListHistoryUseCase(repository) { HistoryQueryPolicy() }
+        val requests = listOf(
+            HistoryQueryFilters(ruleId = "test:rule"),
+            HistoryQueryFilters(playerName = "Player"),
+            HistoryQueryFilters(matchId = Uuid.random().toString()),
+            HistoryQueryFilters(endedAtFromEpochMillis = 10),
+            HistoryQueryFilters(endedAtBeforeEpochMillis = 10),
+            HistoryQueryFilters(endedAtFromEpochMillis = 10, endedAtBeforeEpochMillis = 20),
+            HistoryQueryFilters(ownRank = HistoryRankRange(minimum = 2)),
+            HistoryQueryFilters(ownRank = HistoryRankRange(maximum = 2)),
+            HistoryQueryFilters(ownRank = HistoryRankRange(minimum = 2, maximum = 2)),
+        ).map { HistoryListRequest(filters = it) }
+
+        requests.forEach { request -> assertTrue(useCase(HistoryQueryAccess(Uuid.random(), false), request) is HistoryQueryResult.Success, "request: $request") }
+
+        assertEquals(requests.size, repository.listCalls)
+    }
+
+    /** 有效的摘要與單局事件要求會抵達 repository。 */
+    @Test
+    fun `valid summary and round event requests reach the repository`() = runTest {
+        val repository = RecordingHistoryQueryRepository()
+        val access = HistoryQueryAccess(Uuid.random(), false)
+
+        GetHistorySummaryUseCase(repository) { HistoryQueryPolicy() }(access, HistorySummaryRequest(Uuid.random()))
+        GetHistoryRoundEventsUseCase(repository) { HistoryQueryPolicy() }(access, HistoryRoundEventsRequest(Uuid.random(), roundNumber = 1))
+
+        assertEquals(1, repository.summaryCalls)
+        assertEquals(1, repository.roundEventsCalls)
+    }
+
     /** 驗證 cursor 的範圍、欄位、方向與篩選條件不一致時都會被拒絕。 */
     @Test
     fun `test cursor context mismatches are rejected`() = runTest {

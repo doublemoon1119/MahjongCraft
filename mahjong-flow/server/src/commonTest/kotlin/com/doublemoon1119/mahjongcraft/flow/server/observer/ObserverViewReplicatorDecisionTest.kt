@@ -14,6 +14,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
+import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
@@ -186,8 +187,10 @@ class ObserverViewReplicatorDecisionTest {
         val timer = hostTimer()
         publishTimer(version = 1L, timer = timer)
         val connection = initialized(hostId)
-        val next = game.copy(decisionRevision = game.nextDecisionRevision())
-        store.putGame(next)
+        // 決策修訂由儲存端依內容指定，桌況真的改變才會成為下一個決策。
+        val players = game.tableState.players
+        store.putGame(game.copy(tableState = game.tableState.copy(players = players.map { if (it.id == hostId) it.copy(score = it.score + 1000) else it })))
+        assertNotEquals(timer.decision, activeTimer(checkNotNull(store.published.value.snapshot.games[venueId]), hostId, timer.loadGeneration).decision)
         replicator.replicate()
         assertEquals(1, decisionsTo(connection).size, "A handoff sends nothing new")
 
