@@ -15,7 +15,7 @@ dependencyResolutionManagement {
     repositories {
         // 專案自己的函式庫只從這次發布的位置取得，不使用網路上或本機快取的其他版本。
         exclusiveContent {
-            forRepository { maven(rootDir.resolve("../build/published-libraries")) }
+            forRepository { maven(rootDir.resolve(providers.gradleProperty("mahjongcraft.libraryRepository").get())) }
             filter { includeGroup("com.doublemoon1119.mahjongcraft") }
         }
         mavenCentral()

@@ -22,6 +22,15 @@ internal const val PUBLISHED_LIBRARY_PLUGIN_ID: String = "mahjongcraft.published
 /** 以獨立專案驗證發布內容的任務名稱。 */
 internal const val VERIFY_PUBLISHED_LIBRARIES_TASK_NAME: String = "verifyPublishedLibraries"
 
+/** 以獨立專案驗證另外準備好的發布檔案的任務名稱。 */
+private const val VERIFY_LIBRARY_BUNDLE_TASK_NAME: String = "verifyLibraryBundle"
+
+/** 指定要驗證的發布檔案資料夾的 Gradle property。 */
+private const val LIBRARY_BUNDLE_PROPERTY: String = "mahjongcraftLibraryBundle"
+
+/** 告訴獨立專案從哪個 Maven repository 取得函式庫的 Gradle property。 */
+private const val LIBRARY_REPOSITORY_PROPERTY: String = "mahjongcraft.libraryRepository"
+
 /** 清除上一次驗證留下的發布內容的任務名稱。 */
 private const val CLEAN_PUBLISHED_LIBRARIES_TASK_NAME: String = "cleanPublishedLibraries"
 
@@ -109,6 +118,9 @@ private class ExpectedLibrariesArgument(@get:Input val coordinates: ListProperty
  * 在根專案登記 [VERIFY_PUBLISHED_LIBRARIES_TASK_NAME]：把每個套用 [PublishedLibraryPlugin] 的模組發布到 build 目錄中的 Maven
  * repository，再讓 [CONSUMER_PROJECT_PATH] 這個獨立專案只從那裡取得它們，並在每個平台執行測試。
  *
+ * 另外登記 [VERIFY_LIBRARY_BUNDLE_TASK_NAME]：不重新發布，改用 [LIBRARY_BUNDLE_PROPERTY] 指定的資料夾執行同樣的檢查，用於確認即將
+ * 上傳的檔案。
+ *
  * 缺少發布的函式庫或依賴、該用 `api` 卻用了 `implementation`、某個平台沒有發布，或獨立專案沒有測到發布的每個平台，都會讓獨立專案失敗。
  */
 fun Project.registerPublishedLibraryVerification() {
@@ -122,19 +134,15 @@ fun Project.registerPublishedLibraryVerification() {
         group = LifecycleBasePlugin.VERIFICATION_GROUP
         description = "Publishes the libraries to the build directory and tests them from a separate project."
         dependsOn(clean)
-        val wrapper = if (OperatingSystem.current().isWindows) "gradlew.bat" else "gradlew"
-        commandLine(
-            layout.projectDirectory.file(wrapper).asFile.absolutePath,
-            "--project-dir",
-            layout.projectDirectory.dir(CONSUMER_PROJECT_PATH).asFile.absolutePath,
-            "check",
-            "--no-daemon",
-            "--stacktrace",
-            "--console=plain",
-        )
-        argumentProviders.add(ExpectedLibrariesArgument(expected))
-        // 獨立專案與這次建置使用同一組 JDK。
-        TOOLCHAIN_PROPERTIES.forEach { property -> providers.gradleProperty(property).orNull?.let { args("-P$property=$it") } }
+        runConsumer(rootProject, expected)
+    }
+    val bundle = providers.gradleProperty(LIBRARY_BUNDLE_PROPERTY).map { layout.projectDirectory.dir(it).asFile }.orNull
+    tasks.register<Exec>(VERIFY_LIBRARY_BUNDLE_TASK_NAME) {
+        group = LifecycleBasePlugin.VERIFICATION_GROUP
+        description = "Tests the published libraries in the folder given by -P$LIBRARY_BUNDLE_PROPERTY from a separate project."
+        runConsumer(rootProject, expected)
+        bundle?.let { args("-P$LIBRARY_REPOSITORY_PROPERTY=${it.absolutePath}") }
+        doFirst { require(bundle?.isDirectory == true) { "Pass the folder to check with -P$LIBRARY_BUNDLE_PROPERTY=<folder>; got $bundle" } }
     }
     subprojects.forEach { module ->
         module.pluginManager.withPlugin(PUBLISHED_LIBRARY_PLUGIN_ID) {
@@ -143,4 +151,26 @@ fun Project.registerPublishedLibraryVerification() {
             verify.configure { dependsOn("${module.path}:$PUBLISH_TO_VERIFICATION_TASK_NAME") }
         }
     }
+}
+
+/**
+ * 設定成執行 [CONSUMER_PROJECT_PATH] 的全部檢查。
+ *
+ * @param root 根專案。
+ * @param expected 應該發布的每個函式庫的完整名稱。
+ */
+private fun Exec.runConsumer(root: Project, expected: ListProperty<String>) {
+    val wrapper = if (OperatingSystem.current().isWindows) "gradlew.bat" else "gradlew"
+    commandLine(
+        root.layout.projectDirectory.file(wrapper).asFile.absolutePath,
+        "--project-dir",
+        root.layout.projectDirectory.dir(CONSUMER_PROJECT_PATH).asFile.absolutePath,
+        "check",
+        "--no-daemon",
+        "--stacktrace",
+        "--console=plain",
+    )
+    argumentProviders.add(ExpectedLibrariesArgument(expected))
+    // 獨立專案與這次建置使用同一組 JDK。
+    TOOLCHAIN_PROPERTIES.forEach { property -> root.providers.gradleProperty(property).orNull?.let { args("-P$property=$it") } }
 }

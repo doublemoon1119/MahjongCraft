@@ -34,13 +34,16 @@ val expectedNames = setOf(
     "mahjong-storage-history-sqlite",
 )
 
+/** 存放發布結果的 Maven repository。 */
+val libraryRepository: File = rootDir.resolve(providers.gradleProperty("mahjongcraft.libraryRepository").get())
+
 /** 主專案設定成要發布的每個函式庫，由 `verifyPublishedLibraries` 傳入。 */
 val libraries: List<PublishedLibrary> = providers.gradleProperty("mahjongcraft.expectedLibraries").orNull.orEmpty()
     .split(",")
     .filter { it.isNotEmpty() }
     .map { coordinates ->
         val (group, name, version) = coordinates.split(":")
-        val file = rootDir.resolve("../build/published-libraries/${group.replace('.', '/')}/$name/$version")
+        val file = libraryRepository.resolve("${group.replace('.', '/')}/$name/$version")
             .listFiles { file -> file.extension == "module" }
             ?.singleOrNull()
             ?: error("$coordinates was not published")
@@ -67,11 +70,37 @@ kotlin {
     }
 }
 
+/** 從依賴的解析結果找出每個多平台函式庫在一個平台上實際使用的發布。 */
+object SelectedPublications {
+    /**
+     * 走過全部依賴，列出由另一份發布提供檔案的函式庫。
+     *
+     * @param root 解析結果的起點。
+     * @return 以 `group:name` 索引，內容是該平台的發布，例如 `kotlinx-coroutines-core` 對應 `kotlinx-coroutines-core-jvm`。
+     */
+    fun of(root: ResolvedComponentResult): Map<String, String> {
+        val visited = mutableSetOf<ResolvedComponentResult>()
+        val waiting = ArrayDeque(listOf(root))
+        val selected = sortedMapOf<String, String>()
+        while (waiting.isNotEmpty()) {
+            val component = waiting.removeFirst()
+            if (!visited.add(component)) continue
+            component.variants.forEach { variant ->
+                val provider = variant.externalVariant.orElse(null)?.owner as? ModuleComponentIdentifier ?: return@forEach
+                val requested = component.moduleVersion ?: return@forEach
+                selected["${requested.group}:${requested.name}"] = "${provider.group}:${provider.module}"
+            }
+            component.dependencies.filterIsInstance<ResolvedDependencyResult>().forEach { waiting += it.selected }
+        }
+        return selected
+    }
+}
+
 /**
  * 確認每個函式庫都發布了這個建置測試的全部平台，而且在每個平台上，單獨依賴任何一個函式庫都能取得它與它的依賴。
  *
- * 每個函式庫與它在各平台的發布都要有 POM，各平台的 POM 列出的依賴要與 Gradle 的發布資訊相同。只讀 POM 的工具少拿到依賴時不會有
- * 錯誤，要到使用者編譯或執行時才發現。
+ * 發布的位置只能有這些函式庫與它們在各平台的發布，每一份都要有 POM。各平台的 POM 列出的依賴與用途要和 Gradle 的發布資訊相同，而且
+ * 指向同一個平台的發布。只讀 POM 的工具少拿到依賴時不會有錯誤，要到使用者編譯或執行時才發現。
  *
  * 主專案新增平台後，這個建置的平台清單沒有跟著增加時失敗。
  */
@@ -89,6 +118,10 @@ abstract class CheckPublishedLibraries : DefaultTask() {
     @get:PathSensitive(PathSensitivity.NONE)
     abstract val resolved: ConfigurableFileCollection
 
+    /** 各平台上，多平台函式庫實際使用的發布，見 [SelectedPublications]。 */
+    @get:Input
+    abstract val selectedPublications: MapProperty<String, Map<String, String>>
+
     /** 存放發布結果的資料夾。 */
     @get:Internal
     abstract val repository: DirectoryProperty
@@ -101,9 +134,27 @@ abstract class CheckPublishedLibraries : DefaultTask() {
         check(different.isEmpty()) {
             "The libraries are tested on ${testedTargets.get().sorted()}, but these are published for other targets: $different"
         }
+        val expected = publishedTargets.get().flatMap { (coordinates, targets) ->
+            val (group, name, version) = coordinates.split(":")
+            (listOf(name) + targets.map { "$name-$it" }).map { "$group:$it:$version" }
+        }.toSortedSet()
+        val published = publishedCoordinates()
+        check(published == expected) {
+            "The repository holds other publications than expected: not expected ${published - expected}, missing ${expected - published}"
+        }
         val problems = publishedTargets.get().flatMap { (coordinates, targets) -> pomProblems(coordinates, targets) }
         check(problems.isEmpty()) { "The POM files do not match the published libraries:\n${problems.joinToString("\n")}" }
         check(resolved.files.isNotEmpty()) { "No file was resolved for the published libraries" }
+    }
+
+    /** 列出發布位置中全部的發布，依 POM 所在的資料夾判斷。 */
+    private fun publishedCoordinates(): Set<String> {
+        val root = repository.get().asFile
+        return root.walk().filter { it.extension == "pom" }.map { pom ->
+            val version = pom.parentFile
+            val module = version.parentFile
+            "${module.parentFile.relativeTo(root).invariantSeparatorsPath.replace('/', '.')}:${module.name}:${version.name}"
+        }.toSortedSet()
     }
 
     /**
@@ -119,19 +170,17 @@ abstract class CheckPublishedLibraries : DefaultTask() {
             .resolve("${group.replace('.', '/')}/$module/$version")
             .listFiles { file -> file.extension == extension }
             ?.singleOrNull()
-        val root = if (published(name, "pom") == null) listOf("$name has no POM") else emptyList()
-        return root + targets.flatMap { target ->
+        return targets.flatMap { target ->
             val module = "$name-$target"
             val pom = published(module, "pom") ?: return@flatMap listOf("$module has no POM")
             val metadata = published(module, "module") ?: return@flatMap listOf("$module has no Gradle module file")
             val pomScopes = pomDependencies(pom)
-            val api = moduleDependencies(metadata, "api")
-            val runtime = moduleDependencies(metadata, "runtime")
-            listOfNotNull(
-                "$module compile dependencies: POM ${pomScopes["compile"].orEmpty()}, Gradle $api".takeIf { pomScopes["compile"].orEmpty() != api },
-                "$module runtime dependencies: POM ${pomScopes.values.flatten().toSortedSet()}, Gradle $runtime"
-                    .takeIf { pomScopes.values.flatten().toSortedSet() != runtime },
-            )
+            val selected = selectedPublications.get().getValue(target)
+            val api = moduleDependencies(metadata, "api", selected)
+            // POM 的 runtime 只列編譯時用不到的依賴，Gradle 的則是執行時的全部依賴。
+            val runtimeOnly = moduleDependencies(metadata, "runtime", selected) - api
+            val expectedScopes = mapOf("compile" to api, "runtime" to runtimeOnly).filterValues { it.isNotEmpty() }
+            listOfNotNull("$module: POM $pomScopes, Gradle $expectedScopes".takeIf { pomScopes != expectedScopes })
         }
     }
 
@@ -139,12 +188,15 @@ abstract class CheckPublishedLibraries : DefaultTask() {
      * 讀出 POM 的依賴。
      *
      * @param pom POM 檔。
-     * @return 依 scope 分組、排序的依賴。
+     * @return 依 scope 分組、排序的依賴。沒有寫 scope 的是 compile。
      */
     private fun pomDependencies(pom: File): Map<String, Set<String>> {
         val dependencies = (XmlSlurper().parse(pom).getProperty("dependencies") as GPathResult).children()
         return dependencies.map { it as GPathResult }
-            .groupBy({ "${it.getProperty("scope")}" }, { dependency(it.getProperty("groupId"), it.getProperty("artifactId"), it.getProperty("version")) })
+            .groupBy(
+                keySelector = { "${it.getProperty("scope")}".ifEmpty { "compile" } },
+                valueTransform = { "${it.getProperty("groupId")}:${it.getProperty("artifactId")}:${it.getProperty("version")}" },
+            )
             .mapValues { it.value.toSortedSet() }
     }
 
@@ -153,28 +205,22 @@ abstract class CheckPublishedLibraries : DefaultTask() {
      *
      * @param metadata 副檔名為 module 的檔案。
      * @param usage 用途的結尾，`api` 用於編譯，`runtime` 用於執行。
+     * @param selected 多平台函式庫在這個平台實際使用的發布。發布資訊只寫不含平台的名稱，POM 則直接寫出平台的發布。
      * @return 排序的依賴。
      */
-    private fun moduleDependencies(metadata: File, usage: String): Set<String> {
+    private fun moduleDependencies(metadata: File, usage: String, selected: Map<String, String>): Set<String> {
         val variants = ((JsonSlurper().parse(metadata) as Map<*, *>)["variants"] as List<*>).map { it as Map<*, *> }
         val variant = variants.single { candidate ->
             val attributes = candidate["attributes"] as Map<*, *>
             attributes["org.gradle.category"] == "library" && "${attributes["org.gradle.usage"]}".endsWith("-$usage")
         }
         return (variant["dependencies"] as List<*>?).orEmpty().map { it as Map<*, *> }
-            .map { dependency(it["group"], it["module"], (it["version"] as Map<*, *>)["requires"]) }
+            .map { dependency ->
+                val requested = "${dependency["group"]}:${dependency["module"]}"
+                "${selected[requested] ?: requested}:${(dependency["version"] as Map<*, *>)["requires"]}"
+            }
             .toSortedSet()
     }
-
-    /**
-     * 統一兩種檔案的寫法：POM 直接寫出平台的函式庫名稱，Gradle 的發布資訊只寫不含平台的名稱。
-     *
-     * @param group 群組。
-     * @param name 函式庫名稱。
-     * @param version 版本。
-     * @return 不含平台的完整名稱。
-     */
-    private fun dependency(group: Any?, name: Any?, version: Any?): String = "$group:${"$name".removeSuffix("-jvm").removeSuffix("-wasm-js")}:$version"
 }
 
 val testedTargets = kotlin.targets.matching { it.platformType != KotlinPlatformType.common }
@@ -182,13 +228,18 @@ val checkPublishedLibraries = tasks.register<CheckPublishedLibraries>("checkPubl
     group = LifecycleBasePlugin.VERIFICATION_GROUP
     description = "Resolves every published library for every target and compares the targets."
     publishedTargets.set(libraries.associate { it.coordinates to it.targets })
-    repository.set(rootDir.resolve("../build/published-libraries"))
+    repository.set(libraryRepository)
 }
 testedTargets.all {
     val target = this
     val main = compilations.getByName("main")
+    val targetName = target.name.replace(Regex("[A-Z]")) { "-${it.value.lowercase()}" }
     checkPublishedLibraries.configure {
-        testedTargets.add(target.name.replace(Regex("[A-Z]")) { "-${it.value.lowercase()}" })
+        testedTargets.add(targetName)
+        selectedPublications.put(
+            targetName,
+            configurations.getByName(checkNotNull(main.runtimeDependencyConfigurationName)).incoming.resolutionResult.rootComponent.map(SelectedPublications::of),
+        )
         resolved.from(main.compileDependencyFiles, main.runtimeDependencyFiles)
     }
     // 每個函式庫各用一個只有它的設定取得，別的函式庫才不會剛好補上它漏掉的依賴。

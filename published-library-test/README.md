@@ -10,12 +10,20 @@ Run it from the repository root; the task publishes the libraries first:
 ./gradlew verifyPublishedLibraries --stacktrace "-PmahjongcraftTarget=core"
 ```
 
+Before a release, check the files that will be uploaded instead of freshly published ones. Unpack the bundle and
+pass its folder; nothing is published or changed:
+
+```shell
+./gradlew verifyLibraryBundle --stacktrace "-PmahjongcraftTarget=core" "-PmahjongcraftLibraryBundle=<folder>"
+```
+
 Each project declares only the libraries it uses directly:
 
 - `all`: resolves every published library for every target, all at once and each one alone, and checks that this
   build tests every target the libraries are published for. It lists the libraries that are meant to be
   published, because a release on Maven Central cannot be withdrawn: publishing one more or one less fails until
-  the list changes.
+  the list changes. The POM files must name the same dependencies, with the same scopes and for the same target,
+  as Gradle's module files.
 - `extension`: registers a rule and plays a match through the real server flow.
 - `example`: compiles the [example rule](../example/README.md) and runs its test that uses only public APIs.
   The main build compiles the same files against the source modules.

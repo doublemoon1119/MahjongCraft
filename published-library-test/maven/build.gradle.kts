@@ -7,7 +7,7 @@ plugins {
 repositories {
     exclusiveContent {
         forRepository {
-            maven(rootDir.resolve("../build/published-libraries")) {
+            maven(rootDir.resolve(providers.gradleProperty("mahjongcraft.libraryRepository").get())) {
                 metadataSources {
                     mavenPom()
                     ignoreGradleMetadataRedirection()
