@@ -22,6 +22,11 @@ private const val KOVER_CONFIGURATION: String = "kover"
 internal const val DEBUG_CLASSES_PATTERN: String = "com.doublemoon1119.mahjongcraft.*.debug.*"
 
 /**
+ * 合併報告不列入的類別：建置時由 SQLDelight 從 `.sq` 檔產生的程式，都在名稱含 `sqlite.db` 一段的套件。沒有用到的產生碼不是缺少測試。
+ */
+internal const val GENERATED_DATABASE_CLASSES_PATTERN: String = "com.doublemoon1119.mahjongcraft.*.sqlite.db.*"
+
+/**
  * 在開啟 [COVERAGE_PROPERTY] 時，讓 Kotlin 模組套用 Kover。
  *
  * - Kover 讓模組的每個測試任務都帶著量測 agent，測試因此變慢。沒有開啟時不套用，平常的建置與測試不受影響。
@@ -35,14 +40,14 @@ internal fun Project.configureCoverage() {
  * 在開啟 [COVERAGE_PROPERTY] 時，讓根專案合併所有套用 Kover 的模組。
  *
  * - 根專案的 `koverHtmlReport` 與 `koverXmlReport` 執行這些模組的測試，報告寫在 `build/reports/kover/`。
- * - 報告只算發布的程式，不列入 [DEBUG_CLASSES_PATTERN] 的 debug 程式。範例模組的程式都在
+ * - 報告只算專案自己寫的發布程式，不列入 [DEBUG_CLASSES_PATTERN] 的 debug 程式與 [GENERATED_DATABASE_CLASSES_PATTERN] 的產生碼。範例模組的程式都在
  *   `com.doublemoon1119.mahjongcraft.example` 套件下，在報告中可以單獨查看。
  */
 fun Project.registerCoverageAggregate() {
     if (!coverageEnabled()) return
     pluginManager.apply(KOVER_PLUGIN_ID)
     extensions.configure<KoverProjectExtension> {
-        reports.filters.excludes.classes(DEBUG_CLASSES_PATTERN)
+        reports.filters.excludes.classes(DEBUG_CLASSES_PATTERN, GENERATED_DATABASE_CLASSES_PATTERN)
     }
     subprojects.forEach { module ->
         module.pluginManager.withPlugin(KOVER_PLUGIN_ID) { dependencies.add(KOVER_CONFIGURATION, module) }

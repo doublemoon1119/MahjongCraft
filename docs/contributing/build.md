@@ -145,6 +145,8 @@
 - The root report leaves out debug code: every class in a package with a `debug` segment, which is where the
   debug modules keep their code. Their tests still run with coverage, so released code they reach still counts.
   Example code stays in the report under `com.doublemoon1119.mahjongcraft.example`.
+- It also leaves out the database code SQLDelight generates from the `.sq` files: generated code nobody calls is not a
+  missing test.
 - In-game runs are measured too when they run in the same Gradle invocation as the root report. With the switch,
   every in-game run task carries the same agent, writes its record to `build/kover/runs/<task>.ic` when the game
   exits, and the root report merges it with the unit tests. A report built without the run leaves out the record

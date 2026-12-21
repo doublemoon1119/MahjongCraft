@@ -15,7 +15,7 @@ import kotlin.test.assertTrue
  *
  * - 沒有開關時不套用 Kover，平常的建置不出現 Kover 的任務。
  * - 開啟時根專案合併各 Kotlin 模組，測試輔助模組除外。
- * - 合併報告不列入 debug 套件的類別。
+ * - 合併報告不列入 debug 套件的類別與產生的資料庫程式。
  * - 量測的執行任務跑過的程式併入合併報告；沒有執行時報告照常產生。
  */
 class CoverageReportTest {
@@ -54,19 +54,24 @@ class CoverageReportTest {
         assertFalse(tasks.contains("support:testing:koverHtmlReport"), tasks)
     }
 
-    /** 合併報告列出發布的類別，不列出 debug 套件下的類別。 */
+    /** 合併報告列出發布的類別，不列出 debug 套件下的類別與產生的資料庫程式。 */
     @Test
-    fun `merged report leaves out debug classes`() = withFixture { root ->
+    fun `merged report leaves out debug and generated classes`() = withFixture { root ->
         val sources = root.resolve("app/src/main/kotlin/com/doublemoon1119/mahjongcraft/app")
         sources.resolve("debug").mkdirs()
         sources.resolve("Released.kt").writeText("package com.doublemoon1119.mahjongcraft.app\n\nclass Released\n")
         sources.resolve("debug/DebugTool.kt").writeText("package com.doublemoon1119.mahjongcraft.app.debug\n\nclass DebugTool\n")
+        sources.resolve("sqlite/db").mkdirs()
+        sources.resolve("sqlite/Queries.kt").writeText("package com.doublemoon1119.mahjongcraft.app.sqlite\n\nclass Queries\n")
+        sources.resolve("sqlite/db/Generated.kt").writeText("package com.doublemoon1119.mahjongcraft.app.sqlite.db\n\nclass Generated\n")
 
         runner(root, ":koverXmlReport", "-P$COVERAGE_PROPERTY=true").build()
         val report = root.resolve("build/reports/kover/report.xml").readText()
 
         assertTrue(report.contains("com/doublemoon1119/mahjongcraft/app/Released"), report)
+        assertTrue(report.contains("com/doublemoon1119/mahjongcraft/app/sqlite/Queries"), report)
         assertFalse(report.contains("DebugTool"), report)
+        assertFalse(report.contains("Generated"), report)
     }
 
     /**
