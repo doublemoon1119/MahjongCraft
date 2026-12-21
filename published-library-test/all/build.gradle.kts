@@ -2,6 +2,7 @@ import groovy.json.JsonSlurper
 import groovy.xml.XmlSlurper
 import groovy.xml.slurpersupport.GPathResult
 import org.jetbrains.kotlin.gradle.plugin.KotlinPlatformType
+import java.security.MessageDigest
 
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
@@ -99,8 +100,10 @@ object SelectedPublications {
 /**
  * 確認每個函式庫都發布了這個建置測試的全部平台，而且在每個平台上，單獨依賴任何一個函式庫都能取得它與它的依賴。
  *
- * 發布的位置只能有這些函式庫與它們在各平台的發布，每一份都要有 POM。各平台的 POM 列出的依賴與用途要和 Gradle 的發布資訊相同，而且
- * 指向同一個平台的發布。只讀 POM 的工具少拿到依賴時不會有錯誤，要到使用者編譯或執行時才發現。
+ * 發布的位置只能有這些函式庫與它們在各平台的發布，每一份的檔案都要齊全，也不能多出別的檔案；每個檔案的校驗檔要和內容相符。
+ *
+ * POM 列出的依賴與用途要和 Gradle 的發布資訊相同，各平台的 POM 要指向同一個平台的發布，而且不能有會改變依賴取得結果的其他設定。
+ * 只讀 POM 的工具少拿到依賴時不會有錯誤，要到使用者編譯或執行時才發現。
  *
  * 主專案新增平台後，這個建置的平台清單沒有跟著增加時失敗。
  */
@@ -142,6 +145,8 @@ abstract class CheckPublishedLibraries : DefaultTask() {
         check(published == expected) {
             "The repository holds other publications than expected: not expected ${published - expected}, missing ${expected - published}"
         }
+        val fileProblems = fileProblems()
+        check(fileProblems.isEmpty()) { "The files do not match the published libraries:\n${fileProblems.joinToString("\n")}" }
         val problems = publishedTargets.get().flatMap { (coordinates, targets) -> pomProblems(coordinates, targets) }
         check(problems.isEmpty()) { "The POM files do not match the published libraries:\n${problems.joinToString("\n")}" }
         check(resolved.files.isNotEmpty()) { "No file was resolved for the published libraries" }
@@ -158,6 +163,50 @@ abstract class CheckPublishedLibraries : DefaultTask() {
     }
 
     /**
+     * 找出多出、缺少或校驗檔不符的檔案。
+     *
+     * @return 每個問題的說明；沒有問題時為空。
+     */
+    private fun fileProblems(): List<String> {
+        val root = repository.get().asFile
+        val remaining = root.walk().filter { it.isFile && !it.name.startsWith(REPOSITORY_INDEX) }.toMutableSet()
+        val problems = publishedTargets.get().flatMap { (coordinates, targets) ->
+            val (group, name, version) = coordinates.split(":")
+            (listOf(null) + targets).flatMap { target ->
+                val module = if (target == null) name else "$name-$target"
+                val folder = root.resolve("${group.replace('.', '/')}/$module/$version")
+                val fileVersion = folder.listFiles { file -> file.extension == "pom" }.orEmpty().singleOrNull()?.name?.removePrefix("$module-")?.removeSuffix(".pom")
+                    ?: return@flatMap listOf("$module does not have exactly one POM")
+                val endings = PUBLISHED_FILES[target] ?: return@flatMap listOf("$module: the files of the target $target are not listed in PUBLISHED_FILES")
+                endings.flatMap { ending ->
+                    val file = folder.resolve("$module-$fileVersion$ending")
+                    val signature = folder.resolve("${file.name}.asc").takeIf { it.isFile }
+                    (listOf(file) + listOfNotNull(signature)).flatMap { payload ->
+                        remaining -= payload
+                        if (!payload.isFile) listOf("$module lacks ${payload.name}") else checksumProblems(payload, remaining)
+                    }
+                }
+            }
+        }
+        return problems + remaining.map { "not expected: ${it.relativeTo(root).invariantSeparatorsPath}" }.sorted()
+    }
+
+    /**
+     * 比對一個檔案與它的校驗檔。Maven Central 要求 MD5 與 SHA-1，其他種類有附上時也要相符。
+     *
+     * @param file 發布的檔案或它的簽章。
+     * @param remaining 還沒有對應到的檔案，會移除找到的校驗檔。
+     * @return 每個問題的說明；沒有問題時為空。
+     */
+    private fun checksumProblems(file: File, remaining: MutableSet<File>): List<String> = CHECKSUMS.mapNotNull { (ending, algorithm) ->
+        val checksum = file.resolveSibling("${file.name}.$ending")
+        if (!checksum.isFile) return@mapNotNull "${file.name} lacks its $algorithm checksum".takeIf { ending in REQUIRED_CHECKSUMS }
+        remaining -= checksum
+        val actual = MessageDigest.getInstance(algorithm).digest(file.readBytes()).joinToString("") { "%02x".format(it) }
+        "${checksum.name} does not match its file".takeIf { checksum.readText().trim() != actual }
+    }
+
+    /**
      * 找出一個函式庫的 POM 缺少或與 Gradle 發布資訊不同的地方。
      *
      * @param coordinates 不含平台的完整名稱。
@@ -170,7 +219,13 @@ abstract class CheckPublishedLibraries : DefaultTask() {
             .resolve("${group.replace('.', '/')}/$module/$version")
             .listFiles { file -> file.extension == extension }
             ?.singleOrNull()
-        return targets.flatMap { target ->
+        val rootPom = published(name, "pom") ?: return listOf("$name has no POM")
+        val rootMetadata = published(name, "module") ?: return listOf("$name has no Gradle module file")
+        // 不分平台的發布供 Gradle 選擇平台，POM 以 runtime 列出各平台共用程式碼的依賴，同樣不含平台。
+        val rootExpected = mapOf("runtime" to moduleDependencies(rootMetadata, "metadata", emptyMap()))
+        val rootProblems = pomSettingProblems(name, rootPom) +
+            listOfNotNull("$name: POM ${pomDependencies(rootPom)}, Gradle $rootExpected".takeIf { pomDependencies(rootPom) != rootExpected })
+        return rootProblems + targets.flatMap { target ->
             val module = "$name-$target"
             val pom = published(module, "pom") ?: return@flatMap listOf("$module has no POM")
             val metadata = published(module, "module") ?: return@flatMap listOf("$module has no Gradle module file")
@@ -180,8 +235,28 @@ abstract class CheckPublishedLibraries : DefaultTask() {
             // POM 的 runtime 只列編譯時用不到的依賴，Gradle 的則是執行時的全部依賴。
             val runtimeOnly = moduleDependencies(metadata, "runtime", selected) - api
             val expectedScopes = mapOf("compile" to api, "runtime" to runtimeOnly).filterValues { it.isNotEmpty() }
-            listOfNotNull("$module: POM $pomScopes, Gradle $expectedScopes".takeIf { pomScopes != expectedScopes })
+            pomSettingProblems(module, pom) + listOfNotNull("$module: POM $pomScopes, Gradle $expectedScopes".takeIf { pomScopes != expectedScopes })
         }
+    }
+
+    /**
+     * 找出 POM 中不該有的設定，例如上層 POM、依賴管理，或依賴的 optional、排除、種類與分類。這些設定會改變取得的依賴，但不會改變依賴的
+     * 名稱與用途。
+     *
+     * @param module 發布的名稱。
+     * @param pom POM 檔。
+     * @return 每個問題的說明；沒有問題時為空。
+     */
+    private fun pomSettingProblems(module: String, pom: File): List<String> {
+        val project = XmlSlurper().parse(pom)
+        val settings = project.children().map { (it as GPathResult).name() }.toSet() - POM_SETTINGS
+        val dependencySettings = (project.getProperty("dependencies") as GPathResult).children()
+            .flatMap { dependency -> (dependency as GPathResult).children().map { (it as GPathResult).name() } }
+            .toSet() - DEPENDENCY_SETTINGS
+        return listOfNotNull(
+            "$module: the POM has unexpected settings $settings".takeIf { settings.isNotEmpty() },
+            "$module: dependencies in the POM have unexpected settings $dependencySettings".takeIf { dependencySettings.isNotEmpty() },
+        )
     }
 
     /**
@@ -204,7 +279,7 @@ abstract class CheckPublishedLibraries : DefaultTask() {
      * 讀出 Gradle 發布資訊中一種用途的依賴。
      *
      * @param metadata 副檔名為 module 的檔案。
-     * @param usage 用途的結尾，`api` 用於編譯，`runtime` 用於執行。
+     * @param usage 用途的結尾，`api` 用於編譯，`runtime` 用於執行，`metadata` 用於各平台共用的程式碼。
      * @param selected 多平台函式庫在這個平台實際使用的發布。發布資訊只寫不含平台的名稱，POM 則直接寫出平台的發布。
      * @return 排序的依賴。
      */
@@ -220,6 +295,32 @@ abstract class CheckPublishedLibraries : DefaultTask() {
                 "${selected[requested] ?: requested}:${(dependency["version"] as Map<*, *>)["requires"]}"
             }
             .toSortedSet()
+    }
+
+    private companion object {
+        /** Maven repository 自己的索引檔的名稱開頭，不屬於任何一份發布。 */
+        const val REPOSITORY_INDEX: String = "maven-metadata"
+
+        /** 每份發布應有的檔案，以平台索引，內容是檔名在版本之後的部分。null 是不分平台的發布。 */
+        val PUBLISHED_FILES: Map<String?, List<String>> = mapOf(
+            null to listOf(".pom", ".module", ".jar", "-sources.jar", "-kotlin-tooling-metadata.json"),
+            "jvm" to listOf(".pom", ".module", ".jar", "-sources.jar"),
+            "wasm-js" to listOf(".pom", ".module", ".klib", "-sources.jar"),
+        )
+
+        /** 校驗檔的副檔名與演算法。 */
+        val CHECKSUMS: Map<String, String> = mapOf("md5" to "MD5", "sha1" to "SHA-1", "sha256" to "SHA-256", "sha512" to "SHA-512")
+
+        /** Maven Central 要求每個檔案都有的校驗檔。 */
+        val REQUIRED_CHECKSUMS: Set<String> = setOf("md5", "sha1")
+
+        /** POM 可以有的設定。 */
+        val POM_SETTINGS: Set<String> = setOf(
+            "modelVersion", "groupId", "artifactId", "version", "packaging", "name", "description", "url", "licenses", "developers", "scm", "dependencies",
+        )
+
+        /** POM 的一項依賴可以有的設定。 */
+        val DEPENDENCY_SETTINGS: Set<String> = setOf("groupId", "artifactId", "version", "scope")
     }
 }
 
