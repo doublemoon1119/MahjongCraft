@@ -2,6 +2,8 @@ package com.doublemoon1119.mahjongcraft.storage.history.sqlite
 
 import app.cash.sqldelight.db.SqlDriver
 import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryDiskUsage
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import org.sqlite.SQLiteConfig
 import org.sqlite.SQLiteDataSource
 import org.sqlite.SQLiteOpenMode
@@ -11,12 +13,16 @@ import java.nio.file.Path
 /**
  * 以 JDBC 連線到一個檔案的歷史資料庫。
  *
- * - 所有操作在呼叫端的執行緒同步進行，呼叫端必須在適合阻塞的 dispatcher 上使用歷史資料庫。
+ * - JDBC 的操作會占用執行緒，歷史資料庫在 [dispatcher] 上執行它們。
  * - 連線由 SQLite 自己的 [SQLiteDataSource] 建立，不經 JDBC 的 driver 查找，因為有的載入器把 mod 的函式庫放在 JDBC 查找不到的位置。
  *
  * @param path 資料庫檔案位置。
+ * @property dispatcher 執行資料庫操作的 dispatcher。
  */
-class JdbcHistoryConnections(path: Path) : SqliteHistoryConnections {
+class JdbcHistoryConnections(
+    path: Path,
+    override val dispatcher: CoroutineDispatcher = Dispatchers.IO,
+) : SqliteHistoryConnections {
     /** 正規化後的絕對檔案位置。 */
     private val file: Path = path.toAbsolutePath().normalize()
 

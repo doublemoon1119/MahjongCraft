@@ -705,12 +705,10 @@ class HistoryOutboxWriter(
      */
     @Suppress("SuspendFunSwallowedCancellation") // 協程被取消時先做收尾，再把取消往外丟，取消沒有被吞掉。
     private suspend fun open(connections: SqliteHistoryConnections, sessionId: Uuid): Boolean {
-        // 開好的資料庫先交給這裡，取消時即使結果沒有交回也能收回。
-        var pendingOpen: SqliteHistoryStore? = null
         val opened = try {
-            withContext(dispatchers.io) { SqliteHistoryStore.open(connections, log).also { pendingOpen = it } }
+            // 剛開啟的資料庫沒有留著連線，取消時結果沒有交回也不需要關閉。
+            SqliteHistoryStore.open(connections, log)
         } catch (cancelled: CancellationException) {
-            pendingOpen?.let(::closeInBackground)
             throw cancelled
         } catch (error: Exception) {
             publishForSession(sessionId) { lastError = error.message ?: error::class.simpleName } ?: return false
@@ -879,19 +877,18 @@ class HistoryOutboxWriter(
     }
 
     /**
-     * 先擷取最後發布的資料庫，再執行 [detach]，最後等所擷取的資料庫真正關閉（最後一個使用者歸還使用權）。
+     * 執行 [detach]，再等最後發布的資料庫真正關閉（最後一個使用者歸還使用權）。
      * session 已先被放棄或撤除時，資料庫也仍要等它關閉完成。
      *
-     * 呼叫端必須避免與開庫或重新接上並行，結果才對應那一個資料庫；已經結束的 session 再呼叫一次時，因為沒有接上的資料庫而回報最後寫入正常。
+     * 開庫進行中時先等它完成，再結束它接上的 session。已經結束的 session 再呼叫一次時，因為沒有接上的資料庫而回報最後寫入正常。
      *
      * @param timeout 等待關閉完成的上限。
      * @return 最後寫入正常結束，而且從未開啟資料庫或資料庫在 [timeout] 內關閉完成時為 `true`；最後寫入失敗或逾時、關閉逾時或失敗時為 `false`。
      */
     suspend fun detachAndAwaitClosed(timeout: Duration): Boolean {
-        val opened = lastOpenedDatabase
-        val flushed = endSession().flushed
-        val closed = opened?.awaitClosed(timeout) ?: true
-        return flushed && closed
+        val ended = endSession()
+        val closed = ended.database?.awaitClosed(timeout) ?: true
+        return ended.flushed && closed
     }
 
     /**
@@ -923,7 +920,7 @@ class HistoryOutboxWriter(
             // 中途被取消也要回到未接上的狀態，下一次 attach 才能重新接上。detach 持有 session 鎖，這段期間不會有新 session。
             closing = revokeSession(retire = false)
         }
-        EndedSession(flushed, closing)
+        EndedSession(flushed = flushed, closing = closing, database = lastOpenedDatabase)
     }
 
     /**
@@ -1366,8 +1363,9 @@ val HISTORY_WRITER_IDLE_POLL_INTERVAL = 250.milliseconds
  *
  * @property flushed 沒有資料庫，或最後寫入在期限內正常結束時為 `true`。
  * @property closing 關閉資料庫的工作。沒有資料庫時為 null。
+ * @property database 最後發布的資料庫，可能屬於更早結束的 session。從未開啟時為 null。
  */
-private class EndedSession(val flushed: Boolean, val closing: Job?)
+private class EndedSession(val flushed: Boolean, val closing: Job?, val database: SqliteHistoryStore?)
 
 /**
  * 保留已提交刪除結果的內部管理失敗，不直接傳送給玩家。

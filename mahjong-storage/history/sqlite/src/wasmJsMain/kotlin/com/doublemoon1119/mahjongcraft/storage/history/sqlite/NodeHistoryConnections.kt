@@ -4,6 +4,8 @@ package com.doublemoon1119.mahjongcraft.storage.history.sqlite
 
 import app.cash.sqldelight.db.SqlDriver
 import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryDiskUsage
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.io.files.Path
 import kotlinx.io.files.SystemFileSystem
 import kotlin.js.ExperimentalWasmJsInterop
@@ -14,9 +16,13 @@ import kotlin.js.ExperimentalWasmJsInterop
  * 所有操作同步進行，執行期間不讓出事件迴圈。
  *
  * @param path 資料庫檔案位置。
+ * @property dispatcher 執行資料庫操作的 dispatcher。
  * @throws IllegalStateException 不是在 Node 執行，或 Node 版本不支援時。
  */
-class NodeHistoryConnections(path: String) : SqliteHistoryConnections {
+class NodeHistoryConnections(
+    path: String,
+    override val dispatcher: CoroutineDispatcher = Dispatchers.Default,
+) : SqliteHistoryConnections {
     override val location: String
 
     init {

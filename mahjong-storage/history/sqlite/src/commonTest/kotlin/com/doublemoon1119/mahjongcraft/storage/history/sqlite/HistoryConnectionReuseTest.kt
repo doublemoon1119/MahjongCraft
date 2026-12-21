@@ -1,7 +1,9 @@
 package com.doublemoon1119.mahjongcraft.storage.history.sqlite
 
 import app.cash.sqldelight.db.SqlDriver
+import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.test.runTest
@@ -118,6 +120,42 @@ class HistoryConnectionReuseTest {
         store.close()
         assertTrue(store.awaitClosed(1.seconds))
         assertEquals(0, tracked.active)
+    }
+
+    /** 開啟途中就要求結束時，等的是這次開啟的資料庫；它關不掉時不能回報已經關閉。 */
+    @Test
+    fun `ending a session while it opens waits for the database it opened`() = runTest {
+        val opening = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        var opened = 0
+        val failing = WrappedHistoryConnections(
+            connections = fileConnections(createHistoryDirectory("mahjongcraft-history-ending-").resolve("history.sqlite").toString()),
+        ) { connection ->
+            // 第一條連線只用來開啟資料庫，要能正常關閉。
+            val reportsFailure = ++opened > 1
+            object : SqlDriver by connection {
+                override fun close() {
+                    connection.close()
+                    check(!reportsFailure) { "The connection could not close" }
+                }
+            }
+        }
+        val connections = object : SqliteHistoryConnections by failing {
+            override suspend fun prepareLocation(): Boolean {
+                opening.complete(Unit)
+                release.await()
+                return failing.prepareLocation()
+            }
+        }
+        val writer = historyWriter(AuthoritativeStateStore())
+
+        val attaching = async { writer.attach(connections) }
+        opening.await()
+        val ending = async(start = CoroutineStart.UNDISPATCHED) { writer.detachAndAwaitClosed(1.seconds) }
+        release.complete(Unit)
+
+        assertTrue(attaching.await())
+        assertFalse(ending.await())
     }
 
     /** 計算開啟與尚未關閉的連線。 */

@@ -24,14 +24,15 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.io.IOException
+import kotlin.coroutines.ContinuationInterceptor
 import kotlin.time.Duration
 
 /**
  * 單一伺服器存檔的 SQLite 歷史資料庫邊界。
  *
- * - 資料庫在哪裡、如何連線由 [SqliteHistoryConnections] 決定。連線同步執行時（例如 JVM 的檔案），呼叫端必須在適合阻塞的
- *   dispatcher 上使用。
- * - 每筆操作自行取得並關閉連線，資料庫物件不持有長期連線或檔案鎖。
+ * - 資料庫在哪裡、如何連線由 [SqliteHistoryConnections] 決定。
+ * - 會暫停的操作自己切換到 [SqliteHistoryConnections.dispatcher]，可從任何執行緒呼叫。
+ * - 兩次操作之間留著一條連線重複使用，到 [close] 為止檔案都在使用中；操作失敗或被取消時關閉它用的連線。
  * - 每一次交易與直接連線都先取得使用權；[close] 之後不再給出新的使用權，等正在使用的操作全部結束才算關閉。
  * - 交易由 [leasedTransaction] 自己開始與結束：成功時提交，失敗或被取消時回滾，不重試。同一個協程工作在交易中再次呼叫時加入
  *   原本的交易。
@@ -81,6 +82,8 @@ class SqliteHistoryStore private constructor(
 
     /**
      * 要求關閉：之後新的使用權請求拋出 [IllegalStateException]；已取得使用權的操作全部結束後才算關閉。可重複呼叫，可從任何執行緒呼叫。
+     *
+     * 沒有使用者時在呼叫端的執行緒關閉留著的連線，可能要等磁碟。
      */
     fun close() {
         refuseNewOperations()
@@ -178,6 +181,7 @@ class SqliteHistoryStore private constructor(
             check(running.writes || !writes) { "A history transaction that only reads cannot be joined by a write" }
             return running.transaction.statement()
         }
+        // 取得使用權時已切換 dispatcher。交易開始後不能再切換，切換會換成新的工作，內層就認不出外層的交易。
         return withConnection(createIfMissing = true) { connection ->
             connection.inTransaction(begin = if (writes) connections.beginWrite else "BEGIN DEFERRED") {
                 val driver = StoreConnectionDriver(connection, log)
@@ -206,7 +210,7 @@ class SqliteHistoryStore private constructor(
      * @return [action] 的結果。
      */
     @Suppress("SuspendFunSwallowedCancellation") // 失敗或被取消時先關閉連線，再原樣拋出。
-    internal suspend fun <T> withConnection(createIfMissing: Boolean, action: suspend (SqlDriver) -> T): T = withLease {
+    private suspend fun <T> withConnection(createIfMissing: Boolean, action: suspend (SqlDriver) -> T): T = withLease {
         val connection = synchronizedOn(lease) { idle.also { idle = null } } ?: connections.connect(createIfMissing)
         val result = try {
             action(connection)
@@ -225,20 +229,29 @@ class SqliteHistoryStore private constructor(
     }
 
     /**
-     * 取得使用權後執行 [action]，結束時歸還；歸還最後一個使用權時若已要求關閉，就完成關閉。
+     * 切換到 [SqliteHistoryConnections.dispatcher] 執行 [action]。已經在那裡時直接執行。
+     *
+     * @param T 結果型別。
+     * @param action 會占用執行緒的操作。
+     * @return [action] 的結果。
+     */
+    internal suspend fun <T> onDispatcher(action: suspend () -> T): T = connections.onDispatcher(action)
+
+    /**
+     * 在資料庫的 dispatcher 上取得使用權後執行 [action]，結束時歸還；歸還最後一個使用權時若已要求關閉，就完成關閉。
      *
      * @param T 結果型別。
      * @param action 使用資料庫的操作。
      * @return [action] 的結果。
      * @throws IllegalStateException 已經要求關閉時拋出。
      */
-    internal suspend fun <T> withLease(action: suspend () -> T): T {
+    private suspend fun <T> withLease(action: suspend () -> T): T = onDispatcher {
         synchronizedOn(lease) {
             check(!closing) { "History database $location is closed" }
             users++
         }
         try {
-            return action()
+            action()
         } finally {
             synchronizedOn(lease) { users-- }
             finishIfUnused()
@@ -391,6 +404,7 @@ class SqliteHistoryStore private constructor(
          * - 較新的版本、升級鏈缺少一步、損壞或缺少必要結構時，保留原檔並回報失敗，不猜測或自動修復。
          * - 建立新資料庫時，取消要等結構與版本都提交之後才生效，不會留下沒有版本的資料庫。
          * - 同一個程序內的開啟依序進行。
+         * - 自己切換到 [SqliteHistoryConnections.dispatcher]，可從任何執行緒呼叫。
          *
          * @param connections 資料庫的連線來源。
          * @param log 接收診斷記錄。
@@ -412,26 +426,28 @@ class SqliteHistoryStore private constructor(
             connections: SqliteHistoryConnections,
             log: HistoryLog,
             migrations: HistorySchemaMigrations,
-        ): SqliteHistoryStore = openMutex.withLock {
-            val location = connections.location
-            try {
-                if (connections.prepareLocation()) {
-                    connections.connect(createIfMissing = true).closing { connection ->
-                        connection.openExisting(location, connections.beginWrite, migrations)
-                    }
-                } else {
-                    withContext(NonCancellable) {
+        ): SqliteHistoryStore = connections.onDispatcher {
+            openMutex.withLock {
+                val location = connections.location
+                try {
+                    if (connections.prepareLocation()) {
                         connections.connect(createIfMissing = true).closing { connection ->
-                            connection.createNew(location, connections.beginWrite, migrations.currentVersion)
+                            connection.openExisting(location, connections.beginWrite, migrations)
+                        }
+                    } else {
+                        withContext(NonCancellable) {
+                            connections.connect(createIfMissing = true).closing { connection ->
+                                connection.createNew(location, connections.beginWrite, migrations.currentVersion)
+                            }
                         }
                     }
+                } catch (failure: SqliteFailureException) {
+                    throw historyDatabaseOpenFailure(location, failure)
+                } catch (failure: IOException) {
+                    throw blockedHistoryDatabase(location, "its folder could not be created ($failure)", failure)
                 }
-            } catch (failure: SqliteFailureException) {
-                throw historyDatabaseOpenFailure(location, failure)
-            } catch (failure: IOException) {
-                throw blockedHistoryDatabase(location, "its folder could not be created ($failure)", failure)
+                SqliteHistoryStore(connections, log)
             }
-            SqliteHistoryStore(connections, log)
         }
 
         /**
@@ -494,6 +510,15 @@ class SqliteHistoryStore private constructor(
         }
     }
 }
+
+/**
+ * 切換到 [SqliteHistoryConnections.dispatcher] 執行 [action]。已經在那裡時直接執行，不建立新的工作。
+ *
+ * @param T 結果型別。
+ * @param action 會占用執行緒的操作。
+ * @return [action] 的結果。
+ */
+private suspend fun <T> SqliteHistoryConnections.onDispatcher(action: suspend () -> T): T = if (currentCoroutineContext()[ContinuationInterceptor] === dispatcher) action() else withContext(dispatcher) { action() }
 
 /**
  * 在沒有進行中交易的連線上執行一次交易：正常結束時提交，失敗或被取消時回滾再原樣拋出。

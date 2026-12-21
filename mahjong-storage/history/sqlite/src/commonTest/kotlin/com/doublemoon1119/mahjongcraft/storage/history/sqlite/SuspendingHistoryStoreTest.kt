@@ -8,10 +8,12 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.History
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.HistoryRecordingState
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateSnapshot
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import kotlinx.io.files.Path
@@ -27,7 +29,7 @@ class SuspendingHistoryStoreTest {
     @Test
     fun `a suspending connection supports the whole store`() = runTest {
         val path = createHistoryDirectory("mahjongcraft-history-suspending-").resolve("history.sqlite")
-        val store = SqliteHistoryStore.open(suspendingConnections(path), SilentHistoryLog)
+        val store = SqliteHistoryStore.open(suspendingConnections(path, StandardTestDispatcher(testScheduler)), SilentHistoryLog)
         val archived = Uuid.random().toString()
         val interrupted = Uuid.random().toString()
         val replay = "{\"rounds\":[${"1,".repeat(200)}2]}"
@@ -67,7 +69,7 @@ class SuspendingHistoryStoreTest {
             currentVersion = 2,
             steps = mapOf(1 to { driver -> driver.run("CREATE TABLE upgrade_log (step INTEGER NOT NULL)") }),
         )
-        val upgraded = SqliteHistoryStore.open(suspendingConnections(path), SilentHistoryLog, migrations)
+        val upgraded = SqliteHistoryStore.open(suspendingConnections(path, StandardTestDispatcher(testScheduler)), SilentHistoryLog, migrations)
         assertEquals(setOf(archived), upgraded.readReplayIds())
         upgraded.close()
         assertEquals(listOf<Long?>(2L), querySql(path, "SELECT version FROM history_schema_version") { it.getLong(0) })
@@ -79,7 +81,7 @@ class SuspendingHistoryStoreTest {
         val path = createHistoryDirectory("mahjongcraft-history-suspending-").resolve("history.sqlite")
         val executed = mutableListOf<String>()
         var writing: Job? = null
-        val connections = WrappedHistoryConnections(fileConnections(path.toString())) { connection ->
+        val connections = WrappedHistoryConnections(fileConnections(path.toString()), StandardTestDispatcher(testScheduler)) { connection ->
             SuspendingDriver(
                 connection = object : SqlDriver by connection {
                     override fun execute(
@@ -113,7 +115,7 @@ class SuspendingHistoryStoreTest {
     fun `the background writer saves pending events`() = runTest {
         // 背景 writer 以真實時間等待，不使用測試的虛擬時間。
         withContext(Dispatchers.Default) {
-            listOf<(Path) -> SqliteHistoryConnections>({ fileConnections(it.toString()) }, ::suspendingConnections).forEach { connect ->
+            listOf<(Path) -> SqliteHistoryConnections>({ fileConnections(it.toString()) }, { suspendingConnections(it, Dispatchers.Default) }).forEach { connect ->
                 val path = createHistoryDirectory("mahjongcraft-history-writer-").resolve("history.sqlite")
                 val event = HistoryOutboxEvent(
                     matchId = Uuid.random(),
@@ -145,7 +147,8 @@ class SuspendingHistoryStoreTest {
      * 每段語句都暫停的正式連線。
      *
      * @param path 資料庫檔案位置。
+     * @param dispatcher 執行資料庫操作、會真的讓出執行的 dispatcher。
      * @return 連線來源。
      */
-    private fun suspendingConnections(path: Path): SqliteHistoryConnections = WrappedHistoryConnections(fileConnections(path.toString()), ::SuspendingDriver)
+    private fun suspendingConnections(path: Path, dispatcher: CoroutineDispatcher): SqliteHistoryConnections = WrappedHistoryConnections(fileConnections(path.toString()), dispatcher, ::SuspendingDriver)
 }

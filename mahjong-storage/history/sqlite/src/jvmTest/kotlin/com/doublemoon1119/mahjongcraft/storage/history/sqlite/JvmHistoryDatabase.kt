@@ -20,7 +20,7 @@ internal suspend fun openHistory(path: Path): SqliteHistoryStore = openHistory(K
  * @param world 世界的平台憑證。沒有時為 null。
  * @return 成功接上時為 true。
  */
-internal suspend fun HistoryOutboxWriter.attach(path: Path, world: Any? = null): Boolean = attach(JdbcHistoryConnections(path), world)
+internal suspend fun HistoryOutboxWriter.attach(path: Path, world: Any? = null): Boolean = attach(fileConnections(path.toString()), world)
 
 /**
  * 以正式的 JDBC 連線重新接上一個檔案的歷史資料庫。
@@ -34,7 +34,7 @@ internal suspend fun HistoryOutboxWriter.retry(
     path: Path,
     expectedSessionId: Uuid? = currentSessionId,
     world: Any? = null,
-): HistoryRetryResult = retry(JdbcHistoryConnections(path), expectedSessionId, world)
+): HistoryRetryResult = retry(fileConnections(path.toString()), expectedSessionId, world)
 
 /**
  * 以正式存放格式直接寫入一筆 `history_replay` 列。

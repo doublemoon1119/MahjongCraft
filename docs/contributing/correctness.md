@@ -53,6 +53,11 @@ build check for it.
 
 ## Contracts
 
+- A `suspend` function is safe to call from any thread. The layer that does the blocking work switches to a
+  suitable dispatcher itself instead of asking its callers to. The dispatcher comes from outside, so that a platform
+  or a test can choose it. Small internal helpers do not switch; the operation that uses them covers them. A function
+  that only works on one thread, such as the Minecraft server thread, and cannot suspend says so in its KDoc.
+
 - A contract states what its consumers rely on. When KDoc says a member is optional, may return null, or has a
   safe default, a test exercises that case through the real consumer and shows that the flow still works. When
   a consumer needs more than the KDoc promises, change the contract or the consumer; do not leave

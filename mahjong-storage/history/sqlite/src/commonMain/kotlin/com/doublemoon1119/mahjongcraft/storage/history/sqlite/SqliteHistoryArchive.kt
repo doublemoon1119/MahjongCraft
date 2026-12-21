@@ -72,7 +72,7 @@ internal suspend fun SqliteHistoryStore.readReplayPayload(matchId: String, maxim
         stored = queries.payloadForMatch(matchId).awaitAsOne().payload
         null
     }
-    val read = rejected ?: HistoryReplayPayloadCodec.decode(formatVersion, stored, maximumBytes)
+    val read = rejected ?: onDispatcher { HistoryReplayPayloadCodec.decode(formatVersion, stored, maximumBytes) }
     when (read) {
         is HistoryReplayPayloadRead.Unreadable -> logger.warn("History replay payload for match $matchId cannot be restored", read.cause)
         is HistoryReplayPayloadRead.Unsupported ->
@@ -132,9 +132,9 @@ internal suspend fun SqliteHistoryStore.readGenerationReceipt(matchIds: Set<Stri
  * @param record 已驗證完整的封存資料。
  * @return 新封存成功時為 `true`。已清理或相同 Replay 已存在時為 `false`。
  */
-internal suspend fun SqliteHistoryStore.archive(record: HistoryArchiveRecord): Boolean {
+internal suspend fun SqliteHistoryStore.archive(record: HistoryArchiveRecord): Boolean = onDispatcher {
     val compressedReplay = HistoryReplayPayloadCodec.compress(record.replayPayload)
-    return when (val outcome = leasedWriteTransaction { archiveInTransaction(record, compressedReplay) }) {
+    when (val outcome = leasedWriteTransaction { archiveInTransaction(record, compressedReplay) }) {
         ArchiveOutcome.Archived -> true
         ArchiveOutcome.Tombstoned -> false
         is ArchiveOutcome.Existing -> {
@@ -170,7 +170,7 @@ internal suspend fun SqliteHistoryStore.readStoredReplayBytes(matchId: String, m
  * @return 重建的結果。
  */
 internal suspend fun SqliteHistoryStore.repairReplay(record: HistoryArchiveRecord, damaged: ByteArray, events: List<PendingHistoryRecord>): ReplayRepairOutcome {
-    val compressedReplay = HistoryReplayPayloadCodec.compress(record.replayPayload)
+    val compressedReplay = onDispatcher { HistoryReplayPayloadCodec.compress(record.replayPayload) }
     return leasedWriteTransaction {
         val replays = database.historyReplayQueries
         val stored = replays.payloadForMatch(record.matchId).awaitAsOneOrNull()

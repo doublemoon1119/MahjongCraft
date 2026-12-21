@@ -14,7 +14,8 @@ Each project declares only the libraries it uses directly:
 
 - `all`: resolves every published library for every target, and checks that this build tests every target the
   libraries are published for. The main build passes the list of libraries, so a library that was not published
-  fails, and a new one needs no entry here.
+  fails, and a new one needs no entry here. It depends on all of them at once, so a dependency that one library
+  leaves out on another shows only in the other projects, for the parts they use.
 - `extension`: registers a rule and plays a match through the real server flow.
 - `example`: compiles the [example rule](../example/README.md) and runs its test that uses only public APIs.
   The main build compiles the same files against the source modules.

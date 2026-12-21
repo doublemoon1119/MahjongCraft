@@ -25,7 +25,8 @@ Kotlin/Wasm. All the storage logic is shared; a platform only supplies the conne
 ## Connections
 
 The store asks `SqliteHistoryConnections` for connections and closes them. It keeps one open between operations,
-so the database file stays in use until the store is closed. The interface documents what an implementation
+so the database file stays in use until the store is closed. The store switches to the dispatcher its connections
+name before it touches the database, so its suspending functions can be called from any thread. The interface documents what an implementation
 must provide.
 
 - **JVM**: `JdbcHistoryConnections`.

@@ -10,6 +10,7 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlinx.io.files.Path
 import kotlin.test.Test
@@ -122,7 +123,7 @@ class HistoryStoreFailureTest {
     fun `cancelling the first open leaves a complete database`() = runTest {
         val path = newPath()
         val creating = CompletableDeferred<Unit>()
-        val connections = WrappedHistoryConnections(fileConnections(path.toString())) { connection ->
+        val connections = WrappedHistoryConnections(fileConnections(path.toString()), StandardTestDispatcher(testScheduler)) { connection ->
             SuspendingDriver(
                 connection = InterceptingDriver(connection) { sql ->
                     if (sql.startsWith("CREATE TABLE")) creating.complete(Unit)

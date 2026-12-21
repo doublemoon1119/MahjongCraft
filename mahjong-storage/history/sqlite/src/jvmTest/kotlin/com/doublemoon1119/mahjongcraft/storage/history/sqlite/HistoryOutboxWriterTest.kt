@@ -758,7 +758,7 @@ class HistoryOutboxWriterTest {
         // 開啟資料庫的過程，以及背景 writer 被取消時，也會關閉連線。接上而且背景 writer 結束之後才開始卡住，只影響最後的關閉。
         val attached = AtomicBoolean(false)
         val path = createTempDirectory("mahjongcraft-history-stuck-close-").resolve("history.sqlite")
-        val connections = WrappedHistoryConnections(JdbcHistoryConnections(path)) { connection ->
+        val connections = WrappedHistoryConnections(fileConnections(path.toString())) { connection ->
             object : SqlDriver by connection {
                 override fun close() {
                     if (attached.get() && workerField.get(writer) == null) release.await()

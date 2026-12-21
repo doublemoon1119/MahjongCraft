@@ -10,7 +10,7 @@ import kotlinx.io.readByteArray
 import kotlin.uuid.Uuid
 
 /**
- * 這個平台連線到檔案的正式實作。
+ * 這個平台連線到檔案的正式實作，資料庫操作在呼叫端的執行緒上進行，測試因此能控制時間與順序。
  *
  * @param path 資料庫檔案位置。
  * @return 連線來源。

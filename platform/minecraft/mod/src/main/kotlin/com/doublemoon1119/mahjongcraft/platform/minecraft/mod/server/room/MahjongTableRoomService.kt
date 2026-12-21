@@ -681,8 +681,7 @@ class MahjongTableRoomService internal constructor(
      * （[ReachableMahjongTableResolver]），不另外維護一套獨立的距離常數。查不到桌子位置索引時視為
      * 不可達。
      *
-     * 內部會讀取 [TableLocationRegistry] 與世界的 BlockEntity 狀態，兩者都只能在伺服器主執行緒存取。
-     * 呼叫端必須先 `withContext(dispatchers.main)` 切回主執行緒，不能直接在 [scope] 的背景協程裡呼叫。
+     * 只能在伺服器主執行緒呼叫，因為會讀取 [TableLocationRegistry] 與世界的 BlockEntity 狀態。
      *
      * @param player 要驗證的線上玩家。
      * @param tableId 玩家所屬桌子 UUID。

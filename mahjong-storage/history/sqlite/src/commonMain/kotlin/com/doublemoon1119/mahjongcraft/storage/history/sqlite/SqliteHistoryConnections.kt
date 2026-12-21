@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.storage.history.sqlite
 
 import app.cash.sqldelight.db.SqlDriver
 import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryDiskUsage
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
@@ -15,6 +16,13 @@ import kotlin.time.Duration.Companion.seconds
 interface SqliteHistoryConnections {
     /** 資料庫的位置，寫進錯誤訊息與記錄。 */
     val location: String
+
+    /**
+     * 執行資料庫操作的 dispatcher。歷史資料庫自己切換到這裡，再呼叫這個來源、執行語句、壓縮與解壓，所以呼叫端不必先切換。
+     *
+     * 連線會占用執行緒等待磁碟時，要提供適合阻塞的 dispatcher。
+     */
+    val dispatcher: CoroutineDispatcher
 
     /**
      * 開始寫入交易的語句。語句完成時必須已經取得寫入鎖。

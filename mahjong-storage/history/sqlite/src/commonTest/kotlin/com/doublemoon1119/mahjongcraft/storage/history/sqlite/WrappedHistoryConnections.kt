@@ -4,6 +4,7 @@ import app.cash.sqldelight.db.QueryResult
 import app.cash.sqldelight.db.SqlCursor
 import app.cash.sqldelight.db.SqlDriver
 import app.cash.sqldelight.db.SqlPreparedStatement
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.yield
 import kotlin.coroutines.Continuation
 import kotlin.coroutines.EmptyCoroutineContext
@@ -13,10 +14,12 @@ import kotlin.coroutines.startCoroutine
  * 在正式的連線外加上測試用的行為。
  *
  * @property connections 正式的連線來源。
+ * @property dispatcher 執行資料庫操作的 dispatcher。語句要真的暫停時使用測試排程器，預設的 dispatcher 不會讓出執行。
  * @property wrap 包裝每一條新連線。
  */
 internal class WrappedHistoryConnections(
     private val connections: SqliteHistoryConnections,
+    override val dispatcher: CoroutineDispatcher = connections.dispatcher,
     private val wrap: (SqlDriver) -> SqlDriver,
 ) : SqliteHistoryConnections by connections {
     override suspend fun connect(createIfMissing: Boolean): SqlDriver = wrap(connections.connect(createIfMissing))
