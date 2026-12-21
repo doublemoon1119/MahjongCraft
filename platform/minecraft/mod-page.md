@@ -21,6 +21,9 @@ Install on both the server and the clients, with the same MahjongCraft version o
 with a different version is refused when it connects. This version is a full rewrite, so worlds
 from 0.3.x are not carried over.
 
+Add-ons keep working within the same `0.x` series: one made for `0.4.0` works on every `0.4.x`. Before
+updating to the next series, such as `0.5.0`, check that your add-ons support it.
+
 ### Fabric
 
 <p>
