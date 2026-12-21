@@ -44,7 +44,6 @@ class MahjongCraftCiScriptsPlugin : Plugin<Project> {
         tasks.named(LifecycleBasePlugin.CHECK_TASK_NAME) {
             setDependsOn(dependsOn.filterNot { (it as? TaskProvider<*>)?.name == PLAIN_DETEKT_TASK_NAME })
         }
-        Unit
     }
 
     private companion object {
