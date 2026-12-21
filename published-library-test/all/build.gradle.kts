@@ -190,11 +190,10 @@ abstract class CheckPublishedLibraries : DefaultTask() {
                 val endings = PUBLISHED_FILES[target] ?: return@flatMap listOf("$module: the files of the target $target are not listed in PUBLISHED_FILES")
                 endings.flatMap { ending ->
                     val file = folder.resolve("$module-$fileVersion$ending")
-                    val signature = folder.resolve("${file.name}.asc").takeIf { it.isFile }
-                    (listOf(file) + listOfNotNull(signature)).flatMap { payload ->
-                        remaining -= payload
-                        if (!payload.isFile) listOf("$module lacks ${payload.name}") else checksumProblems(payload, remaining)
-                    }
+                    val signature = folder.resolve("${file.name}.asc")
+                    remaining -= setOf(file, signature)
+                    val payloadProblems = if (file.isFile) checksumProblems(file, REQUIRED_CHECKSUMS, remaining) else listOf("$module lacks ${file.name}")
+                    payloadProblems + if (signature.isFile) checksumProblems(signature, emptySet(), remaining) else emptyList()
                 }
             }
         }
@@ -202,15 +201,16 @@ abstract class CheckPublishedLibraries : DefaultTask() {
     }
 
     /**
-     * 比對一個檔案與它的校驗檔。Maven Central 要求 MD5 與 SHA-1，其他種類有附上時也要相符。
+     * 比對一個檔案與它的校驗檔。不要求的種類有附上時也要相符。
      *
      * @param file 發布的檔案或它的簽章。
+     * @param required 一定要有的校驗檔。
      * @param remaining 還沒有對應到的檔案，會移除找到的校驗檔。
      * @return 每個問題的說明；沒有問題時為空。
      */
-    private fun checksumProblems(file: File, remaining: MutableSet<File>): List<String> = CHECKSUMS.mapNotNull { (ending, algorithm) ->
+    private fun checksumProblems(file: File, required: Set<String>, remaining: MutableSet<File>): List<String> = CHECKSUMS.mapNotNull { (ending, algorithm) ->
         val checksum = file.resolveSibling("${file.name}.$ending")
-        if (!checksum.isFile) return@mapNotNull "${file.name} lacks its $algorithm checksum".takeIf { ending in REQUIRED_CHECKSUMS }
+        if (!checksum.isFile) return@mapNotNull "${file.name} lacks its $algorithm checksum".takeIf { ending in required }
         remaining -= checksum
         val actual = MessageDigest.getInstance(algorithm).digest(file.readBytes()).joinToString("") { "%02x".format(it) }
         "${checksum.name} does not match its file".takeIf { checksum.readText().trim() != actual }
@@ -330,7 +330,7 @@ abstract class CheckPublishedLibraries : DefaultTask() {
         /** 校驗檔的副檔名與演算法。 */
         val CHECKSUMS: Map<String, String> = mapOf("md5" to "MD5", "sha1" to "SHA-1", "sha256" to "SHA-256", "sha512" to "SHA-512")
 
-        /** Maven Central 要求每個檔案都有的校驗檔。 */
+        /** Maven Central 要求發布的檔案都有的校驗檔。簽章檔可以沒有。 */
         val REQUIRED_CHECKSUMS: Set<String> = setOf("md5", "sha1")
 
         /** POM 可以有的設定。 */
