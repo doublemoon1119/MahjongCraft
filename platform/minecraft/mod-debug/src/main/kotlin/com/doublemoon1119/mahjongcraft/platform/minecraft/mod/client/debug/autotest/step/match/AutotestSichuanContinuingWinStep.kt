@@ -160,8 +160,9 @@ internal object AutotestSichuanContinuingWinStep : AutotestStep {
                 else -> AutotestWaitOutcome.Ready(sample)
             }
         } ?: return
-        val discard = discarded.game.playerOf(winner.playerId)?.discardPile?.entries?.singleOrNull()?.tile
-        check("The winner discarded one drawn tile, not a hand tile", discard != null && discard.id !in winner.handTileIds, "$discard")
+        // 等桌面停下的期間可能又輪到贏家，所以可以不只打出一張。
+        val discards = discarded.game.playerOf(winner.playerId)?.discardPile?.entries.orEmpty().map { it.tile }
+        check("The winner discarded only drawn tiles, no hand tile", discards.isNotEmpty() && discards.none { it.id in winner.handTileIds }, "$discards")
         val forced = awaitCheck("The client shows the forced automatic discard", "the forced automatic discard on the client") {
             val snapshot = GlobalContext.get().get<ClientAutomaticControlStateStore>().snapshot()
             when {
