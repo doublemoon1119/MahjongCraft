@@ -1,15 +1,20 @@
 <p align="center"><img src="docs/assets/branding/logo.png" alt="MahjongCraft logo" width="200"></p>
 <h1 align="center">MahjongCraft  <br>
-	<a href="https://www.curseforge.com/minecraft/mc-mods/mahjongcraft"><img src="https://img.shields.io/curseforge/dt/544804?logo=curseforge&label=&suffix=%20&style=flat&color=242629&labelColor=F16436&logoColor=1C1C1C" alt="CurseForge"></a>
-	<a href="https://modrinth.com/mod/mahjongcraft"><img src="https://img.shields.io/modrinth/dt/mahjongcraft?logo=modrinth&label=&suffix=%20&style=flat&color=242629&labelColor=5CA424&logoColor=1C1C1C" alt="Modrinth"></a>
+	<a href="https://github.com/doublemoon1119/MahjongCraft/actions/workflows/ci-core.yml?query=branch%3Amain"><img src="https://github.com/doublemoon1119/MahjongCraft/actions/workflows/ci-core.yml/badge.svg?branch=main" alt="CI (core)"></a>
+	<a href="LICENSE"><img src="https://img.shields.io/github/license/doublemoon1119/MahjongCraft" alt="MIT License"></a>
 	<br>
 </h1>
 
 MahjongCraft is a Kotlin Multiplatform mahjong library and an in-development Minecraft mod built on
-it. Each mahjong rule is a rule module registered through the extension API. The
-[built-in rules](mahjong-rules/README.md) are the rules that ship with the project,
-and the [Minecraft guide](platform/minecraft/README.md) lists the supported Minecraft versions and
-loaders.
+it. The library runs on the JVM (Java 17 or later) and as Kotlin/Wasm on Node.js. Each mahjong rule is
+a rule module registered through the extension API. The [built-in rules](mahjong-rules/README.md) are
+the rules that ship with the project, and the [Minecraft guide](platform/minecraft/README.md) lists the
+supported Minecraft versions and loaders.
+
+The mod's pages on [CurseForge](https://www.curseforge.com/minecraft/mc-mods/mahjongcraft) and
+[Modrinth](https://modrinth.com/mod/mahjongcraft) currently offer 0.3.x, the versions from before this rewrite.
+The libraries are not published yet; [Depending on MahjongCraft](docs/contributing/versioning.md#depending-on-mahjongcraft)
+shows how they will be used.
 
 The project is under active development. This documentation describes the code that exists today and
 does not promise future rules, platforms, interfaces, or release schedules.
@@ -55,8 +60,6 @@ alone do not establish supported releases.
 `build` compiles, tests, packages, and runs the configured checks for the selected modules;
 detekt is a separate command. See [CONTRIBUTING.md](CONTRIBUTING.md) for toolchain policy,
 target-selection precedence, conventions, and the complete verification workflow.
-The platform-independent modules target the JVM and Kotlin/Wasm on Node.js. [Depending on
-MahjongCraft](docs/contributing/versioning.md#depending-on-mahjongcraft) shows how to use them as libraries.
 
 ## 📄 License
 
