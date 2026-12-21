@@ -165,6 +165,8 @@ object CompactReplayCodec {
      *
      * 牌河與移出手牌的牌以不分規則的格式保存，讀取時不需要規則專屬的轉換。
      *
+     * 編碼不檢查 [ReplayReadLimits]。要保存文件的呼叫端先用 [CompactReplayRoundReader.readAll] 確認讀得回來。
+     *
      * @param events 同一場對局的完整權威事件。
      * @param mapper 將權威事件轉為持久化 DTO 的映射器。
      * @param registries 將桌況與牌種轉為持久化資料所需的註冊表。
@@ -317,7 +319,6 @@ object CompactReplayCodec {
             }
             round.transactions += JsonObject(parts)
         }
-        require(presentationTypes.size <= ReplayReadLimits().maxPresentationTypes) { "Replay tile presentation dictionary exceeds the readable limit" }
         val header = linkedMapOf<String, JsonElement>(
             ReplayFormatKeys.MATCH to JsonPrimitive(first.matchId.toString()), ReplayFormatKeys.VENUE to JsonPrimitive(first.venueId.toString()),
             ReplayFormatKeys.PLAYERS to JsonArray(players), ReplayFormatKeys.RULE to checkNotNull(ruleConfig), ReplayFormatKeys.FLOW to checkNotNull(flowConfig),

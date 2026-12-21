@@ -127,8 +127,8 @@ internal class HistoryArchiveService(
      *
      * - 這些場次的待寫事件是最後一份完整的紀錄，應該存進資料庫，不能以牌譜為準而移除。全部存入後用來重建牌譜，見 [archiveReady]。
      * - 只有內容無法還原或讀不成牌譜才算損壞。較新版本寫出的牌譜與超過讀取上限的牌譜仍算已經保存。
-     * - 合起來的事件要通過和封存相同的檢查。缺少事件、有事件讀不懂，或與資料庫中同一序號的內容不同時，無法還原整場，不在結果中。
-     * - 事件完整而重建的牌譜超過讀取上限時仍在結果中：損壞的牌譜不替換，但事件是最後一份完整的紀錄，要存下來。
+     * - 缺少事件、有事件讀不懂，或與資料庫中同一序號的內容不同時，無法還原整場，不在結果中。
+     * - 只看事件是否完整，不檢查能否重建成牌譜。重建失敗或超過讀取上限時，損壞的牌譜不替換，但事件是最後一份完整的紀錄，要存下來。
      *
      * @param database 目前連線的資料庫。
      * @param archived 資料庫已有牌譜的場次。
@@ -201,12 +201,12 @@ internal class HistoryArchiveService(
     }
 
     /**
-     * 待寫事件與資料庫中同場的待寫事件合起來是否能封存成完整的一場，而且重疊的序號內容相同。
+     * 待寫事件與資料庫中同場的待寫事件合起來是否是完整的一場，每一筆都讀得懂，而且重疊的序號內容相同。
      *
      * @param database 目前連線的資料庫。
      * @param matchId 場次識別字串。
      * @param events 這場的待寫事件。
-     * @return 合起來通過和封存相同的檢查時為 true。只有重建的牌譜超過讀取上限時也為 true，見 [findRecoverable]。
+     * @return 合起來是完整的一場時為 true。
      */
     private suspend fun completesMatch(database: SqliteHistoryStore, matchId: String, events: List<HistoryOutboxEvent>): Boolean {
         val staged = events.associateBy { it.sequence }
@@ -223,14 +223,11 @@ internal class HistoryArchiveService(
             }
             if (sameContent) {
                 val storedOnly = stored.filter { it.sequence !in staged }.map { pendingEvents.decode(it, mapper) }
-                encodeReplay((storedOnly + events).sortedBy { it.sequence })
+                requireWholeMatch((storedOnly + events).sortedBy { it.sequence })
             }
             sameContent
         } catch (cancelled: CancellationException) {
             throw cancelled
-        } catch (_: OversizedReplayException) {
-            // 事件的順序與內容都已通過檢查，只是現在的上限放不下重建的牌譜；之後由重建流程說明原因並保留事件。
-            true
         } catch (error: Exception) {
             logger.warn("The saved replay of history match $matchId is damaged and its events cannot restore the match", error)
             false
@@ -539,8 +536,7 @@ internal class HistoryArchiveService(
      * @throws IllegalStateException 事件不從第 1 筆起連續、沒有以返回房間結束，或文件讀不回來時。
      */
     suspend fun encodeReplay(events: List<HistoryOutboxEvent>): JsonObject {
-        check(events.first().sequence == 1L && events.zipWithNext().all { (a, b) -> a.sequence + 1 == b.sequence }) { "History event sequence is incomplete" }
-        check(events.last().fact is HistoryFact.ReturnedToRoom) { "History match does not end with the return to the room" }
+        requireWholeMatch(events)
         val matchId = events.first().matchId
         val replay = encodeReplay(events, includeStepFrames = true)
         try {
@@ -553,6 +549,17 @@ internal class HistoryArchiveService(
             logger.warn("History match $matchId exceeds the replay query limits with its step frames; archiving it without them")
             return withoutFrames
         }
+    }
+
+    /**
+     * 確認事件是完整的一場。
+     *
+     * @param events 同一場對局依序號排列的事件。
+     * @throws IllegalStateException 事件不從第 1 筆起連續，或沒有以返回房間結束時。
+     */
+    private fun requireWholeMatch(events: List<HistoryOutboxEvent>) {
+        check(events.first().sequence == 1L && events.zipWithNext().all { (a, b) -> a.sequence + 1 == b.sequence }) { "History event sequence is incomplete" }
+        check(events.last().fact is HistoryFact.ReturnedToRoom) { "History match does not end with the return to the room" }
     }
 
     /**

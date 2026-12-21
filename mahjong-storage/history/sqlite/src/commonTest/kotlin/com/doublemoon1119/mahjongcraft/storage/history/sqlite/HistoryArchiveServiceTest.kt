@@ -5,6 +5,8 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryStepFrame
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryTableChange
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryTableResult
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryTileAudience
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryTilePresentation
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.HistoryOutboxEvent
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.HistoryRecordingDecision
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.HistoryRecordingState
@@ -27,8 +29,12 @@ import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.ReplayR
 import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.ReplayReadResult
 import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.ReplayRoundVisitor
 import com.doublemoon1119.mahjongcraft.format.persistence.version.ConsecutiveMigrations
+import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.Wind
+import com.doublemoon1119.mahjongcraft.logic.component.ComponentViewSet
 import com.doublemoon1119.mahjongcraft.logic.registry.platform.MahjongModuleRegistryImpl
+import com.doublemoon1119.mahjongcraft.logic.table.TilePose
+import com.doublemoon1119.mahjongcraft.logic.table.TileWall
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RiichiDiscardPile
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
@@ -37,6 +43,7 @@ import com.doublemoon1119.mahjongcraft.rules.testing.bundledCoreExtensionRegistr
 import com.doublemoon1119.mahjongcraft.rules.testing.bundledPersistenceRegistries
 import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.componentValidatedGameRepository
+import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
 import kotlinx.coroutines.test.runTest
 import kotlinx.io.files.Path
@@ -225,6 +232,19 @@ class HistoryArchiveServiceTest {
 
         val tighter = fixture.newService(PendingHistoryEvents(), replayReadLimits = ReplayReadLimits(maxWorkUnits = largestQuery - 1))
         assertFalse(tighter.encodeReplay(events).hasFrames())
+    }
+
+    /** 只有中間段落讓牌張呈現的種類超過讀取上限時，同樣改用不含中間段落的牌譜封存。 */
+    @Test
+    fun `archive drops step frames whose presentations exceed the read limit`() = runTest {
+        val fixture = openArchive("mahjongcraft-history-frame-presentations-")
+        val frameCount = 6 * FRAMED_TRANSACTIONS_PER_ROUND
+        val events = fixture.framedMatchEvents(roundCount = 6, presentationsPerFrame = ReplayReadLimits().maxPresentationTypes / frameCount + 1)
+
+        fixture.database.appendPendingBatch(events.map(fixture::record))
+
+        assertEquals(1, fixture.service.archiveReady(fixture.database, AuthoritativeStateSnapshot(), scanAllPending = true))
+        assertFalse(Json.parseToJsonElement(readStoredReplay(fixture.path, fixture.matchId.toString())).jsonObject.hasFrames())
     }
 
     /** 只走過整場牌譜，不保留內容。 */
@@ -899,21 +919,28 @@ class HistoryArchiveServiceTest {
          * 建立一場每筆交易都帶中間段落的對局。
          *
          * @param roundCount 局數。
+         * @param presentationsPerFrame 每個中間段落改變呈現的牌數，每一張的呈現都不同。
          * @return 依序排列的完整事件。
          */
-        fun framedMatchEvents(roundCount: Int): List<HistoryOutboxEvent> {
+        fun framedMatchEvents(roundCount: Int, presentationsPerFrame: Int = 0): List<HistoryOutboxEvent> {
+            val wall = List(maxOf(presentationsPerFrame, 1)) { FakeIdentifiedTileFactory.create(Tile.Numeric(Tile.Suit.Dot, 5)) }
             val opening = FakeRiichiTableStateFactory.create(
                 id = tableId,
                 players = Wind.entries.map { FakeMahjongPlayerFactory.create(it, discardPile = RiichiDiscardPile()) },
                 config = RiichiRuleConfig(),
                 roundNumber = 1,
+                tileWall = TileWall(wall),
             )
+            var appearances = 0
+            fun presentations() = wall.take(presentationsPerFrame).associate { tile ->
+                tile.id to HistoryTilePresentation("test:appearance_${appearances++}", ComponentViewSet.EMPTY, TilePose.UPRIGHT, HistoryTileAudience.Public)
+            }
             fun scored(points: Int) = opening.copy(players = opening.players.map { it.copy(score = it.score + points) })
             val scoreChange = { points: Int -> HistoryTableResult.Change(assertNotNull(HistoryTableChange.between(scored(points - 1), scored(points)))) }
             val transactions = (1..roundCount).flatMap { round ->
                 val start = if (round == 1) HistoryFact.MatchStarted(opening, GameFlowConfig(), emptyMap()) else HistoryFact.RoundStarted(opening)
                 listOf(round to listOf(start)) + (1..FRAMED_TRANSACTIONS_PER_ROUND).map { points ->
-                    round to listOf(HistoryFact.TableStepsPresented(listOf(HistoryStepFrame(scoreChange(points)))), HistoryFact.TableChanged(scoreChange(points)))
+                    round to listOf(HistoryFact.TableStepsPresented(listOf(HistoryStepFrame(scoreChange(points), presentations()))), HistoryFact.TableChanged(scoreChange(points)))
                 }
             } + listOf(
                 roundCount to listOf(HistoryFact.MatchCompleted("test:complete", opening.players.associate { it.id to it.score }, emptyMap())),
