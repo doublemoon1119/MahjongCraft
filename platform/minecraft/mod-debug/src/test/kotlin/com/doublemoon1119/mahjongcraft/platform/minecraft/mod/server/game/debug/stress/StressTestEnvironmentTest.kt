@@ -97,7 +97,8 @@ class StressTestEnvironmentTest {
                 decisionExecutor = AiDecisionExecutor.direct(failurePolicy = ExtensionFailurePolicy.Default),
             )
             repeat(RUNNING_STEPS) { check(runtime.step()) { "The match made no progress" } }
-            assertTrue(environment.store.snapshot().historyRecordingState.pendingEvents.isNotEmpty(), "The steps recorded no history")
+            // 背景工作隨時會移除待寫事件，所以看累計的記錄數，不看當下的待寫佇列。
+            assertTrue(environment.historyTimer.historyEvents > 0, "The steps recorded no history")
             while (environment.writerTimer.eventsWritten() == 0L || environment.store.snapshot().historyRecordingState.pendingEvents.isNotEmpty()) {
                 check(!environment.historyFailed()) { "The stress history encoding failed" }
                 delay(10.milliseconds)
