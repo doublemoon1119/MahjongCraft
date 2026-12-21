@@ -1,12 +1,15 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.scenario
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
+import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.rules.sichuan.flow.server.SichuanRuleDecisionResolver
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.SichuanRuleModule
+import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanAfterWin
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanRuleModuleIds
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 
@@ -35,6 +38,34 @@ class SichuanDebugGameScenariosTest {
         )
         assertEquals(SichuanRuleDecisionResolver.EXCHANGE_STEP, step.stepId)
         assertEquals(state.players.map { it.id }.toSet(), step.inputSpecsByPlayerId.keys)
+    }
+
+    /**
+     * 自摸後本局繼續的兩個情境：呼叫者可以自摸，之後換下家摸牌；其他三家都沒有對子，呼叫者下一次摸到的不是缺的花色。
+     */
+    @Test
+    fun `continuing win scenarios offer the invoker a self draw`() {
+        mapOf(
+            "mahjongcraft:sichuan/debug/blood_battle_win" to SichuanAfterWin.BLOOD_BATTLE,
+            "mahjongcraft:sichuan/debug/blood_flow_win" to SichuanAfterWin.BLOOD_FLOW,
+        ).forEach { (id, afterWin) ->
+            val context = createRiichiScenarioContext()
+            val result = registry.get(id)!!.build(context)
+            validator.validate(context, result.asNewMatch())
+            val state = result.game.tableState
+            val config = assertIs<SichuanRuleConfig>(state.config, id)
+            val invoker = state.players.single { it.id == context.invokingPlayerId }
+
+            assertEquals(afterWin, config.afterWin, id)
+            assertFalse(config.freeDiscardAfterWin, id)
+            assertEquals(invoker, state.players[state.currentPlayerIndex], id)
+            assertNotNull(SichuanRuleModule(SichuanRuleModuleIds.SICHUAN, config).declareTsumo(state, invoker), id)
+            state.players.filter { it.id != invoker.id }.forEach { other ->
+                assertEquals(HAND_SIZE, other.hand.tiles.map { it.tile }.toSet().size, id)
+            }
+            val nextOwnDraw = state.tileWall.getAllTiles()[state.players.size - 1].tile
+            assertEquals(Tile.Numeric(Tile.Suit.Dot, 9), nextOwnDraw, id)
+        }
     }
 
     private companion object {

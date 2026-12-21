@@ -1,11 +1,14 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.scenario
 
+import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.DebugGameScenario
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.DebugGameScenarioContext
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.DebugGameScenarioPresentation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.DebugGameScenarioResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.formalFirstRoundKeepingSeats
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.SichuanRuleModule
+import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.component.SichuanPlayerComponents
+import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanAfterWin
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanRuleModuleIds
 
@@ -18,7 +21,11 @@ import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanRuleMod
  */
 internal object SichuanDebugGameScenarios {
     /** 所有四川麻將驗收情境。 */
-    val all: List<DebugGameScenario> = listOf(SichuanOpeningScenario)
+    val all: List<DebugGameScenario> = listOf(
+        SichuanOpeningScenario,
+        SichuanContinuingWinScenario(id = "mahjongcraft:sichuan/debug/blood_battle_win", afterWin = SichuanAfterWin.BLOOD_BATTLE),
+        SichuanContinuingWinScenario(id = "mahjongcraft:sichuan/debug/blood_flow_win", afterWin = SichuanAfterWin.BLOOD_FLOW),
+    )
 }
 
 /**
@@ -29,8 +36,7 @@ private object SichuanOpeningScenario : DebugGameScenario {
 
     override fun build(context: DebugGameScenarioContext): DebugGameScenarioResult {
         val currentGame = context.currentGame
-        require(currentGame.tableState.players.size == PLAYER_COUNT) { "Sichuan debug scenarios require four players" }
-        val config = currentGame.tableState.config as? SichuanRuleConfig ?: SichuanRuleConfig()
+        val config = sichuanScenarioConfig(context)
         val module = SichuanRuleModule(SichuanRuleModuleIds.SICHUAN, config)
         val initialization = formalFirstRoundKeepingSeats(context, module, dealerPlayerId = context.invokingPlayerId)
         val dealt = initialization.tableState
@@ -55,7 +61,90 @@ private object SichuanOpeningScenario : DebugGameScenario {
             ),
         )
     }
-
-    /** 四川麻將情境需要的玩家人數。 */
-    private const val PLAYER_COUNT = 4
 }
+
+/**
+ * 呼叫者當莊家、已摸到和牌張，自摸後本局繼續。局首的換三張與定缺已經做完。
+ *
+ * - 呼叫者的立牌是一到九萬、一二三筒與一張五筒，摸到第二張五筒。另外兩張五筒在牌牆尾端，自摸後不會馬上再有人打出。
+ * - 其他三家的立牌相同、沒有對子，不會碰、槓或和；全部的人都缺條，三家先打條。
+ * - 三家接著各摸到一張九條，輪到呼叫者時摸到九筒。
+ * - 血流成河時不能自由換牌。這一桌原本是四川麻將時沿用其餘設定。
+ *
+ * @property id 情境識別碼。
+ * @property afterWin 和牌後的進行方式。
+ */
+private class SichuanContinuingWinScenario(override val id: String, private val afterWin: SichuanAfterWin) : DebugGameScenario {
+    override fun build(context: DebugGameScenarioContext): DebugGameScenarioResult {
+        val module = SichuanRuleModule(
+            id = SichuanRuleModuleIds.SICHUAN,
+            config = sichuanScenarioConfig(context).copy(afterWin = afterWin, freeDiscardAfterWin = false),
+        )
+        val initialization = formalFirstRoundKeepingSeats(context, module, dealerPlayerId = context.invokingPlayerId)
+        val initial = initialization.tableState
+        val invokerIndex = initial.seatOf(context.invokingPlayerId)
+        val liveTiles = initial.tileWall.getAllTiles()
+        val dealt = initial.withFaces(
+            assignments = buildList {
+                initial.players.indices.forEach { seatIndex ->
+                    val faces = if (seatIndex == invokerIndex) CONTINUING_WIN_INVOKER_HAND else CONTINUING_WIN_OPPONENT_HAND
+                    addAll(initial.handTilesOf(seatIndex).zip(faces) { tile, face -> tile.id to face })
+                }
+                addAll(liveTiles.zip(CONTINUING_WIN_DRAWS) { tile, face -> tile.id to face })
+                addAll(liveTiles.takeLast(CONTINUING_WIN_REMAINING_WAITS).map { it.id to CONTINUING_WIN_WAIT })
+            },
+        )
+        val state = dealt.copy(
+            players = dealt.players.map { player ->
+                player.copy(
+                    hand = player.hand.organize(module.tileOrder),
+                    components = player.components.with(SichuanPlayerComponents.VOID_SUIT, Tile.Suit.Bamboo),
+                )
+            },
+        ).withInvokerToAct(context.invokingPlayerId)
+        return DebugGameScenarioResult(
+            game = context.currentGame.withTableState(state),
+            wallStructure = requireNotNull(initialization.wallStructure) { "Sichuan initialization did not produce wall structure" },
+            wallLayout = requireNotNull(initialization.initialPhysicalWallLayout) { "Sichuan initialization did not produce physical wall layout" },
+        )
+    }
+}
+
+/**
+ * 情境載入後使用的四川麻將設定。這一桌原本是四川麻將時沿用它的設定。
+ *
+ * @param context 建立情境的內容。
+ * @return 四川麻將設定。
+ */
+private fun sichuanScenarioConfig(context: DebugGameScenarioContext): SichuanRuleConfig {
+    val state = context.currentGame.tableState
+    require(state.players.size == PLAYER_COUNT) { "Sichuan debug scenarios require four players" }
+    return state.config as? SichuanRuleConfig ?: SichuanRuleConfig()
+}
+
+/** 自摸後本局繼續的情境中呼叫者聽的牌。 */
+private val CONTINUING_WIN_WAIT: Tile = Tile.Numeric(Tile.Suit.Dot, 5)
+
+/** 自摸後本局繼續的情境中呼叫者的十三張立牌。 */
+private val CONTINUING_WIN_INVOKER_HAND: List<Tile> = buildList {
+    (1..9).mapTo(this) { Tile.Numeric(Tile.Suit.Character, it) }
+    (1..3).mapTo(this) { Tile.Numeric(Tile.Suit.Dot, it) }
+    add(CONTINUING_WIN_WAIT)
+}
+
+/** 自摸後本局繼續的情境中其他三家的十三張立牌：沒有對子，八張是定缺的條。 */
+private val CONTINUING_WIN_OPPONENT_HAND: List<Tile> = buildList {
+    (1..8).mapTo(this) { Tile.Numeric(Tile.Suit.Bamboo, it) }
+    listOf(2, 4, 6, 8).mapTo(this) { Tile.Numeric(Tile.Suit.Character, it) }
+    add(Tile.Numeric(Tile.Suit.Dot, 8))
+}
+
+/** 自摸後本局繼續的情境中活牌最前端的牌：呼叫者的和牌張、三家各一張九條，再來是呼叫者的九筒。 */
+private val CONTINUING_WIN_DRAWS: List<Tile> = buildList {
+    add(CONTINUING_WIN_WAIT)
+    repeat(3) { add(Tile.Numeric(Tile.Suit.Bamboo, 9)) }
+    add(Tile.Numeric(Tile.Suit.Dot, 9))
+}
+
+/** 自摸後本局繼續的情境中，牌牆尾端放幾張剩下的和牌張。 */
+private const val CONTINUING_WIN_REMAINING_WAITS = 2
