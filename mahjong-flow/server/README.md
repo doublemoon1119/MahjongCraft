@@ -26,6 +26,11 @@ The server module is platform-neutral. It does not render Minecraft entities,
 parse Minecraft commands, or choose a concrete persistence backend. The SQLite history storage
 implements its storage contract in a separate module.
 
+## Compatibility
+
+This library is platform API: it is for programs that host MahjongCraft, such as the Minecraft mod, not for
+extensions. All of it may change in any release without notice.
+
 ## Dependencies
 
 It depends on [mahjong-logic](../../mahjong-logic/README.md),

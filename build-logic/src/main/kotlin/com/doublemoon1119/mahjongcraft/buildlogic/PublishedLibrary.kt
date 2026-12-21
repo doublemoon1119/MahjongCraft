@@ -46,6 +46,10 @@ private val TOOLCHAIN_PROPERTIES: List<String> = listOf(
     "org.gradle.java.installations.auto-download",
 )
 
+/** 沒有自己說明的函式庫在發布說明中寫明的相容範圍。 */
+private const val COMPATIBILITY_NOTE: String =
+    "Only the declarations in the api folder of the module's source are kept compatible; anything else may change in any release."
+
 /** 專案網址。 */
 private const val PROJECT_URL: String = "https://github.com/doublemoon1119/MahjongCraft"
 
@@ -53,6 +57,7 @@ private const val PROJECT_URL: String = "https://github.com/doublemoon1119/Mahjo
  * 標記一個模組是對外發布的函式庫，並設定它的 Maven 發布資訊。
  *
  * - 每個平台都一起發布，附原始碼。
+ * - 模組設定了 `description` 時，以它作為發布的說明，否則說明寫明只有 `api` 資料夾中列出的宣告保證相容。
  * - 發布的函式庫只能依賴其他也發布的函式庫；出現在公開 API 的型別所屬的函式庫以 `api` 宣告，使用者才編譯得過。
  */
 class PublishedLibraryPlugin : Plugin<Project> {
@@ -65,7 +70,7 @@ class PublishedLibraryPlugin : Plugin<Project> {
             publications.withType<MavenPublication>().configureEach {
                 pom {
                     name.set(moduleName)
-                    description.set("MahjongCraft library: $moduleName")
+                    description.set(provider { project.description ?: "MahjongCraft library: $moduleName. $COMPATIBILITY_NOTE" })
                     url.set(PROJECT_URL)
                     licenses {
                         license {

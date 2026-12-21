@@ -48,6 +48,11 @@ The module does not depend on a platform. The platform gives it:
 Commands, network limits, player identities and the translation of results into messages stay on the
 platform.
 
+## Compatibility
+
+This library is platform API: it is for programs that host MahjongCraft, such as the Minecraft mod, not for
+extensions. All of it may change in any release without notice.
+
 ## Dependencies
 
 It implements the storage contract of [mahjong-flow-server](../../../mahjong-flow/server/README.md) and stores

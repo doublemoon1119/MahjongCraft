@@ -18,6 +18,12 @@ extension points live in [mahjong-flow-server](../server/README.md), which exten
 [mahjong-extension-api](../../mahjong-extension/api/README.md). Its packages are protected public API; see
 [Public API Compatibility](../../docs/contributing/extensions-and-registries.md#public-api-compatibility).
 
+## Compatibility
+
+The public declarations in [`api/mahjong-flow-server-api.api`](api/mahjong-flow-server-api.api) are kept compatible as
+described in [Versions and Compatibility](../../docs/contributing/versioning.md). Every other public declaration may change
+in any release without notice.
+
 ## Dependencies
 
 It depends on [mahjong-logic](../../mahjong-logic/README.md) and

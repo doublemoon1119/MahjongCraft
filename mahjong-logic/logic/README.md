@@ -36,6 +36,12 @@ consume its domain types instead. Seat control, such as whether a human or an
 AI strategy plays a seat, belongs to the application layer rather than the
 player model.
 
+## Compatibility
+
+The public declarations in [`api/mahjong-logic.api`](api/mahjong-logic.api) are kept compatible as
+described in [Versions and Compatibility](../../docs/contributing/versioning.md). Every other public declaration may change
+in any release without notice.
+
 ## Dependencies
 
 Production code is intentionally self-contained apart from Kotlin libraries and

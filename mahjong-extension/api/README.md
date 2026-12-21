@@ -50,10 +50,21 @@ module opts in. Package names are relative to `com.doublemoon1119.mahjongcraft`.
   - Round, history and event data that resolvers receive live in `flow.common.game.model`,
     `flow.common.game.history` and `flow.common.game.event`; presentation steps live in
     `flow.api.extension.v0`.
+  - Values that these packages use come from `logic.id`, `logic.registry`, `logic.util`, `flow.api`,
+    `flow.common.room.model`, `flow.common.game.random`, `flow.common.result`, `flow.common.error`,
+    `format.protocol.rule`, `format.protocol.conversion`, `format.protocol.component` and
+    `format.persistence.component`.
+- To test a rule, use `extension.testing.v0` of [mahjong-extension-testing](../testing/README.md).
 - To show a rule in Minecraft, see the [Minecraft platform guide](../../platform/minecraft/README.md). Its
   entrypoints are `MinecraftMahjongExtension` for settings shared by every Minecraft version, such as tile
   appearance and settlement layouts, and `NativeMahjongExtension` for entities, rendering and seats.
 - The [examples](../../example/README.md) use only these packages; a build check enforces it.
+
+## Compatibility
+
+The public declarations in [`api/mahjong-extension-api.api`](api/mahjong-extension-api.api) are kept compatible as
+described in [Versions and Compatibility](../../docs/contributing/versioning.md). Every other public declaration may change
+in any release without notice.
 
 ## Dependencies
 

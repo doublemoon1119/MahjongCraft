@@ -24,6 +24,12 @@ do not mutate games directly, access Minecraft APIs, or bypass server-side
 validation. The Flow server owns scheduling and execution of AI decisions; this
 module only supplies strategy and opponent-model behavior.
 
+## Compatibility
+
+The public declarations in [`api/mahjong-ai.api`](api/mahjong-ai.api) are kept compatible as
+described in [Versions and Compatibility](../docs/contributing/versioning.md). Every other public declaration may change
+in any release without notice.
+
 ## Dependencies
 
 The module depends on [mahjong-logic](../mahjong-logic/README.md) and

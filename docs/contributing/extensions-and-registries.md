@@ -450,6 +450,9 @@ is a promise to extensions. Everything else may change without notice.
     code cannot use the platform API. The marker does not cover other public declarations outside the
     protected packages; for the built-in rules and the examples, `verifyPublicApiUsage` below checks
     that.
+    The libraries `mahjong-flow-server`, `mahjong-flow-client` and `mahjong-storage-history-sqlite` are platform
+    API as a whole. Extensions do not get them through `mahjong-extension-api`, so their declarations need no
+    marker; their READMEs and published descriptions say that nothing in them is kept compatible.
   - **Internal**: `internal` subpackages, shared only between the core modules. They are never
     protected, even inside a protected package, and platform code does not import them.
 - A nested class or companion object of a platform API declaration needs its own marker; without one it

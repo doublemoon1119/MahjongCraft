@@ -26,6 +26,12 @@ uses only types that extensions already see through
 [mahjong-extension-api](../api/README.md); the registry helpers outside that package are MahjongCraft's
 own test support.
 
+## Compatibility
+
+The public declarations in [`api/mahjong-extension-testing.api`](api/mahjong-extension-testing.api) are kept compatible as
+described in [Versions and Compatibility](../../docs/contributing/versioning.md). Every other public declaration may change
+in any release without notice.
+
 ## Testing
 
 From the repository root, run

@@ -6,6 +6,7 @@ plugins {
 }
 
 version = libs.versions.flow.version.get()
+description = "MahjongCraft platform API: client-side game state. For hosting platforms; may change in any release."
 
 kotlin {
     jvm()

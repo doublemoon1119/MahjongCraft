@@ -20,6 +20,7 @@ sqldelight {
 }
 
 version = libs.versions.storage.version.get()
+description = "MahjongCraft platform API: game records in an SQLite database. For hosting platforms; may change in any release."
 
 // SQLDelight 產生的資料庫介面與它在子套件中的實作互相引用；產生的實作套件不計入套件循環檢查。
 tasks.named<VerifyPackageCyclesTask>("verifyPackageCycles") {

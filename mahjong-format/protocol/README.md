@@ -16,6 +16,12 @@
 DTOs carry data only. This module does not choose a network protocol, open
 connections, authorize commands, or mutate game state.
 
+## Compatibility
+
+The public declarations in [`api/mahjong-format-protocol.api`](api/mahjong-format-protocol.api) are kept compatible as
+described in [Versions and Compatibility](../../docs/contributing/versioning.md). Every other public declaration may change
+in any release without notice.
+
 ## Dependencies
 
 It depends on [mahjong-logic](../../mahjong-logic/README.md),

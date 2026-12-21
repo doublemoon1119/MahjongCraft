@@ -151,6 +151,9 @@
   ./gradlew verifyPublishedLibraries --stacktrace "-PmahjongcraftTarget=core"
   ```
 
+- The README and the published description of every library say what is kept compatible (see
+  [What is protected](extensions-and-registries.md#what-is-protected)). A library that only hosting platforms use
+  promises nothing and says so in the module's `description`; the others use the convention's default text.
 - The convention does not set up a remote repository, signing or documentation JARs.
 
 ## Test Coverage
