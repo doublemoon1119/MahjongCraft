@@ -249,5 +249,8 @@ MAHJONGCRAFT_REPLAY_MEASUREMENT_BATCHES=5 ./gradlew -PmahjongcraftTarget=core \
     detekt rules. The root build only compiles them. A change to Markdown alone skips it.
 - Each target is verified in its own job. CI sets the `CI` environment variable, so modules that start Koin
   recheck their whole dependency graph on every build, as `-PmahjongcraftKoinStrictSafety=true` does locally.
+- The `core` target runs the core modules' tests in every environment they support, so its job grows with each
+  environment. Keep it within about ten minutes. When it takes more than fifteen, first give the tests of the
+  slowest environment, such as wasmJs, their own job.
 - What a platform's workflow adds is described in that platform's build guide; for Minecraft see
   [Continuous Integration](minecraft-build.md#continuous-integration).
