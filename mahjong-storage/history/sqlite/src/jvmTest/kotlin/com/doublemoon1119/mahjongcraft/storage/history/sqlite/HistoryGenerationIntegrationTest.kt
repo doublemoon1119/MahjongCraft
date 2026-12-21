@@ -30,7 +30,7 @@ class HistoryGenerationIntegrationTest {
     /** 驗證東風戰完整生成超過有界佇列容量後，SQLite replay 仍連續且沒有序號缺口。 */
     @Test
     fun `real east generation archives more than bounded queue without gaps`() = runBlocking<Unit> {
-        val runtime = fixture.runtime(MATCH_SEED)
+        val runtime = fixture.randomMoveRuntime(MATCH_SEED)
         val liveStore = fixture.liveStore()
         val path = createTempDirectory("mahjongcraft-history-generation-").resolve("history.sqlite")
         val writer = fixture.writer(liveStore)
@@ -157,8 +157,8 @@ class HistoryGenerationIntegrationTest {
         try {
             writer.attach(path)
             val session = checkNotNull(writer.currentSessionId)
-            val first = fixture.runtime(MATCH_SEED)
-            val second = fixture.runtime(MATCH_SEED + 1)
+            val first = fixture.randomMoveRuntime(MATCH_SEED)
+            val second = fixture.randomMoveRuntime(MATCH_SEED + 1)
             fixture.generate(first, writer, liveStore, path, session)
             fixture.generate(second, writer, liveStore, path, session)
 

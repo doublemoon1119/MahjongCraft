@@ -188,7 +188,12 @@ class SqliteHistoryRetentionDatabaseTest {
     @Test
     fun `test recovery remains safe while reader is open`() = runTest {
         val path = createHistoryDirectory("mahjongcraft-retention-").resolve("history.sqlite")
-        val database = openHistory(path)
+        val connections = fileConnections(path.toString())
+        // 讀取連線到最後才結束，等多久都一樣忙碌，不需要等滿正式的時限。
+        val impatient = object : SqliteHistoryConnections by connections {
+            override suspend fun connect(createIfMissing: Boolean): SqlDriver = connections.connect(createIfMissing).also { it.run("PRAGMA busy_timeout = 1") }
+        }
+        val database = SqliteHistoryStore.open(impatient, SilentHistoryLog)
         withOtherConnection(path) { reader ->
             reader.run("BEGIN")
             assertTrue(reader.readRows("SELECT * FROM history_schema_version") { it.getLong(0) }.isNotEmpty())

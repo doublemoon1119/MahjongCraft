@@ -15,7 +15,23 @@ import kotlin.uuid.Uuid
  * @param path 資料庫檔案位置。
  * @return 連線來源。
  */
-internal expect fun fileConnections(path: String): SqliteHistoryConnections
+internal expect fun platformConnections(path: String): SqliteHistoryConnections
+
+/**
+ * [platformConnections]，但提交時不等資料真的寫到磁碟。
+ *
+ * 正式的連線每次提交都要等磁碟，占去測試的大部分時間。那個等待只在作業系統當掉或斷電時有差別，測試驗證不到；程式自己結束時，
+ * 已提交的內容照樣讀得到。
+ *
+ * @param path 資料庫檔案位置。
+ * @return 連線來源。
+ */
+internal fun fileConnections(path: String): SqliteHistoryConnections {
+    val connections = platformConnections(path)
+    return object : SqliteHistoryConnections by connections {
+        override suspend fun connect(createIfMissing: Boolean): SqlDriver = connections.connect(createIfMissing).also { it.run("PRAGMA synchronous = OFF") }
+    }
+}
 
 /** 不留下任何記錄。 */
 internal object SilentHistoryLog : HistoryLog {

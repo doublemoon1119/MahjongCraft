@@ -18,6 +18,7 @@ import com.doublemoon1119.mahjongcraft.rules.testing.bundledCoreExtensionRegistr
 import com.doublemoon1119.mahjongcraft.rules.testing.bundledHeadlessFlowRegistries
 import com.doublemoon1119.mahjongcraft.rules.testing.bundledPersistenceRegistries
 import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledRuleModules
+import com.doublemoon1119.mahjongcraft.rules.testing.seededRandomMoveHeadlessFlowRegistries
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.testMatchSeed
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -208,18 +209,17 @@ class StressTestEnvironmentTest {
     /**
      * 輪流推進多場三人對局至結束，待寫事件過多時暫停以等待背景寫入。
      *
-     * 各場以固定種子開局。初級 AI 遇到相同局面做相同選擇，因此結果每次相同。
+     * 各場以固定種子開局。AI 的出牌選擇也由固定數字決定，因此結果每次相同。
      *
      * @param environment 各場共用的測試資料環境。
      * @param count 要建立並完成的場數。
      * @return 已完成的各場推進器，保留其場次與場地識別碼供斷言使用。
      */
     private suspend fun playMatches(environment: StressTestEnvironment, count: Int): List<HeadlessFlowHistoryRuntime> {
-        val registries = bundledHeadlessFlowRegistries()
         val runtimes = List(count) { index ->
             HeadlessFlowHistoryRuntime.create(
                 scenario = HeadlessHistoryScenarios.THREE_PLAYER_RIICHI_EAST,
-                registries = registries,
+                registries = seededRandomMoveHeadlessFlowRegistries(MATCH_SEED + index),
                 store = environment.store,
                 stepTimer = environment.historyTimer,
                 decisionExecutor = AiDecisionExecutor.direct(failurePolicy = ExtensionFailurePolicy.Default),
@@ -261,8 +261,8 @@ class StressTestEnvironmentTest {
 
     /** 測試推進與待寫佇列的控制數值，以及共用的環境工廠。 */
     internal companion object {
-        /** 待寫事件超過這個數量時等待背景工作追上。 */
-        const val BACKLOG_PAUSE = 64
+        /** 待寫事件超過這個數量時等待背景工作追上，低於佇列容量，不會留下缺口。 */
+        const val BACKLOG_PAUSE = 192
 
         /** 輪流推進各場對局的輪數上限，與單場生成的步數上限相同。 */
         const val MAX_ROUNDS_OF_STEPS = 10_000

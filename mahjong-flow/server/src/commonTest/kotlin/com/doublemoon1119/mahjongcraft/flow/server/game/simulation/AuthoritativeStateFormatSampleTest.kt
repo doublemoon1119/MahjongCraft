@@ -13,6 +13,7 @@ import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanRuleConfi
 import com.doublemoon1119.mahjongcraft.rules.testing.bundledComponentValidator
 import com.doublemoon1119.mahjongcraft.rules.testing.bundledPersistenceRegistries
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.failOnSkippedHistoryEvent
+import com.doublemoon1119.mahjongcraft.testing.logic.coversEveryCase
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -23,6 +24,7 @@ import kotlin.test.assertEquals
  * - 範例取自固定種子的模擬對局：挑出整場中涵蓋最多欄位與組件種類的一次寫入，平手時取較早的，例如有副露與立直宣告的時候。
  * - 寫出的內容只有隨機 ID 每次不同，因此依出現順序換成固定值後比對。
  * - 範例讀回後再寫出，內容必須與範例相同，讀取不能遺漏任何內容。
+ * - 不跑完每種情況的平台不打模擬對局，只檢查範例的讀回與寫出，見 [coversEveryCase]。
  */
 class AuthoritativeStateFormatSampleTest {
     /** 權威狀態的存取程式，登記全部內建規則。 */
@@ -37,7 +39,7 @@ class AuthoritativeStateFormatSampleTest {
     fun `each built-in rule's saved game matches its sample`() = runTest {
         SAMPLES.forEach { sample ->
             val path = "samples/authoritative-state-${sample.name}.json"
-            FormatContractFiles.assertText(path, FormatSampleText.indentJson(FormatSampleText.fixUuids(encode(listOf(sampleGame(sample))))))
+            if (coversEveryCase) FormatContractFiles.assertText(path, FormatSampleText.indentJson(FormatSampleText.fixUuids(encode(listOf(sampleGame(sample))))))
 
             val committed = FormatContractFiles.read(path).decodeToString()
             val decoded = codec.decode(committed)

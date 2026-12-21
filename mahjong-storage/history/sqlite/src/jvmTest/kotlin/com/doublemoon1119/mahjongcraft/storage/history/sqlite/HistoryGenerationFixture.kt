@@ -11,6 +11,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.history.generation.Headl
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.generation.HeadlessHistoryProgress
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.generation.HeadlessHistoryRunLimits
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.generation.HeadlessHistoryScenario
+import com.doublemoon1119.mahjongcraft.flow.server.headless.HeadlessFlowRegistries
 import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryManagementResult
 import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryRetentionCoordinator
 import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryStorageSettings
@@ -24,6 +25,7 @@ import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanRuleConfi
 import com.doublemoon1119.mahjongcraft.rules.testing.bundledHeadlessFlowRegistries
 import com.doublemoon1119.mahjongcraft.rules.testing.bundledPersistenceRegistries
 import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledRuleModules
+import com.doublemoon1119.mahjongcraft.rules.testing.seededRandomMoveHeadlessFlowRegistries
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.testMatchSeed
 import com.doublemoon1119.mahjongcraft.testing.flow.time.ManualTimeSource
 import kotlinx.coroutines.CancellationException
@@ -108,20 +110,29 @@ internal class HistoryGenerationFixture(private val clock: Clock = SteppingClock
      *
      * @param seed 決定對局種子的數字。同一個測試需要多場不同對局時傳入不同數字。
      * @param scenario 對局規則與場長。預設為日麻東風戰。
+     * @param registries 對局使用的規則與 AI。預設為內建 AI。
      * @return 已建立且尚未推進的隔離歷史生成 runtime。
      */
-    suspend fun runtime(seed: Int, scenario: HeadlessHistoryScenario = RIICHI_EAST): HeadlessFlowHistoryRuntime = HeadlessFlowHistoryRuntime.create(
+    suspend fun runtime(seed: Int, scenario: HeadlessHistoryScenario = RIICHI_EAST, registries: HeadlessFlowRegistries = headlessRegistries): HeadlessFlowHistoryRuntime = HeadlessFlowHistoryRuntime.create(
         scenario = scenario,
-        registries = headlessRegistries,
+        registries = registries,
         store = AuthoritativeStateStore(
             historyRecordingEnabled = true,
             historyClock = clock,
-            tilePresentationResolver = HistoryTilePresentationResolverImpl(headlessRegistries.moduleRegistry, headlessRegistries.componentRegistry),
+            tilePresentationResolver = HistoryTilePresentationResolverImpl(registries.moduleRegistry, registries.componentRegistry),
             enforcesVenueWriteProofs = true,
         ),
         decisionExecutor = AiDecisionExecutor.direct(failurePolicy = ExtensionFailurePolicy.Default),
         matchSeed = testMatchSeed(seed),
     )
+
+    /**
+     * 建立以隨機出牌 AI 打的日麻東風戰，其他同 [runtime]。不關心打法的測試用它省下 AI 思考時間。
+     *
+     * @param seed 決定對局種子與出牌選擇的數字。
+     * @return 已建立且尚未推進的隔離歷史生成 runtime。
+     */
+    suspend fun randomMoveRuntime(seed: Int): HeadlessFlowHistoryRuntime = runtime(seed, registries = seededRandomMoveHeadlessFlowRegistries(seed))
 
     /**
      * 建立使用正式 persistence registry 與 SQLite writer 的測試實例。

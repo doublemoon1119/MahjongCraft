@@ -213,20 +213,37 @@ internal object TableLayoutCheck {
     }
 
     /**
+     * 一種入座方式。
+     *
+     * @property playerCount 人數。
+     * @property dealerSeat 莊家的座位。
+     */
+    data class Seating(val playerCount: Int, val dealerSeat: Int)
+
+    /** 規則支援、而且有座位配置的所有入座方式。 */
+    fun seatings(rule: RuleUnderTest): List<Seating> = with(rule.module.config) { minPlayers..maxPlayers }
+        .filter { it in SUPPORTED_PLAYER_COUNTS }
+        .flatMap { playerCount -> (0 until playerCount).map { Seating(playerCount, it) } }
+
+    /**
      * 列出規則的所有桌況並算出整桌擺放。
      *
      * @param rule 規則。
      * @param tileLayout 桌面牌位配置。
      * @param worstOnly 只列出最擠的桌況。
+     * @param seatings 要列出的入座方式。
      * @param check 對每種桌況執行的檢查。
      */
-    fun forEachCase(rule: RuleUnderTest, tileLayout: TableTileLayoutProfile, worstOnly: Boolean, check: (Case, Result<ArrangedTable>) -> Unit) {
-        val config = rule.module.config
+    fun forEachCase(
+        rule: RuleUnderTest,
+        tileLayout: TableTileLayoutProfile,
+        worstOnly: Boolean,
+        seatings: List<Seating> = seatings(rule),
+        check: (Case, Result<ArrangedTable>) -> Unit,
+    ) {
         val setAsideLimit = rule.setAsideLimit ?: PROFILES.setAsideTileLimitFor(rule.module.id)
-        val maxMelds = config.initialHandSize / MELD_HAND_TILES
-        (config.minPlayers..config.maxPlayers).filter { it in SUPPORTED_PLAYER_COUNTS }.forEach { playerCount ->
-            (0 until playerCount).forEach { dealerSeat -> forEachDealerCase(rule, tileLayout, worstOnly, playerCount, dealerSeat, setAsideLimit, maxMelds, check) }
-        }
+        val maxMelds = rule.module.config.initialHandSize / MELD_HAND_TILES
+        seatings.forEach { forEachDealerCase(rule, tileLayout, worstOnly, it.playerCount, it.dealerSeat, setAsideLimit, maxMelds, check) }
     }
 
     /**
@@ -324,7 +341,8 @@ internal object TableLayoutCheck {
     ): ArrangedTable {
         val seatLayout = MahjongTableSeatLayout.forPlayerCount(case.playerCount)
         val discardsPerSeat = if (case.lateRound) wall?.maxDiscardsPerSeat(case.playerCount, handSize) ?: 0 else 0
-        val players = (0 until case.playerCount).map { seat -> player(case, seat, handSize, discardsPerSeat) }
+        val ids = IdSequence()
+        val players = (0 until case.playerCount).map { seat -> player(case, seat, handSize, discardsPerSeat, ids) }
         val turnOrder = (0 until case.playerCount).map { offset -> players[(case.dealerSeat + offset) % case.playerCount] }
         val discardOrder = (0 until discardsPerSeat).flatMap { index -> turnOrder.map { it.discards[index].tileId } }
         val projection = wall?.physical?.let { physical ->
@@ -397,10 +415,10 @@ internal object TableLayoutCheck {
     }
 
     /** 依桌況建立坐在 [seat] 的玩家的牌區。 */
-    private fun player(case: Case, seat: Int, handSize: Int, discardCount: Int): TableArrangementState.Player {
+    private fun player(case: Case, seat: Int, handSize: Int, discardCount: Int, ids: IdSequence): TableArrangementState.Player {
         val melds = (0 until case.meldCount).map { index ->
             val type = if (index < case.kansBySeat[seat]) case.kanType else MeldType.Pon
-            val tiles = List(if (type == MeldType.Pon) MELD_HAND_TILES else KAN_TILES) { Uuid.random() }
+            val tiles = List(if (type == MeldType.Pon) MELD_HAND_TILES else KAN_TILES) { ids.next() }
             MahjongMeldTileGroup(
                 type = type,
                 tileIds = tiles,
@@ -410,17 +428,24 @@ internal object TableLayoutCheck {
                 faceDownTileIds = emptySet(),
             )
         }
-        val discards = List(discardCount) { TableArrangementState.Discard(Uuid.random(), isTaken = false) }
+        val discards = List(discardCount) { TableArrangementState.Discard(ids.next(), isTaken = false) }
         return TableArrangementState.Player(
-            id = Uuid.random(),
-            standingTileIds = List(handSize - case.meldCount * MELD_HAND_TILES) { Uuid.random() },
-            drawnTileId = Uuid.random(),
+            id = ids.next(),
+            standingTileIds = List(handSize - case.meldCount * MELD_HAND_TILES) { ids.next() },
+            drawnTileId = ids.next(),
             melds = melds,
-            setAsideTiles = List(case.setAsideBySeat[seat]) { TableArrangementState.SetAsideTile(Uuid.random(), SET_ASIDE_AREA) },
+            setAsideTiles = List(case.setAsideBySeat[seat]) { TableArrangementState.SetAsideTile(ids.next(), SET_ASIDE_AREA) },
             discards = discards,
             // 一排的最後一張橫放，讓那一排最寬。
             sidewaysMarkedTileId = discards.getOrNull(SIDEWAYS_DISCARD_INDEX)?.tileId,
         )
+    }
+
+    /** 依序產生一張桌子內不重複的 ID。桌況數量很多，每個 ID 都取隨機值會占去大部分時間。 */
+    private class IdSequence {
+        private var last = 0L
+
+        fun next(): Uuid = Uuid.fromLongs(0L, ++last)
     }
 
     /**
