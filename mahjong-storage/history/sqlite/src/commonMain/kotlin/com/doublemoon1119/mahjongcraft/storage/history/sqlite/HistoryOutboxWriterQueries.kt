@@ -3,6 +3,8 @@ package com.doublemoon1119.mahjongcraft.storage.history.sqlite
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.HistoryRecordingDecision
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.query.HistoryListRequest
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.query.HistoryQueryAccess
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.query.HistoryQueryErrorCode
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.query.HistoryQueryLimits
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.query.HistoryQueryPolicy
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.query.HistoryQueryResult
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.query.HistoryQueryScope
@@ -157,7 +159,7 @@ suspend fun HistoryOutboxWriter.readRuleSettings(
  * @param queryScope 要求範圍。
  * @param roundNumber 保存局序號。
  * @param startIndex 起始交易索引。
- * @param limit 最多交易筆數。
+ * @param limit 最多交易筆數，範圍為 1 至 [HistoryQueryLimits.MAX_REPLAY_PAGE_SIZE]；超出範圍時要求無效。
  * @param sessionId 收到要求時的世界 session。
  * @return 有界事件頁或安全錯誤。
  */
@@ -170,6 +172,7 @@ suspend fun HistoryOutboxWriter.queryRoundEvents(
     limit: Int,
     sessionId: Uuid?,
 ): HistoryManagementResult<HistoryQueryResult<HistoryRoundEvents>> = manage(sessionId) { activeDatabase, _ ->
+    if (limit !in HistoryQueryLimits.MIN_REPLAY_PAGE_SIZE..HistoryQueryLimits.MAX_REPLAY_PAGE_SIZE) return@manage historyRoundFailure(HistoryQueryErrorCode.INVALID_REQUEST)
     readAuthorizedHistoryRound(
         database = activeDatabase, access = access, policy = historyQueryPolicy(), matchId = matchId, scope = queryScope, excluded = excludedHistoryMatches(),
         parse = { parseBoundedReplayJson(it) },
@@ -186,7 +189,8 @@ suspend fun HistoryOutboxWriter.queryRoundEvents(
  * @param queryScope 要求範圍。
  * @param roundNumber 保存局序號。
  * @param position 第一個位置：初始桌況或指定交易後。
- * @param count 最多幾個連續位置。
+ * @param count 最多幾個連續位置，範圍為 1 至 [HistoryQueryLimits.MAX_ROUND_STATES]；超出範圍時要求無效。封存時只確認這個範圍內的查詢
+ * 都在讀取上限內。
  * @param sessionId 收到要求時的世界 session。
  * @param includeStepFrames 是否一併重建每個交易後位置那筆交易的中間段落。
  * @return 依位置先後排列的完整狀態或安全錯誤。
@@ -201,6 +205,7 @@ suspend fun HistoryOutboxWriter.queryRoundStates(
     sessionId: Uuid?,
     includeStepFrames: Boolean = false,
 ): HistoryManagementResult<HistoryQueryResult<List<HistoryRoundState>>> = manage(sessionId) { activeDatabase, _ ->
+    if (count !in 1..HistoryQueryLimits.MAX_ROUND_STATES) return@manage historyRoundFailure(HistoryQueryErrorCode.INVALID_REQUEST)
     readAuthorizedHistoryRound(
         database = activeDatabase, access = access, policy = historyQueryPolicy(), matchId = matchId, scope = queryScope, excluded = excludedHistoryMatches(),
         parse = { parseBoundedReplayJson(it) },

@@ -269,9 +269,10 @@ class HistoryOutboxWriter(
      *
      * @param events 同一場對局依序號排列的完整事件。
      * @return 封存這些事件時寫入的 Replay 文件。
+     * @throws IllegalStateException 事件不完整，或封存時會因為牌譜無法查詢而保留原始事件時。
      */
     @MahjongCraftPlatformApi
-    fun encodeReplay(events: List<HistoryOutboxEvent>): JsonObject = archiveService.encodeReplay(events)
+    suspend fun encodeReplay(events: List<HistoryOutboxEvent>): JsonObject = archiveService.encodeReplay(events)
 
     /** 開發工具的寫入觀察，見 [HistoryWriteProbe]。正式環境為 null。須在接上 session 之前設定。 */
     @MahjongCraftPlatformApi

@@ -323,7 +323,7 @@ internal class AutotestServerRunner(private val koin: Koin) {
 
     /** 第一段把事件編碼成與封存相同的牌譜；只做編碼，關服後仍可使用。存檔開啟之前為 null。 */
     @Volatile
-    private var replayEncoder: ((List<HistoryOutboxEvent>) -> JsonObject)? = null
+    private var replayEncoder: (suspend (List<HistoryOutboxEvent>) -> JsonObject)? = null
 
     /**
      * 掛上伺服器事件：專用伺服器開好後開始，關機完成後寫出報告。
@@ -1888,7 +1888,7 @@ internal class AutotestServerRunner(private val koin: Koin) {
         val events = with(stopFlush) { verify() } ?: return
         val matchId = checkNotNull(stopFlush.targetMatchId())
         val expected = try {
-            AutotestReplayArchive.fingerprint(checkNotNull(replayEncoder)(events), matchId)
+            AutotestReplayArchive.fingerprint(runBlocking { checkNotNull(replayEncoder)(events) }, matchId)
         } catch (failure: Exception) {
             check("The expected replay of the stop flush match is encoded", false, "${failure::class.simpleName}: ${failure.message}")
             return

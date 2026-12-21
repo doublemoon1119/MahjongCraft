@@ -10,16 +10,13 @@ import com.doublemoon1119.mahjongcraft.format.persistence.core.persistenceJson
 import com.doublemoon1119.mahjongcraft.format.persistence.history.HistoryRecordingPersistenceMapper
 import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.CompactReplayCodec
 import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.CompactReplayRoundReader
-import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.DecodedReplayTransaction
 import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.ReplayPresentationNotes
 import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.ReplayReadError
 import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.ReplayReadLimits
 import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.ReplayReadResult
-import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.ReplayRoundVisitor
 import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.parseBoundedReplayJson
 import com.doublemoon1119.mahjongcraft.format.persistence.registry.PersistenceRegistries
 import com.doublemoon1119.mahjongcraft.logic.registry.MahjongModuleRegistry
-import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlin.concurrent.Volatile
 import kotlin.coroutines.cancellation.CancellationException
@@ -225,7 +222,7 @@ internal class HistoryArchiveService(
             }
             if (sameContent) {
                 val storedOnly = stored.filter { it.sequence !in staged }.map { pendingEvents.decode(it, mapper) }
-                encodeReadableReplay((storedOnly + events).sortedBy { it.sequence })
+                encodeReplay((storedOnly + events).sortedBy { it.sequence })
             }
             sameContent
         } catch (cancelled: CancellationException) {
@@ -441,7 +438,7 @@ internal class HistoryArchiveService(
             try {
                 val events = records.map { record -> pendingEvents.decode(record, mapper) }
                 if (events.lastOrNull()?.fact !is HistoryFact.ReturnedToRoom) return@forEach
-                val archive = buildArchive(events, encodeReadableReplay(events))
+                val archive = buildArchive(events, encodeReplay(events))
                 if (database.archive(archive)) {
                     completed++
                     onArchived(archive)
@@ -500,7 +497,7 @@ internal class HistoryArchiveService(
                 return false
             }
             val events = records.map { pendingEvents.decode(it, mapper) }
-            val rebuilt = buildArchive(events, encodeReadableReplay(events))
+            val rebuilt = buildArchive(events, encodeReplay(events))
             database.repairReplay(record = rebuilt, damaged = stored, events = records)
         } catch (cancelled: CancellationException) {
             throw cancelled
@@ -530,18 +527,18 @@ internal class HistoryArchiveService(
     /**
      * 確認一場事件完整後編碼成 Replay 文件，並確認存放後查詢打得開。
      *
-     * 含中間段落的牌譜要超過讀取上限才能查詢時，改用不含中間段落的牌譜。
+     * 含中間段落的牌譜超過查詢的讀取上限（[replayReadLimits] 與位元組上限 [replayQueryBytes]）時，改用不含中間段落的牌譜。
      *
      * @param events 同一場對局依序號排列的事件。
      * @return 封存時寫入的 Replay 文件。
      * @throws OversizedReplayException 不含中間段落仍超過查詢時的讀取上限時。
      * @throws IllegalStateException 事件不從第 1 筆起連續、沒有以返回房間結束，或文件讀不回來時。
      */
-    private suspend fun encodeReadableReplay(events: List<HistoryOutboxEvent>): JsonObject {
+    suspend fun encodeReplay(events: List<HistoryOutboxEvent>): JsonObject {
         check(events.first().sequence == 1L && events.zipWithNext().all { (a, b) -> a.sequence + 1 == b.sequence }) { "History event sequence is incomplete" }
         check(events.last().fact is HistoryFact.ReturnedToRoom) { "History match does not end with the return to the room" }
         val matchId = events.first().matchId
-        val replay = encodeReplay(events)
+        val replay = encodeReplay(events, includeStepFrames = true)
         try {
             requireReadableWhenStored(replay, matchId)
             return replay
@@ -602,24 +599,6 @@ internal class HistoryArchiveService(
     private suspend fun readWholeReplay(replay: JsonObject, matchId: Uuid): ReplayReadResult<Unit> = CompactReplayRoundReader(registries.componentViews, replayReadLimits).readAll(replay, matchId)
 
     /**
-     * 把一場完整的事件編碼成封存用的 Replay 文件。
-     *
-     * 交易中的中間段落可以捨棄：含中間段落的文件超過讀取上限（[replayReadLimits] 與查詢時讀取的位元組上限
-     * [replayQueryBytes]）時，改存不含中間段落的文件，已結束的場次不會因為中間段落無法讀取。
-     *
-     * @param events 同一場對局依序號排列的完整事件。
-     * @return 封存時寫入的 Replay 文件。
-     */
-    fun encodeReplay(events: List<HistoryOutboxEvent>): JsonObject {
-        val withFrames = encodeReplay(events, includeStepFrames = true)
-        val readable = persistenceJson.encodeToString(JsonObject.serializer(), withFrames).encodeToByteArray().size <= replayQueryBytes &&
-            runCatching { CompactReplayCodec.visitRounds(withFrames, IgnoredRounds, replayReadLimits) }.isSuccess
-        if (readable) return withFrames
-        logger.warn("History match ${events.first().matchId} exceeds the replay read limits with its step frames; archiving it without them")
-        return encodeReplay(events, includeStepFrames = false)
-    }
-
-    /**
      * 把一場完整的事件編碼成 Replay 文件。
      *
      * @param events 同一場對局依序號排列的完整事件。
@@ -636,13 +615,6 @@ internal class HistoryArchiveService(
 
     /** 牌譜超過查詢時的讀取上限，寫入後會打不開。 */
     private class OversizedReplayException : IllegalStateException("The replay exceeds the read limits")
-
-    /** 只檢查文件能否在讀取上限內走完，不保留內容。 */
-    private object IgnoredRounds : ReplayRoundVisitor {
-        override fun round(number: Int, openingTileTypes: List<Int>, initial: JsonElement) = Unit
-
-        override fun transaction(transaction: DecodedReplayTransaction) = Unit
-    }
 
     /**
      * 平台提供的文字若含 NUL 字元，各平台的 SQLite 不一定讀得回來，因此當作沒有這項資料，不讓它擋住整場封存。

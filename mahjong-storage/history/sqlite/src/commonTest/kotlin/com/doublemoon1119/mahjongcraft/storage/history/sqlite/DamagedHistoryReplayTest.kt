@@ -174,13 +174,13 @@ class DamagedHistoryReplayTest {
      * 建立一個已有這場牌譜的資料庫，再改動牌譜的資料列。
      *
      * @param change 改動資料列的 SQL。null 時不改動。
-     * @param replay 牌譜的內容。預設為這場對局正確的牌譜。
+     * @param replay 牌譜的內容。null 時為這場對局正確的牌譜。
      * @return 資料庫檔案位置。
      */
-    private suspend fun databaseWithReplay(change: String?, replay: String = replayOf(events)): Path {
+    private suspend fun databaseWithReplay(change: String?, replay: String? = null): Path {
         val path = createHistoryDirectory("mahjongcraft-history-damaged-replay-").resolve("history.sqlite")
         openHistory(path).close()
-        insertStoredReplay(path = path, matchId = matchId.toString(), json = replay)
+        insertStoredReplay(path = path, matchId = matchId.toString(), json = replay ?: replayOf(events))
         if (change != null) executeSql(path, change)
         return path
     }
@@ -191,7 +191,7 @@ class DamagedHistoryReplayTest {
      * @param matchEvents 一場對局的完整事件。
      * @return 牌譜的 JSON 文字。
      */
-    private fun replayOf(matchEvents: List<HistoryOutboxEvent>): String = historyWriter(AuthoritativeStateStore()).encodeReplay(matchEvents).toString()
+    private suspend fun replayOf(matchEvents: List<HistoryOutboxEvent>): String = historyWriter(AuthoritativeStateStore()).encodeReplay(matchEvents).toString()
 
     /**
      * 以背景 writer 處理存檔中的待寫事件，處理完就結束。

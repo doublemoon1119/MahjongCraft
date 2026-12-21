@@ -30,6 +30,7 @@ import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.Compact
 import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.CompactReplayDictionary
 import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.CompactReplayRoundReader
 import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.ReplayPresentationNotes
+import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.ReplayReadDiagnostics
 import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.ReplayReadError
 import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.ReplayReadLimits
 import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.ReplayReadResult
@@ -930,7 +931,7 @@ class CompactReplayRoundReaderGenuineTest {
         assertTrue(lastRound.first().facts.none { it is HistoryReplayFact.Completion }, "The final round opening must not carry the previous completion")
     }
 
-    /** 整份檢查的工作量上限剛好等於最耗工作量的一次查詢：這時通過，再少一單位就回報超過上限，讀完一整局則需要更多。 */
+    /** 整份檢查的上限剛好等於用量最多的一次查詢：這時通過，再少一單位就回報超過上限。讀完一整局需要的工作量則更多。 */
     @Test
     fun `the whole read accepts exactly the replays every query can read`() = runTest {
         val table = FakeRiichiTableStateFactory.create(
@@ -949,20 +950,24 @@ class CompactReplayRoundReaderGenuineTest {
         }
         val registries = bundledPersistenceRegistries()
         val document = CompactReplayCodec.encodeCompact(events, HistoryRecordingPersistenceMapper(registries), registries, ReplayPresentationNotes.NONE)
-        suspend fun work(first: Int, count: Int): Long {
+        suspend fun usage(first: Int, count: Int): ReplayReadDiagnostics {
             val start = if (first < 0) HistoryRoundPosition.Initial else HistoryRoundPosition.AfterTransaction(first)
-            return assertIs<ReplayReadResult.Success<*>>(reader().readStates(document, matchId, 1, start, count, includeStepFrames = true)).diagnostics.workUnits
+            return assertIs<ReplayReadResult.Success<*>>(reader().readStates(document, matchId, 1, start, count, includeStepFrames = true)).diagnostics
         }
 
-        val largestStates = (-1 until transactionCount).maxOf { work(it, HistoryQueryLimits.MAX_ROUND_STATES) }
+        val queries = (-1 until transactionCount).map { usage(it, HistoryQueryLimits.MAX_ROUND_STATES) }
+        val largestStates = queries.maxOf { it.workUnits }
+        val largestStrings = queries.maxOf { it.expandedStringBytes }
         val largestEvents = (0 until transactionCount).maxOf { start ->
             assertIs<ReplayReadResult.Success<*>>(reader().readEvents(document, matchId, 1, start, 20)).diagnostics.workUnits
         }
 
         assertTrue(largestEvents <= largestStates, "An event page needs more work than any page of states")
-        assertTrue(work(-1, transactionCount + 1) > largestStates, "The round is too short to tell a query from a whole read")
+        assertTrue(usage(-1, transactionCount + 1).workUnits > largestStates, "The round is too short to tell a query from a whole read")
         assertIs<ReplayReadResult.Success<Unit>>(reader(ReplayReadLimits(maxWorkUnits = largestStates)).readAll(document, matchId))
         assertEquals(ReplayReadResult.Failure(ReplayReadError.LIMIT_EXCEEDED), reader(ReplayReadLimits(maxWorkUnits = largestStates - 1)).readAll(document, matchId))
+        assertIs<ReplayReadResult.Success<Unit>>(reader(ReplayReadLimits(maxExpandedStringBytes = largestStrings)).readAll(document, matchId))
+        assertEquals(ReplayReadResult.Failure(ReplayReadError.LIMIT_EXCEEDED), reader(ReplayReadLimits(maxExpandedStringBytes = largestStrings - 1)).readAll(document, matchId))
     }
 
     /** 建立由正式 [CompactReplayCodec] 產生的重播文件。 */

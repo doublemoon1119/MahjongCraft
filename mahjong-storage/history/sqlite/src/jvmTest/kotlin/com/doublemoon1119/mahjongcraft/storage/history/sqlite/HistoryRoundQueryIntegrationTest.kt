@@ -5,6 +5,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.HistoryOutboxEvent
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.query.HistoryQueryAccess
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.query.HistoryQueryErrorCode
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.query.HistoryQueryLimits
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.query.HistoryQueryResult
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.query.HistoryQueryScope
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryRoundPosition
@@ -54,6 +55,15 @@ class HistoryRoundQueryIntegrationTest {
         assertIs<HistoryQueryResult.Success<*>>(
             value = assertIs<HistoryManagementResult.Success<*>>(writer.confirmRoundPublication(access, matchId, HistoryQueryScope.OWN, session)).value,
         )
+        // 封存時只確認過上限內的數量，超出範圍的要求不讀取。
+        listOf(0, HistoryQueryLimits.MAX_ROUND_STATES + 1).forEach { count ->
+            val result = assertIs<HistoryManagementResult.Success<*>>(writer.queryRoundStates(access, matchId, HistoryQueryScope.OWN, 1, HistoryRoundPosition.Initial, count, session))
+            assertEquals(HistoryQueryErrorCode.INVALID_REQUEST, assertIs<HistoryQueryResult.Failure>(result.value).error.code)
+        }
+        listOf(0, HistoryQueryLimits.MAX_REPLAY_PAGE_SIZE + 1).forEach { limit ->
+            val result = assertIs<HistoryManagementResult.Success<*>>(writer.queryRoundEvents(access, matchId, HistoryQueryScope.OWN, 1, 0, limit, session))
+            assertEquals(HistoryQueryErrorCode.INVALID_REQUEST, assertIs<HistoryQueryResult.Failure>(result.value).error.code)
+        }
         // 同一場只改存放版本：每個讀取入口都回報讀不到，資料列保留。
         setReplayVersion(path, matchId, HistoryReplayPayloadCodec.FORMAT_VERSION + 1)
         val unsupportedEvents = assertIs<HistoryManagementResult.Success<*>>(writer.queryRoundEvents(access, matchId, HistoryQueryScope.OWN, 1, 0, 20, session))

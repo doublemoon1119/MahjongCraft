@@ -47,9 +47,10 @@ class CompactReplayRoundReader(
      *
      * 用於封存前的檢查：
      * - 查詢一次只讀一局，因此每一局各用一份建立時 limits 的預算，局數多的對局不會因為累計而超過上限。
-     * - 工作量上限以單次查詢計算：一次最多取 [HistoryQueryLimits.MAX_ROUND_STATES] 個連續位置與它們的中間段落，每一種取法都要在上限內。
-     *   只讀事件的查詢走過同樣的交易、整理的內容更少，不必另外計算。
-     * - 內容錯誤優先於工作量超過上限回報。
+     * - 工作量與展開字串的上限以單次查詢計算：一次最多取 [HistoryQueryLimits.MAX_ROUND_STATES] 個連續位置與它們的中間段落，
+     *   每一種取法都要在上限內。只讀事件的查詢走過同樣的交易、整理的內容更少，不必另外計算。
+     * - 內容錯誤優先於超過這兩項上限回報。
+     * - 每個位置重建後就捨棄，不會同時持有整局的桌況。
      *
      * @param document 已解析的 Replay 文件。
      * @param expectedMatchId 欲讀取的對局識別碼。
@@ -63,9 +64,9 @@ class CompactReplayRoundReader(
         }
         var exceeded = false
         rounds.forEach { (roundNumber, transactionCount) ->
-            val work = RoundReadWork()
-            val states = read(limits.copy(maxWorkUnits = Long.MAX_VALUE)) { budget ->
-                collectStates(
+            val cost = RoundReadCost()
+            val visited = read(limits.copy(maxWorkUnits = Long.MAX_VALUE, maxExpandedStringBytes = Long.MAX_VALUE)) { budget ->
+                visitStates(
                     document = document,
                     expectedMatchId = expectedMatchId,
                     roundNumber = roundNumber,
@@ -73,11 +74,12 @@ class CompactReplayRoundReader(
                     count = transactionCount + 1,
                     includeStepFrames = true,
                     budget = budget,
-                    work = work,
+                    cost = cost,
+                    visit = {},
                 )
             }
-            if (states is ReplayReadResult.Failure) return states
-            if (work.largestQuery() > limits.maxWorkUnits) exceeded = true
+            if (visited is ReplayReadResult.Failure) return visited
+            if (cost.workUnits.largestQuery() > limits.maxWorkUnits || cost.stringBytes.largestQuery() > limits.maxExpandedStringBytes) exceeded = true
         }
         return if (exceeded) ReplayReadResult.Failure(ReplayReadError.LIMIT_EXCEEDED) else ReplayReadResult.Success(Unit, opened.diagnostics)
     }
@@ -243,7 +245,6 @@ class CompactReplayRoundReader(
      * @param count 最多幾個位置，至少一個。
      * @param includeStepFrames 是否一併重建中間段落。
      * @param budget 本次讀取的工作預算。
-     * @param work 從初始位置讀完整局時，記錄每個位置用掉的工作量；null 時不記錄。
      * @return 依位置先後排列的桌況。
      */
     private suspend fun collectStates(
@@ -254,8 +255,34 @@ class CompactReplayRoundReader(
         count: Int,
         includeStepFrames: Boolean,
         budget: ReplayReadBudget,
-        work: RoundReadWork? = null,
-    ): List<HistoryRoundState> {
+    ): List<HistoryRoundState> = buildList {
+        visitStates(document, expectedMatchId, roundNumber, start, count, includeStepFrames, budget) { add(it) }
+    }
+
+    /**
+     * 從本局開頭逐筆套用交易，依序交出指定範圍內每個位置的桌況，不保留已經交出的內容。
+     *
+     * @param document 已解析的 Replay 文件。
+     * @param expectedMatchId 欲讀取的對局識別碼。
+     * @param roundNumber 保存的局序號。
+     * @param start 第一個位置。
+     * @param count 最多幾個位置，至少一個。
+     * @param includeStepFrames 是否一併重建中間段落。
+     * @param budget 本次讀取的工作預算。
+     * @param cost 從初始位置讀完整局時，記錄每個位置的用量；null 時不記錄。
+     * @param visit 依位置先後收到每個桌況。
+     */
+    private suspend fun visitStates(
+        document: JsonObject,
+        expectedMatchId: Uuid,
+        roundNumber: Int,
+        start: HistoryRoundPosition,
+        count: Int,
+        includeStepFrames: Boolean,
+        budget: ReplayReadBudget,
+        cost: RoundReadCost? = null,
+        visit: (HistoryRoundState) -> Unit,
+    ) {
         require(count >= 1) { "Replay state count must be positive" }
         val source = CompactReplayReadDocument.open(document, expectedMatchId, budget)
         val round = selectRound(source, roundNumber)
@@ -265,19 +292,18 @@ class CompactReplayRoundReader(
         }
         val last = minOf(first + count - 1, round.transactions.lastIndex)
         val cursor = cursor(source, round, budget)
-        val states = mutableListOf<HistoryRoundState>()
-        val opened = budget.workUnits
-        if (first < 0) states += snapshot(cursor, source, round.number, HistoryRoundPosition.Initial, budget)
-        work?.add(walked = opened, shown = budget.workUnits - opened)
+        val opened = budget.usage()
+        if (first < 0) visit(snapshot(cursor, source, round.number, HistoryRoundPosition.Initial, budget))
+        cost?.add(walked = opened, shown = budget.usage() - opened)
         for (index in 0..last) {
             yield()
-            val before = budget.workUnits
-            // 記錄工作量時，中間段落解開的牌張呈現不留給之後的交易使用：只查詢後面位置時沒有讀過這些段落，要自己解開。
-            val framesFrom = if (work == null) cursor else cursor.copy(decodedPresentationTypes = cursor.decodedPresentationTypes.toMutableMap())
+            val before = budget.usage()
+            // 記錄用量時，中間段落解開的牌張呈現不留給之後的交易使用：只查詢後面位置時沒有讀過這些段落，要自己解開。
+            val framesFrom = if (cost == null) cursor else cursor.copy(decodedPresentationTypes = cursor.decodedPresentationTypes.toMutableMap())
             val frames = if (includeStepFrames && index >= first) stepFrames(source, round, framesFrom, index, budget) else emptyList()
-            val framed = budget.workUnits
+            val framed = budget.usage()
             val (_, facts) = advanceWithFacts(source, round, cursor, index, budget)
-            val walked = budget.workUnits
+            val walked = budget.usage()
             facts.mapNotNull { fact ->
                 when (fact) {
                     is HistoryReplayFact.Completion -> fact.outcome.takeUnless { fact.typeKey in NON_ROUND_OUTCOME_TYPES }
@@ -285,10 +311,9 @@ class CompactReplayRoundReader(
                     else -> null
                 }
             }.lastOrNull()?.let { cursor.outcome = it }
-            if (index >= first) states += snapshot(cursor, source, round.number, HistoryRoundPosition.AfterTransaction(index), budget).copy(stepFrames = frames)
-            work?.add(walked = walked - framed, shown = framed - before + budget.workUnits - walked)
+            if (index >= first) visit(snapshot(cursor, source, round.number, HistoryRoundPosition.AfterTransaction(index), budget).copy(stepFrames = frames))
+            cost?.add(walked = walked - framed, shown = framed - before + (budget.usage() - walked))
         }
-        return states
     }
 
     /**
@@ -653,19 +678,56 @@ class CompactReplayRoundReader(
     /** 回報不存在的局或交易位置。 */
     private fun missing(): Nothing = throw ReplayReadException(ReplayReadError.SELECTION_NOT_FOUND)
 
-    /** 從頭讀完一局時，各位置用掉的工作量，用來算出單次查詢最多需要多少。 */
-    private class RoundReadWork {
-        /** 走到各位置的工作量：第一項包含開啟文件，之後每一項是套用一筆交易。 */
+    /** 取得這份預算目前的用量。 */
+    private fun ReplayReadBudget.usage(): ReadUsage = ReadUsage(workUnits, expandedStringBytes)
+
+    /**
+     * 讀取作業用掉的額度。
+     *
+     * @property workUnits 工作量。
+     * @property stringBytes 展開字串的位元組數。
+     */
+    private data class ReadUsage(val workUnits: Long, val stringBytes: Long) {
+        /** 合計兩段用量。 */
+        operator fun plus(other: ReadUsage): ReadUsage = ReadUsage(workUnits + other.workUnits, stringBytes + other.stringBytes)
+
+        /** 取得從 [other] 到這時的用量。 */
+        operator fun minus(other: ReadUsage): ReadUsage = ReadUsage(workUnits - other.workUnits, stringBytes - other.stringBytes)
+    }
+
+    /** 從頭讀完一局時各位置的用量。 */
+    private class RoundReadCost {
+        /** 各位置的工作量。 */
+        val workUnits = PositionCosts()
+
+        /** 各位置展開字串的位元組數。 */
+        val stringBytes = PositionCosts()
+
+        /**
+         * 加入下一個位置。
+         *
+         * @param walked 從前一個位置走到這裡的用量。
+         * @param shown 整理這個位置的用量。
+         */
+        fun add(walked: ReadUsage, shown: ReadUsage) {
+            workUnits.add(walked.workUnits, shown.workUnits)
+            stringBytes.add(walked.stringBytes, shown.stringBytes)
+        }
+    }
+
+    /** 從頭讀完一局時，各位置用掉的一種額度，用來算出單次查詢最多需要多少。 */
+    private class PositionCosts {
+        /** 走到各位置的用量：第一項包含開啟文件，之後每一項是套用一筆交易。 */
         private val walked = mutableListOf<Long>()
 
-        /** 整理出各位置的桌況與中間段落的工作量。 */
+        /** 整理出各位置的桌況與中間段落的用量。 */
         private val shown = mutableListOf<Long>()
 
         /**
          * 加入下一個位置。
          *
-         * @param walked 從前一個位置走到這裡的工作量。
-         * @param shown 整理這個位置的工作量。
+         * @param walked 從前一個位置走到這裡的用量。
+         * @param shown 整理這個位置的用量。
          */
         fun add(walked: Long, shown: Long) {
             this.walked += walked
@@ -673,9 +735,9 @@ class CompactReplayRoundReader(
         }
 
         /**
-         * 單次查詢最多需要的工作量：走到最後一個取得的位置，加上整理取得的每個位置。
+         * 單次查詢最多需要的用量：走到最後一個取得的位置，加上整理取得的每個位置。
          *
-         * @return 所有取法中最大的工作量。
+         * @return 所有取法中最大的用量。
          */
         fun largestQuery(): Long {
             var reached = 0L

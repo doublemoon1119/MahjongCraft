@@ -9,6 +9,8 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.History
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.HistoryRecordingDecision
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.HistoryRecordingState
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.HistoryRecordingTerminal
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.query.HistoryQueryLimits
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryRoundPosition
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
 import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryStoredMatchState
@@ -18,8 +20,12 @@ import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdat
 import com.doublemoon1119.mahjongcraft.format.persistence.history.HistoryOutboxEventPersistenceDto
 import com.doublemoon1119.mahjongcraft.format.persistence.history.HistoryRecordingPersistenceMapper
 import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.CompactReplayCodec
+import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.CompactReplayRoundReader
+import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.DecodedReplayTransaction
 import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.ReplayPresentationNotes
 import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.ReplayReadLimits
+import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.ReplayReadResult
+import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.ReplayRoundVisitor
 import com.doublemoon1119.mahjongcraft.format.persistence.version.ConsecutiveMigrations
 import com.doublemoon1119.mahjongcraft.logic.base.Wind
 import com.doublemoon1119.mahjongcraft.logic.registry.platform.MahjongModuleRegistryImpl
@@ -35,6 +41,7 @@ import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFact
 import kotlinx.coroutines.test.runTest
 import kotlinx.io.files.Path
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
@@ -194,40 +201,41 @@ class HistoryArchiveServiceTest {
         assertTrue(decoded.all { it.isNotEmpty() })
     }
 
-    /** 含中間段落的牌譜超過查詢時的讀取上限或位元組上限時，改存不含中間段落的牌譜；都在上限內時保留。 */
+    /** 每一次查詢都讀得到含中間段落的牌譜時保留它們，整場合計超過單次查詢的上限也一樣；有一次查詢讀不到時才捨棄。 */
     @Test
-    fun `archive drops step frames only when they exceed the query limits`() {
-        val tableId = Uuid.random()
-        val matchId = Uuid.random()
-        val table = FakeRiichiTableStateFactory.create(
-            id = tableId,
-            players = Wind.entries.map { FakeMahjongPlayerFactory.create(it, discardPile = RiichiDiscardPile()) },
-            config = RiichiRuleConfig(),
-            roundNumber = 1,
-        )
-        val scored = table.copy(players = table.players.mapIndexed { index, player -> if (index == 0) player.copy(score = player.score + 1000) else player })
-        val change = HistoryTableResult.Change(assertNotNull(HistoryTableChange.between(table, scored)))
-        val facts = listOf(
-            1L to HistoryFact.MatchStarted(table, GameFlowConfig(), emptyMap()),
-            2L to HistoryFact.TableStepsPresented(listOf(HistoryStepFrame(change))),
-            2L to HistoryFact.TableChanged(change),
-            4L to HistoryFact.MatchCompleted("test:complete", scored.players.associate { it.id to it.score }, emptyMap()),
-            5L to HistoryFact.ReturnedToRoom,
-        )
-        val events = facts.mapIndexed { index, (transaction, fact) ->
-            HistoryOutboxEvent(matchId, tableId, 1, index + 1L, transaction, 100L * transaction, null, fact)
-        }
+    fun `archive drops step frames only when a query could not read them`() = runTest {
+        val fixture = openArchive("mahjongcraft-history-step-frames-")
+        val events = fixture.framedMatchEvents(roundCount = 6)
         val registries = bundledPersistenceRegistries()
-        val mapper = HistoryRecordingPersistenceMapper(registries)
-        val modules = MahjongModuleRegistryImpl().also(::registerBundledRuleModules)
-        fun framesKept(service: HistoryArchiveService) = CompactReplayCodec.decodeCompact(service.encodeReplay(events)).flatten().any { it.frames.isNotEmpty() }
+        val framed = fixture.service.encodeReplay(events)
+        assertTrue(framed.hasFrames())
+        val reader = CompactReplayRoundReader(registries.componentViews)
+        val largestQuery = (1..6).maxOf { round ->
+            val states = reader.readStates(framed, fixture.matchId, round, HistoryRoundPosition.Initial, HistoryQueryLimits.MAX_ROUND_STATES, includeStepFrames = true)
+            assertIs<ReplayReadResult.Success<*>>(states).diagnostics.workUnits
+        }
+        assertFailsWith<IllegalArgumentException>("The match is too short to tell a query from the whole match") {
+            CompactReplayCodec.visitRounds(framed, IgnoredRounds, ReplayReadLimits(maxWorkUnits = largestQuery))
+        }
 
-        fun service(limits: ReplayReadLimits = ReplayReadLimits(), bytes: Int = HISTORY_REPLAY_QUERY_BYTES) = HistoryArchiveService(mapper, registries, modules, { null }, ReplayPresentationNotes.NONE, SilentHistoryLog, replayReadLimits = limits, replayQueryBytes = bytes)
+        fixture.database.appendPendingBatch(events.map(fixture::record))
+        val exact = fixture.newService(PendingHistoryEvents(), replayReadLimits = ReplayReadLimits(maxWorkUnits = largestQuery))
+        assertEquals(1, exact.archiveReady(fixture.database, AuthoritativeStateSnapshot(), scanAllPending = true))
+        assertTrue(Json.parseToJsonElement(readStoredReplay(fixture.path, fixture.matchId.toString())).jsonObject.hasFrames())
 
-        assertTrue(framesKept(service()))
-        assertFalse(framesKept(service(bytes = 1)))
-        assertFalse(framesKept(service(limits = ReplayReadLimits(maxWorkUnits = 1L))))
+        val tighter = fixture.newService(PendingHistoryEvents(), replayReadLimits = ReplayReadLimits(maxWorkUnits = largestQuery - 1))
+        assertFalse(tighter.encodeReplay(events).hasFrames())
     }
+
+    /** 只走過整場牌譜，不保留內容。 */
+    private object IgnoredRounds : ReplayRoundVisitor {
+        override fun round(number: Int, openingTileTypes: List<Int>, initial: JsonElement) = Unit
+
+        override fun transaction(transaction: DecodedReplayTransaction) = Unit
+    }
+
+    /** 判斷牌譜中有沒有中間段落。 */
+    private fun JsonObject.hasFrames(): Boolean = CompactReplayCodec.decodeCompact(this).flatten().any { it.frames.isNotEmpty() }
 
     /** 不含中間段落仍超過讀取上限的牌譜寫入後會打不開，因此保留原始事件，讀得回來時再封存。 */
     @Test
@@ -888,6 +896,37 @@ class HistoryArchiveServiceTest {
         fun matchEvents(): List<HistoryOutboxEvent> = completeMatchEvents(matchId, tableId)
 
         /**
+         * 建立一場每筆交易都帶中間段落的對局。
+         *
+         * @param roundCount 局數。
+         * @return 依序排列的完整事件。
+         */
+        fun framedMatchEvents(roundCount: Int): List<HistoryOutboxEvent> {
+            val opening = FakeRiichiTableStateFactory.create(
+                id = tableId,
+                players = Wind.entries.map { FakeMahjongPlayerFactory.create(it, discardPile = RiichiDiscardPile()) },
+                config = RiichiRuleConfig(),
+                roundNumber = 1,
+            )
+            fun scored(points: Int) = opening.copy(players = opening.players.map { it.copy(score = it.score + points) })
+            val scoreChange = { points: Int -> HistoryTableResult.Change(assertNotNull(HistoryTableChange.between(scored(points - 1), scored(points)))) }
+            val transactions = (1..roundCount).flatMap { round ->
+                val start = if (round == 1) HistoryFact.MatchStarted(opening, GameFlowConfig(), emptyMap()) else HistoryFact.RoundStarted(opening)
+                listOf(round to listOf(start)) + (1..FRAMED_TRANSACTIONS_PER_ROUND).map { points ->
+                    round to listOf(HistoryFact.TableStepsPresented(listOf(HistoryStepFrame(scoreChange(points)))), HistoryFact.TableChanged(scoreChange(points)))
+                }
+            } + listOf(
+                roundCount to listOf(HistoryFact.MatchCompleted("test:complete", opening.players.associate { it.id to it.score }, emptyMap())),
+                roundCount to listOf(HistoryFact.ReturnedToRoom),
+            )
+            var sequence = 0L
+            return transactions.flatMap { (round, facts) ->
+                val transaction = sequence + 1
+                facts.map { fact -> HistoryOutboxEvent(matchId, tableId, round, ++sequence, transaction, transaction * 100L, null, fact) }
+            }
+        }
+
+        /**
          * 將事件編碼成可寫入資料庫的待寫紀錄。
          *
          * @param event 要轉換的歷史事件。
@@ -914,6 +953,9 @@ class HistoryArchiveServiceTest {
     }
 
     private companion object {
+        /** [ArchiveFixture.framedMatchEvents] 每一局開局後的交易數。 */
+        const val FRAMED_TRANSACTIONS_PER_ROUND = 8
+
         /** 測試升級鏈第 1 版中對局 ID 欄位的名稱。 */
         const val LEGACY_MATCH_ID_KEY = "legacyMatchId"
 

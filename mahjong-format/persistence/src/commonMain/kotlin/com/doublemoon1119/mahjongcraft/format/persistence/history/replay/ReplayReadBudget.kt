@@ -26,7 +26,8 @@ internal class ReplayReadBudget(
     private var expandedNodes = 0L
 
     /** 累積展開字串的 UTF-8 位元組數。 */
-    private var expandedStringBytes = 0L
+    var expandedStringBytes = 0L
+        private set
 
     /** 累積重建的交易數。 */
     private var transactionsRebuilt = 0
