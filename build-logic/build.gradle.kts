@@ -57,6 +57,10 @@ gradlePlugin {
             id = "mahjongcraft.published-library"
             implementationClass = "com.doublemoon1119.mahjongcraft.buildlogic.PublishedLibraryPlugin"
         }
+        register("publishedMinecraftApi") {
+            id = "mahjongcraft.published-minecraft-api"
+            implementationClass = "com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.publishing.PublishedMinecraftApiPlugin"
+        }
         register("publicApiAbi") {
             id = "mahjongcraft.public-api-abi"
             implementationClass = "com.doublemoon1119.mahjongcraft.buildlogic.publicapi.PublicApiAbiPlugin"
@@ -79,6 +83,7 @@ dependencies {
     implementation(libs.ktoml.core)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.asm)
+    implementation(libs.kotlin.metadata.jvm)
     implementation(libs.commonmark)
     implementation(libs.jsoup)
     // 重複程式碼檢查的 worker 在獨立 classloader 載入 PMD；這裡只供編譯。

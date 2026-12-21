@@ -33,5 +33,8 @@ Each project declares only the libraries it uses directly:
 - `maven`: runs the tests of `client`, `extension` and `storage` with the `-jvm` libraries and only their POM
   files, the way Maven and other tools that do not read Gradle's metadata resolve them.
 
+The API for Minecraft mods is checked by a build of its own, so that checking the libraries never needs Minecraft; see
+[Published Minecraft API Test](platform/minecraft/README.md).
+
 When the libraries get a new target, add it to `build.gradle.kts` in this folder, and add the parts of the
 `storage` tests that depend on the platform.

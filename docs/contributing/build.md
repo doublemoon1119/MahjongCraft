@@ -155,6 +155,8 @@
   [What is protected](extensions-and-registries.md#what-is-protected)). A library that only hosting platforms use
   promises nothing and says so in the module's `description`; the others use the convention's default text.
 - The convention does not set up a remote repository, signing or documentation JARs.
+- What a platform's mod offers to extensions is published separately, with the platform's version; for Minecraft, see
+  [Published Minecraft API](minecraft-build.md#published-minecraft-api).
 
 ## Test Coverage
 

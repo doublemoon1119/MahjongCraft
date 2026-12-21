@@ -1,7 +1,12 @@
 package com.doublemoon1119.mahjongcraft.buildlogic
 
+import com.doublemoon1119.mahjongcraft.buildlogic.platform.PlatformTargetsSettingsPlugin
+import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.publishing.MINECRAFT_API_VERIFICATION_REPOSITORY
+import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.publishing.MINECRAFT_API_VERIFICATION_REPOSITORY_PATH
+import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.publishing.PUBLISHED_MINECRAFT_API_PLUGIN_ID
 import org.gradle.api.Plugin
 import org.gradle.api.Project
+import org.gradle.api.plugins.ExtensionAware
 import org.gradle.api.provider.ListProperty
 import org.gradle.api.publish.PublishingExtension
 import org.gradle.api.publish.maven.MavenPublication
@@ -49,6 +54,18 @@ private const val VERIFICATION_REPOSITORY_PATH: String = "published-libraries"
 /** 引用發布內容的獨立專案相對於根目錄的路徑。 */
 private const val CONSUMER_PROJECT_PATH: String = "published-library-test"
 
+/** 以獨立專案驗證 Minecraft API 發布內容的任務名稱。 */
+internal const val VERIFY_PUBLISHED_MINECRAFT_API_TASK_NAME: String = "verifyPublishedMinecraftApi"
+
+/** 清除上一次 Minecraft API 驗證留下的發布內容的任務名稱。 */
+private const val CLEAN_PUBLISHED_MINECRAFT_API_TASK_NAME: String = "cleanPublishedMinecraftApi"
+
+/** 引用 Minecraft API 發布內容的獨立專案相對於根目錄的路徑。 */
+private const val MINECRAFT_CONSUMER_PROJECT_PATH: String = "$CONSUMER_PROJECT_PATH/platform/minecraft"
+
+/** 告訴獨立專案要驗證哪些 target 的 Gradle property，內容是以逗號分隔的 target ID。 */
+private const val CONSUMER_TARGETS_PROPERTY: String = "mahjongcraft.targets"
+
 /** 告訴獨立專案這次應該發布哪些函式庫的 Gradle property，內容是以逗號分隔的完整名稱。 */
 private const val EXPECTED_LIBRARIES_PROPERTY: String = "mahjongcraft.expectedLibraries"
 
@@ -79,29 +96,43 @@ class PublishedLibraryPlugin : Plugin<Project> {
         val moduleName = name
         extensions.configure<PublishingExtension> {
             repositories.maven(rootProject.layout.buildDirectory.dir(VERIFICATION_REPOSITORY_PATH)) { name = VERIFICATION_REPOSITORY }
-            publications.withType<MavenPublication>().configureEach {
-                pom {
-                    name.set(moduleName)
-                    description.set(provider { project.description ?: "MahjongCraft library: $moduleName. $COMPATIBILITY_NOTE" })
-                    url.set(PROJECT_URL)
-                    licenses {
-                        license {
-                            name.set("MIT License")
-                            url.set("$PROJECT_URL/blob/main/LICENSE")
-                        }
-                    }
-                    developers {
-                        developer {
-                            id.set("doublemoon1119")
-                            name.set("doublemoon1119")
-                        }
-                    }
-                    scm {
-                        url.set(PROJECT_URL)
-                        connection.set("scm:git:$PROJECT_URL.git")
-                        developerConnection.set("scm:git:$PROJECT_URL.git")
-                    }
+            repositories.maven(rootProject.layout.buildDirectory.dir(MINECRAFT_API_VERIFICATION_REPOSITORY_PATH)) {
+                name = MINECRAFT_API_VERIFICATION_REPOSITORY
+            }
+            describePublications(this@with, moduleName) { "MahjongCraft library: $moduleName. $COMPATIBILITY_NOTE" }
+        }
+    }
+}
+
+/**
+ * 填寫每份發布的名稱、說明、授權、開發者與原始碼位置。
+ *
+ * @param project 發布的模組。
+ * @param displayName 發布的名稱，各平台的發布都相同。
+ * @param defaultDescription 模組沒有設定 `description` 時的說明。
+ */
+internal fun PublishingExtension.describePublications(project: Project, displayName: String, defaultDescription: () -> String) {
+    publications.withType<MavenPublication>().configureEach {
+        pom {
+            name.set(displayName)
+            description.set(project.provider { project.description ?: defaultDescription() })
+            url.set(PROJECT_URL)
+            licenses {
+                license {
+                    name.set("MIT License")
+                    url.set("$PROJECT_URL/blob/main/LICENSE")
                 }
+            }
+            developers {
+                developer {
+                    id.set("doublemoon1119")
+                    name.set("doublemoon1119")
+                }
+            }
+            scm {
+                url.set(PROJECT_URL)
+                connection.set("scm:git:$PROJECT_URL.git")
+                developerConnection.set("scm:git:$PROJECT_URL.git")
             }
         }
     }
@@ -137,13 +168,15 @@ fun Project.registerPublishedLibraryVerification() {
         group = LifecycleBasePlugin.VERIFICATION_GROUP
         description = "Publishes the libraries to the build directory and tests them from a separate project."
         dependsOn(clean)
-        runConsumer(rootProject, expected)
+        runConsumer(rootProject, CONSUMER_PROJECT_PATH)
+        argumentProviders.add(ExpectedLibrariesArgument(expected))
     }
     val bundle = providers.gradleProperty(LIBRARY_BUNDLE_PROPERTY).map { layout.projectDirectory.dir(it).asFile }.orNull
     tasks.register<Exec>(VERIFY_LIBRARY_BUNDLE_TASK_NAME) {
         group = LifecycleBasePlugin.VERIFICATION_GROUP
         description = "Tests the published libraries in the folder given by -P$LIBRARY_BUNDLE_PROPERTY from a separate project."
-        runConsumer(rootProject, expected)
+        runConsumer(rootProject, CONSUMER_PROJECT_PATH)
+        argumentProviders.add(ExpectedLibrariesArgument(expected))
         bundle?.let { args("-P$LIBRARY_REPOSITORY_PROPERTY=${it.absolutePath}", "-P$REPOSITORY_INDEX_ALLOWED_PROPERTY=false") }
         doFirst { require(bundle?.isDirectory == true) { "Pass the folder to check with -P$LIBRARY_BUNDLE_PROPERTY=<folder>; got $bundle" } }
     }
@@ -157,23 +190,58 @@ fun Project.registerPublishedLibraryVerification() {
 }
 
 /**
- * 設定成執行 [CONSUMER_PROJECT_PATH] 的全部檢查。
+ * 選擇了 Minecraft target 時，在根專案登記 [VERIFY_PUBLISHED_MINECRAFT_API_TASK_NAME]：把 Minecraft API 與它用到的函式庫發布到 build
+ * 目錄，再讓 [MINECRAFT_CONSUMER_PROJECT_PATH] 這個獨立專案只從那裡取得它們，編譯範例的正式程式。
+ *
+ * - 只檢查選擇的 target 的 Minecraft 版本與載入器。
+ * - 核心函式庫只發布 JVM 使用的部分，不編譯其他平台。
+ */
+fun Project.registerPublishedMinecraftApiVerification() {
+    @Suppress("UNCHECKED_CAST")
+    val targets = (gradle as ExtensionAware).extensions.extraProperties[PlatformTargetsSettingsPlugin.SELECTED_TARGET_IDS_EXTRA] as List<String>
+    val minecraftTargets = targets.filter { it.startsWith("minecraft-") }
+    if (minecraftTargets.isEmpty()) return
+    val repository = layout.buildDirectory.dir(MINECRAFT_API_VERIFICATION_REPOSITORY_PATH)
+    val clean = tasks.register<Delete>(CLEAN_PUBLISHED_MINECRAFT_API_TASK_NAME) {
+        description = "Deletes the Minecraft API published by the previous verification."
+        delete(repository)
+    }
+    val verify = tasks.register<Exec>(VERIFY_PUBLISHED_MINECRAFT_API_TASK_NAME) {
+        group = LifecycleBasePlugin.VERIFICATION_GROUP
+        description = "Publishes the Minecraft API to the build directory and compiles the example against it from a separate project."
+        dependsOn(clean)
+        runConsumer(rootProject, MINECRAFT_CONSUMER_PROJECT_PATH)
+        args("-P$CONSUMER_TARGETS_PROPERTY=${minecraftTargets.joinToString(",")}")
+    }
+    val repositorySuffix = "PublicationTo${MINECRAFT_API_VERIFICATION_REPOSITORY.replaceFirstChar(Char::uppercase)}Repository"
+    subprojects.forEach { module ->
+        module.pluginManager.withPlugin(PUBLISHED_LIBRARY_PLUGIN_ID) {
+            verify.configure { listOf("KotlinMultiplatform", "Jvm").forEach { dependsOn("${module.path}:publish$it$repositorySuffix") } }
+        }
+        module.pluginManager.withPlugin(PUBLISHED_MINECRAFT_API_PLUGIN_ID) {
+            verify.configure { dependsOn("${module.path}:publishAllPublicationsTo${repositorySuffix.removePrefix("PublicationTo")}") }
+        }
+        module.tasks.matching { it.name.startsWith("publish") }.configureEach { mustRunAfter(clean) }
+    }
+}
+
+/**
+ * 設定成執行一個獨立專案的全部檢查。
  *
  * @param root 根專案。
- * @param expected 應該發布的每個函式庫的完整名稱。
+ * @param consumerPath 獨立專案相對於根目錄的路徑。
  */
-private fun Exec.runConsumer(root: Project, expected: ListProperty<String>) {
+private fun Exec.runConsumer(root: Project, consumerPath: String) {
     val wrapper = if (OperatingSystem.current().isWindows) "gradlew.bat" else "gradlew"
     commandLine(
         root.layout.projectDirectory.file(wrapper).asFile.absolutePath,
         "--project-dir",
-        root.layout.projectDirectory.dir(CONSUMER_PROJECT_PATH).asFile.absolutePath,
+        root.layout.projectDirectory.dir(consumerPath).asFile.absolutePath,
         "check",
         "--no-daemon",
         "--stacktrace",
         "--console=plain",
     )
-    argumentProviders.add(ExpectedLibrariesArgument(expected))
     // 獨立專案與這次建置使用同一組 JDK。
     TOOLCHAIN_PROPERTIES.forEach { property -> root.providers.gradleProperty(property).orNull?.let { args("-P$property=$it") } }
 }

@@ -56,7 +56,8 @@ modules. General Gradle configuration, targets, examples and CI are in [Build](b
   version keeps everything in its version folder. Forge and NeoForge are separate loaders and share nothing.
 - Loader modules compile the mod module's sources and package its resources together with their own, instead of
   depending on its JAR. That JAR uses Mojang names, while each loader remaps the combined output to its own runtime
-  names. The mod module's JAR is never distributed.
+  names. The mod module's complete JAR is never distributed; only its public API is, as described in
+  [Published Minecraft API](#published-minecraft-api).
 - Loader modules call `includeSourcesOf` from build-logic to compile another project's sources and resources with
   their own, and for a module in a Minecraft version folder also the matching shared folder.
   `includeResourcesOf` packages only another project's resources, such as the textures and translations in
@@ -73,6 +74,30 @@ modules. General Gradle configuration, targets, examples and CI are in [Build](b
   [Forge adapter](../../platform/minecraft/v1.20.1/forge/README.md) explains.
 - Logic that does not need Minecraft classes belongs in the cross-version common layer instead, so the code each
   new Minecraft version copies stays small.
+
+## Published Minecraft API
+
+- `:minecraft_api` and each version's mod module apply the `mahjongcraft.published-minecraft-api` convention, which
+  publishes what a mod extending MahjongCraft compiles against. Their names and how to use them are in
+  [Versions and Compatibility](versioning.md#minecraft).
+- A mod module publishes only the classes in its `api/` reference signatures, and their sources. Other classes,
+  resources and mod metadata stay out. `collectMinecraftApiClasses`, part of `check`, picks them and fails when a mod
+  could not compile against them alone:
+  - a signature, supertype, exception or annotation that Java code can see uses a MahjongCraft type that is neither
+    published nor in a library declared with `minecraftApi`. Kotlin's `internal` members are public to Java, so they
+    count too; keep them outside the protected packages when they need such a type;
+  - a public function or property is `inline`, because its body would be copied into the other mod and may use
+    unpublished classes. Such a declaration belongs in `:minecraft_api`, or should not be inline.
+- Declare in `minecraftApi` the libraries whose types the published API uses. Minecraft is not one of them: the other
+  mod's loader plugin provides it.
+- The convention has no remote repository and no signing.
+- `verifyPublishedMinecraftApi` publishes the files and the libraries they use into `build/published-minecraft-api` and
+  compiles the production code of the example against them in a
+  [separate Gradle build](../../published-library-test/platform/minecraft/README.md), for the selected targets:
+
+  ```shell
+  ./gradlew verifyPublishedMinecraftApi --stacktrace "-PmahjongcraftTarget=minecraft-v1.21.1-fabric"
+  ```
 
 ## Version Catalogs
 

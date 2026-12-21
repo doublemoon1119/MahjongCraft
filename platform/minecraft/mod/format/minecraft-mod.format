@@ -1,10 +1,4 @@
 ## NBT keys
-api.table.v0.MahjongTableControllerStateNbtKt.NBT_KEY_CONTINUING_WIN_PRESENTATION_BUSY_UNTIL_GAME_TIME = ContinuingWinPresentationBusyUntilGameTime
-api.table.v0.MahjongTableControllerStateNbtKt.NBT_KEY_PRESENTATION_BUSY_UNTIL_GAME_TIME = PresentationBusyUntilGameTime
-api.table.v0.MahjongTableControllerStateNbtKt.NBT_KEY_PRESENTED_MATCH_ID = PresentedMatchId
-api.table.v0.MahjongTableControllerStateNbtKt.NBT_KEY_ROOT = MahjongCraftTable
-api.table.v0.MahjongTableControllerStateNbtKt.NBT_KEY_TABLE_ID = TableId
-api.table.v0.MahjongTableControllerStateNbtKt.NBT_KEY_VERSION = Version
 entity.AnimatedMahjongEntity.NBT_KEY_ACTIVE_STEP_END_GAME_TIME = AnimationActiveStepEndGameTime
 entity.AnimatedMahjongEntity.NBT_KEY_ARC_HEIGHT = ArcHeight
 entity.AnimatedMahjongEntity.NBT_KEY_DURATION_TICKS = DurationTicks
@@ -116,6 +110,12 @@ entity.tile.TablePropTileEntity.NBT_KEY_APPEARANCE_ID = AppearanceId
 entity.tile.TablePropTileEntity.NBT_KEY_ASSET_KEY = AssetKey
 entity.tile.TablePropTileEntity.NBT_KEY_FACE = Face
 entity.tile.TablePropTileEntity.NBT_KEY_TILE_SCALE = TileScale
+nbt.MahjongTableStateNbtKt.NBT_KEY_CONTINUING_WIN_PRESENTATION_BUSY_UNTIL_GAME_TIME = ContinuingWinPresentationBusyUntilGameTime
+nbt.MahjongTableStateNbtKt.NBT_KEY_PRESENTATION_BUSY_UNTIL_GAME_TIME = PresentationBusyUntilGameTime
+nbt.MahjongTableStateNbtKt.NBT_KEY_PRESENTED_MATCH_ID = PresentedMatchId
+nbt.MahjongTableStateNbtKt.NBT_KEY_ROOT = MahjongCraftTable
+nbt.MahjongTableStateNbtKt.NBT_KEY_TABLE_ID = TableId
+nbt.MahjongTableStateNbtKt.NBT_KEY_VERSION = Version
 server.persistence.MahjongAuthoritativeSavedData.NBT_KEY_CHARACTERS = characters
 server.persistence.MahjongAuthoritativeSavedData.NBT_KEY_STATE = state
 server.persistence.MahjongAuthoritativeSavedData.NBT_KEY_VERSION = version

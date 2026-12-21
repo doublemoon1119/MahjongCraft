@@ -2,6 +2,8 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.table.v0
 
 import com.doublemoon1119.mahjongcraft.format.persistence.version.ConsecutiveMigrations
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableControllerState
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.nbt.readTableState
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.nbt.unreadableReason
 import net.minecraft.nbt.CompoundTag
 import net.minecraft.nbt.StringTag
 import kotlin.test.Test
@@ -130,7 +132,7 @@ class MahjongTableControllerStateNbtTest {
         )
         val state = MahjongTableControllerState {}
 
-        state.readNbt(
+        state.readTableState(
             nbt = CompoundTag().apply {
                 put(
                     ROOT,

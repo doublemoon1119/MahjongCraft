@@ -50,7 +50,7 @@ jobs:
     needs: targets
     runs-on: ubuntu-latest
     # Backstop for a step that cannot be stopped from inside the job; the build step stops a stuck build itself.
-    timeout-minutes: 120
+    timeout-minutes: 150
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.targets.outputs.matrix) }}
@@ -74,6 +74,16 @@ jobs:
           gradle-arguments: >-
             -PmahjongcraftExample=${{ matrix.examples }}
             -PmahjongcraftBuildMetadata=${{ env.BUILD_METADATA }}
+      # Publishes the API for other mods into the build directory and compiles the example against it in a separate
+      # Gradle build. It reuses what the previous step compiled.
+      - name: Verify the published Minecraft API
+        timeout-minutes: 30
+        run: >-
+          ./gradlew verifyPublishedMinecraftApi --stacktrace --no-daemon
+          "-PmahjongcraftTarget=${{ matrix.target }}"
+          "-Porg.gradle.java.installations.fromEnv=${JAVA_TOOLCHAIN_VARIABLES}"
+          "-Porg.gradle.java.installations.auto-download=false"
+          "-Pkotlin.compiler.execution.strategy=in-process"
       # Starts the target's dedicated server, plays matches at its tables, stops the server in the middle of a
       # match, starts it again on the same world and finishes the matches.
       # The test writes eula=true into its own run directory on the runner: running this workflow accepts the

@@ -1,6 +1,7 @@
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.autotest.registerAutotestAggregate
 import com.doublemoon1119.mahjongcraft.buildlogic.registerCoverageAggregate
 import com.doublemoon1119.mahjongcraft.buildlogic.registerPublishedLibraryVerification
+import com.doublemoon1119.mahjongcraft.buildlogic.registerPublishedMinecraftApiVerification
 
 plugins {
     base
@@ -35,3 +36,6 @@ registerCoverageAggregate()
 
 // verifyPublishedLibraries：把要發布的函式庫發布到 build 目錄，再由獨立的小專案引用並執行測試。
 registerPublishedLibraryVerification()
+
+// verifyPublishedMinecraftApi：把 Minecraft API 發布到 build 目錄，再由獨立的小專案引用並編譯範例。
+registerPublishedMinecraftApiVerification()
