@@ -47,6 +47,32 @@ class DamagedHistoryReplayTest {
         assertEquals(events.map { it.sequence }, storedSequences(path))
     }
 
+    /** 解得開卻不是這場對局的牌譜時也算損壞：不是牌譜的 JSON、不是 JSON，以及別場對局的牌譜。 */
+    @Test
+    fun `a replay with invalid content is damaged`() = runTest {
+        val anotherMatch = replayOf(completeMatchEvents(Uuid.random(), Uuid.random()))
+        listOf("{}", "not json", anotherMatch).forEach { content ->
+            val path = databaseWithReplay(change = null, replay = content)
+
+            writePending(path, events)
+
+            assertEquals(events.map { it.sequence }, storedSequences(path), "content: ${content.take(20)}")
+        }
+    }
+
+    /** 資料庫中的前半場有讀不懂的事件時，合起來無法還原整場，照常以資料庫為準。 */
+    @Test
+    fun `events that cannot restore the match are dropped`() = runTest {
+        val path = databaseWithReplay("UPDATE history_replay SET payload = x'00'")
+        val store = openHistory(path)
+        store.appendPendingBatch(events.take(1).map { PendingHistoryEvents().encode(it, historyMapper()).copy(payload = "{}") })
+        store.close()
+
+        writePending(path, events.drop(1))
+
+        assertEquals(listOf(1L), storedSequences(path))
+    }
+
     /** 存檔與資料庫合起來都缺少前面的事件時無法還原整場，照常以資料庫為準。 */
     @Test
     fun `an incomplete match is still dropped when its replay is damaged`() = runTest {
@@ -73,15 +99,24 @@ class DamagedHistoryReplayTest {
      * 建立一個已有這場牌譜的資料庫，再改動牌譜的資料列。
      *
      * @param change 改動資料列的 SQL。null 時不改動。
+     * @param replay 牌譜的內容。預設為這場對局正確的牌譜。
      * @return 資料庫檔案位置。
      */
-    private suspend fun databaseWithReplay(change: String?): Path {
+    private suspend fun databaseWithReplay(change: String?, replay: String = replayOf(events)): Path {
         val path = createHistoryDirectory("mahjongcraft-history-damaged-replay-").resolve("history.sqlite")
         openHistory(path).close()
-        insertStoredReplay(path = path, matchId = matchId.toString(), json = "{}")
+        insertStoredReplay(path = path, matchId = matchId.toString(), json = replay)
         if (change != null) executeSql(path, change)
         return path
     }
+
+    /**
+     * 把完整的事件編碼成封存用的牌譜。
+     *
+     * @param matchEvents 一場對局的完整事件。
+     * @return 牌譜的 JSON 文字。
+     */
+    private fun replayOf(matchEvents: List<HistoryOutboxEvent>): String = historyWriter(AuthoritativeStateStore()).encodeReplay(matchEvents).toString()
 
     /**
      * 以背景 writer 處理存檔中的待寫事件，處理完就結束。

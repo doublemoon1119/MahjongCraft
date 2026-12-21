@@ -58,14 +58,14 @@ class SqliteHistoryConnectionsTest {
     fun `values keep their exact content`() = runTest {
         withSampleTable { connection ->
             val bytes = ByteArray(256) { it.toByte() }
-            connection.executeSql("INSERT INTO sample (a, b, c, d) VALUES (?, ?, ?, ?)", Long.MAX_VALUE, Long.MIN_VALUE, "龍 😀 \u0000end", bytes)
+            connection.executeSql("INSERT INTO sample (a, b, c, d) VALUES (?, ?, ?, ?)", Long.MAX_VALUE, Long.MIN_VALUE, "龍 😀 end", bytes)
             connection.executeSql("INSERT INTO sample (a, b, c, d) VALUES (?, ?, ?, ?)", null, 9_007_199_254_740_993L, "", ByteArray(0))
 
             val (first, second) = connection.readRows("SELECT a, b, c, d FROM sample ORDER BY rowid") {
                 Row(it.getLong(0), it.getLong(1), it.getString(2), it.getBytes(3))
             }
 
-            assertEquals(listOf<Any?>(Long.MAX_VALUE, Long.MIN_VALUE, "龍 😀 \u0000end"), listOf(first.a, first.b, first.c))
+            assertEquals(listOf<Any?>(Long.MAX_VALUE, Long.MIN_VALUE, "龍 😀 end"), listOf(first.a, first.b, first.c))
             assertContentEquals(bytes, first.d)
             assertEquals(listOf<Any?>(null, 9_007_199_254_740_993L, ""), listOf(second.a, second.b, second.c))
             assertContentEquals(ByteArray(0), second.d)

@@ -1,11 +1,17 @@
 package com.doublemoon1119.mahjongcraft.storage.history.sqlite
 
+import app.cash.sqldelight.db.QueryResult
+import app.cash.sqldelight.db.SqlDriver
+import app.cash.sqldelight.db.SqlPreparedStatement
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.HistoryOutboxEvent
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.HistoryRecordingState
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateSnapshot
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import kotlinx.io.files.Path
@@ -65,6 +71,41 @@ class SuspendingHistoryStoreTest {
         assertEquals(setOf(archived), upgraded.readReplayIds())
         upgraded.close()
         assertEquals(listOf<Long?>(2L), querySql(path, "SELECT version FROM history_schema_version") { it.getLong(0) })
+    }
+
+    /** 開始交易的語句執行之後才被取消時照樣回滾，寫入鎖馬上可以由別的連線取得。 */
+    @Test
+    fun `cancelling while a transaction begins rolls it back`() = runTest {
+        val path = createHistoryDirectory("mahjongcraft-history-suspending-").resolve("history.sqlite")
+        val executed = mutableListOf<String>()
+        var writing: Job? = null
+        val connections = WrappedHistoryConnections(fileConnections(path.toString())) { connection ->
+            SuspendingDriver(
+                connection = object : SqlDriver by connection {
+                    override fun execute(
+                        identifier: Int?,
+                        sql: String,
+                        parameters: Int,
+                        binders: (SqlPreparedStatement.() -> Unit)?,
+                    ): QueryResult<Long> = connection.execute(identifier, sql, parameters, binders).also {
+                        executed += sql
+                        if (sql.startsWith("BEGIN")) writing?.cancel()
+                    }
+                },
+            )
+        }
+        val store = SqliteHistoryStore.open(connections, SilentHistoryLog)
+        executed.clear()
+        var entered = false
+
+        writing = launch(start = CoroutineStart.LAZY) { store.leasedWriteTransaction { entered = true } }
+        writing.join()
+
+        assertTrue(writing.isCancelled)
+        assertFalse(entered)
+        assertEquals(listOf("BEGIN IMMEDIATE", "ROLLBACK"), executed)
+        store.recordRecordingStops(mapOf("match" to "test"))
+        store.close()
     }
 
     /** 背景 writer 把待寫事件寫進資料庫後才從權威狀態移除，結束後重新開啟仍讀得到。 */

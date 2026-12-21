@@ -91,7 +91,10 @@ private class NodeStatementParameters(private val values: JsAny) : SqlPreparedSt
     }
 
     override fun bindString(index: Int, string: String?) {
-        if (string != null) setString(values, index, string)
+        if (string == null) return
+        // node:sqlite 讀回文字時停在第一個 NUL，因此不寫入讀不回來的內容。歷史資料的 JSON 與識別碼都不含這個字元。
+        require('\u0000' !in string) { "node:sqlite cannot read back text that contains a NUL character" }
+        setString(values, index, string)
     }
 
     override fun bindBoolean(index: Int, boolean: Boolean?) = bindLong(index, boolean?.let { if (it) 1L else 0L })

@@ -23,7 +23,7 @@ internal actual suspend fun inflateGzip(stored: ByteArray, maximumBytes: Int): G
  * @param maximumBytes 輸出位元組上限。
  * @return 全部輸出、超過上限，或串流回報的失敗。
  */
-private suspend fun readAll(reader: JsAny, maximumBytes: Int): GunzipResult {
+internal suspend fun readAll(reader: JsAny, maximumBytes: Int): GunzipResult {
     val chunks = mutableListOf<ByteArray>()
     var size = 0L
     var finished = false

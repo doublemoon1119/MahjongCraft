@@ -8,6 +8,7 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
 
@@ -76,6 +77,35 @@ class HistoryConnectionReuseTest {
         assertEquals(0, tracked.active)
     }
 
+    /** 留著的連線關閉失敗時，等待關閉的一方得知檔案可能仍被占用；已完成的操作不受影響。 */
+    @Test
+    fun `a connection that fails to close is reported to the one waiting`() = runTest {
+        val tracked = TrackedConnections()
+        val store = SqliteHistoryStore.open(tracked.connections, SilentHistoryLog)
+        store.readReplayIds()
+
+        tracked.closeFailure = IllegalStateException("The connection could not close")
+        store.close()
+
+        assertFalse(store.awaitClosed(1.seconds))
+    }
+
+    /** 不能等待磁碟的執行緒只拒絕新的操作，留著的連線到真正關閉時才收掉。 */
+    @Test
+    fun `refusing new operations leaves the connection open`() = runTest {
+        val tracked = TrackedConnections()
+        val store = SqliteHistoryStore.open(tracked.connections, SilentHistoryLog)
+        store.readReplayIds()
+
+        store.refuseNewOperations()
+
+        assertFailsWith<IllegalStateException> { store.readReplayIds() }
+        assertEquals(1, tracked.active)
+        store.close()
+        assertTrue(store.awaitClosed(1.seconds))
+        assertEquals(0, tracked.active)
+    }
+
     /** 計算開啟與尚未關閉的連線。 */
     private class TrackedConnections {
         /** 開過的連線數。 */
@@ -85,6 +115,9 @@ class HistoryConnectionReuseTest {
         /** 尚未關閉的連線數。 */
         var active = 0
             private set
+
+        /** 設定後，連線關閉時收掉資源並拋出這個失敗。 */
+        var closeFailure: Exception? = null
 
         /** 加上計數的正式連線來源。 */
         val connections: SqliteHistoryConnections = WrappedHistoryConnections(
@@ -96,6 +129,7 @@ class HistoryConnectionReuseTest {
                 override fun close() {
                     active--
                     connection.close()
+                    closeFailure?.let { throw it }
                 }
             }
         }

@@ -70,7 +70,10 @@ class SqliteHistoryStore private constructor(
      */
     private var idle: SqlDriver? = null
 
-    /** 最後一個使用權歸還、資料庫關閉時完成。 */
+    /** 第一個沒有成功關閉的連線的失敗。只在持有 [lease] 時讀寫。 */
+    private var closeFailure: Exception? = null
+
+    /** 最後一個使用權歸還、連線都關閉時完成；有連線沒有成功關閉時以那個失敗結束。 */
     private val closedSignal = CompletableDeferred<Unit>()
 
     /** 這個資料庫進行中的交易在協程環境中的鍵。 */
@@ -80,23 +83,42 @@ class SqliteHistoryStore private constructor(
      * 要求關閉：之後新的使用權請求拋出 [IllegalStateException]；已取得使用權的操作全部結束後才算關閉。可重複呼叫，可從任何執行緒呼叫。
      */
     fun close() {
-        synchronizedOn(lease) { closing = true }
+        refuseNewOperations()
         finishIfUnused()
     }
 
-    /** 已要求關閉而且沒有使用者時，關閉留著的連線並完成關閉。連線關閉失敗時記錄警告，仍算關閉。 */
+    /**
+     * 只讓之後新的使用權請求拋出 [IllegalStateException]，不關閉留著的連線。
+     *
+     * 關閉連線可能要把 WAL 寫回主檔。不能等待磁碟的執行緒先呼叫這裡，再到別的執行緒呼叫 [close]。
+     */
+    internal fun refuseNewOperations() {
+        synchronizedOn(lease) { closing = true }
+    }
+
+    /** 已要求關閉而且沒有使用者時，關閉留著的連線並完成關閉。 */
     private fun finishIfUnused() {
         val unused = synchronizedOn(lease) {
             if (!closing || users > 0 || finishing) return
             finishing = true
             idle.also { idle = null }
         }
+        unused?.let(::closeConnection)
+        val failure = synchronizedOn(lease) { closeFailure }
+        if (failure == null) closedSignal.complete(Unit) else closedSignal.completeExceptionally(failure)
+    }
+
+    /**
+     * 關閉一條不再使用的連線。失敗時記錄警告並記住失敗，使用它的操作已經完成，不受影響。
+     *
+     * @param connection 要關閉的連線。
+     */
+    private fun closeConnection(connection: SqlDriver) {
         try {
-            unused?.close()
+            connection.close()
         } catch (failure: Exception) {
             logger.warn("History database $location could not close its connection", failure)
-        } finally {
-            closedSignal.complete(Unit)
+            synchronizedOn(lease) { if (closeFailure == null) closeFailure = failure }
         }
     }
 
@@ -188,7 +210,7 @@ class SqliteHistoryStore private constructor(
             throw failure
         }
         val kept = synchronizedOn(lease) { (idle == null && !closing).also { if (it) idle = connection } }
-        if (!kept) connection.close()
+        if (!kept) closeConnection(connection)
         result
     }
 
@@ -217,7 +239,7 @@ class SqliteHistoryStore private constructor(
      * 等這個資料庫真正關閉：已要求關閉，而且最後一個使用者已歸還使用權。[close] 只提出要求，仍有使用者時會先返回。
      *
      * @param timeout 最多等待的時間。
-     * @return 在 [timeout] 內關閉時為 `true`；逾時時為 `false`。取消向呼叫端傳遞。
+     * @return 在 [timeout] 內關閉時為 `true`；逾時或有連線沒有成功關閉時為 `false`，此時檔案可能仍被占用。取消向呼叫端傳遞。
      */
     suspend fun awaitClosed(timeout: Duration): Boolean = try {
         withTimeoutOrNull(timeout) { closedSignal.await() } != null
@@ -466,7 +488,7 @@ class SqliteHistoryStore private constructor(
 /**
  * 在沒有進行中交易的連線上執行一次交易：正常結束時提交，失敗或被取消時回滾再原樣拋出。
  *
- * 提交與回滾一旦開始就執行到結束。回滾本身失敗時，那個失敗附在原本的例外上。
+ * 開始、提交與回滾一旦送出就執行到結束，取消不會留下不知道是否已經開始的交易。回滾本身失敗時，那個失敗附在原本的例外上。
  *
  * @param T 結果型別。
  * @param begin 開始交易的語句。
@@ -475,8 +497,10 @@ class SqliteHistoryStore private constructor(
  */
 @Suppress("SuspendFunSwallowedCancellation") // 取消也要先回滾；兩個 catch 之後都原樣拋出最初的例外。
 internal suspend fun <T> SqlDriver.inTransaction(begin: String, statement: suspend () -> T): T {
-    run(begin)
+    currentCoroutineContext().ensureActive()
+    withContext(NonCancellable) { run(begin) }
     try {
+        currentCoroutineContext().ensureActive()
         val result = statement()
         currentCoroutineContext().ensureActive()
         withContext(NonCancellable) { run("COMMIT") }

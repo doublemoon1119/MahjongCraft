@@ -631,13 +631,15 @@ class HistoryOutboxWriter(
                 database = null
             }
         }
+        var closing: Job? = null
         try {
             oldWorker?.cancelAndJoin()
             oldManagement?.cancelAndJoin()
         } finally {
             // 等待期間被取消也要關閉：欄位已清空，結束 session 的一方不會再收回這個資料庫。
-            oldDatabase?.close()
+            closing = oldDatabase?.let(::closeInBackground)
         }
+        closing?.join()
         retentionCoordinator.withPolicy {
             if (!owns(sessionId, finalWrite = false)) return@withPolicy
             val transfers = store.snapshot().historyRecordingState.transfersByMatchId
@@ -708,7 +710,7 @@ class HistoryOutboxWriter(
         val opened = try {
             withContext(dispatchers.io) { SqliteHistoryStore.open(connections, log).also { pendingOpen = it } }
         } catch (cancelled: CancellationException) {
-            pendingOpen?.close()
+            pendingOpen?.let(::closeInBackground)
             throw cancelled
         } catch (error: Exception) {
             publishForSession(sessionId) { lastError = error.message ?: error::class.simpleName } ?: return false
@@ -725,7 +727,7 @@ class HistoryOutboxWriter(
             }
         }
         if (!installed) {
-            opened.close()
+            closeInBackground(opened).join()
             return false
         }
         try {
@@ -761,10 +763,11 @@ class HistoryOutboxWriter(
             }
         } catch (cancelled: CancellationException) {
             releaseConnection(sessionId, opened)
-            opened.close()
+            closeInBackground(opened)
             throw cancelled
         } catch (error: Exception) {
             // 停用儲存端等鎖時被取消也要撤除發布並關閉這次開啟的資料庫，此時還沒有背景工作可以代為收回。
+            val closing: Job
             try {
                 if (publishForSession(sessionId) { lastError = error.message ?: error::class.simpleName } != null) {
                     logger.error("History startup reconciliation failed; $PAUSED_RECORDING_CONSEQUENCE", error)
@@ -772,8 +775,9 @@ class HistoryOutboxWriter(
                 }
             } finally {
                 releaseConnection(sessionId, opened)
-                opened.close()
+                closing = closeInBackground(opened)
             }
+            closing.join()
             return false
         }
         val job = CoroutineScope(SupervisorJob() + dispatchers.io).launch(start = CoroutineStart.LAZY) {
@@ -853,11 +857,11 @@ class HistoryOutboxWriter(
         if (!published) {
             job.cancel()
             synchronizedOn(publication) { if (database === opened) database = null }
-            opened.close()
+            closeInBackground(opened).join()
             return false
         }
         // 發布後才失效（例如從其他執行緒放棄）時，背景工作一結束就解除資料庫；正在結束的 session 由 detach 收尾。
-        job.invokeOnCompletion { if (currentSessionId != sessionId && detachingSessionId != sessionId) opened.close() }
+        job.invokeOnCompletion { if (currentSessionId != sessionId && detachingSessionId != sessionId) closeInBackground(opened) }
         // 發布到啟動之間被撤除時，工作已被取消、不會啟動：收回自己的發布並回報失敗，不把未啟動的連線當成已接上。
         // 啟動留在鎖外；最後的狀態檢查在發布鎖內，撤除先取得鎖時一定讀到撤除完成後的狀態。
         val started = job.start()
@@ -868,7 +872,7 @@ class HistoryOutboxWriter(
                 if (worker === job) worker = null
                 if (database === opened) database = null
             }
-            opened.close()
+            closeInBackground(opened).join()
             return false
         }
         return true
@@ -896,57 +900,70 @@ class HistoryOutboxWriter(
      * - 取得 session 鎖後，取消並等待背景工作，再結束進行中的移轉。
      * - 最後寫入有自己的時限；未確認的事件留在權威存檔的待寫佇列。
      * - 取得鎖之後，不論結果都在離開前清理 session。外部取消向呼叫端傳遞。
+     * - 資料庫的連線在 I/O dispatcher 上關閉，不占用呼叫端的執行緒；最多等 [shutdownFlushTimeout]。
      *
      * @return 沒有接上的資料庫，或最後寫入在期限內正常結束（包含因容量或儲存端不可用而停止）時為 `true`；最後寫入失敗或逾時時為 `false`。
      */
     suspend fun detach(): Boolean = sessionMutex.withLock {
-        try {
-            // 接管與失效在發布鎖內一起完成，背景工作的錯誤處理不會在比對之後才撤除 detach 接管的資料庫。
-            // 只收回這個 session 自己的工作；[releaseSession] 或 [retire] 中途撤銷時，之後的轉移收尾與最後寫入都不再確認。
-            val (detachingId, oldWorker, oldManagement) = synchronizedOn(publication) {
-                val id = currentSessionId
-                detachingSessionId = id
-                currentSessionId = null
-                clearStatistics()
-                Triple(id, worker, managementJob)
-            }
-            attachedWorld = null
-            oldWorker?.cancelAndJoin()
-            oldManagement?.cancelAndJoin()
-            synchronizedOn(publication) { if (worker === oldWorker) worker = null }
-            if (detachingId == null) return@withLock true
-            retentionCoordinator.withPolicy {
-                if (!owns(detachingId, finalWrite = true)) return@withPolicy
-                val transfers = store.snapshot().historyRecordingState.transfersByMatchId
-                transfers.forEach { (id, transfer) ->
-                    store.finishHistoryTransfer(id, HistoryRecordingTerminal(clock.now().toEpochMilliseconds(), false, transfer.venueId)) { owns(detachingId, finalWrite = true) }
-                }
-            }
-            val activeDatabase = synchronizedOn(publication) { database.takeIf { detachingSessionId == detachingId } } ?: return@withLock true
-            val flushed = withTimeoutOrNull(shutdownFlushTimeout) {
-                withContext(dispatchers.io) {
-                    try {
-                        retentionCoordinator.withPolicy { policy ->
-                            if (!owns(detachingId, finalWrite = true)) return@withPolicy
-                            while (store.isHistoryStorageAvailable && activeDatabase.measureDiskUsage().totalBytes <= policy.maxDiskBytes && flushOneBatch(activeDatabase, detachingId, finalWrite = true)) {
-                                /* 已提交事件逐批確認，容量不足時保持待寫狀態。 */
-                            }
-                        }
-                        true
-                    } catch (cancelled: CancellationException) {
-                        throw cancelled
-                    } catch (error: Exception) {
-                        logger.error("History outbox shutdown flush failed; pending events remain in the authoritative save", error)
-                        false
-                    }
-                }
-            }
-            if (flushed == null) logger.warn("History outbox shutdown flush timed out; pending events remain in the authoritative save")
-            flushed == true
+        var closing: Job? = null
+        val flushed = try {
+            flushBeforeDetach()
         } finally {
             // 中途被取消也要回到未接上的狀態，下一次 attach 才能重新接上。detach 持有 session 鎖，這段期間不會有新 session。
-            revokeSession(retire = false)
+            closing = revokeSession(retire = false)
         }
+        withTimeoutOrNull(shutdownFlushTimeout) { closing?.join() }
+        flushed
+    }
+
+    /**
+     * 收回目前 session 的背景工作，結束進行中的移轉，再提交最後的待寫事件。只在持有 session 鎖時呼叫。
+     *
+     * @return 結果同 [detach]。
+     */
+    private suspend fun flushBeforeDetach(): Boolean {
+        // 接管與失效在發布鎖內一起完成，背景工作的錯誤處理不會在比對之後才撤除 detach 接管的資料庫。
+        // 只收回這個 session 自己的工作；[releaseSession] 或 [retire] 中途撤銷時，之後的轉移收尾與最後寫入都不再確認。
+        val (detachingId, oldWorker, oldManagement) = synchronizedOn(publication) {
+            val id = currentSessionId
+            detachingSessionId = id
+            currentSessionId = null
+            clearStatistics()
+            Triple(id, worker, managementJob)
+        }
+        attachedWorld = null
+        oldWorker?.cancelAndJoin()
+        oldManagement?.cancelAndJoin()
+        synchronizedOn(publication) { if (worker === oldWorker) worker = null }
+        if (detachingId == null) return true
+        retentionCoordinator.withPolicy {
+            if (!owns(detachingId, finalWrite = true)) return@withPolicy
+            val transfers = store.snapshot().historyRecordingState.transfersByMatchId
+            transfers.forEach { (id, transfer) ->
+                store.finishHistoryTransfer(id, HistoryRecordingTerminal(clock.now().toEpochMilliseconds(), false, transfer.venueId)) { owns(detachingId, finalWrite = true) }
+            }
+        }
+        val activeDatabase = synchronizedOn(publication) { database.takeIf { detachingSessionId == detachingId } } ?: return true
+        val flushed = withTimeoutOrNull(shutdownFlushTimeout) {
+            withContext(dispatchers.io) {
+                try {
+                    retentionCoordinator.withPolicy { policy ->
+                        if (!owns(detachingId, finalWrite = true)) return@withPolicy
+                        while (store.isHistoryStorageAvailable && activeDatabase.measureDiskUsage().totalBytes <= policy.maxDiskBytes && flushOneBatch(activeDatabase, detachingId, finalWrite = true)) {
+                            /* 已提交事件逐批確認，容量不足時保持待寫狀態。 */
+                        }
+                    }
+                    true
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    logger.error("History outbox shutdown flush failed; pending events remain in the authoritative save", error)
+                    false
+                }
+            }
+        }
+        if (flushed == null) logger.warn("History outbox shutdown flush timed out; pending events remain in the authoritative save")
+        return flushed == true
     }
 
     /**
@@ -966,8 +983,9 @@ class HistoryOutboxWriter(
      * 清除連線狀態、儲存統計快取與已結束場次的證據。鎖外只取消取走的工作、要求關閉取走的資料庫，之後接上的 session 的工作與資料庫不受影響。
      *
      * @param retire 是否同時撤除所屬存檔，之後不再開始 session。
+     * @return 關閉取走的資料庫的工作。沒有資料庫時為 null。
      */
-    private fun revokeSession(retire: Boolean) {
+    private fun revokeSession(retire: Boolean): Job? {
         val (revokedWorker, revokedManagement, revokedDatabase) = synchronizedOn(publication) {
             if (retire) retired = true
             connected = false
@@ -983,7 +1001,21 @@ class HistoryOutboxWriter(
         }
         revokedWorker?.cancel()
         revokedManagement?.cancel()
-        revokedDatabase?.close()
+        return revokedDatabase?.let(::closeInBackground)
+    }
+
+    /**
+     * 立即拒絕新的使用者，並在 I/O dispatcher 上關閉資料庫。
+     *
+     * 關閉最後一條連線時 SQLite 可能要把 WAL 寫回主檔，所以不在呼叫端的執行緒進行，例如正在關閉的伺服器執行緒。不屬於任何
+     * session，呼叫端被取消也會完成。
+     *
+     * @param opened 要關閉的資料庫。
+     * @return 關閉的工作。仍有使用者時，資料庫等最後一個使用者結束才真正關閉，這個工作不等待它。
+     */
+    private fun closeInBackground(opened: SqliteHistoryStore): Job {
+        opened.refuseNewOperations()
+        return CoroutineScope(dispatchers.io).launch { opened.close() }
     }
 
     /**

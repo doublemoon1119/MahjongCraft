@@ -12,9 +12,11 @@ import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.Compact
 import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.CompactReplayRoundReader
 import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.DecodedReplayTransaction
 import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.ReplayPresentationNotes
+import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.ReplayReadError
 import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.ReplayReadLimits
 import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.ReplayReadResult
 import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.ReplayRoundVisitor
+import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.parseBoundedReplayJson
 import com.doublemoon1119.mahjongcraft.format.persistence.registry.PersistenceRegistries
 import com.doublemoon1119.mahjongcraft.logic.registry.MahjongModuleRegistry
 import kotlinx.serialization.json.JsonElement
@@ -79,6 +81,13 @@ internal class HistoryArchiveService(
     /** 本次資料庫連線中，已確認牌譜是否損壞的場次。只用來省略重複解壓與重複警告，每次開啟資料庫時清空。 */
     private val damagedReplays = HashMap<String, Boolean>()
 
+    /**
+     * 本次資料庫連線中，已確認牌譜損壞、而事件能還原整場的場次。
+     *
+     * 確認之後，事件一批批從待寫佇列移進資料庫，兩邊合起來的內容不變，因此不再重新檢查。每次開啟資料庫時清空。
+     */
+    private val recoverableMatches = mutableSetOf<String>()
+
     /** 在開始另一個存檔 session 前清除錯誤與逐場對帳快取，不修改資料庫。 */
     fun resetSession() {
         lastArchiveError = null
@@ -86,8 +95,7 @@ internal class HistoryArchiveService(
         warnedOrphanMatchIds = emptySet()
         reportedEventProblems = emptySet()
         warnedSupersededMatchIds = emptySet()
-        validatedThrough.clear()
-        damagedReplays.clear()
+        beginConnection()
     }
 
     /**
@@ -108,8 +116,8 @@ internal class HistoryArchiveService(
      * 找出資料庫中的牌譜已經損壞，而待寫事件與資料庫合起來仍是完整一場的場次。例如載入較舊的世界存檔，存檔中還有整場的事件。
      *
      * - 這些場次的待寫事件是最後一份完整的紀錄，應該存進資料庫，不能以牌譜為準而移除。
-     * - 只有內容無法還原才算損壞。較新版本寫出的牌譜仍算已經保存。
-     * - 事件不從第 1 筆起連續、沒有返回房間，或與資料庫中同一序號的內容不同時，無法還原整場，不在結果中。
+     * - 只有內容無法還原或讀不成牌譜才算損壞。較新版本寫出的牌譜與超過讀取上限的牌譜仍算已經保存。
+     * - 合起來的事件要通過和封存相同的檢查。缺少事件、有事件讀不懂，或與資料庫中同一序號的內容不同時，無法還原整場，不在結果中。
      *
      * @param database 目前連線的資料庫。
      * @param archived 資料庫已有牌譜的場次。
@@ -119,7 +127,9 @@ internal class HistoryArchiveService(
     suspend fun findRecoverable(database: SqliteHistoryStore, archived: Set<String>, pending: List<HistoryOutboxEvent>): Set<String> = pending
         .groupBy { it.matchId.toString() }
         .filterKeys { it in archived }
-        .filterTo(mutableMapOf()) { (matchId, events) -> isReplayDamaged(database, matchId) && completesMatch(database, matchId, events) }
+        .filterTo(mutableMapOf()) { (matchId, events) ->
+            matchId in recoverableMatches || (isReplayDamaged(database, matchId) && completesMatch(database, matchId, events)).also { if (it) recoverableMatches += matchId }
+        }
         .keys
 
     /**
@@ -127,29 +137,60 @@ internal class HistoryArchiveService(
      *
      * @param database 目前連線的資料庫。
      * @param matchId 場次識別字串。
-     * @return 內容無法還原時為 true。
+     * @return 內容無法還原，或還原後不是這場對局的牌譜時為 true。
      */
     private suspend fun isReplayDamaged(database: SqliteHistoryStore, matchId: String): Boolean = damagedReplays.getOrPut(matchId) {
-        database.readReplayPayload(matchId, replayQueryBytes) is HistoryReplayPayloadRead.Unreadable
+        when (val payload = database.readReplayPayload(matchId, replayQueryBytes)) {
+            is HistoryReplayPayloadRead.Unreadable -> true
+            is HistoryReplayPayloadRead.Found -> isInvalidReplay(payload.payload, Uuid.parse(matchId)).also { invalid ->
+                if (invalid) logger.warn("The saved replay of history match $matchId is not a valid replay of that match")
+            }
+            else -> false
+        }
     }
 
     /**
-     * 待寫事件與資料庫中同場的待寫事件合起來是否為完整的一場，而且重疊的序號內容相同。
+     * 判斷解壓後的內容是否不是這場對局的牌譜。版本較新或超過讀取上限的內容不算。
+     *
+     * @param payload 解壓後的文字。
+     * @param matchId 對局 ID。
+     * @return 內容損壞或屬於別場對局時為 true。
+     */
+    private suspend fun isInvalidReplay(payload: String, matchId: Uuid): Boolean {
+        val read = when (val document = parseBoundedReplayJson(payload)) {
+            is ReplayReadResult.Failure -> document
+            is ReplayReadResult.Success -> readWholeReplay(document.value, matchId)
+        }
+        return read is ReplayReadResult.Failure && read.error == ReplayReadError.INVALID_DOCUMENT
+    }
+
+    /**
+     * 待寫事件與資料庫中同場的待寫事件合起來是否能封存成完整的一場，而且重疊的序號內容相同。
      *
      * @param database 目前連線的資料庫。
      * @param matchId 場次識別字串。
      * @param events 這場的待寫事件。
-     * @return 合起來從第 1 筆起連續、並以返回房間結束時為 true。
+     * @return 合起來通過和封存相同的檢查時為 true。
      */
     private suspend fun completesMatch(database: SqliteHistoryStore, matchId: String, events: List<HistoryOutboxEvent>): Boolean {
+        if (events.maxBy { it.sequence }.fact !is HistoryFact.ReturnedToRoom) return false
         val staged = events.associateBy { it.sequence }
-        val last = events.maxBy { it.sequence }
-        if (last.fact !is HistoryFact.ReturnedToRoom) return false
-        val stored = database.readPendingSequences(matchId)
-        if ((stored + staged.keys).toSet() != (1L..last.sequence).toSet()) return false
-        return database.readPendingAt(matchId, stored.filter { it in staged }).all { record ->
-            val event = staged.getValue(record.sequence)
-            compareStagedHistoryEvent(record, pendingEvents::sameEvent) { pendingEvents.encode(event, mapper) } == StagedHistoryEventComparison.Matches
+        return try {
+            val stored = database.readPending(matchId)
+            val sameContent = stored.all { record ->
+                val event = staged[record.sequence] ?: return@all true
+                compareStagedHistoryEvent(record, pendingEvents::sameEvent) { pendingEvents.encode(event, mapper) } == StagedHistoryEventComparison.Matches
+            }
+            if (sameContent) {
+                val storedOnly = stored.filter { it.sequence !in staged }.map { pendingEvents.decode(it, mapper) }
+                encodeVerifiedReplay((storedOnly + events).sortedBy { it.sequence })
+            }
+            sameContent
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            logger.warn("The saved replay of history match $matchId is damaged and its events cannot restore the match", error)
+            false
         }
     }
 
@@ -157,6 +198,7 @@ internal class HistoryArchiveService(
     fun beginConnection() {
         validatedThrough.clear()
         damagedReplays.clear()
+        recoverableMatches.clear()
     }
 
     /**
@@ -350,13 +392,7 @@ internal class HistoryArchiveService(
             try {
                 val events = records.map { record -> pendingEvents.decode(record, mapper) }
                 if (events.lastOrNull()?.fact !is HistoryFact.ReturnedToRoom) return@forEach
-                check(events.first().sequence == 1L && events.zipWithNext().all { (a, b) -> a.sequence + 1 == b.sequence }) {
-                    "History event sequence is incomplete"
-                }
-                val replay = encodeReplay(events)
-                CompactReplayCodec.decodeCompact(replay)
-                requireReadable(replay, events.first().matchId)
-                val archive = buildArchive(events, replay)
+                val archive = buildArchive(events, encodeVerifiedReplay(events))
                 if (database.archive(archive)) {
                     completed++
                     onArchived(archive)
@@ -372,19 +408,45 @@ internal class HistoryArchiveService(
     }
 
     /**
+     * 把一場事件編碼成 Replay 文件，並確認事件完整、文件讀得回來。
+     *
+     * @param events 同一場對局依序號排列的事件。
+     * @return 封存時寫入的 Replay 文件。
+     * @throws IllegalStateException 事件不從第 1 筆起連續、沒有以返回房間結束，或文件讀不回來時。
+     */
+    private suspend fun encodeVerifiedReplay(events: List<HistoryOutboxEvent>): JsonObject {
+        check(events.first().sequence == 1L && events.zipWithNext().all { (a, b) -> a.sequence + 1 == b.sequence }) { "History event sequence is incomplete" }
+        check(events.last().fact is HistoryFact.ReturnedToRoom) { "History match does not end with the return to the room" }
+        val replay = encodeReplay(events)
+        CompactReplayCodec.decodeCompact(replay)
+        requireReadable(replay, events.first().matchId)
+        return replay
+    }
+
+    /**
      * 用查詢時的讀取方式重建整份牌譜，確認所有牌與座位參照都讀得回來。
      *
      * 封存前就找出編碼錯誤，不讓錯誤的參照留到有人查詢時才發現；讀不回來的場次保留原始事件。
-     * 一次讀完整份會累積每個位置的重建工作，所以不套用 [replayReadLimits] 的工作量上限，其餘上限照常檢查。
      *
      * @param replay 準備封存的 Replay 文件。
      * @param matchId 對局 ID。
      * @throws IllegalStateException 讀不回來時。
      */
     private suspend fun requireReadable(replay: JsonObject, matchId: Uuid) {
-        val result = CompactReplayRoundReader(registries.componentViews, replayReadLimits.copy(maxWorkUnits = Long.MAX_VALUE)).readAll(replay, matchId)
+        val result = readWholeReplay(replay, matchId)
         check(result is ReplayReadResult.Success) { "Replay cannot be read back: ${(result as ReplayReadResult.Failure).error}" }
     }
+
+    /**
+     * 用查詢時的讀取方式讀完整份牌譜。
+     *
+     * 一次讀完整份會累積每個位置的重建工作，所以不套用 [replayReadLimits] 的工作量上限，其餘上限照常檢查。
+     *
+     * @param replay Replay 文件。
+     * @param matchId 文件應該屬於的對局 ID。
+     * @return 讀得完時為成功，否則為失敗原因。
+     */
+    private suspend fun readWholeReplay(replay: JsonObject, matchId: Uuid): ReplayReadResult<Unit> = CompactReplayRoundReader(registries.componentViews, replayReadLimits.copy(maxWorkUnits = Long.MAX_VALUE)).readAll(replay, matchId)
 
     /**
      * 把一場完整的事件編碼成封存用的 Replay 文件。

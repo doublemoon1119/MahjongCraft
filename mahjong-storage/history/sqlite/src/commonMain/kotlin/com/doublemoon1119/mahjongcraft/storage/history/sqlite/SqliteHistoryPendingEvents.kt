@@ -96,8 +96,10 @@ internal suspend fun SqliteHistoryStore.readPendingAfter(matchId: String, afterS
  * @return 由小到大的事件。
  */
 internal suspend fun SqliteHistoryStore.readPendingAt(matchId: String, sequences: Collection<Long>): List<PendingHistoryRecord> = leasedTransaction {
-    if (sequences.isEmpty()) return@leasedTransaction emptyList()
-    database.historyPendingEventQueries.selectAt(matchId = matchId, sequences = sequences).awaitAsList().map { it.toPendingRecord() }
+    // SQLite 限制一句語句的參數數量，因此分批讀取。
+    sequences.sorted().chunked(SEQUENCES_PER_QUERY).flatMap { chunk ->
+        database.historyPendingEventQueries.selectAt(matchId = matchId, sequences = chunk).awaitAsList().map { it.toPendingRecord() }
+    }
 }
 
 /**
@@ -191,3 +193,6 @@ internal suspend fun SqliteHistoryStore.classifyPendingMatches(matchIds: Collect
         )
     }
 }
+
+/** 一次查詢最多指定的序號數。 */
+private const val SEQUENCES_PER_QUERY: Int = 500
