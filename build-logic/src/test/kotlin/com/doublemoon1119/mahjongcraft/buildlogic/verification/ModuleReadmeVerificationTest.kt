@@ -69,6 +69,7 @@ class ModuleReadmeVerificationTest {
             platform = "test"
             java-toolchain = 17
             java-release = 17
+            runtime-environments = ["jvm"]
             modules = ["platform/catalog-only"]
             example-modules = ["example/declared"]
             """.trimIndent() + "\n",

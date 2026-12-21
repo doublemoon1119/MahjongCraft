@@ -181,6 +181,7 @@ class PlatformTargetsSettingsPluginTest {
         assertTrue(result.output.contains(":shared"), result.output)
         assertTrue(result.output.contains(":example-minecraft_v1.20.1_fabric"), result.output)
         assertTrue(result.output.contains(":example-minecraft_v1.20.1_forge"), result.output)
+        assertTrue(result.output.contains("environments=[jvm, wasmJs]"), result.output)
         val toolchains = result.output.lines().single { it.startsWith("toolchains=") }
         listOf(":example:example-mahjong-extension", ":shared", ":test", ":test-forge").forEach { project ->
             assertTrue(toolchains.contains("$project=17"), toolchains)
@@ -285,6 +286,7 @@ class PlatformTargetsSettingsPluginTest {
                 platform = "minecraft"
                 java-toolchain = $javaToolchain
                 java-release = $javaRelease
+                runtime-environments = ["wasmJs"]
                 modules = ["platform/test-forge", "platform/shared"]
                 example-modules = [
                     "example/mahjong-extension",
@@ -322,6 +324,7 @@ class PlatformTargetsSettingsPluginTest {
             platform = "minecraft"
             java-toolchain = 17
             java-release = 17
+            runtime-environments = ["jvm"]
             modules = ["platform/test"]
             example-modules = [
                 "example/mahjong-extension",
@@ -349,6 +352,7 @@ class PlatformTargetsSettingsPluginTest {
                 doLast {
                     val extras = gradle.extensions.extraProperties
                     println("selected=" + (extras["mahjongcraft.selectedTargetIds"] as List<*>).joinToString(","))
+                    println("environments=" + extras["mahjongcraft.testedEnvironments"])
                     println("toolchains=" + (extras["mahjongcraft.targetJavaToolchain"] as Map<*, *>).toSortedMap(compareBy { it.toString() }))
                     println("releases=" + (extras["mahjongcraft.targetJavaRelease"] as Map<*, *>).toSortedMap(compareBy { it.toString() }))
                     println("provided=" + (extras["mahjongcraft.targetProvidedVersions"] as Map<*, *>).toSortedMap(compareBy { it.toString() }))

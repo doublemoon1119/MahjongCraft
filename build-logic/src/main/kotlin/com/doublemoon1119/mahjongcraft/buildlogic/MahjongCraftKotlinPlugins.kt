@@ -9,6 +9,7 @@ import org.gradle.api.Plugin
 import org.gradle.api.Project
 import org.gradle.api.tasks.TaskCollection
 import org.gradle.api.tasks.TaskProvider
+import org.gradle.api.tasks.testing.AbstractTestTask
 import org.gradle.kotlin.dsl.configure
 import org.gradle.kotlin.dsl.getByType
 import org.gradle.kotlin.dsl.withType
@@ -42,6 +43,7 @@ class MahjongCraftKotlinMultiplatformPlugin : Plugin<Project> {
             catalogVersion("core-java-release").toInt(),
             overrideDefaults = false,
         )
+        limitTestsToTestedEnvironments()
     }
 }
 
@@ -71,6 +73,32 @@ class MahjongCraftKotlinJvmPlugin : Plugin<Project> {
         )
     }
 }
+
+/**
+ * 只執行這次建置要測試的執行環境的測試，見 [testedEnvironments]。
+ *
+ * 其他環境的程式照常編譯，也照常檢查樣式與公開 API。
+ */
+private fun Project.limitTestsToTestedEnvironments() {
+    val tested = testedEnvironments() ?: return
+    extensions.getByType<KotlinMultiplatformExtension>().targets.configureEach {
+        val environment = name
+        if (environment in tested) return@configureEach
+        tasks.withType<AbstractTestTask>().configureEach {
+            if (isTestOf(name, environment)) enabled = false
+        }
+    }
+}
+
+/**
+ * 判斷測試任務是否屬於某個 Kotlin 目標。Kotlin Multiplatform 以目標名稱開頭命名測試任務，例如 `jvmTest` 與 `wasmJsNodeTest`。
+ *
+ * @param taskName 測試任務的名稱。
+ * @param targetName Kotlin 目標的名稱。
+ * @return 屬於這個目標時為 `true`。
+ */
+internal fun isTestOf(taskName: String, targetName: String): Boolean =
+    taskName.startsWith(targetName) && taskName.getOrNull(targetName.length)?.isUpperCase() == true
 
 /** 排除所有 convention 共用的 generated source。 */
 private fun Project.configureKtlint() {

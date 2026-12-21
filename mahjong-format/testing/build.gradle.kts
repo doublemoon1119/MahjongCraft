@@ -1,6 +1,7 @@
+import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
+
 plugins {
     alias(libs.plugins.mahjongcraft.kotlin.multiplatform)
-    alias(libs.plugins.mahjongcraft.wasm.check)
     alias(libs.plugins.kotlin.serialization)
 }
 
@@ -8,6 +9,10 @@ version = libs.versions.format.version.get()
 
 kotlin {
     jvm()
+    @OptIn(ExperimentalWasmDsl::class)
+    wasmJs {
+        nodejs()
+    }
 
     sourceSets {
         commonMain.dependencies {

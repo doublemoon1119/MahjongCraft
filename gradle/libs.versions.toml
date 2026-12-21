@@ -30,7 +30,7 @@ kotlinx-serialization = "1.11.0"
 # tomlDateTimeTypes。
 kotlinx-datetime = "0.8.0-0.6.x-compat"
 kotlinx-io = "0.9.3"
-# 只用在 wasmJs 檢查目標：WebCrypto 沒有同步的 HMAC。
+# 只用在 wasmJs 目標：WebCrypto 沒有同步的 HMAC。
 kotlincrypto-hmac-sha2 = "0.8.0"
 ktoml = "0.7.1"
 sqlite-jdbc = "3.55.0.0"
@@ -111,7 +111,6 @@ mahjongcraft-base = { id = "mahjongcraft.base" }
 mahjongcraft-public-api-abi = { id = "mahjongcraft.public-api-abi" }
 mahjongcraft-format-contracts = { id = "mahjongcraft.format-contracts" }
 mahjongcraft-kotlin-multiplatform = { id = "mahjongcraft.kotlin-multiplatform" }
-mahjongcraft-wasm-check = { id = "mahjongcraft.wasm-check" }
 mahjongcraft-minecraft-mod = { id = "mahjongcraft.minecraft-mod" }
 mahjongcraft-minecraft-loader = { id = "mahjongcraft.minecraft-loader" }
 mahjongcraft-target-management = { id = "mahjongcraft.target-management" }

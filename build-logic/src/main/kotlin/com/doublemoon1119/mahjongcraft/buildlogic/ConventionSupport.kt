@@ -132,6 +132,17 @@ private const val TEST_ENVIRONMENT_PREFIX: String = "MAHJONGCRAFT_"
 /** `libs` version catalog 中 Kotlin API 版本上限的名稱。 */
 internal const val KOTLIN_API_VERSION_ALIAS: String = "kotlin-api-version"
 
+/**
+ * 讀取這次建置要執行核心模組哪些環境的測試。
+ *
+ * @return 執行環境，以 Kotlin Multiplatform 的目標名稱表示；為 null 時執行每個環境的測試。
+ */
+internal fun Project.testedEnvironments(): Set<String>? {
+    val extras = gradleExtras()
+    @Suppress("UNCHECKED_CAST")
+    return if (extras.has(PlatformTargetsSettingsPlugin.TESTED_ENVIRONMENTS_EXTRA)) extras.get(PlatformTargetsSettingsPlugin.TESTED_ENVIRONMENTS_EXTRA) as Set<String>? else null
+}
+
 /** 讀取 Settings plugin 為這個模組發布的 target Java toolchain。 */
 internal fun Project.targetJavaToolchain(): Int = targetSetting<Int>(PlatformTargetsSettingsPlugin.TARGET_JAVA_TOOLCHAIN_EXTRA)
 

@@ -38,7 +38,7 @@ class FormatContractsPlugin : Plugin<Project> {
                 .withPropertyName("formatContracts")
                 .withPathSensitivity(PathSensitivity.RELATIVE)
         }
-        // wasmJs 檢查目標的測試在 Node 上執行，同樣比對格式檔；更新格式檔只由 JVM 測試負責。
+        // wasmJs 目標的測試在 Node 上執行，同樣比對格式檔；更新格式檔只由 JVM 測試負責。
         tasks.withType<KotlinJsTest>().configureEach {
             doFirst { (this as KotlinJsTest).environment(DIRECTORY_VARIABLE, directory.get().asFile.absolutePath) }
             inputs.files(formatContractFiles(formatContracts))

@@ -1,8 +1,8 @@
 import com.doublemoon1119.mahjongcraft.buildlogic.verification.VerifyPackageCyclesTask
+import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 
 plugins {
     alias(libs.plugins.mahjongcraft.kotlin.multiplatform)
-    alias(libs.plugins.mahjongcraft.wasm.check)
     alias(libs.plugins.mahjongcraft.format.contracts)
     alias(libs.plugins.sqldelight)
 }
@@ -26,6 +26,10 @@ tasks.named<VerifyPackageCyclesTask>("verifyPackageCycles") {
 
 kotlin {
     jvm()
+    @OptIn(ExperimentalWasmDsl::class)
+    wasmJs {
+        nodejs()
+    }
 
     sourceSets {
         commonMain.dependencies {

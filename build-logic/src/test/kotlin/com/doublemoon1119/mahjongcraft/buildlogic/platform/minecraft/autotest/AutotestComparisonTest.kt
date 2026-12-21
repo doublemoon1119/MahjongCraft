@@ -534,6 +534,7 @@ class AutotestComparisonTest {
             platform = "minecraft",
             javaToolchain = 21,
             javaRelease = 21,
+            runtimeEnvironments = setOf("jvm"),
             modules = listOf("platform/minecraft/v1.21.1/mod", "platform/minecraft/v1.21.1/fabric", "platform/minecraft/v1.21.1/fabric-debug"),
             attributes = mapOf("minecraft-version" to "v1.21.1", "loader" to "fabric"),
         )

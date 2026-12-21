@@ -23,11 +23,14 @@
   platform targets are declared in `gradle/platform/<platform>/<version>/targets.toml`; directory presence
   alone does not
   make a platform releasable.
-- With the `core` target, the core multiplatform modules also compile for `wasmJs` and run their common
-  tests on Node (the `mahjongcraft.wasm-check` convention), so `commonMain` and `commonTest` stay free of
-  JVM-only code. The `wasmJs` artifacts are not published yet. JVM-only code belongs in `jvmMain` or
-  `jvmTest`, or behind an `expect`/`actual` pair with a `wasmJs` actual. Platform targets leave the
-  `wasmJs` target out to keep their builds short, so build the `core` target to see these errors.
+- The core modules are Kotlin Multiplatform libraries. Each module declares its targets in its own build
+  script, and every target compiles in every build, so code in `commonMain` and `commonTest` must work on
+  all of them. Code for one target belongs in that target's source set, such as `jvmMain` or `jvmTest`, or
+  behind an `expect`/`actual` pair with an actual for every target.
+- A platform target lists the environments its artifacts run in under `runtime-environments` in
+  `targets.toml`, using Kotlin target names. Its builds run the core modules' tests for those environments
+  only; the `core` target runs the tests of every environment. Changes to core modules therefore need a
+  `core` build besides the platform builds.
 - Target selection precedence is `-PmahjongcraftTarget`,
   `ORG_GRADLE_PROJECT_mahjongcraftTarget`, `MAHJONGCRAFT_TARGET`, `local.dev.properties`, then
   `core`. On PowerShell, quote target properties containing dots, for example:

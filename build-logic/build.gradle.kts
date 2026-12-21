@@ -21,10 +21,6 @@ gradlePlugin {
             id = "mahjongcraft.kotlin-multiplatform"
             implementationClass = "com.doublemoon1119.mahjongcraft.buildlogic.MahjongCraftKotlinMultiplatformPlugin"
         }
-        register("wasmCheckConvention") {
-            id = "mahjongcraft.wasm-check"
-            implementationClass = "com.doublemoon1119.mahjongcraft.buildlogic.MahjongCraftWasmCheckPlugin"
-        }
         register("kotlinJvmConvention") {
             id = "mahjongcraft.kotlin-jvm"
             implementationClass = "com.doublemoon1119.mahjongcraft.buildlogic.MahjongCraftKotlinJvmPlugin"

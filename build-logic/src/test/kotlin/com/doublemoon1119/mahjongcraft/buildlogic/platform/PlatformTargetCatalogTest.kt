@@ -43,6 +43,34 @@ class PlatformTargetCatalogTest {
         assertEquals("Platform target minecraft-example has invalid additional-java-toolchains entry: 7", failure.message)
     }
 
+    /** target 必須宣告產物執行的環境；沒有宣告、清單為空或不認得的名稱都被拒絕，打錯字不會變成不執行測試。 */
+    @Test
+    fun `loads runtime environments and rejects missing or unknown ones`() = withFixture { root ->
+        createModule(root, "platform/example")
+        val declared = target("minecraft-example", "platform/example")
+        val line = "runtime-environments = [\"jvm\"]"
+
+        /**
+         * 載入把執行環境那一行換掉的 catalog。
+         *
+         * @param replacement 取代的內容。
+         * @return 載入的 target。
+         */
+        fun load(replacement: String) = PlatformTargetCatalog.load(writeCatalog(root, declared.replace(line, replacement)), root).single()
+
+        assertEquals(setOf("jvm"), load(line).runtimeEnvironments)
+        assertEquals(setOf("jvm", "wasmJs"), load("runtime-environments = [\"jvm\", \"wasmJs\"]").runtimeEnvironments)
+        assertFailsWith<GradleException> { load("") }
+        assertEquals(
+            "Platform target minecraft-example has no runtime-environments",
+            assertFailsWith<GradleException> { load("runtime-environments = []") }.message,
+        )
+        assertEquals(
+            "Platform target minecraft-example has unknown runtime-environments: [jmv]; expected some of [jvm, wasmJs]",
+            assertFailsWith<GradleException> { load("runtime-environments = [\"jmv\"]") }.message,
+        )
+    }
+
     /** 合法 catalog 應完整解析 target 與 Java policy。 */
     @Test
     fun `loads valid catalog`() = withFixture { root ->
@@ -175,6 +203,7 @@ class PlatformTargetCatalogTest {
             platform = "desktop"
             java-toolchain = 21
             java-release = 21
+            runtime-environments = ["jvm"]
             modules = ["platform/desktop"]
 
             [targets.attributes]
@@ -282,6 +311,7 @@ class PlatformTargetCatalogTest {
             platform = platform,
             javaToolchain = 21,
             javaRelease = 21,
+            runtimeEnvironments = setOf("jvm"),
             modules = emptyList(),
             attributes = emptyMap(),
             upgradeSources = upgradeSources,
@@ -361,6 +391,7 @@ class PlatformTargetCatalogTest {
         platform = "minecraft"
         java-toolchain = 17
         java-release = 17
+        runtime-environments = ["jvm"]
         modules = ["$module"]
         upgrade-from = [${upgradeFrom.joinToString { "\"$it\"" }}]
 

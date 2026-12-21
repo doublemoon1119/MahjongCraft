@@ -517,9 +517,9 @@ in its own guide rather than extending this shared policy with platform-specific
   targets: a JVM check does not validate a Native binary, and target inference does not replace
   validation on a suitable host.
 - After reviewing an intentional API change, run `./gradlew updateKotlinAbi` for the intended target,
-  inspect the diff, and commit it with the implementation. Core modules also keep a `*.klib.api` dump for
-  their `wasmJs` target, which only the `core` target updates and checks. Updating the reference
-  acknowledges a change; it does not prove compatibility.
+  inspect the diff, and commit it with the implementation. A core module keeps a JVM dump and one
+  `*.klib.api` dump for its other targets. Updating the reference acknowledges a change; it does not
+  prove compatibility.
 - Preserve existing names, types and listener methods. Prefer additive read-only properties, and retain
   deprecated declarations when removing a released API would break consumers.
 - Signature checks do not guarantee runtime behavior, constant values, nullability or generic contracts

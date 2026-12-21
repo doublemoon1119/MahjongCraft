@@ -137,6 +137,7 @@ class RepositoryTasksConfigurationCacheTest {
             platform = "test"
             java-toolchain = 17
             java-release = 17
+            runtime-environments = ["jvm"]
             modules = ["platform/catalog-only"]
             """.trimIndent() + "\n",
         )

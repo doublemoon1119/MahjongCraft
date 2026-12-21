@@ -159,6 +159,7 @@ class AutotestAggregateTest {
                     appendLine("platform = \"test\"")
                     appendLine("java-toolchain = 17")
                     appendLine("java-release = 17")
+                    appendLine("runtime-environments = [\"jvm\"]")
                     appendLine("modules = [\"platform/test/v1/$loader\"]")
                     appendLine()
                     appendLine("[targets.attributes]")

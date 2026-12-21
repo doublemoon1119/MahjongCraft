@@ -1,6 +1,7 @@
+import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
+
 plugins {
     alias(libs.plugins.mahjongcraft.kotlin.multiplatform)
-    alias(libs.plugins.mahjongcraft.wasm.check)
     alias(libs.plugins.mahjongcraft.public.api.abi)
 }
 
@@ -26,6 +27,10 @@ version = libs.versions.flow.version.get()
 
 kotlin {
     jvm()
+    @OptIn(ExperimentalWasmDsl::class)
+    wasmJs {
+        nodejs()
+    }
 
     sourceSets {
         commonMain.dependencies {
@@ -33,11 +38,8 @@ kotlin {
             implementation(project(":mahjong-logic:mahjong-logic"))
         }
 
-        // wasmJs 目標只在 core target 存在，見 mahjongcraft.wasm-check。
-        matching { it.name == "wasmJsMain" }.configureEach {
-            dependencies {
-                implementation(libs.kotlincrypto.hmac.sha2)
-            }
+        wasmJsMain.dependencies {
+            implementation(libs.kotlincrypto.hmac.sha2)
         }
 
         commonTest.dependencies {
