@@ -11,7 +11,7 @@ description: Sets up Gradle with a Maven Central mirror and longer retries for d
 runs:
   using: composite
   steps:
-    - uses: gradle/actions/setup-gradle@v6
+    - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
       with:
         cache-read-only: ${{ github.event_name == 'pull_request' }}
     - name: Retry dependency downloads longer

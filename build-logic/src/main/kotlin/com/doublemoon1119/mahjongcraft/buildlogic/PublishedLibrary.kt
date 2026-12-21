@@ -4,12 +4,17 @@ import com.doublemoon1119.mahjongcraft.buildlogic.platform.PlatformTargetsSettin
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.publishing.MINECRAFT_API_VERIFICATION_REPOSITORY
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.publishing.MINECRAFT_API_VERIFICATION_REPOSITORY_PATH
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.publishing.PUBLISHED_MINECRAFT_API_PLUGIN_ID
+import com.doublemoon1119.mahjongcraft.buildlogic.publishing.BUNDLE_FILES_DIRECTORY
+import com.doublemoon1119.mahjongcraft.buildlogic.publishing.BUNDLE_MANIFEST_FILE
+import com.doublemoon1119.mahjongcraft.buildlogic.publishing.PrepareLibraryBundleTask
+import com.doublemoon1119.mahjongcraft.buildlogic.publishing.registerDocumentationJar
 import org.gradle.api.Plugin
 import org.gradle.api.Project
 import org.gradle.api.plugins.ExtensionAware
 import org.gradle.api.provider.ListProperty
 import org.gradle.api.publish.PublishingExtension
 import org.gradle.api.publish.maven.MavenPublication
+import org.gradle.api.publish.plugins.PublishingPlugin
 import org.gradle.api.tasks.Delete
 import org.gradle.api.tasks.Exec
 import org.gradle.api.tasks.Input
@@ -29,6 +34,15 @@ internal const val VERIFY_PUBLISHED_LIBRARIES_TASK_NAME: String = "verifyPublish
 
 /** 以獨立專案驗證另外準備好的發布檔案的任務名稱。 */
 private const val VERIFY_LIBRARY_BUNDLE_TASK_NAME: String = "verifyLibraryBundle"
+
+/** 整理出要上傳到 Maven Central 的檔案的任務名稱。 */
+internal const val PREPARE_LIBRARY_BUNDLE_TASK_NAME: String = "prepareLibraryBundle"
+
+/** 整理出的檔案在根專案 build 目錄中的路徑。 */
+private const val LIBRARY_BUNDLE_PATH: String = "library-bundle"
+
+/** 允許以開發中的版本整理檔案的 Gradle property，只用於測試這個流程。 */
+private const val ALLOW_SNAPSHOT_BUNDLE_PROPERTY: String = "mahjongcraftAllowSnapshotBundle"
 
 /** 指定要驗證的發布檔案資料夾的 Gradle property。 */
 private const val LIBRARY_BUNDLE_PROPERTY: String = "mahjongcraftLibraryBundle"
@@ -85,7 +99,7 @@ private const val PROJECT_URL: String = "https://github.com/doublemoon1119/Mahjo
 /**
  * 標記一個模組是對外發布的函式庫，並設定它的 Maven 發布資訊。
  *
- * - 每個平台都一起發布，附原始碼。
+ * - 每個平台都一起發布，附原始碼與文件 JAR。
  * - 模組設定了 `description` 時，以它作為發布的說明，否則說明寫明只有 `api` 資料夾中列出的宣告保證相容。
  * - 發布的函式庫只能依賴其他也發布的函式庫；出現在公開 API 的型別所屬的函式庫以 `api` 宣告，使用者才編譯得過。
  */
@@ -105,17 +119,19 @@ class PublishedLibraryPlugin : Plugin<Project> {
 }
 
 /**
- * 填寫每份發布的名稱、說明、授權、開發者與原始碼位置。
+ * 填寫每份發布的名稱、說明、授權、開發者與原始碼位置，並附上文件 JAR。
  *
  * @param project 發布的模組。
  * @param displayName 發布的名稱，各平台的發布都相同。
  * @param defaultDescription 模組沒有設定 `description` 時的說明。
  */
 internal fun PublishingExtension.describePublications(project: Project, displayName: String, defaultDescription: () -> String) {
+    val summary = { project.description ?: defaultDescription() }
     publications.withType<MavenPublication>().configureEach {
+        artifact(project.registerDocumentationJar(publication = this, summary = summary, projectUrl = PROJECT_URL))
         pom {
             name.set(displayName)
-            description.set(project.provider { project.description ?: defaultDescription() })
+            description.set(project.provider(summary))
             url.set(PROJECT_URL)
             licenses {
                 license {
@@ -155,6 +171,9 @@ private class ExpectedLibrariesArgument(@get:Input val coordinates: ListProperty
  * 另外登記 [VERIFY_LIBRARY_BUNDLE_TASK_NAME]：不重新發布，改用 [LIBRARY_BUNDLE_PROPERTY] 指定的資料夾執行同樣的檢查，用於確認即將
  * 上傳的檔案。
  *
+ * 再登記 [PREPARE_LIBRARY_BUNDLE_TASK_NAME]：發布到同一個位置，整理出要上傳到 Maven Central 的檔案（[BUNDLE_FILES_DIRECTORY]）與它們的
+ * 雜湊值清單（[BUNDLE_MANIFEST_FILE]）。簽名在 Gradle 之外進行，建置過程接觸不到簽署金鑰。
+ *
  * 缺少發布的函式庫或依賴、該用 `api` 卻用了 `implementation`、某個平台沒有發布，或獨立專案沒有測到發布的每個平台，都會讓獨立專案失敗。
  */
 fun Project.registerPublishedLibraryVerification() {
@@ -180,11 +199,20 @@ fun Project.registerPublishedLibraryVerification() {
         bundle?.let { args("-P$LIBRARY_REPOSITORY_PROPERTY=${it.absolutePath}", "-P$REPOSITORY_INDEX_ALLOWED_PROPERTY=false") }
         doFirst { require(bundle?.isDirectory == true) { "Pass the folder to check with -P$LIBRARY_BUNDLE_PROPERTY=<folder>; got $bundle" } }
     }
+    val prepare = tasks.register<PrepareLibraryBundleTask>(PREPARE_LIBRARY_BUNDLE_TASK_NAME) {
+        group = PublishingPlugin.PUBLISH_TASK_GROUP
+        description = "Collects the unsigned library files for Maven Central, with a list of their hashes."
+        dependsOn(clean)
+        this.repository.set(repository)
+        snapshotsAllowed.set(providers.gradleProperty(ALLOW_SNAPSHOT_BUNDLE_PROPERTY).map(String::toBooleanStrict).orElse(false))
+        projectLocation.set(rootDir.absolutePath)
+        destination.set(layout.buildDirectory.dir(LIBRARY_BUNDLE_PATH))
+    }
     subprojects.forEach { module ->
         module.pluginManager.withPlugin(PUBLISHED_LIBRARY_PLUGIN_ID) {
             expected.add(module.provider { "${module.group}:${module.name}:${module.version}" })
             module.tasks.matching { it.name.startsWith("publish") }.configureEach { mustRunAfter(clean) }
-            verify.configure { dependsOn("${module.path}:$PUBLISH_TO_VERIFICATION_TASK_NAME") }
+            listOf(verify, prepare).forEach { task -> task.configure { dependsOn("${module.path}:$PUBLISH_TO_VERIFICATION_TASK_NAME") } }
         }
     }
 }

@@ -87,7 +87,7 @@ abstract class CheckPublishedMinecraftApi : DefaultTask() {
         val expected = (setOf("mahjong-minecraft-api", "mahjong-minecraft-api-jvm") + versions.keys).toSortedSet()
         val published = group.list().orEmpty().filter { "minecraft" in it }.toSortedSet()
         check(published == expected) { "Expected the Minecraft libraries $expected, but found $published" }
-        expected.forEach { name -> listOf(".pom", ".module", ".jar", "-sources.jar").forEach { group.publishedFile(name, it) } }
+        expected.forEach { name -> listOf(".pom", ".module", ".jar", "-sources.jar", "-javadoc.jar").forEach { group.publishedFile(name, it) } }
         versions.forEach { (name, version) ->
             checkMetadata(name, group.publishedFile(name, ".pom").readText(), group.publishedFile(name, ".module").readText(), version.javaVersion)
             checkContents(name, group.publishedFile(name, ".jar"), group.publishedFile(name, "-sources.jar"), version)

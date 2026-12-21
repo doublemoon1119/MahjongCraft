@@ -319,9 +319,9 @@ abstract class CheckPublishedLibraries : DefaultTask() {
 
         /** 每份發布應有的檔案，以平台索引，內容是檔名在版本之後的部分。null 是不分平台的發布。 */
         val PUBLISHED_FILES: Map<String?, List<String>> = mapOf(
-            null to listOf(".pom", ".module", ".jar", "-sources.jar", "-kotlin-tooling-metadata.json"),
-            "jvm" to listOf(".pom", ".module", ".jar", "-sources.jar"),
-            "wasm-js" to listOf(".pom", ".module", ".klib", "-sources.jar"),
+            null to listOf(".pom", ".module", ".jar", "-sources.jar", "-javadoc.jar", "-kotlin-tooling-metadata.json"),
+            "jvm" to listOf(".pom", ".module", ".jar", "-sources.jar", "-javadoc.jar"),
+            "wasm-js" to listOf(".pom", ".module", ".klib", "-sources.jar", "-javadoc.jar"),
         )
 
         /** 每份發布的 POM 應寫的檔案種類，以平台索引。null 是不分平台的發布。沒有寫的是 jar。 */
