@@ -31,10 +31,10 @@ import kotlin.uuid.Uuid
  * @property mapper 權威事件與版本化 DTO 的轉換器。
  * @property registries 規則擴充的持久化登記表。
  * @property moduleRegistry 從開局規則設定解析規則 ID。
- * @property venueDimension 取得牌桌所在維度的 ID。沒有位置資料時為 null。
+ * @property venueDimension 取得牌桌所在維度的 ID。沒有位置資料時為 null；含 NUL 字元的文字不保存。
  * @property presentationNotes 為牌譜每份桌況附上擺放附註的來源。
  * @param log 接收封存與對帳診斷。
- * @property appearanceFor 從當場保存快照取得已編碼的角色外觀，不查詢目前世界實體。
+ * @property appearanceFor 從當場保存快照取得已編碼的角色外觀，不查詢目前世界實體；含 NUL 字元的文字不保存。
  * @property replayReadLimits 查詢時讀取牌譜的上限，封存時用來判斷能否保存中間段落。
  * @property replayQueryBytes 查詢時讀取的牌譜位元組上限，封存時用來判斷能否保存中間段落。
  * @property pendingEvents 讀取、編碼與比較資料庫中的待寫事件。
@@ -93,6 +93,9 @@ internal class HistoryArchiveService(
 
     /** 本次資料庫連線中，已重建或確定無法重建的場次，不再嘗試，也不重複警告。之後待寫佇列的事件湊齊整場時移除，見 [findRecoverable]。 */
     private val settledRepairs = mutableSetOf<String>()
+
+    /** 本次資料庫連線中，牌譜超過讀取上限而保留原始事件的場次。內容不會改變，不在每次同步重新編碼。每次開啟資料庫時清空。 */
+    private val oversizedMatches = mutableSetOf<String>()
 
     /** 這個存檔 session 中，存檔記錄過停止原因或缺口的場次。同步後存檔不再保留這些記錄，因此在這裡記住，不用它們的事件重建牌譜。 */
     private val incompleteMatches = mutableSetOf<String>()
@@ -222,7 +225,7 @@ internal class HistoryArchiveService(
             }
             if (sameContent) {
                 val storedOnly = stored.filter { it.sequence !in staged }.map { pendingEvents.decode(it, mapper) }
-                encodeVerifiedReplay((storedOnly + events).sortedBy { it.sequence })
+                requireReadable(encodeCompleteReplay((storedOnly + events).sortedBy { it.sequence }), events.first().matchId)
             }
             sameContent
         } catch (cancelled: CancellationException) {
@@ -240,6 +243,7 @@ internal class HistoryArchiveService(
         recoverableMatches.clear()
         repairCandidates.clear()
         settledRepairs.clear()
+        oversizedMatches.clear()
     }
 
     /**
@@ -433,20 +437,23 @@ internal class HistoryArchiveService(
             }.associateWith { database.readPending(it) }.filterValues { it.isNotEmpty() }
         }
         pendingByMatch.forEach { (matchId, records) ->
-            if (matchId in staged || matchId in active || matchId in gaps || matchId in stopped || matchId in archived) return@forEach
+            if (matchId in staged || matchId in active || matchId in gaps || matchId in stopped || matchId in archived || matchId in oversizedMatches) return@forEach
             try {
                 val events = records.map { record -> pendingEvents.decode(record, mapper) }
                 if (events.lastOrNull()?.fact !is HistoryFact.ReturnedToRoom) return@forEach
-                val archive = buildArchive(events, encodeVerifiedReplay(events))
+                val archive = buildArchive(events, encodeCompleteReplay(events))
+                requireReadableWhenStored(archive)
                 if (database.archive(archive)) {
                     completed++
                     onArchived(archive)
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
+            } catch (oversized: OversizedReplayException) {
+                oversizedMatches += matchId
+                reportArchiveFailure(matchId, oversized)
             } catch (error: Exception) {
-                lastArchiveError = error.message ?: "History archive validation failed"
-                logger.error("History match $matchId could not be archived; original events were retained", error)
+                reportArchiveFailure(matchId, error)
             }
         }
         // 開啟資料庫時找出先前留下的場次；連線期間只看這次連線已知的場次。這時還不能處理的場次留到之後再看。
@@ -455,6 +462,17 @@ internal class HistoryArchiveService(
         repairCandidates -= settledRepairs + tombstones
         (repairCandidates - staged - active - gaps - stopped - incompleteMatches).forEach { matchId -> if (repairDamagedReplay(database, matchId)) completed++ }
         return completed
+    }
+
+    /**
+     * 記錄一場封存失敗。原始事件仍留在資料庫。
+     *
+     * @param matchId 場次識別字串。
+     * @param error 失敗原因。
+     */
+    private fun reportArchiveFailure(matchId: String, error: Exception) {
+        lastArchiveError = error.message ?: "History archive validation failed"
+        logger.error("History match $matchId could not be archived; original events were retained", error)
     }
 
     /**
@@ -483,7 +501,7 @@ internal class HistoryArchiveService(
                 return false
             }
             val events = records.map { pendingEvents.decode(it, mapper) }
-            val rebuilt = buildArchive(events, encodeVerifiedReplay(events))
+            val rebuilt = buildArchive(events, encodeCompleteReplay(events))
             requireReadableWhenStored(rebuilt)
             database.repairReplay(record = rebuilt, damaged = stored, events = records)
         } catch (cancelled: CancellationException) {
@@ -512,18 +530,17 @@ internal class HistoryArchiveService(
     }
 
     /**
-     * 把一場事件編碼成 Replay 文件，並確認事件完整、文件讀得回來。
+     * 確認一場事件完整後編碼成 Replay 文件，並確認文件結構正確。
      *
      * @param events 同一場對局依序號排列的事件。
      * @return 封存時寫入的 Replay 文件。
-     * @throws IllegalStateException 事件不從第 1 筆起連續、沒有以返回房間結束，或文件讀不回來時。
+     * @throws IllegalStateException 事件不從第 1 筆起連續、沒有以返回房間結束，或文件結構不正確時。
      */
-    private suspend fun encodeVerifiedReplay(events: List<HistoryOutboxEvent>): JsonObject {
+    private fun encodeCompleteReplay(events: List<HistoryOutboxEvent>): JsonObject {
         check(events.first().sequence == 1L && events.zipWithNext().all { (a, b) -> a.sequence + 1 == b.sequence }) { "History event sequence is incomplete" }
         check(events.last().fact is HistoryFact.ReturnedToRoom) { "History match does not end with the return to the room" }
         val replay = encodeReplay(events)
         CompactReplayCodec.decodeCompact(replay)
-        requireReadable(replay, events.first().matchId)
         return replay
     }
 
@@ -534,33 +551,36 @@ internal class HistoryArchiveService(
      *
      * @param replay 準備封存的 Replay 文件。
      * @param matchId 對局 ID。
-     * @throws IllegalStateException 讀不回來時。
+     * @throws OversizedReplayException 超過讀取上限時。
+     * @throws IllegalStateException 其他原因讀不回來時。
      */
     private suspend fun requireReadable(replay: JsonObject, matchId: Uuid) {
         val result = readWholeReplay(replay, matchId)
+        if (result is ReplayReadResult.Failure && result.error == ReplayReadError.LIMIT_EXCEEDED) throw OversizedReplayException()
         check(result is ReplayReadResult.Success) { "Replay cannot be read back: ${(result as ReplayReadResult.Failure).error}" }
     }
 
     /**
-     * 把重建的牌譜照存放格式壓縮後再還原，確認在查詢時的全部上限內讀得回來。重建後事件會移除，不能換成一份打不開的牌譜。
+     * 把牌譜照存放格式壓縮後再還原，確認用查詢時的讀取方式打得開。寫入牌譜後原始事件會移除，不能換成一份打不開的牌譜。
      *
-     * @param record 由事件重建的封存資料。
-     * @throws IllegalStateException 還原不出原本的內容時。
-     * @throws IllegalArgumentException 超過讀取上限時。
+     * @param record 由事件建立的封存資料。
+     * @throws OversizedReplayException 牌譜超過查詢時的讀取上限時。
+     * @throws IllegalStateException 還原不出原本的內容，或有牌與座位參照讀不回來時。
      */
     private suspend fun requireReadableWhenStored(record: HistoryArchiveRecord) {
         val restored = HistoryReplayPayloadCodec.decompress(HistoryReplayPayloadCodec.compress(record.replayPayload), replayQueryBytes)
-        check(restored is HistoryReplayPayloadRead.Found) { "The rebuilt replay cannot be restored within the read limits" }
+        if (restored == HistoryReplayPayloadRead.TooLarge) throw OversizedReplayException()
+        check(restored is HistoryReplayPayloadRead.Found) { "The replay cannot be restored from its stored form" }
         val document = parseBoundedReplayJson(restored.payload)
-        check(document is ReplayReadResult.Success) { "The rebuilt replay exceeds the read limits" }
-        CompactReplayCodec.visitRounds(document.value, IgnoredRounds, replayReadLimits)
+        if (document is ReplayReadResult.Failure && document.error == ReplayReadError.LIMIT_EXCEEDED) throw OversizedReplayException()
+        check(document is ReplayReadResult.Success) { "The replay cannot be parsed from its stored form" }
         requireReadable(document.value, Uuid.parse(record.matchId))
     }
 
     /**
      * 用查詢時的讀取方式讀完整份牌譜。
      *
-     * 一次讀完整份會累積每個位置的重建工作，所以不套用 [replayReadLimits] 的工作量上限，其餘上限照常檢查。
+     * 查詢只重建一局中的幾個位置，這裡一次重建整局的每個位置，所以不套用 [replayReadLimits] 的工作量上限，其餘上限照常檢查。
      *
      * @param replay Replay 文件。
      * @param matchId 文件應該屬於的對局 ID。
@@ -601,11 +621,26 @@ internal class HistoryArchiveService(
         includeStepFrames = includeStepFrames,
     )
 
+    /** 牌譜超過查詢時的讀取上限，寫入後會打不開。 */
+    private class OversizedReplayException : IllegalStateException("The replay exceeds the read limits")
+
     /** 只檢查文件能否在讀取上限內走完，不保留內容。 */
     private object IgnoredRounds : ReplayRoundVisitor {
         override fun round(number: Int, openingTileTypes: List<Int>, initial: JsonElement) = Unit
 
         override fun transaction(transaction: DecodedReplayTransaction) = Unit
+    }
+
+    /**
+     * 平台提供的文字若含 NUL 字元，各平台的 SQLite 不一定讀得回來，因此當作沒有這項資料，不讓它擋住整場封存。
+     *
+     * @param text 平台提供的文字。
+     * @return 可以保存的文字；沒有資料或含 NUL 時為 null。
+     */
+    private fun storableText(text: String?): String? {
+        if (text == null || '\u0000' !in text) return text
+        logger.warn("Text provided by the platform contains a NUL character and is not saved in the history")
+        return null
     }
 
     /**
@@ -636,7 +671,7 @@ internal class HistoryArchiveService(
                 seatIndex = it.initialSeatIndex,
                 playerId = it.id.toString(),
                 aiStrategyId = opening.aiPlayerStrategyKeys[it.id],
-                characterAppearance = appearanceFor(start.matchId, it.id),
+                characterAppearance = storableText(appearanceFor(start.matchId, it.id)),
             )
         }
         val projectedResults = HistoryResultProjector.project(events).associateBy { it.playerId.toString() }
@@ -652,7 +687,7 @@ internal class HistoryArchiveService(
             matchId = start.matchId.toString(),
             tableId = start.venueId.toString(),
             ruleId = moduleRegistry.getModule(opening.tableState.config).id,
-            dimensionId = venueDimension(start.venueId),
+            dimensionId = storableText(venueDimension(start.venueId)),
             startedAtEpochMillis = start.occurredAtEpochMillis,
             endedAtEpochMillis = completion.occurredAtEpochMillis,
             participants = players,

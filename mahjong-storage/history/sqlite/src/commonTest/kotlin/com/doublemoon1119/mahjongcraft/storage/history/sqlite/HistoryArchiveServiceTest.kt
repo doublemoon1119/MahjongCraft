@@ -229,6 +229,33 @@ class HistoryArchiveServiceTest {
         assertFalse(framesKept(service(limits = ReplayReadLimits(maxWorkUnits = 1L))))
     }
 
+    /** 不含中間段落仍超過讀取上限的牌譜寫入後會打不開，因此保留原始事件，讀得回來時再封存。 */
+    @Test
+    fun `a match whose replay exceeds the read limit keeps its events`() = runTest {
+        val fixture = openArchive("mahjongcraft-history-oversized-")
+        val records = fixture.matchEvents().map(fixture::record)
+        fixture.database.appendPendingBatch(records)
+        val limited = fixture.newService(PendingHistoryEvents(), replayQueryBytes = 1)
+
+        repeat(2) { assertEquals(0, limited.archiveReady(fixture.database, AuthoritativeStateSnapshot(), scanAllPending = true)) }
+
+        assertEquals("The replay exceeds the read limits", limited.lastArchiveError)
+        assertEquals(records, fixture.database.readPending(fixture.matchId.toString()))
+        assertEquals(emptySet(), fixture.database.readReplayIds())
+        assertEquals(1, fixture.service.archiveReady(fixture.database, AuthoritativeStateSnapshot(), scanAllPending = true))
+    }
+
+    /** 平台提供的角色外觀含 NUL 字元時不保存那段文字，整場仍然封存。 */
+    @Test
+    fun `platform text with a nul character does not block the archive`() = runTest {
+        val fixture = openArchive("mahjongcraft-history-nul-", appearanceFor = { _, _ -> "before \u0000 after" })
+        fixture.database.appendPendingBatch(fixture.matchEvents().map(fixture::record))
+
+        assertEquals(1, fixture.service.archiveReady(fixture.database, AuthoritativeStateSnapshot(), scanAllPending = true))
+
+        assertEquals(emptyMap(), fixture.database.readCharacterAppearances(fixture.matchId.toString()))
+    }
+
     /** 終局事件仍留在 Game 時不能提前封存。返回房間後可以原子封存。 */
     @Test
     fun `archive waits for return to room and removes pending only after replay is saved`() = runTest {
@@ -787,9 +814,10 @@ class HistoryArchiveServiceTest {
          * 以同一組轉換器與登記表建立另一個對帳服務，例如模擬讀得懂較新版本的 MahjongCraft。
          *
          * @param pendingEvents 新服務讀取待寫事件的方式。
+         * @param replayQueryBytes 查詢時讀取牌譜的位元組上限。
          * @return 新的對帳服務。
          */
-        fun newService(pendingEvents: PendingHistoryEvents): HistoryArchiveService = HistoryArchiveService(
+        fun newService(pendingEvents: PendingHistoryEvents, replayQueryBytes: Int = HISTORY_REPLAY_QUERY_BYTES): HistoryArchiveService = HistoryArchiveService(
             mapper = mapper,
             registries = registries,
             moduleRegistry = MahjongModuleRegistryImpl().also(::registerBundledRuleModules),
@@ -797,6 +825,7 @@ class HistoryArchiveServiceTest {
             presentationNotes = ReplayPresentationNotes.NONE,
             log = SilentHistoryLog,
             appearanceFor = appearance,
+            replayQueryBytes = replayQueryBytes,
             pendingEvents = pendingEvents,
         )
 

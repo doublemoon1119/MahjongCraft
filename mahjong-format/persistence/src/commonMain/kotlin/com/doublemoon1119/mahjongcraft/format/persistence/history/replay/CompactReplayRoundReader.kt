@@ -44,24 +44,31 @@ class CompactReplayRoundReader(
     /**
      * 依查詢的方式重建整份牌譜：每一局的每個位置、每筆交易的事實與中間段落，確認所有牌與座位參照都讀得回來。
      *
-     * 用於封存前的檢查。整份文件共用建立時 limits 的一份工作預算，所以讀完整份通常需要比單次查詢更大的工作量上限。
+     * 用於封存前的檢查。查詢一次只讀一局，因此每一局各用一份建立時 limits 的預算，局數多的對局不會因為累計而超過上限。
+     * 一局內仍共用同一份預算，讀完一整局通常需要比單次查詢更大的工作量上限。
      *
      * @param document 已解析的 Replay 文件。
      * @param expectedMatchId 欲讀取的對局識別碼。
-     * @return 整份都讀得回來時為成功，否則為第一個錯誤。
+     * @return 整份都讀得回來時為成功，統計只計入開啟文件；否則為第一個錯誤。
      */
-    suspend fun readAll(document: JsonObject, expectedMatchId: Uuid): ReplayReadResult<Unit> = read { budget ->
-        CompactReplayReadDocument.open(document, expectedMatchId, budget).rounds.forEach { round ->
-            collectStates(
+    suspend fun readAll(document: JsonObject, expectedMatchId: Uuid): ReplayReadResult<Unit> {
+        val opened = read { budget -> CompactReplayReadDocument.open(document, expectedMatchId, budget).rounds.map { it.number to it.transactions.size } }
+        val rounds = when (opened) {
+            is ReplayReadResult.Failure -> return opened
+            is ReplayReadResult.Success -> opened.value
+        }
+        rounds.forEach { (roundNumber, transactionCount) ->
+            val states = readStates(
                 document = document,
                 expectedMatchId = expectedMatchId,
-                roundNumber = round.number,
+                roundNumber = roundNumber,
                 start = HistoryRoundPosition.Initial,
-                count = round.transactions.size + 1,
+                count = transactionCount + 1,
                 includeStepFrames = true,
-                budget = budget,
             )
+            if (states is ReplayReadResult.Failure) return states
         }
+        return ReplayReadResult.Success(Unit, opened.diagnostics)
     }
 
     /**

@@ -65,13 +65,13 @@ import kotlin.uuid.Uuid
  * @param registries 歷史事件與 Replay 設定的擴充型別轉換表。
  * @property dispatchers 平台提供的 I/O dispatcher。
  * @param moduleRegistry 解析開局使用的規則模組。只交給封存服務。
- * @param venueDimension 取得牌桌所在維度的 ID。只交給封存服務。
+ * @param venueDimension 取得牌桌所在維度的 ID。只交給封存服務；含 NUL 字元的文字不保存。
  * @param presentationNotes 為牌譜每份桌況附上擺放附註的來源。只交給封存服務。
  * @property settings 取得目前有效的牌譜儲存設定。
  * @property retentionCoordinator 將清理與有效政策更新排序的協調邊界。
  * @property log 接收寫入、封存與資料庫的記錄。
  * @property observer 接收背景工作各環節耗時與寫入事件數。null 時不量測。
- * @param characterAppearance 從同場保存快照讀取已編碼的角色描述。未提供的平台沒有角色外觀資料。
+ * @param characterAppearance 從同場保存快照讀取已編碼的角色描述。未提供的平台沒有角色外觀資料；含 NUL 字元的文字不保存。
  * @property shutdownFlushTimeout [detach] 最後寫入的上限。
  * @property clock 紀錄結束時間與清理判斷使用的時鐘。
  * @property timeSource 判斷維護與儲存統計是否到期、量測各環節耗時使用的時間來源。
