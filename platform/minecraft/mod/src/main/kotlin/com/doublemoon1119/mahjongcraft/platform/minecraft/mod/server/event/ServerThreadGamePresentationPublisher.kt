@@ -199,12 +199,6 @@ class ServerThreadGamePresentationPublisher(
     /** 呈現略過、生成失敗與排程狀態的診斷記錄。 */
     private val logger = mahjongCraftLogger(ServerThreadGamePresentationPublisher::class)
 
-    /**
-     * 中途胡牌演出保留的贏家牌，依桌子。一般的桌面步驟不動這些牌，直到演出收尾；只在伺服器執行緒讀寫。
-     * 收尾排定後（不論成功或失敗）釋放。
-     */
-    private val winPresentationHeldTiles = mutableMapOf<Uuid, HeldWinnerTiles>()
-
     /** 清除新伺服器 session 不應沿用的桌面物件 reservation。 */
     fun startTablePropSession() {
         tablePropPresenter.resetSession()
@@ -504,12 +498,10 @@ class ServerThreadGamePresentationPublisher(
         val rearrangements = step.events.filterIsInstance<TableStepEvent.WallRearranged>()
         val rearrangedTileIds = rearrangements.flatMapTo(mutableSetOf()) { event -> event.phases.flatMap { phase -> phase.moves.map { it.tileId } } }
         // 沒有實體牌牆時，只有桌上還沒有實體的牌落下出現；例如伺服器重開後已在桌上的牌直接擺回位置。
-        // 中途胡牌演出正在管理的贏家牌不在這一步移動，由演出收尾轉到最後的姿態。
-        val heldTileIds = winPresentationHeldTiles[gameId]?.takeIf { it.matchId == matchId && it.roundSerial == state.roundSerial }?.tileIds.orEmpty()
         val motions = TableStepMotionPlanner.plan(
             previous = previous,
             next = arrangement,
-            excludedTileIds = rearrangedTileIds + heldTileIds,
+            excludedTileIds = rearrangedTileIds,
             dropsOnArrival = { tileId -> state.physicalWallLayout == null && resolved.findTile(tileId, matchId) == null },
         )
         val phaseStarts = TableStepMotionPlanner.phaseStartTicks(motions)
@@ -967,7 +959,6 @@ class ServerThreadGamePresentationPublisher(
             onOwned = { ticket, game -> resultPublication.revealWin(identity, ticket, game, request.settlement, request.roundContinues) },
         ) { resolved, state, startAt, presentationKey ->
             val progress = WinPresentationProgress()
-            holdWinnerTiles(gameId, matchId, state, request)
             // 調整器在收尾範圍內呼叫：它同步丟出取消例外時，仍以原始請求收尾再往外丟。
             var effectiveRequest = request
             var pausesContinuingRound = false
@@ -989,12 +980,8 @@ class ServerThreadGamePresentationPublisher(
                 completedNormally = true
             } finally {
                 try {
-                    try {
-                        val settledHeldTiles = winPresentations.finish(gameId, matchId, resolved, state, effectiveRequest, pausesContinuingRound, progress, startAt)
-                        rememberSettledHeldTiles(gameId, matchId, state.roundSerial, settledHeldTiles)
-                    } finally {
-                        winPresentationHeldTiles.remove(gameId)
-                    }
+                    val settledHeldTiles = winPresentations.finish(gameId, matchId, resolved, state, effectiveRequest, pausesContinuingRound, progress, startAt)
+                    rememberSettledHeldTiles(gameId, matchId, state.roundSerial, settledHeldTiles)
                 } finally {
                     if (winPresentationProbes.isActive) {
                         winPresentationProbes.winPresentationSettled(gameId, progress.settlement(effectiveRequest.roundContinues, completedNormally, startAt))
@@ -1005,20 +992,7 @@ class ServerThreadGamePresentationPublisher(
     }
 
     /**
-     * 記下中途胡牌演出保留的牌（[WinPresentationSequence.heldTileIds]），演出收尾前一般的桌面步驟不動這些牌。
-     *
-     * @param gameId 桌子識別碼。
-     * @param matchId 演出所屬場次。
-     * @param state 演出使用的桌況。
-     * @param request 胡牌呈現請求。
-     */
-    private fun holdWinnerTiles(gameId: Uuid, matchId: Uuid, state: TableState, request: WinPresentationRequest) {
-        val tileIds = winPresentations.heldTileIds(state, request)
-        if (tileIds.isNotEmpty()) winPresentationHeldTiles[gameId] = HeldWinnerTiles(matchId, state.roundSerial, tileIds)
-    }
-
-    /**
-     * 把演出收尾放好的保留牌記進桌面最後呈現的擺放，之後的步驟以收尾後的位置為起點，不會把已理好的牌當成沒動。
+     * 把演出收尾放好的牌記進桌面最後呈現的擺放，之後的步驟以收尾後的位置為起點，不會把已理好的牌當成沒動。
      *
      * @param gameId 桌子識別碼。
      * @param matchId 演出所屬場次。
