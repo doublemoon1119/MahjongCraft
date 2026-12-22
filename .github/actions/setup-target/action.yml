@@ -20,7 +20,9 @@ runs:
     - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
       with:
         distribution: temurin
-        java-version: ${{ join(fromJSON(inputs.java-toolchains), fromJSON('"\n"')) }}
+        # The runner reads this again when the job cleans up. The input is empty then if another action passed it on from the
+        # output of a step, and an empty text is not JSON. Setting up still fails without a version.
+        java-version: ${{ join(fromJSON(inputs.java-toolchains || '[]'), fromJSON('"\n"')) }}
     - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
       with:
         distribution: temurin
