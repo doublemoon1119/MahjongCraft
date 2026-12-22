@@ -1,4 +1,4 @@
-# Taiwan Minecraft 1.20.1 resources
+# Taiwan Minecraft 1.20.1 Resources
 
 ## Purpose
 

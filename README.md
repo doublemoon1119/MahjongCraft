@@ -5,10 +5,9 @@
 	<br>
 </h1>
 
-MahjongCraft is a Kotlin Multiplatform mahjong library and the games built on it. The libraries run on
-the JVM (Java 17 or later) and as Kotlin/Wasm on Node.js. Each mahjong rule is a rule module registered
-through the extension API; the [built-in rules](mahjong-rules/README.md) are the rules that ship with the
-project.
+MahjongCraft is a Kotlin Multiplatform mahjong library and the games built on it. Each mahjong rule is a
+rule module registered through the extension API; the [built-in rules](mahjong-rules/README.md) are the
+rules that ship with the project.
 
 ## 🚀 Where to start
 
@@ -16,7 +15,7 @@ project.
   guides, which cover downloads and installation.
 - To use the libraries: they are on Maven Central in the group `com.doublemoon1119.mahjongcraft`.
   [Depending on MahjongCraft](docs/contributing/versioning.md#depending-on-mahjongcraft) shows how to add
-  them to a Gradle project.
+  them to a Gradle project and [which platforms they support](docs/contributing/versioning.md#requirements).
 - To add rules, AI strategies or other features: the [extension API](mahjong-extension/api/README.md)
   describes what an extension can register.
 - To work on MahjongCraft itself: start with [CONTRIBUTING.md](CONTRIBUTING.md).

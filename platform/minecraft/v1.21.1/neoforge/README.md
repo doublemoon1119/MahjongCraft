@@ -75,13 +75,13 @@ mixins:
 
 NeoForge reads the mixin configurations from `neoforge.mods.toml`.
 
-## Deprecation Warnings
+## Deprecation warnings
 
 NeoForge, like Forge, marks several vanilla APIs as deprecated. The code shared with Fabric must use the
 vanilla APIs, so this module disables the deprecation warnings as the
 [Forge 1.20.1 adapter](../../v1.20.1/forge/README.md#deprecation-warnings) does.
 
-## Running
+## Development runs
 
 ```shell
 ./gradlew :minecraft_v1.21.1_neoforge:runClient "-PmahjongcraftTarget=minecraft-v1.21.1-neoforge"
@@ -107,3 +107,14 @@ NeoForge example declare the same groups:
 ```
 
 Client and dedicated-server runs use `run/client` and `run/server` under this module.
+
+## Testing
+
+Tests cover the world runtime assembly and the channel framing. Most behaviour is tested in the shared modules
+this adapter compiles. For a focused test run from the repository root:
+
+```shell
+./gradlew :minecraft_v1.21.1_neoforge:test "-PmahjongcraftTarget=minecraft-v1.21.1-neoforge"
+```
+
+Use the [complete Minecraft target checks](../../README.md) before committing.

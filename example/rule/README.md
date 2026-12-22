@@ -1,4 +1,4 @@
-# Platform-independent example extension
+# Platform-Independent Example Extension
 
 This Kotlin Multiplatform library shows how an extension can use MahjongCraft's
 public callbacks without importing Minecraft, a loader, or dependency injection.
@@ -63,7 +63,7 @@ when a player times out.
 
 Public tile faces are disabled by default. When enabled, the first three copies
 of each rank carry a saved public face component from the moment the deck is
-built; the fourth copy, including the inverted 1-man, stays ordinary. A tile
+built; the fourth copy, including the inverted Character 1, stays ordinary. A tile
 effect turns the component into public face access and a public face appearance,
 so every player and spectator can read those tiles even when they lie face down
 in the wall or stand in another player's hand. The component itself is not sent

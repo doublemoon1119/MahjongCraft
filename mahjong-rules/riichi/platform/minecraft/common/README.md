@@ -1,4 +1,4 @@
-# Riichi Minecraft presentation
+# Riichi Minecraft Presentation
 
 ## Purpose
 

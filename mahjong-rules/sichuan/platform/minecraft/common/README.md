@@ -1,4 +1,4 @@
-# Sichuan Minecraft presentation
+# Sichuan Minecraft Presentation
 
 ## Purpose
 
@@ -12,8 +12,8 @@ extension that uses only the [rule](../../../rule/README.md) and the public
 - Where a player's won tiles appear in the round history, and the void suit marker on each seat.
 - The rule's achievements, decided from the fans of each win settlement.
 - The Minecraft extension that registers all of the above.
-- The rule's translations. The rule's advancements depend on the Minecraft version and live in the version
-  modules.
+- The rule's version-independent resources: translations, voice files and their sound list. The rule's
+  advancements depend on the Minecraft version and live in the version modules.
 
 ## Boundaries
 
@@ -21,7 +21,7 @@ extension that uses only the [rule](../../../rule/README.md) and the public
   their protected API.
   `verifyPublicApiUsage` checks this.
 - It does not call Minecraft or a loader. Each loader packages its resources into the mod and merges its
-  language files with those of the other modules; a key defined in two modules fails the build.
+  language files and sound list with those of the other modules; a key defined in two modules fails the build.
 
 ## Testing
 

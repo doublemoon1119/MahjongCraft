@@ -131,7 +131,9 @@ Tools that do not read Gradle's metadata, such as Maven, use the JVM libraries, 
 example `mahjong-extension-api-jvm`. Each version line has its own version number; a library brings the versions of
 the other MahjongCraft libraries it was released with.
 
-Requirements:
+### Requirements
+
+The libraries support the platforms below. A library that supports fewer says so in its README.
 
 - JVM: Java 17 or later.
 - Kotlin/Wasm (`wasmJs`): Node.js. `mahjong-storage-history-sqlite` needs the versions listed in

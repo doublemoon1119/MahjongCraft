@@ -2,6 +2,9 @@
 
 [![Maven Central](https://img.shields.io/maven-central/v/com.doublemoon1119.mahjongcraft/mahjong-logic)](https://central.sonatype.com/artifact/com.doublemoon1119.mahjongcraft/mahjong-logic)
 
+Add it as `com.doublemoon1119.mahjongcraft:mahjong-logic:<version>`; see
+[Depending on MahjongCraft](../../docs/contributing/versioning.md#depending-on-mahjongcraft).
+
 ## Purpose
 
 `mahjong-logic` is the platform-independent domain layer for MahjongCraft.
@@ -15,7 +18,7 @@
 
 The rules themselves live in [`mahjong-rules`](../../mahjong-rules/README.md).
 
-## Round Openings
+## Round openings
 
 A rule can override `MahjongRuleModule.createRoundOpeningProcedure(playerCount)` to request
 several dice rolls, choose the initial dealer, and determine where the wall opens.
@@ -42,8 +45,8 @@ player model.
 
 The public declarations in [`api/mahjong-logic.api`](api/mahjong-logic.api) (JVM) and
 [`api/mahjong-logic.klib.api`](api/mahjong-logic.klib.api) (Kotlin/Wasm) are kept compatible as described in
-[Versions and Compatibility](../../docs/contributing/versioning.md). Every other public declaration may change in any
-release without notice.
+[Versions and Compatibility](../../docs/contributing/versioning.md). Every other public declaration may change
+in any release without notice.
 
 ## Dependencies
 
@@ -54,8 +57,9 @@ generated project metadata. Test fixtures come from
 
 ## Testing
 
-Tests cover domain models, table transitions, rule configuration, wall layouts,
-legal actions, scoring, yaku, yakuman, and tile interpretation.
+Tests cover tiles, hands and melds, table state and transitions, wall layouts and round openings,
+components, rule configuration, legal actions, hand decomposition and shanten, and settlement results.
+Tests of a rule's own scoring live with that rule in [`mahjong-rules`](../../mahjong-rules/README.md).
 
 From the repository root, run
 `./gradlew :mahjong-logic:mahjong-logic:check "-PmahjongcraftTarget=core"`. See

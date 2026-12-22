@@ -2,6 +2,9 @@
 
 [![Maven Central](https://img.shields.io/maven-central/v/com.doublemoon1119.mahjongcraft/mahjong-storage-history-sqlite)](https://central.sonatype.com/artifact/com.doublemoon1119.mahjongcraft/mahjong-storage-history-sqlite)
 
+Add it as `com.doublemoon1119.mahjongcraft:mahjong-storage-history-sqlite:<version>`; see
+[Depending on MahjongCraft](../../../docs/contributing/versioning.md#depending-on-mahjongcraft).
+
 ## Purpose
 
 `mahjong-storage-history-sqlite` stores game records in one SQLite database file, on the JVM and on
@@ -26,10 +29,10 @@ Kotlin/Wasm. All the storage logic is shared; a platform only supplies the conne
 
 ## Connections
 
-The store asks `SqliteHistoryConnections` for connections and closes them. It keeps one open between operations,
-so the database file stays in use until the store is closed. The store switches to the dispatcher its connections
-name before it touches the database, so its suspending functions can be called from any thread. The interface documents what an implementation
-must provide.
+The store asks `SqliteHistoryConnections` for connections and closes them. It keeps one open between
+operations, so the database file stays in use until the store is closed. The store switches to the dispatcher
+its connections name before it touches the database, so its suspending functions can be called from any
+thread. The interface documents what an implementation must provide.
 
 - **JVM**: `JdbcHistoryConnections`.
 - **Node.js**: `NodeHistoryConnections`. It needs Node.js 22.16 or later within version 22, or version 24 or

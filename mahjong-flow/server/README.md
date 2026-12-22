@@ -2,6 +2,9 @@
 
 [![Maven Central](https://img.shields.io/maven-central/v/com.doublemoon1119.mahjongcraft/mahjong-flow-server)](https://central.sonatype.com/artifact/com.doublemoon1119.mahjongcraft/mahjong-flow-server)
 
+Add it as `com.doublemoon1119.mahjongcraft:mahjong-flow-server:<version>`; see
+[Depending on MahjongCraft](../../docs/contributing/versioning.md#depending-on-mahjongcraft).
+
 ## Purpose
 
 `mahjong-flow-server` is the authoritative application layer for rooms and games.
@@ -51,8 +54,8 @@ session from `ServerSessionPorts`, the interfaces and frozen registries the plat
   memberships. It builds its restore and cleanup parts from its own store and memberships. Its
   constructor still takes the decision timers, availability and offline pause separately, so platform
   code takes the authority from `ServerSession.authority` instead of building one.
-- The platform's DI hands the session's services to platform code; see
-  [Minecraft common](../../platform/minecraft/common/README.md).
+- The platform's DI hands the session's services to platform code, as
+  [Minecraft common](../../platform/minecraft/common/README.md) does.
 
 ## Testing
 

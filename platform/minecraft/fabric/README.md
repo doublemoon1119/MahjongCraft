@@ -3,9 +3,9 @@
 ## Purpose
 
 This folder holds the Fabric adapter code and tests that are the same for every supported Minecraft version.
-It is not a Gradle project: each version's Fabric module, such as [Minecraft 1.20.1 Fabric](../v1.20.1/fabric/README.md)
-and [Minecraft 1.21.1 Fabric](../v1.21.1/fabric/README.md), compiles it together with its own sources. The code
-uses the `com.doublemoon1119.mahjongcraft.platform.fabric` package.
+It is not a Gradle project: each version's Fabric module, such as [Minecraft 1.20.1
+Fabric](../v1.20.1/fabric/README.md) and [Minecraft 1.21.1 Fabric](../v1.21.1/fabric/README.md), compiles it
+together with its own sources. The code uses the `com.doublemoon1119.mahjongcraft.platform.fabric` package.
 
 ## Responsibilities
 
@@ -71,6 +71,27 @@ Fabric's aggregate holds the same registry instances used by gameplay services.
 Built-in registrations belong to `BuiltInNativeMahjongExtension`; the bootstrap does not
 construct replacement registries or provide a reduced initialization path for tests.
 Failure aborts startup without rolling back completed layers or retrying partial registration.
+
+## Extensions
+
+Other mods declare extensions as entrypoints in their `fabric.mod.json`. One class may implement the extension
+interfaces of every layer and needs only one declaration:
+
+- `mahjongcraft:extension`: classes that implement `MahjongExtension`, and optionally
+  `MinecraftMahjongExtension` and `NativeMahjongExtension`.
+- `mahjongcraft:client_extension`: classes that implement `NativeMahjongClientExtension`. A dedicated server
+  does not load them.
+
+```json
+"entrypoints": {
+  "mahjongcraft:extension": ["com.example.ExampleExtension"],
+  "mahjongcraft:client_extension": ["com.example.ExampleClientExtension"]
+}
+```
+
+An extension whose class is missing, does not implement the interface or fails while it is created is skipped
+and logged, so the other extensions still load. Failures that cannot be isolated, such as running out of
+memory, still stop the game.
 
 ## Mahjong tables and seats
 

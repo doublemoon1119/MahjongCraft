@@ -67,9 +67,9 @@ The tests run with each version's mod debug module, for example:
 
 The debug language file test reads the files in the common debug tools.
 
-`src/loaderTest/kotlin` holds `DebugDevelopmentAssemblyContract`, which checks that the debug services
-connect to the main mod: the extension registration, the command tree and the development hooks. It
-needs a loader's service graph, so the version's mod debug module does not compile it. Each loader debug module compiles it
+`src/loaderTest/kotlin` holds `DebugDevelopmentAssemblyContract`, which checks that the debug services connect
+to the main mod: the extension registration, the command tree and the development hooks. It needs a loader's
+service graph, so the version's mod debug module does not compile it. Each loader debug module compiles it
 with its own tests and supplies that graph.
 
 ## Automated tests
@@ -124,17 +124,16 @@ Server commands run on the integrated server thread as the local player and retu
 sending it to chat; feedback that arrives later, such as an asynchronous scenario load, joins the same result.
 
 `server/game/debug/autotest` holds the dedicated server's automated test, which the development entry point
-starts on a dedicated server that the `autotestServer` task launched. A dedicated server has no players, so bot players join
-through the vanilla join path on an in-memory connection: they are online like real players, every packet
-sent to them is dropped, and they answer keep-alive checks so the server does not disconnect them. Each bot
-places a table, opens a room, switches it to its rule and fills it with AI players through the same room
-service the room screen uses. The first run plays one match with automatic controls, then starts a second
-match with every table's bot in the dealer's seat, so that it is the first to decide, and records every
+starts on a dedicated server that the `autotestServer` task launched. A dedicated server has no players, so
+bot players join through the vanilla join path on an in-memory connection: they are online like real players,
+every packet sent to them is dropped, and they answer keep-alive checks so the server does not disconnect
+them. Each bot places a table, opens a room, switches it to its rule and fills it with AI players through the
+same room service the room screen uses. The first run plays one match with automatic controls, then starts a
+second match with every table's bot in the dealer's seat, so that it is the first to decide, and records every
 table's progress, including each player's score, once all bots' decision times are counting down. No table
-moves on after that until shutdown. The second
-run compares the loaded state with that record before the bots rejoin and finish. Both runs check how long
-the server takes to stop and that MahjongCraft logged no errors. The report and its retention are shared with
-the client test in `debug/autotest`.
+moves on after that until shutdown. The second run compares the loaded state with that record before the bots
+rejoin and finish. Both runs check how long the server takes to stop and that MahjongCraft logged no errors.
+The report and its retention are shared with the client test in `debug/autotest`.
 
 ## Showcase screenshots
 
@@ -148,15 +147,15 @@ after that only chooses when to take the picture. `debug/showcase` holds the mod
 `ShowcaseImages`, which crops the screenshots and builds the GitHub social preview with plain Java imaging,
 and `ShowcaseSiteChooser`, which checks that the table's spot is usable.
 
-The table always stands on the same spot of the fixed-seed world, next to the cherry grove nearest the
-spawn, and the scene does not dig into the terrain. Trees in that world depend on the order chunks are
-generated in, so the client first flies above the grove and loads the same area every time.
-`ShowcaseSiteChooser` then checks the fixed spot: open, nearly flat ground with nothing low overhead near
-the table, no hillside next to it and enough cherry trees around. `ShowcaseSunlight` checks that the
-evening sun reaches the tabletop, looking from points on the tabletop towards the sun. Trees can still grow
-slightly differently, so when either check fails the client leaves the world and generates it again, up to a
-fixed number of times, instead of moving the table. Ground one block lower than the table is filled up to the same height, and only the
-plants where the table stands are removed.
+The table always stands on the same spot of the fixed-seed world, next to the cherry grove nearest the spawn,
+and the scene does not dig into the terrain. Trees in that world depend on the order chunks are generated in,
+so the client first flies above the grove and loads the same area every time. `ShowcaseSiteChooser` then
+checks the fixed spot: open, nearly flat ground with nothing low overhead near the table, no hillside next to
+it and enough cherry trees around. `ShowcaseSunlight` checks that the evening sun reaches the tabletop,
+looking from points on the tabletop towards the sun. Trees can still grow slightly differently, so when either
+check fails the client leaves the world and generates it again, up to a fixed number of times, instead of
+moving the table. Ground one block lower than the table is filled up to the same height, and only the plants
+where the table stands are removed.
 
 The scene puts a wooden mahjong stool on every side, a barrel with a cake next to the stool on the
 player's right and two lanterns on fence posts beyond the far corners. The match starts from the server

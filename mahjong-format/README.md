@@ -15,7 +15,7 @@ running game: what the client and server exchange, and what is saved.
 
 ## Dependency direction
 
-Both modules build on `mahjong-logic` and `mahjong-flow-common`. Platform
+The modules build on `mahjong-logic` and `mahjong-flow-common`. Platform
 adapters choose the transport and the storage; these modules only define the
 data.
 

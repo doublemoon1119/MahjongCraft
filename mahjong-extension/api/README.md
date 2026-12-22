@@ -2,6 +2,9 @@
 
 [![Maven Central](https://img.shields.io/maven-central/v/com.doublemoon1119.mahjongcraft/mahjong-extension-api)](https://central.sonatype.com/artifact/com.doublemoon1119.mahjongcraft/mahjong-extension-api)
 
+Add it as `com.doublemoon1119.mahjongcraft:mahjong-extension-api:<version>`; see
+[Depending on MahjongCraft](../../docs/contributing/versioning.md#depending-on-mahjongcraft).
+
 ## Purpose
 
 `mahjong-extension-api` is the public registration surface for third-party MahjongCraft extensions.
@@ -76,8 +79,8 @@ module opts in. Package names are relative to `com.doublemoon1119.mahjongcraft`.
 
 The public declarations in [`api/mahjong-extension-api.api`](api/mahjong-extension-api.api) (JVM) and
 [`api/mahjong-extension-api.klib.api`](api/mahjong-extension-api.klib.api) (Kotlin/Wasm) are kept compatible
-as described in [Versions and Compatibility](../../docs/contributing/versioning.md). Every other public declaration may change in any
-release without notice.
+as described in [Versions and Compatibility](../../docs/contributing/versioning.md). Every other public
+declaration may change in any release without notice.
 
 ## Dependencies
 
@@ -87,12 +90,14 @@ This facade exposes APIs from [mahjong-logic](../../mahjong-logic/README.md),
 [mahjong-flow](../../mahjong-flow/README.md). It uses the flow server only as an implementation
 dependency, so extensions see its extension points but not its use cases, coordinators or repositories.
 
-## Testing
+## Bootstrap
 
 Core and platform bootstraps follow the same workflow: built-in callbacks,
 per-extension ID validation and addition reports, then freezing after that layer succeeds.
 The caller lists the extensions to register, bundled rules included, so this module does not depend on
 them. Failed initialization is not rolled back or retried.
+
+## Testing
 
 Tests verify the bootstrap lifecycle and registry freezing.
 

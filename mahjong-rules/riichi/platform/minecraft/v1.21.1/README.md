@@ -1,4 +1,4 @@
-# Riichi Minecraft 1.21.1 resources
+# Riichi Minecraft 1.21.1 Resources
 
 ## Purpose
 

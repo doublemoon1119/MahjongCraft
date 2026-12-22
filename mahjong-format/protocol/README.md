@@ -2,6 +2,9 @@
 
 [![Maven Central](https://img.shields.io/maven-central/v/com.doublemoon1119.mahjongcraft/mahjong-format-protocol)](https://central.sonatype.com/artifact/com.doublemoon1119.mahjongcraft/mahjong-format-protocol)
 
+Add it as `com.doublemoon1119.mahjongcraft:mahjong-format-protocol:<version>`; see
+[Depending on MahjongCraft](../../docs/contributing/versioning.md#depending-on-mahjongcraft).
+
 ## Purpose
 
 `mahjong-format-protocol` defines the serializable messages exchanged between MahjongCraft clients and servers.
@@ -21,9 +24,9 @@ connections, authorize commands, or mutate game state.
 ## Compatibility
 
 The public declarations in [`api/mahjong-format-protocol.api`](api/mahjong-format-protocol.api) (JVM) and
-[`api/mahjong-format-protocol.klib.api`](api/mahjong-format-protocol.klib.api) (Kotlin/Wasm) are kept compatible as described in
-[Versions and Compatibility](../../docs/contributing/versioning.md). Every other public declaration may change in any
-release without notice.
+[`api/mahjong-format-protocol.klib.api`](api/mahjong-format-protocol.klib.api) (Kotlin/Wasm) are kept
+compatible as described in [Versions and Compatibility](../../docs/contributing/versioning.md). Every other
+public declaration may change in any release without notice.
 
 ## Dependencies
 
@@ -33,8 +36,8 @@ It depends on [mahjong-logic](../../mahjong-logic/README.md),
 ## Dependency injection
 
 The module does not depend on a DI framework. Platform composition registers the runtime
-registry implementation and `NetworkJson`, the network format with its extension-aware serializers; see
-[Minecraft common](../../platform/minecraft/common/README.md). DTO models remain plain serializable data;
+registry implementation and `NetworkJson`, the network format with its extension-aware serializers, as
+[Minecraft common](../../platform/minecraft/common/README.md) does. DTO models remain plain serializable data;
 bootstrap and codecs share the same registry instance.
 
 ## Testing

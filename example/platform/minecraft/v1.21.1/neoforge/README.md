@@ -24,7 +24,7 @@ actor-on-cushion interaction in `PlayerInteractEvent.EntityInteract`. On the cli
 registers the furniture, actor and hand-reveal chip renderers in
 `EntityRenderersEvent.RegisterRenderers`. A dedicated server does not load it.
 
-## Extension Declaration
+## Extension declaration
 
 NeoForge has no entrypoints, so the extension classes are declared in
 [`neoforge.mods.toml`](src/main/resources/META-INF/neoforge.mods.toml) under `modproperties`, using the same names as
@@ -39,7 +39,7 @@ the Fabric entrypoints:
 Each value is one class name or an array of class names. The client extension is read only on the
 client. The example requires the same MahjongCraft version and loads after it.
 
-## Development Runs
+## Development runs
 
 The client and server runs load MahjongCraft and the example as two mods, each from its own build
 output. MahjongCraft is loaded as in its own development run, with its libraries unpacked into the

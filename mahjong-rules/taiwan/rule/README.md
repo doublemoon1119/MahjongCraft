@@ -1,4 +1,4 @@
-# Taiwan rule
+# Taiwan Rule
 
 ## Purpose
 

@@ -2,6 +2,9 @@
 
 [![Maven Central](https://img.shields.io/maven-central/v/com.doublemoon1119.mahjongcraft/mahjong-extension-testing)](https://central.sonatype.com/artifact/com.doublemoon1119.mahjongcraft/mahjong-extension-testing)
 
+Add it as `com.doublemoon1119.mahjongcraft:mahjong-extension-testing:<version>`; see
+[Depending on MahjongCraft](../../docs/contributing/versioning.md#depending-on-mahjongcraft).
+
 ## Purpose
 
 `mahjong-extension-testing` lets an extension's own tests play its rule through MahjongCraft's real
@@ -32,9 +35,9 @@ registry helpers also declares the libraries whose types they expose, such as `m
 ## Compatibility
 
 The public declarations in [`api/mahjong-extension-testing.api`](api/mahjong-extension-testing.api) (JVM) and
-[`api/mahjong-extension-testing.klib.api`](api/mahjong-extension-testing.klib.api) (Kotlin/Wasm) are kept compatible as described in
-[Versions and Compatibility](../../docs/contributing/versioning.md). Every other public declaration may change in any
-release without notice.
+[`api/mahjong-extension-testing.klib.api`](api/mahjong-extension-testing.klib.api) (Kotlin/Wasm) are kept
+compatible as described in [Versions and Compatibility](../../docs/contributing/versioning.md). Every other
+public declaration may change in any release without notice.
 
 ## Testing
 

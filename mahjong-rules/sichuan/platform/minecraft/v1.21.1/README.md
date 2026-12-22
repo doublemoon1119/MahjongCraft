@@ -1,4 +1,4 @@
-# Sichuan Minecraft 1.21.1 resources
+# Sichuan Minecraft 1.21.1 Resources
 
 ## Purpose
 

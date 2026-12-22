@@ -2,6 +2,9 @@
 
 [![Maven Central](https://img.shields.io/maven-central/v/com.doublemoon1119.mahjongcraft/mahjong-flow-common)](https://central.sonatype.com/artifact/com.doublemoon1119.mahjongcraft/mahjong-flow-common)
 
+Add it as `com.doublemoon1119.mahjongcraft:mahjong-flow-common:<version>`; see
+[Depending on MahjongCraft](../../docs/contributing/versioning.md#depending-on-mahjongcraft).
+
 ## Purpose
 
 `mahjong-flow-common` defines application state and contracts shared by clients and servers.
@@ -24,9 +27,9 @@ This module does not execute authoritative commands, persist files, send packets
 ## Compatibility
 
 The public declarations in [`api/mahjong-flow-common.api`](api/mahjong-flow-common.api) (JVM) and
-[`api/mahjong-flow-common.klib.api`](api/mahjong-flow-common.klib.api) (Kotlin/Wasm) are kept compatible as described in
-[Versions and Compatibility](../../docs/contributing/versioning.md). Every other public declaration may change in any
-release without notice.
+[`api/mahjong-flow-common.klib.api`](api/mahjong-flow-common.klib.api) (Kotlin/Wasm) are kept compatible as
+described in [Versions and Compatibility](../../docs/contributing/versioning.md). Every other public
+declaration may change in any release without notice.
 
 ## Dependencies
 

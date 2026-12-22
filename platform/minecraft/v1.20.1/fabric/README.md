@@ -13,7 +13,8 @@ Its Gradle project path is `:minecraft_v1.20.1_fabric`.
 - Send and receive the mod's packets on Fabric API's raw networking channels.
 - Hold the mod metadata `fabric.mod.json`, the access widener, the mixin configuration and the Fabric dye tag.
 
-The adapter code shared by every Minecraft version is described in the [shared Fabric sources](../../fabric/README.md).
+The adapter code shared by every Minecraft version is described in the [shared Fabric
+sources](../../fabric/README.md).
 
 ## Dependencies
 
