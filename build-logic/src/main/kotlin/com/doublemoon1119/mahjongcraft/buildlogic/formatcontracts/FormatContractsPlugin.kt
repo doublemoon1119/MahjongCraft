@@ -18,6 +18,7 @@ import org.jetbrains.kotlin.gradle.targets.js.testing.KotlinJsTest
  * - 一般測試任務一律只比對，不論帶了什麼參數都不會改寫檔案。格式檔資料夾登記為測試輸入，檔案一改測試就會重跑。
  * - 另外登記 `updateFormatContracts`：沿用測試任務的 class、classpath、JVM 參數、系統屬性、工作目錄與測試框架，只跑格式
  *   測試並改為寫入。它不會被快取，`check` 也不依賴它。
+ * - 沿用的工作目錄由 `updateFormatContracts` 自行建立。測試任務取自快取、沒有實際執行時，這個資料夾不存在，測試程序無法啟動。
  */
 class FormatContractsPlugin : Plugin<Project> {
     /**
@@ -75,6 +76,7 @@ class FormatContractsPlugin : Plugin<Project> {
             jvmArgs(source.jvmArgs)
             systemProperties(source.systemProperties)
             workingDir = source.workingDir
+            doFirst { workingDir.mkdirs() }
             if (source.options is JUnitPlatformOptions) useJUnitPlatform() else useJUnit()
             filter.includeTestsMatching("*FormatSnapshotTest")
             filter.includeTestsMatching("*FormatSampleTest")
