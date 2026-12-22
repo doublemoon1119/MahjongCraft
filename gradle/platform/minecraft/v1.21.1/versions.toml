@@ -40,6 +40,8 @@ mixinextras = "0.5.5"
 mod-menu-compile = "11.0.1"
 iris-compile = "1.7.3+1.21"
 iris-neoforge-compile = "1.8.0+1.21.1-neoforge"
+jade-fabric-compile = "15.1.5+fabric"
+jade-neoforge-compile = "15.1.6+neoforge"
 
 # 開發執行時可選載入的模組（-PmahjongcraftDevMods），從 Modrinth 的 Maven 倉庫取得，不打包。
 #
@@ -62,6 +64,10 @@ complementary-reimagined = "r5.10"
 
 # modmenu 組合
 mod-menu = "11.0.5"
+
+# jade 組合
+jade-fabric = "15.11.1+fabric"
+jade-neoforge = "15.11.0+neoforge"
 
 # recipes 組合的配方檢視模組 JEI 與它要求的 MezzConfig。Modrinth 上同一版本號的各載入器檔案是不同版本，
 # 以 Modrinth 版本 ID 指定；行尾註明對應的版本號。
@@ -95,6 +101,8 @@ mixinextras-common = { group = "io.github.llamalad7", name = "mixinextras-common
 mod-menu-compile = { group = "maven.modrinth", name = "modmenu", version.ref = "mod-menu-compile" }
 iris-compile = { group = "maven.modrinth", name = "iris", version.ref = "iris-compile" }
 iris-neoforge-compile = { group = "maven.modrinth", name = "iris", version.ref = "iris-neoforge-compile" }
+jade-fabric-compile = { group = "maven.modrinth", name = "jade", version.ref = "jade-fabric-compile" }
+jade-neoforge-compile = { group = "maven.modrinth", name = "jade", version.ref = "jade-neoforge-compile" }
 
 # 開發執行模組：shaders
 iris = { group = "maven.modrinth", name = "iris", version.ref = "iris" }
@@ -108,6 +116,10 @@ dev-shader-complementary-reimagined = { group = "maven.modrinth", name = "comple
 
 # 開發執行模組：modmenu
 mod-menu = { group = "maven.modrinth", name = "modmenu", version.ref = "mod-menu" }
+
+# 開發執行模組：jade
+jade-fabric = { group = "maven.modrinth", name = "jade", version.ref = "jade-fabric" }
+jade-neoforge = { group = "maven.modrinth", name = "jade", version.ref = "jade-neoforge" }
 
 # 開發執行模組：recipes
 jei-fabric = { group = "maven.modrinth", name = "jei", version.ref = "jei-fabric" }
@@ -125,6 +137,10 @@ dev-neoforge-iris = ["sodium-neoforge", "iris-neoforge"]
 
 # modmenu
 dev-fabric-modmenu = ["mod-menu"]
+
+# jade
+dev-fabric-jade = ["jade-fabric"]
+dev-neoforge-jade = ["jade-neoforge"]
 
 # recipes
 dev-fabric-jei = ["mezzconfig-fabric", "jei-fabric"]

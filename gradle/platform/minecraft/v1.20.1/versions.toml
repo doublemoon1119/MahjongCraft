@@ -41,6 +41,9 @@ mixinextras = "0.5.5"
 mod-menu-compile = "7.0.1"
 iris-compile = "1.6.4+1.20"
 oculus-compile = "1.20-1.6.4"
+# Jade 11.0.3 的各載入器檔案使用同一版本號，以 Modrinth 版本 ID 指定。
+jade-fabric-compile = "MOFr6hcb" # 11.0.3
+jade-forge-compile = "Vh3wXVs6" # 11.0.3
 
 # 開發執行時可選載入的模組（-PmahjongcraftDevMods），從 Modrinth 的 Maven 倉庫取得，不打包。
 #
@@ -60,6 +63,10 @@ complementary-reimagined = "r5.10"
 
 # modmenu 組合
 mod-menu = "7.2.2"
+
+# jade 組合
+jade-fabric = "11.13.3+fabric"
+jade-forge = "11.13.4+forge"
 
 # recipes 組合的配方檢視模組 JEI。Modrinth 上同一版本號的各載入器檔案是不同版本，以 Modrinth 版本 ID 指定；
 # 行尾註明對應的版本號。兩個載入器用同一版本。
@@ -90,6 +97,8 @@ mixinextras-forge = { group = "io.github.llamalad7", name = "mixinextras-forge",
 mod-menu-compile = { group = "maven.modrinth", name = "modmenu", version.ref = "mod-menu-compile" }
 iris-compile = { group = "maven.modrinth", name = "iris", version.ref = "iris-compile" }
 oculus-compile = { group = "maven.modrinth", name = "oculus", version.ref = "oculus-compile" }
+jade-fabric-compile = { group = "maven.modrinth", name = "jade", version.ref = "jade-fabric-compile" }
+jade-forge-compile = { group = "maven.modrinth", name = "jade", version.ref = "jade-forge-compile" }
 
 # 開發執行模組：shaders
 iris = { group = "maven.modrinth", name = "iris", version.ref = "iris" }
@@ -103,6 +112,10 @@ dev-shader-complementary-reimagined = { group = "maven.modrinth", name = "comple
 
 # 開發執行模組：modmenu
 mod-menu = { group = "maven.modrinth", name = "modmenu", version.ref = "mod-menu" }
+
+# 開發執行模組：jade
+jade-fabric = { group = "maven.modrinth", name = "jade", version.ref = "jade-fabric" }
+jade-forge = { group = "maven.modrinth", name = "jade", version.ref = "jade-forge" }
 
 # 開發執行模組：recipes
 jei-fabric = { group = "maven.modrinth", name = "jei", version.ref = "jei-fabric" }
@@ -118,6 +131,10 @@ dev-forge-oculus = ["embeddium", "oculus"]
 
 # modmenu
 dev-fabric-modmenu = ["mod-menu"]
+
+# jade
+dev-fabric-jade = ["jade-fabric"]
+dev-forge-jade = ["jade-forge"]
 
 # recipes
 dev-fabric-jei = ["jei-fabric"]

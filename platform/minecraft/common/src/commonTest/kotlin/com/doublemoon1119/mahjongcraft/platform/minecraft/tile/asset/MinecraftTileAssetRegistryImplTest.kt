@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset
 
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
+import com.doublemoon1119.mahjongcraft.logic.base.TileFaceView
 import com.doublemoon1119.mahjongcraft.logic.base.TileTypeId
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MinecraftRuleTileAppearanceDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MinecraftTileAssetDefinition
@@ -292,6 +293,29 @@ class MinecraftTileAssetRegistryImplTest {
         assertEquals(redText("5"), labels.findFor("example_red_m5", registry))
         assertEquals("🀇", emojis.findFor("example_public_m1", registry))
         assertNull(emojis.findFor("example_red_m5", registry))
+    }
+
+    /** 每種牌面的素材 key 都能查回原本的牌面，未知牌查不到。 */
+    @Test
+    fun `asset keys lead back to the face they were made from`() {
+        val flower = TileTypeId.parse("example:flower")
+        val registry = MinecraftTileAssetRegistryImpl().apply {
+            register(MinecraftTileAssetDefinition(flower, "example_flower"))
+            register(MinecraftTileStyleAssetDefinition("example:red", Tile.Numeric(Tile.Suit.Character, 5), "example_red_m5"))
+            freeze()
+        }
+        val faces = listOf(
+            TileFaceView(Tile.Numeric(Tile.Suit.Character, 1)),
+            TileFaceView(Tile.Numeric(Tile.Suit.Dot, 9)),
+            TileFaceView(Tile.Numeric(Tile.Suit.Bamboo, 3)),
+            TileFaceView(Tile.Honor.East),
+            TileFaceView(Tile.Honor.White),
+            TileFaceView(Tile.Extension(flower)),
+            TileFaceView(tile = Tile.Numeric(Tile.Suit.Character, 5), appearanceId = "example:red"),
+        )
+
+        faces.forEach { face -> assertEquals(face, registry.findFace(face.toAssetKey(registry))) }
+        assertNull(registry.findFace(UNKNOWN_TILE_ASSET_KEY))
     }
 
     /** 驗證凍結前會拒絕指向不存在外觀的樣式牌身。 */

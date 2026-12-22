@@ -51,6 +51,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.scr
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.screen.HistoryScreenController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.IrisShadowPassProbe
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ShadowPassProbe
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.objectinfo.ClientObjectInfo
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.objectinfo.ClientObjectInfoText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.player.ClientPlayerDisplayNameResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.player.ClientPlayerProfileResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PlayerPortraitRenderer
@@ -184,4 +186,7 @@ val modClientModule = module {
     single<ClientDiscardSettlementTracker>()
     single<LatestDiscardHighlightController>()
     single<DiscardSourceHudRenderer>()
+
+    single<ClientObjectInfoText>()
+    single<ClientObjectInfo>()
 }

@@ -266,6 +266,7 @@ entity.table.DiceRollPresentationEntity #11 DISPLAY_CONFIRMED: BOOLEAN
 entity.table.DiceRollPresentationEntity #12 END_GAME_TIME: LONG
 entity.table.MahjongBotEntity #8 FACE_ASSET: STRING
 entity.table.MahjongBotEntity #9 SWING_SEQUENCE: INT
+entity.table.MahjongBotEntity #10 STRATEGY_KEY: STRING
 entity.table.MahjongDiceEntity #8 POINT: INT
 entity.table.MahjongDiceEntity #9 MANAGED_BY_GAME: BOOLEAN
 entity.table.MahjongDiceEntity #10 MANAGED_TABLE_ID: STRING

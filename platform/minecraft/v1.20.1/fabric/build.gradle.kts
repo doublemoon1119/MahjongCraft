@@ -55,6 +55,7 @@ repositories {
 devMods {
     group("shaders", mc1201.bundles.dev.fabric.iris)
     group("modmenu", mc1201.bundles.dev.fabric.modmenu)
+    group("object-info", mc1201.bundles.dev.fabric.jade)
     group("recipes", mc1201.bundles.dev.fabric.jei)
     shaderPack(group = "shaders", pack = mc1201.dev.shader.complementary.reimagined)
 }
@@ -150,6 +151,7 @@ dependencies {
     modLocalRuntime(mc1201.fabric.language.kotlin.dev)
     // ModMenu 整合只對 ModMenu 的 API 編譯；玩家有安裝 ModMenu 時才會載入整合的進入點。
     modCompileOnly(mc1201.mod.menu.compile)
+    modCompileOnly(mc1201.jade.fabric.compile)
     // 光影的陰影判斷只對 Iris 的 API 編譯；API 不含 Minecraft 的類別，不需要轉換名稱。
     compileOnly(mc1201.iris.compile)
     // 開發專用的 debug 模組只在開發執行時載入；不進入測試、不打包。它自己依賴本體，所以不帶入它的依賴。

@@ -24,6 +24,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.handScreenshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.tableScreenshots
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.network.sendToServer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.objectinfo.ClientObjectInfo
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.room.RoomScreen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientMahjongStateStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientTableOccupancyKind
@@ -115,6 +116,9 @@ internal object AutotestTableStep : AutotestStep {
             if (index == 1 && !context.tourRuleBoundStrategy(tableId, roomScreen)) return
         }
         context.screenshot("room-full", expectedScreen = roomScreen)
+        val roomInfo = checkNotNull(client.level).let { koin.get<ClientObjectInfo>().table(level = it, pos = position, state = it.getBlockState(position)) }
+        val waiting = roomInfo.map { (it.contents as? TranslatableContents)?.key } == listOf(MinecraftRoomScreenKeys.LOBBY_SUMMARY, MinecraftRoomScreenKeys.LOBBY_WAITING)
+        if (!context.check("The table tells its rule and that it is waiting", waiting, roomInfo.joinToString { it.string })) return
         if (!context.tourSeatedFigures(tableId, roomScreen)) return
         if (!context.tourRoomSettings()) return
 

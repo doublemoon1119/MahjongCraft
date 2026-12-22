@@ -10,16 +10,23 @@
       "dependencies": [
         { "modrinth": "P7dR8mSH", "curseforge": "fabric-api", "required": true },
         { "modrinth": "Ha28R6CL", "curseforge": "fabric-language-kotlin", "required": true },
-        { "modrinth": "mOgUt4GM", "curseforge": "modmenu", "required": false }
+        { "modrinth": "mOgUt4GM", "curseforge": "modmenu", "required": false },
+        { "modrinth": "nvQzSEkH", "curseforge": "jade", "required": false }
       ]
     },
     "forge": {
       "name": "Forge",
-      "dependencies": [{ "modrinth": "ordsPcFz", "curseforge": "kotlin-for-forge", "required": true }]
+      "dependencies": [
+        { "modrinth": "ordsPcFz", "curseforge": "kotlin-for-forge", "required": true },
+        { "modrinth": "nvQzSEkH", "curseforge": "jade", "required": false }
+      ]
     },
     "neoforge": {
       "name": "NeoForge",
-      "dependencies": [{ "modrinth": "ordsPcFz", "curseforge": "kotlin-for-forge", "required": true }]
+      "dependencies": [
+        { "modrinth": "ordsPcFz", "curseforge": "kotlin-for-forge", "required": true },
+        { "modrinth": "nvQzSEkH", "curseforge": "jade", "required": false }
+      ]
     }
   }
 }

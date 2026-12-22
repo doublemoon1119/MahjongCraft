@@ -1,6 +1,7 @@
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.includeSharedVersionSources
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.includeSourcesOf
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.includeTestSourcesOf
+import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.modrinth
 
 plugins {
     alias(libs.plugins.mahjongcraft.minecraft.loader)
@@ -36,6 +37,11 @@ includeSourcesOf(":minecraft_v1.21.1_mod-debug")
 // 各載入器共用的 debug 組裝測試；本模組提供 Fabric 的服務組合。
 includeTestSourcesOf(":minecraft_v1.21.1_mod-debug", "src/loaderTest/kotlin")
 
+repositories {
+    // 提供 Jade。
+    modrinth()
+}
+
 dependencies {
     minecraft(mc1211.minecraft)
     mappings(loom.officialMojangMappings())
@@ -53,6 +59,8 @@ dependencies {
     minecraftModLibraries.addTo("implementation")
     implementation(libs.kotlinx.coroutines)
     implementation(libs.kotlinx.serialization.json)
+    // 自動測試讀取 Jade 提示框的外掛只對 Jade 的 API 編譯；開發執行載入 Jade 時才會載入它。
+    modCompileOnly(mc1211.jade.fabric.compile)
 
     testImplementation(kotlin("test"))
     testImplementation(libs.kotlinx.coroutines.test)

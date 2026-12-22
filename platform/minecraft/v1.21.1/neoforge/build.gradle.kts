@@ -139,6 +139,7 @@ devMods {
     group("shaders", mc1211.bundles.dev.neoforge.iris)
     // NeoForge 內建的模組清單就有設定按鈕，不需要另外的模組；宣告這個組合，讓同時選擇 Fabric 時同一個開關也能使用。
     group("modmenu")
+    group("object-info", mc1211.bundles.dev.neoforge.jade)
     group("recipes", mc1211.bundles.dev.neoforge.jei)
     shaderPack(group = "shaders", pack = mc1211.dev.shader.complementary.reimagined)
 }
@@ -155,6 +156,7 @@ dependencies {
     minecraftModLibraries.addTo("implementation")
     // 光影的陰影判斷只對 Iris 的 API 編譯；API 不含 Minecraft 的類別。
     compileOnly(mc1211.iris.neoforge.compile)
+    compileOnly(mc1211.jade.neoforge.compile)
 }
 
 // 正式 JAR 以 jar-in-jar 附帶函式庫；Kotlin for Forge 已提供的函式庫不附帶。

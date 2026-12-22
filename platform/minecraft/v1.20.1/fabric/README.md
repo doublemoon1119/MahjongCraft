@@ -51,6 +51,8 @@ example module declare the same groups:
   starts, so manual runs and automated tests both run with shaders.
 - `modmenu`: ModMenu, for checking the mod list entry, whose settings button opens the client settings.
 - `recipes`: JEI, for checking crafting recipes in game.
+- `object-info`: Jade, for checking what it tells about tables, tiles, scoring sticks and bots. The automated client
+  test's `object-info` step looks at them, so its pictures show Jade's tooltip.
 
 ```shell
 ./gradlew :minecraft_v1.20.1_fabric:runClient "-PmahjongcraftTarget=minecraft-v1.20.1-fabric" "-PmahjongcraftDevMods=shaders,modmenu"

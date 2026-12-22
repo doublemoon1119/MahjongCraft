@@ -56,6 +56,7 @@ repositories {
 devMods {
     group("shaders", mc1211.bundles.dev.fabric.iris)
     group("modmenu", mc1211.bundles.dev.fabric.modmenu)
+    group("object-info", mc1211.bundles.dev.fabric.jade)
     group("recipes", mc1211.bundles.dev.fabric.jei)
     shaderPack(group = "shaders", pack = mc1211.dev.shader.complementary.reimagined)
 }

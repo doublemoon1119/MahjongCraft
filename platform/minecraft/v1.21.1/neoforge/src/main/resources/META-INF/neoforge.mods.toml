@@ -38,3 +38,11 @@ type = "required"
 versionRange = "${dependencyRequirements.kotlinForForge}"
 ordering = "NONE"
 side = "BOTH"
+
+# 選用：指到麻將物件時顯示資訊。不限版本，不相容時只停用整合。
+[[dependencies.${id}]]
+modId = "jade"
+type = "optional"
+versionRange = "[0,)"
+ordering = "NONE"
+side = "CLIENT"

@@ -32,6 +32,9 @@
         "value": "com.doublemoon1119.mahjongcraft.platform.fabric.client.MahjongCraftModClient"
       }
     ],
+    "jade": [
+      "com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.integration.jade.MahjongCraftJadePlugin"
+    ],
     "modmenu": [
       {
         "adapter": "kotlin",
@@ -40,6 +43,7 @@
     ]
   },
   "suggests": {
+    "jade": "*",
     "modmenu": "*"
   },
   "depends": {

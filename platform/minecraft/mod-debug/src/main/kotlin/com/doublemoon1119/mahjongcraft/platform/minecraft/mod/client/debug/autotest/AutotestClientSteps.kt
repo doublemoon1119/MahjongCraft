@@ -33,6 +33,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.step.presentation.AutotestPresentationsStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.step.presentation.AutotestWinPresentationStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.step.table.AutotestNorthSecondRowStep
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.step.table.AutotestObjectInfoStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.step.table.AutotestScenarioStressStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.step.table.AutotestScenesStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.step.table.AutotestTableOverlapStep
@@ -51,6 +52,7 @@ internal val autotestClientSteps: List<AutotestStep> = buildList {
     add(AutotestScreensStep)
     add(AutotestPresentationsStep)
     add(AutotestTableStep)
+    add(AutotestObjectInfoStep)
     add(AutotestScenesStep)
     add(AutotestSaveStep)
     add(AutotestStopTimeoutStep)

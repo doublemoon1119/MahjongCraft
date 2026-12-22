@@ -1,5 +1,6 @@
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.includeSharedVersionSources
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.minecraftModAccessTransformer
+import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.modrinth
 
 // 開發專用 debug 工具中呼叫 Minecraft 1.20.1、但不使用任何載入器的部分：debug 指令、情境、壓力測試、歷史生成與自動測試。
 // 由各載入器的 debug 模組一起編譯與打包；這個模組自己只對原版 Minecraft 編譯與測試，確認其中的程式不依賴載入器，
@@ -34,6 +35,11 @@ tasks.withType<Test>().configureEach {
     systemProperty("mahjongcraft.debug.langDirectory", langDirectory.asFile.absolutePath)
 }
 
+repositories {
+    // 提供 Jade。
+    modrinth()
+}
+
 // 與載入器的 debug 模組使用相同的專案模組與函式庫；載入器的 debug 模組編譯這裡的原始碼時自行宣告同樣的依賴。
 dependencies {
     implementation(project(":minecraft_v1.20.1_mod"))
@@ -46,6 +52,8 @@ dependencies {
     minecraftModLibraries.addTo("implementation")
     implementation(libs.kotlinx.coroutines)
     implementation(libs.kotlinx.serialization.json)
+    // 自動測試讀取 Jade 提示框的外掛只對 Jade 的 API 編譯；開發執行載入 Jade 時才會載入它。
+    modCompileOnly(mc1201.jade.forge.compile)
 
     testImplementation(kotlin("test"))
     testImplementation(libs.kotlinx.coroutines.test)

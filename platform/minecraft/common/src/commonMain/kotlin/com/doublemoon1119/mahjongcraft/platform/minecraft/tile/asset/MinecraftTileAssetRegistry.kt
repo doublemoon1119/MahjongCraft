@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset
 
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
+import com.doublemoon1119.mahjongcraft.logic.base.TileFaceView
 import com.doublemoon1119.mahjongcraft.logic.base.TileTypeId
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.MinecraftTileAssetRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MinecraftTileResources
@@ -57,6 +58,14 @@ interface MinecraftTileAssetRegistry : MinecraftTileAssetRegistrar {
      * @return 基本牌面的素材 key。
      */
     fun baseAssetKey(assetKey: String): String
+
+    /**
+     * 取得素材 key 代表的牌面，與 [toAssetKey] 相反。
+     *
+     * @param assetKey 要查詢的素材 key。
+     * @return 對應的牌面，外觀樣式的素材帶有樣式 ID。未知牌或未登記的 key 為 `null`。
+     */
+    fun findFace(assetKey: String): TileFaceView?
 
     /**
      * 依素材 key 尋找外觀樣式指定的牌身外觀。

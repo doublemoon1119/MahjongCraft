@@ -66,6 +66,8 @@ dependencies {
     compileOnly(mc1201.mixinextras.common)
     // 光影的陰影判斷只對 Iris 的 API 編譯；API 不含 Minecraft 的類別，可以對任何載入器版本的 Iris 編譯。
     compileOnly(mc1201.iris.compile)
+    // Forge 版的 Jade 由 ModDevGradle 轉成 Mojang 名稱。
+    modCompileOnly(mc1201.jade.forge.compile)
 
     testImplementation(kotlin("test"))
     testImplementation(libs.kotlinx.coroutines.test)

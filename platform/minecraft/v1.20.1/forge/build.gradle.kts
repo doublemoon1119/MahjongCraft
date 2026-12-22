@@ -65,6 +65,7 @@ devMods {
     group("shaders", mc1201.bundles.dev.forge.oculus)
     // Forge 內建的模組清單就有設定按鈕，不需要另外的模組；宣告這個組合，讓同時選擇 Fabric 時同一個開關也能使用。
     group("modmenu")
+    group("object-info", mc1201.bundles.dev.forge.jade)
     group("recipes", mc1201.bundles.dev.forge.jei)
 }
 
@@ -166,6 +167,7 @@ dependencies {
     minecraftModLibraries.addTo("implementation")
     // 光影的陰影判斷只對 Oculus 的 API 編譯；API 不含 Minecraft 的類別，不需要轉換名稱。
     compileOnly(mc1201.oculus.compile)
+    modCompileOnly(mc1201.jade.forge.compile)
     // 產生 Forge 執行時名稱用的 mixin refmap。
     annotationProcessor(variantOf(mc1201.mixin) { classifier("processor") })
     // 共用的 mixin 使用 MixinExtras；Forge 1.20.1 沒有附帶，開發執行由這個依賴提供，正式 JAR 以 jar-in-jar 附帶。

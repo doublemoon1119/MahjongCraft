@@ -13,7 +13,8 @@ kind of change you are making; the rules in them apply even when this file does 
   registries, Koin definitions, extension bootstrap and public API compatibility.
 - [Versions and compatibility](docs/contributing/versioning.md): version numbers, what a compatible change
   is, deprecation, changelogs, and the dependency ranges extensions declare. Any change to protected API,
-  stored or network formats, or player-visible behaviour also updates the line's `CHANGELOG.md`.
+  stored or network formats, or player-visible behaviour also updates the line's `CHANGELOG.md`, once that line has
+  a release.
 - [Event hooks](docs/contributing/event-hooks.md): public match events, visibility, delivery order and
   session lifetime.
 - [Architecture](docs/contributing/architecture.md): module responsibilities, dependencies, and where

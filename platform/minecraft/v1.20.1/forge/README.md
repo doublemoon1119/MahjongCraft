@@ -125,6 +125,8 @@ Forge example declare the same groups:
 - `modmenu`: empty, so the switch also works when Fabric is selected together; Forge's own mod list already
   has the settings button that opens the client settings.
 - `recipes`: JEI, for checking crafting recipes in game.
+- `object-info`: Jade, for checking what it tells about tables, tiles, scoring sticks and bots. The automated client
+  test's `object-info` step looks at them, so its pictures show Jade's tooltip.
 
 ```shell
 ./gradlew :minecraft_v1.20.1_forge:runClient "-PmahjongcraftTarget=minecraft-v1.20.1-forge" "-PmahjongcraftDevMods=shaders"
