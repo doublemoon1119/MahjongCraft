@@ -138,7 +138,7 @@ class SeatPlacementContext private constructor(
     )
 
     /** 內部建立當次互動，不提供第三方自行偽造請求。 */
-    internal companion object {
+    companion object {
         /**
          * 建立主執行緒的放置情境。
          *
@@ -151,7 +151,7 @@ class SeatPlacementContext private constructor(
          * @return 本次回呼資料。
          */
         @JvmSynthetic
-        fun create(
+        internal fun create(
             world: ServerLevel,
             player: ServerPlayer,
             hand: InteractionHand,

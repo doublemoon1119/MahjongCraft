@@ -2,13 +2,13 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.loca
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.MahjongDiceRollPresenter
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.table.v0.unreadableReason
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.findComplete
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.LocatedMahjongTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.MahjongTableLookup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.toTableLocation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.nbt.unreadableReason
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.entry.WorldEntryKind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableLifecycleService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.cleanup.LocatedTablePresentationClearer

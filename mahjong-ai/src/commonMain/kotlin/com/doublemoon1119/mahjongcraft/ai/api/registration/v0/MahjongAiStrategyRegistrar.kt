@@ -14,4 +14,17 @@ interface MahjongAiStrategyRegistrar {
      * @throws IllegalArgumentException [definition] 的 key 已被使用或不是 namespaced ID。
      */
     fun register(definition: MahjongAiStrategyDefinition)
+
+    /**
+     * 指定一條規則的預設策略，沒有選擇策略的 AI 使用它。沒有指定的規則使用 MahjongCraft 的預設策略。
+     *
+     * - 與 [register] 的先後順序不影響結果。策略與規則都可以由另一個可選擴充提供，登記時不需要存在。
+     * - 所有擴充登記完成後，策略仍沒有登記或不適用這條規則時，改用 MahjongCraft 的預設策略，平台啟動時會記錄警告。
+     *
+     * @param ruleModuleId 規則模組識別碼。
+     * @param strategyKey 這條規則預設使用的策略。
+     * @throws IllegalStateException 登記中心已凍結。
+     * @throws IllegalArgumentException 這條規則已指定過預設策略，或任一識別碼不是 namespaced ID。
+     */
+    fun registerRuleDefault(ruleModuleId: String, strategyKey: String)
 }

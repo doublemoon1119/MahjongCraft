@@ -60,6 +60,10 @@ internal class DropdownOverlay {
     val isOpen: Boolean
         get() = open != null
 
+    /** 展開中清單的選項名稱，依顯示順序排列。沒有展開時為空。 */
+    val optionLabels: List<Component>
+        get() = open?.options.orEmpty().map { it.label }
+
     /**
      * 取得畫面繪製其他元件時應使用的游標座標：清單展開時回傳畫面外的座標，讓底下的元件不顯示游標停留效果
      * 與提示框。

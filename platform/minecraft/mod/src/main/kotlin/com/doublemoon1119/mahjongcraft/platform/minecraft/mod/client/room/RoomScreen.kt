@@ -78,7 +78,7 @@ import kotlin.uuid.toKotlinUuid
  * @property characters 此連線已授權的角色描述。
  * @property tableId 本畫面對應的牌桌識別碼。
  * @param configPresentations 規則設定的呈現定義登錄表。
- * @param configResolver 將設定解析成欄位定義與值的解析器。
+ * @property configResolver 將設定解析成欄位定義與值的解析器。
  * @param ruleNames 規則名稱登錄表。
  * @property portraitRenderer 成員頭像繪製器。
  * @property aiStrategies 可選 AI 策略登錄表。
@@ -102,7 +102,7 @@ class RoomScreen(
     private val characters: AiCharacterClientStateStore,
     val tableId: Uuid,
     configPresentations: GameConfigPresentationRegistry,
-    configResolver: GameConfigPresentationResolver,
+    private val configResolver: GameConfigPresentationResolver,
     ruleNames: RuleModuleDisplayNameRegistry,
     private val portraitRenderer: PlayerPortraitRenderer,
     private val aiStrategies: MahjongAiStrategyRegistry,
@@ -135,6 +135,9 @@ class RoomScreen(
 
     /** 是否有選擇器正展開清單。 */
     val isDropdownOpen: Boolean get() = dropdown.isOpen
+
+    /** 展開中的選擇器列出的選項名稱。沒有展開時為空。 */
+    val dropdownLabels: List<Component> get() = dropdown.optionLabels
 
     /** 規則與流程設定頁。 */
     private val settingsPage = RoomSettingsPage(
@@ -330,6 +333,7 @@ class RoomScreen(
         val grid = memberGrid(room.playerIds.size)
         memberScroll.clamp(grid.scrollbar.maximumScroll)
         val visibleRows = grid.visibleGridRows
+        val strategyKeys = aiStrategies.getStrategyKeysFor(configResolver.resolve(room.gameConfig).ruleModuleId).toList()
         room.playerIds.forEachIndexed { index, targetId ->
             if (targetId == room.hostId) return@forEachIndexed
             val row = index / grid.columns
@@ -341,6 +345,7 @@ class RoomScreen(
                     tableIdText = tableIdText,
                     targetId = targetId,
                     current = room.aiPlayerStrategyKeys[targetId],
+                    keys = strategyKeys,
                     editable = room.isHost,
                     x = cardX + 8,
                     y = grid.statusTop(row) - AI_STRATEGY_BUTTON_LIFT,
@@ -385,6 +390,7 @@ class RoomScreen(
      * @param tableIdText 傳送房間操作使用的牌桌識別碼。
      * @param targetId AI 成員的識別碼。
      * @param current 目前策略識別碼。未知時為 null。
+     * @param keys 適用房間規則、可以選擇的策略。
      * @param editable 是否可以變更策略。
      * @param x 選擇器左界。
      * @param y 選擇器上界。
@@ -394,12 +400,12 @@ class RoomScreen(
         tableIdText: String,
         targetId: Uuid,
         current: String?,
+        keys: List<String>,
         editable: Boolean,
         x: Int,
         y: Int,
         width: Int,
     ) {
-        val keys = aiStrategies.getAllStrategyKeys().toList()
         val selectorKey = AiStrategySelectorKey(targetId)
         lateinit var selector: RestartableMarqueeButtonWidget
         selector = RestartableMarqueeButtonWidget.builder(aiStrategyText(current)) {

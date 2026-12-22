@@ -6,6 +6,8 @@ import com.doublemoon1119.mahjongcraft.ai.api.extension.v0.MahjongAiStrategyDefi
 import com.doublemoon1119.mahjongcraft.ai.api.registration.v0.MahjongAiStrategyRegistrar
 import com.doublemoon1119.mahjongcraft.ai.expectation.ExpectedValueAiStrategy
 import com.doublemoon1119.mahjongcraft.example.ExampleMahjongExtension
+import com.doublemoon1119.mahjongcraft.example.pairing.ExamplePairingIds
+import com.doublemoon1119.mahjongcraft.extension.testing.registry.extensionTestRegistries
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameCommand
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.Hand
@@ -40,6 +42,8 @@ class ExampleCautiousAiStrategyTest {
                 override fun register(definition: MahjongAiStrategyDefinition) {
                     definitions += definition
                 }
+
+                override fun registerRuleDefault(ruleModuleId: String, strategyKey: String) = Unit
             },
         )
 
@@ -48,6 +52,16 @@ class ExampleCautiousAiStrategyTest {
         assertEquals(ExampleCautiousAiStrategy.LEVEL, strategy.level)
         assertEquals(ExampleCautiousAiStrategy.PARAMETERS, strategy.parameters)
         assertTrue(strategy.level.considersFutureRisk)
+    }
+
+    /** 範例規則沒有選擇策略的 AI 使用謹慎策略，其他規則不受影響。 */
+    @Test
+    fun `the sample rule uses the cautious strategy by default`() {
+        val strategies = extensionTestRegistries(listOf(ExampleMahjongExtension())).aiStrategyRegistry
+
+        assertEquals(ExampleAiStrategyIds.CAUTIOUS, strategies.defaultKeyFor(ExamplePairingIds.RULE_MODULE))
+        assertEquals(strategies.defaultKey, strategies.defaultKeyFor("example:other"))
+        assertEquals(emptyList(), strategies.unusableRuleDefaults())
     }
 
     /** 在日麻牌桌上能用平台提供的規則模組與對手模型做決定：能自摸時自摸，否則打出手上的一張牌。 */

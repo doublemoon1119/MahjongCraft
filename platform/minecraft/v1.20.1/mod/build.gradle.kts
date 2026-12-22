@@ -2,7 +2,7 @@ import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.includeShar
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.modrinth
 
 // Minecraft 1.20.1 中與載入器無關的程式與資源，由各載入器模組一起編譯；這個模組自己只對原版 Minecraft 編譯與測試，
-// 確認其中的程式不依賴任何載入器，產出的 JAR 不發布。
+// 確認其中的程式不依賴任何載入器，產出的完整 JAR 不發布，只發布公開 API。
 //
 // 各 Minecraft 版本相同的程式、資源與測試放在跨版本共用的 platform/minecraft/mod，這個模組一起編譯；這裡只放 1.20.1
 // 的轉接與版本專屬的檔案。資料包（配方、進度、戰利品表、物品標籤）的格式與資料夾名稱會隨 Minecraft 版本改變，放在這裡，
@@ -14,8 +14,12 @@ plugins {
     alias(libs.plugins.moddev.legacyforge)
     alias(libs.plugins.koin.compiler)
     alias(libs.plugins.mahjongcraft.public.api.abi)
+    alias(libs.plugins.mahjongcraft.published.minecraft.api)
     alias(libs.plugins.mahjongcraft.format.contracts)
 }
+
+description = "Compile-only API for mods that extend MahjongCraft on Minecraft 1.20.1, with Mojang names. Never bundle it: " +
+    "the installed MahjongCraft mod provides the classes."
 
 // 一起編譯跨版本共用的 platform/minecraft/mod。
 includeSharedVersionSources()
@@ -51,6 +55,8 @@ repositories {
 
 // 與載入器模組使用相同的專案模組與函式庫；載入器模組編譯這裡的原始碼時自行宣告同樣的依賴，並負責打包。
 dependencies {
+    // 發布的 API 用到的型別來自這裡；Minecraft 由使用者的載入器外掛提供。
+    minecraftApi(project(":minecraft_api"))
     // 本體附帶的專案模組與函式庫，與載入器模組相同的共用清單。
     minecraftModLibraries.addTo("implementation")
     implementation(libs.kotlinx.coroutines)

@@ -440,7 +440,8 @@ readable replay unusable. The client keeps historical descriptions separate from
 
 For local development, `/mahjongcraft debug seated_participant` creates an ordinary armor stand at
 an available furniture seat that keeps existing occupants in place in the command user's waiting room. It does not insert a room member:
-normal discovery must do that. This command and its borrowed-actor adapter belong to the development-only
+normal discovery must do that. With `rule_bound` the armor stand asks for an AI strategy that only
+three-player riichi accepts, so normal discovery admits it only while the room uses that rule. This command and its borrowed-actor adapter belong to the development-only
 [debug tools](../../platform/minecraft/mod-debug/README.md) and require operator permission. They are a small contract check, not a
 replacement for testing another mod's ownership, behavior restoration and furniture integration.
 

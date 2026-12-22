@@ -155,6 +155,7 @@ public abstract interface class com/doublemoon1119/mahjongcraft/platform/minecra
 }
 
 public final class com/doublemoon1119/mahjongcraft/platform/minecraft/mod/api/seating/v0/SeatPlacementContext {
+	public static final field Companion Lcom/doublemoon1119/mahjongcraft/platform/minecraft/mod/api/seating/v0/SeatPlacementContext$Companion;
 	public final fun allowsBlockUse ()Z
 	public final fun canModify (Lnet/minecraft/world/phys/AABB;)Z
 	public final fun getBlockPos ()Lnet/minecraft/core/BlockPos;
@@ -165,6 +166,9 @@ public final class com/doublemoon1119/mahjongcraft/platform/minecraft/mod/api/se
 	public final fun getWorld ()Lnet/minecraft/server/level/ServerLevel;
 	public final fun isSpaceClear (Lnet/minecraft/world/phys/AABB;)Z
 	public final fun placeBlockItem (F)Z
+}
+
+public final class com/doublemoon1119/mahjongcraft/platform/minecraft/mod/api/seating/v0/SeatPlacementContext$Companion {
 }
 
 public final class com/doublemoon1119/mahjongcraft/platform/minecraft/mod/api/seating/v0/SeatPlacementDefinition {

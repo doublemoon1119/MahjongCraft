@@ -243,7 +243,7 @@ internal class DebugMahjongExtension :
         registry.register(MahjongAiStrategyDefinition(DebugScriptedAiStrategy.TSUMOGIRI_KEY) { DebugScriptedAiStrategy(declaresKanFirst = false) })
         registry.register(MahjongAiStrategyDefinition(DebugScriptedAiStrategy.KAN_FIRST_KEY) { DebugScriptedAiStrategy(declaresKanFirst = true) })
         registry.register(
-            definition = MahjongAiStrategyDefinition(DebugScriptedAiStrategy.PULL_NORTH_FIRST_KEY) {
+            definition = MahjongAiStrategyDefinition(key = DebugScriptedAiStrategy.PULL_NORTH_FIRST_KEY, ruleModuleIds = setOf(RiichiRuleModuleIds.THREE_PLAYER)) {
                 DebugScriptedAiStrategy(declaresKanFirst = false, pullsNorthFirst = true)
             },
         )

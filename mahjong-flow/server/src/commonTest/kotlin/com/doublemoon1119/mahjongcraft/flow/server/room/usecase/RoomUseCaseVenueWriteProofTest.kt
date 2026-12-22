@@ -1,16 +1,14 @@
 package com.doublemoon1119.mahjongcraft.flow.server.room.usecase
 
 import com.doublemoon1119.mahjongcraft.ai.BuiltInAiStrategyKeys
-import com.doublemoon1119.mahjongcraft.ai.MahjongAiStrategyRegistryImpl
-import com.doublemoon1119.mahjongcraft.ai.api.extension.v0.MahjongAiStrategyDefinition
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ActionTimeControl
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepositoryImpl
 import com.doublemoon1119.mahjongcraft.flow.server.room.repository.RoomRepositoryImpl
+import com.doublemoon1119.mahjongcraft.flow.server.room.testRoomAiStrategies
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
-import com.doublemoon1119.mahjongcraft.rules.testing.emptyAiStrategyServices
 import com.doublemoon1119.mahjongcraft.testing.logic.config.FakeMahjongRuleConfig
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -29,17 +27,12 @@ class RoomUseCaseVenueWriteProofTest {
         val store = AuthoritativeStateStore(enforcesVenueWriteProofs = true)
         val rooms = RoomRepositoryImpl(store)
         val memberships = PlayerMembershipRepositoryImpl()
-        val strategies = MahjongAiStrategyRegistryImpl(defaultKey = BuiltInAiStrategyKeys.BEGINNER, services = emptyAiStrategyServices()).apply {
-            setOf(BuiltInAiStrategyKeys.BEGINNER, "mymod:hard").forEach { key ->
-                register(MahjongAiStrategyDefinition(key) { error("Strategies are not created in this test") })
-            }
-            freeze()
-        }
+        val strategies = testRoomAiStrategies("mymod:hard")
         val roomId = Uuid.random()
         val hostId = Uuid.random()
         val guestId = Uuid.random()
         val leaverId = Uuid.random()
-        assertIs<Outcome.Success<*>>(CreateRoomUseCase(store, memberships)(roomId, hostId, GameConfig(FakeMahjongRuleConfig())))
+        assertIs<Outcome.Success<*>>(CreateRoomUseCase(store, memberships, strategies)(roomId, hostId, GameConfig(FakeMahjongRuleConfig())))
         suspend fun room() = assertNotNull(store.getRoom(roomId))
 
         assertEquals(Outcome.Success(Unit), JoinRoomUseCase(rooms, memberships)(roomId, guestId))
@@ -57,7 +50,7 @@ class RoomUseCaseVenueWriteProofTest {
         assertEquals("mymod:hard", room().aiPlayerStrategyKeys[aiId])
 
         val newConfig = GameConfig(FakeMahjongRuleConfig(), GameFlowConfig(timeControl = ActionTimeControl.Long))
-        assertEquals(Outcome.Success(newConfig), UpdateConfigUseCase(rooms)(roomId, hostId, newConfig))
+        assertIs<Outcome.Success<UpdateConfigResult>>(UpdateConfigUseCase(rooms, strategies)(roomId, hostId, newConfig))
         assertEquals(newConfig, room().gameConfig)
 
         assertEquals(Outcome.Success(Unit), KickPlayerUseCase(rooms, memberships)(roomId, hostId, guestId))

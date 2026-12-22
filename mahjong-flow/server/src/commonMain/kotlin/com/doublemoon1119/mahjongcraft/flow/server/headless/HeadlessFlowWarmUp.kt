@@ -1,6 +1,5 @@
 package com.doublemoon1119.mahjongcraft.flow.server.headless
 
-import com.doublemoon1119.mahjongcraft.ai.BuiltInAiStrategyKeys
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.random.MatchSeed
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
@@ -49,10 +48,11 @@ class HeadlessFlowWarmUp(
         )
         val venueId = ids.next()
         val host = ids.next()
-        val created = session.createRoom(venueId, host, config, hostAiStrategyKey = BuiltInAiStrategyKeys.BEGINNER)
+        val ruleModuleId = registries.moduleRegistry.getModule(config.ruleConfig).id
+        val created = session.createRoom(venueId, host, config, hostAiStrategyKey = registries.aiStrategyRegistry.defaultKeyFor(ruleModuleId))
         check(created is Outcome.Success) { "Warm-up room was rejected: $created" }
         repeat(config.ruleConfig.maxPlayers - 1) {
-            val added = session.addAiPlayer(venueId, host, BuiltInAiStrategyKeys.BEGINNER)
+            val added = session.addAiPlayer(venueId, host)
             check(added is Outcome.Success) { "Warm-up AI seat was rejected: $added" }
         }
         val started = session.startGame(roomId = venueId, operatorId = host, matchSeed = matchSeed)

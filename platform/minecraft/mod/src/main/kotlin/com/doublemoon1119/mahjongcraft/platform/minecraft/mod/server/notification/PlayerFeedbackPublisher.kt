@@ -11,6 +11,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolde
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.player.ServerPlayerIdentityStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.bracketedInteractiveLabel
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.toDisplayText
+import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.RuleModuleDisplayNameRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.ExhaustiveDrawReasonDisplayNameRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.GameTurnStatus
@@ -44,6 +45,7 @@ import kotlin.uuid.toJavaUuid
  * @property serverHolder 目前伺服器與有效收件玩家。
  * @property playerIdentities 真人最後已知普通名稱來源。
  * @property aiStrategyDisplayNames AI 策略的顯示名稱註冊表。
+ * @property ruleNames 規則模組的顯示名稱註冊表。
  * @property actionVocabulary 規則動作的用語註冊表。
  * @property exhaustiveDrawReasonDisplayNames 流局原因的顯示名稱註冊表。
  * @property ruleWordings 依規則選擇共用文字說法的註冊表。
@@ -58,6 +60,7 @@ class PlayerFeedbackPublisher(
     private val serverHolder: ServerHolder,
     private val playerIdentities: ServerPlayerIdentityStore,
     private val aiStrategyDisplayNames: AiStrategyDisplayNameRegistry,
+    private val ruleNames: RuleModuleDisplayNameRegistry,
     private val actionVocabulary: GameActionVocabularyRegistry,
     private val exhaustiveDrawReasonDisplayNames: ExhaustiveDrawReasonDisplayNameRegistry,
     private val ruleWordings: RuleWordingRegistry,
@@ -184,6 +187,10 @@ class PlayerFeedbackPublisher(
                 player.displayClientMessage(Component.translatable(MinecraftMessageKeys.KICK_FAILED), true)
             is MinecraftPlayerFeedback.AiStrategyChanged ->
                 player.sendSystemMessage(aiStrategyChangedMessage(feedback))
+            is MinecraftPlayerFeedback.AiStrategyReplaced ->
+                player.sendSystemMessage(aiStrategyReplacedMessage(feedback))
+            MinecraftPlayerFeedback.AiStrategyNotForRule ->
+                player.displayClientMessage(Component.translatable(MinecraftMessageKeys.AI_STRATEGY_NOT_FOR_RULE), true)
             MinecraftPlayerFeedback.TargetNotAi ->
                 player.displayClientMessage(Component.translatable(MinecraftMessageKeys.TARGET_NOT_AI), true)
             MinecraftPlayerFeedback.ChangeAiStrategyFailed ->
@@ -321,6 +328,20 @@ class PlayerFeedbackPublisher(
             aiStrategyDisplayNames.resolveDisplayText(feedback.newStrategyKey).copy().withStyle(ChatFormatting.GREEN),
         )
     }
+
+    /**
+     * 建立「AI 的策略不適用新規則，已改用預設策略」訊息。原策略紅色、改用的策略綠色，和 [aiStrategyChangedMessage] 相同。
+     *
+     * @param feedback 更換的 AI、策略與規則。
+     * @return 本地化的更換訊息。
+     */
+    private fun aiStrategyReplacedMessage(feedback: MinecraftPlayerFeedback.AiStrategyReplaced): MutableComponent = Component.translatable(
+        MinecraftMessageKeys.AI_STRATEGY_REPLACED,
+        feedback.aiNameTranslationKey?.let(Component::translatable) ?: Component.literal(feedback.aiName),
+        aiStrategyDisplayNames.resolveDisplayText(feedback.oldStrategyKey).copy().withStyle(ChatFormatting.RED),
+        ruleNames.find(feedback.ruleModuleId)?.let(Component::translatable) ?: Component.literal(feedback.ruleModuleId),
+        aiStrategyDisplayNames.resolveDisplayText(feedback.newStrategyKey).copy().withStyle(ChatFormatting.GREEN),
+    )
 
     /**
      * 建立「已變更遊戲設定」訊息。實際的「舊值 → 新值」差異位於可互動標籤的 hover。

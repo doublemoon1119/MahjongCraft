@@ -99,7 +99,7 @@ dependencies {
     // 執行時沿用本體完整的依賴清單，不將它們合併進範例 JAR。
     runtimeOnly(project(path = ":minecraft_v1.20.1_fabric", configuration = "namedRuntimeElements"))
     implementation(project(":mahjong-extension:mahjong-extension-api"))
-    implementation(project(":minecraft_common"))
+    implementation(project(":minecraft_api"))
     implementation(project(":example:example-rule"))
     implementation(project(":example-minecraft_common"))
     exampleLibraries(project(":example:example-rule"))

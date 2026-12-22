@@ -27,6 +27,11 @@ tasks.named<VerifyPackageCyclesTask>("verifyPackageCycles") {
     generatedPackages.add("com.doublemoon1119.mahjongcraft.storage.history.sqlite.db.mahjongstoragehistorysqlite")
 }
 
+// 資料庫的定義是 SQL 檔，不是 Kotlin 原始碼，另外加進原始碼 JAR。
+tasks.withType<org.gradle.jvm.tasks.Jar>().matching { it.name.endsWith("ourcesJar") }.configureEach {
+    from("src/commonMain/sqldelight") { into("commonMain") }
+}
+
 kotlin {
     jvm()
     @OptIn(ExperimentalWasmDsl::class)

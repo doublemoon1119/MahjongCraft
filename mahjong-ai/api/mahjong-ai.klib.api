@@ -78,6 +78,7 @@ abstract interface com.doublemoon1119.mahjongcraft.ai.api.registration.v0/Extens
 
 abstract interface com.doublemoon1119.mahjongcraft.ai.api.registration.v0/MahjongAiStrategyRegistrar { // com.doublemoon1119.mahjongcraft.ai.api.registration.v0/MahjongAiStrategyRegistrar|null[0]
     abstract fun register(com.doublemoon1119.mahjongcraft.ai.api.extension.v0/MahjongAiStrategyDefinition) // com.doublemoon1119.mahjongcraft.ai.api.registration.v0/MahjongAiStrategyRegistrar.register|register(com.doublemoon1119.mahjongcraft.ai.api.extension.v0.MahjongAiStrategyDefinition){}[0]
+    abstract fun registerRuleDefault(kotlin/String, kotlin/String) // com.doublemoon1119.mahjongcraft.ai.api.registration.v0/MahjongAiStrategyRegistrar.registerRuleDefault|registerRuleDefault(kotlin.String;kotlin.String){}[0]
 }
 
 abstract interface com.doublemoon1119.mahjongcraft.ai.api.registration.v0/OpponentModelRegistrar { // com.doublemoon1119.mahjongcraft.ai.api.registration.v0/OpponentModelRegistrar|null[0]
@@ -278,19 +279,15 @@ final class com.doublemoon1119.mahjongcraft.ai.api.extension.v0/ExtensionCommand
 }
 
 final class com.doublemoon1119.mahjongcraft.ai.api.extension.v0/MahjongAiStrategyDefinition { // com.doublemoon1119.mahjongcraft.ai.api.extension.v0/MahjongAiStrategyDefinition|null[0]
+    constructor <init>(kotlin/String, kotlin.collections/Set<kotlin/String>?, kotlin/Function1<com.doublemoon1119.mahjongcraft.ai.api.extension.v0/AiStrategyServices, com.doublemoon1119.mahjongcraft.ai.api.extension.v0/MahjongAiStrategy>) // com.doublemoon1119.mahjongcraft.ai.api.extension.v0/MahjongAiStrategyDefinition.<init>|<init>(kotlin.String;kotlin.collections.Set<kotlin.String>?;kotlin.Function1<com.doublemoon1119.mahjongcraft.ai.api.extension.v0.AiStrategyServices,com.doublemoon1119.mahjongcraft.ai.api.extension.v0.MahjongAiStrategy>){}[0]
     constructor <init>(kotlin/String, kotlin/Function1<com.doublemoon1119.mahjongcraft.ai.api.extension.v0/AiStrategyServices, com.doublemoon1119.mahjongcraft.ai.api.extension.v0/MahjongAiStrategy>) // com.doublemoon1119.mahjongcraft.ai.api.extension.v0/MahjongAiStrategyDefinition.<init>|<init>(kotlin.String;kotlin.Function1<com.doublemoon1119.mahjongcraft.ai.api.extension.v0.AiStrategyServices,com.doublemoon1119.mahjongcraft.ai.api.extension.v0.MahjongAiStrategy>){}[0]
 
     final val factory // com.doublemoon1119.mahjongcraft.ai.api.extension.v0/MahjongAiStrategyDefinition.factory|{}factory[0]
         final fun <get-factory>(): kotlin/Function1<com.doublemoon1119.mahjongcraft.ai.api.extension.v0/AiStrategyServices, com.doublemoon1119.mahjongcraft.ai.api.extension.v0/MahjongAiStrategy> // com.doublemoon1119.mahjongcraft.ai.api.extension.v0/MahjongAiStrategyDefinition.factory.<get-factory>|<get-factory>(){}[0]
     final val key // com.doublemoon1119.mahjongcraft.ai.api.extension.v0/MahjongAiStrategyDefinition.key|{}key[0]
         final fun <get-key>(): kotlin/String // com.doublemoon1119.mahjongcraft.ai.api.extension.v0/MahjongAiStrategyDefinition.key.<get-key>|<get-key>(){}[0]
-
-    final fun component1(): kotlin/String // com.doublemoon1119.mahjongcraft.ai.api.extension.v0/MahjongAiStrategyDefinition.component1|component1(){}[0]
-    final fun component2(): kotlin/Function1<com.doublemoon1119.mahjongcraft.ai.api.extension.v0/AiStrategyServices, com.doublemoon1119.mahjongcraft.ai.api.extension.v0/MahjongAiStrategy> // com.doublemoon1119.mahjongcraft.ai.api.extension.v0/MahjongAiStrategyDefinition.component2|component2(){}[0]
-    final fun copy(kotlin/String = ..., kotlin/Function1<com.doublemoon1119.mahjongcraft.ai.api.extension.v0/AiStrategyServices, com.doublemoon1119.mahjongcraft.ai.api.extension.v0/MahjongAiStrategy> = ...): com.doublemoon1119.mahjongcraft.ai.api.extension.v0/MahjongAiStrategyDefinition // com.doublemoon1119.mahjongcraft.ai.api.extension.v0/MahjongAiStrategyDefinition.copy|copy(kotlin.String;kotlin.Function1<com.doublemoon1119.mahjongcraft.ai.api.extension.v0.AiStrategyServices,com.doublemoon1119.mahjongcraft.ai.api.extension.v0.MahjongAiStrategy>){}[0]
-    final fun equals(kotlin/Any?): kotlin/Boolean // com.doublemoon1119.mahjongcraft.ai.api.extension.v0/MahjongAiStrategyDefinition.equals|equals(kotlin.Any?){}[0]
-    final fun hashCode(): kotlin/Int // com.doublemoon1119.mahjongcraft.ai.api.extension.v0/MahjongAiStrategyDefinition.hashCode|hashCode(){}[0]
-    final fun toString(): kotlin/String // com.doublemoon1119.mahjongcraft.ai.api.extension.v0/MahjongAiStrategyDefinition.toString|toString(){}[0]
+    final val ruleModuleIds // com.doublemoon1119.mahjongcraft.ai.api.extension.v0/MahjongAiStrategyDefinition.ruleModuleIds|{}ruleModuleIds[0]
+        final fun <get-ruleModuleIds>(): kotlin.collections/Set<kotlin/String>? // com.doublemoon1119.mahjongcraft.ai.api.extension.v0/MahjongAiStrategyDefinition.ruleModuleIds.<get-ruleModuleIds>|<get-ruleModuleIds>(){}[0]
 }
 
 final class com.doublemoon1119.mahjongcraft.ai.api.extension.v0/OpponentModelDefinition { // com.doublemoon1119.mahjongcraft.ai.api.extension.v0/OpponentModelDefinition|null[0]

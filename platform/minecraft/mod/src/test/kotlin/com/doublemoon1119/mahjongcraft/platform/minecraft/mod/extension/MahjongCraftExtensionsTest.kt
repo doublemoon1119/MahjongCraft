@@ -1,8 +1,13 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.extension
 
+import com.doublemoon1119.mahjongcraft.ai.AiStrategyAvailability
+import com.doublemoon1119.mahjongcraft.ai.UnusableRuleDefault
 import com.doublemoon1119.mahjongcraft.ai.api.extension.v0.MahjongAiStrategyDefinition
+import com.doublemoon1119.mahjongcraft.extension.ExtensionRegistrationCategory
+import com.doublemoon1119.mahjongcraft.extension.ExtensionRegistrationSource
 import com.doublemoon1119.mahjongcraft.extension.MahjongExtension
 import com.doublemoon1119.mahjongcraft.extension.platform.CoreExtensionRegistries
+import com.doublemoon1119.mahjongcraft.extension.platform.aiRuleDefaultRegistrationId
 import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.format.persistence.api.registration.v0.PersistenceRegistrars
 import com.doublemoon1119.mahjongcraft.format.protocol.api.registration.v0.NetworkDtoRegistrars
@@ -59,6 +64,24 @@ class MahjongCraftExtensionsTest {
         val registries = koin.get<NativeExtensionRegistries>()
         assertTrue(registries.tablePropKindRegistry.isFrozen)
         assertTrue(registries.seatProviderRegistry.isFrozen)
+    }
+
+    /** 不能使用的規則預設策略，警告寫出指定它的擴充、規則、策略與原因。 */
+    @Test
+    fun `an unusable rule default names the extension that chose it`() {
+        val sources = listOf(
+            ExtensionRegistrationSource(null, emptyList()),
+            ExtensionRegistrationSource(
+                extensionId = "example:rules",
+                categories = listOf(ExtensionRegistrationCategory("mahjongcraft:ai_strategy", "AI Strategy", listOf(aiRuleDefaultRegistrationId("example:rule")))),
+            ),
+        )
+
+        val missing = MahjongCraftExtensions.unusableRuleDefaultMessage(UnusableRuleDefault("example:rule", "example:ai", AiStrategyAvailability.UNKNOWN), sources)
+        val elsewhere = MahjongCraftExtensions.unusableRuleDefaultMessage(UnusableRuleDefault("example:rule", "example:ai", AiStrategyAvailability.NOT_FOR_RULE), sources)
+
+        assertTrue(listOf("example:rules", "example:rule", "example:ai", "not registered").all { it in missing }, missing)
+        assertTrue("not for this rule" in elsewhere, elsewhere)
     }
 
     /** 原生整合回呼失敗會中止。先前層已凍結但原生整合層不凍結，不承諾回滾或重新初始化。 */

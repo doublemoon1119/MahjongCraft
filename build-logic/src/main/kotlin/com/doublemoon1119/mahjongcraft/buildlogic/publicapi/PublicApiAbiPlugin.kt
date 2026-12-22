@@ -53,7 +53,7 @@ class PublicApiAbiPlugin : Plugin<Project> {
  * @param moduleDirectory 模組目錄。
  * @return 模組 [ABI_DUMP_DIRECTORY] 中的 JVM 傾印，不含 klib 傾印。
  */
-private fun Project.jvmAbiDumps(moduleDirectory: File): FileTree =
+internal fun Project.jvmAbiDumps(moduleDirectory: File): FileTree =
     fileTree(moduleDirectory.resolve(ABI_DUMP_DIRECTORY)) { include(JVM_ABI_DUMP_PATTERN).exclude(KLIB_ABI_DUMP_PATTERN) }
 
 /** JVM 的 ABI 傾印檔名。 */

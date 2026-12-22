@@ -47,6 +47,7 @@ class CoreExtensionRegistriesTest {
     @Test
     fun `freeze all freezes every core registry`() {
         val registries = registries()
+        registries.aiStrategyRegistry.register(MahjongAiStrategyDefinition(RandomAiStrategy.KEY) { RandomAiStrategy(it) })
 
         registries.freezeAll()
 
@@ -101,15 +102,17 @@ class CoreExtensionRegistriesTest {
         )
     }
 
-    /** 驗證診斷快照包含 AI 策略，新登記的策略會出現在前後快照的差異中。 */
+    /** 驗證診斷快照包含 AI 策略與規則的預設策略，新登記的項目會出現在前後快照的差異中。 */
     @Test
     fun `registration snapshot tracks ai strategies`() {
         val registries = registries()
         val before = registries.registrationSnapshot()
         registries.aiStrategyRegistry.register(MahjongAiStrategyDefinition(RandomAiStrategy.KEY) { RandomAiStrategy(it) })
 
+        registries.aiStrategyRegistry.registerRuleDefault("example:rule", RandomAiStrategy.KEY)
+
         assertEquals(
-            expected = listOf(ExtensionRegistrationCategory("mahjongcraft:ai_strategy", "AI Strategy", listOf(RandomAiStrategy.KEY))),
+            expected = listOf(ExtensionRegistrationCategory("mahjongcraft:ai_strategy", "AI Strategy", listOf(RandomAiStrategy.KEY, "rule_default:example:rule"))),
             actual = before.additionsSince(registries.registrationSnapshot()),
         )
     }

@@ -29,6 +29,12 @@ and the inverted one-character tile's resources in four languages.
 Native furniture demonstrates both block-backed and entity-backed seats. Public game events are
 printed to online administrators' chat so their supplied fields can be inspected in game.
 
+## Dependencies of Your Own Mod
+
+The example's build files use the source modules of this repository. A mod in its own project uses the published files
+instead; see [Versions and Compatibility](../../../docs/contributing/versioning.md#minecraft). The build files in the
+[published API test](../../../published-library-test/platform/minecraft/README.md) compile this example that way.
+
 ## Build and Run
 
 Choose a supported target and its example loader project:

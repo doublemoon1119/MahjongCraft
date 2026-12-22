@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room
 
 import com.doublemoon1119.mahjongcraft.ai.MahjongAiStrategyRegistry
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.AppCoroutineScope
+import com.doublemoon1119.mahjongcraft.logic.registry.MahjongModuleRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.ai.AiStrategyDisplayNameRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.metadata.v0.MinecraftModMetadata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.LocatedMahjongTable
@@ -65,6 +66,7 @@ import kotlin.uuid.toKotlinUuid
  * @property memberCandidateResolver 依玩家目前房間列出可踢除或可更換策略的候選成員。
  * @property aiStrategyRegistry 目前已註冊的 AI 策略 key，供 `ai add`／`ai strategy` 的策略引數 Tab
  *   補全。
+ * @property moduleRegistry 判斷房間設定屬於哪條規則，只補全適用的 AI 策略。
  * @property aiStrategyDisplayNames 將 AI 策略 key 解析成可翻譯的顯示名稱，供 AI 候選項目與策略候選
  *   項目的 tooltip 使用。
  * @property roomService 實際執行房間／對局動作的既有服務。
@@ -75,6 +77,7 @@ class RoomCommand(
     private val tableResolver: ReachableMahjongTableResolver,
     private val memberCandidateResolver: RoomMemberCandidateResolver,
     private val aiStrategyRegistry: MahjongAiStrategyRegistry,
+    private val moduleRegistry: MahjongModuleRegistry,
     private val aiStrategyDisplayNames: AiStrategyDisplayNameRegistry,
     private val roomService: MahjongTableRoomService,
     private val feedbackPublisher: MinecraftPlayerFeedbackPublisher,
@@ -121,7 +124,7 @@ class RoomCommand(
     }
 
     /**
-     * 房主替目前所在房間新增一名 AI 玩家，[strategyKey] 省略時使用預設策略。
+     * 房主替目前所在房間新增一名 AI 玩家，[strategyKey] 省略時使用房間規則的預設策略。
      *
      * @param source Brigadier 指令來源。
      * @param strategyKey 可選的 AI 策略註冊 key。
@@ -232,8 +235,8 @@ class RoomCommand(
     }
 
     /**
-     * 列出目前已註冊的 AI 策略 key，作為 `ai add`／`ai strategy` 的策略引數 Tab 補全建議。tooltip
-     * 顯示該策略翻譯後的顯示名稱，與 AI 候選項目的呈現方式一致。
+     * 列出適用玩家目前房間規則的 AI 策略 key，作為 `ai add`／`ai strategy` 的策略引數 Tab 補全建議。tooltip
+     * 顯示該策略翻譯後的顯示名稱，與 AI 候選項目的呈現方式一致。玩家不在房間裡時列出所有策略。
      *
      * @param context Brigadier 指令來源。
      * @param builder 收集補全候選的 builder。
@@ -243,10 +246,26 @@ class RoomCommand(
         context: CommandContext<CommandSourceStack>,
         builder: SuggestionsBuilder,
     ): CompletableFuture<Suggestions> {
-        aiStrategyRegistry.getAllStrategyKeys().forEach { key ->
+        fun suggest(keys: Set<String>) = keys.forEach { key ->
             builder.suggest(StringArgumentType.escapeIfRequired(key), aiStrategyDisplayNames.resolveDisplayText(key))
         }
-        return builder.buildFuture()
+
+        val player = context.source.player
+        if (player == null) {
+            suggest(aiStrategyRegistry.getAllStrategyKeys())
+            return builder.buildFuture()
+        }
+        return scope.suggestAsync(builder) {
+            val ruleConfig = memberCandidateResolver.roomRuleConfig(player.uuid.toKotlinUuid())
+            suggest(
+                keys = if (ruleConfig == null) {
+                    aiStrategyRegistry.getAllStrategyKeys()
+                } else {
+                    aiStrategyRegistry.getStrategyKeysFor(moduleRegistry.getModule(ruleConfig).id)
+                },
+            )
+            builder.build()
+        }
     }
 
     /**

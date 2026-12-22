@@ -69,6 +69,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.turn.DrawTileUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.id.IdSource
 import com.doublemoon1119.mahjongcraft.flow.server.lifecycle.ServerSessionStateRestorer
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepositoryImpl
+import com.doublemoon1119.mahjongcraft.flow.server.room.RoomAiStrategies
 import com.doublemoon1119.mahjongcraft.flow.server.room.repository.RoomRepositoryImpl
 import com.doublemoon1119.mahjongcraft.flow.server.room.usecase.AddAiPlayerUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.room.usecase.CreateRoomUseCase
@@ -119,8 +120,11 @@ class HeadlessFlowSession(
     /** 玩家唯一場地歸屬。 */
     private val memberships = PlayerMembershipRepositoryImpl()
 
+    /** 判斷 AI 的策略是否適用房間的規則。 */
+    private val aiStrategies = RoomAiStrategies(registries.aiStrategyRegistry, registries.moduleRegistry)
+
     /** 建立房間。 */
-    val createRoom: CreateRoomUseCase = CreateRoomUseCase(store, memberships, ids = ids)
+    val createRoom: CreateRoomUseCase = CreateRoomUseCase(store, memberships, aiStrategies, ids = ids)
 
     /** 真人加入房間。 */
     val joinRoom: JoinRoomUseCase = JoinRoomUseCase(roomRepository, memberships)
@@ -129,10 +133,10 @@ class HeadlessFlowSession(
     val toggleReady: ToggleReadyUseCase = ToggleReadyUseCase(roomRepository)
 
     /** 加入 AI 座位。 */
-    val addAiPlayer: AddAiPlayerUseCase = AddAiPlayerUseCase(roomRepository, registries.aiStrategyRegistry, ids = ids)
+    val addAiPlayer: AddAiPlayerUseCase = AddAiPlayerUseCase(roomRepository, aiStrategies, ids = ids)
 
     /** 房主更新房間設定。 */
-    val updateConfig: UpdateConfigUseCase = UpdateConfigUseCase(roomRepository)
+    val updateConfig: UpdateConfigUseCase = UpdateConfigUseCase(roomRepository, aiStrategies)
 
     /** 依玩家目前的操作情境解析決策。 */
     val actionContexts: PlayerActionContextResolver = PlayerActionContextResolver()
@@ -395,7 +399,9 @@ class HeadlessFlowSession(
      * @throws IllegalStateException [store] 不在場地寫入初始化階段。
      */
     suspend fun installLoadedState(state: AuthoritativeStateSnapshot) {
-        store.initializeVenueWrites { ServerSessionStateRestorer(store, memberships, decisionTimers, decisionAvailability).installLoadedState(state) }
+        store.initializeVenueWrites {
+            ServerSessionStateRestorer(store, memberships, decisionTimers, decisionAvailability).installLoadedState(aiStrategies.withUsableStrategies(state))
+        }
         store.openVenueWrites()
     }
 }

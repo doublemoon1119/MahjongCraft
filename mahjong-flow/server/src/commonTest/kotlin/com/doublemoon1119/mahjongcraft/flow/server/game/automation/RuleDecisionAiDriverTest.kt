@@ -37,6 +37,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
@@ -71,13 +72,33 @@ class RuleDecisionAiDriverTest {
         assertNull(fixtures.driver.capture(game, aiId))
     }
 
+    /** AI 的策略不適用這場的規則時，請求交給這條規則的預設策略。 */
+    @Test
+    fun `a strategy for another rule gives way to the default of the rule`() = runTest {
+        val fixtures = Fixtures(resolvers = RuleDecisionResolverRegistry().apply { register(ConfirmationResolver) })
+        val ruleDefault = object : MahjongAiStrategy {
+            override suspend fun decideGameCommand(context: AiDecisionContext): GameCommand = error("Not asked in this test")
+        }
+        fixtures.strategyRegistry.apply {
+            register(MahjongAiStrategyDefinition("test:other_rule_only", setOf(RiichiRuleModuleIds.THREE_PLAYER)) { error("Not for this rule") })
+            register(MahjongAiStrategyDefinition("test:rule_default", setOf(RiichiRuleModuleIds.RIICHI)) { ruleDefault })
+            registerRuleDefault(RiichiRuleModuleIds.RIICHI, "test:rule_default")
+        }
+        val aiId = Uuid.random()
+
+        val captured = assertIs<RuleDecisionCapture.Pending>(fixtures.driver.capture(ruleDecisionGame(aiId, strategyKey = "test:other_rule_only"), aiId))
+
+        assertSame(ruleDefault, captured.strategy)
+    }
+
     /**
      * 建立等待 [aiId] 確認的規則選擇。
      *
      * @param aiId 需要確認的 AI。
+     * @param strategyKey 這位 AI 的策略。
      * @return 測試遊戲。
      */
-    private fun ruleDecisionGame(aiId: Uuid): Game = Game(
+    private fun ruleDecisionGame(aiId: Uuid, strategyKey: String = STRATEGY_KEY): Game = Game(
         tableState = FakeRiichiTableStateFactory.create(
             players = listOf(
                 FakeMahjongPlayerFactory.create(initialSeat = Wind.EAST),
@@ -85,7 +106,7 @@ class RuleDecisionAiDriverTest {
             ),
             config = RiichiRuleConfig(),
         ),
-        aiPlayerStrategyKeys = mapOf(aiId to STRATEGY_KEY),
+        aiPlayerStrategyKeys = mapOf(aiId to strategyKey),
         flowConfig = GameFlowConfig(ruleDecision = RuleDecisionConfig(30.seconds)),
         pendingRuleDecision = PendingRuleDecision.open(
             step = RuleDecisionStep(
@@ -103,6 +124,7 @@ class RuleDecisionAiDriverTest {
      *
      * @param resolvers 規則選擇解析器登記中心。
      * @property moduleCreations 日麻規則模組被建立的次數。
+     * @property strategyRegistry 解析 AI 策略的登記。
      * @property driver 受測的規則選擇驅動。
      */
     private class Fixtures(resolvers: RuleDecisionResolverRegistry) {
@@ -116,12 +138,13 @@ class RuleDecisionAiDriverTest {
                 },
             )
         }
+        val strategyRegistry = MahjongAiStrategyRegistryImpl(defaultKey = STRATEGY_KEY, services = emptyAiStrategyServices()).apply {
+            register(MahjongAiStrategyDefinition(STRATEGY_KEY) { NoCommandStrategy })
+        }
         val driver = RuleDecisionAiDriver(
             moduleRegistry = moduleRegistry,
             resolverRegistry = resolvers,
-            aiStrategyRegistry = MahjongAiStrategyRegistryImpl(defaultKey = STRATEGY_KEY, services = emptyAiStrategyServices()).apply {
-                register(MahjongAiStrategyDefinition(STRATEGY_KEY) { NoCommandStrategy })
-            },
+            aiStrategyRegistry = strategyRegistry,
             visibilityPolicy = GameVisibilityPolicyImpl(moduleRegistry, componentRegistry = bundledCoreExtensionRegistries().componentRegistry),
             decisionExecutor = AiDecisionExecutor.direct(failurePolicy = ExtensionFailurePolicy.Default),
         )

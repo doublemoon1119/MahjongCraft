@@ -85,7 +85,8 @@ and parameters: it starts from the advanced level, also counts the risk of later
 the safest tiles are discarded next and treats opponents as threats sooner. The strategy factory
 receives the `AiStrategyServices` the platform passes to every strategy, which give the match's rule
 module, the opponent models and the commands for rule-specific actions such as riichi, so the
-strategy works with any installed rule.
+strategy works with any installed rule. The extension names it as the default strategy of Pairing
+Mahjong, so an AI added without choosing a strategy uses it.
 
 ## Hand disclosure and pose
 

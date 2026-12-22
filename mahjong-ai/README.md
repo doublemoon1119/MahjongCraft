@@ -16,6 +16,10 @@
 - Pass every strategy factory the same runtime services, built-in or not: the
   match's rule module, the opponent models and the commands for rule-specific
   actions.
+- Offer a strategy only for the rules it names, or for every rule when it names
+  none.
+- Choose the default strategy: the one a rule names, or else the beginner
+  strategy, which works with every rule.
 
 ## Boundaries
 

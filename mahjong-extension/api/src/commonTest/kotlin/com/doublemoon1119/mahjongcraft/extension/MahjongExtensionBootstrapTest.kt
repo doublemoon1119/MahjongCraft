@@ -76,7 +76,7 @@ class MahjongExtensionBootstrapTest {
         val networkRegistries = TestNetworkDtoRegistries()
         val persistenceRegistries = bundledPersistenceRegistries()
         val tileTypeRegistry = TileTypeRegistryImpl()
-        val aiStrategyRegistry = MahjongAiStrategyRegistryImpl(defaultKey = RandomAiStrategy.KEY, services = emptyAiStrategyServices())
+        val aiStrategyRegistry = MahjongAiStrategyRegistryImpl(defaultKey = RecordingExtension.STRATEGY_KEY, services = emptyAiStrategyServices())
         val opponentModelRegistry = OpponentModelRegistry()
         val calls = mutableListOf<String>()
         val extension = RecordingExtension(calls)
@@ -106,7 +106,7 @@ class MahjongExtensionBootstrapTest {
             actual = sources.single { it.extensionId == extension.id }.categories.mapTo(mutableSetOf(), ExtensionRegistrationCategory::id),
         )
         assertTrue(moduleRegistry.getModule(RiichiRuleConfig()) is RiichiRuleModule)
-        assertIs<RandomAiStrategy>(aiStrategyRegistry.resolve(RecordingExtension.STRATEGY_KEY))
+        assertIs<RandomAiStrategy>(aiStrategyRegistry.resolve(RecordingExtension.STRATEGY_KEY, "example:rule"))
         assertEquals(
             expected = TileTypeId.parse("example:flower/spring"),
             actual = tileTypeRegistry.require(TileTypeId.parse("example:flower/spring")).id,
@@ -353,7 +353,7 @@ class MahjongExtensionBootstrapTest {
 
         assertTrue(error.message.orEmpty().contains("example:second"))
         assertTrue(error.cause?.message.orEmpty().contains(StrategyExtension.STRATEGY_KEY))
-        assertIs<RandomAiStrategy>(registries.aiStrategyRegistry.resolve(StrategyExtension.STRATEGY_KEY))
+        assertIs<RandomAiStrategy>(registries.aiStrategyRegistry.resolve(StrategyExtension.STRATEGY_KEY, "example:rule"))
     }
 }
 
@@ -373,7 +373,7 @@ private fun testCoreRegistries(
     tileTypeRegistry: TileTypeRegistry = TileTypeRegistryImpl(),
     networkRegistries: NetworkDtoRegistries = TestNetworkDtoRegistries(),
     persistenceRegistries: PersistenceRegistries = bundledPersistenceRegistries(),
-    aiStrategyRegistry: MahjongAiStrategyRegistry = MahjongAiStrategyRegistryImpl(defaultKey = RandomAiStrategy.KEY, services = emptyAiStrategyServices()),
+    aiStrategyRegistry: MahjongAiStrategyRegistry = MahjongAiStrategyRegistryImpl(defaultKey = RecordingExtension.STRATEGY_KEY, services = emptyAiStrategyServices()),
     opponentModelRegistry: OpponentModelRegistry = OpponentModelRegistry(),
 ): CoreExtensionRegistries = CoreExtensionRegistries(
     moduleRegistry = moduleRegistry,

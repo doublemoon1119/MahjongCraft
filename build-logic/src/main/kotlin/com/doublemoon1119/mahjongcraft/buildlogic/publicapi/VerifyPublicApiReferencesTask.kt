@@ -200,7 +200,7 @@ private fun String.toDisplayName(): String = replace('/', '.')
  *
  * @param directories 要搜尋的目錄，依序比對。
  */
-private class ClassFileLookup(private val directories: Collection<File>) {
+internal class ClassFileLookup(private val directories: Collection<File>) {
     /**
      * 取得 class 檔內容。
      *

@@ -7,6 +7,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.SpectatingPolicy
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.platform.Room
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.platform.RoomError
+import com.doublemoon1119.mahjongcraft.flow.server.room.usecase.UpdateConfigResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.scenario.createRiichiScenarioContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
@@ -132,9 +133,10 @@ class TableHelperWaitsTest {
         val config = returnedRoom.gameConfig
         val other = config.copy(flowConfig = config.flowConfig.copy(spectatingPolicy = SpectatingPolicy.entries.first { it != config.flowConfig.spectatingPolicy }))
 
-        assertNull(TableHelperWaits.settingsWriteFailure(config) { Outcome.Success(config) })
+        fun updated(applied: GameConfig) = Outcome.Success(UpdateConfigResult(returnedRoom.copy(gameConfig = applied), previousConfig = returnedRoom.gameConfig, strategyReplacements = emptyList()))
+        assertNull(TableHelperWaits.settingsWriteFailure(config) { updated(config) })
         assertNotNull(TableHelperWaits.settingsWriteFailure(config) { Outcome.Error(RoomError.RoomLayoutConflict(game.id)) })
-        assertNotNull(TableHelperWaits.settingsWriteFailure(config) { Outcome.Success(other) })
+        assertNotNull(TableHelperWaits.settingsWriteFailure(config) { updated(other) })
         assertTrue(TableHelperWaits.settingsWriteFailure(config) { error("runtime stopped") }?.contains("runtime stopped") == true)
         assertFailsWith<CancellationException> { TableHelperWaits.settingsWriteFailure(config) { throw CancellationException("cancelled") } }
         Unit

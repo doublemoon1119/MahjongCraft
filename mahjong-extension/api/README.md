@@ -46,7 +46,10 @@ module opts in. Package names are relative to `com.doublemoon1119.mahjongcraft`.
     changes, hands out the riichi sticks and combo points, and checks the results of a win.
   - AI strategies and opponent models use `ai.api.extension.v0`. A strategy factory receives
     `AiStrategyServices`, which give the match's rule module, the opponent models and the commands for
-    rule-specific actions. To reuse the built-in expected-value strategy with other settings, use
+    rule-specific actions. A strategy made for certain rules lists them in `ruleModuleIds`; players then
+    see it only in rooms with those rules, and an AI that uses it switches to the default strategy of the
+    new rule when the room's rule changes. `registerRuleDefault` names the strategy that AIs of a rule use
+    when nobody picks one. To reuse the built-in expected-value strategy with other settings, use
     `ai.expectation.ExpectedValueAiStrategy` with the settings in `ai.api.expectation.v0`.
   - Network and save formats for extension data use `format.protocol.api.extension.v0` and
     `format.persistence.api.extension.v0`.

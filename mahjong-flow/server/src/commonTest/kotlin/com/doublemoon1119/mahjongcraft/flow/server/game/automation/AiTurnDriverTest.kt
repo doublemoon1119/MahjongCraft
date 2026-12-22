@@ -26,6 +26,7 @@ import com.doublemoon1119.mahjongcraft.logic.table.PendingReaction
 import com.doublemoon1119.mahjongcraft.logic.table.PendingRobbingReaction
 import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleModuleIds
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.tile.RiichiTileComponentViews
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.tile.RiichiTileValues
 import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
@@ -335,6 +336,28 @@ class AiTurnDriverTest {
     }
 
     // ---- 自己回合 ----
+
+    /** AI 的策略不適用這場的規則時，問的是這條規則的預設策略。 */
+    @Test
+    fun `a strategy for another rule gives way to the default of the rule`() = runTest {
+        val fixtures = Fixtures()
+        val ruleDefault = FakeMahjongAiStrategy()
+        fixtures.strategyRegistry.apply {
+            register(MahjongAiStrategyDefinition("test:other_rule_only", setOf(RiichiRuleModuleIds.THREE_PLAYER)) { error("Not for this rule") })
+            register(MahjongAiStrategyDefinition("test:rule_default", setOf(RiichiRuleModuleIds.RIICHI)) { ruleDefault })
+            registerRuleDefault(RiichiRuleModuleIds.RIICHI, "test:rule_default")
+        }
+        val aiId = Uuid.random()
+        val hand = Hand(lastDrawn = FakeIdentifiedTileFactory.create(Tile.Honor.South))
+        val ai = FakeMahjongPlayerFactory.create(id = aiId, initialSeat = Wind.EAST, hand = hand, components = riichiDeclarationComponents())
+        val table = FakeRiichiTableStateFactory.create(id = gameId, players = listOf(ai), config = RiichiRuleConfig(), currentPlayerIndex = 0)
+        fixtures.gameRepo.setTableState(table, mapOf(aiId to "test:other_rule_only"))
+
+        fixtures.resolveNextAction(gameId)
+
+        assertEquals(1, ruleDefault.callCount)
+        assertEquals(0, fixtures.strategy.callCount)
+    }
 
     /**
      * 驗證輪到 AI 回合、尚未摸牌時，回傳固定的 [GameCommand.Draw]，且完全不呼叫策略——

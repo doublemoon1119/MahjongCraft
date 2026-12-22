@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room
 
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.platform.Room
 import com.doublemoon1119.mahjongcraft.flow.server.session.ServerSessionAuthority
+import com.doublemoon1119.mahjongcraft.logic.config.MahjongRuleConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolder
 import kotlin.uuid.Uuid
 
@@ -23,6 +24,14 @@ class RoomMemberCandidateResolver(
 
     /** [authority] 的房間倉庫。 */
     private val roomRepository = authority.rooms
+
+    /**
+     * 取得 [playerId] 目前所在房間的規則設定。
+     *
+     * @param playerId 用來解析目前房間的玩家 UUID。
+     * @return 房間的規則設定。玩家沒有房間或房間不存在時為 null。
+     */
+    suspend fun roomRuleConfig(playerId: Uuid): MahjongRuleConfig? = membershipRepository.getVenueId(playerId)?.let { roomRepository.getRoom(it) }?.gameConfig?.ruleConfig
 
     /**
      * 列出 [playerId] 目前所在房間內，除房主外的所有候選成員。

@@ -1,0 +1,24 @@
+plugins {
+    alias(libs.plugins.kotlin.jvm)
+    alias(libs.plugins.fabric.loom)
+}
+
+// 範例在 Minecraft 1.20.1 的 Fabric 上使用的全部程式。照著範例撰寫 Fabric 擴充的專案也只需要這些依賴。
+val example: File = rootDir.resolve("../../../example/platform/minecraft")
+val sources: List<File> = listOf("mod", "v1.20.1/mod", "fabric", "v1.20.1/fabric").map { example.resolve("$it/src/main") }
+sourceSets.main {
+    java.srcDirs(sources.map { it.resolve("java") })
+    kotlin.srcDirs(sources.map { it.resolve("kotlin") })
+}
+
+dependencies {
+    minecraft(mc1201.minecraft)
+    // 發布的 API 使用 Mojang 名稱。
+    mappings(loom.officialMojangMappings())
+    modImplementation(mc1201.fabric.loader)
+    modImplementation(mc1201.fabric.api)
+    modImplementation(mc1201.fabric.language.kotlin.compile)
+    implementation(project(":common"))
+    compileOnly("com.doublemoon1119.mahjongcraft:mahjong-minecraft-v1.20.1-api:${libs.versions.minecraft.mod.version.get()}")
+    compileOnly("com.doublemoon1119.mahjongcraft:mahjong-extension-api:${libs.versions.extension.api.version.get()}")
+}

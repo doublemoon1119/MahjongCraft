@@ -248,7 +248,7 @@ class FabricApplicationModuleTest {
         assertFalse(koin.isSingletonCreated(WorldEntryServices::class))
         assertFalse(koin.isSingletonCreated(MahjongStoolSeatService::class))
         assertTrue("example:custom_strategy" in strategyRegistry.getAllStrategyKeys())
-        assertIs<RandomAiStrategy>(strategyRegistry.resolve("example:custom_strategy"))
+        assertIs<RandomAiStrategy>(strategyRegistry.resolve("example:custom_strategy", "example:rule"))
         assertEquals("example.ai.custom_strategy", displayNames.find("example:custom_strategy"))
         val extensionSource = result.sources.single { it.extensionId == "example:ai_strategy" }
         assertTrue(extensionSource.categories.any { it.id == "mahjongcraft:ai_strategy" && "example:custom_strategy" in it.registrationIds })
@@ -366,7 +366,7 @@ class FabricApplicationModuleTest {
             actual = aiStrategyRegistry.getAllStrategyKeys().toList(),
         )
         assertFailsWith<IllegalStateException> {
-            aiStrategyRegistry.register(MahjongAiStrategyDefinition("example:late") { aiStrategyRegistry.resolve(null) })
+            aiStrategyRegistry.register(MahjongAiStrategyDefinition("example:late") { error("Late strategies are never created") })
         }
         val riichiOpponentModel = opponentModelRegistry.create(moduleRegistry.getModule(RiichiRuleConfig()), ReadingDepth.BASIC)
         assertFalse(riichiOpponentModel is NeutralOpponentModel, "Riichi must use its registered opponent model")

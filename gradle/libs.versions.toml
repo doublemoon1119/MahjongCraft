@@ -2,13 +2,13 @@
 
 # MahjongCraft release trains
 # 各組模組的版本，同一組的 testing 模組跟著該組；root project 固定使用 0.0.0-dev。
-logic-version = "0.4.0-SNAPSHOT"
-ai-version = "0.4.0-SNAPSHOT"
-flow-version = "0.4.0-SNAPSHOT"
-format-version = "0.4.0-SNAPSHOT"
-extension-api-version = "0.4.0-SNAPSHOT"
+logic-version = "0.4.0"
+ai-version = "0.4.0"
+flow-version = "0.4.0"
+format-version = "0.4.0"
+extension-api-version = "0.4.0"
 rules-version = "0.4.0-SNAPSHOT"
-storage-version = "0.4.0-SNAPSHOT"
+storage-version = "0.4.0"
 minecraft-mod-version = "0.4.0-SNAPSHOT"
 
 # MahjongCraft core JVM policy
@@ -69,6 +69,7 @@ detekt-api = { group = "dev.detekt", name = "detekt-api", version.ref = "detekt"
 detekt-kotlin-analysis-api = { group = "dev.detekt", name = "detekt-kotlin-analysis-api", version.ref = "detekt" }
 detekt-test = { group = "dev.detekt", name = "detekt-test", version.ref = "detekt" }
 kover-gradle-plugin = { group = "org.jetbrains.kotlinx", name = "kover-gradle-plugin", version.ref = "kover" }
+kotlin-metadata-jvm = { group = "org.jetbrains.kotlin", name = "kotlin-metadata-jvm", version.ref = "kotlin" }
 asm = { group = "org.ow2.asm", name = "asm", version.ref = "asm" }
 commonmark = { group = "org.commonmark", name = "commonmark", version.ref = "commonmark" }
 jsoup = { group = "org.jsoup", name = "jsoup", version.ref = "jsoup" }
@@ -113,6 +114,7 @@ jvm-kotlinx-io-bytestring = { group = "org.jetbrains.kotlinx", name = "kotlinx-i
 mahjongcraft-base = { id = "mahjongcraft.base" }
 mahjongcraft-public-api-abi = { id = "mahjongcraft.public-api-abi" }
 mahjongcraft-published-library = { id = "mahjongcraft.published-library" }
+mahjongcraft-published-minecraft-api = { id = "mahjongcraft.published-minecraft-api" }
 mahjongcraft-format-contracts = { id = "mahjongcraft.format-contracts" }
 mahjongcraft-kotlin-multiplatform = { id = "mahjongcraft.kotlin-multiplatform" }
 mahjongcraft-minecraft-mod = { id = "mahjongcraft.minecraft-mod" }

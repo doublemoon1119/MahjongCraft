@@ -131,6 +131,7 @@ object MahjongTables {
      *
      * @param lookup 以伺服器世界找出這個伺服器所屬存檔的查找，不看准入階段。
      */
+    @JvmSynthetic
     internal fun install(lookup: (ServerLevel) -> MahjongTableWorld?) {
         this.lookup = lookup
     }

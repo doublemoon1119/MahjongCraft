@@ -1,6 +1,5 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.history.generation
 
-import com.doublemoon1119.mahjongcraft.ai.BuiltInAiStrategyKeys
 import com.doublemoon1119.mahjongcraft.ai.MahjongAiStrategyRegistry
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
@@ -80,7 +79,7 @@ class HeadlessFlowHistoryRuntime private constructor(
          * @param decisionExecutor 呼叫 AI 策略的執行器，由呼叫端決定排程方式與擴充失敗判斷。
          * @param matchSeed 指定對局種子以重現同一場對局，null 時以安全亂數產生。
          * @param roundRandomnessSource 每一局的亂數來源。固定內容的對局可指定骰子與牌山排列。
-         * @param aiStrategyKey 每個座位使用的 AI 策略，必須已登記在 [registries] 的策略登記中。
+         * @param aiStrategyKey 每個座位使用的 AI 策略，必須已登記在 [registries] 的策略登記中，而且適用這場的規則。null 時使用這條規則的預設策略。
          * @return 已開局且可逐步推進的 runtime。
          */
         suspend fun create(
@@ -95,7 +94,7 @@ class HeadlessFlowHistoryRuntime private constructor(
             decisionExecutor: AiDecisionExecutor,
             matchSeed: MatchSeed? = null,
             roundRandomnessSource: RoundRandomnessSource = RoundRandomnessSource.SEEDED,
-            aiStrategyKey: String = BuiltInAiStrategyKeys.BEGINNER,
+            aiStrategyKey: String? = null,
         ): HeadlessFlowHistoryRuntime {
             val instrumentation = stepTimer?.let(::StepTimerInstrumentation) ?: HeadlessFlowInstrumentation.NONE
             val session = HeadlessFlowSession(
@@ -112,8 +111,9 @@ class HeadlessFlowHistoryRuntime private constructor(
                 ruleConfig = scenario.ruleConfig,
                 flowConfig = GameFlowConfig(ruleDecision = registries.ruleDecisionResolverRegistry.findDefaultConfig(ruleModuleId, scenario.ruleConfig)),
             )
-            check(session.createRoom(venueId, host, config, hostAiStrategyKey = aiStrategyKey) is Outcome.Success)
-            repeat(scenario.ruleConfig.maxPlayers - 1) { check(session.addAiPlayer(venueId, host, aiStrategyKey) is Outcome.Success) }
+            val strategyKey = aiStrategyKey ?: registries.aiStrategyRegistry.defaultKeyFor(ruleModuleId)
+            check(session.createRoom(venueId, host, config, hostAiStrategyKey = strategyKey) is Outcome.Success)
+            repeat(scenario.ruleConfig.maxPlayers - 1) { check(session.addAiPlayer(venueId, host, strategyKey) is Outcome.Success) }
             val started = session.startGame(roomId = venueId, operatorId = host, matchSeed = matchSeed)
             check(started is Outcome.Success) { "Headless history runtime failed to start game: $started" }
             val id = started.value

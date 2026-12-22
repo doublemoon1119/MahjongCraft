@@ -31,9 +31,10 @@ internal class DebugSeatedParticipantCommand(
      * 為呼叫者的等待室建立一隻已入座護甲座。
      *
      * @param context 指令情境。
+     * @param ruleBound 是否要求只適用三麻的策略。
      * @return 建立成功時為 1，否則為 0。
      */
-    private fun create(context: CommandContext<CommandSourceStack>): Int {
+    private fun create(context: CommandContext<CommandSourceStack>, ruleBound: Boolean): Int {
         val source = context.source
         val player = source.playerOrException
         val room = persistence.characterSnapshot()?.authoritative?.rooms?.values?.firstOrNull { it.hostId == player.uuid.toKotlinUuid() && !it.isFull }
@@ -52,6 +53,7 @@ internal class DebugSeatedParticipantCommand(
             actor.moveTo(request.seat.x, request.seat.y, request.seat.z, request.seat.yaw, 0f)
             actor.addTag(DebugSeatedParticipantAdapter.TAG)
             actor.addTag("${DebugSeatedParticipantAdapter.OWNER_TAG_PREFIX}${player.uuid.toKotlinUuid()}")
+            if (ruleBound) actor.addTag(DebugSeatedParticipantAdapter.RULE_BOUND_TAG)
             if (!seating.canSeat(actor, request)) continue
             if (!spawnGateway.spawn(seating.world, actor, DebugSeatedParticipantAdapter.ID, room.id)) return 0
             if (seating.assign(actor, request) != SeatAssignmentResult.SEATED) {
@@ -72,8 +74,10 @@ internal class DebugSeatedParticipantCommand(
          * 建立掛在既有 development-only、op 限定根節點下的最小驗證指令。
          *
          * @param commands 執行時取得所屬存檔 debug 處理物件的查找。
-         * @return `seated_participant` 指令節點。
+         * @return `seated_participant` 指令節點，加上 `rule_bound` 時護甲座要求只適用三麻的策略。
          */
-        fun build(commands: WorldCommands<DebugSeatedParticipantCommand>): LiteralArgumentBuilder<CommandSourceStack> = literal("seated_participant").executes { context -> commands.execute(context.source) { it.create(context) } }
+        fun build(commands: WorldCommands<DebugSeatedParticipantCommand>): LiteralArgumentBuilder<CommandSourceStack> = literal("seated_participant")
+            .executes { context -> commands.execute(context.source) { it.create(context, ruleBound = false) } }
+            .then(literal("rule_bound").executes { context -> commands.execute(context.source) { it.create(context, ruleBound = true) } })
     }
 }

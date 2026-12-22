@@ -2,6 +2,15 @@
 
 # Minecraft Platform
 
+<p>
+<a href="https://www.curseforge.com/minecraft/mc-mods/mahjongcraft"><img src="https://img.shields.io/curseforge/dt/544804?logo=curseforge&label=&suffix=%20&style=flat&color=242629&labelColor=F16436&logoColor=1C1C1C" alt="CurseForge"></a>
+<a href="https://modrinth.com/mod/mahjongcraft"><img src="https://img.shields.io/modrinth/dt/mahjongcraft?logo=modrinth&label=&suffix=%20&style=flat&color=242629&labelColor=5CA424&logoColor=1C1C1C" alt="Modrinth"></a>
+<a href="https://github.com/doublemoon1119/MahjongCraft/actions/workflows/ci-minecraft.yml?query=branch%3Amain"><img src="https://github.com/doublemoon1119/MahjongCraft/actions/workflows/ci-minecraft.yml/badge.svg?branch=main" alt="CI (Minecraft)"></a>
+<a href="https://github.com/doublemoon1119/MahjongCraft/actions/workflows/ci-minecraft-client.yml?query=branch%3Amain"><img src="https://github.com/doublemoon1119/MahjongCraft/actions/workflows/ci-minecraft-client.yml/badge.svg?branch=main" alt="CI (Minecraft client)"></a>
+</p>
+
+CurseForge and Modrinth currently offer 0.3.x, the versions from before this rewrite.
+
 ## Purpose
 
 The Minecraft adapter turns MahjongCraft flow and domain state into a playable mod.

@@ -154,7 +154,39 @@
 - The README and the published description of every library say what is kept compatible (see
   [What is protected](extensions-and-registries.md#what-is-protected)). A library that only hosting platforms use
   promises nothing and says so in the module's `description`; the others use the convention's default text.
-- The convention does not set up a remote repository, signing or documentation JARs.
+- Every publication has a documentation JAR, which Maven Central requires. It holds a generated README that links to the
+  module's folder and the versioning guide, and the licence. IDEs show the KDoc from the sources JAR.
+- The convention sets up no remote repository and no signing; see [Releasing the libraries](#releasing-the-libraries).
+- What a platform's mod offers to extensions is published separately, with the platform's version; for Minecraft, see
+  [Published Minecraft API](minecraft-build.md#published-minecraft-api).
+
+### Releasing the libraries
+
+A version on Maven Central can never be changed or removed. The workflow `Publish libraries`
+(`.github/workflows/publish-libraries.yml`) is started by hand on `main` and stops before that point: it uploads the
+files for validation, and the owner publishes or drops the validated deployment in the Central Portal.
+
+1. Every CI workflow must have passed on the commit in its first attempt with no job skipped. When jobs were repeated, or
+   skipped because only Markdown changed, start the workflows by hand first.
+2. Two runners each run `prepareLibraryBundle` without the build cache. It publishes into the build directory, leaves
+   out the repository's index files and the checksums Maven Central does not need, refuses a `-SNAPSHOT` version and
+   files that name the build folder, and writes `files.sha256`, the hash of every file. Both results must be identical.
+3. `verifyLibraryBundle` tests those files from a separate project.
+4. The files are signed outside Gradle, so no build plugin or dependency runs next to the signing key. The signatures are
+   checked with the public key from the keyserver.
+5. The ZIP must hold exactly the approved files and one signature for each. Its hash decides what is uploaded.
+6. The run's summary names the deployment, the ZIP's hash and every library. Compare them with the Central Portal before
+   publishing. When the upload job fails, also after it named a deployment, look for that deployment there and drop it
+   before repeating the job or starting another run: each attempt uploads the files again.
+
+- The jobs that sign and upload use the GitHub environment `release`, need the owner's approval each time and run no
+  Gradle build.
+- The actions of this workflow, and of the composite actions it uses, are pinned to a commit with the version in a comment.
+  To update one, change both.
+- The steps after `prepareLibraryBundle` are in `.github/scripts/library-bundle.main.kts`, tested by
+  `library-bundle-test.main.kts` with a throwaway key and a local server.
+- To try the preparation with a version in development, for example in CI, pass
+  `"-PmahjongcraftAllowSnapshotBundle=true"`.
 
 ## Test Coverage
 
@@ -217,10 +249,10 @@ MAHJONGCRAFT_REPLAY_MEASUREMENT_BATCHES=5 ./gradlew -PmahjongcraftTarget=core \
   further workflows for checks kept apart from the verification, such as `ci-minecraft-client.yml`. A new
   platform adds a workflow file; a new target of an existing platform is verified without editing any
   workflow.
-- Every workflow runs on every push and pull request, whatever the branch, and can be started manually.
+- Every CI workflow runs on every push and pull request, whatever the branch, and can be started manually.
   Branches that predate a workflow do not contain it, so pushing them does not run it. A newer push to the
   same branch or pull request cancels that workflow's run in progress.
-- Every workflow starts with a `Detect changes` job and ends with a `<workflow name> result` job, such as
+- Every CI workflow starts with a `Detect changes` job and ends with a `<workflow name> result` job, such as
   `CI (core) result`:
   - `Detect changes` compares a push with the commit the branch pointed to before it, and a pull request with
     where it branched off its base. When every changed file is Markdown outside any `src/` folder and was

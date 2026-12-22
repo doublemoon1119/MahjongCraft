@@ -50,6 +50,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.turn.DrawTileUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepositoryImpl
 import com.doublemoon1119.mahjongcraft.flow.server.observer.DefaultObserverViewProjector
 import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverRole
+import com.doublemoon1119.mahjongcraft.flow.server.room.RoomAiStrategies
 import com.doublemoon1119.mahjongcraft.flow.server.room.repository.RoomRepositoryImpl
 import com.doublemoon1119.mahjongcraft.flow.server.room.usecase.JoinRoomUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.session.ServerSessionAuthority
@@ -822,6 +823,19 @@ class AuthoritativeStateRecoveryIntegrationTest {
         /** 重新排定決策後同步場地的出口，測試可在同步時觀察還原到一半的狀態。 */
         val venueSync = RecordingObserverVenueSynchronizer()
 
+        /** 恢復後使用的 AI 策略。 */
+        private val aiStrategyRegistry = MahjongAiStrategyRegistryImpl(
+            defaultKey = RandomAiStrategy.KEY,
+            services = RegisteredAiStrategyServices(
+                moduleRegistry = moduleRegistry,
+                extensionActionRegistry = ExtensionGameActionAiRegistry(moduleRegistry),
+                opponentModelRegistry = OpponentModelRegistry().apply { RiichiMahjongExtension.registerOpponentModels(this) },
+                ruleDecisionAiRegistry = RuleDecisionAiRegistry(),
+            ),
+        ).apply {
+            registerBuiltInAiStrategies(this)
+        }
+
         /** 這個 session 的權威狀態入口，以正式的恢復與清除元件讀入存檔與清除衍生狀態。 */
         private val authority = ServerSessionAuthority(
             store = store,
@@ -835,6 +849,7 @@ class AuthoritativeStateRecoveryIntegrationTest {
                 synchronizer = venueSync,
             ),
             offlineMatchPause = OfflineMatchPause(gameRepository, PlayerPresence.ALWAYS_ONLINE, clock),
+            aiStrategies = RoomAiStrategies(aiStrategyRegistry, moduleRegistry),
         )
 
         /** 讀不到資料時回報的麻將資料狀態。 */
@@ -894,17 +909,7 @@ class AuthoritativeStateRecoveryIntegrationTest {
         /** AI 決策解析器。 */
         val aiTurnDriver = AiTurnDriver(
             getLegalActionsUseCase = GetLegalActionsUseCase(gameRepository, moduleRegistry),
-            aiStrategyRegistry = MahjongAiStrategyRegistryImpl(
-                defaultKey = RandomAiStrategy.KEY,
-                services = RegisteredAiStrategyServices(
-                    moduleRegistry = moduleRegistry,
-                    extensionActionRegistry = ExtensionGameActionAiRegistry(moduleRegistry),
-                    opponentModelRegistry = OpponentModelRegistry().apply { RiichiMahjongExtension.registerOpponentModels(this) },
-                    ruleDecisionAiRegistry = RuleDecisionAiRegistry(),
-                ),
-            ).apply {
-                registerBuiltInAiStrategies(this)
-            },
+            aiStrategyRegistry = aiStrategyRegistry,
             visibilityPolicy = GameVisibilityPolicyImpl(moduleRegistry, componentRegistry = bundledCoreExtensionRegistries().componentRegistry),
             moduleRegistry = moduleRegistry,
             decisionExecutor = AiDecisionExecutor.direct(failurePolicy = ExtensionFailurePolicy.Default),

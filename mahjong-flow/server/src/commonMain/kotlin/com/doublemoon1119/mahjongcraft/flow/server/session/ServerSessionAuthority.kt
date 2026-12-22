@@ -9,6 +9,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.lifecycle.ServerSessionStateC
 import com.doublemoon1119.mahjongcraft.flow.server.lifecycle.ServerSessionStateRestoreResult
 import com.doublemoon1119.mahjongcraft.flow.server.lifecycle.ServerSessionStateRestorer
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepository
+import com.doublemoon1119.mahjongcraft.flow.server.room.RoomAiStrategies
 import com.doublemoon1119.mahjongcraft.flow.server.room.repository.RoomRepository
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateSnapshot
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
@@ -30,6 +31,7 @@ import kotlin.uuid.Uuid
  * @param decisionTimerManager 這個 session 的決策計時管理器。
  * @param decisionAvailabilityService 這個 session 的決策可用狀態同步。
  * @param offlineMatchPause 這個 session 的離線暫停。
+ * @property aiStrategies 讀入存檔時確認每位 AI 的策略適用規則。
  */
 class ServerSessionAuthority(
     val store: AuthoritativeStateStore,
@@ -39,6 +41,7 @@ class ServerSessionAuthority(
     decisionTimerManager: GameDecisionTimerManager,
     decisionAvailabilityService: GameDecisionAvailabilityService,
     offlineMatchPause: OfflineMatchPause,
+    private val aiStrategies: RoomAiStrategies,
 ) {
     private val restorer = ServerSessionStateRestorer(
         stateStore = store,
@@ -55,12 +58,12 @@ class ServerSessionAuthority(
     )
 
     /**
-     * 把讀入的存檔裝進 [store]，再依它重建成員資格、決策計時與可用狀態。
+     * 把讀入的存檔裝進 [store]，再依它重建成員資格、決策計時與可用狀態。不適用規則的 AI 策略先換成規則的預設策略。
      *
      * @param state 從存檔讀入的權威狀態。
      * @return 重建時發現的成員資格衝突。
      */
-    suspend fun installLoadedState(state: AuthoritativeStateSnapshot): ServerSessionStateRestoreResult = restorer.installLoadedState(state)
+    suspend fun installLoadedState(state: AuthoritativeStateSnapshot): ServerSessionStateRestoreResult = restorer.installLoadedState(aiStrategies.withUsableStrategies(state))
 
     /**
      * [store] 的場地寫入已關閉且清空時，清除這個 session 的衍生記憶體（成員資格、決策計時、離線暫停），不寫回存檔。

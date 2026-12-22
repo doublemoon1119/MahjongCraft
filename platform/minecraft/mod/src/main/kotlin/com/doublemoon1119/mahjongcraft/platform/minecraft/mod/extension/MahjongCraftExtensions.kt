@@ -1,5 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.extension
 
+import com.doublemoon1119.mahjongcraft.ai.AiStrategyAvailability
+import com.doublemoon1119.mahjongcraft.ai.UnusableRuleDefault
 import com.doublemoon1119.mahjongcraft.extension.ExtensionRegistrationCategory
 import com.doublemoon1119.mahjongcraft.extension.ExtensionRegistrationReport
 import com.doublemoon1119.mahjongcraft.extension.ExtensionRegistrationReportFormatter
@@ -8,6 +10,7 @@ import com.doublemoon1119.mahjongcraft.extension.MahjongExtension
 import com.doublemoon1119.mahjongcraft.extension.MahjongExtensionBootstrap
 import com.doublemoon1119.mahjongcraft.extension.mergeRegistrationSources
 import com.doublemoon1119.mahjongcraft.extension.platform.CoreExtensionRegistries
+import com.doublemoon1119.mahjongcraft.extension.platform.aiRuleDefaultRegistrationId
 import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.extension.v0.MinecraftMahjongExtension
 import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.MinecraftMahjongExtensionBootstrap
@@ -56,6 +59,7 @@ internal object MahjongCraftExtensions {
                 failurePolicy = failurePolicy,
                 extensions = extensions.map { it.instance },
             )
+            coreRegistries.aiStrategyRegistry.unusableRuleDefaults().forEach { logger.warn(unusableRuleDefaultMessage(it, result.sources)) }
             val report = ExtensionRegistrationReport(result.sources)
             logger.info(ExtensionRegistrationReportFormatter.formatSummary(report))
             if (logger.isDebugEnabled) {
@@ -66,6 +70,26 @@ internal object MahjongCraftExtensions {
             logger.error("Failed to initialize Mahjong extensions$source", cause)
             throw cause
         }
+    }
+
+    /**
+     * 說明規則指定的預設 AI 策略為什麼不能使用。
+     *
+     * @param ruleDefault 不能使用的規則預設策略。
+     * @param sources 這次啟動的登記來源，用來找出指定它的擴充。
+     * @return 記錄用的訊息。
+     */
+    internal fun unusableRuleDefaultMessage(ruleDefault: UnusableRuleDefault, sources: List<ExtensionRegistrationSource>): String {
+        val registrationId = aiRuleDefaultRegistrationId(ruleDefault.ruleModuleId)
+        val source = sources.firstOrNull { source ->
+            source.categories.any { registrationId in it.registrationIds }
+        }
+        val reason = when (ruleDefault.availability) {
+            AiStrategyAvailability.UNKNOWN -> "it is not registered"
+            else -> "it is not for this rule"
+        }
+        return "Extension ${source?.extensionId} names ${ruleDefault.strategyKey} as the default AI strategy of ${ruleDefault.ruleModuleId}, " +
+            "but $reason. The rule uses the MahjongCraft default instead."
     }
 
     /**

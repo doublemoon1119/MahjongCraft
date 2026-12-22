@@ -308,15 +308,15 @@ internal class MatchSimulator(
         registerStrategies(source, runtime)
         val seededRandom = RandomAiStrategy(runtime.aiStrategyServices, Random(seed))
         val seededSource = object : MahjongAiStrategyRegistry by source {
-            override fun resolve(key: String?): MahjongAiStrategy = if (key == RandomAiStrategy.KEY) seededRandom else source.resolve(key)
+            override fun resolve(key: String?, ruleModuleId: String): MahjongAiStrategy = if (key == RandomAiStrategy.KEY) seededRandom else source.resolve(key, ruleModuleId)
         }
         val stallRandom = Random(seed * STALL_SEED_FACTOR + 1)
         val stallingSource = if (stalledDecisionRate <= 0.0) {
             seededSource
         } else {
             object : MahjongAiStrategyRegistry by seededSource {
-                override fun resolve(key: String?): MahjongAiStrategy = SlowDecisionStrategy(
-                    delegate = seededSource.resolve(key),
+                override fun resolve(key: String?, ruleModuleId: String): MahjongAiStrategy = SlowDecisionStrategy(
+                    delegate = seededSource.resolve(key, ruleModuleId),
                     random = stallRandom,
                     rate = stalledDecisionRate,
                 )
@@ -324,7 +324,7 @@ internal class MatchSimulator(
         }
         runtime.aiStrategyRegistry.registerInstrumented(
             source = stallingSource,
-            keys = source.getAllStrategyKeys(),
+            ruleModuleId = runtime.moduleRegistry.getModule(config).id,
             extensionActionRegistry = runtime.extensionActionRegistry,
             recorder = recorder,
         )

@@ -3,7 +3,9 @@
 ## Purpose
 
 `minecraft-api` is the public API that extensions use to present a rule in Minecraft. Its Gradle
-project path is `:minecraft_api`; the source directory is `platform/minecraft/api`.
+project path is `:minecraft_api`; the source directory is `platform/minecraft/api`. It is published as
+`mahjong-minecraft-api`; see
+[Published Minecraft API](../../../docs/contributing/minecraft-build.md#published-minecraft-api).
 
 ## Responsibilities
 

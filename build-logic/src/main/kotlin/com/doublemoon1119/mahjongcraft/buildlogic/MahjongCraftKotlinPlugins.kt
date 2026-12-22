@@ -16,6 +16,7 @@ import org.gradle.kotlin.dsl.withType
 import org.gradle.language.base.plugins.LifecycleBasePlugin
 import org.jetbrains.kotlin.gradle.dsl.KotlinJvmProjectExtension
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
+import org.jetbrains.kotlin.gradle.tasks.Kotlin2JsCompile
 import org.jlleitschuh.gradle.ktlint.KtlintExtension
 import java.io.File
 
@@ -44,6 +45,7 @@ class MahjongCraftKotlinMultiplatformPlugin : Plugin<Project> {
             overrideDefaults = false,
         )
         limitTestsToTestedEnvironments()
+        writeRelativeSourcePaths()
     }
 }
 
@@ -99,6 +101,17 @@ private fun Project.limitTestsToTestedEnvironments() {
  */
 internal fun isTestOf(taskName: String, targetName: String): Boolean =
     taskName.startsWith(targetName) && taskName.getOrNull(targetName.length)?.isUpperCase() == true
+
+/**
+ * Kotlin/Wasm 的函式庫檔記錄每個原始碼檔的位置。改為相對於專案根目錄，發布的檔案才不會帶著建置機器的資料夾，換一個位置建置的
+ * 結果也才相同。
+ */
+private fun Project.writeRelativeSourcePaths() {
+    val base = rootDir.absolutePath
+    tasks.withType<Kotlin2JsCompile>().configureEach {
+        compilerOptions.freeCompilerArgs.add("-Xklib-relative-path-base=$base")
+    }
+}
 
 /** 排除所有 convention 共用的 generated source。 */
 private fun Project.configureKtlint() {

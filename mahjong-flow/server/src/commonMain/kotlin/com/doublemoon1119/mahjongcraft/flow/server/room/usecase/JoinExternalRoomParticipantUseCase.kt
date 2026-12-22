@@ -1,10 +1,10 @@
 package com.doublemoon1119.mahjongcraft.flow.server.room.usecase
 
-import com.doublemoon1119.mahjongcraft.ai.MahjongAiStrategyRegistry
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RoomParticipantIdentity
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.platform.Room
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.platform.RoomError
+import com.doublemoon1119.mahjongcraft.flow.server.room.RoomAiStrategies
 import com.doublemoon1119.mahjongcraft.flow.server.room.RoomRosterChangePolicy
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateBusyException
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
@@ -15,12 +15,12 @@ import kotlin.uuid.Uuid
  * 將已由可信任接入端確認的參與者加入等待房間，不執行外部資格回呼。
  *
  * @property store 同時驗證各房間與對局的唯一來源。
- * @property strategies 已登記的決策策略。
+ * @property aiStrategies 確認策略已登記，而且適用房間的規則。
  * @property rosterPolicy 不讀取外部狀態的完整名冊檢查。
  */
 class JoinExternalRoomParticipantUseCase(
     private val store: AuthoritativeStateStore,
-    private val strategies: MahjongAiStrategyRegistry,
+    private val aiStrategies: RoomAiStrategies,
     private val rosterPolicy: RoomRosterChangePolicy = RoomRosterChangePolicy.UNRESTRICTED,
 ) {
     /**
@@ -29,7 +29,7 @@ class JoinExternalRoomParticipantUseCase(
      * @param expected 預檢時讀到的完整房間。
      * @param playerId 分配給本次成員的編號，不代替來源身分。
      * @param identity 接入端驗證的穩定來源。
-     * @param strategyKey 已登記的策略。
+     * @param strategyKey 已登記，而且適用房間規則的策略。
      * @param playerOrder 加入後的完整順序，只能在原名單中插入新成員。
      * @return 成功加入或拒絕原因。過期資料不寫入。
      */
@@ -54,11 +54,10 @@ class JoinExternalRoomParticipantUseCase(
                         expected.id in state.games -> RoomError.GameAlreadyInProgress(expected.id)
                         identity in room.admission.excludedParticipants -> RoomError.ParticipantExcluded(expected.id)
                         room.isFull -> RoomError.RoomIsFull(expected.id)
-                        strategyKey !in strategies.getAllStrategyKeys() -> RoomError.UnknownAiStrategy(expected.id)
                         state.rooms.values.any { playerId in it.playerIds || identity in it.admission.memberIdentities.values } ||
                             state.games.values.any { playerId in it.roomPlayerIds || identity in it.roomAdmission.memberIdentities.values } ->
                             RoomError.PlayerAlreadyInAnotherGame(playerId, expected.id)
-                        else -> null
+                        else -> aiStrategies.rejectionOf(expected.id, room.gameConfig.ruleConfig, strategyKey)
                     }
                     if (error != null) return@update AuthoritativeStateUpdate(state, Outcome.Error(error))
                     val next = expected.copy(

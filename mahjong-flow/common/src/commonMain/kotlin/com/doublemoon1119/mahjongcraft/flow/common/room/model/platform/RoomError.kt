@@ -148,6 +148,14 @@ sealed interface RoomError : ApplicationError {
     data class UnknownAiStrategy(val roomId: Uuid) : RoomError
 
     /**
+     * 指定的 AI 策略已登記，但不適用房間目前的規則。
+     *
+     * @property roomId 房間 Uuid。
+     */
+    @MahjongCraftPlatformApi
+    data class AiStrategyNotForRule(val roomId: Uuid) : RoomError
+
+    /**
      * 規則在開局時違反契約，例如局前流程需要玩家選擇卻沒有時間設定。沒有開局，房間保持原狀。
      *
      * @property roomId 房間 Uuid。
