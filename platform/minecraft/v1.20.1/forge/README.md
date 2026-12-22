@@ -93,7 +93,7 @@ The shared mixins use MixinExtras, which Forge 1.20.1 does not ship; the mod emb
 ModDevGradle does not add `MixinConfigs` to the JAR manifest, so the `jar` task adds it; production Forge
 ignores mixin configurations missing from the manifest.
 
-## Deprecation Warnings
+## Deprecation warnings
 
 Forge marks several vanilla APIs as deprecated to steer mods toward Forge's own, such as the
 `ResourceLocation` constructors and the `BuiltInRegistries` fields. The code shared with Fabric must use
@@ -105,7 +105,7 @@ The setting also hides deprecated Forge APIs used by this module's own code. Whe
 compile once without the `hideForgeDeprecationsOfVanillaApis()` call in `build.gradle.kts` and check the
 warnings for files under this module. The Forge debug tools and the Forge example use the same setting.
 
-## Running
+## Development runs
 
 ```shell
 ./gradlew :minecraft_v1.20.1_forge:runClient "-PmahjongcraftTarget=minecraft-v1.20.1-forge"
@@ -131,3 +131,15 @@ Forge example declare the same groups:
 ```
 
 Client and dedicated-server runs use `run/client` and `run/server` under this module.
+
+## Testing
+
+Tests cover the version refusal screen, the world runtime assembly, the dye tag and the channel protocol. Most
+behaviour is tested in the shared modules this adapter compiles. For a focused test run from the repository
+root:
+
+```shell
+./gradlew :minecraft_v1.20.1_forge:test "-PmahjongcraftTarget=minecraft-v1.20.1-forge"
+```
+
+Use the [complete Minecraft target checks](../../README.md) before committing.

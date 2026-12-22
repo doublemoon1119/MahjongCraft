@@ -16,4 +16,4 @@ Its Gradle project path is `:minecraft_v1.20.1_fabric-debug`, and its Fabric mod
 
 The Fabric adapter's `runClient` and `runServer` load this module automatically; no build switch is
 needed. It is never bundled into the MahjongCraft JAR and is not published, so a production installation
-has no debug code at all. The build still compiles and tests it with every target build.
+has no debug code at all. The build still compiles and tests it whenever its target is built.

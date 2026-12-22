@@ -39,7 +39,8 @@ convention, and ModDevGradle in vanilla mode, through its NeoForm version, for M
 compile its sources and package its resources together with their own; its own JAR uses Mojang names
 and is never distributed. See [Minecraft Build](../../../../docs/contributing/minecraft-build.md#version-mod-modules).
 
-Its public API is published as `mahjong-minecraft-v1.21.1-api` for mods that extend MahjongCraft; see
+Its public API for mods that extend MahjongCraft is published as `mahjong-minecraft-v1.21.1-api`,
+released together with the mod; see
 [Published Minecraft API](../../../../docs/contributing/minecraft-build.md#published-minecraft-api).
 
 ## Testing

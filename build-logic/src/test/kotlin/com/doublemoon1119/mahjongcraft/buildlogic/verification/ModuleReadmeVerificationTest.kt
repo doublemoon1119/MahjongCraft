@@ -67,6 +67,7 @@ class ModuleReadmeVerificationTest {
             [[targets]]
             id = "test-target"
             platform = "test"
+            release-train = "minecraft-mod"
             java-toolchain = 17
             java-release = 17
             runtime-environments = ["jvm"]

@@ -10,7 +10,7 @@ follow [Persistence](persistence.md#format-contracts).
 Each version line has its own version in `gradle/libs.versions.toml`, its own `CHANGELOG.md` and its own
 releases. A release may publish only some of the lines.
 
-| Line | Version entry | Folder |
+| Line | Version entry | Modules |
 | --- | --- | --- |
 | Logic | `logic-version` | `mahjong-logic/` |
 | AI | `ai-version` | `mahjong-ai/` |
@@ -19,11 +19,13 @@ releases. A release may publish only some of the lines.
 | Extension API | `extension-api-version` | `mahjong-extension/` |
 | Built-in rules | `rules-version` | `mahjong-rules/` |
 | Storage | `storage-version` | `mahjong-storage/` |
-| Minecraft mod | `minecraft-mod-version` | `platform/minecraft/` |
+| Minecraft mod | `minecraft-mod-version` | Modules under `platform/` and `example/platform/` that its targets list |
 
-Libraries are platform independent. Each platform under `platform/<platform>/` has its own version line and
-ships a platform distribution, such as the Minecraft mod, that bundles the libraries for its players.
-`verifyProjectVersionPolicy` checks that every module takes the version of the line its folder belongs to.
+Libraries are platform independent. Each platform product, such as the Minecraft mod, has its own version
+line and ships a distribution that bundles the libraries for its players. Its platform targets declare the
+line as their `release-train`, so a second product under the same platform folder can have its own; see
+[Build](build.md#version-catalogs-and-targets). `verifyProjectVersionPolicy` checks that every module takes
+the version of its line.
 
 ## Version Numbers
 
@@ -112,8 +114,8 @@ Subsystems live in versioned packages such as `api.tile.v0` (see
 
 ## Depending on MahjongCraft
 
-The libraries are not published yet. Released versions will be on Maven Central, in the group
-`com.doublemoon1119.mahjongcraft`. In a Kotlin Multiplatform or Kotlin JVM project built with Gradle:
+The libraries are on Maven Central, in the group `com.doublemoon1119.mahjongcraft`. In a Kotlin
+Multiplatform or Kotlin JVM project built with Gradle:
 
 ```kotlin
 repositories {
@@ -131,7 +133,9 @@ Tools that do not read Gradle's metadata, such as Maven, use the JVM libraries, 
 example `mahjong-extension-api-jvm`. Each version line has its own version number; a library brings the versions of
 the other MahjongCraft libraries it was released with.
 
-Requirements:
+### Requirements
+
+The libraries support the platforms below. A library that supports fewer says so in its README.
 
 - JVM: Java 17 or later.
 - Kotlin/Wasm (`wasmJs`): Node.js. `mahjong-storage-history-sqlite` needs the versions listed in

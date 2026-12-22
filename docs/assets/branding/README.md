@@ -1,4 +1,4 @@
-# Branding assets
+# Branding Assets
 
 - `logo.png`: the project logo, also used as the Minecraft mod icon.
 - `title.png`: the "MahjongCraft" title with a transparent background, for placing over screenshots.

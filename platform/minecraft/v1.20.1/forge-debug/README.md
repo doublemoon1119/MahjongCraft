@@ -16,8 +16,8 @@ Its Gradle project path is `:minecraft_v1.20.1_forge-debug`, and its Forge mod I
 
 The Forge adapter's `runClient` and `runServer` load this module's build output as a separate mod; no
 build switch is needed. It is never bundled into the MahjongCraft JAR and is not published, so a
-production installation has no debug code at all. The build still compiles and tests it with every target
-build.
+production installation has no debug code at all. The build still compiles and tests it whenever its
+target is built.
 
 ## Connection to the adapter
 

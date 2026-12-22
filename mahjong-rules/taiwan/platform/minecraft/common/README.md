@@ -1,4 +1,4 @@
-# Taiwan Minecraft presentation
+# Taiwan Minecraft Presentation
 
 ## Purpose
 

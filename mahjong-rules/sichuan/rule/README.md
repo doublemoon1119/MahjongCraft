@@ -1,4 +1,4 @@
-# Sichuan rule
+# Sichuan Rule
 
 ## Purpose
 
@@ -17,3 +17,4 @@ The built-in Sichuan mahjong rule with 108 suited tiles, packaged as an extensio
 
 - Production code depends only on `mahjong-extension-api` and uses only its protected API.
   `verifyPublicApiUsage` checks this.
+- Minecraft presentation of this rule lives in [its Minecraft modules](../platform/minecraft/common/README.md).

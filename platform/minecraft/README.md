@@ -17,7 +17,10 @@ The Minecraft adapter turns MahjongCraft flow and domain state into a playable m
 
 ## Requirements
 
-Install the mod on both the server and the clients.
+Install the mod on both the server and the clients. Supported Minecraft versions and loaders:
+
+- Minecraft 1.20.1: Fabric and Forge.
+- Minecraft 1.21.1: Fabric and NeoForge.
 
 ### Fabric
 
@@ -39,7 +42,7 @@ Requires [Fabric API](https://github.com/FabricMC/fabric-api) and
 
 Requires [Kotlin for Forge](https://github.com/thedarkcolour/KotlinForForge).
 
-## Project Page
+## Project page
 
 [mod-page.md](mod-page.md) holds the description shown on the Modrinth and CurseForge project pages. Both
 platforms are updated by pasting it by hand. A change that players would notice, such as a new rule or a
@@ -83,9 +86,9 @@ Run commands from the repository root; quote the target property, including on P
 ./gradlew detektAll "-PmahjongcraftTarget=minecraft-v1.20.1-fabric"
 ```
 
-Each target loads the Minecraft API, the cross-version common layer, its Minecraft version's mod module, one loader adapter
-and their debug tools. It does not validate other Minecraft versions or loaders. Several targets can be
-selected together, as described in [Build](../../docs/contributing/build.md).
+Each target loads the Minecraft API, the cross-version common layer, its Minecraft version's mod module, one
+loader adapter and their debug tools. It does not validate other Minecraft versions or loaders. Several
+targets can be selected together, as described in [Build](../../docs/contributing/build.md).
 
 ## Boundaries
 

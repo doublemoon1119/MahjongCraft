@@ -25,17 +25,18 @@ It uses the same compiler, Java and Minecraft version policies as the main proje
 
 The common extension registers the pairing rule, custom tile and Tsumogiri strategy.
 Minecraft presentation adds room settings, hand-reveal and exchange prompts, settlement text,
-and the inverted one-character tile's resources in four languages.
+and the inverted Character 1 tile's resources in four languages.
 Native furniture demonstrates both block-backed and entity-backed seats. Public game events are
 printed to online administrators' chat so their supplied fields can be inspected in game.
 
-## Dependencies of Your Own Mod
+## Dependencies of your own mod
 
-The example's build files use the source modules of this repository. A mod in its own project uses the published files
-instead; see [Versions and Compatibility](../../../docs/contributing/versioning.md#minecraft). The build files in the
-[published API test](../../../published-library-test/platform/minecraft/README.md) compile this example that way.
+The example's build files use the source modules of this repository. A mod in its own project uses the
+published files instead; see [Versions and Compatibility](../../../docs/contributing/versioning.md#minecraft).
+The build files in the [published API test](../../../published-library-test/platform/minecraft/README.md)
+compile this example that way.
 
-## Build and Run
+## Build and run
 
 Choose a supported target and its example loader project:
 
@@ -51,9 +52,9 @@ The commands below use the Fabric 1.20.1 adapter as an example. Run them from th
 - It is not saved by `switchTarget`.
 
 ```shell
-./gradlew build -PmahjongcraftTarget=minecraft-v1.20.1-fabric -PmahjongcraftExample=true
-./gradlew :example-minecraft_v1.20.1_fabric:runClient -PmahjongcraftTarget=minecraft-v1.20.1-fabric -PmahjongcraftExample=true
-./gradlew :example-minecraft_v1.20.1_fabric:runServer -PmahjongcraftTarget=minecraft-v1.20.1-fabric -PmahjongcraftExample=true
+./gradlew build "-PmahjongcraftTarget=minecraft-v1.20.1-fabric" "-PmahjongcraftExample=true"
+./gradlew :example-minecraft_v1.20.1_fabric:runClient "-PmahjongcraftTarget=minecraft-v1.20.1-fabric" "-PmahjongcraftExample=true"
+./gradlew :example-minecraft_v1.20.1_fabric:runServer "-PmahjongcraftTarget=minecraft-v1.20.1-fabric" "-PmahjongcraftExample=true"
 ```
 
 In this Fabric 1.20.1 example, both runs load MahjongCraft and the example as separate mods.
@@ -65,7 +66,7 @@ Enabling the example flag does not add the example to the product loader's own r
 Every example adapter also runs the automated client test, which plays the main mod's steps and the
 example's extension content in game.
 
-## Safe Recovery Check
+## Safe recovery check
 
 Use a disposable world and keep a full backup after a normal exit. Do not use the main development
 world for removal tests.
@@ -110,14 +111,14 @@ The shared Minecraft registration and its test are
 [`ExampleMinecraftMahjongExtension.kt`](common/src/commonMain/kotlin/com/doublemoon1119/mahjongcraft/example/minecraft/ExampleMinecraftMahjongExtension.kt)
 and [`ExampleMinecraftRegistrationTest.kt`](common/src/commonTest/kotlin/com/doublemoon1119/mahjongcraft/example/minecraft/ExampleMinecraftRegistrationTest.kt).
 
-## Furniture and Events
+## Furniture and events
 
-The **MahjongCraft Example** creative tab contains the chair, placeable cushion, bench, actor item and three tables.
-Place a chair, bench or cushion at a standard table seat. Right-click to sit; game-start seating uses the public seat
-provider API. An occupied seat never ejects its rider. Leaving a chair removes its temporary invisible
-support; leaving a cushion keeps the cushion in the world. Left-click an empty cushion to remove it.
-Survival drops one item; creative mode does not add another item. Modification permissions and the
-world's entity-drop rule still apply. An occupied cushion cannot be removed by attacking it.
+The **MahjongCraft Example** creative tab contains the chair, placeable cushion, bench, actor item and three
+tables. Place a chair, bench or cushion at a standard table seat. Right-click to sit; game-start seating uses
+the public seat provider API. An occupied seat never ejects its rider. Leaving a chair removes its temporary
+invisible support; leaving a cushion keeps the cushion in the world. Left-click an empty cushion to remove it.
+Survival drops one item; creative mode does not add another item. Modification permissions and the world's
+entity-drop rule still apply. An occupied cushion cannot be removed by attacking it.
 
 Cushions are horizontally centered on the clicked block and sit at the actual top-face height,
 including ordinary slabs and thin surfaces. Placement rotates in 90-degree steps. Removing their
@@ -154,7 +155,7 @@ bot's assigned seat, then the bot sits down. The built-in stools use the same me
 item. The cushion shares its normal placement function with this shortcut. Its existing-seat provider
 is registered separately and remains responsible for validating the actual sitting position.
 
-## Example Actors and Benches
+## Example actors and benches
 
 Every adapter demonstrates a mod-owned actor using the vanilla armor-stand model; its code is shared
 by every Minecraft version and loader. It does not turn ordinary armor stands into Mahjong players or
@@ -217,19 +218,17 @@ native content that Minecraft already discarded. Use a disposable world for miss
 
 ## Bonus tiles and table props
 
-The pairing rule saves `m - 1` bonus ranks when a round starts, where `m` is the number of ranks
-selected for its wall. Two ranks produce one displayed bonus tile; eight ranks produce seven.
-The win panel shows all of that round's bonus faces, the bonus points earned, and the winner's
-total score. Per-player payment details remain available in history.
-Settlement details store faces directly through `WinSettlementDetailValue.TileFaces`;
-these display tiles do not borrow IDs from the wall or any player's hand. The resolver turns each
-tile value into a public face with the `publicFace` function it receives, so a face keeps only the
-appearance and features every observer may see. History keeps the same faces, including the
-inverted one-man tile.
-These are public display copies: no tile is removed from the wall and none acts as a wildcard.
-Bonus tiles face the current dealer, using the actual standard seat layout, and rotate with the table.
-Each different matching rank in a self-draw adds one point to **each opponent's payment**.
-Two matching copies of the same rank count once. The win panel lists the bonus points separately from the total score.
+The pairing rule saves `m - 1` bonus ranks when a round starts, where `m` is the number of ranks selected for
+its wall. Two ranks produce one displayed bonus tile; eight ranks produce seven. The win panel shows all of
+that round's bonus faces, the bonus points earned, and the winner's total score. Per-player payment details
+remain available in history. Settlement details store faces directly through
+`WinSettlementDetailValue.TileFaces`; these display tiles do not borrow IDs from the wall or any player's
+hand. The resolver turns each tile value into a public face with the `publicFace` function it receives, so a
+face keeps only the appearance and features every observer may see. History keeps the same faces, including
+the inverted Character 1 tile. These are public display copies: no tile is removed from the wall and none acts
+as a wildcard. Bonus tiles face the current dealer, using the actual standard seat layout, and rotate with the
+table. Each different matching rank in a self-draw adds one point to **each opponent's payment**. Two matching
+copies of the same rank count once. The win panel lists the bonus points separately from the total score.
 
 The shared [prop describer](common/src/commonMain/kotlin/com/doublemoon1119/mahjongcraft/example/minecraft/presentation/ExamplePairingTableProps.kt)
 reads the saved selection. It also requests one custom gold hand-reveal token per revealed player.

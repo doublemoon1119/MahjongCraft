@@ -16,6 +16,8 @@ class PlatformTargetsSettingsPlugin : Plugin<Settings> {
     /** 解析 target 來源並載入對應平台模組。 */
     override fun apply(settings: Settings) {
         val targets = PlatformTargetCatalog.loadAll(settings.rootDir)
+        // 發布線依整份 catalog 決定，core-only 建置也會檢查沒有選到的 target。
+        val releaseTrains = PlatformTargetCatalog.releaseTrains(targets)
         val selection = PlatformTargetCatalog.resolveSelectedTargetId(
             gradleProperty = settings.providers.gradleProperty(PlatformTargetCatalog.TARGET_PROPERTY_NAME).orNull,
             environmentVariable = settings.providers.environmentVariable(
@@ -50,6 +52,7 @@ class PlatformTargetsSettingsPlugin : Plugin<Settings> {
         }
         val extras = (settings.gradle as ExtensionAware).extensions.extraProperties
         extras[SELECTED_TARGET_IDS_EXTRA] = selectedIds
+        extras[RELEASE_TRAINS_EXTRA] = HashMap(releaseTrains)
         extras[TESTED_ENVIRONMENTS_EXTRA] = selectedTargets.takeIf { it.isNotEmpty() }?.flatMapTo(sortedSetOf(), PlatformTarget::runtimeEnvironments)
         // 多個 target 共用的模組以其中最新的 toolchain 編譯成最舊的 release，每個 target 都能載入。
         extras[TARGET_JAVA_TOOLCHAIN_EXTRA] = modules.entries.associate { (path, owners) ->
@@ -97,6 +100,13 @@ class PlatformTargetsSettingsPlugin : Plugin<Settings> {
          * - core 時為 null，核心模組執行自己宣告的每個環境的測試。
          */
         const val TESTED_ENVIRONMENTS_EXTRA: String = "mahjongcraft.testedEnvironments"
+
+        /**
+         * Gradle extra 的 key，值是平台模組所屬的發布線，依 project path 排列。
+         *
+         * - 包含整份 catalog 的平台模組，不只這次載入的模組。
+         */
+        const val RELEASE_TRAINS_EXTRA: String = "mahjongcraft.releaseTrains"
 
         /** Gradle extra 中依 project path 排列的 target toolchain 的 key。 */
         const val TARGET_JAVA_TOOLCHAIN_EXTRA: String = "mahjongcraft.targetJavaToolchain"

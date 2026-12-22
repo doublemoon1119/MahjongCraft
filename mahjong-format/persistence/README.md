@@ -1,5 +1,10 @@
 # Mahjong Format Persistence
 
+[![Maven Central](https://img.shields.io/maven-central/v/com.doublemoon1119.mahjongcraft/mahjong-format-persistence)](https://central.sonatype.com/artifact/com.doublemoon1119.mahjongcraft/mahjong-format-persistence)
+
+Add it as `com.doublemoon1119.mahjongcraft:mahjong-format-persistence:<version>`; see
+[Depending on MahjongCraft](../../docs/contributing/versioning.md#depending-on-mahjongcraft).
+
 ## Purpose
 
 `mahjong-format-persistence` defines explicit persisted representations of
@@ -40,10 +45,10 @@ encoding, is limited to:
 
 ## Compatibility
 
-The public declarations in [`api/mahjong-format-persistence.api`](api/mahjong-format-persistence.api) (JVM) and
-[`api/mahjong-format-persistence.klib.api`](api/mahjong-format-persistence.klib.api) (Kotlin/Wasm) are kept compatible as described in
-[Versions and Compatibility](../../docs/contributing/versioning.md). Every other public declaration may change in any
-release without notice.
+The public declarations in [`api/mahjong-format-persistence.api`](api/mahjong-format-persistence.api) (JVM)
+and [`api/mahjong-format-persistence.klib.api`](api/mahjong-format-persistence.klib.api) (Kotlin/Wasm) are
+kept compatible as described in [Versions and Compatibility](../../docs/contributing/versioning.md). Every
+other public declaration may change in any release without notice.
 
 ## Dependencies
 
@@ -53,7 +58,8 @@ It depends on [mahjong-logic](../../mahjong-logic/README.md),
 ## Dependency injection
 
 The module does not depend on a DI framework. Platform composition assembles the persistence
-registry aggregate and codec with their existing defaults; see [Minecraft common](../../platform/minecraft/common/README.md).
+registry aggregate and codec with their existing defaults, as
+[Minecraft common](../../platform/minecraft/common/README.md) does.
 Persistence DTOs are not dependency-injected services.
 
 ## Testing

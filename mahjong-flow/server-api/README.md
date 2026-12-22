@@ -1,5 +1,10 @@
 # Mahjong Flow Server API
 
+[![Maven Central](https://img.shields.io/maven-central/v/com.doublemoon1119.mahjongcraft/mahjong-flow-server-api)](https://central.sonatype.com/artifact/com.doublemoon1119.mahjongcraft/mahjong-flow-server-api)
+
+Add it as `com.doublemoon1119.mahjongcraft:mahjong-flow-server-api:<version>`; see
+[Depending on MahjongCraft](../../docs/contributing/versioning.md#depending-on-mahjongcraft).
+
 ## Purpose
 
 `mahjong-flow-server-api` holds the extension points of the authoritative server: the resolvers, handlers and
@@ -21,9 +26,9 @@ extension points live in [mahjong-flow-server](../server/README.md), which exten
 ## Compatibility
 
 The public declarations in [`api/mahjong-flow-server-api.api`](api/mahjong-flow-server-api.api) (JVM) and
-[`api/mahjong-flow-server-api.klib.api`](api/mahjong-flow-server-api.klib.api) (Kotlin/Wasm) are kept compatible as described in
-[Versions and Compatibility](../../docs/contributing/versioning.md). Every other public declaration may change in any
-release without notice.
+[`api/mahjong-flow-server-api.klib.api`](api/mahjong-flow-server-api.klib.api) (Kotlin/Wasm) are kept
+compatible as described in [Versions and Compatibility](../../docs/contributing/versioning.md). Every other
+public declaration may change in any release without notice.
 
 ## Dependencies
 

@@ -1,4 +1,4 @@
-# Riichi test fixtures
+# Riichi Test Fixtures
 
 ## Purpose
 

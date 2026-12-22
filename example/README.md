@@ -1,4 +1,4 @@
-# MahjongCraft examples
+# MahjongCraft Examples
 
 This directory contains small extensions that show how to use MahjongCraft's
 public extension points. Examples are optional: normal builds and the main mod
@@ -40,7 +40,7 @@ MahjongCraft](../docs/contributing/versioning.md#depending-on-mahjongcraft) show
 
 | Capability | Example | Where to look |
 | --- | --- | --- |
-| Rule, tile wall and tile interpretation | Pairing Mahjong and inverted 1-man | [pairing tests](rule/src/commonTest/kotlin/com/doublemoon1119/mahjongcraft/example/pairing) |
+| Rule, tile wall and tile interpretation | Pairing Mahjong and inverted Character 1 | [pairing tests](rule/src/commonTest/kotlin/com/doublemoon1119/mahjongcraft/example/pairing) |
 | Multi-choice room setting | Selected ranks build the actual wall | [submission and save test](platform/minecraft/common/src/commonTest/kotlin/com/doublemoon1119/mahjongcraft/example/minecraft/ExamplePairingMultiChoiceSubmissionTest.kt) |
 | Multi-roll opening | Temporary dealer, final dealer and wall opening | [opening tests](rule/src/commonTest/kotlin/com/doublemoon1119/mahjongcraft/example/pairing/ExamplePairingRoundOpeningProcedureTest.kt) |
 | Optional rule decision | Two-tile exchange | [rule decision tests](rule/src/commonTest/kotlin/com/doublemoon1119/mahjongcraft/example/decision) |
@@ -59,8 +59,8 @@ The table lists only the capabilities this example uses.
 The pairing example also demonstrates rule-owned public table props. At the start of each
 round it selects one fewer bonus kind than the number of kinds in the configured wall. The
 selection is saved in a table component, so the centre display and self-draw
-settlement use the same values. Repeated copies of one kind count once; the inverted 1-man
-is treated as the 1-man kind for this example. Each opponent pays the configured base plus that
+settlement use the same values. Repeated copies of one kind count once; the inverted
+Character 1 is treated as the Character 1 kind for this example. Each opponent pays the configured base plus that
 number of matching kinds. Players who reveal their hand also add custom gold tokens to the same central layout.
 
 ## Compatibility boundaries
@@ -84,7 +84,7 @@ no example modules, so the platform-independent extension is built together with
 For example, with the Fabric 1.20.1 target:
 
 ```shell
-./gradlew build "-PmahjongcraftTarget=minecraft-v1.20.1-fabric" -PmahjongcraftExample=true
+./gradlew build "-PmahjongcraftTarget=minecraft-v1.20.1-fabric" "-PmahjongcraftExample=true"
 ```
 
 The [Minecraft example guide](platform/minecraft/README.md) lists the other targets and contains the

@@ -1,4 +1,4 @@
-# Riichi rule
+# Riichi Rule
 
 ## Purpose
 

@@ -5,6 +5,8 @@ package com.doublemoon1119.mahjongcraft.buildlogic.platform
  *
  * @property id 供 CLI、環境變數與 CI 使用的穩定完整 ID。
  * @property platform 平台種類。核心載入器不假設任何特定平台。
+ * @property releaseTrain 這個 target 的產物所屬的發布線，例如 `minecraft-mod`。版本取自 `libs` version catalog 的
+ *   `<發布線>-version`，同一條發布線的 target 一起發布。
  * @property javaToolchain 編譯此 target 使用的 JDK toolchain。
  * @property javaRelease 此 target 產出的最低 JVM bytecode 版本。
  * @property runtimeEnvironments 這個 target 的產物在哪些執行環境中執行，以 Kotlin Multiplatform 的目標名稱表示，例如 `jvm`。核心
@@ -20,6 +22,7 @@ package com.doublemoon1119.mahjongcraft.buildlogic.platform
 data class PlatformTarget(
     val id: String,
     val platform: String,
+    val releaseTrain: String,
     val javaToolchain: Int,
     val javaRelease: Int,
     val runtimeEnvironments: Set<String>,

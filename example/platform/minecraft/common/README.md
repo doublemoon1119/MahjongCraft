@@ -12,7 +12,7 @@ The furniture models reuse vanilla oak and blue-wool textures; native behavior b
 The rule contributes only its own settings; MahjongCraft adds shared turn and spectating settings.
 The rule-decision time setting is present only while the optional two-tile exchange is enabled.
 
-## Registration Map
+## Registration map
 
 Start with
 [`ExampleMinecraftMahjongExtension.kt`](src/commonMain/kotlin/com/doublemoon1119/mahjongcraft/example/minecraft/ExampleMinecraftMahjongExtension.kt).
@@ -37,7 +37,7 @@ Keep the rule and action IDs aligned with the platform-independent extension, an
 keys separate from those IDs. Native prop kinds, furniture and event-chat output belong to the
 [shared Minecraft example](../mod/README.md), which calls Minecraft but no loader API.
 
-## Multi-choice Room Setting
+## Multi-choice room setting
 
 The pairing rule uses the shared multi-choice editor for **Tiles to use**.
 Choose ranks, apply them to the room draft, then apply the room settings.
@@ -54,10 +54,10 @@ it does not add a second generic settings payload. See
 The default wall contains all eight ranks for every supported player count.
 The example's stored configuration has a required selection field.
 
-## Tile Resources
+## Tile resources
 
 The example owns its models and textures under `assets/mahjongcraft_example/`.
-The inverted one-character tile has its own tile ID and face texture; it does not replace the
+The inverted Character 1 tile has its own tile ID and face texture; it does not replace the
 built-in tile. It inherits the standard model, keeping the same dimensions and table layout.
 
 Registry texture IDs name actual files, for example
@@ -88,7 +88,7 @@ The tile model inherits the standard parent at
 Furniture model JSON belongs to the example namespace and reuses vanilla oak-plank and blue-wool
 textures; the shared Minecraft example supplies their native behavior.
 
-## Tile Corner Labels
+## Tile corner labels
 
 Tile labels are small text hints in the top-left or top-right corner of a tile face.
 They do not replace the face texture, translated tile name or chat emoji.
@@ -108,7 +108,7 @@ Register labels during extension initialization. A duplicate asset key or regist
 registry is frozen is rejected. A tile without a registered label simply has no corner text.
 Label positions follow the standard tile model; this callback does not change tile geometry.
 
-The inverted one-character tile uses a red `1` at the top left and no text at the top right.
+The inverted Character 1 tile uses a red `1` at the top left and no text at the top right.
 Its `forced` flag stays at the default `false`, so the hint follows the player's label setting.
 
 Follow `registerTileLabels` in the entrypoint to `registerExampleTileLabels` in

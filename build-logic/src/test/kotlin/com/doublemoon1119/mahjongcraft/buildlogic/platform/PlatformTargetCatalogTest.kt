@@ -201,6 +201,7 @@ class PlatformTargetCatalogTest {
             [[targets]]
             id = "desktop-release"
             platform = "desktop"
+            release-train = "minecraft-mod"
             java-toolchain = 21
             java-release = 21
             runtime-environments = ["jvm"]
@@ -309,6 +310,7 @@ class PlatformTargetCatalogTest {
         fun target(id: String, platform: String = "minecraft", upgradeSources: List<String> = emptyList()) = PlatformTarget(
             id = id,
             platform = platform,
+            releaseTrain = "minecraft-mod",
             javaToolchain = 21,
             javaRelease = 21,
             runtimeEnvironments = setOf("jvm"),
@@ -377,6 +379,110 @@ class PlatformTargetCatalogTest {
         assertEquals("customProperty=kept", localFile.readText().trim())
     }
 
+    /** 每個 target 都要宣告發布線；缺少或格式錯誤時，錯誤訊息指出檔案、target 與對應的版本名稱。 */
+    @Test
+    fun `requires a well-formed release train`() = withFixture { root ->
+        createModule(root, "platform/example")
+        val declared = target("minecraft-example", "platform/example")
+        val line = "release-train = \"minecraft-mod\"\n"
+
+        assertEquals("minecraft-mod", PlatformTargetCatalog.load(writeCatalog(root, declared), root).single().releaseTrain)
+        val missingCatalog = writeCatalog(root, declared.replace(line, ""))
+        val missing = assertFailsWith<GradleException> { PlatformTargetCatalog.load(missingCatalog, root) }
+        assertTrue(missing.message!!.startsWith("Platform target minecraft-example in $missingCatalog has no release-train"), missing.message)
+        assertTrue(missing.message!!.contains("minecraft-mod-version entry in gradle/libs.versions.toml"), missing.message)
+        listOf("Minecraft-Mod", "minecraft--mod", "minecraft_mod", " ").forEach { train ->
+            val invalid = assertFailsWith<GradleException> {
+                PlatformTargetCatalog.load(writeCatalog(root, declared.replace(line, "release-train = \"$train\"\n")), root)
+            }
+            assertTrue(invalid.message!!.contains("release-train"), invalid.message)
+        }
+    }
+
+    /**
+     * 只有 `platform/` 與 `example/platform/` 底下的模組沿用 target 的發布線，結果只依整份 catalog 決定。
+     *
+     * - 內建規則的平台呈現與 `example/rule` 列在 target 中，仍保留自己的版本線。
+     * - 不同發布線的 target 各自擁有自己的模組，例如同一個平台資料夾底下的第二個產品。
+     */
+    @Test
+    fun `assigns release trains to platform modules only`() {
+        val fabric = trainTarget(
+            id = "minecraft-v1-fabric",
+            modules = listOf("platform/minecraft/api", "platform/minecraft/v1/fabric", "mahjong-rules/riichi/platform/minecraft/common"),
+            exampleModules = listOf("example/rule", "example/platform/minecraft/v1/fabric"),
+        )
+        val forge = trainTarget(id = "minecraft-v1-forge", modules = listOf("platform/minecraft/api", "platform/minecraft/v1/forge"))
+        val proxy = trainTarget(id = "minecraft-proxy", releaseTrain = "minecraft-proxy", modules = listOf("platform/minecraft/proxy"))
+
+        val expected = mapOf(
+            ":minecraft_api" to "minecraft-mod",
+            ":minecraft_v1_fabric" to "minecraft-mod",
+            ":minecraft_v1_forge" to "minecraft-mod",
+            ":example-minecraft_v1_fabric" to "minecraft-mod",
+            ":minecraft_proxy" to "minecraft-proxy",
+        )
+        assertEquals(expected, PlatformTargetCatalog.releaseTrains(listOf(fabric, forge, proxy)))
+        assertEquals(expected, PlatformTargetCatalog.releaseTrains(listOf(proxy, forge, fabric)))
+        assertEquals("minecraft-proxy-version", PlatformTargetCatalog.releaseTrainVersionAlias("minecraft-proxy"))
+    }
+
+    /** 兩條發布線共用同一個平台模組時失敗，即使兩條線目前的版本相同；錯誤指出模組、target 與發布線。 */
+    @Test
+    fun `rejects a platform module shared by two release trains`() {
+        val mod = trainTarget(id = "minecraft-v1-fabric", modules = listOf("platform/minecraft/common"))
+        val proxy = trainTarget(id = "minecraft-proxy", releaseTrain = "minecraft-proxy", modules = listOf("platform/minecraft/common"))
+
+        val failure = assertFailsWith<GradleException> { PlatformTargetCatalog.releaseTrains(listOf(mod, proxy)) }
+
+        assertEquals(
+            "Platform module platform/minecraft/common belongs to several release trains: " +
+                "minecraft-v1-fabric (minecraft-mod), minecraft-proxy (minecraft-proxy). Move code that both need into a module of its own",
+            failure.message,
+        )
+    }
+
+    /** 不同 target 用不同寫法指向同一個 Gradle project 時失敗，不會讓兩種寫法各自得到發布線。 */
+    @Test
+    fun `rejects module paths that map to the same project across targets`() {
+        val first = trainTarget(id = "minecraft-v1-fabric", modules = listOf("platform/minecraft/common"))
+        val second = trainTarget(id = "minecraft-v1-forge", modules = listOf("platform/Minecraft/common"))
+
+        val failure = assertFailsWith<GradleException> { PlatformTargetCatalog.releaseTrains(listOf(first, second)) }
+
+        assertEquals(
+            "Platform modules [platform/minecraft/common, platform/Minecraft/common] map to the same Gradle project :minecraft_common: " +
+                "minecraft-v1-fabric (platform/minecraft/common), minecraft-v1-forge (platform/Minecraft/common)",
+            failure.message,
+        )
+    }
+
+    /**
+     * 建立只有發布線相關欄位有意義的 target。
+     *
+     * @param id target ID。
+     * @param releaseTrain 發布線 ID。
+     * @param modules 正式模組路徑。
+     * @param exampleModules 範例模組路徑。
+     * @return 其餘欄位使用固定值的 target。
+     */
+    private fun trainTarget(
+        id: String,
+        releaseTrain: String = "minecraft-mod",
+        modules: List<String>,
+        exampleModules: List<String> = emptyList(),
+    ) = PlatformTarget(
+        id = id,
+        platform = "minecraft",
+        releaseTrain = releaseTrain,
+        javaToolchain = 17,
+        javaRelease = 17,
+        runtimeEnvironments = setOf("jvm"),
+        modules = modules,
+        exampleModules = exampleModules,
+        attributes = emptyMap(),
+    )
+
     /**
      * 建立 Minecraft 平台 target 的 TOML 片段。
      *
@@ -389,6 +495,7 @@ class PlatformTargetCatalogTest {
         [[targets]]
         id = "$id"
         platform = "minecraft"
+        release-train = "minecraft-mod"
         java-toolchain = 17
         java-release = 17
         runtime-environments = ["jvm"]

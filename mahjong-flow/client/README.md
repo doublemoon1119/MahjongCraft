@@ -1,5 +1,10 @@
 # Mahjong Flow Client
 
+[![Maven Central](https://img.shields.io/maven-central/v/com.doublemoon1119.mahjongcraft/mahjong-flow-client)](https://central.sonatype.com/artifact/com.doublemoon1119.mahjongcraft/mahjong-flow-client)
+
+Add it as `com.doublemoon1119.mahjongcraft:mahjong-flow-client:<version>`; see
+[Depending on MahjongCraft](../../docs/contributing/versioning.md#depending-on-mahjongcraft).
+
 ## Purpose
 
 `mahjong-flow-client` maintains client-side application state derived from authoritative server updates.

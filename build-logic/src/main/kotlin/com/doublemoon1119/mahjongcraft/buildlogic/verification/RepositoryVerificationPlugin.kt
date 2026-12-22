@@ -73,8 +73,12 @@ class RepositoryVerificationPlugin : Plugin<Project> {
             description = "Verifies every loaded project uses its declared MahjongCraft release-train version."
             this.rootDirectory.set(rootDirectory)
             projectVersions.set(project.provider { project.rootProject.allprojects.associate { it.path to it.version.toString() } })
-            projectDirectories.set(project.provider { project.rootProject.allprojects.associate { it.path to it.projectDir } })
-            releaseTrainVersions.set(project.provider { releaseTrainVersions(project) })
+            // 與 Settings plugin 指派版本時使用同一個解析，core-only 建置也檢查整份 catalog。
+            val targets = project.provider { PlatformTargetCatalog.loadAll(project.rootDir) }
+            releaseTrains.set(targets.map(PlatformTargetCatalog::releaseTrains))
+            declaredReleaseTrains.set(targets.map { all -> all.map(PlatformTarget::releaseTrain).distinct().sorted() })
+            listedModules.set(targets.map { all -> all.flatMap { it.modules + it.exampleModules }.distinct() })
+            releaseTrainVersions.set(project.provider { releaseTrainVersions(project, declaredReleaseTrains.get().toSet()) })
         }
         val verifyModuleDependencies = project.tasks.register(
             "verifyModuleDependencies",
@@ -274,9 +278,8 @@ private val VERSION_LINE_DIRECTORIES: List<String> = listOf(
     "platform/minecraft",
 )
 
-/** version policy 使用的 release train 版本名稱。 */
+/** version policy 使用的核心版本線名稱；平台模組的發布線由 target 宣告。 */
 private val RELEASE_TRAIN_VERSION_NAMES: List<String> = listOf(
-    "minecraft-mod-version",
     "logic-version",
     "flow-version",
     "format-version",
@@ -299,14 +302,16 @@ private fun catalogVersionsOf(project: Project, names: Set<String>): Map<String,
 }
 
 /**
- * 從 `libs` version catalog 讀取所有 release train 版本。
+ * 從 `libs` version catalog 讀取核心版本線與平台發布線的版本。
  *
  * @param project 提供 root version catalog 的 project。
- * @return 以 catalog alias 為 key 的 release train 版本。
+ * @param platformTrains target 宣告的發布線 ID。
+ * @return 以 catalog alias 為 key 的版本。catalog 沒有的平台發布線不在其中，由驗證任務回報。
  */
-private fun releaseTrainVersions(project: Project): Map<String, String> {
+private fun releaseTrainVersions(project: Project, platformTrains: Set<String>): Map<String, String> {
     val catalog = project.extensions.getByType(VersionCatalogsExtension::class.java).named("libs")
-    return RELEASE_TRAIN_VERSION_NAMES.associateWith { name -> catalog.findVersion(name).get().requiredVersion }
+    return RELEASE_TRAIN_VERSION_NAMES.associateWith { name -> catalog.findVersion(name).get().requiredVersion } +
+        catalogVersionsOf(project, platformTrains.mapTo(mutableSetOf(), PlatformTargetCatalog::releaseTrainVersionAlias))
 }
 
 /**
