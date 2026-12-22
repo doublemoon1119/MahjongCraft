@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.buildlogic
 
 import org.gradle.testkit.runner.GradleRunner
+import org.gradle.testkit.runner.TaskOutcome
 import java.io.File
 import java.util.zip.ZipFile
 import kotlin.io.path.createTempDirectory
@@ -41,7 +42,12 @@ class PublishedLibraryPluginTest {
 
         bundle.resolve("files/stale.jar").writeText("stale")
         root.resolve("build/published-libraries/stale.jar").writeText("stale")
-        assertContains(runner(root, *prepare).build().output, "Configuration cache entry reused")
+        // Gradle 不理會輸出資料夾裡多出的檔案，因此另外改動一個上次寫出的檔案，讓任務必須重跑；重跑時不能留下多出的檔案。
+        // 檔案監看可能還沒收到剛寫入的改動，這一次改為直接檢查檔案。
+        bundle.resolve("files.sha256").writeText("changed")
+        val rerun = runner(root, *prepare, "--no-watch-fs").build()
+        assertContains(rerun.output, "Configuration cache entry reused")
+        assertEquals(TaskOutcome.SUCCESS, rerun.task(":prepareLibraryBundle")?.outcome)
         assertEquals(manifest, bundle.resolve("files.sha256").readText())
         assertEquals(expected, filesIn(bundle.resolve("files")))
     }
