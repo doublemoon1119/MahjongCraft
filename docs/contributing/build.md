@@ -259,9 +259,10 @@ MAHJONGCRAFT_REPLAY_MEASUREMENT_BATCHES=5 ./gradlew -PmahjongcraftTarget=core \
 - CI is split by platform: `.github/workflows/ci-core.yml` verifies the built-in `core` target, and each
   platform has its own `ci-<platform>.yml`, such as `ci-minecraft.yml`. A platform's workflow may name its
   platform, pass that platform's build properties and add steps only that platform needs. A platform can add
-  further workflows for checks kept apart from the verification, such as `ci-minecraft-client.yml`. A new
-  platform adds a workflow file; a new target of an existing platform is verified without editing any
-  workflow.
+  further workflows for checks kept apart from the verification, such as `ci-minecraft-client.yml`. A
+  platform's workflow verifies the targets of one release train. A new target of an existing train is
+  verified without editing any workflow; a new train, on a new or an existing platform, needs its own
+  workflow, or no CI run verifies it.
 - Every CI workflow runs on every push and pull request, whatever the branch, and can be started manually.
   Branches that predate a workflow do not contain it, so pushing them does not run it. A newer push to the
   same branch or pull request cancels that workflow's run in progress.
@@ -279,8 +280,8 @@ MAHJONGCRAFT_REPLAY_MEASUREMENT_BATCHES=5 ./gradlew -PmahjongcraftTarget=core \
     was cancelled. A required status check should name the result jobs: a workflow skipped by path filters
     leaves its checks pending, and the per-target job names change with the targets.
 - The steps the workflows share are composite actions under `.github/actions/`:
-  - `list-targets` runs `./gradlew writeCiTargetMatrix "-PciPlatform=<platform>"`, which writes
-    `build/ci/target-matrix.json`: the platform's targets from the `targets.toml` files, or the built-in
+  - `list-targets` runs `./gradlew writeCiTargetMatrix "-PciReleaseTrain=<train>"`, which writes
+    `build/ci/target-matrix.json`: the train's targets from the `targets.toml` files, or the built-in
     `core` target for `core`, each with the JDKs it declares and whether it has example modules.
   - `setup-target` installs the JDKs the target declares, its `java-toolchain` and any
     `additional-java-toolchains`, then JDK 25 to run Gradle, and sets up Gradle. Gradle finds the target's

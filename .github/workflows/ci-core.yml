@@ -124,7 +124,7 @@ jobs:
       - id: targets
         uses: ./.github/actions/list-targets
         with:
-          platform: core
+          release-train: core
 
   verify:
     name: Verify (${{ matrix.target }})

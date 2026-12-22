@@ -34,23 +34,25 @@ class CiTargetMatrixTest {
         )
     }
 
-    /** 指定平台時只列出那個平台的目標；`core` 只列出內建的 `core`；目錄中沒有的平台被拒絕。 */
+    /** 指定發布線時只列出它的目標，不含同一個平台的另一個產品；`core` 只列出內建的 `core`；目錄中沒有的發布線被拒絕。 */
     @Test
-    fun `matrix can be limited to one platform`() {
+    fun `matrix can be limited to one release train`() {
         val targets = listOf(
             platformTarget(id = "minecraft-v1.21.1-fabric", javaToolchain = 21, additionalJavaToolchains = emptyList(), exampleModules = emptyList()),
+            platformTarget(id = "minecraft-proxy", javaToolchain = 21, additionalJavaToolchains = emptyList(), exampleModules = emptyList())
+                .copy(releaseTrain = "minecraft-proxy"),
         )
 
         assertEquals(
             expected = """{"include":[{"target":"minecraft-v1.21.1-fabric","javaToolchains":[21],"examples":false}]}""",
-            actual = ciTargetMatrix(coreJavaToolchain = 17, targets = targets, platform = "minecraft"),
+            actual = ciTargetMatrix(coreJavaToolchain = 17, targets = targets, releaseTrain = "minecraft-mod"),
         )
         assertEquals(
             expected = """{"include":[{"target":"core","javaToolchains":[17],"examples":false}]}""",
-            actual = ciTargetMatrix(coreJavaToolchain = 17, targets = targets, platform = "core"),
+            actual = ciTargetMatrix(coreJavaToolchain = 17, targets = targets, releaseTrain = "core"),
         )
-        val failure = assertFailsWith<GradleException> { ciTargetMatrix(coreJavaToolchain = 17, targets = targets, platform = "web") }
-        assertEquals("No platform targets are declared for CI platform 'web'", failure.message)
+        val failure = assertFailsWith<GradleException> { ciTargetMatrix(coreJavaToolchain = 17, targets = targets, releaseTrain = "web") }
+        assertEquals("No platform targets are declared for release train 'web'", failure.message)
     }
 
     /** 目錄沒有平台目標時只驗證 `core`。 */
@@ -60,7 +62,7 @@ class CiTargetMatrixTest {
     }
 
     /**
-     * 升級矩陣依目標與來源的順序列出每一組升級，帶出兩者需要的全部 JDK；指定平台時只列那個平台，沒有升級時為空。
+     * 升級矩陣依目標與來源的順序列出每一組升級，帶出兩者需要的全部 JDK；指定發布線時只列它的升級，沒有升級時為空。
      */
     @Test
     fun `upgrade matrix lists every upgrade with both targets' JDKs`() {
@@ -71,15 +73,17 @@ class CiTargetMatrixTest {
                 .copy(upgradeSources = listOf("minecraft-v1.20.1-fabric")),
             platformTarget(id = "minecraft-v1.21.1-neoforge", javaToolchain = 21, additionalJavaToolchains = emptyList(), exampleModules = emptyList())
                 .copy(upgradeSources = listOf("minecraft-v1.20.1-forge")),
+            platformTarget(id = "minecraft-proxy", javaToolchain = 21, additionalJavaToolchains = emptyList(), exampleModules = emptyList())
+                .copy(releaseTrain = "minecraft-proxy", upgradeSources = listOf("minecraft-v1.20.1-forge")),
         )
 
         assertEquals(
             expected = """{"include":[""" +
                 """{"source":"minecraft-v1.20.1-fabric","target":"minecraft-v1.21.1-fabric","javaToolchains":[17,21]},""" +
                 """{"source":"minecraft-v1.20.1-forge","target":"minecraft-v1.21.1-neoforge","javaToolchains":[17,21]}]}""",
-            actual = ciUpgradeMatrix(targets, platform = "minecraft"),
+            actual = ciUpgradeMatrix(targets, releaseTrain = "minecraft-mod"),
         )
-        assertEquals("""{"include":[]}""", ciUpgradeMatrix(targets, platform = "core"))
+        assertEquals("""{"include":[]}""", ciUpgradeMatrix(targets, releaseTrain = "core"))
     }
 
     /**

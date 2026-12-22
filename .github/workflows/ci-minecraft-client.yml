@@ -43,7 +43,7 @@ jobs:
       - id: targets
         uses: ./.github/actions/list-targets
         with:
-          platform: minecraft
+          release-train: minecraft-mod
 
   client:
     name: Client test (${{ matrix.target }})

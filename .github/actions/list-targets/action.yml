@@ -1,12 +1,12 @@
-# Lists one platform's build targets, and the world upgrades between them, as job matrices. The repository must be
+# Lists the build targets of one release train, and the world upgrades between them, as job matrices. The repository must be
 # checked out first. Both come from gradle/platform/<platform>/<version>/targets.toml through the writeCiTargetMatrix
-# task, so a new target or upgrade of the platform is verified without editing the platform's workflow.
+# task, so a new target or upgrade of the train is verified without editing its workflow.
 name: List targets
-description: Writes the build targets of one platform as a GitHub Actions matrix.
+description: Writes the build targets of one release train as a GitHub Actions matrix.
 
 inputs:
-  platform:
-    description: The platform whose targets to list, or "core" for the built-in core target.
+  release-train:
+    description: The release train whose targets to list, or "core" for the built-in core target.
     required: true
   gradle-java-version:
     description: The JDK Gradle itself runs on, the same version used for local development.
@@ -32,8 +32,8 @@ runs:
       id: matrix
       shell: bash
       env:
-        CI_PLATFORM: ${{ inputs.platform }}
+        CI_RELEASE_TRAIN: ${{ inputs.release-train }}
       run: |
-        ./gradlew writeCiTargetMatrix "-PciPlatform=${CI_PLATFORM}"
+        ./gradlew writeCiTargetMatrix "-PciReleaseTrain=${CI_RELEASE_TRAIN}"
         echo "matrix=$(cat build/ci/target-matrix.json)" >> "$GITHUB_OUTPUT"
         echo "upgrades=$(cat build/ci/upgrade-matrix.json)" >> "$GITHUB_OUTPUT"

@@ -39,7 +39,7 @@ class TargetManagementPlugin : Plugin<Project> {
             description = "Writes the targets CI verifies and the world upgrades it tests, with their Java toolchains, as GitHub Actions matrices."
             this.rootDirectory.set(rootDirectory)
             coreJavaToolchain.set(project.provider { project.catalogVersion("core-java-toolchain").toInt() })
-            platform.set(project.providers.gradleProperty("ciPlatform"))
+            releaseTrain.set(project.providers.gradleProperty("ciReleaseTrain"))
             outputFile.set(project.layout.buildDirectory.file("ci/target-matrix.json"))
             upgradeOutputFile.set(project.layout.buildDirectory.file("ci/upgrade-matrix.json"))
         }
