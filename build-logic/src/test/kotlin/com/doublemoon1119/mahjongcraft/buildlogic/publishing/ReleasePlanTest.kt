@@ -24,6 +24,7 @@ class ReleasePlanTest {
                     id = "logic",
                     version = "0.4.0",
                     tag = "logic/v0.4.0",
+                    directory = "mahjong-logic",
                     publications = listOf(
                         PlannedPublication("g:logic-jvm:0.4.0", ":mahjong-logic:logic", "core"),
                         PlannedPublication("g:logic:0.4.0", ":mahjong-logic:logic", "core"),

@@ -91,7 +91,7 @@ class PublishedLibraryPluginTest {
                 """{"coordinates":"$group:$name","module":"$module","producer":"$producer"}"""
             }
             root.resolve("plan.json").writeText(
-                """{"schemaVersion":1,"releases":[{"id":"logic","version":"1.0.0","tag":"logic/v1.0.0","publications":[$entries],"distributions":[]}],"skipped":[]}""",
+                """{"schemaVersion":1,"releases":[{"id":"logic","version":"1.0.0","tag":"logic/v1.0.0","directory":"mahjong-logic","publications":[$entries],"distributions":[]}],"skipped":[]}""",
             )
             return "-PmahjongcraftReleasePlan=plan.json"
         }

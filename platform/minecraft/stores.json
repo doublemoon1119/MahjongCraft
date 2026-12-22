@@ -1,0 +1,25 @@
+{
+  "name": "MahjongCraft",
+  "stores": {
+    "modrinth": { "project": "EzhRF5Uw" },
+    "curseforge": { "project": 544804 }
+  },
+  "loaders": {
+    "fabric": {
+      "name": "Fabric",
+      "dependencies": [
+        { "modrinth": "P7dR8mSH", "curseforge": "fabric-api", "required": true },
+        { "modrinth": "Ha28R6CL", "curseforge": "fabric-language-kotlin", "required": true },
+        { "modrinth": "mOgUt4GM", "curseforge": "modmenu", "required": false }
+      ]
+    },
+    "forge": {
+      "name": "Forge",
+      "dependencies": [{ "modrinth": "ordsPcFz", "curseforge": "kotlin-for-forge", "required": true }]
+    },
+    "neoforge": {
+      "name": "NeoForge",
+      "dependencies": [{ "modrinth": "ordsPcFz", "curseforge": "kotlin-for-forge", "required": true }]
+    }
+  }
+}

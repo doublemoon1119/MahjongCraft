@@ -77,8 +77,9 @@ CI checks these rules on every change:
   and no entries under `## Unreleased`; a version in development must be newer than every released one.
 - The same task compares the reference signatures with those of the last release the version promises to be
   compatible with, read from that release's Git tag. A change that extensions cannot notice, such as a new abstract
-  member of an interface only MahjongCraft implements or a new parent without abstract members, goes into `config/api-compatibility/accepted.txt` with a
-  reason. The signature files cannot tell everything apart; the lists above still need review.
+  member of an interface only MahjongCraft implements or a new parent without abstract members, goes into
+  `config/api-compatibility/accepted.txt` with a reason. The signature files cannot tell everything apart, such as an
+  interface of the Minecraft API that became sealed; the lists above still need review.
 - `verifyReleasedLibraries` builds the libraries that are still at a released version and compares them with the
   files on Maven Central. If they differ, the line moves to the next `-SNAPSHOT`. A line also moves when a library it
   depends on does, because its published files name that version.

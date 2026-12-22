@@ -1,5 +1,5 @@
 #!/usr/bin/env kotlin
-@file:Import("json-support.main.kts")
+@file:Import("json-support.main.kts", "release-support.main.kts")
 
 // Turns the unsigned library files Gradle prepared into a bundle for Maven Central. Signing happens here and not in
 // Gradle, so no build plugin or dependency ever runs next to the signing key.
@@ -12,7 +12,7 @@
 // require-ci  Fails unless every given workflow passed on the commit on main in its first attempt without skipping a job.
 //             --repository <owner/name> --commit <SHA> --workflows <file,file>; GITHUB_TOKEN
 // select      Leaves the version lines that already have their tag out of the release plan of writeReleasePlan, and lists
-//             the jobs for the rest. Fails when nothing is left.
+//             the jobs for the rest. Fails when nothing is left, or when a line without its tag is on Maven Central.
 //             --plan <file> --targets <matrix of writeCiTargetMatrix> --repository <owner/name> --output <file>; GITHUB_TOKEN
 // merge       Compares two builds and joins the files of the plan's targets into one folder. Fails unless both builds are
 //             identical and hold exactly the planned publications. Folders of other targets are ignored: they are left from
@@ -23,30 +23,29 @@
 //             --zip <file>; SIGNING_KEY, SIGNING_KEY_PASSWORD
 // check       Checks that a ZIP is the one sign wrote and holds exactly the approved files and one signature for each.
 //             --zip <file> --zip-digest <SHA-256> --manifest <file> --manifest-digest <SHA-256>
-// upload      Uploads the ZIP for validation and waits for the result. It never publishes.
-//             --zip <file> --zip-digest <SHA-256> --name <deployment name>; MAVEN_CENTRAL_USERNAME, MAVEN_CENTRAL_PASSWORD
+// upload      Uploads the ZIP for validation and writes the deployment down. Does nothing when it is already written down.
+//             It never publishes.
+//             --zip <file> --zip-digest <SHA-256> --name <deployment name> --deployment <file>
+//             MAVEN_CENTRAL_USERNAME, MAVEN_CENTRAL_PASSWORD
+// await       Waits until the deployment has reached a state.
+//             --deployment <file> --state <VALIDATED|PUBLISHED>; MAVEN_CENTRAL_USERNAME, MAVEN_CENTRAL_PASSWORD
 //
-// select writes the outputs producers and checks: job matrices with the target, its JDKs and, for a check, the Gradle task
-// that tests its files. merge writes the output manifest-digest. sign writes the output zip-digest: the hash of the ZIP
-// whose signatures it verified. For tests, --api replaces the server's address and --poll-seconds and --limit-minutes the
-// waiting times of upload.
+// select writes the outputs builds and checks, job matrices with the target, its JDKs and the Gradle tasks that build or
+// test its files, and players, whether the release has files for players. merge writes the output manifest-digest. sign
+// writes the output zip-digest: the hash of the ZIP whose signatures it verified. --limit-minutes ends await. For tests,
+// --api and --central replace the servers' addresses and --poll-seconds the pause of await.
 
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
-import java.net.URI
 import java.net.URLEncoder
-import java.net.http.HttpClient
 import java.net.http.HttpRequest
-import java.net.http.HttpResponse
 import java.nio.file.Files
-import java.security.MessageDigest
 import java.time.Duration
 import java.util.Base64
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
-import kotlin.system.exitProcess
 
 /** Endings of the files that need no signature. */
 val checksumEndings = listOf(".md5", ".sha1")
@@ -54,43 +53,12 @@ val checksumEndings = listOf(".md5", ".sha1")
 /** Time stamp of every ZIP entry, so that the ZIP depends only on the files in it. */
 val entryTime: java.time.LocalDateTime = java.time.LocalDateTime.of(1980, 2, 1, 0, 0)
 
-/** Reads `--name value` pairs. */
-fun options(arguments: List<String>): Map<String, String> {
-    require(arguments.size % 2 == 0) { "Expected --name value pairs: $arguments" }
-    return arguments.chunked(2).associate { (name, value) ->
-        require(name.startsWith("--")) { "Expected an option name: $name" }
-        name.removePrefix("--") to value
-    }
-}
-
-fun Map<String, String>.required(name: String): String = requireNotNull(this[name]?.takeIf { it.isNotBlank() }) { "--$name is missing" }
-
-fun secret(name: String): String = System.getenv(name)?.takeIf { it.isNotBlank() } ?: error("$name is not set")
-
-fun sha256(bytes: ByteArray): String = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
-
-/** Appends text to a file GitHub Actions names in the environment; prints it when run elsewhere. */
-fun appendTo(variable: String, text: String) {
-    val file = System.getenv(variable)
-    if (file.isNullOrEmpty()) println(text) else File(file).appendText("$text\n")
-}
-
 /** Reads the approved manifest as path to SHA-256. */
 fun approvedFiles(options: Map<String, String>): Map<String, String> {
     val bytes = File(options.required("manifest")).readBytes()
     val expected = options.required("manifest-digest")
     check(sha256(bytes) == expected) { "The manifest is not the approved one: its SHA-256 is ${sha256(bytes)}, expected $expected" }
     return parseManifest(bytes)
-}
-
-/** Reads the lines of a manifest as path to SHA-256. */
-fun parseManifest(bytes: ByteArray): Map<String, String> {
-    val files = bytes.decodeToString().lines().filter { it.isNotEmpty() }.map { line ->
-        val match = checkNotNull(Regex("([0-9a-f]{64}) {2}(\\S+)").matchEntire(line)) { "Unexpected line in the manifest: $line" }
-        match.groupValues[2] to match.groupValues[1]
-    }
-    check(files.isNotEmpty() && files.map { it.first }.distinct().size == files.size) { "The manifest is empty or names a file twice" }
-    return files.toMap()
 }
 
 /** The approved files that need a signature. */
@@ -112,47 +80,6 @@ fun approvedZip(options: Map<String, String>): ByteArray {
     check(sha256(bytes) == expected) { "The ZIP is not the signed one: its SHA-256 is ${sha256(bytes)}, expected $expected" }
     return bytes
 }
-
-/** Reads a folder as path to content. */
-fun readFolder(folder: File): Map<String, ByteArray> = folder.walk().filter { it.isFile }.associate { it.relativeTo(folder).invariantSeparatorsPath to it.readBytes() }
-
-/** Runs gpg with its own home folder and returns its output; fails when gpg does. */
-fun gpg(home: File, vararg arguments: String, input: ByteArray = ByteArray(0)): String {
-    val process = ProcessBuilder("gpg", "--homedir", home.invariantSeparatorsPath, "--batch", "--no-tty", *arguments).redirectErrorStream(true).start()
-    process.outputStream.use { it.write(input) }
-    val output = process.inputStream.readAllBytes().decodeToString()
-    check(process.waitFor() == 0) { "gpg ${arguments.first()} failed:\n$output" }
-    return output
-}
-
-/** Gives the block a gpg home folder that is deleted afterwards, together with the agent that serves it. */
-fun <T> withGpgHome(block: (File) -> T): T {
-    val home = Files.createTempDirectory("mc-gpg").toFile()
-    home.setReadable(false, false)
-    home.setReadable(true, true)
-    home.setWritable(false, false)
-    home.setWritable(true, true)
-    home.setExecutable(false, false)
-    home.setExecutable(true, true)
-    try {
-        return block(home)
-    } finally {
-        runCatching { ProcessBuilder("gpgconf", "--homedir", home.invariantSeparatorsPath, "--kill", "all").start().waitFor() }
-        home.deleteRecursively()
-    }
-}
-
-/** The fingerprints of the primary keys in a gpg home folder. */
-fun primaryKeys(home: File): List<String> = gpg(home, "--with-colons", "--list-keys").lines()
-    .zipWithNext()
-    .filter { (key, _) -> key.startsWith("pub:") }
-    .map { (_, fingerprint) -> fingerprint.split(":")[9] }
-
-val http: HttpClient = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(30)).followRedirects(HttpClient.Redirect.NORMAL).build()
-
-fun requestTo(address: String): HttpRequest.Builder = HttpRequest.newBuilder(URI(address)).timeout(Duration.ofMinutes(10))
-
-fun send(request: HttpRequest): HttpResponse<String> = http.send(request, HttpResponse.BodyHandlers.ofString())
 
 fun signBundle(options: Map<String, String>) {
     val approved = approvedFiles(options)
@@ -223,14 +150,6 @@ fun checkBundle(options: Map<String, String>) {
     println("The bundle holds the ${approved.size} approved files and ${approved.payload().size} signatures")
 }
 
-/** Asks the GitHub API and returns the JSON value it answers with. */
-fun github(options: Map<String, String>, path: String): Any? {
-    val address = "${options["api"] ?: "https://api.github.com"}/repos/${options.required("repository")}/$path"
-    val response = send(requestTo(address).header("Authorization", "Bearer ${secret("GITHUB_TOKEN")}").header("Accept", "application/vnd.github+json").build())
-    check(response.statusCode() == 200) { "GitHub answered ${response.statusCode()} to $path" }
-    return parseJson(response.body())
-}
-
 fun requireCi(options: Map<String, String>) {
     val commit = options.required("commit")
     val problems = options.required("workflows").split(",").mapNotNull { workflow ->
@@ -255,16 +174,6 @@ fun requireCi(options: Map<String, String>) {
     check(problems.isEmpty()) { problems.joinToString("\n") }
 }
 
-/** The objects in a JSON array. */
-fun objects(value: Any?): List<Map<*, *>> = (value as List<*>).map { it as Map<*, *> }
-
-/** Reads a release plan. */
-fun readPlan(options: Map<String, String>): Map<*, *> {
-    val plan = parseJson(File(options.required("plan")).readText()) as Map<*, *>
-    check(plan["schemaVersion"] == 1L) { "Unknown version of the release plan: ${plan["schemaVersion"]}" }
-    return plan
-}
-
 fun selectReleases(options: Map<String, String>) {
     val plan = readPlan(options)
     val (released, open) = objects(plan["releases"]).partition { release ->
@@ -276,7 +185,19 @@ fun selectReleases(options: Map<String, String>) {
 
     val toolchains = objects((parseJson(File(options.required("targets")).readText()) as Map<*, *>)["include"]).associate { it["target"] to it["javaToolchains"] }
     fun job(target: Any?, vararg more: Pair<String, String>): Map<String, Any?> = mapOf("target" to target, "javaToolchains" to checkNotNull(toolchains[target]) { "The target $target is not in the target matrix" }) + more
-    val producers = open.flatMap { objects(it["publications"]) }.map { it["producer"].toString() }.distinct().sorted()
+    // A run that stopped between publishing and tagging has to be finished first.
+    open.forEach { release ->
+        val (group, name, version) = objects(release["publications"]).firstOrNull()?.get("coordinates")?.toString()?.split(":") ?: return@forEach
+        val address = "${options["central"] ?: "https://repo1.maven.org/maven2"}/${group.replace('.', '/')}/$name/$version/$name-$version.pom"
+        val status = send(requestTo(address).build()).statusCode()
+        check(status != 200) { "${release["id"]} $version is on Maven Central, but ${release["tag"]} does not exist. Finish that release first" }
+        check(status == 404) { "Maven Central answered $status to $address" }
+    }
+    val producers = open.flatMap { objects(it["publications"]) }.map { it["producer"].toString() }.toSet()
+    val playerTargets = open.flatMap { objects(it["distributions"]) }.map { it["target"].toString() }.toSet()
+    val builds = (producers + playerTargets).sorted().map { target ->
+        job(target, "tasks" to listOfNotNull("prepareLibraryBundle".takeIf { target in producers }, "collectCiArtifacts".takeIf { target in playerTargets }).joinToString(" "))
+    }
     val libraries = listOf("core").filter { it in producers }.map { job(it, "task" to "verifyLibraryBundle") }
     val minecraft = open.filter { objects(it["publications"]).isNotEmpty() }.flatMap { objects(it["distributions"]) }.filter { it["platform"] == "minecraft" }
         .map { job(it["target"], "task" to "verifyMinecraftApiBundle") }
@@ -284,9 +205,10 @@ fun selectReleases(options: Map<String, String>) {
 
     val skipped = objects(plan["skipped"]) + released.map { mapOf("id" to it["id"], "version" to it["version"], "reason" to "already released") }
     File(options.required("output")).writeText(toJson(mapOf("schemaVersion" to 1L, "releases" to open, "skipped" to skipped)) + "\n")
-    appendTo("GITHUB_OUTPUT", "producers=${toJson(mapOf("include" to producers.map { job(it) }))}")
+    appendTo("GITHUB_OUTPUT", "builds=${toJson(mapOf("include" to builds))}")
+    appendTo("GITHUB_OUTPUT", "players=${playerTargets.isNotEmpty()}")
     appendTo("GITHUB_OUTPUT", "checks=${toJson(mapOf("include" to libraries + minecraft))}")
-    appendTo("GITHUB_STEP_SUMMARY", "## Release plan\n\n${open.joinToString("\n") { "- `${it["tag"]}`: ${objects(it["publications"]).size} publications" }}\n")
+    appendTo("GITHUB_STEP_SUMMARY", "## Release plan\n\n${open.joinToString("\n") { "- `${it["tag"]}`: ${objects(it["publications"]).size} publications, ${objects(it["distributions"]).size} files for players" }}\n")
 }
 
 fun mergeBundles(options: Map<String, String>) {
@@ -329,25 +251,36 @@ fun coordinates(zip: File): List<String> = ZipFile(zip).use { file ->
     file.entries().asSequence().map { it.name }.filter { it.endsWith(".pom") }.map(::coordinatesOf).sorted().toList()
 }
 
-fun uploadBundle(options: Map<String, String>) {
-    val file = File(options.required("zip"))
-    val content = approvedZip(options)
-    val expected = sha256(content)
-    val name = options.required("name")
-    val libraries = coordinates(file)
-    val api = "${options["api"] ?: "https://central.sonatype.com"}/api/v1/publisher"
+/** The address of the publisher API and the header that opens it. */
+fun central(options: Map<String, String>): Pair<String, String> {
     val token = Base64.getEncoder().encodeToString("${secret("MAVEN_CENTRAL_USERNAME")}:${secret("MAVEN_CENTRAL_PASSWORD")}".encodeToByteArray())
     // GitHub hides the two secrets in the log, but not what is made of them, and an answer could repeat it.
     if (System.getenv("GITHUB_ACTIONS") == "true") println("::add-mask::$token")
-    appendTo("GITHUB_STEP_SUMMARY", "## $name\n\n- SHA-256 of the ZIP: `$expected`\n- Size: ${content.size} bytes\n\n${libraries.size} libraries:\n\n${libraries.joinToString("\n") { "- `$it`" }}\n")
-    val boundary = "mahjongcraft-${expected.take(32)}"
-    val head = "--$boundary\r\nContent-Disposition: form-data; name=\"bundle\"; filename=\"${file.name}\"\r\nContent-Type: application/octet-stream\r\n\r\n"
-    val body = head.encodeToByteArray() + content + "\r\n--$boundary--\r\n".encodeToByteArray()
-    val unclear = "Look for the deployment \"$name\" in the Central Portal before uploading again"
+    return "${options["api"] ?: "https://central.sonatype.com"}/api/v1/publisher" to "Bearer $token"
+}
+
+/** Reads the deployment `upload` wrote down. */
+fun recordedDeployment(record: File): Map<*, *> = parseJson(record.readText()) as Map<*, *>
+
+fun uploadBundle(options: Map<String, String>) {
+    val file = File(options.required("zip"))
+    val content = approvedZip(options)
+    val digest = sha256(content)
+    val record = File(options.required("deployment"))
+    if (record.isFile) {
+        val recorded = recordedDeployment(record)
+        check(recorded["zip"] == digest) { "The deployment ${recorded["id"]} holds another ZIP. Drop it in the Central Portal and start a new run" }
+        println("Already uploaded as ${recorded["id"]}")
+        return
+    }
+    val name = options.required("name")
+    val libraries = coordinates(file)
+    val (api, authorization) = central(options)
+    appendTo("GITHUB_STEP_SUMMARY", "## $name\n\n- SHA-256 of the ZIP: `$digest`\n- Size: ${content.size} bytes\n\n${libraries.size} libraries:\n\n${libraries.joinToString("\n") { "- `$it`" }}\n")
+    val unclear = "Look for the deployment \"$name\" in the Central Portal and drop it before uploading again"
     val upload = requestTo("$api/upload?publishingType=USER_MANAGED&name=${URLEncoder.encode(name, Charsets.UTF_8)}")
-        .header("Authorization", "Bearer $token")
-        .header("Content-Type", "multipart/form-data; boundary=$boundary")
-        .POST(HttpRequest.BodyPublishers.ofByteArray(body))
+        .header("Authorization", authorization)
+        .postForm(listOf(FormPart(name = "bundle", content = content, type = "application/octet-stream", file = file.name)))
         .build()
     val answer = try {
         send(upload)
@@ -356,48 +289,52 @@ fun uploadBundle(options: Map<String, String>) {
     }
     val deployment = answer.body().trim()
     check(answer.statusCode() == 201 && Regex("[0-9a-f-]{36}").matches(deployment)) { "The upload was answered with ${answer.statusCode()}: $deployment. $unclear" }
+    record.absoluteFile.parentFile.mkdirs()
+    record.writeText(toJson(mapOf("id" to deployment, "zip" to digest)) + "\n")
     appendTo("GITHUB_STEP_SUMMARY", "- Deployment: `$deployment`")
     println("Uploaded as $deployment")
+}
+
+fun awaitDeployment(options: Map<String, String>) {
+    val deployment = recordedDeployment(File(options.required("deployment")))["id"].toString()
+    // A deployment that got further than asked is fine: the owner may publish it before a repeated job looks again.
+    val expected = options.required("state")
+    val order = listOf("VALIDATED", "PUBLISHING", "PUBLISHED")
+    require(expected in order) { "Unknown state: $expected" }
+    val (api, authorization) = central(options)
     val pause = Duration.ofSeconds((options["poll-seconds"] ?: "15").toLong())
     val deadline = System.nanoTime() + Duration.ofMinutes((options["limit-minutes"] ?: "30").toLong()).toNanos()
     while (true) {
         // A failed question says nothing about the deployment, so it is asked again until the deadline.
         val status = try {
-            send(requestTo("$api/status?id=$deployment").header("Authorization", "Bearer $token").POST(HttpRequest.BodyPublishers.noBody()).build()).takeIf { it.statusCode() == 200 }
+            send(requestTo("$api/status?id=$deployment").header("Authorization", authorization).POST(HttpRequest.BodyPublishers.noBody()).build())
+                .also { if (it.statusCode() != 200) println("The state could not be read: ${it.statusCode()}") }
+                .takeIf { it.statusCode() == 200 }
         } catch (failure: IOException) {
             null.also { println("The state could not be read: $failure") }
         }
-        val state = status?.let { parseJson(it.body()) as Map<*, *> }
-        println("State: ${state?.get("deploymentState")}")
-        when (state?.get("deploymentState")) {
-            "VALIDATED" -> {
-                appendTo("GITHUB_STEP_SUMMARY", "- State: validated. Compare the deployment and the list above in the Central Portal, then publish or drop it there.")
-                return
-            }
-            "FAILED" -> error("Maven Central refused the bundle: ${toJson(state["errors"])}")
-            "PUBLISHING", "PUBLISHED" -> error("The deployment $deployment is being published, although this workflow only validates")
+        val answer = status?.let { parseJson(it.body()) as Map<*, *> }
+        val state = answer?.get("deploymentState")
+        println("State: $state")
+        check(state != "FAILED") { "Maven Central refused the bundle: ${toJson(answer?.get("errors"))}" }
+        if (order.indexOf(state) >= order.indexOf(expected)) {
+            appendTo("GITHUB_STEP_SUMMARY", "- State: ${state.toString().lowercase()}")
+            return
         }
-        check(System.nanoTime() < deadline) { "The deployment $deployment was not validated in time; its state is in the Central Portal" }
+        check(System.nanoTime() < deadline) { "The deployment $deployment is not ${expected.lowercase()} yet; its state is in the Central Portal" }
         Thread.sleep(pause.toMillis())
     }
 }
 
-try {
-    require(args.isNotEmpty()) { "Name a command" }
-    val options = options(args.drop(1))
-    when (val command = args.first()) {
-        "require-ci" -> requireCi(options)
-        "select" -> selectReleases(options)
-        "merge" -> mergeBundles(options)
-        "sign" -> signBundle(options)
-        "check" -> checkBundle(options)
-        "upload" -> uploadBundle(options)
-        else -> throw IllegalArgumentException("Unknown command: $command")
-    }
-} catch (invalid: IllegalArgumentException) {
-    println("::error::${invalid.message?.replace("\n", "%0A")}")
-    exitProcess(1)
-} catch (invalid: IllegalStateException) {
-    println("::error::${invalid.message?.replace("\n", "%0A")}")
-    exitProcess(1)
-}
+runCommand(
+    args,
+    mapOf(
+        "require-ci" to ::requireCi,
+        "select" to ::selectReleases,
+        "merge" to ::mergeBundles,
+        "sign" to ::signBundle,
+        "check" to ::checkBundle,
+        "upload" to ::uploadBundle,
+        "await" to ::awaitDeployment,
+    ),
+)

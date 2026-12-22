@@ -32,6 +32,7 @@ internal data class ReleasePlan(
  * @property id 版本線 ID，例如 `logic` 或 `minecraft-mod`。
  * @property version 發布的版本。
  * @property tag 發布的 commit 上的 Git tag。
+ * @property directory 放更新說明的資料夾，相對於 repository 根目錄。
  * @property publications 發布到 Maven 的內容，依完整名稱排序。
  * @property distributions 出安裝檔的平台 target，依 ID 排序。函式庫的版本線為空。
  */
@@ -40,6 +41,7 @@ internal data class PlannedRelease(
     val id: String,
     val version: String,
     val tag: String,
+    val directory: String,
     val publications: List<PlannedPublication>,
     val distributions: List<PlannedDistribution>,
 )
@@ -103,6 +105,7 @@ internal fun releasePlan(
         throw GradleException("gradle/libs.versions.toml has no ${missing.sorted().joinToString()}")
     }
     val modulesByTarget = modulesByTarget(targets)
+    val directories = versionLineDirectories(targets)
     val releases = mutableListOf<PlannedRelease>()
     val skipped = mutableListOf<SkippedRelease>()
     versions.toSortedMap().forEach { (alias, version) ->
@@ -122,6 +125,7 @@ internal fun releasePlan(
                     id = id,
                     version = version,
                     tag = "$id/v$version",
+                    directory = directories.getValue(alias),
                     publications = modules.flatMap { (module, coordinates) ->
                         coordinates.map { PlannedPublication(coordinates = it, module = module, producer = producerOf(module, modulesByTarget)) }
                     }.sortedBy(PlannedPublication::coordinates),
