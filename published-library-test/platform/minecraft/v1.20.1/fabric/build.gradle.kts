@@ -16,7 +16,7 @@ dependencies {
     // 發布的 API 使用 Mojang 名稱。
     mappings(loom.officialMojangMappings())
     modImplementation(mc1201.fabric.loader)
-    modImplementation(mc1201.fabric.api)
+    modImplementation(mc1201.fabric.api.compile)
     modImplementation(mc1201.fabric.language.kotlin.compile)
     implementation(project(":common"))
     compileOnly("com.doublemoon1119.mahjongcraft:mahjong-minecraft-v1.20.1-api:${libs.versions.minecraft.mod.version.get()}")

@@ -37,7 +37,7 @@
   "depends": {
     "mahjongcraft": "${version}",
     "fabricloader": "${dependencyRequirements.fabricLoader}",
-    "fabric": "${dependencyRequirements.fabricApi}",
+    "fabric-api": "${dependencyRequirements.fabricApi}",
     "minecraft": "${dependencyRequirements.minecraft}",
     "fabric-language-kotlin": "${dependencyRequirements.fabricLanguageKotlin}"
   }

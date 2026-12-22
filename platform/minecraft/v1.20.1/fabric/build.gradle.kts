@@ -145,8 +145,9 @@ dependencies {
     minecraft(mc1201.minecraft)
     mappings(loom.officialMojangMappings())
     modImplementation(mc1201.fabric.loader)
-    modImplementation(mc1201.fabric.api)
-    // 以支援的最舊 Fabric Language Kotlin 編譯，開發執行與測試載入最新版本。
+    // Fabric API 與 Fabric Language Kotlin 以支援的最舊版本編譯，開發執行與測試載入最新版本。
+    modCompileOnly(mc1201.fabric.api.compile)
+    modLocalRuntime(mc1201.fabric.api.dev)
     modCompileOnly(mc1201.fabric.language.kotlin.compile)
     modLocalRuntime(mc1201.fabric.language.kotlin.dev)
     // ModMenu 整合只對 ModMenu 的 API 編譯；玩家有安裝 ModMenu 時才會載入整合的進入點。
