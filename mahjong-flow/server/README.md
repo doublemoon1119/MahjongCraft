@@ -1,5 +1,7 @@
 # Mahjong Flow Server
 
+[![Maven Central](https://img.shields.io/maven-central/v/com.doublemoon1119.mahjongcraft/mahjong-flow-server)](https://central.sonatype.com/artifact/com.doublemoon1119.mahjongcraft/mahjong-flow-server)
+
 ## Purpose
 
 `mahjong-flow-server` is the authoritative application layer for rooms and games.

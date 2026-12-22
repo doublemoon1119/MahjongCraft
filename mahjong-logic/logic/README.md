@@ -1,5 +1,7 @@
 # Mahjong Logic
 
+[![Maven Central](https://img.shields.io/maven-central/v/com.doublemoon1119.mahjongcraft/mahjong-logic)](https://central.sonatype.com/artifact/com.doublemoon1119.mahjongcraft/mahjong-logic)
+
 ## Purpose
 
 `mahjong-logic` is the platform-independent domain layer for MahjongCraft.

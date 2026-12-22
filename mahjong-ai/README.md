@@ -1,5 +1,7 @@
 # Mahjong AI
 
+[![Maven Central](https://img.shields.io/maven-central/v/com.doublemoon1119.mahjongcraft/mahjong-ai)](https://central.sonatype.com/artifact/com.doublemoon1119.mahjongcraft/mahjong-ai)
+
 ## Purpose
 
 `mahjong-ai` provides reusable, pluggable computer-player strategies.

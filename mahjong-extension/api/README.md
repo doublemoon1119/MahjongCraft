@@ -1,5 +1,7 @@
 # Mahjong Extension API
 
+[![Maven Central](https://img.shields.io/maven-central/v/com.doublemoon1119.mahjongcraft/mahjong-extension-api)](https://central.sonatype.com/artifact/com.doublemoon1119.mahjongcraft/mahjong-extension-api)
+
 ## Purpose
 
 `mahjong-extension-api` is the public registration surface for third-party MahjongCraft extensions.

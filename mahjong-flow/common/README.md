@@ -1,5 +1,7 @@
 # Mahjong Flow Common
 
+[![Maven Central](https://img.shields.io/maven-central/v/com.doublemoon1119.mahjongcraft/mahjong-flow-common)](https://central.sonatype.com/artifact/com.doublemoon1119.mahjongcraft/mahjong-flow-common)
+
 ## Purpose
 
 `mahjong-flow-common` defines application state and contracts shared by clients and servers.

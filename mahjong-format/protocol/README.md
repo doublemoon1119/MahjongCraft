@@ -1,5 +1,7 @@
 # Mahjong Format Protocol
 
+[![Maven Central](https://img.shields.io/maven-central/v/com.doublemoon1119.mahjongcraft/mahjong-format-protocol)](https://central.sonatype.com/artifact/com.doublemoon1119.mahjongcraft/mahjong-format-protocol)
+
 ## Purpose
 
 `mahjong-format-protocol` defines the serializable messages exchanged between MahjongCraft clients and servers.

@@ -13,8 +13,9 @@ supported Minecraft versions and loaders.
 
 The mod's pages on [CurseForge](https://www.curseforge.com/minecraft/mc-mods/mahjongcraft) and
 [Modrinth](https://modrinth.com/mod/mahjongcraft) currently offer 0.3.x, the versions from before this rewrite.
-The libraries are not published yet; [Depending on MahjongCraft](docs/contributing/versioning.md#depending-on-mahjongcraft)
-shows how they will be used.
+The libraries are on Maven Central in the group `com.doublemoon1119.mahjongcraft`;
+[Depending on MahjongCraft](docs/contributing/versioning.md#depending-on-mahjongcraft) shows how to use
+them.
 
 The project is under active development. This documentation describes the code that exists today and
 does not promise future rules, platforms, interfaces, or release schedules.

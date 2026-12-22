@@ -1,5 +1,7 @@
 # Mahjong Extension Testing
 
+[![Maven Central](https://img.shields.io/maven-central/v/com.doublemoon1119.mahjongcraft/mahjong-extension-testing)](https://central.sonatype.com/artifact/com.doublemoon1119.mahjongcraft/mahjong-extension-testing)
+
 ## Purpose
 
 `mahjong-extension-testing` lets an extension's own tests play its rule through MahjongCraft's real

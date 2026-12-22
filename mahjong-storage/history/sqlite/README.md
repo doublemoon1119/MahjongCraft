@@ -1,5 +1,7 @@
 # Mahjong History Storage: SQLite
 
+[![Maven Central](https://img.shields.io/maven-central/v/com.doublemoon1119.mahjongcraft/mahjong-storage-history-sqlite)](https://central.sonatype.com/artifact/com.doublemoon1119.mahjongcraft/mahjong-storage-history-sqlite)
+
 ## Purpose
 
 `mahjong-storage-history-sqlite` stores game records in one SQLite database file, on the JVM and on

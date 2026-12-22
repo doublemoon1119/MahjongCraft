@@ -112,8 +112,8 @@ Subsystems live in versioned packages such as `api.tile.v0` (see
 
 ## Depending on MahjongCraft
 
-The libraries are not published yet. Released versions will be on Maven Central, in the group
-`com.doublemoon1119.mahjongcraft`. In a Kotlin Multiplatform or Kotlin JVM project built with Gradle:
+The libraries are on Maven Central, in the group `com.doublemoon1119.mahjongcraft`. In a Kotlin
+Multiplatform or Kotlin JVM project built with Gradle:
 
 ```kotlin
 repositories {

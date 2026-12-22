@@ -1,5 +1,7 @@
 # Mahjong Flow Server API
 
+[![Maven Central](https://img.shields.io/maven-central/v/com.doublemoon1119.mahjongcraft/mahjong-flow-server-api)](https://central.sonatype.com/artifact/com.doublemoon1119.mahjongcraft/mahjong-flow-server-api)
+
 ## Purpose
 
 `mahjong-flow-server-api` holds the extension points of the authoritative server: the resolvers, handlers and

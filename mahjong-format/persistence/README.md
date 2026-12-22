@@ -1,5 +1,7 @@
 # Mahjong Format Persistence
 
+[![Maven Central](https://img.shields.io/maven-central/v/com.doublemoon1119.mahjongcraft/mahjong-format-persistence)](https://central.sonatype.com/artifact/com.doublemoon1119.mahjongcraft/mahjong-format-persistence)
+
 ## Purpose
 
 `mahjong-format-persistence` defines explicit persisted representations of
