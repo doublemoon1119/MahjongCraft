@@ -9,6 +9,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.bootstrap.MahjongC
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.di.modClientModule
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.extension.MahjongCraftExtensions
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.extension.NativeExtensionRegistries
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.integration.touhoulittlemaid.TouhouLittleMaidIntegration
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ModPackets
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.MahjongStoolSeatProvider
 import com.doublemoon1119.mahjongcraft.platform.neoforge.client.MahjongCraftNeoForgeClient
@@ -44,7 +45,7 @@ object MahjongCraftNeoForge {
             nativeRegistries = koin.get<NativeExtensionRegistries>(),
             mahjongStoolSeatProvider = koin.get<MahjongStoolSeatProvider>(),
             failurePolicy = koin.get<ExtensionFailurePolicy>(),
-            extensions = NeoForgeExtensionDiscovery.discover(koin.get<ExtensionFailurePolicy>()),
+            extensions = TouhouLittleMaidIntegration.load(NeoForgeLoaderPlatform) + NeoForgeExtensionDiscovery.discover(koin.get<ExtensionFailurePolicy>()),
         )
         MahjongCraftBootstrap(koin = koin, events = NeoForgeServerEvents, registrar = registrar).initialize(developmentTools)
         if (NeoForgeLoaderPlatform.isClient) MahjongCraftNeoForgeClient.initialize(MOD_BUS)

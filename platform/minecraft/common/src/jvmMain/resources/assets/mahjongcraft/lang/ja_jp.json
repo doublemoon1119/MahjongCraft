@@ -1115,5 +1115,7 @@
   "subtitles.mahjongcraft.tile.wall_stack_land": "牌山を積む",
   "subtitles.mahjongcraft.win.lightning": "雷が落ちる",
   "tag.item.mahjongcraft.mahjong_rulers": "牌尺",
-  "tag.item.mahjongcraft.mahjong_tiles": "麻雀牌"
+  "tag.item.mahjongcraft.mahjong_tiles": "麻雀牌",
+  "task.mahjongcraft.mahjong": "麻雀",
+  "task.mahjongcraft.mahjong.desc": "メイドは周囲で参加者を待っている麻雀卓を探し、席に着いて対局します"
 }

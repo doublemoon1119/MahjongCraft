@@ -53,7 +53,10 @@ modules. General Gradle configuration, targets, examples and CI are in [Build](b
   each version's loader module compiles through `includeSharedVersionSources()`, like the shared mod folder. Each
   version's loader module keeps what differs, such as networking, and the files every version has its own copy
   of: mod metadata, access wideners, mixin configurations and data pack files. A loader with one supported
-  version keeps everything in its version folder. Forge and NeoForge are separate loaders and share nothing.
+  version keeps everything in its version folder.
+- Forge and NeoForge are separate loaders, and each keeps its own adapter code. Code that both need, that Fabric
+  cannot use and that calls neither loader's API, such as an integration with a mod made only for these two, is in
+  `platform/minecraft/forge-neoforge`. Both loader modules compile it through `includeSharedLoaderSources`.
 - Loader modules compile the mod module's sources and package its resources together with their own, instead of
   depending on its JAR. That JAR uses Mojang names, while each loader remaps the combined output to its own runtime
   names. The mod module's complete JAR is never distributed; only its public API is, as described in
@@ -229,6 +232,17 @@ An integration with another mod is optional: MahjongCraft builds, starts and pla
   which turns the integration off and logs once when a class or method is missing. When the lowest version is not the
   oldest one players can install, check the version at startup as well, and log once that it is too old.
 - When the other mod releases a new version, update the one in the group and run the integration with it.
+- Choose the folder of an integration by which targets can compile it, and give each mod its own package
+  there, such as `integration.touhoulittlemaid`:
+  - every target: `platform/minecraft/mod`, such as Jade;
+  - Fabric on every Minecraft version: `platform/minecraft/fabric`, such as ModMenu;
+  - Forge and NeoForge: `platform/minecraft/forge-neoforge`, such as Touhou Little Maid;
+  - one loader of one version: that loader's module, such as `platform/minecraft/v1.20.1/forge`.
+- Do not create a shared folder before at least two targets need the same code. For example, a `neoforge` folder is
+  needed once two NeoForge versions share code that Forge cannot use. When support for the last Forge version ends,
+  rename `forge-neoforge` to `neoforge`; package names contain no loader name and stay.
+- When an integration's code differs between versions, keep the common part in the shared folder and only the different
+  part in each version's module.
 - Avoid mixins into another mod and reflection. Neither is checked by the compiler, so each needs a test that runs with
   the mod installed.
 

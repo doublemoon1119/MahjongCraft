@@ -59,7 +59,30 @@ fun Project.includeTestSourcesOf(projectPath: String, sourceDirectory: String) {
  * - 兩個版本 API 不同的部分，放在各版本自己的資料夾。
  */
 fun Project.includeSharedVersionSources() {
-    val shared = checkNotNull(sharedVersionDirectory(projectDir)) { "$path is not in a Minecraft version folder" }
+    addSharedSources(checkNotNull(sharedVersionDirectory(projectDir)) { "$path is not in a Minecraft version folder" })
+}
+
+/**
+ * 讓 Minecraft 版本資料夾中的載入器模組，一起編譯幾個載入器共用的原始碼、資源與測試。
+ *
+ * - 例如 `platform/minecraft/v1.20.1/forge` 與 `platform/minecraft/v1.21.1/neoforge` 都編譯
+ *   `platform/minecraft/forge-neoforge` 的 `src/main` 與 `src/test`。
+ * - 共用的資料夾本身不是 Gradle 專案，名稱列出使用它的載入器。
+ *
+ * @param name 共用資料夾的名稱，例如 `forge-neoforge`。
+ */
+fun Project.includeSharedLoaderSources(name: String) {
+    val shared = projectDir.parentFile.parentFile.resolve(name)
+    check(shared.isDirectory) { "$path has no shared sources in $shared" }
+    addSharedSources(shared)
+}
+
+/**
+ * 把共用資料夾的主程式、資源與測試加入這個模組。
+ *
+ * @param shared 共用資料夾，內含 `src/main` 與 `src/test`。
+ */
+private fun Project.addSharedSources(shared: File) {
     addMainSources(shared.resolve("src/main"))
     extensions.getByType<SourceSetContainer>().named("test").configure {
         resources.srcDir(shared.resolve("src/test/resources"))

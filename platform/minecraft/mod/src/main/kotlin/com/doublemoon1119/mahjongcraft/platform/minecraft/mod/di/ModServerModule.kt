@@ -191,6 +191,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.Mah
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.SeatPlacementRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.SeatProviderRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.SeatingSessionFactory
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.SittingHeightRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.StoolSeatServiceLookup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableLifecycleService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.adoption.LoadedManagedEntities
@@ -276,6 +277,7 @@ val modServerModule = module {
     single<RoomParticipantRegistry>()
     single<AiCharacterCapabilityRegistry>()
     single<SeatPlacementRegistry>()
+    single<SittingHeightRegistry>()
     single<CoreExtensionRegistries>()
     single<NativeExtensionRegistries>()
 

@@ -7,6 +7,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.entity.Mo
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.EntitySpawnGateway
 import com.doublemoon1119.mahjongcraft.platform.minecraft.seating.SeatCollisionPolicy
 import net.minecraft.core.BlockPos
+import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.server.level.ServerPlayer
 import net.minecraft.world.entity.Entity
@@ -19,9 +20,11 @@ import net.minecraft.world.phys.AABB
  * 坐下只是 Minecraft 的乘坐，與房間、牌局或座位分配無關。
  *
  * @property spawnGateway 正式生成座位 entity 的入口。
+ * @property sittingHeights 各種實體的坐姿高度。
  */
-class MahjongStoolSeatService(
+class MahjongStoolSeatService internal constructor(
     private val spawnGateway: EntitySpawnGateway,
+    private val sittingHeights: SittingHeightRegistry,
 ) {
     /**
      * 讓 [entity] 坐上位於 [stoolPos] 的麻將凳，座位朝向設為 [entity] 目前的朝向。
@@ -68,6 +71,7 @@ class MahjongStoolSeatService(
                 seatYaw,
                 0.0f,
             )
+            passengerBottomHeight = bottomHeightOf(entity)
             markOccupancyChecked()
         }
         var seated = false
@@ -163,6 +167,23 @@ class MahjongStoolSeatService(
     }
 
     /**
+     * [entity] 坐在座位上時腳底的 Y 座標。
+     *
+     * @param entity 要乘坐的實體。
+     * @param seatY 座位 entity 的世界座標 Y。
+     * @return 腳底的世界座標 Y。
+     */
+    internal fun passengerFeetY(entity: Entity, seatY: Double): Double = MahjongStoolSeatGeometry.passengerFeetY(seatY = seatY, bottomHeight = bottomHeightOf(entity))
+
+    /**
+     * 查詢實體的坐姿高度。
+     *
+     * @param entity 要乘坐的實體。
+     * @return 坐姿的屁股底面相對腳底的高度。
+     */
+    private fun bottomHeightOf(entity: Entity): Double = sittingHeights.heightOf(BuiltInRegistries.ENTITY_TYPE.getKey(entity.type).toString())
+
+    /**
      * 清理本次嘗試建立的座位，不觸碰其他座位或乘坐者原有的載具。
      *
      * @param entity 本次嘗試的乘坐者。
@@ -193,7 +214,7 @@ class MahjongStoolSeatService(
         seatTopY: Double,
     ): Boolean {
         val halfWidth = entity.bbWidth / 2.0
-        val headY = MahjongStoolSeatGeometry.passengerFeetY(seatY) + entity.bbHeight
+        val headY = passengerFeetY(entity, seatY) + entity.bbHeight
         val body = AABB(
             seatX - halfWidth,
             seatTopY,

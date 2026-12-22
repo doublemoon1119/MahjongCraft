@@ -7,6 +7,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.scre
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.extension.NativeMahjongClientExtensionBootstrap
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientModPackets
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientModels
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.integration.touhoulittlemaid.client.TouhouLittleMaidClientIntegration
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.neoforge.client.loader.NeoForgeBakedModelLookup
 import com.doublemoon1119.mahjongcraft.platform.neoforge.client.loader.NeoForgeClientEvents
@@ -93,7 +94,7 @@ internal object MahjongCraftNeoForgeClient {
      */
     private fun start(registrar: NeoForgeClientRegistrar) {
         val koin = GlobalContext.get()
-        NativeMahjongClientExtensionBootstrap.registerAndReport(koin, NeoForgeExtensionDiscovery.discoverClient(koin.get<ExtensionFailurePolicy>()), logger)
+        NativeMahjongClientExtensionBootstrap.registerAndReport(koin, TouhouLittleMaidClientIntegration.load() + NeoForgeExtensionDiscovery.discoverClient(koin.get<ExtensionFailurePolicy>()), logger)
         MahjongCraftClientBootstrap(koin = koin, events = NeoForgeClientEvents, registrar = registrar).initialize()
     }
 }

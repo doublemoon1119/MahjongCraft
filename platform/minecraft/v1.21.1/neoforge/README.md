@@ -103,6 +103,8 @@ NeoForge example declare the same groups:
 - `recipes`: JEI and the MezzConfig library it requires, for checking crafting recipes in game.
 - `object-info`: Jade, for checking what it tells about tables, tiles, scoring sticks and bots. The automated client
   test's `object-info` step looks at them, so its pictures show Jade's tooltip.
+- `maids`: Touhou Little Maid, for checking that maids find a table, sit down and play. The automated client test's
+  `maid` step needs it.
 
 ```shell
 ./gradlew :minecraft_v1.21.1_neoforge:runClient "-PmahjongcraftTarget=minecraft-v1.21.1-neoforge" "-PmahjongcraftDevMods=shaders"

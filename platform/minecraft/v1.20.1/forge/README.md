@@ -127,6 +127,8 @@ Forge example declare the same groups:
 - `recipes`: JEI, for checking crafting recipes in game.
 - `object-info`: Jade, for checking what it tells about tables, tiles, scoring sticks and bots. The automated client
   test's `object-info` step looks at them, so its pictures show Jade's tooltip.
+- `maids`: Touhou Little Maid, for checking that maids find a table, sit down and play. The automated client test's
+  `maid` step needs it.
 
 ```shell
 ./gradlew :minecraft_v1.20.1_forge:runClient "-PmahjongcraftTarget=minecraft-v1.20.1-forge" "-PmahjongcraftDevMods=shaders"

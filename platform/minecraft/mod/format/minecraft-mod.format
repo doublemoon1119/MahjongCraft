@@ -92,6 +92,7 @@ entity.table.MahjongRoundInfoEntity.NBT_KEY_LINES = Lines
 entity.table.MahjongRulerEntity.NBT_KEY_COLOR = Color
 entity.table.MahjongRulerEntity.NBT_KEY_POSTURE = Posture
 entity.table.MahjongScoringStickDenominationNbt.NBT_KEY_DENOMINATION = Denomination
+entity.table.MahjongStoolSeatEntity.NBT_KEY_PASSENGER_BOTTOM_HEIGHT = PassengerBottomHeight
 entity.table.TableOverlayVisibilityNbt.NBT_KEY_HIDDEN_UNTIL = HiddenUntilGameTime
 entity.tile.MahjongTileEntity.NBT_KEY_ACTION_POPUP_END_GAME_TIME = ActionPopupEndGameTime
 entity.tile.MahjongTileEntity.NBT_KEY_ACTION_POPUP_KIND = ActionPopupKind
@@ -302,6 +303,7 @@ entity.table.MahjongScoringStickEntity #15 MOTION.startOffsetX: FLOAT
 entity.table.MahjongScoringStickEntity #16 MOTION.startOffsetY: FLOAT
 entity.table.MahjongScoringStickEntity #17 MOTION.startOffsetZ: FLOAT
 entity.table.MahjongSoundTimelineEntity #9 TABLE_ID: STRING
+entity.table.MahjongStoolSeatEntity #8 PASSENGER_BOTTOM_HEIGHT: FLOAT
 entity.tile.MahjongTileEntity #8 TILE_ASSET_KEY: STRING
 entity.tile.MahjongTileEntity #9 ACTION_POPUP_KIND: STRING
 entity.tile.MahjongTileEntity #10 ACTION_POPUP_START_GAME_TIME: LONG

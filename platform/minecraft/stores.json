@@ -18,14 +18,16 @@
       "name": "Forge",
       "dependencies": [
         { "modrinth": "ordsPcFz", "curseforge": "kotlin-for-forge", "required": true },
-        { "modrinth": "nvQzSEkH", "curseforge": "jade", "required": false }
+        { "modrinth": "nvQzSEkH", "curseforge": "jade", "required": false },
+        { "modrinth": "R0bDWFAW", "curseforge": "touhou-little-maid", "required": false }
       ]
     },
     "neoforge": {
       "name": "NeoForge",
       "dependencies": [
         { "modrinth": "ordsPcFz", "curseforge": "kotlin-for-forge", "required": true },
-        { "modrinth": "nvQzSEkH", "curseforge": "jade", "required": false }
+        { "modrinth": "nvQzSEkH", "curseforge": "jade", "required": false },
+        { "modrinth": "R0bDWFAW", "curseforge": "touhou-little-maid", "required": false }
       ]
     }
   }

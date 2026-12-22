@@ -1115,5 +1115,7 @@
   "subtitles.mahjongcraft.tile.wall_stack_land": "牌牆落桌",
   "subtitles.mahjongcraft.win.lightning": "閃電擊落",
   "tag.item.mahjongcraft.mahjong_rulers": "牌尺",
-  "tag.item.mahjongcraft.mahjong_tiles": "麻將牌"
+  "tag.item.mahjongcraft.mahjong_tiles": "麻將牌",
+  "task.mahjongcraft.mahjong": "麻將",
+  "task.mahjongcraft.mahjong.desc": "女僕會尋找周圍等人的麻將桌，並坐下來打牌"
 }

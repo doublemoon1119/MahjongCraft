@@ -4,6 +4,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.registration.v
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.registration.v0.RoomParticipantRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.registration.v0.SeatPlacementRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.registration.v0.SeatProviderRegistrar
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.registration.v0.SittingHeightRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.registration.v0.TablePropKindRegistrar
 
 /**
@@ -56,4 +57,13 @@ interface NativeMahjongExtension {
      * @param registry 初始化期間的座位放置能力登記入口。
      */
     fun registerSeatPlacements(registry: SeatPlacementRegistrar) = Unit
+
+    /**
+     * 登記坐姿和玩家不同的實體坐在內建麻將凳上的高度。
+     *
+     * 預設不登記，沒有登記的實體使用玩家的高度。
+     *
+     * @param registry 初始化期間的坐姿高度登記入口。
+     */
+    fun registerSittingHeights(registry: SittingHeightRegistrar) = Unit
 }

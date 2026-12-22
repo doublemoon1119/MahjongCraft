@@ -1115,5 +1115,7 @@
   "subtitles.mahjongcraft.tile.wall_stack_land": "Tile wall built",
   "subtitles.mahjongcraft.win.lightning": "Lightning strikes",
   "tag.item.mahjongcraft.mahjong_rulers": "Mahjong Rulers",
-  "tag.item.mahjongcraft.mahjong_tiles": "Mahjong Tiles"
+  "tag.item.mahjongcraft.mahjong_tiles": "Mahjong Tiles",
+  "task.mahjongcraft.mahjong": "Mahjong",
+  "task.mahjongcraft.mahjong.desc": "Maid will look for surrounding Mahjong tables waiting for players and sit down to play"
 }

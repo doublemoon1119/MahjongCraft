@@ -40,3 +40,11 @@ mandatory = false
 versionRange = "[0,)"
 ordering = "NONE"
 side = "CLIENT"
+
+# 選用：女僕可以坐上麻將桌打牌。不限版本，版本太舊或不相容時只停用整合。
+[[dependencies.${id}]]
+modId = "touhou_little_maid"
+mandatory = false
+versionRange = "[0,)"
+ordering = "NONE"
+side = "BOTH"

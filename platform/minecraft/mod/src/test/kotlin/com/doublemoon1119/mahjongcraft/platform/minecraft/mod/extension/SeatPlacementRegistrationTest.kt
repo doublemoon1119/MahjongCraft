@@ -9,6 +9,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.character.A
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.character.RoomParticipantRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.SeatPlacementRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.SeatProviderRegistryImpl
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.SittingHeightRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.prop.TablePropKindRegistryImpl
 import net.minecraft.world.item.ItemStack
 import kotlin.test.Test
@@ -84,6 +85,7 @@ class SeatPlacementRegistrationTest {
             characterCapabilityRegistry = AiCharacterCapabilityRegistry(),
             seatPlacementRegistry = SeatPlacementRegistry(),
             roomParticipantRegistry = RoomParticipantRegistry(),
+            sittingHeightRegistry = SittingHeightRegistry(),
         )
         val builtIn = object : NativeMahjongExtension {
             override val id: String = "example:builtin"

@@ -29,4 +29,6 @@ object FabricLoaderPlatform : LoaderPlatform {
             .friendlyString
 
     override fun isModLoaded(modId: String): Boolean = FabricLoader.getInstance().isModLoaded(modId)
+
+    override fun versionOf(modId: String): String? = FabricLoader.getInstance().getModContainer(modId).map { it.metadata.version.friendlyString }.orElse(null)
 }

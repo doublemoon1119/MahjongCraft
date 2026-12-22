@@ -42,6 +42,8 @@ iris-compile = "1.7.3+1.21"
 iris-neoforge-compile = "1.8.0+1.21.1-neoforge"
 jade-fabric-compile = "15.1.5+fabric"
 jade-neoforge-compile = "15.1.6+neoforge"
+# 車萬女僕 1.3.6 各 Minecraft 版本的檔案使用同一版本號，以 Modrinth 版本 ID 指定。
+touhou-little-maid-neoforge-compile = "3XPwCAVd" # 1.3.6
 
 # 開發執行時可選載入的模組（-PmahjongcraftDevMods），從 Modrinth 的 Maven 倉庫取得，不打包。
 #
@@ -68,6 +70,9 @@ mod-menu = "11.0.5"
 # jade 組合
 jade-fabric = "15.11.1+fabric"
 jade-neoforge = "15.11.0+neoforge"
+
+# touhou-little-maid 組合
+touhou-little-maid-neoforge = "1.5.4-neoforge+mc1.21.1"
 
 # recipes 組合的配方檢視模組 JEI 與它要求的 MezzConfig。Modrinth 上同一版本號的各載入器檔案是不同版本，
 # 以 Modrinth 版本 ID 指定；行尾註明對應的版本號。
@@ -103,6 +108,7 @@ iris-compile = { group = "maven.modrinth", name = "iris", version.ref = "iris-co
 iris-neoforge-compile = { group = "maven.modrinth", name = "iris", version.ref = "iris-neoforge-compile" }
 jade-fabric-compile = { group = "maven.modrinth", name = "jade", version.ref = "jade-fabric-compile" }
 jade-neoforge-compile = { group = "maven.modrinth", name = "jade", version.ref = "jade-neoforge-compile" }
+touhou-little-maid-neoforge-compile = { group = "maven.modrinth", name = "touhou-little-maid", version.ref = "touhou-little-maid-neoforge-compile" }
 
 # 開發執行模組：shaders
 iris = { group = "maven.modrinth", name = "iris", version.ref = "iris" }
@@ -120,6 +126,9 @@ mod-menu = { group = "maven.modrinth", name = "modmenu", version.ref = "mod-menu
 # 開發執行模組：jade
 jade-fabric = { group = "maven.modrinth", name = "jade", version.ref = "jade-fabric" }
 jade-neoforge = { group = "maven.modrinth", name = "jade", version.ref = "jade-neoforge" }
+
+# 開發執行模組：touhou-little-maid
+touhou-little-maid-neoforge = { group = "maven.modrinth", name = "touhou-little-maid", version.ref = "touhou-little-maid-neoforge" }
 
 # 開發執行模組：recipes
 jei-fabric = { group = "maven.modrinth", name = "jei", version.ref = "jei-fabric" }
@@ -141,6 +150,9 @@ dev-fabric-modmenu = ["mod-menu"]
 # jade
 dev-fabric-jade = ["jade-fabric"]
 dev-neoforge-jade = ["jade-neoforge"]
+
+# touhou-little-maid
+dev-neoforge-touhou-little-maid = ["touhou-little-maid-neoforge"]
 
 # recipes
 dev-fabric-jei = ["mezzconfig-fabric", "jei-fabric"]

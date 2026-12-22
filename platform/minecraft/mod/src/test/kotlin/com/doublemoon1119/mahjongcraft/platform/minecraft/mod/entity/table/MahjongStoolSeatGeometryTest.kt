@@ -21,6 +21,14 @@ class MahjongStoolSeatGeometryTest {
         }
     }
 
+    /** 坐姿較低的乘客，腳底離凳面較近，屁股底面仍貼齊凳面。 */
+    @Test
+    fun `a passenger with another sitting height still meets the seat top`() {
+        val seatY = MahjongStoolSeatGeometry.seatY(0.5)
+
+        assertEquals(0.4, MahjongStoolSeatGeometry.passengerFeetY(seatY = seatY, bottomHeight = 0.1), absoluteTolerance = 1e-9)
+    }
+
     /** 坐在凳子上的玩家，眼睛約在桌面上方 0.6 格。桌面固定在凳子所在高度往上 1 格。 */
     @Test
     fun `a seated player looks down on the table from a comfortable height`() {

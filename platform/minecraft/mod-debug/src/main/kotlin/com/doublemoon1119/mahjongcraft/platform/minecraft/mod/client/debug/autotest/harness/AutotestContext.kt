@@ -522,6 +522,7 @@ internal class AutotestContext(
 
     /**
      * 移除測試世界中玩家與本 mod 實體以外的實體，例如區塊生成時出現的動物與掉落物，讓截圖只留下要看的東西。
+     * 帶有 [KEEP_ENTITY_TAG] 標籤的實體保留。
      *
      * @return 在用戶端目前所在維度移除的實體。
      */
@@ -529,7 +530,9 @@ internal class AutotestContext(
         val dimension = client.level?.dimension()
         return onServer { server ->
             server.allLevels.flatMap { level ->
-                val strays = level.allEntities.toList().filter { it !is Player && BuiltInRegistries.ENTITY_TYPE.getKey(it.type).namespace != MinecraftModMetadata.MOD_ID }
+                val strays = level.allEntities.toList().filter {
+                    it !is Player && KEEP_ENTITY_TAG !in it.tags && BuiltInRegistries.ENTITY_TYPE.getKey(it.type).namespace != MinecraftModMetadata.MOD_ID
+                }
                 strays.forEach(Entity::discard)
                 if (level.dimension() == dimension) strays.map(Entity::getUUID) else emptyList()
             }.toSet()
@@ -803,3 +806,6 @@ internal class AutotestContext(
         private const val POSITION_TOLERANCE = 1.0e-4
     }
 }
+
+/** 步驟生成的其他模組實體帶有這個標籤時，截圖前不會被移除。 */
+internal const val KEEP_ENTITY_TAG: String = "mahjongcraft_autotest_keep"

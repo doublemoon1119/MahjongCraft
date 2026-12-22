@@ -6,8 +6,10 @@ import com.doublemoon1119.mahjongcraft.flow.common.room.model.platform.Room
 import com.doublemoon1119.mahjongcraft.flow.server.game.abort.AbortGameUseCase
 import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.metadata.v0.MinecraftModMetadata
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.character.v0.MahjongRooms
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestContext
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestWorldServices
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.KEEP_ENTITY_TAG
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.PlayerDecisionHudController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientMahjongStateStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestWaitAnchors
@@ -670,7 +672,7 @@ private data class TableCharacters(val missingAiSeats: List<Int>, val characters
 }
 
 /**
- * 查這張牌桌每個座位上的 AI 角色，只看這張牌桌的座位，不計其他牌桌的角色。
+ * 查這張牌桌每個座位上的 AI 角色，只看這張牌桌的座位，不計其他牌桌的角色。步驟生成並參加這場對局的其他模組實體也算。
  *
  * @param tableId 牌桌識別碼。
  * @return 座位上的角色。不在對局中或座位無法解析時為 null。
@@ -686,7 +688,9 @@ private suspend fun AutotestContext.tableCharacters(tableId: Uuid): TableCharact
         if (current !== runtime) return@onServer null
         val session = current.services.seatingSessionFactory.prepare(tableId, roster) ?: return@onServer null
         val seats = session.requests.map { it.seat }
-        val bots = session.world.allEntities.filter { BuiltInRegistries.ENTITY_TYPE.getKey(it.type) == BOT_ENTITY_ID }
+        val bots = session.world.allEntities.filter {
+            BuiltInRegistries.ENTITY_TYPE.getKey(it.type) == BOT_ENTITY_ID || (KEEP_ENTITY_TAG in it.tags && MahjongRooms.findMembership(it)?.tableId == tableId)
+        }
         fun seatHasBot(index: Int): Boolean = seats.getOrNull(index)?.let { seat -> bots.any { hypot(it.x - seat.x, it.z - seat.z) <= SEAT_TOLERANCE } } == true
         TableCharacters(
             missingAiSeats = aiSeats.filterNot(::seatHasBot),
