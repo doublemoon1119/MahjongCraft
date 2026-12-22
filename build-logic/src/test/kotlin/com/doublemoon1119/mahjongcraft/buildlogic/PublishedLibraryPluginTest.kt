@@ -41,7 +41,7 @@ class PublishedLibraryPluginTest {
         assertContains(readme, "/MahjongCraft/tree/main/modules/lib\n")
 
         bundle.resolve("files/stale.jar").writeText("stale")
-        root.resolve("build/published-libraries/stale.jar").writeText("stale")
+        root.resolve("build/library-bundle-repository/stale.jar").writeText("stale")
         // Gradle 不理會輸出資料夾裡多出的檔案，因此另外改動一個上次寫出的檔案，讓任務必須重跑；重跑時不能留下多出的檔案。
         // 檔案監看可能還沒收到剛寫入的改動，這一次改為直接檢查檔案。
         bundle.resolve("files.sha256").writeText("changed")
@@ -60,6 +60,53 @@ class PublishedLibraryPluginTest {
         assertFalse(root.resolve("build/library-bundle/files").exists())
 
         runner(root, "prepareLibraryBundle", "-PmahjongcraftAllowSnapshotBundle=true").build()
+    }
+
+    /** 依賴開發中的版本的函式庫不能發布，即使自己的版本已經確定。 */
+    @Test
+    fun `a dependency in development is refused`() = withFixture(version = "1.0.0") { root ->
+        root.resolve("modules/lib/build.gradle.kts").appendText("kotlin { sourceSets { commonMain { dependencies { api(project(\":other\")) } } } }\n")
+        root.resolve("settings.gradle.kts").appendText("include(\":other\")\n")
+        root.resolve("other").mkdirs()
+        root.resolve("other/build.gradle.kts").writeText(
+            """
+            plugins { id("org.jetbrains.kotlin.multiplatform") }
+            group = "com.doublemoon1119.mahjongcraft"
+            version = "2.0.0-SNAPSHOT"
+            kotlin { jvm() }
+            """.trimIndent() + "\n",
+        )
+
+        val result = runner(root, "prepareLibraryBundle").buildAndFail()
+
+        assertContains(result.output, "These files depend on a version in development: [com/doublemoon1119/mahjongcraft/lib-jvm/1.0.0/lib-jvm-1.0.0.module, ")
+    }
+
+    /** 有發布計畫時只準備計畫指派給選擇的 target 的內容；發布的內容與計畫不同，或沒有要準備的內容時失敗。計畫檔案改變後不沿用舊的設定。 */
+    @Test
+    fun `a release plan decides what the bundle holds`() = withFixture(version = "1.0.0") { root ->
+        val group = "com.doublemoon1119.mahjongcraft"
+        fun plan(vararg publications: Triple<String, String, String>): String {
+            val entries = publications.joinToString { (name, module, producer) ->
+                """{"coordinates":"$group:$name","module":"$module","producer":"$producer"}"""
+            }
+            root.resolve("plan.json").writeText(
+                """{"schemaVersion":1,"releases":[{"id":"logic","version":"1.0.0","tag":"logic/v1.0.0","publications":[$entries],"distributions":[]}],"skipped":[]}""",
+            )
+            return "-PmahjongcraftReleasePlan=plan.json"
+        }
+        val lib = Triple("lib:1.0.0", ":lib", "core")
+        val libJvm = Triple("lib-jvm:1.0.0", ":lib", "core")
+
+        val prepared = runner(root, "prepareLibraryBundle", "--configuration-cache", plan(lib, libJvm, Triple("mod-api:1.0.0", ":mod", "platform"))).build()
+        val missing = runner(root, "prepareLibraryBundle", "--configuration-cache", plan(lib, libJvm, Triple("gone:1.0.0", ":gone", "core"))).buildAndFail()
+        val extra = runner(root, "prepareLibraryBundle", "--configuration-cache", plan(lib)).buildAndFail()
+        val nothing = runner(root, "prepareLibraryBundle", "--configuration-cache", plan(Triple("mod-api:1.0.0", ":mod", "platform"))).buildAndFail()
+
+        assertEquals(TaskOutcome.SUCCESS, prepared.task(":prepareLibraryBundle")?.outcome)
+        assertContains(missing.output, "The published files do not match the release: not expected [], missing [$group:gone:1.0.0]")
+        assertContains(extra.output, "The published files do not match the release: not expected [$group:lib-jvm:1.0.0], missing []")
+        assertContains(nothing.output, "The selected targets produce nothing to publish")
     }
 
     /** 發布的檔案不能寫有專案在建置機器上的位置。 */
@@ -120,11 +167,11 @@ class PublishedLibraryPluginTest {
             )
             root.resolve("build.gradle.kts").writeText(
                 """
-                import com.doublemoon1119.mahjongcraft.buildlogic.registerPublishedLibraryVerification
+                import com.doublemoon1119.mahjongcraft.buildlogic.publishing.registerLibraryBundle
 
                 plugins { id("mahjongcraft.published-library") apply false }
 
-                registerPublishedLibraryVerification()
+                registerLibraryBundle()
                 """.trimIndent() + "\n",
             )
             root.resolve("LICENSE").writeText("license text")

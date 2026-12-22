@@ -17,12 +17,16 @@ pass its folder; nothing is published or changed:
 ./gradlew verifyLibraryBundle --stacktrace "-PmahjongcraftTarget=core" "-PmahjongcraftLibraryBundle=<folder>"
 ```
 
+A release can hold only some of the libraries. Pass its plan with `-PmahjongcraftReleasePlan=<file>`, and the
+others come from Maven Central. Projects that use a library whose version is still in development are skipped then,
+because that version is in neither place.
+
 Each project declares only the libraries it uses directly:
 
 - `all`: resolves every published library for every target, all at once and each one alone, and checks that this
   build tests every target the libraries are published for. It lists the libraries that are meant to be
   published, because a release on Maven Central cannot be withdrawn: publishing one more or one less fails until
-  the list changes. The POM files must name the same dependencies, with the same scopes and for the same target,
+  the list changes. A release with a plan may hold fewer. The POM files must name the same dependencies, with the same scopes and for the same target,
   as Gradle's module files.
 - `extension`: registers a rule and plays a match through the real server flow.
 - `example`: compiles the [example rule](../example/README.md) and runs its test that uses only public APIs.

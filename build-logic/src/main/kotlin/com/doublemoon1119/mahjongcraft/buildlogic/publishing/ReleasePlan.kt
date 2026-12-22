@@ -7,7 +7,7 @@ import kotlinx.serialization.Serializable
 import org.gradle.api.GradleException
 
 /** 開發中版本的後綴。 */
-private const val SNAPSHOT_SUFFIX: String = "-SNAPSHOT"
+internal const val SNAPSHOT_SUFFIX: String = "-SNAPSHOT"
 
 /** 版本名稱中，版本線 ID 之後的後綴。 */
 private const val VERSION_ALIAS_SUFFIX: String = "-version"
@@ -102,7 +102,7 @@ internal fun releasePlan(
     (targetsByAlias.keys - versions.keys).takeIf { it.isNotEmpty() }?.let { missing ->
         throw GradleException("gradle/libs.versions.toml has no ${missing.sorted().joinToString()}")
     }
-    val modulesByTarget = targets.sortedBy(PlatformTarget::id).associateWith { it.modules.mapTo(mutableSetOf(), ::modulePathToProjectPath) }
+    val modulesByTarget = modulesByTarget(targets)
     val releases = mutableListOf<PlannedRelease>()
     val skipped = mutableListOf<SkippedRelease>()
     versions.toSortedMap().forEach { (alias, version) ->
@@ -143,11 +143,20 @@ internal fun releasePlan(
 }
 
 /**
+ * 列出每個 target 載入的模組。
+ *
+ * @param targets catalog 中的 target。
+ * @return 每個 target 載入的模組的 project path，依 target ID 排序。
+ */
+internal fun modulesByTarget(targets: List<PlatformTarget>): Map<PlatformTarget, Set<String>> =
+    targets.sortedBy(PlatformTarget::id).associateWith { it.modules.mapTo(mutableSetOf(), ::modulePathToProjectPath) }
+
+/**
  * 決定由哪個 target 產生模組的發布內容。
  *
  * @param module Gradle project path。
  * @param modulesByTarget 每個 target 載入的模組的 project path，依 target ID 排序。
  * @return 載入這個模組的第一個 target 的 ID，不論模組屬於哪條版本線；不需要平台 target 的核心模組為 core 的 ID。
  */
-private fun producerOf(module: String, modulesByTarget: Map<PlatformTarget, Set<String>>): String =
+internal fun producerOf(module: String, modulesByTarget: Map<PlatformTarget, Set<String>>): String =
     modulesByTarget.entries.firstOrNull { module in it.value }?.key?.id ?: PlatformTargetCatalog.CORE_TARGET_ID

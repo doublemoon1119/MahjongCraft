@@ -1,20 +1,15 @@
 package com.doublemoon1119.mahjongcraft.buildlogic
 
-import com.doublemoon1119.mahjongcraft.buildlogic.platform.PlatformTargetsSettingsPlugin
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.publishing.MINECRAFT_API_VERIFICATION_REPOSITORY
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.publishing.MINECRAFT_API_VERIFICATION_REPOSITORY_PATH
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.publishing.PUBLISHED_MINECRAFT_API_PLUGIN_ID
-import com.doublemoon1119.mahjongcraft.buildlogic.publishing.BUNDLE_FILES_DIRECTORY
-import com.doublemoon1119.mahjongcraft.buildlogic.publishing.BUNDLE_MANIFEST_FILE
-import com.doublemoon1119.mahjongcraft.buildlogic.publishing.PrepareLibraryBundleTask
 import com.doublemoon1119.mahjongcraft.buildlogic.publishing.registerDocumentationJar
+import com.doublemoon1119.mahjongcraft.buildlogic.publishing.selectedTargetIds
 import org.gradle.api.Plugin
 import org.gradle.api.Project
-import org.gradle.api.plugins.ExtensionAware
 import org.gradle.api.provider.ListProperty
 import org.gradle.api.publish.PublishingExtension
 import org.gradle.api.publish.maven.MavenPublication
-import org.gradle.api.publish.plugins.PublishingPlugin
 import org.gradle.api.tasks.Delete
 import org.gradle.api.tasks.Exec
 import org.gradle.api.tasks.Input
@@ -32,27 +27,6 @@ internal const val PUBLISHED_LIBRARY_PLUGIN_ID: String = "mahjongcraft.published
 /** 以獨立專案驗證發布內容的任務名稱。 */
 internal const val VERIFY_PUBLISHED_LIBRARIES_TASK_NAME: String = "verifyPublishedLibraries"
 
-/** 以獨立專案驗證另外準備好的發布檔案的任務名稱。 */
-private const val VERIFY_LIBRARY_BUNDLE_TASK_NAME: String = "verifyLibraryBundle"
-
-/** 整理出要上傳到 Maven Central 的檔案的任務名稱。 */
-internal const val PREPARE_LIBRARY_BUNDLE_TASK_NAME: String = "prepareLibraryBundle"
-
-/** 整理出的檔案在根專案 build 目錄中的路徑。 */
-private const val LIBRARY_BUNDLE_PATH: String = "library-bundle"
-
-/** 允許以開發中的版本整理檔案的 Gradle property，只用於測試這個流程。 */
-private const val ALLOW_SNAPSHOT_BUNDLE_PROPERTY: String = "mahjongcraftAllowSnapshotBundle"
-
-/** 指定要驗證的發布檔案資料夾的 Gradle property。 */
-private const val LIBRARY_BUNDLE_PROPERTY: String = "mahjongcraftLibraryBundle"
-
-/** 告訴獨立專案從哪個 Maven repository 取得函式庫的 Gradle property。 */
-private const val LIBRARY_REPOSITORY_PROPERTY: String = "mahjongcraft.libraryRepository"
-
-/** 告訴獨立專案能不能有 Maven repository 自己的索引檔的 Gradle property。 */
-private const val REPOSITORY_INDEX_ALLOWED_PROPERTY: String = "mahjongcraft.repositoryIndexAllowed"
-
 /** 清除上一次驗證留下的發布內容的任務名稱。 */
 private const val CLEAN_PUBLISHED_LIBRARIES_TASK_NAME: String = "cleanPublishedLibraries"
 
@@ -66,7 +40,7 @@ private const val PUBLISH_TO_VERIFICATION_TASK_NAME: String = "publishAllPublica
 private const val VERIFICATION_REPOSITORY_PATH: String = "published-libraries"
 
 /** 引用發布內容的獨立專案相對於根目錄的路徑。 */
-private const val CONSUMER_PROJECT_PATH: String = "published-library-test"
+internal const val CONSUMER_PROJECT_PATH: String = "published-library-test"
 
 /** 以獨立專案驗證 Minecraft API 發布內容的任務名稱。 */
 internal const val VERIFY_PUBLISHED_MINECRAFT_API_TASK_NAME: String = "verifyPublishedMinecraftApi"
@@ -75,10 +49,10 @@ internal const val VERIFY_PUBLISHED_MINECRAFT_API_TASK_NAME: String = "verifyPub
 private const val CLEAN_PUBLISHED_MINECRAFT_API_TASK_NAME: String = "cleanPublishedMinecraftApi"
 
 /** 引用 Minecraft API 發布內容的獨立專案相對於根目錄的路徑。 */
-private const val MINECRAFT_CONSUMER_PROJECT_PATH: String = "$CONSUMER_PROJECT_PATH/platform/minecraft"
+internal const val MINECRAFT_CONSUMER_PROJECT_PATH: String = "$CONSUMER_PROJECT_PATH/platform/minecraft"
 
 /** 告訴獨立專案要驗證哪些 target 的 Gradle property，內容是以逗號分隔的 target ID。 */
-private const val CONSUMER_TARGETS_PROPERTY: String = "mahjongcraft.targets"
+internal const val CONSUMER_TARGETS_PROPERTY: String = "mahjongcraft.targets"
 
 /** 告訴獨立專案這次應該發布哪些函式庫的 Gradle property，內容是以逗號分隔的完整名稱。 */
 private const val EXPECTED_LIBRARIES_PROPERTY: String = "mahjongcraft.expectedLibraries"
@@ -159,7 +133,7 @@ internal fun PublishingExtension.describePublications(project: Project, displayN
  *
  * @property coordinates 每個函式庫的完整名稱，格式為 `group:name:version`。
  */
-private class ExpectedLibrariesArgument(@get:Input val coordinates: ListProperty<String>) : CommandLineArgumentProvider {
+internal class ExpectedLibrariesArgument(@get:Input val coordinates: ListProperty<String>) : CommandLineArgumentProvider {
     /** 取得獨立專案的參數。 */
     override fun asArguments(): Iterable<String> = listOf("-P$EXPECTED_LIBRARIES_PROPERTY=${coordinates.get().sorted().joinToString(",")}")
 }
@@ -167,12 +141,6 @@ private class ExpectedLibrariesArgument(@get:Input val coordinates: ListProperty
 /**
  * 在根專案登記 [VERIFY_PUBLISHED_LIBRARIES_TASK_NAME]：把每個套用 [PublishedLibraryPlugin] 的模組發布到 build 目錄中的 Maven
  * repository，再讓 [CONSUMER_PROJECT_PATH] 這個獨立專案只從那裡取得它們，並在每個平台執行測試。
- *
- * 另外登記 [VERIFY_LIBRARY_BUNDLE_TASK_NAME]：不重新發布，改用 [LIBRARY_BUNDLE_PROPERTY] 指定的資料夾執行同樣的檢查，用於確認即將
- * 上傳的檔案。
- *
- * 再登記 [PREPARE_LIBRARY_BUNDLE_TASK_NAME]：發布到同一個位置，整理出要上傳到 Maven Central 的檔案（[BUNDLE_FILES_DIRECTORY]）與它們的
- * 雜湊值清單（[BUNDLE_MANIFEST_FILE]）。簽名在 Gradle 之外進行，建置過程接觸不到簽署金鑰。
  *
  * 缺少發布的函式庫或依賴、該用 `api` 卻用了 `implementation`、某個平台沒有發布，或獨立專案沒有測到發布的每個平台，都會讓獨立專案失敗。
  */
@@ -190,29 +158,11 @@ fun Project.registerPublishedLibraryVerification() {
         runConsumer(rootProject, CONSUMER_PROJECT_PATH)
         argumentProviders.add(ExpectedLibrariesArgument(expected))
     }
-    val bundle = providers.gradleProperty(LIBRARY_BUNDLE_PROPERTY).map { layout.projectDirectory.dir(it).asFile }.orNull
-    tasks.register<Exec>(VERIFY_LIBRARY_BUNDLE_TASK_NAME) {
-        group = LifecycleBasePlugin.VERIFICATION_GROUP
-        description = "Tests the published libraries in the folder given by -P$LIBRARY_BUNDLE_PROPERTY from a separate project."
-        runConsumer(rootProject, CONSUMER_PROJECT_PATH)
-        argumentProviders.add(ExpectedLibrariesArgument(expected))
-        bundle?.let { args("-P$LIBRARY_REPOSITORY_PROPERTY=${it.absolutePath}", "-P$REPOSITORY_INDEX_ALLOWED_PROPERTY=false") }
-        doFirst { require(bundle?.isDirectory == true) { "Pass the folder to check with -P$LIBRARY_BUNDLE_PROPERTY=<folder>; got $bundle" } }
-    }
-    val prepare = tasks.register<PrepareLibraryBundleTask>(PREPARE_LIBRARY_BUNDLE_TASK_NAME) {
-        group = PublishingPlugin.PUBLISH_TASK_GROUP
-        description = "Collects the unsigned library files for Maven Central, with a list of their hashes."
-        dependsOn(clean)
-        this.repository.set(repository)
-        snapshotsAllowed.set(providers.gradleProperty(ALLOW_SNAPSHOT_BUNDLE_PROPERTY).map(String::toBooleanStrict).orElse(false))
-        projectLocation.set(rootDir.absolutePath)
-        destination.set(layout.buildDirectory.dir(LIBRARY_BUNDLE_PATH))
-    }
     subprojects.forEach { module ->
         module.pluginManager.withPlugin(PUBLISHED_LIBRARY_PLUGIN_ID) {
             expected.add(module.provider { "${module.group}:${module.name}:${module.version}" })
             module.tasks.matching { it.name.startsWith("publish") }.configureEach { mustRunAfter(clean) }
-            listOf(verify, prepare).forEach { task -> task.configure { dependsOn("${module.path}:$PUBLISH_TO_VERIFICATION_TASK_NAME") } }
+            verify.configure { dependsOn("${module.path}:$PUBLISH_TO_VERIFICATION_TASK_NAME") }
         }
     }
 }
@@ -225,9 +175,7 @@ fun Project.registerPublishedLibraryVerification() {
  * - 核心函式庫只發布 JVM 使用的部分，不編譯其他平台。
  */
 fun Project.registerPublishedMinecraftApiVerification() {
-    @Suppress("UNCHECKED_CAST")
-    val targets = (gradle as ExtensionAware).extensions.extraProperties[PlatformTargetsSettingsPlugin.SELECTED_TARGET_IDS_EXTRA] as List<String>
-    val minecraftTargets = targets.filter { it.startsWith("minecraft-") }
+    val minecraftTargets = selectedTargetIds().filter { it.startsWith("minecraft-") }
     if (minecraftTargets.isEmpty()) return
     val repository = layout.buildDirectory.dir(MINECRAFT_API_VERIFICATION_REPOSITORY_PATH)
     val clean = tasks.register<Delete>(CLEAN_PUBLISHED_MINECRAFT_API_TASK_NAME) {
@@ -259,7 +207,7 @@ fun Project.registerPublishedMinecraftApiVerification() {
  * @param root 根專案。
  * @param consumerPath 獨立專案相對於根目錄的路徑。
  */
-private fun Exec.runConsumer(root: Project, consumerPath: String) {
+internal fun Exec.runConsumer(root: Project, consumerPath: String) {
     val wrapper = if (OperatingSystem.current().isWindows) "gradlew.bat" else "gradlew"
     commandLine(
         root.layout.projectDirectory.file(wrapper).asFile.absolutePath,

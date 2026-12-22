@@ -3,18 +3,14 @@ package com.doublemoon1119.mahjongcraft.buildlogic.publishing
 import com.doublemoon1119.mahjongcraft.buildlogic.PUBLISHED_LIBRARY_PLUGIN_ID
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.PlatformTarget
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.PlatformTargetCatalog
-import com.doublemoon1119.mahjongcraft.buildlogic.platform.PlatformTargetsSettingsPlugin
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.publishing.PUBLISHED_MINECRAFT_API_PLUGIN_ID
 import kotlinx.serialization.json.Json
 import org.gradle.api.DefaultTask
 import org.gradle.api.Project
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.file.RegularFileProperty
-import org.gradle.api.plugins.ExtensionAware
 import org.gradle.api.provider.ListProperty
 import org.gradle.api.provider.MapProperty
-import org.gradle.api.publish.PublishingExtension
-import org.gradle.api.publish.maven.MavenPublication
 import org.gradle.api.publish.plugins.PublishingPlugin
 import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.Internal
@@ -87,22 +83,13 @@ fun Project.registerReleasePlan() {
         versions.set(
             provider { versionLineVersions(this@registerReleasePlan, PlatformTargetCatalog.loadAll(rootDir).map(PlatformTarget::releaseTrain).distinct()) },
         )
-        selectedTargets.set(
-            provider {
-                @Suppress("UNCHECKED_CAST")
-                (gradle as ExtensionAware).extensions.extraProperties[PlatformTargetsSettingsPlugin.SELECTED_TARGET_IDS_EXTRA] as List<String>
-            },
-        )
+        selectedTargets.set(provider { selectedTargetIds() })
         outputFile.set(layout.buildDirectory.file("release/plan.json"))
     }
     subprojects.forEach { module ->
         listOf(PUBLISHED_LIBRARY_PLUGIN_ID, PUBLISHED_MINECRAFT_API_PLUGIN_ID).forEach { plugin ->
             module.pluginManager.withPlugin(plugin) {
-                val coordinates = module.provider {
-                    module.extensions.getByType(PublishingExtension::class.java).publications.withType(MavenPublication::class.java)
-                        .map { "${it.groupId}:${it.artifactId}:${it.version}" }.sorted()
-                }
-                plan.configure { publications.put(module.path, coordinates) }
+                plan.configure { publications.put(module.path, module.publishedCoordinates()) }
             }
         }
     }

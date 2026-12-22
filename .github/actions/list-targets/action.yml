@@ -1,13 +1,13 @@
-# Lists the build targets of one release train, and the world upgrades between them, as job matrices. The repository must be
+# Lists the build targets of one release train, or of all of them, and the world upgrades between them, as job matrices. The repository must be
 # checked out first. Both come from gradle/platform/<platform>/<version>/targets.toml through the writeCiTargetMatrix
 # task, so a new target or upgrade of the train is verified without editing its workflow.
 name: List targets
-description: Writes the build targets of one release train as a GitHub Actions matrix.
+description: Writes build targets as a GitHub Actions matrix.
 
 inputs:
   release-train:
-    description: The release train whose targets to list, or "core" for the built-in core target.
-    required: true
+    description: The release train whose targets to list, or "core" for the built-in core target. Every target when empty.
+    default: ""
   gradle-java-version:
     description: The JDK Gradle itself runs on, the same version used for local development.
     default: "25"
@@ -23,7 +23,7 @@ outputs:
 runs:
   using: composite
   steps:
-    - uses: actions/setup-java@v6
+    - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
       with:
         distribution: temurin
         java-version: ${{ inputs.gradle-java-version }}

@@ -1,5 +1,6 @@
-# Builds the library files, signs them and uploads them to Maven Central for validation. It never publishes: the owner
-# compares the validated deployment with this run's summary in the Central Portal and publishes or drops it there.
+# Builds the files of every version line that is out of development and not released yet, signs them and uploads them to
+# Maven Central for validation. It never publishes: the owner compares the validated deployment with this run's summary in
+# the Central Portal and publishes or drops it there.
 #
 # - The files are built twice on separate runners without the build cache and must be identical.
 # - Every job names the files by their hash, so what is uploaded is what was compared, tested and signed.
@@ -40,70 +41,156 @@ jobs:
           --repository "${GITHUB_REPOSITORY}" --commit "${GITHUB_SHA}"
           --workflows ci-core.yml,ci-minecraft.yml,ci-minecraft-client.yml
 
-  build:
-    name: Build (${{ matrix.copy }})
+  # Decides what this run releases: every version line that is no longer in development and has no tag yet. Every target
+  # loads in one Gradle run that compiles nothing.
+  plan:
+    name: Plan
     needs: ci
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      producers: ${{ steps.select.outputs.producers }}
+      checks: ${{ steps.select.outputs.checks }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/write-release-plan
+      - id: select
+        name: Leave out what is already released
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: >-
+          kotlin .github/scripts/library-bundle.main.kts select
+          --plan build/release/plan.json
+          --targets build/ci/target-matrix.json
+          --repository "${GITHUB_REPOSITORY}"
+          --output "${RUNNER_TEMP}/plan.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-plan
+          path: ${{ runner.temp }}/plan.json
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 90
+
+  # Each target builds only the files the plan assigns to it.
+  build:
+    name: Build (${{ matrix.job.target }}, ${{ matrix.copy }})
+    needs: plan
     runs-on: ubuntu-latest
     timeout-minutes: 60
     strategy:
       matrix:
         copy: [first, second]
+        job: ${{ fromJSON(needs.plan.outputs.producers).include }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup-target
         with:
-          java-toolchains: "[17]"
+          java-toolchains: ${{ toJSON(matrix.job.javaToolchains) }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-plan
+          path: ${{ runner.temp }}/release-plan
       - name: Prepare the unsigned files
         run: >-
           ./gradlew prepareLibraryBundle --no-build-cache --stacktrace
-          "-PmahjongcraftTarget=core"
+          "-PmahjongcraftTarget=${{ matrix.job.target }}"
+          "-PmahjongcraftReleasePlan=${RUNNER_TEMP}/release-plan/plan.json"
           "-Porg.gradle.java.installations.fromEnv=${JAVA_TOOLCHAIN_VARIABLES}"
           "-Porg.gradle.java.installations.auto-download=false"
+      - name: Put the files into a folder of their own
+        env:
+          FOLDER: ${{ runner.temp }}/unsigned/${{ matrix.copy }}
+          TARGET: ${{ matrix.job.target }}
+        run: mkdir -p "$FOLDER" && cp -r build/library-bundle "$FOLDER/$TARGET"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: unsigned-${{ matrix.copy }}
-          path: build/library-bundle/
+          name: unsigned-${{ matrix.copy }}-${{ matrix.job.target }}
+          path: ${{ runner.temp }}/unsigned/
           if-no-files-found: error
           # A rerun of this job replaces the files of the earlier attempt.
           overwrite: true
           retention-days: 30
 
-  # Compares the two builds and tests the files from a separate Gradle project. The hash of the list of files stands for
-  # the approved files from here on.
-  verify:
-    name: Compare and test
+  # Compares the two builds and joins the files of all targets. The hash of the list of files stands for the approved
+  # files from here on.
+  combine:
+    name: Compare and join
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 15
     outputs:
-      manifest-digest: ${{ steps.compare.outputs.manifest-digest }}
+      manifest-digest: ${{ steps.merge.outputs.manifest-digest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-plan
+          path: ${{ runner.temp }}/release-plan
+      # The artifacts hold their own folders, <copy>/<target>, so the layout is the same however many there are.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: unsigned-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/unsigned
+      - id: merge
+        name: Compare the two builds and join the files of all targets
+        run: >-
+          kotlin .github/scripts/library-bundle.main.kts merge
+          --plan "${RUNNER_TEMP}/release-plan/plan.json"
+          --first "${RUNNER_TEMP}/unsigned/first"
+          --second "${RUNNER_TEMP}/unsigned/second"
+          --to "${RUNNER_TEMP}/bundle"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: approved
+          path: ${{ runner.temp }}/bundle/
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 90
+
+  # Uses the joined files from a separate Gradle project. Libraries this run does not release come from Maven Central, as
+  # they will for users.
+  verify:
+    name: Test (${{ matrix.target }})
+    needs: [plan, combine]
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.checks) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup-target
         with:
-          java-toolchains: "[17]"
+          java-toolchains: ${{ toJSON(matrix.javaToolchains) }}
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: unsigned-*
+          name: release-plan
+          path: ${{ runner.temp }}/release-plan
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: approved
           path: ${{ runner.temp }}/bundle
-      - id: compare
-        name: Compare the two builds
+      - name: Check that these are the approved files
+        env:
+          MANIFEST_DIGEST: ${{ needs.combine.outputs.manifest-digest }}
         run: |
           cd "${RUNNER_TEMP}/bundle"
-          diff --recursive --brief unsigned-first unsigned-second
-          echo "manifest-digest=$(sha256sum unsigned-first/files.sha256 | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
-          (cd unsigned-first/files && sha256sum --check --quiet --strict ../files.sha256)
+          echo "${MANIFEST_DIGEST}  files.sha256" | sha256sum --check --quiet --strict
+          (cd files && sha256sum --check --quiet --strict ../files.sha256)
       - name: Test the files from a separate project
         run: >-
-          ./gradlew verifyLibraryBundle --stacktrace
-          "-PmahjongcraftTarget=core"
-          "-PmahjongcraftLibraryBundle=${RUNNER_TEMP}/bundle/unsigned-first/files"
+          ./gradlew ${{ matrix.task }} --stacktrace
+          "-PmahjongcraftTarget=${{ matrix.target }}"
+          "-PmahjongcraftReleasePlan=${RUNNER_TEMP}/release-plan/plan.json"
+          "-PmahjongcraftLibraryBundle=${RUNNER_TEMP}/bundle/files"
           "-Porg.gradle.java.installations.fromEnv=${JAVA_TOOLCHAIN_VARIABLES}"
           "-Porg.gradle.java.installations.auto-download=false"
 
   sign:
     name: Sign
-    needs: verify
+    needs: [combine, verify]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     environment: release
@@ -114,14 +201,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: unsigned-first
+          name: approved
           path: ${{ runner.temp }}/bundle
       - id: sign
         name: Sign the approved files
         env:
           SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
           SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
-          MANIFEST_DIGEST: ${{ needs.verify.outputs.manifest-digest }}
+          MANIFEST_DIGEST: ${{ needs.combine.outputs.manifest-digest }}
         run: >-
           kotlin .github/scripts/library-bundle.main.kts sign
           --files "${RUNNER_TEMP}/bundle/files"
@@ -144,7 +231,7 @@ jobs:
   # one signature for each.
   verify-signed:
     name: Check the signed files
-    needs: [verify, sign]
+    needs: [combine, sign]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -156,12 +243,12 @@ jobs:
           merge-multiple: true
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: unsigned-second
+          name: approved
           path: ${{ runner.temp }}/bundle
       - name: Check the ZIP
         env:
           ZIP_DIGEST: ${{ needs.sign.outputs.zip-digest }}
-          MANIFEST_DIGEST: ${{ needs.verify.outputs.manifest-digest }}
+          MANIFEST_DIGEST: ${{ needs.combine.outputs.manifest-digest }}
         run: >-
           kotlin .github/scripts/library-bundle.main.kts check
           --zip "${RUNNER_TEMP}/signed/mahjongcraft-libraries.zip"

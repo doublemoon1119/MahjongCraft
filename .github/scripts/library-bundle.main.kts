@@ -11,6 +11,13 @@
 //
 // require-ci  Fails unless every given workflow passed on the commit on main in its first attempt without skipping a job.
 //             --repository <owner/name> --commit <SHA> --workflows <file,file>; GITHUB_TOKEN
+// select      Leaves the version lines that already have their tag out of the release plan of writeReleasePlan, and lists
+//             the jobs for the rest. Fails when nothing is left.
+//             --plan <file> --targets <matrix of writeCiTargetMatrix> --repository <owner/name> --output <file>; GITHUB_TOKEN
+// merge       Compares two builds and joins the files of the plan's targets into one folder. Fails unless both builds are
+//             identical and hold exactly the planned publications. Folders of other targets are ignored: they are left from
+//             an earlier attempt with another plan.
+//             --plan <file> --first <folder with one prepared folder for each target> --second <folder> --to <folder>
 // sign        Signs the files, checks each signature with the published public key and writes the ZIP.
 //             --files <folder> --manifest <file> --manifest-digest <SHA-256> --fingerprint <key> --public-key <URL or file>
 //             --zip <file>; SIGNING_KEY, SIGNING_KEY_PASSWORD
@@ -19,8 +26,10 @@
 // upload      Uploads the ZIP for validation and waits for the result. It never publishes.
 //             --zip <file> --zip-digest <SHA-256> --name <deployment name>; MAVEN_CENTRAL_USERNAME, MAVEN_CENTRAL_PASSWORD
 //
-// sign writes the output zip-digest: the hash of the ZIP whose signatures it verified. For tests, --api replaces the
-// server's address and --poll-seconds and --limit-minutes the waiting times of upload.
+// select writes the outputs producers and checks: job matrices with the target, its JDKs and, for a check, the Gradle task
+// that tests its files. merge writes the output manifest-digest. sign writes the output zip-digest: the hash of the ZIP
+// whose signatures it verified. For tests, --api replaces the server's address and --poll-seconds and --limit-minutes the
+// waiting times of upload.
 
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -71,6 +80,11 @@ fun approvedFiles(options: Map<String, String>): Map<String, String> {
     val bytes = File(options.required("manifest")).readBytes()
     val expected = options.required("manifest-digest")
     check(sha256(bytes) == expected) { "The manifest is not the approved one: its SHA-256 is ${sha256(bytes)}, expected $expected" }
+    return parseManifest(bytes)
+}
+
+/** Reads the lines of a manifest as path to SHA-256. */
+fun parseManifest(bytes: ByteArray): Map<String, String> {
     val files = bytes.decodeToString().lines().filter { it.isNotEmpty() }.map { line ->
         val match = checkNotNull(Regex("([0-9a-f]{64}) {2}(\\S+)").matchEntire(line)) { "Unexpected line in the manifest: $line" }
         match.groupValues[2] to match.groupValues[1]
@@ -209,18 +223,18 @@ fun checkBundle(options: Map<String, String>) {
     println("The bundle holds the ${approved.size} approved files and ${approved.payload().size} signatures")
 }
 
-/** Asks the GitHub API and returns the object it answers with. */
-fun github(options: Map<String, String>, path: String): Map<*, *> {
+/** Asks the GitHub API and returns the JSON value it answers with. */
+fun github(options: Map<String, String>, path: String): Any? {
     val address = "${options["api"] ?: "https://api.github.com"}/repos/${options.required("repository")}/$path"
     val response = send(requestTo(address).header("Authorization", "Bearer ${secret("GITHUB_TOKEN")}").header("Accept", "application/vnd.github+json").build())
     check(response.statusCode() == 200) { "GitHub answered ${response.statusCode()} to $path" }
-    return parseJson(response.body()) as Map<*, *>
+    return parseJson(response.body())
 }
 
 fun requireCi(options: Map<String, String>) {
     val commit = options.required("commit")
     val problems = options.required("workflows").split(",").mapNotNull { workflow ->
-        val runs = (github(options, "actions/workflows/$workflow/runs?head_sha=$commit&branch=main&per_page=100")["workflow_runs"] as List<*>).map { it as Map<*, *> }
+        val runs = objects((github(options, "actions/workflows/$workflow/runs?head_sha=$commit&branch=main&per_page=100") as Map<*, *>)["workflow_runs"])
         val run = runs.filter { it["head_sha"] == commit && it["head_branch"] == "main" && it["event"] in setOf("push", "workflow_dispatch") }
             .maxByOrNull { it["run_number"] as Long } ?: return@mapNotNull "$workflow has not run on $commit on main"
         val address = run["html_url"]
@@ -228,8 +242,8 @@ fun requireCi(options: Map<String, String>) {
         // GitHub does not promise that the jobs of a repeated attempt include those that were not repeated. The jobs are read
         // from the first attempt by its number, in case the run is repeated in this moment.
         if (run["run_attempt"] != 1L) return@mapNotNull "$workflow was repeated. Start the workflow by hand on main to run every job in one attempt ($address)"
-        val answer = github(options, "actions/runs/${run["id"]}/attempts/1/jobs?per_page=100")
-        val jobs = (answer["jobs"] as List<*>).map { it as Map<*, *> }
+        val answer = github(options, "actions/runs/${run["id"]}/attempts/1/jobs?per_page=100") as Map<*, *>
+        val jobs = objects(answer["jobs"])
         val unfinished = jobs.filter { it["conclusion"] != "success" }.map { "${it["name"]}: ${it["conclusion"]}" }
         when {
             answer["total_count"] != jobs.size.toLong() -> "$workflow has ${answer["total_count"]} jobs, but only ${jobs.size} were listed"
@@ -241,12 +255,78 @@ fun requireCi(options: Map<String, String>) {
     check(problems.isEmpty()) { problems.joinToString("\n") }
 }
 
+/** The objects in a JSON array. */
+fun objects(value: Any?): List<Map<*, *>> = (value as List<*>).map { it as Map<*, *> }
+
+/** Reads a release plan. */
+fun readPlan(options: Map<String, String>): Map<*, *> {
+    val plan = parseJson(File(options.required("plan")).readText()) as Map<*, *>
+    check(plan["schemaVersion"] == 1L) { "Unknown version of the release plan: ${plan["schemaVersion"]}" }
+    return plan
+}
+
+fun selectReleases(options: Map<String, String>) {
+    val plan = readPlan(options)
+    val (released, open) = objects(plan["releases"]).partition { release ->
+        // GitHub answers with every tag that starts with the name.
+        objects(github(options, "git/matching-refs/tags/${release["tag"]}")).any { it["ref"] == "refs/tags/${release["tag"]}" }
+    }
+    released.forEach { println("${it["tag"]} exists, so ${it["id"]} ${it["version"]} is already released") }
+    check(open.isNotEmpty()) { "Nothing to release: every version is in development or already has its tag" }
+
+    val toolchains = objects((parseJson(File(options.required("targets")).readText()) as Map<*, *>)["include"]).associate { it["target"] to it["javaToolchains"] }
+    fun job(target: Any?, vararg more: Pair<String, String>): Map<String, Any?> = mapOf("target" to target, "javaToolchains" to checkNotNull(toolchains[target]) { "The target $target is not in the target matrix" }) + more
+    val producers = open.flatMap { objects(it["publications"]) }.map { it["producer"].toString() }.distinct().sorted()
+    val libraries = listOf("core").filter { it in producers }.map { job(it, "task" to "verifyLibraryBundle") }
+    val minecraft = open.filter { objects(it["publications"]).isNotEmpty() }.flatMap { objects(it["distributions"]) }.filter { it["platform"] == "minecraft" }
+        .map { job(it["target"], "task" to "verifyMinecraftApiBundle") }
+    check(libraries.isNotEmpty() || minecraft.isNotEmpty()) { "The planned releases have no files that can be tested" }
+
+    val skipped = objects(plan["skipped"]) + released.map { mapOf("id" to it["id"], "version" to it["version"], "reason" to "already released") }
+    File(options.required("output")).writeText(toJson(mapOf("schemaVersion" to 1L, "releases" to open, "skipped" to skipped)) + "\n")
+    appendTo("GITHUB_OUTPUT", "producers=${toJson(mapOf("include" to producers.map { job(it) }))}")
+    appendTo("GITHUB_OUTPUT", "checks=${toJson(mapOf("include" to libraries + minecraft))}")
+    appendTo("GITHUB_STEP_SUMMARY", "## Release plan\n\n${open.joinToString("\n") { "- `${it["tag"]}`: ${objects(it["publications"]).size} publications" }}\n")
+}
+
+fun mergeBundles(options: Map<String, String>) {
+    val publications = objects(readPlan(options)["releases"]).flatMap { objects(it["publications"]) }
+    val target = File(options.required("to"))
+    check(!target.exists()) { "$target already exists" }
+    val merged = sortedMapOf<String, String>()
+    val contents = mutableMapOf<String, ByteArray>()
+    publications.groupBy { it["producer"].toString() }.toSortedMap().forEach { (producer, assigned) ->
+        val (first, second) = listOf("first", "second").map { copy ->
+            val bundle = File(options.required(copy)).resolve(producer)
+            check(bundle.resolve("files.sha256").isFile) { "The $copy build of $producer is missing" }
+            val approved = parseManifest(bundle.resolve("files.sha256").readBytes())
+            approved to readFolder(bundle.resolve("files")).also { checkInventory(approved, it, signed = false) }
+        }
+        val (approved, files) = first
+        val different = (approved.keys + second.first.keys).filter { approved[it] != second.first[it] }
+        check(different.isEmpty()) { "The two builds of $producer differ: ${different.sorted()}" }
+        val planned = assigned.map { it["coordinates"].toString() }.toSortedSet()
+        val prepared = approved.keys.map(::coordinatesOf).toSortedSet()
+        check(prepared == planned) { "The files of $producer do not match the plan: not expected ${prepared - planned}, missing ${planned - prepared}" }
+        merged += approved
+        contents += files
+    }
+    contents.forEach { (path, bytes) -> target.resolve("files/$path").apply { parentFile.mkdirs() }.writeBytes(bytes) }
+    val manifest = merged.entries.joinToString("") { (path, digest) -> "$digest  $path\n" }.encodeToByteArray()
+    target.resolve("files.sha256").writeBytes(manifest)
+    println("Joined ${merged.size} files of ${publications.size} publications")
+    appendTo("GITHUB_OUTPUT", "manifest-digest=${sha256(manifest)}")
+}
+
+/** The coordinates a file belongs to, from its path in a Maven repository. */
+fun coordinatesOf(path: String): String {
+    val folders = path.split("/").dropLast(1)
+    return "${folders.dropLast(2).joinToString(".")}:${folders.takeLast(2).joinToString(":")}"
+}
+
 /** The published coordinates in a bundle, from the paths of its POM files. */
 fun coordinates(zip: File): List<String> = ZipFile(zip).use { file ->
-    file.entries().asSequence().map { it.name }.filter { it.endsWith(".pom") }.map { path ->
-        val parts = path.split("/").dropLast(1)
-        "${parts.dropLast(2).joinToString(".")}:${parts[parts.size - 2]}:${parts.last()}"
-    }.sorted().toList()
+    file.entries().asSequence().map { it.name }.filter { it.endsWith(".pom") }.map(::coordinatesOf).sorted().toList()
 }
 
 fun uploadBundle(options: Map<String, String>) {
@@ -307,6 +387,8 @@ try {
     val options = options(args.drop(1))
     when (val command = args.first()) {
         "require-ci" -> requireCi(options)
+        "select" -> selectReleases(options)
+        "merge" -> mergeBundles(options)
         "sign" -> signBundle(options)
         "check" -> checkBundle(options)
         "upload" -> uploadBundle(options)

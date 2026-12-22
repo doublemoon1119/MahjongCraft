@@ -174,14 +174,20 @@ files for validation, and the owner publishes or drops the validated deployment 
 
 1. Every CI workflow must have passed on the commit in its first attempt with no job skipped. When jobs were repeated, or
    skipped because only Markdown changed, start the workflows by hand first.
-2. Two runners each run `prepareLibraryBundle` without the build cache. It publishes into the build directory, leaves
-   out the repository's index files and the checksums Maven Central does not need, refuses a `-SNAPSHOT` version and
-   files that name the build folder, and writes `files.sha256`, the hash of every file. Both results must be identical.
-3. `verifyLibraryBundle` tests those files from a separate project.
-4. The files are signed outside Gradle, so no build plugin or dependency runs next to the signing key. The signatures are
+2. `writeReleasePlan` lists what the versions on the commit release, and the workflow leaves out every version line whose
+   tag exists. The run releases all the rest and fails when nothing is left.
+3. For each target that produces something in the plan, two runners each run `prepareLibraryBundle` without the build
+   cache. It publishes the files the plan assigns to that target into the build directory, leaves out the repository's
+   index files and the checksums Maven Central does not need, and writes `files.sha256`, the hash of every file. It
+   refuses files that are not exactly the planned ones, a `-SNAPSHOT` version, a dependency on one, and files that name
+   the build folder. Both results must be identical.
+4. The files of all targets are joined and must be exactly the planned ones. Separate projects then test them:
+   `verifyLibraryBundle` the libraries, and `verifyMinecraftApiBundle` the Minecraft API with every loader. They take
+   the libraries this run does not release from Maven Central, as users will.
+5. The files are signed outside Gradle, so no build plugin or dependency runs next to the signing key. The signatures are
    checked with the public key from the keyserver.
-5. The ZIP must hold exactly the approved files and one signature for each. Its hash decides what is uploaded.
-6. The run's summary names the deployment, the ZIP's hash and every library. Compare them with the Central Portal before
+6. The ZIP must hold exactly the approved files and one signature for each. Its hash decides what is uploaded.
+7. The run's summary names the deployment, the ZIP's hash and every library. Compare them with the Central Portal before
    publishing. When the upload job fails, also after it named a deployment, look for that deployment there and drop it
    before repeating the job or starting another run: each attempt uploads the files again.
 
@@ -282,7 +288,10 @@ MAHJONGCRAFT_REPLAY_MEASUREMENT_BATCHES=5 ./gradlew -PmahjongcraftTarget=core \
 - The steps the workflows share are composite actions under `.github/actions/`:
   - `list-targets` runs `./gradlew writeCiTargetMatrix "-PciReleaseTrain=<train>"`, which writes
     `build/ci/target-matrix.json`: the train's targets from the `targets.toml` files, or the built-in
-    `core` target for `core`, each with the JDKs it declares and whether it has example modules.
+    `core` target for `core`, each with the JDKs it declares and whether it has example modules. Without a
+    train it lists every target.
+  - `write-release-plan` loads every target and runs `writeReleasePlan`, for a release and for the check in
+    `CI (core)` that a plan can be made.
   - `setup-target` installs the JDKs the target declares, its `java-toolchain` and any
     `additional-java-toolchains`, then JDK 25 to run Gradle, and sets up Gradle. Gradle finds the target's
     JDKs through `org.gradle.java.installations.fromEnv`; toolchain downloads are disabled, so a missing JDK

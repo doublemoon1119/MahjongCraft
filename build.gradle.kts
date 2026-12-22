@@ -1,4 +1,5 @@
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.autotest.registerAutotestAggregate
+import com.doublemoon1119.mahjongcraft.buildlogic.publishing.registerLibraryBundle
 import com.doublemoon1119.mahjongcraft.buildlogic.publishing.registerReleasePlan
 import com.doublemoon1119.mahjongcraft.buildlogic.registerCoverageAggregate
 import com.doublemoon1119.mahjongcraft.buildlogic.registerPublishedLibraryVerification
@@ -43,3 +44,6 @@ registerPublishedMinecraftApiVerification()
 
 // writeReleasePlan：寫出目前的版本要發布的 tag、Maven 內容與安裝檔。
 registerReleasePlan()
+
+// prepareLibraryBundle、verifyLibraryBundle、verifyMinecraftApiBundle：準備要上傳到 Maven Central 的檔案，並以獨立的小專案檢查它們。
+registerLibraryBundle()

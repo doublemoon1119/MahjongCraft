@@ -134,6 +134,49 @@ try {
     val unsigned = changedZip(zip, "unsigned.zip") { it.remove("$library/lib-1.0.pom.asc") }
     expect("a missing signature fails", checkZip(unsigned), passes = false, "missing: $library/lib-1.0.pom.asc")
 
+    // Two targets prepared one library each, both twice.
+    fun prepared(folder: String, target: String, name: String, secondContent: String = "content of $name", change: (File) -> Unit = {}) {
+        listOf("first" to "content of $name", "second" to secondContent).forEach { (copy, content) ->
+            val bundle = work.resolve("$folder/$copy/$target")
+            val path = "com/example/$name/1.0/$name-1.0.pom"
+            val file = bundle.resolve("files/$path").apply { parentFile.mkdirs() }
+            file.writeText(content)
+            bundle.resolve("files.sha256").writeText("${sha256(file)}  $path\n")
+            change(file)
+        }
+    }
+    fun publication(name: String, producer: String) = """{"coordinates":"com.example:$name:1.0","module":":$name","producer":"$producer"}"""
+    val plan = work.resolve("plan.json")
+    plan.writeText(
+        """{"schemaVersion":1,"releases":[{"id":"lib","version":"1.0","tag":"lib/v1.0","publications":[${publication("lib", "core")}],"distributions":[]},""" +
+            """{"id":"mod","version":"1.0","tag":"mod/v1.0","publications":[${publication("mod-api", "game-a")}],""" +
+            """"distributions":[{"target":"game-a","platform":"minecraft","attributes":{}},{"target":"game-b","platform":"minecraft","attributes":{}}]}],""" +
+            """"skipped":[{"id":"rules","version":"1.0-SNAPSHOT","reason":"version in development"}]}""",
+    )
+    fun merge(folder: String) = script(
+        "merge", "--plan", plan.path, "--first", work.resolve("$folder/first").path, "--second", work.resolve("$folder/second").path,
+        "--to", work.resolve("$folder-merged").path,
+    )
+    prepared("complete", "core", "lib")
+    prepared("complete", "game-a", "mod-api")
+    prepared("complete", "game-old", "old-api")
+    val merged = merge("complete")
+    expect("the files of every target are joined", merged, passes = true, "Joined 2 files of 2 publications")
+    expect("joining names the hash of the manifest", merged, passes = true, "manifest-digest=${sha256(work.resolve("complete-merged/files.sha256"))}")
+    check(work.resolve("complete-merged/files/com/example/mod-api/1.0/mod-api-1.0.pom").readText() == "content of mod-api") { "A joined file has other content" }
+    prepared("incomplete", "core", "lib")
+    expect("a target without its files fails", merge("incomplete"), passes = false, "The first build of game-a is missing")
+    prepared("unplanned", "core", "lib")
+    prepared("unplanned", "game-a", "other-api")
+    expect("another publication than planned fails", merge("unplanned"), passes = false, "not expected [com.example:other-api:1.0], missing [com.example:mod-api:1.0]")
+    prepared("different", "core", "lib", secondContent = "other")
+    expect("two builds that differ fail", merge("different"), passes = false, "The two builds of core differ: [com/example/lib/1.0/lib-1.0.pom]")
+    prepared("repeated", "core", "lib")
+    prepared("repeated", "game-a", "lib")
+    expect("files another target should prepare fail", merge("repeated"), passes = false, "The files of game-a do not match the plan: not expected [com.example:lib:1.0]")
+    prepared("altered", "core", "lib") { it.writeText("other") }
+    expect("a file that changed after it was prepared fails", merge("altered"), passes = false, "changed: com/example/lib/1.0/lib-1.0.pom")
+
     val answers = mutableMapOf<String, ArrayDeque<Pair<Int, String>>>()
     val requests = CopyOnWriteArrayList<String>()
     val bodies = CopyOnWriteArrayList<ByteArray>()
@@ -175,6 +218,43 @@ try {
         expect("GitHub is told to hide the token", upload(limit = "0", environment = central + ("GITHUB_ACTIONS" to "true")), passes = false, "::add-mask::dXNlcjpzZWNyZXQ=")
         answer("/api/v1/publisher/upload", 502 to "bad gateway")
         expect("an unclear upload names the deployment to look for", upload(), passes = false, "Look for the deployment \"libraries-1\"")
+
+        val targets = work.resolve("targets.json")
+        targets.writeText("""{"include":[{"target":"core","javaToolchains":[17]},{"target":"game-a","javaToolchains":[17,21]},{"target":"game-b","javaToolchains":[21]}]}""")
+        val selected = work.resolve("selected.json")
+        fun select(libTags: String, modTags: String): Outcome {
+            selected.delete()
+            answer("/repos/o/r/git/matching-refs/tags/lib/v1.0", 200 to libTags)
+            answer("/repos/o/r/git/matching-refs/tags/mod/v1.0", 200 to modTags)
+            return script(
+                "select", "--plan", plan.path, "--targets", targets.path, "--repository", "o/r", "--output", selected.path, "--api", address,
+                environment = mapOf("GITHUB_TOKEN" to "token"),
+            )
+        }
+        val everything = select("[]", """[{"ref":"refs/tags/mod/v1.0.1"}]""")
+        expect(
+            "each planned target gets a job",
+            everything,
+            passes = true,
+            """producers={"include":[{"target":"core","javaToolchains":[17]},{"target":"game-a","javaToolchains":[17,21]}]}""",
+        )
+        expect(
+            "every loader is checked",
+            everything,
+            passes = true,
+            """checks={"include":[{"target":"core","javaToolchains":[17],"task":"verifyLibraryBundle"},""" +
+                """{"target":"game-a","javaToolchains":[17,21],"task":"verifyMinecraftApiBundle"},{"target":"game-b","javaToolchains":[21],"task":"verifyMinecraftApiBundle"}]}""",
+        )
+        val modOnly = select("""[{"ref":"refs/tags/lib/v1.0"}]""", "[]")
+        expect("a line with its tag is left out", modOnly, passes = true, """producers={"include":[{"target":"game-a","javaToolchains":[17,21]}]}""")
+        check("com.example:lib:1.0" !in selected.readText() && "already released" in selected.readText()) { "The selected plan is wrong: ${selected.readText()}" }
+        expect(
+            "a plan without anything left fails",
+            select("""[{"ref":"refs/tags/lib/v1.0"}]""", """[{"ref":"refs/tags/mod/v1.0"}]"""),
+            passes = false,
+            "Nothing to release",
+        )
+        check(!selected.exists()) { "A plan without releases was written" }
 
         val commit = "a".repeat(40)
         fun runs(conclusion: String = "success", branch: String = "main", attempt: Int = 1) = 200 to """{"workflow_runs":[{"id":7,"name":"CI","run_number":3,"run_attempt":$attempt,"head_sha":"$commit","head_branch":"$branch","event":"push","status":"completed","conclusion":"$conclusion","html_url":"url"},""" +

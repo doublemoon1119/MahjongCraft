@@ -4,6 +4,7 @@ plugins {
 }
 
 // 只讀 POM，與 Maven 等不認得 Gradle 發布資訊的工具相同，所以依賴的是 `-jvm` 結尾的 JVM 函式庫。
+val bundlePublications = providers.gradleProperty("mahjongcraft.bundlePublications").orNull.orEmpty().split(",").filter { it.isNotEmpty() }
 repositories {
     exclusiveContent {
         forRepository {
@@ -14,7 +15,11 @@ repositories {
                 }
             }
         }
-        filter { includeGroup("com.doublemoon1119.mahjongcraft") }
+        // 與 settings.gradle.kts 相同：檢查即將上傳的檔案時，其餘的函式庫從 Maven Central 取得。
+        filter {
+            if (bundlePublications.isEmpty()) includeGroup("com.doublemoon1119.mahjongcraft")
+            bundlePublications.map { it.split(":") }.forEach { (group, name, version) -> includeVersion(group, name, version) }
+        }
     }
     mavenCentral {
         metadataSources {

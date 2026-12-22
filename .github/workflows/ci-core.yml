@@ -112,6 +112,20 @@ jobs:
       - name: Check the signing and upload of the libraries
         run: kotlin .github/scripts/library-bundle-test.main.kts
 
+  # Writes the release plan the way a release does, with the targets of every release train, so a plan that cannot be made
+  # shows up before a release.
+  release-plan:
+    name: Release plan
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/write-release-plan
+      - name: Show the plan
+        run: jq . build/release/plan.json
+
   targets:
     name: List targets
     needs: changes
@@ -151,7 +165,7 @@ jobs:
   # the targets are and whether the change skipped them.
   result:
     name: CI (core) result
-    needs: [changes, repository, build-logic, hang-limit, targets, verify]
+    needs: [changes, repository, build-logic, hang-limit, release-plan, targets, verify]
     if: always()
     runs-on: ubuntu-latest
     steps:
