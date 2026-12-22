@@ -18,7 +18,7 @@ class IrisShadowPassProbe(private val platform: LoaderPlatform) : ShadowPassProb
     /** 遊戲中是否安裝了提供 Iris API 的光影模組。第一次查詢時向載入器確認。 */
     private val installed: Boolean by lazy { SHADER_MOD_IDS.any(platform::isModLoaded) }
 
-    private val calls = OptionalModCalls("Iris", mahjongCraftLogger(IrisShadowPassProbe::class))
+    private val calls = OptionalModCalls("Iris", mahjongCraftLogger(IrisShadowPassProbe::class)) { SHADER_MOD_IDS.firstNotNullOfOrNull(platform::versionOf) }
 
     override fun active(): Boolean = installed && calls.call(fallback = false) { IrisShadowPass.active() }
 

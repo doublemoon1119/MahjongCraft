@@ -17,6 +17,6 @@ class SittingHeightDefinition(
 ) {
     init {
         NamespacedId.requireValid(entityTypeId) { "Invalid entity type ID" }
-        require(height.isFinite() && height >= 0.0) { "Invalid sitting height for $entityTypeId: $height" }
+        require(height.toFloat().isFinite() && height >= 0.0) { "Invalid sitting height for $entityTypeId: $height" }
     }
 }

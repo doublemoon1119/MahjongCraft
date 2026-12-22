@@ -6,6 +6,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.extension.LoadedEx
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.LoaderPlatform
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.OptionalModCalls
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
+import net.minecraft.world.entity.Entity
 import org.apache.maven.artifact.versioning.DefaultArtifactVersion
 
 /**
@@ -23,12 +24,14 @@ object TouhouLittleMaidIntegration {
 
     private val logger = mahjongCraftLogger(TouhouLittleMaidIntegration::class)
 
-    /** 車萬女僕改掉我們用到的類別或方法時停用整合。 */
-    internal val calls: OptionalModCalls = OptionalModCalls("Touhou Little Maid", logger)
+    /** 已安裝且支援的版本。[load] 確認前與不支援時為 null。 */
+    private var supportedVersion: String? = null
 
-    /** 這次啟動是否啟用。車萬女僕自行載入 [MahjongLittleMaidExtension] 時以此判斷要不要登記。 */
-    internal var isActive: Boolean = false
-        private set
+    /** 車萬女僕出錯，或改掉我們用到的類別或方法時停用整合。 */
+    internal val calls: OptionalModCalls = OptionalModCalls("Touhou Little Maid", logger) { supportedVersion }
+
+    /** 整合是否啟用中。車萬女僕自行載入 [MahjongLittleMaidExtension] 時以此判斷要不要登記。 */
+    internal val isActive: Boolean get() = supportedVersion != null && !calls.isDisabled
 
     /**
      * 檢查車萬女僕是否已安裝且版本足夠，並提供要登記的擴充。版本太舊時寫一次記錄。
@@ -42,12 +45,25 @@ object TouhouLittleMaidIntegration {
             logger.warn("The integration with Touhou Little Maid needs version {} or newer, but {} is installed", MINIMUM_VERSION, version)
             return emptyList()
         }
-        isActive = true
+        supportedVersion = version
         return calls.call(emptyList()) {
             MaidFavorability.registerEvents()
             listOf(LoadedExtension(MinecraftModMetadata.MOD_ID, TouhouLittleMaidExtension()))
         }
     }
+
+    /**
+     * 要不要取消實體這次上下載具：打麻將的女僕不跟著主人上下載具。整合沒有啟用時一律為 false。
+     *
+     * @param entity 正要上下載具的實體。
+     * @param vehicle 載具。
+     * @param boarding 坐上載具時為 true，離開時為 false。
+     * @return 要取消時為 true。
+     */
+    fun cancelsRiding(entity: Entity, vehicle: Entity?, boarding: Boolean): Boolean = isActive &&
+        calls.call(false) {
+            if (boarding) MaidOwnerVehicle.shouldNotBoard(entity, vehicle) else MaidOwnerVehicle.shouldStaySeated(entity)
+        }
 
     /**
      * 版本是否不低於 [MINIMUM_VERSION]。版本號後面的載入器與 Minecraft 版本不影響結果。

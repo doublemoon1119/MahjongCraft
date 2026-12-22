@@ -99,6 +99,19 @@ internal class AutotestContext(
         check("The step releases its decision timeout holds", passed = false, detail = "$left left open")
     }
 
+    /** 這一步刻意弄壞的整合名稱，見 [checkIntegrations]。只在用戶端主執行緒讀寫。 */
+    val brokenOnPurpose: MutableSet<String> = mutableSetOf()
+
+    /**
+     * 步驟結束時確認這一步沒有整合因為出錯而停用：遊戲會照常運作，不檢查就看不出來。
+     *
+     * @param disabled 這一步期間停用的整合名稱。
+     */
+    fun checkIntegrations(disabled: Set<String>) {
+        val failed = disabled - brokenOnPurpose
+        if (failed.isNotEmpty()) check("No integration with another mod fails", passed = false, detail = "Disabled: ${failed.joinToString()}")
+    }
+
     /** 目前步驟的截圖檔名。遊戲關閉時由另一條執行緒複製，所以是同步的清單。 */
     val screenshots: MutableList<String> = Collections.synchronizedList(mutableListOf())
 

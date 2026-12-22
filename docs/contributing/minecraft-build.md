@@ -229,8 +229,14 @@ An integration with another mod is optional: MahjongCraft builds, starts and pla
 - Declare the other mod as compile-only and optional in the metadata, without a version range: a range would stop the
   game instead of only the integration.
 - Classes of the other mod are used only in classes that load when it is installed. Calls go through `OptionalModCalls`,
-  which turns the integration off and logs once when a class or method is missing. When the lowest version is not the
-  oldest one players can install, check the version at startup as well, and log once that it is too old.
+  which turns the integration off and logs once, with the installed version, when a class or method is missing or the
+  other mod throws an exception. When the lowest version is not the oldest one players can install, check the version at
+  startup as well, and log once that it is too old.
+- A failure must not stop the game or a running match. Code that the other mod calls, such as entity behavior, goes
+  through `OptionalModCalls` too. An integration that leaves something behind, such as a seated entity, cleans it up
+  after it was turned off, without calling the other mod.
+- Turning an integration off also hides our own mistakes, so an in-game test step fails when an integration was turned
+  off during it, unless the step broke it on purpose.
 - When the other mod releases a new version, update the one in the group and run the integration with it.
 - Choose the folder of an integration by which targets can compile it:
   - every target: `platform/minecraft/mod`, such as Jade;

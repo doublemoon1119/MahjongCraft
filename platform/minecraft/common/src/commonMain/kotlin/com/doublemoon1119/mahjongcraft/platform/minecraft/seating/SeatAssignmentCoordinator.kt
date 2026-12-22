@@ -37,12 +37,14 @@ class SeatAssignmentCoordinator<W, R, S>(
      * @param world 目標世界。
      * @param rider 乘坐者。
      * @param request 固定席位請求。
+     * @param allowStanding 沒有可用的座位時，是否改站在固定席位上。
      * @return 可供平台提示的結果。
      */
     fun assign(
         world: W,
         rider: R,
         request: SeatRequest,
+        allowStanding: Boolean = true,
     ): SeatAssignmentResult {
         val original = environment.snapshot(rider)
         var providerId = "unresolved"
@@ -83,7 +85,7 @@ class SeatAssignmentCoordinator<W, R, S>(
                 }
             }
             if (!environment.unchanged(rider, original)) error("Seat provider changed rider during validation")
-            return if (environment.stand(world, rider, request)) SeatAssignmentResult.STANDING else SeatAssignmentResult.BLOCKED
+            return if (allowStanding && environment.stand(world, rider, request)) SeatAssignmentResult.STANDING else SeatAssignmentResult.BLOCKED
         } catch (cause: CancellationException) {
             throw cause
         } catch (cause: Throwable) {

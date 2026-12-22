@@ -33,6 +33,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.TrackingPla
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence.AuthoritativeStatePersistence
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.entry.WorldEntryKind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.RoomStartSeating
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.SeatingSession
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.SeatingSessionFactory
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.VehicleSeatEnvironment
 import com.doublemoon1119.mahjongcraft.platform.minecraft.participant.RoomDiscoveryBudget
@@ -280,27 +281,53 @@ internal class SeatedParticipantService(
                 .filter { (_, distance) -> distance <= range }
                 .sortedBy { (_, distance) -> distance }
                 .take(TABLES_PER_QUERY)
+            // 先把所有桌子的席位由近到遠排好，再逐一檢查家具，夠了就停。
             entries.flatMap { (entry, _) ->
-                val room = state.authoritative.rooms[entry.tableId] ?: return@flatMap emptySequence()
-                if (room.isFull || identity in room.admission.excludedParticipants || describe(entity, room.hostId, admittingTo = room) !is ParticipantCheck.Eligible) return@flatMap emptySequence()
-                val proposed = room.copy(playerIds = room.playerIds + id)
-                if (!rosterPolicy.allows(room, proposed)) return@flatMap emptySequence()
+                val room = state.authoritative.rooms[entry.tableId]?.takeIf { canAdmit(entity, identity, it) } ?: return@flatMap emptySequence()
                 val seating = sessions.prepareTable(room.id) ?: return@flatMap emptySequence()
-                seating.requests.withIndex().sortedBy { (_, request) -> entity.distanceToSqr(request.seat.x, request.seat.y, request.seat.z) }.asSequence().mapNotNull { (index, request) ->
-                    val geometry = seating.coordinator.previewSeat(world, entity, request) ?: return@mapNotNull null
-                    RoomVacancy.create(
-                        tableId = room.id,
-                        roomInstanceId = room.admission.instanceId,
-                        seatIndex = index,
-                        geometry = geometry,
-                        seat = request,
-                        hasFurniture = true,
-                    )
-                }
+                seating.requests.asSequence().mapIndexed { index, request -> SeatCandidate(room, seating, index, request) }
+            }.sortedBy { (_, _, _, request) -> entity.distanceToSqr(request.seat.x, request.seat.y, request.seat.z) }.mapNotNull { (room, seating, index, request) ->
+                val geometry = seating.coordinator.previewSeat(world, entity, request) ?: return@mapNotNull null
+                RoomVacancy.create(
+                    tableId = room.id,
+                    roomInstanceId = room.admission.instanceId,
+                    seatIndex = index,
+                    geometry = geometry,
+                    seat = request,
+                    hasFurniture = true,
+                )
             }.take(RESULTS_PER_QUERY).toList()
         } finally {
             querying = false
         }
+    }
+
+    /**
+     * 等人的房間目前是否接受這個實體加入。
+     *
+     * @param entity 還沒有參加任何房間或對局的實體。
+     * @param identity 實體的來源身分。
+     * @param room 等人的房間。
+     * @return 有空位、沒有被排除，而且符合資格時為 true。
+     */
+    private fun canAdmit(entity: Entity, identity: RoomParticipantIdentity, room: Room): Boolean = !room.isFull &&
+        identity !in room.admission.excludedParticipants &&
+        describe(entity, room.hostId, admittingTo = room) is ParticipantCheck.Eligible &&
+        rosterPolicy.allows(room, room.copy(playerIds = room.playerIds + identity.subjectId))
+
+    /**
+     * 實體目前能不能使用這個席位。席位可能是之前查到的，期間房間可能已經換掉、開局或排除了它。
+     *
+     * @param entity 要坐下的實體。
+     * @param seat 席位。
+     * @return 對局中是它自己的席位，或等人的房間有它或接受它加入時為 true。
+     */
+    private fun canUse(entity: Entity, seat: SeatRequest): Boolean {
+        val state = persistence.characterSnapshot() ?: return false
+        val identity = RoomParticipantIdentity(SeatedParticipantSources.WORLD_ENTITY, entity.uuid.toKotlinUuid())
+        val room = state.authoritative.rooms[seat.tableId]
+        val claimed = state.claimedParticipants[identity] ?: return room != null && canAdmit(entity, identity, room)
+        return claimed == seat.tableId && (room != null || findMembership(entity)?.seat?.seat == seat.seat)
     }
 
     /**
@@ -340,7 +367,7 @@ internal class SeatedParticipantService(
     }
 
     /**
-     * 確認席位仍屬於這張桌子、實體就在桌子旁邊，而且家具可以坐之後才坐下，不改為站立或傳送。
+     * 確認實體目前能使用這個席位、就在桌子旁邊，而且家具可以坐之後才坐下，不改為站立或傳送。
      *
      * @param entity 要坐下的實體。
      * @param seat 席位。
@@ -350,14 +377,14 @@ internal class SeatedParticipantService(
         val current = server ?: return false
         check(current.isSameThread) { "Seating requires the server thread" }
         val world = entity.level() as? ServerLevel ?: return false
-        if (entity is ServerPlayer || !entity.isAlive || world.server !== current || world.getEntity(entity.uuid) !== entity) return false
+        if (entity is ServerPlayer || !entity.isAlive || world.server !== current || world.getEntity(entity.uuid) !== entity || !canUse(entity, seat)) return false
         val seating = sessions.prepareTable(seat.tableId) ?: return false
         if (seating.world !== world || distanceTo(entity, seating.location) > TableInteractionReach.SURVIVAL) return false
         // 三人局的席位是四側中的三側，位置與等待席位相同。
-        val request = seating.requests.firstOrNull { it.seat == seat.seat } ?: return false
+        val request = seating.requests.firstOrNull { it.dimensionId == seat.dimensionId && it.seat == seat.seat } ?: return false
         return when (seating.coordinator.inspectSeat(world, entity, request).state) {
             SeatState.SEATED -> true
-            SeatState.AVAILABLE -> seating.coordinator.assign(world, entity, request) == SeatAssignmentResult.SEATED
+            SeatState.AVAILABLE -> seating.coordinator.assign(world, entity, request, allowStanding = false) == SeatAssignmentResult.SEATED
             else -> false
         }
     }
@@ -664,6 +691,16 @@ internal class SeatedParticipantService(
         val state = persistence.characterSnapshot() ?: return true
         return identity in state.claimedParticipants
     }
+
+    /**
+     * 還沒檢查家具的席位。
+     *
+     * @property room 等人的房間。
+     * @property seating 桌子的席位。
+     * @property index 席位索引。
+     * @property request 席位。
+     */
+    private data class SeatCandidate(val room: Room, val seating: SeatingSession, val index: Int, val request: SeatRequest)
 
     /** 明確區分不合格與無法確認，提供者失敗不被當作離座。 */
     private sealed interface ParticipantCheck {

@@ -13,11 +13,11 @@ import net.minecraft.world.entity.ai.behavior.BehaviorControl
 @LittleMaidExtension
 class MahjongLittleMaidExtension : ILittleMaid {
     override fun addMaidTask(manager: TaskManager) {
-        if (TouhouLittleMaidIntegration.isActive) manager.add(MahjongMaidTask())
+        if (TouhouLittleMaidIntegration.isActive) TouhouLittleMaidIntegration.calls.call(Unit) { manager.add(MahjongMaidTask()) }
     }
 
     override fun addExtraMaidBrain(manager: ExtraMaidBrainManager) {
-        if (TouhouLittleMaidIntegration.isActive) manager.addExtraMaidBrain(MahjongMaidBrain)
+        if (TouhouLittleMaidIntegration.isActive) TouhouLittleMaidIntegration.calls.call(Unit) { manager.addExtraMaidBrain(MahjongMaidBrain) }
     }
 
     /** 每隻女僕各自建立入座行為。離座要在任何時段都能發生，因此不放在工作模式的行為中。 */

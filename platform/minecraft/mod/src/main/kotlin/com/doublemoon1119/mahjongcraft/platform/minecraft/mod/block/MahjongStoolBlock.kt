@@ -17,6 +17,7 @@ import net.minecraft.world.level.block.state.BlockState
 import net.minecraft.world.level.block.state.StateDefinition
 import net.minecraft.world.level.block.state.properties.BlockStateProperties
 import net.minecraft.world.level.material.FluidState
+import net.minecraft.world.level.pathfinder.PathComputationType
 import net.minecraft.world.phys.BlockHitResult
 import net.minecraft.world.phys.shapes.CollisionContext
 import net.minecraft.world.phys.shapes.VoxelShape
@@ -102,6 +103,10 @@ class MahjongStoolBlock(
         pos: BlockPos,
         context: CollisionContext,
     ): VoxelShape = design.shapeFor(state.getValue(BlockStateProperties.HORIZONTAL_FACING))
+
+    /** 生物找路時要繞過凳子。原版預設把不滿一格的方塊當成可以穿過，生物會卡在凳子旁邊。水中的生物依原版的判斷。 */
+    @Suppress("OVERRIDE_DEPRECATION")
+    override fun isPathfindable(state: BlockState, type: PathComputationType): Boolean = type == PathComputationType.WATER && super.isPathfindable(state, type)
 
     /** 套用結構方塊等操作要求的水平旋轉。 */
     @Suppress("OVERRIDE_DEPRECATION")

@@ -21,7 +21,10 @@ import com.doublemoon1119.mahjongcraft.platform.neoforge.loader.NeoForgeLoaderPl
 import com.doublemoon1119.mahjongcraft.platform.neoforge.loader.NeoForgeModRegistrar
 import com.doublemoon1119.mahjongcraft.platform.neoforge.loader.NeoForgePacketTransport
 import com.doublemoon1119.mahjongcraft.platform.neoforge.loader.NeoForgeServerEvents
+import net.neoforged.bus.api.EventPriority
 import net.neoforged.fml.common.Mod
+import net.neoforged.neoforge.common.NeoForge
+import net.neoforged.neoforge.event.entity.EntityMountEvent
 import org.koin.core.Koin
 import org.koin.core.context.startKoin
 import thedarkcolour.kotlinforforge.neoforge.forge.MOD_BUS
@@ -48,6 +51,9 @@ object MahjongCraftNeoForge {
             extensions = TouhouLittleMaidIntegration.load(NeoForgeLoaderPlatform) + NeoForgeExtensionDiscovery.discover(koin.get<ExtensionFailurePolicy>()),
         )
         MahjongCraftBootstrap(koin = koin, events = NeoForgeServerEvents, registrar = registrar).initialize(developmentTools)
+        NeoForge.EVENT_BUS.addListener(EventPriority.NORMAL, false, EntityMountEvent::class.java) { event ->
+            if (TouhouLittleMaidIntegration.cancelsRiding(event.entityMounting, event.entityBeingMounted, boarding = event.isMounting)) event.isCanceled = true
+        }
         if (NeoForgeLoaderPlatform.isClient) MahjongCraftNeoForgeClient.initialize(MOD_BUS)
     }
 

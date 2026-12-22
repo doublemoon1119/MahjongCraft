@@ -102,7 +102,8 @@ private class MahjongStoolSeatTarget(
         val seatY = MahjongStoolSeatGeometry.seatY(seatTopY)
         return SeatGeometry(
             x = stoolPos.x + HALF_BLOCK,
-            y = seatService.passengerFeetY(rider, seatY),
+            // 已坐著時使用座位記下的高度，與實際位置一致。
+            y = (rider.vehicle as? MahjongStoolSeatEntity)?.takeIf { it.blockPosition() == stoolPos }?.passengerFeetY() ?: seatService.passengerFeetY(rider, seatY),
             z = stoolPos.z + HALF_BLOCK,
             yaw = request.seat.yaw,
         )

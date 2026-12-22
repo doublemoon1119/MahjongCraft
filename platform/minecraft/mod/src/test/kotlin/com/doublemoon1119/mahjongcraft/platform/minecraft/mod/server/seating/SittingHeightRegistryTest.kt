@@ -27,5 +27,6 @@ class SittingHeightRegistryTest {
         assertFailsWith<IllegalArgumentException> { SittingHeightDefinition("invalid", 0.5) }
         assertFailsWith<IllegalArgumentException> { SittingHeightDefinition("example:negative", -0.1) }
         assertFailsWith<IllegalArgumentException> { SittingHeightDefinition("example:nan", Double.NaN) }
+        assertFailsWith<IllegalArgumentException> { SittingHeightDefinition("example:huge", Double.MAX_VALUE) }
     }
 }

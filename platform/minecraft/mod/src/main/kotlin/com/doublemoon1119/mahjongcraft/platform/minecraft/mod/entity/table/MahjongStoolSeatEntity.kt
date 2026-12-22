@@ -49,6 +49,9 @@ class MahjongStoolSeatEntity(
         setNoGravity(true)
     }
 
+    /** @return 乘客腳底的世界座標 Y。 */
+    internal fun passengerFeetY(): Double = MahjongStoolSeatGeometry.passengerFeetY(seatY = y, bottomHeight = passengerBottomHeight)
+
     /** 標記此座位在生成前已確認凳子上沒有其他座位。 */
     internal fun markOccupancyChecked() {
         needsOccupancyCheck = false
@@ -73,7 +76,7 @@ class MahjongStoolSeatEntity(
      */
     override fun positionRider(passenger: Entity, positionUpdater: MoveFunction) {
         if (!hasPassenger(passenger)) return
-        positionUpdater.accept(passenger, x, MahjongStoolSeatGeometry.passengerFeetY(seatY = y, bottomHeight = passengerBottomHeight), z)
+        positionUpdater.accept(passenger, x, passengerFeetY(), z)
         // 生物靜止時身體會慢慢轉向頭看的方向，坐著時不能轉。
         if (passenger is Mob) passenger.yBodyRot = yRot
     }
@@ -101,7 +104,10 @@ class MahjongStoolSeatEntity(
     override fun defineSyncedData(data: SyncedDataDefiner) = data.define(PASSENGER_BOTTOM_HEIGHT, MahjongStoolSeatGeometry.SEATED_BOTTOM_HEIGHT.toFloat())
 
     override fun readAdditionalSaveData(nbt: CompoundTag) {
-        if (nbt.contains(NBT_KEY_PASSENGER_BOTTOM_HEIGHT, Tag.TAG_FLOAT.toInt())) passengerBottomHeight = nbt.getFloat(NBT_KEY_PASSENGER_BOTTOM_HEIGHT).toDouble()
+        if (!nbt.contains(NBT_KEY_PASSENGER_BOTTOM_HEIGHT, Tag.TAG_FLOAT.toInt())) return
+        val height = nbt.getFloat(NBT_KEY_PASSENGER_BOTTOM_HEIGHT)
+        // 存檔被改壞時沿用玩家的高度。
+        if (height.isFinite() && height >= 0f) passengerBottomHeight = height.toDouble()
     }
 
     override fun addAdditionalSaveData(nbt: CompoundTag) = nbt.putFloat(NBT_KEY_PASSENGER_BOTTOM_HEIGHT, passengerBottomHeight.toFloat())

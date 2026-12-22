@@ -44,14 +44,16 @@ internal class MaidCharacterHandle(
     override fun release() = lookAt(null)
 
     override fun seatAssigned(request: SeatRequest) {
-        if (MahjongRooms.trySit(maid, request)) return
-        // 還坐在換位前的席位時先起身；坐不下時由女僕的入座行為再試。
-        maid.stopRiding()
-        MahjongRooms.trySit(maid, request)
+        if (!MahjongRooms.trySit(maid, request)) {
+            // 還坐在換位前的席位時先起身；坐在其他載具上時不動。坐不下時由女僕的入座行為再試。
+            if (MaidSeatMarker.isSeated(maid)) TouhouLittleMaidIntegration.calls.cleanUp { maid.stopRiding() }
+            if (!MahjongRooms.trySit(maid, request)) return
+        }
+        MaidSeatMarker.remember(maid)
     }
 
     override fun animate(action: AiCharacterAction) {
-        if (action is AiCharacterDiscardAction) maid.swing(InteractionHand.MAIN_HAND)
+        if (action is AiCharacterDiscardAction) TouhouLittleMaidIntegration.calls.call(Unit) { maid.swing(InteractionHand.MAIN_HAND) }
     }
 
     override fun lookAt(target: Vec3?) {

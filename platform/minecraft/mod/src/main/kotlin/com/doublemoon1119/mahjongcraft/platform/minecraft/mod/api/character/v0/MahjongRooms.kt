@@ -47,9 +47,10 @@ object MahjongRooms {
     fun findMembership(entity: Entity): RoomMembership? = if (admission(entity)) current.get()?.access?.findMembership(entity) else null
 
     /**
-     * 讓實體坐上席位的家具，並重新確認桌子、家具與距離。
+     * 讓實體坐上席位的家具，並重新確認桌子、家具、距離，以及實體目前能不能使用這個席位。
      *
      * - 實體要在桌子旁邊，也就是 [findVacancies] 預設距離內；太遠時不坐下，也不會把它傳送過去。
+     * - 等人的房間要有它或仍接受它加入；對局中只能坐它自己的席位。
      * - 只坐下，不加入房間；席位上沒有家具、被占用，或實體正在騎乘其他東西時不坐下。
      *
      * @param entity 已載入、已登記且由整合者確認有控制／工作授權的實體。

@@ -17,6 +17,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.Aut
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestTiming
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.autotestReportMarkdown
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.time.DebugRealTimeClock
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.OptionalModCalls
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -92,6 +93,9 @@ internal class AutotestClientRunner(
 
     /** 這一輪的紀錄。啟動時沒有收到清單的路徑（例如從 IDE 執行）時為 null。 */
     private val evidence = AutotestRunEvidence.open(target = target(), phase = PHASE, clock = DebugRealTimeClock.utc)
+
+    /** 之前的步驟已經回報過的、因為出錯而停用的整合。啟動時就停用的由第一個步驟回報。 */
+    private var disabledIntegrations: Set<String> = emptySet()
 
     /** 這一段的等待紀錄。沒有這一輪的紀錄時只保存在記憶體。 */
     private val pendingWaits = evidence?.pendingWaits()
@@ -286,6 +290,9 @@ internal class AutotestClientRunner(
             withContext(NonCancellable) {
                 context.checkWorldReleased()
                 context.checkDecisionTimeoutsReleased()
+                val disabled = OptionalModCalls.disabledIntegrations()
+                context.checkIntegrations(disabled - disabledIntegrations)
+                disabledIntegrations = disabled
             }
         }
     }

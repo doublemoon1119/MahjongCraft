@@ -20,6 +20,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.extension.NativeEx
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.integration.touhoulittlemaid.TouhouLittleMaidIntegration
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ModPackets
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.MahjongStoolSeatProvider
+import net.minecraftforge.common.MinecraftForge
+import net.minecraftforge.event.entity.EntityMountEvent
+import net.minecraftforge.eventbus.api.EventPriority
 import net.minecraftforge.fml.common.Mod
 import org.koin.core.Koin
 import org.koin.core.context.startKoin
@@ -46,6 +49,9 @@ object MahjongCraftForge {
             extensions = TouhouLittleMaidIntegration.load(ForgeLoaderPlatform) + ForgeExtensionDiscovery.discover(koin.get<ExtensionFailurePolicy>()),
         )
         MahjongCraftBootstrap(koin = koin, events = ForgeServerEvents, registrar = registrar).initialize(developmentTools)
+        MinecraftForge.EVENT_BUS.addListener(EventPriority.NORMAL, false, EntityMountEvent::class.java) { event ->
+            if (TouhouLittleMaidIntegration.cancelsRiding(event.entityMounting, event.entityBeingMounted, boarding = event.isMounting)) event.isCanceled = true
+        }
         if (ForgeLoaderPlatform.isClient) MahjongCraftForgeClient.initialize(MOD_BUS)
     }
 

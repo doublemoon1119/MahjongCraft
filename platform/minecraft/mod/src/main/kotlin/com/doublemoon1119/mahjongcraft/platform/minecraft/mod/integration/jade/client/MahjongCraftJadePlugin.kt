@@ -7,6 +7,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.Mahjo
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongScoringStickEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTileEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.TablePropTileEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.LoaderPlatform
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.OptionalModCalls
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.entity.ModEntities
@@ -81,8 +82,8 @@ class MahjongCraftJadePlugin : IWailaPlugin {
     }
 
     companion object {
-        /** Jade 改掉我們用到的類別或方法時停用整合。 */
-        private val CALLS = OptionalModCalls("Jade", mahjongCraftLogger(MahjongCraftJadePlugin::class))
+        /** Jade 出錯，或改掉我們用到的類別或方法時停用整合。 */
+        private val CALLS = OptionalModCalls("Jade", mahjongCraftLogger(MahjongCraftJadePlugin::class)) { GlobalContext.getOrNull()?.get<LoaderPlatform>()?.versionOf("jade") }
 
         /** 牌桌資訊的開關 ID。 */
         val TABLE_ID: ResourceLocation = resourceId(MinecraftModMetadata.MOD_ID, "table")
