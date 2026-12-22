@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.extension
 
 import com.doublemoon1119.mahjongcraft.ai.AiStrategyAvailability
+import com.doublemoon1119.mahjongcraft.ai.ConflictingRuleDefault
 import com.doublemoon1119.mahjongcraft.ai.UnusableRuleDefault
 import com.doublemoon1119.mahjongcraft.extension.ExtensionRegistrationCategory
 import com.doublemoon1119.mahjongcraft.extension.ExtensionRegistrationReport
@@ -60,6 +61,7 @@ internal object MahjongCraftExtensions {
                 extensions = extensions.map { it.instance },
             )
             coreRegistries.aiStrategyRegistry.unusableRuleDefaults().forEach { logger.warn(unusableRuleDefaultMessage(it, result.sources)) }
+            coreRegistries.aiStrategyRegistry.conflictingRuleDefaults().forEach { logger.warn(conflictingRuleDefaultMessage(it, result.sources)) }
             val report = ExtensionRegistrationReport(result.sources)
             logger.info(ExtensionRegistrationReportFormatter.formatSummary(report))
             if (logger.isDebugEnabled) {
@@ -80,16 +82,41 @@ internal object MahjongCraftExtensions {
      * @return 記錄用的訊息。
      */
     internal fun unusableRuleDefaultMessage(ruleDefault: UnusableRuleDefault, sources: List<ExtensionRegistrationSource>): String {
-        val registrationId = aiRuleDefaultRegistrationId(ruleDefault.ruleModuleId)
-        val source = sources.firstOrNull { source ->
-            source.categories.any { registrationId in it.registrationIds }
-        }
+        val source = ruleDefaultSource(ruleDefault.ruleModuleId, ruleDefault.strategyKey, sources)
         val reason = when (ruleDefault.availability) {
             AiStrategyAvailability.UNKNOWN -> "it is not registered"
             else -> "it is not for this rule"
         }
         return "Extension ${source?.extensionId} names ${ruleDefault.strategyKey} as the default AI strategy of ${ruleDefault.ruleModuleId}, " +
             "but $reason. The rule uses the MahjongCraft default instead."
+    }
+
+    /**
+     * 說明規則被指定了不同的預設 AI 策略。
+     *
+     * @param ruleDefault 被指定了不同策略的規則。
+     * @param sources 這次啟動的登記來源，用來找出第一個指定每個策略的擴充。之後指定相同策略的擴充不會另外列出。
+     * @return 記錄用的訊息。
+     */
+    internal fun conflictingRuleDefaultMessage(ruleDefault: ConflictingRuleDefault, sources: List<ExtensionRegistrationSource>): String {
+        val choices = ruleDefault.strategyKeys.joinToString { strategyKey ->
+            "$strategyKey (first named by extension ${ruleDefaultSource(ruleDefault.ruleModuleId, strategyKey, sources)?.extensionId})"
+        }
+        return "Extensions name different default AI strategies for ${ruleDefault.ruleModuleId}: $choices. " +
+            "None of them is used; the rule uses the MahjongCraft default instead."
+    }
+
+    /**
+     * 找出指定規則預設策略的登記來源。
+     *
+     * @param ruleModuleId 規則模組識別碼。
+     * @param strategyKey 被指定的策略。
+     * @param sources 這次啟動的登記來源。
+     * @return 第一個指定它的來源；找不到時為 null。
+     */
+    private fun ruleDefaultSource(ruleModuleId: String, strategyKey: String, sources: List<ExtensionRegistrationSource>): ExtensionRegistrationSource? {
+        val registrationId = aiRuleDefaultRegistrationId(ruleModuleId, strategyKey)
+        return sources.firstOrNull { source -> source.categories.any { registrationId in it.registrationIds } }
     }
 
     /**

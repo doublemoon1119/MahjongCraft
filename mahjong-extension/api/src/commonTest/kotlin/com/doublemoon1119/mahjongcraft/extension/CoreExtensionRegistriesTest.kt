@@ -112,7 +112,7 @@ class CoreExtensionRegistriesTest {
         registries.aiStrategyRegistry.registerRuleDefault("example:rule", RandomAiStrategy.KEY)
 
         assertEquals(
-            expected = listOf(ExtensionRegistrationCategory("mahjongcraft:ai_strategy", "AI Strategy", listOf(RandomAiStrategy.KEY, "rule_default:example:rule"))),
+            expected = listOf(ExtensionRegistrationCategory("mahjongcraft:ai_strategy", "AI Strategy", listOf(RandomAiStrategy.KEY, "rule_default:example:rule=${RandomAiStrategy.KEY}"))),
             actual = before.additionsSince(registries.registrationSnapshot()),
         )
     }

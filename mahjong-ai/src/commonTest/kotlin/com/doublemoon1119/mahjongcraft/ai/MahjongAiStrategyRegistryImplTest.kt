@@ -184,8 +184,40 @@ class MahjongAiStrategyRegistryImplTest {
         assertSame(ruleDefault, registry.resolve(null, RULE))
         assertSame(ruleDefault, registry.resolve("test:missing", RULE))
         assertSame(default, registry.resolve("test:missing", OTHER_RULE))
-        assertEquals(mapOf(RULE to "test:bound"), registry.ruleDefaults)
+        assertEquals(mapOf(RULE to listOf("test:bound")), registry.ruleDefaults)
         assertEquals(emptyList(), registry.unusableRuleDefaults())
+        assertEquals(emptyList(), registry.conflictingRuleDefaults())
+    }
+
+    /**
+     * 幾個擴充為同一條規則指定了不同的策略時都不採用，改用所有規則共用的預設策略，結果不受指定的先後影響。
+     * 指定相同的策略不算衝突。
+     */
+    @Test
+    fun `conflicting rule defaults fall back and are reported`() {
+        val default = RandomAiStrategy(services)
+        val registries = listOf(listOf("test:first", "test:second"), listOf("test:second", "test:first")).map { order ->
+            MahjongAiStrategyRegistryImpl(defaultKey = "test:default", services = services).apply {
+                register(MahjongAiStrategyDefinition("test:default") { default })
+                register(MahjongAiStrategyDefinition("test:first") { RandomAiStrategy(services) })
+                register(MahjongAiStrategyDefinition("test:second") { RandomAiStrategy(services) })
+                order.forEach { registerRuleDefault(RULE, it) }
+                registerRuleDefault(RULE, order.first())
+                registerRuleDefault(OTHER_RULE, "test:first")
+                registerRuleDefault(OTHER_RULE, "test:first")
+                freeze()
+            }
+        }
+
+        registries.forEach { registry ->
+            assertEquals("test:default", registry.defaultKeyFor(RULE))
+            assertSame(default, registry.resolve(null, RULE))
+            assertEquals("test:first", registry.defaultKeyFor(OTHER_RULE))
+            assertEquals(emptyList(), registry.unusableRuleDefaults())
+        }
+        assertEquals(listOf(ConflictingRuleDefault(RULE, listOf("test:first", "test:second"))), registries[0].conflictingRuleDefaults())
+        assertEquals(listOf(ConflictingRuleDefault(RULE, listOf("test:second", "test:first"))), registries[1].conflictingRuleDefaults())
+        assertEquals(mapOf(RULE to listOf("test:first", "test:second"), OTHER_RULE to listOf("test:first")), registries[0].ruleDefaults)
     }
 
     /** 指定的策略沒有登記或不適用規則時，仍可完成登記並使用所有規則共用的預設策略。 */
@@ -211,7 +243,7 @@ class MahjongAiStrategyRegistryImplTest {
         )
     }
 
-    /** 同一條規則只能指定一次預設策略，識別碼必須有 namespace，凍結後不能再指定。 */
+    /** 識別碼必須有 namespace，凍結後不能再指定。 */
     @Test
     fun `invalid rule defaults are refused`() {
         val registry = MahjongAiStrategyRegistryImpl(defaultKey = "test:default", services = services).apply {
@@ -219,12 +251,11 @@ class MahjongAiStrategyRegistryImplTest {
             registerRuleDefault(RULE, "test:first")
         }
 
-        assertFailsWith<IllegalArgumentException> { registry.registerRuleDefault(RULE, "test:second") }
         assertFailsWith<IllegalArgumentException> { registry.registerRuleDefault("plain", "test:first") }
         assertFailsWith<IllegalArgumentException> { registry.registerRuleDefault(OTHER_RULE, "plain") }
         registry.freeze()
         assertFailsWith<IllegalStateException> { registry.registerRuleDefault(OTHER_RULE, "test:first") }
-        assertEquals(mapOf(RULE to "test:first"), registry.ruleDefaults)
+        assertEquals(mapOf(RULE to listOf("test:first")), registry.ruleDefaults)
     }
 
     private companion object {

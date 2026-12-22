@@ -15,23 +15,30 @@ interface MahjongAiStrategyRegistry : MahjongAiStrategyRegistrar {
     /** 預設策略的識別碼，適用所有規則。規則沒有可用的預設策略時使用它。 */
     val defaultKey: String
 
-    /** 以 [registerRuleDefault] 指定的規則預設策略，以規則模組識別碼索引，不論策略能不能使用。 */
-    val ruleDefaults: Map<String, String>
+    /** 以 [registerRuleDefault] 指定的規則預設策略，以規則模組識別碼索引，依指定的順序排列且不重複，不論策略能不能使用。 */
+    val ruleDefaults: Map<String, List<String>>
 
     /**
      * 取得 [ruleModuleId] 的預設策略。
      *
      * @param ruleModuleId 規則模組識別碼。
-     * @return 規則指定的策略。沒有指定，或指定的策略沒有登記、不適用這條規則時為 [defaultKey]。
+     * @return 規則指定的策略。沒有指定、被指定了不同的策略，或指定的策略沒有登記、不適用這條規則時為 [defaultKey]。
      */
     fun defaultKeyFor(ruleModuleId: String): String
 
     /**
      * 列出不能使用的規則預設策略。在所有登記完成後呼叫。
      *
-     * @return 策略沒有登記或不適用該規則的項目，依指定的順序排列。
+     * @return 策略沒有登記或不適用該規則的項目，依指定的順序排列。被指定了不同策略的規則列在 [conflictingRuleDefaults]。
      */
     fun unusableRuleDefaults(): List<UnusableRuleDefault>
+
+    /**
+     * 列出被指定了不同預設策略的規則。在所有登記完成後呼叫。
+     *
+     * @return 這些規則與被指定的策略，依第一次指定的順序排列。
+     */
+    fun conflictingRuleDefaults(): List<ConflictingRuleDefault>
 
     /**
      * 禁止後續註冊。由啟動流程在所有內建與第三方登記完成後呼叫。

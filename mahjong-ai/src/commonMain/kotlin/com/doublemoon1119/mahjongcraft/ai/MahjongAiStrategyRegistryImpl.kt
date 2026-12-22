@@ -21,11 +21,11 @@ class MahjongAiStrategyRegistryImpl(
     /** 依註冊順序保存的策略。 */
     private val strategiesByKey = linkedMapOf<String, RegisteredStrategy>()
 
-    override val ruleDefaults: Map<String, String>
-        get() = defaultKeysByRule.toMap()
+    override val ruleDefaults: Map<String, List<String>>
+        get() = defaultKeysByRule.mapValues { (_, keys) -> keys.toList() }
 
-    /** 依指定順序保存的規則預設策略。 */
-    private val defaultKeysByRule = linkedMapOf<String, String>()
+    /** 依指定順序保存的規則預設策略。同一條規則可能被指定了不同的策略。 */
+    private val defaultKeysByRule = linkedMapOf<String, LinkedHashSet<String>>()
 
     /** 是否已禁止後續註冊。 */
     private var frozen = false
@@ -48,16 +48,18 @@ class MahjongAiStrategyRegistryImpl(
         check(!frozen) { "AI strategy registry is frozen" }
         NamespacedId.requireValid(ruleModuleId) { "Rule module ID of a default AI strategy must be namespaced: $ruleModuleId" }
         NamespacedId.requireValid(strategyKey) { "Default AI strategy of $ruleModuleId must be namespaced: $strategyKey" }
-        val existing = defaultKeysByRule[ruleModuleId]
-        require(existing == null) { "Default AI strategy of $ruleModuleId is already $existing, cannot register $strategyKey" }
-        defaultKeysByRule[ruleModuleId] = strategyKey
+        defaultKeysByRule.getOrPut(ruleModuleId) { linkedSetOf() } += strategyKey
     }
 
-    override fun defaultKeyFor(ruleModuleId: String): String = defaultKeysByRule[ruleModuleId]?.takeIf { availabilityOf(it, ruleModuleId) == AiStrategyAvailability.AVAILABLE } ?: defaultKey
+    override fun defaultKeyFor(ruleModuleId: String): String = agreedDefault(ruleModuleId)?.takeIf { availabilityOf(it, ruleModuleId) == AiStrategyAvailability.AVAILABLE } ?: defaultKey
 
-    override fun unusableRuleDefaults(): List<UnusableRuleDefault> = defaultKeysByRule
-        .map { (ruleModuleId, strategyKey) -> UnusableRuleDefault(ruleModuleId, strategyKey, availabilityOf(strategyKey, ruleModuleId)) }
+    override fun unusableRuleDefaults(): List<UnusableRuleDefault> = defaultKeysByRule.keys
+        .mapNotNull { ruleModuleId -> agreedDefault(ruleModuleId)?.let { UnusableRuleDefault(ruleModuleId, it, availabilityOf(it, ruleModuleId)) } }
         .filter { it.availability != AiStrategyAvailability.AVAILABLE }
+
+    override fun conflictingRuleDefaults(): List<ConflictingRuleDefault> = defaultKeysByRule
+        .filterValues { it.size > 1 }
+        .map { (ruleModuleId, keys) -> ConflictingRuleDefault(ruleModuleId, keys.toList()) }
 
     override fun freeze() {
         val default = checkNotNull(strategiesByKey[defaultKey]) { "Default AI strategy is not registered: $defaultKey" }
@@ -78,6 +80,14 @@ class MahjongAiStrategyRegistryImpl(
     override fun getStrategyKeysFor(ruleModuleId: String): Set<String> = strategiesByKey.filterValues { it.appliesTo(ruleModuleId) }.keys.toSet()
 
     override fun getAllStrategyKeys(): Set<String> = strategiesByKey.keys.toSet()
+
+    /**
+     * 取得所有指定都相同時的規則預設策略。
+     *
+     * @param ruleModuleId 規則模組識別碼。
+     * @return 唯一被指定的策略。沒有指定，或被指定了不同的策略時為 null。
+     */
+    private fun agreedDefault(ruleModuleId: String): String? = defaultKeysByRule[ruleModuleId]?.singleOrNull()
 
     /**
      * 登記時記下的策略內容。適用規則另存一份，不受擴充手上的策略描述影響。

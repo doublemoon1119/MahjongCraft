@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.extension
 
 import com.doublemoon1119.mahjongcraft.ai.AiStrategyAvailability
+import com.doublemoon1119.mahjongcraft.ai.ConflictingRuleDefault
 import com.doublemoon1119.mahjongcraft.ai.UnusableRuleDefault
 import com.doublemoon1119.mahjongcraft.ai.api.extension.v0.MahjongAiStrategyDefinition
 import com.doublemoon1119.mahjongcraft.extension.ExtensionRegistrationCategory
@@ -73,7 +74,7 @@ class MahjongCraftExtensionsTest {
             ExtensionRegistrationSource(null, emptyList()),
             ExtensionRegistrationSource(
                 extensionId = "example:rules",
-                categories = listOf(ExtensionRegistrationCategory("mahjongcraft:ai_strategy", "AI Strategy", listOf(aiRuleDefaultRegistrationId("example:rule")))),
+                categories = listOf(ExtensionRegistrationCategory("mahjongcraft:ai_strategy", "AI Strategy", listOf(aiRuleDefaultRegistrationId("example:rule", "example:ai")))),
             ),
         )
 
@@ -83,6 +84,35 @@ class MahjongCraftExtensionsTest {
         assertTrue(listOf("example:rules", "example:rule", "example:ai", "not registered").all { it in missing }, missing)
         assertTrue("not for this rule" in elsewhere, elsewhere)
     }
+
+    /** 規則被指定了不同的預設策略，警告寫出規則、每個策略與第一個指定它的擴充。 */
+    @Test
+    fun `conflicting rule defaults name every extension`() {
+        val sources = listOf("first", "second").map { name ->
+            ExtensionRegistrationSource(
+                extensionId = "example:$name",
+                categories = listOf(ruleDefaultCategory(strategyKey = "example:${name}_ai")),
+            )
+        }
+
+        val message = MahjongCraftExtensions.conflictingRuleDefaultMessage(ConflictingRuleDefault("example:rule", listOf("example:first_ai", "example:second_ai")), sources)
+
+        val expected = listOf(
+            "example:rule",
+            "example:first_ai (first named by extension example:first)",
+            "example:second_ai (first named by extension example:second)",
+            "MahjongCraft default",
+        )
+        assertTrue(actual = expected.all { it in message }, message = message)
+    }
+
+    /**
+     * 建立記錄一個規則預設策略的登記類別。
+     *
+     * @param strategyKey 被指定的策略。
+     * @return 「example:rule」指定 [strategyKey] 的 AI 策略類別。
+     */
+    private fun ruleDefaultCategory(strategyKey: String): ExtensionRegistrationCategory = ExtensionRegistrationCategory("mahjongcraft:ai_strategy", "AI Strategy", listOf(aiRuleDefaultRegistrationId("example:rule", strategyKey)))
 
     /** 原生整合回呼失敗會中止。先前層已凍結但原生整合層不凍結，不承諾回滾或重新初始化。 */
     @Test

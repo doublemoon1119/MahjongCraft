@@ -49,8 +49,10 @@ module opts in. Package names are relative to `com.doublemoon1119.mahjongcraft`.
     rule-specific actions. A strategy made for certain rules lists them in `ruleModuleIds`; players then
     see it only in rooms with those rules, and an AI that uses it switches to the default strategy of the
     new rule when the room's rule changes. `registerRuleDefault` names the strategy that AIs of a rule use
-    when nobody picks one. To reuse the built-in expected-value strategy with other settings, use
-    `ai.expectation.ExpectedValueAiStrategy` with the settings in `ai.api.expectation.v0`.
+    when nobody picks one. If extensions name different strategies for the same rule, none of them is
+    used: the rule keeps the MahjongCraft default and a warning is logged. To reuse the built-in
+    expected-value strategy with other settings, use `ai.expectation.ExpectedValueAiStrategy` with the
+    settings in `ai.api.expectation.v0`.
   - Network and save formats for extension data use `format.protocol.api.extension.v0` and
     `format.persistence.api.extension.v0`.
   - Round and event data that resolvers receive live in `flow.common.game.model` and

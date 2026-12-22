@@ -27,7 +27,9 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
   log once.
 - An extension can state which rules an AI strategy is for, and which strategy a rule uses by default. A room lists
   only the strategies for its rule. When the rule changes, an AI whose strategy is not for the new rule switches to
-  the default strategy of that rule, and the players in the room are told in chat.
+  the default strategy of that rule, and the players in the room are told in chat. When extensions name different
+  default strategies for the same rule, that rule uses the built-in default strategy and a warning is written to
+  the log once.
 
 ### 不相容改動
 
@@ -44,4 +46,5 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
   例如 `mahjong-minecraft-v1.21.1-api`。
 - 第三方擴充在遊戲中出錯時（例如描述桌面擺設、局況資訊、和牌結算明細或規則說明），遊戲改用預設內容，並在記錄中寫一次錯誤。
 - 擴充可以標明 AI 策略適用哪些規則，也可以指定規則的預設策略。房間只列出適用目前規則的策略；換規則時，策略不適用新規則的 AI 會改用
-  新規則的預設策略，並在聊天欄告訴房間裡的玩家。
+  新規則的預設策略，並在聊天欄告訴房間裡的玩家。幾個擴充為同一條規則指定了不同的預設策略時，這條規則改用內建的預設策略，並在記錄中
+  寫一次警告。

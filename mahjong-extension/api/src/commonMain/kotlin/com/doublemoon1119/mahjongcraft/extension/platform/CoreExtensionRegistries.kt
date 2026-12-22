@@ -176,7 +176,9 @@ class CoreExtensionRegistries(
     /** 彙整 AI 策略與各規則的預設策略。規則的預設策略見 [aiRuleDefaultRegistrationId]。 */
     private fun aiStrategyRegistrationKeys(): Set<String> = buildSet {
         addAll(aiStrategyRegistry.getAllStrategyKeys())
-        aiStrategyRegistry.ruleDefaults.keys.mapTo(this, ::aiRuleDefaultRegistrationId)
+        aiStrategyRegistry.ruleDefaults.forEach { (ruleModuleId, strategyKeys) ->
+            strategyKeys.mapTo(this) { aiRuleDefaultRegistrationId(ruleModuleId, it) }
+        }
     }
 
     /** 彙整所有 network DTO 子 registry 的穩定 key。 */
@@ -202,12 +204,13 @@ class CoreExtensionRegistries(
 }
 
 /**
- * 規則的預設 AI 策略在診斷快照中的識別字串。
+ * 規則的預設 AI 策略在診斷快照中的識別字串。每個被指定的策略各有一個，找得出是哪個擴充指定的。
  *
  * @param ruleModuleId 指定了預設策略的規則。
+ * @param strategyKey 被指定的策略。
  * @return 在 [CoreExtensionRegistrationCategoryIds.AI_STRATEGY] 類別中的識別字串。
  */
-fun aiRuleDefaultRegistrationId(ruleModuleId: String): String = "rule_default:$ruleModuleId"
+fun aiRuleDefaultRegistrationId(ruleModuleId: String, strategyKey: String): String = "rule_default:$ruleModuleId=$strategyKey"
 
 /**
  * 建立固定 ID 與顯示名稱的診斷快照類別。
