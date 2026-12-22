@@ -35,6 +35,7 @@ include("all")
 
 /** 其他子專案直接使用的函式庫的版本名稱。 */
 val usedVersions = mapOf(
+    "baseline" to listOf("extension-api-version"),
     "client" to listOf("flow-version"),
     "example" to listOf("extension-api-version"),
     "extension" to listOf("extension-api-version"),
@@ -46,6 +47,8 @@ val usedVersions = mapOf(
 // 檢查即將上傳的檔案時，開發中的版本不在那些檔案中，也不在 Maven Central 上，因此略過使用它們的子專案。all 仍會單獨取得每個要發布的函式庫。
 val catalog: String = providers.fileContents(layout.settingsDirectory.file("../gradle/libs.versions.toml")).asText.get()
 usedVersions.forEach { (project, versions) ->
+    // 沒有必須相容的上一個版本時，主專案不提供它的擴充。
+    if (project == "baseline" && !providers.gradleProperty("mahjongcraft.baselineVersion").isPresent) return@forEach
     val inDevelopment = versions.filter { Regex("^${Regex.escape(it)} = \".*-SNAPSHOT\"", RegexOption.MULTILINE).containsMatchIn(catalog) }
     if (bundlePublications.isEmpty() || inDevelopment.isEmpty()) include(project) else logger.lifecycle("Skipping $project: $inDevelopment in development")
 }

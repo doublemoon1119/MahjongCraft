@@ -59,9 +59,6 @@ internal class DuplicateCodeAllowList(val entries: List<Entry>) {
     }
 
     companion object {
-        /** 原因行的開頭。 */
-        private const val REASON_PREFIX = "# "
-
         /**
          * 讀取清單內容。
          *
@@ -70,33 +67,8 @@ internal class DuplicateCodeAllowList(val entries: List<Entry>) {
          * @throws IllegalArgumentException 某一段有路徑樣式卻沒有原因，或原因行少了 `# ` 之後的文字。
          */
         fun parse(text: String): DuplicateCodeAllowList {
-            val entries = mutableListOf<Entry>()
-            var blockStart = 0
-            val block = mutableListOf<String>()
-            fun closeBlock() {
-                if (block.isEmpty()) return
-                val reasons = block.filter { it.startsWith("#") }
-                val patterns = block.filterNot { it.startsWith("#") }
-                require(reasons.all { it.startsWith(REASON_PREFIX) && it.length > REASON_PREFIX.length }) {
-                    "Duplicate code allow list line $blockStart: a reason line must start with '$REASON_PREFIX' followed by text"
-                }
-                if (patterns.isNotEmpty()) {
-                    require(reasons.isNotEmpty()) { "Duplicate code allow list line $blockStart: an entry needs a reason line starting with '$REASON_PREFIX'" }
-                    entries += Entry(line = blockStart, reasons = reasons.map { it.removePrefix(REASON_PREFIX) }, patterns = patterns)
-                }
-                block.clear()
-            }
-            text.lines().forEachIndexed { index, raw ->
-                val line = raw.trim()
-                if (line.isEmpty()) {
-                    closeBlock()
-                } else {
-                    if (block.isEmpty()) blockStart = index + 1
-                    block += line
-                }
-            }
-            closeBlock()
-            return DuplicateCodeAllowList(entries)
+            val blocks = parseReasonedBlocks(text, name = "Duplicate code allow list")
+            return DuplicateCodeAllowList(blocks.map { Entry(line = it.line, reasons = it.reasons, patterns = it.values) })
         }
 
         /**

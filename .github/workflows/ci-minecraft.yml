@@ -71,7 +71,10 @@ jobs:
       - uses: ./.github/actions/verify-target
         with:
           target: ${{ matrix.target }}
+          # Compares the API for other mods with Maven Central while its version is a released one.
           gradle-arguments: >-
+            verifyReleasedLibraries
+            -PmahjongcraftAllowSnapshotBundle=true
             -PmahjongcraftExample=${{ matrix.examples }}
             -PmahjongcraftBuildMetadata=${{ env.BUILD_METADATA }}
       # Publishes the API for other mods into the build directory and compiles the example against it in a separate

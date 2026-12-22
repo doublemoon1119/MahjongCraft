@@ -10,7 +10,7 @@ import org.gradle.api.GradleException
 internal const val SNAPSHOT_SUFFIX: String = "-SNAPSHOT"
 
 /** 版本名稱中，版本線 ID 之後的後綴。 */
-private const val VERSION_ALIAS_SUFFIX: String = "-version"
+internal const val VERSION_ALIAS_SUFFIX: String = "-version"
 
 /**
  * 目前的版本可以發布的內容。

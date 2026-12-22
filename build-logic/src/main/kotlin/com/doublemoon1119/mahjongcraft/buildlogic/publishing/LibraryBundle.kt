@@ -8,6 +8,10 @@ import com.doublemoon1119.mahjongcraft.buildlogic.PUBLISHED_LIBRARY_PLUGIN_ID
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.PlatformTargetCatalog
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.PlatformTargetsSettingsPlugin
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.publishing.PUBLISHED_MINECRAFT_API_PLUGIN_ID
+import com.doublemoon1119.mahjongcraft.buildlogic.publishing.compatibility.MAVEN_CENTRAL_URL
+import com.doublemoon1119.mahjongcraft.buildlogic.publishing.compatibility.VERIFY_RELEASED_LIBRARIES_TASK_NAME
+import com.doublemoon1119.mahjongcraft.buildlogic.publishing.compatibility.VerifyReleasedLibrariesTask
+import com.doublemoon1119.mahjongcraft.buildlogic.publishing.compatibility.testBaselineExtension
 import com.doublemoon1119.mahjongcraft.buildlogic.runConsumer
 import kotlinx.serialization.json.Json
 import org.gradle.api.Project
@@ -18,6 +22,7 @@ import org.gradle.api.publish.maven.MavenPublication
 import org.gradle.api.publish.plugins.PublishingPlugin
 import org.gradle.api.tasks.Delete
 import org.gradle.api.tasks.Exec
+import org.gradle.api.tasks.TaskProvider
 import org.gradle.kotlin.dsl.configure
 import org.gradle.kotlin.dsl.getByType
 import org.gradle.kotlin.dsl.maven
@@ -59,6 +64,9 @@ private const val LIBRARY_BUNDLE_PROPERTY: String = "mahjongcraftLibraryBundle"
 /** 允許以開發中的版本整理檔案的 Gradle property，只用於測試這個流程。 */
 private const val ALLOW_SNAPSHOT_BUNDLE_PROPERTY: String = "mahjongcraftAllowSnapshotBundle"
 
+/** 改變已發布檔案的下載位置的 Gradle property，只用於測試。 */
+private const val RELEASED_REPOSITORY_PROPERTY: String = "mahjongcraftReleasedRepository"
+
 /** 告訴獨立專案從哪個 Maven repository 取得函式庫的 Gradle property。 */
 private const val LIBRARY_REPOSITORY_PROPERTY: String = "mahjongcraft.libraryRepository"
 
@@ -75,6 +83,7 @@ private const val BUNDLE_PUBLICATIONS_PROPERTY: String = "mahjongcraft.bundlePub
  *   （[BUNDLE_FILES_DIRECTORY]）與它們的雜湊值清單（[BUNDLE_MANIFEST_FILE]）。簽名在 Gradle 之外進行，建置過程接觸不到簽署金鑰。
  * - [VERIFY_LIBRARY_BUNDLE_TASK_NAME] 與 [VERIFY_MINECRAFT_API_BUNDLE_TASK_NAME]：不重新發布，以獨立專案檢查
  *   [LIBRARY_BUNDLE_PROPERTY] 指定的資料夾，用於確認即將上傳的檔案。後者只在選擇了 Minecraft target 時登記。
+ * - [VERIFY_RELEASED_LIBRARIES_TASK_NAME]：確認版本沒有改變的函式庫，與 Maven Central 上的檔案相同。
  *
  * 指定 [RELEASE_PLAN_PROPERTY] 時只處理計畫列出的內容，不在計畫中的函式庫必須已經在 Maven Central 上。沒有指定時處理全部，用於平常
  * 測試這個流程。
@@ -94,16 +103,28 @@ fun Project.registerLibraryBundle() {
         dependsOn(clean)
         this.repository.set(repository)
         planned?.let { publications -> expectedPublications.set(publications.filter { it.producer in selected }.map(PlannedPublication::coordinates)) }
+        val hasPlan = planned != null
+        onlyIf("The selected targets publish something") { hasPlan || expectedPublications.get().isNotEmpty() }
         snapshotsAllowed.set(providers.gradleProperty(ALLOW_SNAPSHOT_BUNDLE_PROPERTY).map(String::toBooleanStrict).orElse(false))
         projectLocation.set(rootDir.absolutePath)
         destination.set(layout.buildDirectory.dir(LIBRARY_BUNDLE_PATH))
     }
+    tasks.register<VerifyReleasedLibrariesTask>(VERIFY_RELEASED_LIBRARIES_TASK_NAME) {
+        group = LifecycleBasePlugin.VERIFICATION_GROUP
+        description = "Verifies that libraries at a released version still build exactly the files on Maven Central."
+        bundle.set(prepare.flatMap { it.destination })
+        repositoryUrl.set(providers.gradleProperty(RELEASED_REPOSITORY_PROPERTY).orElse(MAVEN_CENTRAL_URL))
+        // 只有一個 target 產生 Minecraft API，其他 target 沒有內容可以比對。
+        val publications = prepare.flatMap { it.expectedPublications }
+        onlyIf("The selected targets publish something") { publications.get().isNotEmpty() }
+    }
     val libraries = objects.listProperty(String::class.java)
-    registerBundleCheck(VERIFY_LIBRARY_BUNDLE_TASK_NAME, CONSUMER_PROJECT_PATH, planned) {
+    val verify = registerBundleCheck(VERIFY_LIBRARY_BUNDLE_TASK_NAME, CONSUMER_PROJECT_PATH, planned) {
         description = "Tests the published libraries in the folder given by -P$LIBRARY_BUNDLE_PROPERTY from a separate project."
         argumentProviders.add(ExpectedLibrariesArgument(libraries))
         args("-P$REPOSITORY_INDEX_ALLOWED_PROPERTY=false")
     }
+    testBaselineExtension(verify)
     val minecraftTargets = selected.filter { it.startsWith("minecraft-") }
     if (minecraftTargets.isNotEmpty()) {
         registerBundleCheck(VERIFY_MINECRAFT_API_BUNDLE_TASK_NAME, MINECRAFT_CONSUMER_PROJECT_PATH, planned) {
@@ -138,10 +159,11 @@ fun Project.registerLibraryBundle() {
  * @param consumerPath 獨立專案相對於根目錄的路徑。
  * @param planned 這次發布的內容；沒有發布計畫時為 null。
  * @param configure 這個任務另外的設定。
+ * @return 登記的任務。
  */
-private fun Project.registerBundleCheck(taskName: String, consumerPath: String, planned: List<PlannedPublication>?, configure: Exec.() -> Unit) {
+private fun Project.registerBundleCheck(taskName: String, consumerPath: String, planned: List<PlannedPublication>?, configure: Exec.() -> Unit): TaskProvider<Exec> {
     val bundle: File? = providers.gradleProperty(LIBRARY_BUNDLE_PROPERTY).map { layout.projectDirectory.dir(it).asFile }.orNull
-    tasks.register<Exec>(taskName) {
+    return tasks.register<Exec>(taskName) {
         group = LifecycleBasePlugin.VERIFICATION_GROUP
         runConsumer(rootProject, consumerPath)
         bundle?.let { args("-P$LIBRARY_REPOSITORY_PROPERTY=${it.absolutePath}") }

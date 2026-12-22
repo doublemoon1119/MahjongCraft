@@ -32,21 +32,24 @@ jobs:
         uses: ./.github/actions/detect-changes
 
   # Checks the repository's documentation on every change, a change to Markdown alone included: links between
-  # Markdown files, the README every module needs and the format of the changelogs. The checks read files only,
-  # so no target JDK is installed.
+  # Markdown files, the README every module needs, the format of the changelogs, and whether versions, changelogs and
+  # the recorded API follow the version rules. The checks read files and the tags of earlier releases only, so no
+  # target JDK is installed.
   repository:
     name: Repository checks
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-tags: true
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "25"
       - uses: ./.github/actions/setup-gradle
-      - name: Check links, READMEs and changelogs
+      - name: Check links, READMEs, changelogs and versions
         run: >-
-          ./gradlew verifyMarkdownLinks verifyModuleReadmes verifyChangelogs --continue --stacktrace
+          ./gradlew verifyMarkdownLinks verifyModuleReadmes verifyChangelogs verifyReleasePolicy --continue --stacktrace
           "-PmahjongcraftTarget=core"
           "-Porg.gradle.java.installations.auto-download=false"
 
@@ -150,7 +153,10 @@ jobs:
       fail-fast: false
       matrix: ${{ fromJSON(needs.targets.outputs.matrix) }}
     steps:
+      # The tests of the published libraries take the extension of the last compatible release from its tag.
       - uses: actions/checkout@v7
+        with:
+          fetch-tags: true
       - uses: ./.github/actions/setup-target
         with:
           java-toolchains: ${{ toJSON(matrix.javaToolchains) }}
@@ -158,8 +164,9 @@ jobs:
         with:
           target: ${{ matrix.target }}
           # Also publishes the libraries into the build directory and tests them from a separate Gradle project, as a
-          # project that depends on them would, and prepares them for the upload the way a release does.
-          gradle-arguments: verifyPublishedLibraries prepareLibraryBundle -PmahjongcraftAllowSnapshotBundle=true
+          # project that depends on them would, prepares them for the upload the way a release does, and compares the
+          # ones at a released version with Maven Central.
+          gradle-arguments: verifyPublishedLibraries verifyReleasedLibraries -PmahjongcraftAllowSnapshotBundle=true
 
   # Always runs and passes when every job passed or was skipped, so a required check can name this one job whatever
   # the targets are and whether the change skipped them.

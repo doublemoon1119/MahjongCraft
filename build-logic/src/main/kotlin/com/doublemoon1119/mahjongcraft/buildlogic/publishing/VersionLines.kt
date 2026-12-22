@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.buildlogic.publishing
 
+import com.doublemoon1119.mahjongcraft.buildlogic.platform.PlatformTarget
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.PlatformTargetCatalog
 import org.gradle.api.Project
 import org.gradle.api.artifacts.VersionCatalogsExtension
@@ -26,6 +27,17 @@ private val CORE_VERSION_LINES: Map<String, String> = mapOf(
 internal fun versionAliasOf(projectPath: String, releaseTrains: Map<String, String>): String? =
     releaseTrains[projectPath]?.let(PlatformTargetCatalog::releaseTrainVersionAlias)
         ?: CORE_VERSION_LINES.entries.firstOrNull { (prefix, _) -> projectPath == prefix || projectPath.startsWith("$prefix:") }?.value
+
+/**
+ * 找出每條版本線放更新說明的資料夾。
+ *
+ * @param targets catalog 中全部的 target。
+ * @return 以版本名稱為 key 的資料夾，相對於 repository 根目錄。平台發布線使用它的平台的資料夾。
+ */
+internal fun versionLineDirectories(targets: List<PlatformTarget>): Map<String, String> {
+    val core = CORE_VERSION_LINES.entries.distinctBy { it.value }.associate { (prefix, alias) -> alias to prefix.removePrefix(":") }
+    return core + targets.associate { PlatformTargetCatalog.releaseTrainVersionAlias(it.releaseTrain) to "platform/${it.platform}" }
+}
 
 /**
  * 從 `libs` version catalog 讀取核心版本線與平台發布線的版本。

@@ -69,6 +69,25 @@ Changes that the reference signatures do not show still break source or behaviou
 - changing a documented event or registration contract, for example whether an event fires before or after the
   state is committed. Test such contracts through the real host flow.
 
+## Release Checks
+
+CI checks these rules on every change:
+
+- `verifyReleasePolicy` compares the version of each line with its changelog. A released version needs a dated section
+  and no entries under `## Unreleased`; a version in development must be newer than every released one.
+- The same task compares the reference signatures with those of the last release the version promises to be
+  compatible with, read from that release's Git tag. A change that extensions cannot notice, such as a new abstract
+  member of an interface only MahjongCraft implements or a new parent without abstract members, goes into `config/api-compatibility/accepted.txt` with a
+  reason. The signature files cannot tell everything apart; the lists above still need review.
+- `verifyReleasedLibraries` builds the libraries that are still at a released version and compares them with the
+  files on Maven Central. If they differ, the line moves to the next `-SNAPSHOT`. A line also moves when a library it
+  depends on does, because its published files name that version.
+- `verifyPublishedLibraries` compiles the example extension of the last compatible release against that release and
+  runs it, without compiling it again, with the current libraries.
+
+`verifyReleasePolicy` and `verifyPublishedLibraries` need the release tags; run `git fetch --tags` when one is
+missing.
+
 ## Versioned API Packages
 
 Subsystems live in versioned packages such as `api.tile.v0` (see

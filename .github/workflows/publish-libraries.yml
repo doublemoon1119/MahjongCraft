@@ -160,7 +160,10 @@ jobs:
       fail-fast: false
       matrix: ${{ fromJSON(needs.plan.outputs.checks) }}
     steps:
+      # The tests take the extension of the last compatible release from its tag.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-tags: true
       - uses: ./.github/actions/setup-target
         with:
           java-toolchains: ${{ toJSON(matrix.javaToolchains) }}

@@ -190,6 +190,9 @@ files for validation, and the owner publishes or drops the validated deployment 
 7. The run's summary names the deployment, the ZIP's hash and every library. Compare them with the Central Portal before
    publishing. When the upload job fails, also after it named a deployment, look for that deployment there and drop it
    before repeating the job or starting another run: each attempt uploads the files again.
+8. After Maven Central has published the files, tag the commit with the signed tags of the plan, before starting another
+   run or the next version: the plan leaves out what has a tag, and the
+   [release checks](versioning.md#release-checks) of the next version read it.
 
 - `writeReleasePlan` writes what the current versions release to `build/release/plan.json`: for each version line its
   version, its tag `<line>/v<version>`, the Maven publications with the one target that produces each, and the targets

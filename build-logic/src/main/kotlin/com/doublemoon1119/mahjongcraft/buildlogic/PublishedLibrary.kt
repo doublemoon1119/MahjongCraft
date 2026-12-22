@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.buildlogic
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.publishing.MINECRAFT_API_VERIFICATION_REPOSITORY
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.publishing.MINECRAFT_API_VERIFICATION_REPOSITORY_PATH
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.publishing.PUBLISHED_MINECRAFT_API_PLUGIN_ID
+import com.doublemoon1119.mahjongcraft.buildlogic.publishing.compatibility.testBaselineExtension
 import com.doublemoon1119.mahjongcraft.buildlogic.publishing.registerDocumentationJar
 import com.doublemoon1119.mahjongcraft.buildlogic.publishing.selectedTargetIds
 import org.gradle.api.Plugin
@@ -158,6 +159,7 @@ fun Project.registerPublishedLibraryVerification() {
         runConsumer(rootProject, CONSUMER_PROJECT_PATH)
         argumentProviders.add(ExpectedLibrariesArgument(expected))
     }
+    testBaselineExtension(verify)
     subprojects.forEach { module ->
         module.pluginManager.withPlugin(PUBLISHED_LIBRARY_PLUGIN_ID) {
             expected.add(module.provider { "${module.group}:${module.name}:${module.version}" })

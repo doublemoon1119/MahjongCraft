@@ -29,6 +29,8 @@ Each project declares only the libraries it uses directly:
   the list changes. A release with a plan may hold fewer. The POM files must name the same dependencies, with the same scopes and for the same target,
   as Gradle's module files.
 - `extension`: registers a rule and plays a match through the real server flow.
+- `baseline`: compiles the example rule of the last compatible release against that release and runs its tests with the
+  current libraries, as an extension that was not updated would. It is left out while there is no such release.
 - `example`: compiles the [example rule](../example/README.md) and runs its test that uses only public APIs.
   The main build compiles the same files against the source modules.
 - `client`: uses the client flow types.

@@ -1,0 +1,5 @@
+# API changes that verifyReleasePolicy reports but that do not break existing extensions.
+# Each entry is a block of lines: one or more reason lines starting with "# ", then the changes exactly as the check
+# prints them after "incompatible API change: ".
+# Typical case: a new abstract member of an interface that only MahjongCraft implements.
+# An entry that no longer matches any change fails the check, so entries go when the next release becomes the baseline.
