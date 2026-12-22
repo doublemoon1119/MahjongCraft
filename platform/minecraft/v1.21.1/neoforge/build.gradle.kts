@@ -154,7 +154,7 @@ dependencies {
 
     minecraftModLibraries.addTo("implementation")
     // 光影的陰影判斷只對 Iris 的 API 編譯；API 不含 Minecraft 的類別。
-    compileOnly(mc1211.iris.neoforge)
+    compileOnly(mc1211.iris.neoforge.compile)
 }
 
 // 正式 JAR 以 jar-in-jar 附帶函式庫；Kotlin for Forge 已提供的函式庫不附帶。

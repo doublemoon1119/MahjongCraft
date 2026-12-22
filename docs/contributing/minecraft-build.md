@@ -200,9 +200,8 @@ modules. General Gradle configuration, targets, examples and CI are in [Build](b
   mod's settings to turn it on before the game starts, so manual runs and automated tests both run with
   shaders. The pack is a catalog entry, such as one from the Modrinth Maven repository, and is never
   bundled.
-- Groups hold runtime mods only. Product code must not depend on them. An integration that compiles
-  against another mod's API, such as a ModMenu settings entry point, declares that API as compile-only and
-  keeps the other mod optional in its metadata; the group only supplies the mod for development runs.
+- Groups hold runtime mods only. Product code must not depend on them; see
+  [Integrations with Other Mods](#integrations-with-other-mods).
 - Fabric Loom removes the libraries a mod bundles in its own JAR when it prepares the mod for development
   runs, and expects them as Maven dependencies instead. When a mod's published metadata does not declare
   them, list those libraries in the group's bundle as well, at the versions the mod bundles.
@@ -212,6 +211,26 @@ modules. General Gradle configuration, targets, examples and CI are in [Build](b
   unless a build sets it explicitly.
 - A group name means the same kind of environment on every target, but each target chooses the actual mods.
   The groups a target declares, and how to use them, belong in that loader module's README.
+
+## Integrations with Other Mods
+
+An integration with another mod is optional: MahjongCraft builds, starts and plays without that mod.
+
+- Compile against the lowest version we support, and run against the newest one in a development runtime group. The
+  first catches a call to something the old version does not have, the second a call to something that is gone. The
+  catalog lists both, and the compiled one ends in `-compile`, such as `iris-compile` next to `iris`.
+- The lowest version is chosen for each mod and Minecraft version. Start from its oldest release there, and take the
+  download numbers of its versions on Modrinth and CurseForge into account: an old beta that many still use is worth
+  supporting, a version hardly anybody uses is not worth extra code. When an API we need was added or changed later,
+  raise the lowest version instead of writing code for both. No upper limit is set.
+- Declare the other mod as compile-only and optional in the metadata, without a version range: a range would stop the
+  game instead of only the integration.
+- Classes of the other mod are used only in classes that load when it is installed. Calls go through `OptionalModCalls`,
+  which turns the integration off and logs once when a class or method is missing. When the lowest version is not the
+  oldest one players can install, check the version at startup as well, and log once that it is too old.
+- When the other mod releases a new version, update the one in the group and run the integration with it.
+- Avoid mixins into another mod and reflection. Neither is checked by the compiler, so each needs a test that runs with
+  the mod installed.
 
 ## Automated Test Runs
 

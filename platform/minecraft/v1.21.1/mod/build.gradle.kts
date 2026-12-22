@@ -63,7 +63,7 @@ dependencies {
     compileOnly(mc1211.mixin)
     compileOnly(mc1211.mixinextras.common)
     // 光影的陰影判斷只對 Iris 的 API 編譯；API 不含 Minecraft 的類別，可以對任何載入器版本的 Iris 編譯。
-    compileOnly(mc1211.iris)
+    compileOnly(mc1211.iris.compile)
 
     testImplementation(kotlin("test"))
     testImplementation(libs.kotlinx.coroutines.test)

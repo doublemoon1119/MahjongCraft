@@ -11,7 +11,7 @@ neoform = "1.21.1-20240808.144430"
 # Fabric：編譯依賴
 fabric-loader = "0.20.1"
 fabric-api = "0.116.19+1.21.1"
-# Fabric Language Kotlin：以支援的最舊版本編譯（與 require-fabric-language-kotlin 及 targets.toml 的 provided-versions
+# 以支援的最舊 Fabric Language Kotlin 編譯（與 require-fabric-language-kotlin 及 targets.toml 的 provided-versions
 # 一致），開發執行與測試載入最新版本，確認新版仍可用。
 fabric-language-kotlin-compile = "1.13.14+kotlin.2.4.20"
 fabric-language-kotlin-dev = "1.14.4+kotlin.2.5.0"
@@ -31,30 +31,38 @@ require-neoforge-minecraft = "[1.21.1,1.21.2)"
 require-neoforge-loader = "[21.1,)"
 require-neoforge-kotlinforforge = "[5.13,)"
 
-# NeoForge 版的 Iris 與它要求的 Sodium，與 Fabric 版的版本相同。只對 Iris 的 API 編譯、不打包；開發執行時由 shaders 組合載入。
-iris-neoforge = "1.8.8+1.21.1-neoforge"
-sodium-neoforge = "mc1.21.1-0.6.13-neoforge"
-
-# 共用 mixin 只對註解編譯；各載入器在執行時提供 Mixin 與 MixinExtras。
+# 共用 mixin：只對註解編譯，各載入器在執行時提供 Mixin 與 MixinExtras。
 mixin = "0.8.5"
 mixinextras = "0.5.5"
 
-# 開發執行時可選載入的相容測試模組（-PmahjongcraftDevMods），從 Modrinth 的 Maven 倉庫取得；
-# ModMenu 與 Iris 同時是編譯依賴（ModMenu 整合與光影陰影 pass 的檢查），但不打包。
-mod-menu = "11.0.5"
+# 與其他模組的選用整合：編譯用的版本，也就是支援的最低版本，用到更新版本才有的功能時編譯會失敗。
+# 開發執行用的版本在下面的開發執行模組。
+mod-menu-compile = "11.0.1"
+iris-compile = "1.7.3+1.21"
+iris-neoforge-compile = "1.8.0+1.21.1-neoforge"
+
+# 開發執行時可選載入的模組（-PmahjongcraftDevMods），從 Modrinth 的 Maven 倉庫取得，不打包。
+#
+# shaders 組合：Iris 與它需要的 Sodium。
 # Iris 使用 1.8.8，而不是給 1.21.1 的較新版 1.8.14-beta.1。
 # 原因：1.8.14 有一個 mixin 只寫了目標方法的名稱，沒寫參數型別；開發執行時 Fabric Loader 處理這個 mixin 會當掉。
 # 這只影響開發執行，玩家正式安裝 1.8.14 沒有問題。
-# Sodium 使用 Iris 1.8.8 要求的 0.6 版。
+# Sodium 使用 Iris 1.8.8 要求的 0.6 版。NeoForge 版與 Fabric 版的版本相同。
 iris = "1.8.8+1.21.1-fabric"
+iris-neoforge = "1.8.8+1.21.1-neoforge"
 sodium = "mc1.21.1-0.6.13-fabric"
-# shaders 組合開啟的光影包，Modrinth 上下載最多的光影包；開發執行時從 Modrinth 的 Maven 倉庫取得，不放進版本庫，也不打包。
-complementary-reimagined = "r5.10"
+sodium-neoforge = "mc1.21.1-0.6.13-neoforge"
 # Iris 打包在自己 JAR 中的程式庫。Loom 為開發環境轉換模組時會拿掉內嵌的程式庫，改由 Maven 依賴提供，
-# 但 Modrinth 的 Iris 沒有宣告這些依賴，所以 iris 組合另外列出；版本與 Iris 內嵌的一致。
+# 但 Modrinth 的 Iris 沒有宣告這些依賴，所以另外列出；版本與 Iris 內嵌的一致。
 jcpp = "1.4.14"
 glsl-transformer = "2.0.2"
 antlr-runtime = "4.13.2"
+# shaders 組合開啟的光影包，Modrinth 上下載最多的光影包；不放進版本庫。
+complementary-reimagined = "r5.10"
+
+# modmenu 組合
+mod-menu = "11.0.5"
+
 # recipes 組合的配方檢視模組 JEI 與它要求的 MezzConfig。Modrinth 上同一版本號的各載入器檔案是不同版本，
 # 以 Modrinth 版本 ID 指定；行尾註明對應的版本號。
 # JEI 使用 19.56.0.441：之後的 Fabric 版以 Loom 1.18 建置，本專案的 Loom 1.17 無法在開發執行時載入；
@@ -78,33 +86,46 @@ fabric-language-kotlin-dev = { group = "net.fabricmc", name = "fabric-language-k
 # NeoForge
 kotlinforforge = { group = "thedarkcolour", name = "kotlinforforge-neoforge", version.ref = "kotlinforforge" }
 kotlinforforge-lib = { group = "thedarkcolour", name = "kfflib-neoforge", version.ref = "kotlinforforge" }
-iris-neoforge = { group = "maven.modrinth", name = "iris", version.ref = "iris-neoforge" }
-sodium-neoforge = { group = "maven.modrinth", name = "sodium", version.ref = "sodium-neoforge" }
 
 # 共用 mixin
 mixin = { group = "org.spongepowered", name = "mixin", version.ref = "mixin" }
 mixinextras-common = { group = "io.github.llamalad7", name = "mixinextras-common", version.ref = "mixinextras" }
 
-# 開發執行時可選載入的相容測試模組
-mod-menu = { group = "maven.modrinth", name = "modmenu", version.ref = "mod-menu" }
+# 與其他模組的選用整合
+mod-menu-compile = { group = "maven.modrinth", name = "modmenu", version.ref = "mod-menu-compile" }
+iris-compile = { group = "maven.modrinth", name = "iris", version.ref = "iris-compile" }
+iris-neoforge-compile = { group = "maven.modrinth", name = "iris", version.ref = "iris-neoforge-compile" }
+
+# 開發執行模組：shaders
 iris = { group = "maven.modrinth", name = "iris", version.ref = "iris" }
+iris-neoforge = { group = "maven.modrinth", name = "iris", version.ref = "iris-neoforge" }
 sodium = { group = "maven.modrinth", name = "sodium", version.ref = "sodium" }
-dev-shader-complementary-reimagined = { group = "maven.modrinth", name = "complementary-reimagined", version.ref = "complementary-reimagined" }
+sodium-neoforge = { group = "maven.modrinth", name = "sodium", version.ref = "sodium-neoforge" }
 jcpp = { group = "org.anarres", name = "jcpp", version.ref = "jcpp" }
 glsl-transformer = { group = "io.github.douira", name = "glsl-transformer", version.ref = "glsl-transformer" }
 antlr-runtime = { group = "org.antlr", name = "antlr4-runtime", version.ref = "antlr-runtime" }
+dev-shader-complementary-reimagined = { group = "maven.modrinth", name = "complementary-reimagined", version.ref = "complementary-reimagined" }
+
+# 開發執行模組：modmenu
+mod-menu = { group = "maven.modrinth", name = "modmenu", version.ref = "mod-menu" }
+
+# 開發執行模組：recipes
 jei-fabric = { group = "maven.modrinth", name = "jei", version.ref = "jei-fabric" }
 jei-neoforge = { group = "maven.modrinth", name = "jei", version.ref = "jei-neoforge" }
 mezzconfig-fabric = { group = "maven.modrinth", name = "mezzconfig", version.ref = "mezzconfig-fabric" }
 mezzconfig-neoforge = { group = "maven.modrinth", name = "mezzconfig", version.ref = "mezzconfig-neoforge" }
 
 [bundles]
-# 開發執行時可選載入的相容測試組合，以 -PmahjongcraftDevMods 選擇；同一個載入器的本體與範例模組共用。
-# Fabric 的 Iris 組合包含 Sodium，以及 Iris 附帶在自己 JAR 中的函式庫：Loom 準備開發執行時會移除它們，須另外提供。
+
+# 開發執行時可選載入的模組組合，以 -PmahjongcraftDevMods 選擇；同一個載入器的本體與範例模組共用。
+
+# shaders。NeoForge 的開發執行保留 mod 內嵌的程式庫，不需要另外提供。
 dev-fabric-iris = ["sodium", "iris", "jcpp", "glsl-transformer", "antlr-runtime"]
-dev-fabric-modmenu = ["mod-menu"]
-# NeoForge 的 Iris 組合：Iris 與它需要的 Sodium。NeoForge 的開發執行保留 mod 內嵌的程式庫，不需要另外提供。
 dev-neoforge-iris = ["sodium-neoforge", "iris-neoforge"]
-# 配方檢視組合：JEI 與它需要的 MezzConfig。
+
+# modmenu
+dev-fabric-modmenu = ["mod-menu"]
+
+# recipes
 dev-fabric-jei = ["mezzconfig-fabric", "jei-fabric"]
 dev-neoforge-jei = ["mezzconfig-neoforge", "jei-neoforge"]
