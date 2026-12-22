@@ -1,4 +1,5 @@
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.autotest.registerAutotestAggregate
+import com.doublemoon1119.mahjongcraft.buildlogic.publishing.registerReleasePlan
 import com.doublemoon1119.mahjongcraft.buildlogic.registerCoverageAggregate
 import com.doublemoon1119.mahjongcraft.buildlogic.registerPublishedLibraryVerification
 import com.doublemoon1119.mahjongcraft.buildlogic.registerPublishedMinecraftApiVerification
@@ -39,3 +40,6 @@ registerPublishedLibraryVerification()
 
 // verifyPublishedMinecraftApi：把 Minecraft API 發布到 build 目錄，再由獨立的小專案引用並編譯範例。
 registerPublishedMinecraftApiVerification()
+
+// writeReleasePlan：寫出目前的版本要發布的 tag、Maven 內容與安裝檔。
+registerReleasePlan()

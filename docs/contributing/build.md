@@ -185,6 +185,13 @@ files for validation, and the owner publishes or drops the validated deployment 
    publishing. When the upload job fails, also after it named a deployment, look for that deployment there and drop it
    before repeating the job or starting another run: each attempt uploads the files again.
 
+- `writeReleasePlan` writes what the current versions release to `build/release/plan.json`: for each version line its
+  version, its tag `<line>/v<version>`, the Maven publications with the one target that produces each, and the targets
+  that ship files for players. Versions ending in `-SNAPSHOT` and lines that publish nothing are listed under
+  `skipped`. It does not look at what was released before. When a line is no longer a `-SNAPSHOT`, select every target
+  that loads its modules, including the platform modules of built-in rules; the task fails otherwise, because the
+  plan could miss something. When the task itself fails it leaves no plan behind; a build that fails before the task
+  starts does not touch an earlier plan.
 - The jobs that sign and upload use the GitHub environment `release`, need the owner's approval each time and run no
   Gradle build.
 - The actions of this workflow, and of the composite actions it uses, are pinned to a commit with the version in a comment.
