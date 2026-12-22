@@ -56,9 +56,12 @@ val libraries: List<PublishedLibrary> = providers.gradleProperty("mahjongcraft.e
         PublishedLibrary(coordinates, targets)
     }
 
-/** 主專案設定成要發布的函式庫名稱。 */
+/** 主專案這次要發布的內容，包括各平台的發布與這個建置不檢查的 Minecraft API。只在檢查即將上傳的檔案時有值。 */
+val releasedPublications = providers.gradleProperty("mahjongcraft.bundlePublications").orNull.orEmpty().split(",").filter { it.isNotEmpty() }
+
+/** 主專案設定成要發布的函式庫名稱。一次發布可以只有其中一部分。 */
 val publishedNames = libraries.map { it.coordinates.split(":")[1] }.toSet()
-check(libraries.isEmpty() || publishedNames == expectedNames) {
+check(libraries.isEmpty() || publishedNames == expectedNames || (releasedPublications.isNotEmpty() && expectedNames.containsAll(publishedNames))) {
     "The main build publishes a different set of libraries than expectedNames: " +
         "not expected ${(publishedNames - expectedNames).sorted()}, not published ${(expectedNames - publishedNames).sorted()}"
 }
@@ -133,6 +136,10 @@ abstract class CheckPublishedLibraries : DefaultTask() {
     @get:Input
     abstract val indexAllowed: Property<Boolean>
 
+    /** 這次要發布的內容，包括各平台的發布；沒有時，發布的位置只能有 [publishedTargets]。 */
+    @get:Input
+    abstract val bundlePublications: SetProperty<String>
+
     /** 比對平台與 POM，並取得每個平台的檔案。 */
     @TaskAction
     fun check() {
@@ -145,11 +152,13 @@ abstract class CheckPublishedLibraries : DefaultTask() {
             val (group, name, version) = coordinates.split(":")
             (listOf(name) + targets.map { "$name-$it" }).map { "$group:$it:$version" }
         }.toSortedSet()
+        val bundle = bundlePublications.get().ifEmpty { expected }.toSortedSet()
+        check(bundle.containsAll(expected)) { "The release leaves out publications of its libraries: ${expected - bundle}" }
         val published = publishedCoordinates()
-        check(published == expected) {
-            "The repository holds other publications than expected: not expected ${published - expected}, missing ${expected - published}"
+        check(published == bundle) {
+            "The repository holds other publications than expected: not expected ${published - bundle}, missing ${bundle - published}"
         }
-        val fileProblems = fileProblems()
+        val fileProblems = fileProblems(others = bundle - expected)
         check(fileProblems.isEmpty()) { "The files do not match the published libraries:\n${fileProblems.joinToString("\n")}" }
         val problems = publishedTargets.get().flatMap { (coordinates, targets) -> pomProblems(coordinates, targets) }
         check(problems.isEmpty()) { "The POM files do not match the published libraries:\n${problems.joinToString("\n")}" }
@@ -169,11 +178,13 @@ abstract class CheckPublishedLibraries : DefaultTask() {
     /**
      * 找出多出、缺少或校驗檔不符的檔案。
      *
+     * @param others 由其他建置檢查的發布，不檢查它們的檔案。
      * @return 每個問題的說明；沒有問題時為空。
      */
-    private fun fileProblems(): List<String> {
+    private fun fileProblems(others: Set<String>): List<String> {
         val root = repository.get().asFile
-        val remaining = root.walk().filter { it.isFile }.toMutableSet()
+        val otherFolders = others.map { it.split(":") }.map { (group, name, version) -> root.resolve("${group.replace('.', '/')}/$name/$version") }.toSet()
+        val remaining = root.walk().filter { it.isFile && it.parentFile !in otherFolders }.toMutableSet()
         val problems = publishedTargets.get().flatMap { (coordinates, targets) ->
             val (group, name, version) = coordinates.split(":")
             (listOf(null) + targets).flatMap { target ->
@@ -348,6 +359,7 @@ val checkPublishedLibraries = tasks.register<CheckPublishedLibraries>("checkPubl
     group = LifecycleBasePlugin.VERIFICATION_GROUP
     description = "Resolves every published library for every target and compares the targets."
     publishedTargets.set(libraries.associate { it.coordinates to it.targets })
+    bundlePublications.set(releasedPublications)
     repository.set(libraryRepository)
     indexAllowed.set(providers.gradleProperty("mahjongcraft.repositoryIndexAllowed").map(String::toBooleanStrict))
 }

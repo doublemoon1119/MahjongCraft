@@ -9,6 +9,10 @@ Run it from the repository root; the task publishes the files first and checks o
 ./gradlew verifyPublishedMinecraftApi --stacktrace "-PmahjongcraftTarget=minecraft-v1.21.1-fabric"
 ```
 
+Before a release, `verifyMinecraftApiBundle` checks the files that will be uploaded instead of freshly published
+ones. It takes the folder and the release plan like `verifyLibraryBundle` in the
+[library tests](../../README.md).
+
 - `checkPublishedMinecraftApi`: checks the published names and files, the dependencies in the POM files, the
   Java version, and that the JARs hold exactly the classes in the `api/` reference signatures.
 - `common`: compiles the [example rule](../../../example/README.md) and the part of the

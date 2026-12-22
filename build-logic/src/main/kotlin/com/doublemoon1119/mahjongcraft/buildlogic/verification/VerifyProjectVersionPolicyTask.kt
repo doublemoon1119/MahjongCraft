@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.buildlogic.verification
 
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.PlatformTargetCatalog
+import com.doublemoon1119.mahjongcraft.buildlogic.publishing.versionAliasOf
 import org.gradle.api.DefaultTask
 import org.gradle.api.GradleException
 import org.gradle.api.file.DirectoryProperty
@@ -53,18 +54,12 @@ abstract class VerifyProjectVersionPolicyTask : DefaultTask() {
         val unlisted = unlistedPlatformModules(rootDirectory.get().asFile, listedModules.get())
             .map { path -> "$path has a build file but no target lists it, so it has no release train" }
         val violations = projectVersions.get().mapNotNull { (path, actual) ->
-            val expected = when {
-                path == ":" -> "0.0.0-dev"
-                path == ":mahjong-logic" || path.startsWith(":mahjong-logic:") -> versions.getValue("logic-version")
-                path == ":mahjong-ai" -> versions.getValue("ai-version")
-                path == ":mahjong-extension" || path.startsWith(":mahjong-extension:") -> versions.getValue("extension-api-version")
-                path == ":mahjong-rules" || path.startsWith(":mahjong-rules:") -> versions.getValue("rules-version")
-                path == ":mahjong-flow" || path.startsWith(":mahjong-flow:") -> versions.getValue("flow-version")
-                path == ":mahjong-format" || path.startsWith(":mahjong-format:") -> versions.getValue("format-version")
-                path == ":mahjong-storage" || path.startsWith(":mahjong-storage:") -> versions.getValue("storage-version")
-                path in trains -> versions[PlatformTargetCatalog.releaseTrainVersionAlias(trains.getValue(path))] ?: return@mapNotNull null
-                path == ":example" || path.startsWith(":example:") -> versions.getValue("extension-api-version")
-                else -> return@mapNotNull "$path has no version policy"
+            val expected = if (path == ":") {
+                "0.0.0-dev"
+            } else {
+                val alias = versionAliasOf(path, trains) ?: return@mapNotNull "$path has no version policy"
+                // 發布線沒有版本時已經另外回報。
+                versions[alias] ?: return@mapNotNull null
             }
             if (actual == expected) null else "$path: expected $expected, found $actual"
         }

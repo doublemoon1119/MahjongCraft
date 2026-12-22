@@ -9,6 +9,7 @@ import com.doublemoon1119.mahjongcraft.buildlogic.platform.VerifyProvidedVersion
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.resources.SortMinecraftLangFilesTask
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.resources.VerifyMinecraftLangFileKeyOrderTask
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.resources.VerifyMinecraftLangKeysUsedTask
+import com.doublemoon1119.mahjongcraft.buildlogic.publishing.versionLineVersions
 import org.gradle.api.Plugin
 import org.gradle.api.Project
 import org.gradle.api.artifacts.VersionCatalogsExtension
@@ -78,7 +79,7 @@ class RepositoryVerificationPlugin : Plugin<Project> {
             releaseTrains.set(targets.map(PlatformTargetCatalog::releaseTrains))
             declaredReleaseTrains.set(targets.map { all -> all.map(PlatformTarget::releaseTrain).distinct().sorted() })
             listedModules.set(targets.map { all -> all.flatMap { it.modules + it.exampleModules }.distinct() })
-            releaseTrainVersions.set(project.provider { releaseTrainVersions(project, declaredReleaseTrains.get().toSet()) })
+            releaseTrainVersions.set(project.provider { versionLineVersions(project, declaredReleaseTrains.get()) })
         }
         val verifyModuleDependencies = project.tasks.register(
             "verifyModuleDependencies",
@@ -278,17 +279,6 @@ private val VERSION_LINE_DIRECTORIES: List<String> = listOf(
     "platform/minecraft",
 )
 
-/** version policy 使用的核心版本線名稱；平台模組的發布線由 target 宣告。 */
-private val RELEASE_TRAIN_VERSION_NAMES: List<String> = listOf(
-    "logic-version",
-    "flow-version",
-    "format-version",
-    "ai-version",
-    "extension-api-version",
-    "rules-version",
-    "storage-version",
-)
-
 /**
  * 從 `libs` version catalog 讀取指定名稱的版本。
  *
@@ -299,19 +289,6 @@ private val RELEASE_TRAIN_VERSION_NAMES: List<String> = listOf(
 private fun catalogVersionsOf(project: Project, names: Set<String>): Map<String, String> {
     val catalog = project.extensions.getByType(VersionCatalogsExtension::class.java).named("libs")
     return names.mapNotNull { name -> catalog.findVersion(name).orElse(null)?.let { name to it.requiredVersion } }.toMap()
-}
-
-/**
- * 從 `libs` version catalog 讀取核心版本線與平台發布線的版本。
- *
- * @param project 提供 root version catalog 的 project。
- * @param platformTrains target 宣告的發布線 ID。
- * @return 以 catalog alias 為 key 的版本。catalog 沒有的平台發布線不在其中，由驗證任務回報。
- */
-private fun releaseTrainVersions(project: Project, platformTrains: Set<String>): Map<String, String> {
-    val catalog = project.extensions.getByType(VersionCatalogsExtension::class.java).named("libs")
-    return RELEASE_TRAIN_VERSION_NAMES.associateWith { name -> catalog.findVersion(name).get().requiredVersion } +
-        catalogVersionsOf(project, platformTrains.mapTo(mutableSetOf(), PlatformTargetCatalog::releaseTrainVersionAlias))
 }
 
 /**

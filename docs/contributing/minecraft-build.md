@@ -90,7 +90,9 @@ modules. General Gradle configuration, targets, examples and CI are in [Build](b
     unpublished classes. Such a declaration belongs in `:minecraft_api`, or should not be inline.
 - Declare in `minecraftApi` the libraries whose types the published API uses. Minecraft is not one of them: the other
   mod's loader plugin provides it.
-- The convention has no remote repository and no signing.
+- The convention has no remote repository and no signing. The files are released together with the libraries that are
+  ready; see [Releases](build.md#releases). The first target that loads a module
+  produces its files.
 - `verifyPublishedMinecraftApi` publishes the files and the libraries they use into `build/published-minecraft-api` and
   compiles the production code of the example against them in a
   [separate Gradle build](../../published-library-test/platform/minecraft/README.md), for the selected targets:

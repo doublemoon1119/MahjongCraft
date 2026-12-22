@@ -162,35 +162,107 @@
   promises nothing and says so in the module's `description`; the others use the convention's default text.
 - Every publication has a documentation JAR, which Maven Central requires. It holds a generated README that links to the
   module's folder and the versioning guide, and the licence. IDEs show the KDoc from the sources JAR.
-- The convention sets up no remote repository and no signing; see [Releasing the libraries](#releasing-the-libraries).
+- The convention sets up no remote repository and no signing; see [Releases](#releases).
 - What a platform's mod offers to extensions is published separately, with the platform's version; for Minecraft, see
   [Published Minecraft API](minecraft-build.md#published-minecraft-api).
 
-### Releasing the libraries
+## Releases
 
-A version on Maven Central can never be changed or removed. The workflow `Publish libraries`
-(`.github/workflows/publish-libraries.yml`) is started by hand on `main` and stops before that point: it uploads the
-files for validation, and the owner publishes or drops the validated deployment in the Central Portal.
+The workflow `Release` (`.github/workflows/release.yml`) releases every version line that is out of development and has
+no Git tag yet: the libraries and a platform's API to Maven Central, and the files players install to GitHub Releases
+and the stores their product uses. A version on Maven Central can never be changed or removed, so only the owner publishes
+there, by hand in the Central Portal.
 
-1. Every CI workflow must have passed on the commit in its first attempt with no job skipped. When jobs were repeated, or
-   skipped because only Markdown changed, start the workflows by hand first.
-2. Two runners each run `prepareLibraryBundle` without the build cache. It publishes into the build directory, leaves
-   out the repository's index files and the checksums Maven Central does not need, refuses a `-SNAPSHOT` version and
-   files that name the build folder, and writes `files.sha256`, the hash of every file. Both results must be identical.
-3. `verifyLibraryBundle` tests those files from a separate project.
-4. The files are signed outside Gradle, so no build plugin or dependency runs next to the signing key. The signatures are
-   checked with the public key from the keyserver.
-5. The ZIP must hold exactly the approved files and one signature for each. Its hash decides what is uploaded.
-6. The run's summary names the deployment, the ZIP's hash and every library. Compare them with the Central Portal before
-   publishing. When the upload job fails, also after it named a deployment, look for that deployment there and drop it
-   before repeating the job or starting another run: each attempt uploads the files again.
+### Making a release
 
-- The jobs that sign and upload use the GitHub environment `release`, need the owner's approval each time and run no
-  Gradle build.
+1. Prepare the release commit: remove `-SNAPSHOT` from the versions to release, and rename `## Unreleased` in their
+   changelogs to the version and date, with a new empty `## Unreleased` above it (see
+   [Changelogs](versioning.md#changelogs)).
+2. Every CI workflow must pass on that commit on `main`, in its first attempt with no job skipped. When jobs were
+   repeated, or skipped because only Markdown changed, start the workflows by hand first.
+3. Start `Release` by hand on `main`. The summary of the job `Compare and join` lists the files for players, what each
+   contains and the release notes. Approve `Sign`, and then `Upload for validation`.
+4. Compare the validated deployment in the Central Portal with the run's summary, which names the deployment, the hash of
+   the ZIP and every library. Publish or drop it there.
+5. After publishing, approve `Tag`. It waits until Maven Central has published the files and then creates the signed tags.
+6. When the release has files for players, `GitHub Release` then waits together with one job for each store that the
+   product names in its `stores.json`. One approval starts them all.
+
+The run stays open while it waits for an approval, for up to 30 days, and no other release starts meanwhile. When a
+deployment is dropped, cancel the run.
+
+### How the files are checked
+
+- `writeReleasePlan` lists what the versions on the commit release, and the workflow leaves out every version line whose
+  tag exists. The run releases all the rest. It fails when nothing is left, and when a line without its tag is already on
+  Maven Central: then the earlier release has to be finished first.
+- For each target that produces something in the plan, two runners build the files without the build cache, and both
+  results must be identical. `prepareLibraryBundle` publishes the files the plan assigns to that target into the build
+  directory, leaves out the repository's index files and the checksums Maven Central does not need, and writes
+  `files.sha256`, the hash of every file. It refuses files that are not exactly the planned ones, a `-SNAPSHOT` version, a
+  dependency on one, and files that name the build folder. `collectCiArtifacts` builds the file for players.
+- The files of all targets are joined and must be exactly the planned ones. Separate projects then test them:
+  `verifyLibraryBundle` the libraries, and `verifyMinecraftApiBundle` the Minecraft API with every loader. They take
+  the libraries this run does not release from Maven Central, as users will.
+- Every file for players must name its version in its own metadata; a Minecraft mod also names the Minecraft version and the
+  loader. Files of another platform are refused until `player-release.main.kts` can check them. The release notes are the
+  changelog section of the version, without empty subsections, and with links to the released commit.
+- The files for Maven Central are signed outside Gradle, so no build plugin or dependency runs next to the signing key. The
+  signatures are checked with the public key from the keyserver, and the ZIP must hold exactly the approved files and one
+  signature for each.
+- Each later job takes the files by the hash of their list, and refuses any others.
+
+### When a job fails
+
+Repeat only the failed job; it checks what is already there and does the rest.
+
+- `Upload for validation` keeps the deployment of an earlier attempt. When it says that the result of an upload is unknown,
+  look for the named deployment in the Central Portal and drop it before repeating the job.
+- When Maven Central refuses the files, drop the deployment and start a new run after fixing the cause.
+- `Tag` accepts a tag that already exists on the released commit and fails when it is on another one.
+- `GitHub Release` completes a draft that an earlier attempt left behind, and `Modrinth` skips versions that exist. Both
+  fail when what is published is not the approved file.
+- CurseForge cannot be asked which files exist, so the job remembers the files it uploaded. When it says that the result of
+  an upload is unknown, it refuses to go on: delete the files of this version from the project there, and the artifacts
+  `curseforge-*` from the run, then repeat it.
+- GitHub repeats jobs for up to 30 days. After that, or when an approval expired, a new run leaves the version out because
+  it has its tag. Publish the missing files by hand from the run's artifact `players`, which is kept for 90 days: it holds
+  the JARs and the release notes `notes.md`.
+
+### Tags and GitHub Releases
+
+- A version line's tag is `<line>/v<version>`, such as `logic/v0.4.0` or `minecraft-mod/v0.4.0`, where the line is its entry
+  in `gradle/libs.versions.toml` without `-version`. Every released line gets one, on the commit it was released from.
+  Later releases are compared with it (see [Release Checks](versioning.md#release-checks)), so a tag is never moved.
+- The tags `mc<Minecraft version>-<version>` belong to the mod before its rewrite, up to 0.3.13. They stay as they are.
+- GitHub Releases hold only files that players install themselves. A line that has none, such as a library, gets a tag but
+  no GitHub Release.
+
+### Settings
+
+- `writeReleasePlan` writes what the current versions release to `build/release/plan.json`: for each version line its
+  version, tag and folder, the Maven publications with the one target that produces each, and the targets
+  that ship files for players. Versions ending in `-SNAPSHOT` and lines that publish nothing are listed under
+  `skipped`. It does not look at what was released before. When a line is no longer a `-SNAPSHOT`, select every target
+  that loads its modules, including the platform modules of built-in rules; the task fails otherwise, because the
+  plan could miss something. When the task itself fails it leaves no plan behind; a build that fails before the task
+  starts does not touch an earlier plan.
+- Files for players are what players install themselves, on any platform, and always go to a GitHub Release. The stores
+  are a choice of each product: `stores.json` in its folder, such as `platform/minecraft/stores.json`, gives the product's
+  name, its project on each store it uses, which may be none, and the mods each loader requires or can use. A new loader
+  needs an entry. A store other than Modrinth and CurseForge also needs a command in `player-release.main.kts` and a job.
+- CurseForge shows a new file only after its own review.
+- The jobs that sign, upload, tag and publish use the GitHub environment `release`, need the owner's approval each time and
+  run no Gradle build. The environment holds the secrets `SIGNING_KEY`, `SIGNING_KEY_PASSWORD`, `MAVEN_CENTRAL_USERNAME`,
+  `MAVEN_CENTRAL_PASSWORD`, `MODRINTH_TOKEN` and `CURSEFORGE_TOKEN`. The Modrinth token needs the scope `VERSION_CREATE`.
+- `SIGNING_KEY` signs the files on Maven Central and the tags. It is a key for releases only, not the owner's personal key.
+  Its user names the tagger; GitHub shows the tags as verified when that address and the public key belong to the same
+  GitHub account.
 - The actions of this workflow, and of the composite actions it uses, are pinned to a commit with the version in a comment.
   To update one, change both.
-- The steps after `prepareLibraryBundle` are in `.github/scripts/library-bundle.main.kts`, tested by
-  `library-bundle-test.main.kts` with a throwaway key and a local server.
+- The steps after the builds are the scripts `library-bundle.main.kts`, `release-tags.main.kts` and
+  `player-release.main.kts` in `.github/scripts/`. Each has a self-test beside it, `<name>-test.main.kts`, which uses a
+  throwaway key and a local server.
 - To try the preparation with a version in development, for example in CI, pass
   `"-PmahjongcraftAllowSnapshotBundle=true"`.
 
@@ -252,9 +324,10 @@ MAHJONGCRAFT_REPLAY_MEASUREMENT_BATCHES=5 ./gradlew -PmahjongcraftTarget=core \
 - CI is split by platform: `.github/workflows/ci-core.yml` verifies the built-in `core` target, and each
   platform has its own `ci-<platform>.yml`, such as `ci-minecraft.yml`. A platform's workflow may name its
   platform, pass that platform's build properties and add steps only that platform needs. A platform can add
-  further workflows for checks kept apart from the verification, such as `ci-minecraft-client.yml`. A new
-  platform adds a workflow file; a new target of an existing platform is verified without editing any
-  workflow.
+  further workflows for checks kept apart from the verification, such as `ci-minecraft-client.yml`. A
+  platform's workflow verifies the targets of one release train. A new target of an existing train is
+  verified without editing any workflow; a new train, on a new or an existing platform, needs its own
+  workflow, or no CI run verifies it.
 - Every CI workflow runs on every push and pull request, whatever the branch, and can be started manually.
   Branches that predate a workflow do not contain it, so pushing them does not run it. A newer push to the
   same branch or pull request cancels that workflow's run in progress.
@@ -272,9 +345,12 @@ MAHJONGCRAFT_REPLAY_MEASUREMENT_BATCHES=5 ./gradlew -PmahjongcraftTarget=core \
     was cancelled. A required status check should name the result jobs: a workflow skipped by path filters
     leaves its checks pending, and the per-target job names change with the targets.
 - The steps the workflows share are composite actions under `.github/actions/`:
-  - `list-targets` runs `./gradlew writeCiTargetMatrix "-PciPlatform=<platform>"`, which writes
-    `build/ci/target-matrix.json`: the platform's targets from the `targets.toml` files, or the built-in
-    `core` target for `core`, each with the JDKs it declares and whether it has example modules.
+  - `list-targets` runs `./gradlew writeCiTargetMatrix "-PciReleaseTrain=<train>"`, which writes
+    `build/ci/target-matrix.json`: the train's targets from the `targets.toml` files, or the built-in
+    `core` target for `core`, each with the JDKs it declares and whether it has example modules. Without a
+    train it lists every target.
+  - `write-release-plan` loads every target and runs `writeReleasePlan`, for a release and for the check in
+    `CI (core)` that a plan can be made.
   - `setup-target` installs the JDKs the target declares, its `java-toolchain` and any
     `additional-java-toolchains`, then JDK 25 to run Gradle, and sets up Gradle. Gradle finds the target's
     JDKs through `org.gradle.java.installations.fromEnv`; toolchain downloads are disabled, so a missing JDK

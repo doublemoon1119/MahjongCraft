@@ -23,12 +23,6 @@ private val CHINESE_SUBSECTIONS: Map<String, String> = mapOf(
     "Fixed" to "修正",
 )
 
-/** 尚未發布的段落標題。 */
-private const val UNRELEASED_HEADING: String = "Unreleased"
-
-/** 已發布段落的標題：版本與日期，例如 `0.4.1 - 2027-01-15`。 */
-private val RELEASED_HEADING: Regex = Regex("""\d+\.\d+\.\d+(-[0-9A-Za-z.]+)? - \d{4}-\d{2}-\d{2}""")
-
 /** 驗證每條版本線的 `CHANGELOG.md` 存在，且段落與小節符合版本指南的格式。 */
 abstract class VerifyChangelogsTask : DefaultTask() {
     /** repository 根目錄。 */
@@ -75,20 +69,14 @@ internal fun changelogProblems(text: String, bilingual: Boolean = false): List<S
     val lines = text.lines()
     val problems = mutableListOf<String>()
     if (lines.firstOrNull() != "# Changelog") problems += "the first line must be \"# Changelog\""
-    val sections = mutableListOf<Pair<String, MutableList<ChangelogSubsection>>>()
-    lines.forEach { line ->
-        when {
-            line.startsWith("## ") -> sections += line.removePrefix("## ").trim() to mutableListOf()
-            line.startsWith("### ") -> sections.lastOrNull()?.second?.add(ChangelogSubsection(line.removePrefix("### ").trim()))
-                ?: problems.add("\"$line\" comes before any version section")
-            line.startsWith("- ") -> sections.lastOrNull()?.second?.lastOrNull()?.let { it.entries++ }
-        }
-    }
+    lines.takeWhile { !it.startsWith("## ") }.filter { it.startsWith("### ") }.forEach { problems += "\"$it\" comes before any version section" }
+    val sections = changelogSections(text)
     if (sections.isEmpty()) problems += "no version section"
-    sections.forEachIndexed { index, (heading, subsections) ->
+    sections.forEachIndexed { index, section ->
+        val (heading, subsections) = section.heading to section.subsections
         when {
             heading == UNRELEASED_HEADING && index > 0 -> problems += "\"$UNRELEASED_HEADING\" must be the first section"
-            heading != UNRELEASED_HEADING && !RELEASED_HEADING.matches(heading) ->
+            heading != UNRELEASED_HEADING && section.version == null ->
                 problems += "section \"$heading\" must be \"$UNRELEASED_HEADING\" or \"<version> - <yyyy-mm-dd>\""
         }
         val english = if (bilingual) subsections.takeWhile { it.title !in CHINESE_SUBSECTIONS.values } else subsections
@@ -103,14 +91,6 @@ internal fun changelogProblems(text: String, bilingual: Boolean = false): List<S
     }
     return problems
 }
-
-/**
- * 更新說明中的一個小節。
- *
- * @property title 小節標題。
- * @property entries 最外層的條目數。
- */
-private class ChangelogSubsection(val title: String, var entries: Int = 0)
 
 /**
  * 檢查一個版本段落的繁體中文小節是否與英文小節一一對應。

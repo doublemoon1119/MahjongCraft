@@ -1,0 +1,30 @@
+# Writes the release plan of the checked out commit to build/release/plan.json, and the matrix of all targets to
+# build/ci/target-matrix.json. The plan needs every target, so all of them load in one Gradle run; it compiles nothing.
+name: Write the release plan
+description: Loads every target and writes what the current versions release.
+
+runs:
+  using: composite
+  steps:
+    - id: targets
+      uses: ./.github/actions/list-targets
+    - name: Read the targets
+      id: scope
+      shell: bash
+      env:
+        MATRIX: ${{ steps.targets.outputs.matrix }}
+      run: |
+        echo "targets=$(jq -r '[.include[].target | select(. != "core")] | join(",")' <<< "$MATRIX")" >> "$GITHUB_OUTPUT"
+        echo "toolchains=$(jq -c '[.include[].javaToolchains[]] | unique' <<< "$MATRIX")" >> "$GITHUB_OUTPUT"
+    - uses: ./.github/actions/setup-target
+      with:
+        java-toolchains: ${{ steps.scope.outputs.toolchains }}
+    - name: Write the release plan
+      shell: bash
+      env:
+        TARGETS: ${{ steps.scope.outputs.targets }}
+      run: >-
+        ./gradlew writeReleasePlan --stacktrace
+        "-PmahjongcraftTarget=${TARGETS}"
+        "-Porg.gradle.java.installations.fromEnv=${JAVA_TOOLCHAIN_VARIABLES}"
+        "-Porg.gradle.java.installations.auto-download=false"
