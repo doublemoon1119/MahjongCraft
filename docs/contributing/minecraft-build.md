@@ -232,12 +232,16 @@ An integration with another mod is optional: MahjongCraft builds, starts and pla
   which turns the integration off and logs once when a class or method is missing. When the lowest version is not the
   oldest one players can install, check the version at startup as well, and log once that it is too old.
 - When the other mod releases a new version, update the one in the group and run the integration with it.
-- Choose the folder of an integration by which targets can compile it, and give each mod its own package
-  there, such as `integration.touhoulittlemaid`:
+- Choose the folder of an integration by which targets can compile it:
   - every target: `platform/minecraft/mod`, such as Jade;
   - Fabric on every Minecraft version: `platform/minecraft/fabric`, such as ModMenu;
   - Forge and NeoForge: `platform/minecraft/forge-neoforge`, such as Touhou Little Maid;
   - one loader of one version: that loader's module, such as `platform/minecraft/v1.20.1/forge`.
+- Inside that folder, everything for one mod is under its own `integration.<mod>` package:
+  - `integration.<mod>.client`: code that works only on the client, such as Jade, ModMenu and Iris;
+  - `integration.<mod>.server`: code that works only on the server;
+  - `integration.<mod>`: code that both sides use, such as the seating of Touhou Little Maid. A dedicated server cannot
+    load screens or rendering, so the client part of such an integration is still in `integration.<mod>.client`.
 - Do not create a shared folder before at least two targets need the same code. For example, a `neoforge` folder is
   needed once two NeoForge versions share code that Forge cannot use. When support for the last Forge version ends,
   rename `forge-neoforge` to `neoforge`; package names contain no loader name and stay.

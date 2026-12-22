@@ -1,5 +1,6 @@
-package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader
+package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.integration.iris.client
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ShadowPassProbe
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.LoaderPlatform
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.OptionalModCalls
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger

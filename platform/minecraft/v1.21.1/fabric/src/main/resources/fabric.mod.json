@@ -33,12 +33,12 @@
       }
     ],
     "jade": [
-      "com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.integration.jade.MahjongCraftJadePlugin"
+      "com.doublemoon1119.mahjongcraft.platform.minecraft.mod.integration.jade.client.MahjongCraftJadePlugin"
     ],
     "modmenu": [
       {
         "adapter": "kotlin",
-        "value": "com.doublemoon1119.mahjongcraft.platform.fabric.client.modmenu.MahjongCraftModMenuIntegration"
+        "value": "com.doublemoon1119.mahjongcraft.platform.fabric.integration.modmenu.client.MahjongCraftModMenuIntegration"
       }
     ]
   },
