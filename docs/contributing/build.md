@@ -55,11 +55,10 @@
   dependency or compiler upgrade that introduces warnings has to resolve them in the same change. Add
   `-Xrender-internal-diagnostic-names` to a module's Kotlin compiler arguments temporarily to print the
   name a `@Suppress` needs.
-- MahjongCraft release trains are independent: Minecraft modules, logic, flow, format, AI, and
-  extension API each read their own version from `gradle/libs.versions.toml`. Modules under `platform/minecraft`
-  and `example/platform/minecraft` get `minecraft-mod-version` from the base convention; the others set
-  their version in their build script. The root and testing projects remain `0.0.0-dev` because they are
-  not published.
+- MahjongCraft release trains are independent: each platform product and each library line reads its own
+  version from `gradle/libs.versions.toml`. Modules under `platform/` and `example/platform/` get the version
+  of the release train their target declares from the base convention; the others set their version in
+  their build script. The root and testing projects remain `0.0.0-dev` because they are not published.
 
 ## Version Catalogs and Targets
 
@@ -72,6 +71,13 @@
     A target whose worlds must open those of older targets lists them under `upgrade-from`; each pair gets a
     world upgrade test, and `writeCiTargetMatrix` writes them as a second matrix,
     `build/ci/upgrade-matrix.json`.
+  - Every target declares `release-train`, the product its artifacts ship in, such as `minecraft-mod`. The
+    train's version is the `<train>-version` entry in `libs`, and targets of one train release together.
+    Modules under `platform/` and `example/platform/` take the train of the targets that list them; other
+    modules a target lists, such as a built-in rule's platform module, keep their own version line. A
+    module listed by targets of two trains fails the build, even in a core-only build: move code that both
+    products need into a module of its own. `verifyProjectVersionPolicy` also fails for a module under those
+    folders that has a build file but is listed by no target.
   - `versions.toml`, when present, holds that version's dependencies and runtime requirements as a separate
     catalog. Each platform's build guide names its catalogs.
 - Catalog names use lowercase words joined by `-`, never camelCase, so Gradle accessors stay predictable,

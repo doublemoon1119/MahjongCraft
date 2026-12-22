@@ -257,6 +257,85 @@ class PlatformTargetsSettingsPluginTest {
         assertTrue(result.output.contains("does not declare any example modules"), result.output)
     }
 
+    /** 平台模組的發布線依整份 catalog 決定：只建置核心、選一個或兩個 target、調換順序或啟用範例，結果都相同。 */
+    @Test
+    fun `release trains do not depend on the selection`() = withFixture { root ->
+        prepareBuild(root)
+        addSecondTarget(root, javaToolchain = 17)
+        val expected = "trains={:example-minecraft_common=minecraft-mod, :example-minecraft_v1.20.1_fabric=minecraft-mod, " +
+            ":example-minecraft_v1.20.1_forge=minecraft-mod, :shared=minecraft-mod, :test=minecraft-mod, :test-forge=minecraft-mod}"
+
+        listOf(
+            listOf("-PmahjongcraftTarget=core"),
+            listOf("-PmahjongcraftTarget=minecraft-test"),
+            listOf("-PmahjongcraftTarget=minecraft-test-forge,minecraft-test"),
+            listOf("-PmahjongcraftTarget=minecraft-test,minecraft-test-forge", "-PmahjongcraftExample=true"),
+        ).forEach { arguments ->
+            val result = runner(root).withArguments(listOf("selectedTarget") + arguments).build()
+            assertEquals(expected, result.output.lines().single { it.startsWith("trains=") }, arguments.toString())
+        }
+    }
+
+    /** 平台模組依發布線取得 version catalog 中的版本；第二條發布線的模組使用自己的版本。 */
+    @Test
+    fun `platform modules take the version of their release train`() = withFixture { root ->
+        prepareBuild(root)
+        addSecondTarget(root, javaToolchain = 17)
+        val catalog = root.resolve("gradle/platform/minecraft/v1.20.1/targets.toml")
+        catalog.writeText(
+            catalog.readText()
+                .replace("modules = [\"platform/test\", \"platform/shared\"]", "modules = [\"platform/test\"]")
+                .replace("modules = [\"platform/test-forge\", \"platform/shared\"]", "modules = [\"platform/test-forge\"]")
+                // 第二個產品不共用範例模組，否則發布線衝突。
+                .replace("    \"example/platform/minecraft/common\",\n    \"example/platform/minecraft/v1.20.1/forge\",", "    \"example/platform/minecraft/v1.20.1/forge\",")
+                .replace(Regex("(id = \"minecraft-test-forge\"\\s+platform = \"minecraft\"\\s+)release-train = \"minecraft-mod\""), "$1release-train = \"minecraft-proxy\""),
+        )
+        root.resolve("gradle/libs.versions.toml").writeText(
+            """
+            [versions]
+            minecraft-mod-version = "1.2.0"
+            minecraft-proxy-version = "0.3.0"
+            kotlin-api-version = "2.4"
+            """.trimIndent() + "\n",
+        )
+        listOf("platform/test", "platform/test-forge").forEach { module ->
+            root.resolve("$module/build.gradle.kts").writeText(
+                """
+                plugins { id("mahjongcraft.base") }
+                tasks.register("printVersion") { val v = version.toString(); doLast { println("version " + path + "=" + v) } }
+                """.trimIndent() + "\n",
+            )
+        }
+
+        val result = runner(root).withArguments("printVersion", "-PmahjongcraftTarget=minecraft-test,minecraft-test-forge").build()
+
+        assertTrue(result.output.contains("version :test:printVersion=1.2.0"), result.output)
+        assertTrue(result.output.contains("version :test-forge:printVersion=0.3.0"), result.output)
+        root.resolve("gradle/libs.versions.toml").writeText(
+            root.resolve("gradle/libs.versions.toml").readText().replace("minecraft-proxy-version = \"0.3.0\"\n", ""),
+        )
+        val failure = runner(root).withArguments("printVersion", "-PmahjongcraftTarget=minecraft-test-forge").buildAndFail()
+        assertTrue(failure.output.contains(":test-forge ships in release train minecraft-proxy, but gradle/libs.versions.toml has no minecraft-proxy-version"), failure.output)
+    }
+
+    /** 沒有選到的 target 中，同一個平台模組屬於兩條發布線，只建置核心時也失敗。 */
+    @Test
+    fun `core build rejects a module shared by two release trains`() = withFixture { root ->
+        prepareBuild(root)
+        addSecondTarget(root, javaToolchain = 17)
+        val catalog = root.resolve("gradle/platform/minecraft/v1.20.1/targets.toml")
+        catalog.writeText(
+            catalog.readText().replace(
+                Regex("(id = \"minecraft-test-forge\"\\s+platform = \"minecraft\"\\s+)release-train = \"minecraft-mod\""),
+                "$1release-train = \"minecraft-proxy\"",
+            ),
+        )
+
+        val result = runner(root).withArguments("help", "-PmahjongcraftTarget=core").buildAndFail()
+
+        assertTrue(result.output.contains("Platform module platform/shared belongs to several release trains"), result.output)
+    }
+
     /**
      * 在 catalog 加入第二個 target，與原本的 target 共用 `platform/shared` 模組。
      *
@@ -284,6 +363,7 @@ class PlatformTargetsSettingsPluginTest {
                 [[targets]]
                 id = "minecraft-test-forge"
                 platform = "minecraft"
+                release-train = "minecraft-mod"
                 java-toolchain = $javaToolchain
                 java-release = $javaRelease
                 runtime-environments = ["wasmJs"]
@@ -322,6 +402,7 @@ class PlatformTargetsSettingsPluginTest {
             [[targets]]
             id = "minecraft-test"
             platform = "minecraft"
+            release-train = "minecraft-mod"
             java-toolchain = 17
             java-release = 17
             runtime-environments = ["jvm"]
@@ -357,6 +438,7 @@ class PlatformTargetsSettingsPluginTest {
                     println("releases=" + (extras["mahjongcraft.targetJavaRelease"] as Map<*, *>).toSortedMap(compareBy { it.toString() }))
                     println("provided=" + (extras["mahjongcraft.targetProvidedVersions"] as Map<*, *>).toSortedMap(compareBy { it.toString() }))
                     println("indexes=" + (extras["mahjongcraft.targetIndex"] as Map<*, *>).toSortedMap(compareBy { it.toString() }))
+                    println("trains=" + (extras["mahjongcraft.releaseTrains"] as Map<*, *>).toSortedMap(compareBy { it.toString() }))
                 }
             }
             """.trimIndent() + "\n",

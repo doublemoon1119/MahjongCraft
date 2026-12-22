@@ -532,6 +532,7 @@ class AutotestComparisonTest {
         val fabric = PlatformTarget(
             id = "minecraft-v1.21.1-fabric",
             platform = "minecraft",
+            releaseTrain = "minecraft-mod",
             javaToolchain = 21,
             javaRelease = 21,
             runtimeEnvironments = setOf("jvm"),

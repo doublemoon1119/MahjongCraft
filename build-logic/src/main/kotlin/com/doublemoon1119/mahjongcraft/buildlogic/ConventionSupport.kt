@@ -20,7 +20,6 @@ import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 import org.jetbrains.kotlin.gradle.dsl.KotlinVersion
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompilationTask
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
-import java.io.File
 
 /**
  * 從 root version catalog 取得指定 version alias。
@@ -110,20 +109,19 @@ private fun Project.configureCompilerTasks(toolchain: Int, release: Int, overrid
     }
 }
 
-/** `libs` version catalog 中 Minecraft 模組 release train 版本的名稱。 */
-internal const val MINECRAFT_MOD_VERSION_ALIAS: String = "minecraft-mod-version"
-
 /**
- * 判斷模組是否屬於 Minecraft 平台：本體放在 `platform/minecraft` 底下，範例放在 `example/platform/minecraft` 底下。
+ * 讀取 Settings plugin 發布的平台模組發布線。
  *
- * @param rootDirectory repository 根目錄。
- * @param directory 模組目錄。
- * @return 是 Minecraft 模組時為 true。
+ * @return 以 project path 為 key 的發布線 ID。沒有套用 Settings plugin 的建置為空。
  */
-internal fun isMinecraftModuleDirectory(rootDirectory: File, directory: File): Boolean {
-    val path = directory.toPath()
-    return path.startsWith(rootDirectory.resolve("platform/minecraft").toPath()) ||
-        path.startsWith(rootDirectory.resolve("example/platform/minecraft").toPath())
+@Suppress("UNCHECKED_CAST")
+internal fun Project.releaseTrains(): Map<String, String> {
+    val extras = gradleExtras()
+    return if (extras.has(PlatformTargetsSettingsPlugin.RELEASE_TRAINS_EXTRA)) {
+        extras.get(PlatformTargetsSettingsPlugin.RELEASE_TRAINS_EXTRA) as Map<String, String>
+    } else {
+        emptyMap()
+    }
 }
 
 /** 測試讀取的環境變數共同的前綴。 */

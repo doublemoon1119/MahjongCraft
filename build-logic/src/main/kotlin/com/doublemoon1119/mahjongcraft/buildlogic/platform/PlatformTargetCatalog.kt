@@ -24,6 +24,7 @@ private data class PlatformTargetCatalogDocument(
  *
  * @property id 穩定完整 ID。
  * @property platform 平台種類。
+ * @property releaseTrain 產物所屬的發布線。必填；缺少時由解析回報。
  * @property javaToolchain JDK toolchain。
  * @property javaRelease JVM bytecode release。
  * @property runtimeEnvironments 產物執行的環境，以 Kotlin Multiplatform 的目標名稱表示。
@@ -38,6 +39,8 @@ private data class PlatformTargetCatalogDocument(
 private data class PlatformTargetDefinition(
     val id: String,
     val platform: String,
+    @SerialName("release-train")
+    val releaseTrain: String? = null,
     @SerialName("java-toolchain")
     val javaToolchain: Int,
     @SerialName("java-release")
@@ -121,9 +124,20 @@ object PlatformTargetCatalog {
             )
         }
         return document.targets.map { definition ->
+            val id = definition.id.trim()
+            val releaseTrain = definition.releaseTrain?.trim().orEmpty()
+            if (!RELEASE_TRAIN_REGEX.matches(releaseTrain)) {
+                throw GradleException(
+                    "Platform target $id in $file " +
+                        (if (releaseTrain.isEmpty()) "has no release-train" else "has invalid release-train '$releaseTrain'") +
+                        "; declare the release train its artifacts ship in, such as release-train = \"minecraft-mod\", " +
+                        "whose version is the minecraft-mod$RELEASE_TRAIN_VERSION_SUFFIX entry in gradle/libs.versions.toml",
+                )
+            }
             PlatformTarget(
-                id = definition.id.trim(),
+                id = id,
                 platform = definition.platform.trim(),
+                releaseTrain = releaseTrain,
                 javaToolchain = definition.javaToolchain,
                 javaRelease = definition.javaRelease,
                 runtimeEnvironments = definition.runtimeEnvironments.mapTo(linkedSetOf(), String::trim),
@@ -259,6 +273,48 @@ object PlatformTargetCatalog {
         }
     }
 
+    /**
+     * 找出每個平台模組所屬的發布線。結果只依整份 catalog 決定，不受這次選擇哪些 target 或是否啟用範例影響。
+     *
+     * - 只有 `platform/` 與 `example/platform/` 底下的模組沿用所屬 target 的發布線；這兩個前綴決定哪些模組沿用，不決定版本。
+     * - 其他模組，例如內建規則的平台呈現與 `example/rule`，即使列在 target 中也保留自己的版本線。
+     *
+     * @param targets catalog 中全部的 target。
+     * @return 以 Gradle project path 為 key 的發布線 ID。
+     * @throws GradleException 一個模組屬於多條發布線，或不同的模組路徑對應到同一個 Gradle project。
+     */
+    fun releaseTrains(targets: List<PlatformTarget>): Map<String, String> {
+        val declarations = targets.flatMap { target ->
+            (target.modules + target.exampleModules)
+                .filter { path -> RELEASE_TRAIN_MODULE_PREFIXES.any(path::startsWith) }
+                .map { path -> Triple(modulePathToProjectPath(path), path, target) }
+        }
+        return declarations.groupBy { it.first.lowercase() }.values.associate { owners ->
+            val modulePaths = owners.map { it.second }.distinct()
+            if (modulePaths.size > 1) {
+                val declaredBy = owners.joinToString { "${it.third.id} (${it.second})" }
+                throw GradleException("Platform modules $modulePaths map to the same Gradle project ${owners.first().first}: $declaredBy")
+            }
+            val trains = owners.map { it.third.releaseTrain }.distinct()
+            if (trains.size > 1) {
+                val declaredBy = owners.joinToString { "${it.third.id} (${it.third.releaseTrain})" }
+                throw GradleException(
+                    "Platform module ${modulePaths.single()} belongs to several release trains: $declaredBy. " +
+                        "Move code that both need into a module of its own",
+                )
+            }
+            owners.first().first to trains.single()
+        }
+    }
+
+    /**
+     * 取得發布線在 `libs` version catalog 中的版本名稱。
+     *
+     * @param releaseTrain 發布線 ID，例如 `minecraft-mod`。
+     * @return 版本名稱，例如 `minecraft-mod-version`。
+     */
+    fun releaseTrainVersionAlias(releaseTrain: String): String = releaseTrain + RELEASE_TRAIN_VERSION_SUFFIX
+
     /** 驗證正式與範例模組的路徑、存在性及分類。 */
     private fun validateModulePaths(target: PlatformTarget, rootDirectory: File) {
         val formal = target.modules.map(::normalizeModulePath)
@@ -350,6 +406,15 @@ object PlatformTargetCatalog {
     private val REQUIRED_ATTRIBUTES_BY_PLATFORM = mapOf(
         "minecraft" to setOf("minecraft-version", "loader"),
     )
+
+    /** 發布線 ID 的格式：小寫英數字，以單一連字號分隔。 */
+    private val RELEASE_TRAIN_REGEX = Regex("[a-z0-9]+(?:-[a-z0-9]+)*")
+
+    /** 發布線版本名稱的後綴，加在發布線 ID 之後。 */
+    private const val RELEASE_TRAIN_VERSION_SUFFIX = "-version"
+
+    /** 沿用所屬 target 發布線的模組路徑前綴。 */
+    private val RELEASE_TRAIN_MODULE_PREFIXES = listOf("platform/", "example/platform/")
 
     /** Target 與平台 ID 共用的格式限制。 */
     private val TARGET_ID_REGEX = Regex("[a-z0-9]+(?:[._-][a-z0-9]+)*")

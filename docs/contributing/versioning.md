@@ -10,7 +10,7 @@ follow [Persistence](persistence.md#format-contracts).
 Each version line has its own version in `gradle/libs.versions.toml`, its own `CHANGELOG.md` and its own
 releases. A release may publish only some of the lines.
 
-| Line | Version entry | Folder |
+| Line | Version entry | Modules |
 | --- | --- | --- |
 | Logic | `logic-version` | `mahjong-logic/` |
 | AI | `ai-version` | `mahjong-ai/` |
@@ -19,11 +19,13 @@ releases. A release may publish only some of the lines.
 | Extension API | `extension-api-version` | `mahjong-extension/` |
 | Built-in rules | `rules-version` | `mahjong-rules/` |
 | Storage | `storage-version` | `mahjong-storage/` |
-| Minecraft mod | `minecraft-mod-version` | `platform/minecraft/` |
+| Minecraft mod | `minecraft-mod-version` | Modules under `platform/` and `example/platform/` that its targets list |
 
-Libraries are platform independent. Each platform under `platform/<platform>/` has its own version line and
-ships a platform distribution, such as the Minecraft mod, that bundles the libraries for its players.
-`verifyProjectVersionPolicy` checks that every module takes the version of the line its folder belongs to.
+Libraries are platform independent. Each platform product, such as the Minecraft mod, has its own version
+line and ships a distribution that bundles the libraries for its players. Its platform targets declare the
+line as their `release-train`, so a second product under the same platform folder can have its own; see
+[Build](build.md#version-catalogs-and-targets). `verifyProjectVersionPolicy` checks that every module takes
+the version of its line.
 
 ## Version Numbers
 

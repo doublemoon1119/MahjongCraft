@@ -3,6 +3,7 @@ schema-version = 1
 [[targets]]
 id = "minecraft-v1.21.1-fabric"
 platform = "minecraft"
+release-train = "minecraft-mod"
 java-toolchain = 21
 java-release = 21
 runtime-environments = ["jvm"]
@@ -43,6 +44,7 @@ kotlinx-serialization = "1.11.0"
 [[targets]]
 id = "minecraft-v1.21.1-neoforge"
 platform = "minecraft"
+release-train = "minecraft-mod"
 java-toolchain = 21
 java-release = 21
 runtime-environments = ["jvm"]

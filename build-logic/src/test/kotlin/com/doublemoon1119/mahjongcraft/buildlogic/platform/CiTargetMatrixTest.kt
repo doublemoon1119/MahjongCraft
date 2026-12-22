@@ -99,6 +99,7 @@ class CiTargetMatrixTest {
     ) = PlatformTarget(
         id = id,
         platform = "minecraft",
+        releaseTrain = "minecraft-mod",
         javaToolchain = javaToolchain,
         javaRelease = javaToolchain,
         runtimeEnvironments = setOf("jvm"),

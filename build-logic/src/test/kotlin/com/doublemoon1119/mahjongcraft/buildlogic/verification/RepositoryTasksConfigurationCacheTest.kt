@@ -52,28 +52,133 @@ class RepositoryTasksConfigurationCacheTest {
         assertTrue(result.output.contains(":mahjong-logic: expected 1.0.0, found 9.9.9"))
     }
 
-    /** 範例平台模組應使用 Minecraft 版本，而不是被誤判成 extension API 版本。 */
+    /** 範例平台模組使用所屬 target 的發布線版本，而不是被誤判成 extension API 版本。 */
     @Test
-    fun `example platform modules follow minecraft version policy`() = withFixture { root ->
+    fun `example platform modules follow their release train`() = withFixture { root ->
         prepareBuild(root)
         root.resolve("gradle/libs.versions.toml").writeText(
             root.resolve("gradle/libs.versions.toml").readText()
                 .replace("minecraft-mod-version = \"1.0.0\"", "minecraft-mod-version = \"2.0.0\""),
         )
-        root.resolve("example/platform/minecraft/common").toPath().createDirectories()
-        root.resolve("example/platform/minecraft/common/build.gradle.kts").writeText("version = \"2.0.0\"\n")
+        addExamplePlatformModule(root)
         root.resolve("example/build.gradle.kts").writeText("version = libs.versions.extension.api.version.get()\n")
-        root.resolve("settings.gradle.kts").appendText(
-            """
-            include(":example", ":example-minecraft_common")
-            project(":example").projectDir = file("example")
-            project(":example-minecraft_common").projectDir = file("example/platform/minecraft/common")
-            """.trimIndent() + "\n",
-        )
+        root.resolve("settings.gradle.kts").appendText("include(\":example\")\n")
 
         val result = runner(root, "verifyProjectVersionPolicy", "--configuration-cache").build()
 
         assertEquals(TaskOutcome.SUCCESS, result.task(":verifyProjectVersionPolicy")?.outcome)
+    }
+
+    /**
+     * 從 configuration cache 重用時仍讀到最新的發布線宣告與版本。
+     *
+     * - target 改宣告 catalog 沒有版本的發布線時失敗，指出缺少的版本名稱。
+     * - 補上版本後通過；之後改了版本，模組寫死的舊版本照樣失敗。
+     */
+    @Test
+    fun `version policy follows the declared release train`() = withFixture { root ->
+        prepareBuild(root)
+        addExamplePlatformModule(root)
+        val targets = root.resolve("gradle/platform/minecraft/v1.20.1/targets.toml")
+        val libs = root.resolve("gradle/libs.versions.toml")
+        root.resolve("example/platform/minecraft/common/build.gradle.kts").writeText("version = \"2.0.0\"\n")
+        targets.writeText(targets.readText().replace("release-train = \"minecraft-mod\"", "release-train = \"minecraft-proxy\""))
+
+        val missing = runner(root, "verifyProjectVersionPolicy", "--configuration-cache").buildAndFail()
+        libs.writeText(libs.readText().replace("[versions]\n", "[versions]\nminecraft-proxy-version = \"2.0.0\"\n"))
+        val declared = runner(root, "verifyProjectVersionPolicy", "--configuration-cache").build()
+        libs.writeText(libs.readText().replace("minecraft-proxy-version = \"2.0.0\"", "minecraft-proxy-version = \"3.0.0\""))
+        val changed = runner(root, "verifyProjectVersionPolicy", "--configuration-cache").buildAndFail()
+
+        assertTrue(missing.output.contains("release train minecraft-proxy has no minecraft-proxy-version in gradle/libs.versions.toml"), missing.output)
+        assertEquals(TaskOutcome.SUCCESS, declared.task(":verifyProjectVersionPolicy")?.outcome)
+        assertTrue(changed.output.contains(":example-minecraft_common: expected 3.0.0, found 2.0.0"), changed.output)
+    }
+
+    /**
+     * 平台資料夾底下有建置檔、卻沒有列在任何 target 的模組沒有發布線，即使沒有載入也失敗。
+     *
+     * - 以資料夾比對：名稱對應到同一個 Gradle project 的另一個資料夾也算沒有列出。
+     */
+    @Test
+    fun `version policy rejects platform modules that no target lists`() = withFixture { root ->
+        prepareBuild(root)
+        root.resolve("platform/catalog-only/build.gradle.kts").writeText("")
+        root.resolve("platform/minecraft/orphan/build.gradle.kts").apply { parentFile.mkdirs() }.writeText("")
+        root.resolve("platform/catalog_only/build.gradle.kts").apply { parentFile.mkdirs() }.writeText("")
+
+        val result = runner(root, "verifyProjectVersionPolicy", "--configuration-cache").buildAndFail()
+
+        assertTrue(result.output.contains("platform/minecraft/orphan has a build file but no target lists it"), result.output)
+        assertTrue(result.output.contains("platform/catalog_only has a build file but no target lists it"), result.output)
+        assertTrue(!result.output.contains("platform/catalog-only has a build file"), result.output)
+    }
+
+    /** 只列出規則平台模組的 target 沒有任何模組沿用發布線，它宣告的發布線仍必須有版本。 */
+    @Test
+    fun `version policy checks the release train of every target`() = withFixture { root ->
+        prepareBuild(root)
+        root.resolve("mahjong-rules/riichi/platform/test/common").toPath().createDirectories()
+        val targets = root.resolve("gradle/platform/minecraft/v1.20.1/targets.toml")
+        targets.appendText(
+            """
+
+            [[targets]]
+            id = "rules-only"
+            platform = "test"
+            release-train = "rules-only"
+            java-toolchain = 17
+            java-release = 17
+            runtime-environments = ["jvm"]
+            modules = ["mahjong-rules/riichi/platform/test/common"]
+            """.trimIndent() + "\n",
+        )
+
+        val result = runner(root, "verifyProjectVersionPolicy", "--configuration-cache").buildAndFail()
+
+        assertTrue(result.output.contains("release train rules-only has no rules-only-version"), result.output)
+    }
+
+    /** 只改 target 宣告的發布線時，configuration cache 失效，模組改依新發布線的版本檢查。 */
+    @Test
+    fun `changing only the declared release train invalidates the cache`() = withFixture { root ->
+        prepareBuild(root)
+        addExamplePlatformModule(root)
+        val targets = root.resolve("gradle/platform/minecraft/v1.20.1/targets.toml")
+        val libs = root.resolve("gradle/libs.versions.toml")
+        libs.writeText(libs.readText().replace("[versions]\n", "[versions]\nminecraft-proxy-version = \"3.0.0\"\n"))
+        libs.writeText(libs.readText().replace("minecraft-mod-version = \"1.0.0\"", "minecraft-mod-version = \"2.0.0\""))
+
+        val first = runner(root, "verifyProjectVersionPolicy", "--configuration-cache").build()
+        val second = runner(root, "verifyProjectVersionPolicy", "--configuration-cache").build()
+        targets.writeText(targets.readText().replace("release-train = \"minecraft-mod\"", "release-train = \"minecraft-proxy\""))
+        val changed = runner(root, "verifyProjectVersionPolicy", "--configuration-cache").buildAndFail()
+
+        assertStoredThenReused(first, second)
+        assertTrue(changed.output.contains(":example-minecraft_common: expected 3.0.0, found 2.0.0"), changed.output)
+    }
+
+    /**
+     * 加入列在測試 target 中的範例平台模組 `:example-minecraft_common`，並載入它。
+     *
+     * @param root 測試專案根目錄。
+     */
+    private fun addExamplePlatformModule(root: File) {
+        root.resolve("example/platform/minecraft/common").toPath().createDirectories()
+        root.resolve("example/platform/minecraft/common/build.gradle.kts").writeText("version = \"2.0.0\"\n")
+        val targets = root.resolve("gradle/platform/minecraft/v1.20.1/targets.toml")
+        targets.writeText(
+            targets.readText().replace(
+                "modules = [\"platform/catalog-only\"]",
+                "modules = [\"platform/catalog-only\"]\nexample-modules = [\"example/platform/minecraft/common\"]",
+            ),
+        )
+        root.resolve("settings.gradle.kts").appendText(
+            """
+            include(":example-minecraft_common")
+            project(":example-minecraft_common").projectDir = file("example/platform/minecraft/common")
+            """.trimIndent() + "\n",
+        )
     }
 
     /** target 管理任務與 CI 目標矩陣可在 configuration cache 下執行與重用。 */
@@ -135,6 +240,7 @@ class RepositoryTasksConfigurationCacheTest {
             [[targets]]
             id = "test-target"
             platform = "test"
+            release-train = "minecraft-mod"
             java-toolchain = 17
             java-release = 17
             runtime-environments = ["jvm"]
