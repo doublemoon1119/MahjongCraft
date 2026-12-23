@@ -27,9 +27,10 @@
 // github, modrinth and curseforge can be repeated after a failure: what is already published is checked and left alone.
 // stage writes the outputs digest and stores, the names of the stores any of the products uses. For tests, --api replaces the server's address.
 //
-// stores.json in the folder of the version line gives the product's name, its project on each store it uses, which may be
-// none, the mods each loader needs, and the other mods it is tested with: their name, the key of the tested version in the
-// version catalog of each Minecraft version, and the oldest version that works if older ones are known not to.
+// stores.json in the folder of the version line gives the product's name, the platform it runs on, its project on each
+// store it uses, which may be none, the mods each loader needs, and the other mods it is tested with: their name, the key
+// of the tested version in the version catalog of each Minecraft version, and the oldest version that works if older ones
+// are known not to.
 
 import java.io.ByteArrayInputStream
 import java.io.File
@@ -183,6 +184,7 @@ fun stage(options: Map<String, String>) {
         val folder = target.resolve(release["id"].toString()).apply { mkdirs() }
         val root = File(options.required("root")).resolve(directory)
         val product = parseJson(root.resolve("stores.json").readText()) as Map<*, *>
+        listOf("name", "platform").forEach { check(!product[it]?.toString().isNullOrBlank()) { "$directory/stores.json does not give the $it of the product" } }
         val loaders = product["loaders"] as Map<*, *>
         val stores = (product["stores"] as Map<*, *>).keys.map { it.toString() }
         check(knownStores.containsAll(stores)) { "$directory/stores.json names stores this script does not know: ${stores - knownStores}" }
@@ -253,6 +255,9 @@ class PlayerRelease(val folder: File, private val content: Map<*, *>) {
     val notes = folder.resolve(notesName).readText()
     val product = content["product"] as Map<*, *>
     val title = "${product["name"]} ${content["version"]}"
+
+    /** The title of the GitHub Release; it names the platform, because the repository has more than one product. */
+    val githubTitle = "$title for ${product["platform"]}"
     val files = objects(content["files"]).map { PlayerFile(this, it) }
 
     /** The product's project on a store, or null when it does not use the store. */
@@ -306,7 +311,7 @@ fun isLatest(release: PlayerRelease, releases: List<Map<*, *>>): Boolean {
 }
 
 fun publishToGitHub(options: Map<String, String>) = approvedReleases(options).forEach { release ->
-    val texts = mapOf("name" to release.title, "body" to release.notes, "prerelease" to (release.channel != "release"))
+    val texts = mapOf("name" to release.githubTitle, "body" to release.notes, "prerelease" to (release.channel != "release"))
     val releases = generateSequence(1) { it + 1 }.map { objects(github(options, "releases?per_page=100&page=$it")) }.takeWhile { it.isNotEmpty() }.flatten().toList()
     val existing = releases.firstOrNull { it["tag_name"] == release.tag }
     // Players see nothing until every file is there: the release stays a draft until the last step.
@@ -329,7 +334,7 @@ fun publishToGitHub(options: Map<String, String>) = approvedReleases(options).fo
     } else {
         github(options, "releases/${draft["id"]}", "PATCH", texts + mapOf("draft" to false, "make_latest" to isLatest(release, releases).toString())) as Map<*, *>
     }
-    report("GitHub: [${release.title}](${result["html_url"]})")
+    report("GitHub: [${release.githubTitle}](${result["html_url"]})")
 }
 
 fun publishToModrinth(options: Map<String, String>) = approvedReleases(options).forEach { release ->

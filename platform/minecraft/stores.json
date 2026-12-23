@@ -1,5 +1,6 @@
 {
   "name": "MahjongCraft",
+  "platform": "Minecraft",
   "stores": {
     "modrinth": { "project": "EzhRF5Uw" },
     "curseforge": { "project": 544804 }

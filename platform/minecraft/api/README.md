@@ -1,5 +1,9 @@
 # Minecraft API
 
+[![Maven Central](https://img.shields.io/maven-central/v/com.doublemoon1119.mahjongcraft/mahjong-minecraft-api)](https://central.sonatype.com/artifact/com.doublemoon1119.mahjongcraft/mahjong-minecraft-api)
+
+Mods that extend MahjongCraft compile against it; see [Depending on MahjongCraft](../../../docs/contributing/versioning.md#minecraft).
+
 ## Purpose
 
 `minecraft-api` is the public API that extensions use to present a rule in Minecraft. Its Gradle

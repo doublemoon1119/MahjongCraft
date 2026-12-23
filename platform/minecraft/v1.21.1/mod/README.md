@@ -1,5 +1,10 @@
 # Minecraft 1.21.1 Mod
 
+[![Maven Central](https://img.shields.io/maven-central/v/com.doublemoon1119.mahjongcraft/mahjong-minecraft-v1.21.1-api)](https://central.sonatype.com/artifact/com.doublemoon1119.mahjongcraft/mahjong-minecraft-v1.21.1-api)
+
+The Minecraft 1.21.1 API is part of this module and is published as `mahjong-minecraft-v1.21.1-api`; see
+[Depending on MahjongCraft](../../../../docs/contributing/versioning.md#minecraft).
+
 ## Purpose
 
 `minecraft-v1.21.1-mod` compiles the [shared Minecraft mod sources](../../mod/README.md) against Minecraft

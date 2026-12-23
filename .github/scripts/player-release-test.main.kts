@@ -87,7 +87,7 @@ try {
     root.resolve("platform/game").mkdirs()
     root.resolve("platform/game/CHANGELOG.md").writeText(changelog)
     root.resolve("platform/game/stores.json").writeText(
-        """{"name":"Mod","stores":{"modrinth":{"project":"AAA"},"curseforge":{"project":7}},"loaders":{""" +
+        """{"name":"Mod","platform":"Game","stores":{"modrinth":{"project":"AAA"},"curseforge":{"project":7}},"loaders":{""" +
             """"fabric":{"name":"Fabric","dependencies":[{"modrinth":"api","curseforge":"fabric-api","required":true},{"modrinth":"menu","curseforge":"modmenu","required":false}],""" +
             """"tested":[{"name":"Shader","version":"shader"},{"name":"info","version":"info-fabric"}]},""" +
             """"neoforge":{"name":"NeoForge","dependencies":[],"tested":[{"name":"Maid","version":"maid-neoforge","minimum":"1.3.6"},{"name":"info","version":"info-neoforge"}]}}}""",
@@ -177,7 +177,7 @@ try {
         server.answer("POST /repos/o/r/releases", 201 to release(draft = true))
         server.answer("/upload", 201 to """{"state":"uploaded"}""")
         server.answer("/repos/o/r/releases/5", 200 to release(draft = false))
-        expect("a release is published with all files", gitHub(), passes = true, "GitHub: [Mod 1.0.0](page)")
+        expect("a release is published with all files", gitHub(), passes = true, "GitHub: [Mod 1.0.0 for Game](page)")
         check(
             server.requests.map { it.substringBefore(" Bearer") } == listOf(
                 "GET /repos/o/r/releases?per_page=100&page=1",
@@ -190,10 +190,10 @@ try {
         check("\"draft\":true" in texts()[1] && "\"prerelease\":false" in texts()[1] && "\"draft\":false" in texts()[4] && "\"make_latest\":\"true\"" in texts()[4]) { "Unexpected release: ${texts()}" }
         server.answer("GET /repos/o/r/releases", 200 to "[${release(true, asset(fabric, 1), asset(neoforge, 2, digest = "0"))}]", 200 to "[]")
         server.answer("/repos/o/r/releases/assets/2", 204 to "")
-        expect("a draft that was left behind is completed", gitHub(), passes = true, "GitHub: [Mod 1.0.0](page)")
+        expect("a draft that was left behind is completed", gitHub(), passes = true, "GitHub: [Mod 1.0.0 for Game](page)")
         check(server.requests.map { it.substringBefore(' ') } == listOf("GET", "GET", "DELETE", "POST", "PATCH")) { "Unexpected requests: ${server.requests}" }
         server.answer("GET /repos/o/r/releases", 200 to "[${release(false, asset(fabric, 1), asset(neoforge, 2))}]", 200 to "[]")
-        expect("a published release is left alone", gitHub(), passes = true, "GitHub: [Mod 1.0.0](page)")
+        expect("a published release is left alone", gitHub(), passes = true, "GitHub: [Mod 1.0.0 for Game](page)")
         check(server.requests.size == 2) { "A published release was changed: ${server.requests}" }
         fun other(version: String) = """{"id":9,"tag_name":"mod/v$version","draft":false,"prerelease":false}"""
         listOf("0.10.0" to "true", "1.0.1" to "false").forEach { (version, latest) ->
@@ -261,9 +261,13 @@ try {
         expect("a beta is staged", publish("modrinth", folder = beta, digest = sha256(beta.resolve("players.sha256"))), passes = true, "is VVV")
         check("\"version_type\":\"beta\"" in texts()[1]) { "Unexpected channel: ${texts()[1]}" }
 
-        // A product may use no store at all.
         val settings = root.resolve("platform/game/stores.json")
         val described = settings.readText()
+        settings.writeText(described.replace("\"platform\":\"Game\",", ""))
+        builds("unnamed")
+        expect("a product has to name its platform", stage("unnamed"), passes = false, "stores.json does not give the platform of the product")
+
+        // A product may use no store at all.
         settings.writeText(described.replace(Regex("\"stores\":.*?\\}\\}"), "\"stores\":{}"))
         builds("storeless")
         val storeless = work.resolve("storeless-staged")
@@ -271,7 +275,7 @@ try {
         expect("a product without stores is staged", storelessStaged, passes = "stores=\n" in storelessStaged.text.replace("\r", ""), "stores=")
         val storelessDigest = sha256(storeless.resolve("players.sha256"))
         server.answer("GET /repos/o/r/releases", 200 to "[]")
-        expect("it gets its GitHub Release", publish("github", "--repository", "o/r", folder = storeless, digest = storelessDigest), passes = true, "GitHub: [Mod 1.0.0](page)")
+        expect("it gets its GitHub Release", publish("github", "--repository", "o/r", folder = storeless, digest = storelessDigest), passes = true, "GitHub: [Mod 1.0.0 for Game](page)")
         expect("nothing goes to a store it does not use", publish("modrinth", folder = storeless, digest = storelessDigest), passes = true, "")
         check(server.requests.isEmpty()) { "A store was asked: ${server.requests}" }
         settings.writeText(described.replace("\"curseforge\":{\"project\"", "\"shop\":{\"project\""))

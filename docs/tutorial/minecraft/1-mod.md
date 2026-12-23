@@ -82,8 +82,6 @@ tasks.runClient {
 - The complete mod is copied to `run/mods` instead of being added with `modLocalRuntime`. Fabric Loom removes the
   libraries that a mod carries inside its file, and MahjongCraft does not start without them. `installMods` also
   removes files that it did not put there, so add other mods to `installedMods`.
-- The Minecraft API and this mod are first published with MahjongCraft 0.4.0. Before that release, only the
-  platform-neutral pages of the tutorial can be followed.
 - `mahjong-minecraft-api` has no Minecraft classes and is the same for every Minecraft version. This tutorial needs
   nothing else.
 - To add entities, blocks or seats, use the API for your Minecraft version instead, for example

@@ -9,8 +9,6 @@
 <a href="https://github.com/doublemoon1119/MahjongCraft/actions/workflows/ci-minecraft-client.yml?query=branch%3Amain"><img src="https://github.com/doublemoon1119/MahjongCraft/actions/workflows/ci-minecraft-client.yml/badge.svg?branch=main" alt="CI (Minecraft client)"></a>
 </p>
 
-CurseForge and Modrinth currently offer 0.3.x, the versions from before this rewrite.
-
 ## Purpose
 
 The Minecraft adapter turns MahjongCraft flow and domain state into a playable mod.
