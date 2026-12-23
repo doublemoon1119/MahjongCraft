@@ -21,6 +21,7 @@ class PrepareDevShaderPackTaskTest {
             val task = project.tasks.register("prepareDevShaderPack", PrepareDevShaderPackTask::class.java) {
                 this.runDirectory.set(runDirectory)
                 shaderPack.from(pack)
+                settingsPath.set(PrepareDevShaderPackTask.IRIS_SETTINGS)
             }.get()
 
             task.prepare()

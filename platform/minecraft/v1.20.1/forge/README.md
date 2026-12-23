@@ -119,9 +119,9 @@ Compatibility checks can load extra mods into development runs with `-Pmahjongcr
 (see [Minecraft Build](../../../../docs/contributing/minecraft-build.md#development-runtime-mods)). This module and the
 Forge example declare the same groups:
 
-- `shaders`: Oculus and the Embeddium it requires, for checking rendering with and without a shader pack. Shader
-  packs are not part of the repository; put one in `run/client/shaderpacks` and select it in the game's video
-  settings.
+- `shaders`: Oculus and the Embeddium it requires, for checking rendering with and without a shader pack. The
+  group also turns on Complementary Reimagined, which is not part of the repository; the game's video settings
+  can turn it off.
 - `modmenu`: empty, so the switch also works when Fabric is selected together; Forge's own mod list already
   has the settings button that opens the client settings.
 - `recipes`: JEI, for checking crafting recipes in game.
