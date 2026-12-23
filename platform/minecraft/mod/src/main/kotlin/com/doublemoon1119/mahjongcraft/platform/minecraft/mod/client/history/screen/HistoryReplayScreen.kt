@@ -6,6 +6,7 @@ import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRoundState
 import com.doublemoon1119.mahjongcraft.format.protocol.model.WindDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.v0.GameActionReplayMarker
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.MinecraftHistoryScreenKeys
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.fitClientText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.ControlTooltip
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.DropdownOption
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.DropdownOverlay
@@ -31,7 +32,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.rep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.translationKey
 import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.components.Tooltip
-import net.minecraft.locale.Language
 import net.minecraft.network.chat.Component
 import org.lwjgl.glfw.GLFW
 import kotlin.math.pow
@@ -653,8 +653,7 @@ internal class HistoryReplayScreen(
         val right = layout.speedSelector().x - LABEL_GAP * 2 - font.width(Component.translatable(MinecraftHistoryScreenKeys.REPLAY_SPEED))
         val available = (right - layout.counterX).coerceAtLeast(0)
         if (available <= 0) return
-        val line = font.substrByWidth(text, available)
-        context.drawString(font, Language.getInstance().getVisualOrder(line), layout.counterX, layout.controls.y + (layout.controls.height - FormScreenLayout.VISIBLE_TEXT_HEIGHT) / 2, faded(TEXT_COLOR))
+        context.drawString(font, fitClientText(font, text, available), layout.counterX, layout.controls.y + (layout.controls.height - FormScreenLayout.VISIBLE_TEXT_HEIGHT) / 2, faded(TEXT_COLOR))
     }
 
     /**
