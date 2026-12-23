@@ -402,7 +402,10 @@ internal class ShowcaseScene(private val context: AutotestContext) {
         if (!context.check("Holding a wooden table", holding)) return false
         val below = site.below()
         client.gameMode?.useItemOn(player, InteractionHand.MAIN_HAND, BlockHitResult(Vec3.atCenterOf(below).add(0.0, 0.5, 0.0), Direction.UP, below, false))
-        val placed = context.waitUntil { BuiltInRegistries.BLOCK.getKey(client.level!!.getBlockState(site).block).toString() == TABLE_ITEM }
+        // 用戶端會先顯示預測的方塊。清空背包的指令直接在伺服器執行，可能比放置的封包早到，所以等伺服器也放下牌桌。
+        val placed = context.waitUntil {
+            context.onServer { server -> BuiltInRegistries.BLOCK.getKey(server.overworld().getBlockState(site).block).toString() == TABLE_ITEM }
+        }
         if (!context.check("Placed a wooden table", placed)) return false
         if (!context.clearInventory()) return false
         client.gameMode?.useItemOn(player, InteractionHand.MAIN_HAND, BlockHitResult(Vec3.atCenterOf(site), Direction.UP, site, false))
@@ -581,9 +584,13 @@ internal class ShowcaseScene(private val context: AutotestContext) {
         }
         // 擷取不到時已記為失敗的檢查，沒有檔案可以記。
         if (!captured) return
+        // 截圖在背景寫檔，寫完才登記檔名；寫不出來時已記為失敗的檢查。
+        val written = context.screenshots.size
+        context.finishScreenshotWrites()
+        val file = context.screenshots.drop(written).lastOrNull() ?: return
         shots += ShowcaseShot(
             name = name,
-            file = context.screenshots.last(),
+            file = file,
             eye = ShowcasePosition(eye.x, eye.y, eye.z),
             yaw = yaw,
             pitch = pitch,

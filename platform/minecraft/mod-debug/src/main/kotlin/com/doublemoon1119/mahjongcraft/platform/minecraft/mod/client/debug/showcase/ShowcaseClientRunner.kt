@@ -96,6 +96,8 @@ internal class ShowcaseClientRunner(private val mode: ShowcaseMode) {
                 failure
             }
             val shots = scene.shots.map { shot -> shot.copy(outputs = postProcess(outputDirectory.resolve(shot.file), outputDirectory)) }
+            if (error != null) logger.error("Showcase stopped by an error", error)
+            context.checks.filterNot(AutotestCheck::passed).forEach { check -> logger.error("Showcase check failed: {} ({})", check.name, check.detail) }
             val passed = error == null && context.checks.all(AutotestCheck::passed)
             val manifest = ShowcaseManifest(
                 startedAt = startedAt.toString(),
