@@ -113,6 +113,8 @@ class EntityMahjongTileWallPresenter(
                 } else {
                     MahjongTilePose.FACE_DOWN
                 }
+                // 落下動畫從下一個 tick 才開始處理，先隱形加入世界，牌才不會在落下前先在原位出現。
+                isInvisible = true
             }
         }
         val spawnedTiles = mutableListOf<MahjongTileEntity>()
@@ -281,7 +283,7 @@ class EntityMahjongTileWallPresenter(
      * - 四面牌牆各自套用同一套延遲公式（[MahjongTileMotionTimings.WAVE_STEP_TICKS]）並同時開始，因此波浪同步。
      * - `layer` 不影響延遲，同一墩兩層一起落下。
      * - 牌已經 `moveTo` 到掉落終點，這裡只疊加半空起點的動畫。起訖姿態都是 [MahjongTilePose.FACE_DOWN]，只有位置在動。
-     * - 延遲到期前先以 [AnimationStep.SetInvisible] 隱形，見 [AnimatedMahjongEntity] KDoc。
+     * - 牌隱形加入世界，到延遲到期為止都以 [AnimationStep.SetInvisible] 維持隱形，見 [AnimatedMahjongEntity] KDoc。
      * - 本方法只排牌牆落桌的動畫。開門整理與初始公開牌翻面由 [presentOpening] 在初次發牌及四家手牌翻起後另行排入。
      * - [MahjongTileWallPresentation.animateOpening] 為 `false` 時代表 recovery 或靜態同步。
      *   牌牆直接在最終座標與權威公開姿態生成，不重播已過去的開門或翻面動畫。
