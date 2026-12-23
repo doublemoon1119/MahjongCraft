@@ -3,13 +3,13 @@
 # MahjongCraft release trains
 # 各組模組的版本，同一組的 testing 模組跟著該組；root project 固定使用 0.0.0-dev。
 logic-version = "0.4.0"
-ai-version = "0.4.1-SNAPSHOT"
-flow-version = "0.4.1-SNAPSHOT"
-format-version = "0.4.1-SNAPSHOT"
-extension-api-version = "0.4.1-SNAPSHOT"
-rules-version = "0.4.0-SNAPSHOT"
-storage-version = "0.4.1-SNAPSHOT"
-minecraft-mod-version = "0.4.0-SNAPSHOT"
+ai-version = "0.4.1"
+flow-version = "0.4.1"
+format-version = "0.4.1"
+extension-api-version = "0.4.1"
+rules-version = "0.4.0"
+storage-version = "0.4.1"
+minecraft-mod-version = "0.4.0"
 
 # MahjongCraft core JVM policy
 # toolchain 是執行編譯器與測試的 JDK；release 是產出 bytecode 的最低 Java 版本。

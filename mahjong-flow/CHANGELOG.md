@@ -9,6 +9,12 @@ Changes to the MahjongCraft flow library: rooms, matches and their services. The
 
 ### Deprecated
 
+## 0.4.1 - 2026-12-24
+
+### Breaking changes
+
+### Deprecated
+
 ### Fixed
 
 - Sorting the hands during a rule decision keeps the drawn tile in its slot. After the opening flowers of Taiwanese

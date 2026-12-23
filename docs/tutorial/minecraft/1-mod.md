@@ -49,11 +49,11 @@ dependencies {
     modImplementation("net.fabricmc.fabric-api:fabric-api:0.116.5+1.21.1")
     modImplementation("net.fabricmc:fabric-language-kotlin:1.13.14+kotlin.2.4.20")
 
-    compileOnly("com.doublemoon1119.mahjongcraft:mahjong-extension-api:0.4.0")
+    compileOnly("com.doublemoon1119.mahjongcraft:mahjong-extension-api:0.4.1")
     compileOnly("com.doublemoon1119.mahjongcraft:mahjong-minecraft-api:0.4.0")
     installedMods("maven.modrinth:mahjongcraft:0.4.0+1.21.1-fabric")
 
-    testImplementation("com.doublemoon1119.mahjongcraft:mahjong-extension-testing:0.4.0")
+    testImplementation("com.doublemoon1119.mahjongcraft:mahjong-extension-testing:0.4.1")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.11.0")
     testImplementation(kotlin("test"))
 }

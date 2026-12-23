@@ -9,6 +9,16 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
 
 ### Breaking changes
 
+### Deprecated
+
+### 不相容改動
+
+### 已棄用
+
+## 0.4.0 - 2026-12-24
+
+### Breaking changes
+
 - This version is a full rewrite. Worlds from 0.3.x are not carried over.
 - The client and the server must run the same MahjongCraft version; a different version is refused when the
   player connects.

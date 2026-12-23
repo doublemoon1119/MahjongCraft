@@ -24,10 +24,10 @@ repositories {
 }
 
 dependencies {
-    compileOnly("com.doublemoon1119.mahjongcraft:mahjong-extension-api:0.4.0")
+    compileOnly("com.doublemoon1119.mahjongcraft:mahjong-extension-api:0.4.1")
     compileOnly("org.jetbrains.kotlinx:kotlinx-serialization-json:1.11.0")
 
-    testImplementation("com.doublemoon1119.mahjongcraft:mahjong-extension-testing:0.4.0")
+    testImplementation("com.doublemoon1119.mahjongcraft:mahjong-extension-testing:0.4.1")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.11.0")
     testImplementation(kotlin("test"))
 }
