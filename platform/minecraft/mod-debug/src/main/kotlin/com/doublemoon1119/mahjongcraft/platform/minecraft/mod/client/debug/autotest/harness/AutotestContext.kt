@@ -600,6 +600,7 @@ internal class AutotestContext(
      * 從指定位置與方向截圖，不移動玩家：暫時把鏡頭交給一個不在世界中的隱形盔甲座，並隱藏介面與手、切成第一人稱，截完圖再還原。
      *
      * - 擷取的那一幀要以這個鏡頭、這個位置與朝向畫世界。
+     * - 截圖時不畫本機玩家：鏡頭不是玩家時，Forge 與 NeoForge 會畫出玩家，從玩家眼睛位置拍只會看到模型內部。Fabric 本來就不畫。
      * - 鏡頭的眼高直接設成盔甲座的眼高，不從前一個鏡頭補間。
      * - 視角與隱藏介面在仍是這裡設的值時還原；鏡頭實體與眼高只在同一個世界、鏡頭仍是這個盔甲座時還原。
      * - 沒有世界時記為一項失敗的檢查。
@@ -620,7 +621,10 @@ internal class AutotestContext(
         val previousEyeHeight = cameraAccess.`mahjongcraft$eyeHeight`()
         val hideGui = client.options.hideGui
         val cameraType = client.options.cameraType
+        val player = client.player
+        val playerInvisible = player?.isInvisible == true
         client.options.hideGui = true
+        player?.isInvisible = true
         client.options.cameraType = CameraType.FIRST_PERSON
         client.setCameraEntity(camera)
         cameraAccess.`mahjongcraft$setEyeHeight`(camera.eyeHeight)
@@ -641,6 +645,7 @@ internal class AutotestContext(
         } finally {
             if (client.options.cameraType == CameraType.FIRST_PERSON) client.options.cameraType = cameraType
             if (client.options.hideGui) client.options.hideGui = hideGui
+            player?.isInvisible = playerInvisible
             if (waitLifetimeEnd("screenshot $name", anchors, waitAnchors(), serverRunning = true) == null && client.cameraEntity === camera) {
                 previous?.let(client::setCameraEntity)
                 cameraAccess.`mahjongcraft$setEyeHeight`(previousEyeHeight)
