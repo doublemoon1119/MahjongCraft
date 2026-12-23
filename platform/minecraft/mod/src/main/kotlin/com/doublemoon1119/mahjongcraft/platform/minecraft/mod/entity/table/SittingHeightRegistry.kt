@@ -1,8 +1,7 @@
-package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating
+package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.registration.v0.SittingHeightRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.seating.v0.SittingHeightDefinition
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongStoolSeatGeometry
 
 /** 各種實體的坐姿高度。 */
 internal class SittingHeightRegistry : SittingHeightRegistrar {

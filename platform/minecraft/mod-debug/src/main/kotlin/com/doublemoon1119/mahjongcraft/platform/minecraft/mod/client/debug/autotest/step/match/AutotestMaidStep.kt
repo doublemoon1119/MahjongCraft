@@ -21,6 +21,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.holdLocalTurn
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.overheadScreenshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.startAutomaticOneHandMatch
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.screen.HistoryScreenAutomation
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.screen.HistoryScreenAutomationPage
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.screen.HistoryScreenController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.network.sendToServer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.room.RoomScreen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientMahjongStateStore
@@ -222,7 +225,50 @@ internal object AutotestMaidStep : AutotestStep {
         check("The maid likes her owner more after the match", raised && after == before + MATCH_FAVORABILITY, "before $before, after $after")
         if (!waitForMember(tableId, "The maid stays in the room after the match", joined = true)) return false
         swingScreenshot()
-        return true
+        return replayScreenshot(checkNotNull(played).first.matchId)
+    }
+
+    /**
+     * 回放剛打完的一場，拍下女僕坐在麻將凳上的樣子。
+     *
+     * @param matchId 剛打完的對局。
+     * @return 拍到時為 true。
+     */
+    private suspend fun AutotestContext.replayScreenshot(matchId: Uuid): Boolean {
+        val history = GlobalContext.get().get<HistoryScreenController>()
+        history.openFromCommand()
+        try {
+            if (!openHistoryPage(history, HistoryScreenAutomationPage.LIST) { true }) return false
+            if (!openHistoryPage(history, HistoryScreenAutomationPage.SUMMARY) { it.automationOpenSummary(matchId.toString()) }) return false
+            if (!openHistoryPage(history, HistoryScreenAutomationPage.ROUND_EVENTS) { it.automationOpenRound(roundNumber = 1) }) return false
+            if (!openHistoryPage(history, HistoryScreenAutomationPage.ROUND_REPLAY) { it.automationOpenReplay(step = 0) }) return false
+            waitUntil { history.automationSnapshot().let { it == null || it.failed || it.replaySettledStep == 0 } }
+            if (!check("The replay of the match with the maid settles", history.automationSnapshot()?.replaySettledStep == 0)) return false
+            waitTicks(SCREEN_SETTLE_TICKS)
+            screenshot("replay")
+            return true
+        } finally {
+            history.automationClose()
+        }
+    }
+
+    /**
+     * 切換牌譜頁面並等它載入完成。畫面關閉或讀取失敗時立即結束。
+     *
+     * @param history 牌譜畫面。
+     * @param page 要到的頁面。
+     * @param open 切換到這一頁的操作。
+     * @return 載入完成時為 true。
+     */
+    private suspend fun AutotestContext.openHistoryPage(history: HistoryScreenController, page: HistoryScreenAutomationPage, open: (HistoryScreenAutomation) -> Boolean): Boolean {
+        if (!check("The history ${page.name.lowercase()} page opens", open(history))) return false
+        waitUntil {
+            val snapshot = history.automationSnapshot()
+            if (snapshot == null) !history.automationOpenPending() else snapshot.failed || !snapshot.loading
+        }
+        val snapshot = history.automationSnapshot()
+        val ready = snapshot != null && snapshot.page == page && !snapshot.loading && !snapshot.failed
+        return check("The history ${page.name.lowercase()} page loads", ready, "page ${snapshot?.page}, failed ${snapshot?.failed}")
     }
 
     /** 停在本機玩家的回合，把女僕放到每張凳子的後面，看她每次都回到自己的席位。 */

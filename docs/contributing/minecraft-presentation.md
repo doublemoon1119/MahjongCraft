@@ -566,7 +566,7 @@ override fun registerSittingHeights(registry: SittingHeightRegistrar) {
 - `height` is the distance in blocks from the feet to the bottom of the seated body. A model whose
   legs stretch forward from the hips needs a value near zero; a larger value lowers the entity.
 - The stool uses the same value for the rider's position, the reported seat geometry and the head
-  room check. Do not move the rider separately.
+  room check. Do not move the rider separately. The replay scene seats its figures with it too.
 - Other mods' seats place their own riders and ignore this value.
 - Check the result in game with a side view of the entity on the stool.
 

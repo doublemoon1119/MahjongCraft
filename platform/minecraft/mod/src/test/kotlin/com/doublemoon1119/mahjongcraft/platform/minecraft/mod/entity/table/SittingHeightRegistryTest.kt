@@ -1,7 +1,6 @@
-package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating
+package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.seating.v0.SittingHeightDefinition
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongStoolSeatGeometry
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith

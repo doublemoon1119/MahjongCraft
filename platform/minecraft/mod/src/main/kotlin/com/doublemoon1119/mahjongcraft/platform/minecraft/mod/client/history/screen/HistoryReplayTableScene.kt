@@ -262,6 +262,7 @@ internal class HistoryReplayTableScene(
      *
      * - AI 照該場保存的角色外觀畫出。內建機器人用保存的牌面。
      * - 其他角色用該角色的預覽模型。模型還沒建立、沒有對應的預覽能力或繪製失敗時改畫內建機器人。
+     * - 屁股底面貼齊凳面，高度依該種實體登記的坐姿高度，與對局中相同。
      * - 真人玩家以玩家模型畫出。
      * - 這一步打出牌的玩家在牌的動畫開頭揮一次手。
      *
@@ -278,7 +279,8 @@ internal class HistoryReplayTableScene(
             controllerZ = 0,
             tableFacing = MahjongTableFacing.NORTH,
         )
-        val feetY = (ModBlocks.woodenMahjongStool as MahjongStoolBlock).design.seatHeight - MahjongStoolSeatGeometry.SEATED_BOTTOM_HEIGHT
+        val seatTopY = (ModBlocks.woodenMahjongStool as MahjongStoolBlock).design.seatHeight
+        val feetY = seatTopY - MahjongStoolSeatGeometry.SEATED_BOTTOM_HEIGHT
         val summary = session.controller.state.value.summary?.detail?.summary
         val figures = mutableListOf<GuideSceneFigure>()
         val entities = mutableListOf<GuideSceneEntity>()
@@ -296,7 +298,7 @@ internal class HistoryReplayTableScene(
                     entities += GuideSceneEntity(
                         entity = model,
                         x = seat.x,
-                        y = feetY,
+                        y = seatTopY - session.sittingHeights.heightOf(BuiltInRegistries.ENTITY_TYPE.getKey(model.type).toString()),
                         z = seat.z,
                         yaw = seat.yaw,
                         seated = true,

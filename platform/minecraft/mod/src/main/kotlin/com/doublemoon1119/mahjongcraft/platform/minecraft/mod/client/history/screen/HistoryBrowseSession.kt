@@ -38,6 +38,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.rep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.player.ClientPlayerProfileResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile.MahjongTileFaceRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tableprop.ClientTablePropPreviews
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.SittingHeightRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.GameConfigPresentationResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.RuleModuleDisplayNameRegistry
@@ -74,6 +75,7 @@ import kotlin.time.Duration
  * @property tileLayoutProfiles 規則的桌面牌位配置，供牌桌場景擺牌。
  * @property playerProfiles 牌桌場景中真人玩家模型的皮膚來源。
  * @property characterPreviews 牌桌場景中 AI 角色預覽模型的來源。
+ * @property sittingHeights 各種實體的坐姿高度，決定牌桌場景中 AI 角色坐在凳子上的位置。
  * @property tablePropPreviews 牌桌場景中桌上物件的實體來源。
  * @property clientConfig 玩家的顯示設定，例如牌桌場景的最新捨牌與同種牌提示。
  * @property callVoices 回放往後一步時的宣告語音。
@@ -103,6 +105,7 @@ internal class HistoryBrowseSession(
     val tileLayoutProfiles: TableTileLayoutProfileRegistry,
     val playerProfiles: ClientPlayerProfileResolver,
     val characterPreviews: ClientAiCharacterPreviews,
+    val sittingHeights: SittingHeightRegistry,
     val tablePropPreviews: ClientTablePropPreviews,
     val clientConfig: MahjongClientConfigStore,
     val callVoices: HistoryReplayCallVoices,
