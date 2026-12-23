@@ -7,7 +7,7 @@ ai-version = "0.4.1"
 flow-version = "0.4.1"
 format-version = "0.4.1"
 extension-api-version = "0.4.1"
-rules-version = "0.4.0"
+rules-version = "0.4.1-SNAPSHOT"
 storage-version = "0.4.1"
 minecraft-mod-version = "0.4.1-SNAPSHOT"
 

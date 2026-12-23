@@ -14,6 +14,7 @@ a third-party extension uses its own namespace instead.
 | Riichi (four-player and three-player) | [Riichi](riichi/README.md) |
 | Taiwan | [Taiwan](taiwan/README.md) |
 | Sichuan | [Sichuan](sichuan/README.md) |
+| Guobiao (Mahjong Competition Rules, in development) | [Guobiao](guobiao/README.md) |
 
 ## Structure
 

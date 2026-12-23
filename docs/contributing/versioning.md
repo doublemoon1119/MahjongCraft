@@ -87,7 +87,8 @@ CI checks these rules on every change:
   runs it, without compiling it again, with the current libraries.
 
 `verifyReleasePolicy` and `verifyPublishedLibraries` need the release tags; run `git fetch --tags` when one is
-missing.
+missing. A line that is only bundled with the platform distributions, such as the built-in rules, has no tags and no
+reference signatures, so `verifyReleasePolicy` checks only its version and changelog.
 
 ## Versioned API Packages
 

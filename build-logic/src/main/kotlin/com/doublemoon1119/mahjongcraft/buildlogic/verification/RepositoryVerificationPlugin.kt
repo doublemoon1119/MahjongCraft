@@ -270,6 +270,7 @@ private val JSON_FREE_PROJECT_PATHS: Set<String> = setOf(
     ":mahjong-rules:riichi:mahjong-rules-riichi",
     ":mahjong-rules:taiwan:mahjong-rules-taiwan",
     ":mahjong-rules:sichuan:mahjong-rules-sichuan",
+    ":mahjong-rules:guobiao:mahjong-rules-guobiao",
     ":example:example-rule",
 )
 
