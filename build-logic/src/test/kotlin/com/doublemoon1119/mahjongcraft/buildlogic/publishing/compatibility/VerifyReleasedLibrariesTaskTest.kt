@@ -23,6 +23,7 @@ class VerifyReleasedLibrariesTaskTest {
         root.library("lib/1.0.0/lib-1.0.0.pom", "<project>\r\n</project>\r\n")
         root.library("lib/1.0.0/lib-1.0.0.jar", "classes")
         root.library("next/1.1.0/next-1.1.0.jar", "new")
+        root.library("next/1.1.0/next-1.1.0.pom", "<project/>")
         root.library("dev/1.1.0-SNAPSHOT/dev-1.1.0-20270101.000000-1.jar", "development")
 
         val result = run(root, server).build()
@@ -30,6 +31,7 @@ class VerifyReleasedLibrariesTaskTest {
         assertContains(result.output, "next 1.1.0 is not released yet")
         assertContains(result.output, "Compared 2 publications at released versions")
         assertEquals(emptyList(), server.requests.filter { "SNAPSHOT" in it })
+        assertEquals(listOf("next/1.1.0/next-1.1.0.pom.sha1"), server.requests.filter { "next" in it })
     }
 
     /** 內容改變，或已發布的版本多出檔案時失敗。 */
@@ -45,11 +47,45 @@ class VerifyReleasedLibrariesTaskTest {
         assertContains(result.output, "Move their version lines to the next -SNAPSHOT")
     }
 
+    /** 伺服器限流時採用鏡像的校驗檔，內容不同仍然失敗。 */
+    @Test
+    fun `the mirror answers while the server is busy`() = withServer { root, server ->
+        ReleasedFiles().use { mirror ->
+            server.busyAnswers.set(Int.MAX_VALUE)
+            mirror.publish("lib/1.0.0/lib-1.0.0.jar", "classes")
+            root.library("lib/1.0.0/lib-1.0.0.jar", "classes")
+
+            val same = run(root, server, mirror).build()
+            root.library("lib/1.0.0/lib-1.0.0.jar", "other classes")
+            val changed = run(root, server, mirror).buildAndFail()
+
+            assertContains(same.output, "Compared 1 publications at released versions")
+            assertContains(changed.output, "lib 1.0.0: [lib-1.0.0.jar]")
+        }
+    }
+
+    /** 鏡像還沒有剛發布的檔案時，不當成沒有發布，而是再問伺服器；伺服器有回答時不問鏡像。 */
+    @Test
+    fun `a file missing from the mirror is asked for again`() = withServer { root, server ->
+        ReleasedFiles().use { mirror ->
+            server.busyAnswers.set(1)
+            server.publish("lib/1.0.0/lib-1.0.0.jar", "classes")
+            root.library("lib/1.0.0/lib-1.0.0.jar", "other classes")
+            root.library("next/1.1.0/next-1.1.0.jar", "new")
+
+            val result = run(root, server, mirror).buildAndFail()
+
+            assertContains(result.output, "lib 1.0.0: [lib-1.0.0.jar]")
+            assertContains(result.output, "next 1.1.0 is not released yet")
+            assertEquals(listOf("lib/1.0.0/lib-1.0.0.jar.sha1"), mirror.requests)
+        }
+    }
+
     /** 寫入一個準備好的檔案。 */
     private fun File.library(path: String, content: String) = resolve("bundle/files/$path").apply { parentFile.mkdirs() }.writeText(content)
 
-    /** 執行比對任務。 */
-    private fun run(root: File, server: ReleasedFiles): GradleRunner {
+    /** 執行比對任務；[mirror] 為 null 時不設定鏡像。 */
+    private fun run(root: File, server: ReleasedFiles, mirror: ReleasedFiles? = null): GradleRunner {
         root.resolve("settings.gradle").writeText("")
         root.resolve("build.gradle").writeText(
             """
@@ -57,6 +93,7 @@ class VerifyReleasedLibrariesTaskTest {
             tasks.register("verifyReleased", com.doublemoon1119.mahjongcraft.buildlogic.publishing.compatibility.VerifyReleasedLibrariesTask) {
                 bundle = layout.projectDirectory.dir("bundle")
                 repositoryUrl = "${server.url}"
+                ${mirror?.let { "mirrorUrl = \"${it.url}\"" }.orEmpty()}
             }
             """.trimIndent() + "\n",
         )

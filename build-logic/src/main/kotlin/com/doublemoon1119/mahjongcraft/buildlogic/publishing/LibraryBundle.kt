@@ -8,6 +8,7 @@ import com.doublemoon1119.mahjongcraft.buildlogic.PUBLISHED_LIBRARY_PLUGIN_ID
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.PlatformTargetCatalog
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.PlatformTargetsSettingsPlugin
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.publishing.PUBLISHED_MINECRAFT_API_PLUGIN_ID
+import com.doublemoon1119.mahjongcraft.buildlogic.publishing.compatibility.MAVEN_CENTRAL_MIRROR_URL
 import com.doublemoon1119.mahjongcraft.buildlogic.publishing.compatibility.MAVEN_CENTRAL_URL
 import com.doublemoon1119.mahjongcraft.buildlogic.publishing.compatibility.VERIFY_RELEASED_LIBRARIES_TASK_NAME
 import com.doublemoon1119.mahjongcraft.buildlogic.publishing.compatibility.VerifyReleasedLibrariesTask
@@ -113,7 +114,10 @@ fun Project.registerLibraryBundle() {
         group = LifecycleBasePlugin.VERIFICATION_GROUP
         description = "Verifies that libraries at a released version still build exactly the files on Maven Central."
         bundle.set(prepare.flatMap { it.destination })
-        repositoryUrl.set(providers.gradleProperty(RELEASED_REPOSITORY_PROPERTY).orElse(MAVEN_CENTRAL_URL))
+        val otherRepository = providers.gradleProperty(RELEASED_REPOSITORY_PROPERTY)
+        repositoryUrl.set(otherRepository.orElse(MAVEN_CENTRAL_URL))
+        // 鏡像只有 Maven Central 的內容，指定其他 repository 時不使用。
+        if (!otherRepository.isPresent) mirrorUrl.set(MAVEN_CENTRAL_MIRROR_URL)
         // 只有一個 target 產生 Minecraft API，其他 target 沒有內容可以比對。
         val publications = prepare.flatMap { it.expectedPublications }
         onlyIf("The selected targets publish something") { publications.get().isNotEmpty() }

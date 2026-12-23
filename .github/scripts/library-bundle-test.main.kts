@@ -192,7 +192,8 @@ try {
         expect("a release of libraries has no files for players", libOnly, passes = true, "players=false")
         answer("/com/example/lib/1.0/lib-1.0.pom", 200 to "")
         expect("a published line without its tag has to be finished", select("[]", "[]"), passes = false, "lib 1.0 is on Maven Central, but lib/v1.0 does not exist")
-        answer("/com/example/lib/1.0/lib-1.0.pom", 404 to "")
+        answer("/com/example/lib/1.0/lib-1.0.pom", 429 to "", 404 to "")
+        expect("a busy service is asked again", select("[]", """[{"ref":"refs/tags/mod/v1.0"}]"""), passes = true, "yet (429), asking again")
         expect(
             "a plan without anything left fails",
             select("""[{"ref":"refs/tags/lib/v1.0"}]""", """[{"ref":"refs/tags/mod/v1.0"}]"""),

@@ -5,6 +5,7 @@
 
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.IOException
 import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
@@ -107,7 +108,26 @@ val http: HttpClient = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds
 
 fun requestTo(address: String): HttpRequest.Builder = HttpRequest.newBuilder(URI(address)).timeout(Duration.ofMinutes(10)).header("User-Agent", "mahjongcraft-release")
 
-fun send(request: HttpRequest): HttpResponse<String> = http.send(request, HttpResponse.BodyHandlers.ofString())
+/**
+ * Sends a request. A GET is repeated while the service is busy, answers with a server error or cannot be reached: up to six
+ * attempts, which wait about a minute in all. Every other request is sent once, because it may have taken effect.
+ */
+fun send(request: HttpRequest): HttpResponse<String> {
+    var pause = Duration.ofSeconds(2)
+    repeat(if (request.method() == "GET") 5 else 0) {
+        val problem = try {
+            val answer = http.send(request, HttpResponse.BodyHandlers.ofString())
+            if (answer.statusCode() != 429 && answer.statusCode() < 500) return answer
+            answer.statusCode().toString()
+        } catch (failure: IOException) {
+            failure.toString()
+        }
+        println("No answer from ${request.uri().host} yet ($problem), asking again in ${pause.toSeconds()} seconds")
+        Thread.sleep(pause.toMillis())
+        pause = pause.multipliedBy(2)
+    }
+    return http.send(request, HttpResponse.BodyHandlers.ofString())
+}
 
 /** Calls the GitHub API and returns the JSON value it answers with, or null when the answer is empty. */
 fun github(options: Map<String, String>, path: String, method: String = "GET", body: Any? = null): Any? {

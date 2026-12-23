@@ -217,7 +217,8 @@ deployment is dropped, cancel the run.
 
 ### When a job fails
 
-Repeat only the failed job; it checks what is already there and does the rest.
+Repeat only the failed job; it checks what is already there and does the rest. The release scripts repeat their queries
+themselves for about a minute when a service is busy, but never an upload or another request that changes something.
 
 - `Upload for validation` keeps the deployment of an earlier attempt. When it says that the result of an upload is unknown,
   look for the named deployment in the Central Portal and drop it before repeating the job.
@@ -366,6 +367,10 @@ MAHJONGCRAFT_REPLAY_MEASUREMENT_BATCHES=5 ./gradlew -PmahjongcraftTarget=core \
       and Maven Central itself stays as the last fallback for modules the mirror does not have yet, such as a
       release from the last day.
       Local builds do not use the mirror.
+    - `verifyReleasedLibraries` sends its own requests, which the init script does not reach. It asks Maven Central
+      first and takes a file from the same mirror when Maven Central is busy, also in local builds. Only Maven
+      Central decides that a file does not exist, so the check waits about three minutes for its answer. It asks for
+      the POM of a library first, and for nothing else when the library is not released yet.
     - Gradle's retries for dependency downloads go up to six attempts starting at two seconds, about a minute
       in all. The settings go into the Gradle user home's `gradle.properties`, because the daemon downloads
       dependencies and `GRADLE_OPTS` only reaches the client.
