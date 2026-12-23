@@ -641,6 +641,8 @@ vanilla.
   HUD layout editor does not use it, because the player needs to see the game there.
 - `button`, `button_hover`, `button_disabled`: every button on the mod's screens, including the border. Without its own
   image, a hovered button is a lighter `button` and a disabled one a darker `button`.
+- `selector`, `selector_hover`, `selector_disabled`: the buttons that open a selector list, including the border. Without
+  `selector`, they look like the other buttons.
 - `card`, `card_hover`: cards and clickable rows on screens and on the decision panel.
 - `dropdown`: an open selector list. `tab`, `tab_hover`, `tab_selected`: category tabs. Both include the border.
 - `replay_panel`, `replay_scene`: the control bar and settlement card of a replay, and the area behind its table.

@@ -111,6 +111,8 @@ internal object AutotestBackgroundsStep : AutotestStep {
         checkHover("config", InterfaceBackground.BUTTON, InterfaceBackground.BUTTON_HOVER)
         if (!check("The HUD layout button is pressed", pressButton(MinecraftClientConfigScreenKeys.EDIT_HUD_LAYOUT))) return
         if (!check("The HUD layout editor opens", waitForScreen("MahjongHudLayoutEditorScreen"))) return
+        checkShown("hud-editor", InterfaceBackground.SELECTOR, InterfaceBackground.BUTTON)
+        checkHover("hud-editor", InterfaceBackground.SELECTOR, InterfaceBackground.SELECTOR_HOVER)
         checkHudPreviews()
         client.setScreen(null)
 

@@ -8,12 +8,17 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.background
  *
  * @property fileName 底圖的檔名，不含副檔名。
  * @property base 沒有自己的底圖時改用的一般狀態。本身就是一般狀態時為 null。
+ * @property alternative 自己與一般狀態都沒有底圖時，改用的另一種背景在相同狀態的底圖。沒有時為 null。
  */
-enum class InterfaceBackground(val fileName: String, val base: InterfaceBackground? = null) {
+enum class InterfaceBackground(
+    val fileName: String,
+    val base: InterfaceBackground? = null,
+    val alternative: InterfaceBackground? = null,
+) {
     /** 本模組各畫面最後方的整片背景。 */
     SCREEN("screen"),
 
-    /** 按鈕，包含外框。 */
+    /** 下拉選單以外的按鈕，包含外框。 */
     BUTTON("button"),
 
     /** 游標停留或以鍵盤選到的按鈕，包含外框。 */
@@ -21,6 +26,15 @@ enum class InterfaceBackground(val fileName: String, val base: InterfaceBackgrou
 
     /** 不能按的按鈕，包含外框。 */
     BUTTON_DISABLED("button_disabled", BUTTON),
+
+    /** 展開下拉選單的按鈕，包含外框。展開的清單使用 [DROPDOWN]。 */
+    SELECTOR("selector", alternative = BUTTON),
+
+    /** 游標停留或以鍵盤選到的下拉選單按鈕，包含外框。 */
+    SELECTOR_HOVER("selector_hover", SELECTOR, BUTTON_HOVER),
+
+    /** 不能按的下拉選單按鈕，包含外框。 */
+    SELECTOR_DISABLED("selector_disabled", SELECTOR, BUTTON_DISABLED),
 
     /** 各畫面的卡片與可點擊的列。 */
     CARD("card"),
@@ -85,10 +99,11 @@ enum class InterfaceBackground(val fileName: String, val base: InterfaceBackgrou
      *
      * @param T 底圖的型別。
      * @param provided 資源包提供的底圖。
-     * @return 自己的底圖，沒有時為一般狀態的底圖。都沒有時為 null。
+     * @return 依序為自己的底圖、一般狀態的底圖、[alternative] 選出的底圖。都沒有時為 null。
      */
     fun <T : Any> select(provided: Map<InterfaceBackground, T>): SelectedBackground<T>? {
         provided[this]?.let { return SelectedBackground(it, substituted = false) }
-        return base?.let(provided::get)?.let { SelectedBackground(it, substituted = true) }
+        base?.let(provided::get)?.let { return SelectedBackground(it, substituted = true) }
+        return alternative?.select(provided)
     }
 }

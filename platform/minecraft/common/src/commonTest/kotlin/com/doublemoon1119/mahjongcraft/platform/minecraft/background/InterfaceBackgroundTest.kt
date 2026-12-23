@@ -11,8 +11,8 @@ class InterfaceBackgroundTest {
     fun `keeps the file names resource packs use`() {
         assertEquals(
             expected = listOf(
-                "screen", "button", "button_hover", "button_disabled", "card", "card_hover", "dropdown", "tab", "tab_hover", "tab_selected",
-                "replay_panel", "replay_scene",
+                "screen", "button", "button_hover", "button_disabled", "selector", "selector_hover", "selector_disabled",
+                "card", "card_hover", "dropdown", "tab", "tab_hover", "tab_selected", "replay_panel", "replay_scene",
                 "hud_decision", "hud_analysis", "hud_automatic", "world_player_info", "world_round_info", "world_room_info",
                 "world_dice", "world_tile_popup", "world_confirm", "settlement",
             ),
@@ -37,6 +37,28 @@ class InterfaceBackgroundTest {
 
         assertEquals(SelectedBackground("button", substituted = true), InterfaceBackground.BUTTON_HOVER.select(provided))
         assertEquals(SelectedBackground("button", substituted = true), InterfaceBackground.BUTTON_DISABLED.select(provided))
+    }
+
+    /** 下拉選單沒有自己的底圖時，使用按鈕在相同狀態的底圖。 */
+    @Test
+    fun `uses the button images for a selector without its own`() {
+        val button = mapOf(InterfaceBackground.BUTTON to "button")
+        val states = button + mapOf(InterfaceBackground.BUTTON_HOVER to "hover", InterfaceBackground.BUTTON_DISABLED to "disabled")
+
+        assertEquals(SelectedBackground("button", substituted = false), InterfaceBackground.SELECTOR.select(states))
+        assertEquals(SelectedBackground("hover", substituted = false), InterfaceBackground.SELECTOR_HOVER.select(states))
+        assertEquals(SelectedBackground("disabled", substituted = false), InterfaceBackground.SELECTOR_DISABLED.select(states))
+        assertEquals(SelectedBackground("button", substituted = true), InterfaceBackground.SELECTOR_HOVER.select(button))
+    }
+
+    /** 下拉選單有一般狀態的底圖時，其他狀態優先以它代替，不改用按鈕的底圖。 */
+    @Test
+    fun `prefers the normal selector over the button images`() {
+        val provided = mapOf(InterfaceBackground.SELECTOR to "selector", InterfaceBackground.BUTTON_HOVER to "hover")
+
+        assertEquals(SelectedBackground("selector", substituted = true), InterfaceBackground.SELECTOR_HOVER.select(provided))
+        assertEquals(SelectedBackground("selector", substituted = true), InterfaceBackground.SELECTOR_DISABLED.select(provided))
+        assertNull(InterfaceBackground.BUTTON.select(provided))
     }
 
     /** 一般狀態不會改用其他狀態的底圖，沒有提供時維持原本的顏色。 */

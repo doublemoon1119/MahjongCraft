@@ -65,7 +65,7 @@ internal class RestartableMarqueeButtonWidget private constructor(
 
     override fun renderContents(context: GuiGraphics, mouseX: Int, mouseY: Int, delta: Float) {
         val originalMessage = message
-        if (!context.drawButtonImage(button = this, alpha = alpha)) {
+        if (!context.drawButtonImage(button = this, alpha = alpha, selector = selectorExpanded != null)) {
             try {
                 message = Component.empty()
                 super.renderContents(context, mouseX, mouseY, delta)
