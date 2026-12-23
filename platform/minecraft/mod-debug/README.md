@@ -157,14 +157,22 @@ check fails the client leaves the world and generates it again, up to a fixed nu
 moving the table. Ground one block lower than the table is filled up to the same height, and only the plants
 where the table stands are removed.
 
-The scene puts a wooden mahjong stool on every side, a barrel with a cake next to the stool on the
-player's right and two lanterns on fence posts beyond the far corners. The match starts from the server
-with a fixed seat order and seed, so the player always sits on the north side and the cameras always face
-the evening sun from the same direction. Vanilla does not draw the local player while the camera is on
-another entity, so `ShowcaseStandIn`, a client-only player with the default Steve skin, sits on its own
-client-only seat in the player's place. The table shots use the `showcase_midgame` debug scenario, a
-mid-game table with full discard rivers, a riichi and a pon; the win shot uses `showcase_tsumo` and is
-taken while the lightning of the win effect strikes the winning tile.
+The scene puts a wooden mahjong stool on every side, a barrel with a cake next to the stool on the player's
+right and two lanterns on fence posts beyond the far corners. The match starts from the server with a fixed
+seat order and seed, so the player always sits on the north side and the cameras always face the evening sun
+from the same direction. Vanilla does not draw the local player while the camera is on another entity, so
+`ShowcaseStandIn`, a client-only player with the default Steve skin, sits on its own client-only seat in the
+player's place. The seat on the player's left belongs to a real second player with the default Alex skin:
+`AutotestBotPlayer` joins the world and the room through the normal server flow, without a game client of
+its own. The faces of the two robots are fixed on the client by `ShowcaseRobots`, because a match picks them
+at random. The table shots use the `showcase_midgame` debug scenario, a mid-game table with full discard
+rivers, a riichi and a pon; the win shot uses `showcase_tsumo` and is taken while the lightning of the win
+effect strikes the winning tile.
+
+The interface shots use the default panels. The win settlement is taken from behind the player, because the
+panel does not fit in the view from the seat. `ShowcaseInterface` takes the others from the local player's own
+view and without the stand-in: the full room before the match starts, the replay viewer, the running match and
+the choice to call pon. `ShowcaseRobots` also fixes the faces on the name plates and in the replay.
 
 When the distant scenery camera's view of the table is blocked, it turns around the table, then moves
 closer, until it sees the table; the cameras near the seat stay where they are, because the spot keeps that

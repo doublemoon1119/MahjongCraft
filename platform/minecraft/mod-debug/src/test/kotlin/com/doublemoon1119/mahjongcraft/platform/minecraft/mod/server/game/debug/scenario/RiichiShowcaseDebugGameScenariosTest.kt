@@ -54,6 +54,28 @@ class RiichiShowcaseDebugGameScenariosTest {
         assertFalse(GameAction.Tsumo in state.currentOwnTurnActions())
     }
 
+    /** 全景情境的下一張牌是九筒，呼叫者有一對，下家摸切後可以碰。 */
+    @Test
+    fun `the next player draws a tile the midgame hand can pon`() {
+        val state = build(MIDGAME_ID)
+
+        val next = state.tileWall.draw().tile?.tile
+        assertEquals(Tile.Numeric(Tile.Suit.Dot, 9), next)
+        assertEquals(2, state.currentPlayer.hand.tiles.count { it.tile == next })
+    }
+
+    /** 宣傳圖的牌河裡，四萬與六萬不會相鄰。 */
+    @Test
+    fun `no river has a four and a six of characters next to each other`() {
+        val pair = setOf<Tile>(Tile.Numeric(Tile.Suit.Character, 4), Tile.Numeric(Tile.Suit.Character, 6))
+        listOf(MIDGAME_ID, TSUMO_ID).forEach { id ->
+            build(id).players.forEach { player ->
+                val river = player.discardPile.entries.map { it.tile.tile }
+                assertFalse(river.zipWithNext().any { (a, b) -> setOf(a, b) == pair }, "$id: $river")
+            }
+        }
+    }
+
     /** 和牌情境剛摸到二條，可以自摸。 */
     @Test
     fun `the tsumo hand can win on the drawn tile`() {

@@ -11,7 +11,8 @@ import kotlinx.serialization.Serializable
  * @property durationMillis 總耗時，毫秒。
  * @property status 全部檢查都通過時為通過；有檢查失敗或發生例外時為失敗；遊戲在途中關閉時為中止。
  * @property site 擺放牌桌的位置。還沒找到時為 null。
- * @property shots 拍到的截圖，依拍攝順序。
+ * @property shots 拍到的場景圖，依拍攝順序。
+ * @property interfaceShots 拍到的介面圖，相對於輸出資料夾，依拍攝順序。
  * @property checks 過程中的檢查。
  * @property error 中斷拍攝的例外。沒有時為 null。
  */
@@ -22,6 +23,7 @@ internal data class ShowcaseManifest(
     val status: AutotestStatus,
     val site: ShowcasePosition?,
     val shots: List<ShowcaseShot>,
+    val interfaceShots: List<String>,
     val checks: List<AutotestCheck>,
     val error: String?,
 )

@@ -239,6 +239,7 @@ class HistoryScreenController internal constructor(
             loading = status == HistoryBrowseStatus.Loading || (replay != null && replay.eventsStatus == HistoryBrowseStatus.Loading),
             failed = status is HistoryBrowseStatus.Failed || replay?.eventsStatus is HistoryBrowseStatus.Failed,
             listedMatchIds = state.list.entries.map { it.matchId },
+            participantIds = state.summary?.detail?.summary?.participants.orEmpty().map { it.playerId },
             roundCount = state.summary?.detail?.rounds?.size,
             replayStep = replay?.step,
             replayStepReady = replay?.state != null && replay.status == HistoryBrowseStatus.Ready,

@@ -303,7 +303,7 @@ fun Project.showcaseSystemProperties(): Map<String, String> = if (!showcaseEnabl
 /**
  * 宣傳截圖模式的開發用戶端要加上的程式參數。
  *
- * - 固定玩家名稱，每次拍到的玩家相同。
+ * - 固定玩家名稱與 UUID，介面圖中的玩家是原版預設外觀的史蒂夫。
  * - 固定 2560×1440 的視窗，截圖的大小與構圖每次相同。
  * - 沒有開啟宣傳截圖模式時為空。
  *
@@ -312,8 +312,11 @@ fun Project.showcaseSystemProperties(): Map<String, String> = if (!showcaseEnabl
 fun Project.showcaseClientArguments(): List<String> = if (!showcaseEnabled()) {
     emptyList()
 } else {
-    listOf("--username", "MahjongShowcase", "--width", "2560", "--height", "1440")
+    listOf("--username", "Steve", "--uuid", SHOWCASE_PLAYER_ID, "--width", "2560", "--height", "1440")
 }
+
+/** 宣傳截圖的玩家 UUID。原版依 UUID 挑選預設外觀，這個值對應寬手臂的史蒂夫。 */
+private const val SHOWCASE_PLAYER_ID: String = "00000000-0000-0000-0000-000000000021"
 
 /** 開發伺服器的執行目錄名稱，相對於模組資料夾。 */
 const val SERVER_RUN_DIRECTORY: String = "run/server"

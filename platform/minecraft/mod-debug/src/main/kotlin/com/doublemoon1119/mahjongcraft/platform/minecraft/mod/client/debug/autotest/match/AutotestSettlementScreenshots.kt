@@ -40,8 +40,7 @@ internal suspend fun AutotestContext.winSettlementScreenshots(name: String, tabl
         val subject = "$name winner ${index + 1}"
         val held = holdWorldWhen(subject) { server ->
             winSettlement(server, tableId)?.let { entity ->
-                val end = entity.winnerStartTick(index + 1).takeIf { index + 1 < winners } ?: entity.rankingStartTick()
-                server.overworld().gameTime >= entity.startGameTime + end - BEFORE_FADE_OUT_TICKS
+                server.overworld().gameTime >= entity.startGameTime + entity.fullyShownTick(index)
             } == true
         }
         if (!held) return false
@@ -95,13 +94,24 @@ private fun reached(server: MinecraftServer, tableId: Uuid, tick: Long): Boolean
 } == true
 
 /**
+ * 一位贏家的詳情全部揭曉、還沒開始淡出的時刻。
+ *
+ * @param winnerIndex 第幾位贏家，從 0 開始。
+ * @return 從演出開始算起的刻數。
+ */
+internal fun WinSettlementPresentationEntity.fullyShownTick(winnerIndex: Int): Long {
+    val end = if (winnerIndex + 1 < winners.size) winnerStartTick(winnerIndex + 1) else rankingStartTick()
+    return end - BEFORE_FADE_OUT_TICKS
+}
+
+/**
  * 牌桌上已確認顯示的和牌結算。
  *
  * @param server 伺服器。
  * @param tableId 牌桌。
  * @return 結算實體。沒有時為 null。
  */
-private fun winSettlement(server: MinecraftServer, tableId: Uuid): WinSettlementPresentationEntity? = confirmedOn<WinSettlementPresentationEntity>(server, tableId)
+internal fun winSettlement(server: MinecraftServer, tableId: Uuid): WinSettlementPresentationEntity? = confirmedOn<WinSettlementPresentationEntity>(server, tableId)
 
 /**
  * 牌桌上已確認顯示的流局結算。
