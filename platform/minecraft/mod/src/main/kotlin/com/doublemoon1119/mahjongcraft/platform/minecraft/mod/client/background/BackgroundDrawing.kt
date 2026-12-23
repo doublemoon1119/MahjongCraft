@@ -45,6 +45,7 @@ internal fun GuiGraphics.fillBackground(
  * @param right 右界（不含）。
  * @param bottom 下界（不含）。
  * @param opacity 底圖的不透明度，0 到 1。
+ * @param highlightsSubstitute 以一般狀態的底圖代替時是否疊上淡白色。
  * @return 有底圖時為 true。為 false 時沒有畫任何東西，呼叫端以自己的顏色繪製。
  */
 internal fun GuiGraphics.drawBackgroundImage(
@@ -54,6 +55,7 @@ internal fun GuiGraphics.drawBackgroundImage(
     right: Int,
     bottom: Int,
     opacity: Float = 1f,
+    highlightsSubstitute: Boolean = true,
 ): Boolean {
     val selected = InterfaceBackgroundImages.select(background) ?: return false
     selected.image.draw(
@@ -68,7 +70,7 @@ internal fun GuiGraphics.drawBackgroundImage(
         consumers = bufferSource(),
     )
     flush()
-    if (selected.substituted) fill(left, top, right, bottom, ((SUBSTITUTED_HIGHLIGHT_ALPHA * opacity).roundToInt() shl 24) or 0xFFFFFF)
+    if (selected.substituted && highlightsSubstitute) fill(left, top, right, bottom, ((SUBSTITUTED_HIGHLIGHT_ALPHA * opacity).roundToInt() shl 24) or 0xFFFFFF)
     return true
 }
 

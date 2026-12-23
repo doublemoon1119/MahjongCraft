@@ -1,5 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.background.InterfaceBackground
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.background.drawBackgroundImage
 import com.mojang.blaze3d.systems.RenderSystem
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.GuiGraphics
@@ -20,7 +22,7 @@ import net.minecraft.resources.ResourceLocation
  */
 abstract class MahjongScreen(title: Component) : Screen(title) {
     /**
-     * 畫出原版的畫面背景。
+     * 畫出原版的畫面背景：模糊後的遊戲畫面，再加上 [renderMenuBackground]。
      *
      * @param context 繪製環境。
      * @param mouseX 滑鼠的水平位置。
@@ -29,6 +31,15 @@ abstract class MahjongScreen(title: Component) : Screen(title) {
      */
     protected fun renderScreenBackground(context: GuiGraphics, mouseX: Int, mouseY: Int, delta: Float) {
         super.renderBackground(context, mouseX, mouseY, delta)
+    }
+
+    /**
+     * 畫出疊在模糊畫面上的背景：資源包有提供底圖時畫底圖，否則畫原版的半透明底。
+     *
+     * @param context 繪製環境。
+     */
+    final override fun renderMenuBackground(context: GuiGraphics) {
+        if (!context.drawBackgroundImage(InterfaceBackground.SCREEN, left = 0, top = 0, right = width, bottom = height)) super.renderMenuBackground(context)
     }
 
     /**

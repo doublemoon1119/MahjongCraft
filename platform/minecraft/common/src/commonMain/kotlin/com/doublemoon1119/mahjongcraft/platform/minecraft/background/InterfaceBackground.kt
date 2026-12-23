@@ -4,12 +4,24 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.background
  * 可以由資源包換成底圖的介面背景。
  *
  * - 底圖是 `assets/mahjongcraft/textures/gui/background/<[fileName]>.png`，延展方式見 [BackgroundScalingParser]。
- * - 模組不附底圖。資源包沒有提供時，各處以自己的顏色繪製。
+ * - 模組不附底圖。資源包沒有提供時，各處以自己的顏色繪製，[SCREEN] 與按鈕則使用原版的樣子。
  *
  * @property fileName 底圖的檔名，不含副檔名。
  * @property base 沒有自己的底圖時改用的一般狀態。本身就是一般狀態時為 null。
  */
 enum class InterfaceBackground(val fileName: String, val base: InterfaceBackground? = null) {
+    /** 本模組各畫面最後方的整片背景。 */
+    SCREEN("screen"),
+
+    /** 按鈕，包含外框。 */
+    BUTTON("button"),
+
+    /** 游標停留或以鍵盤選到的按鈕，包含外框。 */
+    BUTTON_HOVER("button_hover", BUTTON),
+
+    /** 不能按的按鈕，包含外框。 */
+    BUTTON_DISABLED("button_disabled", BUTTON),
+
     /** 各畫面的卡片與可點擊的列。 */
     CARD("card"),
 

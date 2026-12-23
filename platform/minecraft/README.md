@@ -49,6 +49,17 @@ All of these are optional.
   and play.
 - [Mod Menu](https://github.com/TerraformersMC/ModMenu) (Fabric): opens the MahjongCraft settings from the list of mods.
 
+## Resource packs
+
+Resource packs can replace the tile faces, the tables and the interface, so a new look does not need a fork.
+
+牌面、牌桌與介面都可以用資源包替換，換外觀不需要另外修改模組
+
+- Tile faces: one image per tile in `assets/mahjongcraft/textures/item/mahjong_tile/`. Transparent tiles use the
+  separate `mahjong_tile_transparent_` images in the same folder.
+- Backgrounds and buttons of the interface: see
+  [Replaceable backgrounds](../../docs/contributing/minecraft-presentation.md#replaceable-backgrounds).
+
 ## Project page
 
 [mod-page.md](mod-page.md) holds the description shown on the Modrinth and CurseForge project pages. Both

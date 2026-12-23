@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.handbook
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.background.drawButtonImage
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.fitClientText
 import net.minecraft.ChatFormatting
 import net.minecraft.client.Minecraft
@@ -45,12 +46,14 @@ internal class HandbookEntryButton(
     private var descriptionTruncated: Boolean? = null
 
     override fun renderWidget(context: GuiGraphics, mouseX: Int, mouseY: Int, delta: Float) {
-        val originalMessage = message
-        try {
-            message = Component.empty()
-            super.renderWidget(context, mouseX, mouseY, delta)
-        } finally {
-            message = originalMessage
+        if (!context.drawButtonImage(button = this, alpha = alpha)) {
+            val originalMessage = message
+            try {
+                message = Component.empty()
+                super.renderWidget(context, mouseX, mouseY, delta)
+            } finally {
+                message = originalMessage
+            }
         }
         val textRenderer = Minecraft.getInstance().font
         context.renderItem(entry.icon, x + ICON_INSET, y + (height - ICON_SIZE) / 2)

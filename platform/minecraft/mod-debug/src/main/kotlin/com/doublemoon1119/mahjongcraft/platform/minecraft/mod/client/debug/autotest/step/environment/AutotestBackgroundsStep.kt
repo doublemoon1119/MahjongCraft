@@ -96,7 +96,7 @@ internal object AutotestBackgroundsStep : AutotestStep {
     /** 依序檢查各個畫面、HUD 與世界中的面板。 */
     private suspend fun AutotestContext.checkReplaced() {
         if (!openGuide()) return
-        checkShown("guide", InterfaceBackground.TAB, InterfaceBackground.TAB_SELECTED)
+        checkShown("guide", InterfaceBackground.SCREEN, InterfaceBackground.TAB, InterfaceBackground.TAB_SELECTED)
         checkHover("guide", InterfaceBackground.TAB, InterfaceBackground.TAB_HOVER)
 
         GlobalContext.get().get<RuleCatalogueScreenController>().openGeneral()
@@ -107,6 +107,8 @@ internal object AutotestBackgroundsStep : AutotestStep {
         client.setScreen(null)
         GlobalContext.get().get<MahjongClientConfigScreenController>().openFromCommand()
         if (!check("The config screen opens", waitForScreen("MahjongClientConfigScreen"))) return
+        checkShown("config", InterfaceBackground.BUTTON, InterfaceBackground.BUTTON_DISABLED)
+        checkHover("config", InterfaceBackground.BUTTON, InterfaceBackground.BUTTON_HOVER)
         if (!check("The HUD layout button is pressed", pressButton(MinecraftClientConfigScreenKeys.EDIT_HUD_LAYOUT))) return
         if (!check("The HUD layout editor opens", waitForScreen("MahjongHudLayoutEditorScreen"))) return
         checkHudPreviews()

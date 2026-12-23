@@ -1,5 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.background.InterfaceBackground
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.background.drawBackgroundImage
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.screens.Screen
@@ -16,7 +18,9 @@ import net.minecraft.network.chat.Component
  */
 abstract class MahjongScreen(title: Component) : Screen(title) {
     /**
-     * 畫出原版的畫面背景。
+     * 畫出畫面背景：資源包有提供底圖時在遊戲畫面上畫底圖，否則畫原版的背景。
+     *
+     * 還沒進入世界時後方沒有遊戲畫面，底圖畫在原版背景上，半透明的底圖才有東西可以透出來。
      *
      * @param context 繪製環境。
      * @param mouseX 滑鼠的水平位置。
@@ -24,7 +28,10 @@ abstract class MahjongScreen(title: Component) : Screen(title) {
      * @param delta 這一幀的時間進度。
      */
     protected fun renderScreenBackground(context: GuiGraphics, mouseX: Int, mouseY: Int, delta: Float) {
-        renderBackground(context)
+        val inWorld = minecraft?.level != null
+        if (!inWorld) renderBackground(context)
+        val replaced = context.drawBackgroundImage(InterfaceBackground.SCREEN, left = 0, top = 0, right = width, bottom = height)
+        if (inWorld && !replaced) renderBackground(context)
     }
 
     /**
