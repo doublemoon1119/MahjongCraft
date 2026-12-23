@@ -41,6 +41,7 @@ class HistoryReplayAnimationTest {
         assertNotEquals(RIVER, middle.getValue(0).placement)
         assertTrue(firstSounds.isEmpty())
         assertEquals(listOf(MahjongAnimationSounds.TILE_DISCARD_LAND), lastSounds.map { it.soundId })
+        assertEquals(listOf(HistoryReplaySoundCategory.TILES), lastSounds.map { it.category })
         assertTrue(animation.finished)
         assertEquals(RIVER, animation.samples().getValue(0).placement)
     }
@@ -96,6 +97,7 @@ class HistoryReplayAnimationTest {
         assertEquals(HandRevealSteps.winTimings(isTsumo = false).end.toDouble(), animation.durationTicks)
         val sounds = animation.advance(animation.durationTicks)
         assertEquals(listOf(MahjongAnimationSounds.TILE_HAND_TURN), sounds.map { it.soundId })
+        assertEquals(listOf(HistoryReplaySoundCategory.REVEALS), sounds.map { it.category })
         assertEquals(TilePose.FACE_UP.rotationDegrees, animation.samples().getValue(0).poseDegrees)
     }
 
@@ -144,7 +146,9 @@ class HistoryReplayAnimationTest {
         animation.advance(start - 1.0)
         assertTrue(animation.winEffects().isEmpty())
         val sounds = animation.advance(animation.durationTicks)
-        assertEquals(WinCelebrationEffectSteps.sounds(start).map { it.soundId }, sounds.map { it.soundId }.filter { it != MahjongAnimationSounds.TILE_HAND_TURN })
+        val effectSounds = WinCelebrationEffectSteps.sounds(start).map { it.soundId }
+        assertEquals(effectSounds, sounds.map { it.soundId }.filter { it != MahjongAnimationSounds.TILE_HAND_TURN })
+        assertEquals(effectSounds, sounds.filter { it.category == HistoryReplaySoundCategory.WIN_EFFECT }.map { it.soundId })
     }
 
     /** 不攤牌的胡牌：手牌不動，其他牌動完停一下就在和牌張上放特效。同一步重看種子相同。 */

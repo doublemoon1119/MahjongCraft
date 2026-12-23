@@ -180,6 +180,7 @@ object TaiwanMinecraftMahjongExtension : MinecraftMahjongExtension {
             BuiltInGameActionSoundIds.TSUMO to TaiwanGameActionVoiceSoundIds.TSUMO,
             TaiwanGameAction.DeclareReady.id to TaiwanGameActionVoiceSoundIds.READY,
             TaiwanGameAction.RevealFlower.id to TaiwanGameActionVoiceSoundIds.FLOWER,
+            BuiltInGameActionSoundIds.TILE_REPLACEMENT to TaiwanGameActionVoiceSoundIds.FLOWER,
         ).forEach { (actionId, soundId) ->
             registry.register(GameActionSoundDefinition(TaiwanRuleModuleIds.TAIWAN, actionId, GameActionSoundPresentation(soundId)))
         }

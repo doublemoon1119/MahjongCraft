@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.auto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryReplayFactDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryReplayTransactionDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestContext
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestRuntime
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.AutotestHistoryFixtureGeneration
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.screen.HistoryScreenAutomation
@@ -14,6 +15,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.Aut
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestWaitResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.history.fixture.HistoryFixture
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.history.fixture.HistoryFixtures
+import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.RiichiGameActionVoiceSoundIds
+import com.doublemoon1119.mahjongcraft.rules.taiwan.platform.minecraft.TaiwanGameActionVoiceSoundIds
 import net.minecraft.client.gui.screens.Screen
 import org.koin.core.context.GlobalContext
 import org.lwjgl.glfw.GLFW
@@ -230,6 +233,7 @@ internal object AutotestReplayStep : AutotestStep {
                 if (!check("The replay keeps the presented steps of ${target.name}", frames >= 2, "frames=$frames")) return false
             }
             shot("$name-${target.name.replace(' ', '-')}")
+            if (target.voice != null && !checkCallVoice(target.name, step, target.voice)) return false
             if (target.settlementCard && !shootSettlementCard("$name-${target.name.replace(' ', '-')}-card")) return false
             if (target.roundContinues) {
                 val pages = automation().automationReplaySettlementPageCount()
@@ -243,6 +247,10 @@ internal object AutotestReplayStep : AutotestStep {
         client.screen?.onClose()
         val returned = awaitReplay { true }
         if (!checkReplay("The replay returns from its visibility settings", returned)) return false
+        if (!check("The replay sound settings open", automation().automationOpenReplaySounds())) return false
+        shot("$name-sounds")
+        client.screen?.onClose()
+        if (!checkReplay("The replay returns from its sound settings", awaitReplay { true })) return false
         // 遊戲面板預設隱藏；打開本局資訊與每一家的玩家資訊截一張，再恢復預設值。
         if (!check("The replay shows its game panels", automation().automationShowReplayPanels(shown = true))) return false
         shot("$name-panels")
@@ -256,6 +264,43 @@ internal object AutotestReplayStep : AutotestStep {
             shot("$name-events-step-${index + 1}")
         }
         return true
+    }
+
+    /**
+     * 檢查一步的宣告語音：預設不播放；開啟後按下一步到這一步時播放一次，直接跳到這一步時不播放，從前一步跳也一樣。
+     * 結束時停在這一步，並關掉宣告語音。
+     *
+     * @param name 步驟名稱。
+     * @param step 步數，從 2 開始。
+     * @param soundId 應該播放的語音。
+     * @return 全部檢查通過時為 true。
+     */
+    private suspend fun AutotestContext.checkCallVoice(name: String, step: Int, soundId: String): Boolean {
+        /**
+         * 停在 [from] 之後換到要檢查的步驟，等動畫播完。
+         *
+         * @param from 換步前停留的步數。
+         * @param next 是否按下一步。否則直接跳到要檢查的步驟。
+         * @return 這段期間播放這個語音的次數。換不到時為 null。
+         */
+        suspend fun voicesFrom(from: Int, next: Boolean): Int? {
+            var before = 0
+            for (target in listOf(from, step)) {
+                before = AutotestRuntime.peekSounds().size
+                if (!check("The replay accepts a move to step $target", if (next && target == step) automation().automationReplayNext() else automation().automationReplayTo(target), describe())) return null
+                if (!checkReplay("The replay settles at step $target", awaitReplay { it.replaySettledStep == target && it.replayStep == target })) return null
+            }
+            return AutotestRuntime.peekSounds().drop(before).count { it.soundId == soundId }
+        }
+        val silent = voicesFrom(step - 1, next = true) ?: return false
+        if (!check("The replay keeps $name silent by default", silent == 0, "$silent voices")) return false
+        if (!check("The replay turns its calls on", automation().automationPlayReplayCalls(on = true))) return false
+        val voiced = voicesFrom(step - 1, next = true) ?: return false
+        val adjacent = voicesFrom(step - 1, next = false) ?: return false
+        val jumped = voicesFrom(0, next = false) ?: return false
+        automation().automationPlayReplayCalls(on = false)
+        return check("The replay voices $name once when it plays forward", voiced == 1, "$voiced voices") &&
+            check("The replay does not voice $name when it jumps", adjacent == 0 && jumped == 0, "$adjacent voices from the previous step, $jumped from the start")
     }
 
     /**
@@ -488,6 +533,7 @@ internal object AutotestReplayStep : AutotestStep {
      * @property framed 這一步的交易在對局中是否分成幾段呈現，回放要帶著這些段落依序播放，例如槓後補牌。
      * @property settlementCard 是否打開結算卡片，每一頁各截一張。
      * @property roundContinues 這一步之後本局還會繼續，結算卡片還不能打開。
+     * @property voice 往後播到這一步時應該播放一次的宣告語音。不檢查時為 null。
      * @property matches 找出這一步的條件。
      */
     private class ReplayTarget(
@@ -495,13 +541,14 @@ internal object AutotestReplayStep : AutotestStep {
         val framed: Boolean = false,
         val settlementCard: Boolean = false,
         val roundContinues: Boolean = false,
+        val voice: String? = null,
         val matches: (HistoryReplayFactDto) -> Boolean,
     )
 
     /** 碰、立直與一發自摸那一局要看的步驟。 */
     private val PON_RIICHI_TARGETS = listOf(
         ReplayTarget("pon") { it is HistoryReplayFactDto.KnownAction && it.actionType.contains("pon", ignoreCase = true) },
-        ReplayTarget("riichi") { it is HistoryReplayFactDto.KnownAction && it.extensionTypeId.orEmpty().contains("riichi") },
+        ReplayTarget("riichi", voice = RiichiGameActionVoiceSoundIds.RIICHI) { it is HistoryReplayFactDto.KnownAction && it.extensionTypeId.orEmpty().contains("riichi") },
         ReplayTarget("tsumo") { it is HistoryReplayFactDto.KnownAction && it.actionType == "tsumo" },
         ReplayTarget("settlement") { it.typeKey == ROUND_COMPLETED },
     )
@@ -599,7 +646,7 @@ internal object AutotestReplayStep : AutotestStep {
                 round = 1,
                 targets = listOf(
                     ReplayTarget("dealt flower") { it.typeKey == FLOWER_REPLACEMENT },
-                    ReplayTarget("drawn flower") { it is HistoryReplayFactDto.KnownAction && it.extensionTypeId.orEmpty().contains("reveal_flower") },
+                    ReplayTarget("drawn flower", voice = TaiwanGameActionVoiceSoundIds.FLOWER) { it is HistoryReplayFactDto.KnownAction && it.extensionTypeId.orEmpty().contains("reveal_flower") },
                     TSUMO,
                     SETTLEMENT,
                 ),

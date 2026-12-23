@@ -12,8 +12,17 @@ interface GameActionSoundPresentationRegistry : GameActionSoundPresentationRegis
     /** 已登記的「規則模組／動作」組合。 */
     val definitionKeys: Set<Pair<String, String>>
 
+    /**
+     * 解析指定規則模組與動作 ID。沒有對應時保持靜音。
+     *
+     * @param ruleModuleId 規則模組完整 ID。
+     * @param actionId 動作 ID，見 [soundPresentationId]。
+     * @return 語音呈現。沒有登記時為 null。
+     */
+    fun find(ruleModuleId: String, actionId: String): GameActionSoundPresentation?
+
     /** 解析指定規則模組與權威動作。沒有對應時保持靜音。 */
-    fun find(ruleModuleId: String, action: GameAction): GameActionSoundPresentation?
+    fun find(ruleModuleId: String, action: GameAction): GameActionSoundPresentation? = action.soundPresentationId()?.let { actionId -> find(ruleModuleId, actionId) }
 
     /** 凍結 registry，禁止後續登記。 */
     fun freeze()

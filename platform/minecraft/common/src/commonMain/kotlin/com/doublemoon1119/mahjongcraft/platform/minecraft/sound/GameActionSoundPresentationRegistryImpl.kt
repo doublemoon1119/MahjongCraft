@@ -1,6 +1,5 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.sound
 
-import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.sound.v0.GameActionSoundDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.sound.v0.GameActionSoundPresentation
 /** [GameActionSoundPresentationRegistry] 的記憶體實作。 */
@@ -21,7 +20,7 @@ class GameActionSoundPresentationRegistryImpl : GameActionSoundPresentationRegis
         }
     }
 
-    override fun find(ruleModuleId: String, action: GameAction): GameActionSoundPresentation? = action.soundPresentationId()?.let { actionId -> definitions[ruleModuleId to actionId] }
+    override fun find(ruleModuleId: String, actionId: String): GameActionSoundPresentation? = definitions[ruleModuleId to actionId]
 
     override fun freeze() {
         isFrozen = true

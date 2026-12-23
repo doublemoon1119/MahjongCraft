@@ -10,12 +10,12 @@ import com.doublemoon1119.mahjongcraft.format.protocol.message.stepFrameStates
 import com.doublemoon1119.mahjongcraft.format.protocol.model.toDomain
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
 import com.doublemoon1119.mahjongcraft.logic.table.TilePose
-import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.AnimationStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableFacing
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableSeatLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterSnapshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.HandReveal
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.HistoryReplayArrangement
+import com.doublemoon1119.mahjongcraft.platform.minecraft.history.HistoryReplayCallVoice
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.HistoryReplayCharacterAppearance
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.HistoryReplayHandReveals
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.HistoryReplayHighlights
@@ -37,6 +37,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.rep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.replay.HistoryReplayPlayerEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.replay.HistoryReplayScene
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.replay.HistoryReplaySceneNotice
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.replay.HistoryReplaySound
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.replay.HistoryReplaySoundCategory
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.replay.HistoryReplayStepSequence
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.toHistoryAssetKey
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongStoolSeatGeometry
@@ -125,6 +127,30 @@ internal class HistoryReplayTableScene(
     /** 是否正在播放牌的動畫。 */
     val animating: Boolean get() = animation != null
 
+    /** 已經擺出牌桌的局序號與步數。 */
+    private var drawnStep: Pair<Int, Int>? = null
+
+    /** 自動播放或按下一步要前進到的局序號與步數，到達時播放宣告語音。沒有或已經播放時為 null。 */
+    private var voicedStep: Pair<Int, Int>? = null
+
+    /**
+     * 記下接下來的換步是自動播放或按下一步，到達時播放宣告語音。其他換步方式不播放。
+     *
+     * @param roundNumber 局序號。
+     * @param step 要前進到的步數。
+     */
+    fun voiceStep(roundNumber: Int, step: Int) {
+        voicedStep = roundNumber to step
+    }
+
+    /**
+     * 目前這一步是否已經擺出牌桌，動畫也播完了。
+     *
+     * @param replay 目前回放。
+     * @return 已經擺出且沒有動畫時為 true。
+     */
+    fun isSettled(replay: HistoryBrowseReplayState): Boolean = animation == null && replay.state != null && drawnStep == replay.roundNumber to replay.step
+
     /**
      * 取得牌面後仍擺不出牌桌時的說明，例如規則還在讀取、這台電腦沒有裝這套規則或這一步擺不出來。
      *
@@ -151,6 +177,7 @@ internal class HistoryReplayTableScene(
      */
     fun build(state: HistoryRoundStateDto, hoveredTile: Int?): GuideScene? {
         val arranged = arrangement(state) ?: return null
+        drawnStep = shownStep
         val (figures, players) = seatedPlayers(state)
         val entities = players + tableDisplays.tableProps(state, arranged)
         val tileScale = session.ruleModule(state)?.let { session.tileLayoutProfiles.profileFor(it.id).tileScale } ?: 1.0
@@ -450,24 +477,29 @@ internal class HistoryReplayTableScene(
         lastFrameAt = now
         frameElapsed = elapsed
         animation?.let { running ->
-            running.advance(elapsed.toDouble(DurationUnit.SECONDS) * TICKS_PER_SECOND * playback.speed.multiplier).forEach(::playSound)
-            if (running.finished || running.roundNumber != replay?.roundNumber || running.toStep != replay.step) animation = null
+            // 已經換到別步時直接停止，不再播放原本那一步剩下的聲音。
+            val current = running.roundNumber == replay?.roundNumber && running.toStep == replay.step
+            if (current) running.advance(elapsed.toDouble(DurationUnit.SECONDS) * TICKS_PER_SECOND * playback.speed.multiplier).forEach(::playSound)
+            if (!current || running.finished) animation = null
         }
         val state = replay?.state ?: return
         val shown = replay.roundNumber to replay.step
         val previous = shownState
         if (shown != shownStep) {
             val forward = shownStep?.first == replay.roundNumber && replay.step == (shownStep?.second ?: 0) + 1
+            if (!forward || voicedStep != shown) voicedStep = null
             animation = previous?.takeIf { forward }?.let { startAnimation(replay.roundNumber, replay.step, it, state) }
             shownStep = shown
             shownState = state
         }
+        // 換步時交易還沒取得，或沒有動畫可以搭配時，取得交易後直接播放。
+        takeCalls(shown, state).forEach { playSound(callSound(it)) }
         if (animation != null) playback.hold(now)
     }
 
     /**
      * 建立往後一步的動畫。這一步的交易在對局中分成幾段呈現時，依序播放每一段，最後一段接到這一步結束時的牌面；
-     * 攤牌與胡牌特效放在最後一段。
+     * 攤牌與胡牌特效放在最後一段。宣告語音在宣告的牌離開手牌的那一段開始時播放；沒有牌要動時由 [advance] 直接播放。
      *
      * 中間段落的手牌姿態沿用這一步開始時的牌面，攤牌在最後一段才開始。
      *
@@ -500,8 +532,42 @@ internal class HistoryReplayTableScene(
             )
         }
         animationStates = frames + after
-        return HistoryReplayStepSequence(roundNumber, toStep, segments).takeIf { it.durationTicks > 0 }
+        if (segments.all { it.durationTicks <= 0 }) return null
+        val calls = takeCalls(roundNumber to toStep, after).groupBy(
+            keySelector = { HistoryReplayStepSequence.segmentLeavingHand(it.tiles, arranged) },
+            valueTransform = ::callSound,
+        )
+        return HistoryReplayStepSequence(roundNumber = roundNumber, toStep = toStep, segments = segments, calls = calls)
     }
+
+    /**
+     * 取出一步還沒播放的宣告語音，每一步只取出一次。
+     *
+     * @param shown 局序號與步數。
+     * @param state 這一步的牌面。
+     * @return 宣告語音。不是自動播放或按下一步到達、已經取出，或這一步的交易還沒取得時為空。
+     */
+    private fun takeCalls(shown: Pair<Int, Int>, state: HistoryRoundStateDto): List<HistoryReplayCallVoice> {
+        if (voicedStep != shown) return emptyList()
+        val module = session.ruleModule(state) ?: return emptyList()
+        val transactions = transactions(state)
+        if (transactions.none { it.index == shown.second - 1 }) return emptyList()
+        voicedStep = null
+        return session.callVoices.voicesOf(module.id, transactions, shown.second)
+    }
+
+    /**
+     * 宣告語音的聲音。
+     *
+     * @param voice 宣告語音。
+     * @return 聲音。
+     */
+    private fun callSound(voice: HistoryReplayCallVoice): HistoryReplaySound = HistoryReplaySound(
+        category = HistoryReplaySoundCategory.CALLS,
+        soundId = voice.presentation.soundId,
+        volume = voice.presentation.volume,
+        pitch = voice.presentation.pitch,
+    )
 
     /**
      * 每一家手牌在這一步的攤牌方式。
@@ -552,11 +618,13 @@ internal class HistoryReplayTableScene(
     }
 
     /**
-     * 在客戶端播放動畫的聲音，不屬於任何位置。
+     * 在客戶端播放回放的聲音，不屬於任何位置。音效清單中關掉的種類與隱藏的胡牌特效不播放。
      *
-     * @param sound 聲音步驟。
+     * @param sound 聲音。
      */
-    private fun playSound(sound: AnimationStep.PlaySound) {
+    private fun playSound(sound: HistoryReplaySound) {
+        if (!session.replaySounds.isOn(sound.category)) return
+        if (sound.category == HistoryReplaySoundCategory.WIN_EFFECT && !session.replayVisibility.winEffect) return
         val event = ResourceLocation.tryParse(sound.soundId)?.let(BuiltInRegistries.SOUND_EVENT::get) ?: return
         Minecraft.getInstance().soundManager.play(SimpleSoundInstance.forUI(event, sound.pitch, sound.volume))
     }

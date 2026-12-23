@@ -59,6 +59,18 @@ internal class HistoryReplayRound(
     fun stateAt(step: Int): HistoryRoundStateDto? = buffer?.stateAt(step)
 
     /**
+     * 往後播到某一步需要的資料是否都已取得：這一步的牌面，以及造成這一步的交易。
+     *
+     * @param step 步數。
+     * @return 都已取得時為 true。
+     */
+    fun isReady(step: Int): Boolean {
+        if (stateAt(step) == null) return false
+        val last = pages.lastOrNull() ?: return step == 0
+        return last.nextTransactionIndex.let { it == null || step <= it }
+    }
+
+    /**
      * 移到某一步。
      *
      * @param step 新的步數。知道總步數後超出範圍時夾到第一步或最後一步。

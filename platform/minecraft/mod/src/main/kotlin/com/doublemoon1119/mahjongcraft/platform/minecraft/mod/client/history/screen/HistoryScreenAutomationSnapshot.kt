@@ -14,6 +14,7 @@ import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryReplayTran
  * @property replayStepReady 回放目前這一步的牌面是否已經載入。
  * @property replayTransactions 回放這一局的全部交易。全部取得而這局沒有交易時為空；還沒全部取得或不在回放時為 null。
  * @property replayStepFrames 回放目前這一步那筆交易在對局中分成幾段呈現。沒有分段時為 0；牌面還沒載入或不在回放時為 null。
+ * @property replaySettledStep 回放場景已經顯示、動畫也播完的步數。還在播放、還沒畫出或不在回放畫面時為 null。
  */
 data class HistoryScreenAutomationSnapshot(
     val page: HistoryScreenAutomationPage,
@@ -25,4 +26,5 @@ data class HistoryScreenAutomationSnapshot(
     val replayStepReady: Boolean,
     val replayTransactions: List<HistoryReplayTransactionDto>?,
     val replayStepFrames: Int?,
+    val replaySettledStep: Int?,
 )

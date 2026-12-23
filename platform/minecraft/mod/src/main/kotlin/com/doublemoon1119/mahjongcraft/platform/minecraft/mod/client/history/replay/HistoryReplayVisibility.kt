@@ -19,7 +19,7 @@ internal class HistoryReplayVisibility {
     /** 是否畫出桌上物件。 */
     var tableProps: Boolean = DEFAULT_TABLE_PROPS
 
-    /** 是否播放胡牌特效與它的聲音。 */
+    /** 是否播放胡牌特效。不播放時它的聲音也不播放。 */
     var winEffect: Boolean = DEFAULT_WIN_EFFECT
 
     /** 是否所有項目都是預設值。 */

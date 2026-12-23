@@ -4,6 +4,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailu
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.judgment.WaitingTileAvailabilityIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.action.GameActionVocabularyRegistryImpl
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.sound.v0.BuiltInGameActionSoundIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.BuiltInRoundInfoLineKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.RoundInfoArgument
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.DecisionStatusDisplayNameRegistryImpl
@@ -43,7 +44,7 @@ class TaiwanReadyPresentationTest {
         assertEquals("mahjongcraft.taiwan.indicator.dealer_streak", indicators.find(TaiwanPublicIndicatorIds.DEALER_STREAK)?.translationKey)
     }
 
-    /** 補花有語音。 */
+    /** 補花有語音，牌譜中整輪補花也用同一個語音。 */
     @Test
     fun `revealing a flower has a voice`() {
         val sounds = GameActionSoundPresentationRegistryImpl().also(TaiwanMinecraftMahjongExtension::registerGameActionSounds)
@@ -51,6 +52,10 @@ class TaiwanReadyPresentationTest {
         assertEquals(
             expected = TaiwanGameActionVoiceSoundIds.FLOWER,
             actual = sounds.find(TaiwanRuleModuleIds.TAIWAN, GameAction.Extension(TaiwanGameAction.RevealFlower))?.soundId,
+        )
+        assertEquals(
+            expected = TaiwanGameActionVoiceSoundIds.FLOWER,
+            actual = sounds.find(TaiwanRuleModuleIds.TAIWAN, BuiltInGameActionSoundIds.TILE_REPLACEMENT)?.soundId,
         )
     }
 

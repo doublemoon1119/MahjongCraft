@@ -586,12 +586,12 @@ internal class HistoryBrowseController(
     }
 
     /**
-     * 回放中某一步的牌面是否已經取得，讓播放決定能不能前進。
+     * 回放中某一步的牌面與造成這一步的交易是否已經取得，讓播放決定能不能前進。
      *
      * @param step 步數。
      * @return 已取得時為 true。
      */
-    fun isReplayStepReady(step: Int): Boolean = replayRound?.stateAt(step) != null
+    fun isReplayStepReady(step: Int): Boolean = replayRound?.isReady(step) == true
 
     /**
      * 結束回放，回到目前局的事件列表。換過局時重新讀取該局的事件頁。

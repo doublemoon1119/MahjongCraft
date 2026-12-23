@@ -125,6 +125,48 @@ class HistoryReplayStepSequenceTest {
         assertEquals(alone.samples(), sequence.samples())
     }
 
+    /** 宣告語音在它的段落開始時播放一次。段落沒有動作時改在下一個有動作的段落開始時播放，後面都沒有時接在最後一段。 */
+    @Test
+    fun `calls play when their segment starts`() {
+        val first = tile(index = 0, region = TileRegion.HAND, placement = HAND, pose = TilePose.UPRIGHT)
+        val landed = mapOf(0 to tile(index = 0, region = TileRegion.DISCARD, placement = RIVER, pose = TilePose.FACE_UP))
+        val moved = mapOf(0 to tile(index = 0, region = TileRegion.DISCARD, placement = NEXT_RIVER, pose = TilePose.FACE_UP))
+        val segments = listOf(segment(mapOf(0 to first), landed), segment(landed, landed), segment(landed, moved), segment(moved, moved))
+        val sequence = HistoryReplayStepSequence(
+            roundNumber = 1,
+            toStep = 2,
+            segments = segments,
+            calls = mapOf(0 to listOf(call("test:first")), 1 to listOf(call("test:still")), 3 to listOf(call("test:last"))),
+        )
+
+        fun calls(ticks: Double): List<String> = sequence.advance(ticks).filter { it.category == HistoryReplaySoundCategory.CALLS }.map { it.soundId }
+
+        assertEquals(listOf("test:first"), calls(1.0))
+        assertEquals(emptyList(), calls(1.0))
+        assertEquals(listOf("test:still", "test:last"), calls(segments[0].durationTicks))
+        assertEquals(emptyList(), calls(sequence.durationTicks))
+    }
+
+    /** 宣告的段落是涉及的牌離開手牌的那一段，摸進手牌的那一段不算。沒有牌離開手牌時為第一段。 */
+    @Test
+    fun `a call belongs to the segment where its tiles leave the hand`() {
+        val drawn = tile(index = 0, region = TileRegion.DRAWN, placement = HAND, pose = TilePose.UPRIGHT)
+        val setAside = tile(index = 0, region = TileRegion.SET_ASIDE, placement = OTHER, pose = TilePose.FACE_UP)
+        val arrangements = listOf(emptyMap(), mapOf(0 to drawn), mapOf(0 to setAside), mapOf(0 to setAside))
+
+        assertEquals(1, HistoryReplayStepSequence.segmentLeavingHand(listOf(0), arrangements))
+        assertEquals(0, HistoryReplayStepSequence.segmentLeavingHand(listOf(5), arrangements))
+        assertEquals(0, HistoryReplayStepSequence.segmentLeavingHand(emptyList(), arrangements))
+    }
+
+    /**
+     * 建立一個宣告語音。
+     *
+     * @param soundId 聲音識別碼。
+     * @return 宣告語音。
+     */
+    private fun call(soundId: String): HistoryReplaySound = HistoryReplaySound(category = HistoryReplaySoundCategory.CALLS, soundId = soundId, volume = 1f, pitch = 1f)
+
     /**
      * 建立一段動畫。
      *

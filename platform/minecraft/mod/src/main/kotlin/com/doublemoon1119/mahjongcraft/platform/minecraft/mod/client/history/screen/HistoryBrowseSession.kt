@@ -15,6 +15,7 @@ import com.doublemoon1119.mahjongcraft.logic.registry.MahjongModuleRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MinecraftTileSetAppearanceDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.catalogue.RuleCatalogueBrowseContext
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.HistoryDiscardMarkerDisplayRegistry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.history.HistoryReplayCallVoices
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.HistoryTileSetAsideDisplayRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.catalogue.RuleCatalogueScreenController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.character.ClientAiCharacterPreviews
@@ -32,6 +33,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.que
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.query.HistoryArchiveStatusView
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.query.HistoryQueryTransport
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.replay.HistoryReplayPlayback
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.replay.HistoryReplaySoundSettings
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.replay.HistoryReplayVisibility
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.player.ClientPlayerProfileResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile.MahjongTileFaceRenderer
@@ -74,6 +76,7 @@ import kotlin.time.Duration
  * @property characterPreviews 牌桌場景中 AI 角色預覽模型的來源。
  * @property tablePropPreviews 牌桌場景中桌上物件的實體來源。
  * @property clientConfig 玩家的顯示設定，例如牌桌場景的最新捨牌與同種牌提示。
+ * @property callVoices 回放往後一步時的宣告語音。
  * @param dispatcher 客戶端主執行緒排程。
  * @property parent 關閉後返回的原畫面，指令入口為 null。
  * @param initialMatchId 聊天入口指定的對局。null 表示一般列表。
@@ -102,6 +105,7 @@ internal class HistoryBrowseSession(
     val characterPreviews: ClientAiCharacterPreviews,
     val tablePropPreviews: ClientTablePropPreviews,
     val clientConfig: MahjongClientConfigStore,
+    val callVoices: HistoryReplayCallVoices,
     dispatcher: ClientThreadCoroutineDispatcher,
     private val parent: Screen?,
     initialMatchId: String?,
@@ -421,6 +425,9 @@ internal class HistoryBrowseSession(
     /** 回放場景各項顯示的設定，在這次瀏覽中沿用。 */
     val replayVisibility = HistoryReplayVisibility()
 
+    /** 回放中各種聲音的開關，在這次瀏覽中沿用。 */
+    val replaySounds = HistoryReplaySoundSettings()
+
     /**
      * 從回放畫面開啟可見性子頁。回放畫面保留原狀，完成後回到它。
      *
@@ -435,9 +442,21 @@ internal class HistoryBrowseSession(
     }
 
     /**
-     * 從可見性子頁回到原回放畫面。瀏覽已結束時關回遊戲。
+     * 從回放畫面開啟音效子頁。回放畫面保留原狀，完成後回到它。
      *
-     * @param replay 開啟可見性子頁的回放畫面。
+     * @param replay 目前的回放畫面。
+     * @return 是否已開啟。
+     */
+    fun openReplaySounds(replay: HistoryReplayScreen): Boolean {
+        if (closed || screen !== replay) return false
+        navigate(HistoryReplaySoundScreen(this, replay))
+        return true
+    }
+
+    /**
+     * 從可見性或音效子頁回到原回放畫面。瀏覽已結束時關回遊戲。
+     *
+     * @param replay 開啟子頁的回放畫面。
      */
     fun backToReplay(replay: HistoryReplayScreen) {
         if (closed) {

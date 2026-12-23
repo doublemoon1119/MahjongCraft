@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.replay
 
 import com.doublemoon1119.mahjongcraft.logic.table.TilePose
-import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.AnimationStep
+import com.doublemoon1119.mahjongcraft.logic.tile.component.TileRegion
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.TileAnimationSample
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.rotationDegrees
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.ArrangedTile
@@ -17,17 +17,25 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.TileLea
  * @property roundNumber 局序號。
  * @property toStep 動畫結束時的步數。
  * @param segments 依序播放的段落，至少一段。每一段的開始擺放是前一段的結束擺放。
+ * @param calls 宣告語音，依 [segments] 中的段落位置，在那一段開始時播放。那一段沒有動作時改在下一個有動作的段落開始時播放。
  */
 internal class HistoryReplayStepSequence(
     val roundNumber: Int,
     val toStep: Int,
     segments: List<HistoryReplayAnimation>,
+    calls: Map<Int, List<HistoryReplaySound>> = emptyMap(),
 ) {
     /** 有動作的段落在傳入清單中的位置。全部沒有動作時保留最後一段，讓攤牌與特效的時間照常計算。 */
     private val activeIndexes: List<Int> = segments.indices.filter { segments[it].durationTicks > 0 }.ifEmpty { listOf(segments.lastIndex) }
 
     /** 有動作的段落。 */
     private val segments: List<HistoryReplayAnimation> = activeIndexes.map(segments::get)
+
+    /** 還沒播放的宣告語音，依有動作的段落位置。 */
+    private val pendingCalls: MutableMap<Int, List<HistoryReplaySound>> = calls.entries
+        .sortedBy { it.key }
+        .groupBy({ (segment, _) -> activeIndexes.indexOfFirst { it >= segment }.takeIf { it >= 0 } ?: activeIndexes.lastIndex }, { it.value })
+        .mapValuesTo(mutableMapOf()) { it.value.flatten() }
 
     /** 整步結束時的擺放。 */
     private val final: Map<Int, ArrangedTile> = segments.last().after
@@ -54,11 +62,12 @@ internal class HistoryReplayStepSequence(
      * @param ticks 播放的 tick，可以有小數。
      * @return 這段時間內到了播放時刻的聲音。
      */
-    fun advance(ticks: Double): List<AnimationStep.PlaySound> {
-        val sounds = mutableListOf<AnimationStep.PlaySound>()
+    fun advance(ticks: Double): List<HistoryReplaySound> {
+        val sounds = mutableListOf<HistoryReplaySound>()
         var remaining = ticks
         while (current < segments.size) {
             val segment = segments[current]
+            sounds += pendingCalls.remove(current).orEmpty()
             val before = segment.elapsedTicks
             sounds += segment.advance(remaining)
             remaining -= segment.elapsedTicks - before
@@ -115,9 +124,27 @@ internal class HistoryReplayStepSequence(
         return resting + playing
     }
 
-    /** 不畫的牌。 */
-    private companion object {
+    /** 段落的判斷與不畫的牌。 */
+    companion object {
+        /**
+         * 指定的牌離開手牌的段落，也就是用這些牌宣告的那一段。
+         *
+         * @param tiles 宣告直接涉及的牌，依局內牌索引。
+         * @param arrangements 依序的擺放：第一段開始前，之後是每一段結束時。
+         * @return 段落位置。沒有牌離開手牌時為第一段。
+         */
+        fun segmentLeavingHand(tiles: List<Int>, arrangements: List<Map<Int, ArrangedTile>>): Int = arrangements.zipWithNext()
+            .indexOfFirst { (from, to) -> tiles.any { from[it].isInHand() && !to[it].isInHand() } }
+            .coerceAtLeast(0)
+
+        /**
+         * 牌是否在手牌中，包含剛摸進的牌。
+         *
+         * @return 在手牌中時為 true。
+         */
+        private fun ArrangedTile?.isInHand(): Boolean = this?.row?.region == TileRegion.HAND || this?.row?.region == TileRegion.DRAWN
+
         /** 還不在桌上的牌：不畫，位置不使用。 */
-        val HIDDEN = TileAnimationSample(MahjongTileWallPlacement(0.0, 0.0, 0.0, 0f), TilePose.FACE_DOWN.rotationDegrees, TileLean.NONE, invisible = true)
+        private val HIDDEN = TileAnimationSample(MahjongTileWallPlacement(0.0, 0.0, 0.0, 0f), TilePose.FACE_DOWN.rotationDegrees, TileLean.NONE, invisible = true)
     }
 }

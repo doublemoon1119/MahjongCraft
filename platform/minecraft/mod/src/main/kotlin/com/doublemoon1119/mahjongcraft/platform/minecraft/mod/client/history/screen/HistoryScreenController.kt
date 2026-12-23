@@ -8,6 +8,7 @@ import com.doublemoon1119.mahjongcraft.logic.registry.MahjongModuleRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.action.GameActionVocabularyRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.RuleDecisionDisplayNameRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.HistoryDiscardMarkerDisplayRegistry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.history.HistoryReplayCallVoices
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.HistoryTileSetAsideDisplayRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.catalogue.RuleCatalogueScreenController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.character.ClientAiCharacterPreviews
@@ -20,6 +21,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.His
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.query.ClientHistoryRequestGate
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.query.HistoryArchiveStatusTransport
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.query.HistoryQueryTransport
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.replay.HistoryReplaySoundCategory
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.player.ClientPlayerProfileResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PublicPlayerIndicatorTextResolver
@@ -30,6 +32,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.RuleModuleDisplay
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.ExhaustiveDrawReasonDisplayNameRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.RoundOutcomeDisplayNameRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.WinSettlementPresentationTemplateRegistry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.sound.GameActionSoundPresentationRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.RuleWordingRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.MinecraftTileAssetRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.TileDisplayNameRegistry
@@ -67,6 +70,7 @@ import kotlin.uuid.Uuid
  * @property characterPreviews 牌桌場景中 AI 角色預覽模型的來源。
  * @property tablePropPreviews 牌桌場景中桌上物件的實體來源。
  * @property clientConfig 玩家的顯示設定，例如牌桌場景的最新捨牌與同種牌提示。
+ * @property actionSounds 規則動作的宣告語音，供回放播放。
  * @property requestGate 同一 client 連線共用的歷史查詢送出 gate。
  * @property clock 查詢節流、保存狀態冷卻與畫面提示計時的時鐘。
  */
@@ -97,6 +101,7 @@ class HistoryScreenController internal constructor(
     private val characterPreviews: ClientAiCharacterPreviews,
     private val tablePropPreviews: ClientTablePropPreviews,
     private val clientConfig: MahjongClientConfigStore,
+    private val actionSounds: GameActionSoundPresentationRegistry,
     private val requestGate: ClientHistoryRequestGate,
     private val clock: MonotonicClock,
 ) : HistoryScreenAutomation {
@@ -202,6 +207,7 @@ class HistoryScreenController internal constructor(
             characterPreviews = characterPreviews,
             tablePropPreviews = tablePropPreviews,
             clientConfig = clientConfig,
+            callVoices = HistoryReplayCallVoices(actionSounds),
             dispatcher = dispatcher,
             parent = request.parent,
             initialMatchId = request.matchId,
@@ -238,6 +244,7 @@ class HistoryScreenController internal constructor(
             replayStepReady = replay?.state != null && replay.status == HistoryBrowseStatus.Ready,
             replayTransactions = if (replay?.eventsStatus == HistoryBrowseStatus.Ready) replay.eventPages.flatMap { it.transactions } else null,
             replayStepFrames = replay?.state?.stepFrames?.size,
+            replaySettledStep = (Minecraft.getInstance().screen as? HistoryReplayScreen)?.settledStep,
         )
     }
 
@@ -268,10 +275,27 @@ class HistoryScreenController internal constructor(
 
     override fun automationReplayTo(step: Int): Boolean = active?.controller?.replayTo(step) == true
 
+    override fun automationReplayNext(): Boolean {
+        val replay = Minecraft.getInstance().screen as? HistoryReplayScreen ?: return false
+        replay.next()
+        return true
+    }
+
     override fun automationOpenReplayVisibility(): Boolean {
         val replay = Minecraft.getInstance().screen as? HistoryReplayScreen ?: return false
         replay.openVisibility()
         return Minecraft.getInstance().screen is HistoryReplayVisibilityScreen
+    }
+
+    override fun automationOpenReplaySounds(): Boolean {
+        val replay = Minecraft.getInstance().screen as? HistoryReplayScreen ?: return false
+        return active?.openReplaySounds(replay) == true
+    }
+
+    override fun automationPlayReplayCalls(on: Boolean): Boolean {
+        val session = active ?: return false
+        session.replaySounds.set(HistoryReplaySoundCategory.CALLS, on)
+        return true
     }
 
     override fun automationShowReplayPanels(shown: Boolean): Boolean {
