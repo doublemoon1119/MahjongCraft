@@ -51,13 +51,19 @@ All of these are optional.
 
 ## Resource packs
 
-Resource packs can replace the tile faces, the tables and the interface, so a new look does not need a fork.
+The mod's textures, models, sounds and voice lines can all be replaced by a resource pack, as in any other mod, so a
+new look does not need a fork. They are under `assets/mahjongcraft/`.
 
-牌面、牌桌與介面都可以用資源包替換，換外觀不需要另外修改模組
+模組的材質、模型、音效與宣告語音都可以用資源包替換，例如麻將牌、點棒、牌尺、骰子、牌桌與椅子，換外觀不需要另外修改模組
 
-- Tile faces: one image per tile in `assets/mahjongcraft/textures/item/mahjong_tile/`. Transparent tiles use the
-  separate `mahjong_tile_transparent_` images in the same folder.
-- Backgrounds and buttons of the interface: see
+Two things are not obvious from the files:
+
+- A tile is made of several images in `textures/item/mahjong_tile/`. Replace them together, so that they match:
+  - Faces: one image per tile, such as `mahjong_tile_m1.png`.
+  - Body and back: `mahjong_tile_cover.png`. Screens and text show the back with `mahjong_tile_back.png`.
+  - Transparent tiles: the `mahjong_tile_transparent_` images for the faces, and `mahjong_tile_cover_transparent.png`
+    for the body.
+- The backgrounds and buttons of the interface have no images in the mod, but a pack can add them. See
   [Replaceable backgrounds](../../docs/contributing/minecraft-presentation.md#replaceable-backgrounds).
 
 ## Project page
