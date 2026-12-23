@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.set
 
 import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.parseCanonicalUuid
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.MatchSettlementPresentationTemplate
+import com.doublemoon1119.mahjongcraft.platform.minecraft.background.InterfaceBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongClientConfigStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.player.ClientPlayerDisplayNameResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PlayerPortraitRenderer
@@ -264,17 +265,18 @@ class MatchSettlementPresentationEntityRenderer(
         matrices: PoseStack,
         consumers: MultiBufferSource,
     ) {
-        val matrix = matrices.last().pose()
-        val buffer = consumers.getBuffer(WorldPanelRenderType.layer)
-        val color = template.backgroundArgb
-        val a = ((((color ushr 24) and 0xFF) * alpha).roundToInt()).coerceIn(0, 255)
-        val red = color ushr 16 and 0xFF
-        val green = color ushr 8 and 0xFF
-        val blue = color and 0xFF
-        buffer.addVertex(matrix, -layout.panelHalfWidth, PANEL_TOP, PANEL_Z).setColor(red, green, blue, a).finishVertex()
-        buffer.addVertex(matrix, layout.panelHalfWidth, PANEL_TOP, PANEL_Z).setColor(red, green, blue, a).finishVertex()
-        buffer.addVertex(matrix, layout.panelHalfWidth, layout.panelBottom, PANEL_Z).setColor(red, green, blue, a).finishVertex()
-        buffer.addVertex(matrix, -layout.panelHalfWidth, layout.panelBottom, PANEL_Z).setColor(red, green, blue, a).finishVertex()
+        WorldPanelRenderer.drawPanel(
+            background = InterfaceBackground.SETTLEMENT,
+            left = -layout.panelHalfWidth,
+            top = PANEL_TOP,
+            right = layout.panelHalfWidth,
+            bottom = layout.panelBottom,
+            color = WorldPanelRenderer.withAlpha(template.backgroundArgb, (template.backgroundArgb ushr 24) / 255f * alpha),
+            z = PANEL_Z,
+            matrices = matrices,
+            consumers = consumers,
+            opacity = alpha,
+        )
     }
 
     /**

@@ -17,6 +17,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.Pres
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.StandardWinSettlementLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.WinSettlementPresentationFieldSnapshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MinecraftTileSetAppearanceDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.background.InterfaceBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongClientConfigStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.entity.winSettlementTileGroups
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.player.ClientPlayerDisplayNameResolver
@@ -47,6 +48,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.Presentatio
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.ScoreRankingAnimation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.WinSettlementPresentationTemplateRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.WinSettlementTextKeys
+import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.outermostContainer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.MinecraftTileAssetRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.TILE_BACK_PREVIEW_ASSET_KEY
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.backAppearance
@@ -105,6 +107,9 @@ class WinSettlementPresentationEntityRenderer(
 
     /** 目前這次 [render] 呼叫所屬的桌子 ID，[playerName] 解析名稱時查詢用。每次 render 開頭重設。 */
     private var currentTableId: Uuid? = null
+
+    /** 目前繪製的胡牌明細中最外層的容器。它的背景就是整個面板的底，可以換成底圖。 */
+    private var panelContainer: PresentationLayout? = null
 
     override fun render(
         entity: WinSettlementPresentationEntity,
@@ -196,6 +201,7 @@ class WinSettlementPresentationEntityRenderer(
         val scale = minOf(1f, PresentationLayoutSolver.MAX_WIDTH / size.width.coerceAtLeast(1f), PresentationLayoutSolver.MAX_HEIGHT / size.height.coerceAtLeast(1f))
         matrices.pushPose()
         matrices.scale(scale, scale, 1f)
+        panelContainer = outermostContainer(root)
         renderLayout(root, snapshot, -size.width / 2f, -size.height / 2f, local, alpha, matrices, consumers, appearance = appearance)
         matrices.popPose()
     }
@@ -430,7 +436,7 @@ class WinSettlementPresentationEntityRenderer(
                 matrices.popPose()
             }
             is PresentationLayout.Row -> {
-                renderContainer(layout.style, x, y, size, alpha, matrices, consumers)
+                renderContainer(layout === panelContainer, layout.style, x, y, size, alpha, matrices, consumers)
                 val contentWidth = size.width - layout.style.padding * 2f
                 val slots = layoutSolver.allocateMainAxis(layout.children, contentWidth, layout.spacing, snapshot)
                 val positions = arrange(slots.map { it.second }, contentWidth, layout.spacing, layout.arrangement, layout.children.map { layoutSolver.occupies(it, snapshot) })
@@ -441,7 +447,7 @@ class WinSettlementPresentationEntityRenderer(
                 }
             }
             is PresentationLayout.Column -> {
-                renderContainer(layout.style, x, y, size, alpha, matrices, consumers)
+                renderContainer(layout === panelContainer, layout.style, x, y, size, alpha, matrices, consumers)
                 val contentHeight = size.height - layout.style.padding * 2f
                 val heights = layoutSolver.allocateVerticalMainAxis(layout.children, contentHeight, layout.spacing, snapshot)
                 val positions = arrange(heights, contentHeight, layout.spacing, layout.arrangement, layout.children.map { layoutSolver.occupies(it, snapshot) })
@@ -454,7 +460,7 @@ class WinSettlementPresentationEntityRenderer(
             }
             is PresentationLayout.Weighted -> renderLayout(layout.child, snapshot, x, y, local, alpha, matrices, consumers, appearance)
             is PresentationLayout.Grid -> {
-                renderContainer(layout.style, x, y, size, alpha, matrices, consumers)
+                renderContainer(layout === panelContainer, layout.style, x, y, size, alpha, matrices, consumers)
                 val childSizes = layout.children.map { layoutSolver.measure(it, snapshot) }
                 val cellWidth = childSizes.maxOfOrNull(PresentationNodeSize::width) ?: 0f
                 val cellHeight = childSizes.maxOfOrNull(PresentationNodeSize::height) ?: 0f
@@ -466,7 +472,7 @@ class WinSettlementPresentationEntityRenderer(
             is PresentationLayout.Arrow -> renderArrow(layout, x, y, alpha, matrices, consumers)
             is PresentationLayout.SizeConstraint -> renderLayout(layout.child, snapshot, x, y, local, alpha, matrices, consumers, appearance)
             is PresentationLayout.Box -> {
-                renderContainer(layout.style, x, y, size, alpha, matrices, consumers)
+                renderContainer(layout === panelContainer, layout.style, x, y, size, alpha, matrices, consumers)
                 layout.children.forEach { positioned ->
                     val childSize = layoutSolver.measure(positioned.child, snapshot)
                     val childX = x + layout.style.padding + positioned.x - anchorOffset(childSize.width, positioned.horizontalAnchor)
@@ -590,7 +596,7 @@ class WinSettlementPresentationEntityRenderer(
      * @param consumers 提供背景頂點緩衝。
      */
     private fun renderAnimatedOverlay(argb: Int, x: Float, y: Float, size: PresentationNodeSize, alpha: Float, matrices: PoseStack, consumers: MultiBufferSource) {
-        renderContainer(PresentationContainerStyle(backgroundArgb = argb), x, y, size, alpha, matrices, consumers)
+        renderContainer(isPanel = false, PresentationContainerStyle(backgroundArgb = argb), x, y, size, alpha, matrices, consumers)
     }
 
     /**
@@ -690,8 +696,9 @@ class WinSettlementPresentationEntityRenderer(
     )
 
     /**
-     * 繪製容器背景與邊框。兩者皆透明時不輸出頂點。
+     * 繪製容器背景與邊框。兩者皆透明時不輸出頂點。整個面板最外層的背景可以換成底圖，不受模板的顏色影響。
      *
+     * @param isPanel 是否為整個面板最外層的容器，見 [panelContainer]。
      * @param style 背景、邊框顏色與邊框寬度。
      * @param x 容器左上角 X 座標。
      * @param y 容器左上角 Y 座標。
@@ -700,8 +707,37 @@ class WinSettlementPresentationEntityRenderer(
      * @param matrices 目前的模型矩陣。
      * @param consumers 提供背景及邊框頂點緩衝。
      */
-    private fun renderContainer(style: PresentationContainerStyle, x: Float, y: Float, size: PresentationNodeSize, alpha: Float, matrices: PoseStack, consumers: MultiBufferSource) {
-        if ((style.backgroundArgb ushr 24) == 0 && style.borderWidth <= 0f) return
+    private fun renderContainer(
+        isPanel: Boolean,
+        style: PresentationContainerStyle,
+        x: Float,
+        y: Float,
+        size: PresentationNodeSize,
+        alpha: Float,
+        matrices: PoseStack,
+        consumers: MultiBufferSource,
+    ) {
+        val backgroundAlpha = style.backgroundArgb ushr 24
+        if (backgroundAlpha == 0 && style.borderWidth <= 0f) return
+        if (backgroundAlpha != 0) {
+            val color = WorldPanelRenderer.withAlpha(style.backgroundArgb, backgroundAlpha / 255f * alpha)
+            if (isPanel) {
+                WorldPanelRenderer.drawPanel(
+                    background = InterfaceBackground.SETTLEMENT,
+                    left = x,
+                    top = y,
+                    right = x + size.width,
+                    bottom = y + size.height,
+                    color = color,
+                    z = 0.5f,
+                    matrices = matrices,
+                    consumers = consumers,
+                    opacity = alpha,
+                )
+            } else {
+                WorldPanelRenderer.drawBackground(x, y, x + size.width, y + size.height, color, 0.5f, matrices, consumers)
+            }
+        }
         val matrix = matrices.last().pose()
         val buffer = consumers.getBuffer(WorldPanelRenderType.layer)
         fun quad(left: Float, top: Float, right: Float, bottom: Float, argb: Int) {
@@ -714,7 +750,6 @@ class WinSettlementPresentationEntityRenderer(
             buffer.addVertex(matrix, right, bottom, 0.5f).setColor(r, g, b, a).finishVertex()
             buffer.addVertex(matrix, left, bottom, 0.5f).setColor(r, g, b, a).finishVertex()
         }
-        if ((style.backgroundArgb ushr 24) != 0) quad(x, y, x + size.width, y + size.height, style.backgroundArgb)
         if (style.borderWidth > 0f && (style.borderArgb ushr 24) != 0) {
             val w = style.borderWidth
             quad(x, y, x + size.width, y + w, style.borderArgb)
@@ -976,13 +1011,18 @@ class WinSettlementPresentationEntityRenderer(
      * @param consumers 提供面板頂點緩衝。
      */
     private fun renderPanel(halfWidth: Float, top: Float, bottom: Float, alpha: Float, matrices: PoseStack, consumers: MultiBufferSource) {
-        val matrix = matrices.last().pose()
-        val buffer = consumers.getBuffer(WorldPanelRenderType.layer)
-        val a = (alpha * 0.78f * 255).roundToInt()
-        buffer.addVertex(matrix, -halfWidth, top, 0.5f).setColor(0, 0, 0, a).finishVertex()
-        buffer.addVertex(matrix, halfWidth, top, 0.5f).setColor(0, 0, 0, a).finishVertex()
-        buffer.addVertex(matrix, halfWidth, bottom, 0.5f).setColor(0, 0, 0, a).finishVertex()
-        buffer.addVertex(matrix, -halfWidth, bottom, 0.5f).setColor(0, 0, 0, a).finishVertex()
+        WorldPanelRenderer.drawPanel(
+            background = InterfaceBackground.SETTLEMENT,
+            left = -halfWidth,
+            top = top,
+            right = halfWidth,
+            bottom = bottom,
+            color = WorldPanelRenderer.withAlpha(0x000000, alpha * 0.78f),
+            z = 0.5f,
+            matrices = matrices,
+            consumers = consumers,
+            opacity = alpha,
+        )
     }
 
     /**

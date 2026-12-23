@@ -5,7 +5,9 @@ import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryReplayPlay
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRoundPositionDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRoundStateDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryWinDetailValueDto
+import com.doublemoon1119.mahjongcraft.platform.minecraft.background.InterfaceBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.MinecraftHistoryScreenKeys
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.background.fillBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.ControlTooltip
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.CycleButtonInput
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.FormScreenLayout
@@ -236,14 +238,28 @@ internal class HistoryRoundStateScreen(
                             if (hover) tooltip = listOf(row.fullText)
                         }
                         is Row.Group -> {
-                            context.fill(layout.left, y, layout.right, y + row.height - 4, if (hover) HOVER_COLOR else CARD_COLOR)
+                            context.fillBackground(
+                                background = if (hover) InterfaceBackground.CARD_HOVER else InterfaceBackground.CARD,
+                                left = layout.left,
+                                top = y,
+                                right = layout.right,
+                                bottom = y + row.height - 4,
+                                color = if (hover) HOVER_COLOR else CARD_COLOR,
+                            )
                             val hit = renderGroup(context, row, state, layout.left + 8, y + 4, mouseX, mouseY)
                             if (hover) hit?.let { hoveredTile = it.tile }
                             if (hover) tooltip = hit?.tooltip?.plus(row.hint?.let(::listOf).orEmpty())
                         }
                         is Row.HandHeading -> Unit
                         is Row.PlayerCard -> {
-                            context.fill(layout.left, y, layout.right, y + row.height - 4, if (hover) HOVER_COLOR else CARD_COLOR)
+                            context.fillBackground(
+                                background = if (hover) InterfaceBackground.CARD_HOVER else InterfaceBackground.CARD,
+                                left = layout.left,
+                                top = y,
+                                right = layout.right,
+                                bottom = y + row.height - 4,
+                                color = if (hover) HOVER_COLOR else CARD_COLOR,
+                            )
                             row.scoreChange?.takeIf { it != 0 }?.let { change ->
                                 val borderColor = OPAQUE or events.scoreChangeColor(change)
                                 val bottom = y + row.height - 4
@@ -286,7 +302,14 @@ internal class HistoryRoundStateScreen(
                             }
                         }
                         is Row.WallSection -> {
-                            context.fill(layout.left, y, layout.right, y + row.height - 4, if (hover) HOVER_COLOR else CARD_COLOR)
+                            context.fillBackground(
+                                background = if (hover) InterfaceBackground.CARD_HOVER else InterfaceBackground.CARD,
+                                left = layout.left,
+                                top = y,
+                                right = layout.right,
+                                bottom = y + row.height - 4,
+                                color = if (hover) HOVER_COLOR else CARD_COLOR,
+                            )
                             val label = Component.translatable(MinecraftHistoryScreenKeys.STATE_WALL_SECTION, row.wallCount, row.reservedCount)
                             if (row.expanded) {
                                 PixelIcons.arrow(context = context, x = layout.left + 8, y = y + 6, pointsUp = false, color = ACCENT_COLOR)

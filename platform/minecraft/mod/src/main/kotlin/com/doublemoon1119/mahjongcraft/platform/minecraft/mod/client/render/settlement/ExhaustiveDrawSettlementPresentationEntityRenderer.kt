@@ -8,6 +8,7 @@ import com.doublemoon1119.mahjongcraft.logic.module.PublicPlayerIndicator
 import com.doublemoon1119.mahjongcraft.logic.table.RoundConclusion
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.BuiltInExhaustiveDrawReasonTranslationKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MinecraftTileSetAppearanceDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.background.InterfaceBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongClientConfigStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.player.ClientPlayerDisplayNameResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PlayerPortraitRenderer
@@ -15,12 +16,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.pane
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile.MahjongTileFaceRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel.UprightPanelFacing
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel.WorldPanelDeferral
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel.WorldPanelRenderType
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel.WorldPanelRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientTileAppearanceResolver
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.addVertex
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.finishVertex
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.setColor
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.settlement.ExhaustiveDrawSettlementPlayerSnapshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.settlement.ExhaustiveDrawSettlementPresentationEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.settlement.SettlementBreakdownFocus
@@ -41,7 +38,6 @@ import net.minecraft.network.chat.Component
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.world.inventory.InventoryMenu
 import java.util.WeakHashMap
-import kotlin.math.roundToInt
 import kotlin.uuid.Uuid as KotlinUuid
 
 /**
@@ -249,13 +245,18 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
         matrices: PoseStack,
         vertexConsumers: MultiBufferSource,
     ) {
-        val matrix = matrices.last().pose()
-        val buffer = vertexConsumers.getBuffer(WorldPanelRenderType.layer)
-        val panelAlpha = (alpha * PANEL_ALPHA * 255).roundToInt()
-        buffer.addVertex(matrix, -panelHalfWidth, PANEL_TOP, PANEL_Z).setColor(0, 0, 0, panelAlpha).finishVertex()
-        buffer.addVertex(matrix, panelHalfWidth, PANEL_TOP, PANEL_Z).setColor(0, 0, 0, panelAlpha).finishVertex()
-        buffer.addVertex(matrix, panelHalfWidth, panelBottom, PANEL_Z).setColor(0, 0, 0, panelAlpha).finishVertex()
-        buffer.addVertex(matrix, -panelHalfWidth, panelBottom, PANEL_Z).setColor(0, 0, 0, panelAlpha).finishVertex()
+        WorldPanelRenderer.drawPanel(
+            background = InterfaceBackground.SETTLEMENT,
+            left = -panelHalfWidth,
+            top = PANEL_TOP,
+            right = panelHalfWidth,
+            bottom = panelBottom,
+            color = WorldPanelRenderer.withAlpha(0x000000, alpha * PANEL_ALPHA),
+            z = PANEL_Z,
+            matrices = matrices,
+            consumers = vertexConsumers,
+            opacity = alpha,
+        )
     }
 
     /**

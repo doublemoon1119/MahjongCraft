@@ -6,7 +6,9 @@ import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryReplayIden
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRoundEventsDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRoundPositionDto
 import com.doublemoon1119.mahjongcraft.format.protocol.model.TileFaceViewDto
+import com.doublemoon1119.mahjongcraft.platform.minecraft.background.InterfaceBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.MinecraftHistoryScreenKeys
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.background.fillBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.ControlTooltip
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.FormScreenLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.MahjongScreen
@@ -491,7 +493,14 @@ internal class HistoryRoundEventsScreen(
         cards.forEach { card ->
             if (top + card.height >= layout.contentTop && top < layout.contentBottom) {
                 val hovered = !dragging && layout.containsCard(mouseX.toDouble(), mouseY.toDouble(), top, card.height - 4)
-                context.fill(layout.left, top, layout.right, top + card.height - 4, if (hovered) CARD_HOVER_COLOR else CARD_COLOR)
+                context.fillBackground(
+                    background = if (hovered) InterfaceBackground.CARD_HOVER else InterfaceBackground.CARD,
+                    left = layout.left,
+                    top = top,
+                    right = layout.right,
+                    bottom = top + card.height - 4,
+                    color = if (hovered) CARD_HOVER_COLOR else CARD_COLOR,
+                )
                 var y = top + 4
                 card.rows.forEach { row ->
                     when (row) {

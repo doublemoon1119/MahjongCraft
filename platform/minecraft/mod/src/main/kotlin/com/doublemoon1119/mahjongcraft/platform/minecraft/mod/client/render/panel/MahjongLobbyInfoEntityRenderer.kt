@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.background.InterfaceBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongClientConfigStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel.UprightPanelFacing
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel.WorldPanelDeferral
@@ -57,7 +58,8 @@ class MahjongLobbyInfoEntityRenderer(
             val lineHeight = textRenderer.lineHeight + LINE_SPACING
             val totalHeight = lines.size * lineHeight
             val maximumWidth = lines.maxOf { textRenderer.width(it.first) }
-            WorldPanelRenderer.drawBackground(
+            WorldPanelRenderer.drawPanel(
+                background = InterfaceBackground.WORLD_ROOM_INFO,
                 left = -maximumWidth / 2f - PANEL_PADDING,
                 top = -totalHeight / 2f - PANEL_PADDING,
                 right = maximumWidth / 2f + PANEL_PADDING,

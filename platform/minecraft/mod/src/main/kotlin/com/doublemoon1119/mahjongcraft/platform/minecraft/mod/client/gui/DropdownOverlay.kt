@@ -1,5 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.background.InterfaceBackground
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.background.drawBackgroundImage
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.scroll.VerticalScrollbar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.text.MarqueeState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.text.MarqueeText
@@ -141,8 +143,10 @@ internal class DropdownOverlay {
         }
         context.pose().pushPose()
         context.pose().translate(0f, 0f, OVERLAY_Z)
-        context.fill(layout.left, layout.top, layout.right, layout.bottom, BORDER_COLOR)
-        context.fill(layout.left + 1, layout.top + 1, layout.right - 1, layout.bottom - 1, BACKGROUND_COLOR)
+        if (!context.drawBackgroundImage(InterfaceBackground.DROPDOWN, layout.left, layout.top, layout.right, layout.bottom)) {
+            context.fill(layout.left, layout.top, layout.right, layout.bottom, BORDER_COLOR)
+            context.fill(layout.left + 1, layout.top + 1, layout.right - 1, layout.bottom - 1, BACKGROUND_COLOR)
+        }
         val scrollable = layout.maximumScroll > 0
         val textRight = layout.right - 1 - TEXT_PADDING - if (scrollable) VerticalScrollbar.WIDTH + 1 else 0
         repeat(layout.visibleCount) { visibleIndex ->

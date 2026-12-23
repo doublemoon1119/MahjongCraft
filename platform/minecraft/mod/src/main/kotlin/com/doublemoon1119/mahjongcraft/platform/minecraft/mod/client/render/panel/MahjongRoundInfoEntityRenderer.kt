@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.background.InterfaceBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongClientConfigStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile.MahjongTileEntityRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel.UprightPanelFacing
@@ -82,7 +83,8 @@ class MahjongRoundInfoEntityRenderer(
             val lineHeight = textRenderer.lineHeight + LINE_SPACING
             val totalHeight = lineHeight * lines.size
             val maxWidth = lines.maxOfOrNull(textRenderer::width) ?: 0
-            WorldPanelRenderer.drawBackground(
+            WorldPanelRenderer.drawPanel(
+                background = InterfaceBackground.WORLD_ROUND_INFO,
                 left = -maxWidth / 2f - PANEL_PADDING,
                 top = -totalHeight / 2f - PANEL_PADDING,
                 right = maxWidth / 2f + PANEL_PADDING,

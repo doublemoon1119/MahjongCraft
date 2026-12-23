@@ -1,5 +1,8 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.background.InterfaceBackground
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.background.InterfaceBackgroundImages
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.background.draw
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.addVertex
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.finishVertex
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.setColor
@@ -44,6 +47,50 @@ object WorldPanelRenderer {
         buffer.addVertex(matrix, right, top, z).setColor(red, green, blue, alpha).finishVertex()
         buffer.addVertex(matrix, right, bottom, z).setColor(red, green, blue, alpha).finishVertex()
         buffer.addVertex(matrix, left, bottom, z).setColor(red, green, blue, alpha).finishVertex()
+    }
+
+    /**
+     * 畫出面板的背景：資源包有提供底圖時畫底圖，否則填滿 [color]。
+     *
+     * @param background 要繪製的背景。
+     * @param left 面板左界。
+     * @param top 面板頂端。
+     * @param right 面板右界。
+     * @param bottom 面板底端。
+     * @param color 沒有底圖時的 ARGB 顏色，已包含 [opacity]。
+     * @param z 面板深度。
+     * @param matrices 目前的座標轉換矩陣。
+     * @param consumers 接收面板頂點的繪製緩衝來源。
+     * @param opacity 面板淡入淡出的不透明度，0 到 1。只用於底圖。
+     */
+    internal fun drawPanel(
+        background: InterfaceBackground,
+        left: Float,
+        top: Float,
+        right: Float,
+        bottom: Float,
+        color: Int,
+        z: Float,
+        matrices: PoseStack,
+        consumers: MultiBufferSource,
+        opacity: Float = 1f,
+    ) {
+        val selected = InterfaceBackgroundImages.select(background)
+        if (selected == null) {
+            drawBackground(left, top, right, bottom, color, z, matrices, consumers)
+        } else {
+            selected.image.draw(
+                left = left,
+                top = top,
+                right = right,
+                bottom = bottom,
+                z = z,
+                opacity = opacity,
+                writesDepth = false,
+                matrices = matrices,
+                consumers = consumers,
+            )
+        }
     }
 
     /**

@@ -1,8 +1,10 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide
 
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
+import com.doublemoon1119.mahjongcraft.platform.minecraft.background.InterfaceBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionPromptDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.guide.MinecraftGuideScreenKeys
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.background.fillBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.screen.MahjongHudPreviewRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.fitClientText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.CardBackground
@@ -336,12 +338,13 @@ internal class GuideScreen(
                     width = GuideContentLayout.TILE_WIDTH,
                     height = GuideContentLayout.TILE_HEIGHT,
                 )
-                is GuideElement.CardBackground -> context.fill(
-                    originX + element.x,
-                    top,
-                    originX + element.x + element.width,
-                    top + element.height,
-                    CardBackground.COLOR,
+                is GuideElement.CardBackground -> context.fillBackground(
+                    background = InterfaceBackground.CARD,
+                    left = originX + element.x,
+                    top = top,
+                    right = originX + element.x + element.width,
+                    bottom = top + element.height,
+                    color = CardBackground.COLOR,
                 )
                 is GuideElement.Divider -> context.fill(originX + element.x, top, originX + element.x + element.width, top + 1, DIVIDER_COLOR)
                 is GuideElement.SceneView -> {

@@ -5,7 +5,9 @@ import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryMatchSumma
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryQueryScopeDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistorySortDirectionDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistorySortFieldDto
+import com.doublemoon1119.mahjongcraft.platform.minecraft.background.InterfaceBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.MinecraftHistoryScreenKeys
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.background.fillBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.ControlTooltip
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.CycleButtonInput
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.DropdownOption
@@ -479,7 +481,14 @@ internal class HistoryListScreen(
                     mouseX in bounds.x until bounds.x + bounds.width &&
                     mouseY in layout.contentTop until layout.contentBottom &&
                     mouseY in bounds.y until bounds.y + bounds.height
-                context.fill(bounds.x, bounds.y, bounds.x + bounds.width, bounds.y + bounds.height, if (hovered) CARD_HOVER_BACKGROUND else CARD_BACKGROUND)
+                context.fillBackground(
+                    background = if (hovered) InterfaceBackground.CARD_HOVER else InterfaceBackground.CARD,
+                    left = bounds.x,
+                    top = bounds.y,
+                    right = bounds.x + bounds.width,
+                    bottom = bounds.y + bounds.height,
+                    color = if (hovered) CARD_HOVER_BACKGROUND else CARD_BACKGROUND,
+                )
                 if (hovered) {
                     hover = listOf(
                         Component.translatable(MinecraftHistoryScreenKeys.CARD_TOOLTIP, entry.matchId),

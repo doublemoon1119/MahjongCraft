@@ -11,9 +11,17 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
 
 ### Deprecated
 
+### Added
+
+- Resource packs can replace the background of screens, HUD panels and the panels shown at the table.
+
 ### 不相容改動
 
 ### 已棄用
+
+### 新增
+
+- 資源包可以替換介面、HUD 與牌桌上各種面板的背景。
 
 ## 0.4.0 - 2026-12-24
 

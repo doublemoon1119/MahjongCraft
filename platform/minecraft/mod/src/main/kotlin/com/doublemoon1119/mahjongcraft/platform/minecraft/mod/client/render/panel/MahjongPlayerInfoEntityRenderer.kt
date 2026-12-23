@@ -5,6 +5,7 @@ import com.doublemoon1119.mahjongcraft.logic.module.PublicPlayerIndicator
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableSeatLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableSide
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TileFaceRange
+import com.doublemoon1119.mahjongcraft.platform.minecraft.background.InterfaceBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongClientConfigStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.player.ClientPlayerDisplayNameResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.player.playerInfoDisplayName
@@ -163,7 +164,17 @@ class MahjongPlayerInfoEntityRenderer(
         val indicators = player.indicators.map(::indicatorRow)
         val height = PANEL_PADDING * 2 + FIRST_ROW_HEIGHT + SCORE_ROW_HEIGHT + shownChanges.size * SCORE_CHANGE_ROW_HEIGHT + indicators.sumOf { it.height().toDouble() }.toFloat()
         val left = -width / 2f
-        WorldPanelRenderer.drawBackground(left, -height / 2f, left + width, height / 2f, BACKGROUND, 0f, matrices, consumers)
+        WorldPanelRenderer.drawPanel(
+            background = InterfaceBackground.WORLD_PLAYER_INFO,
+            left = left,
+            top = -height / 2f,
+            right = left + width,
+            bottom = height / 2f,
+            color = BACKGROUND,
+            z = 0f,
+            matrices = matrices,
+            consumers = consumers,
+        )
         val top = -height / 2f + PANEL_PADDING
         portraits.render(player.playerId, player.isAi, left + PANEL_PADDING, top, PORTRAIT_SIZE, 1f, TEXT_Z, matrices, consumers)
         val nameX = left + PANEL_PADDING + PORTRAIT_SIZE + PORTRAIT_GAP
