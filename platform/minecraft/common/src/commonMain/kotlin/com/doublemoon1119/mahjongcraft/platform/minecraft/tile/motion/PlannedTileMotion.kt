@@ -22,6 +22,8 @@ import kotlin.uuid.Uuid
  *   其他動作為 0。
  * @property rowTopCrossingLayer 落在同一排的 [TileMotionKind.ARC] 之中最上層的層數。大於 0 時這一排的
  *   [TileMotionKind.ARC] 與 [TileMotionKind.SLIDE] 依 [MahjongTileMotionTimings.ROW_ARC_STAGGER_TICKS] 說明的順序播放。
+ * @property roomReadyTick 移入副露或移出區的 [TileMotionKind.FLIGHT] 落地的時間，相對這一步開始：等同一步留在原排的牌讓開位置才落地。
+ *   沒有牌要讓位，或不是這種動作時為 0，依固定時長飛行。
  */
 data class PlannedTileMotion(
     val tileId: Uuid,
@@ -35,4 +37,5 @@ data class PlannedTileMotion(
     val passingLane: PassingLane? = null,
     val crossingLayer: Int = 0,
     val rowTopCrossingLayer: Int = 0,
+    val roomReadyTick: Int = 0,
 )

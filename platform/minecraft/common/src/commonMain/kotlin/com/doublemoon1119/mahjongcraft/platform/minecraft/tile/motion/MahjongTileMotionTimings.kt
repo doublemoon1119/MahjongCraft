@@ -151,6 +151,9 @@ object MahjongTileMotionTimings {
     /** 捨牌動畫的動畫總時長，理由同 [DISCARD_ARC_HEIGHT]。 */
     const val DISCARD_FLIGHT_DURATION_TICKS: Int = 5
 
+    /** 牌移入副露或移出區時，從抬起到同一家其他牌開始讓位的時間。讓位在牌飛行途中進行，牌在位置讓開時落地。 */
+    const val CLAIM_LIFT_TICKS: Int = 2
+
     /** 同一排內越過其他牌時往前進方向傾斜的角度。 */
     const val ROW_ARC_LEAN_DEGREES: Float = 15.0f
 

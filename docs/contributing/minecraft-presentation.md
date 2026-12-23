@@ -49,7 +49,8 @@ rules come from collisions that only showed up in game, so check them even when 
   of tile movement there, not as a bespoke animation in the publisher.
 - Motions within a step play in three phases: tiles leaving their row first, then the rows making room, then
   tiles drawn from the wall. A discard lands before the hand closes the gap, and a drawn tile drops in only
-  after its slot is free.
+  after its slot is free. A tile moving into a meld or set-aside area is the exception: the hand makes room
+  while the tile is in the air, and the tile lands when the room is ready.
 - Within a row, the largest group of tiles that keeps its order slides. Tiles that would cross another tile
   lift and arc over the row, so tiles never pass through each other.
 - Each table has one presentation timeline. A step starts after the previous step's motions finish. Table

@@ -24,7 +24,7 @@ import kotlin.uuid.Uuid
  */
 object PlannedTileMotionSteps {
     /**
-     * 展開同一步的所有動作：先離開、再讓位、最後從牌牆摸進來，後一段等前一段完成。以同一種動作一起落到同一排的牌只播一次聲音。
+     * 展開同一步的所有動作：依 [TableStepMotionPlanner.phaseStartTicks] 先離開、再讓位、最後從牌牆摸進來。以同一種動作一起落到同一排的牌只播一次聲音。
      *
      * @param motions 同一步規劃好的動作。
      * @param startGameTime 這一步開始的絕對遊戲 tick。
