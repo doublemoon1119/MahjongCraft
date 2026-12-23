@@ -12,6 +12,11 @@
         { "modrinth": "Ha28R6CL", "curseforge": "fabric-language-kotlin", "required": true },
         { "modrinth": "mOgUt4GM", "curseforge": "modmenu", "required": false },
         { "modrinth": "nvQzSEkH", "curseforge": "jade", "required": false }
+      ],
+      "tested": [
+        { "name": "Iris", "version": "iris" },
+        { "name": "Jade", "version": "jade-fabric" },
+        { "name": "Mod Menu", "version": "mod-menu" }
       ]
     },
     "forge": {
@@ -20,6 +25,11 @@
         { "modrinth": "ordsPcFz", "curseforge": "kotlin-for-forge", "required": true },
         { "modrinth": "nvQzSEkH", "curseforge": "jade", "required": false },
         { "modrinth": "R0bDWFAW", "curseforge": "touhou-little-maid", "required": false }
+      ],
+      "tested": [
+        { "name": "Jade", "version": "jade-forge" },
+        { "name": "Oculus", "version": "oculus" },
+        { "name": "Touhou Little Maid", "version": "touhou-little-maid-forge", "minimum": "1.3.6" }
       ]
     },
     "neoforge": {
@@ -28,6 +38,11 @@
         { "modrinth": "ordsPcFz", "curseforge": "kotlin-for-forge", "required": true },
         { "modrinth": "nvQzSEkH", "curseforge": "jade", "required": false },
         { "modrinth": "R0bDWFAW", "curseforge": "touhou-little-maid", "required": false }
+      ],
+      "tested": [
+        { "name": "Iris", "version": "iris-neoforge" },
+        { "name": "Jade", "version": "jade-neoforge" },
+        { "name": "Touhou Little Maid", "version": "touhou-little-maid-neoforge", "minimum": "1.3.6" }
       ]
     }
   }

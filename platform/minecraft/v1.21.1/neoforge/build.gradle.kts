@@ -68,6 +68,12 @@ includeResourcesOf(":mahjong-rules:sichuan:mahjong-rules-sichuan-minecraft-v1.21
 includeSourcesOf(":minecraft_v1.21.1_mod")
 // Forge 與 NeoForge 共用、Fabric 用不到的程式與測試，例如與車萬女僕的整合。
 includeSharedLoaderSources("forge-neoforge")
+
+// 測試確認發布說明中的最低版本與程式一致。
+tasks.processTestResources {
+    from(rootProject.file("platform/minecraft/stores.json"))
+}
+
 // 各正式載入器共用的組裝測試；本模組提供自己的伺服器端服務組合。
 includeTestSourcesOf(":minecraft_v1.21.1_mod", "src/loaderTest/kotlin")
 

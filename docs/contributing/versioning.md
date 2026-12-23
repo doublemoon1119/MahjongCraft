@@ -117,7 +117,8 @@ Subsystems live in versioned packages such as `api.tile.v0` (see
 ## Changelogs
 
 - Each version line keeps `CHANGELOG.md` in its folder. The release reads the section of the released version
-  from it for Modrinth, CurseForge and GitHub Releases.
+  from it for Modrinth, CurseForge and GitHub Releases. Do not write the versions of other mods it was tested with there;
+  the release adds them, see [Tested Mods](minecraft-build.md#tested-mods).
 - Libraries are written in English, for developers. Platform distributions are written in English and
   Traditional Chinese, for players: every version section has the complete English text first, then the complete
   Traditional Chinese text with the same subsections, order and number of entries. The Chinese headings are

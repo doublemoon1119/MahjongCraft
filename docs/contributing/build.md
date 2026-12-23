@@ -202,11 +202,13 @@ deployment is dropped, cancel the run.
   `files.sha256`, the hash of every file. It refuses files that are not exactly the planned ones, a `-SNAPSHOT` version, a
   dependency on one, and files that name the build folder. `collectCiArtifacts` builds the file for players.
 - The files of all targets are joined and must be exactly the planned ones. Separate projects then test them:
-  `verifyLibraryBundle` the libraries, and `verifyMinecraftApiBundle` the Minecraft API with every loader. They take
-  the libraries this run does not release from Maven Central, as users will.
-- Every file for players must name its version in its own metadata; a Minecraft mod also names the Minecraft version and the
-  loader. Files of another platform are refused until `player-release.main.kts` can check them. The release notes are the
-  changelog section of the version, without empty subsections, and with links to the released commit.
+  `verifyLibraryBundle` the libraries, and a task of each platform its API. They take the libraries this run does not
+  release from Maven Central, as users will.
+- Every file for players must name its version in its own metadata. Files of a platform that `player-release.main.kts`
+  cannot check are refused. The release notes are the changelog section of the version, without empty subsections, and
+  with links to the released commit; a platform can add to them. The summary shows every text before the approval.
+- What a platform adds to these checks is described in its build guide; for Minecraft see
+  [Releases](minecraft-build.md#releases).
 - The files for Maven Central are signed outside Gradle, so no build plugin or dependency runs next to the signing key. The
   signatures are checked with the public key from the keyserver, and the ZIP must hold exactly the approved files and one
   signature for each.
@@ -227,14 +229,13 @@ Repeat only the failed job; it checks what is already there and does the rest.
   `curseforge-*` from the run, then repeat it.
 - GitHub repeats jobs for up to 30 days. After that, or when an approval expired, a new run leaves the version out because
   it has its tag. Publish the missing files by hand from the run's artifact `players`, which is kept for 90 days: it holds
-  the JARs and the release notes `notes.md`.
+  the JARs and the approved release notes: `notes.md` for GitHub, and `<file name>.md` for each file in the stores.
 
 ### Tags and GitHub Releases
 
 - A version line's tag is `<line>/v<version>`, such as `logic/v0.4.0` or `minecraft-mod/v0.4.0`, where the line is its entry
   in `gradle/libs.versions.toml` without `-version`. Every released line gets one, on the commit it was released from.
   Later releases are compared with it (see [Release Checks](versioning.md#release-checks)), so a tag is never moved.
-- The tags `mc<Minecraft version>-<version>` belong to the mod before its rewrite, up to 0.3.13. They stay as they are.
 - GitHub Releases hold only files that players install themselves. A line that has none, such as a library, gets a tag but
   no GitHub Release.
 
@@ -249,8 +250,8 @@ Repeat only the failed job; it checks what is already there and does the rest.
   starts does not touch an earlier plan.
 - Files for players are what players install themselves, on any platform, and always go to a GitHub Release. The stores
   are a choice of each product: `stores.json` in its folder, such as `platform/minecraft/stores.json`, gives the product's
-  name, its project on each store it uses, which may be none, and the mods each loader requires or can use. A new loader
-  needs an entry. A store other than Modrinth and CurseForge also needs a command in `player-release.main.kts` and a job.
+  name and its project on each store it uses, which may be none, and what the stores need to know on that platform. A
+  store other than Modrinth and CurseForge also needs a command in `player-release.main.kts` and a job.
 - CurseForge shows a new file only after its own review.
 - The jobs that sign, upload, tag and publish use the GitHub environment `release`, need the owner's approval each time and
   run no Gradle build. The environment holds the secrets `SIGNING_KEY`, `SIGNING_KEY_PASSWORD`, `MAVEN_CENTRAL_USERNAME`,
@@ -294,11 +295,10 @@ Repeat only the failed job; it checks what is already there and does the rest.
   ./gradlew autotestClient :koverHtmlReport --stacktrace "-PmahjongcraftCoverage=true" "-PmahjongcraftTarget=<target>" "-PmahjongcraftAutotest=true" "-PmahjongcraftAutotestAccelerate=true"
   ```
 
-  This shows released code that not even the in-game tests reach. Mixin classes always show as not covered: their
-  code runs inside the Minecraft classes they change. Without the switch, and in CI, in-game runs carry no agent.
-- When targets of two Minecraft versions are built together, a class compiled from the shared source by both
-  version modules appears once, covered if either version's tests ran it. Build one target to see a single
-  version.
+  This shows released code that not even the in-game tests reach. Without the switch, and in CI, in-game runs carry
+  no agent.
+- How to read the results of a platform's modules is described in its build guide; for Minecraft see
+  [Test Coverage](minecraft-build.md#test-coverage).
 - There is no coverage threshold.
 
 ## Opt-In Measurements

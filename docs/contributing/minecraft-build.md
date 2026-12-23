@@ -551,6 +551,41 @@ Each kind of run in detail:
 - The scene and its cameras live in the
   [shared Minecraft mod debug tools](../../platform/minecraft/mod-debug/README.md).
 
+## Test Coverage
+
+General use is described in [Build](build.md#test-coverage).
+
+- Mixin classes always show as not covered: their code runs inside the Minecraft classes they change.
+- When targets of two Minecraft versions are built together, a class compiled from the shared source by both
+  version modules appears once, covered if either version's tests ran it. Build one target to see a single
+  version.
+
+## Releases
+
+The steps of a release are described in [Build](build.md#releases).
+
+- `verifyMinecraftApiBundle` tests the published Minecraft API with every loader before the files are signed.
+- The metadata in each mod JAR must name the version with the Minecraft version and the loader (see
+  [Mod Versions](#mod-versions)).
+- `loaders` in `platform/minecraft/stores.json` gives each loader's name and the mods it requires or can use, which the
+  stores show with a file. A new loader needs an entry.
+- The tags `mc<Minecraft version>-<version>` belong to the mod before its rewrite, up to 0.3.13. They stay as they
+  are.
+
+### Tested Mods
+
+The release notes end with the versions of other mods the files were tested with, in the English and in the Chinese
+text: a table of all files on GitHub, and in the stores the list of the one file.
+
+- `tested` in `platform/minecraft/stores.json` names the mods of each loader: the name their developers use, the key
+  of the version in the version catalog of each Minecraft version, and `minimum` when older versions are known not to
+  work.
+- The key is the one the [development runs](#development-runtime-mods) load. Its value must be a version players know,
+  not an internal ID of Modrinth.
+- List a mod only when the automated client tests run with it before a release. CI runs them without these mods, so
+  before preparing the release commit run them on every target with the groups `shaders`, `modmenu`, `object-info` and
+  `maids` (see [Running Every Target](#running-every-target)).
+
 ## Continuous Integration
 
 `.github/workflows/ci-minecraft.yml` verifies every Minecraft target in its own job, with the steps shared by
