@@ -40,6 +40,7 @@ body:
         - Not rule-specific / 與規則無關
         - Riichi mahjong / 日本麻將
         - Taiwanese mahjong / 台灣麻將
+        - Sichuan mahjong / 四川麻將
         - Other / 其他
     validations:
       required: true
