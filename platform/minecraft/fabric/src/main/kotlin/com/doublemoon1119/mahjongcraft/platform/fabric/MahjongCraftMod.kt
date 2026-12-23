@@ -1,7 +1,5 @@
 package com.doublemoon1119.mahjongcraft.platform.fabric
 
-import com.doublemoon1119.mahjongcraft.extension.platform.CoreExtensionRegistries
-import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.platform.fabric.development.MahjongCraftDevelopmentTools
 import com.doublemoon1119.mahjongcraft.platform.fabric.di.fabricServerModule
 import com.doublemoon1119.mahjongcraft.platform.fabric.loader.FabricConnectionVersionCheck
@@ -11,13 +9,10 @@ import com.doublemoon1119.mahjongcraft.platform.fabric.loader.FabricModRegistrar
 import com.doublemoon1119.mahjongcraft.platform.fabric.loader.FabricPacketTransport
 import com.doublemoon1119.mahjongcraft.platform.fabric.loader.FabricServerEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.environment.MinecraftEnvironment
-import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.MinecraftPresentationRegistries
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.bootstrap.MahjongCraftBootstrap
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.di.modClientModule
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.extension.MahjongCraftExtensions
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.extension.NativeExtensionRegistries
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ModPackets
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.MahjongStoolSeatProvider
 import net.fabricmc.api.ModInitializer
 import org.koin.core.Koin
 import org.koin.core.context.startKoin
@@ -33,14 +28,7 @@ class MahjongCraftMod : ModInitializer {
         val developmentTools = MahjongCraftDevelopmentTools.discover(koin.get<MinecraftEnvironment>())
         koin.loadModules(developmentTools.flatMap { it.koinModules() })
         // Koin single 建立後，必須先於 NetworkJson 與遊戲流程服務第一次被解析前完成。
-        MahjongCraftExtensions.initializeAndReport(
-            coreRegistries = koin.get<CoreExtensionRegistries>(),
-            presentationRegistries = koin.get<MinecraftPresentationRegistries>(),
-            nativeRegistries = koin.get<NativeExtensionRegistries>(),
-            mahjongStoolSeatProvider = koin.get<MahjongStoolSeatProvider>(),
-            failurePolicy = koin.get<ExtensionFailurePolicy>(),
-            extensions = FabricExtensionDiscovery.discover(koin.get<ExtensionFailurePolicy>()),
-        )
+        MahjongCraftExtensions.initializeAndReport(koin, FabricExtensionDiscovery::discover)
         MahjongCraftBootstrap(koin = koin, events = FabricServerEvents, registrar = FabricModRegistrar).initialize(developmentTools)
     }
 

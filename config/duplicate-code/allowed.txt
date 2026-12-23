@@ -58,4 +58,4 @@ platform/minecraft/mod/src/main/kotlin/**/client/room/RoomScreen.kt
 platform/minecraft/mod/src/main/kotlin/**/client/handbook/HandbookScreen.kt
 platform/minecraft/mod/src/main/kotlin/**/client/room/MultiChoiceScreen.kt
 platform/minecraft/mod/src/main/kotlin/**/client/history/screen/HistoryFilterScreen.kt
-platform/minecraft/mod/src/main/kotlin/**/client/history/screen/HistoryReplayVisibilityScreen.kt
+platform/minecraft/mod/src/main/kotlin/**/client/history/screen/HistoryReplaySettingsScreen.kt

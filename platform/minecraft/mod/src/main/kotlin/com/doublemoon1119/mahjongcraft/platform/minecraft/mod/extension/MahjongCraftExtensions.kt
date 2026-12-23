@@ -19,6 +19,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.MinecraftPre
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.MahjongStoolSeatProvider
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.RulePresentationRequirements
+import org.koin.core.Koin
 
 /**
  * 依序登記規則、Minecraft 呈現與原生整合三層擴充，與載入器無關。第三方擴充由載入器找出後傳入。
@@ -36,27 +37,19 @@ internal object MahjongCraftExtensions {
     /**
      * 完成一次 runtime registry 初始化並輸出來源摘要。
      *
-     * @param coreRegistries 規則核心 registry 集合。
-     * @param presentationRegistries Minecraft 呈現 registry 集合。
-     * @param nativeRegistries 原生整合 registry 集合。
-     * @param mahjongStoolSeatProvider 內建麻將凳座位 provider。
-     * @param failurePolicy 判斷登記回呼丟出的失敗能否包成帶擴充識別碼的註冊例外。
-     * @param extensions 載入器找出的第三方擴充與宣告它們的 mod。登記失敗時，記錄寫出失敗的擴充由哪個 mod 宣告。
+     * @param koin 目前執行環境的依賴容器，提供各層 registry。
+     * @param discover 由載入器找出第三方擴充與宣告它們的 mod。登記失敗時，記錄寫出失敗的擴充由哪個 mod 宣告。
      */
-    fun initializeAndReport(
-        coreRegistries: CoreExtensionRegistries,
-        presentationRegistries: MinecraftPresentationRegistries,
-        nativeRegistries: NativeExtensionRegistries,
-        mahjongStoolSeatProvider: MahjongStoolSeatProvider,
-        failurePolicy: ExtensionFailurePolicy,
-        extensions: List<LoadedExtension<MahjongExtension>>,
-    ) {
+    fun initializeAndReport(koin: Koin, discover: (ExtensionFailurePolicy) -> List<LoadedExtension<MahjongExtension>>) {
+        val coreRegistries = koin.get<CoreExtensionRegistries>()
+        val failurePolicy = koin.get<ExtensionFailurePolicy>()
+        val extensions = discover(failurePolicy)
         try {
             val result = initialize(
                 coreRegistries = coreRegistries,
-                presentationRegistries = presentationRegistries,
-                nativeRegistries = nativeRegistries,
-                mahjongStoolSeatProvider = mahjongStoolSeatProvider,
+                presentationRegistries = koin.get<MinecraftPresentationRegistries>(),
+                nativeRegistries = koin.get<NativeExtensionRegistries>(),
+                mahjongStoolSeatProvider = koin.get<MahjongStoolSeatProvider>(),
                 failurePolicy = failurePolicy,
                 extensions = extensions.map { it.instance },
             )

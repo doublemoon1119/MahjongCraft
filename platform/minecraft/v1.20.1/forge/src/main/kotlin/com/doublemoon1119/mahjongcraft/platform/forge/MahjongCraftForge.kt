@@ -1,7 +1,5 @@
 package com.doublemoon1119.mahjongcraft.platform.forge
 
-import com.doublemoon1119.mahjongcraft.extension.platform.CoreExtensionRegistries
-import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.platform.forge.client.MahjongCraftForgeClient
 import com.doublemoon1119.mahjongcraft.platform.forge.development.MahjongCraftDevelopmentTools
 import com.doublemoon1119.mahjongcraft.platform.forge.di.forgeServerModule
@@ -12,14 +10,11 @@ import com.doublemoon1119.mahjongcraft.platform.forge.loader.ForgePacketTranspor
 import com.doublemoon1119.mahjongcraft.platform.forge.loader.ForgeServerEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.metadata.v0.MinecraftModMetadata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.environment.MinecraftEnvironment
-import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.MinecraftPresentationRegistries
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.bootstrap.MahjongCraftBootstrap
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.di.modClientModule
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.extension.MahjongCraftExtensions
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.extension.NativeExtensionRegistries
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.integration.touhoulittlemaid.TouhouLittleMaidIntegration
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ModPackets
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.MahjongStoolSeatProvider
 import net.minecraftforge.common.MinecraftForge
 import net.minecraftforge.event.entity.EntityMountEvent
 import net.minecraftforge.eventbus.api.EventPriority
@@ -40,14 +35,7 @@ object MahjongCraftForge {
         val developmentTools = MahjongCraftDevelopmentTools.discover(koin.get<MinecraftEnvironment>())
         koin.loadModules(developmentTools.flatMap { it.koinModules() })
         // Koin single 建立後，必須先於 NetworkJson 與遊戲流程服務第一次被解析前完成。
-        MahjongCraftExtensions.initializeAndReport(
-            coreRegistries = koin.get<CoreExtensionRegistries>(),
-            presentationRegistries = koin.get<MinecraftPresentationRegistries>(),
-            nativeRegistries = koin.get<NativeExtensionRegistries>(),
-            mahjongStoolSeatProvider = koin.get<MahjongStoolSeatProvider>(),
-            failurePolicy = koin.get<ExtensionFailurePolicy>(),
-            extensions = TouhouLittleMaidIntegration.load(ForgeLoaderPlatform) + ForgeExtensionDiscovery.discover(koin.get<ExtensionFailurePolicy>()),
-        )
+        MahjongCraftExtensions.initializeAndReport(koin) { TouhouLittleMaidIntegration.load(ForgeLoaderPlatform) + ForgeExtensionDiscovery.discover(it) }
         MahjongCraftBootstrap(koin = koin, events = ForgeServerEvents, registrar = registrar).initialize(developmentTools)
         MinecraftForge.EVENT_BUS.addListener(EventPriority.NORMAL, false, EntityMountEvent::class.java) { event ->
             if (TouhouLittleMaidIntegration.cancelsRiding(event.entityMounting, event.entityBeingMounted, boarding = event.isMounting)) event.isCanceled = true
