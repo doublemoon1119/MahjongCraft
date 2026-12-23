@@ -34,8 +34,8 @@ Each project declares only the libraries it uses directly:
 - `example`: compiles the [example rule](../example/README.md) and runs its test that uses only public APIs.
   The main build compiles the same files against the source modules.
 - `tutorial`: compiles the files shown on the pages of the [extension tutorial](../docs/tutorial/README.md) and runs
-  their tests. The pages for a platform are checked with that platform's API. The versions in the Gradle files on the
-  pages are not checked; change them when a new version is released.
+  their tests. The pages for a platform are checked with that platform's API. `verifyTutorialVersions`
+  checks the versions in the Gradle files on the pages.
 - `client`: uses the client flow types.
 - `platform`: sets up the extension registries the way a platform does, with the platform API.
 - `storage`: writes a match record into a database file and reads it back.

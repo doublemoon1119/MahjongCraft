@@ -177,7 +177,8 @@ there, by hand in the Central Portal.
 
 1. Prepare the release commit: remove `-SNAPSHOT` from the versions to release, and rename `## Unreleased` in their
    changelogs to the version and date, with a new empty `## Unreleased` above it (see
-   [Changelogs](versioning.md#changelogs)).
+   [Changelogs](versioning.md#changelogs)). Run `updateTutorialVersions` to show the released versions in the
+   [extension tutorial](../tutorial/README.md); it is also the way to update the tutorial after changing a dependency.
 2. Every CI workflow must pass on that commit on `main`, in its first attempt with no job skipped. When jobs were
    repeated, or skipped because only Markdown changed, start the workflows by hand first.
 3. Start `Release` by hand on `main`. The summary of the job `Compare and join` lists the files for players, what each
@@ -381,9 +382,9 @@ MAHJONGCRAFT_REPLAY_MEASUREMENT_BATCHES=5 ./gradlew -PmahjongcraftTarget=core \
     report. Each platform's build convention decides what is distributable. All uploads are kept for seven days
     and are not releases.
 - `CI (core)` also has two jobs that do not depend on a target:
-  - `Repository checks` runs `verifyMarkdownLinks` and `verifyModuleReadmes` with the `core` target on every
-    change, a change to Markdown alone included, since that is the change most likely to break a link. The
-    checks read files only, so the job installs no target JDK.
+  - `Repository checks` runs `verifyMarkdownLinks`, `verifyTutorialVersions` and `verifyModuleReadmes`
+    with the `core` target on every change, a change to Markdown alone included, since that is the change most
+    likely to break a link. The checks read files only, so the job installs no target JDK.
   - `Build logic` runs `./gradlew -p build-logic build`, which builds and tests the included build and its
     detekt rules. The root build only compiles them. A change to Markdown alone skips it.
 - Each target is verified in its own job. CI sets the `CI` environment variable, so modules that start Koin

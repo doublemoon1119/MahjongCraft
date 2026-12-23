@@ -349,6 +349,7 @@ class RepositoryTasksConfigurationCacheTest {
             ":verifyModuleDependencies",
             ":verifyModuleReadmes",
             ":verifyMarkdownLinks",
+            ":verifyTutorialVersions",
             ":verifyChangelogs",
             ":verifyMinecraftLangFileKeyOrder",
             ":verifyMinecraftLangKeysUsed",
