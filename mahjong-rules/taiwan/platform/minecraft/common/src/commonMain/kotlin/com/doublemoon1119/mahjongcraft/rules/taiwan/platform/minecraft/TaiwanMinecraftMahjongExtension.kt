@@ -170,7 +170,7 @@ object TaiwanMinecraftMahjongExtension : MinecraftMahjongExtension {
         registry.register(RoundInfoLineProviderDefinition(TaiwanRuleModuleIds.TAIWAN, RoundInfoLineProvider(::taiwanRoundInfoLines)))
     }
 
-    /** 登記台灣麻將吃、碰、槓、胡牌、自摸與宣告聽牌的宣告語音。 */
+    /** 登記台灣麻將吃、碰、槓、胡牌、自摸、宣告聽牌與補花的宣告語音。 */
     override fun registerGameActionSounds(registry: GameActionSoundPresentationRegistrar) {
         listOf(
             BuiltInGameActionSoundIds.CHI to TaiwanGameActionVoiceSoundIds.CHI,
@@ -179,6 +179,7 @@ object TaiwanMinecraftMahjongExtension : MinecraftMahjongExtension {
             BuiltInGameActionSoundIds.RON to TaiwanGameActionVoiceSoundIds.HU,
             BuiltInGameActionSoundIds.TSUMO to TaiwanGameActionVoiceSoundIds.TSUMO,
             TaiwanGameAction.DeclareReady.id to TaiwanGameActionVoiceSoundIds.READY,
+            TaiwanGameAction.RevealFlower.id to TaiwanGameActionVoiceSoundIds.FLOWER,
         ).forEach { (actionId, soundId) ->
             registry.register(GameActionSoundDefinition(TaiwanRuleModuleIds.TAIWAN, actionId, GameActionSoundPresentation(soundId)))
         }

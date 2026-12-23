@@ -11,6 +11,7 @@ https://ttsmaker.com/copyright_and_commercial_license_terms
 
 Taiwanese mahjong - Xiao Xiao (voice 204)
   chi.ogg
+  flower.ogg
   hu.ogg
   kan.ogg
   pon.ogg

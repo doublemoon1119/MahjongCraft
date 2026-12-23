@@ -126,7 +126,7 @@ object TaiwanFlowerRuleDecisionResolver : RuleDecisionResolver {
         return resolution(settled, decision.stepIndex) { steps ->
             buildList {
                 addAll(openingDrawStep)
-                addAll(steps.toTableSteps(isOpening))
+                addAll(steps.toTableSteps())
                 addAll(sortStep)
             }
         }
@@ -312,19 +312,16 @@ private fun List<TileReplacementRounds.Step>.toReplacementRounds(): List<TileRep
  * 將補花的牌區變化依序轉成中間步驟，每一次移出或補牌是一步。
  *
  * 補到的牌照一般摸牌先放在摸牌位，再補下一張時，摸牌位上的牌接到立牌最右邊。局首補完後各家一起理牌時才收進立牌。
- * 牌局中亮出的花以移出手牌的動作呈現。
+ * 每次移出都宣告一次補花，不論一次移出幾張。
  *
- * @param isOpening 是否為局首補花。
  * @return 依原順序排列的中間步驟。
  */
-private fun List<TileReplacementRounds.Step>.toTableSteps(isOpening: Boolean): List<TableStep> = map { step ->
-    val state = step.tableState
-    val events = if (!isOpening && step is TileReplacementRounds.Step.SetAside) {
-        listOf(TableStepEvent.ActionDeclared(step.playerId, TAIWAN_REVEAL_FLOWER_ACTION))
-    } else {
-        emptyList()
+private fun List<TileReplacementRounds.Step>.toTableSteps(): List<TableStep> = map { step ->
+    val events = when (step) {
+        is TileReplacementRounds.Step.SetAside -> listOf(TableStepEvent.ActionDeclared(step.playerId, TAIWAN_REVEAL_FLOWER_ACTION))
+        is TileReplacementRounds.Step.Replaced -> emptyList()
     }
-    TableStep(state, events)
+    TableStep(step.tableState, events)
 }
 
 /** 局首補花時，閒家補到的牌併入立牌。莊家保留首次行動所需的摸牌位。 */

@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.auto
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestContext
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestRuntime
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestWorldServices
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.AutotestTable
@@ -13,6 +14,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.tableScreenshots
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanPlayerTileAreaIds
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tile.TaiwanTileTypes
+import com.doublemoon1119.mahjongcraft.rules.taiwan.platform.minecraft.TaiwanGameActionVoiceSoundIds
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import kotlin.uuid.Uuid
@@ -45,12 +47,13 @@ internal object AutotestDealerFlowerStep : AutotestStep {
     }
 
     /**
-     * 開新的一局並載入場景，檢查局首補花後的手牌與花牌區並截圖。
+     * 開新的一局並載入場景，檢查局首補花後的手牌、花牌區與補花語音並截圖。
      *
      * @param tableId 牌桌。
      */
     private suspend fun AutotestContext.replaceDealerFlower(tableId: Uuid) {
         if (!check("A game is ready before the dealer flower scenario", ensureGameRunning())) return
+        val sounds = AutotestRuntime.peekSounds().size
         val feedback = runCommand("mahjongcraft debug scenario load $SCENARIO_ID")
         // 指令只排程載入，結果之後才以回饋送回。
         val answered = waitUntil { feedback.answered }
@@ -72,6 +75,8 @@ internal object AutotestDealerFlowerStep : AutotestStep {
         check("The replacement tile joins the dealer's hand", handTiles.size == DEALER_HAND_SIZE, "${handTiles.size} tiles")
         check("The local player is the dealer", game?.tableState?.let { it.players[it.dealerIndex].id } == playerId)
         if (checkHandOrderAtRest(label = "after the dealer's flower replacement", requireTimeline = true) == null) return
+        val voices = AutotestRuntime.peekSounds().drop(sounds).count { it.soundId == TaiwanGameActionVoiceSoundIds.FLOWER }
+        check("The opening flower replacement is voiced once", voices == 1, "$voices voices")
         tableScreenshots("dealer-flower-replaced")
         handScreenshot("dealer-flower-replaced-hand")
     }

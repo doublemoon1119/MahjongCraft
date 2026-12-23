@@ -20,6 +20,9 @@ object TaiwanGameActionVoiceSoundIds {
     /** 宣告聽牌語音。 */
     const val READY: String = "mahjongcraft:voice.taiwan.ready"
 
+    /** 補花語音。 */
+    const val FLOWER: String = "mahjongcraft:voice.taiwan.flower"
+
     /** 全部台灣麻將宣告語音 ID。 */
-    val ALL: List<String> = listOf(CHI, PON, KAN, HU, TSUMO, READY)
+    val ALL: List<String> = listOf(CHI, PON, KAN, HU, TSUMO, READY, FLOWER)
 }
