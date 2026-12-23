@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.mixin.client;
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.character.PreviewStandingPose;
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.SceneEntityTranslucency;
 import com.llamalad7.mixinextras.injector.WrapWithCondition;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
@@ -12,16 +13,32 @@ import net.minecraft.client.renderer.entity.layers.CapeLayer;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/** 讓不在世界中的場景生物以指定不透明度畫出；只在 {@link SceneEntityTranslucency} 生效期間改變原版行為。 */
+/**
+ * 改變場景生物與房間卡片上人物的畫法，其他時候維持原版行為。
+ *
+ * <ul>
+ *   <li>{@link SceneEntityTranslucency} 生效期間，不在世界中的場景生物以指定不透明度畫出。</li>
+ *   <li>{@link PreviewStandingPose} 生效期間，房間卡片上的人物頭上不畫名字。</li>
+ * </ul>
+ */
 @Mixin(LivingEntityRenderer.class)
 public abstract class LivingEntityRendererMixin {
     /** 原版繪製方法的描述。 */
     private static final String RENDER =
         "render(Lnet/minecraft/world/entity/LivingEntity;FFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V";
+
+    /** 房間卡片上的人物頭上不畫名字。原版先看計分板隊伍的設定，所以在判斷之前就攔下。 */
+    @Inject(method = "shouldShowName(Lnet/minecraft/world/entity/LivingEntity;)Z", at = @At("HEAD"), cancellable = true)
+    private void mahjongcraft$previewWithoutName(LivingEntity entity, CallbackInfoReturnable<Boolean> callback) {
+        if (PreviewStandingPose.isActive(entity)) callback.setReturnValue(false);
+    }
 
     /** 生效時走原版畫看得見的隱形生物的半透明分支。 */
     @ModifyArg(
