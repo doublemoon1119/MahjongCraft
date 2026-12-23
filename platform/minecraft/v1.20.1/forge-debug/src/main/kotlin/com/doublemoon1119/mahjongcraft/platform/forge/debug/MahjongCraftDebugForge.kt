@@ -7,6 +7,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.capture.AutotestLoaderFrameHooks
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestClientResultLog
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestClientRunner
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestModList
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.tickrate.AutotestClientFreezes
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestSelection
 import net.minecraft.client.Minecraft
@@ -42,6 +43,7 @@ object MahjongCraftDebugForge {
             AutotestSelection.current?.let {
                 AutotestClientRunner(it, autotestClientSteps).register(ForgeClientEvents)
                 registerFrameCaptureHooks()
+                AutotestModList.current = ForgeModList
             }
         }
     }

@@ -311,11 +311,15 @@ internal class AutotestContext(
      * - 只用在截圖時機，例如等演出播到某個畫面。其他等待一律等明確的條件。
      *
      * @param ticks 遊戲刻數。
+     * @throws IllegalStateException 遊戲暫停中，遊戲時間不會前進。
      */
     suspend fun waitTicks(ticks: Int) {
         val level = checkNotNull(client.level) { "No world to count ticks in" }
         val end = level.gameTime + ticks
-        while (client.level === level && level.gameTime < end) autotestPollPause()
+        while (client.level === level && level.gameTime < end) {
+            check(!client.isPaused) { "The game is paused, so $ticks game ticks never pass" }
+            autotestPollPause()
+        }
     }
 
     /**
@@ -713,7 +717,7 @@ internal class AutotestContext(
 
     /**
      * 截圖前等 [SCREENSHOT_SETTLE_TICKS] 個用戶端世界刻讓狀態送達；等待依附 [anchors]，換了世界、連線或伺服器，或伺服器停止時
-     * 記為一項失敗的檢查。用戶端世界凍結時不等：世界時間不前進，觀察暫停已等用戶端處理到凍結通知（見 [holdWorld]）。
+     * 記為一項失敗的檢查。用戶端世界凍結或遊戲暫停時不等：世界時間不前進，觀察暫停已等用戶端處理到凍結通知（見 [holdWorld]）。
      *
      * @param name 截圖名稱。
      * @param anchors 開始截圖時的世界、連線與伺服器。
@@ -722,7 +726,8 @@ internal class AutotestContext(
     private suspend fun settle(name: String, anchors: AutotestWaitAnchors): Boolean {
         val level = client.level ?: return check("Screenshot $name is captured", passed = false, detail = "No world")
         // 凍結中世界時間不前進；觀察暫停已等用戶端處理到凍結通知，之前的狀態都已送達。
-        if (clientWorldFrozen(level)) return true
+        // 遊戲暫停時世界時間同樣不前進，要拍的是暫停遊戲的那個畫面。
+        if (clientWorldFrozen(level) || client.isPaused) return true
         val end = level.gameTime + SCREENSHOT_SETTLE_TICKS
         val settled = awaitOutcome("the settling ticks before screenshot $name", anchors) {
             if (level.gameTime >= end) AutotestWaitOutcome.Ready(Unit) else AutotestWaitOutcome.Pending("World time ${level.gameTime} of $end")

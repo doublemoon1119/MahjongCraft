@@ -62,6 +62,8 @@ dependencies {
     implementation(libs.kotlinx.serialization.json)
     // 自動測試讀取 Jade 提示框的外掛只對 Jade 的 API 編譯；開發執行載入 Jade 時才會載入它。
     modCompileOnly(mc1201.jade.fabric.compile)
+    // 自動測試從 ModMenu 的模組清單打開設定畫面，只對 ModMenu 編譯；開發執行載入 ModMenu 時才會用到。
+    modCompileOnly(mc1201.mod.menu.compile)
 
     testImplementation(kotlin("test"))
     testImplementation(libs.kotlinx.coroutines.test)
