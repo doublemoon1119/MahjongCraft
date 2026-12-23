@@ -17,19 +17,20 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
 
 ### Added
 
-- A MahjongCraft extension from a third-party add-on that cannot be loaded, for example because its file is
-  incomplete or it is not compatible with the current MahjongCraft, is skipped with an error in the log; the game
-  and the other extensions keep running.
-- Mods that extend MahjongCraft can compile against published API files: `mahjong-minecraft-api` and one file per
-  Minecraft version, such as `mahjong-minecraft-v1.21.1-api`.
-- When a third-party extension fails during play, for example while describing table props, round information,
-  win settlement details or a rule explanation, the game uses the default instead and writes the error to the
-  log once.
-- An extension can state which rules an AI strategy is for, and which strategy a rule uses by default. A room lists
-  only the strategies for its rule. When the rule changes, an AI whose strategy is not for the new rule switches to
-  the default strategy of that rule, and the players in the room are told in chat. When extensions name different
-  default strategies for the same rule, that rule uses the built-in default strategy and a warning is written to
-  the log once.
+- Rules: riichi mahjong for four or three players, Taiwanese 16-tile mahjong and Sichuan mahjong, each with its own
+  settings.
+- Minecraft 1.20.1 on Fabric and Forge, and Minecraft 1.21.1 on Fabric and NeoForge.
+- Add AI players when there are not enough people, or play alone against them.
+- Tiles, walls, discards and calls are laid out on the table, with animations, sounds and voiced calls. Other players
+  can watch when the room allows it.
+- Match history with step-by-step replays. Choose whose seat to watch from, and which hands, information and sounds
+  the replay includes.
+- A handbook in the game explains the basics of mahjong and each rule.
+- Works with Jade and, on Forge and NeoForge, Touhou Little Maid. Jade shows information about tables, tiles, scoring
+  sticks and mahjong bots. Maids find a table that waits for players, sit down and play.
+- Other mods can add rules, AI players, tiles, tables and seats. The extension tutorial in the source repository
+  starts from an empty project.
+- English, Traditional Chinese, Simplified Chinese and Japanese.
 
 ### 不相容改動
 
@@ -40,11 +41,13 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
 
 ### 新增
 
-- 第三方附加模組的 MahjongCraft 擴充如果無法載入（例如檔案不完整，或與目前的 MahjongCraft 不相容），會被跳過並寫入錯誤記錄，
-  遊戲與其他擴充照常執行。
-- 擴充 MahjongCraft 的模組可以使用發布的 API 檔案編譯：`mahjong-minecraft-api`，以及每個 Minecraft 版本各一份的檔案，
-  例如 `mahjong-minecraft-v1.21.1-api`。
-- 第三方擴充在遊戲中出錯時（例如描述桌面擺設、局況資訊、和牌結算明細或規則說明），遊戲改用預設內容，並在記錄中寫一次錯誤。
-- 擴充可以標明 AI 策略適用哪些規則，也可以指定規則的預設策略。房間只列出適用目前規則的策略；換規則時，策略不適用新規則的 AI 會改用
-  新規則的預設策略，並在聊天欄告訴房間裡的玩家。幾個擴充為同一條規則指定了不同的預設策略時，這條規則改用內建的預設策略，並在記錄中
-  寫一次警告。
+- 規則：四人與三人日本麻將、台灣十六張麻將、四川麻將，各有自己的設定。
+- 支援 Minecraft 1.20.1 的 Fabric 與 Forge，以及 Minecraft 1.21.1 的 Fabric 與 NeoForge。
+- 人數不夠時可以加入 AI 玩家，自己一個人也能玩。
+- 牌、牌牆、捨牌與副露都擺在桌上，有動畫、音效與宣告語音。房間允許時，其他玩家可以旁觀。
+- 對局歷史與逐步回放。可以選擇從哪個座位觀看，以及回放要顯示哪些手牌與資訊、播放哪些音效。
+- 遊戲內的麻將手冊說明麻將基礎與每種規則。
+- 可以搭配 Jade，以及 Forge 與 NeoForge 的車萬女僕（Touhou Little Maid）。Jade 會顯示麻將桌、麻將牌、點棒與麻將機器人的資訊；
+  女僕會尋找等人的麻將桌，並坐下來打牌。
+- 其他模組可以加入規則、AI 玩家、牌、桌子與座位。原始碼中的擴充教學從空專案開始說明。
+- 提供英文、繁體中文、簡體中文與日文。
