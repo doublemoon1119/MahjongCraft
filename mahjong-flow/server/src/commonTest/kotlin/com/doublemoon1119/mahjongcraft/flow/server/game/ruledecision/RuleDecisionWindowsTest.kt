@@ -252,6 +252,39 @@ class RuleDecisionWindowsTest {
         assertEquals(unordered, hands.getValue(payer.id))
     }
 
+    /** 整理手牌只排立牌，摸牌位上的牌留在原處，輪到他行動時仍是剛摸到的牌。 */
+    @Test
+    fun `sorting hands keeps the drawn tile in its slot`() {
+        val standing = listOf(9, 5, 1).map { FakeIdentifiedTileFactory.create(Tile.Numeric(Tile.Suit.Dot, it)) }
+        val drawn = FakeIdentifiedTileFactory.create(Tile.Numeric(Tile.Suit.Dot, 3))
+        val tableState = game.tableState.copy(
+            players = game.tableState.players.map { player -> if (player.id == winner.id) player.copy(hand = Hand(tiles = standing, lastDrawn = drawn)) else player },
+            turnPhase = TurnPhase.AwaitingAction,
+        )
+        val resolution = RuleDecisionResolution(
+            tableState = tableState,
+            nextStep = null,
+            steps = listOf(TableStep(tableState, listOf(TableStepEvent.HandsSorted(setOf(winner.id))))),
+        )
+
+        val advanced = RuleDecisionWindows.advance(
+            game = game.copy(pendingRuleDecision = decision),
+            decision = decision,
+            resolution = resolution,
+            module = module,
+            resolverRegistry = RuleDecisionResolverRegistry(),
+            sortsHand = { true },
+            ids = IdSource.RANDOM,
+        )
+        val presented = RuleDecisionWindows.presentedSteps(resolution, module, sortsHand = { true }).single()
+
+        listOf(advanced.tableState, presented.tableState).forEach { state ->
+            val hand = state.players.first { it.id == winner.id }.hand
+            assertEquals(standing.reversed(), hand.tiles)
+            assertEquals(drawn, hand.lastDrawn)
+        }
+    }
+
     /** 呈現的步驟從帶有整理手牌的那一步起，啟用自動理牌的玩家手牌依規則牌序整理，之前的步驟維持原樣。 */
     @Test
     fun `presented steps sort hands from the step that sorts them`() {

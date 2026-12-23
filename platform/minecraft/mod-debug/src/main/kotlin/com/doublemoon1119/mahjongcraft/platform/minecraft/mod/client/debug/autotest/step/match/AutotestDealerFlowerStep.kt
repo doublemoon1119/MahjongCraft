@@ -7,7 +7,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestWorldServices
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.AutotestTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.applyRoomSettings
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.awaitWhileMatchAt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.checkHandOrderAtRest
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.enableAutomaticPlay
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.endMatchAt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.ensureGameRunning
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.handScreenshot
@@ -21,7 +23,7 @@ import kotlin.uuid.Uuid
 import kotlin.uuid.toKotlinUuid
 
 /**
- * 單獨載入台灣麻將的莊家補花場景：本人當莊家、起手一張花。載入後的局首補花把花移到花牌區並補牌，手牌排列與擺放跟著更新。
+ * 單獨載入台灣麻將的莊家補花場景：本人當莊家、起手一張花。載入後的局首補花把花移到花牌區並補牌，手牌排列與擺放跟著更新，自動摸切打出摸牌位上的牌。
  *
  * - 先中止牌桌上的對局，記下房間原本的設定，再開新的一局載入場景。
  * - 場景把牌桌換成台灣麻將，回到房間後也沿用；步驟結束時（包括提早結束）中止對局，再把房間改回原本的設定，
@@ -79,6 +81,13 @@ internal object AutotestDealerFlowerStep : AutotestStep {
         check("The opening flower replacement is voiced once", voices == 1, "$voices voices")
         tableScreenshots("dealer-flower-replaced")
         handScreenshot("dealer-flower-replaced-hand")
+        val drawn = player?.hand?.lastDrawn
+        if (!check("The dealer's last tile stays in the drawn slot after sorting", game != null && drawn != null) || game == null || drawn == null) return
+        if (!enableAutomaticPlay(tableId)) return
+        awaitWhileMatchAt("Automatic tsumogiri discards the dealer's drawn tile", tableId, game.matchId) {
+            val dealer = repository.getGame(tableId)?.tableState?.players?.firstOrNull { it.id == playerId }
+            dealer?.discardPile?.entries?.any { it.tile.id == drawn.id } == true
+        }
     }
 
     /**
