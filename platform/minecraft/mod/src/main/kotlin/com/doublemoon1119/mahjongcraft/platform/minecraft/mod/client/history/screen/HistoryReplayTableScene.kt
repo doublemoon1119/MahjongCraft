@@ -482,12 +482,13 @@ internal class HistoryReplayTableScene(
             if (current) running.advance(elapsed.toDouble(DurationUnit.SECONDS) * TICKS_PER_SECOND * playback.speed.multiplier).forEach(::playSound)
             if (!current || running.finished) animation = null
         }
+        // 離開要播放語音的那一步後，再回到那一步也不播放。牌面還在載入時也要取消。
+        if (voicedStep != replay?.let { it.roundNumber to it.step }) voicedStep = null
         val state = replay?.state ?: return
         val shown = replay.roundNumber to replay.step
         val previous = shownState
         if (shown != shownStep) {
             val forward = shownStep?.first == replay.roundNumber && replay.step == (shownStep?.second ?: 0) + 1
-            if (!forward || voicedStep != shown) voicedStep = null
             animation = previous?.takeIf { forward }?.let { startAnimation(replay.roundNumber, replay.step, it, state) }
             shownStep = shown
             shownState = state

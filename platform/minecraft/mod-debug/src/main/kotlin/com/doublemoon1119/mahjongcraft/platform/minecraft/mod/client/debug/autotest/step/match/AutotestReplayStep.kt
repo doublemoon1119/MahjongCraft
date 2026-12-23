@@ -232,6 +232,13 @@ internal object AutotestReplayStep : AutotestStep {
             if (target.framed) {
                 val frames = automation().automationSnapshot()?.replayStepFrames ?: 0
                 if (!check("The replay keeps the presented steps of ${target.name}", frames >= 2, "frames=$frames")) return false
+                if (!check("The replay accepts a move to step ${step - 1}", automation().automationReplayTo(step - 1), describe())) return false
+                if (!checkReplay("The replay settles before ${target.name}", awaitReplay { it.replaySettledStep == step - 1 && it.replayStep == step - 1 })) return false
+                val soundsBefore = AutotestRuntime.peekSounds().size
+                if (!check("The replay moves on to ${target.name}", automation().automationReplayNext(), describe())) return false
+                if (!checkReplay("The replay settles at ${target.name}", awaitReplay { it.replaySettledStep == step && it.replayStep == step })) return false
+                val sounds = AutotestRuntime.peekSounds().size - soundsBefore
+                if (!check("The replay plays the tile moves of ${target.name}", sounds > 0, "$sounds sounds")) return false
             }
             shot("$name-${target.name.replace(' ', '-')}")
             if (target.voice != null && !checkCallVoice(target.name, step, target.voice)) return false

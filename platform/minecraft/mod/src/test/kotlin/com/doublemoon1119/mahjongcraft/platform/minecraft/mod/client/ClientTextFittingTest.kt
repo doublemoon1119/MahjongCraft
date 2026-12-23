@@ -23,4 +23,10 @@ class ClientTextFittingTest {
     fun `wide text receives an ellipsis`() {
         assertEquals("t...", fitClientText(Component.literal("text too wide"), 4) { it.string.length }.string)
     }
+
+    /** 連省略號都放不下時不顯示文字，不會超出可用寬度。 */
+    @Test
+    fun `width below the ellipsis returns empty text`() {
+        assertEquals("", fitClientText(Component.literal("text"), 2) { it.string.length }.string)
+    }
 }
