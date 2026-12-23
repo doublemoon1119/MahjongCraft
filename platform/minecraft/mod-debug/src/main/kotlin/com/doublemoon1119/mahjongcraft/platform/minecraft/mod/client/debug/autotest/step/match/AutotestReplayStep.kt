@@ -16,6 +16,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.Aut
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.history.fixture.HistoryFixture
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.history.fixture.HistoryFixtures
 import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.RiichiGameActionVoiceSoundIds
+import com.doublemoon1119.mahjongcraft.rules.sichuan.flow.server.SichuanRuleDecisionResolver
 import com.doublemoon1119.mahjongcraft.rules.taiwan.platform.minecraft.TaiwanGameActionVoiceSoundIds
 import net.minecraft.client.gui.screens.Screen
 import org.koin.core.context.GlobalContext
@@ -575,6 +576,14 @@ internal object AutotestReplayStep : AutotestStep {
         it is HistoryReplayFactDto.WinContinuation && it.roundContinues
     }
 
+    /** 換三張時第一家選好，三張牌蓋著放在面前。 */
+    private val EXCHANGE_LAID = ReplayTarget("exchange laid") { it is HistoryReplayFactDto.RuleDecision && it.stepId == SichuanRuleDecisionResolver.EXCHANGE_STEP && it.actorSeat != null }
+
+    /** 四家都選好，三張牌移到下家面前、收進手牌並理牌。 */
+    private val EXCHANGED = ReplayTarget("exchanged", framed = true) {
+        it is HistoryReplayFactDto.RuleDecision && it.stepId == SichuanRuleDecisionResolver.EXCHANGE_STEP && it.nextStepId == SichuanRuleDecisionResolver.VOID_SUIT_STEP
+    }
+
     /** 自摸。 */
     private val TSUMO = ReplayTarget("tsumo") { it is HistoryReplayFactDto.KnownAction && it.actionType == "tsumo" }
 
@@ -666,7 +675,7 @@ internal object AutotestReplayStep : AutotestStep {
             ),
         ),
         HistoryFixtures.SICHUAN_BLOOD_FLOW_WIN to listOf(
-            element = RoundTour(name = "sichuan-blood-flow", round = 1, targets = listOf(CONTINUING_TSUMO, HAND_PUT_AWAY)),
+            element = RoundTour(name = "sichuan-blood-flow", round = 1, targets = listOf(EXCHANGE_LAID, EXCHANGED, CONTINUING_TSUMO, HAND_PUT_AWAY)),
         ),
     )
 

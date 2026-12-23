@@ -13,6 +13,7 @@ import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTileSnapshot
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.Wind
+import com.doublemoon1119.mahjongcraft.logic.table.TableStateSnapshot
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.action.RiichiGameAction
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.flower.TaiwanFlowerRuleDecisionIds
 import kotlin.uuid.Uuid
@@ -51,12 +52,33 @@ class HistoryFixtureAiStrategy(
 
     override suspend fun decideRuleDecision(context: RuleDecisionAiContext): RuleDecisionSubmission {
         val spec = context.inputSpec
+        if (spec is RuleDecisionInputSpec.TileSelection) return selectTiles(context, spec)
         if (context.stepId != TaiwanFlowerRuleDecisionIds.SPECIAL_FLOWER_WIN || spec !is RuleDecisionInputSpec.SingleChoice) return context.defaultSubmission()
         val pass = checkNotNull(spec.passOptionId) { "A special flower win offers a pass option" }
         val wind = context.snapshot.players.first { it.id == context.selfId }.seatWind
         if (script.next(wind) != HistoryFixtureAction.AcceptSpecialFlowerWin) return RuleDecisionSubmission.Choice(pass)
         script.consume(wind)
         return RuleDecisionSubmission.Choice(spec.optionIds.first { it != pass })
+    }
+
+    /**
+     * 回答規則的選牌：腳本有寫時選指定的牌，否則使用預設的回答。
+     *
+     * @param context 決策情境。
+     * @param spec 可以選的牌。
+     * @return 選牌的提交。
+     */
+    private fun selectTiles(context: RuleDecisionAiContext, spec: RuleDecisionInputSpec.TileSelection): RuleDecisionSubmission {
+        val self = context.snapshot.players.first { it.id == context.selfId }
+        val action = script.next(self.seatWind) as? HistoryFixtureAction.SelectTiles ?: return context.defaultSubmission()
+        script.consume(self.seatWind)
+        val available = handTiles(context.snapshot, context.selfId).filter { it.id in spec.eligibleTileIds }.toMutableList()
+        val selected = action.tiles.mapNotNull { wanted -> available.firstOrNull { it.tile == wanted.tile }?.also(available::remove) }
+        if (selected.size != action.tiles.size) {
+            script.fail("${self.seatWind} cannot $action now")
+            return context.defaultSubmission()
+        }
+        return RuleDecisionSubmission.Tiles(selected.mapTo(linkedSetOf()) { it.id })
     }
 
     /**
@@ -162,8 +184,17 @@ class HistoryFixtureAiStrategy(
      * @param context 決策情境。
      * @return 手上的牌。
      */
-    private fun handTiles(context: AiDecisionContext): List<IdentifiedTileSnapshot> {
-        val hand = context.snapshot.players.first { it.id == context.selfId }.hand
+    private fun handTiles(context: AiDecisionContext): List<IdentifiedTileSnapshot> = handTiles(context.snapshot, context.selfId)
+
+    /**
+     * 一位玩家手上的牌，包含剛摸到的牌，剛摸到的排在最前面。
+     *
+     * @param snapshot 桌況快照。
+     * @param playerId 玩家。
+     * @return 手上的牌。
+     */
+    private fun handTiles(snapshot: TableStateSnapshot, playerId: Uuid): List<IdentifiedTileSnapshot> {
+        val hand = snapshot.players.first { it.id == playerId }.hand
         return (listOfNotNull(hand.lastDrawn) + hand.standingTiles).distinctBy(IdentifiedTileSnapshot::id)
     }
 

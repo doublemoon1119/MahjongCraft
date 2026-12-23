@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.his
 
 import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionSubmission
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinRoundDirective
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.generation.HeadlessHistoryMatchRunner
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
@@ -10,6 +11,7 @@ import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionClassification
 import com.doublemoon1119.mahjongcraft.logic.table.RoundTransitionDirective
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.action.RiichiGameAction
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiExhaustiveDrawReason
+import com.doublemoon1119.mahjongcraft.rules.sichuan.flow.server.SichuanRuleDecisionResolver
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanSettlementIds
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.action.TaiwanGameAction
 import com.doublemoon1119.mahjongcraft.rules.testing.aiStrategyServices
@@ -133,10 +135,12 @@ class HistoryFixturesTest {
         assertEquals(setOf(SichuanSettlementIds.FLOWER_PIG_CHECK, SichuanSettlementIds.NOT_READY_CHECK, SichuanSettlementIds.KAN_REFUND), reasons)
     }
 
-    /** 川麻血流成河的贏家不倒牌、留在牌局中繼續打，一直打到牌牆摸完。 */
+    /** 川麻血流成河開局先換三張，四家交出腳本指定的牌。贏家不倒牌、留在牌局中繼續打，一直打到牌牆摸完。 */
     @Test
     fun `a sichuan blood flow winner keeps the hand standing and plays on`() = runTest {
         val round = play(HistoryFixtures.SICHUAN_BLOOD_FLOW_WIN).split().single()
+        val exchanges = round.filterIsInstance<HistoryFact.RuleDecisionSubmitted>().filter { it.stepId == SichuanRuleDecisionResolver.EXCHANGE_STEP }
+        assertEquals(List(4) { 3 }, exchanges.map { assertIs<RuleDecisionSubmission.Tiles>(it.submission).tileIds.size })
         val continuation = round.filterIsInstance<HistoryFact.WinContinuationResolved>().first()
         assertEquals(emptySet(), assertIs<WinRoundDirective.ContinueRound>(continuation.directive).newlyFinishedPlayerIds)
         assertFalse(continuation.revealsWinnerHands, "A blood flow winner keeps the hand standing")
