@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion
 
 /**
  * 一步之中動作播放的先後段落：先離開，再讓位，最後進入。後一段等前一段的動作都完成才開始。
+ * 移入副露或移出區的牌例外，讓位在它們飛行途中進行，見 [PlannedTileMotion.roomReadyTick]。
  */
 enum class TileMotionPhase {
     /** 離開原本那一排、飛到別區的牌，例如打出的牌、移入副露或移出區的牌。直接擺放的牌也在這一段。 */

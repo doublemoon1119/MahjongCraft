@@ -43,8 +43,17 @@ internal object AutotestBotPlayer {
      * @param name 玩家名稱。
      * @return 已加入的玩家。
      */
-    fun join(server: MinecraftServer, name: String): ServerPlayer {
-        val player = newServerPlayer(server, GameProfile(UUIDUtil.createOfflinePlayerUUID(name), name))
+    fun join(server: MinecraftServer, name: String): ServerPlayer = join(server, GameProfile(UUIDUtil.createOfflinePlayerUUID(name), name))
+
+    /**
+     * 讓一位指定身分的機器人玩家加入伺服器。原版依 UUID 挑選預設外觀，需要特定外觀時使用。需要在伺服器主執行緒上呼叫。
+     *
+     * @param server 目前伺服器。
+     * @param profile 玩家的 UUID 與名稱。
+     * @return 已加入的玩家。
+     */
+    fun join(server: MinecraftServer, profile: GameProfile): ServerPlayer {
+        val player = newServerPlayer(server, profile)
         val connection = Connection(PacketFlow.SERVERBOUND)
         // 通道建立時會通知連線它已經連上；送往機器人的封包經過丟棄的處理器，不會累積在記憶體中。
         EmbeddedChannel(DiscardingOutbound(player), connection)

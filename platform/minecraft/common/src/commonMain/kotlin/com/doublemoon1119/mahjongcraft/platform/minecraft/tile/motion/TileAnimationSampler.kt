@@ -103,6 +103,7 @@ object TileAnimationSampler {
                 easeRotation = step.easeRotation,
                 liftCarryLower = step.liftCarryLower,
                 leanDegrees = step.leanDegrees,
+                slide = step.slide,
             ),
         ).frame(
             elapsedTicks = elapsedTicks,

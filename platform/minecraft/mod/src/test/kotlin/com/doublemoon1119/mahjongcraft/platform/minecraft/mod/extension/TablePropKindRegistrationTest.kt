@@ -14,6 +14,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.TableProp
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.registration.v0.SeatProviderRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.registration.v0.TablePropKindRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.tableprop.v0.TablePropKind
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.SittingHeightRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.character.AiCharacterCapabilityRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.character.RoomParticipantRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.SeatPlacementRegistry
@@ -61,6 +62,7 @@ class TablePropKindRegistrationTest {
             characterCapabilityRegistry = AiCharacterCapabilityRegistry(),
             seatPlacementRegistry = SeatPlacementRegistry(),
             roomParticipantRegistry = RoomParticipantRegistry(),
+            sittingHeightRegistry = SittingHeightRegistry(),
         ),
         builtIn = BuiltInNativeMahjongExtension(FakeProvider(), MinecraftTileAssetRegistryImpl(), ComponentViewPersistenceRegistry(), TableTileLayoutProfileRegistryImpl()),
         failurePolicy = ExtensionFailurePolicy.Default,
@@ -174,6 +176,7 @@ class TablePropKindRegistrationTest {
                 characterCapabilityRegistry = AiCharacterCapabilityRegistry(),
                 seatPlacementRegistry = SeatPlacementRegistry(),
                 roomParticipantRegistry = RoomParticipantRegistry(),
+                sittingHeightRegistry = SittingHeightRegistry(),
             ),
             builtIn = BuiltInNativeMahjongExtension(FakeProvider(), MinecraftTileAssetRegistryImpl(), ComponentViewPersistenceRegistry(), TableTileLayoutProfileRegistryImpl()),
             failurePolicy = ExtensionFailurePolicy.Default,

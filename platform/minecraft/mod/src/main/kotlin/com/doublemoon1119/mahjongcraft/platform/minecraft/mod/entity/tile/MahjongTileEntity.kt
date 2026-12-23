@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile
 import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.parseCanonicalUuidOrNull
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.AnimationStep
+import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.MotionSlide
 import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.TablePresentationBusyPolicy
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MahjongTileSize
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableTileLayoutProfile
@@ -11,6 +12,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.AnimatedMah
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.GameManagedEntityNbt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ManagedEntityOwnership
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ManagedOwnership
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MotionSlideNbt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.NonBlockingPresentationLeaseCodec
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.RecheckedManagedEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.SyncedDataDefiner
@@ -43,6 +45,7 @@ import net.minecraft.world.entity.Pose
 import net.minecraft.world.entity.player.Player
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.level.Level
+import net.minecraft.world.phys.AABB
 import org.koin.core.context.GlobalContext
 import kotlin.uuid.Uuid
 import kotlin.uuid.toJavaUuid
@@ -350,6 +353,10 @@ class MahjongTileEntity(
     val animationLeanDegrees: Float
         get() = entityData[ANIMATION_LEAN]
 
+    /** 動畫平移的路線，見 [AnimationStep.PlayMotion.slide]。不是平移時為 null。 */
+    val animationSlide: MotionSlide?
+        get() = MotionSlideNbt.read(entityData[ANIMATION_SLIDE])
+
     init {
         setNoGravity(true)
     }
@@ -363,6 +370,7 @@ class MahjongTileEntity(
         entityData.set(ANIMATION_START_YAW_OFFSET, step.startYawOffsetDegrees)
         entityData.set(ANIMATION_LIFT_CARRY_LOWER, step.liftCarryLower)
         entityData.set(ANIMATION_LEAN, step.leanDegrees)
+        entityData.set(ANIMATION_SLIDE, MotionSlideNbt.write(step.slide))
         animating = true
     }
 
@@ -436,6 +444,18 @@ class MahjongTileEntity(
 
     /** 允許麻將牌成為攻擊目標。與控制視線選取的 [isPickable] 分開處理。 */
     override fun isAttackable(): Boolean = !isRemoved
+
+    /**
+     * 判斷是否在畫面內的範圍。實體固定在動畫終點，移動途中的牌畫在別處，因此範圍涵蓋起點、途中的轉折點與終點。
+     */
+    override fun getBoundingBoxForCulling(): AABB {
+        val box = super.getBoundingBoxForCulling()
+        if (!animating) return box
+        val start = animationStartOffset
+        return animationSlide?.corners.orEmpty().fold(box.minmax(box.move(start.x, start.y, start.z))) { covered, corner ->
+            covered.minmax(box.move(corner.offsetX, start.y, corner.offsetZ))
+        }
+    }
 
     /** 依直立或平放姿態與 [tileSize] 提供實際尺寸。 */
     override fun getDimensions(pose: Pose): EntityDimensions {
@@ -538,6 +558,7 @@ class MahjongTileEntity(
         data.define(ANIMATION_START_YAW_OFFSET, 0.0f)
         data.define(ANIMATION_LIFT_CARRY_LOWER, false)
         data.define(ANIMATION_LEAN, 0.0f)
+        data.define(ANIMATION_SLIDE, CompoundTag())
         data.define(ACTION_POPUP_KIND, TileActionPopupKind.NONE.name)
         data.define(ACTION_POPUP_START_GAME_TIME, 0L)
         data.define(ACTION_POPUP_END_GAME_TIME, 0L)
@@ -690,6 +711,10 @@ class MahjongTileEntity(
         /** 同步動畫途中往前進方向傾斜的角度。 */
         private val ANIMATION_LEAN: EntityDataAccessor<Float> =
             SynchedEntityData.defineId(MahjongTileEntity::class.java, EntityDataSerializers.FLOAT)
+
+        /** 動畫平移的路線，格式見 [MotionSlideNbt]。 */
+        private val ANIMATION_SLIDE: EntityDataAccessor<CompoundTag> =
+            SynchedEntityData.defineId(MahjongTileEntity::class.java, EntityDataSerializers.COMPOUND_TAG)
     }
 }
 

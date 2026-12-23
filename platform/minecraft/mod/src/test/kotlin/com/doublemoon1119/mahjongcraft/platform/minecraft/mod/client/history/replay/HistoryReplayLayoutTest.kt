@@ -134,6 +134,7 @@ class HistoryReplayLayoutTest {
             add("view selector" to layout.viewSelector)
             add("hand selector" to layout.handSelector)
             add("visibility button" to layout.visibilityButton)
+            add("sounds button" to layout.soundsButton)
         }
         if (layout.listShown(listOpen = true)) add("transaction list" to layout.list)
     }

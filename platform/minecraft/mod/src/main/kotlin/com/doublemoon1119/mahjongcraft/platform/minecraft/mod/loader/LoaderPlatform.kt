@@ -26,4 +26,12 @@ interface LoaderPlatform {
      * @return 已載入時為 true。
      */
     fun isModLoaded(modId: String): Boolean
+
+    /**
+     * 指定的 mod 的版本。
+     *
+     * @param modId mod 的 ID。
+     * @return 該 mod 宣告的版本；沒有安裝時為 null。
+     */
+    fun versionOf(modId: String): String?
 }

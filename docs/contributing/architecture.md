@@ -157,6 +157,8 @@ Platform adaptation and presentation layer.
     together with the shared folder above.
   - `platform/{platform}/{loader}`: Loader code that is the same for every version, such as
     `platform/minecraft/fabric`, compiled by each version's loader module.
+  - `platform/{platform}/{loader}-{loader}`: Code that only the named loaders use, such as
+    `platform/minecraft/forge-neoforge`, compiled by the loader modules of both.
   - `platform/{platform}/{version}/{loader}`: The loader module of one version: its entry points, metadata
     and packaging.
   - Each of these layers has a development-only `-debug` counterpart, such as `common-debug` and

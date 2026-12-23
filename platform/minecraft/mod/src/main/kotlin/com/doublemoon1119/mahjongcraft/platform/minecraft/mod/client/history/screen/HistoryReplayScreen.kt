@@ -6,6 +6,7 @@ import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRoundState
 import com.doublemoon1119.mahjongcraft.format.protocol.model.WindDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.v0.GameActionReplayMarker
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.MinecraftHistoryScreenKeys
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.fitClientText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.ControlTooltip
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.DropdownOption
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.DropdownOverlay
@@ -25,12 +26,12 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.His
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryScreenLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryTileGroupRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.replay.HistoryReplayDrag
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.replay.HistoryReplayLatestState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.replay.HistoryReplayLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.replay.HistoryReplaySpeed
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.translationKey
 import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.components.Tooltip
-import net.minecraft.locale.Language
 import net.minecraft.network.chat.Component
 import org.lwjgl.glfw.GLFW
 import kotlin.math.pow
@@ -91,6 +92,9 @@ internal class HistoryReplayScreen(
     /** 依牌譜記下的資料畫出的本局資訊、玩家資訊與桌上物件。 */
     private val tableDisplays = HistoryReplayTableDisplays(session)
 
+    /** 這一局最近一次取得的牌面，視角與可見性按鈕的玩家資料由此取得。 */
+    private val latestState = HistoryReplayLatestState()
+
     /** 牌桌場景：視角、手牌選擇與牌的動畫。 */
     private val tableScene = HistoryReplayTableScene(session, tableDisplays, ::actorText)
 
@@ -141,6 +145,9 @@ internal class HistoryReplayScreen(
     /** 開啟可見性子頁的按鈕。 */
     private lateinit var visibilityButton: RestartableMarqueeButtonWidget
 
+    /** 開啟音效子頁的按鈕。 */
+    private lateinit var soundsButton: RestartableMarqueeButtonWidget
+
     /** 窄視窗叫出交易列表的按鈕。 */
     private var listButton: RestartableMarqueeButtonWidget? = null
 
@@ -188,6 +195,8 @@ internal class HistoryReplayScreen(
         handButton.selectorExpanded = { dropdown.isOpenFor(HAND_KEY) }
         visibilityButton = addRenderableWidget(button(Component.translatable(MinecraftHistoryScreenKeys.REPLAY_VISIBILITY), layout.visibilityButton) { openVisibility() })
         visibilityButton.tooltip = Tooltip.create(Component.translatable(MinecraftHistoryScreenKeys.REPLAY_VISIBILITY_TOOLTIP))
+        soundsButton = addRenderableWidget(button(Component.translatable(MinecraftHistoryScreenKeys.REPLAY_SOUNDS), layout.soundsButton) { session.openReplaySounds(this) })
+        soundsButton.tooltip = Tooltip.create(Component.translatable(MinecraftHistoryScreenKeys.REPLAY_SOUNDS_TOOLTIP))
         listButton = layout.listToggle?.let { bounds ->
             addRenderableWidget(button(Component.translatable(MinecraftHistoryScreenKeys.REPLAY_LIST), bounds) { listOpen = !listOpen })
         }
@@ -214,10 +223,10 @@ internal class HistoryReplayScreen(
         fullscreenButton = addRenderableWidget(button(Component.empty(), layout.fullscreenToggle) { toggleFullscreen() })
         if (fullscreen) {
             // 全螢幕只留播放控制；視角、手牌、交易列表與底部按鈕回到一般版面才出現。
-            listOfNotNull(viewButton, handButton, visibilityButton, listButton, previousRoundButton, nextRoundButton, backButton).forEach { it.visible = false }
+            listOfNotNull(viewButton, handButton, visibilityButton, soundsButton, listButton, previousRoundButton, nextRoundButton, backButton).forEach { it.visible = false }
         } else if (layout.playbackOnly) {
             // 矮視窗放不下選擇器，只留播放控制與底部按鈕；視窗拉高後回到一般版面。
-            listOf(viewButton, handButton, visibilityButton).forEach { it.visible = false }
+            listOf(viewButton, handButton, visibilityButton, soundsButton).forEach { it.visible = false }
         }
     }
 
@@ -356,7 +365,7 @@ internal class HistoryReplayScreen(
             nextReady = session.controller.isReplayStepReady(replay.step + 1),
             marked = transactionList.markerAt(replay, replay.step) != null,
         ) ?: return
-        session.controller.replayTo(next)
+        if (session.controller.replayTo(next)) tableScene.voiceStep(replay.roundNumber, next)
     }
 
     /**
@@ -402,16 +411,18 @@ internal class HistoryReplayScreen(
                 currentIndex = speeds.indexOf(playback.speed),
             ),
         )
-        val players = replay?.state?.players.orEmpty()
+        // 下一步的牌面還沒載入時沿用上一步的玩家，按鈕不會短暫停用。
+        val state = latestState.update(replay)
+        val players = state?.players.orEmpty()
         if (tableScene.viewSeat != null && players.isNotEmpty() && players.none { it.initialSeatIndex == tableScene.viewSeat }) tableScene.viewSeat = null
         visibilityButton.active = players.isNotEmpty()
-        viewButton.message = viewText(replay?.state, tableScene.viewSeat)
+        viewButton.message = viewText(state, tableScene.viewSeat)
         viewButton.active = players.isNotEmpty()
-        val seats = viewSeats(replay?.state)
+        val seats = viewSeats(state)
         viewButton.tooltip = Tooltip.create(
             ControlTooltip.options(
                 description = Component.translatable(MinecraftHistoryScreenKeys.REPLAY_VIEW),
-                labels = seats.map { viewText(replay?.state, it) },
+                labels = seats.map { viewText(state, it) },
                 currentIndex = seats.indexOf(tableScene.viewSeat),
             ),
         )
@@ -550,9 +561,12 @@ internal class HistoryReplayScreen(
         return (x to y).takeIf { tableScene.viewSeat == null && isOverScene(x, y) }
     }
 
+    /** 場景已經顯示、這一步的動畫也播完的步數。還在播放或還沒畫出時為 null。 */
+    val settledStep: Int? get() = session.controller.state.value.replay?.takeIf(tableScene::isSettled)?.step
+
     /** 開啟可見性子頁，帶入目前各家的名稱與視角。 */
     fun openVisibility() {
-        val state = session.controller.state.value.replay?.state ?: return
+        val state = latestState.update(session.controller.state.value.replay) ?: return
         val seats = state.players.sortedBy { it.initialSeatIndex }.map { player ->
             HistoryReplayVisibilityContext.Seat(initialSeat = player.initialSeatIndex, label = viewText(state, player.initialSeatIndex))
         }
@@ -639,8 +653,7 @@ internal class HistoryReplayScreen(
         val right = layout.speedSelector().x - LABEL_GAP * 2 - font.width(Component.translatable(MinecraftHistoryScreenKeys.REPLAY_SPEED))
         val available = (right - layout.counterX).coerceAtLeast(0)
         if (available <= 0) return
-        val line = font.substrByWidth(text, available)
-        context.drawString(font, Language.getInstance().getVisualOrder(line), layout.counterX, layout.controls.y + (layout.controls.height - FormScreenLayout.VISIBLE_TEXT_HEIGHT) / 2, faded(TEXT_COLOR))
+        context.drawString(font, fitClientText(font, text, available), layout.counterX, layout.controls.y + (layout.controls.height - FormScreenLayout.VISIBLE_TEXT_HEIGHT) / 2, faded(TEXT_COLOR))
     }
 
     /**
@@ -722,7 +735,7 @@ internal class HistoryReplayScreen(
 
     /** 展開或收合視角清單。 */
     private fun toggleViewList() {
-        val state = session.controller.state.value.replay?.state ?: return
+        val state = latestState.update(session.controller.state.value.replay) ?: return
         val seats = viewSeats(state)
         dropdown.toggle(
             key = VIEW_KEY,
@@ -772,8 +785,13 @@ internal class HistoryReplayScreen(
     /** 上一筆交易。 */
     private fun previous() = moveBy(-1)
 
-    /** 下一筆交易。 */
-    private fun next() = moveBy(1)
+    /** 下一筆交易，和自動播放一樣播放這一步的宣告語音。 */
+    fun next() {
+        val replay = session.controller.state.value.replay ?: return
+        val stepCount = replay.stepCount ?: return
+        moveBy(1)
+        if (replay.step + 1 < stepCount) tableScene.voiceStep(replay.roundNumber, replay.step + 1)
+    }
 
     /** 最後一筆交易。 */
     private fun last() {

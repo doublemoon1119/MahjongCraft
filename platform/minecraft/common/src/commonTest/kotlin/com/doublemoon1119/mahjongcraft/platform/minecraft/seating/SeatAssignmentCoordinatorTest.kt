@@ -350,6 +350,19 @@ class SeatAssignmentCoordinatorTest {
         assertEquals(SeatAssignmentResult.SEATED, coordinator.assign(world, rider, request()))
     }
 
+    /** 不允許站立時，座位不可用就留在原處。 */
+    @Test
+    fun `unavailable seat leaves the rider in place when standing is not allowed`() {
+        val rider = FakeRider()
+        val environment = FakeEnvironment(canStand = true)
+
+        val result = coordinator(FakeTarget("seat", state = SeatState.UNSUPPORTED), environment).assign(world, rider, request(), allowStanding = false)
+
+        assertEquals(SeatAssignmentResult.BLOCKED, result)
+        assertEquals(0, environment.standCalls)
+        assertEquals(0, rider.position)
+    }
+
     /** 幾何位置偏離固定席位時不會改坐附近目標。 */
     @Test
     fun `geometry outside fixed placement falls back to standing`() {

@@ -119,12 +119,16 @@ Compatibility checks can load extra mods into development runs with `-Pmahjongcr
 (see [Minecraft Build](../../../../docs/contributing/minecraft-build.md#development-runtime-mods)). This module and the
 Forge example declare the same groups:
 
-- `shaders`: Oculus and the Embeddium it requires, for checking rendering with and without a shader pack. Shader
-  packs are not part of the repository; put one in `run/client/shaderpacks` and select it in the game's video
-  settings.
+- `shaders`: Oculus and the Embeddium it requires, for checking rendering with and without a shader pack. The
+  group also turns on Complementary Reimagined, which is not part of the repository; the game's video settings
+  can turn it off.
 - `modmenu`: empty, so the switch also works when Fabric is selected together; Forge's own mod list already
   has the settings button that opens the client settings.
 - `recipes`: JEI, for checking crafting recipes in game.
+- `object-info`: Jade, for checking what it tells about tables, tiles, scoring sticks and bots. The automated client
+  test's `object-info` step looks at them, so its pictures show Jade's tooltip.
+- `maids`: Touhou Little Maid, for checking that maids find a table, sit down and play. The automated client test's
+  `maid` step needs it.
 
 ```shell
 ./gradlew :minecraft_v1.20.1_forge:runClient "-PmahjongcraftTarget=minecraft-v1.20.1-forge" "-PmahjongcraftDevMods=shaders"

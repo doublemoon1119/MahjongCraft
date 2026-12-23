@@ -24,7 +24,7 @@ class ShowcaseRunSupportTest {
 
         assertTrue(result.output.contains("prepare registered: true"), result.output)
         assertTrue(result.output.contains("run directory: run/showcase-client"), result.output)
-        assertTrue(result.output.contains("arguments: [--username, MahjongShowcase, --width, 2560, --height, 1440]"), result.output)
+        assertTrue(result.output.contains("arguments: [--username, Steve, --uuid, 00000000-0000-0000-0000-000000000021, --width, 2560, --height, 1440]"), result.output)
         assertTrue(result.output.contains("showcase property: true"), result.output)
         val titlePath = root.resolve("docs/assets/branding/title.png").absolutePath
         assertTrue(result.output.contains("title property: $titlePath"), result.output)

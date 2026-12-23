@@ -1,22 +1,38 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence
 
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.HistoryOutboxEvent
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.HistoryRecordingState
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.platform.Room
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateSnapshot
+import com.doublemoon1119.mahjongcraft.format.persistence.core.UnregisteredPersistenceTypeException
 import com.doublemoon1119.mahjongcraft.format.persistence.state.AuthoritativeStatePersistenceCodec
 import com.doublemoon1119.mahjongcraft.format.persistence.version.ConsecutiveMigrations
 import com.doublemoon1119.mahjongcraft.format.persistence.version.MalformedPersistenceSchemaVersionException
+import com.doublemoon1119.mahjongcraft.format.persistence.version.PersistenceVersionException
 import com.doublemoon1119.mahjongcraft.format.persistence.version.UnsupportedPersistenceSchemaVersionException
+import com.doublemoon1119.mahjongcraft.logic.base.Wind
+import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
+import com.doublemoon1119.mahjongcraft.logic.table.TableState
+import com.doublemoon1119.mahjongcraft.logic.table.TileWall
+import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterMetadataCodec
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.BuiltInAiCharacters
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.nbt.migrateNbt
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RiichiDiscardPile
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.testing.bundledComponentValidator
 import com.doublemoon1119.mahjongcraft.rules.testing.bundledPersistenceRegistries
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.failOnSkippedHistoryEvent
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import net.minecraft.nbt.CompoundTag
 import net.minecraft.nbt.Tag
@@ -388,6 +404,185 @@ class SavedDataMigrationTest {
         assertEquals(CompoundTag().apply { putInt(IDENTITY_VERSION_KEY, 1) }, older)
     }
 
+    /** 角色區段的版本讀不出有效值時，在任何一步之前拒絕，只隔離角色資料：牌局照常載入，角色區段原樣寫回。 */
+    @Test
+    fun `malformed character versions keep the match and the raw section`() {
+        val characterCodec = AiCharacterMetadataCodec(
+            migrations = ConsecutiveMigrations(
+                formatName = "AI character metadata",
+                currentVersion = 2,
+                steps = mapOf(1 to { _: JsonObject -> throw AssertionError("No step may run") }),
+            ),
+        )
+        val malformed = listOf(
+            "missing" to null,
+            "quoted" to JsonPrimitive("1"),
+            "zero" to JsonPrimitive(0),
+            "negative" to JsonPrimitive(-1),
+            "fraction" to JsonPrimitive(1.5),
+            "beyond Int" to JsonPrimitive(Long.MAX_VALUE),
+            "null" to JsonNull,
+            "object" to JsonObject(emptyMap()),
+        )
+
+        malformed.forEach { (description, version) ->
+            val saved = savedWith(roomWithAi).apply {
+                editCharacters { characters ->
+                    JsonObject(if (version == null) characters - CHARACTER_VERSION_KEY else characters + (CHARACTER_VERSION_KEY to version))
+                }
+            }
+            val original = saved.getByteArray(MahjongAuthoritativeSavedData.NBT_KEY_CHARACTERS)
+
+            val restored = MahjongAuthoritativeSavedData.fromNbt(saved, codec, testCharacterRegistry(), MahjongAuthoritativeSavedData.builtInMigrations(), characterCodec)
+
+            val failure = assertIs<PersistenceVersionException>(restored.characterDataFailure, description)
+            assertEquals("AI character metadata", failure.formatName, description)
+            assertNull(restored.characterSnapshot().characters, description)
+            assertEquals(snapshot(roomWithAi), restored.snapshot, description)
+            assertContentEquals(original, restored.writeData(CompoundTag()).getByteArray(MahjongAuthoritativeSavedData.NBT_KEY_CHARACTERS), description)
+        }
+    }
+
+    /** 身分索引的版本不是正的整數標籤時，在任何一步之前拒絕，當成空索引；同一份內容帶有效版本時讀得到名稱。 */
+    @Test
+    fun `malformed identity versions leave an empty index`() {
+        val playerId = UUID.fromString("00000000-0000-0000-0000-000000000003")
+        val saved = MahjongPlayerIdentitySavedData.create().apply { remember(playerId, "Steve") }.writeData(CompoundTag())
+        val migrations = ConsecutiveMigrations<CompoundTag>(
+            formatName = "player identity index",
+            currentVersion = 2,
+            steps = mapOf(1 to { _ -> throw AssertionError("No step may run") }),
+        )
+        val malformed = listOf<Pair<String, CompoundTag.() -> Unit>>(
+            "missing" to { remove(IDENTITY_VERSION_KEY) },
+            "text" to { putString(IDENTITY_VERSION_KEY, "2") },
+            "short" to { putShort(IDENTITY_VERSION_KEY, 2) },
+            "long" to { putLong(IDENTITY_VERSION_KEY, 2L) },
+            "zero" to { putInt(IDENTITY_VERSION_KEY, 0) },
+            "negative" to { putInt(IDENTITY_VERSION_KEY, -1) },
+            "newer" to { putInt(IDENTITY_VERSION_KEY, 3) },
+        )
+
+        malformed.forEach { (description, damage) ->
+            val restored = MahjongPlayerIdentitySavedData.fromNbt(saved.copy().apply(damage), migrations)
+
+            assertEquals(emptyMap(), restored.snapshot(), description)
+            assertFalse(restored.isDirty, description)
+        }
+        val valid = saved.copy().apply { putInt(IDENTITY_VERSION_KEY, 2) }
+        assertEquals(mapOf(playerId to "Steve"), MahjongPlayerIdentitySavedData.fromNbt(valid, migrations).snapshot())
+    }
+
+    /**
+     * 待寫歷史事件含未知型別或較新版本的規則設定時，世界照常載入：回報略過的事件並在最早的一筆標記缺口，讀得懂的事件與房間保留。
+     * 房間本身的規則設定讀不懂時拒絕載入。
+     */
+    @Test
+    fun `unreadable pending events are skipped while an unreadable room refuses the load`() {
+        val riichiKey = registries.ruleConfigs.encode(RiichiRuleConfig()).typeKey
+        val events = listOf(matchStarted(sequence = 1L), matchStarted(sequence = 2L), returnedToRoom(sequence = 3L))
+        val recording = HistoryRecordingState(nextSequenceByMatchId = mapOf(MATCH_ID to 4L), pendingEvents = events)
+        val saved = MahjongAuthoritativeSavedData.create(codec, testCharacterRegistry()).apply {
+            update(AuthoritativeStateSnapshot(rooms = mapOf(room.id to room), historyRecordingState = recording))
+        }.writeData(CompoundTag())
+        val unknownType = { record: JsonObject -> JsonObject(record + ("typeKey" to JsonPrimitive(UNKNOWN_TYPE_KEY))) }
+        val newerVersion = { record: JsonObject -> JsonObject(record + ("typeVersion" to JsonPrimitive(Int.MAX_VALUE))) }
+        val skipped = mutableListOf<Triple<Uuid, Long?, Throwable>>()
+        val reportingCodec = AuthoritativeStatePersistenceCodec(
+            registries = registries,
+            componentValidator = bundledComponentValidator(),
+            skippedHistoryEventReporter = { matchId, sequence, failure -> skipped += Triple(matchId, sequence, failure) },
+        )
+
+        val unreadableEvents = saved.copy().apply {
+            editState { state ->
+                val history = state.getValue("historyRecordingState").jsonObject
+                val pending = history.getValue("pendingEvents").jsonArray
+                val edited = listOf(pending[0].editTypedRecord(riichiKey, unknownType), pending[1].editTypedRecord(riichiKey, newerVersion), pending[2])
+                JsonObject(state + ("historyRecordingState" to JsonObject(history + ("pendingEvents" to JsonArray(edited)))))
+            }
+        }
+        val restored = MahjongAuthoritativeSavedData.fromNbt(unreadableEvents, reportingCodec, testCharacterRegistry())
+
+        assertEquals(mapOf(room.id to room), restored.snapshot.rooms)
+        assertEquals(listOf(events[2]), restored.snapshot.historyRecordingState.pendingEvents)
+        assertEquals(mapOf(MATCH_ID to 1L), restored.snapshot.historyRecordingState.firstMissingSequenceByMatchId)
+        assertEquals(listOf(MATCH_ID to 1L, MATCH_ID to 2L), skipped.map { it.first to it.second })
+        assertEquals(UNKNOWN_TYPE_KEY, assertIs<UnregisteredPersistenceTypeException>(skipped[0].third).typeKey)
+        assertIs<UnsupportedPersistenceSchemaVersionException>(skipped[1].third)
+
+        skipped.clear()
+        val unknownRoom = saved.copy().apply { editState { state -> JsonObject(state + ("rooms" to state.getValue("rooms").editTypedRecord(riichiKey, unknownType))) } }
+        val newerRoom = saved.copy().apply { editState { state -> JsonObject(state + ("rooms" to state.getValue("rooms").editTypedRecord(riichiKey, newerVersion))) } }
+        val unknownFailure = assertFailsWith<UnregisteredPersistenceTypeException> { MahjongAuthoritativeSavedData.fromNbt(unknownRoom, reportingCodec, testCharacterRegistry()) }
+        assertEquals(UNKNOWN_TYPE_KEY, unknownFailure.typeKey)
+        assertFailsWith<UnsupportedPersistenceSchemaVersionException> { MahjongAuthoritativeSavedData.fromNbt(newerRoom, reportingCodec, testCharacterRegistry()) }
+        assertEquals(emptyList(), skipped)
+    }
+
+    /**
+     * 建立含立直麻將規則設定的開場事件。
+     *
+     * @param sequence 事件序號。
+     * @return 待寫歷史事件。
+     */
+    private fun matchStarted(sequence: Long): HistoryOutboxEvent {
+        val player = MahjongPlayer(HOST_ID, 0, discardPile = RiichiDiscardPile(), seatWind = Wind.EAST)
+        val table = TableState(
+            id = ROOM_ID,
+            players = listOf(player),
+            config = RiichiRuleConfig(),
+            tileWall = TileWall(emptyList()),
+            dealerPlayerId = player.id,
+            turnPhase = TurnPhase.AwaitingDraw,
+        )
+        return returnedToRoom(sequence).copy(fact = HistoryFact.MatchStarted(tableState = table, flowConfig = GameFlowConfig(), aiPlayerStrategyKeys = emptyMap()))
+    }
+
+    /**
+     * 建立不含任何擴充型別的事件。
+     *
+     * @param sequence 事件序號。
+     * @return 待寫歷史事件。
+     */
+    private fun returnedToRoom(sequence: Long): HistoryOutboxEvent = HistoryOutboxEvent(
+        matchId = MATCH_ID,
+        venueId = ROOM_ID,
+        roundNumber = 1,
+        sequence = sequence,
+        occurredAtEpochMillis = 123L,
+        actorPlayerId = null,
+        fact = HistoryFact.ReturnedToRoom,
+    )
+
+    /**
+     * 改寫 JSON 中指定型別的紀錄，其他內容不變。必須剛好有一筆。
+     *
+     * @param typeKey 要改寫的紀錄型別。
+     * @param edit 改寫紀錄的函式。
+     * @return 改寫後的 JSON。
+     */
+    private fun JsonElement.editTypedRecord(typeKey: String, edit: (JsonObject) -> JsonObject): JsonElement {
+        var edited = 0
+        fun visit(element: JsonElement): JsonElement = when (element) {
+            is JsonObject -> if (element["typeKey"] == JsonPrimitive(typeKey)) edit(element).also { edited++ } else JsonObject(element.mapValues { (_, value) -> visit(value) })
+            is JsonArray -> JsonArray(element.map(::visit))
+            else -> element
+        }
+        return visit(this).also { check(edited == 1) { "Expected one $typeKey record, found $edited" } }
+    }
+
+    /**
+     * 改寫牌局區段中的權威狀態 JSON，封套的其他欄位不變。
+     *
+     * @param edit 改寫權威狀態 JSON 的函式。
+     */
+    private fun CompoundTag.editState(edit: (JsonObject) -> JsonObject) {
+        val envelope = Json.parseToJsonElement(getByteArray(MahjongAuthoritativeSavedData.NBT_KEY_STATE).decodeToString()).jsonObject
+        val edited = JsonObject(envelope + ("state" to edit(envelope.getValue("state").jsonObject)))
+        putByteArray(MahjongAuthoritativeSavedData.NBT_KEY_STATE, edited.toString().encodeToByteArray())
+    }
+
     /**
      * 建立把舊的角色選擇欄位名稱改回目前名稱的角色區段 codec。
      *
@@ -405,9 +600,12 @@ class SavedDataMigrationTest {
         ),
     )
 
+    /** 內建登記的保存格式。 */
+    private val registries = bundledPersistenceRegistries()
+
     /** 權威牌局 codec。 */
     private val codec = AuthoritativeStatePersistenceCodec(
-        registries = bundledPersistenceRegistries(),
+        registries = registries,
         componentValidator = bundledComponentValidator(),
         skippedHistoryEventReporter = failOnSkippedHistoryEvent,
     )
@@ -483,6 +681,15 @@ class SavedDataMigrationTest {
 
         /** 假的舊版中身分索引項目的欄位名稱。 */
         const val OLD_IDENTITY_ENTRIES_KEY = "Names"
+
+        /** 角色區段的版本欄位名稱。 */
+        const val CHARACTER_VERSION_KEY = "formatVersion"
+
+        /** 沒有登記轉換器的型別。 */
+        const val UNKNOWN_TYPE_KEY = "example:unknown"
+
+        /** 待寫歷史事件所屬場次的 ID。 */
+        val MATCH_ID: Uuid = Uuid.parse("00000000-0000-0000-0000-000000000005")
 
         /** 測試房間的 ID。 */
         val ROOM_ID: Uuid = Uuid.parse("00000000-0000-0000-0000-000000000001")

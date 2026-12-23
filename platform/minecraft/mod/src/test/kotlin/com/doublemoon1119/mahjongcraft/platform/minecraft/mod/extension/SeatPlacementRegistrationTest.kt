@@ -5,6 +5,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.registration.v
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.seating.v0.SeatPlacementContext
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.seating.v0.SeatPlacementDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.seating.v0.SeatPlacementProvider
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.SittingHeightRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.character.AiCharacterCapabilityRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.character.RoomParticipantRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.SeatPlacementRegistry
@@ -84,6 +85,7 @@ class SeatPlacementRegistrationTest {
             characterCapabilityRegistry = AiCharacterCapabilityRegistry(),
             seatPlacementRegistry = SeatPlacementRegistry(),
             roomParticipantRegistry = RoomParticipantRegistry(),
+            sittingHeightRegistry = SittingHeightRegistry(),
         )
         val builtIn = object : NativeMahjongExtension {
             override val id: String = "example:builtin"

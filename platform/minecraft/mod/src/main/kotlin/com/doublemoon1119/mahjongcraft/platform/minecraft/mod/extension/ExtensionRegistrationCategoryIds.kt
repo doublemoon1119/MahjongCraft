@@ -22,4 +22,7 @@ internal object ExtensionRegistrationCategoryIds {
 
     /** 座位物品放置能力的登記類別。 */
     const val SEAT_PLACEMENT: String = "mahjongcraft:seat_placement"
+
+    /** 實體的坐姿高度。 */
+    const val SITTING_HEIGHT: String = "mahjongcraft:sitting_height"
 }

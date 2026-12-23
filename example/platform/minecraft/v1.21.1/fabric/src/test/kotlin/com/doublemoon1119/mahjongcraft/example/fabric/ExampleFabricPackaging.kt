@@ -8,7 +8,7 @@ object ExampleFabricPackaging {
     /** 兩份 mod 的 `fabric.mod.json` 應宣告的執行依賴。 */
     val DEPENDENCY_REQUIREMENTS: Map<String, String> = mapOf(
         "fabricloader" to ">=0.19.0",
-        "fabric" to "*",
+        "fabric-api" to ">=0.116.5",
         "minecraft" to "~1.21.1",
         "fabric-language-kotlin" to ">=1.13.14",
     )

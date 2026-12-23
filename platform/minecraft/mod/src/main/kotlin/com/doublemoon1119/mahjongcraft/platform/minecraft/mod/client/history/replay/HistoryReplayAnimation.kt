@@ -46,6 +46,9 @@ internal class HistoryReplayAnimation(
     /** 有動作的牌依序播放的步驟，依局內牌索引。 */
     private val tileSteps: Map<Int, List<AnimationStep<TilePose>>>
 
+    /** 攤牌時有動作的牌，依局內牌索引。這些牌的聲音算攤牌的聲音，其他牌的算牌移動的聲音。 */
+    private val revealing: Set<Int>
+
     /** 胡牌特效開始的 tick。這一步沒有特效時為 null。 */
     private val winEffectStart: Long?
 
@@ -63,7 +66,7 @@ internal class HistoryReplayAnimation(
         private set
 
     init {
-        val revealing = reveals.flatMapTo(mutableSetOf()) { it.animatedTiles }
+        revealing = reveals.flatMapTo(mutableSetOf()) { it.animatedTiles }
         val motions = TableStepMotionPlanner.plan(
             previous = before.entries.associate { (index, tile) -> HistoryReplayArrangement.tileId(index) to tile },
             next = after.entries.associate { (index, tile) -> HistoryReplayArrangement.tileId(index) to tile },
@@ -112,11 +115,15 @@ internal class HistoryReplayAnimation(
      * @param ticks 播放的 tick，可以有小數。
      * @return 這段時間內到了播放時刻的聲音。
      */
-    fun advance(ticks: Double): List<AnimationStep.PlaySound> {
+    fun advance(ticks: Double): List<HistoryReplaySound> {
         val from = elapsedTicks
         elapsedTicks = (elapsedTicks + ticks).coerceAtMost(durationTicks)
-        return tileSteps.values.flatMap { TileAnimationSampler.sounds(it, after = from, upTo = elapsedTicks) } +
-            winEffectSounds.filter { it.playAtGameTime > from && it.playAtGameTime <= elapsedTicks }
+        val tileSounds = tileSteps.flatMap { (index, steps) ->
+            val category = if (index in revealing) HistoryReplaySoundCategory.REVEALS else HistoryReplaySoundCategory.TILES
+            TileAnimationSampler.sounds(steps, after = from, upTo = elapsedTicks).map { HistoryReplaySound(category, it) }
+        }
+        val effectSounds = winEffectSounds.filter { it.playAtGameTime > from && it.playAtGameTime <= elapsedTicks }
+        return tileSounds + effectSounds.map { HistoryReplaySound(HistoryReplaySoundCategory.WIN_EFFECT, it) }
     }
 
     /**

@@ -3,6 +3,7 @@ import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.includeSour
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.includeTestSourcesOf
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.kotlinForForge
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.minecraftModAccessTransformer
+import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.modrinth
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.packaging.MinecraftModPackagingExtension
 
 plugins {
@@ -28,6 +29,8 @@ configure<MinecraftModPackagingExtension> {
 }
 
 repositories {
+    // 提供 Jade。
+    modrinth()
     // 本體的執行依賴包含 Kotlin for Forge，它只發布在作者自己的 Maven 倉庫。
     kotlinForForge()
 }
@@ -72,6 +75,8 @@ dependencies {
     minecraftModLibraries.addTo("implementation")
     implementation(libs.kotlinx.coroutines)
     implementation(libs.kotlinx.serialization.json)
+    // 自動測試讀取 Jade 提示框的外掛只對 Jade 的 API 編譯；開發執行載入 Jade 時才會載入它。
+    compileOnly(mc1211.jade.neoforge.compile)
 
     testImplementation(kotlin("test"))
     testImplementation(libs.kotlinx.coroutines.test)

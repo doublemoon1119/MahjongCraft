@@ -6,10 +6,11 @@
 #   head       The commit to compare to.
 #   three-dot  Compare from the merge base of base and head, as a pull request does.
 #
-# It prints "false" only when every changed file is a Markdown file outside any src/ folder that was modified or
-# added. Everything else prints "true":
+# It prints "false" only when every changed file is a Markdown file outside any src/ folder and docs/tutorial/ that
+# was modified or added. Everything else prints "true":
 # - Deleted or renamed files: verifyModuleReadmes checks that every module keeps its README.md.
 # - Markdown under src/: it may be a resource that is packaged.
+# - docs/tutorial/: the published library checks compile the code on these pages.
 # - No changed file, a base that is missing or not a commit, or any git failure.
 # A build script that packages Markdown from outside src/ must also exclude those files from this rule.
 set -u
@@ -50,7 +51,7 @@ while IFS=$'\t' read -r status path _; do
       ;;
   esac
   case "$path" in
-    src/* | */src/*)
+    src/* | */src/* | docs/tutorial/*)
       echo true
       exit 0
       ;;

@@ -49,7 +49,8 @@ rules come from collisions that only showed up in game, so check them even when 
   of tile movement there, not as a bespoke animation in the publisher.
 - Motions within a step play in three phases: tiles leaving their row first, then the rows making room, then
   tiles drawn from the wall. A discard lands before the hand closes the gap, and a drawn tile drops in only
-  after its slot is free.
+  after its slot is free. A tile moving into a meld or set-aside area is the exception: the hand makes room
+  while the tile is in the air, and the tile lands when the room is ready.
 - Within a row, the largest group of tiles that keeps its order slides. Tiles that would cross another tile
   lift and arc over the row, so tiles never pass through each other.
 - Each table has one presentation timeline. A step starts after the previous step's motions finish. Table
@@ -354,9 +355,11 @@ For example, server-side Fabric integration code can call `MahjongRooms.findVaca
 its actual loaded entity. The entity's position and authorization are verified by the server.
 There is no client request for arbitrary coordinates, entity UUIDs or a global room directory.
 
-- Searches stay in the entity's dimension, inspect only loaded nearby tables, and use the normal
-  survival interaction distance to the table volume, currently 4.5 blocks. A caller can ask for a
-  smaller distance, never a larger one. Searching does not load chunks.
+- Searches stay in the entity's dimension and inspect only loaded nearby tables. By default they use
+  the normal survival interaction distance to the table volume, currently 4.5 blocks, which finds the
+  tables the entity already stands at. An entity that walks to its seat can search up to
+  `MahjongRooms.MAX_SEARCH_DISTANCE`, currently 32 blocks. Results are ordered from near to far.
+  Searching does not load chunks.
 - The actor must be recognized and authorized for each room. A loaded table alone is not permission
   to reveal its location. Rejected rooms do not return a more detailed reason.
 - Work and output are bounded: currently one query per actor per 20 ticks, 16 queries per server tick,
@@ -364,6 +367,12 @@ There is no client request for arbitrary coordinates, entity UUIDs or a global r
 - A `RoomVacancy` is a hint, not a reservation. Results describe verified furniture at waiting sides, not final member indices. Moving, sitting down
   and starting must still pass the current checks. Do not forward discovery results to a client
   without a separate reason that client may see them.
+
+Walking is up to the integration. Once the entity stands at the table, `MahjongRooms.trySit` seats it
+on the furniture of `RoomVacancy.seat` after checking the table, the furniture and the distance again.
+It never teleports the entity and does not join the room itself: the regular scan does that. An entity
+that left its seat during a match finds it again through `MahjongRooms.findMembership`, which also
+tells whether it has joined a room.
 
 Names in the host-only exclusion list may refresh from the known, loaded entity only while the
 host tracks it in the room's dimension and its provider still authorizes participation. Otherwise
@@ -541,6 +550,25 @@ attempt does not fall through to another provider.
 - Client input is intercepted only for supported items and publicly tracked AI actors. Tracking markers
   contain no game data and confer no authority. They are cleared on entity unload or disconnect;
   queued messages from a previous connection are ignored.
+
+### How high an entity sits on the built-in stool
+
+The built-in stool places every rider so that the bottom of its seated body meets the stool top. By
+default that distance from the feet is the player's. An entity whose model sits differently registers
+its own through `registerSittingHeights`:
+
+```kotlin
+override fun registerSittingHeights(registry: SittingHeightRegistrar) {
+    registry.register(SittingHeightDefinition(entityTypeId = "example:short_actor", height = 0.1))
+}
+```
+
+- `height` is the distance in blocks from the feet to the bottom of the seated body. A model whose
+  legs stretch forward from the hips needs a value near zero; a larger value lowers the entity.
+- The stool uses the same value for the rider's position, the reported seat geometry and the head
+  room check. Do not move the rider separately. The replay scene seats its figures with it too.
+- Other mods' seats place their own riders and ignore this value.
+- Check the result in game with a side view of the entity on the stool.
 
 ## Screen design
 

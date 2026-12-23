@@ -1,16 +1,12 @@
 package com.doublemoon1119.mahjongcraft.platform.neoforge
 
-import com.doublemoon1119.mahjongcraft.extension.platform.CoreExtensionRegistries
-import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.metadata.v0.MinecraftModMetadata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.environment.MinecraftEnvironment
-import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.MinecraftPresentationRegistries
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.bootstrap.MahjongCraftBootstrap
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.di.modClientModule
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.extension.MahjongCraftExtensions
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.extension.NativeExtensionRegistries
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.integration.touhoulittlemaid.TouhouLittleMaidIntegration
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ModPackets
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.MahjongStoolSeatProvider
 import com.doublemoon1119.mahjongcraft.platform.neoforge.client.MahjongCraftNeoForgeClient
 import com.doublemoon1119.mahjongcraft.platform.neoforge.development.MahjongCraftDevelopmentTools
 import com.doublemoon1119.mahjongcraft.platform.neoforge.di.neoForgeServerModule
@@ -20,7 +16,10 @@ import com.doublemoon1119.mahjongcraft.platform.neoforge.loader.NeoForgeLoaderPl
 import com.doublemoon1119.mahjongcraft.platform.neoforge.loader.NeoForgeModRegistrar
 import com.doublemoon1119.mahjongcraft.platform.neoforge.loader.NeoForgePacketTransport
 import com.doublemoon1119.mahjongcraft.platform.neoforge.loader.NeoForgeServerEvents
+import net.neoforged.bus.api.EventPriority
 import net.neoforged.fml.common.Mod
+import net.neoforged.neoforge.common.NeoForge
+import net.neoforged.neoforge.event.entity.EntityMountEvent
 import org.koin.core.Koin
 import org.koin.core.context.startKoin
 import thedarkcolour.kotlinforforge.neoforge.forge.MOD_BUS
@@ -38,15 +37,11 @@ object MahjongCraftNeoForge {
         val developmentTools = MahjongCraftDevelopmentTools.discover(koin.get<MinecraftEnvironment>())
         koin.loadModules(developmentTools.flatMap { it.koinModules() })
         // Koin single 建立後，必須先於 NetworkJson 與遊戲流程服務第一次被解析前完成。
-        MahjongCraftExtensions.initializeAndReport(
-            coreRegistries = koin.get<CoreExtensionRegistries>(),
-            presentationRegistries = koin.get<MinecraftPresentationRegistries>(),
-            nativeRegistries = koin.get<NativeExtensionRegistries>(),
-            mahjongStoolSeatProvider = koin.get<MahjongStoolSeatProvider>(),
-            failurePolicy = koin.get<ExtensionFailurePolicy>(),
-            extensions = NeoForgeExtensionDiscovery.discover(koin.get<ExtensionFailurePolicy>()),
-        )
+        MahjongCraftExtensions.initializeAndReport(koin) { TouhouLittleMaidIntegration.load(NeoForgeLoaderPlatform) + NeoForgeExtensionDiscovery.discover(it) }
         MahjongCraftBootstrap(koin = koin, events = NeoForgeServerEvents, registrar = registrar).initialize(developmentTools)
+        NeoForge.EVENT_BUS.addListener(EventPriority.NORMAL, false, EntityMountEvent::class.java) { event ->
+            if (TouhouLittleMaidIntegration.cancelsRiding(event.entityMounting, event.entityBeingMounted, boarding = event.isMounting)) event.isCanceled = true
+        }
         if (NeoForgeLoaderPlatform.isClient) MahjongCraftNeoForgeClient.initialize(MOD_BUS)
     }
 

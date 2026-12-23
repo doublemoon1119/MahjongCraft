@@ -12,6 +12,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.scre
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.extension.NativeMahjongClientExtensionBootstrap
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientModPackets
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientModels
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.integration.touhoulittlemaid.client.TouhouLittleMaidClientIntegration
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import net.minecraftforge.client.ConfigScreenHandler
 import net.minecraftforge.client.event.EntityRenderersEvent
@@ -90,7 +91,7 @@ internal object MahjongCraftForgeClient {
      */
     private fun start(registrar: ForgeClientRegistrar) {
         val koin = GlobalContext.get()
-        NativeMahjongClientExtensionBootstrap.registerAndReport(koin, ForgeExtensionDiscovery.discoverClient(koin.get<ExtensionFailurePolicy>()), logger)
+        NativeMahjongClientExtensionBootstrap.registerAndReport(koin, TouhouLittleMaidClientIntegration.load() + ForgeExtensionDiscovery.discoverClient(koin.get<ExtensionFailurePolicy>()), logger)
         MahjongCraftClientBootstrap(koin = koin, events = ForgeClientEvents, registrar = registrar).initialize()
     }
 }

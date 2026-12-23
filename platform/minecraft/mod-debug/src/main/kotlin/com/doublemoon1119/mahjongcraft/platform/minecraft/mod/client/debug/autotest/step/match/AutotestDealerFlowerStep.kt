@@ -2,24 +2,28 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.auto
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestContext
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestRuntime
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestWorldServices
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.AutotestTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.applyRoomSettings
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.awaitWhileMatchAt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.checkHandOrderAtRest
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.enableAutomaticPlay
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.endMatchAt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.ensureGameRunning
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.handScreenshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.tableScreenshots
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanPlayerTileAreaIds
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tile.TaiwanTileTypes
+import com.doublemoon1119.mahjongcraft.rules.taiwan.platform.minecraft.TaiwanGameActionVoiceSoundIds
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import kotlin.uuid.Uuid
 import kotlin.uuid.toKotlinUuid
 
 /**
- * 單獨載入台灣麻將的莊家補花場景：本人當莊家、起手一張花。載入後的局首補花把花移到花牌區並補牌，手牌排列與擺放跟著更新。
+ * 單獨載入台灣麻將的莊家補花場景：本人當莊家、起手一張花。載入後的局首補花把花移到花牌區並補牌，手牌排列與擺放跟著更新，自動摸切打出摸牌位上的牌。
  *
  * - 先中止牌桌上的對局，記下房間原本的設定，再開新的一局載入場景。
  * - 場景把牌桌換成台灣麻將，回到房間後也沿用；步驟結束時（包括提早結束）中止對局，再把房間改回原本的設定，
@@ -45,12 +49,13 @@ internal object AutotestDealerFlowerStep : AutotestStep {
     }
 
     /**
-     * 開新的一局並載入場景，檢查局首補花後的手牌與花牌區並截圖。
+     * 開新的一局並載入場景，檢查局首補花後的手牌、花牌區與補花語音並截圖。
      *
      * @param tableId 牌桌。
      */
     private suspend fun AutotestContext.replaceDealerFlower(tableId: Uuid) {
         if (!check("A game is ready before the dealer flower scenario", ensureGameRunning())) return
+        val sounds = AutotestRuntime.peekSounds().size
         val feedback = runCommand("mahjongcraft debug scenario load $SCENARIO_ID")
         // 指令只排程載入，結果之後才以回饋送回。
         val answered = waitUntil { feedback.answered }
@@ -72,8 +77,17 @@ internal object AutotestDealerFlowerStep : AutotestStep {
         check("The replacement tile joins the dealer's hand", handTiles.size == DEALER_HAND_SIZE, "${handTiles.size} tiles")
         check("The local player is the dealer", game?.tableState?.let { it.players[it.dealerIndex].id } == playerId)
         if (checkHandOrderAtRest(label = "after the dealer's flower replacement", requireTimeline = true) == null) return
+        val voices = AutotestRuntime.peekSounds().drop(sounds).count { it.soundId == TaiwanGameActionVoiceSoundIds.FLOWER }
+        check("The opening flower replacement is voiced once", voices == 1, "$voices voices")
         tableScreenshots("dealer-flower-replaced")
         handScreenshot("dealer-flower-replaced-hand")
+        val drawn = player?.hand?.lastDrawn
+        if (!check("The dealer's last tile stays in the drawn slot after sorting", game != null && drawn != null) || game == null || drawn == null) return
+        if (!enableAutomaticPlay(tableId)) return
+        awaitWhileMatchAt("Automatic tsumogiri discards the dealer's drawn tile", tableId, game.matchId) {
+            val dealer = repository.getGame(tableId)?.tableState?.players?.firstOrNull { it.id == playerId }
+            dealer?.discardPile?.entries?.any { it.tile.id == drawn.id } == true
+        }
     }
 
     /**

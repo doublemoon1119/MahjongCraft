@@ -42,10 +42,20 @@ Requires [Fabric API](https://github.com/FabricMC/fabric-api) and
 
 Requires [Kotlin for Forge](https://github.com/thedarkcolour/KotlinForForge).
 
+## Compatible mods
+
+All of these are optional.
+
+- [Jade](https://github.com/Snownee/Jade): shows information about tables, tiles, scoring sticks and mahjong bots.
+- [Touhou Little Maid](https://github.com/TartaricAcid/TouhouLittleMaid) (Forge and NeoForge): maids sit down at a table
+  and play.
+- [Mod Menu](https://github.com/TerraformersMC/ModMenu) (Fabric): opens the MahjongCraft settings from the list of mods.
+
 ## Project page
 
 [mod-page.md](mod-page.md) holds the description shown on the Modrinth and CurseForge project pages. Both
-platforms are updated by pasting it by hand. A change that players would notice, such as a new rule or a
+platforms are updated by pasting it by hand, so it links to a mod's source repository and not to either platform.
+A change that players would notice, such as a new rule or a
 changed requirement, updates the page in the same commit.
 
 ## Layers
@@ -60,6 +70,7 @@ changed requirement, updates the page in the same commit.
 | [Shared Fabric sources](fabric/README.md) | Fabric runtime integration, rendering, commands and persistence that are the same for every supported Minecraft version; each version's Fabric module compiles them. |
 | [Minecraft 1.20.1 Fabric](v1.20.1/fabric/README.md) | Fabric 1.20.1 networking and metadata, compiled with the shared Fabric sources, and final mod packaging. |
 | [Minecraft 1.21.1 Fabric](v1.21.1/fabric/README.md) | Fabric 1.21.1 networking and metadata, compiled with the shared Fabric sources, and final mod packaging. |
+| [Shared Forge and NeoForge sources](forge-neoforge/README.md) | Code that both Forge and NeoForge use and Fabric does not, such as the Touhou Little Maid integration; both loader modules compile it. |
 | [Minecraft 1.20.1 Forge](v1.20.1/forge/README.md) | Forge runtime integration, rendering, commands, persistence, and final mod packaging. |
 | [Minecraft 1.21.1 NeoForge](v1.21.1/neoforge/README.md) | NeoForge runtime integration, rendering, commands, persistence, and final mod packaging. |
 | [Cross-version common debug tools](common-debug/README.md) | Development-only debug code and resources that do not call Minecraft, such as debug rules, scenario data and stress test statistics. |

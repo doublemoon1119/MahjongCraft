@@ -116,6 +116,20 @@ class RepositoryVerificationPlugin : Plugin<Project> {
             description = "Verifies that relative links in Markdown files reach an existing file and heading."
             this.rootDirectory.set(rootDirectory)
         }
+        val verifyTutorialVersions = project.tasks.register("verifyTutorialVersions", VerifyTutorialVersionsTask::class.java) {
+            group = "verification"
+            description = "Verifies that the versions on the tutorial pages are those of the version catalogs."
+        }
+        project.tasks.register("updateTutorialVersions", UpdateTutorialVersionsTask::class.java) {
+            group = "documentation"
+            description = "Writes the versions of the version catalogs into the tutorial pages."
+        }
+        project.tasks.withType(TutorialVersionsTask::class.java).configureEach {
+            this.rootDirectory.set(rootDirectory)
+            pages.from(project.fileTree(rootDirectory.dir("docs/tutorial")) { include("**/*.md") })
+            libraryCatalog.set(rootDirectory.file("gradle/libs.versions.toml"))
+            minecraftCatalog.set(rootDirectory.file("gradle/platform/minecraft/$TUTORIAL_MINECRAFT_VERSION/versions.toml"))
+        }
         val verifyProvidedVersions = project.tasks.register("verifyProvidedVersions", VerifyProvidedVersionsTask::class.java) {
             group = "verification"
             description = "Verifies that no version exceeds what a platform target provides at run time."
@@ -161,6 +175,7 @@ class RepositoryVerificationPlugin : Plugin<Project> {
                 verifyModuleReadmes,
                 verifyChangelogs,
                 verifyMarkdownLinks,
+                verifyTutorialVersions,
                 verifyProvidedVersions,
                 verifyMinecraftLangFileKeyOrder,
                 verifyMinecraftLangKeysUsed,

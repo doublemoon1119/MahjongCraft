@@ -15,9 +15,13 @@ import kotlin.uuid.Uuid
  * - 同一排內換位置的牌，能維持原本前後順序的最多一組牌平移，其餘越過其他牌的牌以弧線從上方越過。
  *   有好幾張一起越過時分層錯開高度與起飛時間，見 [crossingLayers]。
  * - 同一步的動作分成三段依序播放（[TileMotionPhase]）：先離開，再讓位，最後從牌牆摸進來或從走道放回手牌的牌落下。
+ * - 移入副露或移出區的牌抬起後，其他牌就開始讓位，位置讓開時才落地，不會壓到還沒讓開的手牌。見 [PlannedTileMotion.roomReadyTick]。
  * - 同一段內的動作同時開始。
  */
 object TableStepMotionPlanner {
+    /** 接在手牌旁邊的區域。牌移進來時手牌可能要讓位。 */
+    private val CLAIM_REGIONS = setOf(TileRegion.MELD, TileRegion.SET_ASIDE)
+
     /** 牌牆與保留區。兩者之間的移動屬於牌牆重排。 */
     private val WALL_REGIONS = setOf(TileRegion.WALL, TileRegion.RESERVED)
 
@@ -72,11 +76,33 @@ object TableStepMotionPlanner {
             ).entries
         }.associate { it.key to it.value }
         val topLayers = motions.filter { it.tileId in layers }.groupBy { it.toRow }.mapValues { (_, crossing) -> crossing.maxOf { layers.getValue(it.tileId) } }
-        return motions.map { motion ->
+        val layered = motions.map { motion ->
             val topLayer = topLayers[motion.toRow]?.takeIf { motion.kind == TileMotionKind.ARC || motion.kind == TileMotionKind.SLIDE } ?: 0
             motion.copy(crossingLayer = layers[motion.tileId] ?: 0, rowTopCrossingLayer = topLayer)
         }
+        return landingWhenRoomIsReady(layered)
     }
+
+    /**
+     * 讓移入副露或移出區的牌等讓位的牌都讓開才落地。這一步沒有牌要讓位時不變。
+     *
+     * @param motions 同一步的動作。
+     * @return 補上落地時間的動作。
+     */
+    private fun landingWhenRoomIsReady(motions: List<PlannedTileMotion>): List<PlannedTileMotion> {
+        val makeRoom = motions.filter { phaseOf(it.kind) == TileMotionPhase.MAKE_ROOM }.maxOfOrNull { durationTicks(it) } ?: return motions
+        val otherDepartures = motions.filter { phaseOf(it.kind) == TileMotionPhase.DEPART && !isClaim(it) }.maxOfOrNull { durationTicks(it) } ?: 0
+        val roomReadyTick = maxOf(MahjongTileMotionTimings.CLAIM_LIFT_TICKS, otherDepartures) + makeRoom
+        return motions.map { motion -> if (isClaim(motion)) motion.copy(roomReadyTick = roomReadyTick) else motion }
+    }
+
+    /**
+     * 是否為移入副露或移出區的飛行。
+     *
+     * @param motion 規劃好的動作。
+     * @return 是的話為 true。
+     */
+    private fun isClaim(motion: PlannedTileMotion): Boolean = motion.kind == TileMotionKind.FLIGHT && motion.toRow.region in CLAIM_REGIONS
 
     /**
      * 同一排一起越過其他牌的牌各自的層數。移動距離短的在下層，先起飛；距離長的在上層，飛得較高、較晚起飛。
@@ -94,7 +120,7 @@ object TableStepMotionPlanner {
         .associate { (layer, entry) -> entry.key to layer }
 
     /**
-     * 一個動作播完需要的時間。交給其他玩家的牌依路線長度決定，其他動作依種類固定。
+     * 一個動作播完需要的時間。交給其他玩家的牌依路線長度決定，移入副露或移出區的牌依讓位完成的時間決定，其他動作依種類固定。
      *
      * @param motion 規劃好的動作。
      * @return 動作時長（tick）。
@@ -105,7 +131,7 @@ object TableStepMotionPlanner {
         TileMotionKind.DRAW, TileMotionKind.INTO_LANE, TileMotionKind.OUT_OF_LANE ->
             MahjongTileMotionTimings.DRAW_LIFT_DURATION_TICKS + MahjongTileMotionTimings.DRAW_SNAP_GAP_TICKS +
                 MahjongTileMotionTimings.DRAW_DROP_DURATION_TICKS
-        TileMotionKind.FLIGHT -> MahjongTileMotionTimings.DISCARD_FLIGHT_DURATION_TICKS
+        TileMotionKind.FLIGHT -> if (motion.roomReadyTick > 0) motion.roomReadyTick else MahjongTileMotionTimings.DISCARD_FLIGHT_DURATION_TICKS
         TileMotionKind.SLIDE -> if (motion.rowTopCrossingLayer > 0) {
             MahjongTileMotionTimings.rowCrossingLowerStartTick(motion.rowTopCrossingLayer)
         } else {
@@ -134,25 +160,32 @@ object TableStepMotionPlanner {
 
     /**
      * 每一段相對這一步開始的時間：每一段在前一段最長的動作完成後開始。沒有動作的段落不佔時間。
+     * 有牌要等讓位才落地時，讓位在它飛行途中開始，與落地同時完成。
      *
      * @param motions 同一步的動作。
      * @return 各段的開始時間（tick）。
      */
     fun phaseStartTicks(motions: List<PlannedTileMotion>): Map<TileMotionPhase, Int> {
         val longestByPhase = motions.groupBy { phaseOf(it.kind) }.mapValues { (_, inPhase) -> inPhase.maxOf { durationTicks(it) } }
-        var start = 0
-        return TileMotionPhase.entries.associateWith { phase ->
-            start.also { start += longestByPhase[phase] ?: 0 }
-        }
+        val departure = longestByPhase[TileMotionPhase.DEPART] ?: 0
+        val makeRoom = longestByPhase[TileMotionPhase.MAKE_ROOM] ?: 0
+        val roomReadyTick = motions.maxOfOrNull { it.roomReadyTick } ?: 0
+        val makeRoomStart = if (roomReadyTick > 0) roomReadyTick - makeRoom else departure
+        return mapOf(
+            TileMotionPhase.DEPART to 0,
+            TileMotionPhase.MAKE_ROOM to makeRoomStart,
+            TileMotionPhase.ARRIVE to maxOf(departure, makeRoomStart + makeRoom),
+        )
     }
 
     /**
-     * 一份動作清單播完需要的時間：三段依序播放，每一段取其中最長的動作。
+     * 一份動作清單播完需要的時間：最後一段的開始時間加上其中最長的動作，見 [phaseStartTicks]。
      *
      * @param motions 同一步的動作。
      * @return 這一步的時長（tick）。沒有動作時為 0。
      */
-    fun stepDurationTicks(motions: List<PlannedTileMotion>): Int = motions.groupBy { phaseOf(it.kind) }.values.sumOf { inPhase -> inPhase.maxOf { durationTicks(it) } }
+    fun stepDurationTicks(motions: List<PlannedTileMotion>): Int = phaseStartTicks(motions).getValue(TileMotionPhase.ARRIVE) +
+        (motions.filter { phaseOf(it.kind) == TileMotionPhase.ARRIVE }.maxOfOrNull { durationTicks(it) } ?: 0)
 
     /**
      * 決定一張已在桌上的牌的動作。

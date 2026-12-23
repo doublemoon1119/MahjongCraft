@@ -19,6 +19,7 @@ import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.autotestUpg
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.clientRunDirectory
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.hideForgeDeprecationsOfVanillaApis
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.includeResourcesOf
+import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.includeSharedLoaderSources
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.includeSourcesOf
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.includeTestSourcesOf
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.kotlinForForge
@@ -65,6 +66,14 @@ includeResourcesOf(":mahjong-rules:riichi:mahjong-rules-riichi-minecraft-v1.21.1
 includeResourcesOf(":mahjong-rules:taiwan:mahjong-rules-taiwan-minecraft-v1.21.1", "src/jvmMain")
 includeResourcesOf(":mahjong-rules:sichuan:mahjong-rules-sichuan-minecraft-v1.21.1", "src/jvmMain")
 includeSourcesOf(":minecraft_v1.21.1_mod")
+// Forge 與 NeoForge 共用、Fabric 用不到的程式與測試，例如與車萬女僕的整合。
+includeSharedLoaderSources("forge-neoforge")
+
+// 測試確認發布說明中的最低版本與程式一致。
+tasks.processTestResources {
+    from(rootProject.file("platform/minecraft/stores.json"))
+}
+
 // 各正式載入器共用的組裝測試；本模組提供自己的伺服器端服務組合。
 includeTestSourcesOf(":minecraft_v1.21.1_mod", "src/loaderTest/kotlin")
 
@@ -139,6 +148,8 @@ devMods {
     group("shaders", mc1211.bundles.dev.neoforge.iris)
     // NeoForge 內建的模組清單就有設定按鈕，不需要另外的模組；宣告這個組合，讓同時選擇 Fabric 時同一個開關也能使用。
     group("modmenu")
+    group("object-info", mc1211.bundles.dev.neoforge.jade)
+    group("maids", mc1211.bundles.dev.neoforge.touhou.little.maid)
     group("recipes", mc1211.bundles.dev.neoforge.jei)
     shaderPack(group = "shaders", pack = mc1211.dev.shader.complementary.reimagined)
 }
@@ -154,7 +165,9 @@ dependencies {
 
     minecraftModLibraries.addTo("implementation")
     // 光影的陰影判斷只對 Iris 的 API 編譯；API 不含 Minecraft 的類別。
-    compileOnly(mc1211.iris.neoforge)
+    compileOnly(mc1211.iris.neoforge.compile)
+    compileOnly(mc1211.jade.neoforge.compile)
+    compileOnly(mc1211.touhou.little.maid.neoforge.compile)
 }
 
 // 正式 JAR 以 jar-in-jar 附帶函式庫；Kotlin for Forge 已提供的函式庫不附帶。

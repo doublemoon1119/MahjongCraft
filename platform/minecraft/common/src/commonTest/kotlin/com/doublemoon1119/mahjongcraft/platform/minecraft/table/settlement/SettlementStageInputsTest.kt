@@ -278,6 +278,8 @@ class SettlementStageInputsTest {
 
         override fun baseAssetKey(assetKey: String): String = assetKey
 
+        override fun findFace(assetKey: String): TileFaceView? = null
+
         override fun findBodyAppearance(assetKey: String): MinecraftTileSetAppearanceDefinition? = null
 
         override fun findAppearance(appearanceId: String): MinecraftTileSetAppearanceDefinition? = null

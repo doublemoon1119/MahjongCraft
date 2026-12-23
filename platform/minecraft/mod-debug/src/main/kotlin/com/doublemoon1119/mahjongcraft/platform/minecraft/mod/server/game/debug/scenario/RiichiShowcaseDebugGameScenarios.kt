@@ -9,13 +9,19 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scen
  *
  * - 呼叫者是莊家，從上家碰了發，手上是一般的進張中的牌，剛摸到下一張牌。
  * - 莊家與下家各打了八張，對家打了七張後立直，上家打了八張、其中一張被莊家碰走，牌河都混合字牌、么九與中張。
- * - 兩個情境的牌河與副露相同，只差呼叫者剛摸到的牌。
+ * - 兩個情境的牌河與副露相同，只差呼叫者剛摸到的牌與之後的牌山。
+ * - 牌河沒有相鄰的四萬與六萬。
  */
 object RiichiShowcaseDebugGameScenarios {
     /** 所有宣傳截圖情境。 */
     val all: List<DebugGameScenario> = listOf(
-        // 剛摸到西風，還沒有聽牌，拍牌桌全景使用。
-        showcaseScenario(id = "mahjongcraft:riichi/debug/showcase_midgame", drawnTile = Tile.Honor.West, waitingTiles = emptySet()),
+        // 剛摸到西風，還沒有聽牌，拍牌桌全景使用。打出西風後，下家摸切九筒，可以碰，拍選擇動作的畫面使用。
+        showcaseScenario(
+            id = "mahjongcraft:riichi/debug/showcase_midgame",
+            drawnTile = Tile.Honor.West,
+            waitingTiles = emptySet(),
+            liveWallFront = listOf(NINE_DOT),
+        ),
         // 剛摸到二條，自摸二、五條，有役牌發，拍和牌演出使用。
         showcaseScenario(id = "mahjongcraft:riichi/debug/showcase_tsumo", drawnTile = TWO_BAMBOO, waitingTiles = setOf(TWO_BAMBOO, FIVE_BAMBOO)),
     )
@@ -26,9 +32,15 @@ object RiichiShowcaseDebugGameScenarios {
      * @param id 完整的 namespaced 情境 ID。
      * @param drawnTile 呼叫者剛摸到的牌。
      * @param waitingTiles 呼叫者的和牌張，不放進王牌區。
+     * @param liveWallFront 之後依序摸到的牌。
      * @return 情境。
      */
-    private fun showcaseScenario(id: String, drawnTile: Tile, waitingTiles: Set<Tile>): DebugGameScenario = SeatSetupScenario(
+    private fun showcaseScenario(
+        id: String,
+        drawnTile: Tile,
+        waitingTiles: Set<Tile>,
+        liveWallFront: List<Tile> = emptyList(),
+    ): DebugGameScenario = SeatSetupScenario(
         id = id,
         invoker = SeatSpec(
             standingTiles = SHOWCASE_HAND,
@@ -46,12 +58,12 @@ object RiichiShowcaseDebugGameScenarios {
         upstream = SeatSpec(
             discards = listOf(Tile.Honor.North, NINE_CHARACTER, ONE_DOT, Tile.Honor.East, THREE_CHARACTER, SIX_DOT, Tile.Honor.Red),
         ),
-        liveWallFront = emptyList(),
+        liveWallFront = liveWallFront,
         waitingTiles = waitingTiles,
     )
 }
 
-/** 宣傳情境呼叫者的立牌：二三四萬、五六七筒、三四條、九筒對子，等二、五條。 */
+/** 宣傳情境呼叫者的立牌：二三四萬、五六七筒、九筒對子、三四條，等二、五條。順序與自動理牌相同。 */
 private val SHOWCASE_HAND: List<Tile> = listOf(
     Tile.Numeric(Tile.Suit.Character, 2),
     Tile.Numeric(Tile.Suit.Character, 3),
@@ -59,10 +71,10 @@ private val SHOWCASE_HAND: List<Tile> = listOf(
     Tile.Numeric(Tile.Suit.Dot, 5),
     Tile.Numeric(Tile.Suit.Dot, 6),
     Tile.Numeric(Tile.Suit.Dot, 7),
+    Tile.Numeric(Tile.Suit.Dot, 9),
+    Tile.Numeric(Tile.Suit.Dot, 9),
     Tile.Numeric(Tile.Suit.Bamboo, 3),
     Tile.Numeric(Tile.Suit.Bamboo, 4),
-    Tile.Numeric(Tile.Suit.Dot, 9),
-    Tile.Numeric(Tile.Suit.Dot, 9),
 )
 
 /** 三萬。 */
@@ -85,6 +97,9 @@ private val FOUR_DOT: Tile = Tile.Numeric(Tile.Suit.Dot, 4)
 
 /** 六筒。 */
 private val SIX_DOT: Tile = Tile.Numeric(Tile.Suit.Dot, 6)
+
+/** 九筒。 */
+private val NINE_DOT: Tile = Tile.Numeric(Tile.Suit.Dot, 9)
 
 /** 一條。 */
 private val ONE_BAMBOO: Tile = Tile.Numeric(Tile.Suit.Bamboo, 1)

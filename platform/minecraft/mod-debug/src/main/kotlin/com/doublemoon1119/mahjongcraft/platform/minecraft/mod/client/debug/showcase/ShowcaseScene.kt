@@ -10,13 +10,16 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTa
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.entity.MahjongTableBlockEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestContext
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestWorldServices
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.observeWhen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.AutotestTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.RequestedStart
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.ensureGameRunning
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.fullyShownTick
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.offeredActions
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.submit
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.waitForAction
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.waitUntilTableIdle
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.winSettlement
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.vanilla.addClientOnlyEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.vanilla.hasRenderedAllTerrain
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.network.sendToServer
@@ -27,15 +30,22 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.celebration
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongStoolSeatEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.MahjongChannels
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.entity.ModEntities
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.autotest.AutotestBotPlayer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room.MahjongTableRoomService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.seating.MahjongSeatingTableLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.MahjongTileMotionTimings
+import com.mojang.authlib.GameProfile
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import net.minecraft.core.BlockPos
 import net.minecraft.core.Direction
 import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.server.level.ServerLevel
+import net.minecraft.server.level.ServerPlayer
+import net.minecraft.util.Mth
 import net.minecraft.world.InteractionHand
+import net.minecraft.world.entity.Entity
 import net.minecraft.world.level.ClipContext
 import net.minecraft.world.level.biome.Biomes
 import net.minecraft.world.level.block.Blocks
@@ -43,11 +53,13 @@ import net.minecraft.world.level.levelgen.Heightmap
 import net.minecraft.world.phys.BlockHitResult
 import net.minecraft.world.phys.HitResult
 import net.minecraft.world.phys.Vec3
+import net.minecraft.world.scores.Team
 import net.minecraft.world.ticks.LevelChunkTicks
 import net.minecraft.world.ticks.TickContainerAccess
 import org.koin.core.context.GlobalContext
 import java.security.MessageDigest
 import java.util.Locale
+import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.floor
 import kotlin.math.sqrt
@@ -60,11 +72,13 @@ import kotlin.uuid.toKotlinUuid
  *
  * 1. 進入新的一般地形世界，固定在傍晚、晴天。
  * 2. 到固定的牌桌位置：櫻花樹旁一塊天然平坦的空地，不挖地形。位置被樹擋住或桌面在樹影裡時，重新生成世界再試。
- * 3. 四邊座位放上麻將凳，旁邊擺上燈籠與放著蛋糕的木桶；像玩家一樣放下牌桌、開房、加入三個 AI 並開局，
+ * 3. 四邊座位放上麻將凳，旁邊擺上燈籠與放著蛋糕的木桶；像玩家一樣放下牌桌、開房、等第二位玩家與兩個 AI 加入並開局，
  *    載入打到中盤的 debug 場景。
- *    本機玩家的座位由只在用戶端出現的史蒂夫替身坐著。
+ *    左手邊坐的是艾莉克絲外觀的模擬玩家，經正常流程加入世界與房間；本機玩家的座位由只在用戶端出現的史蒂夫替身坐著。
+ *    機器人的牌面固定，每次拍到的外觀相同。
  * 4. 從每個鏡頭位置截圖。遠景鏡頭被擋住時繞牌桌換個角度；每張圖都等鏡頭附近的地形畫好、畫面穩定後才拍。
  * 5. 載入同一桌剛摸到和牌張的 debug 場景，以玩家的身分自摸，拍閃電落下時的和牌演出。
+ * 6. 拿掉替身，以玩家自己的視角拍介面圖，見 [ShowcaseInterface]。其中房間畫面在開局之前就先拍。
  *
  * - 任何一項檢查失敗就停止，之後的截圖不拍。
  *
@@ -75,24 +89,47 @@ internal class ShowcaseScene(private val context: AutotestContext) {
     var site: BlockPos? = null
         private set
 
-    /** 本機玩家在開場座位順序中的位置，第一次以固定座位開局時算出，見 [startWithFixedSeat]。 */
-    private var fixedSeat: Int? = null
-
     /** 已拍的截圖，依拍攝順序。後製產生的檔案由執行器之後補上。 */
     val shots = mutableListOf<ShowcaseShot>()
 
-    /** 依序執行整個拍攝流程。 */
+    /** 坐在本機玩家左手邊的第二位玩家。還沒加入或已經離開時為 null。 */
+    private var guest: ServerPlayer? = null
+
+    /** 只在用戶端出現的替身與它的座位。沒有替身時為空。 */
+    private val standIns = mutableListOf<Entity>()
+
+    /** 機器人的固定外觀。 */
+    private val robots = ShowcaseRobots(GlobalContext.get().get())
+
+    /** 介面圖的拍攝。 */
+    private val interfaceShots = ShowcaseInterface(context, robots, ::loadScenario, ::waitUntilSceneReady)
+
+    /** 依序執行整個拍攝流程，結束時讓第二位玩家離開。 */
     suspend fun run() {
+        try {
+            shootAll()
+        } finally {
+            withContext(NonCancellable) { guest?.let { player -> context.onServer { AutotestBotPlayer.leave(player) } } }
+            guest = null
+        }
+    }
+
+    /** 依序執行整個拍攝流程。 */
+    private suspend fun shootAll() {
         val chosen = enterSunlitWorld() ?: return
         val site = BlockPos(chosen.x, chosen.level, chosen.z)
         this.site = site
         if (!prepareGround(site, chosen.raised)) return
         if (!startGame(site)) return
-        if (!loadScenario(MIDGAME_SCENARIO)) return
         if (!seatStandIn(site)) return
+        if (!loadScenario(ShowcaseScenarios.MIDGAME)) return
         val center = Vec3.atBottomCenterOf(site)
         CAMERAS.forEach { camera -> shoot(camera.name, unobstructedEye(camera, site), center.add(0.0, camera.lookHeight, 0.0)) }
         shootWin(site)
+        shootSettlement(site)
+        standIns.asReversed().forEach(Entity::discard)
+        standIns.clear()
+        interfaceShots.shootGame(checkNotNull(AutotestTable.tableId), site)
     }
 
     /**
@@ -387,7 +424,7 @@ internal class ShowcaseScene(private val context: AutotestContext) {
     }
 
     /**
-     * 像玩家一樣放下牌桌、開房、加入三個 AI 並開局，等發牌演出結束。
+     * 像玩家一樣放下牌桌、開房、等第二位玩家與兩個 AI 加入並開局，等發牌演出結束。
      *
      * @param site 牌桌的位置。
      * @return 開局而且本機玩家坐在牌桌時為 true。
@@ -402,7 +439,10 @@ internal class ShowcaseScene(private val context: AutotestContext) {
         if (!context.check("Holding a wooden table", holding)) return false
         val below = site.below()
         client.gameMode?.useItemOn(player, InteractionHand.MAIN_HAND, BlockHitResult(Vec3.atCenterOf(below).add(0.0, 0.5, 0.0), Direction.UP, below, false))
-        val placed = context.waitUntil { BuiltInRegistries.BLOCK.getKey(client.level!!.getBlockState(site).block).toString() == TABLE_ITEM }
+        // 用戶端會先顯示預測的方塊。清空背包的指令直接在伺服器執行，可能比放置的封包早到，所以等伺服器也放下牌桌。
+        val placed = context.waitUntil {
+            context.onServer { server -> BuiltInRegistries.BLOCK.getKey(server.overworld().getBlockState(site).block).toString() == TABLE_ITEM }
+        }
         if (!context.check("Placed a wooden table", placed)) return false
         if (!context.clearInventory()) return false
         client.gameMode?.useItemOn(player, InteractionHand.MAIN_HAND, BlockHitResult(Vec3.atCenterOf(site), Direction.UP, site, false))
@@ -428,15 +468,18 @@ internal class ShowcaseScene(private val context: AutotestContext) {
         val venueId = tableId.toString()
         MahjongChannels.roomAction.sendToServer(json, RoomActionDto.Create(venueId))
         if (!context.check("Created a room", context.waitUntil { states.roomSnapshot(tableId)?.isInRoom == true })) return false
+        if (!joinGuest(site, tableId)) return false
         for (index in 1..AI_COUNT) {
             MahjongChannels.roomAction.sendToServer(json, RoomActionDto.AddAi(venueId))
-            if (!context.check("Added AI player $index", context.waitUntil { states.roomSnapshot(tableId)?.playerIds?.size == index + 1 })) return false
+            if (!context.check("Added AI player $index", context.waitUntil { states.roomSnapshot(tableId)?.playerIds?.size == index + 2 })) return false
         }
-        if (startWithFixedSeat(site, tableId, checkNotNull(states.roomSnapshot(tableId)).playerIds) == null) return false
+        if (!interfaceShots.shootRoom(tableId)) return false
+        hideGuestNameTag()
+        if (startWithFixedSeat(site, tableId) == null) return false
         val started = context.waitUntil { states.tableOccupancy(tableId)?.kind == ClientTableOccupancyKind.GAME }
         if (!context.check("Started a game", started)) return false
         client.setScreen(null)
-        if (!context.check("The deal finishes", context.ensureGameRunning { tableId, room -> restartWithFixedSeat(tableId, room) })) return false
+        if (!context.check("The deal finishes", context.ensureGameRunning { tableId, _ -> restartWithFixedSeat(tableId) })) return false
         val level = checkNotNull(client.level)
         val stools = Direction.Plane.HORIZONTAL.map { site.relative(it, SEAT_DISTANCE) }
         val occupied = { stools.count { stool -> MahjongStoolSeatEntity.seatsAt(level, stool).any { it.isVehicle } } }
@@ -448,17 +491,18 @@ internal class ShowcaseScene(private val context: AutotestContext) {
      * 以固定的座位順序與種子開局，讓本機玩家坐在牌桌的 [PLAYER_SIDE]。
      *
      * - 一般開局會隨機決定座位，玩家坐哪一邊、鏡頭朝哪個方向就每次不同，夕陽照過來的方向也跟著改變。
+     * - 開局前先讓第二位玩家準備好，並且只在房間仍是準備好的那一間時開局，見 [MahjongTableRoomService.start]。
      * - 這裡改由伺服器以指定的座位順序開局，與伺服器端自動測試的做法相同。座位順序中的位置依牌桌朝向對應到固定的一邊，
      *   所以先算出哪個位置在那一邊，再把本機玩家排在那裡。
      *
      * @param site 牌桌的位置，也就是牌桌的控制方塊。
      * @param tableId 牌桌 ID。
-     * @param members 房間成員，依加入順序。
-     * @param expectedRoom 只在房間仍是它時開局，見 [MahjongTableRoomService.start]。null 時不限。
      * @return 伺服器收到開局要求時為要求，否則記錄失敗並回傳 null。之後是否真的開局由呼叫端等待。
      */
-    private suspend fun startWithFixedSeat(site: BlockPos, tableId: Uuid, members: List<Uuid>, expectedRoom: Room? = null): RequestedStart? {
+    private suspend fun startWithFixedSeat(site: BlockPos, tableId: Uuid): RequestedStart? {
         val me = checkNotNull(context.client.player).uuid.toKotlinUuid()
+        val room = readyGuest(tableId) ?: return null
+        val members = room.playerIds
         val center = Vec3.atBottomCenterOf(site)
         val seatIndex = context.onServer { server ->
             val table = server.overworld().getBlockEntity(site) as? MahjongTableBlockEntity
@@ -476,14 +520,14 @@ internal class ShowcaseScene(private val context: AutotestContext) {
             } ?: -1
         }
         if (!context.check("A seat on the ${PLAYER_SIDE.serializedName} side of the table exists", seatIndex >= 0, "seat index $seatIndex")) return null
-        fixedSeat = seatIndex
-        val others = members - me
-        val seatOrder = others.take(seatIndex) + me + others.drop(seatIndex)
+        // 從本機玩家開始依出牌順序排：兩個 AI 坐右手邊與對面，第二位玩家坐左手邊。
+        val fromMe = listOf(me) + (members - me - GUEST_ID) + GUEST_ID
+        val seatOrder = fromMe.indices.map { fromMe[(it - seatIndex).mod(fromMe.size)] }
         val matchId = Uuid.random()
         val job = context.onServer { server ->
             val serverPlayer = server.playerList.getPlayer(me.toJavaUuid())
             serverPlayer?.let {
-                AutotestWorldServices.services(server).roomService.start(player = it, seatOrder = seatOrder, matchSeed = SHOWCASE_MATCH_SEED, matchId = matchId, expectedRoom = expectedRoom)
+                AutotestWorldServices.services(server).roomService.start(player = it, seatOrder = seatOrder, matchSeed = SHOWCASE_MATCH_SEED, matchId = matchId, expectedRoom = room)
             }
         }
         if (!context.check("The server receives the fixed-seat start", job != null)) return null
@@ -497,10 +541,9 @@ internal class ShowcaseScene(private val context: AutotestContext) {
      * - 等新場開局與之後的檢查由 [ensureGameRunning] 進行。
      *
      * @param tableId 牌桌 ID。
-     * @param room [ensureGameRunning] 讀到的房間。
      * @return 要求。要求失敗時記錄失敗並回傳 null。
      */
-    private suspend fun restartWithFixedSeat(tableId: Uuid, room: Room): RequestedStart? = startWithFixedSeat(checkNotNull(site), tableId, room.playerIds, expectedRoom = room)
+    private suspend fun restartWithFixedSeat(tableId: Uuid): RequestedStart? = startWithFixedSeat(checkNotNull(site), tableId)
 
     /**
      * 把以玩家為準的道具位置換成世界座標的位移。
@@ -513,6 +556,80 @@ internal class ShowcaseScene(private val context: AutotestContext) {
         val away = PLAYER_SIDE.opposite
         val rightHand = away.clockWise
         return (rightHand.stepX * right + away.stepX * far) to (rightHand.stepZ * right + away.stepZ * far)
+    }
+
+    /**
+     * 讓第二位玩家加入世界，站到左手邊的凳子旁，再加入房間。
+     *
+     * @param site 牌桌的位置。
+     * @param tableId 牌桌 ID。
+     * @return 房間裡有兩位玩家時為 true。
+     */
+    private suspend fun joinGuest(site: BlockPos, tableId: Uuid): Boolean {
+        val (x, z) = worldOffset(-SEAT_DISTANCE to 0)
+        val beside = Vec3.atBottomCenterOf(site.offset(x, 0, z))
+        val joined = context.onServer { server ->
+            val player = AutotestBotPlayer.join(server, GameProfile(GUEST_ID.toJavaUuid(), GUEST_NAME)).also { guest = it }
+            player.teleportTo(server.overworld(), beside.x, beside.y, beside.z, 0f, 0f)
+            AutotestWorldServices.services(server).roomService.joinFromScreen(tableId, player)
+        }
+        if (!context.awaitJob("The second player's room request finishes", joined)) return false
+        val states = GlobalContext.get().get<ClientMahjongStateStore>()
+        if (!context.check("The second player joins the room", context.waitUntil { states.roomSnapshot(tableId)?.playerIds?.contains(GUEST_ID) == true })) return false
+        readyGuest(tableId) ?: return false
+        return context.check("The room shows the second player as ready", context.waitUntil { states.roomSnapshot(tableId)?.readyPlayerIds?.contains(GUEST_ID) == true })
+    }
+
+    /** 隱藏第二位玩家頭上的名字。拍本機玩家視角時，坐在旁邊的人的名字會被畫面邊緣切掉，又與介面重疊。 */
+    private suspend fun hideGuestNameTag() {
+        context.onServer { server ->
+            val team = server.scoreboard.addPlayerTeam(GUEST_TEAM)
+            team.nameTagVisibility = Team.Visibility.NEVER
+            server.scoreboard.addPlayerToTeam(GUEST_NAME, team)
+        }
+    }
+
+    /**
+     * 讓第二位玩家按下準備，已經準備好時不動。房主要等其他玩家都準備好才能開局，對局結束回到房間後要重新準備。
+     *
+     * @param tableId 牌桌 ID。
+     * @return 第二位玩家已準備好的房間。沒有準備好時記錄失敗並回傳 null。
+     */
+    private suspend fun readyGuest(tableId: Uuid): Room? {
+        val player = checkNotNull(guest)
+        val rooms = AutotestWorldServices.services().roomRepository
+        if (rooms.getRoom(tableId)?.readyPlayerIds?.contains(GUEST_ID) != true) {
+            val request = context.onServer { server -> AutotestWorldServices.services(server).roomService.ready(player) }
+            if (!context.awaitJob("The second player's ready request finishes", request)) return null
+        }
+        val room = rooms.getRoom(tableId)?.takeIf { GUEST_ID in it.readyPlayerIds }
+        context.check("The second player is ready", room != null)
+        return room
+    }
+
+    /**
+     * 讓坐著的第二位玩家面向牌桌、低頭看手牌，等用戶端看到同樣的朝向。模擬玩家沒有用戶端，不會自己轉頭。
+     *
+     * @return 第二位玩家坐在凳子上而且用戶端已經看到時為 true。
+     */
+    private suspend fun turnGuestToTable(): Boolean {
+        val player = checkNotNull(guest)
+        val center = Vec3.atBottomCenterOf(checkNotNull(site))
+        val yaw = Math.toDegrees(atan2(-(center.x - player.x), center.z - player.z)).toFloat()
+        context.onServer {
+            player.yRot = yaw
+            player.yHeadRot = yaw
+            player.yBodyRot = yaw
+            player.xRot = READING_PITCH
+        }
+        val shown = context.waitUntil {
+            val seen = context.client.level?.getPlayerByUUID(GUEST_ID.toJavaUuid())
+            seen != null &&
+                seen.vehicle is MahjongStoolSeatEntity &&
+                abs(seen.xRot - READING_PITCH) < TURN_TOLERANCE &&
+                abs(Mth.wrapDegrees(seen.yHeadRot - yaw)) < TURN_TOLERANCE
+        }
+        return context.check("The second player sits facing the table", shown)
     }
 
     /**
@@ -535,13 +652,14 @@ internal class ShowcaseScene(private val context: AutotestContext) {
         val standInSeat = MahjongStoolSeatEntity(type = ModEntities.mahjongStoolSeat, world = level).apply { moveTo(seat.x, seat.y, seat.z, yaw, 0f) }
         addClientOnlyEntity(level, standInSeat)
         val standIn = ShowcaseStandIn(level).apply {
-            moveTo(seat.x, seat.y, seat.z, yaw, STAND_IN_PITCH)
+            moveTo(seat.x, seat.y, seat.z, yaw, READING_PITCH)
             yHeadRot = yaw
             yHeadRotO = yaw
             yBodyRot = yaw
             yBodyRotO = yaw
         }
         addClientOnlyEntity(level, standIn)
+        standIns += listOf(standInSeat, standIn)
         return context.check("The stand-in sits at the player's seat", standIn.startRiding(standInSeat, true))
     }
 
@@ -552,15 +670,25 @@ internal class ShowcaseScene(private val context: AutotestContext) {
      * @return 載入成功而且演出播完時為 true。
      */
     private suspend fun loadScenario(name: String): Boolean {
-        if (!context.check("A game is ready before scenario $name", context.ensureGameRunning { tableId, room -> restartWithFixedSeat(tableId, room) })) return false
-        val seat = fixedSeat ?: return context.check("Scenario $name has a fixed seat", passed = false)
-        // 對局在載入前結束時由伺服器以同一個座位重開再載入。
-        val feedback = context.runCommand("mahjongcraft debug scenario load mahjongcraft:riichi/debug/$name recover $seat")
+        if (!context.check("A game is ready before scenario $name", context.ensureGameRunning { tableId, _ -> restartWithFixedSeat(tableId) })) return false
+        val feedback = context.runCommand("mahjongcraft debug scenario load mahjongcraft:riichi/debug/$name")
         // 指令只排程載入，結果之後才以回饋送回。
         val answered = context.waitUntil { feedback.answered }
         val detail = feedback.failures.joinToString().ifEmpty { if (answered) null else "No result" }
         if (!context.check("Scenario $name loads", answered && feedback.succeeded, detail)) return false
-        return context.check("Scenario $name presentation finishes", context.waitUntilTableIdle())
+        if (!context.check("Scenario $name presentation finishes", context.waitUntilTableIdle())) return false
+        return turnGuestToTable()
+    }
+
+    /**
+     * 固定機器人的外觀，見 [ShowcaseRobots]。每個用戶端 tick 呼叫一次。
+     * 還沒擺牌桌或不在世界中時不做事。
+     */
+    fun dressRobots() {
+        val center = Vec3.atBottomCenterOf(site ?: return)
+        val level = context.client.level ?: return
+        val ownId = context.client.player?.uuid?.toKotlinUuid() ?: return
+        robots.dress(level = level, center = center, rightHand = PLAYER_SIDE.opposite.clockWise, ownId = ownId)
     }
 
     /**
@@ -581,9 +709,13 @@ internal class ShowcaseScene(private val context: AutotestContext) {
         }
         // 擷取不到時已記為失敗的檢查，沒有檔案可以記。
         if (!captured) return
+        // 截圖在背景寫檔，寫完才登記檔名；寫不出來時已記為失敗的檢查。
+        val written = context.screenshots.size
+        context.finishScreenshotWrites()
+        val file = context.screenshots.drop(written).lastOrNull() ?: return
         shots += ShowcaseShot(
             name = name,
-            file = context.screenshots.last(),
+            file = file,
             eye = ShowcasePosition(eye.x, eye.y, eye.z),
             yaw = yaw,
             pitch = pitch,
@@ -631,7 +763,7 @@ internal class ShowcaseScene(private val context: AutotestContext) {
      */
     private suspend fun shootWin(site: BlockPos) {
         val center = Vec3.atBottomCenterOf(site)
-        if (!loadScenario(WIN_SCENARIO)) return
+        if (!loadScenario(ShowcaseScenarios.WIN)) return
         val tsumo = context.waitForAction(BuiltInGameActionIds.TSUMO)
         if (!context.check("Tsumo is offered on the drawn tile", tsumo != null, context.offeredActions()) || tsumo == null) return
         val hero = CAMERAS.first()
@@ -644,6 +776,32 @@ internal class ShowcaseScene(private val context: AutotestContext) {
             }
             context.check("The win effect reaches the lightning", struck)
         }
+    }
+
+    /**
+     * 再自摸一次，在結算面板完整顯示的那一刻停住世界，從玩家背後拍面板與牌桌。
+     *
+     * @param site 牌桌的位置。
+     */
+    private suspend fun shootSettlement(site: BlockPos) {
+        ShowcasePresentations.show()
+        if (!loadScenario(ShowcaseScenarios.WIN)) return
+        val tableId = checkNotNull(AutotestTable.tableId)
+        val tsumo = context.waitForAction(BuiltInGameActionIds.TSUMO)
+        if (!context.check("Tsumo is offered for the settlement", tsumo != null, context.offeredActions()) || tsumo == null) return
+        val center = Vec3.atBottomCenterOf(site)
+        context.observeWhen(
+            subject = "the win settlement",
+            condition = { server ->
+                winSettlement(server, tableId)?.let { server.overworld().gameTime >= it.startGameTime + it.fullyShownTick(winnerIndex = 0) } == true
+            },
+            trigger = { context.check("Tsumo is accepted for the settlement", context.submit(tsumo)) },
+            observe = {
+                val eye = SETTLEMENT_CAMERA.eye(center, seatDirection(center))
+                context.screenshotFrom(SETTLEMENT_CAMERA.name, eye, Math.toDegrees(atan2(-(center.x - eye.x), center.z - eye.z)).toFloat(), SETTLEMENT_PITCH)
+            },
+        )
+        ShowcasePresentations.hide()
     }
 
     /**
@@ -685,6 +843,11 @@ internal class ShowcaseScene(private val context: AutotestContext) {
     }
 
     private companion object {
+        /** 拍結算面板的鏡頭，在玩家背後上方偏左，坐著的人不會擋住面板上的文字。 */
+        val SETTLEMENT_CAMERA = Camera(name = "ui-settlement", back = 4.5, side = -1.2, up = 4.0, lookHeight = 0.0)
+
+        /** 拍結算面板的俯角，面板與牌桌都在畫面中。 */
+        const val SETTLEMENT_PITCH = 14f
 
         /** 固定的時間，接近日落的傍晚。 */
         const val FIXED_TIME = 12000L
@@ -760,7 +923,7 @@ internal class ShowcaseScene(private val context: AutotestContext) {
         const val PLAYER_DISTANCE = 2.5
 
         /** 加入的 AI 數量。 */
-        const val AI_COUNT = 3
+        const val AI_COUNT = 2
 
         /**
          * 本機玩家固定坐的那一邊。
@@ -788,17 +951,23 @@ internal class ShowcaseScene(private val context: AutotestContext) {
         /** 座位上的麻將凳。 */
         const val STOOL_BLOCK = "${MinecraftModMetadata.MOD_ID}:wooden_mahjong_stool"
 
-        /** 替身低頭看手牌的角度。 */
-        const val STAND_IN_PITCH = 35f
+        /** 坐著的玩家低頭看手牌的角度。 */
+        const val READING_PITCH = 35f
+
+        /** 第二位玩家的 UUID。原版依 UUID 從預設外觀中挑選，這個 UUID 對應細手臂的艾莉克絲。 */
+        val GUEST_ID: Uuid = Uuid.fromLongs(0L, 18L)
+
+        /** 第二位玩家的名字，顯示在房間與名牌上。 */
+        const val GUEST_NAME = "Alex"
+
+        /** 用來隱藏第二位玩家頭上名字的隊伍，見 [hideGuestNameTag]。 */
+        const val GUEST_TEAM = "showcase_guest"
+
+        /** 用戶端看到的朝向與指定的朝向最多差幾度。伺服器以 256 分之一圈為單位傳送角度。 */
+        const val TURN_TOLERANCE = 3f
 
         /** 放下的麻將桌物品。 */
         const val TABLE_ITEM = "${MinecraftModMetadata.MOD_ID}:wooden_mahjong_table"
-
-        /** 打到中盤、牌河有牌、對家立直的場景。 */
-        const val MIDGAME_SCENARIO = "showcase_midgame"
-
-        /** 立直後一發自摸的場景。 */
-        const val WIN_SCENARIO = "showcase_tsumo"
 
         /** 和牌演出的截圖名稱。 */
         const val WIN_SHOT = "win-tsumo"

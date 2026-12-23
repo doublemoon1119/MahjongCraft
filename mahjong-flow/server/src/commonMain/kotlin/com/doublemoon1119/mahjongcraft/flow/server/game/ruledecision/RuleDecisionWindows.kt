@@ -16,6 +16,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.RuleDecision
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.RuleDecisionWin
 import com.doublemoon1119.mahjongcraft.flow.server.id.IdSource
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
+import com.doublemoon1119.mahjongcraft.logic.base.Hand
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
 import com.doublemoon1119.mahjongcraft.logic.table.RoundConclusion
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
@@ -150,7 +151,7 @@ internal object RuleDecisionWindows {
     }
 
     /**
-     * 依規則牌序整理指定玩家的手牌。
+     * 依規則牌序整理指定玩家的手牌。摸牌位上的牌留在原處，輪到他行動時仍是剛摸到的牌。
      *
      * @param playerIds 要整理手牌的玩家。
      * @param module 對局採用的規則模組。
@@ -159,8 +160,16 @@ internal object RuleDecisionWindows {
     private fun TableState.withOrganizedHands(playerIds: Set<Uuid>, module: MahjongRuleModule<*>): TableState = if (playerIds.isEmpty()) {
         this
     } else {
-        copy(players = players.map { player -> if (player.id in playerIds) player.copy(hand = player.hand.organize(module.tileOrder)) else player })
+        copy(players = players.map { player -> if (player.id in playerIds) player.copy(hand = player.hand.sortedKeepingDrawn(module)) else player })
     }
+
+    /**
+     * 依規則牌序整理立牌，不收進摸牌位上的牌。
+     *
+     * @param module 對局採用的規則模組。
+     * @return 整理過的手牌。
+     */
+    private fun Hand.sortedKeepingDrawn(module: MahjongRuleModule<*>): Hand = copy(lastDrawn = null).organize(module.tileOrder).copy(lastDrawn = lastDrawn)
 
     /**
      * 直接成立的和牌必須結束選擇流程、發生在本局結算前、與分數變動一致、贏家已記錄和牌動作，且桌況的階段是

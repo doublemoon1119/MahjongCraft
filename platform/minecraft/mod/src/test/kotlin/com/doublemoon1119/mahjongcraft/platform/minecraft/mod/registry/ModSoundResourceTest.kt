@@ -85,6 +85,7 @@ class ModSoundResourceTest {
         TaiwanGameActionVoiceSoundIds.HU to "mahjongcraft:voice/taiwan/hu",
         TaiwanGameActionVoiceSoundIds.TSUMO to "mahjongcraft:voice/taiwan/tsumo",
         TaiwanGameActionVoiceSoundIds.READY to "mahjongcraft:voice/taiwan/ready",
+        TaiwanGameActionVoiceSoundIds.FLOWER to "mahjongcraft:voice/taiwan/flower",
         SichuanGameActionVoiceSoundIds.PON to "mahjongcraft:voice/sichuan/pon",
         SichuanGameActionVoiceSoundIds.KAN to "mahjongcraft:voice/sichuan/kan",
         SichuanGameActionVoiceSoundIds.HU to "mahjongcraft:voice/sichuan/hu",

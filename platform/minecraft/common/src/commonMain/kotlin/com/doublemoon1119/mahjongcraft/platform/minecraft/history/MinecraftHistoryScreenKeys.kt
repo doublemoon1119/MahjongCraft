@@ -908,11 +908,47 @@ object MinecraftHistoryScreenKeys {
     /** 胡牌特效選擇器的說明。 */
     const val REPLAY_VISIBILITY_WIN_EFFECT_DESCRIPTION = "mahjongcraft.history_screen.replay.visibility.win_effect.description"
 
-    /** 可見性畫面的「恢復預設值」按鈕。 */
-    const val REPLAY_VISIBILITY_RESET = "mahjongcraft.history_screen.replay.visibility.reset"
+    /** 可見性與音效畫面的「恢復預設值」按鈕。 */
+    const val REPLAY_SETTINGS_RESET = "mahjongcraft.history_screen.replay.settings.reset"
 
-    /** 可見性畫面的「完成」按鈕。 */
-    const val REPLAY_VISIBILITY_DONE = "mahjongcraft.history_screen.replay.visibility.done"
+    /** 可見性與音效畫面的「完成」按鈕。 */
+    const val REPLAY_SETTINGS_DONE = "mahjongcraft.history_screen.replay.settings.done"
+
+    /** 回放音效的按鈕與畫面標題。 */
+    const val REPLAY_SOUNDS = "mahjongcraft.history_screen.replay.sounds"
+
+    /** 音效按鈕的說明。 */
+    const val REPLAY_SOUNDS_TOOLTIP = "mahjongcraft.history_screen.replay.sounds.tooltip"
+
+    /** 音效開啟。 */
+    const val REPLAY_SOUNDS_ON = "mahjongcraft.history_screen.replay.sounds.on"
+
+    /** 音效關閉。 */
+    const val REPLAY_SOUNDS_OFF = "mahjongcraft.history_screen.replay.sounds.off"
+
+    /** 音效畫面「牌的聲音」列的名稱。 */
+    const val REPLAY_SOUNDS_TILES = "mahjongcraft.history_screen.replay.sounds.tiles"
+
+    /** 牌的聲音的說明。 */
+    const val REPLAY_SOUNDS_TILES_DESCRIPTION = "mahjongcraft.history_screen.replay.sounds.tiles.description"
+
+    /** 音效畫面「攤牌的聲音」列的名稱。 */
+    const val REPLAY_SOUNDS_REVEALS = "mahjongcraft.history_screen.replay.sounds.reveals"
+
+    /** 攤牌的聲音的說明。 */
+    const val REPLAY_SOUNDS_REVEALS_DESCRIPTION = "mahjongcraft.history_screen.replay.sounds.reveals.description"
+
+    /** 音效畫面「胡牌特效的聲音」列的名稱。 */
+    const val REPLAY_SOUNDS_WIN_EFFECT = "mahjongcraft.history_screen.replay.sounds.win_effect"
+
+    /** 胡牌特效的聲音的說明。 */
+    const val REPLAY_SOUNDS_WIN_EFFECT_DESCRIPTION = "mahjongcraft.history_screen.replay.sounds.win_effect.description"
+
+    /** 音效畫面「宣告語音」列的名稱。 */
+    const val REPLAY_SOUNDS_CALLS = "mahjongcraft.history_screen.replay.sounds.calls"
+
+    /** 宣告語音的說明。 */
+    const val REPLAY_SOUNDS_CALLS_DESCRIPTION = "mahjongcraft.history_screen.replay.sounds.calls.description"
 
     /** 回放結算卡片的標題與重新顯示按鈕。 */
     const val REPLAY_SETTLEMENT = "mahjongcraft.history_screen.replay.settlement"

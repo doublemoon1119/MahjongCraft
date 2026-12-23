@@ -30,4 +30,6 @@ object NeoForgeLoaderPlatform : LoaderPlatform {
             .toString()
 
     override fun isModLoaded(modId: String): Boolean = ModList.get().isLoaded(modId)
+
+    override fun versionOf(modId: String): String? = ModList.get().getModContainerById(modId).map { it.modInfo.version.toString() }.orElse(null)
 }

@@ -47,15 +47,6 @@ repositories {
     modrinth()
 }
 
-// 與本體相同的相容測試組合，讓範例的開發執行也能在同樣的環境中測試；本體的組合不會傳到這裡。
-devMods {
-    // Oculus 與它需要的 Embeddium，測試光影。
-    group("shaders", mc1201.bundles.dev.forge.oculus)
-    // Forge 內建的模組清單就有設定按鈕，不需要另外的模組；宣告這個組合，讓同時選擇 Fabric 時同一個開關也能使用。
-    group("modmenu")
-    group("recipes", mc1201.bundles.dev.forge.jei)
-}
-
 // 範例中呼叫 Minecraft 但不用載入器的程式在 :example-minecraft_v1.20.1_mod 與它一起編譯的跨版本共用
 // example/platform/minecraft/mod；它們的 JAR 使用 Mojang 名稱，因此把原始碼納入本模組，由 ModDevGradle 一起轉成
 // Forge 執行時的名稱並打包。
@@ -165,6 +156,19 @@ val packagingTestArguments = objects.newInstance<ModPackagingTestArguments>().ap
 tasks.test {
     dependsOn(mainModJar, exampleModJar)
     jvmArgumentProviders.add(packagingTestArguments)
+}
+
+// 與本體相同的相容測試組合，讓範例的開發執行也能在同樣的環境中測試；本體的組合不會傳到這裡。
+// 光影包要放進用戶端的執行目錄，因此在執行設定建立之後宣告。
+devMods {
+    // Oculus 與它需要的 Embeddium，測試光影。
+    group("shaders", mc1201.bundles.dev.forge.oculus)
+    // Forge 內建的模組清單就有設定按鈕，不需要另外的模組；宣告這個組合，讓同時選擇 Fabric 時同一個開關也能使用。
+    group("modmenu")
+    group("object-info", mc1201.bundles.dev.forge.jade)
+    group("maids", mc1201.bundles.dev.forge.touhou.little.maid)
+    group("recipes", mc1201.bundles.dev.forge.jei)
+    shaderPack(group = "shaders", pack = mc1201.dev.shader.complementary.reimagined, settings = "config/oculus.properties")
 }
 
 // 總任務 autotest 也執行範例的用戶端自動測試。

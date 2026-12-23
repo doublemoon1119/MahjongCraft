@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset
 
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
+import com.doublemoon1119.mahjongcraft.logic.base.TileFaceView
 import com.doublemoon1119.mahjongcraft.logic.base.TileTypeId
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.BuiltInMinecraftTileAppearanceIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MinecraftRuleTileAppearanceDefinition
@@ -26,6 +27,9 @@ class MinecraftTileAssetRegistryImpl : MinecraftTileAssetRegistry {
 
     /** 依外觀樣式的素材 key 保存其基本牌面。 */
     private val styleTilesByAssetKey = mutableMapOf<String, Tile>()
+
+    /** 依擴充牌種與外觀樣式的素材 key 保存對應的牌面。 */
+    private val facesByAssetKey = mutableMapOf<String, TileFaceView>()
 
     /** 依素材 key 保存外觀樣式指定的牌身外觀 ID。 */
     private val bodyAppearanceIdsByAssetKey = mutableMapOf<String, String>()
@@ -60,6 +64,7 @@ class MinecraftTileAssetRegistryImpl : MinecraftTileAssetRegistry {
             "Asset key \"$assetKey\" is already registered to a different tile type or style"
         }
         assetKeysById[typeId] = assetKey
+        facesByAssetKey[assetKey] = TileFaceView(Tile.Extension(typeId))
         resourcesByAssetKey[assetKey] = definition.resources
     }
 
@@ -77,6 +82,7 @@ class MinecraftTileAssetRegistryImpl : MinecraftTileAssetRegistry {
         assetKeysByStyle[key] = assetKey
         resourcesByAssetKey[assetKey] = definition.resources
         styleTilesByAssetKey[assetKey] = definition.tile
+        facesByAssetKey[assetKey] = TileFaceView(tile = definition.tile, appearanceId = definition.styleId)
         definition.bodyAppearanceId?.let { bodyAppearanceIdsByAssetKey[assetKey] = it }
     }
 
@@ -118,6 +124,8 @@ class MinecraftTileAssetRegistryImpl : MinecraftTileAssetRegistry {
 
     override fun baseAssetKey(assetKey: String): String = styleTilesByAssetKey[assetKey]?.toAssetKey(this) ?: assetKey
 
+    override fun findFace(assetKey: String): TileFaceView? = STANDARD_TILES_BY_ASSET_KEY[assetKey]?.let { TileFaceView(it) } ?: facesByAssetKey[assetKey]
+
     override fun findBodyAppearance(assetKey: String): MinecraftTileSetAppearanceDefinition? = bodyAppearanceIdsByAssetKey[assetKey]?.let(appearancesById::get)
 
     override fun findAppearance(appearanceId: String): MinecraftTileSetAppearanceDefinition? = appearancesById[appearanceId]
@@ -129,4 +137,14 @@ class MinecraftTileAssetRegistryImpl : MinecraftTileAssetRegistry {
     override fun isRegisteredAssetKey(assetKey: String): Boolean = assetKey in resourcesByAssetKey
 
     override val registeredAssetKeys: Set<String> get() = resourcesByAssetKey.keys.toSet()
+
+    private companion object {
+        /** 34 種基本牌的素材 key 對應的牌。 */
+        val STANDARD_TILES_BY_ASSET_KEY: Map<String, Tile> = buildList {
+            for (suit in Tile.Suit.entries) {
+                for (value in 1..9) add(Tile.Numeric(suit, value))
+            }
+            addAll(listOf(Tile.Honor.East, Tile.Honor.South, Tile.Honor.West, Tile.Honor.North, Tile.Honor.Red, Tile.Honor.Green, Tile.Honor.White))
+        }.zip(STANDARD_TILE_ASSET_KEYS) { tile, assetKey -> assetKey to tile }.toMap()
+    }
 }

@@ -4,6 +4,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.history.generation.Headl
 import com.doublemoon1119.mahjongcraft.logic.base.Wind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.history.scenario.HeadlessHistoryScenarios
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanAfterWin
+import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanExchangeDirection
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanRuleConfig
 
 /** 內建的測試牌譜，每一份涵蓋幾種要在牌譜與回放中檢查的情況。 */
@@ -330,25 +331,29 @@ object HistoryFixtures {
     )
 
     /**
-     * 四川麻將血流成河一局，不換三張。北家第一次摸牌摸到五筒自摸，手牌不倒、照常立著，之後只能打出剛摸到的牌，繼續打到牌牆摸完。
+     * 四川麻將血流成河一局。開局各家把三張牌交給下家：東家交索子、南家交萬子、西家交筒子、北家交索子。北家第一次摸牌摸到五筒自摸，手牌不倒、照常立著，之後只能打出剛摸到的牌，繼續打到牌牆摸完。
      */
     val SICHUAN_BLOOD_FLOW_WIN = HistoryFixture(
         id = "mahjongcraft:sichuan/blood_flow_win",
         scenario = HeadlessHistoryScenario(
             identifier = "mahjongcraft:sichuan/history_scenario/blood_flow",
-            ruleConfig = SichuanRuleConfig(afterWin = SichuanAfterWin.BLOOD_FLOW, exchangeThree = false),
+            ruleConfig = SichuanRuleConfig(afterWin = SichuanAfterWin.BLOOD_FLOW, exchangeDirection = SichuanExchangeDirection.NEXT_PLAYER),
         ),
         rounds = listOf(
             element = HistoryFixtureRound(
                 dice = listOf(3, 4),
                 hands = mapOf(
-                    Wind.EAST to "111p 234p 7p 567s 88s 9s",
-                    Wind.SOUTH to "777p 2p 56p 89p 1s 345s 9s",
-                    Wind.WEST to "1234567891234m",
-                    Wind.NORTH to "123s 456s 789s 345p 5p",
+                    Wind.EAST to "111p 234p 7p 88s 9s 345s",
+                    Wind.SOUTH to "777p 2p 56p 89p 1s 9s 123m",
+                    Wind.WEST to "4567891234m 345p",
+                    Wind.NORTH to "123s 456s 789s 5p 567s",
                 ),
                 draws = "9s 5m 5p",
                 steps = listOf(
+                    HistoryFixtureStep(Wind.EAST, HistoryFixtureAction.SelectTiles(HistoryFixtureTile.parse("345s"))),
+                    HistoryFixtureStep(Wind.SOUTH, HistoryFixtureAction.SelectTiles(HistoryFixtureTile.parse("123m"))),
+                    HistoryFixtureStep(Wind.WEST, HistoryFixtureAction.SelectTiles(HistoryFixtureTile.parse("345p"))),
+                    HistoryFixtureStep(Wind.NORTH, HistoryFixtureAction.SelectTiles(HistoryFixtureTile.parse("567s"))),
                     HistoryFixtureStep(Wind.EAST, HistoryFixtureAction.Discard(tile("7p"))),
                     HistoryFixtureStep(Wind.SOUTH, HistoryFixtureAction.OpenKan(tile("7p"))),
                     HistoryFixtureStep(Wind.NORTH, HistoryFixtureAction.Tsumo),

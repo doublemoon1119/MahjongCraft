@@ -88,7 +88,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongPlayerArea
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.handorder.PrivateHandOrderSteps
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.handorder.UnsortedHandTiles
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileWallProjectionContext
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.MahjongTileMotionTimings
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.PlannedTileMotion
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.PlannedTileMotionSteps
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.TableStepMotionPlanner
@@ -577,10 +576,10 @@ class ServerThreadGamePresentationPublisher(
         startGameTime: Long,
     ) {
         val world = serverWorldOf(server, gameId) ?: return
-        val landingTime = startGameTime + MahjongTileMotionTimings.DISCARD_FLIGHT_DURATION_TICKS
         val flights = motions.filter { it.kind == TileMotionKind.FLIGHT }
         flights.filter { it.toRow.region == TileRegion.DISCARD }.forEach { motion ->
             val tile = ManagedTileEntityIds.find(world, matchId, motion.tileId) ?: return@forEach
+            val landingTime = startGameTime + TableStepMotionPlanner.durationTicks(motion)
             tile.showActionPopup(TileActionPopupKind.DISCARD, landingTime, landingTime + TileAnimationSteps.ACTION_POPUP_DURATION_TICKS)
             val seatIndex = state.players.indexOfFirst { it.id == motion.toRow.ownerId }
             val from = motion.from
@@ -610,6 +609,7 @@ class ServerThreadGamePresentationPublisher(
                     else -> landed.map { MeldActionPopupTile(tileId = it.tileId, claimed = false) }
                 }
                 val anchor = ManagedTileEntityIds.find(world, matchId, landed.first().tileId) ?: return@forEach
+                val landingTime = startGameTime + landed.maxOf { TableStepMotionPlanner.durationTicks(it) }
                 anchor.showMeldActionPopup(popupTiles, landingTime, landingTime + TileAnimationSteps.ACTION_POPUP_DURATION_TICKS)
             }
     }

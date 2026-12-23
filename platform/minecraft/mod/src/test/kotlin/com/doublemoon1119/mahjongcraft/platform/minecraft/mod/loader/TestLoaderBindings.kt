@@ -14,6 +14,8 @@ internal object TestLoaderPlatform : LoaderPlatform {
     override val modVersion: String = "test"
 
     override fun isModLoaded(modId: String): Boolean = false
+
+    override fun versionOf(modId: String): String? = null
 }
 
 /** 與載入器無關的模組需要由載入器補上的定義，測試以不依賴任何載入器的版本提供。 */

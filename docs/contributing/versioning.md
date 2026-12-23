@@ -117,7 +117,8 @@ Subsystems live in versioned packages such as `api.tile.v0` (see
 ## Changelogs
 
 - Each version line keeps `CHANGELOG.md` in its folder. The release reads the section of the released version
-  from it for Modrinth, CurseForge and GitHub Releases.
+  from it for Modrinth, CurseForge and GitHub Releases. Do not write the versions of other mods it was tested with there;
+  the release adds them, see [Tested Mods](minecraft-build.md#tested-mods).
 - Libraries are written in English, for developers. Platform distributions are written in English and
   Traditional Chinese, for players: every version section has the complete English text first, then the complete
   Traditional Chinese text with the same subsections, order and number of entries. The Chinese headings are
@@ -130,7 +131,13 @@ Subsystems live in versioned packages such as `api.tile.v0` (see
     platform distribution also lists player-visible breaks it inherits from the libraries it bundles.
   - `### Deprecated`: every deprecation, recorded as described above.
   - `### Added`, `### Changed`, `### Fixed`: as needed.
+- Entries compare with the last released version, and tell only what somebody who used that version notices.
+  Something added and changed again since then is one entry with the final result; a fix for something that was never
+  released is not an entry.
 - Record a change in the same commit as the change itself.
+- The first release of a version line, or of a full rewrite, does not list changes. Its section describes what the
+  version offers, and the breaks from an earlier generation if there was one. It is written while preparing that
+  release, so changes before it add no entries.
 
 ## Depending on MahjongCraft
 

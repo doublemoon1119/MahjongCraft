@@ -23,7 +23,7 @@ internal fun fitClientText(
  * @param text 原始文字。
  * @param maximumWidth 可用的像素寬度。
  * @param width 寬度量測函式。
- * @return 原始文字或附加省略號的裁切文字。
+ * @return 原始文字或附加省略號的裁切文字。連省略號都放不下時為空文字。
  */
 internal fun fitClientText(
     text: Component,
@@ -34,6 +34,7 @@ internal fun fitClientText(
     if (width(text) <= maximumWidth) return text
     val raw = text.string
     val suffix = "..."
+    if (width(Component.literal(suffix)) > maximumWidth) return Component.empty()
     var end = raw.length
     while (end > 0 && width(Component.literal(raw.substring(0, end) + suffix)) > maximumWidth) end--
     return Component.literal(raw.substring(0, end) + suffix)

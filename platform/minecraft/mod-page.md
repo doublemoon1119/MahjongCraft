@@ -43,6 +43,15 @@ Requires [Fabric API](https://github.com/FabricMC/fabric-api) and [Fabric Langua
 
 Requires [Kotlin for Forge](https://github.com/thedarkcolour/KotlinForForge).
 
+## Works with
+
+All of these are optional.
+
+- [Jade](https://github.com/Snownee/Jade): shows information about tables, tiles, scoring sticks and mahjong bots.
+- [Touhou Little Maid](https://github.com/TartaricAcid/TouhouLittleMaid) (Forge and NeoForge): maids sit down at a table
+  and play.
+- [Mod Menu](https://github.com/TerraformersMC/ModMenu) (Fabric): opens the MahjongCraft settings from the list of mods.
+
 ## Links
 
 [Source code](https://github.com/doublemoon1119/MahjongCraft) ·

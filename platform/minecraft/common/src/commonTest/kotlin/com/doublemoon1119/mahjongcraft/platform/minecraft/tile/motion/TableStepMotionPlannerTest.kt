@@ -219,6 +219,42 @@ class TableStepMotionPlannerTest {
         assertEquals(0, TableStepMotionPlanner.stepDurationTicks(emptyList()))
     }
 
+    /** 移入副露的牌抬起後手牌開始讓位，兩者同時完成。捨出的牌仍先飛到牌河，手牌才收攏。 */
+    @Test
+    fun `a claimed tile lands when the hand has made room`() {
+        val claimed = Uuid.random()
+        val sliding = Uuid.random()
+        val previous = arrangement(
+            arranged(claimed, hand, 0, x = 0.0),
+            arranged(sliding, hand, 1, x = 1.0),
+        )
+
+        fun motionsTo(region: TileRegion) = TableStepMotionPlanner.plan(
+            previous = previous,
+            next = arrangement(
+                arranged(claimed, TileRowKey(region, player, null), 0, x = 5.0, pose = TilePose.FACE_UP),
+                arranged(sliding, hand, 0, x = 0.5),
+            ),
+        )
+
+        listOf(TileRegion.MELD, TileRegion.SET_ASIDE).forEach { region ->
+            val motions = motionsTo(region)
+            val (flight, slide) = listOf(claimed, sliding).map { id -> motions.single { it.tileId == id } }
+            assertEquals(TileMotionKind.FLIGHT, flight.kind)
+            assertEquals(TileMotionKind.SLIDE, slide.kind)
+            val starts = TableStepMotionPlanner.phaseStartTicks(motions)
+            val roomReady = starts.getValue(TileMotionPhase.MAKE_ROOM) + TableStepMotionPlanner.durationTicks(slide)
+            assertEquals(MahjongTileMotionTimings.CLAIM_LIFT_TICKS, starts.getValue(TileMotionPhase.MAKE_ROOM))
+            assertEquals(roomReady, TableStepMotionPlanner.durationTicks(flight), "The tile lands once the hand has moved out of the way.")
+            assertEquals(roomReady, starts.getValue(TileMotionPhase.ARRIVE))
+            assertEquals(roomReady, TableStepMotionPlanner.stepDurationTicks(motions))
+        }
+
+        val discards = motionsTo(TileRegion.DISCARD)
+        assertEquals(MahjongTileMotionTimings.DISCARD_FLIGHT_DURATION_TICKS, TableStepMotionPlanner.durationTicks(discards.single { it.tileId == claimed }))
+        assertEquals(MahjongTileMotionTimings.DISCARD_FLIGHT_DURATION_TICKS, TableStepMotionPlanner.phaseStartTicks(discards).getValue(TileMotionPhase.MAKE_ROOM))
+    }
+
     /** 立牌中的一個動作。 */
     private fun motion(kind: TileMotionKind) = PlannedTileMotion(Uuid.random(), kind, hand, hand, placement(0.0), placement(1.0), TilePose.UPRIGHT, TilePose.UPRIGHT)
 

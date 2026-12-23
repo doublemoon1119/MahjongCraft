@@ -4,6 +4,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailu
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.judgment.WaitingTileAvailabilityIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.action.GameActionVocabularyRegistryImpl
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.sound.v0.BuiltInGameActionSoundIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.BuiltInRoundInfoLineKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.RoundInfoArgument
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.DecisionStatusDisplayNameRegistryImpl
@@ -24,7 +25,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 
-/** 驗證台灣麻將宣告聽牌、連莊標示與局況資訊的登記。 */
+/** 驗證台灣麻將宣告聽牌、補花語音、連莊標示與局況資訊的登記。 */
 class TaiwanReadyPresentationTest {
     /** 宣告聽牌有按鈕名稱、說明與語音。三種宣告與連莊都有標示文字。 */
     @Test
@@ -41,6 +42,24 @@ class TaiwanReadyPresentationTest {
         )
         TaiwanReadyKind.entries.forEach { kind -> assertNotNull(indicators.find(kind.indicatorId), "$kind") }
         assertEquals("mahjongcraft.taiwan.indicator.dealer_streak", indicators.find(TaiwanPublicIndicatorIds.DEALER_STREAK)?.translationKey)
+    }
+
+    /** 補花有語音，牌譜中整輪補花也用同一個語音，音量都比其他宣告小。 */
+    @Test
+    fun `revealing a flower has a voice`() {
+        val sounds = GameActionSoundPresentationRegistryImpl().also(TaiwanMinecraftMahjongExtension::registerGameActionSounds)
+
+        assertEquals(
+            expected = TaiwanGameActionVoiceSoundIds.FLOWER,
+            actual = sounds.find(TaiwanRuleModuleIds.TAIWAN, GameAction.Extension(TaiwanGameAction.RevealFlower))?.soundId,
+        )
+        assertEquals(
+            expected = TaiwanGameActionVoiceSoundIds.FLOWER,
+            actual = sounds.find(TaiwanRuleModuleIds.TAIWAN, BuiltInGameActionSoundIds.TILE_REPLACEMENT)?.soundId,
+        )
+        assertEquals(FLOWER_VOICE_VOLUME, sounds.find(TaiwanRuleModuleIds.TAIWAN, GameAction.Extension(TaiwanGameAction.RevealFlower))?.volume)
+        assertEquals(FLOWER_VOICE_VOLUME, sounds.find(TaiwanRuleModuleIds.TAIWAN, BuiltInGameActionSoundIds.TILE_REPLACEMENT)?.volume)
+        assertEquals(1.0f, sounds.find(TaiwanRuleModuleIds.TAIWAN, GameAction.Tsumo)?.volume)
     }
 
     /** 局況資訊依序是圈風與局數、連莊一次以上時的連莊次數，以及活牌剩餘張數。每一行都有顯示文字。 */

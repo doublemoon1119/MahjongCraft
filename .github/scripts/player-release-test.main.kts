@@ -54,7 +54,8 @@ val changelog = """
     - Old
 """.trimIndent()
 
-val notes = """
+/** The notes with what was tested, as [english] and [chinese] show it. */
+fun notes(english: String, chinese: String) = """
     ### Added
 
     - A long entry that wraps, see the [guide](https://github.com/o/r/blob/$commit/docs/guide.md#part) and the [site](https://example.invalid/a).
@@ -68,10 +69,18 @@ val notes = """
       as it is
     ```
 
+    ENGLISH
     ### 新增
 
     - 很長的說明，會換行並且接著寫，使用 Fabric 的人。
-""".trimIndent() + "\n"
+    CHINESE
+""".trimIndent().replace("ENGLISH", if (english.isEmpty()) "" else "$english\n").replace("\nCHINESE", if (chinese.isEmpty()) "\n" else "\n\n$chinese\n").replace("```\n\n\n###", "```\n\n###")
+
+/** What the notes say about versions other than the [versions] tested. */
+fun tested(versions: String, limited: Boolean) = notes(
+    "### Tested with\n\n$versions\n\nYou do not need exactly these versions. Other versions may work too" + if (limited) ", except:\n\n- Maid older than 1.3.6" else ".",
+    "### 測試過的模組\n\n${versions.replace("| Mod |", "| 模組 |")}\n\n不需要安裝完全相同的版本，其他版本也可能可以使用" + if (limited) "，但不支援：\n\n- Maid 低於 1.3.6 的版本" else "",
+)
 
 try {
     val root = work.resolve("root")
@@ -79,9 +88,13 @@ try {
     root.resolve("platform/game/CHANGELOG.md").writeText(changelog)
     root.resolve("platform/game/stores.json").writeText(
         """{"name":"Mod","stores":{"modrinth":{"project":"AAA"},"curseforge":{"project":7}},"loaders":{""" +
-            """"fabric":{"name":"Fabric","dependencies":[{"modrinth":"api","curseforge":"fabric-api","required":true},{"modrinth":"menu","curseforge":"modmenu","required":false}]},""" +
-            """"neoforge":{"name":"NeoForge","dependencies":[]}}}""",
+            """"fabric":{"name":"Fabric","dependencies":[{"modrinth":"api","curseforge":"fabric-api","required":true},{"modrinth":"menu","curseforge":"modmenu","required":false}],""" +
+            """"tested":[{"name":"Shader","version":"shader"},{"name":"info","version":"info-fabric"}]},""" +
+            """"neoforge":{"name":"NeoForge","dependencies":[],"tested":[{"name":"Maid","version":"maid-neoforge","minimum":"1.3.6"},{"name":"info","version":"info-neoforge"}]}}}""",
     )
+    fun catalog(game: String, text: String) = root.resolve("gradle/platform/minecraft/v$game/versions.toml").apply { parentFile.mkdirs() }.writeText("[versions]\n$text\n")
+    catalog("1.20.1", "info-fabric-compile = \"1.0\"\ninfo-fabric = \"11.13.3+fabric\"\nshader = \"1.20.1-1.8.0\"")
+    catalog("1.21.1", "info-neoforge = \"15.11.0+neoforge\"\nmaid-neoforge = \"1.5.4-neoforge+mc1.21.1\"")
     fun plan(version: String = "1.0.0") = work.resolve("plan-$version.json").apply {
         fun distribution(target: String, game: String, loader: String) = """{"target":"$target","platform":"minecraft","attributes":{"loader":"$loader","minecraft-version":"v$game"}}"""
         writeText(
@@ -121,8 +134,21 @@ try {
     expect("the files of every target are staged", staged, passes = true, "digest=${sha256(files.resolve("players.sha256"))}")
     expect("the stores of the product are named", staged, passes = true, "stores=curseforge,modrinth")
     expect("the summary names what a JAR contains", staged, passes = true, "- Contains: `lib-1.0`")
-    val written = files.resolve("mod/notes.md").readText()
-    expect("the notes are the section of the version", Outcome(0, written), passes = written == notes, notes)
+    fun expectNotes(name: String, file: String, expected: String) = files.resolve("mod/$file").readText().let { expect(name, Outcome(if (it == expected) 0 else 1, it), passes = true, expected) }
+    val table = "| Mod | 1.20.1 Fabric | 1.21.1 NeoForge |\n| --- | --- | --- |\n| info | 11.13.3 | 15.11.0 |\n| Maid | – | 1.5.4 |\n| Shader | 1.8.0 | – |"
+    expectNotes("the page with all files has the section of the version and a table", "notes.md", tested(table, limited = true))
+    val fabricNotes = tested("- info 11.13.3\n- Shader 1.8.0", limited = false)
+    val neoforgeNotes = tested("- info 15.11.0\n- Maid 1.5.4", limited = true)
+    expectNotes("a file lists only the mods it was tested with", "mod-fabric-1.20.1-1.0.0.jar.md", fabricNotes)
+    expectNotes("a file names the versions that do not work with it", "mod-neoforge-1.21.1-1.0.0.jar.md", neoforgeNotes)
+    expect("the summary shows the notes of the stores", staged, passes = true, neoforgeNotes)
+    catalog("1.21.1", "info-neoforge = \"15.11.0\"")
+    builds("untested")
+    expect("a mod without a tested version fails", stage("untested"), passes = false, "The version catalog of Minecraft 1.21.1 has no maid-neoforge")
+    catalog("1.21.1", "info-neoforge = \"15.11.0\"\nmaid-neoforge = \"3XPwCAVd\"")
+    builds("internal")
+    expect("an internal version ID fails", stage("internal"), passes = false, "maid-neoforge of Minecraft 1.21.1 is no version players know: 3XPwCAVd")
+    catalog("1.21.1", "info-neoforge = \"15.11.0+neoforge\"\nmaid-neoforge = \"1.5.4-neoforge+mc1.21.1\"")
     builds("different", second = "# other")
     expect("two builds that differ fail", stage("different"), passes = false, "The two builds of b differ")
     builds("mislabelled", inside = "0.9.0")
@@ -191,7 +217,9 @@ try {
             "\"version_type\":\"release\"",
             "{\"project_id\":\"menu\",\"dependency_type\":\"optional\"}",
             "filename=\"${fabric.name}\"",
+            "- Shader 1.8.0",
         ).forEach { check(it in version) { "$it is missing in $version" } }
+        check("Maid" !in version && "- Maid 1.5.4" in texts()[2]) { "The versions on Modrinth have the notes of another file: ${texts()}" }
         fun sha512(file: File) = java.security.MessageDigest.getInstance("SHA-512").digest(file.readBytes()).joinToString("") { "%02x".format(it) }
         fun uploaded(hash: String, game: String = "1.20.1", type: String = "release") = 200 to """[{"version_number":"1.0.0+1.20.1-fabric","game_versions":["$game"],"loaders":["fabric"],"version_type":"$type","files":[{"hashes":{"sha512":"$hash"}}]}]"""
         server.answer("/project/AAA/version", uploaded(sha512(fabric)))
@@ -210,7 +238,7 @@ try {
         fun curseForge(): Outcome = begin().takeIf { it.code != 0 } ?: publish("curseforge", "--record", record.path)
         server.answer("/api/projects/7/upload-file", 200 to """{"id":11}""", 422 to "bad version")
         expect("a refused upload fails with the reason", curseForge(), passes = false, "CurseForge refused ${neoforge.name} with 422: bad version")
-        listOf("\"gameVersionNames\":[\"1.20.1\",\"Fabric\",\"Client\",\"Server\"]", "{\"slug\":\"fabric-api\",\"type\":\"requiredDependency\"}", "\"releaseType\":\"release\"")
+        listOf("\"gameVersionNames\":[\"1.20.1\",\"Fabric\",\"Client\",\"Server\"]", "{\"slug\":\"fabric-api\",\"type\":\"requiredDependency\"}", "\"releaseType\":\"release\"", "- Shader 1.8.0")
             .forEach { check(it in texts()[0]) { "$it is missing in ${texts()[0]}" } }
         server.answer("/api/projects/7/upload-file", 200 to """{"id":12}""")
         expect("a repeated run uploads only the rest", curseForge(), passes = true, "CurseForge: ${neoforge.name} is 12")

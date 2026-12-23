@@ -5,6 +5,7 @@ import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRoundEvent
 import com.doublemoon1119.mahjongcraft.format.protocol.model.TileFaceViewDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.v0.GameActionReplayMarker
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.MinecraftHistoryScreenKeys
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.fitClientText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.CardBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.FormScreenLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.scroll.ScrollbarLayout
@@ -15,7 +16,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.His
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.toHistoryAssetKey
 import net.minecraft.client.gui.Font
 import net.minecraft.client.gui.GuiGraphics
-import net.minecraft.locale.Language
 import net.minecraft.network.chat.Component
 
 /**
@@ -61,14 +61,16 @@ internal class HistoryReplayTransactionList(
             Component.translatable(MinecraftHistoryScreenKeys.REPLAY_CAPTION, replay.step).withStyle { it.withColor(ACCENT_COLOR) }
         }
         val summary = row?.summary
-        val text = if (summary == null) label else label.copy().append("  ").append(summary)
         val tile = row?.tile
         val tileSpace = if (tile != null) SMALL_TILE_WIDTH + TILE_GAP else 0
         val available = (bounds.width - CAPTION_PADDING * 2 - tileSpace).coerceAtLeast(1)
-        val line = font.substrByWidth(text, available)
+        val prefix = label.copy().append("  ")
+        val summaryWidth = available - font.width(prefix)
+        // 太窄時先縮短摘要，步數保留原本的顏色。
+        val line = if (summary == null || summaryWidth <= 0) fitClientText(font, label, available) else prefix.append(fitClientText(font, summary, summaryWidth))
         val lineWidth = font.width(line)
         val left = bounds.x + (bounds.width - lineWidth - tileSpace) / 2
-        context.drawString(font, Language.getInstance().getVisualOrder(line), left, bounds.y + (bounds.height - FormScreenLayout.VISIBLE_TEXT_HEIGHT) / 2, TEXT_COLOR)
+        context.drawString(font, line, left, bounds.y + (bounds.height - FormScreenLayout.VISIBLE_TEXT_HEIGHT) / 2, TEXT_COLOR)
         tile?.let { renderTile(context, it, left + lineWidth + TILE_GAP, bounds.y + (bounds.height - SMALL_TILE_HEIGHT) / 2) }
     }
 
@@ -111,11 +113,11 @@ internal class HistoryReplayTransactionList(
             val hovered = mouseX >= bounds.x && mouseX < bounds.right && mouseY >= maxOf(top, bounds.y) && mouseY < minOf(top + ROW_HEIGHT, bounds.bottom)
             context.fill(bounds.x, top, bounds.right, top + ROW_HEIGHT, if (hovered) CardBackground.NEUTRAL_HOVER_COLOR else CardBackground.NEUTRAL_COLOR)
             val future = step > replay.step
-            context.drawString(font, font.substrByWidth(row.heading, bounds.width - ROW_PADDING * 2).let(Language.getInstance()::getVisualOrder), bounds.x + ROW_PADDING, top + ROW_PADDING, if (future) FUTURE_HEADING_COLOR else ACCENT_COLOR)
+            context.drawString(font, fitClientText(font, row.heading, bounds.width - ROW_PADDING * 2), bounds.x + ROW_PADDING, top + ROW_PADDING, if (future) FUTURE_HEADING_COLOR else ACCENT_COLOR)
             val tileSpace = if (row.tile != null) SMALL_TILE_WIDTH + TILE_GAP else 0
-            val summary = row.summary?.let { font.substrByWidth(it, (bounds.width - ROW_PADDING * 2 - tileSpace).coerceAtLeast(1)) }
+            val summary = row.summary?.let { fitClientText(font, it, (bounds.width - ROW_PADDING * 2 - tileSpace).coerceAtLeast(1)) }
             val summaryY = top + ROW_PADDING + LINE_HEIGHT
-            summary?.let { context.drawString(font, Language.getInstance().getVisualOrder(it), bounds.x + ROW_PADDING, summaryY, if (future) FUTURE_TEXT_COLOR else TEXT_COLOR) }
+            summary?.let { context.drawString(font, it, bounds.x + ROW_PADDING, summaryY, if (future) FUTURE_TEXT_COLOR else TEXT_COLOR) }
             row.tile?.let { tile ->
                 val tileX = bounds.x + ROW_PADDING + (summary?.let(font::width) ?: 0) + TILE_GAP
                 renderTile(context, tile, tileX, summaryY - (SMALL_TILE_HEIGHT - FormScreenLayout.VISIBLE_TEXT_HEIGHT) / 2)

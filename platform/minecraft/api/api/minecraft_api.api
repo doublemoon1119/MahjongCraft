@@ -2386,6 +2386,7 @@ public final class com/doublemoon1119/mahjongcraft/platform/minecraft/api/sound/
 	public static final field KAN Ljava/lang/String;
 	public static final field PON Ljava/lang/String;
 	public static final field RON Ljava/lang/String;
+	public static final field TILE_REPLACEMENT Ljava/lang/String;
 	public static final field TSUMO Ljava/lang/String;
 }
 

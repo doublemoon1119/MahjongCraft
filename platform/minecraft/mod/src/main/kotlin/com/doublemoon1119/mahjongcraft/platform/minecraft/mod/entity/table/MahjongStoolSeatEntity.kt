@@ -5,10 +5,15 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongEnti
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.SyncedDataDefiner
 import net.minecraft.core.BlockPos
 import net.minecraft.nbt.CompoundTag
+import net.minecraft.nbt.Tag
+import net.minecraft.network.syncher.EntityDataAccessor
+import net.minecraft.network.syncher.EntityDataSerializers
+import net.minecraft.network.syncher.SynchedEntityData
 import net.minecraft.world.damagesource.DamageSource
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.EntityType
 import net.minecraft.world.entity.LivingEntity
+import net.minecraft.world.entity.Mob
 import net.minecraft.world.entity.vehicle.DismountHelper
 import net.minecraft.world.level.Level
 import net.minecraft.world.phys.AABB
@@ -20,8 +25,8 @@ import net.minecraft.world.phys.Vec3
  * - 座位只認自己目前所在的方塊。
  * - 伺服器端每 tick 檢查。沒有乘客、所在方塊不再是麻將凳，或從存檔重新生成後發現同一張凳子已有其他座位時，
  *   讓乘客下來並移除自己。
- * - 座位不保存額外資料。有玩家乘坐時原版不把座位存進區塊，而是隨玩家存檔保存，玩家回來時重新生成並坐回去。
- * - 轉頭不受限制。
+ * - 保存乘客的坐姿高度。有玩家乘坐時原版不把座位存進區塊，而是隨玩家存檔保存，玩家回來時重新生成並坐回去。
+ * - 轉頭不受限制。生物的身體固定朝向座位的方向，玩家的身體由玩家自己控制。
  *
  * @param type Minecraft entity 類型。
  * @param world 實體所屬世界。
@@ -33,11 +38,19 @@ class MahjongStoolSeatEntity(
     /** 是否還需要確認同一張凳子沒有其他座位。坐下入口新建的座位在生成前已確認。 */
     private var needsOccupancyCheck = true
 
+    /** 乘客坐姿的屁股底面相對腳底的高度，以方塊為單位。預設為玩家的高度。 */
+    internal var passengerBottomHeight: Double
+        get() = entityData[PASSENGER_BOTTOM_HEIGHT].toDouble()
+        set(value) = entityData.set(PASSENGER_BOTTOM_HEIGHT, value.toFloat())
+
     init {
         isInvisible = true
         noPhysics = true
         setNoGravity(true)
     }
+
+    /** @return 乘客腳底的世界座標 Y。 */
+    internal fun passengerFeetY(): Double = MahjongStoolSeatGeometry.passengerFeetY(seatY = y, bottomHeight = passengerBottomHeight)
 
     /** 標記此座位在生成前已確認凳子上沒有其他座位。 */
     internal fun markOccupancyChecked() {
@@ -56,14 +69,16 @@ class MahjongStoolSeatEntity(
     }
 
     /**
-     * 讓乘客的腳底位於 [MahjongStoolSeatGeometry.passengerFeetY]，不依乘客種類另外偏移。
+     * 依 [passengerBottomHeight] 讓乘客的屁股底面貼齊凳面，並讓生物的身體朝向座位的方向。
      *
      * @param passenger 正坐在此座位上的乘客。
      * @param positionUpdater 套用乘客新位置的更新器。
      */
     override fun positionRider(passenger: Entity, positionUpdater: MoveFunction) {
         if (!hasPassenger(passenger)) return
-        positionUpdater.accept(passenger, x, MahjongStoolSeatGeometry.passengerFeetY(y), z)
+        positionUpdater.accept(passenger, x, passengerFeetY(), z)
+        // 生物靜止時身體會慢慢轉向頭看的方向，坐著時不能轉。
+        if (passenger is Mob) passenger.yBodyRot = yRot
     }
 
     /**
@@ -86,24 +101,25 @@ class MahjongStoolSeatEntity(
      */
     override fun hurt(source: DamageSource, amount: Float): Boolean = false
 
-    override fun defineSyncedData(data: SyncedDataDefiner) = Unit
+    override fun defineSyncedData(data: SyncedDataDefiner) = data.define(PASSENGER_BOTTOM_HEIGHT, MahjongStoolSeatGeometry.SEATED_BOTTOM_HEIGHT.toFloat())
 
-    /**
-     * 座位不保存額外資料。
-     *
-     * @param nbt 未使用的 entity 持久化資料。
-     */
-    override fun readAdditionalSaveData(nbt: CompoundTag) = Unit
+    override fun readAdditionalSaveData(nbt: CompoundTag) {
+        if (!nbt.contains(NBT_KEY_PASSENGER_BOTTOM_HEIGHT, Tag.TAG_FLOAT.toInt())) return
+        val height = nbt.getFloat(NBT_KEY_PASSENGER_BOTTOM_HEIGHT)
+        // 存檔被改壞時沿用玩家的高度。
+        if (height.isFinite() && height >= 0f) passengerBottomHeight = height.toDouble()
+    }
 
-    /**
-     * 座位不保存額外資料。
-     *
-     * @param nbt 未使用的 entity 持久化資料。
-     */
-    override fun addAdditionalSaveData(nbt: CompoundTag) = Unit
+    override fun addAdditionalSaveData(nbt: CompoundTag) = nbt.putFloat(NBT_KEY_PASSENGER_BOTTOM_HEIGHT, passengerBottomHeight.toFloat())
 
     /** 座位的查詢。 */
     companion object {
+        /** 同步 [passengerBottomHeight]，用戶端也要計算乘客位置。 */
+        private val PASSENGER_BOTTOM_HEIGHT: EntityDataAccessor<Float> = SynchedEntityData.defineId(MahjongStoolSeatEntity::class.java, EntityDataSerializers.FLOAT)
+
+        /** 存檔中 [passengerBottomHeight] 的鍵。 */
+        private const val NBT_KEY_PASSENGER_BOTTOM_HEIGHT = "PassengerBottomHeight"
+
         /**
          * [world] 中位於麻將凳 [stoolPos] 的座位。
          *

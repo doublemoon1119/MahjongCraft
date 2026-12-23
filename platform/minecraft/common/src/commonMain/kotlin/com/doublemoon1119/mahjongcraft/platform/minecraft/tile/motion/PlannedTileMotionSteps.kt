@@ -24,7 +24,7 @@ import kotlin.uuid.Uuid
  */
 object PlannedTileMotionSteps {
     /**
-     * 展開同一步的所有動作：先離開、再讓位、最後從牌牆摸進來，後一段等前一段完成。以同一種動作一起落到同一排的牌只播一次聲音。
+     * 展開同一步的所有動作：依 [TableStepMotionPlanner.phaseStartTicks] 先離開、再讓位、最後從牌牆摸進來。以同一種動作一起落到同一排的牌只播一次聲音。
      *
      * @param motions 同一步規劃好的動作。
      * @param startGameTime 這一步開始的絕對遊戲 tick。
@@ -92,7 +92,8 @@ object PlannedTileMotionSteps {
                     gameTime = startGameTime + MahjongTileMotionTimings.DRAW_LIFT_DURATION_TICKS + MahjongTileMotionTimings.DRAW_SNAP_GAP_TICKS,
                 )
                 steps += AnimationStep.SetInvisible(false)
-                steps += dropMotion(peakY - to.y, toPose)
+                // 從目的地上方固定的高度落下，不沿用起點的高度：同時從牌牆上下兩層拿的牌才會從同一個高度落下。
+                steps += dropMotion(liftHeight, toPose)
             }
             TileMotionKind.PASS -> {
                 val liftHeight = MahjongTileMotionTimings.scaledHeight(MahjongTileMotionTimings.PASS_LIFT_HEIGHT, size)

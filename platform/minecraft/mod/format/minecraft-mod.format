@@ -12,6 +12,7 @@ entity.AnimatedMahjongEntity.NBT_KEY_LIFT_CARRY_LOWER = LiftCarryLower
 entity.AnimatedMahjongEntity.NBT_KEY_PITCH = Pitch
 entity.AnimatedMahjongEntity.NBT_KEY_PLAY_AT_GAME_TIME = PlayAtGameTime
 entity.AnimatedMahjongEntity.NBT_KEY_QUEUE = AnimationQueue
+entity.AnimatedMahjongEntity.NBT_KEY_SLIDE = Slide
 entity.AnimatedMahjongEntity.NBT_KEY_SOUND_ID = SoundId
 entity.AnimatedMahjongEntity.NBT_KEY_START_OFFSET_X = StartOffsetX
 entity.AnimatedMahjongEntity.NBT_KEY_START_OFFSET_Y = StartOffsetY
@@ -27,6 +28,10 @@ entity.AnimatedMahjongEntity.NBT_KEY_Z = Z
 entity.GameManagedEntityNbt.NBT_KEY_MANAGED_BY_GAME = ManagedByGame
 entity.ManagedMatchNbt.NBT_KEY_MANAGED_MATCH_ID = ManagedMatchId
 entity.ManagedTableNbt.NBT_KEY_MANAGED_TABLE_ID = ManagedTableId
+entity.MotionSlideNbt.NBT_KEY_CORNERS = Corners
+entity.MotionSlideNbt.NBT_KEY_OFFSET_X = X
+entity.MotionSlideNbt.NBT_KEY_OFFSET_Z = Z
+entity.MotionSlideNbt.NBT_KEY_YAW_OFFSET = Yaw
 entity.NonBlockingPresentationLeaseCodec.NBT_KEY = NonBlockingPresentationUntilGameTime
 entity.TablePresentationDisplay.NBT_KEY_PRESENTATION_KEY = TablePresentationKey
 entity.celebration.AnimatedVisualEffectEntity.NBT_KEY_ANIMATION_SEED = AnimationSeed
@@ -92,6 +97,7 @@ entity.table.MahjongRoundInfoEntity.NBT_KEY_LINES = Lines
 entity.table.MahjongRulerEntity.NBT_KEY_COLOR = Color
 entity.table.MahjongRulerEntity.NBT_KEY_POSTURE = Posture
 entity.table.MahjongScoringStickDenominationNbt.NBT_KEY_DENOMINATION = Denomination
+entity.table.MahjongStoolSeatEntity.NBT_KEY_PASSENGER_BOTTOM_HEIGHT = PassengerBottomHeight
 entity.table.TableOverlayVisibilityNbt.NBT_KEY_HIDDEN_UNTIL = HiddenUntilGameTime
 entity.tile.MahjongTileEntity.NBT_KEY_ACTION_POPUP_END_GAME_TIME = ActionPopupEndGameTime
 entity.tile.MahjongTileEntity.NBT_KEY_ACTION_POPUP_KIND = ActionPopupKind
@@ -266,6 +272,7 @@ entity.table.DiceRollPresentationEntity #11 DISPLAY_CONFIRMED: BOOLEAN
 entity.table.DiceRollPresentationEntity #12 END_GAME_TIME: LONG
 entity.table.MahjongBotEntity #8 FACE_ASSET: STRING
 entity.table.MahjongBotEntity #9 SWING_SEQUENCE: INT
+entity.table.MahjongBotEntity #10 STRATEGY_KEY: STRING
 entity.table.MahjongDiceEntity #8 POINT: INT
 entity.table.MahjongDiceEntity #9 MANAGED_BY_GAME: BOOLEAN
 entity.table.MahjongDiceEntity #10 MANAGED_TABLE_ID: STRING
@@ -301,6 +308,7 @@ entity.table.MahjongScoringStickEntity #15 MOTION.startOffsetX: FLOAT
 entity.table.MahjongScoringStickEntity #16 MOTION.startOffsetY: FLOAT
 entity.table.MahjongScoringStickEntity #17 MOTION.startOffsetZ: FLOAT
 entity.table.MahjongSoundTimelineEntity #9 TABLE_ID: STRING
+entity.table.MahjongStoolSeatEntity #8 PASSENGER_BOTTOM_HEIGHT: FLOAT
 entity.tile.MahjongTileEntity #8 TILE_ASSET_KEY: STRING
 entity.tile.MahjongTileEntity #9 ACTION_POPUP_KIND: STRING
 entity.tile.MahjongTileEntity #10 ACTION_POPUP_START_GAME_TIME: LONG
@@ -326,6 +334,7 @@ entity.tile.MahjongTileEntity #29 ANIMATION_EASE_ROTATION: BOOLEAN
 entity.tile.MahjongTileEntity #30 ANIMATION_START_YAW_OFFSET: FLOAT
 entity.tile.MahjongTileEntity #31 ANIMATION_LIFT_CARRY_LOWER: BOOLEAN
 entity.tile.MahjongTileEntity #32 ANIMATION_LEAN: FLOAT
+entity.tile.MahjongTileEntity #33 ANIMATION_SLIDE: COMPOUND_TAG
 entity.tile.MahjongTileSelectionConfirmEntity #8 HOLDER_ID: STRING
 entity.tile.MahjongTileSelectionConfirmEntity #9 IS_PRIMARY: BOOLEAN
 entity.tile.MahjongTileSelectionConfirmEntity #10 MANAGED_TABLE_ID: STRING

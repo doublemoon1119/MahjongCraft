@@ -14,7 +14,6 @@ import com.doublemoon1119.mahjongcraft.rules.riichi.logic.declaration.riichiDecl
 import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledRuleModules
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
@@ -70,12 +69,15 @@ class RiichiFuritenDebugGameScenariosTest {
         )
     }
 
-    /** 呼叫者以外有真人玩家時拒絕載入。 */
+    /** 可以有其他真人玩家：真人不會變成由 AI 操控，其他 AI 照情境指定的策略打牌。 */
     @Test
-    fun `scenarios reject a table with a human opponent`() {
+    fun `scenarios keep a human opponent under their own control`() {
         val context = createRiichiScenarioContext(aiOpponentCount = 2)
 
-        assertFailsWith<IllegalArgumentException> { build("mahjongcraft:riichi/debug/furiten_discarded_wait", context) }
+        val game = build("mahjongcraft:riichi/debug/furiten_discarded_wait", context).game
+
+        assertEquals(context.currentGame.aiPlayerIds, game.aiPlayerIds)
+        assertEquals(2, game.aiPlayerIds.size)
     }
 
     /** 捨牌振聽：下家打四萬不能榮和，自己摸到四萬可以自摸。 */

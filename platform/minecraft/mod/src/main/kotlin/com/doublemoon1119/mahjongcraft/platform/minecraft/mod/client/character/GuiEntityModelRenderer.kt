@@ -15,7 +15,7 @@ import org.joml.Quaternionf
  * 房間模型沿用玩家的預覽版面。生物使用原版入口，其他實體依各版本原版物品欄的步驟繪製。
  *
  * - 身體直立、腳底踩在基線上，頭部看向游標，見 [RoomModelPreviewLayout]。
- * - 一律以站姿畫出，見 [PreviewStandingPose]。
+ * - 一律以站姿畫出，頭上不畫名字，見 [PreviewStandingPose]。
  */
 internal object GuiEntityModelRenderer {
     /**

@@ -53,7 +53,10 @@ modules. General Gradle configuration, targets, examples and CI are in [Build](b
   each version's loader module compiles through `includeSharedVersionSources()`, like the shared mod folder. Each
   version's loader module keeps what differs, such as networking, and the files every version has its own copy
   of: mod metadata, access wideners, mixin configurations and data pack files. A loader with one supported
-  version keeps everything in its version folder. Forge and NeoForge are separate loaders and share nothing.
+  version keeps everything in its version folder.
+- Forge and NeoForge are separate loaders, and each keeps its own adapter code. Code that both need, that Fabric
+  cannot use and that calls neither loader's API, such as an integration with a mod made only for these two, is in
+  `platform/minecraft/forge-neoforge`. Both loader modules compile it through `includeSharedLoaderSources`.
 - Loader modules compile the mod module's sources and package its resources together with their own, instead of
   depending on its JAR. That JAR uses Mojang names, while each loader remaps the combined output to its own runtime
   names. The mod module's complete JAR is never distributed; only its public API is, as described in
@@ -138,11 +141,12 @@ modules. General Gradle configuration, targets, examples and CI are in [Build](b
   `gradle/platform/minecraft/<version>/versions.toml`, named `require-<loader>-<dependency>`. A version used to
   compile the mod is not automatically its minimum supported version. Keep a separate requirement when
   metadata accepts older versions or a version range; do not derive it by trimming the build version.
-- A required language mod that provides libraries at run time, such as Fabric Language Kotlin, has two
-  catalog entries: `-compile`, the oldest supported version, which matches its `require-` entry and the
-  target's `provided-versions`, and `-dev`, the newest version, which development runs and tests load to show
-  that it still works. Loader modules add the first with `modCompileOnly` and the second with
-  `modLocalRuntime`, so neither reaches players or the modules that depend on them.
+- A required mod that we call or that provides libraries at run time, such as Fabric API and Fabric Language
+  Kotlin, has two catalog entries: `-compile`, the oldest supported version, which matches its `require-` entry,
+  and `-dev`, the newest version, which development runs and tests load to show that it still works. The oldest
+  version of a language mod also matches the target's `provided-versions`. Loader modules add the first with
+  `modCompileOnly` and the second with `modLocalRuntime`, so neither reaches players or the modules that depend
+  on them.
 - Each version/loader module selects the requirements its metadata needs through
   `MinecraftModPackagingExtension.dependencyRequirements`. Resource processing expands these values and
   tracks them as task inputs. Keep loader-specific keys and compatibility decisions in those modules,
@@ -200,9 +204,8 @@ modules. General Gradle configuration, targets, examples and CI are in [Build](b
   mod's settings to turn it on before the game starts, so manual runs and automated tests both run with
   shaders. The pack is a catalog entry, such as one from the Modrinth Maven repository, and is never
   bundled.
-- Groups hold runtime mods only. Product code must not depend on them. An integration that compiles
-  against another mod's API, such as a ModMenu settings entry point, declares that API as compile-only and
-  keeps the other mod optional in its metadata; the group only supplies the mod for development runs.
+- Groups hold runtime mods only. Product code must not depend on them; see
+  [Integrations with Other Mods](#integrations-with-other-mods).
 - Fabric Loom removes the libraries a mod bundles in its own JAR when it prepares the mod for development
   runs, and expects them as Maven dependencies instead. When a mod's published metadata does not declare
   them, list those libraries in the group's bundle as well, at the versions the mod bundles.
@@ -212,6 +215,47 @@ modules. General Gradle configuration, targets, examples and CI are in [Build](b
   unless a build sets it explicitly.
 - A group name means the same kind of environment on every target, but each target chooses the actual mods.
   The groups a target declares, and how to use them, belong in that loader module's README.
+
+## Integrations with Other Mods
+
+An integration with another mod is optional: MahjongCraft builds, starts and plays without that mod.
+
+- Compile against the lowest version we support, and run against the newest one in a development runtime group. The
+  first catches a call to something the old version does not have, the second a call to something that is gone. The
+  catalog lists both, and the compiled one ends in `-compile`, such as `iris-compile` next to `iris`.
+- The lowest version is chosen for each mod and Minecraft version. Start from its oldest release there, and take the
+  download numbers of its versions on Modrinth and CurseForge into account: an old beta that many still use is worth
+  supporting, a version hardly anybody uses is not worth extra code. When an API we need was added or changed later,
+  raise the lowest version instead of writing code for both. No upper limit is set.
+- Declare the other mod as compile-only and optional in the metadata, without a version range: a range would stop the
+  game instead of only the integration.
+- Classes of the other mod are used only in classes that load when it is installed. Calls go through `OptionalModCalls`,
+  which turns the integration off and logs once, with the installed version, when a class or method is missing or the
+  other mod throws an exception. When the lowest version is not the oldest one players can install, check the version at
+  startup as well, and log once that it is too old.
+- A failure must not stop the game or a running match. Code that the other mod calls, such as entity behavior, goes
+  through `OptionalModCalls` too. An integration that leaves something behind, such as a seated entity, cleans it up
+  after it was turned off, without calling the other mod.
+- Turning an integration off also hides our own mistakes, so an in-game test step fails when an integration was turned
+  off during it, unless the step broke it on purpose.
+- When the other mod releases a new version, update the one in the group and run the integration with it.
+- Choose the folder of an integration by which targets can compile it:
+  - every target: `platform/minecraft/mod`, such as Jade;
+  - Fabric on every Minecraft version: `platform/minecraft/fabric`, such as ModMenu;
+  - Forge and NeoForge: `platform/minecraft/forge-neoforge`, such as Touhou Little Maid;
+  - one loader of one version: that loader's module, such as `platform/minecraft/v1.20.1/forge`.
+- Inside that folder, everything for one mod is under its own `integration.<mod>` package:
+  - `integration.<mod>.client`: code that works only on the client, such as Jade, ModMenu and Iris;
+  - `integration.<mod>.server`: code that works only on the server;
+  - `integration.<mod>`: code that both sides use, such as the seating of Touhou Little Maid. A dedicated server cannot
+    load screens or rendering, so the client part of such an integration is still in `integration.<mod>.client`.
+- Do not create a shared folder before at least two targets need the same code. For example, a `neoforge` folder is
+  needed once two NeoForge versions share code that Forge cannot use. When support for the last Forge version ends,
+  rename `forge-neoforge` to `neoforge`; package names contain no loader name and stay.
+- When an integration's code differs between versions, keep the common part in the shared folder and only the different
+  part in each version's module.
+- Avoid mixins into another mod and reflection. Neither is checked by the compiler, so each needs a test that runs with
+  the mod installed.
 
 ## Automated Test Runs
 
@@ -486,26 +530,65 @@ Each kind of run in detail:
 - `-PmahjongcraftShowcase=true` passes the `mahjongcraft.showcase` system property and the path of
   `docs/assets/branding/title.png` to the run. It cannot be combined with `-PmahjongcraftAutotest`; the build
   fails if both are set.
-- The run uses its own run directory, `run/showcase-client`, signs in as `MahjongShowcase` with a 2560×1440
-  window, and writes the same startup options as the automated client test before it starts.
+- The run uses its own run directory, `run/showcase-client`, signs in as `Steve` with the default Steve skin and a
+  2560×1440 window, and writes the same startup options as the automated client test before it starts.
 - Once the title screen has loaded, the client hides every MahjongCraft panel, highlight and tile label,
   creates a creative world with normal terrain, a fixed seed and a fixed evening time, and flies to the
   nearest cherry grove. It checks the fixed table spot next to the grove, without digging into the
   terrain, and that the sun reaches the tabletop; when a tree blocks the spot or shades the table, it
-  generates the world again. It then places a table, stools and a few props, and starts a match with three
-  AI players from a fixed seat order so the player always sits on the same side. A Steve stand-in sits in
-  the player's seat.
+  generates the world again. It then places a table, stools and a few props, and starts a match with a
+  simulated second player, who looks like Alex, and two AI players from a fixed seat order so the player always
+  sits on the same side. A Steve stand-in sits in the player's seat, and the faces of the robots are fixed
+  instead of random.
 - It loads a mid-game debug scenario and takes a screenshot from each camera, turning the distant scenery
   camera around the table when terrain blocks its view. It then loads a scenario where the player has just
   drawn the winning tile, declares tsumo and captures the lightning of the win effect. Each screenshot waits
   until the terrain around the camera is loaded and built, then a fixed number of ticks so the shader's
   temporal effects settle.
-- The results go to `showcase/<start time>/` in the run directory: the original screenshots, a 2:1 and a 16:9
-  crop of each, a 1280×640 JPEG for the GitHub social preview with the title over a darkened top, at most
-  1 MB, and `showcase.json`, which lists every camera, the table position and the checks. The latest folders
-  are kept like the automated test reports. The game closes when it has finished.
+- It also takes interface screenshots with the default panels: the full room before the match starts, the win
+  settlement from behind the player and, from the player's own view without the stand-in, the replay viewer, a
+  running match and the choice to call pon.
+- The results go to `showcase/<start time>/` in the run directory: the original screenshots and, for each
+  scene screenshot, a 2:1 and a 16:9 crop, a 1280×640 JPEG for the GitHub social preview with the title over a
+  darkened top, at most 1 MB, and `showcase.json`, which lists every camera, the table position and the
+  checks. The latest folders are kept like the automated test reports. The game closes when it has finished.
 - The scene and its cameras live in the
   [shared Minecraft mod debug tools](../../platform/minecraft/mod-debug/README.md).
+
+## Test Coverage
+
+General use is described in [Build](build.md#test-coverage).
+
+- Mixin classes always show as not covered: their code runs inside the Minecraft classes they change.
+- When targets of two Minecraft versions are built together, a class compiled from the shared source by both
+  version modules appears once, covered if either version's tests ran it. Build one target to see a single
+  version.
+
+## Releases
+
+The steps of a release are described in [Build](build.md#releases).
+
+- `verifyMinecraftApiBundle` tests the published Minecraft API with every loader before the files are signed.
+- The metadata in each mod JAR must name the version with the Minecraft version and the loader (see
+  [Mod Versions](#mod-versions)).
+- `loaders` in `platform/minecraft/stores.json` gives each loader's name and the mods it requires or can use, which the
+  stores show with a file. A new loader needs an entry.
+- The tags `mc<Minecraft version>-<version>` belong to the mod before its rewrite, up to 0.3.13. They stay as they
+  are.
+
+### Tested Mods
+
+The release notes end with the versions of other mods the files were tested with, in the English and in the Chinese
+text: a table of all files on GitHub, and in the stores the list of the one file.
+
+- `tested` in `platform/minecraft/stores.json` names the mods of each loader: the name their developers use, the key
+  of the version in the version catalog of each Minecraft version, and `minimum` when older versions are known not to
+  work.
+- The key is the one the [development runs](#development-runtime-mods) load. Its value must be a version players know,
+  not an internal ID of Modrinth.
+- List a mod only when the automated client tests run with it before a release. CI runs them without these mods, so
+  before preparing the release commit run them on every target with the groups `shaders`, `modmenu`, `object-info` and
+  `maids` (see [Running Every Target](#running-every-target)).
 
 ## Continuous Integration
 

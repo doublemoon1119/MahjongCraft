@@ -1,7 +1,10 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.MotionSlide
 import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.DiceAnimationVector
 import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.DiceRollAnimation
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.path.RoundedCornerPath
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.path.SlidePoint
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.TileLean
 import kotlin.math.PI
 import kotlin.math.cos
@@ -41,6 +44,8 @@ class TileMotionAnimation(
             )
         }
 
+        spec.slide?.let { return slideFrame(it, progress, startOffset, startYawOffsetDegrees) }
+
         // 對稱拋物線的位移使用 ease-out；「提起、橫移、放下」的橫移在中段以先慢後快再慢的曲線完成，高度在前後兩段
         // 提起與放下。姿態旋轉預設線性內插，只有 [TileMotionAnimationSpec.easeRotation] 為 true 時才使用相同的進度。
         val remaining = 1.0 - progress
@@ -70,6 +75,53 @@ class TileMotionAnimation(
             completed = false,
             lean = lean(progress, startOffset),
         )
+    }
+
+    /**
+     * 沿 [slide] 的路線平移的 frame。
+     *
+     * @param slide 平移的路線。
+     * @param progress 動畫進度，還沒播完。
+     * @param startOffset 起點相對於終點的位移。
+     * @param startYawOffsetDegrees 起點相對終點的 yaw 差。
+     * @return 這一刻的動畫狀態。
+     */
+    private fun slideFrame(
+        slide: MotionSlide,
+        progress: Double,
+        startOffset: DiceAnimationVector,
+        startYawOffsetDegrees: Float,
+    ): TileMotionAnimationFrame {
+        val travelled = travelledShare(progress)
+        val vertices = buildList {
+            add(SlidePoint(startOffset.x, startOffset.z, startYawOffsetDegrees))
+            slide.corners.forEach { add(SlidePoint(it.offsetX, it.offsetZ, it.yawOffsetDegrees)) }
+            add(SlidePoint(x = 0.0, z = 0.0, yaw = 0.0f))
+        }
+        val point = RoundedCornerPath(vertices).at(travelled)
+        return TileMotionAnimationFrame(
+            offset = DiceAnimationVector(x = point.x, y = startOffset.y * (1.0 - travelled), z = point.z),
+            poseRotationDegrees = spec.startPoseRotationDegrees +
+                (spec.endPoseRotationDegrees - spec.startPoseRotationDegrees) * progress.toFloat(),
+            yawOffsetDegrees = point.yaw,
+            progress = progress,
+            completed = false,
+        )
+    }
+
+    /**
+     * 平移到 [progress] 時走完的路程比例：前 [SLIDE_RAMP] 等加速，後 [SLIDE_RAMP] 等減速，中間等速。
+     *
+     * @param progress 動畫進度。
+     * @return 走完的路程比例。
+     */
+    private fun travelledShare(progress: Double): Double {
+        val cruise = 1.0 / (1.0 - SLIDE_RAMP)
+        return when {
+            progress < SLIDE_RAMP -> cruise * progress * progress / (2.0 * SLIDE_RAMP)
+            progress > 1.0 - SLIDE_RAMP -> 1.0 - cruise * (1.0 - progress) * (1.0 - progress) / (2.0 * SLIDE_RAMP)
+            else -> cruise * (progress - SLIDE_RAMP / 2.0)
+        }
     }
 
     /**
@@ -111,7 +163,7 @@ class TileMotionAnimation(
         return clamped * clamped * (3.0 - 2.0 * clamped)
     }
 
-    /** 「提起、橫移、放下」各段的進度分界。 */
+    /** 各種路線的進度分界。 */
     private companion object {
         /** 提起到最高點的進度。 */
         const val LIFT_END: Double = 0.18
@@ -124,5 +176,8 @@ class TileMotionAnimation(
 
         /** 開始放下的進度。 */
         const val LOWER_START: Double = 0.75
+
+        /** 平移時，加速與減速各佔整段時間的比例。 */
+        const val SLIDE_RAMP: Double = 0.2
     }
 }

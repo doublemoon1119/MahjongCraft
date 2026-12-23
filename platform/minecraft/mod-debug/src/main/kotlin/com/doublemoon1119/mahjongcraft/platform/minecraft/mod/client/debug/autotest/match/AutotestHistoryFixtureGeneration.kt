@@ -59,6 +59,19 @@ internal object AutotestHistoryFixtureGeneration {
     }
 
     /**
+     * 在 [server] 上只產生一份測試牌譜。不可與 [start] 同時進行：產生器一次只產生一份。
+     *
+     * @param server 整合伺服器。
+     * @param fixture 測試牌譜。
+     * @return 結果。
+     */
+    fun startSingle(server: MinecraftServer, fixture: HistoryFixture): Deferred<Outcome> {
+        val services = AutotestWorldServices.runtime(server).services
+        val generation = AutotestWorldServices.debug(server).historyGeneration
+        return services.appScope.async(services.dispatchers.default) { generate(generation, fixture, services.dispatchers.main) }
+    }
+
+    /**
      * 產生一份測試牌譜，等它結束。
      *
      * @param generation 產生器。

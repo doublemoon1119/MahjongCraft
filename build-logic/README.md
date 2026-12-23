@@ -42,13 +42,18 @@ production Kotlin source sets of every loaded project, the ones Kotlin compiles 
 compilation, and compares the result with `config/duplicate-code/allowed.txt`. PMD loads in an isolated
 classloader through the Gradle worker API, so its dependencies stay off the build-logic classpath.
 
-Repository checks include README presence, Markdown links, release-train version policy, versions that
+Repository checks include README presence, Markdown links, the versions in the tutorial, release-train version policy, versions that
 platform runtimes provide, the JSON format boundary, sorted and used Minecraft language keys, and
 forbidden temporary-document references in source.
 `verifyModuleReadmes` checks that required files exist with the exact name, and `verifyMarkdownLinks` that
 relative links reach an existing file and heading. The link check reads every `.md` file in the working
 tree, tracked or not, except build output, run directories and `docs/temp`. Neither validates prose or
 commands.
+
+The tutorial pages under `docs/tutorial` show real versions, so readers can copy the code. `verifyTutorialVersions`
+compares them with the version catalogs, and `updateTutorialVersions` writes the versions of the catalogs into the
+pages. MahjongCraft's own versions stay at the last release while the catalog has a `-SNAPSHOT` version.
+`TutorialVersions.kt` lists the places; the check also fails for a plugin or dependency that is not listed.
 
 ## Boundaries
 

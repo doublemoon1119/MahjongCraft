@@ -36,5 +36,7 @@ class RuntimeMetadataTest {
         override val modVersion: String = "1.2.3"
 
         override fun isModLoaded(modId: String): Boolean = false
+
+        override fun versionOf(modId: String): String? = null
     }
 }

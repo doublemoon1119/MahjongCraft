@@ -14,7 +14,7 @@ together with its own sources. The code uses the `com.doublemoon1119.mahjongcraf
 - Connect authoritative flow services to Minecraft persistence and player interaction.
 - Provide history storage and queries, player-facing screens, administrator tools,
   and Fabric context access for game-event listeners.
-- Provide the ModMenu integration and the Iris shadow pass check.
+- Provide the ModMenu integration.
 
 ## Boundaries
 

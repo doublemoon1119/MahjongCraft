@@ -98,7 +98,7 @@ class TileWallPerimeterPathTest {
         )
 
         val completed = assertIs<TileWallMotionPathDecision.Completed>(decision)
-        assertTrue(completed.segments.size >= 3)
+        assertEquals(2, completed.segments.single().corners.size)
     }
 
     /**

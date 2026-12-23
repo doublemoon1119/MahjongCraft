@@ -29,6 +29,11 @@ class MahjongBotEntity(
         get() = entityData.get(FACE_ASSET)
         set(value) = entityData.set(FACE_ASSET, value)
 
+    /** 房間中公開的 AI 策略 key。尚未設定時為 `null`。 */
+    var strategyKey: String?
+        get() = entityData.get(STRATEGY_KEY).takeIf(String::isNotEmpty)
+        set(value) = entityData.set(STRATEGY_KEY, value.orEmpty())
+
     /** 目前固定席位的朝向。牌體保持直立並面向桌子。 */
     var seatYaw: Float = 0f
 
@@ -39,10 +44,11 @@ class MahjongBotEntity(
         setNoGravity(true)
     }
 
-    /** 同步公開外觀及揮手序號，不同步能力來源或私有決策。 */
+    /** 同步公開外觀、房間中公開的策略及揮手序號，不同步能力來源或私有決策。 */
     override fun defineSyncedData(data: SyncedDataDefiner) {
         data.define(FACE_ASSET, UNKNOWN_TILE_ASSET_KEY)
         data.define(SWING_SEQUENCE, 0)
+        data.define(STRATEGY_KEY, "")
     }
 
     /**
@@ -108,5 +114,8 @@ class MahjongBotEntity(
 
         /** 視覺揮手同步欄位。 */
         private val SWING_SEQUENCE = SynchedEntityData.defineId(MahjongBotEntity::class.java, EntityDataSerializers.INT)
+
+        /** 房間中公開的策略同步欄位。 */
+        private val STRATEGY_KEY = SynchedEntityData.defineId(MahjongBotEntity::class.java, EntityDataSerializers.STRING)
     }
 }

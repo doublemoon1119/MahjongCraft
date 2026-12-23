@@ -21,7 +21,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.His
  * @property caption 目前交易說明。
  * @property viewSelector 視角選擇器。
  * @property handSelector 手牌選擇器。
- * @property visibilityButton 開啟可見性子頁的按鈕。
+ * @property visibilityButton 開啟可見性子頁的按鈕，與音效按鈕左右並排成一列。
+ * @property soundsButton 開啟音效子頁的按鈕。
  * @property selectorLabelWidth 選擇器左側標籤的寬度。
  * @property list 交易列表範圍，不含捲軸。窄視窗為疊在場景上的範圍。
  * @property listScrollbarX 交易列表捲軸的左界。
@@ -42,6 +43,7 @@ internal data class HistoryReplayLayout(
     val viewSelector: HistoryScreenLayout.Bounds,
     val handSelector: HistoryScreenLayout.Bounds,
     val visibilityButton: HistoryScreenLayout.Bounds,
+    val soundsButton: HistoryScreenLayout.Bounds,
     val selectorLabelWidth: Int,
     val list: HistoryScreenLayout.Bounds,
     val listScrollbarX: Int,
@@ -64,7 +66,7 @@ internal data class HistoryReplayLayout(
         return HistoryScreenLayout.Bounds(x = x, y = controls.y, width = controlButtonWidth(index), height = controls.height)
     }
 
-    /** 是否顯示交易說明、視角與手牌選擇器及可見性按鈕。 */
+    /** 是否顯示交易說明、視角與手牌選擇器、可見性與音效按鈕。 */
     val sideControlsShown: Boolean
         get() = !fullscreen && !playbackOnly
 
@@ -141,7 +143,7 @@ internal data class HistoryReplayLayout(
         /** 寬視窗右欄寬度佔內容寬度的比例。 */
         const val SIDE_RATIO: Double = 0.32
 
-        /** 寬視窗右欄上方、交易列表之前的控制項列數：視角、手牌、可見性。 */
+        /** 寬視窗右欄上方、交易列表之前的控制項列數：視角、手牌、可見性與音效。 */
         const val SIDE_CONTROL_ROWS: Int = 3
 
         /** 寬視窗右欄的最小寬度。 */
@@ -188,6 +190,18 @@ internal data class HistoryReplayLayout(
         )
 
         /**
+         * 左右並排的可見性與音效按鈕中的一顆，兩顆平分整列。
+         *
+         * @param row 整列的範圍。
+         * @param index 0 是左邊的可見性，1 是右邊的音效。
+         * @return 按鈕範圍。
+         */
+        private fun settingsButton(row: HistoryScreenLayout.Bounds, index: Int): HistoryScreenLayout.Bounds {
+            val leftWidth = (row.width - GAP) / 2
+            return if (index == 0) row.copy(width = leftWidth) else row.copy(x = row.x + leftWidth + GAP, width = row.width - leftWidth - GAP)
+        }
+
+        /**
          * 全螢幕版面：場景佔滿整個視窗，進度條與播放控制列疊在場景底部。不顯示交易說明。
          *
          * @param width 視窗寬度。
@@ -212,6 +226,7 @@ internal data class HistoryReplayLayout(
                 viewSelector = HIDDEN,
                 handSelector = HIDDEN,
                 visibilityButton = HIDDEN,
+                soundsButton = HIDDEN,
                 selectorLabelWidth = 0,
                 list = HIDDEN,
                 listScrollbarX = 0,
@@ -274,6 +289,12 @@ internal data class HistoryReplayLayout(
                 val listTop = top + (FormScreenLayout.BUTTON_HEIGHT + GAP) * SIDE_CONTROL_ROWS
                 val scrollbarX = right - VerticalScrollbar.WIDTH
                 val scene = HistoryScreenLayout.Bounds(x = left, y = top, width = sceneRight - left, height = (captionY - top).coerceAtLeast(0))
+                val settingsRow = HistoryScreenLayout.Bounds(
+                    x = sideLeft,
+                    y = top + (FormScreenLayout.BUTTON_HEIGHT + GAP) * 2,
+                    width = sideWidth,
+                    height = FormScreenLayout.BUTTON_HEIGHT,
+                )
                 HistoryReplayLayout(
                     fullscreen = false,
                     playbackOnly = false,
@@ -287,12 +308,8 @@ internal data class HistoryReplayLayout(
                         width = sideWidth - labelSpace,
                         height = FormScreenLayout.BUTTON_HEIGHT,
                     ),
-                    visibilityButton = HistoryScreenLayout.Bounds(
-                        x = sideLeft,
-                        y = top + (FormScreenLayout.BUTTON_HEIGHT + GAP) * 2,
-                        width = sideWidth,
-                        height = FormScreenLayout.BUTTON_HEIGHT,
-                    ),
+                    visibilityButton = settingsButton(row = settingsRow, index = 0),
+                    soundsButton = settingsButton(row = settingsRow, index = 1),
                     selectorLabelWidth = labelWidth,
                     list = HistoryScreenLayout.Bounds(
                         x = sideLeft,
@@ -315,6 +332,12 @@ internal data class HistoryReplayLayout(
                 val listWidth = compactListWidth
                 val scrollbarX = right - GAP - VerticalScrollbar.WIDTH
                 val scene = HistoryScreenLayout.Bounds(x = left, y = top, width = sceneWidth, height = sceneHeight)
+                val settingsRow = HistoryScreenLayout.Bounds(
+                    x = left + GAP,
+                    y = top + GAP * 3 + COMPACT_SELECTOR_HEIGHT * 2,
+                    width = labelSpace + COMPACT_SELECTOR_WIDTH,
+                    height = COMPACT_SELECTOR_HEIGHT,
+                )
                 HistoryReplayLayout(
                     fullscreen = false,
                     playbackOnly = false,
@@ -328,12 +351,8 @@ internal data class HistoryReplayLayout(
                         width = COMPACT_SELECTOR_WIDTH,
                         height = COMPACT_SELECTOR_HEIGHT,
                     ),
-                    visibilityButton = HistoryScreenLayout.Bounds(
-                        x = left + GAP,
-                        y = top + GAP * 3 + COMPACT_SELECTOR_HEIGHT * 2,
-                        width = labelSpace + COMPACT_SELECTOR_WIDTH,
-                        height = COMPACT_SELECTOR_HEIGHT,
-                    ),
+                    visibilityButton = settingsButton(row = settingsRow, index = 0),
+                    soundsButton = settingsButton(row = settingsRow, index = 1),
                     selectorLabelWidth = labelWidth,
                     list = HistoryScreenLayout.Bounds(
                         x = right - listWidth + GAP,
@@ -385,6 +404,7 @@ internal data class HistoryReplayLayout(
                 viewSelector = HIDDEN,
                 handSelector = HIDDEN,
                 visibilityButton = HIDDEN,
+                soundsButton = HIDDEN,
                 selectorLabelWidth = 0,
                 list = HIDDEN,
                 listScrollbarX = 0,

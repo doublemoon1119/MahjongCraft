@@ -81,7 +81,7 @@ internal class HistoryReplayPlayback {
      * @param step 目前步數。
      * @param stepCount 這一局的總步數。
      * @param now 目前時間。
-     * @param nextReady 下一步的牌面是否已經取得。
+     * @param nextReady 下一步的牌面與交易是否已經取得。
      * @param marked 目前這一步的交易是否有回放標記。
      * @return 要前進到的步數。還不用前進時為 null。
      */

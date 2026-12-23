@@ -1,4 +1,4 @@
-package com.doublemoon1119.mahjongcraft.platform.fabric.client.modmenu
+package com.doublemoon1119.mahjongcraft.platform.fabric.integration.modmenu.client
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.screen.MahjongClientConfigScreenController
 import com.terraformersmc.modmenu.api.ConfigScreenFactory

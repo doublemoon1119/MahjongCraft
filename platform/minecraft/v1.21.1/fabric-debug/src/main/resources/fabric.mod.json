@@ -18,6 +18,9 @@
     "client": [
       "com.doublemoon1119.mahjongcraft.platform.fabric.client.debug.DebugClientEntrypoint"
     ],
+    "jade": [
+      "com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestJadePlugin"
+    ],
     "mahjongcraft:development": [
       "com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.DebugDevelopmentEntrypoint"
     ],
@@ -34,7 +37,7 @@
   "depends": {
     "mahjongcraft": "${version}",
     "fabricloader": "${dependencyRequirements.fabricLoader}",
-    "fabric": "${dependencyRequirements.fabricApi}",
+    "fabric-api": "${dependencyRequirements.fabricApi}",
     "minecraft": "${dependencyRequirements.minecraft}",
     "fabric-language-kotlin": "${dependencyRequirements.fabricLanguageKotlin}"
   }

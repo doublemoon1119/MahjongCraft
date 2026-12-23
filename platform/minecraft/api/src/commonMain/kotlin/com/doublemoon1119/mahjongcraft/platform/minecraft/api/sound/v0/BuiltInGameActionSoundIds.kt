@@ -16,4 +16,11 @@ object BuiltInGameActionSoundIds {
 
     /** 自摸。 */
     const val TSUMO: String = "mahjongcraft:tsumo"
+
+    /**
+     * 規則流程把玩家手中的牌移出再補回來，例如台灣麻將的補花。
+     *
+     * 牌譜把這種流程整輪記成一筆，沒有各自的動作；回放時以這個 ID 找出每位玩家移出牌時的語音。
+     */
+    const val TILE_REPLACEMENT: String = "mahjongcraft:tile_replacement"
 }

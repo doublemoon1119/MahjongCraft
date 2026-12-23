@@ -17,11 +17,14 @@ import com.doublemoon1119.mahjongcraft.flow.server.room.usecase.JoinExternalRoom
 import com.doublemoon1119.mahjongcraft.flow.server.room.usecase.LeaveRoomUseCase
 import com.doublemoon1119.mahjongcraft.logic.registry.MahjongModuleRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.character.v0.AiCharacterDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.seating.v0.SeatRequest
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.seating.v0.SeatState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterParticipantCapture
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterSnapshot
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.character.v0.MahjongRoomAccess
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.character.v0.MahjongRooms
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.character.v0.RoomMembership
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.character.v0.RoomParticipant
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.character.v0.RoomVacancy
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvents
@@ -30,6 +33,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.TrackingPla
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence.AuthoritativeStatePersistence
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.entry.WorldEntryKind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.RoomStartSeating
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.SeatingSession
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.SeatingSessionFactory
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.VehicleSeatEnvironment
 import com.doublemoon1119.mahjongcraft.platform.minecraft.participant.RoomDiscoveryBudget
@@ -37,8 +41,11 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.participant.SeatedPart
 import com.doublemoon1119.mahjongcraft.platform.minecraft.participant.SeatedParticipantSources
 import com.doublemoon1119.mahjongcraft.platform.minecraft.participant.SeatedParticipantStartPreflight
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.SeatedParticipantPresence
+import com.doublemoon1119.mahjongcraft.platform.minecraft.seating.SeatAssignmentResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.DimensionChunkKey
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.MahjongTableSpace
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableInteractionReach
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocationRegistry
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
@@ -55,6 +62,7 @@ import net.minecraft.world.phys.AABB
 import kotlin.concurrent.atomics.AtomicReference
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.coroutines.cancellation.CancellationException
+import kotlin.math.floor
 import kotlin.math.min
 import kotlin.uuid.Uuid
 import kotlin.uuid.toJavaUuid
@@ -97,7 +105,7 @@ internal class SeatedParticipantService(
     private val scope: AppCoroutineScope,
     private val dispatchers: CoroutineDispatchers,
     private val failurePolicy: ExtensionFailurePolicy,
-) {
+) : MahjongRoomAccess {
     /** 不含私人牌局資訊的擴充診斷。 */
     private val logger = mahjongCraftLogger(SeatedParticipantService::class)
 
@@ -207,7 +215,7 @@ internal class SeatedParticipantService(
         stopSession()
         server = current
         synchronized(roomQueryLock) {
-            if (!retired) roomQuery = MahjongRooms.install(::findVacancies)
+            if (!retired) roomQuery = MahjongRooms.install(this)
         }
     }
 
@@ -244,14 +252,14 @@ internal class SeatedParticipantService(
      * 查詢此實體當下可加入的附近席位，沒有結果時不揭露其他房間。
      *
      * @param entity 呼叫端提供、仍由伺服器驗證的實體。
-     * @param requestedDistance 呼叫端希望採用的更小距離。
-     * @return 有界的當下提示，不是預約。
+     * @param maximumDistance 呼叫端要求的距離，不超過 [MahjongRooms.MAX_SEARCH_DISTANCE]。
+     * @return 由近到遠排列、有界的當下提示，不是預約。
      */
-    private fun findVacancies(entity: Entity, requestedDistance: Double): List<RoomVacancy> {
+    override fun findVacancies(entity: Entity, maximumDistance: Double): List<RoomVacancy> {
         val current = server ?: return emptyList()
         check(current.isSameThread) { "Room discovery requires the server thread" }
         val world = entity.level() as? ServerLevel ?: return emptyList()
-        if (world.server !== current || !validEntity(entity, world) || querying || !requestedDistance.isFinite() || requestedDistance < 0) return emptyList()
+        if (world.server !== current || !validEntity(entity, world) || querying || !maximumDistance.isFinite() || maximumDistance < 0) return emptyList()
         val state = persistence.characterSnapshot() ?: return emptyList()
         if (state.characters == null) return emptyList()
         val id = entity.uuid.toKotlinUuid()
@@ -261,31 +269,123 @@ internal class SeatedParticipantService(
         if (!queryBudget.acquire(id, tick)) return emptyList()
         querying = true
         return try {
-            val range = min(requestedDistance, TableInteractionReach.SURVIVAL)
-            val entries = (-1..1).asSequence().flatMap { x ->
-                (-1..1).asSequence().map { z ->
-                    DimensionChunkKey(world.dimension().location().toString(), (entity.blockX shr 4) + x, (entity.blockZ shr 4) + z)
-                }
-            }.flatMap { locations.getByChunk(it, TABLES_PER_QUERY).asSequence() }.take(TABLES_PER_QUERY)
-            entries.flatMap { entry ->
-                val location = entry.location
-                if (!world.chunkSource.hasChunk(location.chunkX, location.chunkZ) ||
-                    TableInteractionReach.distance(entity.x, entity.y, entity.z, location.x, location.y, location.z) > range
-                ) {
-                    return@flatMap emptySequence()
-                }
-                val room = state.authoritative.rooms[entry.tableId] ?: return@flatMap emptySequence()
-                if (room.isFull || identity in room.admission.excludedParticipants || describe(entity, room.hostId, admittingTo = room) !is ParticipantCheck.Eligible) return@flatMap emptySequence()
-                val proposed = room.copy(playerIds = room.playerIds + id)
-                if (!rosterPolicy.allows(room, proposed)) return@flatMap emptySequence()
+            val range = min(maximumDistance, MahjongRooms.MAX_SEARCH_DISTANCE)
+            // 桌子以中心方塊所在的區塊登記，範圍要多算半張桌子。
+            val reach = range + MahjongTableSpace.HALF_WIDTH + 1
+            val chunksX = (floor(entity.x - reach).toInt() shr 4)..(floor(entity.x + reach).toInt() shr 4)
+            val chunksZ = (floor(entity.z - reach).toInt() shr 4)..(floor(entity.z + reach).toInt() shr 4)
+            val entries = chunksX.asSequence().flatMap { x -> chunksZ.asSequence().map { z -> DimensionChunkKey(world.dimension().location().toString(), x, z) } }
+                .flatMap { locations.getByChunk(it, TABLES_PER_QUERY).asSequence() }
+                .filter { entry -> entry.tableId in state.authoritative.rooms && world.chunkSource.hasChunk(entry.location.chunkX, entry.location.chunkZ) }
+                .map { entry -> entry to distanceTo(entity, entry.location) }
+                .filter { (_, distance) -> distance <= range }
+                .sortedBy { (_, distance) -> distance }
+                .take(TABLES_PER_QUERY)
+            // 先把所有桌子的席位由近到遠排好，再逐一檢查家具，夠了就停。
+            entries.flatMap { (entry, _) ->
+                val room = state.authoritative.rooms[entry.tableId]?.takeIf { canAdmit(entity, identity, it) } ?: return@flatMap emptySequence()
                 val seating = sessions.prepareTable(room.id) ?: return@flatMap emptySequence()
-                seating.requests.asSequence().mapIndexedNotNull { index, request ->
-                    val geometry = seating.coordinator.previewSeat(world, entity, request) ?: return@mapIndexedNotNull null
-                    RoomVacancy.create(room.id, room.admission.instanceId, index, geometry, true)
-                }
+                seating.requests.asSequence().mapIndexed { index, request -> SeatCandidate(room, seating, index, request) }
+            }.sortedBy { (_, _, _, request) -> entity.distanceToSqr(request.seat.x, request.seat.y, request.seat.z) }.mapNotNull { (room, seating, index, request) ->
+                val geometry = seating.coordinator.previewSeat(world, entity, request) ?: return@mapNotNull null
+                RoomVacancy.create(
+                    tableId = room.id,
+                    roomInstanceId = room.admission.instanceId,
+                    seatIndex = index,
+                    geometry = geometry,
+                    seat = request,
+                    hasFurniture = true,
+                )
             }.take(RESULTS_PER_QUERY).toList()
         } finally {
             querying = false
+        }
+    }
+
+    /**
+     * 等人的房間目前是否接受這個實體加入。
+     *
+     * @param entity 還沒有參加任何房間或對局的實體。
+     * @param identity 實體的來源身分。
+     * @param room 等人的房間。
+     * @return 有空位、沒有被排除，而且符合資格時為 true。
+     */
+    private fun canAdmit(entity: Entity, identity: RoomParticipantIdentity, room: Room): Boolean = !room.isFull &&
+        identity !in room.admission.excludedParticipants &&
+        describe(entity, room.hostId, admittingTo = room) is ParticipantCheck.Eligible &&
+        rosterPolicy.allows(room, room.copy(playerIds = room.playerIds + identity.subjectId))
+
+    /**
+     * 實體目前能不能使用這個席位。席位可能是之前查到的，期間房間可能已經換掉、開局或排除了它。
+     *
+     * @param entity 要坐下的實體。
+     * @param seat 席位。
+     * @return 對局中是它自己的席位，或等人的房間有它或接受它加入時為 true。
+     */
+    private fun canUse(entity: Entity, seat: SeatRequest): Boolean {
+        val state = persistence.characterSnapshot() ?: return false
+        val identity = RoomParticipantIdentity(SeatedParticipantSources.WORLD_ENTITY, entity.uuid.toKotlinUuid())
+        val room = state.authoritative.rooms[seat.tableId]
+        val claimed = state.claimedParticipants[identity] ?: return room != null && canAdmit(entity, identity, room)
+        return claimed == seat.tableId && (room != null || findMembership(entity)?.seat?.seat == seat.seat)
+    }
+
+    /**
+     * 實體到桌子範圍最近一點的距離。
+     *
+     * @param entity 實體。
+     * @param location 桌子的位置。
+     * @return 距離，單位為格。
+     */
+    private fun distanceTo(entity: Entity, location: TableLocation): Double = TableInteractionReach.distance(
+        x = entity.x,
+        y = entity.y,
+        z = entity.z,
+        tableX = location.x,
+        tableY = location.y,
+        tableZ = location.z,
+    )
+
+    /**
+     * 從權威名冊查詢實體參加的房間或對局。對局中依目前名冊算出它的席位。
+     *
+     * @param entity 要查詢的實體。
+     * @return 參加狀態。沒有參加時為 null。
+     */
+    override fun findMembership(entity: Entity): RoomMembership? {
+        val current = server ?: return null
+        check(current.isSameThread) { "Membership lookup requires the server thread" }
+        if (entity.level().server !== current) return null
+        val state = persistence.characterSnapshot() ?: return null
+        val identity = RoomParticipantIdentity(SeatedParticipantSources.WORLD_ENTITY, entity.uuid.toKotlinUuid())
+        val tableId = state.claimedParticipants[identity] ?: return null
+        val game = state.authoritative.games[tableId]
+        val playerId = game?.roomAdmission?.memberIdentities?.entries?.firstOrNull { it.value == identity }?.key
+        val roster = game?.tableState?.players?.map { it.id }.orEmpty()
+        val seat = if (playerId in roster) sessions.prepare(tableId, roster)?.requests?.get(roster.indexOf(playerId)) else null
+        return RoomMembership.create(tableId, seat)
+    }
+
+    /**
+     * 確認實體目前能使用這個席位、就在桌子旁邊，而且家具可以坐之後才坐下，不改為站立或傳送。
+     *
+     * @param entity 要坐下的實體。
+     * @param seat 席位。
+     * @return 坐下後，或原本就坐在這個席位時為 true。
+     */
+    override fun trySit(entity: Entity, seat: SeatRequest): Boolean {
+        val current = server ?: return false
+        check(current.isSameThread) { "Seating requires the server thread" }
+        val world = entity.level() as? ServerLevel ?: return false
+        if (entity is ServerPlayer || !entity.isAlive || world.server !== current || world.getEntity(entity.uuid) !== entity || !canUse(entity, seat)) return false
+        val seating = sessions.prepareTable(seat.tableId) ?: return false
+        if (seating.world !== world || distanceTo(entity, seating.location) > TableInteractionReach.SURVIVAL) return false
+        // 三人局的席位是四側中的三側，位置與等待席位相同。
+        val request = seating.requests.firstOrNull { it.dimensionId == seat.dimensionId && it.seat == seat.seat } ?: return false
+        return when (seating.coordinator.inspectSeat(world, entity, request).state) {
+            SeatState.SEATED -> true
+            SeatState.AVAILABLE -> seating.coordinator.assign(world, entity, request, allowStanding = false) == SeatAssignmentResult.SEATED
+            else -> false
         }
     }
 
@@ -591,6 +691,16 @@ internal class SeatedParticipantService(
         val state = persistence.characterSnapshot() ?: return true
         return identity in state.claimedParticipants
     }
+
+    /**
+     * 還沒檢查家具的席位。
+     *
+     * @property room 等人的房間。
+     * @property seating 桌子的席位。
+     * @property index 席位索引。
+     * @property request 席位。
+     */
+    private data class SeatCandidate(val room: Room, val seating: SeatingSession, val index: Int, val request: SeatRequest)
 
     /** 明確區分不合格與無法確認，提供者失敗不被當作離座。 */
     private sealed interface ParticipantCheck {

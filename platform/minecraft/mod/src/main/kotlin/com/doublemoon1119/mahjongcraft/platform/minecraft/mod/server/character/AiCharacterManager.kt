@@ -16,6 +16,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterS
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterSnapshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.character.v0.AiCharacterContext
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.character.v0.AiCharacterDiscardAction
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongBotEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.ManagedTileEntityIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
@@ -266,6 +267,7 @@ class AiCharacterManager internal constructor(
                         seating.world.chunkSource.hasChunk(entity.blockPosition().x shr CHUNK_SHIFT, entity.blockPosition().z shr CHUNK_SHIFT)
                 }
                 check(registered) { "Character ownership does not match world registration: $capabilityId" }
+                if (entity is MahjongBotEntity) entity.strategyKey = game.aiPlayerStrategyKeys[key.playerId]
                 NativeAiCharacterLease(
                     rider = AiCharacterActor(
                         entity = entity,

@@ -56,6 +56,7 @@ repositories {
 devMods {
     group("shaders", mc1211.bundles.dev.fabric.iris)
     group("modmenu", mc1211.bundles.dev.fabric.modmenu)
+    group("object-info", mc1211.bundles.dev.fabric.jade)
     group("recipes", mc1211.bundles.dev.fabric.jei)
     shaderPack(group = "shaders", pack = mc1211.dev.shader.complementary.reimagined)
 }
@@ -89,8 +90,9 @@ dependencies {
     minecraft(mc1211.minecraft)
     mappings(loom.officialMojangMappings())
     modImplementation(mc1211.fabric.loader)
-    modImplementation(mc1211.fabric.api)
-    // 以支援的最舊 Fabric Language Kotlin 編譯，開發執行與測試載入最新版本。
+    // Fabric API 與 Fabric Language Kotlin 以支援的最舊版本編譯，開發執行與測試載入最新版本。
+    modCompileOnly(mc1211.fabric.api.compile)
+    modLocalRuntime(mc1211.fabric.api.dev)
     modCompileOnly(mc1211.fabric.language.kotlin.compile)
     modLocalRuntime(mc1211.fabric.language.kotlin.dev)
 

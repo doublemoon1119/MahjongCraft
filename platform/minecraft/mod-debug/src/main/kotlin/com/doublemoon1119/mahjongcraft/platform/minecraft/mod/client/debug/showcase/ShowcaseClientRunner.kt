@@ -1,8 +1,5 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.showcase
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongClientConfigStore
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongClientConfigUpdateResult
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongPresentationVisibilityConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestContext
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.ShowcaseMode
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientEvents
@@ -22,7 +19,6 @@ import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.screens.AccessibilityOnboardingScreen
 import net.minecraft.client.gui.screens.TitleScreen
 import net.minecraft.client.tutorial.TutorialSteps
-import org.koin.core.context.GlobalContext
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.concurrent.Executor
@@ -33,13 +29,16 @@ import javax.imageio.ImageIO
  *
  * - 結果寫在遊戲資料夾的 `showcase/<開始時間>/`：原始截圖、後製的圖片與 `showcase.json`。
  * - 只保留最近幾次的結果，與自動測試的報告相同（[AutotestReportRetention]）。
- * - 開始前關掉本 mod 全部可關閉的面板與提示，原版介面在截圖時由鏡頭隱藏。
+ * - 場景圖關掉本 mod 全部可關閉的面板與提示，原版介面在截圖時由鏡頭隱藏；介面圖恢復預設值，見 [ShowcasePresentations]。
  *
  * @property mode 宣傳截圖模式的設定。
  */
 internal class ShowcaseClientRunner(private val mode: ShowcaseMode) {
     /** 記錄宣傳截圖進度的 logger。 */
     private val logger = mahjongCraftLogger(ShowcaseClientRunner::class)
+
+    /** 正在拍攝的場景。還沒開始時為 null。 */
+    private var scene: ShowcaseScene? = null
 
     /** 是否已經開始。 */
     private var started = false
@@ -57,6 +56,7 @@ internal class ShowcaseClientRunner(private val mode: ShowcaseMode) {
      */
     fun register(events: ClientEvents) {
         events.onClientTickEnd { client ->
+            scene?.dressRobots()
             // 與自動測試相同：不經過 Gradle 啟動時，第一次啟動的無障礙設定引導仍會出現，略過它並記下已完成。
             if (!started && client.screen is AccessibilityOnboardingScreen && client.overlay == null) {
                 client.options.onboardAccessibility = false
@@ -77,7 +77,7 @@ internal class ShowcaseClientRunner(private val mode: ShowcaseMode) {
      */
     private fun start(client: Minecraft) {
         applyDisplayOptions(client)
-        hidePresentations()
+        ShowcasePresentations.hide()
         val root = client.gameDirectory.toPath().resolve(OUTPUT_FOLDER)
         val outputDirectory = root.resolve(startedAt.format(AutotestReportRetention.FOLDER_FORMAT)).toAbsolutePath().normalize()
         Files.createDirectories(outputDirectory)
@@ -86,7 +86,7 @@ internal class ShowcaseClientRunner(private val mode: ShowcaseMode) {
         CoroutineScope(SupervisorJob() + (client as Executor).asCoroutineDispatcher()).launch {
             val pendingWaits = AutotestPendingWaits.inMemory(phase = STEP_ID, clock = DebugRealTimeClock.utc)
             val context = AutotestContext(client, outputDirectory, STEP_ID, pendingWaits)
-            val scene = ShowcaseScene(context)
+            val scene = ShowcaseScene(context).also { this@ShowcaseClientRunner.scene = it }
             val error = try {
                 scene.run()
                 null
@@ -95,7 +95,10 @@ internal class ShowcaseClientRunner(private val mode: ShowcaseMode) {
             } catch (failure: Throwable) {
                 failure
             }
+            context.finishScreenshotWrites()
             val shots = scene.shots.map { shot -> shot.copy(outputs = postProcess(outputDirectory.resolve(shot.file), outputDirectory)) }
+            if (error != null) logger.error("Showcase stopped by an error", error)
+            context.checks.filterNot(AutotestCheck::passed).forEach { check -> logger.error("Showcase check failed: {} ({})", check.name, check.detail) }
             val passed = error == null && context.checks.all(AutotestCheck::passed)
             val manifest = ShowcaseManifest(
                 startedAt = startedAt.toString(),
@@ -103,11 +106,12 @@ internal class ShowcaseClientRunner(private val mode: ShowcaseMode) {
                 status = if (passed) AutotestStatus.PASSED else AutotestStatus.FAILED,
                 site = scene.site?.let { ShowcasePosition(it.x.toDouble(), it.y.toDouble(), it.z.toDouble()) },
                 shots = shots,
+                interfaceShots = context.screenshots - shots.map(ShowcaseShot::file).toSet(),
                 checks = context.checks.toList(),
                 error = error?.stackTraceToString(),
             )
             Files.writeString(outputDirectory.resolve(MANIFEST_FILE), JSON.encodeToString(ShowcaseManifest.serializer(), manifest))
-            logger.info("Showcase {} with {} screenshots; closing the game", if (passed) "finished" else "failed", shots.size)
+            logger.info("Showcase {} with {} screenshots; closing the game", if (passed) "finished" else "failed", context.screenshots.size)
             client.stop()
         }
     }
@@ -129,7 +133,7 @@ internal class ShowcaseClientRunner(private val mode: ShowcaseMode) {
     }
 
     /**
-     * 固定影響截圖的畫面設定：視野角度，並關掉視角搖晃與新手教學提示。設定存在宣傳截圖獨立的執行目錄。
+     * 固定影響截圖的畫面設定：視野角度與介面大小，並關掉視角搖晃與新手教學提示。設定存在宣傳截圖獨立的執行目錄。
      *
      * @param client 目前客戶端。
      */
@@ -137,33 +141,11 @@ internal class ShowcaseClientRunner(private val mode: ShowcaseMode) {
         val options = client.options
         options.fov().set(FOV)
         options.bobView().set(false)
+        options.guiScale().set(GUI_SCALE)
         options.tutorialStep = TutorialSteps.NONE
         client.tutorial.setStep(TutorialSteps.NONE)
         options.save()
-    }
-
-    /** 關掉本 mod 全部可由玩家關閉的面板、高亮與提示，並關掉牌面角落的輔助標籤。 */
-    private fun hidePresentations() {
-        val store = GlobalContext.get().get<MahjongClientConfigStore>()
-        val hidden = MahjongPresentationVisibilityConfig(
-            roundInfoEnabled = false,
-            playerInfoEnabled = false,
-            lobbyInfoEnabled = false,
-            diceResultEnabled = false,
-            compactPromptEnabled = false,
-            discardAnalysisEnabled = false,
-            winSettlementEnabled = false,
-            drawSettlementEnabled = false,
-            matchSettlementEnabled = false,
-            matchingTileHighlightEnabled = false,
-            latestDiscardHighlightEnabled = false,
-            discardSourceEnabled = false,
-            discardPopupEnabled = false,
-            meldPopupEnabled = false,
-            automaticControlStatusEnabled = false,
-        )
-        val result = store.save(store.current.copy(tileLabelsEnabled = false, presentationVisibility = hidden))
-        if (result is MahjongClientConfigUpdateResult.Failure) logger.error("Showcase could not hide the presentations: {}", result.message)
+        client.resizeDisplay()
     }
 
     private companion object {
@@ -178,6 +160,9 @@ internal class ShowcaseClientRunner(private val mode: ShowcaseMode) {
 
         /** 截圖時的視野角度。 */
         const val FOV = 70
+
+        /** 截圖時的介面大小。 */
+        const val GUI_SCALE = 4
 
         /** 結果的 JSON 格式。 */
         val JSON = Json { prettyPrint = true }

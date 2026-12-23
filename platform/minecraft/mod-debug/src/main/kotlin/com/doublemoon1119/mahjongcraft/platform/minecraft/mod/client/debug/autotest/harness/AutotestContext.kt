@@ -99,6 +99,19 @@ internal class AutotestContext(
         check("The step releases its decision timeout holds", passed = false, detail = "$left left open")
     }
 
+    /** 這一步刻意弄壞的整合名稱，見 [checkIntegrations]。只在用戶端主執行緒讀寫。 */
+    val brokenOnPurpose: MutableSet<String> = mutableSetOf()
+
+    /**
+     * 步驟結束時確認這一步沒有整合因為出錯而停用：遊戲會照常運作，不檢查就看不出來。
+     *
+     * @param disabled 這一步期間停用的整合名稱。
+     */
+    fun checkIntegrations(disabled: Set<String>) {
+        val failed = disabled - brokenOnPurpose
+        if (failed.isNotEmpty()) check("No integration with another mod fails", passed = false, detail = "Disabled: ${failed.joinToString()}")
+    }
+
     /** 目前步驟的截圖檔名。遊戲關閉時由另一條執行緒複製，所以是同步的清單。 */
     val screenshots: MutableList<String> = Collections.synchronizedList(mutableListOf())
 
@@ -298,11 +311,15 @@ internal class AutotestContext(
      * - 只用在截圖時機，例如等演出播到某個畫面。其他等待一律等明確的條件。
      *
      * @param ticks 遊戲刻數。
+     * @throws IllegalStateException 遊戲暫停中，遊戲時間不會前進。
      */
     suspend fun waitTicks(ticks: Int) {
         val level = checkNotNull(client.level) { "No world to count ticks in" }
         val end = level.gameTime + ticks
-        while (client.level === level && level.gameTime < end) autotestPollPause()
+        while (client.level === level && level.gameTime < end) {
+            check(!client.isPaused) { "The game is paused, so $ticks game ticks never pass" }
+            autotestPollPause()
+        }
     }
 
     /**
@@ -522,6 +539,7 @@ internal class AutotestContext(
 
     /**
      * 移除測試世界中玩家與本 mod 實體以外的實體，例如區塊生成時出現的動物與掉落物，讓截圖只留下要看的東西。
+     * 帶有 [KEEP_ENTITY_TAG] 標籤的實體保留。
      *
      * @return 在用戶端目前所在維度移除的實體。
      */
@@ -529,7 +547,9 @@ internal class AutotestContext(
         val dimension = client.level?.dimension()
         return onServer { server ->
             server.allLevels.flatMap { level ->
-                val strays = level.allEntities.toList().filter { it !is Player && BuiltInRegistries.ENTITY_TYPE.getKey(it.type).namespace != MinecraftModMetadata.MOD_ID }
+                val strays = level.allEntities.toList().filter {
+                    it !is Player && KEEP_ENTITY_TAG !in it.tags && BuiltInRegistries.ENTITY_TYPE.getKey(it.type).namespace != MinecraftModMetadata.MOD_ID
+                }
                 strays.forEach(Entity::discard)
                 if (level.dimension() == dimension) strays.map(Entity::getUUID) else emptyList()
             }.toSet()
@@ -580,6 +600,7 @@ internal class AutotestContext(
      * 從指定位置與方向截圖，不移動玩家：暫時把鏡頭交給一個不在世界中的隱形盔甲座，並隱藏介面與手、切成第一人稱，截完圖再還原。
      *
      * - 擷取的那一幀要以這個鏡頭、這個位置與朝向畫世界。
+     * - 截圖時不畫本機玩家：鏡頭不是玩家時，Forge 與 NeoForge 會畫出玩家，從玩家眼睛位置拍只會看到模型內部。Fabric 本來就不畫。
      * - 鏡頭的眼高直接設成盔甲座的眼高，不從前一個鏡頭補間。
      * - 視角與隱藏介面在仍是這裡設的值時還原；鏡頭實體與眼高只在同一個世界、鏡頭仍是這個盔甲座時還原。
      * - 沒有世界時記為一項失敗的檢查。
@@ -600,7 +621,10 @@ internal class AutotestContext(
         val previousEyeHeight = cameraAccess.`mahjongcraft$eyeHeight`()
         val hideGui = client.options.hideGui
         val cameraType = client.options.cameraType
+        val player = client.player
+        val playerInvisible = player?.isInvisible == true
         client.options.hideGui = true
+        player?.isInvisible = true
         client.options.cameraType = CameraType.FIRST_PERSON
         client.setCameraEntity(camera)
         cameraAccess.`mahjongcraft$setEyeHeight`(camera.eyeHeight)
@@ -621,6 +645,7 @@ internal class AutotestContext(
         } finally {
             if (client.options.cameraType == CameraType.FIRST_PERSON) client.options.cameraType = cameraType
             if (client.options.hideGui) client.options.hideGui = hideGui
+            player?.isInvisible = playerInvisible
             if (waitLifetimeEnd("screenshot $name", anchors, waitAnchors(), serverRunning = true) == null && client.cameraEntity === camera) {
                 previous?.let(client::setCameraEntity)
                 cameraAccess.`mahjongcraft$setEyeHeight`(previousEyeHeight)
@@ -697,7 +722,7 @@ internal class AutotestContext(
 
     /**
      * 截圖前等 [SCREENSHOT_SETTLE_TICKS] 個用戶端世界刻讓狀態送達；等待依附 [anchors]，換了世界、連線或伺服器，或伺服器停止時
-     * 記為一項失敗的檢查。用戶端世界凍結時不等：世界時間不前進，觀察暫停已等用戶端處理到凍結通知（見 [holdWorld]）。
+     * 記為一項失敗的檢查。用戶端世界凍結或遊戲暫停時不等：世界時間不前進，觀察暫停已等用戶端處理到凍結通知（見 [holdWorld]）。
      *
      * @param name 截圖名稱。
      * @param anchors 開始截圖時的世界、連線與伺服器。
@@ -706,7 +731,8 @@ internal class AutotestContext(
     private suspend fun settle(name: String, anchors: AutotestWaitAnchors): Boolean {
         val level = client.level ?: return check("Screenshot $name is captured", passed = false, detail = "No world")
         // 凍結中世界時間不前進；觀察暫停已等用戶端處理到凍結通知，之前的狀態都已送達。
-        if (clientWorldFrozen(level)) return true
+        // 遊戲暫停時世界時間同樣不前進，要拍的是暫停遊戲的那個畫面。
+        if (clientWorldFrozen(level) || client.isPaused) return true
         val end = level.gameTime + SCREENSHOT_SETTLE_TICKS
         val settled = awaitOutcome("the settling ticks before screenshot $name", anchors) {
             if (level.gameTime >= end) AutotestWaitOutcome.Ready(Unit) else AutotestWaitOutcome.Pending("World time ${level.gameTime} of $end")
@@ -803,3 +829,6 @@ internal class AutotestContext(
         private const val POSITION_TOLERANCE = 1.0e-4
     }
 }
+
+/** 步驟生成的其他模組實體帶有這個標籤時，截圖前不會被移除。 */
+internal const val KEEP_ENTITY_TAG: String = "mahjongcraft_autotest_keep"

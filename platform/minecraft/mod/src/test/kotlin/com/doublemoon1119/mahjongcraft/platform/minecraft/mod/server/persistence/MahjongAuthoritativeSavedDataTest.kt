@@ -72,12 +72,26 @@ class MahjongAuthoritativeSavedDataTest {
         assertFalse(applied)
     }
 
-    /** 既有 NBT 缺少 payload 時不得偽裝成新世界，空狀態只能由 create 建立。 */
+    /** 存檔程式寫出的 NBT 少了牌局區段或區段型別不對時不得偽裝成新世界，空狀態只能由 create 建立。 */
     @Test
     fun `missing payload is rejected instead of creating empty state`() {
-        assertFailsWith<IllegalArgumentException> { MahjongAuthoritativeSavedData.fromNbt(versionedNbt(), codec, testCharacterRegistry()) }
-        assertFailsWith<IllegalArgumentException> {
-            MahjongAuthoritativeSavedData.fromNbt(versionedNbt().apply { putString(MahjongAuthoritativeSavedData.NBT_KEY_STATE, "invalid") }, codec, testCharacterRegistry())
+        val room = createRoom()
+        val saved = MahjongAuthoritativeSavedData.create(codec, testCharacterRegistry()).apply {
+            update(AuthoritativeStateSnapshot(rooms = mapOf(room.id to room)))
+        }.writeData(CompoundTag())
+        val text = saved.getByteArray(MahjongAuthoritativeSavedData.NBT_KEY_STATE).decodeToString()
+        val damaged = listOf<Pair<String, CompoundTag.() -> Unit>>(
+            "missing" to { remove(MahjongAuthoritativeSavedData.NBT_KEY_STATE) },
+            "text" to { putString(MahjongAuthoritativeSavedData.NBT_KEY_STATE, text) },
+            "nested" to { put(MahjongAuthoritativeSavedData.NBT_KEY_STATE, CompoundTag()) },
+        )
+
+        assertEquals(mapOf(room.id to room), MahjongAuthoritativeSavedData.fromNbt(saved, codec, testCharacterRegistry()).snapshot.rooms)
+        damaged.forEach { (description, damage) ->
+            val failure = assertFailsWith<IllegalArgumentException>(description) {
+                MahjongAuthoritativeSavedData.fromNbt(saved.copy().apply(damage), codec, testCharacterRegistry())
+            }
+            assertEquals("Authoritative saved state is missing its byte array payload", failure.message, description)
         }
         val created = MahjongAuthoritativeSavedData.create(codec, testCharacterRegistry())
         assertEquals(AuthoritativeStateSnapshot(), created.snapshot)

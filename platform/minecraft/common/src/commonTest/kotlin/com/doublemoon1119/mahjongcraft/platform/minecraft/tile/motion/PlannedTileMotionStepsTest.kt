@@ -5,6 +5,7 @@ import com.doublemoon1119.mahjongcraft.logic.tile.component.TileRegion
 import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.AnimationStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.MahjongAnimationSounds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MahjongTileSize
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.path.SAMPLES_PER_TICK
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.MahjongTileWallPlacement
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.PassingLane
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.TileRowKey
@@ -46,7 +47,7 @@ class PlannedTileMotionStepsTest {
                     durationTicks = MahjongTileMotionTimings.DRAW_DROP_DURATION_TICKS,
                     arcHeight = 0.0,
                     startOffsetX = 0.0,
-                    startOffsetY = peakY - TO.y,
+                    startOffsetY = MahjongTileMotionTimings.DRAW_LIFT_HEIGHT,
                     startOffsetZ = 0.0,
                     startPoseRotationDegrees = 0.0f,
                     endPoseRotationDegrees = 0.0f,
@@ -190,10 +191,11 @@ class PlannedTileMotionStepsTest {
         assertEquals(-liftHeight, motions.first().startOffsetY, TOLERANCE)
         assertEquals(liftHeight, motions.last().startOffsetY, TOLERANCE)
         assertEquals(TableStepMotionPlanner.durationTicks(motion), motions.sumOf { it.durationTicks })
-        val airborne = steps.filterIsInstance<AnimationStep.Teleport>().drop(1).dropLast(1)
+        assertEquals(3, motions.size, "The tile rises, slides in one go and drops.")
+        val airborne = airborne(motion)
         assertTrue(airborne.all { abs(it.y - (1.0 + liftHeight)) < TOLERANCE }, "The tile slides at one height in the air.")
         assertTrue(airborne.all { it.x <= 0.2 + TOLERANCE && it.z >= 0.2 - TOLERANCE }, "The tile rounds the corner between the two lanes.")
-        assertTrue(airborne.filter { it.z == LANE }.all { it.yaw == 0.0f }, "The tile keeps its yaw along its own lane.")
+        assertTrue(airborne.filter { abs(it.z - LANE) < TOLERANCE }.all { abs(it.yaw.mod(360.0f)) < YAW_TOLERANCE }, "The tile keeps its yaw along its own lane.")
         assertEquals(to, steps.filterIsInstance<AnimationStep.Teleport>().last().let { MahjongTileWallPlacement(it.x, it.y, it.z, it.yaw) })
         val landing = START + TableStepMotionPlanner.durationTicks(motion)
         assertEquals(listOf(MahjongAnimationSounds.TILE_MELD_LAND to landing), steps.filterIsInstance<AnimationStep.PlaySound>().map { it.soundId to it.playAtGameTime })
@@ -207,11 +209,11 @@ class PlannedTileMotionStepsTest {
         val neighbour = passMotion(from, MahjongTileWallPlacement(-LANE, 1.0, 0.2, 90.0f))
         val across = passMotion(from, to)
 
-        val airborne = PlannedTileMotionSteps.steps(across, START, MahjongTileSize.BASE).filterIsInstance<AnimationStep.Teleport>()
+        val airborne = airborne(across)
 
         val alongThirdLane = airborne.filter { abs(it.x + LANE) < TOLERANCE }
         assertTrue(alongThirdLane.isNotEmpty(), "The tile travels along the lane between the two players.")
-        assertTrue(alongThirdLane.all { abs(it.yaw - 90.0f) < YAW_TOLERANCE })
+        assertTrue(alongThirdLane.all { abs(it.yaw.mod(360.0f) - 90.0f) < YAW_TOLERANCE })
         assertTrue(airborne.none { it.x > 0.2 + TOLERANCE }, "Both groups circulate in the same direction.")
         assertTrue(TableStepMotionPlanner.durationTicks(across) > TableStepMotionPlanner.durationTicks(neighbour))
     }
@@ -222,7 +224,7 @@ class PlannedTileMotionStepsTest {
         val from = MahjongTileWallPlacement(0.2, 1.0, LANE, 0.0f)
         val to = MahjongTileWallPlacement(LANE, 1.0, -0.2, 270.0f)
 
-        val airborne = PlannedTileMotionSteps.steps(passMotion(from, to), START, MahjongTileSize.BASE).filterIsInstance<AnimationStep.Teleport>()
+        val airborne = airborne(passMotion(from, to))
 
         assertTrue(airborne.all { it.x >= 0.2 - TOLERANCE && it.z >= -0.2 - TOLERANCE })
     }
@@ -240,6 +242,21 @@ class PlannedTileMotionStepsTest {
         assertEquals(MahjongTileMotionTimings.rowArcHeight(MahjongTileSize.BASE) * SCALE, arc.filterIsInstance<AnimationStep.PlayMotion>().single().arcHeight, TOLERANCE)
         assertEquals(MahjongTileMotionTimings.DISCARD_ARC_HEIGHT, flight.filterIsInstance<AnimationStep.PlayMotion>().single().arcHeight)
         assertEquals(FROM.y + TileRevealFlipSteps.LIFT_HEIGHT * SCALE, flip.filterIsInstance<AnimationStep.Teleport>().first().y, TOLERANCE)
+    }
+
+    /**
+     * 交給其他玩家的牌在空中滑行時，逐格取樣的位置。
+     *
+     * @param motion 交給其他玩家的動作。
+     * @return 從升到最高到開始落下之間的位置與朝向。
+     */
+    private fun airborne(motion: PlannedTileMotion): List<MahjongTileWallPlacement> {
+        val steps = PlannedTileMotionSteps.steps(motion, START, MahjongTileSize.BASE)
+        val first = START + MahjongTileMotionTimings.PASS_LIFT_DURATION_TICKS
+        val last = START + TableStepMotionPlanner.durationTicks(motion) - MahjongTileMotionTimings.PASS_LIFT_DURATION_TICKS
+        return (first * SAMPLES_PER_TICK..last * SAMPLES_PER_TICK).map { sample ->
+            TileAnimationSampler.sample(steps, checkNotNull(motion.from), motion.toPose, sample.toDouble() / SAMPLES_PER_TICK).placement
+        }
     }
 
     /**

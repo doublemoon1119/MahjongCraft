@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft
 
+import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.resources.PrepareDevShaderPackTask
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.resources.registerDevShaderPack
 import org.gradle.api.GradleException
 import org.gradle.api.Project
@@ -61,12 +62,18 @@ abstract class MinecraftDevModsExtension @Inject constructor(
      *
      * @param group 已以 [group] 宣告、載入光影模組的組合名稱。
      * @param pack 光影包，例如版本目錄中 Modrinth Maven 倉庫上的項目。
+     * @param settings 光影模組的設定檔，相對於執行目錄。格式與 Iris 相同，例如 Oculus 的 `config/oculus.properties`。
      * @throws GradleException 組合還沒宣告時拋出。
      */
-    fun shaderPack(group: String, pack: Provider<MinimalExternalModuleDependency>) {
+    @JvmOverloads
+    fun shaderPack(
+        group: String,
+        pack: Provider<MinimalExternalModuleDependency>,
+        settings: String = PrepareDevShaderPackTask.IRIS_SETTINGS,
+    ) {
         if (group !in declared) throw GradleException("Development mod group '$group' must be declared before its shader pack")
         if (group !in selected) return
-        project.registerDevShaderPack(pack)
+        project.registerDevShaderPack(pack, settings)
     }
 }
 

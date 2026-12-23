@@ -57,6 +57,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.busy.TableB
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.ActiveDiceRolls
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.ActiveDiceRollsLookup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.OfflineMatchPauseLookup
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.SittingHeightRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.extension.NativeExtensionRegistries
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.achievement.AchievementGrantGateway
@@ -276,6 +277,7 @@ val modServerModule = module {
     single<RoomParticipantRegistry>()
     single<AiCharacterCapabilityRegistry>()
     single<SeatPlacementRegistry>()
+    single<SittingHeightRegistry>()
     single<CoreExtensionRegistries>()
     single<NativeExtensionRegistries>()
 

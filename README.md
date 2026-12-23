@@ -16,8 +16,9 @@ rules that ship with the project.
 - To use the libraries: they are on Maven Central in the group `com.doublemoon1119.mahjongcraft`.
   [Depending on MahjongCraft](docs/contributing/versioning.md#depending-on-mahjongcraft) shows how to add
   them to a Gradle project and [which platforms they support](docs/contributing/versioning.md#requirements).
-- To add rules, AI strategies or other features: the [extension API](mahjong-extension/api/README.md)
-  describes what an extension can register.
+- To add rules, AI strategies or other features: the [extension tutorial](docs/tutorial/README.md) starts
+  from an empty project, and the [extension API](mahjong-extension/api/README.md) describes
+  what an extension can register.
 - To work on MahjongCraft itself: start with [CONTRIBUTING.md](CONTRIBUTING.md).
 
 The project is under active development. This documentation describes the code that exists today and

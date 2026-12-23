@@ -59,6 +59,7 @@ internal object NativeMahjongExtensionBootstrap {
             extension.registerSeatProviders(registries.seatProviderRegistry)
             extension.registerAiCharacterCapabilities(registries.characterCapabilityRegistry)
             extension.registerSeatPlacements(registries.seatPlacementRegistry)
+            extension.registerSittingHeights(registries.sittingHeightRegistry)
             extension.registerRoomParticipants(registries.roomParticipantRegistry)
         } catch (cause: Throwable) {
             if (!failurePolicy.isIsolatable(cause)) throw cause

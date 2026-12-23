@@ -135,9 +135,6 @@ internal class SeatSetupScenario(
         }
         val invokingPlayerIndex = tableState.players.indexOfFirst { it.id == context.invokingPlayerId }
         require(invokingPlayerIndex >= 0) { "Invoking player does not belong to the game" }
-        require(tableState.players.filterIndexed { index, _ -> index != invokingPlayerIndex }.all { currentGame.isAi(it.id) }) {
-            "Seat setup debug scenarios require the other players to be AI"
-        }
 
         val module = riichiFamilyScenarioModule(currentGame, multiRonPolicy, rule)
         val config = module.config
@@ -196,7 +193,9 @@ internal class SeatSetupScenario(
                 seatWind = Wind.entries[seatOffset],
             )
         }
+        // 坐著真人的座位不套用情境指定的 AI 策略，由那位玩家自己打。
         val aiPlayerStrategyKeys = tableState.players.mapIndexedNotNull { index, player ->
+            if (!currentGame.isAi(player.id)) return@mapIndexedNotNull null
             val seatOffset = (index - invokingPlayerIndex + playerCount) % playerCount
             val strategyKey = if (seatOffset == 0) currentGame.aiPlayerStrategyKeys[player.id] else seatSpecs[seatOffset].strategyKey
             strategyKey?.let { player.id to it }

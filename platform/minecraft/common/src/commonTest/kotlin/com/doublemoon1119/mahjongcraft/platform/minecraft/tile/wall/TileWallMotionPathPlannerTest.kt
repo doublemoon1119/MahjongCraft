@@ -12,6 +12,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTil
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileWallSideLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.TileWallSideStacks
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.path.TileWallMotionSegment
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.path.sampled
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.shortestYawDeltaDegrees
 import kotlin.math.abs
 import kotlin.math.hypot
@@ -38,9 +39,9 @@ class TileWallMotionPathPlannerTest {
 
         val decision = TileWallMotionPathPlanner.plan(context = context, start = position(1, 12, 0), end = position(2, 0, 0))
 
-        assertTrue(assertIs<TileWallMotionPathDecision.Completed>(decision).segments.size >= 3)
+        assertEquals(1, assertIs<TileWallMotionPathDecision.Completed>(decision).segments.single().corners.size)
         val sameSide = TileWallMotionPathPlanner.plan(context = context, start = position(1, 11, 0), end = position(1, 12, 0))
-        assertEquals(1, assertIs<TileWallMotionPathDecision.Completed>(sameSide).segments.size)
+        assertEquals(0, assertIs<TileWallMotionPathDecision.Completed>(sameSide).segments.single().corners.size)
     }
 
     /** 原地上下換層只建立垂直線段。 */
@@ -54,17 +55,18 @@ class TileWallMotionPathPlannerTest {
         assertTrue(segment.start.y > segment.end.y)
     }
 
-    /** 相鄰牆面使用含圓角節點的多段路徑，且不以單一直線切過內側。 */
+    /** 相鄰牆面繞過外側的圓角，不以直線切過內側。 */
     @Test
     fun `adjacent sides use rounded outer path`() {
         val result = completedPath(position(0, 16, 0), position(1, 0, 0))
 
-        assertTrue(result.segments.size >= 3)
+        val segment = result.segments.single()
+        assertEquals(1, segment.corners.size)
         val centerX = CONTEXT.controllerX + 0.5
         val centerZ = CONTEXT.controllerZ + 0.5
-        val directMidX = (result.segments.first().start.x + result.segments.last().end.x) / 2.0
-        val directMidZ = (result.segments.first().start.z + result.segments.last().end.z) / 2.0
-        val pathMiddle = result.segments[result.segments.size / 2].end
+        val directMidX = (segment.start.x + segment.end.x) / 2.0
+        val directMidZ = (segment.start.z + segment.end.z) / 2.0
+        val pathMiddle = segment.sampled().let { it[it.size / 2] }
         assertTrue(
             actual = hypot(pathMiddle.x - centerX, pathMiddle.z - centerZ) >
                 hypot(directMidX - centerX, directMidZ - centerZ),
@@ -78,13 +80,13 @@ class TileWallMotionPathPlannerTest {
         val end = start.copy(offset = TileWallPlacementOffset(alongWallStacks = 0.25))
         val result = completedPath(start, end)
 
-        assertTrue(result.segments.size >= 3)
+        assertEquals(1, result.segments.single().corners.size)
     }
 
     /** 三面牌牆隔著空座位的兩面之間移動時，兩個桌角都走外圓角，不經過銳利的桌角。 */
     @Test
     fun `moving across the empty seat rounds both outer corners`() {
-        val points = acrossEmptySeat().segments.flatMap { listOf(it.start, it.end) }
+        val points = acrossEmptySeat().segments.single().sampled()
         val centerX = THREE_SIDE_CONTEXT.controllerX + 0.5
         val centerZ = THREE_SIDE_CONTEXT.controllerZ + 0.5
         val reach = points.maxOf { maxOf(abs(it.x - centerX), abs(it.z - centerZ)) }
@@ -96,11 +98,13 @@ class TileWallMotionPathPlannerTest {
     /** 沿空座位那一側的直線段不轉向，轉向只在桌角的圓角內完成。 */
     @Test
     fun `moving across the empty seat turns only at the corners`() {
-        val segments = acrossEmptySeat().segments
-        val straight = segments.maxBy(::length)
+        val points = acrossEmptySeat().segments.single().sampled()
+        val centerX = THREE_SIDE_CONTEXT.controllerX + 0.5
+        val reach = points.maxOf { abs(it.x - centerX) }
+        val straight = points.filter { abs(abs(it.x - centerX) - reach) < 1e-6 }
 
-        assertEquals(straight.start.yaw, straight.end.yaw)
-        assertEquals(segments.first().start.yaw + 270.0f, straight.start.yaw, "the straight leg faces halfway through the turn")
+        assertTrue(straight.size > 1, "no straight leg beside the empty seat")
+        straight.forEach { assertEquals((points.first().yaw + 270.0f).mod(360.0f), it.yaw.mod(360.0f), 0.01f, "the straight leg faces halfway through the turn") }
     }
 
     /** 跨越不相鄰牆面必須拒絕，不得退化成穿過桌面的直線。 */

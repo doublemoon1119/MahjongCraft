@@ -104,7 +104,12 @@ class TaiwanOpeningFlowerResolutionTest {
         assertEquals(TileArea(TileRegion.DRAWN, downstream), steps[4].tableState.areaOf(replacements[2]), "Replacements land in the drawn slot like a draw.")
         assertEquals(TileArea(TileRegion.SET_ASIDE, dealer), steps[5].tableState.areaOf(flowers[3]))
         assertEquals(TileArea(TileRegion.DRAWN, dealer), steps[6].tableState.areaOf(replacements[3]))
-        assertTrue(steps.dropLast(1).all { it.events.isEmpty() }, "Opening replacements are not declarations.")
+        val declarations = steps.dropLast(1).flatMapIndexed { index, tableStep -> tableStep.events.map { index to it } }
+        assertEquals(
+            expected = listOf(1 to dealer, 3 to downstream, 5 to dealer).map { (index, playerId) -> index to TableStepEvent.ActionDeclared(playerId, TAIWAN_REVEAL_FLOWER_ACTION) },
+            actual = declarations,
+            message = "Each removal is declared once, however many flowers it removes.",
+        )
         assertEquals(listOf(TableStepEvent.HandsSorted(players.mapTo(mutableSetOf()) { it.id })), steps.last().events)
         assertEquals(TileArea(TileRegion.HAND, downstream), steps.last().tableState.areaOf(replacements[2]), "Sorting takes the drawn replacement into the hand.")
         val after = resolution.tableState

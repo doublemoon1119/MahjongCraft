@@ -22,6 +22,7 @@ import kotlinx.coroutines.withContext
 import net.minecraft.server.MinecraftServer
 import net.minecraft.world.phys.AABB
 import java.util.UUID
+import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.uuid.Uuid
 
@@ -29,7 +30,7 @@ import kotlin.uuid.Uuid
  * 下一局的牌牆生成失敗時，上一局的牌不留在桌上，新的一局直接把牌發到手牌。
  *
  * - 先讓牌桌回到房間，把房間改成東風戰再開一場：一局戰在第一局結束後可能就結束整場，東風戰的第一局結束後不會。
- * - 牌桌玩日麻，這一局以實體牌牆開局。確認強制結束的選項補全列出日麻的選項。
+ * - 牌桌玩日麻，這一局以實體牌牆開局，牌牆的牌都以隱形加入世界，不在落下前先出現。確認強制結束的選項補全列出日麻的選項。
  * - 讓這張牌桌之後的牌牆生成失敗，等輪到本機玩家動作時以 `/mahjongcraft debug round end` 結束這一局並開下一局。
  * - 第一次拒絕牌牆生成時（新牌牆的牌都還沒有加入世界），記下桌上所有屬於這張牌桌的牌與這時的對局，也就是牌牆失敗的那個開局。
  * - 那個開局的牌牆結果是失敗，發牌之後它的手牌在桌上，記下的牌都已移除。
@@ -51,6 +52,7 @@ internal object AutotestWallFailureStep : AutotestStep {
         try {
             context.checkFailedWallDeal(tableId, original, fault)
         } finally {
+            fault.stopObserving(tableId, WALL_SOURCE)
             fault.restore(tableId, WALL_SOURCE)
             withContext(NonCancellable) { context.restoreRoom(tableId, original) }
         }
@@ -83,6 +85,8 @@ internal object AutotestWallFailureStep : AutotestStep {
         if (!check("The table plays riichi", rule is RiichiRuleConfig, rule::class.simpleName)) return
         val east = original.copy(ruleConfig = (rule as RiichiRuleConfig).copy(gameLength = RiichiGameLength.East))
         if (!applyRoomSettings(tableId, east, "The room plays an East match")) return
+        val spawnedHidden = ConcurrentLinkedQueue<Boolean>()
+        fault.observe(tableId, WALL_SOURCE) { tile -> spawnedHidden += tile.isInvisible }
         if (!check("A match is ready at the table", ensureGameRunning())) return
         val prefix = "mahjongcraft debug round end ["
         val suggested = commandSuggestions(prefix)
@@ -94,6 +98,12 @@ internal object AutotestWallFailureStep : AutotestStep {
         if (!check("The match is still in its first hand", started.tableState.roundSerial == 0, "round ${started.tableState.roundSerial}")) return
         val wall = openingWall(tableId, started.matchId)
         if (!check("The current hand opened with a physical wall", wall == OpeningWallState.Started, "wall $wall")) return
+        fault.stopObserving(tableId, WALL_SOURCE)
+        check(
+            name = "The tiles of the wall stay hidden until they drop",
+            passed = spawnedHidden.isNotEmpty() && spawnedHidden.all { it },
+            detail = "${spawnedHidden.count { !it }} of ${spawnedHidden.size} visible",
+        )
         val server = onServer { it }
         val refused = AtomicReference<RefusedWall?>()
         fault.fail(tableId, WALL_SOURCE) {

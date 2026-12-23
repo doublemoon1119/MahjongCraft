@@ -53,6 +53,25 @@ class HistoryReplayRoundTest {
         assertEquals(HistoryReplayFetch.States(ahead), round.nextRequest())
     }
 
+    /** 往後播需要牌面與造成那一步的交易。交易在下一頁時還不能播，初始牌面沒有交易。 */
+    @Test
+    fun `a step is ready with its state and its transaction`() {
+        val round = HistoryReplayRound(roundNumber = 1, initialStep = PAGE, transactionCount = TRANSACTION_COUNT)
+        round.markRequested(HistoryReplayFetch.States(HistoryReplayRequest(PAGE, 2)))
+        round.acceptStates(start = PAGE, states = List(2) { state() })
+        assertFalse(round.isReady(PAGE), "The transaction is not loaded yet.")
+
+        round.markRequested(HistoryReplayFetch.Events(0))
+        round.acceptEvents(start = 0, events = events(start = 0, next = PAGE, count = TRANSACTION_COUNT))
+        assertTrue(round.isReady(PAGE))
+        assertFalse(round.isReady(PAGE + 1), "The transaction is on the next page.")
+        assertFalse(round.isReady(PAGE - 1), "The state is not loaded.")
+
+        round.markRequested(HistoryReplayFetch.Events(PAGE))
+        round.acceptEvents(start = PAGE, events = events(start = PAGE, next = null, count = TRANSACTION_COUNT))
+        assertTrue(round.isReady(PAGE + 1))
+    }
+
     /** 不接續的事件頁會被丟掉，失敗後可以重新要同一頁。 */
     @Test
     fun `out of order event pages are ignored and failures can retry`() {

@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.extension
 
 import com.doublemoon1119.mahjongcraft.extension.ExtensionRegistrationSnapshot
 import com.doublemoon1119.mahjongcraft.extension.ExtensionRegistrationSnapshotCategory
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.SittingHeightRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.character.AiCharacterCapabilityRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.character.RoomParticipantRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.SeatPlacementRegistry
@@ -16,6 +17,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.prop.
  * @property characterCapabilityRegistry 原生角色能力 registry。
  * @property seatPlacementRegistry 座位物品放置 registry。
  * @property roomParticipantRegistry 既有實體參加能力。
+ * @property sittingHeightRegistry 各種實體的坐姿高度。
  */
 internal class NativeExtensionRegistries(
     val tablePropKindRegistry: TablePropKindRegistry,
@@ -23,6 +25,7 @@ internal class NativeExtensionRegistries(
     val characterCapabilityRegistry: AiCharacterCapabilityRegistry,
     val seatPlacementRegistry: SeatPlacementRegistry,
     val roomParticipantRegistry: RoomParticipantRegistry,
+    val sittingHeightRegistry: SittingHeightRegistry,
 ) {
     /**
      * 取得原生整合登記類別的不可變診斷快照。
@@ -52,6 +55,11 @@ internal class NativeExtensionRegistries(
                 displayName = "Seat Placement",
                 registrationKeys = seatPlacementRegistry.registrationKeys,
             ),
+            ExtensionRegistrationSnapshotCategory(
+                id = ExtensionRegistrationCategoryIds.SITTING_HEIGHT,
+                displayName = "Sitting Height",
+                registrationKeys = sittingHeightRegistry.registrationKeys,
+            ),
         ),
     )
 
@@ -62,5 +70,6 @@ internal class NativeExtensionRegistries(
         characterCapabilityRegistry.freeze()
         seatPlacementRegistry.freeze()
         roomParticipantRegistry.freeze()
+        sittingHeightRegistry.freeze()
     }
 }

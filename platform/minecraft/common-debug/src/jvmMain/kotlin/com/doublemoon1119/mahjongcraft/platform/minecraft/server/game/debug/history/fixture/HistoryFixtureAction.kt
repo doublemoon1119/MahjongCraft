@@ -100,6 +100,15 @@ sealed interface HistoryFixtureAction {
         override val ownTurn: Boolean = true
     }
 
+    /**
+     * 規則要求選牌時交出指定的手牌，例如四川麻將的換三張。沒有這個決定時使用預設的回答。
+     *
+     * @property tiles 要選的牌。同樣的牌選幾張就寫幾次。
+     */
+    data class SelectTiles(val tiles: List<HistoryFixtureTile>) : HistoryFixtureAction {
+        override val ownTurn: Boolean = false
+    }
+
     /** 規則問要不要以花牌和牌時選擇和牌，例如台灣麻將的八仙過海與七搶一。沒有這個決定時一律放棄。 */
     data object AcceptSpecialFlowerWin : HistoryFixtureAction {
         override val ownTurn: Boolean = false
