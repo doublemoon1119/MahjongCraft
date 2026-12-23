@@ -44,7 +44,7 @@ class TaiwanReadyPresentationTest {
         assertEquals("mahjongcraft.taiwan.indicator.dealer_streak", indicators.find(TaiwanPublicIndicatorIds.DEALER_STREAK)?.translationKey)
     }
 
-    /** 補花有語音，牌譜中整輪補花也用同一個語音。 */
+    /** 補花有語音，牌譜中整輪補花也用同一個語音，音量都比其他宣告小。 */
     @Test
     fun `revealing a flower has a voice`() {
         val sounds = GameActionSoundPresentationRegistryImpl().also(TaiwanMinecraftMahjongExtension::registerGameActionSounds)
@@ -57,6 +57,9 @@ class TaiwanReadyPresentationTest {
             expected = TaiwanGameActionVoiceSoundIds.FLOWER,
             actual = sounds.find(TaiwanRuleModuleIds.TAIWAN, BuiltInGameActionSoundIds.TILE_REPLACEMENT)?.soundId,
         )
+        assertEquals(FLOWER_VOICE_VOLUME, sounds.find(TaiwanRuleModuleIds.TAIWAN, GameAction.Extension(TaiwanGameAction.RevealFlower))?.volume)
+        assertEquals(FLOWER_VOICE_VOLUME, sounds.find(TaiwanRuleModuleIds.TAIWAN, BuiltInGameActionSoundIds.TILE_REPLACEMENT)?.volume)
+        assertEquals(1.0f, sounds.find(TaiwanRuleModuleIds.TAIWAN, GameAction.Tsumo)?.volume)
     }
 
     /** 局況資訊依序是圈風與局數、連莊一次以上時的連莊次數，以及活牌剩餘張數。每一行都有顯示文字。 */

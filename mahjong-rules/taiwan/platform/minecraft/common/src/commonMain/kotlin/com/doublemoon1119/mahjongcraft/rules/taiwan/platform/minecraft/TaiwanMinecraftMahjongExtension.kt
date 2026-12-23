@@ -79,6 +79,9 @@ import com.doublemoon1119.mahjongcraft.rules.taiwan.platform.minecraft.achieveme
 import com.doublemoon1119.mahjongcraft.rules.taiwan.platform.minecraft.catalogue.TaiwanCatalogueProvider
 import com.doublemoon1119.mahjongcraft.rules.taiwan.platform.minecraft.text.TaiwanTranslationKeys
 
+/** 補花語音的播放音量。 */
+internal const val FLOWER_VOICE_VOLUME: Float = 0.6f
+
 /**
  * 台麻的 Minecraft 呈現整合，與平台無關的台麻 extension 使用同一個 extension ID。
  *
@@ -170,7 +173,7 @@ object TaiwanMinecraftMahjongExtension : MinecraftMahjongExtension {
         registry.register(RoundInfoLineProviderDefinition(TaiwanRuleModuleIds.TAIWAN, RoundInfoLineProvider(::taiwanRoundInfoLines)))
     }
 
-    /** 登記台灣麻將吃、碰、槓、胡牌、自摸、宣告聽牌與補花的宣告語音。 */
+    /** 登記台灣麻將吃、碰、槓、胡牌、自摸、宣告聽牌與補花的宣告語音。補花在開局常連續出現，音量比其他宣告小。 */
     override fun registerGameActionSounds(registry: GameActionSoundPresentationRegistrar) {
         listOf(
             BuiltInGameActionSoundIds.CHI to TaiwanGameActionVoiceSoundIds.CHI,
@@ -182,7 +185,8 @@ object TaiwanMinecraftMahjongExtension : MinecraftMahjongExtension {
             TaiwanGameAction.RevealFlower.id to TaiwanGameActionVoiceSoundIds.FLOWER,
             BuiltInGameActionSoundIds.TILE_REPLACEMENT to TaiwanGameActionVoiceSoundIds.FLOWER,
         ).forEach { (actionId, soundId) ->
-            registry.register(GameActionSoundDefinition(TaiwanRuleModuleIds.TAIWAN, actionId, GameActionSoundPresentation(soundId)))
+            val volume = if (soundId == TaiwanGameActionVoiceSoundIds.FLOWER) FLOWER_VOICE_VOLUME else 1.0f
+            registry.register(GameActionSoundDefinition(TaiwanRuleModuleIds.TAIWAN, actionId, GameActionSoundPresentation(soundId, volume)))
         }
     }
 
