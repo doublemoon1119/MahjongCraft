@@ -92,7 +92,8 @@ object PlannedTileMotionSteps {
                     gameTime = startGameTime + MahjongTileMotionTimings.DRAW_LIFT_DURATION_TICKS + MahjongTileMotionTimings.DRAW_SNAP_GAP_TICKS,
                 )
                 steps += AnimationStep.SetInvisible(false)
-                steps += dropMotion(peakY - to.y, toPose)
+                // 從目的地上方固定的高度落下，不沿用起點的高度：同時從牌牆上下兩層拿的牌才會從同一個高度落下。
+                steps += dropMotion(liftHeight, toPose)
             }
             TileMotionKind.PASS -> {
                 val liftHeight = MahjongTileMotionTimings.scaledHeight(MahjongTileMotionTimings.PASS_LIFT_HEIGHT, size)

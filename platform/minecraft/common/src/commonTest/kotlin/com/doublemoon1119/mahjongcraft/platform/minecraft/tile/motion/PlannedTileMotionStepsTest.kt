@@ -46,7 +46,7 @@ class PlannedTileMotionStepsTest {
                     durationTicks = MahjongTileMotionTimings.DRAW_DROP_DURATION_TICKS,
                     arcHeight = 0.0,
                     startOffsetX = 0.0,
-                    startOffsetY = peakY - TO.y,
+                    startOffsetY = MahjongTileMotionTimings.DRAW_LIFT_HEIGHT,
                     startOffsetZ = 0.0,
                     startPoseRotationDegrees = 0.0f,
                     endPoseRotationDegrees = 0.0f,
