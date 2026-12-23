@@ -4,6 +4,9 @@ This directory contains small extensions that show how to use MahjongCraft's
 public extension points. Examples are optional: normal builds and the main mod
 do not load them.
 
+To start an extension of your own, follow the [extension tutorial](../docs/tutorial/README.md) first. The
+examples cover more of the API.
+
 ## Reading order
 
 The example is split into layers, from the most general to the most specific. Read them in this

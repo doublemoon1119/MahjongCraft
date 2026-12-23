@@ -53,6 +53,10 @@ check "Markdown with code runs" true
 echo "changed" >> module/src/main/resources/notes.md
 check "Markdown under src runs" true
 
+mkdir -p docs/tutorial
+echo "code" > docs/tutorial/page.md
+check "a tutorial page runs" true
+
 git rm --quiet docs/guide.md
 check "a deleted Markdown file runs" true
 

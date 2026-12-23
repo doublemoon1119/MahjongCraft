@@ -73,6 +73,7 @@ module opts in. Package names are relative to `com.doublemoon1119.mahjongcraft`.
   appearance and settlement layouts, and `NativeMahjongExtension` for entities, rendering and seats.
 - Collections in values handed to MahjongCraft, such as a submitted rule decision or a component, must not be
   changed afterwards; MahjongCraft keeps them without copying.
+- The [extension tutorial](../../docs/tutorial/README.md) builds a rule from an empty project.
 - The [examples](../../example/README.md) use only these packages; a build check enforces it.
 
 ## Compatibility

@@ -42,6 +42,7 @@ val usedVersions = mapOf(
     "maven" to listOf("extension-api-version", "flow-version", "storage-version"),
     "platform" to listOf("extension-api-version", "flow-version"),
     "storage" to listOf("storage-version"),
+    "tutorial" to listOf("extension-api-version"),
 )
 
 // 檢查即將上傳的檔案時，開發中的版本不在那些檔案中，也不在 Maven Central 上，因此略過使用它們的子專案。all 仍會單獨取得每個要發布的函式庫。

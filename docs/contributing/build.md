@@ -334,10 +334,10 @@ MAHJONGCRAFT_REPLAY_MEASUREMENT_BATCHES=5 ./gradlew -PmahjongcraftTarget=core \
 - Every CI workflow starts with a `Detect changes` job and ends with a `<workflow name> result` job, such as
   `CI (core) result`:
   - `Detect changes` compares a push with the commit the branch pointed to before it, and a pull request with
-    where it branched off its base. When every changed file is Markdown outside any `src/` folder and was
-    modified or added, the workflow skips every other job except the repository checks of `CI (core)`. A
-    deleted or renamed file, Markdown under `src/`, any other file, a manual run, or a push it cannot
-    compare, such as the first push of a new branch, runs everything. The rules and their test are in
+    where it branched off its base. When every changed file is Markdown outside any `src/` folder and
+    `docs/tutorial/`, and was modified or added, the workflow skips every other job except the repository
+    checks of `CI (core)`. A deleted or renamed file, Markdown under `src/`, a tutorial page, whose code is
+    compiled and tested, any other file, a manual run, or a push it cannot compare, such as the first push of a new branch, runs everything. The rules and their test are in
     `.github/actions/detect-changes/`.
   - A build script that packages Markdown from outside `src/` must also exclude those files in
     `detect-changes.sh`, or a change to them alone would skip CI.

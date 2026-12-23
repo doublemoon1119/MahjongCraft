@@ -17,6 +17,8 @@ ones. It takes the folder and the release plan like `verifyLibraryBundle` in the
   Java version, and that the JARs hold exactly the classes in the `api/` reference signatures.
 - `common`: compiles the [example rule](../../../example/README.md) and the part of the
   [Minecraft example](../../../example/platform/minecraft/README.md) that needs no Minecraft classes.
+- `tutorial`: compiles the files shown on the pages of the [extension tutorial](../../../docs/tutorial/README.md),
+  including its Minecraft chapter.
 - `v<version>/mod`: compiles the loader-neutral part of the example against vanilla Minecraft, with a small
   Java class that uses the API the way a mod written in Java does. It reads only the POM files, the way Maven
   does.

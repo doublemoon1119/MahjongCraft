@@ -20,8 +20,10 @@ dependencyResolutionManagement {
 
 rootProject.name = "published-minecraft-api-test"
 
-// 與 Minecraft 無關的部分只有一份；每個 target 只載入自己的 Minecraft 版本與載入器。
-include("common")
+// common 與 tutorial 不使用 Minecraft 的類別，所有 Minecraft 版本共用同一個子專案。
+include("common", "tutorial")
+
+// 其他子專案使用 Minecraft 的類別，只加入這次選擇的目標。例如 minecraft-v1.21.1-fabric 加入 v1.21.1:mod 與 v1.21.1:fabric。
 providers.gradleProperty("mahjongcraft.targets").get().split(",").forEach { target ->
     val (version, loader) = target.removePrefix("minecraft-").split("-", limit = 2)
     include("$version:mod", "$version:$loader")
