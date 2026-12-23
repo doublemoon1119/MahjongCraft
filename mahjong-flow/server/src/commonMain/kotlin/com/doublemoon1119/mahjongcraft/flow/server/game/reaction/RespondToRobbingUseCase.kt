@@ -354,12 +354,13 @@ class RespondToRobbingUseCase(
     }
 
     /**
-     * 回應採用後要排入的呈現步驟。
+     * 回應採用後要排入的呈現步驟。只記下回應、還在等其他人時桌面沒有變化，沒有步驟。
      *
      * @param result 採用的回應結果。
      * @return 呈現步驟。
      */
     private fun presentationSteps(result: RobbingResult): List<TableStep> {
+        if (result.steps == null && result.tableState.pendingRobbingReaction != null) return emptyList()
         // 呈現回應的結果：全員放過時接續收付、補牌與補牌後的自動處理；搶和成立時宣告和牌。
         return result.steps ?: listOf(
             element = TableStep(

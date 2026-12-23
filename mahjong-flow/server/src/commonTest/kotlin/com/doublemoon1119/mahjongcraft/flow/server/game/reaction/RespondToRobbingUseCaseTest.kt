@@ -378,7 +378,7 @@ class RespondToRobbingUseCaseTest {
         )
     }
 
-    /** 反應視窗尚未結束時，搶槓者的選擇只記下：桌面只同步一步沒有宣告的狀態，反應視窗維持開啟。 */
+    /** 反應視窗尚未結束時，搶槓者的選擇只記下：桌面沒有變化而不呈現，反應視窗維持開啟。 */
     @Test
     fun `provisional robbing response is not presented`() = runTest {
         val fixtures = Fixtures()
@@ -403,7 +403,7 @@ class RespondToRobbingUseCaseTest {
 
         assertTrue(result is Outcome.Success, "Expected Success but got $result")
         assertNotNull(fixtures.gameRepo.getTableState(gameId)?.pendingRobbingReaction)
-        assertTrue(fixtures.presentationPublisher.getPublishedTableStepBatches(gameId).single().single().events.isEmpty())
+        assertTrue(fixtures.presentationPublisher.getPublishedTableStepBatches(gameId).isEmpty())
     }
 
     /**

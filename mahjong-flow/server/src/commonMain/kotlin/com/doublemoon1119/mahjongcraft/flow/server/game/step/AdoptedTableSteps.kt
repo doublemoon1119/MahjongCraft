@@ -10,7 +10,7 @@ import kotlin.uuid.Uuid
 /**
  * 建立結果成功時發布桌面步驟的動作，交給寫入的 `afterReleased`（另交給 `afterUnchanged` 時，沒有改變狀態也發布）。
  *
- * - 結果失敗或對局不存在時不發布。
+ * - 結果失敗、對局不存在或沒有步驟時不發布。
  * - 場次與開局世代取自寫入後的對局，步驟在交易鎖釋放後才建立。
  *
  * @param R 成功結果的型別。
@@ -26,6 +26,9 @@ internal fun <R> GamePresentationPublisher.publishAdoptedSteps(
     if (game == null || value == null) {
         null
     } else {
-        { publishTableSteps(gameId = gameId, matchId = game.matchId, openingGeneration = game.openingGeneration, steps = steps(value)) }
+        {
+            val adopted = steps(value)
+            if (adopted.isNotEmpty()) publishTableSteps(gameId = gameId, matchId = game.matchId, openingGeneration = game.openingGeneration, steps = adopted)
+        }
     }
 }

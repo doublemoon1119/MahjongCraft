@@ -51,7 +51,9 @@ import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RIICHI_STICK
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RiichiDiscardPile
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RiichiPaoLiability
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RiichiPaoYaku
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RiichiPendingKanDoraReveal
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RiichiPlayerComponents
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RiichiWallProgress
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.riichiPotPoints
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.riichiWallProgress
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiExhaustiveDrawReason
@@ -242,6 +244,46 @@ class RespondToDiscardUseCaseTest {
             actual = Tile.Honor.White in updatedResponder.passedTilesInRound,
             message = "Passing on an available Pon should record the tile for the rules to judge (temporary furiten in riichi).",
         )
+        assertTrue(
+            actual = fixtures.presentationPublisher.getPublishedTableStepBatches(gameId).isEmpty(),
+            message = "A pass moves nothing, so the next draw must not wait for a presentation that would reveal it.",
+        )
+    }
+
+    /** 明槓後捨出的牌大家都過牌時，等待中的槓寶牌在這一刻翻開，仍要呈現一步，不等下一次摸牌。 */
+    @Test
+    fun `an all-pass response that reveals a kan dora is presented`() = runTest {
+        val fixtures = Fixtures()
+        val discardedTile = FakeIdentifiedTileFactory.create(Tile.Honor.White)
+        val discarder = FakeMahjongPlayerFactory.create(id = discarderId, initialSeat = Wind.EAST, discardPile = FakeDiscardPile().discardTile(discardedTile))
+        val responder = FakeMahjongPlayerFactory.create(
+            id = responderId,
+            initialSeat = Wind.SOUTH,
+            hand = Hand(tiles = listOf(Tile.Honor.White, Tile.Honor.White, Tile.Honor.North).map(FakeIdentifiedTileFactory::create)),
+        )
+        val progress = RiichiWallProgress(
+            completedSupplementalDrawCount = 1,
+            revealedKanDoraCount = 0,
+            pendingKanDoraReveals = listOf(RiichiPendingKanDoraReveal(discarderId, GameAction.KanType.OPEN_KAN, 1)),
+        )
+        fixtures.gameRepo.setTableState(
+            state = FakeRiichiTableStateFactory.create(
+                id = gameId,
+                players = listOf(discarder, responder),
+                config = RiichiRuleConfig(),
+                currentPlayerIndex = 0,
+                pendingReaction = PendingReaction(discarderId, discardedTile.id, setOf(responderId), ronPlayerIds = setOf(responderId), id = Uuid.random()),
+                reservedWallTiles = List(14) { FakeIdentifiedTileFactory.create(Tile.Numeric(Tile.Suit.Dot, it % 9 + 1)) },
+                components = riichiTableComponents(wallProgress = progress),
+            ),
+        )
+
+        val result = fixtures.useCase(gameId, responderId, GameAction.Pass)
+
+        assertTrue(result is Outcome.Success, "Expected Success but got $result")
+        val step = fixtures.presentationPublisher.getPublishedTableStepBatches(gameId).single().single()
+        assertEquals(1, step.tableState.riichiWallProgress().revealedKanDoraCount)
+        assertEquals(TurnPhase.AwaitingDraw, step.tableState.turnPhase)
     }
 
     /** 驗證無人榮和時，途中流局優先於碰牌，保留牌河，並於同一交易記錄唯一流局事實。 */
@@ -1840,6 +1882,7 @@ class RespondToDiscardUseCaseTest {
         assertEquals(setOf(table.southId, table.westId), assertNotNull(fixtures.gameRepo.getTableState(gameId)?.pendingReaction).ronPlayerIds)
 
         fixtures.useCase(gameId, table.southId, GameAction.Pass)
+        assertTrue(fixtures.presentationPublisher.getPublishedTableStepBatches(gameId).isEmpty(), "A response that waits for others is not presented.")
         val result = fixtures.useCase(gameId, table.westId, GameAction.Ron(table.discardedTile.id))
 
         assertTrue(result is Outcome.Success, "Expected Success but got $result")

@@ -223,7 +223,10 @@ class RespondToDiscardUseCase(
                         )
 
                     val result = if (!newPendingReaction.isComplete) {
-                        RespondResult(state.copy(players = playersAfterResponse, turnPhase = TurnPhase.AwaitingDiscardReaction(newPendingReaction)))
+                        RespondResult(
+                            tableState = state.copy(players = playersAfterResponse, turnPhase = TurnPhase.AwaitingDiscardReaction(newPendingReaction)),
+                            changesTable = false,
+                        )
                     } else {
                         resolvePendingReaction(state, playersAfterResponse, newPendingReaction, discardedTile, module)
                     }
@@ -283,12 +286,13 @@ class RespondToDiscardUseCase(
     }
 
     /**
-     * 回應採用後要排入的呈現步驟。
+     * 回應採用後要排入的呈現步驟。桌面沒有變化時沒有步驟，遊戲接著進行，停頓的長短不會透露有人放過了鳴牌。
      *
      * @param result 採用的回應結果。
      * @return 呈現步驟。
      */
     private fun presentationSteps(result: RespondResult): List<TableStep> {
+        if (!result.changesTable) return emptyList()
         val resolvedAction = result.resolvedAction
         // 呈現回應的結果：鳴牌時牌從牌河移入副露，明槓再接著補牌與補牌後的自動處理；榮和時宣告和牌。
         return result.steps ?: listOf(
@@ -334,6 +338,7 @@ class RespondToDiscardUseCase(
      * @property settlement 同一榮和交易建立的胡牌呈現詳情。
      * @property steps 需要分步呈現時依序的步驟，例如明槓成立後補牌。只有一步時為 null，由呼叫端以提交的桌況呈現。
      * @property rejectionReasonId 規則拒絕或結果驗證失敗時的原因 ID。
+     * @property changesTable 桌面是否有變化需要呈現。只記下回應，或所有人都過牌而沒有翻開牌時為 false。
      * @property abortiveDrawReason 本次結算觸發的途中流局原因。
      * @property abortiveDrawActorId 記錄途中流局動作的玩家識別碼。
      */
@@ -355,6 +360,7 @@ class RespondToDiscardUseCase(
         override val settlement: WinSettlementPresentationRequest? = null,
         val steps: List<TableStep>? = null,
         val rejectionReasonId: String? = null,
+        val changesTable: Boolean = true,
         override val abortiveDrawReason: ExhaustiveDrawReason? = null,
         override val abortiveDrawActorId: Uuid? = null,
     ) : ReactionWindowResult
@@ -474,17 +480,19 @@ class RespondToDiscardUseCase(
             // 所有人皆過牌：行為與捨牌時「無人可反應」相同，直接推進到下一位仍在本局中的玩家
             val stateWithPlayers = state.copy(players = players)
             val nextPlayer = stateWithPlayers.nextActivePlayerAfter(pendingReaction.discarderId)
-            return RespondResult(
+            val passed = RespondResult(
                 tableState = stateWithPlayers.copy(
                     currentPlayerIndex = players.indexOf(nextPlayer),
                     turnPhase = TurnPhase.AwaitingDraw,
                 ),
-            ).applyWallReveal(
+            )
+            val revealed = passed.applyWallReveal(
                 checkpoint = WallRevealCheckpoint.AFTER_DISCARD_REACTIONS,
                 module = module,
                 actorPlayerId = pendingReaction.discarderId,
                 sourceAction = GameAction.Discard(pendingReaction.tileId),
             )
+            return revealed.copy(changesTable = revealed.tableState != passed.tableState)
         }
 
         val winnerId = winningEntry.key
