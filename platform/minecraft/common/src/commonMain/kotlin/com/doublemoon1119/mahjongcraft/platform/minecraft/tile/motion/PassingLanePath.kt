@@ -1,7 +1,5 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.path.RoundedCornerPath
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.path.RoundedCornerPath.atHorizontal
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.path.TileWallMotionSegment
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.MahjongTileWallPlacement
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.PassingLane
@@ -18,7 +16,7 @@ import kotlin.math.sin
  *
  * 各家的走道繞著桌心圍成一圈。交給相鄰的玩家時從比較近的那一側繞過一個桌角；交給對家時繞過兩個桌角，
  * 一律往同一個方向繞，兩組互換的牌不會迎面相撞。同一位玩家的牌以相同順序擺在對方走道上，
- * 每張牌的路線長度相同，一起出發、一起抵達。
+ * 每張牌的路線長度相同，一起出發、一起抵達，途中維持固定間距。
  */
 internal object PassingLanePath {
     /**
@@ -41,7 +39,7 @@ internal object PassingLanePath {
         val liftedTo = to.copy(y = airY)
         return buildList {
             add(TileWallMotionSegment(from, liftedFrom, MahjongTileMotionTimings.PASS_LIFT_DURATION_TICKS))
-            addAll(RoundedCornerPath.segments(vertices(liftedFrom, liftedTo, lane), MahjongTileMotionTimings.PASS_TICKS_PER_BLOCK))
+            add(TileWallMotionSegment.along(vertices(liftedFrom, liftedTo, lane), MahjongTileMotionTimings.PASS_TICKS_PER_BLOCK))
             add(TileWallMotionSegment(liftedTo, to, MahjongTileMotionTimings.PASS_LIFT_DURATION_TICKS))
         }
     }
@@ -82,7 +80,7 @@ internal object PassingLanePath {
             add(from)
             corners.forEachIndexed { index, corner ->
                 val yaw = from.yaw + sense * QUARTER_TURN_DEGREES * (index + HALF_CORNER)
-                add(from.atHorizontal(lane.centerX + corner.x, lane.centerZ + corner.z, yaw))
+                add(from.copy(x = lane.centerX + corner.x, z = lane.centerZ + corner.z, yaw = yaw))
             }
             add(to)
         }

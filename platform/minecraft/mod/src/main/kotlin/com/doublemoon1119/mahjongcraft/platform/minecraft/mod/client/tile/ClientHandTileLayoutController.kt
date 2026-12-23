@@ -304,6 +304,7 @@ class ClientHandTileLayoutController(
                     easeRotation = it.animationEaseRotation,
                     liftCarryLower = it.animationLiftCarryLower,
                     leanDegrees = it.animationLeanDegrees,
+                    slide = it.animationSlide,
                 ),
                 startOffset = it.animationStartOffset,
                 startYawOffset = it.animationStartYawOffsetDegrees,

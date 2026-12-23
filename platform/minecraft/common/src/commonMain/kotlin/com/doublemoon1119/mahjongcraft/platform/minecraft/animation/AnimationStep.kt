@@ -92,6 +92,7 @@ sealed interface AnimationStep<out C> {
      * 對稱拋物線。
      * @property leanDegrees 「提起、橫移、放下」途中往前進方向傾斜的角度：提起時倒向前進方向，橫移時維持，放下時先轉成
      * 前角朝下再回正。預設不傾斜。
+     * @property slide 平移的路線，位移與朝向都沿著它前進。為 null 時從起點直接移到終點，並套用 ease-out。
      */
     data class PlayMotion(
         val durationTicks: Int,
@@ -105,6 +106,7 @@ sealed interface AnimationStep<out C> {
         val startYawOffsetDegrees: Float = 0.0f,
         val liftCarryLower: Boolean = false,
         val leanDegrees: Float = 0.0f,
+        val slide: MotionSlide? = null,
     ) : AnimationStep<Nothing>
 
     /**

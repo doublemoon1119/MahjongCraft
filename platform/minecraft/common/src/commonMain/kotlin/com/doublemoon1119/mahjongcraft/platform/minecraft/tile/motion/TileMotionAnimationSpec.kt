@@ -1,5 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.MotionSlide
+
 /**
  * 一次牌張運動動畫的可調整參數。牌牆生成掉落、發牌、摸牌共用同一個 [TileMotionAnimation]，各自傳入
  * 不同的 spec——牌牆生成／發牌起訖姿態相同（[startPoseRotationDegrees] 等於 [endPoseRotationDegrees]，
@@ -12,6 +14,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion
  * @property easeRotation 姿態旋轉角是否也套用跟位移相同的 ease-out 曲線。
  * @property liftCarryLower 是否走「提起、橫移、放下」的路線，而不是對稱拋物線。
  * @property leanDegrees 「提起、橫移、放下」途中往前進方向傾斜的角度。
+ * @property slide 平移的路線，見 [MotionSlide]。為 null 時從起點直接移到終點。
  */
 data class TileMotionAnimationSpec(
     val durationTicks: Int = DEFAULT_DURATION_TICKS,
@@ -21,6 +24,7 @@ data class TileMotionAnimationSpec(
     val easeRotation: Boolean = false,
     val liftCarryLower: Boolean = false,
     val leanDegrees: Float = 0.0f,
+    val slide: MotionSlide? = null,
 ) {
     init {
         require(durationTicks > 0) { "durationTicks must be positive" }

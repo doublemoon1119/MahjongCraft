@@ -4,8 +4,6 @@ import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallPlacement
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileWallProjectionContext
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.TileWallPerimeterPath
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.TileWallSideStacks
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.path.RoundedCornerPath
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.path.RoundedCornerPath.atHorizontal
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.path.TileWallMotionSegment
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.MahjongTileWallPlacement
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.shortestYawDeltaDegrees
@@ -40,14 +38,14 @@ object TileWallMotionPathPlanner {
             return TileWallMotionPathDecision.Rejected(TileWallMotionPathRejection.MIXED_HORIZONTAL_AND_VERTICAL)
         }
         if (horizontalDistance <= POSITION_EPSILON) {
-            return TileWallMotionPathDecision.Completed(listOf(RoundedCornerPath.segment(startWorld, endWorld, TICKS_PER_BLOCK)))
+            return TileWallMotionPathDecision.Completed(listOf(TileWallMotionSegment.along(listOf(startWorld, endWorld), TICKS_PER_BLOCK)))
         }
 
         val startCoordinate = circularCoordinate(start, context.sideStacks)
         val endCoordinate = unwrapNear(startCoordinate, circularCoordinate(end, context.sideStacks), context.sideStacks.total)
         val traversedCornerCells = traversedCornerCells(startCoordinate, endCoordinate, context.sideStacks)
         if (traversedCornerCells.isEmpty()) {
-            return TileWallMotionPathDecision.Completed(listOf(RoundedCornerPath.segment(startWorld, endWorld, TICKS_PER_BLOCK)))
+            return TileWallMotionPathDecision.Completed(listOf(TileWallMotionSegment.along(listOf(startWorld, endWorld), TICKS_PER_BLOCK)))
         }
         if (traversedCornerCells.size != 1) {
             return TileWallMotionPathDecision.Rejected(TileWallMotionPathRejection.NON_ADJACENT_SIDES)
@@ -61,31 +59,31 @@ object TileWallMotionPathPlanner {
                 centerX = context.controllerX + BLOCK_CENTER,
                 centerZ = context.controllerZ + BLOCK_CENTER,
             )
-            return TileWallMotionPathDecision.Completed(RoundedCornerPath.segments(perimeterPath, TICKS_PER_BLOCK))
+            return TileWallMotionPathDecision.Completed(listOf(TileWallMotionSegment.along(perimeterPath, TICKS_PER_BLOCK)))
         }
-        return TileWallMotionPathDecision.Completed(roundedCornerSegments(context, startWorld, endWorld))
+        return TileWallMotionPathDecision.Completed(listOf(cornerSegment(context, startWorld, endWorld)))
     }
 
     /**
-     * 以直線入口、四分之一圓近似及直線出口建立相鄰牆面的貼桌路徑。
+     * 建立繞過相鄰牆面轉角的貼桌路徑。
      *
      * @param context 桌面幾何投影資料。
      * @param start 路徑起點的世界座標與朝向。
      * @param end 路徑終點的世界座標與朝向。
-     * @return 依序連接入口、圓角近似點及出口的路徑段。
+     * @return 途中經過一個轉角的路徑段。
      */
-    private fun roundedCornerSegments(
+    private fun cornerSegment(
         context: MahjongTileWallProjectionContext,
         start: MahjongTileWallPlacement,
         end: MahjongTileWallPlacement,
-    ): List<TileWallMotionSegment> {
+    ): TileWallMotionSegment {
         val (cornerX, cornerZ) = TileWallPerimeterPath.adjacentSideCorner(
             start = start,
             end = end,
             centerX = context.controllerX + BLOCK_CENTER,
             centerZ = context.controllerZ + BLOCK_CENTER,
         )
-        return RoundedCornerPath.segments(listOf(start, start.atHorizontal(cornerX, cornerZ, start.yaw), end), TICKS_PER_BLOCK)
+        return TileWallMotionSegment.along(listOf(start, start.copy(x = cornerX, z = cornerZ), end), TICKS_PER_BLOCK)
     }
 
     /**

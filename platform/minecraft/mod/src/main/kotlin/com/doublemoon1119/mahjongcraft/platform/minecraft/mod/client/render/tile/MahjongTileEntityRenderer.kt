@@ -128,6 +128,7 @@ class MahjongTileEntityRenderer(
                     easeRotation = entity.animationEaseRotation,
                     liftCarryLower = entity.animationLiftCarryLower,
                     leanDegrees = entity.animationLeanDegrees,
+                    slide = entity.animationSlide,
                 ),
             ).frame(
                 elapsedTicks = elapsedAnimationTicks,
