@@ -20,6 +20,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.seatedScreenshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.GuideScreenController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.TablePresentationEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.DiceRollPresentationEntity
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import net.minecraft.server.MinecraftServer
@@ -213,11 +214,11 @@ internal object AutotestBackgroundsStep : AutotestStep {
     }
 
     /**
-     * 伺服器上的一次性桌上表演，結算面板都在其中。在伺服器執行緒呼叫。
+     * 伺服器上的一次性桌上表演與骰子結果。在伺服器執行緒呼叫。
      *
      * @return 演出實體。
      */
-    private fun MinecraftServer.presentations(): List<Entity> = overworld().allEntities.filter { it is TablePresentationEntity }
+    private fun MinecraftServer.presentations(): List<Entity> = overworld().allEntities.filter { it is TablePresentationEntity || it is DiceRollPresentationEntity }
 
     /**
      * 等畫面穩定後截圖並讀回。
@@ -321,8 +322,9 @@ internal object AutotestBackgroundsStep : AutotestStep {
         MinecraftClientConfigScreenKeys.HUD_LAYOUT_AUTOMATIC_CONTROL_STATUS to InterfaceBackground.HUD_AUTOMATIC,
     )
 
-    /** 依序觸發的演出：胡牌明細、流局與終局三種結算面板。 */
+    /** 依序觸發的演出：骰子結果，以及胡牌明細、流局與終局三種結算面板。 */
     private val WORLD_PREVIEWS = listOf(
+        WorldPreview("dice", "mahjongcraft debug dice 2", captureTicks = 52, background = InterfaceBackground.WORLD_DICE),
         WorldPreview("win-settlement", "mahjongcraft debug win_settlement riichi tsumo", captureTicks = 160, background = InterfaceBackground.SETTLEMENT),
         WorldPreview("exhaustive-draw", "mahjongcraft debug exhaustive_draw_settlement riichi [tenpai=2]", captureTicks = 210, background = InterfaceBackground.SETTLEMENT),
         WorldPreview("match-settlement", "mahjongcraft debug match_settlement", captureTicks = 160, background = InterfaceBackground.SETTLEMENT),

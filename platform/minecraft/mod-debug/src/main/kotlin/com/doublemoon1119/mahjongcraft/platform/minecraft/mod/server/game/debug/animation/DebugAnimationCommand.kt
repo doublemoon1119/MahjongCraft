@@ -10,6 +10,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.DiceRollAnimation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.MahjongDiceRollTimeline
 import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.MahjongDiceTableLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.toMahjongTableFacing
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ActiveTablePresentations
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.ActiveDiceRolls
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.DiceRollPresentationEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongDiceEntity
@@ -51,18 +52,21 @@ import kotlin.uuid.toKotlinUuid
  * @property layoutFactory 依呼叫者座標建立虛擬桌布局。
  * @property entityLifecycle 排定臨時 entity 的到期清除。
  * @property activeDiceRolls 登記預覽的投擲，點數面板只在投擲有效時顯示。
+ * @property activeTablePresentations 登記預覽使用的虛擬桌，點數面板才不會因為找不到桌子而移除。
  */
 class DebugAnimationCommand(
     private val tilePreviewSupport: DebugTilePreviewSupport,
     private val layoutFactory: DebugVirtualTableLayoutFactory,
     private val entityLifecycle: DebugPreviewEntityLifecycle,
     private val activeDiceRolls: ActiveDiceRolls,
+    private val activeTablePresentations: ActiveTablePresentations,
 ) {
     /**
      * `dice [2|3]`：臨時生成完整桌面骰子與聚合結果面板，結束後自行清除。
      *
      * - 點數面板屬於一次投擲：生成前登記這次預覽的投擲並設為已確認，到期清除時改為無效。每次投擲只讓自己的登記無效。
-     * - 設定或生成在排定清除之前失敗時，先移除這次登記再拋出例外。
+     * - 虛擬桌在預覽期間登記為預覽中的展示桌，到期清除時結束。
+     * - 設定或生成在排定清除之前失敗時，先移除這兩項登記再拋出例外。
      * - 骰子在加入世界之前開始投擲，有開始前等待的骰子加入世界時已是隱藏。
      *
      * @param source 執行指令的玩家來源。
@@ -102,44 +106,53 @@ class DebugAnimationCommand(
         val points = List(diceCount) { index -> MahjongDicePoint.entries[(index + DEBUG_DICE_POINT_OFFSET) % MahjongDicePoint.entries.size] }
         val revealGameTime = world.gameTime + startOffsetTicks + MahjongDiceTableLayout.maxStartDelayTicks(diceCount) + DiceRollAnimationSpec.DEFAULT_DURATION_TICKS
         val endGameTime = revealGameTime + DiceRollAnimationSpec.EXTRA_VIEWING_TICKS
-        activeDiceRolls.registerPreview { rollKey ->
-            val dice = placements.zip(points).map { (placement, point) ->
-                MahjongDiceEntity(type = ModEntities.mahjongDice, world = world).apply {
+        activeTablePresentations.previewKey(tableId)
+        try {
+            activeDiceRolls.registerPreview { rollKey ->
+                val dice = placements.zip(points).map { (placement, point) ->
+                    MahjongDiceEntity(type = ModEntities.mahjongDice, world = world).apply {
+                        moveTo(
+                            placement.finalPosition.x,
+                            placement.finalPosition.y,
+                            placement.finalPosition.z,
+                            0.0f,
+                            0.0f,
+                        )
+                        startRoll(
+                            finalPoint = point,
+                            seed = Random.nextLong(),
+                            startDelayTicks = placement.startDelayTicks + startOffsetTicks,
+                            startOffset = placement.startOffset,
+                            sharedViewingEndGameTime = endGameTime,
+                        )
+                    }.also(world::addFreshEntity)
+                }
+                val stage = DiceRollPresentationEntity(type = ModEntities.diceRollPresentation, world = world).apply {
                     moveTo(
-                        placement.finalPosition.x,
-                        placement.finalPosition.y,
-                        placement.finalPosition.z,
+                        layout.controllerX + DEBUG_BLOCK_CENTER,
+                        layout.controllerY + DEBUG_TABLETOP_HEIGHT + DiceRollPresentationEntity.HEIGHT_ABOVE_TABLETOP,
+                        layout.controllerZ + DEBUG_BLOCK_CENTER,
                         0.0f,
                         0.0f,
                     )
-                    startRoll(
-                        finalPoint = point,
-                        seed = Random.nextLong(),
-                        startDelayTicks = placement.startDelayTicks + startOffsetTicks,
-                        startOffset = placement.startOffset,
-                        sharedViewingEndGameTime = endGameTime,
+                    configure(
+                        tableId = tableId,
+                        rollKey = rollKey,
+                        points = points.map(MahjongDicePoint::value),
+                        revealGameTime = revealGameTime,
+                        endGameTime = endGameTime,
                     )
-                }.also(world::addFreshEntity)
+                    confirmDisplay()
+                }
+                world.addFreshEntity(stage)
+                entityLifecycle.schedule(world, endGameTime, dice + stage) {
+                    activeDiceRolls.invalidate(rollKey)
+                    activeTablePresentations.endPreview(tableId)
+                }
             }
-            val stage = DiceRollPresentationEntity(type = ModEntities.diceRollPresentation, world = world).apply {
-                moveTo(
-                    layout.controllerX + DEBUG_BLOCK_CENTER,
-                    layout.controllerY + DEBUG_TABLETOP_HEIGHT + DiceRollPresentationEntity.HEIGHT_ABOVE_TABLETOP,
-                    layout.controllerZ + DEBUG_BLOCK_CENTER,
-                    0.0f,
-                    0.0f,
-                )
-                configure(
-                    tableId = tableId,
-                    rollKey = rollKey,
-                    points = points.map(MahjongDicePoint::value),
-                    revealGameTime = revealGameTime,
-                    endGameTime = endGameTime,
-                )
-                confirmDisplay()
-            }
-            world.addFreshEntity(stage)
-            entityLifecycle.schedule(world, endGameTime, dice + stage) { activeDiceRolls.invalidate(rollKey) }
+        } catch (failure: Exception) {
+            activeTablePresentations.endPreview(tableId)
+            throw failure
         }
         return COMMAND_SUCCESS
     }
