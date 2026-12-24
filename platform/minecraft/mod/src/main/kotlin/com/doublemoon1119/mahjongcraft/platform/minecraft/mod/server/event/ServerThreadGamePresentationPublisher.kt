@@ -7,6 +7,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.AppliedActionScori
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ExhaustiveDrawSettlementPreparation
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.MatchSettlementPresentationRequest
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransition
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PlayerDecisionIdentity
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinCelebrationRequest
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementPresentationRequest
@@ -89,8 +90,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.handorder.Private
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.handorder.UnsortedHandTiles
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileWallProjectionContext
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.PlannedTileMotion
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.PlannedTileMotionSteps
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.TableStepMotionPlanner
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.TableStepMotionStages
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.TileMotionKind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.TileMotionPhase
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.ArrangedTile
@@ -497,18 +498,19 @@ class ServerThreadGamePresentationPublisher(
         val rearrangements = step.events.filterIsInstance<TableStepEvent.WallRearranged>()
         val rearrangedTileIds = rearrangements.flatMapTo(mutableSetOf()) { event -> event.phases.flatMap { phase -> phase.moves.map { it.tileId } } }
         // 沒有實體牌牆時，只有桌上還沒有實體的牌落下出現；例如伺服器重開後已在桌上的牌直接擺回位置。
-        val motions = TableStepMotionPlanner.plan(
+        val stages = TableStepMotionStages.plan(
             previous = previous,
             next = arrangement,
             excludedTileIds = rearrangedTileIds,
             dropsOnArrival = { tileId -> state.physicalWallLayout == null && resolved.findTile(tileId, matchId) == null },
         )
+        val motions = stages.first
         val phaseStarts = TableStepMotionPlanner.phaseStartTicks(motions)
         val tileLayout = arranger.tileLayoutFor(state)
         val tileScale = tileLayout.tileScale
-        val tileSteps = PlannedTileMotionSteps.forStep(motions, startGameTime, tileLayout.tileSize)
-        val motionsEndGameTime = startGameTime + TableStepMotionPlanner.stepDurationTicks(motions)
-        motions.forEach { motion ->
+        val tileSteps = stages.steps(startGameTime, tileLayout.tileSize)
+        val motionsEndGameTime = startGameTime + stages.durationTicks
+        stages.stages.flatten().distinctBy { it.tileId }.forEach { motion ->
             val tile = resolved.findTile(motion.tileId, matchId) ?: (
                 if (motion.kind == TileMotionKind.DROP) spawnTableTile(spawnGateway, resolved.world, gameId, matchId, motion.tileId, motion.to, tileScale) else null
                 ) ?: return@forEach
@@ -886,7 +888,8 @@ class ServerThreadGamePresentationPublisher(
      * - 演出結束或中途丟錯時，整桌時間軸延展到已經安裝的部分中最晚的結束時間。
      */
     override fun publishWinCelebration(gameId: Uuid, matchId: Uuid, openingGeneration: Long, roundSerial: Int, request: WinCelebrationRequest) {
-        publish(gameId, matchId, openingGeneration, roundSerial, "publishWinCelebration") { resolved, state, startAt, presentationKey ->
+        publish(gameId, matchId, openingGeneration, roundSerial, "publishWinCelebration") { resolved, game, startAt, presentationKey ->
+            val state = game.tableState
             val progress = WinPresentationProgress()
             try {
                 winPresentations.celebrate(gameId, matchId, resolved, state, request, startAt, presentationKey, progress)
@@ -916,7 +919,8 @@ class ServerThreadGamePresentationPublisher(
             roundSerial = roundSerial,
             operation = "publishWinSettlement",
             onOwned = { ticket, game -> resultPublication.revealWin(identity, ticket, game, request, roundContinues = false) },
-        ) { resolved, state, startAt, presentationKey ->
+        ) { resolved, game, startAt, presentationKey ->
+            val state = game.tableState
             val progress = WinPresentationProgress()
             try {
                 winPresentations.settleInOrder(
@@ -957,7 +961,9 @@ class ServerThreadGamePresentationPublisher(
             roundSerial = roundSerial,
             operation = "publishWinPresentation",
             onOwned = { ticket, game -> resultPublication.revealWin(identity, ticket, game, request.settlement, request.roundContinues) },
-        ) { resolved, state, startAt, presentationKey ->
+        ) { resolved, game, startAt, presentationKey ->
+            val state = game.tableState
+            val movesWonTile = (game.pendingTransition as? PendingGameTransition.AwaitContinuationPresentation)?.wonTile != null
             val progress = WinPresentationProgress()
             // 調整器在收尾範圍內呼叫：它同步丟出取消例外時，仍以原始請求收尾再往外丟。
             var effectiveRequest = request
@@ -980,7 +986,7 @@ class ServerThreadGamePresentationPublisher(
                 completedNormally = true
             } finally {
                 try {
-                    val settledHeldTiles = winPresentations.finish(gameId, matchId, resolved, state, effectiveRequest, pausesContinuingRound, progress, startAt)
+                    val settledHeldTiles = winPresentations.finish(gameId, matchId, resolved, state, effectiveRequest, pausesContinuingRound, movesWonTile, progress, startAt)
                     rememberSettledHeldTiles(gameId, matchId, state.roundSerial, settledHeldTiles)
                 } finally {
                     if (winPresentationProbes.isActive) {
@@ -1039,7 +1045,7 @@ class ServerThreadGamePresentationPublisher(
      * @param operation 診斷記錄與忙碌標記使用的操作名稱。
      * @param onOwned 確認是這一局之後、解析桌子之前執行，例如揭曉局結算。收到排定時捕捉的桌子來源；排定時沒有有效來源就不執行。
      *   丟出一般例外時只記錄，演出照常進行。
-     * @param block 接收桌子情境、確認過的桌況、最早開始時間與加入佇列時擷取的表演識別碼的呈現工作。識別碼已無效時不執行。
+     * @param block 接收桌子情境、確認過的對局、最早開始時間與加入佇列時擷取的表演識別碼的呈現工作。識別碼已無效時不執行。
      */
     private fun publish(
         gameId: Uuid,
@@ -1048,7 +1054,7 @@ class ServerThreadGamePresentationPublisher(
         roundSerial: Int,
         operation: String,
         onOwned: (TableStateTicket, Game) -> Unit = { _, _ -> },
-        block: (ResolvedTableContext, TableState, Long, Uuid) -> Unit,
+        block: (ResolvedTableContext, Game, Long, Uuid) -> Unit,
     ) {
         if (serverHolder.current() == null) {
             logger.debug("Skipped a table presentation for game {} because the server is not running (step: {})", gameId, operation)
@@ -1073,7 +1079,7 @@ class ServerThreadGamePresentationPublisher(
                     b = resolved.tableState.presentationBusyUntilGameTime,
                     c = resolved.tableState.continuingWinPresentationBusyUntilGameTime,
                 )
-                block(resolved, game.tableState, startAt, presentationKey)
+                block(resolved, game, startAt, presentationKey)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (cause: Exception) {

@@ -209,7 +209,7 @@ class CompactReplayRoundReader(
         val tiles = before.tiles.toMutableList()
         transaction[ReplayFormatKeys.NEW_TILES]?.let(source.dictionary::expand)?.let { appendTiles(it, source, tiles, budget) }
         budget.charge(before.presentations.size.toLong())
-        val cursor = before.copy(tiles = tiles, presentations = before.presentations.toMutableMap())
+        val cursor = before.copy(tiles = tiles, presentations = before.presentations.toMutableMap(), declared = null)
         val projections = CompactReplayCodec.decodeStepFrames(
             value = encodedFrames,
             before = cursor.projection,
@@ -302,7 +302,9 @@ class CompactReplayRoundReader(
             val framesFrom = if (cost == null) cursor else cursor.copy(decodedPresentationTypes = cursor.decodedPresentationTypes.toMutableMap())
             val frames = if (includeStepFrames && index >= first) stepFrames(source, round, framesFrom, index, budget) else emptyList()
             val framed = budget.usage()
+            val shown = if (hasStepFrames(source, round, index)) cursor.copy(tiles = cursor.tiles.toMutableList(), presentations = cursor.presentations.toMutableMap()) else null
             val (_, facts) = advanceWithFacts(source, round, cursor, index, budget)
+            updateDeclared(source, round, shown, cursor, index, facts, budget)
             val walked = budget.usage()
             facts.mapNotNull { fact ->
                 when (fact) {
@@ -313,6 +315,48 @@ class CompactReplayRoundReader(
             }.lastOrNull()?.let { cursor.outcome = it }
             if (index >= first) visit(snapshot(cursor, source, round.number, HistoryRoundPosition.AfterTransaction(index), budget).copy(stepFrames = frames))
             cost?.add(walked = walked - framed, shown = framed - before + (budget.usage() - walked))
+        }
+    }
+
+    /**
+     * 一筆交易是否保存了中間段落。
+     *
+     * @param source 文件檢視。
+     * @param round 目標局。
+     * @param index 交易索引。
+     * @return 是時為 true。
+     */
+    private fun hasStepFrames(source: CompactReplayReadDocument, round: EncodedReplayRound, index: Int): Boolean = ReplayFormatKeys.STEP_FRAMES in source.dictionary.fields(round.transactions[index])
+
+    /**
+     * 套用一筆交易後，更新等待搶和與被搶和的宣告擺出的樣子，見 [HistoryDeclaredTiles]。
+     *
+     * - 開始等待搶和時，記下這筆交易最後呈現的樣子。
+     * - 仍在等待，或有人搶和而和牌時保留，直到玩家做出下一個動作。
+     *
+     * @param source 文件檢視。
+     * @param round 目標局。
+     * @param before 走到這筆交易之前的游標。這筆交易沒有保存中間段落時為 null。
+     * @param cursor 已套用這筆交易的游標。
+     * @param index 交易索引。
+     * @param facts 這筆交易的事實。
+     * @param budget 工作預算。
+     */
+    private suspend fun updateDeclared(
+        source: CompactReplayReadDocument,
+        round: EncodedReplayRound,
+        before: Cursor?,
+        cursor: Cursor,
+        index: Int,
+        facts: List<HistoryReplayFact>,
+        budget: ReplayReadBudget,
+    ) {
+        if (HistoryReplayProjectionMapper.awaitsRobbingReaction(cursor.projection)) {
+            if (cursor.declared != null || before == null) return
+            val shown = stepFrames(source, round, before, index, budget).lastOrNull()?.state ?: return
+            cursor.declared = HistoryDeclaredTiles.between(shown, snapshot(cursor, source, round.number, HistoryRoundPosition.AfterTransaction(index), budget))
+        } else if (facts.any { it is HistoryReplayFact.KnownAction } && facts.none { it.typeKey == HistoryFactTypeKeys.WIN_SETTLED }) {
+            cursor.declared = null
         }
     }
 
@@ -341,7 +385,7 @@ class CompactReplayRoundReader(
         budget = budget,
         componentViews = componentViews,
         poses = cursor.presentations.mapValues { it.value.pose },
-    ).copy(outcome = cursor.outcome)
+    ).copy(outcome = cursor.outcome).let { cursor.declared?.applyTo(it) ?: it }
 
     /**
      * 在複製局內牌目錄前記帳，不讓交易數繞過集合複製預算。
@@ -764,6 +808,7 @@ class CompactReplayRoundReader(
      * @property outcome 截至目前交易已保存的結算結果。
      * @property winnerSeats 已遇到的胡牌結算交易的贏家座位，依胡牌順序排列。
      * @property exhaustiveDrawSettlement 流局動作交易前後的分數快照。
+     * @property declared 等待搶和或被搶和的宣告擺出的樣子。沒有時為 null。
      */
     private data class Cursor(
         var projection: JsonElement,
@@ -774,6 +819,7 @@ class CompactReplayRoundReader(
         var outcome: HistoryRoundOutcome? = null,
         var winnerSeats: List<Int> = emptyList(),
         var exhaustiveDrawSettlement: ScoreSnapshot? = null,
+        var declared: HistoryDeclaredTiles? = null,
     )
 
     /**

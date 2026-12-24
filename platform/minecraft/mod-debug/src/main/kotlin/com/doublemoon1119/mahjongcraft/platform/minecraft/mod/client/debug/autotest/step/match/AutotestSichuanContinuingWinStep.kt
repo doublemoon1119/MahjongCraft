@@ -31,6 +31,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.celebration
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTilePose
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.presentation.DebugTileKey
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.support.findManagedTile
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.MahjongTileMotionTimings
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import net.minecraft.server.MinecraftServer
@@ -42,8 +43,9 @@ import kotlin.uuid.toKotlinUuid
 /**
  * 四川麻將和牌後本局繼續時，和牌張的去向、贏家的手牌在桌上的樣子與之後的行為。本人當莊家，載入後直接自摸，或讓別家和本人的牌。
  *
- * - 自摸、榮和與搶槓的和牌張都在和牌演出收尾之後，才正面朝上移到贏家面前；兩家和同一張牌時放在第一位贏家面前。
- * - 血戰到底：手牌先翻開再蓋起來，翻開由伺服器每刻的紀錄確認。收尾放好之後，其他玩家繼續打牌，這些牌不再移動、轉向或換姿態。
+ * - 自摸、榮和與搶槓的和牌張都在和牌演出結束之後，才正面朝上移到贏家面前；兩家和同一張牌時放在第一位贏家面前。
+ * - 搶槓的和牌張一直留在槓的副露，直接從那裡移到贏家面前，不回到摸牌位。
+ * - 血戰到底：手牌先翻開，等和牌張落定才蓋起來，由伺服器每刻的紀錄確認。蓋好之後，其他玩家繼續打牌，這些牌不再移動、轉向或換姿態。
  * - 血流成河而且不能自由換牌：手牌一直立著。輪到本人時剛摸到的牌自動打出，不出現操作提示，立著的牌不變也不翻開。
  * - 每種都開一局再載入場景，結束時中止對局讓牌桌回到房間。
  */
@@ -104,6 +106,7 @@ internal object AutotestSichuanContinuingWinStep : AutotestStep {
             roundSerial = game.tableState.roundSerial,
             playerId = playerId,
             handTileIds = hand.tiles.map { it.id },
+            wonTileId = wonTile.tileId,
             tsumoDecisionKey = tsumo.prompt.decisionKey,
         )
     }
@@ -167,6 +170,7 @@ internal object AutotestSichuanContinuingWinStep : AutotestStep {
         )
         if (!effectShown) return false
         if (!checkWonTileSetAside(name, wonTile)) return false
+        if (robsKan && !checkRobbedTileStayedInMeld(wonTile)) return false
         tableScreenshots("sichuan-${name.replace(' ', '-')}-set-aside")
         return true
     }
@@ -214,6 +218,23 @@ internal object AutotestSichuanContinuingWinStep : AutotestStep {
             name = "The won tile of the $name lies face up in front of the first winner after the win effects",
             passed = result is AutotestWaitResult.Ready,
             detail = (result as? AutotestWaitResult.Failed)?.reason,
+        )
+    }
+
+    /**
+     * 確認被搶的牌停過的位置依序是摸牌位、槓的副露與贏家面前，沒有回到停過的位置。
+     *
+     * @param wonTile 被搶的牌。
+     * @return 檢查通過時為 true。
+     */
+    private suspend fun AutotestContext.checkRobbedTileStayedInMeld(wonTile: WonTile): Boolean {
+        val rests = tableRecordingAfterNow(wonTile.tableId)?.tiles?.get(DebugTileKey(wonTile.matchId, wonTile.tileId)).orEmpty()
+            .mapNotNull { it.state?.takeIf { state -> state.queuedSteps.isEmpty() }?.position }
+            .fold(emptyList<Vec3>()) { seen, position -> if (seen.lastOrNull() == position) seen else seen + position }
+        return check(
+            name = "The robbed tile goes from the kan straight to the winner",
+            passed = rests.size >= ROBBED_TILE_RESTS && rests.distinct().size == rests.size,
+            detail = "Rested at $rests",
         )
     }
 
@@ -266,6 +287,19 @@ internal object AutotestSichuanContinuingWinStep : AutotestStep {
             recording.tiles[DebugTileKey(winner.matchId, tileId)].orEmpty().none { it.state?.pose == MahjongTilePose.FACE_UP }
         }
         if (!check("Every tile of the blood battle winner's hand was face up before it was put away", neverShown.isEmpty(), "Never face up: $neverShown")) return false
+        val wonTileMovedAt = recording.tiles[DebugTileKey(winner.matchId, winner.wonTileId)].orEmpty()
+            .let { samples -> samples.firstOrNull { it.state?.position == samples.last().state?.position }?.gameTime }
+        val concealedAt = winner.handTileIds.mapNotNull { tileId ->
+            recording.tiles[DebugTileKey(winner.matchId, tileId)].orEmpty()
+                .dropWhile { it.state?.pose != MahjongTilePose.FACE_UP }
+                .firstOrNull { it.state?.pose == MahjongTilePose.FACE_DOWN }?.gameTime
+        }.minOrNull()
+        val movedFirst = check(
+            name = "The blood battle winner's hand is put away after the won tile has landed",
+            passed = wonTileMovedAt != null && concealedAt != null && concealedAt >= wonTileMovedAt + MahjongTileMotionTimings.DISCARD_FLIGHT_DURATION_TICKS - 1,
+            detail = "Won tile moved at $wonTileMovedAt, hand put away at $concealedAt",
+        )
+        if (!movedFirst) return false
         tableScreenshots("sichuan-blood-battle-put-away")
         val later = awaitWinnerTiles(
             name = "The face-down hand stays where the presentation put it while the others play on",
@@ -398,6 +432,7 @@ internal object AutotestSichuanContinuingWinStep : AutotestStep {
      * @property roundSerial 自摸的那一局。
      * @property playerId 玩家。
      * @property handTileIds 自摸前的立牌，不含摸進來的牌。
+     * @property wonTileId 自摸的牌。
      * @property tsumoDecisionKey 自摸的操作提示。
      */
     private class Winner(
@@ -406,6 +441,7 @@ internal object AutotestSichuanContinuingWinStep : AutotestStep {
         val roundSerial: Int,
         val playerId: Uuid,
         val handTileIds: List<Uuid>,
+        val wonTileId: Uuid,
         val tsumoDecisionKey: String,
     )
 
@@ -480,6 +516,9 @@ internal object AutotestSichuanContinuingWinStep : AutotestStep {
 
     /** 手牌收尾之後要再看其他玩家打出幾張牌。 */
     private const val LATER_DISCARDS = 3
+
+    /** 被搶的牌至少停過幾個位置：摸牌位、槓的副露與贏家面前。 */
+    private const val ROBBED_TILE_RESTS = 3
 
     /** 中止對局的原因。 */
     private const val ABORT_REASON_ID = "mahjongcraft:autotest_sichuan_continuing_win"

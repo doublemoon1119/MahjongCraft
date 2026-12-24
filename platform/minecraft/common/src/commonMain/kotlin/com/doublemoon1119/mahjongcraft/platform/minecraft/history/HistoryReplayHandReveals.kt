@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.history
 
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.BuiltInRuleEffectIds
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryReplayFactDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryReplayPlayerStateDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryReplayTransactionDto
@@ -13,6 +14,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.celebration.HandR
  *
  * - 胡牌：胡牌紀錄中有記下手牌的贏家倒牌，例如自摸、榮和、搶槓。規則決定不攤牌的胡牌不倒，例如血流成河的贏家手牌照常立著。
  *   胡牌後這一局繼續時，判定本局繼續的那一步倒牌就收起來，贏家的手牌照牌面記下的姿態擺放，例如血戰到底的贏家蓋起來。
+ *   規則接著把和牌張移到贏家面前時，到移牌的那一步才收起來。
  * - 流局：附註記下公開的人倒牌，其他人的手牌蓋起來。
  * - 倒牌的贏家整組朝下擺放的暗槓（規則不公開暗槓時）同時翻開，之後一直朝上。
  */
@@ -29,7 +31,12 @@ object HistoryReplayHandReveals {
     fun revealedWinners(transactions: List<HistoryReplayTransactionDto>, step: Int): Map<Int, Int?> {
         val done = transactions.filter { it.index < step }
         val lastWin = done.lastOrNull { transaction -> winningHands(transaction).isNotEmpty() && continuationOf(transactions, transaction)?.revealsWinnerHands == true } ?: return emptyMap()
-        val continued = done.any { it.index > lastWin.index && it.facts.any(::resumesRound) }
+        val following = transactions.filter { it.index > lastWin.index }
+        val movesWonTile = following.takeWhile { transaction -> transaction.facts.none { isWin(it) || it is HistoryReplayFactDto.KnownAction } }
+            .any { it.facts.any(::isWonTileSetAside) }
+        val continued = following.filter { it.index < step }.any { transaction ->
+            transaction.facts.any { if (movesWonTile) isWonTileSetAside(it) else resumesRound(it) }
+        }
         return if (continued) emptyMap() else winningHands(lastWin)
     }
 
@@ -45,6 +52,14 @@ object HistoryReplayHandReveals {
         .firstOrNull { transaction -> transaction.facts.any { it is HistoryReplayFactDto.WinContinuation || isWin(it) } }
         ?.facts
         ?.firstNotNullOfOrNull { it as? HistoryReplayFactDto.WinContinuation }
+
+    /**
+     * 是否為把和牌張移到贏家面前的紀錄。
+     *
+     * @param fact 事實。
+     * @return 是時為 true。
+     */
+    private fun isWonTileSetAside(fact: HistoryReplayFactDto): Boolean = fact is HistoryReplayFactDto.RuleEffect && fact.reasonId == BuiltInRuleEffectIds.WON_TILE_SET_ASIDE
 
     /**
      * 是否為胡牌的紀錄，沒有記下手牌的也算。
