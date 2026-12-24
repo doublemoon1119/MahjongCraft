@@ -634,9 +634,9 @@ override fun registerSittingHeights(registry: SittingHeightRegistrar) {
 
 ## Replaceable backgrounds
 
-A resource pack can replace these backgrounds with `assets/mahjongcraft/textures/gui/background/<name>.png`. The mod
-ships none of the images; without one, a panel keeps its colour from the code, and screens and buttons look like
-vanilla.
+A resource pack can replace these backgrounds with `assets/mahjongcraft/textures/gui/background/<name>.png`. The
+default look has none of the images; without one, a panel keeps its colour from the code, and screens and buttons look
+like vanilla. The built-in Wooden theme provides all of them.
 
 - `screen`: the whole backdrop behind every screen of the mod, instead of the vanilla one. It may be translucent. The
   HUD layout editor does not use it, because the player needs to see the game there.
@@ -660,6 +660,37 @@ bright, so images should be dark.
 
 To make another background replaceable, add it to `InterfaceBackground` and draw it with `GuiGraphics.fillBackground`
 or `WorldPanelRenderer.drawPanel`. The file names are what resource packs rely on; do not rename them.
+
+## Themes
+
+A theme is a resource pack whose `pack.mcmeta` has a `mahjongcraft_theme` object next to `pack`. The object is empty:
+
+```json
+{
+  "pack": {
+    "pack_format": 15,
+    "supported_formats": [15, 34],
+    "description": "My theme"
+  },
+  "mahjongcraft_theme": {}
+}
+```
+
+The theme screen in the mod's settings lists every such pack and switches between them. It leaves the player's other
+resource packs and their order alone. A theme can replace any image or model of the mod, not only the backgrounds above.
+
+Only one theme is active at a time. Leave the marker out of a pack that players should combine with any theme, such as one
+that only changes the tile faces. Players turn such a pack on in the vanilla resource pack screen.
+
+The screen previews a theme before the player applies it:
+
+- Replaced images show up right away, on the interface, entities, blocks, items and whole tables.
+- Models and block states are loaded only when the theme is applied. If a theme changes one, every page that uses it
+  shows a note instead of the preview.
+- `ThemePreviewContents` lists the files each page uses. When something in a preview draws an image that no model names,
+  add the image there, or the preview keeps the old look and the page counts as unchanged.
+
+The built-in themes are in `platform/minecraft/common/src/jvmMain/resources/resourcepacks/`.
 
 ## Rule catalogue
 
