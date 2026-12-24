@@ -24,6 +24,7 @@ import kotlin.uuid.Uuid
  * @property unsortedTileIds 直接補進立牌、還沒理過的牌，依補進的順序排列。
  * @property standingOrderPublic 立牌順序是否可以公開，例如牌譜回放。為 true 時直立的牌也照桌況中的立牌順序排列。
  * @property passingAreaIds 正在交給其他玩家的牌所在的玩家牌區。這些牌背面朝上、與牌牆同樣擺法放在持有人手牌前方的走道，不擺在副露後面。
+ * @property settledOrderTileIds 沿用桌上已經擺出的順序的立牌，依那個順序排列，例如胡牌演出攤開後要蓋起來的手牌。
  */
 data class TableTileArrangementInput(
     val controllerX: Int,
@@ -41,6 +42,7 @@ data class TableTileArrangementInput(
     val unsortedTileIds: List<Uuid> = emptyList(),
     val standingOrderPublic: Boolean = false,
     val passingAreaIds: Set<String> = emptySet(),
+    val settledOrderTileIds: List<Uuid> = emptyList(),
 ) {
     init {
         require(wallProjection == null || wallProjection.tileLayout == tileLayout) { "The wall and the player areas must use the same table tile layout" }

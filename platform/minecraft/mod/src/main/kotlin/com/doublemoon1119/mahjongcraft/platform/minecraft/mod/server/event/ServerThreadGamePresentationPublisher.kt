@@ -87,6 +87,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.table.settlement.findT
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocationRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongPlayerAreaPresenter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.handorder.PrivateHandOrderSteps
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.handorder.SettledHandOrder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.handorder.UnsortedHandTiles
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileWallProjectionContext
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.PlannedTileMotion
@@ -494,7 +495,14 @@ class ServerThreadGamePresentationPublisher(
         }
         val previous = presented?.let { it.arrangement ?: arranger.arrange(resolved.location, resolved.facing, it.tableState, emptyList(), arranger.roundWallReach(it.tableState)) }
         val sortedPlayerIds = step.events.filterIsInstance<TableStepEvent.HandsSorted>().flatMapTo(mutableSetOf()) { it.playerIds }
-        val arrangement = arranger.arrange(resolved.location, resolved.facing, state, UnsortedHandTiles.after(previous, state, sortedPlayerIds), arranger.roundWallReach(state))
+        val arrangement = arranger.arrange(
+            location = resolved.location,
+            facing = resolved.facing,
+            state = state,
+            unsortedTileIds = UnsortedHandTiles.after(previous, state, sortedPlayerIds),
+            wallReach = arranger.roundWallReach(state),
+            settledOrderTileIds = SettledHandOrder.after(previous, state),
+        )
         val rearrangements = step.events.filterIsInstance<TableStepEvent.WallRearranged>()
         val rearrangedTileIds = rearrangements.flatMapTo(mutableSetOf()) { event -> event.phases.flatMap { phase -> phase.moves.map { it.tileId } } }
         // 沒有實體牌牆時，只有桌上還沒有實體的牌落下出現；例如伺服器重開後已在桌上的牌直接擺回位置。

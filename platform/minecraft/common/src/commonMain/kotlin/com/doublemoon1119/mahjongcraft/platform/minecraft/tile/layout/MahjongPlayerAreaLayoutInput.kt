@@ -25,6 +25,7 @@ import kotlin.uuid.Uuid
  * @property unsortedTileIds 直接補進立牌、還沒理過的牌，依補進的順序排列。共享布局把它們接在立牌最右邊。
  * @property standingOrderPublic 立牌順序是否可以公開，例如每一家牌面都看得到的牌譜回放。為 true 時直立的牌也照
  * [standingTileIds] 排列，否則只有完整公開平放時才沿用。
+ * @property settledOrderTileIds 沿用桌上已經擺出的順序的立牌，依那個順序排列，例如胡牌演出攤開後要蓋起來的手牌。同一家其他的立牌接在它們右邊。
  */
 data class MahjongPlayerAreaLayoutInput(
     val controllerX: Int,
@@ -43,4 +44,5 @@ data class MahjongPlayerAreaLayoutInput(
     val tilePoseStates: List<TilePoseState> = emptyList(),
     val unsortedTileIds: List<Uuid> = emptyList(),
     val standingOrderPublic: Boolean = false,
+    val settledOrderTileIds: List<Uuid> = emptyList(),
 )

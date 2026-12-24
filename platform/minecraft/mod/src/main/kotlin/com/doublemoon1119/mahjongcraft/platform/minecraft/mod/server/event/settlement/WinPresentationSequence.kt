@@ -38,6 +38,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.toAssetKey
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.celebration.HandRevealSteps
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.celebration.MahjongWinCelebrationPresentation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.celebration.WinCelebrationEffectSteps
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.handorder.SettledHandOrder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongPlayerAreaLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileTableLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.meldTileGroups
@@ -366,7 +367,8 @@ class WinPresentationSequence(
      * 翻開的暗槓一律蓋回，其他副露與榮和張不動。
      *
      * - 轉姿態：所有贏家的立牌，以及攤牌時翻開的暗槓牌，依桌況決定。已經是目標姿態的牌不排動畫，例如沒有倒牌、照常立著的贏家。
-     * - 演出管理的牌（[heldTileIds]）放到桌況算出的位置，轉成桌況的姿態。
+     * - 演出管理的牌（[heldTileIds]）放到桌況算出的位置，轉成桌況的姿態。接著蓋起來或維持攤開的手牌留在演出理好的順序，
+     *   見 [SettledHandOrder]。
      * - 和牌張接著要移到贏家面前時，攤開的手牌、翻開的暗槓與自摸倒下的和牌張維持正面朝上，由移牌的那一步接手。
      * - 恢復可見：只恢復 [progress] 記錄的隱形牌。排入恢復失敗時，當場移除這次演出排入的隱形步驟並設為可見，
      *   不動牌上其他待執行的動畫。
@@ -439,7 +441,19 @@ class WinPresentationSequence(
         val arranged = if (heldTileIds.isEmpty() && stillFaceUpTileIds.isEmpty()) {
             emptyMap()
         } else {
-            arranger.arrange(resolved.location, resolved.facing, state, emptyList(), arranger.roundWallReach(state))
+            val tileOrder = moduleRegistry.getModule(state.config).tileOrder
+            arranger.arrange(
+                location = resolved.location,
+                facing = resolved.facing,
+                state = state,
+                unsortedTileIds = emptyList(),
+                wallReach = arranger.roundWallReach(state),
+                settledOrderTileIds = if (request.celebration.revealsWinnerHands) {
+                    winners.filter(SettledHandOrder::appliesTo).flatMap { winner -> winner.hand.organize(tileOrder).tiles.map { it.id } }
+                } else {
+                    emptyList()
+                },
+            )
                 .filterKeys { it in heldTileIds || it in stillFaceUpTileIds }
                 .mapValues { (tileId, tile) -> if (tileId in stillFaceUpTileIds) tile.copy(pose = TilePose.FACE_UP) else tile }
         }

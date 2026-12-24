@@ -45,7 +45,7 @@ import kotlin.uuid.toKotlinUuid
  *
  * - 自摸、榮和與搶槓的和牌張都在和牌演出結束之後，才正面朝上移到贏家面前；兩家和同一張牌時放在第一位贏家面前。
  * - 搶槓的和牌張一直留在槓的副露，直接從那裡移到贏家面前，不回到摸牌位。
- * - 血戰到底：手牌先翻開，等和牌張落定才蓋起來，由伺服器每刻的紀錄確認。蓋好之後，其他玩家繼續打牌，這些牌不再移動、轉向或換姿態。
+ * - 血戰到底：手牌先翻開，等和牌張落定才照攤開的順序蓋起來，由伺服器每刻的紀錄確認。蓋好之後，其他玩家繼續打牌，這些牌不再移動、轉向或換姿態。
  * - 血流成河而且不能自由換牌：手牌一直立著。輪到本人時剛摸到的牌自動打出，不出現操作提示，立著的牌不變也不翻開。
  * - 每種都開一局再載入場景，結束時中止對局讓牌桌回到房間。
  */
@@ -287,6 +287,19 @@ internal object AutotestSichuanContinuingWinStep : AutotestStep {
             recording.tiles[DebugTileKey(winner.matchId, tileId)].orEmpty().none { it.state?.pose == MahjongTilePose.FACE_UP }
         }
         if (!check("Every tile of the blood battle winner's hand was face up before it was put away", neverShown.isEmpty(), "Never face up: $neverShown")) return false
+        // 手牌只沿著一個座標軸排開，整排平移不影響比較。
+        val shownOrder = winner.handTileIds.sortedBy { tileId ->
+            recording.tiles[DebugTileKey(winner.matchId, tileId)].orEmpty()
+                .firstNotNullOfOrNull { sample -> sample.state?.takeIf { it.pose == MahjongTilePose.FACE_UP } }
+                ?.position?.let { it.x + it.z }
+        }
+        val putAwayOrder = settled.tiles.entries.sortedBy { it.value.position.x + it.value.position.z }.map { it.key }
+        val keptOrder = check(
+            name = "The blood battle winner's hand is put away in the order it was shown",
+            passed = shownOrder == putAwayOrder,
+            detail = "Shown $shownOrder, put away $putAwayOrder",
+        )
+        if (!keptOrder) return false
         val wonTileMovedAt = recording.tiles[DebugTileKey(winner.matchId, winner.wonTileId)].orEmpty()
             .let { samples -> samples.firstOrNull { it.state?.position == samples.last().state?.position }?.gameTime }
         val concealedAt = winner.handTileIds.mapNotNull { tileId ->

@@ -77,6 +77,7 @@ object TableTileArrangement {
                     tilePoseStates = input.handPoseStates,
                     unsortedTileIds = input.unsortedTileIds,
                     standingOrderPublic = input.standingOrderPublic,
+                    settledOrderTileIds = input.settledOrderTileIds,
                 ),
             )
             val unsorted = input.unsortedTileIds.toSet()
