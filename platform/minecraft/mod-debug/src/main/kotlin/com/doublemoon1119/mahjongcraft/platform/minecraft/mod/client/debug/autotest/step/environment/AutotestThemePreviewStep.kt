@@ -80,7 +80,11 @@ internal object AutotestThemePreviewStep : AutotestStep {
 
         PAGES.forEach { page ->
             val changed = difference(default.getValue(page), applied.getValue(page))
-            check("${page.name} looks different with the theme", changed > MINIMUM_CHANGE, "$changed of the picture")
+            if (page.isChanged) {
+                check("${page.name} looks different with the theme", changed > MINIMUM_CHANGE, "$changed of the picture")
+            } else {
+                check("${page.name} looks the same with the theme", changed <= TOLERATED_DIFFERENCE, "$changed of the picture")
+            }
             if (page.isReshaped) {
                 val hidden = difference(preview.getValue(page), restored.getValue(page))
                 check("${page.name} shows only the note in both directions", hidden <= TOLERATED_DIFFERENCE, "$hidden of the picture differs")
@@ -179,12 +183,15 @@ internal object AutotestThemePreviewStep : AutotestStep {
      *
      * @property name 截圖與檢查使用的名稱。
      * @property category 所在分類的翻譯鍵。
+     * @property isChanged 測試主題是否更換它的外觀。
      * @property isReshaped 測試主題是否更換它的形狀。
      */
-    private data class Page(val name: String, val category: String, val isReshaped: Boolean = false)
+    private data class Page(val name: String, val category: String, val isChanged: Boolean = true, val isReshaped: Boolean = false)
 
     /** 每個分類的頁面，依換頁順序。 */
     private val PAGES = listOf(
+        Page("menus", MinecraftThemeScreenKeys.PREVIEW_INTERFACE, isChanged = false),
+        Page("hud", MinecraftThemeScreenKeys.PREVIEW_INTERFACE),
         Page("tile-entity", MinecraftThemeScreenKeys.PREVIEW_ENTITIES),
         Page("dice", MinecraftThemeScreenKeys.PREVIEW_ENTITIES),
         Page("scoring-stick", MinecraftThemeScreenKeys.PREVIEW_ENTITIES),

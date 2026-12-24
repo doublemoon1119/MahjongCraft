@@ -26,8 +26,11 @@ internal class ThemePreviewModels(
     /** 所選的就是目前的主題，直接使用遊戲的圖片。 */
     private var isActive = true
 
-    /** 已經處理過的圖片檔案。 */
-    private val prepared = mutableSetOf<ResourceLocation>()
+    /** 已經處理過、畫在模型上的圖片檔案。 */
+    private val preparedModelImages = mutableSetOf<ResourceLocation>()
+
+    /** 已經處理過、直接畫出的圖片檔案。 */
+    private val preparedImages = mutableSetOf<ResourceLocation>()
 
     /**
      * 改變所選的主題，並釋放之前的圖片。
@@ -50,12 +53,16 @@ internal class ThemePreviewModels(
     fun prepare(content: ThemePreviewContent): ThemePreviewModelState {
         val now = current()
         val before = ModelAssetReader(now).read(content.definitions)
-        if (isActive) return ThemePreviewModelState(files = before.files + content.textures + content.backgrounds, isVisible = true)
+        val direct = content.textures + content.images + content.backgrounds
+        if (isActive) return ThemePreviewModelState(files = before.files + direct, isVisible = true)
         return switcher.readWith(themeId) { chosen ->
             val after = ModelAssetReader(chosen).read(content.definitions)
-            val files = before.files + after.files + content.textures + content.backgrounds
+            val files = before.files + after.files + direct
             if (after.definitions != before.definitions) return@readWith ThemePreviewModelState(files = files, isVisible = false)
-            textures.add(changedImages(files = after.textures + content.textures, now = now, chosen = chosen))
+            textures.add(
+                modelImages = changedImages(files = (after.textures + content.textures).filter(preparedModelImages::add), now = now, chosen = chosen),
+                images = changedImages(files = content.images.filter(preparedImages::add), now = now, chosen = chosen),
+            )
             ThemePreviewModelState(files = files, isVisible = true)
         }
     }
@@ -69,20 +76,21 @@ internal class ThemePreviewModels(
 
     /** 釋放全部預覽圖片，改回遊戲的圖片。 */
     fun release() {
-        prepared.clear()
+        preparedModelImages.clear()
+        preparedImages.clear()
         textures.release()
     }
 
     /**
-     * 找出套用後會不同、而且還沒處理過的圖片。
+     * 找出套用後會不同的圖片。
      *
      * @param files 圖片檔案。
      * @param now 遊戲目前使用的資源。
      * @param chosen 選用主題後的資源。
      * @return 圖片檔案與新的內容。
      */
-    private fun changedImages(files: Set<ResourceLocation>, now: ResourceProvider, chosen: ResourceProvider): Map<ResourceLocation, Resource> = buildMap {
-        files.filter(prepared::add).forEach { file ->
+    private fun changedImages(files: Collection<ResourceLocation>, now: ResourceProvider, chosen: ResourceProvider): Map<ResourceLocation, Resource> = buildMap {
+        files.forEach { file ->
             val image = chosen.getResource(file).orElse(null) ?: return@forEach
             if (image.sourcePackId() != now.getResource(file).orElse(null)?.sourcePackId()) put(file, image)
         }

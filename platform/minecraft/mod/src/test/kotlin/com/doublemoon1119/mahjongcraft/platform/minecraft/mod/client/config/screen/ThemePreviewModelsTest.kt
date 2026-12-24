@@ -65,8 +65,18 @@ class ThemePreviewModelsTest {
         val ruler = resourceId("mahjongcraft", "textures/entity/ruler.png")
         current[ruler] = "mod" to "white"
         choose(ruler to ("bamboo" to "yellow"))
-        models.prepare(ThemePreviewContent(definitions = emptySet(), textures = setOf(ruler)))
-        assertEquals(mapOf(ruler to "bamboo"), textures.held)
+        models.prepare(ThemePreviewContent(images = setOf(ruler)))
+        assertEquals(mapOf(ruler to "bamboo"), textures.heldImages)
+    }
+
+    /** 先畫在模型上的圖片，之後直接畫出時仍然要代替。 */
+    @Test
+    fun `an image is replaced both on models and by itself`() {
+        choose(FELT to ("bamboo" to "yellow"))
+        models.prepare(TABLE)
+        models.prepare(ThemePreviewContent(images = setOf(FELT)))
+        assertEquals(mapOf(FELT to "bamboo"), textures.held)
+        assertEquals(mapOf(FELT to "bamboo"), textures.heldImages)
     }
 
     /** 同一個主題的兩頁用到相同的圖片時只處理一次，換主題後重新處理。 */
@@ -106,20 +116,27 @@ class ThemePreviewModelsTest {
 
     /** 不建立圖片，只記錄要求。 */
     private class FakeTextures : PreviewModelTextures {
-        /** 尚未釋放的圖片與提供它的資源包。 */
+        /** 尚未釋放、畫在模型上的圖片與提供它的資源包。 */
         val held = mutableMapOf<ResourceLocation, String>()
+
+        /** 尚未釋放、直接畫出的圖片與提供它的資源包。 */
+        val heldImages = mutableMapOf<ResourceLocation, String>()
 
         /** 依序加入過的圖片。 */
         val added = mutableListOf<ResourceLocation>()
 
-        override fun add(images: Map<ResourceLocation, Resource>) {
-            images.forEach { (file, resource) -> held[file] = resource.sourcePackId() }
-            added += images.keys
+        override fun add(modelImages: Map<ResourceLocation, Resource>, images: Map<ResourceLocation, Resource>) {
+            modelImages.forEach { (file, resource) -> held[file] = resource.sourcePackId() }
+            images.forEach { (file, resource) -> heldImages[file] = resource.sourcePackId() }
+            added += modelImages.keys + images.keys
         }
 
         override fun draw(draw: () -> Unit) = draw()
 
-        override fun release() = held.clear()
+        override fun release() {
+            held.clear()
+            heldImages.clear()
+        }
     }
 
     private companion object {

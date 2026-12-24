@@ -5,6 +5,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.MinecraftTestBoots
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scene.GuideScene
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scene.GuideSceneBlock
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scene.GuideSceneFigure
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scene.GuideScenePlayerInfo
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scene.GuideSceneRoundInfo
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scene.GuideSceneTile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scene.GuideSceneView
@@ -73,6 +74,22 @@ class ThemePreviewContentsTest {
         val content = contents.of(scene(figures = listOf(GuideSceneFigure(faceAssetKey = "east", x = 0.0, y = 0.0, z = 0.0, yaw = 0f, seated = false))))
         assertTrue(resourceId("mahjongcraft", "models/entity/mahjong_bot_limb.json") in content.definitions)
         assertTrue(texture("east") in content.textures)
+    }
+
+    /** HUD 上的牌直接以圖片畫出，透明牌使用另外的平面圖片。 */
+    @Test
+    fun `flat tiles use their flat images`() {
+        val content = contents.of(InterfacePreviewSample.HUD, setOf("s5", "transparent_m1"))
+        assertEquals(setOf(texture("s5"), texture("transparent_m1_preview")), content.images)
+        assertEquals(emptySet(), content.textures)
+        assertTrue(resourceId("mahjongcraft", InterfaceBackground.HUD_ANALYSIS.texturePath) in content.backgrounds)
+    }
+
+    /** 玩家資訊面板上的 AI 頭像是未知牌面。 */
+    @Test
+    fun `player panels use the unknown face`() {
+        val content = contents.of(scene().copy(playerInfo = GuideScenePlayerInfo(players = emptyList(), dealerPlayerId = null, shownSeats = emptySet(), x = 0.0, y = 0.0, z = 0.0)))
+        assertEquals(setOf(resourceId(BuiltInMinecraftTileAppearances.DEFAULT.unknownFaceTextureId)), content.images)
     }
 
     /** 面板的底圖另外列出，不當成物品或方塊的圖片。 */

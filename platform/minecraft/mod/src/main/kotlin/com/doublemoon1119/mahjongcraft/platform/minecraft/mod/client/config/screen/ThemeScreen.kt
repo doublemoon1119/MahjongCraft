@@ -79,7 +79,7 @@ internal class ThemeScreen(
     private var category = ThemePreviewCategory.INTERFACE
 
     /** 建立各分類的頁面。 */
-    private val previewPages = ThemePreviewPages(tileAssets)
+    private val previewPages = ThemePreviewPages(tiles = tileAssets, hudTileAssetKeys = preview.hudTileAssetKeys(tileAssets))
 
     /** 目前分類的頁面。 */
     private var pages = previewPages.of(category)
@@ -87,7 +87,7 @@ internal class ThemeScreen(
     /** 目前是這一類的第幾頁，從 0 開始。 */
     private var page = 0
 
-    /** 目前這一頁在所選主題下的狀態。畫面與 HUD 的頁面為 null。 */
+    /** 目前這一頁在所選主題下的狀態。還沒準備時為 null。 */
     private var pageState: ThemePreviewModelState? = null
 
     /** 玩家拖動場景轉動的水平角度，換頁後保留。 */
@@ -375,11 +375,7 @@ internal class ThemeScreen(
 
     /** 準備目前這一頁用到的圖片。 */
     private fun refreshPage() {
-        pageState = when (val shown = pages[page]) {
-            is ThemePreviewPage.Interface -> null
-            is ThemePreviewPage.Scene -> previewModels.prepare(shown.content)
-            is ThemePreviewPage.Items -> previewModels.prepare(shown.content)
-        }
+        pageState = previewModels.prepare(pages[page].content)
     }
 
     /** 在可以轉動的場景上按下左鍵時開始拖動。 */
@@ -498,10 +494,7 @@ internal class ThemeScreen(
      */
     private fun unchangedText(): Component? {
         val files = theme.changedFiles ?: return null
-        val isChanged = when (val shown = pages[page]) {
-            is ThemePreviewPage.Interface -> shown.sample.isChangedBy(files)
-            is ThemePreviewPage.Scene, is ThemePreviewPage.Items -> pageState?.files.orEmpty().any(files::contains)
-        }
+        val isChanged = pageState?.files.orEmpty().any(files::contains)
         return Component.translatable(category.unchangedKey).takeUnless { isChanged }
     }
 

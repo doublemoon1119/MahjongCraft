@@ -1,9 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.screen
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.background.InterfaceBackground
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.resourceId
 import com.doublemoon1119.mahjongcraft.platform.minecraft.theme.MinecraftThemeScreenKeys
-import net.minecraft.resources.ResourceLocation
 
 /**
  * 主題預覽中，畫面與 HUD 的一組範例。
@@ -13,7 +11,7 @@ import net.minecraft.resources.ResourceLocation
  */
 internal enum class InterfacePreviewSample(
     val translationKey: String,
-    private val backgrounds: Set<InterfaceBackground>,
+    val backgrounds: Set<InterfaceBackground>,
 ) {
     /** 選單與按鈕。 */
     MENUS(
@@ -42,13 +40,4 @@ internal enum class InterfacePreviewSample(
             InterfaceBackground.BUTTON,
         ),
     ),
-    ;
-
-    /**
-     * 主題是否更換了這一頁的外觀。
-     *
-     * @param files 主題提供的外觀檔案。
-     * @return 至少更換一張底圖時為 true。
-     */
-    fun isChangedBy(files: Set<ResourceLocation>): Boolean = backgrounds.any { resourceId("mahjongcraft", it.texturePath) in files }
 }

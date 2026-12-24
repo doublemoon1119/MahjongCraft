@@ -18,7 +18,7 @@ import java.io.IOException
  * 在遊戲中代替物品、方塊與實體圖片。
  *
  * - 遊戲把物品與方塊的圖片合併成一張大圖。預覽使用它的複本，把新圖片蓋在原本的位置，模型因此可以照常使用。
- * - 沒有合併的圖片，例如實體的圖片，各自代替。
+ * - 直接以圖片檔案畫出的圖片，例如牌尺與操作面板上的牌，各自代替。
  */
 internal class GamePreviewModelTextures : PreviewModelTextures {
     private val logger = mahjongCraftLogger(GamePreviewModelTextures::class)
@@ -26,22 +26,30 @@ internal class GamePreviewModelTextures : PreviewModelTextures {
     /** 合併圖片的複本。還沒有需要時為 null。 */
     private var atlasCopy: PreviewAtlasCopy? = null
 
-    /** 沒有合併的圖片，以及代替它們的圖片編號。 */
+    /** 直接以圖片檔案畫出的圖片，以及代替它們的圖片編號。 */
     private val standalone = mutableMapOf<AbstractTexture, Int>()
 
-    override fun add(images: Map<ResourceLocation, Resource>) {
+    override fun add(modelImages: Map<ResourceLocation, Resource>, images: Map<ResourceLocation, Resource>) {
+        addModelImages(modelImages)
         val textures = Minecraft.getInstance().textureManager
-        val atlas = textures.getTexture(InventoryMenu.BLOCK_ATLAS) as TextureAtlas
+        images.forEach { (file, resource) ->
+            val image = read(file, resource) ?: return@forEach
+            standalone.put(textures.getTexture(file), image.use(::upload))?.let(TextureUtil::releaseTextureId)
+        }
+    }
+
+    /**
+     * 把圖片放進合併圖片的複本。遊戲沒有合併在內的圖片不會畫在模型上，不需要處理。
+     *
+     * @param images 圖片檔案的位置與內容。
+     */
+    private fun addModelImages(images: Map<ResourceLocation, Resource>) {
+        val atlas = Minecraft.getInstance().textureManager.getTexture(InventoryMenu.BLOCK_ATLAS) as TextureAtlas
         val sprites = mutableMapOf<TextureAtlasSprite, NativeImage>()
         try {
             images.forEach { (file, resource) ->
-                val image = read(file, resource) ?: return@forEach
-                val sprite = sprite(atlas, file)
-                if (sprite != null) {
-                    sprites[sprite] = image
-                } else {
-                    standalone.put(textures.getTexture(file), image.use(::upload))?.let(TextureUtil::releaseTextureId)
-                }
+                val sprite = sprite(atlas, file) ?: return@forEach
+                sprites[sprite] = read(file, resource) ?: return@forEach
             }
             if (sprites.isNotEmpty()) (atlasCopy ?: PreviewAtlasCopy(atlas).also { atlasCopy = it }).put(sprites)
         } finally {

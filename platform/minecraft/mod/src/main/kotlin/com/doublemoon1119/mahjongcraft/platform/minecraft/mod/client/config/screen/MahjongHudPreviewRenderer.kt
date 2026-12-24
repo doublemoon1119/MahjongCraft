@@ -4,6 +4,7 @@ import com.doublemoon1119.mahjongcraft.format.protocol.message.DiscardReadinessA
 import com.doublemoon1119.mahjongcraft.format.protocol.message.WaitingTileAvailabilityDto
 import com.doublemoon1119.mahjongcraft.format.protocol.model.SuitDto
 import com.doublemoon1119.mahjongcraft.format.protocol.model.TileDto
+import com.doublemoon1119.mahjongcraft.format.protocol.model.toDomain
 import com.doublemoon1119.mahjongcraft.logic.judgment.WaitingTileAvailabilityIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftClientConfigScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionPromptDto
@@ -29,6 +30,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.drawDe
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.drawDecisionTimer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.RestartableMarqueeButtonWidget
 import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.RuleModuleDisplayNameRegistry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.MinecraftTileAssetRegistry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.toAssetKey
 import com.mojang.blaze3d.systems.RenderSystem
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.GuiGraphics
@@ -65,6 +68,19 @@ class MahjongHudPreviewRenderer(
         val name = Component.translatable(scenario.translationKey)
         val ruleName = scenario.prompt.ruleModuleId?.let(ruleNames::find) ?: return name
         return name.append(Component.translatable(MinecraftClientConfigScreenKeys.HUD_LAYOUT_SCENARIO_RULE, Component.translatable(ruleName)))
+    }
+
+    /**
+     * 操作面板與手牌分析的範例中出現的牌面。
+     *
+     * @param scenario 操作面板使用的預覽情境。
+     * @param tiles 牌面資源。
+     * @return 牌面資源鍵。
+     */
+    internal fun tileAssetKeys(scenario: HudPreviewScenario, tiles: MinecraftTileAssetRegistry): Set<String> = buildSet {
+        scenario.prompt.triggerTileAssetKey?.let(::add)
+        scenario.prompt.actions.flatMapTo(this) { it.previewTileAssetKeys }
+        analysisContent().cells.mapTo(this) { it.tile.toDomain().toAssetKey(tiles) }
     }
 
     /** 「如何開始」的宣告選牌範例。沒有規則登記宣告選牌情境時為 null。 */

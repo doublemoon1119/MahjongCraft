@@ -14,6 +14,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.TabStri
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.TabWidget
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.indicator.PageIndicator
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scene.GuideSceneRenderer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.MinecraftTileAssetRegistry
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.network.chat.Component
@@ -43,6 +44,14 @@ internal class ThemePreviewRenderer(
 
     /** 操作面板的範例，省略上方的觸發牌，讓面板在預覽框中大一點。 */
     private val scenario = HudPreviewScenario.CALL.let { it.copy(prompt = it.prompt.copy(triggerTileAssetKey = null)) }
+
+    /**
+     * HUD 範例中出現的牌面。
+     *
+     * @param tiles 牌面資源。
+     * @return 牌面資源鍵。
+     */
+    fun hudTileAssetKeys(tiles: MinecraftTileAssetRegistry): Set<String> = hud.tileAssetKeys(scenario, tiles)
 
     /**
      * 繪製預覽框。
@@ -103,7 +112,11 @@ internal class ThemePreviewRenderer(
     private fun renderPage(context: GuiGraphics, layout: ThemeScreenLayout, height: Int, page: ThemePreviewPage, yawOffset: Float) {
         val sample = (page as? ThemePreviewPage.Interface)?.sample
         if (sample == InterfacePreviewSample.HUD) {
-            renderHud(context, layout, height)
+            context.flush()
+            models.draw {
+                renderHud(context, layout, height)
+                context.flush()
+            }
             return
         }
         screenBackground.draw(context, layout.previewLeft, layout.previewTop, layout.previewWidth, layout.previewHeight)

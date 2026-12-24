@@ -32,8 +32,12 @@ import net.minecraft.world.level.block.Block
  * 各個預覽分類的頁面。擴充的內容自動列出，排在內建之後。
  *
  * @property tiles 全部麻將牌的牌面。
+ * @property hudTileAssetKeys HUD 範例中出現的牌面資源鍵。
  */
-internal class ThemePreviewPages(private val tiles: MinecraftTileAssetRegistry) {
+internal class ThemePreviewPages(
+    private val tiles: MinecraftTileAssetRegistry,
+    private val hudTileAssetKeys: Set<String>,
+) {
     /** 找出每一頁用到的模型與圖片。 */
     private val contents = ThemePreviewContents(tiles)
 
@@ -44,7 +48,10 @@ internal class ThemePreviewPages(private val tiles: MinecraftTileAssetRegistry) 
      * @return 依換頁順序排列的頁面，至少一頁。
      */
     fun of(category: ThemePreviewCategory): List<ThemePreviewPage> = when (category) {
-        ThemePreviewCategory.INTERFACE -> InterfacePreviewSample.entries.map(ThemePreviewPage::Interface)
+        ThemePreviewCategory.INTERFACE -> InterfacePreviewSample.entries.map { sample ->
+            val tileAssetKeys = if (sample == InterfacePreviewSample.HUD) hudTileAssetKeys else emptySet()
+            ThemePreviewPage.Interface(sample = sample, content = contents.of(sample, tileAssetKeys))
+        }
         ThemePreviewCategory.ENTITIES -> listOf(
             entityPage(ModEntities.mahjongTile, ThemePreviewObjectScenes.tiles()),
             entityPage(ModEntities.mahjongDice, ThemePreviewObjectScenes.dice()),
