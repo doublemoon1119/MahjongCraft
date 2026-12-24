@@ -14,6 +14,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.TabStri
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.TabWidget
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.indicator.PageIndicator
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scene.GuideSceneRenderer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile.MahjongTileFaceRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.MinecraftTileAssetRegistry
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.GuiGraphics
@@ -27,6 +28,7 @@ import kotlin.math.floor
  * - 範例以原尺寸置中，預覽框放不下時整頁縮小。場景放大到預覽框的大小。
  *
  * @property hud 以範例內容繪製 HUD。
+ * @param tileFaces 印上場景中牌面的角落標籤。
  * @property automaticControlLabels 自動操作狀態要列出的項目名稱。
  * @property images 所選主題的介面底圖。
  * @property models 所選主題的物品、方塊與實體圖片。
@@ -34,13 +36,14 @@ import kotlin.math.floor
  */
 internal class ThemePreviewRenderer(
     private val hud: MahjongHudPreviewRenderer,
+    tileFaces: MahjongTileFaceRenderer,
     private val automaticControlLabels: List<Component>,
     private val images: ThemePreviewImages,
     private val models: ThemePreviewModels,
     private val screenBackground: ScreenBackground,
 ) : AutoCloseable {
     /** 繪製場景。 */
-    private val scenes = GuideSceneRenderer()
+    private val scenes = GuideSceneRenderer(tileFaces)
 
     /** 操作面板的範例，省略上方的觸發牌，讓面板在預覽框中大一點。 */
     private val scenario = HudPreviewScenario.CALL.let { it.copy(prompt = it.prompt.copy(triggerTileAssetKey = null)) }

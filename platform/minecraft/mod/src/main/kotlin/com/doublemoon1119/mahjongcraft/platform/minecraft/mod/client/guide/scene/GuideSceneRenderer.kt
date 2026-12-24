@@ -11,6 +11,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tabl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.table.MahjongRulerModel
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.table.MahjongScoringStickModel
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile.MahjongTileEntityRenderer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile.MahjongTileFaceRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile.MahjongTileItemRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel.UprightPanelFacing
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tile.LatestDiscardHighlightController
@@ -68,9 +69,12 @@ import kotlin.math.min
  * - 發光的牌畫上貼著輪廓的外框，顏色與遊戲的同種牌提示相同。
  * - 滑鼠指著標示了區塊的東西時，同一區塊的牌一起畫上白色外框。
  * - 場景前後各清一次深度，讓場景不被先前的介面擋住，之後繪製的介面也能蓋在場景上。
+ * - 看得到牌面的牌與遊戲中相同，依玩家的設定印上角落標籤。
  * - 預覽實體不加入世界，換世界時重建，[close] 時釋放。
+ *
+ * @property tileFaces 印上牌面的角落標籤。
  */
-internal class GuideSceneRenderer : AutoCloseable {
+internal class GuideSceneRenderer(private val tileFaces: MahjongTileFaceRenderer) : AutoCloseable {
     /** 繪製局況的預覽實體。 */
     private var roundInfoEntity: MahjongRoundInfoEntity? = null
 
@@ -497,6 +501,7 @@ internal class GuideSceneRenderer : AutoCloseable {
                 light = FULL_LIGHT,
                 overlay = OverlayTexture.NO_OVERLAY,
             )
+            tileFaces.renderModelLabels(assetKey, matrices, consumers, FULL_LIGHT)
         }
         matrices.popPose()
     }

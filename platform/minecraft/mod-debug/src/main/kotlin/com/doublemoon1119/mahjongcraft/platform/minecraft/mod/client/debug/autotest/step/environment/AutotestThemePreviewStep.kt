@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.step.environment
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftClientConfigScreenKeys
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongClientConfigStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.screen.MahjongClientConfigScreenController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.capture.AutotestThemePack
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestContext
@@ -64,7 +65,7 @@ internal object AutotestThemePreviewStep : AutotestStep {
      */
     private suspend fun AutotestContext.comparePreviews(selected: List<String>) {
         val index = GlobalContext.get().get<ResourcePackSelection>().themes().indexOfFirst { it.id == AutotestThemePack.ID } + 1
-        if (!check("The test theme is listed", index > 0) || !openThemes()) return
+        if (!check("The test theme is listed", index > 0) || !openThemes() || !checkTileLabels()) return
         val default = capturePages("default") ?: return
         repeat(index) { pressButton(MinecraftThemeScreenKeys.NEXT) }
         val preview = capturePages("preview") ?: return
@@ -96,6 +97,29 @@ internal object AutotestThemePreviewStep : AutotestStep {
                 check("${page.name} previews the default look while the theme is on", back <= TOLERATED_DIFFERENCE, "$back of the picture differs")
             }
         }
+    }
+
+    /**
+     * 確認整副牌的預覽依設定顯示牌面角落的標籤。
+     *
+     * @return 截到兩種設定的預覽時為 true。無法截圖時為 false，已記為一項檢查。
+     */
+    private suspend fun AutotestContext.checkTileLabels(): Boolean {
+        val page = PAGES.first { it.name == "tile-set" }
+        if (!check("The entity category is pressed", pressButton(page.category))) return false
+        repeat(PAGES.filter { it.category == page.category }.indexOf(page)) { pressButton(MinecraftThemeScreenKeys.NEXT_PAGE) }
+        val store = GlobalContext.get().get<MahjongClientConfigStore>()
+        val original = store.current
+        try {
+            store.save(original.copy(tileLabelsEnabled = false))
+            val hidden = capturePreview("labels-off") ?: return false
+            store.save(original.copy(tileLabelsEnabled = true))
+            val shown = capturePreview("labels-on") ?: return false
+            check("The tile set shows labels only when the player wants them", difference(hidden, shown) > MINIMUM_LABEL_CHANGE)
+        } finally {
+            store.save(original)
+        }
+        return check("The interface category is pressed", pressButton(PAGES.first().category))
     }
 
     /**
@@ -215,6 +239,9 @@ internal object AutotestThemePreviewStep : AutotestStep {
 
     /** 主題至少要改變這麼多像素，才算看得出不同。 */
     private const val MINIMUM_CHANGE = 0.01
+
+    /** 打開牌面標籤後至少要改變的像素比例。標籤只佔每張牌的一小角。 */
+    private const val MINIMUM_LABEL_CHANGE = 0.001
 
     /** 重新合併圖片後邊緣可能差一點，低於這個比例視為相同。 */
     private const val TOLERATED_DIFFERENCE = 0.005

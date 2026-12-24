@@ -78,7 +78,7 @@ internal class GuideScreen(
     private val scroll = PixelScrollState()
 
     /** 畫示意場景。畫面移除時釋放。 */
-    private val sceneRenderer = GuideSceneRenderer()
+    private val sceneRenderer = GuideSceneRenderer(tileFaces)
 
     /** 各場景被拖曳轉動的水平角度，以場景在 [GuideContentLayout.elements] 中的位置為鍵。 */
     private val yawOffsets = mutableMapOf<Int, Float>()

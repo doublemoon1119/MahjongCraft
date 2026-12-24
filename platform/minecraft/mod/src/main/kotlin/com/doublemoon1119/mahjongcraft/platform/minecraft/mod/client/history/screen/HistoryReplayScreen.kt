@@ -59,7 +59,7 @@ internal class HistoryReplayScreen(
     private val playback = session.replayPlayback
 
     /** 場景繪製器。 */
-    private val renderer = GuideSceneRenderer()
+    private val renderer = GuideSceneRenderer(session.tileFaces)
 
     /** 下拉清單。 */
     private val dropdown = DropdownOverlay()
