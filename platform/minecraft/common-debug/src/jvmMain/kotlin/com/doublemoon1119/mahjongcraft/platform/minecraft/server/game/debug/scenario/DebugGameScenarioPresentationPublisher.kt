@@ -2,7 +2,6 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.sce
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.OpeningWallStructure
-import com.doublemoon1119.mahjongcraft.logic.base.OpeningDiceRoll
 import com.doublemoon1119.mahjongcraft.logic.config.dealBatchSizes
 import com.doublemoon1119.mahjongcraft.logic.registry.ComponentRegistry
 import com.doublemoon1119.mahjongcraft.logic.registry.MahjongModuleRegistry
@@ -51,19 +50,19 @@ class DebugGameScenarioPresentationPublisher(
                 wall = wall,
                 dealerSeatIndex = state.dealerIndex,
                 reservedWallTileIds = reservedWallTileIds,
-                openingDiceCounts = listOfNotNull(presentation.diceRoll?.values?.size),
+                openingDiceCounts = state.openingDiceRolls.map { it.dice.values.size },
                 isNewOpening = true,
                 revealedTileIds = revealedTileIds,
             )
         }
-        presentation.diceRoll?.let { dice ->
+        if (state.openingDiceRolls.isNotEmpty()) {
             step {
                 publisher.publishOpeningRolls(
                     gameId = game.id,
                     matchId = game.matchId,
                     openingGeneration = game.openingGeneration,
                     roundSerial = state.roundSerial,
-                    rolls = listOf(OpeningDiceRoll(0, state.players[state.dealerIndex].id, dice)),
+                    rolls = state.openingDiceRolls,
                 )
             }
         }
@@ -75,7 +74,7 @@ class DebugGameScenarioPresentationPublisher(
                 tableState = state,
                 handTileIdsBySeatIndex = presentation.dealOrderHandTileIdsBySeatIndex,
                 dealBatchSizes = state.config.dealBatchSizes(),
-                openingDiceCounts = listOfNotNull(presentation.diceRoll?.values?.size),
+                openingDiceCounts = state.openingDiceRolls.map { it.dice.values.size },
             )
         }
     }

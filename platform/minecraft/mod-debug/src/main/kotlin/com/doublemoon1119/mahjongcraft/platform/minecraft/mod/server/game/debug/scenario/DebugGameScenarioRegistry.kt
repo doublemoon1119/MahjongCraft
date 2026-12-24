@@ -29,4 +29,5 @@ class DebugGameScenarioRegistry {
 }
 
 /** 依規則分組登記的全部情境。 */
-private val ALL_SCENARIOS: List<DebugGameScenario> = RiichiDebugGameScenarios.all + TaiwanDebugGameScenarios.all + SichuanDebugGameScenarios.all
+private val ALL_SCENARIOS: List<DebugGameScenario> = RiichiDebugGameScenarios.all + TaiwanDebugGameScenarios.all + SichuanDebugGameScenarios.all +
+    GuobiaoDebugGameScenarios.all

@@ -17,6 +17,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.room.MinecraftRoomScre
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.RuleDecisionDefaults
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.SharedGameFlowConfigTranslationKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.WinSettlementTextKeys
+import com.doublemoon1119.mahjongcraft.rules.guobiao.platform.minecraft.text.GuobiaoFanTranslationKeys
+import com.doublemoon1119.mahjongcraft.rules.guobiao.platform.minecraft.text.GuobiaoShowcaseTranslationKeys
+import com.doublemoon1119.mahjongcraft.rules.guobiao.platform.minecraft.text.GuobiaoTranslationKeys
 import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.text.RiichiShowcaseTranslationKeys
 import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.text.RiichiTranslationKeys
 import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.text.RiichiYakuTranslationKeys
@@ -28,6 +31,7 @@ import com.doublemoon1119.mahjongcraft.rules.taiwan.platform.minecraft.text.Taiw
 import com.doublemoon1119.mahjongcraft.rules.taiwan.platform.minecraft.text.TaiwanTranslationKeys
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonPrimitive
 import java.lang.reflect.Modifier
 import kotlin.reflect.KClass
 import kotlin.test.Test
@@ -83,13 +87,37 @@ class MinecraftLanguageFilesTest {
         }
     }
 
-    /** 驗證語系檔中的四川麻將番種 key 與程式碼定義完全一致。 */
+    /** 文字裡不會出現多跳脫一次的換行，否則畫面會直接顯示反斜線和字母 n。 */
+    @Test
+    fun `no translation shows an escaped line break`() {
+        locales.forEach { locale ->
+            val keys = loadTranslations(locale).filterValues { "\\n" in it.jsonPrimitive.content }.keys
+            assertEquals(emptySet(), keys, "$locale has escaped line breaks")
+        }
+    }
+
+    /** 國標麻將專屬文字的 key 都在 `mahjongcraft.guobiao.` 底下，且每個語系都有翻譯。 */
+    @Test
+    fun `guobiao text keys live under the guobiao prefix and exist in every locale`() {
+        GuobiaoTranslationKeys.ALL.forEach { key -> assertTrue(key.startsWith("mahjongcraft.guobiao."), "Guobiao text key outside the guobiao prefix: $key") }
+        locales.forEach { locale ->
+            val translations = loadTranslations(locale)
+            GuobiaoTranslationKeys.ALL.forEach { key -> assertTrue(key in translations, "$locale is missing guobiao translation: $key") }
+        }
+    }
+
+    /** 驗證語系檔中的四川麻將與國標麻將番種 key 與程式碼定義完全一致。 */
     @Test
     fun `language fan keys match the production fan key schema`() {
         locales.forEach { locale ->
-            val fanKeys = loadTranslations(locale).keys.filterTo(mutableSetOf()) { it.startsWith(SichuanFanTranslationKeys.PREFIX) }
-
-            assertEquals(SichuanFanTranslationKeys.ALL, fanKeys, "$locale fan keys do not match the production fan schema")
+            val translationKeys = loadTranslations(locale).keys
+            listOf(
+                SichuanFanTranslationKeys.PREFIX to SichuanFanTranslationKeys.ALL,
+                GuobiaoFanTranslationKeys.PREFIX to GuobiaoFanTranslationKeys.ALL,
+            ).forEach { (prefix, expected) ->
+                val fanKeys = translationKeys.filterTo(mutableSetOf()) { it.startsWith(prefix) }
+                assertEquals(expected, fanKeys, "$locale $prefix keys do not match the production fan schema")
+            }
         }
     }
 
@@ -148,7 +176,12 @@ class MinecraftLanguageFilesTest {
     )
 
     /** 內建規則 showcase translation key 的命名空間前綴。 */
-    private val showcasePrefixes = listOf("mahjongcraft.riichi.showcase.", "mahjongcraft.taiwan.showcase.", "mahjongcraft.sichuan.showcase.")
+    private val showcasePrefixes = listOf(
+        "mahjongcraft.riichi.showcase.",
+        "mahjongcraft.taiwan.showcase.",
+        "mahjongcraft.sichuan.showcase.",
+        "mahjongcraft.guobiao.showcase.",
+    )
 
     /** 日麻役種 translation key 的命名空間前綴。 */
     private val yakuPrefix = "mahjongcraft.riichi.yaku."
@@ -237,7 +270,7 @@ class MinecraftLanguageFilesTest {
             val showcaseKeys = loadTranslations(locale).keys.filterTo(mutableSetOf()) { key -> showcasePrefixes.any(key::startsWith) }
 
             assertEquals(
-                expected = RiichiShowcaseTranslationKeys.ALL + TaiwanShowcaseTranslationKeys.ALL + SichuanShowcaseTranslationKeys.ALL,
+                expected = RiichiShowcaseTranslationKeys.ALL + TaiwanShowcaseTranslationKeys.ALL + SichuanShowcaseTranslationKeys.ALL + GuobiaoShowcaseTranslationKeys.ALL,
                 actual = showcaseKeys,
                 message = "$locale showcase keys do not match the production showcase schema",
             )

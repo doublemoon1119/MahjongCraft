@@ -66,6 +66,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.flow.server.time.MonotonicClockImpl
 import com.doublemoon1119.mahjongcraft.logic.registry.platform.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
+import com.doublemoon1119.mahjongcraft.rules.guobiao.extension.GuobiaoMahjongExtension
 import com.doublemoon1119.mahjongcraft.rules.riichi.extension.RiichiMahjongExtension
 import com.doublemoon1119.mahjongcraft.rules.sichuan.extension.SichuanMahjongExtension
 import com.doublemoon1119.mahjongcraft.rules.taiwan.extension.TaiwanMahjongExtension
@@ -118,6 +119,7 @@ internal class SimulationRuntime(
     val extensionActionRegistry = ExtensionGameActionAiRegistry(moduleRegistry).apply {
         RiichiMahjongExtension.registerGameActionAiHandlers(this)
         TaiwanMahjongExtension.registerGameActionAiHandlers(this)
+        GuobiaoMahjongExtension.registerGameActionAiHandlers(this)
     }
 
     /** 登記日麻對手模型的 registry。 */
@@ -125,6 +127,7 @@ internal class SimulationRuntime(
         RiichiMahjongExtension.registerOpponentModels(this)
         TaiwanMahjongExtension.registerOpponentModels(this)
         SichuanMahjongExtension.registerOpponentModels(this)
+        GuobiaoMahjongExtension.registerOpponentModels(this)
     }
 
     /** 使用上面登記表的 AI 策略執行期服務。 */
@@ -146,6 +149,7 @@ internal class SimulationRuntime(
     private val postActionExhaustiveDrawResolverRegistry = PostActionExhaustiveDrawResolverRegistry().apply {
         RiichiMahjongExtension.registerPostActionExhaustiveDrawResolvers(this)
         TaiwanMahjongExtension.registerPostActionExhaustiveDrawResolvers(this)
+        GuobiaoMahjongExtension.registerPostActionExhaustiveDrawResolvers(this)
         freeze()
     }
 
@@ -154,6 +158,7 @@ internal class SimulationRuntime(
         RiichiMahjongExtension.registerWinSettlementDetailResolvers(this)
         TaiwanMahjongExtension.registerWinSettlementDetailResolvers(this)
         SichuanMahjongExtension.registerWinSettlementDetailResolvers(this)
+        GuobiaoMahjongExtension.registerWinSettlementDetailResolvers(this)
         freeze()
     }
 
@@ -162,6 +167,7 @@ internal class SimulationRuntime(
         RiichiMahjongExtension.registerRuleDecisionResolvers(this)
         TaiwanMahjongExtension.registerRuleDecisionResolvers(this)
         SichuanMahjongExtension.registerRuleDecisionResolvers(this)
+        GuobiaoMahjongExtension.registerRuleDecisionResolvers(this)
         freeze()
     }
 

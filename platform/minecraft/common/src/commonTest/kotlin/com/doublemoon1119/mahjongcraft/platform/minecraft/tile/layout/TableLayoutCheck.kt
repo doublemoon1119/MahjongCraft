@@ -28,6 +28,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.table.prop.TablePropLa
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.prop.TablePropPresentation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.ArrangedTile
+import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.GuobiaoRuleModule
+import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.config.GuobiaoRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.config.GuobiaoRuleModuleIds
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModule
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleModuleIds
@@ -679,5 +682,11 @@ internal object TableLayoutCheck {
             setAsideLimit = 0,
         ),
         RuleUnderTest("sichuan", SichuanRuleModule(SichuanRuleModuleIds.SICHUAN, SichuanRuleConfig())),
+        RuleUnderTest("guobiao", GuobiaoRuleModule(GuobiaoRuleModuleIds.GUOBIAO, GuobiaoRuleConfig())),
+        RuleUnderTest(
+            label = "guobiao-no-flowers",
+            module = GuobiaoRuleModule(GuobiaoRuleModuleIds.GUOBIAO, GuobiaoRuleConfig(useFlowerTiles = false)),
+            setAsideLimit = 0,
+        ),
     )
 }

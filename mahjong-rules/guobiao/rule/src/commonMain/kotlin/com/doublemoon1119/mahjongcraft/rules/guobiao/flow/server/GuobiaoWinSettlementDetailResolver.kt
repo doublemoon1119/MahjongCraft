@@ -7,13 +7,15 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementQuant
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.WinSettlementDetailResolver
 import com.doublemoon1119.mahjongcraft.logic.base.TileFaceView
 import com.doublemoon1119.mahjongcraft.logic.base.TileValue
+import com.doublemoon1119.mahjongcraft.logic.base.toValue
 import com.doublemoon1119.mahjongcraft.logic.judgment.HandValueResult
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.rules.guobiao.flow.GuobiaoWinSettlementIds
+import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.config.GuobiaoPlayerTileAreaIds
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.scoring.GuobiaoHandValueResult
 import kotlin.uuid.Uuid
 
-/** 國標麻將的和牌詳情：成立的番種、各自的番數，以及包含花牌的總番數。重複成立的番種合為一列。 */
+/** 國標麻將的和牌詳情：贏家補出的花牌、成立的番種、各自的番數，以及包含花牌的總番數。沒有花牌時不列花牌，重複成立的番種合為一列。 */
 object GuobiaoWinSettlementDetailResolver : WinSettlementDetailResolver {
     override fun resolve(
         state: TableState,
@@ -29,7 +31,13 @@ object GuobiaoWinSettlementDetailResolver : WinSettlementDetailResolver {
                 quantity = WinSettlementQuantity(GuobiaoWinSettlementIds.FAN_UNIT, result.totalFan),
             )
         }
-        return listOf(
+        val flowers = state.players.first { it.id == winnerId }.tileAreas[GuobiaoPlayerTileAreaIds.FLOWERS]?.tiles.orEmpty()
+        val flowersField = WinSettlementDetailField(
+            id = GuobiaoWinSettlementIds.FLOWERS_FIELD,
+            value = WinSettlementDetailValue.TileFaces(flowers.map { publicFace(it.toValue()) }),
+        )
+        return listOfNotNull(
+            flowersField.takeIf { flowers.isNotEmpty() },
             WinSettlementDetailField(GuobiaoWinSettlementIds.FAN_FIELD, WinSettlementDetailValue.Entries(entries)),
             WinSettlementDetailField(
                 id = GuobiaoWinSettlementIds.FAN_TOTAL_FIELD,

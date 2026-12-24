@@ -127,15 +127,11 @@ private class TaiwanOpeningScenario(
         val postFlipHandTileIdsBySeatIndex = organized.players.withIndex().associate { (seatIndex, player) ->
             seatIndex to player.hand.tiles.map { tile -> tile.id }
         }
-        val diceRoll = requireNotNull(organized.openingDiceRolls.singleOrNull()) {
-            "Taiwan initialization did not produce exactly one dice roll"
-        }.dice
         return DebugGameScenarioResult(
             game = currentGame.withTableState(organized),
             wallStructure = requireNotNull(initialization.wallStructure) { "Taiwan initialization did not produce wall structure" },
             wallLayout = requireNotNull(initialization.initialPhysicalWallLayout) { "Taiwan initialization did not produce physical wall layout" },
             presentation = DebugGameScenarioPresentation.InitialRound(
-                diceRoll = diceRoll,
                 dealOrderHandTileIdsBySeatIndex = dealOrderHandTileIdsBySeatIndex,
                 postFlipHandTileIdsBySeatIndex = postFlipHandTileIdsBySeatIndex,
             ),

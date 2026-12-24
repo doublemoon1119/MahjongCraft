@@ -48,7 +48,10 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.RoundInfo
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.text.v0.BuiltInRuleWordingIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.text.v0.RuleWordingDefaultDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TileEmojiDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TileLabel
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TileLabelColor
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TileLabelDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TileLabelText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.blackTextOnRedTile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.redText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.automatic.BuiltInMinecraftAutomaticControlIds
@@ -167,7 +170,7 @@ object BuiltInMinecraftMahjongExtension : MinecraftMahjongExtension {
     }
 
     /**
-     * 34 種基本牌與未知牌的 asset key 對應的 Unicode「Mahjong Tiles」區塊字元（U+1F000~U+1F02F）。這組字元由
+     * 34 種基本牌、八張花牌與未知牌的 asset key 對應的 Unicode「Mahjong Tiles」區塊字元（U+1F000~U+1F02F）。這組字元由
      * `assets/minecraft/font/default.json`（見 `platform/minecraft/common/src/jvmMain/resources`）註冊成自訂 bitmap 字型，
      * 讓文字內容直接顯示成牌面貼圖。規則專屬牌（例如日麻的赤五）由該規則的 extension 登記同一區塊的字元。
      */
@@ -206,18 +209,29 @@ object BuiltInMinecraftMahjongExtension : MinecraftMahjongExtension {
         registry.register(TileEmojiDefinition("p7", "🀟"))
         registry.register(TileEmojiDefinition("p8", "🀠"))
         registry.register(TileEmojiDefinition("p9", "🀡"))
+        registry.register(TileEmojiDefinition("flower_plum", "🀣"))
+        registry.register(TileEmojiDefinition("flower_orchid", "🀤"))
+        registry.register(TileEmojiDefinition("flower_bamboo", "🀥"))
+        registry.register(TileEmojiDefinition("flower_chrysanthemum", "🀦"))
+        registry.register(TileEmojiDefinition("flower_spring", "🀧"))
+        registry.register(TileEmojiDefinition("flower_summer", "🀨"))
+        registry.register(TileEmojiDefinition("flower_autumn", "🀩"))
+        registry.register(TileEmojiDefinition("flower_winter", "🀪"))
         registry.register(TileEmojiDefinition(UNKNOWN_TILE_ASSET_KEY, "🀯"))
     }
 
     /**
-     * 34 種基本牌的牌面角落標籤，供非中文圈玩家開啟輔助標籤時使用。
+     * 34 種基本牌與八張花牌的牌面角落標籤。基本牌的標籤供非中文圈玩家開啟輔助標籤時使用。
      *
      * - 內建映射與第三方映射共用 [TileLabelRegistry.register]，不能覆寫或繞過重複 key 驗證。
      * - [UNKNOWN_TILE_ASSET_KEY] 與尚未提供標籤的牌種一律不註冊。呈現端 [TileLabelRegistry.find] 回傳 `null` 時不顯示標籤。
-     * - 只有右上角標籤，左上角固定不顯示。
+     * - 基本牌只有右上角標籤，左上角固定不顯示。
      * - 顏色：牌面本身印成紅色的牌（紅中，以及例如日麻的赤五）用黑字，其餘用紅字。
      * - 數牌只顯示點數數字，不標花色字母，花色已由牌面的餅／條／萬圖案表達。
      * - 字牌用字母縮寫：東南西北為 E/S/W/N，紅中為 R，發為 G，白為 Wh。白用兩個字母，避免跟西風的 `W` 混淆。
+     * - 花牌的左上與右上各有一個標籤：春夏秋冬右上是紅色中文字、左上是黑色數字，梅蘭菊竹右上是紅色數字、左上是黑色中文字。
+     *   數字是各組由 1 到 4 的順序。
+     * - 花牌的標籤標記 [TileLabel.forced]，無視玩家本機開關、永遠顯示：八張花牌的圖案只有配色不同，要靠標籤分辨。
      */
     override fun registerTileLabels(registry: TileLabelRegistrar) {
         // 萬子
@@ -263,6 +277,18 @@ object BuiltInMinecraftMahjongExtension : MinecraftMahjongExtension {
         registry.register(TileLabelDefinition("red_dragon", blackTextOnRedTile("R")))
         registry.register(TileLabelDefinition("green_dragon", redText("G")))
         registry.register(TileLabelDefinition("white_dragon", redText("Wh")))
+
+        // 四季花牌：右上紅色中文字、左上黑色數字，依春夏秋冬排序
+        registry.register(TileLabelDefinition("flower_spring", seasonalFlower(chinese = "春", order = "1")))
+        registry.register(TileLabelDefinition("flower_summer", seasonalFlower(chinese = "夏", order = "2")))
+        registry.register(TileLabelDefinition("flower_autumn", seasonalFlower(chinese = "秋", order = "3")))
+        registry.register(TileLabelDefinition("flower_winter", seasonalFlower(chinese = "冬", order = "4")))
+
+        // 四君子花牌：右上紅色數字、左上黑色中文字，依梅蘭菊竹排序
+        registry.register(TileLabelDefinition("flower_plum", plantFlower(chinese = "梅", order = "1")))
+        registry.register(TileLabelDefinition("flower_orchid", plantFlower(chinese = "蘭", order = "2")))
+        registry.register(TileLabelDefinition("flower_chrysanthemum", plantFlower(chinese = "菊", order = "3")))
+        registry.register(TileLabelDefinition("flower_bamboo", plantFlower(chinese = "竹", order = "4")))
     }
 
     /** 通用 fallback 模板與共用欄位。 */
@@ -439,3 +465,29 @@ object BuiltInMinecraftMahjongExtension : MinecraftMahjongExtension {
 
 /** 包牌付款原因的文字顏色。與分數增減的紅綠色區隔。 */
 private const val PAO_PAYMENT_REASON_COLOR: Int = 0xFFB05C
+
+/**
+ * 建立四季花牌標籤：右上紅色中文字、左上黑色排序數字，永遠顯示（理由見 [BuiltInMinecraftMahjongExtension.registerTileLabels]）。
+ *
+ * @param chinese 花牌的中文字。
+ * @param order 春夏秋冬順序中的數字。
+ * @return 永遠顯示的季節花牌標籤。
+ */
+private fun seasonalFlower(chinese: String, order: String): TileLabel = TileLabel(
+    topLeft = TileLabelText(order, TileLabelColor.BLACK),
+    topRight = TileLabelText(chinese, TileLabelColor.RED),
+    forced = true,
+)
+
+/**
+ * 建立四君子花牌標籤：右上紅色排序數字、左上黑色中文字，永遠顯示（理由見 [BuiltInMinecraftMahjongExtension.registerTileLabels]）。
+ *
+ * @param chinese 花牌的中文字。
+ * @param order 梅蘭菊竹順序中的數字。
+ * @return 永遠顯示的四君子花牌標籤。
+ */
+private fun plantFlower(chinese: String, order: String): TileLabel = TileLabel(
+    topLeft = TileLabelText(chinese, TileLabelColor.BLACK),
+    topRight = TileLabelText(order, TileLabelColor.RED),
+    forced = true,
+)

@@ -2,8 +2,8 @@
 
 ## Features
 
-- Riichi mahjong for four or three players, Taiwanese 16-tile mahjong and Sichuan mahjong, and
-  other mods can add more
+- Riichi mahjong for four or three players, Taiwanese 16-tile mahjong, Sichuan mahjong and Guobiao
+  mahjong (Mahjong Competition Rules), and other mods can add more
 - AI players for any empty seat
 - Tiles, walls and calls laid out on a real table, with stools to sit on
 - Match history with step-by-step replays

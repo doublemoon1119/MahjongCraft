@@ -111,15 +111,12 @@ class DebugGameScenarioValidator(
      *
      * @param state 候選權威桌況。
      * @param presentation 要驗證的開局呈現資料。
-     * @throws IllegalArgumentException 骰子、座位或手牌內容不符合要求時拋出。
+     * @throws IllegalArgumentException 座位或手牌內容不符合要求時拋出。
      */
     private fun validateInitialRoundPresentation(
         state: TableState,
         presentation: DebugGameScenarioPresentation.InitialRound,
     ) {
-        require(state.openingDiceRolls.map { it.dice } == listOfNotNull(presentation.diceRoll)) {
-            "Initial round presentation must match the authoritative dice rolls"
-        }
         val expectedSeatIndices = state.players.indices.toSet()
         require(presentation.dealOrderHandTileIdsBySeatIndex.keys == expectedSeatIndices) {
             "Initial round deal order must contain every seat"

@@ -15,6 +15,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestWorldServices
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.AutotestTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.applyRoomSettings
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.awaitShowcaseTick
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.endMatchAt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.ensureGameRunning
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.seatedScreenshot
@@ -213,24 +214,6 @@ internal object AutotestFlowerWinShowcaseStep : AutotestStep {
             screenshotPrefix = "seven-flowers",
         ),
     }
-
-    /**
-     * 等展示演到指定的刻數。展示舞台提早消失時以失敗結束。
-     *
-     * @param showcase 展示舞台。
-     * @param tick 從展示開始算起的刻數。
-     * @return 演到時為 true。結果已記為一項檢查。
-     */
-    private suspend fun AutotestContext.awaitShowcaseTick(showcase: WinCelebrationShowcaseEntity, tick: Long): Boolean = awaitCheck(
-        name = "The showcase reaches tick $tick",
-        operation = "showcase tick $tick",
-    ) {
-        when {
-            showcase.isRemoved -> AutotestWaitOutcome.Failed("The showcase stage disappeared")
-            showcase.elapsedTicks(0f) >= tick -> AutotestWaitOutcome.Ready(Unit)
-            else -> AutotestWaitOutcome.Pending("At tick ${showcase.elapsedTicks(0f)}")
-        }
-    } != null
 
     /**
      * 中止牌桌上的對局讓共用牌桌回到房間，房間設定已改變時改回原本的設定。

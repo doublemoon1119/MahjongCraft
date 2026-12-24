@@ -39,6 +39,7 @@ kotlin {
             implementation(project(":mahjong-rules:riichi:mahjong-rules-riichi"))
             implementation(project(":mahjong-rules:taiwan:mahjong-rules-taiwan"))
             implementation(project(":mahjong-rules:sichuan:mahjong-rules-sichuan"))
+            implementation(project(":mahjong-rules:guobiao:mahjong-rules-guobiao"))
             implementation(kotlin("test"))
             implementation(project(":mahjong-flow:mahjong-flow-testing"))
             implementation(project(":mahjong-rules:mahjong-rules-testing"))

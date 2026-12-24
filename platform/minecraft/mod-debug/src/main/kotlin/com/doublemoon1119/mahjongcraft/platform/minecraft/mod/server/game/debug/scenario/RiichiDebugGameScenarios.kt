@@ -371,7 +371,6 @@ private class RiichiOpeningScenario(
         val postFlipHandTileIdsBySeatIndex = organizedState.players.withIndex().associate { (seatIndex, player) ->
             seatIndex to player.hand.tiles.map { tile -> tile.id }
         }
-        val diceRoll = dealtState.openingDiceRolls.singleOrNull()?.dice
         val initialPhysicalWallLayout = initialization.initialPhysicalWallLayout
         val wallStructure = if (initialPhysicalWallLayout == null) emptyMap() else requireNotNull(initialization.wallStructure)
         return DebugGameScenarioResult(
@@ -387,7 +386,6 @@ private class RiichiOpeningScenario(
             wallStructure = wallStructure,
             wallLayout = initialPhysicalWallLayout,
             presentation = DebugGameScenarioPresentation.InitialRound(
-                diceRoll = diceRoll,
                 dealOrderHandTileIdsBySeatIndex = dealOrderHandTileIdsBySeatIndex,
                 postFlipHandTileIdsBySeatIndex = postFlipHandTileIdsBySeatIndex,
             ),

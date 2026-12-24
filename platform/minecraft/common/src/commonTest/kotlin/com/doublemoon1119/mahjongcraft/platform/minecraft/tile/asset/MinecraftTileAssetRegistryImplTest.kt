@@ -56,15 +56,32 @@ class MinecraftTileAssetRegistryImplTest {
         assertFailsWith<IllegalArgumentException> { registry.register(MinecraftTileAssetDefinition(typeId, "another_key")) }
     }
 
-    /** 驗證不同穩定 ID 不得共用同一個 asset key，避免正規化與 Tab 補全出現無法區分的撞名。 */
+    /** 不同規則的牌種可以用同一個 asset key 共用相同的素材，由 key 反查時得到最先登記的牌種。 */
     @Test
-    fun `duplicate asset key across different type ids is rejected`() {
+    fun `type ids can share an asset key with the same resources`() {
         val registry = MinecraftTileAssetRegistryImpl()
+        val first = TileTypeId.parse("example:first/spring")
+        val second = TileTypeId.parse("example:second/spring")
+        registry.register(MinecraftTileAssetDefinition(first, "shared_key"))
+        registry.register(MinecraftTileAssetDefinition(second, "shared_key"))
+
+        assertEquals("shared_key", registry.find(first))
+        assertEquals("shared_key", registry.find(second))
+        assertEquals(setOf("shared_key"), registry.registeredAssetKeys)
+        assertEquals(TileFaceView(Tile.Extension(first)), registry.findFace("shared_key"))
+    }
+
+    /** 素材不同的牌種不得使用同一個 asset key，避免其中一種牌顯示成另一種。 */
+    @Test
+    fun `duplicate asset key with different resources is rejected`() {
+        val registry = MinecraftTileAssetRegistryImpl()
+        val dog = TileTypeId.parse("example:animal/dog")
         registry.register(MinecraftTileAssetDefinition(TileTypeId.parse("example:animal/cat"), "shared_key"))
 
         assertFailsWith<IllegalArgumentException> {
-            registry.register(MinecraftTileAssetDefinition(TileTypeId.parse("example:animal/dog"), "shared_key"))
+            registry.register(MinecraftTileAssetDefinition(dog, "shared_key", MinecraftTileResources("example:textures/dog.png", "example:item/dog")))
         }
+        assertNull(registry.find(dog))
     }
 
     /** 驗證凍結後保持可查詢，但禁止新增映射。 */

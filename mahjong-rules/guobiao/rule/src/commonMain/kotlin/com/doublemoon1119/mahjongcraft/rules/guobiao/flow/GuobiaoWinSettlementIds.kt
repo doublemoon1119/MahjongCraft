@@ -5,6 +5,9 @@ import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.fan.GuobiaoFanType
 
 /** 國標麻將和牌結算詳情使用的穩定識別碼。 */
 object GuobiaoWinSettlementIds {
+    /** 贏家補出的花牌欄位。 */
+    val FLOWERS_FIELD: String = MahjongCraftMetadata.id("guobiao/win_settlement/flowers")
+
     /** 番種與番數列表欄位。 */
     val FAN_FIELD: String = MahjongCraftMetadata.id("guobiao/win_settlement/fan")
 

@@ -1,0 +1,29 @@
+{
+  "parent": "mahjongcraft:guobiao/root",
+  "display": {
+    "icon": {
+      "item": "mahjongcraft:mahjong_tile",
+      "nbt": "{tile:\"red_dragon\"}"
+    },
+    "title": {
+      "translate": "mahjongcraft.guobiao.fan.big_three_dragons"
+    },
+    "description": {
+      "translate": "advancements.mahjongcraft.guobiao.big_three_dragons.description"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "achieved": {
+      "trigger": "mahjongcraft:mahjong_achievement",
+      "conditions": {
+        "achievements": [
+          "mahjongcraft:guobiao/big_three_dragons"
+        ]
+      }
+    }
+  }
+}

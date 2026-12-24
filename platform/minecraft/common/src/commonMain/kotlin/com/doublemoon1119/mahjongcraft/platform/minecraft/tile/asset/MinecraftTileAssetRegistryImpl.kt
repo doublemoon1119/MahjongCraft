@@ -28,7 +28,7 @@ class MinecraftTileAssetRegistryImpl : MinecraftTileAssetRegistry {
     /** 依外觀樣式的素材 key 保存其基本牌面。 */
     private val styleTilesByAssetKey = mutableMapOf<String, Tile>()
 
-    /** 依擴充牌種與外觀樣式的素材 key 保存對應的牌面。 */
+    /** 依擴充牌種與外觀樣式的素材 key 保存對應的牌面。多個牌種共用素材時為最先登記的牌種。 */
     private val facesByAssetKey = mutableMapOf<String, TileFaceView>()
 
     /** 依素材 key 保存外觀樣式指定的牌身外觀 ID。 */
@@ -60,11 +60,12 @@ class MinecraftTileAssetRegistryImpl : MinecraftTileAssetRegistry {
             "Tile asset key is reserved for a built-in tile: $assetKey"
         }
         require(typeId !in assetKeysById) { "Tile asset key already registered for ID: $typeId" }
-        require(assetKey !in resourcesByAssetKey) {
-            "Asset key \"$assetKey\" is already registered to a different tile type or style"
+        require(assetKey !in styleTilesByAssetKey) { "Asset key \"$assetKey\" is already registered to a tile style" }
+        require(resourcesByAssetKey[assetKey].let { it == null || it == definition.resources }) {
+            "Asset key \"$assetKey\" is already registered with different resources"
         }
         assetKeysById[typeId] = assetKey
-        facesByAssetKey[assetKey] = TileFaceView(Tile.Extension(typeId))
+        facesByAssetKey.getOrPut(assetKey) { TileFaceView(Tile.Extension(typeId)) }
         resourcesByAssetKey[assetKey] = definition.resources
     }
 

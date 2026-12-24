@@ -2,9 +2,8 @@
 
 ## Purpose
 
-The built-in Guobiao mahjong rule, using only the public
-[extension API](../../../mahjong-extension/api/README.md). It is in development, and the
-Minecraft mod does not bundle it yet.
+The built-in Guobiao mahjong rule, packaged as an extension that uses only the public
+[extension API](../../../mahjong-extension/api/README.md).
 
 ## Rule Basis
 

@@ -6,6 +6,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
 import com.doublemoon1119.mahjongcraft.flow.server.game.automation.AiDecisionExecutor
 import com.doublemoon1119.mahjongcraft.flow.server.id.IdSource
 import com.doublemoon1119.mahjongcraft.logic.config.MahjongRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.config.GuobiaoRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.threeplayer.ThreePlayerRiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanRuleConfig
@@ -26,7 +27,7 @@ class HeadlessFlowWarmUpTest {
     @Test
     fun `every bundled rule opens and advances up to the step limit`() = runTest {
         val warmUp = warmUp(maxSteps = STEPS)
-        val configs: List<MahjongRuleConfig> = listOf(RiichiRuleConfig(), ThreePlayerRiichiRuleConfig(), SichuanRuleConfig(), TaiwanRuleConfig())
+        val configs: List<MahjongRuleConfig> = listOf(RiichiRuleConfig(), ThreePlayerRiichiRuleConfig(), SichuanRuleConfig(), TaiwanRuleConfig(), GuobiaoRuleConfig())
 
         val steps = configs.associate { it::class.simpleName to warmUp.run(defaultConfig(it)) }
 

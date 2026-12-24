@@ -4,6 +4,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.MahjongAnima
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ModRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.RegisteredEntry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.resourceId
+import com.doublemoon1119.mahjongcraft.rules.guobiao.platform.minecraft.GuobiaoGameActionVoiceSoundIds
 import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.RiichiGameActionVoiceSoundIds
 import com.doublemoon1119.mahjongcraft.rules.sichuan.platform.minecraft.SichuanGameActionVoiceSoundIds
 import com.doublemoon1119.mahjongcraft.rules.taiwan.platform.minecraft.TaiwanGameActionVoiceSoundIds
@@ -60,6 +61,7 @@ object ModSounds {
         RiichiGameActionVoiceSoundIds.ALL.forEach { registrar.registerSound(it) }
         TaiwanGameActionVoiceSoundIds.ALL.forEach { registrar.registerSound(it) }
         SichuanGameActionVoiceSoundIds.ALL.forEach { registrar.registerSound(it) }
+        GuobiaoGameActionVoiceSoundIds.ALL.forEach { registrar.registerSound(it) }
     }
 
     /**
