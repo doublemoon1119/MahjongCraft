@@ -1151,7 +1151,7 @@
   "mahjongcraft.theme.screen.restored": "テーマを読み込めなかったため、元の外観に戻しました",
   "mahjongcraft.theme.screen.title": "テーマ",
   "mahjongcraft.theme.screen.unavailable": "選択したテーマが見つからないため、外観は変更されていません",
-  "mahjongcraft.theme.wooden": "木目調",
+  "mahjongcraft.theme.wooden": "木目調テーマ",
   "mahjongcraft.theme.wooden.description": "木目と緑のフェルトの画面、木目の牌背",
   "stat.mahjongcraft.deal_ins": "放銃回数",
   "stat.mahjongcraft.discard_wins": "ロン和了回数",

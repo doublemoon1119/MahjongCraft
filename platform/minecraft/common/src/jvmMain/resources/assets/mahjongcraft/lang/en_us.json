@@ -1151,7 +1151,7 @@
   "mahjongcraft.theme.screen.restored": "The theme could not be loaded. The previous look was restored.",
   "mahjongcraft.theme.screen.title": "Themes",
   "mahjongcraft.theme.screen.unavailable": "The selected theme could not be found. The look was not changed.",
-  "mahjongcraft.theme.wooden": "Wooden",
+  "mahjongcraft.theme.wooden": "Wooden Theme",
   "mahjongcraft.theme.wooden.description": "Wooden interface and tile backs",
   "stat.mahjongcraft.deal_ins": "Deal-ins",
   "stat.mahjongcraft.discard_wins": "Wins on Others' Tiles",
