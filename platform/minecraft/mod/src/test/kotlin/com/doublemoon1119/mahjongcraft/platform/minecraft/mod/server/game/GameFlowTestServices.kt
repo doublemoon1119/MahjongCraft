@@ -250,6 +250,8 @@ internal open class GameFlowTestServices(
                 moduleRegistry = moduleRegistry,
                 resolution = WinRoundContinuationResolverRegistry().apply { freeze() },
                 ruleDecisionResolverRegistry = emptyRuleDecisionResolverRegistry(),
+                handSortPreferenceStore = handSortPreferenceStore,
+                componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
                 abortGameHandler = ruleDecisions.abortGameHandler,
             ),
             endContinuationPresentationWaitUseCase = EndContinuationPresentationWaitUseCase(gameRepo, decisionTimerManager),

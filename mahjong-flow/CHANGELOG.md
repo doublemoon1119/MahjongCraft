@@ -13,6 +13,11 @@ Changes to the MahjongCraft flow library: rooms, matches and their services. The
 
 - Uses the logic library 0.4.1.
 
+### Fixed
+
+- When a win on a declared tile, such as robbing a kan, does not end the round, that tile now moves from the
+  declarer's hand to their discards. The match used to be aborted at the declarer's next decision.
+
 ## 0.4.1 - 2026-12-24
 
 ### Breaking changes

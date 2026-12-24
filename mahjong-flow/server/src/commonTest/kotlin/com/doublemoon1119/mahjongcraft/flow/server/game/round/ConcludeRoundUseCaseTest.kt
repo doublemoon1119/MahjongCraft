@@ -18,9 +18,12 @@ import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.RuleDecision
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.RuleDecisionResolver
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.WinRoundContinuationResolver
 import com.doublemoon1119.mahjongcraft.flow.server.game.abort.GameAbortHandler
+import com.doublemoon1119.mahjongcraft.flow.server.game.preference.HandSortPreferenceStore
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.FakeGameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.round.ConcludeRoundUseCase.Result
 import com.doublemoon1119.mahjongcraft.flow.server.game.ruledecision.RuleDecisionResolverRegistry
+import com.doublemoon1119.mahjongcraft.logic.base.Hand
+import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.Wind
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleDefinition
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
@@ -40,7 +43,9 @@ import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleModul
 import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanExhaustiveDrawReason
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledCoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledRuleModules
+import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -129,6 +134,8 @@ class ConcludeRoundUseCaseTest {
             moduleRegistry = moduleRegistry,
             resolution = resolvers(WinRoundDirective.EndRound),
             ruleDecisionResolverRegistry = RuleDecisionResolverRegistry(),
+            handSortPreferenceStore = HandSortPreferenceStore(),
+            componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
             abortGameHandler = GameAbortHandler { _, _, _ -> true },
         )(game, assertIs<PendingGameTransition.ConcludeRound>(game.pendingTransition), readGeneration)
 
@@ -212,6 +219,50 @@ class ConcludeRoundUseCaseTest {
     }
 
     /**
+     * 搶槓和牌後本局繼續時，被和的牌從宣告者的手牌移到牌河並接在打牌順序最後，另一張剛摸的牌併入手牌，動作紀錄不變。
+     * 本局結束時手牌與牌河維持原樣。
+     */
+    @Test
+    fun `a claimed declaration tile leaves the hand when the round continues`() = runTest {
+        val claimed = FakeIdentifiedTileFactory.create(Tile.Numeric(Tile.Suit.Dot, 5))
+        val other = FakeIdentifiedTileFactory.create(Tile.Numeric(Tile.Suit.Dot, 9))
+        val kept = FakeIdentifiedTileFactory.create(Tile.Numeric(Tile.Suit.Bamboo, 1))
+        val cases = mapOf(
+            "drawn" to (Hand(tiles = listOf(kept, other), lastDrawn = claimed) to listOf(kept, other)),
+            "held" to (Hand(tiles = listOf(kept, claimed), lastDrawn = other) to listOf(kept, other)),
+        )
+        cases.forEach { (label, case) ->
+            val (hand, expectedTiles) = case
+            val base = concludedWinGame()
+            val transition = assertIs<PendingGameTransition.ConcludeRound>(base.pendingTransition)
+            val (winner, declarer, next) = base.tableState.players
+            val game = base.copy(
+                tableState = base.tableState.copy(players = base.tableState.players.map { if (it.id == declarer.id) it.copy(hand = hand) else it }),
+                pendingTransition = transition.copy(winBasis = transition.winBasis!!.copy(winningTileId = claimed.id)),
+            )
+            val directive = WinRoundDirective.ContinueRound(
+                newlyFinishedPlayerIds = setOf(winner.id),
+                nextPlayerId = next.id,
+                settlementDetail = ContinuingWinSettlementDetail.WINNER_DETAILS,
+            )
+            val continuing = FakeGameRepository().apply { setGame(game) }
+            val ending = FakeGameRepository().apply { setGame(game) }
+
+            assertIs<Result.Continued>(invoke(continuing, game, resolution = resolvers(directive)), label)
+            assertIs<Result.Ended>(invoke(ending, game), label)
+
+            val state = continuing.peekGame(testGameId)!!.tableState
+            val updated = state.players.first { it.id == declarer.id }
+            assertEquals(expectedTiles, updated.hand.tiles, label)
+            assertNull(updated.hand.lastDrawn, label)
+            assertEquals(listOf(claimed), updated.discardPile.entries.map { it.tile }, label)
+            assertEquals(declarer.actionHistory, updated.actionHistory, label)
+            assertEquals(listOf(claimed.id), state.discardOrder, label)
+            assertEquals(game.tableState, ending.peekGame(testGameId)!!.tableState, label)
+        }
+    }
+
+    /**
      * 歷史記下這次胡牌是否倒牌，與胡牌演出相同：
      *
      * - 規則選擇直接成立的和牌照該規則選擇的決定，不看本局是否繼續。
@@ -267,6 +318,8 @@ class ConcludeRoundUseCaseTest {
                     moduleRegistry = moduleRegistry,
                     resolution = resolvers(directive),
                     ruleDecisionResolverRegistry = RuleDecisionResolverRegistry(),
+                    handSortPreferenceStore = HandSortPreferenceStore(),
+                    componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
                     abortGameHandler = { _, _, _ -> true },
                 )(
                     round = game,
@@ -305,6 +358,8 @@ class ConcludeRoundUseCaseTest {
                     moduleRegistry = moduleRegistry,
                     resolution = resolvers(directive),
                     ruleDecisionResolverRegistry = RuleDecisionResolverRegistry(),
+                    handSortPreferenceStore = HandSortPreferenceStore(),
+                    componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
                     abortGameHandler = { _, _, _ -> true },
                 )(
                     round = game,
@@ -340,6 +395,8 @@ class ConcludeRoundUseCaseTest {
                 moduleRegistry = moduleRegistry,
                 resolution = resolvers(WinRoundDirective.EndRound),
                 ruleDecisionResolverRegistry = RuleDecisionResolverRegistry(),
+                handSortPreferenceStore = HandSortPreferenceStore(),
+                componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
                 abortGameHandler = { _, _, _ -> true },
             )(
                 round = game,
@@ -546,6 +603,8 @@ class ConcludeRoundUseCaseTest {
         moduleRegistry = modules,
         resolution = resolution,
         ruleDecisionResolverRegistry = windows,
+        handSortPreferenceStore = HandSortPreferenceStore(),
+        componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
         abortGameHandler = abortHandler,
     )(round, assertIs<PendingGameTransition.ConcludeRound>(round.pendingTransition), repository.loadGeneration())
 

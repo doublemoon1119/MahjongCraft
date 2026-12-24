@@ -16,18 +16,22 @@ import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.RuleContract
 import com.doublemoon1119.mahjongcraft.flow.server.game.abort.GameAbortHandler
 import com.doublemoon1119.mahjongcraft.flow.server.game.abort.abortIfCurrent
 import com.doublemoon1119.mahjongcraft.flow.server.game.accounting.RoundAccountingRecording
+import com.doublemoon1119.mahjongcraft.flow.server.game.preference.HandSortPreferenceStore
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.RuleFailureLedger
+import com.doublemoon1119.mahjongcraft.flow.server.game.rulecall.RuleComponentChecker
 import com.doublemoon1119.mahjongcraft.flow.server.game.ruledecision.RuleDecisionResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.ruledecision.RuleDecisionWindows
 import com.doublemoon1119.mahjongcraft.flow.server.game.step.isSameRoundAs
 import com.doublemoon1119.mahjongcraft.flow.server.id.IdSource
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
+import com.doublemoon1119.mahjongcraft.logic.registry.ComponentRegistry
 import com.doublemoon1119.mahjongcraft.logic.registry.MahjongModuleRegistry
 import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionClassification
 import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionSummary
 import com.doublemoon1119.mahjongcraft.logic.table.RoundConclusion
 import com.doublemoon1119.mahjongcraft.logic.table.RoundTransitionContext
+import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
 
 /**
@@ -39,7 +43,8 @@ import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
  * - 流局：依本局結束方式寫入結算摘要，換成 [PendingGameTransition.BeginRoundEndDecision]。
  * - 和牌：以保存的 [ConcludedWinBasis] 與結束前後的桌況詢問 [resolution]，同筆清除 [Game.ruleDecisionWin] 並記錄判定。
  *   - [WinRoundDirective.EndRound]：寫入結算摘要，換成 [PendingGameTransition.BeginRoundEndDecision]。
- *   - [WinRoundDirective.ContinueRound]：套用後續桌況、換成 [PendingGameTransition.AwaitContinuationPresentation]，並嘗試
+ *   - [WinRoundDirective.ContinueRound]：和牌張仍在宣告者手上時（搶槓或搶移出手牌的擴充動作），先移到宣告者的牌河，
+ *     與捨牌被和的牌相同。套用後續桌況、換成 [PendingGameTransition.AwaitContinuationPresentation]，並嘗試
  *     開啟 [RuleDecisionTiming.WIN_CONTINUES] 的規則選擇。等待由接續的工作在和牌呈現排入後移除。
  * - 新的待完成流程實例編號取這筆寫入提交後的決策修訂。目前協程情境有登記範圍時，由範圍登記這筆寫入掛上的待完成流程。
  * - 規則違反契約：不寫入，只在權威對局的版本仍是交易讀到的版本時中止這一場，只處理一次。
@@ -48,6 +53,8 @@ import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
  * @property moduleRegistry 依桌況設定取得規則模組。
  * @property resolution 和牌後本局要不要繼續的判定。
  * @property ruleDecisionResolverRegistry 取得規則提供的選擇流程。
+ * @property handSortPreferenceStore 查詢玩家是否啟用自動整理手牌。
+ * @property componentRegistry 正式組件定義。
  * @property abortGameHandler 規則契約無法安全繼續時，以交易讀到的對局版本為條件中止它。
  * @property ids 規則選擇視窗識別碼的來源。
  */
@@ -56,6 +63,8 @@ class ConcludeRoundUseCase(
     private val moduleRegistry: MahjongModuleRegistry,
     private val resolution: WinRoundContinuationResolution,
     private val ruleDecisionResolverRegistry: RuleDecisionResolverRegistry,
+    private val handSortPreferenceStore: HandSortPreferenceStore,
+    private val componentRegistry: ComponentRegistry,
     private val abortGameHandler: GameAbortHandler,
     private val ids: IdSource = IdSource.RANDOM,
 ) {
@@ -163,8 +172,9 @@ class ConcludeRoundUseCase(
             }
 
             is WinRoundDirective.ContinueRound -> {
+                val settledState = discardClaimedTile(game.tableState, winBasis, module)
                 val continuedState = try {
-                    directive.applyTo(game.tableState, winBasis.winnerPlayerIds)
+                    directive.applyTo(settledState, winBasis.winnerPlayerIds)
                 } catch (invalid: IllegalArgumentException) {
                     throw RuleContractViolationException(GameAbortReasonIds.INVALID_PROGRESSION, "Invalid win continuation: ${invalid.message}", invalid)
                 }
@@ -192,6 +202,32 @@ class ConcludeRoundUseCase(
                 waiting to Update(Result.Continued(waiting, directive, wait, wallExhausted), listOf(resolved) + opened.historyDrafts)
             }
         }
+    }
+
+    /**
+     * 把仍在反應來源手上的和牌張移到他的牌河，並接在本局的打牌順序之後。
+     *
+     * 搶槓或搶移出手牌的擴充動作時，那次宣告視為沒發生，被和的牌留在宣告者手上。本局繼續前要離開手牌，宣告者才會回到
+     * 等待摸牌時的張數。這不是一次捨牌，不記入宣告者的動作紀錄。
+     *
+     * @param state 和牌結算後的桌況。
+     * @param winBasis 保存的和牌依據。
+     * @param module 對局採用的規則模組。
+     * @return 移牌後的桌況。自摸，或和牌張不在反應來源手上時維持原樣。
+     */
+    private fun discardClaimedTile(state: TableState, winBasis: ConcludedWinBasis, module: MahjongRuleModule<*>): TableState {
+        val source = state.players.firstOrNull { it.id == winBasis.reactionSourcePlayerId } ?: return state
+        val removed = source.hand.discardById(winBasis.winningTileId) ?: return state
+        val hand = if (handSortPreferenceStore.isEnabled(source.id)) removed.hand.organize(module.tileOrder) else removed.hand
+        val updated = source.copy(hand = hand, discardPile = source.discardPile.discardTile(removed.tile))
+        return RuleComponentChecker(componentRegistry, module.id).initializeCreatedRecords(
+            before = state,
+            after = state.copy(
+                players = state.players.map { if (it.id == source.id) updated else it },
+                discardOrder = state.discardOrder + removed.tile.id,
+            ),
+            source = "ClaimedDeclarationTile",
+        )
     }
 
     /**

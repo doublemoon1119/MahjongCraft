@@ -531,6 +531,8 @@ class GameFlowCoordinatorTest {
                     moduleRegistry = moduleRegistry,
                     resolution = winRoundContinuationResolverRegistry,
                     ruleDecisionResolverRegistry = ruleDecisionResolvers,
+                    handSortPreferenceStore = handSortPreferenceStore,
+                    componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
                     abortGameHandler = abortGameHandler,
                 ),
                 endContinuationPresentationWaitUseCase = EndContinuationPresentationWaitUseCase(

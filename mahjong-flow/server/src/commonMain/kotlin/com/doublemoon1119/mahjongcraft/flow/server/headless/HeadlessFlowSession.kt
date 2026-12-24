@@ -288,6 +288,8 @@ class HeadlessFlowSession(
                     moduleRegistry = moduleRegistry,
                     resolution = registries.winRoundContinuationResolverRegistry,
                     ruleDecisionResolverRegistry = ruleDecisions,
+                    handSortPreferenceStore = handSort,
+                    componentRegistry = componentRegistry,
                     abortGameHandler = abortGame,
                     ids = ids,
                 ),

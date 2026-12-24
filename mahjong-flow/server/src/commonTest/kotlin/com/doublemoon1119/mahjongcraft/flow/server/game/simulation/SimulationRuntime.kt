@@ -329,6 +329,8 @@ internal class SimulationRuntime(
                     freeze()
                 },
                 ruleDecisionResolverRegistry = ruleDecisionResolverRegistry,
+                handSortPreferenceStore = handSortPreferenceStore,
+                componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
                 abortGameHandler = abortHandler,
             ),
             endContinuationPresentationWaitUseCase = EndContinuationPresentationWaitUseCase(gameRepository, decisionTimerManager),
