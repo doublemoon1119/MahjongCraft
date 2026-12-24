@@ -31,6 +31,7 @@ The match flow uses these rules:
 
 - The match flow: wall, opening, flower replacement, legal actions, payments and round progression.
 - Save and network formats, and the settlement details.
+- Estimates for computer players: how dangerous a discard is, and the threat and expected value of opponents.
 
 ## Boundaries
 

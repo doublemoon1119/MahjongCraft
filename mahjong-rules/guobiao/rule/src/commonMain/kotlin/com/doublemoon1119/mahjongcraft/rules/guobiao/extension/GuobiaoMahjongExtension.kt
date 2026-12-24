@@ -1,5 +1,7 @@
 package com.doublemoon1119.mahjongcraft.rules.guobiao.extension
 
+import com.doublemoon1119.mahjongcraft.ai.api.extension.v0.OpponentModelDefinition
+import com.doublemoon1119.mahjongcraft.ai.api.registration.v0.OpponentModelRegistrar
 import com.doublemoon1119.mahjongcraft.extension.MahjongExtension
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.WinSettlementDetailResolverDefinition
 import com.doublemoon1119.mahjongcraft.flow.server.api.registration.v0.RuleDecisionResolverRegistrar
@@ -15,6 +17,7 @@ import com.doublemoon1119.mahjongcraft.logic.api.registration.v0.TileTypeRegistr
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleDefinition
 import com.doublemoon1119.mahjongcraft.logic.tile.TileTypeDefinition
 import com.doublemoon1119.mahjongcraft.metadata.MahjongCraftMetadata
+import com.doublemoon1119.mahjongcraft.rules.guobiao.ai.GuobiaoOpponentModel
 import com.doublemoon1119.mahjongcraft.rules.guobiao.flow.server.GuobiaoFlowerRuleDecisionResolver
 import com.doublemoon1119.mahjongcraft.rules.guobiao.flow.server.GuobiaoWinSettlementDetailResolver
 import com.doublemoon1119.mahjongcraft.rules.guobiao.format.persistence.GuobiaoDiscardPilePersistenceDto
@@ -50,7 +53,7 @@ import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.tile.GuobiaoTileTypes
  * 國標麻將在平台無關層的所有登記都寫在這裡，透過與第三方相同的 [MahjongExtension] 回呼登記，包含：
  *
  * - 規則模組、花牌牌種與規則資料。
- * - 自動補花與和牌結算詳情。
+ * - 自動補花、和牌結算詳情與 AI 對手模型。
  * - 規則設定、牌河、補花與荒莊原因的網路及存檔格式。
  */
 object GuobiaoMahjongExtension : MahjongExtension {
@@ -70,6 +73,14 @@ object GuobiaoMahjongExtension : MahjongExtension {
 
     override fun registerRuleDecisionResolvers(registry: RuleDecisionResolverRegistrar) {
         registry.register(GuobiaoFlowerRuleDecisionResolver)
+    }
+
+    override fun registerOpponentModels(registry: OpponentModelRegistrar) {
+        registry.register(
+            definition = OpponentModelDefinition(GuobiaoRuleModuleIds.GUOBIAO) { module, depth ->
+                GuobiaoOpponentModel(config = module.config as GuobiaoRuleConfig, readingDepth = depth)
+            },
+        )
     }
 
     override fun registerWinSettlementDetailResolvers(registry: WinSettlementDetailResolverRegistrar) {
