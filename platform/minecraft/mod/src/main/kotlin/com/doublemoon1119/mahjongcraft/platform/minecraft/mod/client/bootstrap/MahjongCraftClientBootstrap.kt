@@ -61,9 +61,11 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.cele
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.MahjongLobbyInfoEntityRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.MahjongPlayerInfoEntityRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.MahjongRoundInfoEntityRenderer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PlayerInfoPanelRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PlayerPortraitRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PublicPlayerIndicatorIconResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PublicPlayerIndicatorTextResolver
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.RoundInfoPanelRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.settlement.ExhaustiveDrawSettlementPresentationEntityRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.settlement.MatchSettlementPresentationEntityRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.settlement.WinSettlementPresentationEntityRenderer
@@ -121,10 +123,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.MatchSettle
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.RoundOutcomeDisplayNameRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.WinSettlementPresentationTemplateRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.showcase.WinCelebrationShowcaseRegistry
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.info.RoundInfoLineDisplayRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.MinecraftTileAssetRegistry
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.TileDisplayNameRegistry
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.TileEmojiRegistry
 import net.minecraft.client.Minecraft
 import org.koin.core.Koin
 import kotlin.uuid.Uuid
@@ -251,9 +250,7 @@ class MahjongCraftClientBootstrap(
         val autoSortHandPreferenceService = koin.get<ClientAutoSortHandPreferenceService>()
         val decisionTimerStore = koin.get<ClientDecisionTimerStateStore>()
         val decisionPromptStore = koin.get<ClientDecisionPromptStore>()
-        val tileDisplayNames = koin.get<TileDisplayNameRegistry>()
         val tileAssetRegistry = koin.get<MinecraftTileAssetRegistry>()
-        val tileEmojiRegistry = koin.get<TileEmojiRegistry>()
         val tileFaceRenderer = koin.get<MahjongTileFaceRenderer>()
         val tileAppearanceResolver = koin.get<ClientTileAppearanceResolver>()
         val actionVocabulary = koin.get<GameActionVocabularyRegistry>()
@@ -261,7 +258,6 @@ class MahjongCraftClientBootstrap(
         val showcaseRegistry = koin.get<WinCelebrationShowcaseRegistry>()
         val exhaustiveDrawReasonDisplayNames = koin.get<ExhaustiveDrawReasonDisplayNameRegistry>()
         val roundOutcomeDisplayNames = koin.get<RoundOutcomeDisplayNameRegistry>()
-        val roundInfoLineDisplayRegistry = koin.get<RoundInfoLineDisplayRegistry>()
         val winSettlementTemplates = koin.get<WinSettlementPresentationTemplateRegistry>()
         val matchSettlementTemplates = koin.get<MatchSettlementPresentationTemplateRegistry>()
         val portraitRenderer = koin.get<PlayerPortraitRenderer>()
@@ -439,17 +435,10 @@ class MahjongCraftClientBootstrap(
         registrar.registerEntityRenderer(ModEntities.mahjongRuler, ::MahjongRulerEntityRenderer)
         registrar.registerEntityRenderer(ModEntities.mahjongTileSelectionConfirm, ::MahjongTileSelectionConfirmEntityRenderer)
         registrar.registerEntityRenderer(ModEntities.mahjongRoundInfo) { context ->
-            MahjongRoundInfoEntityRenderer(
-                context = context,
-                configStore = clientConfigStore,
-                roundInfoLineDisplayRegistry = roundInfoLineDisplayRegistry,
-                tileDisplayNameRegistry = tileDisplayNames,
-                tileAssetRegistry = tileAssetRegistry,
-                tileEmojiRegistry = tileEmojiRegistry,
-            )
+            MahjongRoundInfoEntityRenderer(context, koin.get<RoundInfoPanelRenderer>())
         }
         registrar.registerEntityRenderer(ModEntities.mahjongPlayerInfo) { context ->
-            MahjongPlayerInfoEntityRenderer(context, portraitRenderer, tileFaceRenderer, indicatorTextResolver, indicatorIconResolver, clientConfigStore, playerNames)
+            MahjongPlayerInfoEntityRenderer(context, koin.get<PlayerInfoPanelRenderer>())
         }
         registrar.registerEntityRenderer(ModEntities.mahjongLobbyInfo) { context ->
             MahjongLobbyInfoEntityRenderer(context, ruleNames, clientConfigStore)

@@ -30,6 +30,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.Decisi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.PlayerDecisionHudController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.GuideScreenCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.GuideScreenController
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scene.GuideSceneRendererFactory
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.handbook.HandbookScreenCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.handbook.MahjongHandbookScreenController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.handorder.ClientAutoSortHandPreferencePacketSender
@@ -54,9 +55,11 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.objectinfo.
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.objectinfo.ClientObjectInfoText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.player.ClientPlayerDisplayNameResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.player.ClientPlayerProfileResolver
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PlayerInfoPanelRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PlayerPortraitRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PublicPlayerIndicatorIconResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PublicPlayerIndicatorTextResolver
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.RoundInfoPanelRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile.MahjongTileFaceRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.room.RoomConfigScreenCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientDecisionPromptStore
@@ -171,6 +174,9 @@ val modClientModule = module {
     single<PlayerPortraitRenderer>()
     single<PublicPlayerIndicatorTextResolver>()
     single { PublicPlayerIndicatorIconResolver(displays = get(), tableProps = get()) }
+    single<RoundInfoPanelRenderer>()
+    single<PlayerInfoPanelRenderer>()
+    single<GuideSceneRendererFactory>()
 
     single<RoomConfigScreenCommand>()
 

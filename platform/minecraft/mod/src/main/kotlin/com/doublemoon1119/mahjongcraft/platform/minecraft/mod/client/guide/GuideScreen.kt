@@ -18,7 +18,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.scroll.
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.text.measuringTimeNow
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scene.GuideSceneHover
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scene.GuideSceneRegion
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scene.GuideSceneRenderer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scene.GuideSceneRendererFactory
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scene.GuideViewer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile.MahjongTileFaceRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.toNameText
@@ -47,6 +47,7 @@ import kotlin.time.Duration.Companion.seconds
  * 從其他畫面開啟時返回原畫面，從按鍵或指令開啟時關回遊戲。
  *
  * @property tileFaces 平面牌面的繪製。
+ * @param sceneRenderers 建立示意場景的繪製器。
  * @property hudPreview 範例操作面板的繪製。
  * @property tileNames 牌名的查詢來源。
  * @property tileAssets 牌面素材鍵的查詢來源。
@@ -57,6 +58,7 @@ import kotlin.time.Duration.Companion.seconds
  */
 internal class GuideScreen(
     private val tileFaces: MahjongTileFaceRenderer,
+    sceneRenderers: GuideSceneRendererFactory,
     private val hudPreview: MahjongHudPreviewRenderer,
     private val tileNames: TileDisplayNameRegistry,
     private val tileAssets: MinecraftTileAssetRegistry,
@@ -78,7 +80,7 @@ internal class GuideScreen(
     private val scroll = PixelScrollState()
 
     /** 畫示意場景。畫面移除時釋放。 */
-    private val sceneRenderer = GuideSceneRenderer(tileFaces)
+    private val sceneRenderer = sceneRenderers.create()
 
     /** 各場景被拖曳轉動的水平角度，以場景在 [GuideContentLayout.elements] 中的位置為鍵。 */
     private val yawOffsets = mutableMapOf<Int, Float>()

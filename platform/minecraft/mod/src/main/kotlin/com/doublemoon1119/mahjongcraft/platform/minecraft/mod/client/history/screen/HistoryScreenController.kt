@@ -14,6 +14,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.catalogue.R
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.character.ClientAiCharacterPreviews
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.concurrency.ClientThreadCoroutineDispatcher
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongClientConfigStore
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scene.GuideSceneRendererFactory
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryBrowsePage
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryBrowseStatus
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryParticipantPresentationResolver
@@ -57,6 +58,7 @@ import kotlin.uuid.Uuid
  * @property discardMarkers 牌河公開標記的呈現方式來源。
  * @property settlementTemplates 結算明細欄位的規則專屬標題來源。
  * @property tileFaces 共用 GUI 牌面 renderer。
+ * @property sceneRenderers 建立牌桌場景的繪製器。
  * @property tileAssets 牌種與 Minecraft 素材的映射來源。
  * @param ruleDecisionNames 規則選擇選項的顯示名稱來源。
  * @property setAsideDisplays 移出牌區標題與換牌用語來源。
@@ -89,6 +91,7 @@ class HistoryScreenController internal constructor(
     private val discardMarkers: HistoryDiscardMarkerDisplayRegistry,
     private val settlementTemplates: WinSettlementPresentationTemplateRegistry,
     private val tileFaces: MahjongTileFaceRenderer,
+    private val sceneRenderers: GuideSceneRendererFactory,
     private val tileAssets: MinecraftTileAssetRegistry,
     ruleDecisionNames: RuleDecisionDisplayNameRegistry,
     private val setAsideDisplays: HistoryTileSetAsideDisplayRegistry,
@@ -202,6 +205,7 @@ class HistoryScreenController internal constructor(
             discardMarkers = discardMarkers,
             settlementTemplates = settlementTemplates,
             tileFaces = tileFaces,
+            sceneRenderers = sceneRenderers,
             tileAssets = tileAssets,
             tileDisplayNames = tileDisplayNames,
             ruleCatalogue = ruleCatalogue,

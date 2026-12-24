@@ -12,7 +12,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.TabWidg
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.UnsavedChangesConfirmationScreen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.text.MarqueeState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.text.MarqueeText
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile.MahjongTileFaceRenderer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scene.GuideSceneRendererFactory
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.theme.ThemeDraft
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.theme.ThemePack
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.theme.ThemeSwitchResult
@@ -42,7 +42,7 @@ import org.lwjgl.glfw.GLFW
  * @param switcher 讀取與更換主題。
  * @param hudPreview 以範例內容繪製 HUD，供預覽使用。
  * @param automaticControlLabels 預覽中自動操作狀態的項目名稱。
- * @param tileFaces 印上場景中牌面的角落標籤，供預覽使用。
+ * @param sceneRenderers 建立預覽中場景的繪製器。
  * @param tileAssets 全部麻將牌的牌面，供預覽使用。
  */
 internal class ThemeScreen(
@@ -50,7 +50,7 @@ internal class ThemeScreen(
     switcher: ThemeSwitcher,
     hudPreview: MahjongHudPreviewRenderer,
     automaticControlLabels: List<Component>,
-    tileFaces: MahjongTileFaceRenderer,
+    sceneRenderers: GuideSceneRendererFactory,
     tileAssets: MinecraftTileAssetRegistry,
 ) : MahjongScreen(Component.translatable(MinecraftThemeScreenKeys.TITLE)) {
     /** 尚未套用的主題。 */
@@ -78,7 +78,7 @@ internal class ThemeScreen(
     /** 繪製預覽框。 */
     private val preview = ThemePreviewRenderer(
         hud = hudPreview,
-        tileFaces = tileFaces,
+        sceneRenderers = sceneRenderers,
         automaticControlLabels = automaticControlLabels,
         images = previewImages,
         models = previewModels,

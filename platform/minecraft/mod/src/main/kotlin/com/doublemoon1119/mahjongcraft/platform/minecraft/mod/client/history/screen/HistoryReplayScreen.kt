@@ -19,7 +19,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.Restart
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.ScreenRendering
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.scroll.VerticalScrollbar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.text.measuringTimeNow
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scene.GuideSceneRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryBrowseReplayState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryBrowseStatus
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryOutcomeCardRows
@@ -59,7 +58,7 @@ internal class HistoryReplayScreen(
     private val playback = session.replayPlayback
 
     /** 場景繪製器。 */
-    private val renderer = GuideSceneRenderer(session.tileFaces)
+    private val renderer = session.sceneRenderers.create()
 
     /** 下拉清單。 */
     private val dropdown = DropdownOverlay()

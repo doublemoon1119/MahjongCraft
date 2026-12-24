@@ -13,28 +13,9 @@ import org.joml.Vector3f
  * - 玩家原地轉頭、抬頭或低頭時面板不動；結算面板靠這一點讓準星在各行之間上下移動，選擇要看明細的一行。
  * - 玩家走動時面板轉過來面向玩家。
  * - 鏡頭在面板正上方或正下方、看不出水平方向時，改用一般的面向鏡頭轉向。
- * - 畫面中的場景（例如教學頁面）的面板固定在場景裡，由場景自己指定直立的轉向，見 [withAssignedFacing]。
+ * - 畫面中的場景（例如教學頁面）的面板固定在場景裡，由場景自己指定朝向鏡頭的方向。
  */
 object UprightPanelFacing {
-    /** 正在畫自己指定面板轉向的場景。只在繪製執行緒讀寫。 */
-    private var usesAssignedFacing = false
-
-    /**
-     * 在 [block] 期間直接使用場景指定的面向鏡頭轉向，不依玩家鏡頭的位置計算。用於畫面中的場景，那裡的視角與玩家的鏡頭無關。
-     *
-     * @param block 繪製場景的動作。
-     * @return [block] 的結果。
-     */
-    fun <T> withAssignedFacing(block: () -> T): T {
-        val previous = usesAssignedFacing
-        usesAssignedFacing = true
-        try {
-            return block()
-        } finally {
-            usesAssignedFacing = previous
-        }
-    }
-
     /** 鏡頭與面板的水平距離小於這個值時視為正上方或正下方。 */
     private const val MIN_HORIZONTAL_DISTANCE_SQUARED = 1.0e-6f
 
@@ -46,7 +27,6 @@ object UprightPanelFacing {
      * @return 新的轉向，取代面向鏡頭轉向使用。
      */
     fun rotation(dispatcher: EntityRenderDispatcher, panelOrigin: Vec3): Quaternionf {
-        if (usesAssignedFacing) return dispatcher.cameraFacingRotation()
         val toCamera = dispatcher.camera.position.subtract(panelOrigin)
         return rotation(dispatcher.cameraFacingRotation(), Vector3f(toCamera.x.toFloat(), toCamera.y.toFloat(), toCamera.z.toFloat()))
     }

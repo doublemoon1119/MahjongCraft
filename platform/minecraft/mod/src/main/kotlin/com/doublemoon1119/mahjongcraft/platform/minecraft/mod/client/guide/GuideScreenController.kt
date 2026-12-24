@@ -7,6 +7,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.guide.MinecraftGuideSc
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.catalogue.RuleCatalogueScreenController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.screen.MahjongClientConfigScreenController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.screen.MahjongHudPreviewRenderer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scene.GuideSceneRendererFactory
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.screen.HistoryScreenController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile.MahjongTileFaceRenderer
@@ -23,6 +24,7 @@ import net.minecraft.client.gui.screens.Screen
  * 記住上次看的頁籤，再次開啟時從同一頁開始。
  *
  * @property tileFaces 平面牌面的繪製。
+ * @property sceneRenderers 建立示意場景的繪製器。
  * @property hudPreview 範例操作面板的繪製。
  * @property tileNames 牌名的查詢來源。
  * @property tileAssets 牌面素材鍵的查詢來源。
@@ -32,6 +34,7 @@ import net.minecraft.client.gui.screens.Screen
  */
 class GuideScreenController internal constructor(
     private val tileFaces: MahjongTileFaceRenderer,
+    private val sceneRenderers: GuideSceneRendererFactory,
     private val hudPreview: MahjongHudPreviewRenderer,
     private val tileNames: TileDisplayNameRegistry,
     private val tileAssets: MinecraftTileAssetRegistry,
@@ -129,6 +132,7 @@ class GuideScreenController internal constructor(
         client.setScreen(
             GuideScreen(
                 tileFaces = tileFaces,
+                sceneRenderers = sceneRenderers,
                 hudPreview = hudPreview,
                 tileNames = tileNames,
                 tileAssets = tileAssets,

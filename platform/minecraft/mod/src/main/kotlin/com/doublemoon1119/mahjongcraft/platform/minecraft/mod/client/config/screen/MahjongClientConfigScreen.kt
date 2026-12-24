@@ -25,9 +25,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.Unsaved
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.scroll.ScrollState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.scroll.VerticalScrollbar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.text.MarqueeState
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scene.GuideSceneRendererFactory
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.handorder.ClientAutoSortHandPreferenceService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.handorder.ClientAutoSortHandPreferenceUpdateResult
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile.MahjongTileFaceRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.theme.ThemeSwitcher
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftMessageKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.theme.MinecraftThemeScreenKeys
@@ -49,7 +49,7 @@ import kotlin.uuid.Uuid
  * @property preferenceService 手牌偏好保存服務。
  * @property hudPreviewRenderer HUD 位置編輯器的真實 HUD 預覽繪製。
  * @property themeSwitcher 讀取與更換主題，供主題畫面使用。
- * @property tileFaces 印上牌面的角落標籤，供主題畫面使用。
+ * @property sceneRenderers 建立主題畫面中場景的繪製器。
  * @property tileAssets 全部麻將牌的牌面，供主題畫面使用。
  * @param initialCategory 開啟時顯示的設定分類。
  */
@@ -61,7 +61,7 @@ class MahjongClientConfigScreen internal constructor(
     private val preferenceService: ClientAutoSortHandPreferenceService,
     private val hudPreviewRenderer: MahjongHudPreviewRenderer,
     private val themeSwitcher: ThemeSwitcher,
-    private val tileFaces: MahjongTileFaceRenderer,
+    private val sceneRenderers: GuideSceneRendererFactory,
     private val tileAssets: MinecraftTileAssetRegistry,
     initialCategory: Category = Category.HUD,
 ) : MahjongScreen(Component.translatable(MinecraftClientConfigScreenKeys.TITLE)) {
@@ -618,7 +618,7 @@ class MahjongClientConfigScreen internal constructor(
                             switcher = themeSwitcher,
                             hudPreview = hudPreviewRenderer,
                             automaticControlLabels = automaticControlPreviewLabels(),
-                            tileFaces = tileFaces,
+                            sceneRenderers = sceneRenderers,
                             tileAssets = tileAssets,
                         ),
                     )
