@@ -13,7 +13,9 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionWinOutcome
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinRoundContinuationContext
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinRoundDirective
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.WonTileMove
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.GameAbortReasonIds
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.ContinuingWinTileAreaProvider
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.RuleDecisionResolution
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.RuleDecisionResolver
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.WinRoundContinuationResolver
@@ -259,6 +261,44 @@ class ConcludeRoundUseCaseTest {
             assertEquals(declarer.actionHistory, updated.actionHistory, label)
             assertEquals(listOf(claimed.id), state.discardOrder, label)
             assertEquals(game.tableState, ending.peekGame(testGameId)!!.tableState, label)
+        }
+    }
+
+    /**
+     * 判定本局繼續的 resolver 指定了和牌張的牌區時，等待記下要移的牌與從反應來源下家起算的第一位贏家；這筆寫入還不移牌。
+     * 下一位已摸不到牌時也一樣。判定本局結束時牌留在原處。
+     */
+    @Test
+    fun `a provided area schedules the won tile for the first winner`() = runTest {
+        val won = FakeIdentifiedTileFactory.create(Tile.Numeric(Tile.Suit.Dot, 5))
+        val base = concludedWinGame()
+        val transition = assertIs<PendingGameTransition.ConcludeRound>(base.pendingTransition)
+        val (first, source, second) = base.tableState.players
+        val river = base.tableState.copy(players = base.tableState.players.map { if (it.id == source.id) it.copy(discardPile = it.discardPile.discardTile(won)) else it }, discardOrder = base.tableState.discardOrder + won.id)
+        val winners = setOf(first.id, second.id)
+        val next = base.tableState.players.last()
+        val continues = WinRoundDirective.ContinueRound(
+            newlyFinishedPlayerIds = emptySet(),
+            nextPlayerId = next.id,
+            settlementDetail = ContinuingWinSettlementDetail.WINNER_DETAILS,
+        )
+        listOf(river, river.copy(tileWall = TileWall(emptyList()), physicalWallLayout = null)).forEach { table ->
+            val game = base.copy(
+                tableState = table.copy(turnPhase = TurnPhase.RoundOver(RoundConclusion.Win(winners))),
+                pendingTransition = transition.copy(winBasis = transition.winBasis!!.copy(winningTileId = won.id, winnerPlayerIds = winners, reactionSourcePlayerId = source.id, responsiblePlayerIds = setOf(source.id))),
+            )
+            val repository = FakeGameRepository().apply { setGame(game) }
+
+            val result = assertIs<Result.Continued>(invoke(repository, game, resolution = resolvers(continues, wonTileAreaId = "test:won_tiles")))
+
+            assertEquals(WonTileMove(tileId = won.id, winnerPlayerId = second.id, areaId = "test:won_tiles"), result.wait.wonTile)
+            val continued = repository.peekGame(testGameId)!!
+            assertEquals(result.wait, continued.pendingTransition)
+            assertEquals(listOf(won), continued.tableState.players.first { it.id == source.id }.discardPile.entries.filterNot { it.isTaken }.map { it.tile })
+
+            val ending = FakeGameRepository().apply { setGame(game) }
+            assertIs<Result.Ended>(invoke(ending, game, resolution = resolvers(WinRoundDirective.EndRound, wonTileAreaId = "test:won_tiles")))
+            assertEquals(game.tableState, ending.peekGame(testGameId)!!.tableState)
         }
     }
 
@@ -644,22 +684,26 @@ class ConcludeRoundUseCaseTest {
      * 建立固定回傳 [directive] 的續局判定。
      *
      * @param directive 判定結果。
+     * @param wonTileAreaId resolver 指定的和牌張牌區。沒有指定時為 null。
      * @param onResolve 收到續局情境時呼叫。
      * @return 已凍結的判定登記表。
      */
-    private fun resolvers(directive: WinRoundDirective, onResolve: (WinRoundContinuationContext) -> Unit = {}): WinRoundContinuationResolverRegistry = WinRoundContinuationResolverRegistry().apply {
-        register(
-            resolver = object : WinRoundContinuationResolver {
-                override val id: String = "test:fixed"
-                override val ruleModuleId: String = this@ConcludeRoundUseCaseTest.ruleModuleId
-                override val priority: Int = 0
+    private fun resolvers(
+        directive: WinRoundDirective,
+        wonTileAreaId: String? = null,
+        onResolve: (WinRoundContinuationContext) -> Unit = {},
+    ): WinRoundContinuationResolverRegistry = WinRoundContinuationResolverRegistry().apply {
+        val fixed = object : WinRoundContinuationResolver {
+            override val id: String = "test:fixed"
+            override val ruleModuleId: String = this@ConcludeRoundUseCaseTest.ruleModuleId
+            override val priority: Int = 0
 
-                override fun resolve(context: WinRoundContinuationContext, ruleModule: MahjongRuleModule<*>): WinRoundDirective {
-                    onResolve(context)
-                    return directive
-                }
-            },
-        )
+            override fun resolve(context: WinRoundContinuationContext, ruleModule: MahjongRuleModule<*>): WinRoundDirective {
+                onResolve(context)
+                return directive
+            }
+        }
+        register(if (wonTileAreaId == null) fixed else SetAsideResolver(fixed, wonTileAreaId))
         freeze()
     }
 
@@ -757,3 +801,13 @@ class ConcludeRoundUseCaseTest {
         }
     }
 }
+
+/**
+ * 另外指定和牌張牌區的 resolver。
+ *
+ * @param resolver 判定的來源。
+ * @property wonTileAreaId 和牌張的牌區。
+ */
+private class SetAsideResolver(resolver: WinRoundContinuationResolver, override val wonTileAreaId: String) :
+    WinRoundContinuationResolver by resolver,
+    ContinuingWinTileAreaProvider

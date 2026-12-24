@@ -28,7 +28,7 @@ fun PendingGameTransition.toPersistenceDto(encodeTableState: (TableState) -> Tab
 
     is PendingGameTransition.BeginRoundEndDecision -> instanceDto(Type.BEGIN_ROUND_END_DECISION, instance)
 
-    is PendingGameTransition.AwaitContinuationPresentation -> instanceDto(Type.AWAIT_CONTINUATION_PRESENTATION, instance)
+    is PendingGameTransition.AwaitContinuationPresentation -> instanceDto(Type.AWAIT_CONTINUATION_PRESENTATION, instance).copy(wonTile = wonTile?.toPersistenceDto())
 
     PendingGameTransition.ReturnToRoom -> simpleDto(Type.RETURN_TO_ROOM)
 }
@@ -51,11 +51,14 @@ fun PendingGameTransitionPersistenceDto.toDomain(decodeTableState: (TableStatePe
         instance = requireNotNull(instance) { "Pending transition $type must have an instance" },
         previousTableState = decodeTableState(requireNotNull(previousTableState) { "Pending transition $type must have a previous table state" }),
         winBasis = winBasis?.toDomain(),
-    )
+    ).also { require(wonTile == null) { "Pending transition $type must not have a won tile" } }
 
     Type.BEGIN_ROUND_END_DECISION -> PendingGameTransition.BeginRoundEndDecision(instance = requireOnlyInstance())
 
-    Type.AWAIT_CONTINUATION_PRESENTATION -> PendingGameTransition.AwaitContinuationPresentation(instance = requireOnlyInstance())
+    Type.AWAIT_CONTINUATION_PRESENTATION -> PendingGameTransition.AwaitContinuationPresentation(
+        instance = copy(wonTile = null).requireOnlyInstance(),
+        wonTile = wonTile?.toDomain(),
+    )
 
     Type.RETURN_TO_ROOM -> requireNoFields().let { PendingGameTransition.ReturnToRoom }
 }
@@ -94,7 +97,7 @@ private fun instanceDto(type: Type, instance: Long): PendingGameTransitionPersis
  * @throws IllegalArgumentException 缺少實例編號或帶了其他欄位時。
  */
 private fun PendingGameTransitionPersistenceDto.requireOnlyInstance(): Long {
-    require(previousTableState == null && winBasis == null) { "Pending transition $type must only have an instance" }
+    require(previousTableState == null && winBasis == null && wonTile == null) { "Pending transition $type must only have an instance" }
     return requireNotNull(instance) { "Pending transition $type must have an instance" }
 }
 
@@ -104,5 +107,5 @@ private fun PendingGameTransitionPersistenceDto.requireOnlyInstance(): Long {
  * @throws IllegalArgumentException 有任何欄位時。
  */
 private fun PendingGameTransitionPersistenceDto.requireNoFields() {
-    require(instance == null && previousTableState == null && winBasis == null) { "Pending transition $type must not have fields" }
+    require(instance == null && previousTableState == null && winBasis == null && wonTile == null) { "Pending transition $type must not have fields" }
 }

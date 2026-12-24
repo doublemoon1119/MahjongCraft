@@ -23,6 +23,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.rulecall.RuleComponentCh
 import com.doublemoon1119.mahjongcraft.flow.server.game.ruledecision.RuleDecisionResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.ruledecision.RuleDecisionWindows
 import com.doublemoon1119.mahjongcraft.flow.server.game.step.isSameRoundAs
+import com.doublemoon1119.mahjongcraft.flow.server.game.step.wonTileMove
 import com.doublemoon1119.mahjongcraft.flow.server.id.IdSource
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
 import com.doublemoon1119.mahjongcraft.logic.registry.ComponentRegistry
@@ -45,7 +46,8 @@ import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
  *   - [WinRoundDirective.EndRound]：寫入結算摘要，換成 [PendingGameTransition.BeginRoundEndDecision]。
  *   - [WinRoundDirective.ContinueRound]：和牌張仍在宣告者手上時（搶槓或搶移出手牌的擴充動作），先移到宣告者的牌河，
  *     與捨牌被和的牌相同。套用後續桌況、換成 [PendingGameTransition.AwaitContinuationPresentation]，並嘗試
- *     開啟 [RuleDecisionTiming.WIN_CONTINUES] 的規則選擇。等待由接續的工作在和牌呈現排入後移除。
+ *     開啟 [RuleDecisionTiming.WIN_CONTINUES] 的規則選擇。規則指定了和牌張的牌區時，同時記下要移到贏家面前的牌；
+ *     這筆寫入不移動它，移牌與移除等待見 [PendingGameTransition.AwaitContinuationPresentation]。
  * - 新的待完成流程實例編號取這筆寫入提交後的決策修訂。目前協程情境有登記範圍時，由範圍登記這筆寫入掛上的待完成流程。
  * - 規則違反契約：不寫入，只在權威對局的版本仍是交易讀到的版本時中止這一場，只處理一次。
  *
@@ -141,7 +143,7 @@ class ConcludeRoundUseCase(
         if (winBasis == null || winBasis.winnerPlayerIds != conclusion.winnerPlayerIds) {
             contractViolation("A concluded win must carry a win basis with the same winners")
         }
-        val directive = resolution.resolve(
+        val continuation = resolution.resolve(
             context = WinRoundContinuationContext(
                 previousTableState = transition.previousTableState,
                 settledTableState = game.tableState,
@@ -151,6 +153,7 @@ class ConcludeRoundUseCase(
             ),
             ruleModule = module,
         )
+        val directive = continuation.directive
         val resolved = HistoryEventDraft(
             actorPlayerId = null,
             fact = HistoryFact.WinContinuationResolved(
@@ -197,7 +200,10 @@ class ConcludeRoundUseCase(
                     concludedWinSettlement = null,
                 )
                 val opened = RuleDecisionWindows.open(continued, RuleDecisionTiming.WIN_CONTINUES, module, ruleDecisionResolverRegistry, ids)
-                val wait = PendingGameTransition.AwaitContinuationPresentation(instance = game.nextDecisionRevision())
+                val wait = PendingGameTransition.AwaitContinuationPresentation(
+                    instance = game.nextDecisionRevision(),
+                    wonTile = continuation.wonTileAreaId?.let { areaId -> continuedState.wonTileMove(winBasis.winningTileId, winBasis.winnerPlayerIds, areaId) },
+                )
                 val waiting = opened.game.copy(pendingTransition = wait)
                 waiting to Update(Result.Continued(waiting, directive, wait, wallExhausted), listOf(resolved) + opened.historyDrafts)
             }

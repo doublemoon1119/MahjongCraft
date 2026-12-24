@@ -26,7 +26,8 @@ import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
  *   移除。之後本局繼續（例如和牌後其他玩家續打）並再次摸完時可再次掛上。移除前選擇一直開著，沒有工作會接手前一次登記。
  * - [ConcludeRound] 在本局由某一筆寫入結束、尚未寫入結算摘要時掛上。補上摘要時換成 [BeginRoundEndDecision]；判定和牌後
  *   本局繼續時換成 [AwaitContinuationPresentation]。
- * - [AwaitContinuationPresentation] 在續打的和牌呈現排入後移除；沒有工作接續時由恢復流程直接移除。
+ * - [AwaitContinuationPresentation] 沒有要移動的和牌張時，在續打的和牌呈現排入後移除；沒有工作接續時由恢復流程直接移除。
+ *   有要移動的和牌張時，由恢復流程等呈現結束後，在移牌的同一筆寫入移除。
  * - [BeginRoundEndDecision] 在開啟本局結算後的規則選擇時換成 [AdvanceRound]，規則不需要選擇時也一樣。
  * - [AdvanceRound] 完成即進入下一局，或改掛 [ReturnToRoom]。
  * - [ReturnToRoom] 完成即移除對局。
@@ -97,15 +98,16 @@ sealed interface PendingGameTransition {
     }
 
     /**
-     * 和牌後本局繼續，待前一次和牌的呈現排入後才讓續打開始。
+     * 和牌後本局繼續，待前一次和牌的呈現排入後才讓續打開始。[wonTile] 有值時，改為等呈現結束、把牌移到贏家面前後才開始。
      *
      * 等待期間不接受任何玩家命令，也不收斂或代為提交續打的規則選擇；決策沒有作答權，也不計時。
      *
      * 成立時本局進行中、沒有本局的結算摘要，開著的規則選擇只能是 [RuleDecisionTiming.WIN_CONTINUES]。
      *
      * @property instance 實例編號，見 [PendingGameTransition]。必須大於 `0`。
+     * @property wonTile 呈現結束後要移到贏家面前的和牌張。牌留在原處時為 null。
      */
-    data class AwaitContinuationPresentation(override val instance: Long) : Instanced {
+    data class AwaitContinuationPresentation(override val instance: Long, val wonTile: WonTileMove? = null) : Instanced {
         init {
             require(instance > 0L) { "Pending transition instance must be positive" }
         }

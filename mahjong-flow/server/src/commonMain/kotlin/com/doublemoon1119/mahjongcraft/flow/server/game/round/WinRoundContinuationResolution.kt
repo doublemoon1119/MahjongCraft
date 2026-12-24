@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.flow.server.game.round
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinRoundContinuationContext
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinRoundDirective
+import com.doublemoon1119.mahjongcraft.flow.server.game.step.ResolvedWinContinuation
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
 
 /**
@@ -19,7 +20,7 @@ interface WinRoundContinuationResolution {
      *
      * @param context 胡牌即時結算後的流程情境。
      * @param ruleModule 目前對局使用的規則模組。
-     * @return 第一個成立的後續決策。沒有 resolver 成立時為 [WinRoundDirective.EndRound]。
+     * @return 第一個成立的後續決策與作出判定的 resolver 指定的和牌張牌區。沒有 resolver 成立時為 [WinRoundDirective.EndRound]。
      */
-    fun resolve(context: WinRoundContinuationContext, ruleModule: MahjongRuleModule<*>): WinRoundDirective
+    fun resolve(context: WinRoundContinuationContext, ruleModule: MahjongRuleModule<*>): ResolvedWinContinuation
 }

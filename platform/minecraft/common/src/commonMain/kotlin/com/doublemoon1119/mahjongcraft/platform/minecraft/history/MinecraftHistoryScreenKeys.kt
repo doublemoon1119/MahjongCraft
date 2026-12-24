@@ -618,6 +618,7 @@ object MinecraftHistoryScreenKeys {
     const val ROUND_OUTCOME_PLAYER_BUSTED = "mahjongcraft.history_screen.round.outcome.player_busted"
 
     /** 連續數局所有真人都沒有主動操作。 */
+    const val ROUND_EFFECT_WON_TILE_SET_ASIDE = "mahjongcraft.history_screen.round.effect.won_tile_set_aside"
     const val ROUND_OUTCOME_PLAYERS_INACTIVE = "mahjongcraft.history_screen.round.outcome.players_inactive"
 
     /** 和牌。 */

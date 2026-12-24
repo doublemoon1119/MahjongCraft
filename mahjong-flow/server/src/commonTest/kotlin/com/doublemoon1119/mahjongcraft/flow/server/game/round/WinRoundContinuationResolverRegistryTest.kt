@@ -35,7 +35,7 @@ class WinRoundContinuationResolverRegistryTest {
     fun `resolve defaults to EndRound when nothing is registered`() {
         val registry = WinRoundContinuationResolverRegistry().apply { freeze() }
 
-        assertEquals(WinRoundDirective.EndRound, registry.resolve(context, module))
+        assertEquals(WinRoundDirective.EndRound, registry.resolve(context, module).directive)
     }
 
     /** 驗證 resolver 依 priority、完整登記身分穩定排序，且只執行目前規則的項目。 */
@@ -55,7 +55,7 @@ class WinRoundContinuationResolverRegistryTest {
             freeze()
         }
 
-        val directive = registry.resolve(context, module)
+        val directive = registry.resolve(context, module).directive
 
         // test:z 優先序 20，先執行；相同優先序 10 再依完整登記身分交由 test:a、test:b 判定。
         // 前兩者回傳 null，因此由 test:b 提供結果；其他規則的 test:foreign 不會被呼叫。

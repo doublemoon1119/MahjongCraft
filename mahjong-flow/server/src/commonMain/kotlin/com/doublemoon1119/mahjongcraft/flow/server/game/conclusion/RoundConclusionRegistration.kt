@@ -286,8 +286,12 @@ internal object RoundConclusionRegistration {
      */
     private fun requireValidContinuationWait(previous: Game, candidate: Game) {
         val window = candidate.pendingRuleDecision
-        val valid = candidate.pendingTransition == PendingGameTransition.AwaitContinuationPresentation(previous.nextDecisionRevision()) &&
-            previous.pendingTransition is PendingGameTransition.ConcludeRound &&
+        val wait = candidate.pendingTransition as? PendingGameTransition.AwaitContinuationPresentation
+        val winBasis = (previous.pendingTransition as? PendingGameTransition.ConcludeRound)?.winBasis
+        val wonTile = wait?.wonTile
+        val valid = wait?.instance == previous.nextDecisionRevision() &&
+            winBasis != null &&
+            (wonTile == null || (wonTile.tileId == winBasis.winningTileId && wonTile.winnerPlayerId in winBasis.winnerPlayerIds)) &&
             previous.pendingRuleDecision == null &&
             (previous.tableState.turnPhase as? TurnPhase.RoundOver)?.conclusion is RoundConclusion.Win &&
             candidate.tableState.turnPhase !is TurnPhase.RoundOver &&

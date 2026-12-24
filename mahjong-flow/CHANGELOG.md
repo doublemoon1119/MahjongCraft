@@ -9,9 +9,17 @@ Changes to the MahjongCraft flow library: rooms, matches and their services. The
 
 ### Deprecated
 
+### Added
+
+- `ContinuingWinTileAreaProvider`: a `WinRoundContinuationResolver` that also implements it names the tile area for won
+  tiles. When its win lets the round go on, the won tile moves to that area in front of the winner after the win
+  presentation, and play continues after that. Without it the tile stays where it was won.
+
 ### Changed
 
 - Uses the logic library 0.4.1.
+- A win that lets the round go on without revealing the winner's hand no longer carries celebration cues, because the
+  name of the hand would give away tiles that are still in play.
 
 ### Fixed
 

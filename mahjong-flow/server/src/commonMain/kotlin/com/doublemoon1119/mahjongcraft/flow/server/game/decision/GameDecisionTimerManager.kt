@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.decision
 
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.AppCoroutineScope
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryEventDraft
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.InterruptedDecisionBase
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransition
@@ -262,16 +263,28 @@ class GameDecisionTimerManager(
      * - 場地不可用時被拒，不改變對局與計時器。
      *
      * @param gameId 欲淘汰計時的遊戲識別碼。
+     * @param history 由改寫前後的對局建立這筆交易的事實。
+     * @param afterReleased 寫入採用後，以採用的對局取得在交易鎖釋放後執行的動作，規則見 [GameRepository.updateGame]。
      * @param retire 由交易讀到、已淘汰計時的對局算出要寫入的對局。不處理時為 null。
      * @return 已淘汰時為 true。對局不存在或 [retire] 回傳 null 時為 false。
      * @throws IllegalStateException 在命令的寫入範圍內呼叫時。
      */
-    suspend fun retireAll(gameId: Uuid, retire: (Game) -> Game?): Boolean {
+    suspend fun retireAll(
+        gameId: Uuid,
+        history: (before: Game, after: Game) -> List<HistoryEventDraft> = { _, _ -> emptyList() },
+        afterReleased: (Game) -> (() -> Unit)? = { null },
+        retire: (Game) -> Game?,
+    ): Boolean {
         checkOutsideCommand()
         return locked(gameId) { hold ->
             val recordedTimers = hold.snapshot.timersOf(gameId)
             val settledAt = clock.now()
-            updateWithHandoff(gameId, hold) { currentGame ->
+            updateWithHandoff(
+                gameId = gameId,
+                hold = hold,
+                history = { before, after, retired -> if (retired && before != null && after != null) history(before, after) else emptyList() },
+                afterReleased = { adopted, retired -> adopted?.takeIf { retired }?.let(afterReleased) },
+            ) { currentGame ->
                 if (currentGame == null) return@updateWithHandoff Planned(game = null, result = false, index = null)
                 val remainingReserveByPlayerId = currentGame.remainingReserveByPlayerId.toMutableMap()
                 recordedTimers.ofMatch(currentGame, gameRepository.loadGeneration()).forEach { (playerId, activeTimer) ->
@@ -558,6 +571,8 @@ class GameDecisionTimerManager(
      * @param hold 持有中的場地寫入。提交交給它的證明；換上時沿用它的樣本的清除世代。
      * @param unavailableWrite 場地不可用時仍可寫入的操作。null 時場地不可用就被拒。
      * @param afterHandoff 換上之後同步執行的動作。須快、不可掛起、不得丟錯。
+     * @param history 同 [GameRepository.updateGame]。
+     * @param afterReleased 同 [GameRepository.updateGame]。
      * @param block 由交易讀到的對局算出要寫入的對局、結果與之後的計時器。
      * @return 交易的結果。
      */
@@ -566,11 +581,15 @@ class GameDecisionTimerManager(
         hold: VenueHold,
         unavailableWrite: UnavailableVenueWrite? = null,
         afterHandoff: (T) -> Unit = {},
+        history: (Game?, Game?, T) -> List<HistoryEventDraft> = { _, _, _ -> emptyList() },
+        afterReleased: (Game?, T) -> (() -> Unit)? = { _, _ -> null },
         block: (Game?) -> Planned<T>,
     ): T {
         var planned: Planned<T>? = null
         return hold.held.updateGame(
             unavailableWrite = unavailableWrite,
+            history = history,
+            afterReleased = afterReleased,
             onAdopted = {
                 planned?.let { handedOff ->
                     handedOff.index?.let { index -> replaceTimers(gameId, hold.snapshot.clearGeneration, index, venueHasGame = handedOff.game != null) }

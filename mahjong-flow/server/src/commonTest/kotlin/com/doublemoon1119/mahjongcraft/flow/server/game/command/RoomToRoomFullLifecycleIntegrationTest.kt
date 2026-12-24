@@ -365,7 +365,7 @@ class RoomToRoomFullLifecycleIntegrationTest {
                     componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
                     abortGameHandler = ruleDecisions.abortGameHandler,
                 ),
-                endContinuationPresentationWaitUseCase = EndContinuationPresentationWaitUseCase(gameRepo, decisionTimerManager),
+                endContinuationPresentationWaitUseCase = EndContinuationPresentationWaitUseCase(gameRepo, decisionTimerManager, presentationPublisher),
                 exhaustiveDrawSettlementPresentationService = ExhaustiveDrawSettlementPresentationService(presentationPublisher, moduleRegistry),
                 winPresentationHandoff = winPresentationHandoff,
                 presentationPublisher = presentationPublisher,

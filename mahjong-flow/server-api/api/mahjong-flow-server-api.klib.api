@@ -18,6 +18,11 @@ abstract interface <#A: com.doublemoon1119.mahjongcraft.flow.common.game.model/E
     abstract suspend fun execute(kotlin.uuid/Uuid, kotlin.uuid/Uuid, #A): com.doublemoon1119.mahjongcraft.flow.common.result/Outcome<kotlin/Unit, com.doublemoon1119.mahjongcraft.flow.common.game.model/GameError> // com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0/ExtensionGameCommandHandler.execute|execute(kotlin.uuid.Uuid;kotlin.uuid.Uuid;1:0){}[0]
 }
 
+abstract interface com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0/ContinuingWinTileAreaProvider { // com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0/ContinuingWinTileAreaProvider|null[0]
+    abstract val wonTileAreaId // com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0/ContinuingWinTileAreaProvider.wonTileAreaId|{}wonTileAreaId[0]
+        abstract fun <get-wonTileAreaId>(): kotlin/String // com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0/ContinuingWinTileAreaProvider.wonTileAreaId.<get-wonTileAreaId>|<get-wonTileAreaId>(){}[0]
+}
+
 abstract interface com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0/ExtensionActionState { // com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0/ExtensionActionState|null[0]
     abstract val tableState // com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0/ExtensionActionState.tableState|{}tableState[0]
         abstract fun <get-tableState>(): com.doublemoon1119.mahjongcraft.logic.table/TableState // com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0/ExtensionActionState.tableState.<get-tableState>|<get-tableState>(){}[0]

@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.flow.server.game.step
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinRoundContinuationContext
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinRoundDirective
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.ContinuingWinTileAreaProvider
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.WinRoundContinuationResolver
 import com.doublemoon1119.mahjongcraft.logic.id.NamespacedId
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
@@ -39,13 +40,17 @@ internal fun requireRegistrable(resolver: WinRoundContinuationResolver, existing
  * @param ordered 已依 [resolutionOrder] 排序的 resolver。
  * @param context 胡牌即時結算後的流程情境。
  * @param ruleModule 目前對局使用的規則模組。
- * @return 第一個成立的後續決策。沒有 resolver 成立時為 [WinRoundDirective.EndRound]。
+ * @return 第一個成立的後續決策與該 resolver 指定的和牌張牌區。沒有 resolver 成立時為 [WinRoundDirective.EndRound]。
  */
 internal fun resolveInOrder(
     ordered: List<WinRoundContinuationResolver>,
     context: WinRoundContinuationContext,
     ruleModule: MahjongRuleModule<*>,
-): WinRoundDirective = ordered.asSequence()
+): ResolvedWinContinuation = ordered.asSequence()
     .filter { it.ruleModuleId == ruleModule.id }
-    .mapNotNull { it.resolve(context, ruleModule) }
-    .firstOrNull() ?: WinRoundDirective.EndRound
+    .mapNotNull { resolver ->
+        resolver.resolve(context, ruleModule)?.let { directive ->
+            ResolvedWinContinuation(directive = directive, wonTileAreaId = (resolver as? ContinuingWinTileAreaProvider)?.wonTileAreaId)
+        }
+    }
+    .firstOrNull() ?: ResolvedWinContinuation(directive = WinRoundDirective.EndRound, wonTileAreaId = null)

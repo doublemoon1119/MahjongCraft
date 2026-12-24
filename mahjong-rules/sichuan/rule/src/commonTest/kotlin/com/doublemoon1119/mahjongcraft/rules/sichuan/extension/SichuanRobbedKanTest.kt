@@ -25,11 +25,14 @@ import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.uuid.Uuid
 
-/** 加槓被搶、本局繼續時，被和的牌、加槓者之後的摸打與下一局莊家。 */
+/** 加槓被搶時，被和的牌、加槓者之後的摸打與下一局莊家。 */
 class SichuanRobbedKanTest {
-    /** 被搶的是剛摸的牌或早就在手上的牌，血戰到底與血流成河都把牌放進加槓者的牌河，並能繼續打到加槓者再摸牌。 */
+    /**
+     * 被搶的是剛摸的牌或早就在手上的牌，血戰到底與血流成河都把牌移到贏家面前，加槓者的牌河只留下已取走的紀錄，
+     * 並能繼續打到加槓者再摸牌。
+     */
     @Test
-    fun `the robbed tile moves to the river and the round goes on`() = runTest {
+    fun `the robbed tile moves to the winner and the round goes on`() = runTest {
         listOf(SichuanAfterWin.BLOOD_BATTLE, SichuanAfterWin.BLOOD_FLOW).forEach { afterWin ->
             listOf(true, false).forEach { drawn ->
                 val label = "$afterWin drawn=$drawn"
@@ -38,7 +41,9 @@ class SichuanRobbedKanTest {
                 val declarer = state.players.first { it.id == robbed.declarerId }
 
                 assertEquals(CONCEALED_TILES, declarer.hand.standingTiles.size, label)
-                assertEquals(listOf(robbed.tileId), declarer.discardPile.entries.map { it.tile.id }, label)
+                assertEquals(listOf(robbed.tileId to true), declarer.discardPile.entries.map { it.tile.id to it.isTaken }, label)
+                val setAside = state.players.filter { it.setAsideTiles.isNotEmpty() }.associate { player -> player.id to player.setAsideTiles.map { it.id } }
+                assertEquals(mapOf(robbed.robberIds.single() to listOf(robbed.tileId)), setAside, label)
                 assertEquals(listOf(robbed.tileId), state.discardOrder, label)
 
                 val drewAgain = playUntilTurnOf(robbed.table, robbed.declarerId, label)
@@ -46,6 +51,21 @@ class SichuanRobbedKanTest {
                 assertEquals(CONCEALED_TILES + 1, drewAgain.currentPlayer.hand.standingTiles.size, label)
             }
         }
+    }
+
+    /** 有人和牌就結束本局時，和下的牌不會移到贏家面前。 */
+    @Test
+    fun `a win that ends the round leaves the won tile where it is`() = runTest {
+        val table = startTable(SichuanAfterWin.ROUND_ENDS)
+        val won = tile(Tile.Suit.Dot, 5)
+        val state = table.prepareHands { offset -> if (offset == 0) robberHand().copy(lastDrawn = won) else bystanderHand() }
+
+        assertIs<Outcome.Success<Unit>>(table.perform(state.currentPlayer.id, GameAction.Tsumo))
+
+        val ended = checkNotNull(table.tableState())
+        assertEquals(state.roundSerial, ended.roundSerial)
+        assertEquals(won, ended.players.first { it.id == state.currentPlayer.id }.hand.lastDrawn)
+        assertEquals(emptyList(), ended.players.flatMap { it.setAsideTiles })
     }
 
     /** 第一次和牌就是兩人一起搶槓時，被搶的玩家下一局坐莊。 */
@@ -117,7 +137,7 @@ class SichuanRobbedKanTest {
         assertEquals(robberCount, robbers.size)
         robbers.forEach { assertIs<Outcome.Success<Unit>>(table.perform(it, GameAction.Ron(robbed.id))) }
         table.runAutomatic()
-        return RobbedKan(table, declarerId, robbed.id)
+        return RobbedKan(table, declarerId, robbers, robbed.id)
     }
 
     /**
@@ -226,9 +246,10 @@ class SichuanRobbedKanTest {
      *
      * @property table 桌子。
      * @property declarerId 加槓的玩家。
+     * @property robberIds 搶槓的玩家。
      * @property tileId 被搶的牌。
      */
-    private class RobbedKan(val table: ExtensionTestTable, val declarerId: Uuid, val tileId: Uuid)
+    private class RobbedKan(val table: ExtensionTestTable, val declarerId: Uuid, val robberIds: Set<Uuid>, val tileId: Uuid)
 
     private companion object {
         /** 人數。 */

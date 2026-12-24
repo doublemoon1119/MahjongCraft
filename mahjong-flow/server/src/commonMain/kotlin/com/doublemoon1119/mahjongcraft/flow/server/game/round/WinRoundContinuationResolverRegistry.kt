@@ -4,6 +4,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinRoundContinuati
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinRoundDirective
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.WinRoundContinuationResolver
 import com.doublemoon1119.mahjongcraft.flow.server.api.registration.v0.WinRoundContinuationResolverRegistrar
+import com.doublemoon1119.mahjongcraft.flow.server.game.step.ResolvedWinContinuation
 import com.doublemoon1119.mahjongcraft.flow.server.game.step.registrationKey
 import com.doublemoon1119.mahjongcraft.flow.server.game.step.requireRegistrable
 import com.doublemoon1119.mahjongcraft.flow.server.game.step.resolutionOrder
@@ -47,7 +48,7 @@ class WinRoundContinuationResolverRegistry :
         frozen = true
     }
 
-    override fun resolve(context: WinRoundContinuationContext, ruleModule: MahjongRuleModule<*>): WinRoundDirective {
+    override fun resolve(context: WinRoundContinuationContext, ruleModule: MahjongRuleModule<*>): ResolvedWinContinuation {
         check(frozen) { "Win round continuation resolver registry must be frozen before use" }
         return resolveInOrder(resolvers, context, ruleModule)
     }

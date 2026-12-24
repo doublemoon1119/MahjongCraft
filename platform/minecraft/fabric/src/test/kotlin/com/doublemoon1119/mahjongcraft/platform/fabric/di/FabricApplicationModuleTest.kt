@@ -37,6 +37,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.round.WinRoundContinuati
 import com.doublemoon1119.mahjongcraft.flow.server.game.round.WinRoundContinuationResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.ruledecision.RuleDecisionResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.step.PostActionExhaustiveDrawResolverRegistry
+import com.doublemoon1119.mahjongcraft.flow.server.game.step.ResolvedWinContinuation
 import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverDecisionProjector
 import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverResultDelivery
 import com.doublemoon1119.mahjongcraft.flow.server.session.ServerSession
@@ -655,7 +656,7 @@ class FabricApplicationModuleTest {
         val source = WorldScopeSource(unsafe.allocateInstance(DedicatedServer::class.java) as DedicatedServer)
         source.completeWinRoundContinuation(
             resolution = object : WinRoundContinuationResolution {
-                override fun resolve(context: WinRoundContinuationContext, ruleModule: MahjongRuleModule<*>): WinRoundDirective = WinRoundDirective.EndRound
+                override fun resolve(context: WinRoundContinuationContext, ruleModule: MahjongRuleModule<*>): ResolvedWinContinuation = ResolvedWinContinuation(directive = WinRoundDirective.EndRound, wonTileAreaId = null)
             },
         )
         // 開存檔流程在建立服務之前一定提供這次存檔的停止時限。

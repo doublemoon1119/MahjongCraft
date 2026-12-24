@@ -21,6 +21,8 @@ Changes to the MahjongCraft built-in rules. The rules for versions and for this 
 - Sichuan: kan transfer moves the payments of every consecutive kan before the discard, not only the last one, and
   none of them is refunded at an exhaustive draw.
 - Sichuan: at an exhaustive draw, a flower pig also pays the players who have already won and left the round.
+- Sichuan: when the round goes on after a win, the won tile moves in front of the winner. When several players win on
+  one tile, it goes to the first of them after the player it was taken from.
 - Riichi: `calculateRiichiIttsuu` takes the hand structure instead of the hand and the winning tile.
 
 ### Fixed

@@ -4,6 +4,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinRoundContinuati
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinRoundDirective
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.WinRoundContinuationResolver
 import com.doublemoon1119.mahjongcraft.flow.server.game.round.WinRoundContinuationResolution
+import com.doublemoon1119.mahjongcraft.flow.server.game.step.ResolvedWinContinuation
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.world.provide
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntimeTestSupport
@@ -64,7 +65,7 @@ class DevelopmentWorldPreparationCollectorTest {
     @Test
     fun `the win round continuation is written once`() {
         val resolution = object : WinRoundContinuationResolution {
-            override fun resolve(context: WinRoundContinuationContext, ruleModule: MahjongRuleModule<*>): WinRoundDirective = error("unused")
+            override fun resolve(context: WinRoundContinuationContext, ruleModule: MahjongRuleModule<*>): ResolvedWinContinuation = error("unused")
         }
 
         assertFailsWith<IllegalStateException> { source.winRoundContinuation() }

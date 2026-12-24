@@ -62,7 +62,7 @@ class WaitShapeDanger(
     }
 
     /**
-     * 每種牌對評估者而言還沒看到的張數：總數扣除自己的手牌、所有牌河、所有公開副露與牌山中公開的牌。
+     * 每種牌對評估者而言還沒看到的張數：總數扣除自己的手牌、所有牌河、所有公開副露、移出手牌公開擺在桌上的牌與牌山中公開的牌。
      *
      * @param view 評估者可見資訊所構成的局面視角。
      * @return 各牌種剩餘未見張數。
@@ -75,6 +75,7 @@ class WaitShapeDanger(
             view.snapshot.players.forEach { player ->
                 player.discardPile.entries.filterNot { it.isTaken }.forEach { entry -> entry.tile.tile?.let { add(it) } }
                 player.hand.melds.forEach { meld -> addAll(meld.tiles.mapNotNull { it.tile }) }
+                addAll(player.setAsideTiles.mapNotNull { it.tile })
             }
             addAll(view.snapshot.tileWall.tiles.mapNotNull { it.tile })
         }

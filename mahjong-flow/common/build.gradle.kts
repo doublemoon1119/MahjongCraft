@@ -33,6 +33,7 @@ publicApiAbi {
             "MatchSettlementPresentationRequest",
             "PendingGameTransition",
             "PlayerDecisionIdentity",
+            "WonTileMove",
             "PlayerDecisionPhase",
             "RoomAdmissionState",
             "RoomParticipantIdentity",

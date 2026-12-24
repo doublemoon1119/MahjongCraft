@@ -504,6 +504,7 @@ class ServerSession(
         EndContinuationPresentationWaitUseCase(
             gameRepository = gameRepository,
             timerManager = gameDecisionTimerManager,
+            presentationPublisher = ports.gamePresentationPublisher,
         )
     }
 

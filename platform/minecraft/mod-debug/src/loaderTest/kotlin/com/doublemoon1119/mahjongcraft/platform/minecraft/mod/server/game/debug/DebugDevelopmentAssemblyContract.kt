@@ -166,12 +166,12 @@ abstract class DebugDevelopmentAssemblyContract {
         val firstScope = worldScope(koin, open(koin, lifecycle))
         val firstResolution = firstScope.get<WinRoundContinuationResolution>()
         firstScope.get<DebugWinRoundContinuationState>().setMode(table.id, DebugWinRoundContinuationMode.FULL)
-        assertIs<WinRoundDirective.ContinueRound>(firstResolution.resolve(context, ruleModule))
+        assertIs<WinRoundDirective.ContinueRound>(firstResolution.resolve(context, ruleModule).directive)
         val secondScope = worldScope(koin, open(koin, lifecycle))
 
-        assertEquals(WinRoundDirective.EndRound, secondScope.get<WinRoundContinuationResolution>().resolve(context, ruleModule))
-        assertIs<WinRoundDirective.ContinueRound>(firstResolution.resolve(context, ruleModule))
-        assertEquals(WinRoundDirective.EndRound, koin.get<WinRoundContinuationResolverRegistry>().resolve(context, ruleModule))
+        assertEquals(WinRoundDirective.EndRound, secondScope.get<WinRoundContinuationResolution>().resolve(context, ruleModule).directive)
+        assertIs<WinRoundDirective.ContinueRound>(firstResolution.resolve(context, ruleModule).directive)
+        assertEquals(WinRoundDirective.EndRound, koin.get<WinRoundContinuationResolverRegistry>().resolve(context, ruleModule).directive)
     }
 
     /** debug 指令都掛在 `/mahjongcraft debug` 底下，各子指令保留原有的參數；指令樹是根層的定義，不需要開啟的存檔。 */

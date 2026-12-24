@@ -293,7 +293,7 @@ class HeadlessFlowSession(
                     abortGameHandler = abortGame,
                     ids = ids,
                 ),
-                endContinuationPresentationWaitUseCase = EndContinuationPresentationWaitUseCase(gameRepository, decisionTimers),
+                endContinuationPresentationWaitUseCase = EndContinuationPresentationWaitUseCase(gameRepository, decisionTimers, presentation),
                 exhaustiveDrawSettlementPresentationService = ExhaustiveDrawSettlementPresentationService(presentation, moduleRegistry),
                 winPresentationHandoff = winHandoff,
                 presentationPublisher = presentation,

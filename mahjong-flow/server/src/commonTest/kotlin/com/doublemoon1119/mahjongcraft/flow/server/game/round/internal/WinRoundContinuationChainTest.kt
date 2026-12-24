@@ -55,7 +55,7 @@ class WinRoundContinuationChainTest {
             recordingResolver(id = "test:foreign", ruleModuleId = "test:other_rule", priority = 100, calls = calls, result = continueRound),
         )
 
-        val directive = WinRoundContinuationChain.of(registry, additional).resolve(context, module)
+        val directive = WinRoundContinuationChain.of(registry, additional).resolve(context, module).directive
 
         assertEquals(listOf("test:registered_high", "test:additional_a", "test:registered_b"), calls)
         assertEquals(continueRound, directive)
@@ -67,7 +67,7 @@ class WinRoundContinuationChainTest {
         val registry = WinRoundContinuationResolverRegistry().apply { freeze() }
         val additional = listOf(recordingResolver(id = "test:none", ruleModuleId = module.id, priority = 0, calls = mutableListOf(), result = null))
 
-        assertEquals(WinRoundDirective.EndRound, WinRoundContinuationChain.of(registry, additional).resolve(context, module))
+        assertEquals(WinRoundDirective.EndRound, WinRoundContinuationChain.of(registry, additional).resolve(context, module).directive)
     }
 
     /** resolver 拋出的例外照常往外傳，不被略過。 */
@@ -117,7 +117,7 @@ class WinRoundContinuationChainTest {
         val registry = WinRoundContinuationResolverRegistry().apply { freeze() }
         WinRoundContinuationChain.of(registry, listOf(recordingResolver(id = "test:extra", ruleModuleId = module.id, priority = 0, calls = calls, result = continueRound)))
 
-        assertEquals(WinRoundDirective.EndRound, registry.resolve(context, module))
+        assertEquals(WinRoundDirective.EndRound, registry.resolve(context, module).directive)
         assertEquals(emptyList(), calls)
         assertEquals(emptySet(), registry.registrationKeys)
     }

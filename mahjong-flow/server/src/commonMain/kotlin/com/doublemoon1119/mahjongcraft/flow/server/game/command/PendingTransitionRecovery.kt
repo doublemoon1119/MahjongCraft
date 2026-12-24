@@ -139,7 +139,9 @@ internal class PendingTransitionRecovery(
         checkVenueScopes(input)
         val transition = basis.pendingTransition ?: return ResumeResult.NONE
         // 排定的流程要等規則選擇視窗關閉後才接續。
-        if (basis.pendingRuleDecision != null) return ResumeResult.NONE
+        // 要先移動和牌張的續打等待例外：開著的續打選擇要等它移除後才處理。
+        val movesWonTile = (transition as? PendingGameTransition.AwaitContinuationPresentation)?.wonTile != null
+        if (basis.pendingRuleDecision != null && !movesWonTile) return ResumeResult.NONE
         // 提交它的一般流程正在接續，恢復不搶先。
         if (claims.isClaimed(input)) return ResumeResult.NONE
         // 第一次改變對局之前的每一筆寫入都在交易內再確認呈現閒置；剛開始的呈現讓這次收斂延後，對局與待完成流程原樣保留。
@@ -219,18 +221,20 @@ internal class PendingTransitionRecovery(
      * 移除沒有工作接續的續打等待（[PendingGameTransition.AwaitContinuationPresentation]），例如接續的工作中途失敗或伺服器重啟後。
      *
      * - 在一般呈現忙碌與規則選擇視窗的檢查之前處理：移除只讓續打開始，之後的摸打與選擇仍各自等呈現閒置。
+     * - 有要移動的和牌張（[PendingGameTransition.AwaitContinuationPresentation.wonTile]）時不處理，改由 [resumeLocked] 等呈現閒置後接手。
      * - 提交它的工作仍在接續（登記中）時不搶先。
      * - 以讀到的那一局與那一次等待條件式移除；失敗依原場次處理，不每拍重試同一個矛盾。
      *
      * @param gameId 場地識別碼。
      * @param matchId 只移除這一場的等待。
      * @return 移除的結果，提交它的工作仍在接續時為 [ResumeResult.NONE]。場地已沒有 [matchId] 這一場時為 [ResumeResult.STOPPED]，
-     *   不再查詢呈現。沒有等待時為 null。
+     *   不再查詢呈現。沒有等待，或等待要移動和牌張時為 null。
      */
     private suspend fun endUnclaimedContinuationWait(gameId: Uuid, matchId: Uuid): ResumeResult? {
         val input = commands.readChecked(gameId)
         val basis = input.game?.takeIf { it.matchId == matchId } ?: return ResumeResult.STOPPED
         val wait = basis.pendingTransition as? PendingGameTransition.AwaitContinuationPresentation ?: return null
+        if (wait.wonTile != null) return null
         if (claims.isClaimed(input)) return ResumeResult.NONE
         return commands.guardProgress(input) { roundConclusionFollowUp.endContinuationPresentationWait(basis, wait, input.version.loadGeneration).toResumeOutcome() }.toResumeResult()
     }

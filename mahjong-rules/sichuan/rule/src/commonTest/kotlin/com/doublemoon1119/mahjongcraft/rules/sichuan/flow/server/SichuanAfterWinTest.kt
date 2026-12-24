@@ -34,7 +34,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.uuid.Uuid
 
-/** 四川麻將和牌後本局是否繼續、下一局莊家與血流成河的和牌移牌。 */
+/** 四川麻將和牌後本局是否繼續、下一局莊家與和牌張的牌區。 */
 class SichuanAfterWinTest {
     /** 血戰到底：和牌者離開，由和牌者的下一位繼續。 */
     @Test
@@ -89,6 +89,12 @@ class SichuanAfterWinTest {
         )
     }
 
+    /** 本局繼續時，和下的牌放在四川麻將自己的和牌張牌區。 */
+    @Test
+    fun `won tiles go to the sichuan won tile area`() {
+        assertEquals(SichuanPlayerTileAreaIds.WON_TILES, SichuanWinContinuationResolver.wonTileAreaId)
+    }
+
     /** 設定為一人和牌即結束時本局結束。 */
     @Test
     fun `round ends at the first win when chosen`() {
@@ -97,9 +103,9 @@ class SichuanAfterWinTest {
         assertEquals(WinRoundDirective.EndRound, resolve(SichuanAfterWin.ROUND_ENDS, state, winners = setOf(state.players[1].id), discarderId = null))
     }
 
-    /** 血流成河自摸後，摸進來的牌移到面前，並記下和牌者為下一局莊家。再套用一次不會改變。 */
+    /** 自摸後記下和牌者為下一局莊家。0.4.0 的存檔停在這一步時，還在摸牌位的和牌張移到面前。再套用一次不會改變。 */
     @Test
-    fun `self drawn win is set aside and the winner deals next`() {
+    fun `the self drawn winner deals next and a tile left in the drawn slot is set aside`() {
         val won = tile(Tile.Suit.Dot, 5)
         val base = table()
         val winner = base.players[2].let { it.copy(hand = it.hand.copy(lastDrawn = won)).recordAction(GameAction.Tsumo) }
@@ -114,7 +120,7 @@ class SichuanAfterWinTest {
         assertEquals(after, afterWin(after))
     }
 
-    /** 第一次和牌是一炮多響時由點炮者坐莊；之後的和牌不改變。 */
+    /** 第一次和牌是一炮多響時由點炮者坐莊；再套用一次不會改變。 */
     @Test
     fun `multiple wins on one discard make the discarder deal next`() {
         val discarded = tile(Tile.Suit.Dot, 5)
@@ -126,6 +132,7 @@ class SichuanAfterWinTest {
         val after = afterWin(state)
 
         assertEquals(discarder.id, after.components[SichuanTableComponents.NEXT_DEALER])
+        assertEquals(after, afterWin(after))
     }
 
     /** 記下的莊家換莊，包含和牌後才摸完牌牆；沒有人和牌就流局時連莊；一人和牌即結束時由和牌者坐莊。 */

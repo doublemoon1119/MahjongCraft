@@ -20,7 +20,8 @@ sealed interface WinRoundDirective {
      * @property nextPlayerId 套用後應輪到的玩家。必須仍是 active（不在套用後的 finished 集合內）。
      * @property settlementDetail 這次胡牌結算要提供的資訊範圍。
      * @property revealsWinnerHands 胡牌當下是否倒下贏家的手牌。自摸、榮和與搶槓都依此。規則選擇直接成立的和牌由該規則選擇
-     *   自己決定（[RuleDecisionWinOutcome.revealsWinnerHands]），不看這一項。
+     *   自己決定（[RuleDecisionWinOutcome.revealsWinnerHands]），不看這一項。不倒下時也不播放大牌展示，以免從番種名稱推測出
+     *   贏家還在用的手牌。
      * @property winnerHand 胡牌演出之後贏家手牌的擺法與公開範圍，套用時記在每位贏家身上（[BuiltInPlayerComponents.WINNER_HAND]）。
      */
     data class ContinueRound(
