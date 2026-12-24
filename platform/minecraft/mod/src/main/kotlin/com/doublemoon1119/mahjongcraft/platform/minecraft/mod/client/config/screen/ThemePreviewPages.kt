@@ -54,6 +54,7 @@ internal class ThemePreviewPages(
         }
         ThemePreviewCategory.ENTITIES -> listOf(
             entityPage(ModEntities.mahjongTile, ThemePreviewObjectScenes.tiles()),
+            scenePage(Component.translatable(MinecraftThemeScreenKeys.PREVIEW_ENTITIES_TILE_SET), ThemePreviewObjectScenes.tileSet()),
             entityPage(ModEntities.mahjongDice, ThemePreviewObjectScenes.dice()),
             entityPage(ModEntities.mahjongScoringStick, ThemePreviewObjectScenes.scoringSticks()),
             entityPage(ModEntities.mahjongRuler, ThemePreviewObjectScenes.rulers()),

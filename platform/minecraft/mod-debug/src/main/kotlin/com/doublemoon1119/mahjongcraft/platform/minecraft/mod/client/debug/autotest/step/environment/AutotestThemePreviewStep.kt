@@ -193,6 +193,7 @@ internal object AutotestThemePreviewStep : AutotestStep {
         Page("menus", MinecraftThemeScreenKeys.PREVIEW_INTERFACE, isChanged = false),
         Page("hud", MinecraftThemeScreenKeys.PREVIEW_INTERFACE),
         Page("tile-entity", MinecraftThemeScreenKeys.PREVIEW_ENTITIES),
+        Page("tile-set", MinecraftThemeScreenKeys.PREVIEW_ENTITIES),
         Page("dice", MinecraftThemeScreenKeys.PREVIEW_ENTITIES),
         Page("scoring-stick", MinecraftThemeScreenKeys.PREVIEW_ENTITIES),
         Page("ruler", MinecraftThemeScreenKeys.PREVIEW_ENTITIES),

@@ -68,6 +68,9 @@ object MinecraftThemeScreenKeys {
     /** 預覽分類：實體。 */
     const val PREVIEW_ENTITIES: String = "mahjongcraft.theme.screen.preview.entities"
 
+    /** 頁名：每種牌各一張的整副麻將牌。 */
+    const val PREVIEW_ENTITIES_TILE_SET: String = "mahjongcraft.theme.screen.preview.entities.tile_set"
+
     /** 說明主題沒有更換目前預覽的實體。 */
     const val PREVIEW_ENTITIES_UNCHANGED: String = "mahjongcraft.theme.screen.preview.entities.unchanged"
 

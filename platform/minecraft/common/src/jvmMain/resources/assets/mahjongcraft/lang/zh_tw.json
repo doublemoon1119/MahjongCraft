@@ -111,6 +111,7 @@
   "mahjongcraft.theme.screen.preview.blocks.unchanged": "這個主題沒有更換這個方塊",
   "mahjongcraft.theme.screen.preview.entities": "實體",
   "mahjongcraft.theme.screen.preview.entities.after_apply": "套用後才看得到這個實體的新外觀",
+  "mahjongcraft.theme.screen.preview.entities.tile_set": "整副麻將牌",
   "mahjongcraft.theme.screen.preview.entities.unchanged": "這個主題沒有更換這個實體",
   "mahjongcraft.theme.screen.preview.interface": "介面",
   "mahjongcraft.theme.screen.preview.interface.hud": "對局中的提示",

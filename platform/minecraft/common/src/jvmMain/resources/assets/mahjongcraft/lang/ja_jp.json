@@ -111,6 +111,7 @@
   "mahjongcraft.theme.screen.preview.blocks.unchanged": "このテーマはこのブロックを変更しません",
   "mahjongcraft.theme.screen.preview.entities": "エンティティ",
   "mahjongcraft.theme.screen.preview.entities.after_apply": "このエンティティの新しい外観は適用後に表示されます",
+  "mahjongcraft.theme.screen.preview.entities.tile_set": "麻雀牌一式",
   "mahjongcraft.theme.screen.preview.entities.unchanged": "このテーマはこのエンティティを変更しません",
   "mahjongcraft.theme.screen.preview.interface": "画面",
   "mahjongcraft.theme.screen.preview.interface.hud": "対局中の表示",
