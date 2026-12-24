@@ -11,6 +11,7 @@ import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeHandFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeMeldFactory
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -450,5 +451,26 @@ class RiichiSangaenTest : RiichiHandValueCalculatorTestBase() {
             actual = result.yakuResults.any { it.yaku == RiichiYakuType.Shousangen },
             message = "Should not contain Shousangen",
         )
+    }
+
+    /** 小三元同時是字一色時只列出役滿，不列出小三元。 */
+    @Test
+    fun `shousangen is not listed beside a yakuman`() {
+        val hand = FakeHandFactory.create(
+            tiles = List(3) { Tile.Honor.Red } + List(3) { Tile.Honor.Green } + List(3) { Tile.Honor.East } + Tile.Honor.White,
+            melds = listOf(
+                element = FakeMeldFactory.create(
+                    type = MeldType.Pon,
+                    tiles = List(3) { FakeIdentifiedTileFactory.create(Tile.Honor.South) },
+                    sourceDirection = RelativeDirection.Across,
+                ),
+            ),
+        )
+        val context = FakeRiichiHandValueContextFactory.create(hand, Tile.Honor.White, isTsumo = false, isMenzen = false)
+
+        val result = calculator.calculate(context)
+
+        assertTrue(result.isYakuman)
+        assertEquals(listOf(RiichiYakuType.Tsuuiisou), result.yakuResults.map { it.yaku })
     }
 }

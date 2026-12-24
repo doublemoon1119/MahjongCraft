@@ -9,7 +9,7 @@ import com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.RiichiYakuType
 /**
  * 兩杯口 (Ryanpeikou) 役種檢測器。
  *
- * 手牌中有兩個不同的相同順子（例如一個 123 萬和一個 456 萬）。
+ * 手牌的四個順子可以分成兩組，每組是兩個相同的順子（例如兩個 123 萬和兩個 456 萬）。四個順子全部相同時也成立。
  *
  * - 必須為門前清（無副露），否則不能成立此役種。
  * - 與 [calculateRiichiIipeikou] 互斥，兩杯口優先於一杯口（3 翻 > 1 翻）。
@@ -36,11 +36,10 @@ fun calculateRiichiRyanpeikou(
         .groupBy { it.headTile }
         .mapValues { it.value.size }
 
-    // 兩杯口：至少有兩個不同的順子，每個至少出現兩次
-    // 例如：11223344556677 萬 -> 兩個順子 123 萬 和 456 萬，每個出現兩次
-    val distinctShuntsuWithTwoOrMore = shuntsuCounts.count { it.value >= 2 }
+    // 每兩個相同的順子算一組，四個相同的順子算兩組
+    val identicalPairs = shuntsuCounts.values.sumOf { it / 2 }
 
-    return if (distinctShuntsuWithTwoOrMore >= 2) {
+    return if (identicalPairs >= 2) {
         RiichiYakuResult.han(RiichiYakuType.Ryanpeikou, 3)
     } else {
         null

@@ -12,6 +12,8 @@ import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFact
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeMeldFactory
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /**
  * 一氣通貫 (Ittsuu) 役種測試。
@@ -92,5 +94,39 @@ class RiichiIttsuuTest : RiichiHandValueCalculatorTestBase() {
 
         val ittsuuResult = result.yakuResults.find { it.yaku == RiichiYakuType.Ittsuu }
         assertEquals(1, ittsuuResult?.han, "Ittsuu should be 1 han with fuuro")
+    }
+
+    /** 同一花色九種數字都有，但順子是 123、345、567、789 時不成立一氣通貫。 */
+    @Test
+    fun `all nine numbers without the three sequences is not ittsuu`() {
+        val hand = FakeHandFactory.create(
+            tiles = listOf(1, 2, 3, 3, 4, 5, 5, 6, 7, 7, 8, 9).map { Tile.Numeric(Tile.Suit.Character, it) } + Tile.Honor.East,
+        )
+
+        val result = calculator.calculate(FakeRiichiHandValueContextFactory.create(hand, Tile.Honor.East, isTsumo = true))
+
+        assertTrue(result.yakuResults.any { it.yaku == RiichiYakuType.Honitsu })
+        assertNull(result.yakuResults.find { it.yaku == RiichiYakuType.Ittsuu })
+    }
+
+    /** 三個順子有一個是吃來的時仍成立一氣通貫，計 1 翻。 */
+    @Test
+    fun `a called sequence counts toward ittsuu`() {
+        val hand = FakeHandFactory.create(
+            tiles = listOf(1, 2, 3, 7, 8, 9).map { Tile.Numeric(Tile.Suit.Character, it) } +
+                listOf(1, 1, 1, 2).map { Tile.Numeric(Tile.Suit.Dot, it) },
+            melds = listOf(
+                element = FakeMeldFactory.create(
+                    type = MeldType.Chi,
+                    tiles = listOf(5, 6, 4).map { FakeIdentifiedTileFactory.create(Tile.Numeric(Tile.Suit.Character, it)) },
+                    sourceDirection = RelativeDirection.Left,
+                ),
+            ),
+        )
+        val context = FakeRiichiHandValueContextFactory.create(hand, Tile.Numeric(Tile.Suit.Dot, 2), isTsumo = true, isMenzen = false)
+
+        val result = calculator.calculate(context)
+
+        assertEquals(1, result.yakuResults.find { it.yaku == RiichiYakuType.Ittsuu }?.han)
     }
 }

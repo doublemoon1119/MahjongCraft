@@ -102,9 +102,10 @@ class RiichiHandValueCalculator(
             val yakuResults = mutableListOf<RiichiYakuResult>()
             calculateYakuman(context, handStructure, yakuResults)
 
-            // 若有任何役滿，則只計算役滿（役滿疊加）
-            if (yakuResults.any { it.isYakuman }) {
-                val totalHan = RiichiHanCalculator.calculateTotalHan(yakuResults)
+            // 若有任何役滿，則只計算役滿（役滿疊加），不列出同時成立的小三元
+            val yakumanResults = yakuResults.filter { it.isYakuman }
+            if (yakumanResults.isNotEmpty()) {
+                val totalHan = RiichiHanCalculator.calculateTotalHan(yakumanResults)
 
                 // 包牌僅在「狀態上已成立包牌責任」且「本次胡牌實際包含對應役滿」兩者皆成立時才適用，
                 // 避免狀態成立後手牌卻演變成其他役滿（如濃厚牌型被打散重組）時誤套用包牌。
@@ -114,7 +115,7 @@ class RiichiHandValueCalculator(
                         RiichiPaoYaku.Daisuushii -> RiichiYakuType.Daisuushii
                     }
                 }
-                val paoYakuResult = paoYakuType?.let { type -> yakuResults.firstOrNull { it.yaku == type } }
+                val paoYakuResult = paoYakuType?.let { type -> yakumanResults.firstOrNull { it.yaku == type } }
                 val pao = context.paoLiability?.takeIf { paoYakuResult != null }
 
                 val pointResult = RiichiPointCalculator.calculateYakumanPoint(
@@ -131,7 +132,7 @@ class RiichiHandValueCalculator(
                 )
 
                 return@map RiichiHandValueResult(
-                    yakuResults = yakuResults,
+                    yakuResults = yakumanResults,
                     totalHan = totalHan,
                     totalFu = 0,
                     pointResult = pointResult,
@@ -261,8 +262,7 @@ class RiichiHandValueCalculator(
 
         // 一氣通貫
         calculateRiichiIttsuu(
-            hand = context.hand,
-            winningTile = context.winningTile,
+            handStructure = handStructure,
             isMenzen = context.isMenzen,
         )?.let { standardResults.add(it) }
 
