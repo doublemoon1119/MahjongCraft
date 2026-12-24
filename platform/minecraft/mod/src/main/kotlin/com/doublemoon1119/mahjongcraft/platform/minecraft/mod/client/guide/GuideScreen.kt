@@ -391,12 +391,12 @@ internal class GuideScreen(
         originY: Int,
     ) {
         val color = when (label.style) {
-            GuideTextStyle.HEADING -> HEADING_COLOR
+            GuideTextStyle.HEADING -> ScreenRendering.HEADING_TEXT_COLOR
             GuideTextStyle.BODY -> ScreenRendering.TEXT_COLOR
             GuideTextStyle.HINT -> ScreenRendering.MUTED_TEXT_COLOR
             GuideTextStyle.LABEL -> LABEL_COLOR
             GuideTextStyle.OPERATOR -> OPERATOR_COLOR
-            GuideTextStyle.ACCENT -> HEADING_COLOR
+            GuideTextStyle.ACCENT -> ScreenRendering.HEADING_TEXT_COLOR
         }
         val lines = if (label.lineCount == 1 && label.width < font.width(label.text)) {
             listOf(label.text.visualOrderText)
@@ -618,9 +618,6 @@ internal class GuideScreen(
 
         /** 場景提示框文字寬度的下限。 */
         const val MINIMUM_TOOLTIP_WIDTH = 120
-
-        /** 段落標題與強調文字的顏色。 */
-        const val HEADING_COLOR = 0xFFD54F
 
         /** 牌組標籤與牌名的顏色。 */
         const val LABEL_COLOR = 0xD6D6D6

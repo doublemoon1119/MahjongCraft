@@ -4,7 +4,5 @@
     "supported_formats": [15, 34],
     "description": "MahjongCraft interface theme"
   },
-  "mahjongcraft_theme": {
-    "type": "interface"
-  }
+  "mahjongcraft_theme": {}
 }

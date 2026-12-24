@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.theme
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.theme.SelectedPack
+import net.minecraft.network.chat.Component
 
 /** 遊戲的資源包清單與重新載入。只在用戶端主執行緒使用。 */
 interface ResourcePackSelection {
@@ -20,6 +21,29 @@ interface ResourcePackSelection {
      * @return 標記有效的主題資源包。
      */
     fun themes(): List<ThemePack>
+
+    /**
+     * 目前選取的主題。只讀取選取的資源包，比 [themes] 快。
+     *
+     * @return 選取的資源包中標記有效的主題。
+     */
+    fun selectedThemes(): List<ThemePack>
+
+    /**
+     * 資源包的名稱。
+     *
+     * @param id 資源包的識別碼。
+     * @return 名稱。資源包不存在時為識別碼。
+     */
+    fun title(id: String): Component
+
+    /**
+     * 資源包提供的模組外觀檔案，包含圖片、模型與方塊狀態，不含文字與音效。
+     *
+     * @param id 資源包的識別碼。
+     * @return 檔案路徑。資源包不存在時為空。
+     */
+    fun appearanceFiles(id: String): Set<String>
 
     /** 重新尋找可用的資源包，不改變選取的資源包，也不重新載入資源。 */
     fun refresh()

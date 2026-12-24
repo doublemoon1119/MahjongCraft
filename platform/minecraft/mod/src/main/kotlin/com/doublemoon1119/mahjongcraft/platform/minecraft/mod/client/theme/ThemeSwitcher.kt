@@ -3,8 +3,8 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.theme
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.theme.SelectedPack
-import com.doublemoon1119.mahjongcraft.platform.minecraft.theme.ThemeCategory
 import com.doublemoon1119.mahjongcraft.platform.minecraft.theme.ThemePackOrder
+import net.minecraft.network.chat.Component
 import kotlin.time.TimeMark
 import kotlin.time.TimeSource
 
@@ -45,27 +45,50 @@ class ThemeSwitcher(
     /**
      * 目前生效的主題。
      *
-     * @param category 主題的類別。
      * @return 主題。使用預設外觀時為 null。
      */
-    fun activeTheme(category: ThemeCategory): ThemePack? {
-        val themes = themesOf(category)
+    fun activeTheme(): ThemePack? {
+        val themes = packs.selectedThemes()
         val active = ThemePackOrder.active(selectedIds(), themes.map(ThemePack::id).toSet())
         return themes.find { it.id == active }
     }
 
     /**
+     * 重新尋找並列出可以選擇的主題。會打開每個資源包，不要逐幀呼叫。
+     *
+     * @return 可以使用的主題。
+     */
+    fun availableThemes(): List<ThemePack> {
+        if (!isSwitching && !packs.isReloading) packs.refresh()
+        return packs.themes()
+    }
+
+    /**
+     * 找出選用主題後，會蓋住主題外觀的其他資源包。會打開排在主題上面的資源包，不要逐幀呼叫。
+     *
+     * @param themeId 要選用的主題，不必已經啟用。
+     * @return 資源包名稱，最優先的在前面。
+     */
+    fun coveringPacks(themeId: String): List<Component> {
+        val files = packs.appearanceFiles(themeId)
+        val order = ThemePackOrder.replace(packs.selected(), packs.themes().map(ThemePack::id).toSet(), themeId)
+        return order.takeLastWhile { it != themeId }
+            .filter { id -> packs.appearanceFiles(id).any(files::contains) }
+            .asReversed()
+            .map(packs::title)
+    }
+
+    /**
      * 開始更換主題。資源重新載入期間繼續由 [tick] 處理。
      *
-     * @param category 主題的類別。
      * @param themeId 要啟用的主題。null 表示預設外觀。
      * @param onFinished 收到結果，只呼叫一次。不需要載入時立即呼叫。
      * @return 接受這次更換時為 true。遊戲正在載入資源或上一次更換還沒完成時為 false，不會呼叫 [onFinished]。
      */
-    fun switchTo(category: ThemeCategory, themeId: String?, onFinished: (ThemeSwitchResult) -> Unit): Boolean {
+    fun switchTo(themeId: String?, onFinished: (ThemeSwitchResult) -> Unit): Boolean {
         if (isSwitching || packs.isReloading) return false
         packs.refresh()
-        val themes = themesOf(category).map(ThemePack::id).toSet()
+        val themes = packs.themes().map(ThemePack::id).toSet()
         if (themeId != null && themeId !in themes) {
             logger.warn("Theme {} was not applied: the resource pack is missing or no longer has a valid marker", themeId)
             onFinished(ThemeSwitchResult.UNAVAILABLE)
@@ -78,8 +101,8 @@ class ThemeSwitcher(
             onFinished(ThemeSwitchResult.APPLIED)
             return true
         }
-        val request = Request(category, themeId, previous, onFinished)
-        logger.info("Switching the {} theme from {} to {}", category.markerName, ThemePackOrder.active(previous, themes) ?: DEFAULT, request.name)
+        val request = Request(themeId, previous, onFinished)
+        logger.info("Switching the theme from {} to {}", ThemePackOrder.active(previous, themes) ?: DEFAULT, request.name)
         step = Step.Applying(request, packs.reload(target), timeSource.markNow())
         return true
     }
@@ -101,13 +124,13 @@ class ThemeSwitcher(
     private fun checkApplied(current: Step.Applying) {
         val request = current.request
         val loaded = current.reload.isFinished()
-        if (loaded && activeTheme(request.category)?.id == request.themeId) {
+        if (loaded && activeTheme()?.id == request.themeId) {
             packs.save()
-            logger.info("Applied the {} theme {} in {}", request.category.markerName, request.name, current.startedAt.elapsedNow())
+            logger.info("Applied the theme {} in {}", request.name, current.startedAt.elapsedNow())
             finish(request, ThemeSwitchResult.APPLIED)
         } else if (!packs.isReloading) {
             val reason = if (loaded) "the resource pack disappeared while loading" else "the resources could not be loaded, see the error above"
-            logger.error("Could not apply the {} theme {}: {}. Restoring the previous resource packs", request.category.markerName, request.name, reason)
+            logger.error("Could not apply the theme {}: {}. Restoring the previous resource packs", request.name, reason)
             step = Step.Restoring(request, packs.reload(request.previous))
             // 遊戲已把清空的清單存檔。先存回原本的清單，還原期間關閉遊戲也不會遺失。
             packs.save()
@@ -142,14 +165,6 @@ class ThemeSwitcher(
     }
 
     /**
-     * 同一類的全部主題。
-     *
-     * @param category 主題的類別。
-     * @return 可以使用的主題。
-     */
-    private fun themesOf(category: ThemeCategory): List<ThemePack> = packs.themes().filter { it.category == category }
-
-    /**
      * 目前選取的資源包識別碼。
      *
      * @return 由下到上排列的識別碼。
@@ -159,13 +174,11 @@ class ThemeSwitcher(
     /**
      * 一次切換的內容。
      *
-     * @property category 主題的類別。
      * @property themeId 要啟用的主題。null 表示預設外觀。
      * @property previous 切換前選取的資源包，由下到上。
      * @property onFinished 收到結果。
      */
     private class Request(
-        val category: ThemeCategory,
         val themeId: String?,
         val previous: List<String>,
         val onFinished: (ThemeSwitchResult) -> Unit,

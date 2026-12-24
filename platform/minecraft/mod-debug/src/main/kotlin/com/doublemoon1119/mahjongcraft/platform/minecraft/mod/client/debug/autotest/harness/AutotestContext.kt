@@ -566,15 +566,16 @@ internal class AutotestContext(
      *
      * @param name 截圖名稱，會加上步驟識別碼作為檔名。
      * @param expectedScreen 預期畫在最上面的畫面；為 null 時不看。
+     * @param keepToasts 是否保留右上角的提示，用於確認提示本身。
      * @return 擷取到那一幀、已排入寫出時為 true。寫出的結果在步驟結束時確認，見 [finishScreenshotWrites]。
      */
-    suspend fun screenshot(name: String, expectedScreen: Screen? = null): Boolean {
+    suspend fun screenshot(name: String, expectedScreen: Screen? = null, keepToasts: Boolean = false): Boolean {
         val anchors = waitAnchors()
         val removed = removeStrayEntities()
         if (!sameSession(name, anchors)) return false
         // 聊天訊息與右上角的提示會遮住畫面，截圖前清掉。
         client.gui.chat.clearMessages(false)
-        client.toasts.clear()
+        if (!keepToasts) client.toasts.clear()
         if (!timedPhase(SETTLE_PHASE) { settle(name, anchors) }) return false
         val screen = expectedScreen?.let(ScreenExpectation::Exactly) ?: ScreenExpectation.Unspecified
         return capture(name, FrameCaptureRequest(generation = AutotestFrameCapture.generation, screen = screen, camera = null), removed, anchors)

@@ -38,7 +38,7 @@ object MinecraftClientConfigScreenKeys {
     /** 遊戲面板類別。 */
     const val CATEGORY_GAME_PANELS: String = "mahjongcraft.client_config.category.game_panels"
 
-    /** 視覺提示類別。 */
+    /** 外觀與提示類別。 */
     const val CATEGORY_VISUAL_FEEDBACK: String = "mahjongcraft.client_config.category.visual_feedback"
 
     /** 開啟客戶端設定的快捷鍵。 */
@@ -266,6 +266,9 @@ object MinecraftClientConfigScreenKeys {
 
     /** 恢復程式預設值按鈕。 */
     const val RESET_DEFAULTS: String = "mahjongcraft.client_config.reset_defaults"
+
+    /** 恢復預設值按鈕的說明。 */
+    const val RESET_DEFAULTS_DESCRIPTION: String = "mahjongcraft.client_config.reset_defaults.description"
 
     /** 復原未套用變更按鈕。 */
     const val UNDO: String = "mahjongcraft.client_config.undo"

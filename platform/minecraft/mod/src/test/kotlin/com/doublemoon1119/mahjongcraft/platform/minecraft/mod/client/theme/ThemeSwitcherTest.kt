@@ -1,8 +1,5 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.theme
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.theme.SelectedPack
-import com.doublemoon1119.mahjongcraft.platform.minecraft.theme.ThemeCategory
-import net.minecraft.network.chat.Component
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -12,7 +9,7 @@ import kotlin.test.assertTrue
 /** 主題的切換，以及失敗時的還原。 */
 class ThemeSwitcherTest {
     /** 測試用的資源包清單。 */
-    private val packs = FakePacks()
+    private val packs = FakeResourcePackSelection(PREVIOUS)
 
     /** 測試對象。 */
     private val switcher = ThemeSwitcher(packs)
@@ -33,7 +30,7 @@ class ThemeSwitcherTest {
         switcher.tick()
         assertEquals(listOf(ThemeSwitchResult.APPLIED), results)
         assertEquals(listOf("vanilla", "wood", "player"), packs.saved)
-        assertEquals("wood", switcher.activeTheme(ThemeCategory.INTERFACE)?.id)
+        assertEquals("wood", switcher.activeTheme()?.id)
         assertFalse(switcher.isSwitching)
     }
 
@@ -46,7 +43,7 @@ class ThemeSwitcherTest {
         switcher.tick()
         assertEquals(listOf(ThemeSwitchResult.APPLIED), results)
         assertEquals(PREVIOUS, packs.saved)
-        assertNull(switcher.activeTheme(ThemeCategory.INTERFACE))
+        assertNull(switcher.activeTheme())
     }
 
     /** 選擇已經生效的主題時不重新載入。 */
@@ -135,65 +132,7 @@ class ThemeSwitcherTest {
      * @param theme 要啟用的主題。
      * @return 是否接受。
      */
-    private fun switch(theme: String?): Boolean = switcher.switchTo(ThemeCategory.INTERFACE, theme, results::add)
-
-    /** 由測試決定每次載入成敗的資源包清單，失敗時的行為與遊戲相同。 */
-    private class FakePacks : ResourcePackSelection {
-        /** 目前選取的資源包。 */
-        var ids: List<String> = PREVIOUS
-
-        /** 最後一次存檔的資源包。 */
-        var saved: List<String> = PREVIOUS
-
-        /** 可以使用的主題。 */
-        val themeIds = mutableListOf("wood", "bamboo")
-
-        /** 每次重新載入選取的資源包。 */
-        val reloads = mutableListOf<List<String>>()
-
-        /** 重新尋找資源包時執行。 */
-        var onRefresh: () -> Unit = {}
-
-        /** 最後一次重新載入是否成功。 */
-        private var finished = false
-
-        override var isReloading: Boolean = false
-
-        override fun selected(): List<SelectedPack> = ids.map { SelectedPack(it, isPlayerChoice = it != "vanilla") }
-
-        override fun themes(): List<ThemePack> = themeIds.map { ThemePack(it, Component.literal(it), ThemeCategory.INTERFACE) }
-
-        override fun refresh() = onRefresh()
-
-        override fun reload(ids: List<String>): ResourceReload {
-            this.ids = ids
-            reloads += ids
-            finished = false
-            isReloading = true
-            return ResourceReload { finished }
-        }
-
-        override fun save() {
-            saved = ids
-        }
-
-        /** 重新載入成功。 */
-        fun finishReload() {
-            finished = true
-            isReloading = false
-        }
-
-        /** 重新載入失敗，遊戲關閉玩家的資源包、存檔並再載入一次。 */
-        fun failReload() {
-            ids = listOf("vanilla")
-            saved = ids
-        }
-
-        /** 遊戲自行重新載入完成。 */
-        fun finishRecovery() {
-            isReloading = false
-        }
-    }
+    private fun switch(theme: String?): Boolean = switcher.switchTo(theme, results::add)
 
     private companion object {
         /** 切換前選取的資源包。 */

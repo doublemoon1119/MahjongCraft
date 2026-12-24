@@ -1,28 +1,38 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.step.environment
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.background.InterfaceBackground
+import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftClientConfigScreenKeys
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.screen.MahjongClientConfigScreen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.screen.MahjongClientConfigScreenController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.capture.AutotestBackgroundPack
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestContext
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStepTickLease
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.SCREEN_SETTLE_TICKS
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.pressButton
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.screenButtons
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.selectPacks
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.usesKey
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.waitForScreen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.theme.BuiltInThemePack
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.theme.ResourcePackSelection
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.theme.ThemePack
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.theme.ThemeSwitchResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.theme.ThemeSwitcher
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.resourceId
-import com.doublemoon1119.mahjongcraft.platform.minecraft.theme.ThemeCategory
+import com.doublemoon1119.mahjongcraft.platform.minecraft.theme.MinecraftThemeScreenKeys
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
+import net.minecraft.ChatFormatting
+import net.minecraft.client.gui.screens.packs.PackSelectionScreen
+import net.minecraft.network.chat.TextColor
 import net.minecraft.server.packs.resources.ReloadableResourceManager
 import net.minecraft.server.packs.resources.ResourceManagerReloadListener
 import org.koin.core.context.GlobalContext
+import org.lwjgl.glfw.GLFW
 
 /**
- * 確認附帶的介面主題可以啟用與關閉，而且載入失敗時還原玩家的資源包。
+ * 確認附帶的主題可以啟用與關閉，而且載入失敗時還原玩家的資源包。也從設定畫面操作一次。
  *
  * - 以一個測試資源包代表玩家自己選取的資源包，每次切換後它都要保留在主題上面。
  * - 載入失敗由測試登記的監聽器刻意引發，遊戲的處理與真正壞掉的資源包相同。
@@ -43,27 +53,32 @@ internal object AutotestThemesStep : AutotestStep {
         val selected = packs.selectedIds.toList()
         val themes = GlobalContext.get().get<ResourcePackSelection>().themes()
         val title = BuiltInThemePack.WOOD_AND_FELT.title.string
-        val theme = themes.find { it.category == ThemeCategory.INTERFACE && it.title.string == title }
-        if (!context.check("The built-in interface theme is listed", theme != null, "themes $themes") || theme == null) return
+        val theme = themes.find { it.title.string == title }
+        if (!context.check("The built-in theme is listed", theme != null, "themes $themes") || theme == null) return
         if (!context.check("The built-in theme is off by default", theme.id !in selected, "selected $selected")) return
         context.check("The theme has a translated name", title != BuiltInThemePack.WOOD_AND_FELT.titleKey, title)
         val player = AutotestBackgroundPack.ID
         try {
             AutotestBackgroundPack.write(client.resourcePackDirectory)
             packs.reload()
+            (client.resourceManager as ReloadableResourceManager).registerReloadListener(
+                ResourceManagerReloadListener { if (plannedFailures.removeFirstOrNull() == true) error("Planned resource reload failure of the autotest") },
+            )
             if (!context.selectPacks(selected + player)) return
             context.switch("The theme goes below the player's pack", theme.id, ThemeSwitchResult.APPLIED, selected + theme.id + player)
             context.checkProvidedBy(player)
             context.switch("The default look removes only the theme", null, ThemeSwitchResult.APPLIED, selected + player)
+            context.checkScreen(theme, selected, player)
             context.checkFailures(theme.id, selected, player)
 
             if (!context.selectPacks(selected)) return
+            if (!context.openThemes(settingsShot = "settings-default")) return
+            context.shoot("default")
+            client.setScreen(null)
             context.switch("The theme goes above the mod resources", theme.id, ThemeSwitchResult.APPLIED, selected + theme.id)
             context.checkProvidedBy(theme.id)
-            GlobalContext.get().get<MahjongClientConfigScreenController>().openFromCommand()
-            if (!context.check("The config screen opens", context.waitForScreen("MahjongClientConfigScreen"))) return
-            context.waitTicks(SCREEN_SETTLE_TICKS)
-            context.screenshot("theme")
+            if (!context.openThemes(settingsShot = "settings-theme")) return
+            context.shoot("theme")
         } finally {
             withContext(NonCancellable) {
                 plannedFailures.clear()
@@ -80,6 +95,121 @@ internal object AutotestThemesStep : AutotestStep {
     }
 
     /**
+     * 從設定畫面更換主題，與玩家的操作相同。
+     *
+     * - 選擇後只有按鈕變黃並出現提醒，按下套用才更換。
+     * - 按完成改回預設，立即返回設定畫面。
+     * - 載入失敗時選單回到原本的選擇，並顯示原因。
+     *
+     * @param theme 要啟用的主題。
+     * @param base 原本選取的資源包。
+     * @param player 代表玩家選取的資源包。
+     */
+    private suspend fun AutotestContext.checkScreen(theme: ThemePack, base: List<String>, player: String) {
+        val default = MinecraftThemeScreenKeys.DEFAULT
+        val named = BuiltInThemePack.WOOD_AND_FELT.titleKey
+        if (!openThemes()) return
+        shoot("screen")
+        if (!check("The theme list opens", pressButton(default))) return
+        shoot("screen-list")
+        repeat(themeIndex(theme)) { checkNotNull(client.screen).keyPressed(GLFW.GLFW_KEY_DOWN, 0, 0) }
+        checkNotNull(client.screen).keyPressed(GLFW.GLFW_KEY_ENTER, 0, 0)
+        if (!check("The selector shows the chosen theme", waitUntil { screenButtons().any { it.message.usesKey(named) } })) return
+        check("Choosing a theme does not change the packs", client.resourcePackRepository.selectedIds.toList() == base + player)
+        check("Apply and Done turn yellow", warnsAboutReload(MinecraftClientConfigScreenKeys.APPLY) && warnsAboutReload(MinecraftClientConfigScreenKeys.DONE))
+        val covering = GlobalContext.get().get<ThemeSwitcher>().coveringPacks(theme.id)
+        check("The player's pack is named as covering the theme", covering.size == 1, "covering ${covering.map { it.string }}")
+        shoot("screen-chosen")
+
+        if (!check("Apply is pressed", pressButton(MinecraftClientConfigScreenKeys.APPLY))) return
+        waitForPacks("The screen applies the theme", base + theme.id + player)
+        val kept = waitUntil { screenButtons().any { it.message.usesKey(named) } && !warnsAboutReload(MinecraftClientConfigScreenKeys.APPLY) }
+        check("The screen stays open with the applied theme", kept)
+        shoot("screen-applied")
+
+        if (!check("The resource pack button is pressed", pressButton(MinecraftThemeScreenKeys.OPEN_RESOURCE_PACKS))) return
+        if (!check("The resource pack screen opens", waitUntil { client.screen is PackSelectionScreen })) return
+        checkNotNull(client.screen).onClose()
+        if (!check("Closing the resource pack screen returns to the theme screen", waitForScreen("ThemeScreen"))) return
+
+        if (!check("The theme list opens again", waitUntil { pressButton(named) })) return
+        repeat(themeIndex(theme)) { checkNotNull(client.screen).keyPressed(GLFW.GLFW_KEY_UP, 0, 0) }
+        checkNotNull(client.screen).keyPressed(GLFW.GLFW_KEY_ENTER, 0, 0)
+        if (!check("The selector shows the default look", waitUntil { screenButtons().any { it.message.usesKey(default) } })) return
+        if (!check("Done is pressed", pressButton(MinecraftClientConfigScreenKeys.DONE))) return
+        check("Done returns to the settings", client.screen is MahjongClientConfigScreen, "screen ${client.screen}")
+        waitForPacks("Done applies the default look", base + player)
+        client.setScreen(null)
+
+        if (!openThemes() || !check("The theme list opens before a failure", pressButton(default))) return
+        repeat(themeIndex(theme)) { checkNotNull(client.screen).keyPressed(GLFW.GLFW_KEY_DOWN, 0, 0) }
+        checkNotNull(client.screen).keyPressed(GLFW.GLFW_KEY_ENTER, 0, 0)
+        plannedFailures += listOf(true, false, false)
+        if (!check("Apply is pressed before a failure", waitUntil { pressButton(MinecraftClientConfigScreenKeys.APPLY) })) return
+        waitForPacks("The screen restores the player's packs", base + player)
+        val reset = waitUntil { screenButtons().any { it.message.usesKey(default) } && !warnsAboutReload(MinecraftClientConfigScreenKeys.APPLY) }
+        check("The selector returns to the previous choice", reset)
+        shoot("screen-failed", keepToasts = true)
+        client.setScreen(null)
+    }
+
+    /**
+     * 從設定畫面打開主題畫面。
+     *
+     * @param settingsShot 設定畫面的截圖名稱。null 時不截圖。
+     * @return 打開時為 true。
+     */
+    private suspend fun AutotestContext.openThemes(settingsShot: String? = null): Boolean {
+        GlobalContext.get().get<MahjongClientConfigScreenController>().openFromCommand()
+        if (!check("The config screen opens", waitForScreen("MahjongClientConfigScreen"))) return false
+        if (!check("The appearance tab is pressed", pressButton(MinecraftClientConfigScreenKeys.CATEGORY_VISUAL_FEEDBACK))) return false
+        settingsShot?.let { shoot(it) }
+        if (!check("The theme button is pressed", waitUntil { pressButton(MinecraftThemeScreenKeys.OPEN) })) return false
+        return check("The theme screen opens", waitForScreen("ThemeScreen"))
+    }
+
+    /**
+     * 等切換與載入畫面都結束，確認選取的資源包。
+     *
+     * @param name 檢查名稱。
+     * @param packs 應該選取的資源包，由下到上。
+     */
+    private suspend fun AutotestContext.waitForPacks(name: String, packs: List<String>) {
+        val finished = waitUntil { !GlobalContext.get().get<ThemeSwitcher>().isSwitching && client.overlay == null }
+        val active = client.resourcePackRepository.selectedIds.toList()
+        check(name, finished && active == packs, "selected $active")
+    }
+
+    /**
+     * 畫面穩定後截圖。
+     *
+     * @param name 截圖名稱。
+     * @param keepToasts 是否保留右上角的通知。
+     */
+    private suspend fun AutotestContext.shoot(name: String, keepToasts: Boolean = false) {
+        waitTicks(SCREEN_SETTLE_TICKS)
+        screenshot(name, keepToasts = keepToasts)
+    }
+
+    /**
+     * 主題在選單中的位置。第一項是預設外觀。
+     *
+     * @param theme 主題。
+     * @return 從預設外觀往下移的次數。
+     */
+    private fun themeIndex(theme: ThemePack): Int = GlobalContext.get().get<ResourcePackSelection>().themes().indexOfFirst { it.id == theme.id } + 1
+
+    /**
+     * 按鈕是否以黃字提醒會重新載入資源包。
+     *
+     * @param key 按鈕文字的翻譯鍵。
+     * @return 文字為黃色時為 true。
+     */
+    private fun AutotestContext.warnsAboutReload(key: String): Boolean = screenButtons().any { button ->
+        button.message.usesKey(key) && button.message.style.color == TextColor.fromLegacyFormat(ChatFormatting.YELLOW)
+    }
+
+    /**
      * 刻意讓主題載入失敗，確認還原切換前的清單。再讓還原也失敗，確認不會重試。
      *
      * 遊戲在每次失敗後會自行重新載入一次，那一次照常完成。
@@ -89,9 +219,6 @@ internal object AutotestThemesStep : AutotestStep {
      * @param player 代表玩家選取的資源包。
      */
     private suspend fun AutotestContext.checkFailures(theme: String, base: List<String>, player: String) {
-        (client.resourceManager as ReloadableResourceManager).registerReloadListener(
-            ResourceManagerReloadListener { if (plannedFailures.removeFirstOrNull() == true) error("Planned resource reload failure of the autotest") },
-        )
         plannedFailures += listOf(true, false, false)
         switch("A failed theme restores the player's packs", theme, ThemeSwitchResult.RESTORED, base + player)
         check("The restore reloads the resources once", plannedFailures.isEmpty(), "left $plannedFailures")
@@ -111,7 +238,7 @@ internal object AutotestThemesStep : AutotestStep {
      */
     private suspend fun AutotestContext.switch(name: String, theme: String?, expected: ThemeSwitchResult, packs: List<String>) {
         var result: ThemeSwitchResult? = null
-        if (!check("$name: the switch starts", GlobalContext.get().get<ThemeSwitcher>().switchTo(ThemeCategory.INTERFACE, theme) { result = it })) return
+        if (!check("$name: the switch starts", GlobalContext.get().get<ThemeSwitcher>().switchTo(theme) { result = it })) return
         val finished = waitUntil { result != null && client.overlay == null }
         val active = client.resourcePackRepository.selectedIds.toList()
         check(name, finished && result == expected && active == packs, "result $result, selected $active")

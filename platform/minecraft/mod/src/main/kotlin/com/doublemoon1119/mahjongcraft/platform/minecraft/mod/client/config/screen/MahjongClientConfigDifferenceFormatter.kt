@@ -137,8 +137,14 @@ private fun MutableComponent.appendValueChange(nameKey: String, from: Component,
     appendValueChange(Component.translatable(nameKey), from, to)
 }
 
-/** 附加已解析名稱的差異，讓第三方自動操作顯示資料也能使用相同格式。 */
-private fun MutableComponent.appendValueChange(name: Component, from: Component, to: Component) {
+/**
+ * 附加已解析名稱的差異，讓第三方自動操作與主題也能使用相同格式。
+ *
+ * @param name 設定名稱。
+ * @param from 比較前的值。
+ * @param to 比較後的值。
+ */
+internal fun MutableComponent.appendValueChange(name: Component, from: Component, to: Component) {
     append("\n").append(
         Component.translatable(
             MinecraftClientConfigScreenKeys.CONFIG_VALUE_CHANGE,
