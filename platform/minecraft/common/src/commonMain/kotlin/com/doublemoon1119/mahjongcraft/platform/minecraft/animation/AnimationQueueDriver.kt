@@ -20,6 +20,14 @@ object AnimationQueueDriver {
     }
 
     /**
+     * 取得佇列最後排定的定位，不推進動畫或執行副作用。
+     *
+     * @param queue 目前尚未完成的動畫步驟。
+     * @return 最後一筆定位。沒有排定時為 null，實體留在目前位置。
+     */
+    fun finalTeleport(queue: List<AnimationStep<*>>): AnimationStep.Teleport? = queue.filterIsInstance<AnimationStep.Teleport>().lastOrNull()
+
+    /**
      * 從 [queue] 移除 [step] 這個步驟物件本身。內容相同的其他步驟與其餘步驟都不動。
      *
      * @param C 實體專屬自訂步驟的資料型別。

@@ -144,12 +144,14 @@ class WinCelebrationShowcaseScheduler(
             logger.warn("Win celebration showcase cancelled on table {}: winning tile entity {} is missing", tableId, winningTileId)
             return null
         }
+        // 理牌的定位可能在同一刻才排入佇列，起點採用排定後的位置，展示接手時牌的順序才不會變。
+        val winningTilePlacement = winningTile.queuedPlacement
         val winningTileSnapshot = ShowcaseWinningTileSnapshot(
             assetKey = winningTileAssetKey,
-            startOffsetX = winningTile.x - stagePlacement.x,
-            startOffsetY = winningTile.y - stagePlacement.y,
-            startOffsetZ = winningTile.z - stagePlacement.z,
-            startYaw = winningTile.yRot,
+            startOffsetX = winningTilePlacement.x - stagePlacement.x,
+            startOffsetY = winningTilePlacement.y - stagePlacement.y,
+            startOffsetZ = winningTilePlacement.z - stagePlacement.z,
+            startYaw = winningTilePlacement.yaw,
         )
         val missingBySeat = mutableMapOf<Int, MutableList<Uuid>>()
         val snapshots = wings.mapIndexed { wingIndex, wing ->
@@ -162,14 +164,15 @@ class WinCelebrationShowcaseScheduler(
                         missingBySeat.getOrPut(wing.seatIndex, ::mutableListOf) += card.tileId
                         return@mapIndexedNotNull null
                     }
+                    val placement = tile.queuedPlacement
                     ShowcaseCardSnapshot(
                         wingIndex = wingIndex,
                         order = order,
                         assetKey = card.assetKey,
-                        startOffsetX = tile.x - stagePlacement.x,
-                        startOffsetY = tile.y - stagePlacement.y,
-                        startOffsetZ = tile.z - stagePlacement.z,
-                        startYaw = tile.yRot,
+                        startOffsetX = placement.x - stagePlacement.x,
+                        startOffsetY = placement.y - stagePlacement.y,
+                        startOffsetZ = placement.z - stagePlacement.z,
+                        startYaw = placement.yaw,
                         group = card.group,
                         standYaw = wing.standYaw,
                         backAppearanceId = card.backAppearanceId,

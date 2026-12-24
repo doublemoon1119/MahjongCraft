@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.AnimationStep
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.celebration.ShowcaseCardSnapshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.celebration.WinCelebrationEffectEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.celebration.WinCelebrationShowcaseEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.settlement.ExhaustiveDrawSettlementPresentationEntity
@@ -211,6 +212,7 @@ internal class DebugTableTickRecorder(
             overlaysPresent = level.getEntitiesOfClass(Entity::class.java, table.area) { overlayKindOf(it, tableId) != null }
                 .mapNotNull { overlayKindOf(it, tableId) }
                 .toSet(),
+            showcaseCards = (entity as? WinCelebrationShowcaseEntity)?.wings.orEmpty().flatMap { it.cards },
             inserted = false,
         )
         val id = entity.uuid.toKotlinUuid()
@@ -485,6 +487,7 @@ internal data class DebugPresentationEntityRecord(
  * @property kind 生成的種類。
  * @property endGameTime 生成時的預定結束時間。
  * @property overlaysPresent 生成時牌桌範圍內有的局況顯示種類。
+ * @property showcaseCards 展示舞台生成時各贏家要飛起來的牌與起點，依編隊順序。其他種類的實體為空。
  * @property inserted 生成通道是否回報這次生成交出的實體物件加入了世界。被拒絕或世界拒絕加入時為 false。
  */
 internal data class DebugPresentationEntitySpawn(
@@ -494,6 +497,7 @@ internal data class DebugPresentationEntitySpawn(
     val kind: DebugPresentationEntityKind,
     val endGameTime: Long,
     val overlaysPresent: Set<DebugOverlayKind>,
+    val showcaseCards: List<ShowcaseCardSnapshot>,
     val inserted: Boolean,
 )
 

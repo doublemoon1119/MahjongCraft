@@ -6,6 +6,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.AnimationSte
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongDiceEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTileEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.MahjongTileWallPlacement
 import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.nbt.CompoundTag
 import net.minecraft.nbt.ListTag
@@ -62,6 +63,18 @@ abstract class AnimatedMahjongEntity<C>(
      * @return 最後排定的狀態。不修改佇列或額外保存一份狀態。
      */
     protected fun finalQueuedCustomState(currentState: C): C = AnimationQueueDriver.finalCustomState(queue, currentState)
+
+    /**
+     * 查詢佇列播完後實體所在的位置與朝向，不修改佇列。只能在 server 端使用。
+     *
+     * 理牌這類定位排進佇列後要等下一次推進才生效，同一刻需要最終位置的演出由此取得。
+     */
+    val queuedPlacement: MahjongTileWallPlacement
+        get() {
+            check(!level().isClientSide) { "Queued placement is only available on the server" }
+            return AnimationQueueDriver.finalTeleport(queue)?.let { MahjongTileWallPlacement(it.x, it.y, it.z, it.yaw) }
+                ?: MahjongTileWallPlacement(x, y, z, yRot)
+        }
 
     /**
      * 依序附加 [steps] 到佇列尾端。相鄰的絕對等待會自動合併為較晚時間，只能在 server 端呼叫。
