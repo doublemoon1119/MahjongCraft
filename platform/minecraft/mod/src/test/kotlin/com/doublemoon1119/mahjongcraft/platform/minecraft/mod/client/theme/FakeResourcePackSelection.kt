@@ -73,7 +73,7 @@ internal class FakeResourcePackSelection(initial: List<String>) : ResourcePackSe
         return ResourceReload { finished }
     }
 
-    override fun save() {
+    override fun save(ids: List<String>) {
         saved = ids
     }
 
@@ -83,10 +83,14 @@ internal class FakeResourcePackSelection(initial: List<String>) : ResourcePackSe
         isReloading = false
     }
 
+    /** 遊戲因載入失敗而關閉玩家的資源包之後執行。 */
+    var onCleared: () -> Unit = {}
+
     /** 重新載入失敗，遊戲關閉玩家的資源包、存檔並再載入一次。 */
     fun failReload() {
         ids = listOf("vanilla")
         saved = ids
+        onCleared()
     }
 
     /** 遊戲自行重新載入完成。 */

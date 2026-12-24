@@ -14,6 +14,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.selectPacks
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.usesKey
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.waitForScreen
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ResourcePacksClearedHook
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.theme.BuiltInResourcePack
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.theme.ResourcePackSelection
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.theme.ThemePack
@@ -21,6 +22,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.theme.Theme
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.theme.ThemeSwitcher
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.resourceId
 import com.doublemoon1119.mahjongcraft.platform.minecraft.theme.MinecraftThemeScreenKeys
+import com.google.gson.JsonParser
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import net.minecraft.ChatFormatting
@@ -48,6 +50,9 @@ internal object AutotestThemesStep : AutotestStep {
     /** 接下來每次資源重新載入是否要失敗。空的時候照常載入。 */
     private val plannedFailures = ArrayDeque<Boolean>()
 
+    /** 每次載入失敗，遊戲關閉玩家的資源包之後，在同一刻讀到的遊戲設定檔中的資源包。 */
+    private val savedAfterFailures = mutableListOf<List<String>>()
+
     override suspend fun run(context: AutotestContext) {
         val client = context.client
         val packs = client.resourcePackRepository
@@ -65,6 +70,8 @@ internal object AutotestThemesStep : AutotestStep {
             (client.resourceManager as ReloadableResourceManager).registerReloadListener(
                 ResourceManagerReloadListener { if (plannedFailures.removeFirstOrNull() == true) error("Planned resource reload failure of the autotest") },
             )
+            // 主題切換在模組啟動時就已登記，會先處理。
+            ResourcePacksClearedHook.addListener { savedAfterFailures += context.savedPacks() }
             if (!context.selectPacks(selected + player)) return
             context.switch("The theme goes below the player's pack", theme.id, ThemeSwitchResult.APPLIED, selected + theme.id + player)
             context.checkProvidedBy(player)
@@ -273,11 +280,14 @@ internal object AutotestThemesStep : AutotestStep {
      */
     private suspend fun AutotestContext.checkFailures(theme: String, base: List<String>, player: String) {
         plannedFailures += listOf(true, false, false)
+        savedAfterFailures.clear()
         switch("A failed theme restores the player's packs", theme, ThemeSwitchResult.RESTORED, base + player)
+        val immediately = savedAfterFailures.singleOrNull()
+        check("The player's packs are saved as soon as the theme fails", immediately != null && matches(immediately, base + player), "saved $savedAfterFailures")
         check("The restore reloads the resources once", plannedFailures.isEmpty(), "left $plannedFailures")
 
         plannedFailures += listOf(true, false, true, false)
-        switch("A failed restore leaves the packs as the game set them", theme, ThemeSwitchResult.RESTORE_FAILED, base)
+        switch("A failed restore leaves the packs as the game set them", theme, ThemeSwitchResult.RESTORE_FAILED, base, saved = emptyList())
         check("The failed restore is not tried again", plannedFailures.isEmpty(), "left $plannedFailures")
     }
 
@@ -288,15 +298,46 @@ internal object AutotestThemesStep : AutotestStep {
      * @param theme 要啟用的主題。null 表示預設外觀。
      * @param expected 應該得到的結果。
      * @param packs 完成後應該選取的資源包，由下到上。
+     * @param saved 完成後應該寫在遊戲設定檔的資源包，由下到上。
      */
-    private suspend fun AutotestContext.switch(name: String, theme: String?, expected: ThemeSwitchResult, packs: List<String>) {
+    private suspend fun AutotestContext.switch(
+        name: String,
+        theme: String?,
+        expected: ThemeSwitchResult,
+        packs: List<String>,
+        saved: List<String> = packs,
+    ) {
         var result: ThemeSwitchResult? = null
         if (!check("$name: the switch starts", GlobalContext.get().get<ThemeSwitcher>().switchTo(theme) { result = it })) return
         val finished = waitUntil { result != null && client.overlay == null }
         val active = client.resourcePackRepository.selectedIds.toList()
         check(name, finished && result == expected && active == packs, "result $result, selected $active")
-        val saved = client.options.resourcePacks.filter { it in setOfNotNull(theme, AutotestBackgroundPack.ID) }
-        check("$name: the game settings are saved", saved == packs.filter { it in setOfNotNull(theme, AutotestBackgroundPack.ID) }, "saved $saved")
+        check("$name: the game settings are saved", matches(savedPacks(), saved), "saved ${savedPacks()}")
+    }
+
+    /**
+     * 遊戲設定檔的內容是否與選取的資源包一致。
+     *
+     * - 順序必須相同，不能有沒選取的資源包，例如已經關閉的主題。
+     * - 主題與玩家的資源包必須在內。載入器自己的資源包可能不寫入，不比對。
+     *
+     * @param saved 遊戲設定檔中的資源包，由下到上。
+     * @param packs 選取的資源包，由下到上。
+     * @return 一致時為 true。
+     */
+    private fun matches(saved: List<String>, packs: List<String>): Boolean {
+        val chosen = GlobalContext.get().get<ResourcePackSelection>().themes().map(ThemePack::id) + AutotestBackgroundPack.ID
+        return saved == packs.filter(saved::contains) && saved.containsAll(packs.filter(chosen::contains))
+    }
+
+    /**
+     * 從磁碟讀取遊戲設定檔中的資源包。
+     *
+     * @return 下次啟動時會選取的資源包，由下到上。
+     */
+    private fun AutotestContext.savedPacks(): List<String> {
+        val line = client.gameDirectory.resolve("options.txt").readLines().first { it.startsWith(PACKS_OPTION) }
+        return JsonParser.parseString(line.removePrefix(PACKS_OPTION)).asJsonArray.map { it.asString }
     }
 
     /**
@@ -333,4 +374,7 @@ internal object AutotestThemesStep : AutotestStep {
         }
         check("Every interface background comes from $pack", others.isEmpty(), "others $others")
     }
+
+    /** 遊戲設定檔中列出資源包的欄位。 */
+    private const val PACKS_OPTION = "resourcePacks:"
 }

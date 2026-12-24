@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.theme
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientEvents
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ResourcePacksClearedHook
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.theme.SelectedPack
 import com.doublemoon1119.mahjongcraft.platform.minecraft.theme.ThemePackOrder
@@ -15,6 +16,7 @@ import kotlin.time.TimeSource
  *
  * - 主題就是原版清單中的資源包，這裡不另外保存選擇。
  * - 遊戲載入資源包失敗時會關閉玩家選取的全部資源包並存檔，所以切換前先記下完整清單，失敗時還原。
+ * - 遊戲接著會自行重新載入一次。一發現清單被清空就先存回原本的清單，這段期間關閉遊戲也不會遺失。
  * - 還原只做一次。還原也失敗時維持遊戲處理後的狀態，並把切換前的清單寫進日誌。
  * - 只在用戶端主執行緒使用。
  *
@@ -36,12 +38,13 @@ class ThemeSwitcher(
         get() = step != null
 
     /**
-     * 每個用戶端 tick 檢查進行中的切換。
+     * 每個用戶端 tick 檢查進行中的切換，並在載入失敗時存回切換前的清單。
      *
      * @param events 登記用戶端事件用的事件來源。
      */
     fun register(events: ClientEvents) {
         events.onClientTickEnd { tick() }
+        ResourcePacksClearedHook.addListener(::savePrevious)
     }
 
     /**
@@ -126,7 +129,8 @@ class ThemeSwitcher(
         }
         val request = Request(themeId, previous, onFinished)
         logger.info("Switching the theme from {} to {}", ThemePackOrder.active(previous, themes) ?: DEFAULT, request.name)
-        step = Step.Applying(request, packs.reload(target), timeSource.markNow())
+        val reload = packs.reload(target)
+        step = Step.Applying(request = request, reload = reload, startedAt = timeSource.markNow())
         return true
     }
 
@@ -140,7 +144,7 @@ class ThemeSwitcher(
     }
 
     /**
-     * 載入成功且主題生效時存檔，否則開始還原。
+     * 載入成功且主題生效時存檔，否則等遊戲自行重新載入完再開始還原。
      *
      * @param current 進行中的切換。
      */
@@ -155,9 +159,13 @@ class ThemeSwitcher(
             val reason = if (loaded) "the resource pack disappeared while loading" else "the resources could not be loaded, see the error above"
             logger.error("Could not apply the theme {}: {}. Restoring the previous resource packs", request.name, reason)
             step = Step.Restoring(request, packs.reload(request.previous))
-            // 遊戲已把清空的清單存檔。先存回原本的清單，還原期間關閉遊戲也不會遺失。
             packs.save()
         }
+    }
+
+    /** 主題載入失敗，遊戲剛存下空的清單時，立即存回切換前的清單。還原也失敗時保留遊戲的處理，下次啟動才不會又失敗。 */
+    internal fun savePrevious() {
+        (step as? Step.Applying)?.let { packs.save(it.request.previous) }
     }
 
     /**
@@ -220,7 +228,11 @@ class ThemeSwitcher(
          * @property reload 這次重新載入。
          * @property startedAt 開始載入的時間。
          */
-        class Applying(val request: Request, val reload: ResourceReload, val startedAt: TimeMark) : Step
+        class Applying(
+            val request: Request,
+            val reload: ResourceReload,
+            val startedAt: TimeMark,
+        ) : Step
 
         /**
          * 正在還原切換前的資源包。

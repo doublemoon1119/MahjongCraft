@@ -78,9 +78,9 @@ class MinecraftResourcePackSelection(private val finder: ThemePackFinder) : Reso
     /**
      * 寫入的內容與原版的資源包選單相同。原版的寫入方法在清單改變時會立刻再載入一次，所以不使用。
      */
-    override fun save() {
+    override fun save(ids: List<String>) {
         val options = client.options
-        val packs = listedPacks().filterNot(Pack::isFixedPosition)
+        val packs = ids.mapNotNull(client.resourcePackRepository::getPack).filterNot(Pack::isFixedPosition)
         options.resourcePacks.clear()
         options.resourcePacks.addAll(packs.map(Pack::getId))
         options.incompatibleResourcePacks.clear()

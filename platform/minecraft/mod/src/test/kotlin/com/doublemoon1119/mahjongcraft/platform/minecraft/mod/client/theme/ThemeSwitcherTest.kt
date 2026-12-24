@@ -17,6 +17,10 @@ class ThemeSwitcherTest {
     /** 收到的結果。 */
     private val results = mutableListOf<ThemeSwitchResult>()
 
+    init {
+        packs.onCleared = switcher::savePrevious
+    }
+
     /** 載入成功後才存檔並交出結果。 */
     @Test
     fun `a theme is saved after it has loaded`() {
@@ -65,11 +69,12 @@ class ThemeSwitcherTest {
         assertEquals(PREVIOUS, packs.ids)
     }
 
-    /** 載入失敗時，等遊戲自行重新載入完才還原，而且立即存回原本的清單。 */
+    /** 載入失敗時立即存回原本的清單，等遊戲自行重新載入完才還原。 */
     @Test
     fun `a failed theme restores the previous packs`() {
         switch("wood")
         packs.failReload()
+        assertEquals(PREVIOUS, packs.saved)
         switcher.tick()
         assertEquals(1, packs.reloads.size)
 
@@ -99,6 +104,13 @@ class ThemeSwitcherTest {
         assertEquals(2, packs.reloads.size)
         assertEquals(listOf("vanilla"), packs.saved)
         assertFalse(switcher.isSwitching)
+    }
+
+    /** 不是更換主題造成的載入失敗，不改變遊戲的處理。 */
+    @Test
+    fun `a failure without a switch is left to the game`() {
+        packs.failReload()
+        assertEquals(listOf("vanilla"), packs.saved)
     }
 
     /** 載入成功但主題已經不在清單中時，還原切換前的清單。 */

@@ -15,6 +15,7 @@
     "LivingEntityPreviewPoseMixin",
     "LivingEntityRendererMixin",
     "LocalPlayerPreviewPoseMixin",
+    "MinecraftResourcePacksMixin",
     "PlayerModelAccessor"
   ],
   "injectors": {

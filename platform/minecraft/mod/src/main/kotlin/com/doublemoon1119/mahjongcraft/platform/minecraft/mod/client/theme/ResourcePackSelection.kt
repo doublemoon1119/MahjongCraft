@@ -68,6 +68,10 @@ interface ResourcePackSelection {
      */
     fun reload(ids: List<String>): ResourceReload
 
-    /** 把目前選取的資源包寫入遊戲的設定檔。 */
-    fun save()
+    /**
+     * 把資源包清單寫入遊戲的設定檔，下次啟動時使用。不改變目前選取的資源包，也不重新載入資源。
+     *
+     * @param ids 要寫入的資源包，由下到上。省略時為目前選取的資源包。
+     */
+    fun save(ids: List<String> = selected().map(SelectedPack::id))
 }
