@@ -3,19 +3,28 @@ package com.doublemoon1119.mahjongcraft.rules.guobiao.extension
 import com.doublemoon1119.mahjongcraft.extension.testing.v0.ExtensionTestSeat
 import com.doublemoon1119.mahjongcraft.extension.testing.v0.ExtensionTestTable
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameCommand
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionSubmission
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
+import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
+import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.action.GUOBIAO_REVEAL_FLOWER_ACTION
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.component.GuobiaoTableComponents
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.config.GuobiaoGameLength
+import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.config.GuobiaoPlayerTileAreaIds
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.config.GuobiaoRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.flower.GuobiaoFlowerRuleDecisionIds
+import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.tile.GuobiaoTileTypes
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
+import kotlin.uuid.Uuid
 
 /** 打完整場與一局國標麻將，驗證換位、補花與存讀檔。 */
 class GuobiaoFullMatchTest {
@@ -53,15 +62,83 @@ class GuobiaoFullMatchTest {
         assertEquals(0, reloaded.players.sumOf { it.score })
     }
 
+    /** 可以不補花時，電腦玩家仍把手上的花全部補掉，牌牆還有牌時不留也不打出。每一步都存檔再讀回。 */
+    @Test
+    fun `computer players always replace their flowers`() = runTest {
+        var revealedByAi = 0
+        val final = playOneRound(OPTIONAL_FLOWERS) { table ->
+            val state = checkNotNull(table.tableState())
+            table.saveAndReload()
+            if (table.pendingRuleDecision() != null || state.tileWall.remainingCount == 0) return@playOneRound
+            val computers = state.players.drop(1)
+            revealedByAi = maxOf(revealedByAi, computers.sumOf { it.revealedFlowerCount() })
+            computers.forEach { player ->
+                assertTrue(player.discardPile.entries.none { GuobiaoTileTypes.isFlower(it.tile.tile) }, "A computer player discarded a flower")
+                if (player.id != state.currentPlayer.id) {
+                    assertTrue(player.hand.standingTiles.none { GuobiaoTileTypes.isFlower(it.tile) }, "A computer player kept a flower")
+                }
+            }
+        }
+
+        assertTrue(revealedByAi > 0, "No computer player revealed a flower")
+        assertEquals(0, final.players.sumOf { it.score })
+    }
+
+    /** 開局把花都留著，之後在自己的回合可以補一張花，補完仍輪到自己。詢問途中存檔讀回後繼續。 */
+    @Test
+    fun `a player may keep a flower and replace it on their turn`() = runTest {
+        val table = ExtensionTestTable.create(
+            extensions = listOf(GuobiaoMahjongExtension),
+            config = GameConfig(OPTIONAL_FLOWERS, GameFlowConfig()),
+            seats = List(4) { ExtensionTestSeat.Human },
+        )
+        assertIs<Outcome.Success<Unit>>(table.start(seatOrder = table.playerIds()))
+        table.runAutomatic()
+        val asked = mutableListOf<Uuid>()
+        while (true) {
+            val decision = table.pendingRuleDecision() ?: break
+            table.saveAndReload()
+            val playerId = decision.participantPlayerIds.single()
+            assertIs<Outcome.Success<Unit>>(table.dispatch(playerId, GameCommand.SubmitRuleDecision(decision.id, RuleDecisionSubmission.Choice(GuobiaoFlowerRuleDecisionIds.KEEP_FLOWERS))))
+            asked += playerId
+            table.runAutomatic()
+        }
+        assertTrue(asked.isNotEmpty(), "No player was dealt a flower")
+        assertEquals(asked.distinct(), asked, "A player who kept the flowers was asked again")
+        assertTrue(checkNotNull(table.tableState()).players.all { it.revealedFlowerCount() == 0 })
+
+        var before = checkNotNull(table.tableState())
+        while (before.currentPlayer.id !in asked) {
+            assertTrue(table.advanceTime(TIMEOUT), "The round stopped before a player with a flower had a turn")
+            table.runAutomatic()
+            before = checkNotNull(table.tableState())
+        }
+        val playerId = before.currentPlayer.id
+        assertIs<Outcome.Success<Unit>>(table.perform(playerId, GUOBIAO_REVEAL_FLOWER_ACTION))
+        val after = checkNotNull(table.tableState())
+
+        assertEquals(playerId, after.currentPlayer.id)
+        assertEquals(1, after.currentPlayer.revealedFlowerCount())
+        val flower = after.currentPlayer.tileAreas[GuobiaoPlayerTileAreaIds.FLOWERS]?.tiles.orEmpty().single()
+        val replacement = checkNotNull(after.currentPlayer.hand.lastDrawn)
+        assertEquals(before.currentPlayer.hand.standingTiles.toSet() - flower + replacement, after.currentPlayer.hand.standingTiles.toSet())
+        assertEquals(before.tileWall.remainingCount - 1, after.tileWall.remainingCount)
+        assertNull(after.components[GuobiaoTableComponents.PENDING_FLOWER_REPLACEMENT])
+    }
+
+    /** 已亮出的花牌張數。 */
+    private fun MahjongPlayer.revealedFlowerCount(): Int = tileAreas[GuobiaoPlayerTileAreaIds.FLOWERS]?.tiles.orEmpty().size
+
     /**
      * 逐步打完一局，取得最後的桌況。
      *
+     * @param config 規則設定。
      * @param afterStep 每一步之後執行的動作。
      */
-    private suspend fun playOneRound(afterStep: suspend (ExtensionTestTable) -> Unit): TableState {
+    private suspend fun playOneRound(config: GuobiaoRuleConfig = GuobiaoRuleConfig(), afterStep: suspend (ExtensionTestTable) -> Unit): TableState {
         val table = ExtensionTestTable.create(
             extensions = listOf(GuobiaoMahjongExtension),
-            config = GameConfig(GuobiaoRuleConfig(), GameFlowConfig()),
+            config = GameConfig(config, GameFlowConfig()),
             seats = listOf(ExtensionTestSeat.Human) + List(3) { ExtensionTestSeat.Ai() },
         )
         assertIs<Outcome.Success<Unit>>(table.start(seatOrder = table.playerIds()))
@@ -93,6 +170,9 @@ class GuobiaoFullMatchTest {
     }
 
     private companion object {
+        /** 玩家可以不補花的設定。 */
+        val OPTIONAL_FLOWERS = GuobiaoRuleConfig(optionalFlowerReplacement = true)
+
         /** 一整場對局所需的自動步驟上限。 */
         const val MAX_STEPS = 100_000
 

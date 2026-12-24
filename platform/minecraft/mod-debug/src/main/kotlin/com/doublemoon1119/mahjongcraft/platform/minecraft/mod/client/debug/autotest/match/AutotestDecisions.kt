@@ -1,6 +1,9 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match
 
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameCommand
+import com.doublemoon1119.mahjongcraft.flow.server.game.command.GameCommandResult
 import com.doublemoon1119.mahjongcraft.flow.server.game.command.HumanCommandSource
+import com.doublemoon1119.mahjongcraft.flow.server.game.repository.runAdmitted
 import com.doublemoon1119.mahjongcraft.format.protocol.conversion.platform.NetworkJson
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionActionDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionPromptDto
@@ -240,3 +243,19 @@ private suspend fun AutotestContext.submitHeld(decision: AutotestDecision): Bool
 
 /** [submit] 等伺服器採用時，最多等的伺服器刻數。 */
 private const val MAX_ADOPTION_TICKS = 6000
+
+/**
+ * 以本機玩家的身分在伺服器送出命令。等到准許遊戲推進才送出，被擋下時等到再次准許後重送。
+ *
+ * @param tableId 牌桌。
+ * @param playerId 本機玩家。
+ * @param command 命令。
+ * @return 伺服器的處理結果。
+ */
+internal suspend fun dispatchAsLocalPlayer(tableId: Uuid, playerId: Uuid, command: GameCommand): GameCommandResult {
+    val services = AutotestWorldServices.services()
+    val debug = AutotestWorldServices.debug()
+    return debug.gameplayAdmission.runAdmitted {
+        withContext(services.dispatchers.main) { debug.gameFlowCoordinator.dispatch(tableId, playerId, command) }
+    }
+}

@@ -2,12 +2,12 @@ package com.doublemoon1119.mahjongcraft.rules.guobiao.logic
 
 import com.doublemoon1119.mahjongcraft.logic.base.ExhaustiveDrawReason
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
+import com.doublemoon1119.mahjongcraft.logic.base.Hand
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
 import com.doublemoon1119.mahjongcraft.logic.base.TileOrder
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentPatch
 import com.doublemoon1119.mahjongcraft.logic.module.BuiltInAutomaticControlIds
 import com.doublemoon1119.mahjongcraft.logic.module.ExhaustiveDrawSettlementResult
-import com.doublemoon1119.mahjongcraft.logic.module.LegalActionAutomaticControlPolicy
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
 import com.doublemoon1119.mahjongcraft.logic.module.PointPotCollection
 import com.doublemoon1119.mahjongcraft.logic.module.WinResolutionResult
@@ -22,6 +22,8 @@ import com.doublemoon1119.mahjongcraft.logic.table.SupplementalDrawPolicy
 import com.doublemoon1119.mahjongcraft.logic.table.SupplementalDrawReasonIds
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.action.GUOBIAO_REVEAL_FLOWER_ACTION
+import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.automatic.GuobiaoAutomaticControlIds
+import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.automatic.GuobiaoAutomaticControlPolicy
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.component.GuobiaoDiscardPile
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.component.GuobiaoPendingFlowerReplacement
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.component.GuobiaoTableComponents
@@ -56,13 +58,15 @@ class GuobiaoRuleModule(
 ) : MahjongRuleModule<GuobiaoRuleConfig> {
     override val tileOrder: TileOrder = GuobiaoTileOrder
 
-    override fun getSupportedAutomaticControlIds(): Set<String> = setOf(
+    /** 玩家可以不補花時，另外提供自動補花。 */
+    override fun getSupportedAutomaticControlIds(): Set<String> = setOfNotNull(
         BuiltInAutomaticControlIds.AUTO_WIN,
         BuiltInAutomaticControlIds.DECLINE_CALLS,
         BuiltInAutomaticControlIds.AUTO_TSUMOGIRI,
+        GuobiaoAutomaticControlIds.AUTO_REPLACE_FLOWERS.takeIf { config.canKeepFlowers },
     )
 
-    override fun createAutomaticControlPolicy(): LegalActionAutomaticControlPolicy = LegalActionAutomaticControlPolicy
+    override fun createAutomaticControlPolicy(): GuobiaoAutomaticControlPolicy = GuobiaoAutomaticControlPolicy
 
     override fun createWallFactory(playerCount: Int): GuobiaoWallFactory = GuobiaoWallFactory(config)
 
@@ -114,7 +118,11 @@ class GuobiaoRuleModule(
             ?: player.hand.tiles.firstOrNull { GuobiaoTileTypes.isFlower(it.tile) }
     }
 
-    /** 亮出花牌並記下尚待補牌的玩家。公開證據由共用的移出流程記錄。 */
+    /**
+     * 亮出花牌，摸牌位上的牌併入立牌。公開證據由共用的移出流程記錄。
+     *
+     * 花牌一律自動補時，另外記下尚待補牌的玩家，由補花流程接續。玩家自己選擇補花時，共用的移出流程會直接補一張牌。
+     */
     override fun applyTileSetAsideAction(
         tableState: TableState,
         actorPlayerId: Uuid,
@@ -124,14 +132,26 @@ class GuobiaoRuleModule(
         val flower = tileSetAsideBy(player, action) ?: return null
         return GuobiaoFlowerReplacement.reveal(tableState, actorPlayerId, flower)?.let { revealed ->
             revealed.copy(
+                players = revealed.players.map { if (it.id == actorPlayerId) it.copy(hand = it.hand.withDrawnTileStanding()) else it },
                 publicTileEvidenceIds = tableState.publicTileEvidenceIds,
-                components = revealed.components.with(
-                    type = GuobiaoTableComponents.PENDING_FLOWER_REPLACEMENT,
-                    value = GuobiaoPendingFlowerReplacement(actorPlayerId),
-                ),
+                components = if (config.canKeepFlowers) {
+                    revealed.components
+                } else {
+                    revealed.components.with(
+                        type = GuobiaoTableComponents.PENDING_FLOWER_REPLACEMENT,
+                        value = GuobiaoPendingFlowerReplacement(actorPlayerId),
+                    )
+                },
             )
         }
     }
+
+    /**
+     * 將摸牌位上的牌併入立牌。
+     *
+     * @return 摸牌位沒有牌的手牌。
+     */
+    private fun Hand.withDrawnTileStanding(): Hand = copy(tiles = standingTiles, lastDrawn = null)
 
     /** 自摸時三位對手各付底分加番數。手牌不成立或未達起和番數時為 null。 */
     override fun declareTsumo(tableState: TableState, player: MahjongPlayer): WinResolutionResult? {

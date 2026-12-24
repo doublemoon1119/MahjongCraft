@@ -53,6 +53,14 @@ internal fun guobiaoGameConfigPresentation(): GameConfigPresentationDefinition =
             read = { it.guobiao.useFlowerTiles },
             update = { config, enabled -> config.withGuobiao { copy(useFlowerTiles = enabled) } },
         ),
+        boolField(
+            id = GuobiaoGameConfigIds.OPTIONAL_FLOWER_REPLACEMENT,
+            category = RULE,
+            nameKey = GuobiaoGameConfigTranslationKeys.OPTIONAL_FLOWER_REPLACEMENT,
+            descriptionKey = GuobiaoGameConfigTranslationKeys.OPTIONAL_FLOWER_REPLACEMENT_DESCRIPTION,
+            read = { it.guobiao.optionalFlowerReplacement },
+            update = { config, enabled -> config.withGuobiao { copy(optionalFlowerReplacement = enabled) } },
+        ),
     ),
 )
 

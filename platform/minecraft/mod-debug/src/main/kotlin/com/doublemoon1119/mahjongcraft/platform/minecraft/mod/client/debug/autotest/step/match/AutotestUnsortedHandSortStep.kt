@@ -5,7 +5,6 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameCommand
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionSubmission
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
-import com.doublemoon1119.mahjongcraft.flow.server.game.repository.runAdmitted
 import com.doublemoon1119.mahjongcraft.logic.base.platform.PublicHandOrder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.DiceAnimationVector
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestContext
@@ -15,6 +14,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.applyRoomSettings
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.checkHandOrderAtRest
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.currentMatchTiles
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.dispatchAsLocalPlayer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.endMatchAt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.ensureGameRunning
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.setAutoSort
@@ -160,7 +160,7 @@ internal object AutotestUnsortedHandSortStep : AutotestStep {
         )
         tableScreenshots("unsorted-replacements-sorted")
 
-        val passed = dispatch(tableId, playerId, GameCommand.SubmitRuleDecision(window, RuleDecisionSubmission.Choice(TaiwanFlowerRuleDecisionIds.PASS_FLOWER_WIN)))
+        val passed = dispatchAsLocalPlayer(tableId, playerId, GameCommand.SubmitRuleDecision(window, RuleDecisionSubmission.Choice(TaiwanFlowerRuleDecisionIds.PASS_FLOWER_WIN))).accepted
         if (!check("Passing the eight-flower win is accepted", passed)) return
         check("The table is idle after passing", waitUntilTableIdle())
     }
@@ -190,22 +190,6 @@ internal object AutotestUnsortedHandSortStep : AutotestStep {
     private fun rowOrder(targets: Map<Uuid, TileDisplayTransform>): List<Uuid> {
         val angle = (targets.values.firstOrNull()?.yawDegrees ?: 0.0f) * PI / HALF_TURN_DEGREES
         return targets.entries.sortedBy { (_, target) -> target.position.x * cos(angle) + target.position.z * sin(angle) }.map { it.key }
-    }
-
-    /**
-     * 以本機玩家的身分在伺服器送出命令。等到准許遊戲推進才送出，被擋下時等到再次准許後重送。
-     *
-     * @param tableId 牌桌。
-     * @param playerId 本機玩家。
-     * @param command 命令。
-     * @return 伺服器接受時為 true。
-     */
-    private suspend fun dispatch(tableId: Uuid, playerId: Uuid, command: GameCommand): Boolean {
-        val services = AutotestWorldServices.services()
-        val debug = AutotestWorldServices.debug()
-        return debug.gameplayAdmission.runAdmitted {
-            withContext(services.dispatchers.main) { debug.gameFlowCoordinator.dispatch(tableId, playerId, command).accepted }
-        }
     }
 
     /** 步驟中止對局時的原因。 */

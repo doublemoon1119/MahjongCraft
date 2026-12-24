@@ -9,29 +9,38 @@ import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.judgment.LegalActionContext
 import com.doublemoon1119.mahjongcraft.logic.judgment.LegalActionValidator
 import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
+import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.action.GUOBIAO_REVEAL_FLOWER_ACTION
+import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.component.GuobiaoTableComponents
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.config.GuobiaoRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.tile.GuobiaoTileTypes
 
 /**
- * 國標麻將的合法動作判定器，只列出吃、碰、槓與和牌。一般捨牌由呼叫端依手牌建立。
+ * 國標麻將的合法動作判定器，只列出補花、吃、碰、槓與和牌。一般捨牌由呼叫端依手牌建立。
  *
  * - 番數沒有達到起和番數時不能和牌。
  * - 放過和牌後沒有限制，也可以和自己打過的牌。
  * - 牌牆還有牌可以補時才能開槓。吃或碰之後，同一巡不能開槓。
  * - 牌牆摸完後打出的牌只能和，不能吃、碰、槓。
  * - 只能搶加槓。
+ * - 玩家可以不補花時，摸牌後手上有花牌而且牌牆還有牌，才能補花。手上有花牌時不能和牌，打出的花牌也不能吃碰槓或和。
+ * - 開局逐家詢問是否補花時，莊家已經摸了第一張牌，但還沒輪到任何人行動，所以沒有合法動作。
  *
- * @param config 規則設定。
+ * @property config 規則設定。
  */
-class GuobiaoLegalActionValidator(config: GuobiaoRuleConfig) : LegalActionValidator {
+class GuobiaoLegalActionValidator(private val config: GuobiaoRuleConfig) : LegalActionValidator {
     private val winEvaluation = GuobiaoWinEvaluation(config)
 
     override fun getLegalActions(context: LegalActionContext): List<GameAction> {
+        if (context.tableState.components[GuobiaoTableComponents.OPENING_FLOWER_PROGRESS] != null) return emptyList()
         val incomingTile = context.incomingTile ?: return emptyList()
         val player = context.player.copy(hand = context.handBeforeIncoming)
         val wallHasMoreTiles = context.tableState.tileWall.remainingCount > 0
         val actions = if (context.sourceDirection == RelativeDirection.Self) {
             buildList {
                 if (canWin(context, player, incomingTile, isTsumo = true, isRobbingKong = false)) add(GameAction.Tsumo)
+                if (wallHasMoreTiles && config.canKeepFlowers && context.handWithIncoming.standingTiles.any { GuobiaoTileTypes.isFlower(it.tile) }) {
+                    add(GUOBIAO_REVEAL_FLOWER_ACTION)
+                }
                 if (wallHasMoreTiles) addAll(selfKongActions(context.handWithIncoming, incomingTile))
             }
         } else {

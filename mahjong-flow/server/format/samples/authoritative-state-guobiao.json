@@ -1700,6 +1700,7 @@
           "typeKey": "mahjongcraft:guobiao/rule_config",
           "payload": {
             "useFlowerTiles": true,
+            "optionalFlowerReplacement": false,
             "minimumWinConstraint": 8,
             "gameLength": "ONE_GAME"
           }
@@ -4175,6 +4176,7 @@
               "typeKey": "mahjongcraft:guobiao/rule_config",
               "payload": {
                 "useFlowerTiles": true,
+                "optionalFlowerReplacement": false,
                 "minimumWinConstraint": 8,
                 "gameLength": "ONE_GAME"
               }

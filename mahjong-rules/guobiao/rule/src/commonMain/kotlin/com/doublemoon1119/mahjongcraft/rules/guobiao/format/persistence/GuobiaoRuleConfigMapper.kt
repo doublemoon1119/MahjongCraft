@@ -10,6 +10,7 @@ import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.config.GuobiaoRuleCon
  */
 fun GuobiaoRuleConfig.toPersistenceDto(): GuobiaoRuleConfigPersistenceDto = GuobiaoRuleConfigPersistenceDto(
     useFlowerTiles = useFlowerTiles,
+    optionalFlowerReplacement = optionalFlowerReplacement,
     minimumWinConstraint = minimumWinConstraint,
     gameLength = gameLength.toPersistenceDto(),
 )
@@ -21,6 +22,7 @@ fun GuobiaoRuleConfig.toPersistenceDto(): GuobiaoRuleConfigPersistenceDto = Guob
  */
 fun GuobiaoRuleConfigPersistenceDto.toDomain(): GuobiaoRuleConfig = GuobiaoRuleConfig(
     useFlowerTiles = useFlowerTiles,
+    optionalFlowerReplacement = optionalFlowerReplacement,
     minimumWinConstraint = minimumWinConstraint,
     gameLength = gameLength.toDomain(),
 )

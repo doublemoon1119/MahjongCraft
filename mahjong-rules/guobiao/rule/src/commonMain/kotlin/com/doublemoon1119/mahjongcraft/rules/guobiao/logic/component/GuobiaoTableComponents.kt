@@ -13,4 +13,12 @@ object GuobiaoTableComponents {
         copyValue = { it.copy() },
         target = BuiltInComponentOwners.TABLE,
     )
+
+    /** 開局詢問各家是否補花的進度。 */
+    val OPENING_FLOWER_PROGRESS: ComponentType<GuobiaoOpeningFlowerProgress> = ComponentType(
+        id = MahjongCraftMetadata.id("guobiao/table/opening_flower_progress"),
+        valueClass = GuobiaoOpeningFlowerProgress::class,
+        copyValue = { it.copy(keptPlayerIds = it.keptPlayerIds.toSet(), deferredFlowerIds = it.deferredFlowerIds.toSet()) },
+        target = BuiltInComponentOwners.TABLE,
+    )
 }

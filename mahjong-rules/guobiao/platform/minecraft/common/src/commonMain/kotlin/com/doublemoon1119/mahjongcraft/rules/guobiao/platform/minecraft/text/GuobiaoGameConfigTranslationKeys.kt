@@ -34,4 +34,10 @@ object GuobiaoGameConfigTranslationKeys {
 
     /** 使用花牌欄位說明。 */
     const val USE_FLOWER_TILES_DESCRIPTION: String = "mahjongcraft.guobiao.room.config.use_flower_tiles.description"
+
+    /** 可以不補花欄位名稱。 */
+    const val OPTIONAL_FLOWER_REPLACEMENT: String = "mahjongcraft.guobiao.room.config.optional_flower_replacement"
+
+    /** 可以不補花欄位說明。 */
+    const val OPTIONAL_FLOWER_REPLACEMENT_DESCRIPTION: String = "mahjongcraft.guobiao.room.config.optional_flower_replacement.description"
 }

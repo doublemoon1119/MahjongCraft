@@ -21,20 +21,40 @@ import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.tile.GuobiaoTileTypes
  */
 internal object GuobiaoDebugGameScenarios {
     /** 所有國標麻將驗收情境。 */
-    val all: List<DebugGameScenario> = listOf(GuobiaoOpeningFlowersScenario)
+    val all: List<DebugGameScenario> = listOf(
+        GuobiaoOpeningScenario(
+            id = "mahjongcraft:guobiao/debug/opening_flowers",
+            optionalFlowerReplacement = false,
+            invokerReplacementIndexesFromEnd = listOf(2, 1),
+        ),
+        GuobiaoOpeningScenario(
+            id = "mahjongcraft:guobiao/debug/optional_flowers",
+            optionalFlowerReplacement = true,
+            invokerReplacementIndexesFromEnd = listOf(1, 4),
+        ),
+    )
 }
 
 /**
- * 開局補花後莊家就能自摸大三元：呼叫者起手兩張花、下家一張花，另外五張花在牌牆中段。
+ * 莊家補完兩張花後就能自摸大三元：呼叫者起手兩張花、下家一張花，另外五張花在牌牆中段。
  *
  * 呼叫者的立牌是中、發、白各三張與二三萬，摸到的第一張牌與補到的第一張牌都是五筒，補到的第二張牌是四萬。
+ *
+ * - 自動補花時，呼叫者在開局先補兩張，下家再補。
+ * - 可以不補花時，呼叫者在開局選擇留著，下家先補一張，呼叫者再於自己的回合補兩張。
+ *
+ * @property id 情境識別碼。
+ * @property optionalFlowerReplacement 玩家是否可以不補花。
+ * @property invokerReplacementIndexesFromEnd 呼叫者依序補到的牌在牌牆中是倒數第幾張。牌牆尾端每墩先取上層，所以倒數第二張最先補出。
  */
-private object GuobiaoOpeningFlowersScenario : DebugGameScenario {
-    override val id: String = "mahjongcraft:guobiao/debug/opening_flowers"
-
+private class GuobiaoOpeningScenario(
+    override val id: String,
+    private val optionalFlowerReplacement: Boolean,
+    private val invokerReplacementIndexesFromEnd: List<Int>,
+) : DebugGameScenario {
     override fun build(context: DebugGameScenarioContext): DebugGameScenarioResult {
         val currentGame = context.currentGame
-        val config = guobiaoScenarioConfig(context)
+        val config = guobiaoScenarioConfig(context, optionalFlowerReplacement)
         val module = GuobiaoRuleModule(GuobiaoRuleModuleIds.GUOBIAO, config)
         val initialization = formalFirstRoundKeepingSeats(context, module, dealerPlayerId = context.invokingPlayerId)
         val dealt = initialization.tableState.withOpeningFaces(initialization.tableState.seatOf(context.invokingPlayerId))
@@ -64,8 +84,7 @@ private object GuobiaoOpeningFlowersScenario : DebugGameScenario {
      */
     private fun TableState.withOpeningFaces(invokerIndex: Int): TableState {
         val wall = tileWall.getAllTiles()
-        // 牌牆尾端每墩先取上層，所以呼叫者依序補到倒數第二張與最後一張。
-        val replacements = wall.takeLast(INVOKER_FLOWERS)
+        val replacements = invokerReplacementIndexesFromEnd.map { wall[wall.size - it] }
         val flowerTiles = handTilesOf(invokerIndex).takeLast(INVOKER_FLOWERS) + handTilesOf(invokerIndex + 1).take(1) + wall.drop(wall.size / 2).take(WALL_FLOWERS)
         return withFaces(
             assignments = buildList {
@@ -81,12 +100,13 @@ private object GuobiaoOpeningFlowersScenario : DebugGameScenario {
  * 情境載入後使用的國標麻將設定，一律使用花牌。這一桌原本是國標麻將時沿用其餘設定。
  *
  * @param context 建立情境的內容。
+ * @param optionalFlowerReplacement 玩家是否可以不補花。
  * @return 國標麻將設定。
  */
-private fun guobiaoScenarioConfig(context: DebugGameScenarioContext): GuobiaoRuleConfig {
+private fun guobiaoScenarioConfig(context: DebugGameScenarioContext, optionalFlowerReplacement: Boolean): GuobiaoRuleConfig {
     val state = context.currentGame.tableState
     require(state.players.size == PLAYER_COUNT) { "Guobiao debug scenarios require four players" }
-    return (state.config as? GuobiaoRuleConfig ?: GuobiaoRuleConfig()).copy(useFlowerTiles = true)
+    return (state.config as? GuobiaoRuleConfig ?: GuobiaoRuleConfig()).copy(useFlowerTiles = true, optionalFlowerReplacement = optionalFlowerReplacement)
 }
 
 /** 呼叫者起手的花牌張數。 */

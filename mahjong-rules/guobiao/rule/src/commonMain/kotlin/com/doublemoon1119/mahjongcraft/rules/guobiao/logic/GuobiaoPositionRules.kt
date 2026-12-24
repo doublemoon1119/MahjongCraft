@@ -14,6 +14,7 @@ import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.scoring.GuobiaoHandVa
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.scoring.GuobiaoHandValueContext
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.scoring.GuobiaoPaymentCalculator
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.scoring.GuobiaoWinSituation
+import kotlin.uuid.Uuid
 
 /**
  * 國標麻將的規則查詢，和牌價值與正式結算使用同一套計番與付款計算。
@@ -58,6 +59,9 @@ class GuobiaoPositionRules(config: GuobiaoRuleConfig) : PositionRules {
     }
 
     override fun declarationEffect(view: PositionView, action: GameAction.Extension): DeclarationEffect = DeclarationEffect.NONE
+
+    /** 補花後，那張花牌擺在自己面前，和牌時多算一番。 */
+    override fun afterTileSetAside(view: PositionView, tileId: Uuid): PositionView = view.withTileSetAside(tileId, GuobiaoPlayerTileAreaIds.FLOWERS)
 
     /**
      * 判斷和牌張的另外三張是否已經亮在桌面上。

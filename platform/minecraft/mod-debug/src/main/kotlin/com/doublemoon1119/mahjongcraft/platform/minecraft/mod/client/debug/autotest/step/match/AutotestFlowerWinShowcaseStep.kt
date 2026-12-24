@@ -6,8 +6,6 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameCommand
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionSubmission
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
-import com.doublemoon1119.mahjongcraft.flow.server.game.command.GameCommandResult
-import com.doublemoon1119.mahjongcraft.flow.server.game.repository.runAdmitted
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestContext
@@ -16,6 +14,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.AutotestTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.applyRoomSettings
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.awaitShowcaseTick
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.dispatchAsLocalPlayer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.endMatchAt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.ensureGameRunning
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.seatedScreenshot
@@ -108,7 +107,7 @@ internal object AutotestFlowerWinShowcaseStep : AutotestStep {
         if (!check("The rule names the flower that completes $name", winningFlower != null) || winningFlower == null) return false
         // 局首補花的演出播完才接受選擇。
         if (!check("The table is idle before choosing $name", waitUntilTableIdle())) return false
-        val won = dispatch(tableId, playerId, GameCommand.SubmitRuleDecision(window, RuleDecisionSubmission.Choice(case.actionId)))
+        val won = dispatchAsLocalPlayer(tableId, playerId, GameCommand.SubmitRuleDecision(window, RuleDecisionSubmission.Choice(case.actionId)))
         if (!check("Winning with $name is accepted", won.accepted, won.outcome.toString())) return false
 
         val showcase = awaitCheck("The $name showcase stage spawns before the settlement panel", "the $name showcase stage") {
@@ -226,22 +225,6 @@ internal object AutotestFlowerWinShowcaseStep : AutotestStep {
         if (!check("The table is a room at the end of the step", inRoom)) return
         if (AutotestWorldServices.services().roomRepository.getRoom(tableId)?.gameConfig != original) {
             applyRoomSettings(tableId, original, "The room uses its original settings")
-        }
-    }
-
-    /**
-     * 以本機玩家的身分在伺服器送出命令。等到准許遊戲推進才送出，被擋下時等到再次准許後重送。
-     *
-     * @param tableId 牌桌。
-     * @param playerId 本機玩家。
-     * @param command 命令。
-     * @return 伺服器的處理結果。
-     */
-    private suspend fun dispatch(tableId: Uuid, playerId: Uuid, command: GameCommand): GameCommandResult {
-        val services = AutotestWorldServices.services()
-        val debug = AutotestWorldServices.debug()
-        return debug.gameplayAdmission.runAdmitted {
-            withContext(services.dispatchers.main) { debug.gameFlowCoordinator.dispatch(tableId, playerId, command) }
         }
     }
 

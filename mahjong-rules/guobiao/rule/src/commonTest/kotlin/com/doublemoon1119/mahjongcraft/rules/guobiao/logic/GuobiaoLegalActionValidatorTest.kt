@@ -1,18 +1,23 @@
 package com.doublemoon1119.mahjongcraft.rules.guobiao.logic
 
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
+import com.doublemoon1119.mahjongcraft.logic.base.Hand
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.Wind
 import com.doublemoon1119.mahjongcraft.logic.judgment.LegalActionContext
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
+import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.GuobiaoTestTables.flower
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.GuobiaoTestTables.hand
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.GuobiaoTestTables.player
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.GuobiaoTestTables.table
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.GuobiaoTestTables.tile
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.GuobiaoTestTables.tiles
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.action.GUOBIAO_REVEAL_FLOWER_ACTION
+import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.component.GuobiaoOpeningFlowerProgress
+import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.component.GuobiaoTableComponents
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.config.GuobiaoRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.tile.GuobiaoTileTypes
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -98,6 +103,51 @@ class GuobiaoLegalActionValidatorTest {
         assertTrue(reaction(GUOBIAO_REVEAL_FLOWER_ACTION).isEmpty())
     }
 
+    /** 可以不補花時，摸牌後手上有花而且牌牆還有牌才能補花，不限剛摸到的花。花牌一律自動補時不列出。 */
+    @Test
+    fun `a held flower can be replaced only after drawing`() {
+        val flower = flower(GuobiaoTileTypes.SPRING)
+        val held = hand("123456789m123p").let { it.copy(tiles = it.tiles + flower) }
+
+        fun canReplace(hand: Hand, wall: List<IdentifiedTile> = tiles("99s"), config: GuobiaoRuleConfig = OPTIONAL_FLOWERS): Boolean = GUOBIAO_REVEAL_FLOWER_ACTION in ownTurn(table(player(Wind.SOUTH, hand), config = config, wall = wall, current = Wind.SOUTH), config)
+
+        assertTrue(canReplace(hand("123456789m1234p", drawn = flower)))
+        assertTrue(canReplace(held.copy(lastDrawn = tile("9p"))))
+        assertFalse(canReplace(held))
+        assertFalse(canReplace(hand("123456789m1234p", drawn = flower), wall = emptyList()))
+        assertFalse(canReplace(hand("123456789m1234p", drawn = tile("9p"))))
+        assertFalse(canReplace(hand("123456789m1234p", drawn = flower), config = GuobiaoRuleConfig()))
+        assertFalse(canReplace(hand("123456789m1234p", drawn = flower), config = OPTIONAL_FLOWERS.copy(useFlowerTiles = false)))
+    }
+
+    /** 開局逐家詢問是否補花時，即使已經摸牌，也不能補花、開槓或和牌。 */
+    @Test
+    fun `nothing is legal while the opening flowers are being asked`() {
+        val state = table(player(Wind.SOUTH, hand("1111m234567p999s", drawn = flower(GuobiaoTileTypes.SPRING))), config = OPTIONAL_FLOWERS, current = Wind.SOUTH)
+        val progress = GuobiaoOpeningFlowerProgress(round = 1, keptPlayerIds = emptySet(), deferredFlowerIds = emptySet())
+        val asking = state.copy(components = state.components.with(GuobiaoTableComponents.OPENING_FLOWER_PROGRESS, progress))
+
+        assertTrue(ownTurn(state, OPTIONAL_FLOWERS).isNotEmpty())
+        assertTrue(ownTurn(asking, OPTIONAL_FLOWERS).isEmpty())
+    }
+
+    /** 手上有花時不能和牌，打出的花牌也不能吃碰槓或和。 */
+    @Test
+    fun `flowers never take part in a claim or a win`() {
+        val flower = flower(GuobiaoTileTypes.SPRING)
+        val waiting = hand(QUALIFYING_WAIT)
+        val holding = waiting.copy(tiles = waiting.tiles.drop(1) + flower)
+
+        listOf(waiting, holding).forEach { hand ->
+            val state = table(player(Wind.SOUTH, hand), config = OPTIONAL_FLOWERS)
+            assertTrue(onDiscard(state, Wind.EAST, flower(GuobiaoTileTypes.PLUM), OPTIONAL_FLOWERS).isEmpty())
+        }
+        val claims = onDiscard(table(player(Wind.SOUTH, holding), config = OPTIONAL_FLOWERS), Wind.WEST, tile("9p"), OPTIONAL_FLOWERS)
+        assertTrue(claims.none { it is GameAction.Ron })
+        val turn = table(player(Wind.SOUTH, waiting.copy(lastDrawn = flower)), config = OPTIONAL_FLOWERS, current = Wind.SOUTH)
+        assertEquals(listOf(GUOBIAO_REVEAL_FLOWER_ACTION, GameAction.Pass), ownTurn(turn, OPTIONAL_FLOWERS))
+    }
+
     /** 列出對別人打出的牌可以做的動作。 */
     private fun onDiscard(
         state: TableState,
@@ -114,7 +164,7 @@ class GuobiaoLegalActionValidatorTest {
     )
 
     /** 列出自己回合可以做的動作。 */
-    private fun ownTurn(state: TableState): List<GameAction> = GuobiaoLegalActionValidator(GuobiaoRuleConfig())
+    private fun ownTurn(state: TableState, config: GuobiaoRuleConfig = GuobiaoRuleConfig()): List<GameAction> = GuobiaoLegalActionValidator(config)
         .getLegalActions(LegalActionContext.ownTurn(state, state.players[Wind.SOUTH.ordinal].id))
 
     /** 列出每種吃法用到的手牌。 */
@@ -128,6 +178,9 @@ class GuobiaoLegalActionValidatorTest {
     private fun kongTypes(actions: List<GameAction>): Set<GameAction.KanType> = actions.filterIsInstance<GameAction.Kan>().map { it.type }.toSet()
 
     private companion object {
+        /** 玩家可以不補花的設定。 */
+        val OPTIONAL_FLOWERS = GuobiaoRuleConfig(optionalFlowerReplacement = true)
+
         /** 清龍聽六九筒，和九筒時超過起和番數。 */
         const val QUALIFYING_WAIT = "123456789m11p78p"
     }

@@ -361,7 +361,7 @@ class FabricApplicationModuleTest {
             ),
             actual = opponentModelRegistry.registrationKeys,
         )
-        assertEquals(setOf(SichuanRuleModuleIds.SICHUAN), koin.get<RuleDecisionAiRegistry>().registrationKeys)
+        assertEquals(setOf(SichuanRuleModuleIds.SICHUAN, GuobiaoRuleModuleIds.GUOBIAO), koin.get<RuleDecisionAiRegistry>().registrationKeys)
         assertEquals(
             expected = listOf(null, "mahjongcraft:riichi", "mahjongcraft:taiwan", "mahjongcraft:sichuan", "mahjongcraft:guobiao"),
             actual = result.sources.map { it.extensionId },

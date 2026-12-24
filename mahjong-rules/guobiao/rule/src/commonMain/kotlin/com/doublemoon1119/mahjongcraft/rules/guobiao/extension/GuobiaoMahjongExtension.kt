@@ -1,11 +1,22 @@
 package com.doublemoon1119.mahjongcraft.rules.guobiao.extension
 
+import com.doublemoon1119.mahjongcraft.ai.api.extension.v0.ExtensionGameActionAiDefinition
 import com.doublemoon1119.mahjongcraft.ai.api.extension.v0.OpponentModelDefinition
+import com.doublemoon1119.mahjongcraft.ai.api.extension.v0.RuleDecisionAiDefinition
+import com.doublemoon1119.mahjongcraft.ai.api.registration.v0.ExtensionGameActionAiRegistrar
 import com.doublemoon1119.mahjongcraft.ai.api.registration.v0.OpponentModelRegistrar
+import com.doublemoon1119.mahjongcraft.ai.api.registration.v0.RuleDecisionAiRegistrar
 import com.doublemoon1119.mahjongcraft.extension.MahjongExtension
 import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.WinCelebrationCueResolverDefinition
 import com.doublemoon1119.mahjongcraft.flow.api.registration.v0.WinCelebrationCueResolverRegistrar
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
+import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.ExtensionGameActionCommandFactoryDefinition
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.ExtensionGameCommandHandler
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.ExtensionGameCommandHandlerDefinition
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.WinSettlementDetailResolverDefinition
+import com.doublemoon1119.mahjongcraft.flow.server.api.registration.v0.ExtensionGameActionCommandFactoryRegistrar
+import com.doublemoon1119.mahjongcraft.flow.server.api.registration.v0.ExtensionGameCommandExecutorRegistrar
 import com.doublemoon1119.mahjongcraft.flow.server.api.registration.v0.RuleDecisionResolverRegistrar
 import com.doublemoon1119.mahjongcraft.flow.server.api.registration.v0.WinSettlementDetailResolverRegistrar
 import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.ComponentPersistenceDefinition
@@ -20,12 +31,16 @@ import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleDefinition
 import com.doublemoon1119.mahjongcraft.logic.tile.TileTypeDefinition
 import com.doublemoon1119.mahjongcraft.metadata.MahjongCraftMetadata
 import com.doublemoon1119.mahjongcraft.rules.guobiao.ai.GuobiaoOpponentModel
+import com.doublemoon1119.mahjongcraft.rules.guobiao.ai.GuobiaoRevealFlowerAiHandler
+import com.doublemoon1119.mahjongcraft.rules.guobiao.ai.GuobiaoRuleDecisionAi
+import com.doublemoon1119.mahjongcraft.rules.guobiao.flow.GuobiaoRevealFlowerCommand
 import com.doublemoon1119.mahjongcraft.rules.guobiao.flow.GuobiaoWinCelebrationCueResolver
 import com.doublemoon1119.mahjongcraft.rules.guobiao.flow.server.GuobiaoFlowerRuleDecisionResolver
 import com.doublemoon1119.mahjongcraft.rules.guobiao.flow.server.GuobiaoWinSettlementDetailResolver
 import com.doublemoon1119.mahjongcraft.rules.guobiao.format.persistence.GuobiaoDiscardPilePersistenceDto
 import com.doublemoon1119.mahjongcraft.rules.guobiao.format.persistence.GuobiaoExhaustiveDrawReasonPersistenceDto
 import com.doublemoon1119.mahjongcraft.rules.guobiao.format.persistence.GuobiaoGameActionPersistenceDto
+import com.doublemoon1119.mahjongcraft.rules.guobiao.format.persistence.GuobiaoOpeningFlowerProgressPersistenceDto
 import com.doublemoon1119.mahjongcraft.rules.guobiao.format.persistence.GuobiaoPendingFlowerReplacementPersistenceDto
 import com.doublemoon1119.mahjongcraft.rules.guobiao.format.persistence.GuobiaoPersistenceKeys
 import com.doublemoon1119.mahjongcraft.rules.guobiao.format.persistence.GuobiaoRuleConfigPersistenceDto
@@ -34,11 +49,13 @@ import com.doublemoon1119.mahjongcraft.rules.guobiao.format.persistence.toPersis
 import com.doublemoon1119.mahjongcraft.rules.guobiao.format.protocol.GuobiaoExhaustiveDrawReasonDto
 import com.doublemoon1119.mahjongcraft.rules.guobiao.format.protocol.GuobiaoGameActionDto
 import com.doublemoon1119.mahjongcraft.rules.guobiao.format.protocol.GuobiaoGameLengthDto
+import com.doublemoon1119.mahjongcraft.rules.guobiao.format.protocol.GuobiaoRevealFlowerCommandDto
 import com.doublemoon1119.mahjongcraft.rules.guobiao.format.protocol.GuobiaoRuleConfigDto
 import com.doublemoon1119.mahjongcraft.rules.guobiao.format.protocol.GuobiaoScoreConfigDto
 import com.doublemoon1119.mahjongcraft.rules.guobiao.format.protocol.toDomain
 import com.doublemoon1119.mahjongcraft.rules.guobiao.format.protocol.toGuobiaoDto
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.GuobiaoRuleModule
+import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.action.GUOBIAO_REVEAL_FLOWER_ACTION
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.action.GuobiaoGameAction
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.component.GuobiaoDiscardPile
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.component.GuobiaoTableComponents
@@ -49,6 +66,7 @@ import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.config.GuobiaoRuleCon
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.config.GuobiaoRuleModuleIds
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.config.GuobiaoScoreConfig
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.tile.GuobiaoTileTypes
+import kotlin.uuid.Uuid
 
 /**
  * 國標麻將 extension。
@@ -56,7 +74,7 @@ import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.tile.GuobiaoTileTypes
  * 國標麻將在平台無關層的所有登記都寫在這裡，透過與第三方相同的 [MahjongExtension] 回呼登記，包含：
  *
  * - 規則模組、花牌牌種與規則資料。
- * - 自動補花、和牌結算詳情、大牌展示理由與 AI 對手模型。
+ * - 補花流程與動作、和牌結算詳情、大牌展示理由與 AI 對手模型。
  * - 規則設定、牌河、補花與荒莊原因的網路及存檔格式。
  */
 object GuobiaoMahjongExtension : MahjongExtension {
@@ -82,6 +100,33 @@ object GuobiaoMahjongExtension : MahjongExtension {
         registry.register(
             definition = OpponentModelDefinition(GuobiaoRuleModuleIds.GUOBIAO) { module, depth ->
                 GuobiaoOpponentModel(config = module.config as GuobiaoRuleConfig, readingDepth = depth)
+            },
+        )
+    }
+
+    override fun registerGameActionAiHandlers(registry: ExtensionGameActionAiRegistrar) {
+        registry.register(ExtensionGameActionAiDefinition(GuobiaoGameAction.RevealFlower::class, GuobiaoRevealFlowerAiHandler))
+    }
+
+    override fun registerRuleDecisionAiHandlers(registry: RuleDecisionAiRegistrar) {
+        registry.register(RuleDecisionAiDefinition(GuobiaoRuleModuleIds.GUOBIAO, GuobiaoRuleDecisionAi))
+    }
+
+    override fun registerGameActionCommandFactories(registry: ExtensionGameActionCommandFactoryRegistrar) {
+        registry.register(ExtensionGameActionCommandFactoryDefinition(GuobiaoGameAction.RevealFlower::class) { _, _ -> GuobiaoRevealFlowerCommand })
+    }
+
+    /** 玩家自己選擇的補花交給執行環境的移出手牌操作。 */
+    override fun registerGameCommandHandlers(registry: ExtensionGameCommandExecutorRegistrar) {
+        registry.register(
+            definition = ExtensionGameCommandHandlerDefinition(GuobiaoRevealFlowerCommand::class) { context ->
+                object : ExtensionGameCommandHandler<GuobiaoRevealFlowerCommand> {
+                    override suspend fun execute(
+                        gameId: Uuid,
+                        playerId: Uuid,
+                        command: GuobiaoRevealFlowerCommand,
+                    ): Outcome<Unit, GameError> = context.declareTileSetAside(gameId, playerId, GUOBIAO_REVEAL_FLOWER_ACTION)
+                }
             },
         )
     }
@@ -129,6 +174,15 @@ object GuobiaoMahjongExtension : MahjongExtension {
                 serializer = GuobiaoGameActionDto.RevealFlower.serializer(),
                 toDto = { GuobiaoGameActionDto.RevealFlower },
                 toDomain = { GuobiaoGameAction.RevealFlower },
+            ),
+        )
+        registries.extensionGameCommand.register(
+            definition = DtoDefinition(
+                domainClass = GuobiaoRevealFlowerCommand::class,
+                dtoClass = GuobiaoRevealFlowerCommandDto::class,
+                serializer = GuobiaoRevealFlowerCommandDto.serializer(),
+                toDto = { GuobiaoRevealFlowerCommandDto },
+                toDomain = { GuobiaoRevealFlowerCommand },
             ),
         )
         registries.exhaustiveDrawReason.register(
@@ -185,6 +239,14 @@ object GuobiaoMahjongExtension : MahjongExtension {
             definition = ComponentPersistenceDefinition(
                 component = GuobiaoTableComponents.PENDING_FLOWER_REPLACEMENT,
                 serializer = GuobiaoPendingFlowerReplacementPersistenceDto.serializer(),
+                toDto = { it.toPersistenceDto() },
+                toDomain = { it.toDomain() },
+            ),
+        )
+        registries.components.register(
+            definition = ComponentPersistenceDefinition(
+                component = GuobiaoTableComponents.OPENING_FLOWER_PROGRESS,
+                serializer = GuobiaoOpeningFlowerProgressPersistenceDto.serializer(),
                 toDto = { it.toPersistenceDto() },
                 toDomain = { it.toDomain() },
             ),

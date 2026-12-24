@@ -13,6 +13,9 @@ class GuobiaoRuleConfigTest {
 
         assertEquals(8, config.minimumWinConstraint)
         assertEquals(true, config.useFlowerTiles)
+        assertEquals(false, config.canKeepFlowers)
+        assertEquals(true, config.copy(optionalFlowerReplacement = true).canKeepFlowers)
+        assertEquals(false, config.copy(useFlowerTiles = false, optionalFlowerReplacement = true).canKeepFlowers)
         assertEquals(1, config.scheduledRoundCount)
         assertEquals(0, config.scoreConfig.initialScore)
         assertEquals(listOf(1, 4, 8, 16), GuobiaoGameLength.entries.map { it.totalRounds })

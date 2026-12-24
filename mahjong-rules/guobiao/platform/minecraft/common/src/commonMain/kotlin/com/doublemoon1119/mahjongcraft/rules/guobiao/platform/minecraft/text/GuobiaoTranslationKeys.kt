@@ -11,6 +11,27 @@ object GuobiaoTranslationKeys {
     /** 補花動作的說明。 */
     const val ACTION_REVEAL_FLOWER_DESCRIPTION: String = "mahjongcraft.guobiao.action.reveal_flower.description"
 
+    /** 自動補花的名稱。 */
+    const val AUTOMATIC_CONTROL_REPLACE_FLOWERS: String = "mahjongcraft.guobiao.automatic_control.auto_replace_flowers"
+
+    /** 自動補花的說明。 */
+    const val AUTOMATIC_CONTROL_REPLACE_FLOWERS_DESCRIPTION: String = "mahjongcraft.guobiao.automatic_control.auto_replace_flowers.description"
+
+    /** 開局選擇要不要補花的步驟名稱。 */
+    const val DECISION_OPENING_FLOWERS: String = "mahjongcraft.guobiao.decision.opening_flowers"
+
+    /** 開局選擇要不要補花的步驟說明。 */
+    const val DECISION_OPENING_FLOWERS_DESCRIPTION: String = "mahjongcraft.guobiao.decision.opening_flowers.description"
+
+    /** 開局把手上的花牌全部補掉的選項。 */
+    const val DECISION_REPLACE_ALL_FLOWERS: String = "mahjongcraft.guobiao.decision.replace_all_flowers"
+
+    /** 開局只補一張花牌的選項。 */
+    const val DECISION_REPLACE_ONE_FLOWER: String = "mahjongcraft.guobiao.decision.replace_one_flower"
+
+    /** 把花牌留在手上的選項。 */
+    const val DECISION_KEEP_FLOWERS: String = "mahjongcraft.guobiao.decision.keep_flowers"
+
     /** 春的牌名。 */
     const val TILE_SPRING: String = "mahjongcraft.guobiao.tile.spring"
 
@@ -64,6 +85,13 @@ object GuobiaoTranslationKeys {
         RULE_NAME,
         ACTION_REVEAL_FLOWER,
         ACTION_REVEAL_FLOWER_DESCRIPTION,
+        AUTOMATIC_CONTROL_REPLACE_FLOWERS,
+        AUTOMATIC_CONTROL_REPLACE_FLOWERS_DESCRIPTION,
+        DECISION_OPENING_FLOWERS,
+        DECISION_OPENING_FLOWERS_DESCRIPTION,
+        DECISION_REPLACE_ALL_FLOWERS,
+        DECISION_REPLACE_ONE_FLOWER,
+        DECISION_KEEP_FLOWERS,
         TILE_SPRING,
         TILE_SUMMER,
         TILE_AUTUMN,

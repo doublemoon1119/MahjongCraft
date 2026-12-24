@@ -166,6 +166,16 @@ class GuobiaoMinecraftMahjongExtensionTest {
         assertEquals(false, (updated.ruleConfig as GuobiaoRuleConfig).useFlowerTiles)
     }
 
+    /** 可以不補花預設關閉，可以開啟。 */
+    @Test
+    fun `optional flower replacement can be turned on`() {
+        val field = field(GuobiaoGameConfigIds.OPTIONAL_FLOWER_REPLACEMENT)
+        val updated = checkNotNull(field.update)(GameConfig(GuobiaoRuleConfig()), GameConfigPresentationValue.BooleanValue(true))
+
+        assertEquals(GameConfigPresentationValue.BooleanValue(false), field.read(GameConfig(GuobiaoRuleConfig())))
+        assertEquals(true, (updated.ruleConfig as GuobiaoRuleConfig).optionalFlowerReplacement)
+    }
+
     /**
      * 取得設定欄位。
      *

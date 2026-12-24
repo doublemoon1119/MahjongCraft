@@ -6,8 +6,6 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingRuleDecisio
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PlayerDecisionPhase
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionSubmission
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
-import com.doublemoon1119.mahjongcraft.flow.server.game.command.GameCommandResult
-import com.doublemoon1119.mahjongcraft.flow.server.game.repository.runAdmitted
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionPromptDto
@@ -19,6 +17,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.checkHandOrderAtRest
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.currentMatchTiles
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.currentPrompt
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.dispatchAsLocalPlayer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.ensureGameRunning
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.handScreenshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.setAutoSort
@@ -384,7 +383,7 @@ internal object AutotestSichuanOpeningStep : AutotestStep {
         val config = open.game.tableState.config as SichuanRuleConfig
         val module = SichuanRuleModule(SichuanRuleModuleIds.SICHUAN, config)
         val submission = SichuanRuleDecisionResolver.fallbackSubmission(open.game.tableState, open.decision, playerId, module)
-        val result = dispatch(tableId, playerId, GameCommand.SubmitRuleDecision(open.decision.id, submission))
+        val result = dispatchAsLocalPlayer(tableId, playerId, GameCommand.SubmitRuleDecision(open.decision.id, submission))
         return submission.takeIf { check("The local ${open.decision.stepId} choice is accepted", result.accepted, "$submission: $result") }
     }
 
@@ -395,22 +394,6 @@ internal object AutotestSichuanOpeningStep : AutotestStep {
      * @return 手牌識別碼。
      */
     private fun Game.localHandIds(playerId: Uuid): Set<Uuid> = tableState.players.first { it.id == playerId }.hand.allTiles.mapTo(mutableSetOf()) { it.id }
-
-    /**
-     * 以本機玩家的身分在伺服器送出命令。等到准許遊戲推進才送出，被擋下時等到再次准許後重送。
-     *
-     * @param tableId 牌桌。
-     * @param playerId 本機玩家。
-     * @param command 命令。
-     * @return 伺服器的結果。
-     */
-    private suspend fun dispatch(tableId: Uuid, playerId: Uuid, command: GameCommand): GameCommandResult {
-        val services = AutotestWorldServices.services()
-        val debug = AutotestWorldServices.debug()
-        return debug.gameplayAdmission.runAdmitted {
-            withContext(services.dispatchers.main) { debug.gameFlowCoordinator.dispatch(tableId, playerId, command) }
-        }
-    }
 
     /** 四川麻將開局場景。 */
     private const val SCENARIO_ID = "mahjongcraft:sichuan/debug/opening"

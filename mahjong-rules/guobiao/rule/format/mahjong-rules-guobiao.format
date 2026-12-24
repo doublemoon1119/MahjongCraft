@@ -2,12 +2,13 @@
 exhaustiveDrawReason/mahjongcraft:guobiao/exhaustive_draw_reason/no_replacement_tile -> mahjongcraft:guobiao/exhaustive_draw_reason/no_replacement_tile
 exhaustiveDrawReason/mahjongcraft:guobiao/exhaustive_draw_reason/normal -> mahjongcraft:guobiao/exhaustive_draw_reason/normal
 extensionGameAction/mahjongcraft:guobiao/game_action/reveal_flower -> mahjongcraft:guobiao/game_action/reveal_flower
+extensionGameCommand/mahjongcraft:guobiao/game_command/reveal_flower -> mahjongcraft:guobiao/game_command/reveal_flower
 gameLength/mahjongcraft:guobiao/game_length -> mahjongcraft:guobiao/game_length
 ruleConfig/mahjongcraft:guobiao/rule_config -> mahjongcraft:guobiao/rule_config
 scoreConfig/mahjongcraft:guobiao/score_config -> mahjongcraft:guobiao/score_config
 
 ## network types
-roots: mahjongcraft:guobiao/exhaustive_draw_reason/no_replacement_tile, mahjongcraft:guobiao/exhaustive_draw_reason/normal, mahjongcraft:guobiao/game_action/reveal_flower, mahjongcraft:guobiao/game_length, mahjongcraft:guobiao/rule_config, mahjongcraft:guobiao/score_config
+roots: mahjongcraft:guobiao/exhaustive_draw_reason/no_replacement_tile, mahjongcraft:guobiao/exhaustive_draw_reason/normal, mahjongcraft:guobiao/game_action/reveal_flower, mahjongcraft:guobiao/game_command/reveal_flower, mahjongcraft:guobiao/game_length, mahjongcraft:guobiao/rule_config, mahjongcraft:guobiao/score_config
 ENUM com.doublemoon1119.mahjongcraft.rules.guobiao.format.protocol.GuobiaoGameLengthValueDto
   ONE_GAME
   ONE_WIND
@@ -16,15 +17,18 @@ ENUM com.doublemoon1119.mahjongcraft.rules.guobiao.format.protocol.GuobiaoGameLe
 OBJECT mahjongcraft:guobiao/exhaustive_draw_reason/no_replacement_tile
 OBJECT mahjongcraft:guobiao/exhaustive_draw_reason/normal
 OBJECT mahjongcraft:guobiao/game_action/reveal_flower
+OBJECT mahjongcraft:guobiao/game_command/reveal_flower
 CLASS mahjongcraft:guobiao/game_length
   value: com.doublemoon1119.mahjongcraft.rules.guobiao.format.protocol.GuobiaoGameLengthValueDto
 CLASS mahjongcraft:guobiao/rule_config
   useFlowerTiles: kotlin.Boolean
+  optionalFlowerReplacement: kotlin.Boolean
   minimumWinConstraint: kotlin.Int
   gameLength: mahjongcraft:guobiao/game_length
 OBJECT mahjongcraft:guobiao/score_config
 
 ## persistence registrations
+components/mahjongcraft:guobiao/table/opening_flower_progress -> guobiao_opening_flower_progress
 components/mahjongcraft:guobiao/table/pending_flower_replacement -> guobiao_pending_flower_replacement
 discardPiles/mahjongcraft:guobiao/discard_pile -> guobiao_discard_pile (compact in replay)
 exhaustiveDrawReasons/mahjongcraft:guobiao/exhaustive_draw/no_replacement_tile -> no_replacement_tile
@@ -33,7 +37,7 @@ extensionGameActions/mahjongcraft:guobiao/reveal_flower -> reveal_flower
 ruleConfigs/mahjongcraft:guobiao/rule_config -> guobiao_rule_config (compact in replay)
 
 ## persistence types
-roots: guobiao_discard_pile, guobiao_pending_flower_replacement, guobiao_rule_config, no_replacement_tile, normal, reveal_flower
+roots: guobiao_discard_pile, guobiao_opening_flower_progress, guobiao_pending_flower_replacement, guobiao_rule_config, no_replacement_tile, normal, reveal_flower
 ENUM com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.HonorPersistenceValue
   EAST
   SOUTH
@@ -59,10 +63,15 @@ CLASS extension
   typeId: kotlin.String
 CLASS guobiao_discard_pile
   entries: List<discard_entry>
+CLASS guobiao_opening_flower_progress
+  round: kotlin.Int
+  keptPlayerIds: List<kotlin.String>
+  deferredFlowerIds: List<kotlin.String>
 CLASS guobiao_pending_flower_replacement
   playerId: kotlin.String
 CLASS guobiao_rule_config
   useFlowerTiles: kotlin.Boolean
+  optionalFlowerReplacement: kotlin.Boolean
   minimumWinConstraint: kotlin.Int
   gameLength: com.doublemoon1119.mahjongcraft.rules.guobiao.format.persistence.GuobiaoGameLengthPersistenceDto
 CLASS honor

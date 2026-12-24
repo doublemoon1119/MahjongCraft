@@ -5,10 +5,15 @@ import com.doublemoon1119.mahjongcraft.metadata.MahjongCraftMetadata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.v0.GameActionReplayMarker
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.v0.GameActionVocabulary
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.v0.GameActionVocabularyDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.automatic.v0.AutomaticControlDisplay
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.automatic.v0.AutomaticControlRuleDisplayDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.automatic.v0.BuiltInAutomaticControlDisplayOrders
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.decision.v0.DecisionStatusDisplayNameDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.decision.v0.RuleDecisionDisplayNameDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.extension.v0.MinecraftMahjongExtension
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.history.v0.HistoryTileAreaDisplayDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.history.v0.HistoryTileReplacementDisplayDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.AutomaticControlDisplayRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.DecisionStatusDisplayNameRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.ExhaustiveDrawReasonDisplayNameRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.GameAchievementResolverRegistrar
@@ -19,6 +24,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.Hi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.MinecraftTileAssetRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.RoundInfoLineDisplayRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.RuleCatalogueRegistrar
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.RuleDecisionDisplayNameRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.RuleModuleDisplayNameRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.TableTileLayoutProfileRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.TileDisplayNameRegistrar
@@ -50,13 +56,18 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TileDispla
 import com.doublemoon1119.mahjongcraft.rules.guobiao.flow.GuobiaoWinSettlementIds
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.GuobiaoDiscardReadinessAnalyzer
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.action.GuobiaoGameAction
+import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.automatic.GuobiaoAutomaticControlIds
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.config.GuobiaoExhaustiveDrawReason
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.config.GuobiaoPlayerTileAreaIds
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.config.GuobiaoRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.flower.GuobiaoFlowerRuleDecisionIds
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.tile.GuobiaoTileTypes
 import com.doublemoon1119.mahjongcraft.rules.guobiao.platform.minecraft.achievement.GuobiaoGameAchievementResolver
 import com.doublemoon1119.mahjongcraft.rules.guobiao.platform.minecraft.catalogue.GuobiaoCatalogueProvider
 import com.doublemoon1119.mahjongcraft.rules.guobiao.platform.minecraft.text.GuobiaoTranslationKeys
+
+/** 自動補花在自動操作清單中的順序，排在自動打出摸到的牌之後。 */
+private const val AUTO_REPLACE_FLOWERS_DISPLAY_ORDER: Int = BuiltInAutomaticControlDisplayOrders.AUTO_TSUMOGIRI + 10
 
 /** 補花語音的播放音量。 */
 internal const val FLOWER_VOICE_VOLUME: Float = 0.6f
@@ -111,6 +122,35 @@ object GuobiaoMinecraftMahjongExtension : MinecraftMahjongExtension {
                 ),
             ),
         )
+    }
+
+    /** 自動補花只有國標麻將使用，排在共用的自動操作之後。 */
+    override fun registerAutomaticControlDisplays(registry: AutomaticControlDisplayRegistrar) {
+        registry.register(
+            definition = AutomaticControlRuleDisplayDefinition(
+                ruleModuleId = GuobiaoRuleModuleIds.GUOBIAO,
+                controlId = GuobiaoAutomaticControlIds.AUTO_REPLACE_FLOWERS,
+                display = AutomaticControlDisplay(
+                    labelTranslationKey = GuobiaoTranslationKeys.AUTOMATIC_CONTROL_REPLACE_FLOWERS,
+                    descriptionTranslationKey = GuobiaoTranslationKeys.AUTOMATIC_CONTROL_REPLACE_FLOWERS_DESCRIPTION,
+                    displayOrder = AUTO_REPLACE_FLOWERS_DISPLAY_ORDER,
+                ),
+            ),
+        )
+    }
+
+    /** 開局詢問要不要補花的步驟與留著的選項。補花的選項沿用補花動作的名稱。 */
+    override fun registerRuleDecisionDisplayNames(registry: RuleDecisionDisplayNameRegistrar) {
+        registry.register(
+            definition = RuleDecisionDisplayNameDefinition(
+                id = GuobiaoFlowerRuleDecisionIds.CHOOSE_OPENING_FLOWERS,
+                translationKey = GuobiaoTranslationKeys.DECISION_OPENING_FLOWERS,
+                descriptionTranslationKey = GuobiaoTranslationKeys.DECISION_OPENING_FLOWERS_DESCRIPTION,
+            ),
+        )
+        registry.register(RuleDecisionDisplayNameDefinition(GuobiaoFlowerRuleDecisionIds.REPLACE_ALL_FLOWERS, GuobiaoTranslationKeys.DECISION_REPLACE_ALL_FLOWERS))
+        registry.register(RuleDecisionDisplayNameDefinition(GuobiaoFlowerRuleDecisionIds.REPLACE_ONE_FLOWER, GuobiaoTranslationKeys.DECISION_REPLACE_ONE_FLOWER))
+        registry.register(RuleDecisionDisplayNameDefinition(GuobiaoFlowerRuleDecisionIds.KEEP_FLOWERS, GuobiaoTranslationKeys.DECISION_KEEP_FLOWERS))
     }
 
     /** 登記聽牌提示中番數不足的文字。可以和牌的狀態使用共用預設。 */

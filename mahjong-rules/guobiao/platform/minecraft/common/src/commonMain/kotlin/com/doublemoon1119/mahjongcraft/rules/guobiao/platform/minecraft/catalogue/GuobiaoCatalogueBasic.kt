@@ -78,7 +78,7 @@ internal enum class GuobiaoCatalogueBasic(
         slug = "flowers",
         nameKey = "mahjongcraft.guobiao.rule_catalogue.basics.flowers",
         descriptionKey = "mahjongcraft.guobiao.rule_catalogue.basics.flowers.description",
-        settingNameKeys = listOf(GuobiaoGameConfigTranslationKeys.USE_FLOWER_TILES),
+        settingNameKeys = listOf(GuobiaoGameConfigTranslationKeys.USE_FLOWER_TILES, GuobiaoGameConfigTranslationKeys.OPTIONAL_FLOWER_REPLACEMENT),
     ),
 
     /** 鳴牌。 */

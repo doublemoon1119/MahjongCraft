@@ -22,4 +22,7 @@ object GuobiaoGameConfigIds {
 
     /** 使用花牌欄位。 */
     const val USE_FLOWER_TILES: String = "mahjongcraft:guobiao/config/use_flower_tiles"
+
+    /** 可以不補花欄位。 */
+    const val OPTIONAL_FLOWER_REPLACEMENT: String = "mahjongcraft:guobiao/config/optional_flower_replacement"
 }
