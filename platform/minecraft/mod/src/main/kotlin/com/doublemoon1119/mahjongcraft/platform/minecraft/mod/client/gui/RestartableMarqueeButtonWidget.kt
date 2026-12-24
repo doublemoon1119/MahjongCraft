@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.background.drawButtonImage
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.fitClientText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.text.MarqueeTiming
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.text.measuringTimeNow
@@ -64,11 +65,13 @@ internal class RestartableMarqueeButtonWidget private constructor(
 
     override fun renderContents(context: GuiGraphics, mouseX: Int, mouseY: Int, delta: Float) {
         val originalMessage = message
-        try {
-            message = Component.empty()
-            super.renderContents(context, mouseX, mouseY, delta)
-        } finally {
-            message = originalMessage
+        if (!context.drawButtonImage(button = this, alpha = alpha, selector = selectorExpanded != null)) {
+            try {
+                message = Component.empty()
+                super.renderContents(context, mouseX, mouseY, delta)
+            } finally {
+                message = originalMessage
+            }
         }
 
         val hoveredNow = isHovered()

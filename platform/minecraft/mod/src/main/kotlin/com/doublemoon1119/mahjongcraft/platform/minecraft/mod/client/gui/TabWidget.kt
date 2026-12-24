@@ -1,5 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.background.InterfaceBackground
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.background.drawBackgroundImage
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.text.MarqueeState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.text.MarqueeText
 import net.minecraft.client.Minecraft
@@ -64,11 +66,21 @@ internal class TabWidget(
             hoveredNow -> HOVERED_FILL_COLOR
             else -> UNSELECTED_FILL_COLOR
         }
-        context.fill(x, y, x + width, y + height, border)
-        context.fill(x + 1, y + 1, x + width - 1, y + height, fill)
-        if (selected) {
-            context.fill(x + 1, y + 1, x + width - 1, y + 2, SELECTED_HIGHLIGHT_COLOR)
-            context.fill(x + 1, y + 1, x + 2, y + height, SELECTED_HIGHLIGHT_COLOR)
+        val background = when {
+            selected -> InterfaceBackground.TAB_SELECTED
+            hoveredNow -> InterfaceBackground.TAB_HOVER
+            else -> InterfaceBackground.TAB
+        }
+        if (context.drawBackgroundImage(background, x, y, x + width, y + height)) {
+            // 底圖沒有取得焦點的樣子，以鍵盤操作時仍要看得出目前在哪一個頁籤。
+            if (isFocused) context.renderOutline(x, y, width, height, SELECTED_BORDER_COLOR)
+        } else {
+            context.fill(x, y, x + width, y + height, border)
+            context.fill(x + 1, y + 1, x + width - 1, y + height, fill)
+            if (selected) {
+                context.fill(x + 1, y + 1, x + width - 1, y + 2, SELECTED_HIGHLIGHT_COLOR)
+                context.fill(x + 1, y + 1, x + 2, y + height, SELECTED_HIGHLIGHT_COLOR)
+            }
         }
         MarqueeText.draw(
             context = context,

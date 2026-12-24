@@ -10,8 +10,10 @@ import com.doublemoon1119.mahjongcraft.format.protocol.message.RoomActionDto
 import com.doublemoon1119.mahjongcraft.logic.base.Wind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.ai.AiStrategyDisplayNameRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableController
+import com.doublemoon1119.mahjongcraft.platform.minecraft.background.InterfaceBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.catalogue.RuleCatalogueBrowseContext
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterClientStateStore
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.background.fillBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.catalogue.RuleCatalogueScreenController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.character.GuiEntityModelRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.character.RoomFigureArea
@@ -701,7 +703,14 @@ class RoomScreen(
             if (gridRow !in grid.visibleGridRows) return@forEachIndexed
             val x = grid.cardLeft(index)
             val y = grid.cardTop(gridRow)
-            context.fill(x + 2, y, x + grid.cardWidth - RoomMemberGridLayout.CARD_RIGHT_INSET, y + grid.cardHeight, CardBackground.COLOR)
+            context.fillBackground(
+                background = InterfaceBackground.CARD,
+                left = x + 2,
+                top = y,
+                right = x + grid.cardWidth - RoomMemberGridLayout.CARD_RIGHT_INSET,
+                bottom = y + grid.cardHeight,
+                color = CardBackground.COLOR,
+            )
             val infoTop = grid.infoTop(gridRow)
             renderMemberAppearance(context, player.playerId, player.isAi, figureArea(grid, x, y, infoTop), mouseX, mouseY)
             context.drawCenteredString(
@@ -829,7 +838,14 @@ class RoomScreen(
             if (row !in visibleRows) return@forEachIndexed
             val x = grid.cardLeft(index)
             val y = grid.cardTop(row)
-            context.fill(x + 2, y, x + grid.cardWidth - RoomMemberGridLayout.CARD_RIGHT_INSET, y + grid.cardHeight, CardBackground.COLOR)
+            context.fillBackground(
+                background = InterfaceBackground.CARD,
+                left = x + 2,
+                top = y,
+                right = x + grid.cardWidth - RoomMemberGridLayout.CARD_RIGHT_INSET,
+                bottom = y + grid.cardHeight,
+                color = CardBackground.COLOR,
+            )
             val ai = playerId in aiIds
             val statusTop = grid.statusTop(row)
             renderMemberAppearance(context, playerId, ai, figureArea(grid, x, y, statusTop), mouseX, mouseY)

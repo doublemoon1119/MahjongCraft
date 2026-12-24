@@ -2,6 +2,8 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.room
 
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.platform.RoomSnapshot
 import com.doublemoon1119.mahjongcraft.flow.common.time.MonotonicClock
+import com.doublemoon1119.mahjongcraft.platform.minecraft.background.InterfaceBackground
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.background.fillBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.fitClientText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.FormScreenLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.MahjongScreen
@@ -199,7 +201,14 @@ internal class RoomExcludedParticipantsScreen(
         filtered.drop(scroll.index).take(rows).forEachIndexed { index, id ->
             val y = top + index * ROW_HEIGHT
             val hovered = mouseX in left until left + listWidth && mouseY in y until y + ROW_HEIGHT - 4
-            context.fill(left, y, left + listWidth, y + ROW_HEIGHT - 4, if (hovered) 0xA0404040.toInt() else 0x90202020.toInt())
+            context.fillBackground(
+                background = if (hovered) InterfaceBackground.CARD_HOVER else InterfaceBackground.CARD,
+                left = left,
+                top = y,
+                right = left + listWidth,
+                bottom = y + ROW_HEIGHT - 4,
+                color = if (hovered) 0xA0404040.toInt() else 0x90202020.toInt(),
+            )
             face(context, id, left + 4, RoomExcludedParticipantRowLayout.faceTop(y), RoomExcludedParticipantRowLayout.FACE_SIZE)
             context.drawString(font, fitClientText(font, Component.literal(labels[id].orEmpty()), listWidth - 70), left + 36, RoomExcludedParticipantRowLayout.nameTop(y), 0xFFFFFF)
             identities[id]?.let { identity ->

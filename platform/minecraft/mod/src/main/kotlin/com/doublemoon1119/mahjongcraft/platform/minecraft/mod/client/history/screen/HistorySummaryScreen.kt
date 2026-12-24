@@ -3,7 +3,9 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.sc
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryIntegrityFilterDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryMatchDetailDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryParticipantSummaryDto
+import com.doublemoon1119.mahjongcraft.platform.minecraft.background.InterfaceBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.MinecraftHistoryScreenKeys
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.background.fillBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.ControlTooltip
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.FormScreenLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.MahjongScreen
@@ -371,7 +373,14 @@ internal class HistorySummaryScreen(
      */
     private fun renderRound(context: GuiGraphics, row: RoundRow, top: Int, hovered: Boolean) {
         val bottom = top + row.height - ROUND_GAP
-        context.fill(layout.left, top, layout.right, bottom, if (hovered) ROUND_HOVER_BACKGROUND else ROUND_BACKGROUND)
+        context.fillBackground(
+            background = if (hovered) InterfaceBackground.CARD_HOVER else InterfaceBackground.CARD,
+            left = layout.left,
+            top = top,
+            right = layout.right,
+            bottom = bottom,
+            color = if (hovered) ROUND_HOVER_BACKGROUND else ROUND_BACKGROUND,
+        )
         if (hovered) context.renderOutline(layout.left, top, layout.right - layout.left, bottom - top, OUTLINE_COLOR)
         val textY = top + (bottom - top - VISIBLE_TEXT_HEIGHT) / 2
         context.drawString(font, row.label, layout.left + ROW_INSET, textY, VALUE_COLOR)

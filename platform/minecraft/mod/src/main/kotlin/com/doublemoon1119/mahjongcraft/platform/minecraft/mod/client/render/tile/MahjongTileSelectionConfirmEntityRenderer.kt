@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.background.InterfaceBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.MahjongPlayerInfoEntityRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel.WorldPanelDeferral
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel.WorldPanelRenderer
@@ -129,7 +130,8 @@ class MahjongTileSelectionConfirmEntityRenderer(
     private fun renderFace(label: Component, confirmable: Boolean, widthPx: Float, light: Int, matrices: PoseStack, consumers: MultiBufferSource) {
         val textColor = if (confirmable) CONFIRMABLE_TEXT_COLOR else NOT_CONFIRMABLE_TEXT_COLOR
         val height = textRenderer.lineHeight
-        WorldPanelRenderer.drawBackground(
+        WorldPanelRenderer.drawPanel(
+            background = InterfaceBackground.WORLD_CONFIRM,
             left = -widthPx / 2f,
             top = -height / 2f - PANEL_PADDING,
             right = widthPx / 2f,

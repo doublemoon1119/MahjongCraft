@@ -1,6 +1,8 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.automatic
 
 import com.doublemoon1119.mahjongcraft.flow.client.automatic.ClientAutomaticControlUpdateCoordinator
+import com.doublemoon1119.mahjongcraft.platform.minecraft.background.InterfaceBackground
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.background.fillBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongClientConfigStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientMahjongStateStore
 import net.minecraft.client.Minecraft
@@ -121,7 +123,7 @@ class AutomaticControlStatusHudRenderer(
         context.pose().pushPose()
         context.pose().translate(layout.bounds.left.toDouble(), layout.bounds.top.toDouble(), 0.0)
         context.pose().scale(layout.scale, layout.scale, 1f)
-        context.fill(0, 0, layout.rawWidth, layout.rawHeight, BACKGROUND_COLOR)
+        context.fillBackground(InterfaceBackground.HUD_AUTOMATIC, 0, 0, layout.rawWidth, layout.rawHeight, BACKGROUND_COLOR)
         layout.placements.forEach { placement ->
             val index = placement.rowIndex
             if (index == null) {

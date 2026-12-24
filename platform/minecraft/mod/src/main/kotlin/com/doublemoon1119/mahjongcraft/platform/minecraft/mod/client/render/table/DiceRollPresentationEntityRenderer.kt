@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.table
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.background.InterfaceBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongClientConfigStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel.UprightPanelFacing
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel.WorldPanelDeferral
@@ -66,12 +67,14 @@ class DiceRollPresentationEntityRenderer(
             panelMatrices.pushPose()
             panelMatrices.mulPose(UprightPanelFacing.rotation(entityRenderDispatcher, entity.getPosition(tickDelta)))
             panelMatrices.scale(-PIXEL_SCALE, -PIXEL_SCALE, PIXEL_SCALE)
-            WorldPanelRenderer.drawBackground(
+            WorldPanelRenderer.drawPanel(
+                background = InterfaceBackground.WORLD_DICE,
                 left = -panelWidth / 2f,
                 top = -PANEL_HEIGHT / 2f,
                 right = panelWidth / 2f,
                 bottom = PANEL_HEIGHT / 2f,
                 color = WorldPanelRenderer.withAlpha(PANEL_RGB, alpha * PANEL_BASE_ALPHA),
+                opacity = alpha,
                 z = 0f,
                 matrices = panelMatrices,
                 consumers = panelConsumers,

@@ -5,7 +5,9 @@ import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryReplayIden
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRoundStateDto
 import com.doublemoon1119.mahjongcraft.format.protocol.model.WindDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.v0.GameActionReplayMarker
+import com.doublemoon1119.mahjongcraft.platform.minecraft.background.InterfaceBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.MinecraftHistoryScreenKeys
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.background.fillBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.fitClientText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.ControlTooltip
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.DropdownOption
@@ -299,7 +301,9 @@ internal class HistoryReplayScreen(
         updateControls(replay)
         renderScene(context, replay, pointerX, pointerY)
         renderSettlement(context, replay, pointerX, pointerY)?.let { tooltip = it }
-        layout.controlBar?.let { bar -> context.fill(bar.x, bar.y, bar.right, bar.bottom, faded(CONTROL_BAR_BACKGROUND)) }
+        layout.controlBar?.let { bar ->
+            context.fillBackground(InterfaceBackground.REPLAY_PANEL, bar.x, bar.y, bar.right, bar.bottom, faded(CONTROL_BAR_BACKGROUND), controlsAlpha)
+        }
         if (layout.sideControlsShown) {
             transactionList.renderCaption(context, font, layout.caption, replay, rows)
             renderSelectorLabels(context)
@@ -466,7 +470,7 @@ internal class HistoryReplayScreen(
      */
     private fun renderScene(context: GuiGraphics, replay: HistoryBrowseReplayState?, mouseX: Int, mouseY: Int) {
         val bounds = layout.scene
-        context.fill(bounds.x, bounds.y, bounds.right, bounds.bottom, SCENE_BACKGROUND)
+        context.fillBackground(InterfaceBackground.REPLAY_SCENE, bounds.x, bounds.y, bounds.right, bounds.bottom, SCENE_BACKGROUND)
         val state = replay?.state
         val scene = state?.let { tableScene.build(it, hoveredTile()) }
         val notice = when {

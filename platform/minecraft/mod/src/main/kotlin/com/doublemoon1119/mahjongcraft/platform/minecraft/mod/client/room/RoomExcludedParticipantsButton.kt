@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.room
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.background.drawButtonImage
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.MinecraftRoomScreenKeys
 import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.components.Button
@@ -9,7 +10,7 @@ import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.Items
 
 /**
- * 房間頁籤旁的排除名單入口，使用原版按鈕底圖與屏障圖示。
+ * 房間頁籤旁的排除名單入口，使用一般按鈕底與屏障圖示。
  *
  * @param x 按鈕左界。
  * @param y 按鈕上界。
@@ -30,7 +31,7 @@ internal class RoomExcludedParticipantsButton(
         tooltip = Tooltip.create(label)
         message = Component.empty()
         try {
-            super.renderWidget(context, mouseX, mouseY, delta)
+            if (!context.drawButtonImage(button = this, alpha = alpha)) super.renderWidget(context, mouseX, mouseY, delta)
         } finally {
             message = label
         }

@@ -1,11 +1,13 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.catalogue
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.v0.BuiltInRuleCatalogueCategoryIds
+import com.doublemoon1119.mahjongcraft.platform.minecraft.background.InterfaceBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.catalogue.MinecraftRuleCatalogueScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.catalogue.RuleCatalogueBrowseContext
 import com.doublemoon1119.mahjongcraft.platform.minecraft.catalogue.RuleCatalogueBrowseState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.catalogue.RuleCatalogueBrowser
 import com.doublemoon1119.mahjongcraft.platform.minecraft.catalogue.RuleCatalogueConfigSource
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.background.fillBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.ControlTooltip
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.DropdownOption
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.DropdownOverlay
@@ -381,7 +383,14 @@ internal class RuleCatalogueScreen(
             val rect = CatalogueRect(x = bounds.x, y = top, width = bounds.width, height = card.height)
             if (rect.intersects(bounds.y, bounds.bottom)) {
                 val hovered = pointerInside && rect.contains(mouseX.toDouble(), mouseY.toDouble())
-                context.fill(rect.x, rect.y, rect.right, rect.bottom, if (hovered) CARD_HOVER_BACKGROUND else CARD_BACKGROUND)
+                context.fillBackground(
+                    background = if (hovered) InterfaceBackground.CARD_HOVER else InterfaceBackground.CARD,
+                    left = rect.x,
+                    top = rect.y,
+                    right = rect.right,
+                    bottom = rect.bottom,
+                    color = if (hovered) CARD_HOVER_BACKGROUND else CARD_BACKGROUND,
+                )
                 card.lines.forEach { line ->
                     context.drawString(font, line.text, rect.x + line.x, rect.y + line.y, line.color)
                     val area = CatalogueRect(x = rect.x + line.x, y = rect.y + line.y, width = line.width, height = LINE_HIT_HEIGHT)

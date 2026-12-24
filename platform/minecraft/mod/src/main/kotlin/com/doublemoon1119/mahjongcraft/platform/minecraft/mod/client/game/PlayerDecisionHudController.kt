@@ -4,6 +4,7 @@ import com.doublemoon1119.mahjongcraft.flow.client.game.ClientDecisionTimerState
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PlayerDecisionPhase
 import com.doublemoon1119.mahjongcraft.format.protocol.conversion.platform.NetworkJson
 import com.doublemoon1119.mahjongcraft.format.protocol.model.toDomain
+import com.doublemoon1119.mahjongcraft.platform.minecraft.background.InterfaceBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.DecisionTileOrientationDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.ManagedTileClickDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionActionDto
@@ -13,6 +14,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisio
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionSubmissionResultDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.RuleDecisionPromptDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.automatic.AutomaticControlStatusHudRenderer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.background.fillBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongClientConfigStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.hud.MahjongHudPreviewScreen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientEvents
@@ -782,12 +784,13 @@ class PlayerDecisionHudController(
     internal fun renderAnalysisPanel(context: GuiGraphics, content: DiscardAnalysisContent, ratioY: Double) {
         val renderer = Minecraft.getInstance().font
         val layout = analysisLayout(context.guiWidth(), context.guiHeight(), content, ratioY)
-        context.fill(
-            layout.panelLeft,
-            layout.panelTop,
-            layout.panelLeft + layout.panelWidth,
-            layout.panelTop + layout.panelHeight,
-            ANALYSIS_PANEL_BACKGROUND,
+        context.fillBackground(
+            background = InterfaceBackground.HUD_ANALYSIS,
+            left = layout.panelLeft,
+            top = layout.panelTop,
+            right = layout.panelLeft + layout.panelWidth,
+            bottom = layout.panelTop + layout.panelHeight,
+            color = ANALYSIS_PANEL_BACKGROUND,
         )
         content.statusTexts.forEachIndexed { index, text ->
             context.drawCenteredString(renderer, text, layout.panelCenterX, layout.statusTextTop(index), ANALYSIS_STATUS_COLOR)

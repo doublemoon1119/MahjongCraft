@@ -1,8 +1,10 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.v0.BuiltInGameActionIds
+import com.doublemoon1119.mahjongcraft.platform.minecraft.background.InterfaceBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.DecisionPlayerRelationDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionPromptDto
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.background.fillBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.CardBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.ClaimedTileMarker
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.scroll.HorizontalScrollbar
@@ -185,11 +187,11 @@ internal fun GuiGraphics.drawDecisionPanel(
     renderCardButtons: () -> Unit,
 ) {
     val layout = measured.geometry
-    fill(layout.panelLeft, layout.panelTop, layout.panelRight, layout.panelBottom, DECISION_PANEL_BACKGROUND)
+    fillBackground(InterfaceBackground.HUD_DECISION, layout.panelLeft, layout.panelTop, layout.panelRight, layout.panelBottom, DECISION_PANEL_BACKGROUND)
     drawCenteredString(renderer, content.title, layout.screenWidth / 2, layout.headerTextTop(renderer.lineHeight), HEADER_TEXT_COLOR)
     content.triggerTileAssetKey?.let { assetKey ->
         val panel = layout.triggerPanelBounds
-        fill(panel.x, panel.y, panel.x + panel.width, panel.y + panel.height, DECISION_PANEL_BACKGROUND)
+        fillBackground(InterfaceBackground.HUD_DECISION, panel.x, panel.y, panel.x + panel.width, panel.y + panel.height, DECISION_PANEL_BACKGROUND)
         content.triggerLines.forEachIndexed { index, line ->
             drawCenteredString(renderer, line, layout.screenWidth / 2, layout.triggerTextLineTop(index), TRIGGER_TEXT_COLOR)
         }
@@ -254,12 +256,13 @@ private fun GuiGraphics.drawDecisionCard(
 ) {
     val hovered = mouseX in placement.x until placement.x + placement.width &&
         mouseY in placement.y until placement.y + placement.height
-    fill(
-        placement.x,
-        placement.y,
-        placement.x + placement.width,
-        placement.y + placement.height,
-        if (hovered) CardBackground.HOVER_COLOR else CardBackground.COLOR,
+    fillBackground(
+        background = if (hovered) InterfaceBackground.CARD_HOVER else InterfaceBackground.CARD,
+        left = placement.x,
+        top = placement.y,
+        right = placement.x + placement.width,
+        bottom = placement.y + placement.height,
+        color = if (hovered) CardBackground.HOVER_COLOR else CardBackground.COLOR,
     )
     entry.previewTileRange?.let { range ->
         val (first, separator, last) = layout.previewTilePlacements(placement, card.previewTileCount, card)

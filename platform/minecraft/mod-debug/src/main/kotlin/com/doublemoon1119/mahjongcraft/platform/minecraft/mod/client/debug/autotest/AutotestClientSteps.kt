@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.auto
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.step.environment.AutotestAccelerationStep
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.step.environment.AutotestBackgroundsStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.step.environment.AutotestCaptureStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.step.environment.AutotestConnectionStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.step.environment.AutotestEnterWorldStep
@@ -54,6 +55,7 @@ internal val autotestClientSteps: List<AutotestStep> = buildList {
     add(AutotestScreensStep)
     add(AutotestModListStep)
     add(AutotestPresentationsStep)
+    add(AutotestBackgroundsStep)
     add(AutotestTableStep)
     add(AutotestObjectInfoStep)
     add(AutotestScenesStep)

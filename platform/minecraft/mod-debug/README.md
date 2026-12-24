@@ -108,6 +108,8 @@ Steps that need fixed situations create them instead of waiting for them by chan
   match ends. A rule whose dealer keeps the seat after a draw, such as Taiwan mahjong, cannot end a match that
   way, so its fixtures script every round. A fixture whose script cannot be followed fails and is not
   archived.
+- The backgrounds step writes a resource pack with a differently coloured image for every replaceable background,
+  selects it, looks for those colours in its screenshots, then restores the selected packs and deletes it.
 - The replay step finds the steps to show by the kind of event in the replay, not by step numbers.
 - The stop timeout step holds the history retention lock while leaving the world, so the shutdown cleanup
   that detaches the history writer runs past its time limit. It then enters the world again in the same game

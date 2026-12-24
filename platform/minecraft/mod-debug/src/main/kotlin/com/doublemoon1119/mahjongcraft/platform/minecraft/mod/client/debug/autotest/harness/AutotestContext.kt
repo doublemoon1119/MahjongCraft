@@ -757,7 +757,7 @@ internal class AutotestContext(
                 frame.world?.removedPresent?.takeIf { it.isNotEmpty() }?.let { present ->
                     LOGGER.info("Screenshot {} was drawn while removed entities were still in the client world: {}", name, present)
                 }
-                val fileName = "screenshots/$stepId-$name.png"
+                val fileName = screenshotFile(name)
                 val file = outputDirectory.resolve(fileName)
                 // 與原版截圖相同，在 IO 執行緒寫檔；步驟結束時確認結果，見 [finishScreenshotWrites]。
                 screenshotWrites += fileName to screenshotWriter.async {
@@ -773,6 +773,26 @@ internal class AutotestContext(
             }
         }
     }
+
+    /**
+     * 等這一步的截圖都寫完，取得其中一張的檔案，讓步驟檢查截圖的內容。
+     *
+     * @param name [screenshot] 使用的截圖名稱。
+     * @return 截圖檔。沒有寫出來時為 null。
+     */
+    suspend fun finishedScreenshot(name: String): Path? {
+        finishScreenshotWrites()
+        val fileName = screenshotFile(name)
+        return outputDirectory.resolve(fileName).takeIf { fileName in screenshots }
+    }
+
+    /**
+     * 截圖在報告資料夾中的路徑。
+     *
+     * @param name 截圖名稱。
+     * @return 相對路徑。
+     */
+    private fun screenshotFile(name: String): String = "screenshots/$stepId-$name.png"
 
     /**
      * 等這一步的截圖都寫完：寫好的依截圖順序登記到 [screenshots]，寫不出來的記為一項失敗的檢查。步驟結束時在用戶端主執行緒呼叫。

@@ -4,7 +4,9 @@ import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryReplayIden
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRoundEventsDto
 import com.doublemoon1119.mahjongcraft.format.protocol.model.TileFaceViewDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.v0.GameActionReplayMarker
+import com.doublemoon1119.mahjongcraft.platform.minecraft.background.InterfaceBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.MinecraftHistoryScreenKeys
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.background.fillBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.fitClientText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.CardBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.FormScreenLayout
@@ -111,7 +113,14 @@ internal class HistoryReplayTransactionList(
             if (top + ROW_HEIGHT < bounds.y || top > bounds.bottom) return@forEachIndexed
             val step = index + 1
             val hovered = mouseX >= bounds.x && mouseX < bounds.right && mouseY >= maxOf(top, bounds.y) && mouseY < minOf(top + ROW_HEIGHT, bounds.bottom)
-            context.fill(bounds.x, top, bounds.right, top + ROW_HEIGHT, if (hovered) CardBackground.NEUTRAL_HOVER_COLOR else CardBackground.NEUTRAL_COLOR)
+            context.fillBackground(
+                background = if (hovered) InterfaceBackground.CARD_HOVER else InterfaceBackground.CARD,
+                left = bounds.x,
+                top = top,
+                right = bounds.right,
+                bottom = top + ROW_HEIGHT,
+                color = if (hovered) CardBackground.NEUTRAL_HOVER_COLOR else CardBackground.NEUTRAL_COLOR,
+            )
             val future = step > replay.step
             context.drawString(font, fitClientText(font, row.heading, bounds.width - ROW_PADDING * 2), bounds.x + ROW_PADDING, top + ROW_PADDING, if (future) FUTURE_HEADING_COLOR else ACCENT_COLOR)
             val tileSpace = if (row.tile != null) SMALL_TILE_WIDTH + TILE_GAP else 0

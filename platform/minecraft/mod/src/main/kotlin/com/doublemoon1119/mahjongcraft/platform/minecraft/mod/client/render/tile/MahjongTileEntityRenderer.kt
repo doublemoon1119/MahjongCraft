@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.til
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
 import com.doublemoon1119.mahjongcraft.logic.registry.MahjongModuleRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MinecraftTileSetAppearanceDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.background.InterfaceBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongClientConfigStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.DecisionCardLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.ClaimedTileMarker
@@ -297,12 +298,14 @@ class MahjongTileEntityRenderer(
         matrices.translate(0.0, ACTION_POPUP_WORLD_HEIGHT, 0.0)
         matrices.mulPose(entityRenderDispatcher.cameraFacingRotation())
         matrices.scale(-ACTION_POPUP_SCALE, -ACTION_POPUP_SCALE, ACTION_POPUP_SCALE)
-        WorldPanelRenderer.drawBackground(
+        WorldPanelRenderer.drawPanel(
+            background = InterfaceBackground.WORLD_TILE_POPUP,
             left = -ACTION_POPUP_PANEL_WIDTH / 2f,
             top = -ACTION_POPUP_PANEL_HEIGHT / 2f,
             right = ACTION_POPUP_PANEL_WIDTH / 2f,
             bottom = ACTION_POPUP_PANEL_HEIGHT / 2f,
             color = WorldPanelRenderer.withAlpha(ACTION_POPUP_BACKGROUND, alpha * ACTION_POPUP_BACKGROUND_ALPHA),
+            opacity = alpha,
             z = 0f,
             matrices = matrices,
             consumers = consumers,
@@ -365,12 +368,14 @@ class MahjongTileEntityRenderer(
         matrices.translate(0.0, ACTION_POPUP_WORLD_HEIGHT, 0.0)
         matrices.mulPose(entityRenderDispatcher.cameraFacingRotation())
         matrices.scale(-ACTION_POPUP_SCALE, -ACTION_POPUP_SCALE, ACTION_POPUP_SCALE)
-        WorldPanelRenderer.drawBackground(
+        WorldPanelRenderer.drawPanel(
+            background = InterfaceBackground.WORLD_TILE_POPUP,
             left = -panelWidth / 2f,
             top = -panelHeight / 2f,
             right = panelWidth / 2f,
             bottom = panelHeight / 2f,
             color = WorldPanelRenderer.withAlpha(ACTION_POPUP_BACKGROUND, alpha * ACTION_POPUP_BACKGROUND_ALPHA),
+            opacity = alpha,
             z = 0f,
             matrices = matrices,
             consumers = consumers,

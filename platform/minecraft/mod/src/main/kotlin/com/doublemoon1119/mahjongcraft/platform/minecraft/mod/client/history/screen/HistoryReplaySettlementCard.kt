@@ -6,7 +6,9 @@ import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryReplayFact
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRoundEventsDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRoundOutcomeDto
 import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionClassification
+import com.doublemoon1119.mahjongcraft.platform.minecraft.background.InterfaceBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.MinecraftHistoryScreenKeys
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.background.fillBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.scroll.ScrollbarLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.scroll.VerticalScrollbar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryBrowseReplayState
@@ -125,7 +127,7 @@ internal class HistoryReplaySettlementCard(
         val height = minOf(contentHeight + TITLE_HEIGHT + PADDING * 2, maxHeight).coerceAtLeast(TITLE_HEIGHT + PADDING * 2)
         val card = HistoryScreenLayout.Bounds(x = scene.x + (scene.width - width) / 2, y = bottom - MARGIN - height, width = width, height = height)
         bounds = card
-        context.fill(card.x, card.y, card.right, card.bottom, BACKGROUND)
+        context.fillBackground(InterfaceBackground.REPLAY_PANEL, card.x, card.y, card.right, card.bottom, BACKGROUND)
         val title = title(replay, shownPage)
         context.drawString(textRenderer, title, card.x + PADDING, card.y + PADDING, HistoryCardStyle.ACCENT_COLOR)
         if (pages.size > 1) renderPageButtons(context, card.x + PADDING + textRenderer.width(title) + PAGE_GAP, card.y + PADDING, pages.size, mouseX, mouseY)
