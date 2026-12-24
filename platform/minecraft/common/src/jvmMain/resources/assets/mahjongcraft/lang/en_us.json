@@ -930,6 +930,8 @@
   "mahjongcraft.object_info.scoring_stick_points": "%s points",
   "mahjongcraft.object_info.table_playing": "Playing",
   "mahjongcraft.player.unknown": "Unknown Player",
+  "mahjongcraft.resource_pack.traditional_tile_faces": "Traditional Tile Faces",
+  "mahjongcraft.resource_pack.traditional_tile_faces.description": "Faces like real tiles, for any theme",
   "mahjongcraft.room.config.category.flow": "Flow",
   "mahjongcraft.room.config.category.rule": "Rules",
   "mahjongcraft.room.config.category.score": "Scoring",

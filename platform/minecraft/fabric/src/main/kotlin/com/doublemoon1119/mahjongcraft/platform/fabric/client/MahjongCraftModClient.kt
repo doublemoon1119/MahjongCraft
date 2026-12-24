@@ -12,7 +12,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.bootstrap.M
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.extension.NativeMahjongClientExtensionBootstrap
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientModPackets
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientModels
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.theme.BuiltInThemePack
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.theme.BuiltInResourcePack
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.ReportedClientVersion
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.resourceId
@@ -30,20 +30,20 @@ class MahjongCraftModClient : ClientModInitializer {
     override fun onInitializeClient() {
         ClientModPackets.install(FabricClientPacketTransport)
         ClientModels.install(FabricBakedModelLookup)
-        registerThemePacks()
+        registerResourcePacks()
         val koin = GlobalContext.get()
         FabricClientConnectionVersionCheck.register(koin.get<ReportedClientVersion>())
         NativeMahjongClientExtensionBootstrap.registerAndReport(koin, FabricExtensionDiscovery.discoverClient(koin.get<ExtensionFailurePolicy>()), logger)
         MahjongCraftClientBootstrap(koin = koin, events = FabricClientEvents, registrar = FabricClientRegistrar).initialize()
     }
 
-    /** 登記附帶的主題資源包，預設不啟用。 */
-    private fun registerThemePacks() {
+    /** 登記附帶的資源包，預設不啟用。 */
+    private fun registerResourcePacks() {
         val container = FabricLoader.getInstance().getModContainer(MinecraftModMetadata.MOD_ID).orElseThrow()
-        BuiltInThemePack.entries.forEach { pack ->
+        BuiltInResourcePack.entries.forEach { pack ->
             val id = resourceId(MinecraftModMetadata.MOD_ID, pack.folder)
             if (!ResourceManagerHelper.registerBuiltinResourcePack(id, container, pack.title, ResourcePackActivationType.NORMAL)) {
-                logger.warn("The built-in theme {} is missing from the mod file", pack.folder)
+                logger.warn("The built-in resource pack {} is missing from the mod file", pack.folder)
             }
         }
     }

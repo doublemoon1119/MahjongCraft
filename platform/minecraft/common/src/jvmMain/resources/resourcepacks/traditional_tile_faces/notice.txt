@@ -1,0 +1,17 @@
+MahjongCraft Traditional Tile Faces Notice
+
+The tile faces of this resource pack are based on mahjong_graphic by lietxia,
+which takes some of its designs from the I.Mahjong fonts by Ichiro Naiki:
+
+- https://github.com/lietxia/mahjong_graphic
+- https://github.com/SyaoranHinata/I.Mahjong
+
+Changes made for MahjongCraft: the images are smaller and placed on the
+background of MahjongCraft's own tiles, and the characters on the flower tiles
+are removed.
+
+Both works are distributed under the M+ FONTS LICENSE:
+
+These fonts are free softwares. Unlimited permission is granted to use, copy,
+and distribute it, with or without modification, either commercially and
+noncommercially. THESE FONTS ARE PROVIDED "AS IS" WITHOUT WARRANTY.

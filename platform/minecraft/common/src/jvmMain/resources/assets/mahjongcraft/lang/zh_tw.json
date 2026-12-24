@@ -930,6 +930,8 @@
   "mahjongcraft.object_info.scoring_stick_points": "%s 點",
   "mahjongcraft.object_info.table_playing": "對局中",
   "mahjongcraft.player.unknown": "未知玩家",
+  "mahjongcraft.resource_pack.traditional_tile_faces": "傳統牌面",
+  "mahjongcraft.resource_pack.traditional_tile_faces.description": "仿照實體麻將牌的牌面，可搭配任何主題",
   "mahjongcraft.room.config.category.flow": "流程",
   "mahjongcraft.room.config.category.rule": "規則",
   "mahjongcraft.room.config.category.score": "分數",

@@ -930,6 +930,8 @@
   "mahjongcraft.object_info.scoring_stick_points": "%s 点",
   "mahjongcraft.object_info.table_playing": "対局中",
   "mahjongcraft.player.unknown": "不明なプレイヤー",
+  "mahjongcraft.resource_pack.traditional_tile_faces": "伝統的な牌面",
+  "mahjongcraft.resource_pack.traditional_tile_faces.description": "実物の麻雀牌に近い牌面、どのテーマとも併用可",
   "mahjongcraft.room.config.category.flow": "進行",
   "mahjongcraft.room.config.category.rule": "ルール",
   "mahjongcraft.room.config.category.score": "点数",

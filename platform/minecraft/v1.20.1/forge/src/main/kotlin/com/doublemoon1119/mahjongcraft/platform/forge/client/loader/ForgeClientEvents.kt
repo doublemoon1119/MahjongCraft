@@ -4,7 +4,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.metadata.v0.Minecr
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.WorldRenderFinishedHook
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.theme.BuiltInThemePack
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.theme.BuiltInResourcePack
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.mojang.blaze3d.vertex.PoseStack
 import com.mojang.blaze3d.vertex.VertexFormat
@@ -90,7 +90,7 @@ object ForgeClientEvents : ClientEvents {
      * @param modBus 本 mod 的事件匯流排。
      */
     fun attach(modBus: IEventBus) {
-        modBus.addListener(EventPriority.NORMAL, false, AddPackFindersEvent::class.java, ::addThemePacks)
+        modBus.addListener(EventPriority.NORMAL, false, AddPackFindersEvent::class.java, ::addResourcePacks)
         modBus.addListener(EventPriority.NORMAL, false, RegisterKeyMappingsEvent::class.java) { event ->
             pendingKeyMappings.forEach(event::register)
             pendingKeyMappings.clear()
@@ -114,14 +114,14 @@ object ForgeClientEvents : ClientEvents {
     }
 
     /**
-     * 登記附帶的主題資源包，預設不啟用。
+     * 登記附帶的資源包，預設不啟用。
      *
      * @param event 建立資源包清單的事件。
      */
-    private fun addThemePacks(event: AddPackFindersEvent) {
+    private fun addResourcePacks(event: AddPackFindersEvent) {
         if (event.packType != PackType.CLIENT_RESOURCES) return
         val file = ModList.get().getModFileById(MinecraftModMetadata.MOD_ID).file
-        BuiltInThemePack.entries.forEach { pack ->
+        BuiltInResourcePack.entries.forEach { pack ->
             val root = file.findResource(pack.location)
             event.addRepositorySource { packs ->
                 val created = Pack.readMetaAndCreate(
@@ -133,7 +133,7 @@ object ForgeClientEvents : ClientEvents {
                     Pack.Position.TOP,
                     PackSource.BUILT_IN,
                 )
-                if (created == null) logger.warn("The built-in theme {} is missing from the mod file", pack.folder) else packs.accept(created)
+                if (created == null) logger.warn("The built-in resource pack {} is missing from the mod file", pack.folder) else packs.accept(created)
             }
         }
     }

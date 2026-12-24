@@ -14,7 +14,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.selectPacks
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.usesKey
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.waitForScreen
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.theme.BuiltInThemePack
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.theme.BuiltInResourcePack
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.theme.ResourcePackSelection
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.theme.ThemePack
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.theme.ThemeSwitchResult
@@ -53,11 +53,11 @@ internal object AutotestThemesStep : AutotestStep {
         val packs = client.resourcePackRepository
         val selected = packs.selectedIds.toList()
         val themes = GlobalContext.get().get<ResourcePackSelection>().themes()
-        val title = BuiltInThemePack.WOODEN.title.string
+        val title = BuiltInResourcePack.WOODEN.title.string
         val theme = themes.find { it.title.string == title }
         if (!context.check("The built-in theme is listed", theme != null, "themes $themes") || theme == null) return
         if (!context.check("The built-in theme is off by default", theme.id !in selected, "selected $selected")) return
-        context.check("The theme has a translated name", title != BuiltInThemePack.WOODEN.titleKey, title)
+        context.check("The theme has a translated name", title != BuiltInResourcePack.WOODEN.titleKey, title)
         val player = AutotestBackgroundPack.ID
         try {
             AutotestBackgroundPack.write(client.resourcePackDirectory)
@@ -83,6 +83,7 @@ internal object AutotestThemesStep : AutotestStep {
             context.shoot("theme")
             context.pressButton(MinecraftThemeScreenKeys.NEXT_PAGE)
             context.shoot("theme-hud")
+            context.checkTileFaces(selected, theme)
         } finally {
             withContext(NonCancellable) {
                 plannedFailures.clear()
@@ -111,7 +112,7 @@ internal object AutotestThemesStep : AutotestStep {
      */
     private suspend fun AutotestContext.checkScreen(theme: ThemePack, base: List<String>, player: String) {
         val default = MinecraftThemeScreenKeys.DEFAULT
-        val named = BuiltInThemePack.WOODEN.titleKey
+        val named = BuiltInResourcePack.WOODEN.titleKey
         if (!openThemes()) return
         shoot("screen")
         if (!turnTo(theme, named)) return
@@ -129,6 +130,7 @@ internal object AutotestThemesStep : AutotestStep {
 
         if (!check("The resource pack button is pressed", pressButton(MinecraftThemeScreenKeys.OPEN_RESOURCE_PACKS))) return
         if (!check("The resource pack screen opens", waitUntil { client.screen is PackSelectionScreen })) return
+        screenshot("resource-packs")
         checkNotNull(client.screen).onClose()
         if (!check("Closing the resource pack screen does not reload the resources", client.overlay == null)) return
         if (!check("Closing the resource pack screen returns to the theme screen", waitForScreen("ThemeScreen"))) return
@@ -158,7 +160,7 @@ internal object AutotestThemesStep : AutotestStep {
      */
     private suspend fun AutotestContext.checkPreview(theme: ThemePack, base: List<String>) {
         check("The active look needs no preview images", previewed().isEmpty(), "previewed ${previewed()}")
-        if (!turnTo(theme, BuiltInThemePack.WOODEN.titleKey)) return
+        if (!turnTo(theme, BuiltInResourcePack.WOODEN.titleKey)) return
         check("The preview loads every image of the theme", previewed() == InterfaceBackground.entries, "previewed ${previewed()}")
         check("The preview does not change the packs", client.resourcePackRepository.selectedIds.toList() == base)
         val applied = InterfaceBackground.entries.filter { client.resourceManager.getResource(resourceId("mahjongcraft", it.texturePath)).isPresent }
@@ -295,6 +297,29 @@ internal object AutotestThemesStep : AutotestStep {
         check(name, finished && result == expected && active == packs, "result $result, selected $active")
         val saved = client.options.resourcePacks.filter { it in setOfNotNull(theme, AutotestBackgroundPack.ID) }
         check("$name: the game settings are saved", saved == packs.filter { it in setOfNotNull(theme, AutotestBackgroundPack.ID) }, "saved $saved")
+    }
+
+    /**
+     * 確認附帶的牌面資源包不是主題、預設不啟用，並且可以與主題一起使用。
+     *
+     * @param base 原本選取的資源包。
+     * @param theme 一起使用的主題。
+     */
+    private suspend fun AutotestContext.checkTileFaces(base: List<String>, theme: ThemePack) {
+        client.setScreen(null)
+        val title = BuiltInResourcePack.TRADITIONAL_TILE_FACES.title.string
+        check("The tile face pack has a translated name", title != BuiltInResourcePack.TRADITIONAL_TILE_FACES.titleKey, title)
+        val faces = client.resourcePackRepository.availablePacks.find { it.title.string == title }?.id
+        if (!check("The tile face pack is listed", faces != null) || faces == null) return
+        check("The tile face pack is off by default", faces !in base, "selected $base")
+        check("The tile face pack is not a theme", GlobalContext.get().get<ResourcePackSelection>().themes().none { it.id == faces })
+        if (!selectPacks(base + theme.id + faces)) return
+        checkProvidedBy(theme.id)
+        val providers = listOf("m1", "transparent_m1", "cover").map { key ->
+            val texture = resourceId("mahjongcraft", "textures/item/mahjong_tile/mahjong_tile_$key.png")
+            client.resourceManager.getResource(texture).orElse(null)?.sourcePackId()
+        }
+        check("The tile faces and the theme are used together", providers == listOf(faces, faces, theme.id), "providers $providers")
     }
 
     /**

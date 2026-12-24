@@ -690,7 +690,9 @@ The screen previews a theme before the player applies it:
 - `ThemePreviewContents` lists the files each page uses. When something in a preview draws an image that no model names,
   add the image there, or the preview keeps the old look and the page counts as unchanged.
 
-The built-in themes are in `platform/minecraft/common/src/jvmMain/resources/resourcepacks/`.
+The built-in packs are in `platform/minecraft/common/src/jvmMain/resources/resourcepacks/` and listed in
+`BuiltInResourcePack`. All of them are off by default. The Traditional Tile Faces pack has no marker, so it works with
+any theme.
 
 ## Rule catalogue
 
