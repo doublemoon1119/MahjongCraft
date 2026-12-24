@@ -188,6 +188,22 @@ class TableStateTest {
         assertEquals(players.map { it.seatWind }, advanced.players.map { it.seatWind })
     }
 
+    /** 進入下一局位並換位時，可以由現任莊家繼續坐莊，連莊次數歸零。沒有換位時仍視為矛盾。 */
+    @Test
+    fun `the dealer may keep the deal when the seats change`() {
+        val state = FakeTableStateFactory.create(players = fourPlayers, comboCount = 2)
+        val transition = MatchRoundTransition.AdvanceTo(MatchRoundPosition(1, Wind.EAST, 2))
+        val seatOrder = fourPlayers.map { it.id }.reversed()
+
+        val advanced = state.advanceRound(transition, RoundTransitionDirective.RepeatDealer, seatOrder)
+
+        assertEquals(state.dealerPlayerId, advanced.dealerPlayerId)
+        assertEquals(seatOrder, advanced.players.map { it.id })
+        assertEquals(0, advanced.comboCount)
+        assertFailsWith<IllegalArgumentException> { state.advanceRound(transition, RoundTransitionDirective.RepeatDealer) }
+        assertFailsWith<IllegalArgumentException> { state.advanceRound(transition, RoundTransitionDirective.RepeatDealer, seatOrder.reversed()) }
+    }
+
     /** 過莊時依 transition 決定本場數累加或歸零。連莊一律累加。 */
     @Test
     fun `test round advancement accumulates or resets combo count by transition`() {

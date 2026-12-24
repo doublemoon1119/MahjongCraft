@@ -9,6 +9,10 @@ Changes to the MahjongCraft extension API. The rules for versions and for this f
 
 ### Deprecated
 
+### Changed
+
+- Uses the logic library 0.4.1.
+
 ## 0.4.1 - 2026-12-24
 
 ### Breaking changes

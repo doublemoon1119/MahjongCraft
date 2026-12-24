@@ -76,7 +76,7 @@ internal fun GuobiaoHandValueResult.fanTypes(): List<GuobiaoFanType> = fanResult
  * @param text 種類與牌面。
  * @return 來源合法的副露。
  */
-private fun meldOf(text: String): Meld {
+internal fun meldOf(text: String): Meld {
     val (kind, faces) = text.split(' ')
     val tiles = tilesOf(faces).map { FakeIdentifiedTileFactory.create(it) }
     val type = when (kind) {

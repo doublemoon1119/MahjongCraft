@@ -3,7 +3,8 @@
 ## Purpose
 
 The built-in Guobiao mahjong rule, using only the public
-[extension API](../../../mahjong-extension/api/README.md). It is in development and not registered yet.
+[extension API](../../../mahjong-extension/api/README.md). It is in development, and the
+Minecraft mod does not bundle it yet.
 
 ## Rule Basis
 
@@ -12,6 +13,14 @@ supplementary rules of the Mahjong International League dated 2023-01-14. For ex
 concealed kong score 5 fan together, and a hand that can only be concealed scores self-drawn instead of fully
 concealed when it is self-drawn.
 
+The match flow uses these rules:
+
+- The minimum is 8 fan by default and can be lowered. A hand below it cannot win, and there is no penalty for a
+  wrong win.
+- One player wins a round. An exhaustive draw moves no points, and the dealer always passes on.
+- Two dice rolls open the wall. Replacement tiles come from the end of the wall, upper tile first.
+- Seats change after every wind.
+
 ## Responsibilities
 
 - Tile types of the eight flowers.
@@ -19,6 +28,9 @@ concealed when it is self-drawn.
   knitted tiles, and the knitted straight.
 - Fan counting: the 81 fans and the extra fan for one melded and one concealed kong, which fans exclude each
   other, and the highest-scoring reading of a hand.
+
+- The match flow: wall, opening, flower replacement, legal actions, payments and round progression.
+- Save and network formats, and the settlement details.
 
 ## Boundaries
 
