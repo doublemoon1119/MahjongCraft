@@ -7,13 +7,19 @@ import com.doublemoon1119.mahjongcraft.platform.fabric.client.loader.FabricClien
 import com.doublemoon1119.mahjongcraft.platform.fabric.client.loader.FabricClientPacketTransport
 import com.doublemoon1119.mahjongcraft.platform.fabric.client.loader.FabricClientRegistrar
 import com.doublemoon1119.mahjongcraft.platform.fabric.loader.FabricExtensionDiscovery
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.metadata.v0.MinecraftModMetadata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.bootstrap.MahjongCraftClientBootstrap
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.extension.NativeMahjongClientExtensionBootstrap
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientModPackets
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientModels
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.theme.BuiltInThemePack
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.ReportedClientVersion
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.resourceId
 import net.fabricmc.api.ClientModInitializer
+import net.fabricmc.fabric.api.resource.ResourceManagerHelper
+import net.fabricmc.fabric.api.resource.ResourcePackActivationType
+import net.fabricmc.loader.api.FabricLoader
 import org.koin.core.context.GlobalContext
 
 /** Fabric client 初始化入口。安裝 Fabric 實作、登記預覽擴充後交給 [MahjongCraftClientBootstrap]。 */
@@ -24,9 +30,21 @@ class MahjongCraftModClient : ClientModInitializer {
     override fun onInitializeClient() {
         ClientModPackets.install(FabricClientPacketTransport)
         ClientModels.install(FabricBakedModelLookup)
+        registerThemePacks()
         val koin = GlobalContext.get()
         FabricClientConnectionVersionCheck.register(koin.get<ReportedClientVersion>())
         NativeMahjongClientExtensionBootstrap.registerAndReport(koin, FabricExtensionDiscovery.discoverClient(koin.get<ExtensionFailurePolicy>()), logger)
         MahjongCraftClientBootstrap(koin = koin, events = FabricClientEvents, registrar = FabricClientRegistrar).initialize()
+    }
+
+    /** 登記附帶的主題資源包，預設不啟用。 */
+    private fun registerThemePacks() {
+        val container = FabricLoader.getInstance().getModContainer(MinecraftModMetadata.MOD_ID).orElseThrow()
+        BuiltInThemePack.entries.forEach { pack ->
+            val id = resourceId(MinecraftModMetadata.MOD_ID, pack.folder)
+            if (!ResourceManagerHelper.registerBuiltinResourcePack(id, container, pack.title, ResourcePackActivationType.NORMAL)) {
+                logger.warn("The built-in theme {} is missing from the mod file", pack.folder)
+            }
+        }
     }
 }

@@ -4,6 +4,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.metadata.v0.Minecr
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.WorldRenderFinishedHook
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.theme.BuiltInThemePack
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.resourceId
 import com.mojang.blaze3d.vertex.PoseStack
 import com.mojang.blaze3d.vertex.VertexFormat
@@ -19,6 +20,9 @@ import net.minecraft.client.renderer.ShaderInstance
 import net.minecraft.commands.CommandSourceStack
 import net.minecraft.network.protocol.game.ServerboundInteractPacket
 import net.minecraft.resources.ResourceLocation
+import net.minecraft.server.packs.PackType
+import net.minecraft.server.packs.repository.Pack
+import net.minecraft.server.packs.repository.PackSource
 import net.minecraft.server.packs.resources.ResourceManager
 import net.minecraft.server.packs.resources.ResourceManagerReloadListener
 import net.minecraft.world.InteractionHand
@@ -42,6 +46,7 @@ import net.neoforged.neoforge.client.event.RenderLevelStageEvent
 import net.neoforged.neoforge.client.event.ScreenEvent
 import net.neoforged.neoforge.client.gui.VanillaGuiLayers
 import net.neoforged.neoforge.common.NeoForge
+import net.neoforged.neoforge.event.AddPackFindersEvent
 import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent
 import java.util.concurrent.CopyOnWriteArrayList
@@ -80,6 +85,7 @@ object NeoForgeClientEvents : ClientEvents {
      * @param modBus 本 mod 的事件匯流排。
      */
     fun attach(modBus: IEventBus) {
+        modBus.addListener(EventPriority.NORMAL, false, AddPackFindersEvent::class.java, ::addThemePacks)
         modBus.addListener(EventPriority.NORMAL, false, RegisterKeyMappingsEvent::class.java) { event ->
             pendingKeyMappings.forEach(event::register)
             pendingKeyMappings.clear()
@@ -101,6 +107,24 @@ object NeoForgeClientEvents : ClientEvents {
         modBus.addListener(EventPriority.NORMAL, false, RegisterClientReloadListenersEvent::class.java) { event ->
             pendingReloadListeners.forEach { listener -> event.registerReloadListener(ResourceManagerReloadListener { listener(it) }) }
             pendingReloadListeners.clear()
+        }
+    }
+
+    /**
+     * 登記附帶的主題資源包，預設不啟用。
+     *
+     * @param event 建立資源包清單的事件。
+     */
+    private fun addThemePacks(event: AddPackFindersEvent) {
+        BuiltInThemePack.entries.forEach { pack ->
+            event.addPackFinders(
+                resourceId(MinecraftModMetadata.MOD_ID, pack.location),
+                PackType.CLIENT_RESOURCES,
+                pack.title,
+                PackSource.BUILT_IN,
+                false,
+                Pack.Position.TOP,
+            )
         }
     }
 

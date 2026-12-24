@@ -15,6 +15,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.step.environment.AutotestSaveStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.step.environment.AutotestScreensStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.step.environment.AutotestStopTimeoutStep
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.step.environment.AutotestThemesStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.step.environment.AutotestWorldSimulationStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.step.match.AutotestClosedKanWinStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.step.match.AutotestCrowdedLateRoundStep
@@ -57,6 +58,7 @@ internal val autotestClientSteps: List<AutotestStep> = buildList {
     add(AutotestModListStep)
     add(AutotestPresentationsStep)
     add(AutotestBackgroundsStep)
+    add(AutotestThemesStep)
     add(AutotestTableStep)
     add(AutotestObjectInfoStep)
     add(AutotestScenesStep)

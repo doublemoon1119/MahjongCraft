@@ -96,6 +96,7 @@
   "mahjongcraft.client_config.disabled": "オフ",
   "mahjongcraft.client_config.done": "完了",
   "mahjongcraft.client_config.draft_stale": "この画面以外で設定が変更されました　元に戻して最新内容を読み込んでください",
+  "mahjongcraft.theme.wood_and_felt": "木目とフェルト",
   "mahjongcraft.client_config.edit_hud_layout": "HUD 配置を編集",
   "mahjongcraft.client_config.edit_hud_layout.description": "MahjongCraft のゲーム HUD の表示位置を調整します",
   "mahjongcraft.client_config.enabled": "オン",

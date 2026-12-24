@@ -96,6 +96,7 @@
   "mahjongcraft.client_config.disabled": "Off",
   "mahjongcraft.client_config.done": "Done",
   "mahjongcraft.client_config.draft_stale": "Settings changed outside this screen. Undo to load the latest values.",
+  "mahjongcraft.theme.wood_and_felt": "Wood and Felt",
   "mahjongcraft.client_config.edit_hud_layout": "Edit HUD Layout",
   "mahjongcraft.client_config.edit_hud_layout.description": "Move MahjongCraft's in-game HUD elements.",
   "mahjongcraft.client_config.enabled": "On",

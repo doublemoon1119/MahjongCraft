@@ -96,6 +96,7 @@
   "mahjongcraft.client_config.disabled": "关闭",
   "mahjongcraft.client_config.done": "完成",
   "mahjongcraft.client_config.draft_stale": "设置已在此界面外变更，请撤销以加载最新内容",
+  "mahjongcraft.theme.wood_and_felt": "木纹绒布",
   "mahjongcraft.client_config.edit_hud_layout": "编辑 HUD 位置",
   "mahjongcraft.client_config.edit_hud_layout.description": "调整 MahjongCraft 游戏 HUD 的显示位置",
   "mahjongcraft.client_config.enabled": "开启",

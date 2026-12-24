@@ -15,6 +15,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.pressButton
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.releaseWorld
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.screenButtons
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.selectPacks
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.usesKey
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.waitForScreen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.seatedScreenshot
@@ -74,23 +75,6 @@ internal object AutotestBackgroundsStep : AutotestStep {
         val left = InterfaceBackground.entries.filter { restored.count(AutotestBackgroundPack.centreColor(it)) >= MIN_PIXELS }
         context.check("The default colours return without the pack", left.isEmpty(), "still shown: $left")
         client.setScreen(null)
-    }
-
-    /**
-     * 選取資源包並重新載入資源，等到載入畫面消失。載入失敗時遊戲會改掉選取的資源包，不再等原本的載入完成。
-     *
-     * @param ids 要選取的資源包。
-     * @return 載入成功而且選取的資源包都啟用時為 true。
-     */
-    private suspend fun AutotestContext.selectPacks(ids: List<String>): Boolean {
-        client.resourcePackRepository.setSelected(ids)
-        val reload = client.reloadResourcePacks()
-        val finished = waitUntil {
-            client.overlay == null && (reload.isDone || client.resourcePackRepository.selectedIds.toList() != ids)
-        } &&
-            reload.isDone
-        val active = client.resourcePackRepository.selectedIds.toList()
-        return check("Resources reload with the selected packs", finished && !reload.isCompletedExceptionally && active == ids, "selected $active")
     }
 
     /** 依序檢查各個畫面、HUD 與世界中的面板。 */
