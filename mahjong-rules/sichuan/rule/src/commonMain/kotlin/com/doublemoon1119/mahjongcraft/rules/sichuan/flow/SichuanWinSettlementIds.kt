@@ -29,7 +29,7 @@ object SichuanWinSettlementIds {
         SichuanFanType.WIN_ON_KAN_DISCARD to MahjongCraftMetadata.id("sichuan/fan/win_on_kan_discard"),
         SichuanFanType.ROBBING_KAN to MahjongCraftMetadata.id("sichuan/fan/robbing_kan"),
         SichuanFanType.LAST_TILE to MahjongCraftMetadata.id("sichuan/fan/last_tile"),
-        SichuanFanType.SINGLE_WAIT_ON_LAST_TILE to MahjongCraftMetadata.id("sichuan/fan/single_wait_on_last_tile"),
+        SichuanFanType.GOLDEN_SINGLE_WAIT to MahjongCraftMetadata.id("sichuan/fan/golden_single_wait"),
         SichuanFanType.SELF_DRAW to MahjongCraftMetadata.id("sichuan/fan/self_draw"),
         SichuanFanType.HEAVENLY_WIN to MahjongCraftMetadata.id("sichuan/fan/heavenly_win"),
         SichuanFanType.EARTHLY_WIN to MahjongCraftMetadata.id("sichuan/fan/earthly_win"),

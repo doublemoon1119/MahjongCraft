@@ -47,6 +47,42 @@ class SichuanSettlementTest {
         assertEquals(emptyList(), module(SichuanRuleConfig(kanTransfer = false)).resolveWinExtraPayments(context))
     }
 
+    /**
+     * 連續槓後打出的牌被和下時，整串槓收到的槓錢一起轉給第一位和牌者，中間有一般摸打的較早的槓不轉。
+     * 流局時，轉出的整串槓錢都不退，沒有轉出的才退。
+     */
+    @Test
+    fun `money from every consecutive kan moves together and is not refunded`() {
+        val early = Uuid.random()
+        val first = Uuid.random()
+        val second = Uuid.random()
+        val discarded = Uuid.random()
+        val players = Wind.entries.map { player(it) }
+        fun kan(tileId: Uuid) = GameAction.Kan(GameAction.KanType.CLOSED_KAN, tileId, emptyList())
+        val discarder = players[0].copy(
+            hand = hand(Tile.Suit.Character to listOf(1, 3, 5, 7, 9, 2, 4)),
+            actionHistory = listOf(kan(early), GameAction.Draw, GameAction.Discard(Uuid.random()), GameAction.Draw) +
+                listOf(kan(first), GameAction.Draw, kan(second), GameAction.Draw, GameAction.Discard(discarded)),
+        )
+        val payments = listOf(early to 2, first to 1, second to 4).map { (tileId, amount) -> SichuanKanPayment(discarder.id, tileId, mapOf(players[1].id to amount)) }
+        val state = table(listOf(discarder) + players.drop(1), payments)
+        val winners = listOf(players[2].id, players[3].id)
+        val context = WinExtraPaymentContext(tableState = state, winnerIds = winners, discarderId = discarder.id, resolutions = emptyMap())
+
+        assertEquals(
+            expected = listOf(WinExtraPayment(SichuanSettlementIds.KAN_TRANSFER, mapOf(discarder.id to -5, winners[0] to 5))),
+            actual = module(SichuanRuleConfig()).resolveWinExtraPayments(context),
+        )
+
+        val afterWin = state.copy(
+            players = state.players.map { if (it.id in winners) it.recordAction(GameAction.Ron(discarded)) else it },
+            finishedPlayerIds = winners.toSet(),
+        )
+        val result = module(SichuanRuleConfig()).declareExhaustiveDraw(afterWin)!!
+
+        assertEquals(listOf(SettlementPaymentReason(SichuanSettlementIds.KAN_REFUND, -2)), result.paymentReasonsByPlayerId[discarder.id])
+    }
+
     /** 一般打牌被和下時沒有呼叫轉移。 */
     @Test
     fun `an ordinary discard moves no kan money`() {
@@ -62,10 +98,10 @@ class SichuanSettlementTest {
     /**
      * 流局時：
      *
-     * - 花豬付給其他仍在牌局中的玩家各 8（封頂 3 番）。
+     * - 花豬付給其他玩家各 8（封頂 3 番），包含已經和牌離開的玩家。
      * - 沒聽牌的玩家付給聽牌的玩家最大番數的分數（平和 1）。
      * - 沒聽牌的玩家退還收到的槓錢，已經呼叫轉移的不退。
-     * - 已經和牌離開的玩家不參與查花豬與查大叫，但會拿回付出的槓錢。
+     * - 已經和牌離開的玩家不參與查大叫，但會拿回付出的槓錢。
      */
     @Test
     fun `exhaustive draw checks flower pigs and ready hands and refunds kan money`() {
@@ -85,7 +121,7 @@ class SichuanSettlementTest {
 
         val result = module(SichuanRuleConfig()).declareExhaustiveDraw(state)!!
 
-        assertEquals(mapOf(ready.id to 11, pig.id to -14, notReady.id to 1, finished.id to 2), result.scoreDeltas)
+        assertEquals(mapOf(ready.id to 11, pig.id to -22, notReady.id to 1, finished.id to 10), result.scoreDeltas)
         assertEquals(setOf(ready.id), result.tenpaiPlayerIds)
         assertEquals(listOf(ready.id), result.revealedHands.map { it.playerId })
         assertEquals(mapOf(pig.id to SichuanSettlementIds.FLOWER_PIG), result.statusIdsByPlayerId)
@@ -95,9 +131,9 @@ class SichuanSettlementTest {
         assertEquals(
             expected = mapOf(
                 ready.id to listOf(SettlementPaymentReason(flowerPigCheck, 8), SettlementPaymentReason(notReadyCheck, 1), SettlementPaymentReason(kanRefund, 2)),
-                pig.id to listOf(SettlementPaymentReason(flowerPigCheck, -16), SettlementPaymentReason(kanRefund, 2)),
+                pig.id to listOf(SettlementPaymentReason(flowerPigCheck, -24), SettlementPaymentReason(kanRefund, 2)),
                 notReady.id to listOf(SettlementPaymentReason(flowerPigCheck, 8), SettlementPaymentReason(notReadyCheck, -1), SettlementPaymentReason(kanRefund, -6)),
-                finished.id to listOf(SettlementPaymentReason(kanRefund, 2)),
+                finished.id to listOf(SettlementPaymentReason(flowerPigCheck, 8), SettlementPaymentReason(kanRefund, 2)),
             ),
             actual = result.paymentReasonsByPlayerId,
         )

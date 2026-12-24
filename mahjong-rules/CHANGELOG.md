@@ -16,10 +16,17 @@ Changes to the MahjongCraft built-in rules. The rules for versions and for this 
 
 ### Changed
 
+- Sichuan: the golden single wait (`SichuanFanType.GOLDEN_SINGLE_WAIT`) replaces the single wait on the last tile.
+  It adds a fan when all four sets are melds and one tile waits for the pair, on any tile of the wall.
+- Sichuan: kan transfer moves the payments of every consecutive kan before the discard, not only the last one, and
+  none of them is refunded at an exhaustive draw.
+- Sichuan: at an exhaustive draw, a flower pig also pays the players who have already won and left the round.
 - Riichi: `calculateRiichiIttsuu` takes the hand structure instead of the hand and the winning tile.
 
 ### Fixed
 
+- Sichuan: robbing an added kan no longer aborts the match when the round goes on, and a player robbed by two or
+  more winners at the first win deals the next round.
 - Riichi: chanta needs at least one sequence, so it no longer adds to honroutou, and it counts when only the pair is
   an honor.
 - Riichi: ittsuu needs the sequences 123, 456 and 789 instead of only one tile of each number.

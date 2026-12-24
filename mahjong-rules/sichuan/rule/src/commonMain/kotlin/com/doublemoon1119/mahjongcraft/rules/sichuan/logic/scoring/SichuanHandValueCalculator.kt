@@ -27,8 +27,8 @@ class SichuanHandValueCalculator(private val config: SichuanRuleConfig) : HandVa
         if (allTiles.any { it !is Tile.Numeric }) return SichuanHandValueResult.NOT_WINNING
         if (context.voidSuit != null && allTiles.any { (it as Tile.Numeric).suit == context.voidSuit }) return SichuanHandValueResult.NOT_WINNING
         val pattern = bestPattern(context, standing) ?: return SichuanHandValueResult.NOT_WINNING
-        val additions = additions(context, allTiles, pattern)
-        val fans = listOf(SichuanFanResult(pattern.type)) + additions
+        val additions = additions(context, allTiles)
+        val fans = listOf(SichuanFanResult(pattern)) + additions
         val opening = context.situation.openingWin?.takeIf { config.heavenlyAndEarthlyWins }
         val cap = config.scoreConfig.fanCap
         val rawFan = if (opening != null) cap else fans.sumOf { it.type.fan * it.count }
@@ -47,10 +47,10 @@ class SichuanHandValueCalculator(private val config: SichuanRuleConfig) : HandVa
      *
      * @param context 計番情境。
      * @param standing 不含和牌張的立牌。
-     * @return 最高的牌型與它是否只能單吊成將。牌形不完整時為 null。
+     * @return 最高的牌型。牌形不完整時為 null。
      */
-    private fun bestPattern(context: SichuanHandValueContext, standing: List<Tile>): Pattern? {
-        val candidates = mutableListOf<Pattern>()
+    private fun bestPattern(context: SichuanHandValueContext, standing: List<Tile>): SichuanFanType? {
+        val candidates = mutableListOf<SichuanFanType>()
         sevenPairsPattern(context, standing)?.let(candidates::add)
         val decompositions = StandardHandDecomposer.decompose(
             handTiles = standing,
@@ -58,9 +58,8 @@ class SichuanHandValueCalculator(private val config: SichuanRuleConfig) : HandVa
             exposedMeldCount = context.hand.melds.size,
             targetMelds = STANDARD_TARGET_MELDS,
         )
-        val singleWait = decompositions.isNotEmpty() && decompositions.all { it.winningGroupIndex == null }
-        decompositions.forEach { candidates += Pattern(standardPattern(context, it), singleWait) }
-        return candidates.maxByOrNull { it.type.fan }
+        decompositions.forEach { candidates += standardPattern(context, it) }
+        return candidates.maxByOrNull { it.fan }
     }
 
     /**
@@ -70,12 +69,11 @@ class SichuanHandValueCalculator(private val config: SichuanRuleConfig) : HandVa
      * @param standing 不含和牌張的立牌。
      * @return 七對或清七對。
      */
-    private fun sevenPairsPattern(context: SichuanHandValueContext, standing: List<Tile>): Pattern? {
+    private fun sevenPairsPattern(context: SichuanHandValueContext, standing: List<Tile>): SichuanFanType? {
         if (!config.sevenPairs || context.hand.melds.isNotEmpty()) return null
         val tiles = standing + context.winningTile
         if (tiles.size != SEVEN_PAIRS_TILES || tiles.groupingBy { it }.eachCount().values.any { it % 2 != 0 }) return null
-        val type = if (isSingleSuit(tiles)) SichuanFanType.FULL_FLUSH_SEVEN_PAIRS else SichuanFanType.SEVEN_PAIRS
-        return Pattern(type, singleWait = true)
+        return if (isSingleSuit(tiles)) SichuanFanType.FULL_FLUSH_SEVEN_PAIRS else SichuanFanType.SEVEN_PAIRS
     }
 
     /**
@@ -108,10 +106,9 @@ class SichuanHandValueCalculator(private val config: SichuanRuleConfig) : HandVa
      *
      * @param context 計番情境。
      * @param allTiles 整手牌，含副露與和牌張。
-     * @param pattern 選定的牌型。
      * @return 成立的加番項目。
      */
-    private fun additions(context: SichuanHandValueContext, allTiles: List<Tile>, pattern: Pattern): List<SichuanFanResult> {
+    private fun additions(context: SichuanHandValueContext, allTiles: List<Tile>): List<SichuanFanResult> {
         val situation = context.situation
         val roots = allTiles.groupingBy { it }.eachCount().values.count { it == COPIES_PER_TILE }
         return listOfNotNull(
@@ -120,7 +117,7 @@ class SichuanHandValueCalculator(private val config: SichuanRuleConfig) : HandVa
             SichuanFanResult(SichuanFanType.WIN_ON_KAN_DISCARD).takeIf { situation.isWinOnKanDiscard },
             SichuanFanResult(SichuanFanType.ROBBING_KAN).takeIf { situation.isRobbingKan },
             SichuanFanResult(SichuanFanType.LAST_TILE).takeIf { situation.isLastTile },
-            SichuanFanResult(SichuanFanType.SINGLE_WAIT_ON_LAST_TILE).takeIf { situation.isLastTile && pattern.singleWait },
+            SichuanFanResult(SichuanFanType.GOLDEN_SINGLE_WAIT).takeIf { context.hand.melds.size == STANDARD_TARGET_MELDS },
             SichuanFanResult(SichuanFanType.SELF_DRAW).takeIf { context.isTsumo && config.scoreConfig.selfDrawBonus == SichuanSelfDrawBonus.ADD_FAN },
         )
     }
@@ -132,14 +129,6 @@ class SichuanHandValueCalculator(private val config: SichuanRuleConfig) : HandVa
      * @return 只有一種花色時為 true。
      */
     private fun isSingleSuit(tiles: List<Tile>): Boolean = tiles.map { (it as Tile.Numeric).suit }.distinct().size == 1
-
-    /**
-     * 一手牌選定的牌型。
-     *
-     * @property type 牌型項目。
-     * @property singleWait 和牌張是否只能當將。
-     */
-    private data class Pattern(val type: SichuanFanType, val singleWait: Boolean)
 
     private companion object {
         /** 和牌所需的面子數。 */

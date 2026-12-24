@@ -33,10 +33,17 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
   corner, discards stack after three rows.
 - Scattered discards in Taiwanese mahjong keep the centre of the table free and use the area around it last. Replays of
   earlier matches show discards at their new positions.
+- Sichuan mahjong: Golden Single Wait replaces Single Wait on the Last Tile. It adds a fan when all four sets are
+  melds and only one tile is left waiting for the pair, whether or not it is the last tile.
+- Sichuan mahjong: Kan Transfer now moves the payments of every consecutive kan before the discard, not only the
+  last one.
+- Sichuan mahjong: at an exhaustive draw, a flower pig also pays the players who have already won.
 
 ### Fixed
 
 - Tiles in the getting started guide and in replays now show their corner labels and the text of flower tiles.
+- Sichuan mahjong: robbing a kan no longer aborts the match when the round goes on. When two or more players rob
+  the kan at the first win of a round, the robbed player deals next.
 - Riichi mahjong: Chanta no longer adds to Honroutou, and it counts when only the pair is an honor.
 - Riichi mahjong: Ittsuu needs the sequences 123, 456 and 789, not only one tile of each number.
 - Riichi mahjong: four identical sequences count as Ryanpeikou.
@@ -63,10 +70,14 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
   牌牆摸完時，已經打出的牌不再移動位置。牌河整齊排列的擴充規則也採用這個擺法。牌牆斜擺或內縮得讓角落放不下時，
   放滿三排後直接往上疊。
 - 台灣麻將散放的捨牌會避開桌子正中央，周圍一圈也留到最後才放。以前的牌譜回放時，捨牌會顯示在新的位置。
+- 四川麻將：金鉤釣取代海底單吊。四組都已經碰或槓出、手上只剩一張牌單吊將時加一番，不必是最後一張牌。
+- 四川麻將：呼叫轉移會轉出打牌前每個連續槓的槓錢，不再只轉最後一次槓。
+- 四川麻將：流局查花豬時，花豬也要付給已經和牌的玩家。
 
 ### 修正
 
 - 「如何開始」與回放場景裡的麻將牌，現在會顯示角落標示與花牌文字。
+- 四川麻將：搶槓和牌後本局繼續時，對局不再中止。一局的第一次和牌就有兩人以上搶槓時，下一局由被搶的玩家坐莊。
 - 日本麻將：混老頭不再另外加計混全帶么九；只有雀頭是字牌時也算混全帶么九。
 - 日本麻將：一氣通貫要有 123、456、789 三個順子，不再只看九種數字是否都有。
 - 日本麻將：四個相同的順子算二杯口。
