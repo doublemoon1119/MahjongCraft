@@ -99,6 +99,22 @@ class HistoryReplayHandRevealsTest {
         (0..4).forEach { step -> assertEquals(emptyMap(), HistoryReplayHandReveals.revealedWinners(transactions, step), "step $step") }
     }
 
+    /** 規則不攤牌的胡牌只列出和牌張，到移走和牌張的那一步為止。沒有移牌的規則到判定本局繼續為止。 */
+    @Test
+    fun `a win decided not to show the hand keeps its winning tile until it moves away`() {
+        val win = transaction(index = 0, winner(seat = 1, standing = listOf(3, 4), winningTile = 9))
+        val decision = continuation(index = 1, roundContinues = true, revealsWinnerHands = false)
+        val setAside = HistoryReplayFactDto.RuleEffect("test:effect", BuiltInRuleEffectIds.WON_TILE_SET_ASIDE, outcome = null)
+        val moved = listOf(win, decision, decision.copy(index = 2, facts = listOf(setAside)))
+        assertEquals(emptyMap(), HistoryReplayHandReveals.standingWinners(moved, step = 0))
+        (1..2).forEach { step -> assertEquals(mapOf(1 to 9), HistoryReplayHandReveals.standingWinners(moved, step), "step $step") }
+        assertEquals(emptyMap(), HistoryReplayHandReveals.standingWinners(moved, step = 3))
+
+        assertEquals(emptyMap(), HistoryReplayHandReveals.standingWinners(listOf(win, decision), step = 2))
+        val revealed = listOf(win, continuation(index = 1, roundContinues = true, revealsWinnerHands = true))
+        assertEquals(emptyMap(), HistoryReplayHandReveals.standingWinners(revealed, step = 1))
+    }
+
     /** 倒牌的胡牌在判定本局繼續的那一步收起來，例如血戰到底。判定本局結束時一直倒著。 */
     @Test
     fun `a laid down hand is put away when the round continues`() {
@@ -221,6 +237,9 @@ class HistoryReplayHandRevealsTest {
             tileAreas = emptyList(),
         )
         assertEquals(listOf(1, 2, 3, 4), HistoryReplayHandReveals.flippedClosedKanTiles(player))
+
+        val drawnWin = HistoryReplayHandReveals.handPoses(roundState(player), mapOf(0 to HandReveal.WinningTile(winningTile = 21)))
+        assertEquals(mapOf(21 to TilePose.FACE_UP), drawnWin, "Only the winning tile lies down")
 
         val state = roundState(player)
         val won = HistoryReplayHandReveals.handPoses(state, mapOf(0 to HandReveal.Win(winningTile = null)))

@@ -585,7 +585,13 @@ internal class HistoryReplayTableScene(
             HistoryRoundPositionDto.Initial -> 0
             is HistoryRoundPositionDto.AfterTransaction -> position.index + 1
         }
-        return HistoryReplayHandReveals.reveals(state, notes, HistoryReplayHandReveals.revealedWinners(transactions(state), step))
+        val transactions = transactions(state)
+        return HistoryReplayHandReveals.reveals(
+            state = state,
+            notes = notes,
+            winners = HistoryReplayHandReveals.revealedWinners(transactions, step),
+            standingWinners = HistoryReplayHandReveals.standingWinners(transactions, step),
+        )
     }
 
     /**
@@ -614,7 +620,7 @@ internal class HistoryReplayTableScene(
         return reveals(sortedAfter, notesAfter).filter { (index, reveal) -> previous[index] != reveal }.map { (index, reveal) ->
             val player = sortedAfter.players[index]
             HistoryReplayHandRevealMotion(
-                tiles = player.handTiles + listOfNotNull(player.lastDrawn),
+                tiles = if (reveal is HandReveal.WinningTile) listOf(reveal.winningTile) else player.handTiles + listOfNotNull(player.lastDrawn),
                 reveal = reveal,
                 flippedClosedKanTiles = if (reveal is HandReveal.Win) HistoryReplayHandReveals.flippedClosedKanTiles(player) else emptyList(),
             )

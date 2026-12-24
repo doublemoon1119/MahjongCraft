@@ -54,6 +54,9 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
 - Riichi mahjong: Shousangen is no longer listed beside a yakuman.
 - Sichuan mahjong: in blood battle, your winning hand no longer loses its order for a moment before it is laid down.
 - The big hand showcase picks up the winner's tiles in the order they were laid down.
+- Taiwanese mahjong: a flower drawn as the last tile is now shown in the flower area before the round ends in a draw.
+- Replays: when a self-drawn win keeps the hand hidden, as in blood flow, the won tile now lies down before the win
+  effects, as it does at the table.
 
 ### 不相容改動
 
@@ -93,6 +96,8 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
 - 日本麻將：役滿不再同時列出小三元。
 - 四川麻將：血戰到底和牌時，自己的手牌不會在攤開前短暫打亂順序。
 - 大牌演出開始時，贏家的手牌會維持攤開的順序，不會突然打亂。
+- 台灣麻將：最後一張摸到花牌時，會先把花牌亮到花牌區，再流局。
+- 牌譜回放：自摸但不攤手牌時（例如血流成河），和牌張會先倒下再播放和牌特效，與對局中相同。
 
 ## 0.4.0 - 2026-12-24
 
