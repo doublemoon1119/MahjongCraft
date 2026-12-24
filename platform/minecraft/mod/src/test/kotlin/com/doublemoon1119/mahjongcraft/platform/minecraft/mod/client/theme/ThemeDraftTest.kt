@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.theme
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.resourceId
 import net.minecraft.network.chat.Component
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -69,7 +70,7 @@ class ThemeDraftTest {
         open()
         assertEquals(emptySet(), draft.changedFiles)
         choose("bamboo")
-        assertEquals(setOf("textures/button.png"), draft.changedFiles)
+        assertEquals(setOf(resourceId("mahjongcraft", "textures/button.png")), draft.changedFiles)
         draft.choose(null)
         assertNull(draft.changedFiles)
     }

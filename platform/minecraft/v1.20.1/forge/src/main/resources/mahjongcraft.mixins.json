@@ -5,6 +5,7 @@
   "compatibilityLevel": "JAVA_17",
   "refmap": "mahjongcraft.refmap.json",
   "client": [
+    "AbstractTextureAccessor",
     "CapeLayerMixin",
     "ChatScreenAccessor",
     "CommandSuggestionsMixin",

@@ -5,6 +5,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCra
 import com.doublemoon1119.mahjongcraft.platform.minecraft.theme.SelectedPack
 import com.doublemoon1119.mahjongcraft.platform.minecraft.theme.ThemePackOrder
 import net.minecraft.network.chat.Component
+import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.packs.resources.ResourceProvider
 import kotlin.time.TimeMark
 import kotlin.time.TimeSource
@@ -83,9 +84,9 @@ class ThemeSwitcher(
      * 主題提供的外觀檔案。會打開主題的資源包，不要逐幀呼叫。
      *
      * @param themeId 主題，不必已經啟用。
-     * @return 檔案路徑。
+     * @return 檔案位置。
      */
-    fun changedFiles(themeId: String): Set<String> = packs.appearanceFiles(themeId)
+    fun changedFiles(themeId: String): Set<ResourceLocation> = packs.appearanceFiles(themeId)
 
     /**
      * 讀取選用主題後的資源，不更換主題。其他資源包的疊放順序與實際更換後相同。會打開資源包，不要逐幀呼叫。

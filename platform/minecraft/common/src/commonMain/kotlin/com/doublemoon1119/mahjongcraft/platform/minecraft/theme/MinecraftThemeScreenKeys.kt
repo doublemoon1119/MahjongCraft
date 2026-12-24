@@ -56,6 +56,15 @@ object MinecraftThemeScreenKeys {
     /** 預覽對局中提示的一頁。 */
     const val PREVIEW_HUD: String = "mahjongcraft.theme.screen.preview.interface.hud"
 
+    /** 預覽分類：方塊。 */
+    const val PREVIEW_BLOCKS: String = "mahjongcraft.theme.screen.preview.blocks"
+
+    /** 說明主題沒有更換目前預覽的方塊。 */
+    const val PREVIEW_BLOCKS_UNCHANGED: String = "mahjongcraft.theme.screen.preview.blocks.unchanged"
+
+    /** 說明套用後才看得到方塊的新外觀。 */
+    const val PREVIEW_BLOCKS_AFTER_APPLY: String = "mahjongcraft.theme.screen.preview.blocks.after_apply"
+
     /** 更換主題失敗的通知標題。 */
     const val FAILED: String = "mahjongcraft.theme.screen.failed"
 

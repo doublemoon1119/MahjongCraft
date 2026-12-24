@@ -33,6 +33,12 @@ internal enum class PixelIcon(
         ),
     ),
 
+    /** 往前換頁：向左的大三角形，與 [PAGE_RIGHT] 左右對稱。 */
+    PAGE_LEFT(width = 7, height = 13, rows = PageArrowRows.RIGHT.map { row -> row.map { (_, length) -> 7 - length to length } }),
+
+    /** 往後換頁：向右的大三角形。 */
+    PAGE_RIGHT(width = 7, height = 13, rows = PageArrowRows.RIGHT),
+
     /** 上一個：向左的實心三角形，與 [OPEN_RIGHT] 左右對稱。 */
     PREVIOUS_LEFT(
         width = 4,
@@ -205,6 +211,12 @@ internal enum class PixelIcon(
             listOf(0 to 1, 5 to 2),
         ),
     ),
+}
+
+/** 換頁箭頭每一列的像素範圍。 */
+private object PageArrowRows {
+    /** 向右的三角形，中間一列最長。 */
+    val RIGHT: List<List<Pair<Int, Int>>> = (0..12).map { row -> listOf(0 to minOf(row, 12 - row) + 1) }
 }
 
 /** 排序箭頭的像素範圍。 */

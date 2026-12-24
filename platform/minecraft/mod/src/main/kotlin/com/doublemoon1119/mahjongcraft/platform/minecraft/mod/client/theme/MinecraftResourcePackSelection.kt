@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.theme
 import com.doublemoon1119.mahjongcraft.platform.minecraft.theme.SelectedPack
 import net.minecraft.client.Minecraft
 import net.minecraft.network.chat.Component
+import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.packs.PackResources
 import net.minecraft.server.packs.PackType
 import net.minecraft.server.packs.repository.Pack
@@ -35,10 +36,12 @@ class MinecraftResourcePackSelection(private val finder: ThemePackFinder) : Reso
 
     override fun title(id: String): Component = client.resourcePackRepository.getPack(id)?.title ?: Component.literal(id)
 
-    override fun appearanceFiles(id: String): Set<String> = client.resourcePackRepository.getPack(id)?.open()?.use { resources ->
+    override fun appearanceFiles(id: String): Set<ResourceLocation> = client.resourcePackRepository.getPack(id)?.open()?.use { resources ->
         buildSet {
-            APPEARANCE_FOLDERS.forEach { folder ->
-                resources.listResources(PackType.CLIENT_RESOURCES, "mahjongcraft", folder) { file, _ -> add(file.path) }
+            resources.getNamespaces(PackType.CLIENT_RESOURCES).forEach { namespace ->
+                APPEARANCE_FOLDERS.forEach { folder ->
+                    resources.listResources(PackType.CLIENT_RESOURCES, namespace, folder) { file, _ -> add(file) }
+                }
             }
         }
     }.orEmpty()

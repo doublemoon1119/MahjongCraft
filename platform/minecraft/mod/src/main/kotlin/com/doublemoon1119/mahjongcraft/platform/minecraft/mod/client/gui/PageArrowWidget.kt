@@ -7,7 +7,7 @@ import net.minecraft.client.gui.narration.NarrationElementOutput
 import net.minecraft.network.chat.Component
 
 /**
- * 內容區左右兩側的換頁箭頭，沒有按鈕底色與外框。游標停留時變成白色，以鍵盤選到時另外畫出外框。
+ * 內容區左右兩側的換頁箭頭，後方墊著半透明的深色。游標停留時底色變深、箭頭變成白色，以鍵盤選到時另外畫出外框。
  *
  * @param x 可點擊範圍的左界。
  * @param y 可點擊範圍的上界。
@@ -33,6 +33,7 @@ internal class PageArrowWidget(
     override fun onPress() = action()
 
     override fun renderWidget(context: GuiGraphics, mouseX: Int, mouseY: Int, delta: Float) {
+        context.fill(x, y, x + width, y + height, if (isHoveredOrFocused) ACTIVE_BACKGROUND_COLOR else IDLE_BACKGROUND_COLOR)
         PixelIcons.icon(
             context = context,
             icon = icon,
@@ -51,6 +52,12 @@ internal class PageArrowWidget(
 
         /** 平常的箭頭顏色。 */
         const val IDLE_COLOR = 0xC8C8C8
+
+        /** 游標停留或以鍵盤選到時的底色。 */
+        const val ACTIVE_BACKGROUND_COLOR = 0xA0000000.toInt()
+
+        /** 平常的底色。 */
+        const val IDLE_BACKGROUND_COLOR = 0x40000000
 
         /** 以鍵盤選到時的外框顏色。 */
         const val OUTLINE_COLOR = 0xFFFFFFFF.toInt()

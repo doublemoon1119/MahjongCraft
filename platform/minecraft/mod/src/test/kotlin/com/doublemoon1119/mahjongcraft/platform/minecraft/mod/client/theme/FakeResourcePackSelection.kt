@@ -1,7 +1,9 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.theme
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.resourceId
 import com.doublemoon1119.mahjongcraft.platform.minecraft.theme.SelectedPack
 import net.minecraft.network.chat.Component
+import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.packs.resources.ResourceProvider
 import java.util.Optional
 
@@ -54,7 +56,7 @@ internal class FakeResourcePackSelection(initial: List<String>) : ResourcePackSe
 
     override fun title(id: String): Component = Component.literal(id)
 
-    override fun appearanceFiles(id: String): Set<String> = files[id].orEmpty()
+    override fun appearanceFiles(id: String): Set<ResourceLocation> = files[id].orEmpty().map { resourceId("mahjongcraft", it) }.toSet()
 
     override fun <T> read(ids: List<String>, read: (ResourceProvider) -> T): T {
         stacked = ids

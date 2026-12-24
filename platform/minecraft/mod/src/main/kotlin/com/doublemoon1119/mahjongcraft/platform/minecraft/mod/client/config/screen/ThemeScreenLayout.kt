@@ -110,10 +110,10 @@ internal data class ThemeScreenLayout(
         const val PACK_BUTTON_WIDTH: Int = 130
 
         /** 換頁箭頭可點擊範圍的寬度。 */
-        const val PAGE_ARROW_WIDTH: Int = 14
+        const val PAGE_ARROW_WIDTH: Int = 20
 
         /** 換頁箭頭可點擊範圍的高度。 */
-        const val PAGE_ARROW_HEIGHT: Int = 30
+        const val PAGE_ARROW_HEIGHT: Int = 48
 
         /** 預覽框底部每一行文字的高度。 */
         const val CAPTION_LINE_HEIGHT: Int = 13

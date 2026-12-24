@@ -27,6 +27,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTil
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.TileWallSideStacks
 import net.minecraft.core.BlockPos
 import net.minecraft.core.Direction
+import net.minecraft.world.level.block.Block
 import net.minecraft.world.level.block.Blocks
 import net.minecraft.world.level.block.state.properties.BlockStateProperties
 import kotlin.math.floor
@@ -310,15 +311,17 @@ internal object GuideScenes {
         }
     }
 
-    /** 朝北木製麻將桌的 18 個方塊，controller 在原點。 */
-    internal fun tableBlocks(): List<GuideSceneBlock> {
-        val table = ModBlocks.woodenMahjongTable
-        return MahjongTableStructure.placements(BlockPos.ZERO, Direction.NORTH).map { (part, position) ->
-            GuideSceneBlock(
-                state = table.defaultBlockState().setValue(MahjongTableBlock.PART, part).setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.NORTH),
-                position = position,
-            )
-        }
+    /**
+     * 朝北麻將桌的 18 個方塊，controller 在原點。
+     *
+     * @param table 麻將桌方塊，預設為木製麻將桌。
+     * @return 組成一張桌子的方塊。
+     */
+    internal fun tableBlocks(table: Block = ModBlocks.woodenMahjongTable): List<GuideSceneBlock> = MahjongTableStructure.placements(BlockPos.ZERO, Direction.NORTH).map { (part, position) ->
+        GuideSceneBlock(
+            state = table.defaultBlockState().setValue(MahjongTableBlock.PART, part).setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.NORTH),
+            position = position,
+        )
     }
 
     /** 桌椅下方的地板：涵蓋桌子與四張凳子，兩種淺色方塊交錯，一格一個方塊。 */

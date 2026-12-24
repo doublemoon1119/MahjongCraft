@@ -13,6 +13,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.ScreenR
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.TabStripLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.TabWidget
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.indicator.PageIndicator
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scene.GuideSceneRenderer
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.network.chat.Component
@@ -21,19 +22,24 @@ import net.minecraft.network.chat.Component
  * 繪製主題預覽框的內容：這一頁的範例、頁名與換頁指示器。
  *
  * - 範例使用遊戲中相同的元件與繪製程式，只換成固定的內容，不能操作。
- * - 範例以原尺寸置中，預覽框放不下時整頁縮小。
+ * - 範例以原尺寸置中，預覽框放不下時整頁縮小。場景放大到預覽框的大小。
  *
  * @property hud 以範例內容繪製 HUD。
  * @property automaticControlLabels 自動操作狀態要列出的項目名稱。
  * @property images 所選主題的介面底圖。
+ * @property models 所選主題的物品、方塊與實體圖片。
  * @property screenBackground 畫出畫面的底。
  */
 internal class ThemePreviewRenderer(
     private val hud: MahjongHudPreviewRenderer,
     private val automaticControlLabels: List<Component>,
     private val images: ThemePreviewImages,
+    private val models: ThemePreviewModels,
     private val screenBackground: ScreenBackground,
-) {
+) : AutoCloseable {
+    /** 繪製場景。 */
+    private val scenes = GuideSceneRenderer()
+
     /** 操作面板的範例，省略上方的觸發牌，讓面板在預覽框中大一點。 */
     private val scenario = HudPreviewScenario.CALL.let { it.copy(prompt = it.prompt.copy(triggerTileAssetKey = null)) }
 
@@ -42,35 +48,102 @@ internal class ThemePreviewRenderer(
      *
      * @param context 畫面繪製環境。
      * @param layout 主題畫面的版面。
-     * @param category 目前的分類。
+     * @param pages 目前分類的頁面。
      * @param pageIndex 目前是這一類的第幾頁，從 0 開始。
      * @param note 頁名上方的說明。沒有時為 null。
+     * @param placeholder 代替範例的說明。可以看到範例時為 null。
+     * @param yawOffset 玩家拖動場景轉動的水平角度。
      */
-    fun render(context: GuiGraphics, layout: ThemeScreenLayout, category: ThemePreviewCategory, pageIndex: Int, note: Component?) {
-        val page = category.pages[pageIndex]
+    fun render(
+        context: GuiGraphics,
+        layout: ThemeScreenLayout,
+        pages: List<ThemePreviewPage>,
+        pageIndex: Int,
+        note: Component?,
+        placeholder: Component?,
+        yawOffset: Float,
+    ) {
         val top = layout.previewTop
         // 固定留下說明的位置，換到沒有更換這一頁的主題時，範例不會移動或縮放。
-        val height = layout.previewHeight - layout.captionHeight(captionLines(category, hasNote = true))
+        val height = layout.previewHeight - layout.captionHeight(captionLines(pages, hasNote = true))
         if (height <= 0) return
         context.enableScissor(layout.previewLeft, top, layout.previewRight, layout.previewBottom)
         context.fill(layout.previewLeft, top, layout.previewRight, layout.previewBottom, WORLD_COLOR)
         images.draw {
-            when (page) {
-                ThemePreviewPage.MENUS -> {
-                    screenBackground.draw(context, layout.previewLeft, top, layout.previewWidth, layout.previewHeight)
-                    fit(context, layout, height, MENU_WIDTH, MENU_HEIGHT) { renderMenus(context) }
-                }
-                ThemePreviewPage.HUD -> renderHud(context, layout, height)
+            if (placeholder != null) {
+                screenBackground.draw(context, layout.previewLeft, top, layout.previewWidth, layout.previewHeight)
+                renderPlaceholder(context, layout, height, placeholder)
+            } else {
+                renderPage(context, layout, height, pages[pageIndex], yawOffset)
             }
             // 底圖與文字分別累積在不同的緩衝，換回原本的底圖前先全部送出。
             context.flush()
         }
         context.pose().pushPose()
         context.pose().translate(0f, 0f, CAPTION_Z)
-        renderCaption(context, layout, category, pageIndex, note)
+        renderCaption(context, layout, pages, pageIndex, note)
         context.renderOutline(layout.previewLeft, top - 1, layout.previewWidth, layout.previewHeight + 1, FRAME_COLOR)
         context.pose().popPose()
         context.disableScissor()
+    }
+
+    /** 釋放繪製場景使用的實體。 */
+    override fun close() = scenes.close()
+
+    /**
+     * 畫出一頁的範例。
+     *
+     * @param context 畫面繪製環境。
+     * @param layout 主題畫面的版面。
+     * @param height 可用高度，從預覽框頂端開始。
+     * @param page 頁面。
+     * @param yawOffset 玩家拖動場景轉動的水平角度。
+     */
+    private fun renderPage(context: GuiGraphics, layout: ThemeScreenLayout, height: Int, page: ThemePreviewPage, yawOffset: Float) {
+        val sample = (page as? ThemePreviewPage.Interface)?.sample
+        if (sample == InterfacePreviewSample.HUD) {
+            renderHud(context, layout, height)
+            return
+        }
+        screenBackground.draw(context, layout.previewLeft, layout.previewTop, layout.previewWidth, layout.previewHeight)
+        when (page) {
+            is ThemePreviewPage.Interface -> fit(context, layout, height, MENU_WIDTH, MENU_HEIGHT) { renderMenus(context) }
+            is ThemePreviewPage.Scene -> {
+                // 先送出畫面的底，換上預覽圖片期間只畫場景。
+                context.flush()
+                models.draw {
+                    scenes.render(
+                        context = context,
+                        scene = page.scene,
+                        left = layout.previewLeft + ThemeScreenLayout.PAGE_ARROW_WIDTH,
+                        top = layout.previewTop,
+                        width = layout.previewWidth - ThemeScreenLayout.PAGE_ARROW_WIDTH * 2,
+                        height = height,
+                        mouseX = NO_POINTER,
+                        mouseY = NO_POINTER,
+                        yawOffset = yawOffset,
+                    )
+                    context.flush()
+                }
+            }
+        }
+    }
+
+    /**
+     * 在預覽框中央寫出說明。
+     *
+     * @param context 畫面繪製環境。
+     * @param layout 主題畫面的版面。
+     * @param height 可用高度，從預覽框頂端開始。
+     * @param text 說明。
+     */
+    private fun renderPlaceholder(context: GuiGraphics, layout: ThemeScreenLayout, height: Int, text: Component) {
+        val font = Minecraft.getInstance().font
+        val lines = font.split(text, (layout.previewWidth - (ThemeScreenLayout.PAGE_ARROW_WIDTH + MARGIN) * 2).coerceAtLeast(1))
+        val top = layout.previewTop + (height - lines.size * ThemeScreenLayout.LINE_HEIGHT) / 2
+        lines.forEachIndexed { index, line ->
+            context.drawCenteredString(font, line, layout.previewLeft + layout.previewWidth / 2, top + index * ThemeScreenLayout.LINE_HEIGHT, ScreenRendering.TEXT_COLOR)
+        }
     }
 
     /**
@@ -270,14 +343,14 @@ internal class ThemePreviewRenderer(
      *
      * @param context 畫面繪製環境。
      * @param layout 主題畫面的版面。
-     * @param category 目前的分類。
+     * @param pages 目前分類的頁面。
      * @param pageIndex 目前的頁數，從 0 開始。
      * @param note 說明。沒有時為 null。
      */
-    private fun renderCaption(context: GuiGraphics, layout: ThemeScreenLayout, category: ThemePreviewCategory, pageIndex: Int, note: Component?) {
+    private fun renderCaption(context: GuiGraphics, layout: ThemeScreenLayout, pages: List<ThemePreviewPage>, pageIndex: Int, note: Component?) {
         val font = Minecraft.getInstance().font
-        val count = category.pages.size
-        val lines = captionLines(category, hasNote = note != null)
+        val count = pages.size
+        val lines = captionLines(pages, hasNote = note != null)
         if (lines == 0) return
         val centerX = layout.previewLeft + layout.previewWidth / 2
         val top = layout.previewBottom - layout.captionHeight(lines)
@@ -286,7 +359,7 @@ internal class ThemePreviewRenderer(
         note?.let { context.drawCenteredString(font, it, centerX, top + CAPTION_TEXT_TOP, ScreenRendering.MUTED_TEXT_COLOR) }
         if (count == 1) return
         val textTop = layout.previewBottom - ThemeScreenLayout.CAPTION_LINE_HEIGHT + CAPTION_TEXT_TOP
-        val name = Component.translatable(category.pages[pageIndex].translationKey)
+        val name = pages[pageIndex].name
         val nameWidth = font.width(name)
         if (count > MAXIMUM_DOTS) {
             val number = "${pageIndex + 1}/$count"
@@ -309,11 +382,11 @@ internal class ThemePreviewRenderer(
     /**
      * 預覽框底部文字的行數。
      *
-     * @param category 目前的分類。
+     * @param pages 目前分類的頁面。
      * @param hasNote 是否有說明。
      * @return 行數。
      */
-    private fun captionLines(category: ThemePreviewCategory, hasNote: Boolean): Int = (if (category.pages.size > 1) 1 else 0) + if (hasNote) 1 else 0
+    private fun captionLines(pages: List<ThemePreviewPage>, hasNote: Boolean): Int = (if (pages.size > 1) 1 else 0) + if (hasNote) 1 else 0
 
     /** 在一塊範圍內畫出畫面的底。 */
     internal fun interface ScreenBackground {

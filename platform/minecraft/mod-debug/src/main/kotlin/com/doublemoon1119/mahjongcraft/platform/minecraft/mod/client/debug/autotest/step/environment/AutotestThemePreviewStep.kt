@@ -1,0 +1,208 @@
+package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.step.environment
+
+import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftClientConfigScreenKeys
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.screen.MahjongClientConfigScreenController
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.capture.AutotestThemePack
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestContext
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStep
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStepTickLease
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.SCREEN_SETTLE_TICKS
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.pressButton
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.selectPacks
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.usesKey
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.waitForScreen
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.theme.ResourcePackSelection
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.theme.ThemeSwitcher
+import com.doublemoon1119.mahjongcraft.platform.minecraft.theme.MinecraftThemeScreenKeys
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
+import net.minecraft.client.gui.components.AbstractWidget
+import org.koin.core.context.GlobalContext
+import java.awt.image.BufferedImage
+import javax.imageio.ImageIO
+import kotlin.math.abs
+
+/**
+ * 確認主題畫面中，套用前的預覽與套用後的樣子相同。
+ *
+ * - 以更換圖片的測試主題，逐頁比較套用前後的預覽框，再從套用中的主題預覽預設外觀。
+ * - 換了形狀的東西套用前只顯示說明，套用後才看得到。
+ * - 不論成敗，最後都還原原本選取的資源包並刪除測試主題。
+ */
+internal object AutotestThemePreviewStep : AutotestStep {
+    override val id: String = "theme-preview"
+
+    /** 重新載入資源時遊戲會暫停，不能在加速中進行。 */
+    override val tickLease: AutotestStepTickLease = AutotestStepTickLease.NONE
+
+    override suspend fun run(context: AutotestContext) {
+        val client = context.client
+        val packs = client.resourcePackRepository
+        val selected = packs.selectedIds.toList()
+        try {
+            AutotestThemePack.write(client.resourcePackDirectory, client.resourceManager)
+            packs.reload()
+            context.comparePreviews(selected)
+        } finally {
+            withContext(NonCancellable) {
+                client.setScreen(null)
+                try {
+                    context.selectPacks(selected)
+                } finally {
+                    AutotestThemePack.delete(client.resourcePackDirectory)
+                    packs.reload()
+                    GlobalContext.get().get<ResourcePackSelection>().save()
+                }
+            }
+        }
+    }
+
+    /**
+     * 比較套用前後的每一頁。
+     *
+     * @param selected 原本選取的資源包。
+     */
+    private suspend fun AutotestContext.comparePreviews(selected: List<String>) {
+        val index = GlobalContext.get().get<ResourcePackSelection>().themes().indexOfFirst { it.id == AutotestThemePack.ID } + 1
+        if (!check("The test theme is listed", index > 0) || !openThemes()) return
+        val default = capturePages("default") ?: return
+        repeat(index) { pressButton(MinecraftThemeScreenKeys.NEXT) }
+        val preview = capturePages("preview") ?: return
+        check("The preview does not change the packs", client.resourcePackRepository.selectedIds.toList() == selected)
+
+        if (!check("Apply is pressed", pressButton(MinecraftClientConfigScreenKeys.APPLY))) return
+        val finished = waitUntil { !GlobalContext.get().get<ThemeSwitcher>().isSwitching && client.overlay == null }
+        val active = client.resourcePackRepository.selectedIds.toList()
+        if (!check("The theme is applied", finished && active == selected + AutotestThemePack.ID, "selected $active")) return
+        val applied = capturePages("applied") ?: return
+        repeat(index) { pressButton(MinecraftThemeScreenKeys.PREVIOUS) }
+        val restored = capturePages("default-preview") ?: return
+
+        PAGES.forEach { page ->
+            val changed = difference(default.getValue(page), applied.getValue(page))
+            check("${page.name} looks different with the theme", changed > MINIMUM_CHANGE, "$changed of the picture")
+            if (page.isReshaped) {
+                val hidden = difference(preview.getValue(page), restored.getValue(page))
+                check("${page.name} shows only the note in both directions", hidden <= TOLERATED_DIFFERENCE, "$hidden of the picture differs")
+                check("${page.name} appears after applying", difference(preview.getValue(page), applied.getValue(page)) > MINIMUM_CHANGE)
+            } else {
+                val before = difference(preview.getValue(page), applied.getValue(page))
+                check("${page.name} is previewed as it looks after applying", before <= TOLERATED_DIFFERENCE, "$before of the picture differs")
+                val back = difference(restored.getValue(page), default.getValue(page))
+                check("${page.name} previews the default look while the theme is on", back <= TOLERATED_DIFFERENCE, "$back of the picture differs")
+            }
+        }
+    }
+
+    /**
+     * 從設定畫面打開主題畫面。
+     *
+     * @return 打開時為 true。
+     */
+    private suspend fun AutotestContext.openThemes(): Boolean {
+        GlobalContext.get().get<MahjongClientConfigScreenController>().openFromCommand()
+        if (!check("The config screen opens", waitForScreen("MahjongClientConfigScreen"))) return false
+        if (!check("The appearance tab is pressed", pressButton(MinecraftClientConfigScreenKeys.CATEGORY_VISUAL_FEEDBACK))) return false
+        if (!check("The theme button is pressed", waitUntil { pressButton(MinecraftThemeScreenKeys.OPEN) })) return false
+        return check("The theme screen opens", waitForScreen("ThemeScreen"))
+    }
+
+    /**
+     * 截下每一頁的預覽框。
+     *
+     * @param look 目前預覽的外觀，用於截圖名稱。
+     * @return 每一頁的預覽框。無法截圖時為 null，已記為一項檢查。
+     */
+    private suspend fun AutotestContext.capturePages(look: String): Map<Page, BufferedImage>? {
+        val pictures = mutableMapOf<Page, BufferedImage>()
+        PAGES.groupBy(Page::category).forEach { (category, pages) ->
+            if (!check("The category $category is pressed", pressButton(category))) return null
+            waitTicks(SCREEN_SETTLE_TICKS)
+            pages.forEach { page ->
+                pictures[page] = capturePreview("$look-${page.name}") ?: return null
+                if (!check("The next page is pressed", pressButton(MinecraftThemeScreenKeys.NEXT_PAGE))) return null
+            }
+        }
+        return pictures
+    }
+
+    /**
+     * 截下目前這一頁，取出兩個換頁箭頭之間的範圍。
+     *
+     * @param name 截圖名稱。
+     * @return 預覽框的內容。無法截圖時為 null，已記為一項檢查。
+     */
+    private suspend fun AutotestContext.capturePreview(name: String): BufferedImage? {
+        waitTicks(SCREEN_SETTLE_TICKS)
+        val image = if (screenshot(name)) finishedScreenshot(name)?.let { ImageIO.read(it.toFile()) } else null
+        val previous = arrow(MinecraftThemeScreenKeys.PREVIOUS_PAGE)
+        val next = arrow(MinecraftThemeScreenKeys.NEXT_PAGE)
+        if (!check("The preview $name can be read back", image != null && previous != null && next != null)) return null
+        checkNotNull(image)
+        checkNotNull(previous)
+        checkNotNull(next)
+        val scale = image.width / client.window.guiScaledWidth.toDouble()
+        val left = ((previous.x + previous.width) * scale).toInt()
+        val halfHeight = (previous.height * scale * VISIBLE_ARROW_HEIGHTS / 2).toInt()
+        val centre = ((previous.y + previous.height / 2) * scale).toInt()
+        return image.getSubimage(left, centre - halfHeight, (next.x * scale).toInt() - left, halfHeight * 2)
+    }
+
+    /**
+     * 目前畫面的換頁箭頭。
+     *
+     * @param key 箭頭的翻譯鍵。
+     * @return 箭頭。只有一頁時為 null。
+     */
+    private fun AutotestContext.arrow(key: String): AbstractWidget? = client.screen?.children().orEmpty().filterIsInstance<AbstractWidget>().find { it.message.usesKey(key) }
+
+    /**
+     * 兩張圖明顯不同的像素比例。
+     *
+     * @param first 第一張圖。
+     * @param second 同樣大小的第二張圖。
+     * @return 0 到 1 之間的比例。
+     */
+    private fun difference(first: BufferedImage, second: BufferedImage): Double {
+        val different = (0 until first.height).sumOf { y ->
+            (0 until first.width).count { x ->
+                val a = first.getRGB(x, y)
+                val b = second.getRGB(x, y)
+                CHANNEL_SHIFTS.any { abs((a shr it and 0xFF) - (b shr it and 0xFF)) > CHANNEL_TOLERANCE }
+            }
+        }
+        return different.toDouble() / (first.width * first.height)
+    }
+
+    /**
+     * 要比較的一頁。
+     *
+     * @property name 截圖與檢查使用的名稱。
+     * @property category 所在分類的翻譯鍵。
+     * @property isReshaped 測試主題是否更換它的形狀。
+     */
+    private data class Page(val name: String, val category: String, val isReshaped: Boolean = false)
+
+    /** 每個分類的頁面，依換頁順序。 */
+    private val PAGES = listOf(
+        Page("wooden-table", MinecraftThemeScreenKeys.PREVIEW_BLOCKS),
+        Page("concrete-table", MinecraftThemeScreenKeys.PREVIEW_BLOCKS),
+        Page("wooden-stool", MinecraftThemeScreenKeys.PREVIEW_BLOCKS, isReshaped = true),
+        Page("plastic-stool", MinecraftThemeScreenKeys.PREVIEW_BLOCKS),
+    )
+
+    /** 比較範圍的高度是換頁箭頭的幾倍。 */
+    private const val VISIBLE_ARROW_HEIGHTS = 5
+
+    /** 主題至少要改變這麼多像素，才算看得出不同。 */
+    private const val MINIMUM_CHANGE = 0.01
+
+    /** 重新合併圖片後邊緣可能差一點，低於這個比例視為相同。 */
+    private const val TOLERATED_DIFFERENCE = 0.005
+
+    /** 色版相差超過這麼多才算明顯不同。 */
+    private const val CHANNEL_TOLERANCE = 24
+
+    /** 紅、綠、藍色版在 RGB 顏色中的位元位置。 */
+    private val CHANNEL_SHIFTS = listOf(16, 8, 0)
+}

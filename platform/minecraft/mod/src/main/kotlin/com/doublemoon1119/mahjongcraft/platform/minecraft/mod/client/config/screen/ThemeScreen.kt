@@ -28,6 +28,7 @@ import net.minecraft.client.gui.screens.Screen
 import net.minecraft.client.gui.screens.packs.PackSelectionScreen
 import net.minecraft.network.chat.Component
 import net.minecraft.network.chat.ComponentUtils
+import org.lwjgl.glfw.GLFW
 
 /**
  * 選擇主題的畫面，從客戶端設定開啟。以左右按鈕換主題，下方的預覽立即跟著改變，不必先套用。
@@ -61,14 +62,33 @@ internal class ThemeScreen(
     /** 預覽使用的介面底圖。 */
     private val previewImages = ThemePreviewImages(switcher, PreviewTextures.Game)
 
+    /** 預覽使用的物品、方塊與實體圖片。 */
+    private val previewModels = ThemePreviewModels(
+        switcher = switcher,
+        current = { Minecraft.getInstance().resourceManager },
+        textures = GamePreviewModelTextures(),
+    )
+
     /** 繪製預覽框。 */
-    private val preview = ThemePreviewRenderer(hudPreview, automaticControlLabels, previewImages, ::renderScreenBackgroundIn)
+    private val preview = ThemePreviewRenderer(hudPreview, automaticControlLabels, previewImages, previewModels, ::renderScreenBackgroundIn)
 
     /** 目前預覽的分類。 */
     private var category = ThemePreviewCategory.INTERFACE
 
+    /** 目前分類的頁面。 */
+    private var pages = ThemePreviewPages.of(category)
+
     /** 目前是這一類的第幾頁，從 0 開始。 */
     private var page = 0
+
+    /** 目前這一頁在所選主題下的狀態。畫面與 HUD 的頁面為 null。 */
+    private var pageState: ThemePreviewModelState? = null
+
+    /** 玩家拖動場景轉動的水平角度，換頁後保留。 */
+    private var sceneYaw = 0f
+
+    /** 是否正在拖動場景。 */
+    private var draggingScene = false
 
     /** 底部狀態文字的跑馬燈進度。 */
     private val statusMarquee = MarqueeState()
@@ -114,6 +134,8 @@ internal class ThemeScreen(
     /** 離開畫面時釋放預覽貼圖。回到這個畫面時重新讀取。 */
     override fun removed() {
         previewImages.release()
+        previewModels.release()
+        preview.close()
         super.removed()
     }
 
@@ -158,6 +180,7 @@ internal class ThemeScreen(
                     clipRight = strip.right,
                 ) {
                     category = entry
+                    pages = ThemePreviewPages.of(entry)
                     page = 0
                     rebuildRequested = true
                 },
@@ -167,10 +190,10 @@ internal class ThemeScreen(
 
     /** 建立預覽框內的換頁箭頭。只有一頁時不建立。 */
     private fun addPageArrows() {
-        if (category.pages.size <= 1 || layout.previewHeight <= 0) return
+        if (pages.size <= 1 || layout.previewHeight <= 0) return
         listOf(
-            Triple(MinecraftThemeScreenKeys.PREVIOUS_PAGE, PixelIcon.PREVIOUS_LEFT, layout.previewLeft) to -1,
-            Triple(MinecraftThemeScreenKeys.NEXT_PAGE, PixelIcon.OPEN_RIGHT, layout.nextPageX) to 1,
+            Triple(MinecraftThemeScreenKeys.PREVIOUS_PAGE, PixelIcon.PAGE_LEFT, layout.previewLeft) to -1,
+            Triple(MinecraftThemeScreenKeys.NEXT_PAGE, PixelIcon.PAGE_RIGHT, layout.nextPageX) to 1,
         ).forEach { (arrow, offset) ->
             val (key, icon, x) = arrow
             addRenderableWidget(
@@ -181,7 +204,10 @@ internal class ThemeScreen(
                     height = ThemeScreenLayout.PAGE_ARROW_HEIGHT.coerceAtMost(layout.previewHeight),
                     message = Component.translatable(key),
                     icon = icon,
-                ) { page = Math.floorMod(page + offset, category.pages.size) },
+                ) {
+                    page = Math.floorMod(page + offset, pages.size)
+                    refreshPage()
+                },
             )
         }
     }
@@ -238,7 +264,15 @@ internal class ThemeScreen(
         renderContentBackground(context)
         ScreenRendering.title(context, font, title, width)
         ScreenRendering.tabLine(context, layout.tabs)
-        preview.render(context, layout, category, page, unchangedText())
+        preview.render(
+            context = context,
+            layout = layout,
+            pages = pages,
+            pageIndex = page,
+            note = unchangedText(),
+            placeholder = category.afterApplyKey?.takeIf { pageState?.isVisible == false }?.let(Component::translatable),
+            yawOffset = sceneYaw,
+        )
         renderStatus(context, mouseX, mouseY)
         failure?.messageKey?.let { key ->
             ScreenRendering.status(
@@ -328,7 +362,39 @@ internal class ThemeScreen(
             widget.tooltip = theme.chosen?.incompatibility?.let(Tooltip::create)
         }
         previewImages.show(themeId = theme.chosen?.id, activeId = theme.active?.id)
+        previewModels.choose(themeId = theme.chosen?.id, activeId = theme.active?.id)
+        refreshPage()
         refreshButtons()
+    }
+
+    /** 準備目前這一頁用到的圖片。 */
+    private fun refreshPage() {
+        pageState = when (val shown = pages[page]) {
+            is ThemePreviewPage.Interface -> null
+            is ThemePreviewPage.Scene -> previewModels.prepare(shown.content)
+        }
+    }
+
+    /** 在可以轉動的場景上按下左鍵時開始拖動。 */
+    override fun mouseClicked(mouseX: Double, mouseY: Double, button: Int): Boolean {
+        if (super.mouseClicked(mouseX, mouseY, button)) return true
+        val inPreview = mouseX >= layout.previewLeft && mouseX < layout.previewRight && mouseY >= layout.previewTop && mouseY < layout.previewBottom
+        draggingScene = button == GLFW.GLFW_MOUSE_BUTTON_LEFT && inPreview && pages[page] is ThemePreviewPage.Scene && pageState?.isVisible == true
+        return draggingScene
+    }
+
+    override fun mouseDragged(mouseX: Double, mouseY: Double, button: Int, deltaX: Double, deltaY: Double): Boolean {
+        if (!draggingScene || button != GLFW.GLFW_MOUSE_BUTTON_LEFT) return super.mouseDragged(mouseX, mouseY, button, deltaX, deltaY)
+        sceneYaw = (sceneYaw + deltaX.toFloat() * DEGREES_PER_PIXEL) % FULL_TURN_DEGREES
+        return true
+    }
+
+    override fun mouseReleased(mouseX: Double, mouseY: Double, button: Int): Boolean {
+        if (draggingScene && button == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
+            draggingScene = false
+            return true
+        }
+        return super.mouseReleased(mouseX, mouseY, button)
     }
 
     /**
@@ -423,8 +489,13 @@ internal class ThemeScreen(
      *
      * @return 說明。選擇預設外觀，或主題有更換時為 null。
      */
-    private fun unchangedText(): Component? = theme.changedFiles?.takeUnless(category.pages[page]::isChangedBy)?.let {
-        Component.translatable(MinecraftThemeScreenKeys.PREVIEW_INTERFACE_UNCHANGED)
+    private fun unchangedText(): Component? {
+        val files = theme.changedFiles ?: return null
+        val isChanged = when (val shown = pages[page]) {
+            is ThemePreviewPage.Interface -> shown.sample.isChangedBy(files)
+            is ThemePreviewPage.Scene -> pageState?.files.orEmpty().any(files::contains)
+        }
+        return Component.translatable(category.unchangedKey).takeUnless { isChanged }
     }
 
     /**
@@ -461,6 +532,14 @@ internal class ThemeScreen(
                 Component.translatable("resourcePack.title"),
             ),
         )
+    }
+
+    private companion object {
+        /** 拖動一個 GUI 像素轉動的角度。 */
+        const val DEGREES_PER_PIXEL = 1f
+
+        /** 場景轉動一圈的角度。 */
+        const val FULL_TURN_DEGREES = 360f
     }
 }
 

@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.theme
 
 import net.minecraft.network.chat.Component
+import net.minecraft.resources.ResourceLocation
 
 /**
  * 主題畫面中尚未套用的主題選擇。
@@ -26,7 +27,7 @@ internal class ThemeDraft(private val switcher: ThemeSwitcher) {
         private set
 
     /** 所選主題提供的外觀檔案。選擇預設外觀或還沒讀取時為 null。 */
-    var changedFiles: Set<String>? = null
+    var changedFiles: Set<ResourceLocation>? = null
         private set
 
     /** 可以選擇的外觀，第一項是以 null 表示的預設外觀。呼叫 [load] 前只有預設外觀。 */
