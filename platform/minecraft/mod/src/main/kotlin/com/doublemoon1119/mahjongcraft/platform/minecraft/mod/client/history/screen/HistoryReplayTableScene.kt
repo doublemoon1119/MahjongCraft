@@ -252,7 +252,8 @@ internal class HistoryReplayTableScene(
     private fun withPanels(scene: GuideScene, state: HistoryRoundStateDto): GuideScene {
         val hiddenSeat = state.players.indexOfFirst { it.initialSeatIndex == viewSeat }.takeIf { it >= 0 }
         return scene.copy(
-            roundInfo = tableDisplays.roundInfo(state),
+            // 選某一家的視角時正對那一家，否則從側邊的座位只看得到面板的側面。
+            roundInfo = tableDisplays.roundInfo(state)?.copy(yaw = if (viewSeat == null) 0f else scene.view.yawDegrees),
             playerInfo = tableDisplays.playerInfo(state, hiddenSeat) { seat -> actorText(state.identity, seat) },
         )
     }

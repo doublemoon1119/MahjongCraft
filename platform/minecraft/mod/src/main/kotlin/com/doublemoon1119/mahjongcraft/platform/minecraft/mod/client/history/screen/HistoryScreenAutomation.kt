@@ -138,6 +138,14 @@ interface HistoryScreenAutomation {
     fun automationShowReplayPanels(shown: Boolean): Boolean
 
     /**
+     * 改變回放的視角。
+     *
+     * @param seat 觀看的玩家初始座位。自由視角為 null。
+     * @return 正在回放而已切換時為 true。
+     */
+    fun automationViewReplaySeat(seat: Int?): Boolean
+
+    /**
      * 回放畫面目前版面中，進度條上代表指定步數的位置。
      *
      * @param step 步數。

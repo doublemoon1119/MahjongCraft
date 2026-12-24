@@ -312,6 +312,12 @@ class HistoryScreenController internal constructor(
         return true
     }
 
+    override fun automationViewReplaySeat(seat: Int?): Boolean {
+        val replay = Minecraft.getInstance().screen as? HistoryReplayScreen ?: return false
+        replay.viewSeat(seat)
+        return true
+    }
+
     override fun automationReplayProgressPoint(step: Int): Pair<Double, Double>? = (Minecraft.getInstance().screen as? HistoryReplayScreen)?.progressPoint(step)
 
     override fun automationReplayScene(): Triple<Double, Double, Float>? {

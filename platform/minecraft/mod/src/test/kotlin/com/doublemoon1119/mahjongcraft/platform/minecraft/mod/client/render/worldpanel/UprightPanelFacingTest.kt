@@ -22,6 +22,32 @@ class UprightPanelFacingTest {
         assertEquals(1f, abs(front.z), TOLERANCE)
     }
 
+    /** 固定朝向的面板不隨視角轉動，由背後看時改畫另一面，兩面都直立。 */
+    @Test
+    fun `a fixed panel shows the side towards the viewer`() {
+        val front = Vector3f(0f, 0f, 1f)
+
+        /**
+         * 從某個水平角度往下看時，面板的轉向。
+         *
+         * @param yaw 視角的水平角度。
+         * @return 面板的轉向。
+         */
+        fun seenFrom(yaw: Float): Quaternionf = UprightPanelFacing.rotation(
+            cameraFacing = Quaternionf().rotateX((PI / 4).toFloat()).rotateY(yaw).conjugate().rotateY(PI.toFloat()),
+            toCamera = front,
+        )
+
+        val before = seenFrom(0.4f)
+        val turned = seenFrom(1.2f)
+        val behind = seenFrom(0.4f + PI.toFloat())
+        assertEquals(1f, before.transform(Vector3f(0f, 1f, 0f)).y, TOLERANCE)
+        assertEquals(1f, behind.transform(Vector3f(0f, 1f, 0f)).y, TOLERANCE)
+        assertEquals(before.transform(Vector3f(front)).z, turned.transform(Vector3f(front)).z, TOLERANCE)
+        assertEquals(1f, abs(before.transform(Vector3f(front)).z), TOLERANCE)
+        assertEquals(-before.transform(Vector3f(front)).z, behind.transform(Vector3f(front)).z, TOLERANCE)
+    }
+
     /** 鏡頭原地轉頭時，面板的朝向只看鏡頭的位置，不跟著轉。 */
     @Test
     fun `turning the head in place does not turn the panel`() {

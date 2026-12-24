@@ -202,16 +202,20 @@ internal enum class GuideSceneRegion(val nameKey: String, val descriptionKey: St
 /**
  * 浮在桌子中央上方的局況，交給遊戲的局況繪製器畫出。
  *
+ * 面板直立並固定在場景裡，場景轉動時跟著轉。兩面都有內容，由背後看也讀得到。
+ *
  * @property lines 局況的資訊行。
  * @property x 局況中心的 X 座標。
  * @property y 局況中心的 Y 座標。
  * @property z 局況中心的 Z 座標。
+ * @property yaw 面板的水平朝向，與場景的水平角度相同時正對畫面。
  */
 internal data class GuideSceneRoundInfo(
     val lines: List<RoundInfoLine>,
     val x: Double,
     val y: Double,
     val z: Double,
+    val yaw: Float = 0f,
 )
 
 /**

@@ -387,11 +387,13 @@ internal class GuideSceneRenderer : AutoCloseable {
         val dispatcher = client.entityRenderDispatcher
         scene.roundInfo?.let { info ->
             val entity = roundInfoEntity(world).apply { lines = info.lines }
-            // 讓轉向鏡頭的面板正對畫面：抵銷場景視角，再轉半圈讓面板的正面朝向畫面。
-            dispatcher.overrideCameraFacingRotation(Quaternionf().setFromNormalized(rotation).conjugate().rotateY(Math.PI.toFloat()))
+            // 抵銷場景視角得出正對畫面的轉向，直立的面板據此選擇畫哪一面，文字不會左右相反。
+            val facingScreen = Quaternionf().setFromNormalized(rotation).conjugate().rotateY(Math.PI.toFloat())
+            val front = Vector3f(0f, 0f, 1f).rotateY(-Math.toRadians(info.yaw.toDouble()).toFloat())
+            dispatcher.overrideCameraFacingRotation(UprightPanelFacing.rotation(facingScreen, toCamera = front))
             matrices.pushPose()
             matrices.translate(info.x, info.y, info.z)
-            UprightPanelFacing.followingCameraFacing { dispatcher.getRenderer(entity).render(entity, 0f, 0f, matrices, consumers, FULL_LIGHT) }
+            UprightPanelFacing.withAssignedFacing { dispatcher.getRenderer(entity).render(entity, 0f, 0f, matrices, consumers, FULL_LIGHT) }
             matrices.popPose()
         }
         scene.playerInfo?.let { info ->

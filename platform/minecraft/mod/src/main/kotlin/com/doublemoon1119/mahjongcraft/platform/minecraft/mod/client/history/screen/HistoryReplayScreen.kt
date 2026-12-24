@@ -554,6 +554,15 @@ internal class HistoryReplayScreen(
     fun showSettlementPage(page: Int): Boolean = session.controller.state.value.replay?.let { settlementCard.showPage(it, page) } == true
 
     /**
+     * 改變視角。
+     *
+     * @param seat 觀看的玩家初始座位。自由視角為 null。
+     */
+    fun viewSeat(seat: Int?) {
+        tableScene.viewSeat = seat
+    }
+
+    /**
      * 自由視角時可以按住轉動場景的位置，讓自動測試以真實的滑鼠事件轉動場景。
      *
      * @return 場景中央的水平與垂直座標。不是自由視角，或中央被結算卡片蓋住時為 null。
