@@ -57,6 +57,8 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
 - Taiwanese mahjong: a flower drawn as the last tile is now shown in the flower area before the round ends in a draw.
 - Replays: when a self-drawn win keeps the hand hidden, as in blood flow, the won tile now lies down before the win
   effects, as it does at the table.
+- Replays: the hands are now shown or put face down when a round ends in an abortive draw, as they are at the table.
+  Matches saved earlier keep the hands standing.
 
 ### 不相容改動
 
@@ -98,6 +100,7 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
 - 大牌演出開始時，贏家的手牌會維持攤開的順序，不會突然打亂。
 - 台灣麻將：最後一張摸到花牌時，會先把花牌亮到花牌區，再流局。
 - 牌譜回放：自摸但不攤手牌時（例如血流成河），和牌張會先倒下再播放和牌特效，與對局中相同。
+- 牌譜回放：途中流局時，各家手牌會照對局中的方式公開或蓋起來。先前保存的牌譜仍維持手牌立著。
 
 ## 0.4.0 - 2026-12-24
 

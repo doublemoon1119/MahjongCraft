@@ -25,7 +25,7 @@ import kotlinx.serialization.json.intOrNull
  * @property roundInfo 本局資訊面板的內容，由規則提供。
  * @property playerIndicators 各座位玩家資訊上的公開標記，例如立直。沒有列出的座位沒有標記。
  * @property tableProps 規則描述的桌上物件，例如點棒。
- * @property drawHandReveals 流局結束時各座位的手牌是否公開：公開的倒下、其他的蓋起來。本局先胡牌退場的座位與不是流局
+ * @property drawHandReveals 流局（包含途中流局）結束時各座位的手牌是否公開：公開的倒下、其他的蓋起來。本局先胡牌退場的座位與不是流局
  * 結束的桌況不列出。
  */
 data class ReplayTableNotes(
