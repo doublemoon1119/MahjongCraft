@@ -65,6 +65,48 @@ object MinecraftThemeScreenKeys {
     /** 說明套用後才看得到方塊的新外觀。 */
     const val PREVIEW_BLOCKS_AFTER_APPLY: String = "mahjongcraft.theme.screen.preview.blocks.after_apply"
 
+    /** 預覽分類：實體。 */
+    const val PREVIEW_ENTITIES: String = "mahjongcraft.theme.screen.preview.entities"
+
+    /** 說明主題沒有更換目前預覽的實體。 */
+    const val PREVIEW_ENTITIES_UNCHANGED: String = "mahjongcraft.theme.screen.preview.entities.unchanged"
+
+    /** 說明套用後才看得到實體的新外觀。 */
+    const val PREVIEW_ENTITIES_AFTER_APPLY: String = "mahjongcraft.theme.screen.preview.entities.after_apply"
+
+    /** 預覽分類：物品。 */
+    const val PREVIEW_ITEMS: String = "mahjongcraft.theme.screen.preview.items"
+
+    /** 說明主題沒有更換目前預覽的物品。 */
+    const val PREVIEW_ITEMS_UNCHANGED: String = "mahjongcraft.theme.screen.preview.items.unchanged"
+
+    /** 說明套用後才看得到物品的新外觀。 */
+    const val PREVIEW_ITEMS_AFTER_APPLY: String = "mahjongcraft.theme.screen.preview.items.after_apply"
+
+    /** 預覽分類：場景。 */
+    const val PREVIEW_SCENES: String = "mahjongcraft.theme.screen.preview.scenes"
+
+    /** 說明主題沒有更換目前預覽的場景。 */
+    const val PREVIEW_SCENES_UNCHANGED: String = "mahjongcraft.theme.screen.preview.scenes.unchanged"
+
+    /** 說明套用後才看得到場景的新外觀。 */
+    const val PREVIEW_SCENES_AFTER_APPLY: String = "mahjongcraft.theme.screen.preview.scenes.after_apply"
+
+    /** 預覽一般麻將牌物品的頁面。 */
+    const val PREVIEW_ITEMS_TILES: String = "mahjongcraft.theme.screen.preview.items.tiles"
+
+    /** 預覽透明牌等其他樣式麻將牌物品的頁面。 */
+    const val PREVIEW_ITEMS_OTHER_TILES: String = "mahjongcraft.theme.screen.preview.items.other_tiles"
+
+    /** 預覽麻將牌以外物品的頁面。 */
+    const val PREVIEW_ITEMS_OTHER: String = "mahjongcraft.theme.screen.preview.items.other"
+
+    /** 預覽剛開局的牌桌。 */
+    const val PREVIEW_SCENES_START: String = "mahjongcraft.theme.screen.preview.scenes.start"
+
+    /** 預覽對局中的牌桌。 */
+    const val PREVIEW_SCENES_PLAYING: String = "mahjongcraft.theme.screen.preview.scenes.playing"
+
     /** 更換主題失敗的通知標題。 */
     const val FAILED: String = "mahjongcraft.theme.screen.failed"
 

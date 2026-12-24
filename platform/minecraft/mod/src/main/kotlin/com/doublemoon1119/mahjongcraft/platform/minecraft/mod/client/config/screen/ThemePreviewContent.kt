@@ -7,8 +7,22 @@ import net.minecraft.resources.ResourceLocation
  *
  * @property definitions 方塊狀態與模型檔案。它們用到的其他模型與圖片會自動找出。
  * @property textures 不由模型檔案指定的圖片。
+ * @property backgrounds 一起畫出的面板底圖，由介面預覽代替，這裡只用來判斷主題有沒有更換這一頁。
  */
 internal data class ThemePreviewContent(
     val definitions: Set<ResourceLocation>,
     val textures: Set<ResourceLocation> = emptySet(),
-)
+    val backgrounds: Set<ResourceLocation> = emptySet(),
+) {
+    /**
+     * 合併另一份內容。
+     *
+     * @param other 另一份內容。
+     * @return 兩份內容用到的全部檔案。
+     */
+    operator fun plus(other: ThemePreviewContent): ThemePreviewContent = ThemePreviewContent(
+        definitions = definitions + other.definitions,
+        textures = textures + other.textures,
+        backgrounds = backgrounds + other.backgrounds,
+    )
+}

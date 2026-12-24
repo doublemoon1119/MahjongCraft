@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.scr
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scene.GuideScene
 import net.minecraft.network.chat.Component
+import net.minecraft.world.item.ItemStack
 
 /** 主題預覽的一頁。 */
 internal sealed interface ThemePreviewPage {
@@ -27,5 +28,17 @@ internal sealed interface ThemePreviewPage {
         override val name: Component,
         val content: ThemePreviewContent,
         val scene: GuideScene,
+    ) : ThemePreviewPage
+
+    /**
+     * 排成格子的物品圖示。
+     *
+     * @property content 物品用到的模型與圖片。
+     * @property stacks 要畫出的物品，由左到右、由上到下。
+     */
+    data class Items(
+        override val name: Component,
+        val content: ThemePreviewContent,
+        val stacks: List<ItemStack>,
     ) : ThemePreviewPage
 }

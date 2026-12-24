@@ -21,10 +21,31 @@ internal enum class ThemePreviewCategory(
         afterApplyKey = null,
     ),
 
+    /** 桌上的用品與麻將機器人。 */
+    ENTITIES(
+        translationKey = MinecraftThemeScreenKeys.PREVIEW_ENTITIES,
+        unchangedKey = MinecraftThemeScreenKeys.PREVIEW_ENTITIES_UNCHANGED,
+        afterApplyKey = MinecraftThemeScreenKeys.PREVIEW_ENTITIES_AFTER_APPLY,
+    ),
+
     /** 麻將桌與麻將凳。 */
     BLOCKS(
         translationKey = MinecraftThemeScreenKeys.PREVIEW_BLOCKS,
         unchangedKey = MinecraftThemeScreenKeys.PREVIEW_BLOCKS_UNCHANGED,
         afterApplyKey = MinecraftThemeScreenKeys.PREVIEW_BLOCKS_AFTER_APPLY,
+    ),
+
+    /** 物品圖示。 */
+    ITEMS(
+        translationKey = MinecraftThemeScreenKeys.PREVIEW_ITEMS,
+        unchangedKey = MinecraftThemeScreenKeys.PREVIEW_ITEMS_UNCHANGED,
+        afterApplyKey = MinecraftThemeScreenKeys.PREVIEW_ITEMS_AFTER_APPLY,
+    ),
+
+    /** 擺好的牌桌。 */
+    SCENES(
+        translationKey = MinecraftThemeScreenKeys.PREVIEW_SCENES,
+        unchangedKey = MinecraftThemeScreenKeys.PREVIEW_SCENES_UNCHANGED,
+        afterApplyKey = MinecraftThemeScreenKeys.PREVIEW_SCENES_AFTER_APPLY,
     ),
 }

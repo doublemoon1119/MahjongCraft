@@ -30,6 +30,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.handorder.C
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.theme.ThemeSwitcher
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftMessageKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.theme.MinecraftThemeScreenKeys
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.MinecraftTileAssetRegistry
 import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.components.Button
 import net.minecraft.client.gui.components.Tooltip
@@ -47,6 +48,7 @@ import kotlin.uuid.Uuid
  * @property preferenceService 手牌偏好保存服務。
  * @property hudPreviewRenderer HUD 位置編輯器的真實 HUD 預覽繪製。
  * @property themeSwitcher 讀取與更換主題，供主題畫面使用。
+ * @property tileAssets 全部麻將牌的牌面，供主題畫面使用。
  * @param initialCategory 開啟時顯示的設定分類。
  */
 class MahjongClientConfigScreen internal constructor(
@@ -57,6 +59,7 @@ class MahjongClientConfigScreen internal constructor(
     private val preferenceService: ClientAutoSortHandPreferenceService,
     private val hudPreviewRenderer: MahjongHudPreviewRenderer,
     private val themeSwitcher: ThemeSwitcher,
+    private val tileAssets: MinecraftTileAssetRegistry,
     initialCategory: Category = Category.HUD,
 ) : MahjongScreen(Component.translatable(MinecraftClientConfigScreenKeys.TITLE)) {
     /** 伺服器權威狀態之外的畫面專用本局草稿。 */
@@ -612,6 +615,7 @@ class MahjongClientConfigScreen internal constructor(
                             switcher = themeSwitcher,
                             hudPreview = hudPreviewRenderer,
                             automaticControlLabels = automaticControlPreviewLabels(),
+                            tileAssets = tileAssets,
                         ),
                     )
                 },

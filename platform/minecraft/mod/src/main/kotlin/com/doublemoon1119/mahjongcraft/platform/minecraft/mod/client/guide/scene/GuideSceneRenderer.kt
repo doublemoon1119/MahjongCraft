@@ -6,7 +6,10 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.Scen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.celebration.WinCelebrationEffectGeometry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.MahjongPlayerInfoEntityRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.scaleKeepingNormals
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.table.MahjongBotEntityRenderer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.table.MahjongBotModel
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.table.MahjongDiceModel
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.table.MahjongRulerModel
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.table.MahjongScoringStickModel
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile.MahjongTileEntityRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile.MahjongTileItemRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel.UprightPanelFacing
@@ -19,7 +22,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.fin
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.framePartialTick
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.overrideCameraFacingRotation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.setColor
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongBotEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongPlayerInfoEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongRoundInfoEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongStoolSeatEntity
@@ -69,9 +71,6 @@ import kotlin.math.min
  * - 預覽實體不加入世界，換世界時重建，[close] 時釋放。
  */
 internal class GuideSceneRenderer : AutoCloseable {
-    /** 繪製角色共用的預覽實體。 */
-    private var figureEntity: MahjongBotEntity? = null
-
     /** 繪製局況的預覽實體。 */
     private var roundInfoEntity: MahjongRoundInfoEntity? = null
 
@@ -119,7 +118,7 @@ internal class GuideSceneRenderer : AutoCloseable {
         panX: Float = 0f,
         panY: Float = 0f,
     ): GuideSceneHover? {
-        if (width <= 0 || height <= 0 || scene.blocks.isEmpty() && scene.figures.isEmpty() && scene.tiles.isEmpty()) return null
+        if (width <= 0 || height <= 0 || scene.blocks.isEmpty() && scene.figures.isEmpty() && scene.tiles.isEmpty() && scene.props.isEmpty()) return null
         val client = Minecraft.getInstance()
         val yaw = scene.view.yawDegrees + if (scene.rotatable) yawOffset else 0f
         val rotation = rotation(scene.view.pitchDegrees, yaw)
@@ -167,18 +166,26 @@ internal class GuideSceneRenderer : AutoCloseable {
                     client.blockRenderer.renderSingleBlock(block.state, matrices, consumers, FULL_LIGHT, OverlayTexture.NO_OVERLAY)
                     matrices.popPose()
                 }
-                renderFigures(client, scene.figures.filter { it.alpha >= 1f }, context, consumers)
+                renderFigures(scene.figures.filter { it.alpha >= 1f }, context, consumers)
                 renderEntities(client, scene.entities.filter { it.alpha >= 1f }, context, consumers)
                 val tiles = GuideSceneTileDrawOrder.split(scene.tiles, sceneToScreen, ::isTranslucent)
                 tiles.opaque.forEach { tile -> renderTile(tile, context, consumers) }
+                scene.props.filter { it !is GuideSceneProp.Ruler }.forEach { prop -> renderProp(prop, context, consumers) }
                 // 方塊等使用固定緩衝，最後才一起畫；先畫完它們，面板底色才不會被之後畫上的方塊蓋掉。
                 consumers.endBatch()
                 renderInfo(client, scene, rotation, context, consumers)
                 // 半透明的牌與人物最後畫：不透明的東西先全部畫進畫面，半透明的部分才透得出它後面的東西。
                 consumers.endBatch()
                 tiles.translucentFarToNear.forEach { tile -> renderTile(tile, context, consumers) }
+                // 牌尺是半透明的，由遠到近畫，近的牌尺才透得出後面的牌尺。
+                scene.props.filterIsInstance<GuideSceneProp.Ruler>()
+                    .sortedBy { sceneToScreen.transformPosition(Vector3f(it.x.toFloat(), it.y.toFloat(), it.z.toFloat())).z }
+                    .forEach { ruler ->
+                        renderProp(ruler, context, consumers)
+                        consumers.endBatch()
+                    }
                 consumers.endBatch()
-                renderFigures(client, scene.figures.filter { it.alpha < 1f }, context, consumers)
+                renderFigures(scene.figures.filter { it.alpha < 1f }, context, consumers)
                 renderEntities(client, scene.entities.filter { it.alpha < 1f }, context, consumers)
                 renderWinEffects(client, scene.winEffects, context, consumers)
             } finally {
@@ -288,33 +295,25 @@ internal class GuideSceneRenderer : AutoCloseable {
     }
 
     /**
-     * 以預覽實體依序繪製角色。
+     * 依序繪製麻將機器人。
      *
-     * @param client 目前客戶端。
      * @param figures 要繪製的角色。
      * @param context GUI 繪製上下文，矩陣已套用場景視角。
      * @param consumers 頂點緩衝。
      */
     private fun renderFigures(
-        client: Minecraft,
         figures: List<GuideSceneFigure>,
         context: GuiGraphics,
         consumers: MultiBufferSource,
     ) {
-        if (figures.isEmpty()) return
-        val world = client.level ?: return
-        val entity = figureEntity(world)
-        val renderer = client.entityRenderDispatcher.getRenderer(entity) as? MahjongBotEntityRenderer ?: return
         val matrices = context.pose()
         figures.forEach { figure ->
             if (figure.alpha <= 0f) return@forEach
-            entity.faceAssetKey = figure.faceAssetKey
             matrices.pushPose()
             matrices.translate(figure.x, figure.y, figure.z)
-            renderer.renderPose(
-                entity = entity,
+            MahjongBotModel.render(
+                faceAssetKey = figure.faceAssetKey,
                 yaw = figure.yaw,
-                tickDelta = 0f,
                 matrices = matrices,
                 vertexConsumers = consumers,
                 light = FULL_LIGHT,
@@ -324,6 +323,47 @@ internal class GuideSceneRenderer : AutoCloseable {
             )
             matrices.popPose()
         }
+    }
+
+    /**
+     * 繪製骰子、點棒或牌尺。
+     *
+     * @param prop 要繪製的用品。
+     * @param context GUI 繪製上下文，矩陣已套用場景視角。
+     * @param consumers 頂點緩衝。
+     */
+    private fun renderProp(prop: GuideSceneProp, context: GuiGraphics, consumers: MultiBufferSource) {
+        val matrices = context.pose()
+        val scale = prop.scale.toFloat()
+        matrices.pushPose()
+        matrices.translate(prop.x, prop.y, prop.z)
+        matrices.scale(scale, scale, scale)
+        when (prop) {
+            is GuideSceneProp.Dice -> MahjongDiceModel.render(
+                point = prop.point,
+                yaw = prop.yaw,
+                rotation = null,
+                matrices = matrices,
+                vertexConsumers = consumers,
+                light = FULL_LIGHT,
+            )
+            is GuideSceneProp.ScoringStick -> MahjongScoringStickModel.render(
+                denomination = prop.denomination,
+                yaw = prop.yaw,
+                matrices = matrices,
+                vertexConsumers = consumers,
+                light = FULL_LIGHT,
+            )
+            is GuideSceneProp.Ruler -> MahjongRulerModel.render(
+                color = prop.color,
+                posture = prop.posture,
+                yaw = prop.yaw,
+                matrices = matrices,
+                vertexConsumers = consumers,
+                light = FULL_LIGHT,
+            )
+        }
+        matrices.popPose()
     }
 
     /**
@@ -709,18 +749,6 @@ internal class GuideSceneRenderer : AutoCloseable {
     }
 
     /**
-     * 取得屬於 [world] 的角色預覽實體。世界改變時重建。
-     *
-     * @param world 目前客戶端世界。
-     * @return 不在世界中的預覽實體。
-     */
-    private fun figureEntity(world: ClientLevel): MahjongBotEntity {
-        figureEntity?.takeIf { it.level() === world }?.let { return it }
-        figureEntity?.discard()
-        return MahjongBotEntity(type = ModEntities.mahjongBot, world = world).also { figureEntity = it }
-    }
-
-    /**
      * 取得屬於 [world] 的局況預覽實體。世界改變時重建。
      *
      * @param world 目前客戶端世界。
@@ -748,8 +776,6 @@ internal class GuideSceneRenderer : AutoCloseable {
     override fun close() {
         seatEntity?.discard()
         seatEntity = null
-        figureEntity?.discard()
-        figureEntity = null
         roundInfoEntity?.discard()
         roundInfoEntity = null
         playerInfoEntity?.discard()
@@ -801,7 +827,8 @@ internal class GuideSceneRenderer : AutoCloseable {
         (scene.focus ?: scene.frame)?.let { return ((it.minZ + it.maxZ) / 2.0).toFloat() }
         val zs = scene.blocks.flatMap { listOf(it.position.z.toDouble(), it.position.z + 1.0) } +
             scene.figures.map { it.z } +
-            scene.tiles.map { it.z }
+            scene.tiles.map { it.z } +
+            scene.props.map { it.z }
         return ((zs.min() + zs.max()) / 2.0).toFloat()
     }
 
@@ -857,6 +884,11 @@ internal class GuideSceneRenderer : AutoCloseable {
                 minCorner = Vector3f((figure.x - FIGURE_HALF_WIDTH).toFloat(), figure.y.toFloat(), (figure.z - FIGURE_HALF_WIDTH).toFloat()),
                 maxCorner = Vector3f((figure.x + FIGURE_HALF_WIDTH).toFloat(), (figure.y + FIGURE_HEIGHT).toFloat(), (figure.z + FIGURE_HALF_WIDTH).toFloat()),
             )
+        }
+        scene.props.forEach { prop ->
+            val radius = (prop.radius * prop.scale).toFloat()
+            val center = Vector3f(prop.x.toFloat(), prop.y.toFloat(), prop.z.toFloat())
+            includeBox(Vector3f(center).sub(radius, 0f, radius), Vector3f(center).add(radius, (prop.height * prop.scale).toFloat(), radius))
         }
         scene.roundInfo?.let { info ->
             val center = Vector3f(info.x.toFloat(), info.y.toFloat(), info.z.toFloat())

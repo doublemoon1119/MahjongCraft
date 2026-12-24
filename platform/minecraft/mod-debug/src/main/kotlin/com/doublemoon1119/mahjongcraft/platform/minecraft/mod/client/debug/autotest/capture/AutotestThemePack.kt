@@ -25,13 +25,16 @@ internal object AutotestThemePack {
     /** 桌面的圖片。 */
     private const val SURFACE = "textures/block/mahjong_table/table_surface.png"
 
+    /** 木製麻將凳使用的原版圖片。 */
+    private const val WOOD = "textures/block/stripped_oak_log.png"
+
     /** 桌面圖片的邊長，是原本的兩倍。 */
     private const val SURFACE_SIZE = 64
 
     /** 換了形狀的麻將凳模型。 */
-    private const val STOOL = "models/block/mahjong_stool/wooden.json"
+    private const val STOOL = "models/block/mahjong_stool/plastic.json"
 
-    /** 只有一塊木板的麻將凳。 */
+    /** 只有一塊木板的麻將凳，用來代替塑膠麻將凳。 */
     private const val STOOL_MODEL = """{"textures":{"0":"minecraft:block/stripped_oak_log","particle":"#0"},"elements":[{"from":[2,0,2],"to":[14,4,14],"faces":{
         "up":{"texture":"#0"},"down":{"texture":"#0"},"north":{"texture":"#0"},"south":{"texture":"#0"},"east":{"texture":"#0"},"west":{"texture":"#0"}}}]}"""
 
@@ -46,8 +49,8 @@ internal object AutotestThemePack {
         val format = SharedConstants.getCurrentVersion().getPackVersion(PackType.CLIENT_RESOURCES)
         write(root, "pack.mcmeta", """{"pack":{"pack_format":$format,"description":"MahjongCraft autotest theme"},"mahjongcraft_theme":{}}""")
         listOf("textures/block", "textures/item", "textures/entity").forEach { folder ->
-            resources.listResources(folder) { it.namespace == "mahjongcraft" && it.path.endsWith(".png") }.forEach { (file, resource) ->
-                val image = if (file.path == SURFACE) stripes() else rotated(resource.open().use(ImageIO::read))
+            resources.listResources(folder) { (it.namespace == "mahjongcraft" || it.path == WOOD) && it.path.endsWith(".png") }.forEach { (file, resource) ->
+                val image = if (file.path == SURFACE) stripes() else inverted(resource.open().use(ImageIO::read))
                 ImageIO.write(image, "png", create(root, file).toFile())
             }
         }
@@ -86,14 +89,13 @@ internal object AutotestThemePack {
     private fun create(root: Path, file: ResourceLocation): Path = root.resolve("assets/${file.namespace}/${file.path}").also { Files.createDirectories(it.parent) }
 
     /**
-     * 把紅綠藍色版輪換，透明度不變。
+     * 把顏色反轉，透明度不變。單一顏色的圖片也看得出不同。
      *
      * @param source 原本的圖片。
      * @return 新的圖片。
      */
-    private fun rotated(source: BufferedImage): BufferedImage = image(source.width, source.height) { x, y ->
-        val color = source.getRGB(x, y)
-        (color and 0xFF000000.toInt()) or (color and 0xFFFF shl 8) or (color shr 16 and 0xFF)
+    private fun inverted(source: BufferedImage): BufferedImage = image(source.width, source.height) { x, y ->
+        source.getRGB(x, y) xor 0xFFFFFF
     }
 
     /**

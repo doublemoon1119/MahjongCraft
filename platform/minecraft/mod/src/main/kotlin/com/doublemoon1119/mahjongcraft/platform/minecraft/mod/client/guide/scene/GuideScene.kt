@@ -19,6 +19,7 @@ import kotlin.uuid.Uuid
  * @property figures 場景中的角色。
  * @property entities 場景中用原版繪製器畫出的生物，例如牌譜回放中的玩家與第三方角色。
  * @property tiles 場景中的麻將牌。
+ * @property props 場景中的骰子、點棒與牌尺。
  * @property winEffects 場景中的胡牌特效。
  * @property view 觀看場景的斜上方視角。
  * @property focus 縮放、置中與顯示的範圍，範圍外的部分不顯示。`null` 時以所有方塊、角色與牌為準，整個場景都顯示。
@@ -33,6 +34,7 @@ internal data class GuideScene(
     val figures: List<GuideSceneFigure>,
     val entities: List<GuideSceneEntity> = emptyList(),
     val tiles: List<GuideSceneTile>,
+    val props: List<GuideSceneProp> = emptyList(),
     val winEffects: List<GuideSceneWinEffect> = emptyList(),
     val view: GuideSceneView,
     val focus: GuideSceneBox? = null,

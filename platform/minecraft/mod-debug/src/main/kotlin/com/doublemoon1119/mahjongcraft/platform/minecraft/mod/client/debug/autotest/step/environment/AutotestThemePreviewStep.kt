@@ -185,10 +185,21 @@ internal object AutotestThemePreviewStep : AutotestStep {
 
     /** 每個分類的頁面，依換頁順序。 */
     private val PAGES = listOf(
+        Page("tile-entity", MinecraftThemeScreenKeys.PREVIEW_ENTITIES),
+        Page("dice", MinecraftThemeScreenKeys.PREVIEW_ENTITIES),
+        Page("scoring-stick", MinecraftThemeScreenKeys.PREVIEW_ENTITIES),
+        Page("ruler", MinecraftThemeScreenKeys.PREVIEW_ENTITIES),
+        Page("bot", MinecraftThemeScreenKeys.PREVIEW_ENTITIES),
         Page("wooden-table", MinecraftThemeScreenKeys.PREVIEW_BLOCKS),
         Page("concrete-table", MinecraftThemeScreenKeys.PREVIEW_BLOCKS),
-        Page("wooden-stool", MinecraftThemeScreenKeys.PREVIEW_BLOCKS, isReshaped = true),
-        Page("plastic-stool", MinecraftThemeScreenKeys.PREVIEW_BLOCKS),
+        Page("wooden-stool", MinecraftThemeScreenKeys.PREVIEW_BLOCKS),
+        Page("plastic-stool", MinecraftThemeScreenKeys.PREVIEW_BLOCKS, isReshaped = true),
+        Page("tile-items", MinecraftThemeScreenKeys.PREVIEW_ITEMS),
+        Page("transparent-tile-items", MinecraftThemeScreenKeys.PREVIEW_ITEMS),
+        Page("extension-tile-items", MinecraftThemeScreenKeys.PREVIEW_ITEMS),
+        Page("other-items", MinecraftThemeScreenKeys.PREVIEW_ITEMS, isReshaped = true),
+        Page("table-start", MinecraftThemeScreenKeys.PREVIEW_SCENES),
+        Page("table-playing", MinecraftThemeScreenKeys.PREVIEW_SCENES),
     )
 
     /** 比較範圍的高度是換頁箭頭的幾倍。 */

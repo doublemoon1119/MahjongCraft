@@ -21,14 +21,12 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scene
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scene.GuideSceneRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scene.GuideViewer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile.MahjongTileFaceRenderer
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.gameProfile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.toNameText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.resourceId
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.MinecraftTileAssetRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.TileDisplayNameRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.toAssetKey
 import net.minecraft.ChatFormatting
-import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.components.Tooltip
 import net.minecraft.client.gui.screens.Screen
@@ -41,7 +39,6 @@ import net.minecraft.world.item.ItemStack
 import org.lwjgl.glfw.GLFW
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
-import kotlin.uuid.toKotlinUuid
 
 /**
  * 「如何開始」畫面：三個頁籤分別說明準備與開局、對局操作與麻將基礎，內容區可以捲動。
@@ -69,7 +66,7 @@ internal class GuideScreen(
     private val onTabChanged: (GuideTab) -> Unit,
 ) : MahjongScreen(Component.translatable(MinecraftGuideScreenKeys.TITLE)) {
     /** 目前頁籤的區塊。切換頁籤時重新建立。 */
-    private var blocks: List<GuideBlock> = GuidePages.blocks(tab, viewer(), hudPreview.declarationTileChoiceExample)
+    private var blocks: List<GuideBlock> = GuidePages.blocks(tab, GuideViewer.current(), hudPreview.declarationTileChoiceExample)
 
     /** 目前的畫面版面。 */
     private var layout = GuideScreenLayout.of(width = 1, height = 1)
@@ -242,21 +239,11 @@ internal class GuideScreen(
         if (next == tab) return
         tab = next
         onTabChanged(next)
-        blocks = GuidePages.blocks(next, viewer(), hudPreview.declarationTileChoiceExample)
+        blocks = GuidePages.blocks(next, GuideViewer.current(), hudPreview.declarationTileChoiceExample)
         yawOffsets.clear()
         draggingScene = null
         scroll.reset()
         rebuildWidgets()
-    }
-
-    /**
-     * 看著畫面的玩家：目前登入的帳號名稱與 UUID。
-     *
-     * @return 看著畫面的玩家。
-     */
-    private fun viewer(): GuideViewer {
-        val profile = Minecraft.getInstance().gameProfile
-        return GuideViewer(id = profile.id.toKotlinUuid(), name = profile.name)
     }
 
     /** 以目前的文字繪製器與操作面板量測內容。 */

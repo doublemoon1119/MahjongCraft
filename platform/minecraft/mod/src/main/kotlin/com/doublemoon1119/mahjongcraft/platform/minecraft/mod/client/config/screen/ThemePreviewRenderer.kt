@@ -17,6 +17,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scene
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.network.chat.Component
+import kotlin.math.floor
 
 /**
  * 繪製主題預覽框的內容：這一頁的範例、頁名與換頁指示器。
@@ -126,6 +127,34 @@ internal class ThemePreviewRenderer(
                     context.flush()
                 }
             }
+            is ThemePreviewPage.Items -> {
+                context.flush()
+                models.draw {
+                    renderItems(context, layout, height, page)
+                    context.flush()
+                }
+            }
+        }
+    }
+
+    /**
+     * 畫出一頁物品圖示。放得下時以整數倍放大，圖示才不會模糊。
+     *
+     * @param context 畫面繪製環境。
+     * @param layout 主題畫面的版面。
+     * @param height 可用高度，從預覽框頂端開始。
+     * @param page 頁面。
+     */
+    private fun renderItems(context: GuiGraphics, layout: ThemeScreenLayout, height: Int, page: ThemePreviewPage.Items) {
+        fit(context, layout, height, ThemePreviewItemGrid.WIDTH, ThemePreviewItemGrid.height(page.stacks.size), enlarge = true) {
+            page.stacks.forEachIndexed { index, stack ->
+                val column = index % ThemePreviewItemGrid.COLUMNS
+                val row = index / ThemePreviewItemGrid.COLUMNS
+                val left = column * ThemePreviewItemGrid.CELL_SIZE + ThemePreviewItemGrid.ICON_INSET
+                val top = row * ThemePreviewItemGrid.CELL_SIZE + ThemePreviewItemGrid.ICON_INSET
+                context.fill(left, top, left + ThemePreviewItemGrid.ICON_SIZE, top + ThemePreviewItemGrid.ICON_SIZE, SLOT_COLOR)
+                context.renderItem(stack, left, top)
+            }
         }
     }
 
@@ -154,21 +183,30 @@ internal class ThemePreviewRenderer(
      * @param height 可用高度，從預覽框頂端開始。
      * @param contentWidth 內容寬度。
      * @param contentHeight 內容高度。
+     * @param enlarge 空間足夠時是否以整數倍放大。
      * @param draw 以 (0, 0) 為左上角繪製內容。
      */
-    private fun fit(context: GuiGraphics, layout: ThemeScreenLayout, height: Int, contentWidth: Int, contentHeight: Int, draw: () -> Unit) {
-        val scale = scale(layout, height, contentWidth, contentHeight)
+    private fun fit(
+        context: GuiGraphics,
+        layout: ThemeScreenLayout,
+        height: Int,
+        contentWidth: Int,
+        contentHeight: Int,
+        enlarge: Boolean = false,
+        draw: () -> Unit,
+    ) {
+        val scale = scale(layout, height, contentWidth, contentHeight, enlarge)
         if (scale <= 0f) return
         val left = layout.previewLeft + (layout.previewWidth - contentWidth * scale) / 2
         val top = layout.previewTop + (height - contentHeight * scale) / 2
         context.pose().pushPose()
-        if (scale == 1f) {
-            // 沒有縮小時對齊整數座標，文字才不會模糊。
+        if (scale >= 1f) {
+            // 沒有縮小時對齊整數座標，文字與圖示才不會模糊。
             context.pose().translate(left.toInt().toFloat(), top.toInt().toFloat(), 0f)
         } else {
             context.pose().translate(left, top, 0f)
-            context.pose().scale(scale, scale, 1f)
         }
+        context.pose().scale(scale, scale, 1f)
         draw()
         context.pose().popPose()
     }
@@ -180,12 +218,14 @@ internal class ThemePreviewRenderer(
      * @param height 可用高度。
      * @param contentWidth 內容寬度。
      * @param contentHeight 內容高度。
-     * @return 放得下時為 1，否則為縮小的比例。完全沒有空間時不大於 0。
+     * @param enlarge 空間足夠時是否以整數倍放大。
+     * @return 放得下時為 1 或放大的整數倍，否則為縮小的比例。完全沒有空間時不大於 0。
      */
-    private fun scale(layout: ThemeScreenLayout, height: Int, contentWidth: Int, contentHeight: Int): Float {
+    private fun scale(layout: ThemeScreenLayout, height: Int, contentWidth: Int, contentHeight: Int, enlarge: Boolean = false): Float {
         val availableWidth = layout.previewWidth - (ThemeScreenLayout.PAGE_ARROW_WIDTH + MARGIN) * 2
         val availableHeight = height - MARGIN * 2
-        return minOf(1f, availableWidth / contentWidth.toFloat(), availableHeight / contentHeight.toFloat())
+        val available = minOf(availableWidth / contentWidth.toFloat(), availableHeight / contentHeight.toFloat())
+        return if (enlarge && available >= 1f) floor(available) else minOf(1f, available)
     }
 
     /**
@@ -411,6 +451,9 @@ internal class ThemePreviewRenderer(
 
         /** 預覽內容與頁名之間分隔線的顏色，比外框淡。 */
         const val DIVIDER_COLOR = 0x66FFFFFF
+
+        /** 物品圖示後方的底色，與物品欄的格子相同，透明牌才看得清楚。 */
+        const val SLOT_COLOR = 0xFF8B8B8B.toInt()
 
         /** 頁名後方的底色。 */
         const val CAPTION_COLOR = 0xB0000000.toInt()

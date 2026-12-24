@@ -10,6 +10,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.handorder.C
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.screen.HistoryScreenController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.theme.ThemeSwitcher
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.MinecraftTileAssetRegistry
 import com.mojang.blaze3d.platform.InputConstants
 import net.minecraft.client.KeyMapping
 import net.minecraft.client.Minecraft
@@ -26,6 +27,7 @@ import net.minecraft.client.gui.screens.Screen
  * @property ruleCatalogueScreenController 規則一覽畫面控制器。
  * @property hudPreviewRenderer HUD 位置編輯器的真實 HUD 預覽繪製。
  * @property themeSwitcher 讀取與更換主題。
+ * @property tileAssets 全部麻將牌的牌面，供主題畫面使用。
  */
 class MahjongClientConfigScreenController(
     private val configStore: MahjongClientConfigStore,
@@ -36,6 +38,7 @@ class MahjongClientConfigScreenController(
     private val ruleCatalogueScreenController: RuleCatalogueScreenController,
     private val hudPreviewRenderer: MahjongHudPreviewRenderer,
     private val themeSwitcher: ThemeSwitcher,
+    private val tileAssets: MinecraftTileAssetRegistry,
 ) : AutomaticControlSettingsOpener {
     /** 開啟 Client Config Screen 的按鍵綁定，預設不綁定。分號預設開啟麻將手冊。 */
     private lateinit var openKeyBinding: KeyMapping
@@ -166,5 +169,6 @@ class MahjongClientConfigScreenController(
         preferenceService = preferenceService,
         hudPreviewRenderer = hudPreviewRenderer,
         themeSwitcher = themeSwitcher,
+        tileAssets = tileAssets,
     )
 }

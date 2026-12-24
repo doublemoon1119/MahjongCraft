@@ -50,10 +50,10 @@ internal class ThemePreviewModels(
     fun prepare(content: ThemePreviewContent): ThemePreviewModelState {
         val now = current()
         val before = ModelAssetReader(now).read(content.definitions)
-        if (isActive) return ThemePreviewModelState(files = before.files + content.textures, isVisible = true)
+        if (isActive) return ThemePreviewModelState(files = before.files + content.textures + content.backgrounds, isVisible = true)
         return switcher.readWith(themeId) { chosen ->
             val after = ModelAssetReader(chosen).read(content.definitions)
-            val files = before.files + after.files + content.textures
+            val files = before.files + after.files + content.textures + content.backgrounds
             if (after.definitions != before.definitions) return@readWith ThemePreviewModelState(files = files, isVisible = false)
             textures.add(changedImages(files = after.textures + content.textures, now = now, chosen = chosen))
             ThemePreviewModelState(files = files, isVisible = true)

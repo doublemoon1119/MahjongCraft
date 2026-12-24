@@ -85,7 +85,7 @@ internal object GuidePages {
         heading(MinecraftGuideScreenKeys.PLAY_TABLE_HEADING),
         paragraph(MinecraftGuideScreenKeys.PLAY_TABLE_TEXT),
         GuideBlock.Scene(
-            scene = GuideScenes.tableOverview(handFaces = PLAY_HAND, viewer = viewer),
+            scene = GuideScenes.tableOverview(handFaces = GuideScenes.EXAMPLE_HAND, viewer = viewer),
             heightRatio = OVERVIEW_SCENE_RATIO,
             minimumHeight = OVERVIEW_SCENE_MINIMUM,
             maximumHeight = OVERVIEW_SCENE_MAXIMUM,
@@ -94,11 +94,11 @@ internal object GuidePages {
         heading(MinecraftGuideScreenKeys.PLAY_TURN_HEADING),
         paragraph(MinecraftGuideScreenKeys.PLAY_TURN_TEXT),
         paragraph(MinecraftGuideScreenKeys.PLAY_TURN_TARGET),
-        handScene(GuideScenes.hand(PLAY_HAND, mapOf(TARGET_INDEX to GuideSceneTileGlow.TARGET))),
+        handScene(GuideScenes.hand(GuideScenes.EXAMPLE_HAND, mapOf(TARGET_INDEX to GuideSceneTileGlow.TARGET))),
         paragraph(MinecraftGuideScreenKeys.PLAY_TURN_MATCHING),
         handScene(
             scene = GuideScenes.hand(
-                faces = PLAY_HAND,
+                faces = GuideScenes.EXAMPLE_HAND,
                 glows = mapOf(
                     MATCHING_TARGET_INDEX to GuideSceneTileGlow.TARGET,
                     MATCHING_TARGET_INDEX + 1 to GuideSceneTileGlow.MATCHING,
@@ -457,9 +457,6 @@ internal object GuidePages {
 
     /** 手牌場景的高度上限。 */
     private const val HAND_SCENE_MAXIMUM = 64
-
-    /** 對局操作頁的示意手牌，由左到右。 */
-    private val PLAY_HAND: List<String> = listOf("m2", "m3", "m4", "p5", "p6", "p7", "s3", "s3", "east", "east", "east", "red_dragon", "red_dragon")
 
     /** 準星指著的牌在示意手牌中的位置。 */
     private const val TARGET_INDEX = 2

@@ -19,6 +19,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.theme.Theme
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.showSystemToast
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftMessageKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.theme.MinecraftThemeScreenKeys
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.MinecraftTileAssetRegistry
 import net.minecraft.ChatFormatting
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.GuiGraphics
@@ -40,12 +41,14 @@ import org.lwjgl.glfw.GLFW
  * @param switcher 讀取與更換主題。
  * @param hudPreview 以範例內容繪製 HUD，供預覽使用。
  * @param automaticControlLabels 預覽中自動操作狀態的項目名稱。
+ * @param tileAssets 全部麻將牌的牌面，供預覽使用。
  */
 internal class ThemeScreen(
     private val parent: Screen?,
     switcher: ThemeSwitcher,
     hudPreview: MahjongHudPreviewRenderer,
     automaticControlLabels: List<Component>,
+    tileAssets: MinecraftTileAssetRegistry,
 ) : MahjongScreen(Component.translatable(MinecraftThemeScreenKeys.TITLE)) {
     /** 尚未套用的主題。 */
     private val theme = ThemeDraft(switcher)
@@ -75,8 +78,11 @@ internal class ThemeScreen(
     /** 目前預覽的分類。 */
     private var category = ThemePreviewCategory.INTERFACE
 
+    /** 建立各分類的頁面。 */
+    private val previewPages = ThemePreviewPages(tileAssets)
+
     /** 目前分類的頁面。 */
-    private var pages = ThemePreviewPages.of(category)
+    private var pages = previewPages.of(category)
 
     /** 目前是這一類的第幾頁，從 0 開始。 */
     private var page = 0
@@ -180,7 +186,7 @@ internal class ThemeScreen(
                     clipRight = strip.right,
                 ) {
                     category = entry
-                    pages = ThemePreviewPages.of(entry)
+                    pages = previewPages.of(entry)
                     page = 0
                     rebuildRequested = true
                 },
@@ -372,6 +378,7 @@ internal class ThemeScreen(
         pageState = when (val shown = pages[page]) {
             is ThemePreviewPage.Interface -> null
             is ThemePreviewPage.Scene -> previewModels.prepare(shown.content)
+            is ThemePreviewPage.Items -> previewModels.prepare(shown.content)
         }
     }
 
@@ -493,7 +500,7 @@ internal class ThemeScreen(
         val files = theme.changedFiles ?: return null
         val isChanged = when (val shown = pages[page]) {
             is ThemePreviewPage.Interface -> shown.sample.isChangedBy(files)
-            is ThemePreviewPage.Scene -> pageState?.files.orEmpty().any(files::contains)
+            is ThemePreviewPage.Scene, is ThemePreviewPage.Items -> pageState?.files.orEmpty().any(files::contains)
         }
         return Component.translatable(category.unchangedKey).takeUnless { isChanged }
     }

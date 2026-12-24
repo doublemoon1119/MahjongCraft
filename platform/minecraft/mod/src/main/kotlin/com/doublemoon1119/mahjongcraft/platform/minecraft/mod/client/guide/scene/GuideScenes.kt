@@ -17,6 +17,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableTileL
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.MahjongStoolBlock
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.MahjongTableBlock
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.MahjongTableStructure
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongDicePoint
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongStoolSeatGeometry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTilePose
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.ModBlocks
@@ -218,6 +219,41 @@ internal object GuideScenes {
                 region = GuideSceneRegion.MELD,
             )
         }
+        return playedTable(seats, viewer).copy(
+            figures = figures,
+            tiles = wall(DRAWN_STACKS) + hands + rivers + meld,
+        )
+    }
+
+    /**
+     * 剛開局、還沒發牌的場景：完整的牌牆中間擲出兩顆骰子，其餘與 [tableOverview] 相同。
+     *
+     * @param viewer 坐在鏡頭這一側座位的玩家，玩家資訊顯示他的名稱與頭像。
+     * @return 剛開局的場景。
+     */
+    fun tableStart(viewer: GuideViewer): GuideScene {
+        val wall = wall(drawnStacks = 0)
+        val surface = wall.minOf { it.y }
+        return playedTable(seats(), viewer).copy(
+            figures = tableSetup().figures,
+            tiles = wall,
+            props = listOf(
+                GuideSceneProp.Dice(MahjongDicePoint.THREE, x = TABLE_CENTER - DICE_OFFSET, y = surface, z = TABLE_CENTER, yaw = 25f),
+                GuideSceneProp.Dice(MahjongDicePoint.FIVE, x = TABLE_CENTER + DICE_OFFSET, y = surface, z = TABLE_CENTER + DICE_OFFSET / 2, yaw = -40f),
+            ),
+        )
+    }
+
+    /**
+     * 有局況與玩家資訊、還沒擺上牌與角色的牌桌。
+     *
+     * @param seats 標準座位。
+     * @param viewer 坐在鏡頭這一側座位的玩家。
+     * @return 牌桌場景。
+     */
+    private fun playedTable(seats: List<SeatGeometry>, viewer: GuideViewer): GuideScene {
+        val viewerSeat = viewerSeatIndex(seats)
+        val otherSeats = seats.indices.filter { it != viewerSeat }
         val roundInfoPlacement = MahjongTileTableLayout.roundInfoDisplayPlacement(0, 0, 0)
         val players = seats.indices.map { seatIndex ->
             MahjongPlayerInfoEntry(
@@ -232,8 +268,8 @@ internal object GuideScenes {
         }
         return GuideScene(
             blocks = floor() + tableBlocks() + stools(seats),
-            figures = figures,
-            tiles = wall() + hands + rivers + meld,
+            figures = emptyList(),
+            tiles = emptyList(),
             view = GuideSceneView(yawDegrees = TABLE_SETUP_YAW, pitchDegrees = TABLE_OVERVIEW_PITCH),
             rotatable = true,
             roundInfo = GuideSceneRoundInfo(
@@ -257,11 +293,12 @@ internal object GuideScenes {
     }
 
     /**
-     * 四面各 [WALL_STACKS_PER_SIDE] 墩、上下兩層的牌牆，牌面朝下。第一面開頭幾墩已被摸走。
+     * 四面各 [WALL_STACKS_PER_SIDE] 墩、上下兩層的牌牆，牌面朝下。第一面開頭幾墩可以已被摸走。
      *
+     * @param drawnStacks 已被摸走的墩數。
      * @return 牌牆的牌。
      */
-    private fun wall(): List<GuideSceneTile> {
+    private fun wall(drawnStacks: Int): List<GuideSceneTile> {
         val sideLayout = MahjongTileWallSideLayout.resolve(
             arrangement = TileWallSideArrangement(reference = TileWallSideReference.TABLE, quarterTurns = (0 until WALL_SIDES).toList()),
             dealerSide = MahjongTableSide.SOUTH,
@@ -269,7 +306,7 @@ internal object GuideScenes {
         return (0 until WALL_SIDES).flatMap { side ->
             (0 until WALL_STACKS_PER_SIDE).flatMap { stack ->
                 (0 until WALL_LAYERS).mapNotNull { layer ->
-                    if (side == 0 && stack < DRAWN_STACKS) return@mapNotNull null
+                    if (side == 0 && stack < drawnStacks) return@mapNotNull null
                     val placement = MahjongTileTableLayout.wallPlacement(
                         controllerX = 0,
                         controllerY = 0,
@@ -370,6 +407,9 @@ internal object GuideScenes {
     /** 示意已被摸走的墩數。 */
     private const val DRAWN_STACKS: Int = 6
 
+    /** 示意手牌，由左到右。 */
+    val EXAMPLE_HAND: List<String> = listOf("m2", "m3", "m4", "p5", "p6", "p7", "s3", "s3", "east", "east", "east", "red_dragon", "red_dragon")
+
     /** 示意副露：碰出的三張發。 */
     private val MELD_FACES: List<String> = listOf("green_dragon", "green_dragon", "green_dragon")
 
@@ -392,6 +432,9 @@ internal object GuideScenes {
 
     /** 地板從桌子中心往外延伸的格數，涵蓋四邊的凳子。 */
     private const val FLOOR_RADIUS: Int = 2
+
+    /** 剛開局時骰子與桌子中心的水平距離。 */
+    private const val DICE_OFFSET: Double = 0.12
 
     /** 桌子中心的水平座標。controller 位於原點方塊。 */
     private const val TABLE_CENTER: Double = 0.5
