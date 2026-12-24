@@ -10,10 +10,10 @@
 
 ## Supported rules
 
-- Riichi mahjong, for four or three players
-- Taiwanese mahjong
-- Sichuan mahjong
-- Guobiao mahjong
+- Riichi mahjong (リーチ麻雀), for four or three players
+- Taiwanese mahjong (台灣麻將)
+- Sichuan mahjong (四川麻将)
+- Guobiao mahjong (国标麻将)
 
 ## Getting started
 
