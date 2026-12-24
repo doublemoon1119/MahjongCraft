@@ -7,6 +7,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestContext
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStepTickLease
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestWorld
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.SCREEN_SETTLE_TICKS
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.pressButton
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.selectPacks
@@ -43,7 +44,9 @@ internal object AutotestThemePreviewStep : AutotestStep {
         try {
             AutotestThemePack.write(client.resourcePackDirectory, client.resourceManager)
             packs.reload()
-            context.comparePreviews(selected)
+            val default = context.comparePreviews(selected) ?: return
+            if (!context.checkTitleScreen(selected, default)) return
+            context.checkDamagedTheme()
         } finally {
             withContext(NonCancellable) {
                 client.setScreen(null)
@@ -62,22 +65,23 @@ internal object AutotestThemePreviewStep : AutotestStep {
      * 比較套用前後的每一頁。
      *
      * @param selected 原本選取的資源包。
+     * @return 套用前預設外觀的每一頁。無法完成比較時為 null，已記為一項檢查。
      */
-    private suspend fun AutotestContext.comparePreviews(selected: List<String>) {
+    private suspend fun AutotestContext.comparePreviews(selected: List<String>): Map<Page, BufferedImage>? {
         val index = GlobalContext.get().get<ResourcePackSelection>().themes().indexOfFirst { it.id == AutotestThemePack.ID } + 1
-        if (!check("The test theme is listed", index > 0) || !openThemes() || !checkTileLabels()) return
-        val default = capturePages("default") ?: return
+        if (!check("The test theme is listed", index > 0) || !openThemes() || !checkTileLabels()) return null
+        val default = capturePages("default") ?: return null
         repeat(index) { pressButton(MinecraftThemeScreenKeys.NEXT) }
-        val preview = capturePages("preview") ?: return
+        val preview = capturePages("preview") ?: return null
         check("The preview does not change the packs", client.resourcePackRepository.selectedIds.toList() == selected)
 
-        if (!check("Apply is pressed", pressButton(MinecraftClientConfigScreenKeys.APPLY))) return
+        if (!check("Apply is pressed", pressButton(MinecraftClientConfigScreenKeys.APPLY))) return null
         val finished = waitUntil { !GlobalContext.get().get<ThemeSwitcher>().isSwitching && client.overlay == null }
         val active = client.resourcePackRepository.selectedIds.toList()
-        if (!check("The theme is applied", finished && active == selected + AutotestThemePack.ID, "selected $active")) return
-        val applied = capturePages("applied") ?: return
+        if (!check("The theme is applied", finished && active == selected + AutotestThemePack.ID, "selected $active")) return null
+        val applied = capturePages("applied") ?: return null
         repeat(index) { pressButton(MinecraftThemeScreenKeys.PREVIOUS) }
-        val restored = capturePages("default-preview") ?: return
+        val restored = capturePages("default-preview") ?: return null
 
         PAGES.forEach { page ->
             val changed = difference(default.getValue(page), applied.getValue(page))
@@ -96,6 +100,46 @@ internal object AutotestThemePreviewStep : AutotestStep {
                 val back = difference(restored.getValue(page), default.getValue(page))
                 check("${page.name} previews the default look while the theme is on", back <= TOLERATED_DIFFERENCE, "$back of the picture differs")
             }
+        }
+        return default
+    }
+
+    /**
+     * 確認沒有載入世界時，從主選單看到的場景與在世界中相同，桌上的面板也在。結束後回到測試世界。
+     *
+     * @param selected 原本選取的資源包。
+     * @param default 在世界中看到的預設外觀。
+     * @return 回到測試世界時為 true。
+     */
+    private suspend fun AutotestContext.checkTitleScreen(selected: List<String>, default: Map<Page, BufferedImage>): Boolean {
+        client.setScreen(null)
+        if (!selectPacks(selected)) return false
+        AutotestWorld.saveAndQuit(client)
+        if (!waitToLeaveWorld("Left the world to preview from the title screen")) return false
+        if (openThemes()) {
+            capturePages("title", category = MinecraftThemeScreenKeys.PREVIEW_SCENES)?.forEach { (page, picture) ->
+                val changed = difference(picture, default.getValue(page))
+                check("${page.name} looks the same without a world", changed <= TOLERATED_DIFFERENCE, "$changed of the picture differs")
+            }
+        }
+        return waitToEnterWorld("Entered the world again after previewing from the title screen", AutotestWorld.reenter(client))
+    }
+
+    /** 確認預覽內容損壞的主題時遊戲照常執行，每一頁都能翻到，而且損壞的牌面圖片與套用後相同。 */
+    private suspend fun AutotestContext.checkDamagedTheme() {
+        AutotestThemePack.damage(client.resourcePackDirectory)
+        if (!openThemes()) return
+        val index = GlobalContext.get().get<ResourcePackSelection>().themes().indexOfFirst { it.id == AutotestThemePack.ID } + 1
+        repeat(index) { pressButton(MinecraftThemeScreenKeys.NEXT) }
+        val preview = capturePages("damaged") ?: return
+        check("A damaged theme can be previewed", client.screen?.javaClass?.simpleName == "ThemeScreen", "screen ${client.screen}")
+
+        if (!check("Apply is pressed", pressButton(MinecraftClientConfigScreenKeys.APPLY))) return
+        val finished = waitUntil { !GlobalContext.get().get<ThemeSwitcher>().isSwitching && client.overlay == null }
+        if (!check("The damaged theme is applied", finished && AutotestThemePack.ID in client.resourcePackRepository.selectedIds)) return
+        capturePages("damaged-applied", category = MinecraftThemeScreenKeys.PREVIEW_ENTITIES)?.forEach { (page, picture) ->
+            val changed = difference(preview.getValue(page), picture)
+            check("${page.name} of a damaged theme is previewed as it looks after applying", changed <= TOLERATED_DIFFERENCE, "$changed of the picture differs")
         }
     }
 
@@ -139,13 +183,14 @@ internal object AutotestThemePreviewStep : AutotestStep {
      * 截下每一頁的預覽框。
      *
      * @param look 目前預覽的外觀，用於截圖名稱。
+     * @param category 只截這個分類。省略時截全部分類。
      * @return 每一頁的預覽框。無法截圖時為 null，已記為一項檢查。
      */
-    private suspend fun AutotestContext.capturePages(look: String): Map<Page, BufferedImage>? {
+    private suspend fun AutotestContext.capturePages(look: String, category: String? = null): Map<Page, BufferedImage>? {
         val pictures = mutableMapOf<Page, BufferedImage>()
-        PAGES.groupBy(Page::category).forEach { (category, pages) ->
-            if (!check("The category $category is pressed", pressButton(category))) return null
-            waitTicks(SCREEN_SETTLE_TICKS)
+        PAGES.filter { category == null || it.category == category }.groupBy(Page::category).forEach { (key, pages) ->
+            if (!check("The category $key is pressed", pressButton(key))) return null
+            settle()
             pages.forEach { page ->
                 pictures[page] = capturePreview("$look-${page.name}") ?: return null
                 if (!check("The next page is pressed", pressButton(MinecraftThemeScreenKeys.NEXT_PAGE))) return null
@@ -161,7 +206,7 @@ internal object AutotestThemePreviewStep : AutotestStep {
      * @return 預覽框的內容。無法截圖時為 null，已記為一項檢查。
      */
     private suspend fun AutotestContext.capturePreview(name: String): BufferedImage? {
-        waitTicks(SCREEN_SETTLE_TICKS)
+        settle()
         val image = if (screenshot(name)) finishedScreenshot(name)?.let { ImageIO.read(it.toFile()) } else null
         val previous = arrow(MinecraftThemeScreenKeys.PREVIOUS_PAGE)
         val next = arrow(MinecraftThemeScreenKeys.NEXT_PAGE)
@@ -175,6 +220,9 @@ internal object AutotestThemePreviewStep : AutotestStep {
         val centre = ((previous.y + previous.height / 2) * scale).toInt()
         return image.getSubimage(left, centre - halfHeight, (next.x * scale).toInt() - left, halfHeight * 2)
     }
+
+    /** 等畫面穩定。主選單沒有世界，改以用戶端的刻數計算。 */
+    private suspend fun AutotestContext.settle() = if (client.level == null) waitClientTicks(SCREEN_SETTLE_TICKS) else waitTicks(SCREEN_SETTLE_TICKS)
 
     /**
      * 目前畫面的換頁箭頭。

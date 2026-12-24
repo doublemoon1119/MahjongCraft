@@ -324,6 +324,16 @@ internal class AutotestContext(
     }
 
     /**
+     * 等待用戶端跑完指定的刻數。沒有世界也會前進，用於主選單上的畫面。
+     *
+     * @param ticks 用戶端刻數。
+     */
+    suspend fun waitClientTicks(ticks: Int) {
+        val end = AutotestClientTicks.completed + ticks
+        while (AutotestClientTicks.completed < end) autotestPollPause()
+    }
+
+    /**
      * 等到條件成立，最多等整合伺服器與用戶端各跑 [maxTicks] 刻，見 [awaitOutcome]。
      *
      * - 用戶端離開開始等待時的世界、連線換掉，或整合伺服器換掉或停止時，等待失敗，原因記為一項檢查。
@@ -542,6 +552,7 @@ internal class AutotestContext(
     /**
      * 截一張圖，存成 PNG：在畫出那一幀的同一刻驗證並擷取，見 [AutotestFrameCapture]。
      *
+     * - 在主選單上也可以使用，此時沒有實體要移除。
      * - 先移除雜散實體、清掉聊天與提示，再等 [SCREENSHOT_SETTLE_TICKS] 刻讓狀態送達。
      * - [expectedScreen] 不為 null 時，擷取的那一幀最上面畫的就是它；它被關掉時以失敗結束。
      * - 擷取不到時記為一項失敗的檢查，不寫檔、不加入 [screenshots]。
@@ -554,7 +565,7 @@ internal class AutotestContext(
      */
     suspend fun screenshot(name: String, expectedScreen: Screen? = null, keepToasts: Boolean = false): Boolean {
         val anchors = waitAnchors()
-        val removed = removeStrayEntities()
+        val removed = if (anchors.world == null) emptySet() else removeStrayEntities()
         if (!sameSession(name, anchors)) return false
         // 聊天訊息與右上角的提示會遮住畫面，截圖前清掉。
         client.gui.chat.clearMessages(false)
@@ -706,13 +717,19 @@ internal class AutotestContext(
 
     /**
      * 截圖前等 [SCREENSHOT_SETTLE_TICKS] 個用戶端世界刻讓狀態送達；等待依附 [anchors]，換了世界、連線或伺服器，或伺服器停止時
-     * 記為一項失敗的檢查。用戶端世界凍結或遊戲暫停時不等：世界時間不前進，觀察暫停已等用戶端處理到凍結通知（見 [holdWorld]）。
+     * 記為一項失敗的檢查。開始時沒有世界（主選單）則等同樣多的用戶端刻。
+     *
+     * 用戶端世界凍結或遊戲暫停時不等：世界時間不前進，觀察暫停已等用戶端處理到凍結通知（見 [holdWorld]）。
      *
      * @param name 截圖名稱。
      * @param anchors 開始截圖時的世界、連線與伺服器。
      * @return 等完且仍是同一個工作階段時為 true。
      */
     private suspend fun settle(name: String, anchors: AutotestWaitAnchors): Boolean {
+        if (anchors.world == null) {
+            waitClientTicks(SCREENSHOT_SETTLE_TICKS)
+            return true
+        }
         val level = client.level ?: return check("Screenshot $name is captured", passed = false, detail = "No world")
         // 凍結中世界時間不前進；觀察暫停已等用戶端處理到凍結通知，之前的狀態都已送達。
         // 遊戲暫停時世界時間同樣不前進，要拍的是暫停遊戲的那個畫面。

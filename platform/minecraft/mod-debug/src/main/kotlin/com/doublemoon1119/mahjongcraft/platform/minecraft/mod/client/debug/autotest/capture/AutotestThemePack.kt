@@ -28,6 +28,9 @@ internal object AutotestThemePack {
     /** 木製麻將凳使用的原版圖片。 */
     private const val WOOD = "textures/block/stripped_oak_log.png"
 
+    /** 麻將牌圖片的資料夾。 */
+    private const val TILES = "textures/item/mahjong_tile"
+
     /** 桌面圖片的邊長，是原本的兩倍。 */
     private const val SURFACE_SIZE = 64
 
@@ -55,6 +58,20 @@ internal object AutotestThemePack {
             }
         }
         write(root, "assets/mahjongcraft/$STOOL", STOOL_MODEL)
+    }
+
+    /**
+     * 弄壞已經寫入的主題：一張牌的動畫設定、一張透明牌的圖片與麻將凳的模型。這些損壞不會讓遊戲放棄整個資源包。
+     *
+     * 一般牌面的圖片也用在文字中的麻將牌符號，無法讀取時遊戲的預設字型載入失敗，整個資源包不能套用，所以不弄壞它們。
+     *
+     * @param packs 遊戲的資源包資料夾。
+     */
+    fun damage(packs: Path) {
+        val root = packs.resolve(FOLDER)
+        write(root, "assets/mahjongcraft/$TILES/mahjong_tile_east.png.mcmeta", "{")
+        write(root, "assets/mahjongcraft/$TILES/mahjong_tile_transparent_m1.png", "not a picture")
+        write(root, "assets/mahjongcraft/$STOOL", "{")
     }
 
     /**
