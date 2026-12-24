@@ -25,9 +25,17 @@ internal class ThemeDraft(private val switcher: ThemeSwitcher) {
     var coveredBy: List<Component> = emptyList()
         private set
 
-    /** 可以選擇的主題。呼叫 [load] 前為空。 */
-    val themes: List<ThemePack>
-        get() = loaded.orEmpty()
+    /** 所選主題提供的外觀檔案。選擇預設外觀或還沒讀取時為 null。 */
+    var changedFiles: Set<String>? = null
+        private set
+
+    /** 可以選擇的外觀，第一項是以 null 表示的預設外觀。呼叫 [load] 前只有預設外觀。 */
+    val choices: List<ThemePack?>
+        get() = listOf(null) + loaded.orEmpty()
+
+    /** 選擇的外觀在 [choices] 中的位置。 */
+    val chosenIndex: Int
+        get() = choices.indexOfFirst { it?.id == chosen?.id }.coerceAtLeast(0)
 
     /** 選擇的主題是否與目前的不同。 */
     val isChanged: Boolean
@@ -44,6 +52,7 @@ internal class ThemeDraft(private val switcher: ThemeSwitcher) {
         if (!keepsChoice) chosen = active
         loaded = null
         coveredBy = emptyList()
+        changedFiles = null
     }
 
     /** 讀取可以選擇的主題。[read] 之後已經讀取過時不重複讀取。選擇的主題已經不存在時改回目前的主題。 */
@@ -52,7 +61,7 @@ internal class ThemeDraft(private val switcher: ThemeSwitcher) {
         val themes = switcher.availableThemes()
         loaded = themes
         if (chosen != null && themes.none { it.id == chosen?.id }) chosen = active
-        updateCovered()
+        updateDetails()
     }
 
     /**
@@ -62,8 +71,15 @@ internal class ThemeDraft(private val switcher: ThemeSwitcher) {
      */
     fun choose(theme: ThemePack?) {
         chosen = theme
-        if (loaded != null) updateCovered()
+        if (loaded != null) updateDetails()
     }
+
+    /**
+     * 選擇清單中前後的外觀，超過頭尾時繞到另一端。
+     *
+     * @param offset 往後移的數量，負值往前。
+     */
+    fun step(offset: Int) = choose(choices[Math.floorMod(chosenIndex + offset, choices.size)])
 
     /** 改回目前的主題。 */
     fun undo() = choose(active)
@@ -80,8 +96,9 @@ internal class ThemeDraft(private val switcher: ThemeSwitcher) {
         onFinished(result)
     }
 
-    /** 重新找出會蓋住所選主題的資源包。 */
-    private fun updateCovered() {
+    /** 重新找出所選主題的檔案，以及會蓋住它的資源包。 */
+    private fun updateDetails() {
+        changedFiles = chosen?.let { switcher.changedFiles(it.id) }
         coveredBy = chosen?.let { switcher.coveringPacks(it.id) }.orEmpty()
     }
 }

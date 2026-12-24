@@ -5,6 +5,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCra
 import com.doublemoon1119.mahjongcraft.platform.minecraft.theme.SelectedPack
 import com.doublemoon1119.mahjongcraft.platform.minecraft.theme.ThemePackOrder
 import net.minecraft.network.chat.Component
+import net.minecraft.server.packs.resources.ResourceProvider
 import kotlin.time.TimeMark
 import kotlin.time.TimeSource
 
@@ -76,6 +77,27 @@ class ThemeSwitcher(
             .filter { id -> packs.appearanceFiles(id).any(files::contains) }
             .asReversed()
             .map(packs::title)
+    }
+
+    /**
+     * 主題提供的外觀檔案。會打開主題的資源包，不要逐幀呼叫。
+     *
+     * @param themeId 主題，不必已經啟用。
+     * @return 檔案路徑。
+     */
+    fun changedFiles(themeId: String): Set<String> = packs.appearanceFiles(themeId)
+
+    /**
+     * 讀取選用主題後的資源，不更換主題。其他資源包的疊放順序與實際更換後相同。會打開資源包，不要逐幀呼叫。
+     *
+     * @param T 讀取結果的型別。
+     * @param themeId 要選用的主題，不必已經啟用。null 表示預設外觀。
+     * @param read 讀取資源。資源來源只在這段期間有效。
+     * @return 讀取結果。
+     */
+    fun <T> readWith(themeId: String?, read: (ResourceProvider) -> T): T {
+        val order = ThemePackOrder.replace(packs.selected(), packs.themes().map(ThemePack::id).toSet(), themeId)
+        return packs.read(order, read)
     }
 
     /**

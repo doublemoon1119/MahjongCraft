@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.background.InterfaceBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.background.drawBackgroundImage
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.enablePoseScissor
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.text.MarqueeState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.text.MarqueeText
 import net.minecraft.client.Minecraft
@@ -59,7 +60,7 @@ internal class TabWidget(
         val visibleRight = (x + width).coerceAtMost(clipRight)
         if (visibleLeft >= visibleRight) return
         val hoveredNow = mouseX in visibleLeft until visibleRight && mouseY in y until y + height
-        context.enableScissor(visibleLeft, y, visibleRight, y + height)
+        context.enablePoseScissor(visibleLeft, y, visibleRight, y + height)
         val border = if (selected || isFocused) SELECTED_BORDER_COLOR else UNSELECTED_BORDER_COLOR
         val fill = when {
             selected -> SELECTED_FILL_COLOR

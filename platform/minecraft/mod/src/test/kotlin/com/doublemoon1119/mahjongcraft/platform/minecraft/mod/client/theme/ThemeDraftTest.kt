@@ -29,7 +29,7 @@ class ThemeDraftTest {
         draft.load()
         val listed = packs.listed
         draft.load()
-        assertEquals(listOf("wood", "bamboo"), draft.themes.map { it.id })
+        assertEquals(listOf(null, "wood", "bamboo"), draft.choices.map { it?.id })
         assertEquals(listed, packs.listed)
     }
 
@@ -46,6 +46,32 @@ class ThemeDraftTest {
         assertTrue(draft.isChanged)
         draft.undo()
         assertEquals("wood", draft.chosen?.id)
+    }
+
+    /** 往前或往後換主題時繞過頭尾，預設外觀是第一項。 */
+    @Test
+    fun `stepping goes around the whole list`() {
+        open()
+        assertEquals(1, draft.chosenIndex)
+        draft.step(1)
+        assertEquals("bamboo", draft.chosen?.id)
+        draft.step(1)
+        assertNull(draft.chosen)
+        assertEquals(0, draft.chosenIndex)
+        draft.step(-1)
+        assertEquals("bamboo", draft.chosen?.id)
+    }
+
+    /** 選擇主題時讀出它提供的檔案，選擇預設外觀時沒有檔案可比較。 */
+    @Test
+    fun `the files follow the chosen theme`() {
+        packs.files["bamboo"] = setOf("textures/button.png")
+        open()
+        assertEquals(emptySet(), draft.changedFiles)
+        choose("bamboo")
+        assertEquals(setOf("textures/button.png"), draft.changedFiles)
+        draft.choose(null)
+        assertNull(draft.changedFiles)
     }
 
     /** 玩家在資源包頁面更改後，沒有變更的選擇跟著更新，有變更的選擇保留。 */
@@ -134,5 +160,5 @@ class ThemeDraftTest {
      *
      * @param id 主題的識別碼。
      */
-    private fun choose(id: String) = draft.choose(draft.themes.single { it.id == id })
+    private fun choose(id: String) = draft.choose(draft.choices.single { it?.id == id })
 }

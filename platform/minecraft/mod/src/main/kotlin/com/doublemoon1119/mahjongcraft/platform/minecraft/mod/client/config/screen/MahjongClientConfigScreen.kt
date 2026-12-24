@@ -605,7 +605,16 @@ class MahjongClientConfigScreen internal constructor(
             ConfigRow.Action(
                 name = Component.translatable(MinecraftThemeScreenKeys.OPEN),
                 description = Component.translatable(MinecraftThemeScreenKeys.OPEN_DESCRIPTION),
-                activate = { minecraft?.setScreen(ThemeScreen(parent = this, switcher = themeSwitcher)) },
+                activate = {
+                    minecraft?.setScreen(
+                        ThemeScreen(
+                            parent = this,
+                            switcher = themeSwitcher,
+                            hudPreview = hudPreviewRenderer,
+                            automaticControlLabels = automaticControlPreviewLabels(),
+                        ),
+                    )
+                },
             ),
             localToggle(
                 nameKey = MinecraftClientConfigScreenKeys.TILE_LABELS,

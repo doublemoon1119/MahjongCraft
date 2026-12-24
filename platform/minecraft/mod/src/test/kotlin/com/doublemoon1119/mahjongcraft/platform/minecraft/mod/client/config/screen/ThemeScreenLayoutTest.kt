@@ -7,30 +7,37 @@ import kotlin.test.assertTrue
 
 /** 主題畫面的版面。 */
 class ThemeScreenLayoutTest {
-    /** 一般視窗不必捲動，選擇器水平置中。 */
+    /** 換主題的一列水平置中，由上往下的各區塊互不重疊。 */
     @Test
-    fun `regular windows show everything without scrolling`() {
-        val layout = layout(width = 640, height = 360)
-        assertEquals(0, layout.scrollbar(layout.totalHeight, scroll = 0.0).maximumScroll)
-        assertEquals(640, layout.selectorLeft * 2 + layout.selectorWidth)
+    fun `places the parts from top to bottom without overlap`() {
+        listOf(320 to 240, 428 to 240, 640 to 360, 960 to 540).forEach { (width, height) ->
+            val layout = layout(width, height)
+            val name = "$width x $height"
+            assertEquals(width, layout.previousX + layout.nextX + FormScreenLayout.BUTTON_HEIGHT, name)
+            assertTrue(layout.pagerTop + FormScreenLayout.BUTTON_HEIGHT <= layout.tabs.top, name)
+            assertTrue(layout.tabs.lineY < layout.previewTop, name)
+            assertTrue(layout.previewHeight > layout.captionHeight(lines = 2), name)
+            assertTrue(layout.previewBottom <= layout.statusTop, name)
+            assertTrue(layout.packButtonTop + FormScreenLayout.BUTTON_HEIGHT <= layout.frame.fieldsBottom, name)
+            assertTrue(layout.frame.contentLeft + layout.statusWidth <= layout.packButtonLeft, name)
+        }
     }
 
-    /** 小視窗的文字較長時，可以捲到最後一個按鈕。 */
+    /** 視窗變矮時只有預覽框縮小，換主題的一列與頁籤不動。 */
     @Test
-    fun `small windows scroll to the last button`() {
-        val layout = layout(width = 320, height = 240, warningLines = 8)
-        assertTrue(layout.scrollbar(layout.totalHeight, scroll = 0.0).maximumScroll > 0)
-        val bottom = layout.clampScroll(scroll = Double.MAX_VALUE, contentHeight = layout.totalHeight)
-        assertTrue(layout.packButtonY + FormScreenLayout.BUTTON_HEIGHT - bottom <= layout.contentHeight)
+    fun `a shorter window only shrinks the preview`() {
+        val tall = layout(width = 640, height = 360)
+        val short = layout(width = 640, height = 300)
+        assertEquals(tall.pagerTop, short.pagerTop)
+        assertEquals(tall.tabs, short.tabs)
+        assertEquals(60, tall.previewHeight - short.previewHeight)
+        assertEquals(tall.frame.footerY - tall.statusTop, short.frame.footerY - short.statusTop)
     }
 
-    /** 提醒的行數只會把下方的段落往下推。 */
+    /** 視窗極矮時預覽框的高度不會是負數。 */
     @Test
-    fun `a warning moves the next section down`() {
-        val clear = layout(width = 640, height = 360)
-        val covered = clear.copy(warningLines = 2)
-        assertEquals(clear.selectorY, covered.selectorY)
-        assertEquals(2 * ThemeScreenLayout.LINE_HEIGHT, covered.packHeadingY - clear.packHeadingY)
+    fun `a tiny window hides the preview`() {
+        assertEquals(0, layout(width = 320, height = 120).previewHeight)
     }
 
     /**
@@ -38,10 +45,9 @@ class ThemeScreenLayoutTest {
      *
      * @param width 視窗寬度。
      * @param height 視窗高度。
-     * @param warningLines 提醒的行數。
-     * @return 說明各兩行的版面。
+     * @return 狀態文字最多兩行的版面。
      */
-    private fun layout(width: Int, height: Int, warningLines: Int = 0): ThemeScreenLayout = ThemeScreenLayout(
+    private fun layout(width: Int, height: Int): ThemeScreenLayout = ThemeScreenLayout(
         frame = FormScreenLayout(
             windowWidth = width,
             windowHeight = height,
@@ -49,8 +55,6 @@ class ThemeScreenLayoutTest {
             hasRuleRow = false,
             hasTabs = false,
         ),
-        descriptionLines = 2,
-        warningLines = warningLines,
-        packDescriptionLines = 2,
+        statusLines = 2,
     )
 }

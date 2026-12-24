@@ -180,6 +180,56 @@ class MahjongHudPreviewRenderer(
     }
 
     /**
+     * 以 [left]、[top] 為左上角畫出 [element] 的範例內容，不依設定中的 HUD 位置。尺寸與 [size] 在目前畫面上的結果相同。
+     *
+     * @param context 畫面繪製環境。
+     * @param element 要繪製的 HUD 類型。
+     * @param scenario 操作面板使用的預覽情境。
+     * @param automaticControlLabels 自動操作狀態要列出的項目名稱。沒有項目時不畫自動操作狀態。
+     * @param left 左界。
+     * @param top 上界。
+     */
+    internal fun renderAt(
+        context: GuiGraphics,
+        element: HudElement,
+        scenario: HudPreviewScenario,
+        automaticControlLabels: List<Component>,
+        left: Int,
+        top: Int,
+    ) {
+        val origin = originAtStart(element, scenario, automaticControlLabels, context.guiWidth(), context.guiHeight()) ?: return
+        context.pose().pushPose()
+        context.pose().translate((left - origin.first).toDouble(), (top - origin.second).toDouble(), 0.0)
+        render(context, element, scenario, START_LAYOUT, automaticControlLabels, opacity = 1f)
+        context.pose().popPose()
+    }
+
+    /**
+     * 位置比例都是 0 時，[element] 在畫面上的左上角。
+     *
+     * @param element HUD 類型。
+     * @param scenario 操作面板使用的預覽情境。
+     * @param automaticControlLabels 自動操作狀態要列出的項目名稱。
+     * @param screenWidth 畫面寬度。
+     * @param screenHeight 畫面高度。
+     * @return 左界與上界。自動操作狀態沒有項目時為 null。
+     */
+    private fun originAtStart(
+        element: HudElement,
+        scenario: HudPreviewScenario,
+        automaticControlLabels: List<Component>,
+        screenWidth: Int,
+        screenHeight: Int,
+    ): Pair<Int, Int>? = when (element) {
+        HudElement.DECISION -> decisionLayout(scenario.prompt, screenWidth, screenHeight, panelRatioY = 0.0).let { it.panelLeft to it.groupTop }
+        HudElement.COMPACT -> decisionHud.compactHudLayout(screenWidth, screenHeight, COMPACT_PREVIEW_CONTENT, ratioX = 0.0, ratioY = 0.0).let {
+            it.groupLeft to it.groupTop
+        }
+        HudElement.ANALYSIS -> decisionHud.analysisLayout(screenWidth, screenHeight, analysisContent(), ratioY = 0.0).let { it.panelLeft to it.panelTop }
+        HudElement.AUTOMATIC_CONTROL -> automaticControlLayout(automaticControlLabels, screenWidth, screenHeight)?.let { it.bounds.left to it.bounds.top }
+    }
+
+    /**
      * 畫出操作面板與它的按鈕及倒數。原版按鈕繪製時會重設著色，因此每顆按鈕畫完後重新套用 [opacity]。
      *
      * @param context 畫面繪製環境。
@@ -351,6 +401,16 @@ class MahjongHudPreviewRenderer(
 
         /** 在指定範圍內繪製時計算版面所用的高度。面板貼齊上緣，高度只需足夠容納面板。 */
         const val MEASURE_HEIGHT = 1000
+
+        /** 每種 HUD 的位置比例都是 0。 */
+        val START_LAYOUT = MahjongHudLayoutConfig(
+            decisionPanelY = 0.0,
+            compactPromptX = 0.0,
+            compactPromptY = 0.0,
+            discardAnalysisY = 0.0,
+            automaticControlStatusX = 0.0,
+            automaticControlStatusY = 0.0,
+        )
 
         /** 範例倒數：基本 5 秒加保留 20 秒。 */
         val PREVIEW_TIMER_PARTS = decisionTimerParts(base = 5.seconds, reserve = 20.seconds)

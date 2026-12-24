@@ -585,8 +585,9 @@ override fun registerSittingHeights(registry: SittingHeightRegistrar) {
   match or a table scene drawn in a screen. Do not cover the whole screen with an overlay.
 - Screens built around lists or forms call `MahjongScreen.renderContentBackground` after the background. On
   Minecraft versions whose menus blur the world, it draws vanilla's list backing and separators between the
-  title and the footer, as vanilla lists do; on older versions it draws nothing. Screens with only a few
-  buttons, confirmations and screens that are one view, such as the round replay, do not call it.
+  title and the footer, as vanilla lists do; on older versions it only darkens that area when a resource
+  pack replaces the screen background. Screens with only a few buttons, confirmations and screens that are
+  one view, such as the round replay, do not call it.
 - Mark the current page, or a selector whose list is open, with the white outline
   (`RestartableMarqueeButtonWidget.outlined`). Keep the disabled look for buttons that cannot be pressed;
   it does not mean "you are here".

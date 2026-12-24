@@ -2,6 +2,8 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.theme
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.theme.SelectedPack
 import net.minecraft.network.chat.Component
+import net.minecraft.server.packs.resources.ResourceProvider
+import java.util.Optional
 
 /**
  * 由測試決定每次載入成敗的資源包清單，失敗時的行為與遊戲相同。
@@ -23,6 +25,12 @@ internal class FakeResourcePackSelection(initial: List<String>) : ResourcePackSe
 
     /** 列出全部主題的次數。 */
     var listed = 0
+
+    /** 最後一次讀取資源時疊放的資源包。 */
+    var stacked: List<String>? = null
+
+    /** 讀取資源時使用的來源。 */
+    var resources = ResourceProvider { Optional.empty() }
 
     /** 每次重新載入選取的資源包。 */
     val reloads = mutableListOf<List<String>>()
@@ -47,6 +55,11 @@ internal class FakeResourcePackSelection(initial: List<String>) : ResourcePackSe
     override fun title(id: String): Component = Component.literal(id)
 
     override fun appearanceFiles(id: String): Set<String> = files[id].orEmpty()
+
+    override fun <T> read(ids: List<String>, read: (ResourceProvider) -> T): T {
+        stacked = ids
+        return read(resources)
+    }
 
     override fun refresh() = onRefresh()
 

@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.text
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.enablePoseScissor
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.fitClientText
 import net.minecraft.client.gui.Font
 import net.minecraft.client.gui.GuiGraphics
@@ -69,7 +70,7 @@ internal object MarqueeText {
             context.drawString(textRenderer, fitted, x, y, color)
             return
         }
-        context.enableScissor(left, y - 1, left + width, y + textRenderer.lineHeight + 1)
+        context.enablePoseScissor(left, y - 1, left + width, y + textRenderer.lineHeight + 1)
         context.drawString(textRenderer, text, left - scrollX, y, color)
         context.disableScissor()
     }

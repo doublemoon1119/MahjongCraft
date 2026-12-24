@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.theme
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.theme.SelectedPack
 import net.minecraft.network.chat.Component
+import net.minecraft.server.packs.resources.ResourceProvider
 
 /** 遊戲的資源包清單與重新載入。只在用戶端主執行緒使用。 */
 interface ResourcePackSelection {
@@ -44,6 +45,16 @@ interface ResourcePackSelection {
      * @return 檔案路徑。資源包不存在時為空。
      */
     fun appearanceFiles(id: String): Set<String>
+
+    /**
+     * 依指定的順序疊放資源包並讀取資源，不改變選取的資源包，也不重新載入資源。
+     *
+     * @param T 讀取結果的型別。
+     * @param ids 要疊放的資源包，由下到上。不存在的資源包略過。
+     * @param read 讀取資源。資源來源只在這段期間有效。
+     * @return 讀取結果。
+     */
+    fun <T> read(ids: List<String>, read: (ResourceProvider) -> T): T
 
     /** 重新尋找可用的資源包，不改變選取的資源包，也不重新載入資源。 */
     fun refresh()

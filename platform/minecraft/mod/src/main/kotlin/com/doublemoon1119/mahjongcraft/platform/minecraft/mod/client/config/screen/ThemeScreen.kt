@@ -1,18 +1,17 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.screen
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftClientConfigScreenKeys
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.ControlTooltip
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.DropdownOption
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.DropdownOverlay
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.FormScreenLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.MahjongScreen
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.PageArrowWidget
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.PixelIcon
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.RestartableMarqueeButtonWidget
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.ScreenRendering
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.SettingsFooterButtons
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.TabWidget
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.UnsavedChangesConfirmationScreen
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.scroll.PixelScrollState
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.scroll.VerticalScrollbar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.text.MarqueeState
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.text.MarqueeText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.theme.ThemeDraft
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.theme.ThemePack
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.theme.ThemeSwitchResult
@@ -26,25 +25,26 @@ import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.components.Button
 import net.minecraft.client.gui.components.Tooltip
 import net.minecraft.client.gui.screens.Screen
-import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipPositioner
 import net.minecraft.client.gui.screens.packs.PackSelectionScreen
 import net.minecraft.network.chat.Component
 import net.minecraft.network.chat.ComponentUtils
-import net.minecraft.util.FormattedCharSequence
-import org.lwjgl.glfw.GLFW
 
 /**
- * 選擇主題的畫面，從客戶端設定開啟。內容由上往下分段排列，放不下時捲動。
+ * 選擇主題的畫面，從客戶端設定開啟。以左右按鈕換主題，下方的預覽立即跟著改變，不必先套用。
  *
  * - 選擇後按套用或完成才更換，因為會重新載入資源包。這時兩個按鈕的文字變成黃色。
  * - 更換失敗時在底部顯示原因，並另外顯示通知，因為這個畫面可能已經關閉。
  *
  * @property parent 返回時顯示的畫面。
  * @param switcher 讀取與更換主題。
+ * @param hudPreview 以範例內容繪製 HUD，供預覽使用。
+ * @param automaticControlLabels 預覽中自動操作狀態的項目名稱。
  */
 internal class ThemeScreen(
     private val parent: Screen?,
     switcher: ThemeSwitcher,
+    hudPreview: MahjongHudPreviewRenderer,
+    automaticControlLabels: List<Component>,
 ) : MahjongScreen(Component.translatable(MinecraftThemeScreenKeys.TITLE)) {
     /** 尚未套用的主題。 */
     private val theme = ThemeDraft(switcher)
@@ -58,20 +58,29 @@ internal class ThemeScreen(
     /** 下一個 client tick 是否需要重建元件。 */
     private var rebuildRequested = false
 
-    /** 選擇器展開的清單。 */
-    private val dropdown = DropdownOverlay()
+    /** 預覽使用的介面底圖。 */
+    private val previewImages = ThemePreviewImages(switcher, PreviewTextures.Game)
+
+    /** 繪製預覽框。 */
+    private val preview = ThemePreviewRenderer(hudPreview, automaticControlLabels, previewImages, ::renderScreenBackgroundIn)
+
+    /** 目前預覽的分類。 */
+    private var category = ThemePreviewCategory.INTERFACE
+
+    /** 目前是這一類的第幾頁，從 0 開始。 */
+    private var page = 0
 
     /** 底部狀態文字的跑馬燈進度。 */
     private val statusMarquee = MarqueeState()
 
+    /** 資源包覆蓋提醒的跑馬燈進度。 */
+    private val coveredMarquee = MarqueeState()
+
     /** 目前的畫面版面。 */
     private lateinit var layout: ThemeScreenLayout
 
-    /** 內容捲動與捲軸拖曳。 */
-    private val scroll = PixelScrollState()
-
-    /** 隨內容捲動的按鈕，以及它們在內容座標中的上界。 */
-    private val contentButtons = mutableListOf<Pair<RestartableMarqueeButtonWidget, Int>>()
+    /** 所選主題的名稱。 */
+    private var nameWidget: ThemeNameWidget? = null
 
     /** 恢復預設值按鈕。 */
     private var resetButton: Button? = null
@@ -92,58 +101,98 @@ internal class ThemeScreen(
     }
 
     override fun init() {
-        dropdown.close()
         theme.load()
         layout = layout()
-        scroll.relayout(layout = layout, contentHeight = layout.totalHeight)
-        contentButtons.clear()
-        addSelector()
-        addContentButton(
-            button = RestartableMarqueeButtonWidget.builder(Component.translatable(MinecraftThemeScreenKeys.OPEN_RESOURCE_PACKS)) { openResourcePacks() }
-                .dimensions(layout.frame.contentLeft, layout.contentTop + layout.packButtonY, layout.packButtonWidth, FormScreenLayout.BUTTON_HEIGHT)
-                .build(),
-            y = layout.packButtonY,
-        )
+        addPager()
+        addTabs()
+        addPageArrows()
+        addPackButton()
         addFooter()
-        refreshButtons()
+        refreshChoice()
     }
 
-    /**
-     * 加入隨內容捲動的按鈕。按鈕只在內容區內可點，由畫面在內容裁切內繪製。
-     *
-     * @param button 按鈕。
-     * @param y 內容座標中的上界。
-     */
-    private fun addContentButton(button: RestartableMarqueeButtonWidget, y: Int) {
-        button.clickClip = { mouseX, mouseY -> layout.inContent(mouseX, mouseY) }
-        addWidget(button)
-        contentButtons += button to y
+    /** 離開畫面時釋放預覽貼圖。回到這個畫面時重新讀取。 */
+    override fun removed() {
+        previewImages.release()
+        super.removed()
     }
 
-    /** 建立展開主題清單的選擇器。 */
-    private fun addSelector() {
-        val choices = listOf(null) + theme.themes
-        val selected = choices.indexOfFirst { it?.id == theme.chosen?.id }.coerceAtLeast(0)
-        lateinit var selector: RestartableMarqueeButtonWidget
-        selector = RestartableMarqueeButtonWidget.builder(themeName(choices[selected])) {
-            dropdown.toggle(
-                key = DROPDOWN_KEY,
-                anchor = selector,
-                options = choices.map { DropdownOption(label = themeName(it), description = it?.incompatibility) },
-                selectedIndex = selected,
-            ) { index -> choose(choices[index]) }
+    /** 建立換主題的左右按鈕與中間的主題名稱。 */
+    private fun addPager() {
+        /**
+         * 建立換主題的按鈕。
+         *
+         * @param key 供旁白與提示框使用的翻譯鍵。
+         * @param icon 按鈕圖示。
+         * @param x 左界。
+         * @param offset 按下後往後移的主題數量，負值往前。
+         */
+        fun button(key: String, icon: PixelIcon, x: Int, offset: Int) {
+            val button = RestartableMarqueeButtonWidget.builder(Component.translatable(key)) { choose { theme.step(offset) } }
+                .dimensions(x, layout.pagerTop, FormScreenLayout.BUTTON_HEIGHT, FormScreenLayout.BUTTON_HEIGHT)
+                .build()
+            button.icon = icon
+            button.tooltip = Tooltip.create(Component.translatable(key))
+            button.active = theme.choices.size > 1
+            addRenderableWidget(button)
         }
-            .dimensions(layout.selectorLeft, layout.contentTop + layout.selectorY, layout.selectorWidth, FormScreenLayout.BUTTON_HEIGHT)
+        button(MinecraftThemeScreenKeys.PREVIOUS, PixelIcon.PREVIOUS_LEFT, layout.previousX, offset = -1)
+        nameWidget = addRenderableWidget(ThemeNameWidget(layout.nameLeft, layout.pagerTop, layout.nameWidth, FormScreenLayout.BUTTON_HEIGHT))
+        button(MinecraftThemeScreenKeys.NEXT, PixelIcon.OPEN_RIGHT, layout.nextX, offset = 1)
+    }
+
+    /** 建立預覽分類的頁籤。 */
+    private fun addTabs() {
+        val strip = layout.tabs
+        ThemePreviewCategory.entries.forEachIndexed { index, entry ->
+            val selected = entry == category
+            addRenderableWidget(
+                TabWidget(
+                    x = strip.tabX(index),
+                    y = strip.tabY(selected),
+                    width = strip.tabWidth,
+                    height = strip.tabHeight(selected),
+                    message = Component.translatable(entry.translationKey),
+                    selected = selected,
+                    clipLeft = strip.left,
+                    clipRight = strip.right,
+                ) {
+                    category = entry
+                    page = 0
+                    rebuildRequested = true
+                },
+            )
+        }
+    }
+
+    /** 建立預覽框內的換頁箭頭。只有一頁時不建立。 */
+    private fun addPageArrows() {
+        if (category.pages.size <= 1 || layout.previewHeight <= 0) return
+        listOf(
+            Triple(MinecraftThemeScreenKeys.PREVIOUS_PAGE, PixelIcon.PREVIOUS_LEFT, layout.previewLeft) to -1,
+            Triple(MinecraftThemeScreenKeys.NEXT_PAGE, PixelIcon.OPEN_RIGHT, layout.nextPageX) to 1,
+        ).forEach { (arrow, offset) ->
+            val (key, icon, x) = arrow
+            addRenderableWidget(
+                PageArrowWidget(
+                    x = x,
+                    y = layout.pageArrowTop,
+                    width = ThemeScreenLayout.PAGE_ARROW_WIDTH,
+                    height = ThemeScreenLayout.PAGE_ARROW_HEIGHT.coerceAtMost(layout.previewHeight),
+                    message = Component.translatable(key),
+                    icon = icon,
+                ) { page = Math.floorMod(page + offset, category.pages.size) },
+            )
+        }
+    }
+
+    /** 建立開啟資源包頁面的按鈕。 */
+    private fun addPackButton() {
+        val button = RestartableMarqueeButtonWidget.builder(Component.translatable(MinecraftThemeScreenKeys.OPEN_RESOURCE_PACKS)) { openResourcePacks() }
+            .dimensions(layout.packButtonLeft, layout.packButtonTop, layout.packButtonWidth, FormScreenLayout.BUTTON_HEIGHT)
             .build()
-        selector.selectorExpanded = { dropdown.isOpenFor(DROPDOWN_KEY) }
-        selector.tooltip = Tooltip.create(
-            ControlTooltip.options(
-                description = Component.translatable(MinecraftThemeScreenKeys.CHOOSE_DESCRIPTION),
-                options = choices.mapIndexed { index, choice -> ControlTooltip.Option(label = themeName(choice), current = index == selected) },
-                notice = choices[selected]?.incompatibility,
-            ),
-        )
-        addContentButton(selector, layout.selectorY)
+        button.tooltip = Tooltip.create(Component.translatable(MinecraftThemeScreenKeys.OPEN_RESOURCE_PACKS_DESCRIPTION))
+        addRenderableWidget(button)
     }
 
     /** 建立恢復預設值、復原、套用與完成。 */
@@ -163,8 +212,8 @@ internal class ThemeScreen(
                 .dimensions(footer.buttonX(index), layout.frame.footerY, footer.buttonWidth(index), FormScreenLayout.BUTTON_HEIGHT)
                 .build(),
         )
-        resetButton = button(SettingsFooterButtons.RESET, MinecraftClientConfigScreenKeys.RESET_DEFAULTS) { choose(null) }
-        undoButton = button(SettingsFooterButtons.UNDO, MinecraftClientConfigScreenKeys.UNDO) { choose(theme.active) }
+        resetButton = button(SettingsFooterButtons.RESET, MinecraftClientConfigScreenKeys.RESET_DEFAULTS) { choose { theme.choose(null) } }
+        undoButton = button(SettingsFooterButtons.UNDO, MinecraftClientConfigScreenKeys.UNDO) { choose(theme::undo) }
         applyButton = button(SettingsFooterButtons.APPLY, MinecraftClientConfigScreenKeys.APPLY) { apply(closeAfterStart = false) }
         doneButton = button(SettingsFooterButtons.DONE, MinecraftClientConfigScreenKeys.DONE) { apply(closeAfterStart = true) }
     }
@@ -188,12 +237,9 @@ internal class ThemeScreen(
         renderScreenBackground(context, mouseX, mouseY, delta)
         renderContentBackground(context)
         ScreenRendering.title(context, font, title, width)
-        renderContent(context, dropdown.pointer(mouseX), dropdown.pointer(mouseY), delta)
-        val bar = layout.scrollbar(contentHeight = layout.totalHeight, scroll = scroll.offset)
-        if (bar.maximumScroll > 0) {
-            val left = layout.frame.scrollbarLeft
-            VerticalScrollbar.renderWithin(context, left, left + VerticalScrollbar.WIDTH, bar)
-        }
+        ScreenRendering.tabLine(context, layout.tabs)
+        preview.render(context, layout, category, page, unchangedText())
+        renderStatus(context, mouseX, mouseY)
         failure?.messageKey?.let { key ->
             ScreenRendering.status(
                 context = context,
@@ -206,84 +252,40 @@ internal class ThemeScreen(
                 mouseY = mouseY,
             )
         }
-        renderWidgets(context, dropdown.pointer(mouseX), dropdown.pointer(mouseY), delta)
-        dropdown.render(context, font, height, mouseX, mouseY)
+        renderWidgets(context, mouseX, mouseY, delta)
     }
 
     /**
-     * 在內容區裁切內繪製各段文字與按鈕。
+     * 在預覽框下方寫出所選主題是否已經套用，下一行提醒外觀被哪些資源包蓋住。
      *
      * @param context 畫面繪製環境。
      * @param mouseX 游標水平座標。
      * @param mouseY 游標垂直座標。
-     * @param delta 畫面更新比例。
      */
-    private fun renderContent(context: GuiGraphics, mouseX: Int, mouseY: Int, delta: Float) {
-        val frame = layout.frame
-        context.enableScissor(frame.contentLeft, layout.contentTop, frame.contentRight, layout.contentBottom)
-        renderText(context, Component.translatable(MinecraftThemeScreenKeys.CHOOSE), ThemeScreenLayout.HEADING_Y, ScreenRendering.HEADING_TEXT_COLOR)
-        renderText(context, Component.translatable(MinecraftThemeScreenKeys.CHOOSE_DESCRIPTION), layout.descriptionY, ScreenRendering.TEXT_COLOR)
-        coveredText()?.let { renderText(context, it, layout.warningY, ScreenRendering.WARNING_TEXT_COLOR, centered = true) }
-        renderText(context, Component.translatable(MinecraftThemeScreenKeys.OTHER_PACKS), layout.packHeadingY, ScreenRendering.HEADING_TEXT_COLOR)
-        renderText(context, Component.translatable(MinecraftThemeScreenKeys.OTHER_PACKS_DESCRIPTION), layout.packDescriptionY, ScreenRendering.TEXT_COLOR)
-        val inside = layout.inContent(mouseX.toDouble(), mouseY.toDouble()) && !scroll.isDragging
-        contentButtons.forEach { (button, y) ->
-            button.y = layout.contentTop + y - scroll.offset.toInt()
-            button.visible = button.y < layout.contentBottom && button.y + button.height > layout.contentTop
-            button.render(context, if (inside) mouseX else OUTSIDE, if (inside) mouseY else OUTSIDE, delta)
+    private fun renderStatus(context: GuiGraphics, mouseX: Int, mouseY: Int) {
+        val left = layout.frame.contentLeft
+        val changed = theme.isChanged
+        val text = Component.translatable(if (changed) MinecraftThemeScreenKeys.NOT_APPLIED else MinecraftThemeScreenKeys.IN_USE)
+        val lines = font.split(text, layout.statusWidth)
+        lines.forEachIndexed { index, line ->
+            val color = if (changed) ScreenRendering.WARNING_TEXT_COLOR else ScreenRendering.MUTED_TEXT_COLOR
+            context.drawString(font, line, left, layout.statusTop + index * ThemeScreenLayout.LINE_HEIGHT, color)
         }
-        context.disableScissor()
+        val covered = coveredText() ?: return
+        val top = layout.statusTop + lines.size * ThemeScreenLayout.LINE_HEIGHT
+        val hovered = mouseX in left until left + layout.statusWidth && mouseY in top until top + font.lineHeight
+        MarqueeText.draw(
+            context = context,
+            textRenderer = font,
+            text = covered,
+            left = left,
+            width = layout.statusWidth,
+            y = top,
+            color = ScreenRendering.WARNING_TEXT_COLOR,
+            state = coveredMarquee,
+            subject = covered.string.takeIf { hovered },
+        )
     }
-
-    /**
-     * 繪製一段自動換行的文字。
-     *
-     * @param context 畫面繪製環境。
-     * @param text 文字。
-     * @param y 內容座標中的上界。
-     * @param color 文字顏色。
-     * @param centered 每一行是否水平置中。
-     */
-    private fun renderText(context: GuiGraphics, text: Component, y: Int, color: Int, centered: Boolean = false) {
-        val frame = layout.frame
-        val top = layout.contentTop + y - scroll.offset.toInt()
-        font.split(text, frame.contentWidth).forEachIndexed { index, line ->
-            val x = if (centered) frame.contentLeft + (frame.contentWidth - font.width(line)) / 2 else frame.contentLeft
-            context.drawString(font, line, x, top + index * ThemeScreenLayout.LINE_HEIGHT, color)
-        }
-    }
-
-    /** 下拉清單展開時不讓底層元件排入提示框。 */
-    override fun setTooltipForNextRenderPass(lines: List<FormattedCharSequence>, positioner: ClientTooltipPositioner, focused: Boolean) {
-        if (!dropdown.isOpen) super.setTooltipForNextRenderPass(lines, positioner, focused)
-    }
-
-    override fun mouseClicked(mouseX: Double, mouseY: Double, button: Int): Boolean {
-        if (dropdown.mouseClicked(font, height, mouseX, mouseY, button)) return true
-        val pressed = button == GLFW.GLFW_MOUSE_BUTTON_LEFT &&
-            layout.frame.isOverScrollbar(mouseX, mouseY) &&
-            scroll.press(mouseY = mouseY, layout = layout, contentHeight = layout.totalHeight)
-        return pressed || super.mouseClicked(mouseX, mouseY, button)
-    }
-
-    override fun mouseDragged(mouseX: Double, mouseY: Double, button: Int, deltaX: Double, deltaY: Double): Boolean {
-        val dragged = button == GLFW.GLFW_MOUSE_BUTTON_LEFT && scroll.drag(mouseY = mouseY, layout = layout, contentHeight = layout.totalHeight)
-        return dragged || super.mouseDragged(mouseX, mouseY, button, deltaX, deltaY)
-    }
-
-    override fun mouseReleased(mouseX: Double, mouseY: Double, button: Int): Boolean {
-        val released = button == GLFW.GLFW_MOUSE_BUTTON_LEFT && scroll.release()
-        return released || super.mouseReleased(mouseX, mouseY, button)
-    }
-
-    override fun mouseWheelScrolled(mouseX: Double, mouseY: Double, amount: Double): Boolean {
-        if (dropdown.mouseScrolled(font, height, amount)) return true
-        if (!layout.inContent(mouseX, mouseY)) return super.mouseWheelScrolled(mouseX, mouseY, amount)
-        scroll.scrollBy(amount = amount, layout = layout, contentHeight = layout.totalHeight)
-        return true
-    }
-
-    override fun keyPressed(keyCode: Int, scanCode: Int, modifiers: Int): Boolean = dropdown.keyPressed(font, height, keyCode) || super.keyPressed(keyCode, scanCode, modifiers)
 
     /** 主題畫面不暫停遊戲。 */
     override fun isPauseScreen(): Boolean = false
@@ -308,14 +310,25 @@ internal class ThemeScreen(
     }
 
     /**
-     * 選擇主題，不立即套用。
+     * 改變選擇，不立即套用。元件不重建，以鍵盤操作時停在同一個按鈕上。
      *
-     * @param choice 主題。null 表示預設外觀。
+     * @param change 改變 [theme] 的選擇。
      */
-    private fun choose(choice: ThemePack?) {
-        theme.choose(choice)
+    private fun choose(change: () -> Unit) {
+        change()
         failure = null
-        rebuildRequested = true
+        refreshChoice()
+    }
+
+    /** 依目前的選擇更新主題名稱、預覽與底部按鈕。 */
+    private fun refreshChoice() {
+        nameWidget?.let { widget ->
+            widget.message = themeName(theme.chosen)
+            widget.position = "${theme.chosenIndex + 1}/${theme.choices.size}"
+            widget.tooltip = theme.chosen?.incompatibility?.let(Tooltip::create)
+        }
+        previewImages.show(themeId = theme.chosen?.id, activeId = theme.active?.id)
+        refreshButtons()
     }
 
     /**
@@ -388,7 +401,7 @@ internal class ThemeScreen(
     }
 
     /**
-     * 主題在選單中的名稱。
+     * 主題顯示的名稱。
      *
      * @param theme 主題。null 表示預設外觀。
      * @return 資源包名稱，或預設外觀的名稱。
@@ -406,7 +419,16 @@ internal class ThemeScreen(
     }
 
     /**
-     * 依視窗尺寸與各段文字的行數建立版面。
+     * 說明所選主題沒有更換目前預覽的這一頁。
+     *
+     * @return 說明。選擇預設外觀，或主題有更換時為 null。
+     */
+    private fun unchangedText(): Component? = theme.changedFiles?.takeUnless(category.pages[page]::isChangedBy)?.let {
+        Component.translatable(MinecraftThemeScreenKeys.PREVIEW_INTERFACE_UNCHANGED)
+    }
+
+    /**
+     * 依視窗尺寸建立版面。狀態列固定保留最長的狀態文字需要的行數，換主題時版面不變。
      *
      * @return 畫面版面。
      */
@@ -418,19 +440,10 @@ internal class ThemeScreen(
             hasRuleRow = false,
             hasTabs = false,
         )
-
-        /**
-         * 計算文字換行後的行數。
-         *
-         * @param text 文字。
-         * @return 行數。
-         */
-        fun lines(text: Component): Int = font.split(text, frame.contentWidth).size
+        val statusWidth = ThemeScreenLayout(frame = frame, statusLines = 1).statusWidth
         return ThemeScreenLayout(
             frame = frame,
-            descriptionLines = lines(Component.translatable(MinecraftThemeScreenKeys.CHOOSE_DESCRIPTION)),
-            warningLines = coveredText()?.let(::lines) ?: 0,
-            packDescriptionLines = lines(Component.translatable(MinecraftThemeScreenKeys.OTHER_PACKS_DESCRIPTION)),
+            statusLines = font.split(Component.translatable(MinecraftThemeScreenKeys.NOT_APPLIED), statusWidth).size,
         )
     }
 
@@ -448,14 +461,6 @@ internal class ThemeScreen(
                 Component.translatable("resourcePack.title"),
             ),
         )
-    }
-
-    private companion object {
-        /** 主題清單在 [DropdownOverlay] 中的識別值。 */
-        const val DROPDOWN_KEY = "theme"
-
-        /** 游標不在內容區時交給按鈕的座標。 */
-        const val OUTSIDE = -1
     }
 }
 

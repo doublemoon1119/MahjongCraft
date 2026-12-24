@@ -11,11 +11,11 @@ object MinecraftThemeScreenKeys {
     /** 畫面標題。 */
     const val TITLE: String = "mahjongcraft.theme.screen.title"
 
-    /** 選擇主題一段的標題。 */
-    const val CHOOSE: String = "mahjongcraft.theme.screen.choose"
+    /** 換到上一個主題。 */
+    const val PREVIOUS: String = "mahjongcraft.theme.screen.previous"
 
-    /** 主題的作用，以及套用時會重新載入資源包。 */
-    const val CHOOSE_DESCRIPTION: String = "mahjongcraft.theme.screen.choose.description"
+    /** 換到下一個主題。 */
+    const val NEXT: String = "mahjongcraft.theme.screen.next"
 
     /** 不使用主題的選項。 */
     const val DEFAULT: String = "mahjongcraft.theme.screen.default"
@@ -23,17 +23,38 @@ object MinecraftThemeScreenKeys {
     /** 套用後會重新載入資源包時的提醒。 */
     const val RELOAD_WARNING: String = "mahjongcraft.theme.screen.reload_warning"
 
+    /** 所選主題就是目前的外觀。 */
+    const val IN_USE: String = "mahjongcraft.theme.screen.in_use"
+
+    /** 所選主題還沒套用，以及套用時會重新載入資源包。 */
+    const val NOT_APPLIED: String = "mahjongcraft.theme.screen.not_applied"
+
     /** 主題的圖片被其他資源包蓋住，參數為資源包名稱。 */
     const val COVERED: String = "mahjongcraft.theme.screen.covered"
 
-    /** 其他資源包一段的標題。 */
-    const val OTHER_PACKS: String = "mahjongcraft.theme.screen.other_packs"
-
-    /** 搭配其他資源包的方式。 */
-    const val OTHER_PACKS_DESCRIPTION: String = "mahjongcraft.theme.screen.other_packs.description"
-
     /** 開啟遊戲的資源包頁面。 */
     const val OPEN_RESOURCE_PACKS: String = "mahjongcraft.theme.screen.open_resource_packs"
+
+    /** 搭配其他資源包的方式，顯示在開啟資源包頁面按鈕的提示框。 */
+    const val OPEN_RESOURCE_PACKS_DESCRIPTION: String = "mahjongcraft.theme.screen.open_resource_packs.description"
+
+    /** 預覽框的上一頁。 */
+    const val PREVIOUS_PAGE: String = "mahjongcraft.theme.screen.preview.previous"
+
+    /** 預覽框的下一頁。 */
+    const val NEXT_PAGE: String = "mahjongcraft.theme.screen.preview.next"
+
+    /** 預覽介面的頁籤。 */
+    const val PREVIEW_INTERFACE: String = "mahjongcraft.theme.screen.preview.interface"
+
+    /** 主題沒有更換目前預覽的介面。 */
+    const val PREVIEW_INTERFACE_UNCHANGED: String = "mahjongcraft.theme.screen.preview.interface.unchanged"
+
+    /** 預覽選單與按鈕的一頁。 */
+    const val PREVIEW_MENUS: String = "mahjongcraft.theme.screen.preview.interface.menus"
+
+    /** 預覽對局中提示的一頁。 */
+    const val PREVIEW_HUD: String = "mahjongcraft.theme.screen.preview.interface.hud"
 
     /** 更換主題失敗的通知標題。 */
     const val FAILED: String = "mahjongcraft.theme.screen.failed"
