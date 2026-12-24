@@ -1,0 +1,202 @@
+package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.theme
+
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientEvents
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
+import com.doublemoon1119.mahjongcraft.platform.minecraft.theme.SelectedPack
+import com.doublemoon1119.mahjongcraft.platform.minecraft.theme.ThemeCategory
+import com.doublemoon1119.mahjongcraft.platform.minecraft.theme.ThemePackOrder
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
+
+/**
+ * 更換主題，載入失敗時還原。
+ *
+ * - 主題就是原版清單中的資源包，這裡不另外保存選擇。
+ * - 遊戲載入資源包失敗時會關閉玩家選取的全部資源包並存檔，所以切換前先記下完整清單，失敗時還原。
+ * - 還原只做一次。還原也失敗時維持遊戲處理後的狀態，並把切換前的清單寫進日誌。
+ * - 只在用戶端主執行緒使用。
+ *
+ * @property packs 遊戲的資源包清單。
+ * @property timeSource 計算載入時間的時鐘。
+ */
+class ThemeSwitcher(
+    private val packs: ResourcePackSelection,
+    private val timeSource: TimeSource = TimeSource.Monotonic,
+) {
+    /** 記錄每次切換、失敗與還原。 */
+    private val logger = mahjongCraftLogger(ThemeSwitcher::class)
+
+    /** 進行中的切換。沒有切換時為 null。 */
+    private var step: Step? = null
+
+    /** 是否正在切換或還原。 */
+    val isSwitching: Boolean
+        get() = step != null
+
+    /**
+     * 每個用戶端 tick 檢查進行中的切換。
+     *
+     * @param events 登記用戶端事件用的事件來源。
+     */
+    fun register(events: ClientEvents) {
+        events.onClientTickEnd { tick() }
+    }
+
+    /**
+     * 目前生效的主題。
+     *
+     * @param category 主題的類別。
+     * @return 主題。使用預設外觀時為 null。
+     */
+    fun activeTheme(category: ThemeCategory): ThemePack? {
+        val themes = themesOf(category)
+        val active = ThemePackOrder.active(selectedIds(), themes.map(ThemePack::id).toSet())
+        return themes.find { it.id == active }
+    }
+
+    /**
+     * 開始更換主題。資源重新載入期間繼續由 [tick] 處理。
+     *
+     * @param category 主題的類別。
+     * @param themeId 要啟用的主題。null 表示預設外觀。
+     * @param onFinished 收到結果，只呼叫一次。不需要載入時立即呼叫。
+     * @return 接受這次更換時為 true。遊戲正在載入資源或上一次更換還沒完成時為 false，不會呼叫 [onFinished]。
+     */
+    fun switchTo(category: ThemeCategory, themeId: String?, onFinished: (ThemeSwitchResult) -> Unit): Boolean {
+        if (isSwitching || packs.isReloading) return false
+        packs.refresh()
+        val themes = themesOf(category).map(ThemePack::id).toSet()
+        if (themeId != null && themeId !in themes) {
+            logger.warn("Theme {} was not applied: the resource pack is missing or no longer has a valid marker", themeId)
+            onFinished(ThemeSwitchResult.UNAVAILABLE)
+            return true
+        }
+        val selected = packs.selected()
+        val previous = selected.map(SelectedPack::id)
+        val target = ThemePackOrder.replace(selected, themes, themeId)
+        if (target == previous) {
+            onFinished(ThemeSwitchResult.APPLIED)
+            return true
+        }
+        val request = Request(category, themeId, previous, onFinished)
+        logger.info("Switching the {} theme from {} to {}", category.markerName, ThemePackOrder.active(previous, themes) ?: DEFAULT, request.name)
+        step = Step.Applying(request, packs.reload(target), timeSource.markNow())
+        return true
+    }
+
+    /** 檢查重新載入是否完成，並進入下一步。 */
+    internal fun tick() {
+        when (val current = step) {
+            null -> Unit
+            is Step.Applying -> checkApplied(current)
+            is Step.Restoring -> checkRestored(current)
+        }
+    }
+
+    /**
+     * 載入成功且主題生效時存檔，否則開始還原。
+     *
+     * @param current 進行中的切換。
+     */
+    private fun checkApplied(current: Step.Applying) {
+        val request = current.request
+        val loaded = current.reload.isFinished()
+        if (loaded && activeTheme(request.category)?.id == request.themeId) {
+            packs.save()
+            logger.info("Applied the {} theme {} in {}", request.category.markerName, request.name, current.startedAt.elapsedNow())
+            finish(request, ThemeSwitchResult.APPLIED)
+        } else if (!packs.isReloading) {
+            val reason = if (loaded) "the resource pack disappeared while loading" else "the resources could not be loaded, see the error above"
+            logger.error("Could not apply the {} theme {}: {}. Restoring the previous resource packs", request.category.markerName, request.name, reason)
+            step = Step.Restoring(request, packs.reload(request.previous))
+            // 遊戲已把清空的清單存檔。先存回原本的清單，還原期間關閉遊戲也不會遺失。
+            packs.save()
+        }
+    }
+
+    /**
+     * 確認切換前的資源包是否載入成功。
+     *
+     * @param current 進行中的還原。
+     */
+    private fun checkRestored(current: Step.Restoring) {
+        val request = current.request
+        if (current.reload.isFinished()) {
+            logger.info("Restored the previous resource packs: {}", selectedIds())
+            finish(request, ThemeSwitchResult.RESTORED)
+        } else if (!packs.isReloading) {
+            logger.error("Could not restore the previous resource packs. Select them again in the resource pack screen, from bottom to top: {}", request.previous)
+            finish(request, ThemeSwitchResult.RESTORE_FAILED)
+        }
+    }
+
+    /**
+     * 結束切換並交出結果。
+     *
+     * @param request 要結束的切換。
+     * @param result 結果。
+     */
+    private fun finish(request: Request, result: ThemeSwitchResult) {
+        step = null
+        request.onFinished(result)
+    }
+
+    /**
+     * 同一類的全部主題。
+     *
+     * @param category 主題的類別。
+     * @return 可以使用的主題。
+     */
+    private fun themesOf(category: ThemeCategory): List<ThemePack> = packs.themes().filter { it.category == category }
+
+    /**
+     * 目前選取的資源包識別碼。
+     *
+     * @return 由下到上排列的識別碼。
+     */
+    private fun selectedIds(): List<String> = packs.selected().map(SelectedPack::id)
+
+    /**
+     * 一次切換的內容。
+     *
+     * @property category 主題的類別。
+     * @property themeId 要啟用的主題。null 表示預設外觀。
+     * @property previous 切換前選取的資源包，由下到上。
+     * @property onFinished 收到結果。
+     */
+    private class Request(
+        val category: ThemeCategory,
+        val themeId: String?,
+        val previous: List<String>,
+        val onFinished: (ThemeSwitchResult) -> Unit,
+    ) {
+        /** 日誌中的主題名稱。 */
+        val name: String
+            get() = themeId ?: DEFAULT
+    }
+
+    /** 切換進行到哪一步。 */
+    private sealed interface Step {
+        /**
+         * 正在載入新的主題。
+         *
+         * @property request 切換的內容。
+         * @property reload 這次重新載入。
+         * @property startedAt 開始載入的時間。
+         */
+        class Applying(val request: Request, val reload: ResourceReload, val startedAt: TimeMark) : Step
+
+        /**
+         * 正在還原切換前的資源包。
+         *
+         * @property request 失敗的切換。
+         * @property reload 這次重新載入。
+         */
+        class Restoring(val request: Request, val reload: ResourceReload) : Step
+    }
+
+    private companion object {
+        /** 日誌中代表預設外觀的文字。 */
+        const val DEFAULT = "default"
+    }
+}

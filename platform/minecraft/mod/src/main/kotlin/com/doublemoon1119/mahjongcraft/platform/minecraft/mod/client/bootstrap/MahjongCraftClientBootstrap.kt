@@ -94,6 +94,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.Clien
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.table.ClientTableSpaceObstructionStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.table.TableSpaceObstructionRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tableprop.ClientTablePropPreviews
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.theme.ThemeSwitcher
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tile.ClientDiscardSettlementTracker
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tile.ClientHandTileLayoutBridge
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tile.ClientHandTileLayoutController
@@ -193,6 +194,7 @@ class MahjongCraftClientBootstrap(
         koin.get<MatchingTileHighlightController>().register(events)
         koin.get<ClientDiscardSettlementTracker>().register(events)
         koin.get<LatestDiscardHighlightController>().register(events)
+        koin.get<ThemeSwitcher>().register(events)
 
         val json = koin.get<NetworkJson>()
         val historyQueries = koin.get<ClientHistoryQueryCoordinator>()

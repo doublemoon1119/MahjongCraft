@@ -10,11 +10,14 @@ import java.io.IOException
 /**
  * 從遊戲的資源包清單找出主題。有主題標記的資源包都算，不論是模組附帶、玩家安裝或其他模組提供。
  *
- * 標記有錯或資源包無法讀取時記錄警告，不列為主題。
+ * 標記有錯或資源包無法讀取時不列為主題，並記錄警告。同一個資源包的同一個原因只記錄一次。
  */
-object ThemePackFinder {
+class ThemePackFinder {
     /** 記錄無法使用的標記。 */
     private val logger = mahjongCraftLogger(ThemePackFinder::class)
+
+    /** 已經記錄過的警告，內容是資源包識別碼與原因。 */
+    private val reported = mutableSetOf<Pair<String, String?>>()
 
     /**
      * 找出主題。
@@ -48,7 +51,7 @@ object ThemePackFinder {
      * @return 固定為 null。
      */
     private fun ignore(pack: Pack, cause: Exception): ThemePack? {
-        logger.warn("Resource pack {} is not listed as a theme: {}", pack.id, cause.message)
+        if (reported.add(pack.id to cause.message)) logger.warn("Resource pack {} is not listed as a theme: {}", pack.id, cause.message)
         return null
     }
 

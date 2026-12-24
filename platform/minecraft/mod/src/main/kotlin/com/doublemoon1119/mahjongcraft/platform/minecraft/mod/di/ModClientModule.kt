@@ -66,6 +66,10 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.table.Clien
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.table.TableSpaceObstructionRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tableprop.ClientTablePropPreviewRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tableprop.ClientTablePropPreviews
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.theme.MinecraftResourcePackSelection
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.theme.ResourcePackSelection
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.theme.ThemePackFinder
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.theme.ThemeSwitcher
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tile.ClientDiscardSettlementTracker
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tile.ClientHandTileLayoutController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tile.DiscardSourceHudRenderer
@@ -185,6 +189,9 @@ val modClientModule = module {
     single<MatchingTileHighlightController>()
     single<ClientDiscardSettlementTracker>()
     single<LatestDiscardHighlightController>()
+    single<ThemePackFinder>()
+    single<ResourcePackSelection> { MinecraftResourcePackSelection(get<ThemePackFinder>()) }
+    single { ThemeSwitcher(get<ResourcePackSelection>()) }
     single<DiscardSourceHudRenderer>()
 
     single<ClientObjectInfoText>()
