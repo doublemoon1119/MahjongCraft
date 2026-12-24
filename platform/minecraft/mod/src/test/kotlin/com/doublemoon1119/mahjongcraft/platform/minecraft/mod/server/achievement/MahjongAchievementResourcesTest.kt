@@ -5,6 +5,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.achievement.BuiltInAch
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.MinecraftTestBootstrap
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.testsupport.mergedJsonResource
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.DataPackLayout
+import com.doublemoon1119.mahjongcraft.rules.guobiao.platform.minecraft.achievement.GuobiaoAchievementIds
 import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.achievement.RiichiAchievementIds
 import com.doublemoon1119.mahjongcraft.rules.sichuan.platform.minecraft.achievement.SichuanAchievementIds
 import com.doublemoon1119.mahjongcraft.rules.taiwan.platform.minecraft.achievement.TaiwanAchievementIds
@@ -76,6 +77,18 @@ class MahjongAchievementResourcesTest {
         SichuanAchievementIds.DRAGON_SEVEN_PAIRS,
         SichuanAchievementIds.HEAVENLY_WIN,
         SichuanAchievementIds.EARTHLY_WIN,
+        GuobiaoAchievementIds.MATCH_COMPLETED,
+        GuobiaoAchievementIds.BIG_FOUR_WINDS,
+        GuobiaoAchievementIds.BIG_THREE_DRAGONS,
+        GuobiaoAchievementIds.ALL_GREEN,
+        GuobiaoAchievementIds.NINE_GATES,
+        GuobiaoAchievementIds.FOUR_KONGS,
+        GuobiaoAchievementIds.SEVEN_SHIFTED_PAIRS,
+        GuobiaoAchievementIds.THIRTEEN_ORPHANS,
+        GuobiaoAchievementIds.FULL_FLUSH,
+        GuobiaoAchievementIds.GREATER_HONORS_AND_KNITTED_TILES,
+        GuobiaoAchievementIds.KNITTED_STRAIGHT,
+        GuobiaoAchievementIds.CHICKEN_HAND,
     ) + (RiichiAchievementIds.yakumanTypes + RiichiAchievementIds.doubleYakumanTypes).mapNotNull(RiichiAchievementIds::yakuman)
 
     /** 每個進度的上一層存在、條件引用的成果與統計都存在，且每個內建成果都有對應的進度。 */
@@ -136,6 +149,31 @@ class MahjongAchievementResourcesTest {
                 root -> "task"
                 in challenges -> "challenge"
                 else -> "goal"
+            }
+            assertEquals(frame, display.get("frame").asString, id)
+            assertEquals(false, display.get("hidden").asBoolean, id)
+            assertEquals(root.takeUnless { id == root }, json.get("parent")?.asString, id)
+        }
+    }
+
+    /** 國標麻將分支的層級符合核定的成就清單：88 番的番種是挑戰，其他番種是目標，沒有隱藏的進度。 */
+    @Test
+    fun `the guobiao advancement branch has the approved frames and no hidden entries`() {
+        val branch = loadAdvancements().filterKeys { it.startsWith("mahjongcraft:guobiao/") }
+        val root = "mahjongcraft:guobiao/root"
+        val goals = setOf(
+            "mahjongcraft:guobiao/full_flush",
+            "mahjongcraft:guobiao/greater_honors_and_knitted_tiles",
+            "mahjongcraft:guobiao/knitted_straight",
+            "mahjongcraft:guobiao/chicken_hand",
+        )
+        assertEquals(12, branch.size)
+        branch.forEach { (id, json) ->
+            val display = json.getAsJsonObject("display")
+            val frame = when (id) {
+                root -> "task"
+                in goals -> "goal"
+                else -> "challenge"
             }
             assertEquals(frame, display.get("frame").asString, id)
             assertEquals(false, display.get("hidden").asBoolean, id)

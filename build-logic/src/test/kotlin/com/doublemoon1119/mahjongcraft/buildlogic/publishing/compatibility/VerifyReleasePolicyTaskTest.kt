@@ -51,6 +51,17 @@ class VerifyReleasePolicyTaskTest {
         assertContains(run(root).buildAndFail().output, "The Git tag logic/v1.0.0 is missing. Fetch it with `git fetch --tags`")
     }
 
+    /** 沒有簽章檔的版本線從未有過 Git tag 時沒有要比對的 API；有過 tag 時，移除簽章檔仍然失敗。 */
+    @Test
+    fun `a line without an API needs no tag`() = withRepository { root ->
+        startNextVersion(root)
+        root.resolve(DUMP).delete()
+        assertContains(run(root).buildAndFail().output, "incompatible API change: $DUMP: removed the whole file")
+
+        git(root, "tag", "-d", "logic/v1.0.0")
+        run(root).build()
+    }
+
     /** 更新說明少了已經發布的版本時失敗，不會因此略過相容性檢查。 */
     @Test
     fun `a changelog without a released version fails`() = withRepository { root ->

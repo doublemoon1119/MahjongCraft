@@ -1,0 +1,29 @@
+{
+  "parent": "mahjongcraft:guobiao/root",
+  "display": {
+    "icon": {
+      "item": "mahjongcraft:mahjong_tile",
+      "nbt": "{tile:\"north\"}"
+    },
+    "title": {
+      "translate": "mahjongcraft.guobiao.fan.greater_honors_and_knitted_tiles"
+    },
+    "description": {
+      "translate": "advancements.mahjongcraft.guobiao.greater_honors_and_knitted_tiles.description"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "achieved": {
+      "trigger": "mahjongcraft:mahjong_achievement",
+      "conditions": {
+        "achievements": [
+          "mahjongcraft:guobiao/greater_honors_and_knitted_tiles"
+        ]
+      }
+    }
+  }
+}

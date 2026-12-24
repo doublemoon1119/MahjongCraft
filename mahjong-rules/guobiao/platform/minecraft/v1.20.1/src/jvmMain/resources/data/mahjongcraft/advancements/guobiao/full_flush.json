@@ -1,0 +1,29 @@
+{
+  "parent": "mahjongcraft:guobiao/root",
+  "display": {
+    "icon": {
+      "item": "mahjongcraft:mahjong_tile",
+      "nbt": "{tile:\"s1\"}"
+    },
+    "title": {
+      "translate": "mahjongcraft.guobiao.fan.full_flush"
+    },
+    "description": {
+      "translate": "advancements.mahjongcraft.guobiao.full_flush.description"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "achieved": {
+      "trigger": "mahjongcraft:mahjong_achievement",
+      "conditions": {
+        "achievements": [
+          "mahjongcraft:guobiao/full_flush"
+        ]
+      }
+    }
+  }
+}

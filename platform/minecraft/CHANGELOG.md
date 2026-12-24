@@ -13,6 +13,8 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
 
 ### Added
 
+- Guobiao mahjong (Mahjong Competition Rules) for four players, with all 82 fans, optional flower tiles that
+  can be replaced automatically or by choice, its own handbook pages, voiced calls and achievements.
 - Resource packs can replace the buttons and the background of screens, HUD panels and the panels shown at the table.
 
 ### 不相容改動
@@ -21,6 +23,7 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
 
 ### 新增
 
+- 四人國標麻將，包含全部 82 個番種、可選的花牌（可設定為自動補花或由玩家決定），以及專屬的規則手冊、動作語音與成就。
 - 資源包可以替換介面的按鈕，以及介面、HUD 與牌桌上各種面板的背景。
 
 ## 0.4.0 - 2026-12-24

@@ -276,7 +276,8 @@ data class TableState(
      * 下一局 `players` 的順序。玩家身分、分數與 [MahjongPlayer.initialSeatIndex] 都不變。
      *
      * @param transition 局位變化。
-     * @param directive 本局結束時保存的下一任莊家。連莊必須搭配 [RoundTransitionDirective.RepeatDealer]，前進局位必須搭配過莊。
+     * @param directive 本局結束時保存的下一任莊家。連莊必須搭配 [RoundTransitionDirective.RepeatDealer]，前進局位必須搭配過莊，
+     * 只有同時換位時可以連莊，例如換位後仍由同一位玩家坐在起家的座位。
      * @param seatOrder 下一局完整的座位順序。null 表示不換位。
      * @param comboCountOverride 指定的下一局連莊次數，取代照常累加或歸零的結果。null 表示照常計算。
      * @return 下一局初始化所需的權威資料。
@@ -314,7 +315,10 @@ data class TableState(
                     "Advanced match round position must move forward"
                 }
                 val nextDealerPlayerId = when (directive) {
-                    RoundTransitionDirective.RepeatDealer -> throw IllegalArgumentException("Progression decision conflicts with dealer directive")
+                    RoundTransitionDirective.RepeatDealer -> {
+                        require(seatOrder != null && seatOrder != players.map { it.id }) { "Progression decision conflicts with dealer directive" }
+                        dealerPlayerId
+                    }
                     RoundTransitionDirective.PassToNextSeat -> getNextPlayer(dealer).id
                     is RoundTransitionDirective.PassTo -> directive.nextDealerPlayerId.also { playerId ->
                         require(players.any { it.id == playerId }) { "Next dealer must belong to this table" }

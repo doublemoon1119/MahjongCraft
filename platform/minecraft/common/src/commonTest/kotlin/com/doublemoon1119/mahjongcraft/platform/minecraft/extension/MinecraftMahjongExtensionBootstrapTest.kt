@@ -433,7 +433,7 @@ class MinecraftMahjongExtensionBootstrapTest {
         )
     }
 
-    /** 不帶任何 extension 時只登記規則中立的映射，日麻與台麻的映射都不存在。 */
+    /** 不帶任何 extension 時只登記規則中立的映射，包含花牌的標籤，規則專屬的映射都不存在。 */
     @Test
     fun `bootstrap alone registers only rule-neutral mappings`() {
         val tileAssetRegistry = MinecraftTileAssetRegistryImpl()
@@ -457,7 +457,7 @@ class MinecraftMahjongExtensionBootstrapTest {
         assertTrue(tileEmojiRegistry.find("m1") != null)
         assertTrue(tileLabelRegistry.find("east") != null)
         assertNull(tileEmojiRegistry.find("m5_red"))
-        assertNull(tileLabelRegistry.find("flower_spring"))
+        assertTrue(tileLabelRegistry.find("flower_spring") != null)
         assertNull(tileAssetRegistry.findStyle(RiichiTileValues.RED_FIVE_APPEARANCE_ID, Tile.Numeric(Tile.Suit.Character, 5)))
         assertNull(ruleModuleDisplayNameRegistry.find(RiichiRuleModuleIds.RIICHI))
     }

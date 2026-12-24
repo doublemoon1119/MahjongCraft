@@ -8,6 +8,8 @@ import com.doublemoon1119.mahjongcraft.ai.api.extension.v0.MahjongAiStrategy
 import com.doublemoon1119.mahjongcraft.ai.api.extension.v0.MahjongAiStrategyDefinition
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameCommand
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
+import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.config.GuobiaoGameLength
+import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.config.GuobiaoRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.flow.RiichiPullNorthCommand
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.action.RIICHI_PULL_NORTH_GAME_ACTION
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiGameLength
@@ -121,6 +123,22 @@ class MatchSimulationSmokeTest {
             result.rounds.forEach { seats ->
                 assertEquals(seats.any { it.wonByRon }, seats.any { it.dealtIn }, "ron and deal-in must match: $seats")
             }
+        }
+    }
+
+    /** 四個內建策略以國標麻將打完一場四局：沒有不合法命令、流程沒有卡住、點數守恆、打滿局數，每一局的榮和與放槍互相對應。 */
+    @Test
+    fun `built-in strategies play a full guobiao match`() = runTest {
+        val lineup = listOf(BuiltInAiStrategyKeys.BEGINNER, BuiltInAiStrategyKeys.INTERMEDIATE, BuiltInAiStrategyKeys.ADVANCED, RandomAiStrategy.KEY)
+
+        val result = MatchSimulator(GuobiaoRuleConfig(gameLength = GuobiaoGameLength.OneWind)).play(lineup, seed = 5)
+        val diagnostic = "rounds played: ${result.rounds.size}; end reason: ${result.matchEndReasonId}; final scores: ${result.finalScoresByPlayer}"
+
+        assertNull(result.failure, result.failure?.describe())
+        assertEquals(GuobiaoGameLength.OneWind.totalRounds, result.rounds.size, diagnostic)
+        assertEquals(0, result.finalScoresByPlayer.values.sum(), diagnostic)
+        result.rounds.forEach { seats ->
+            assertEquals(seats.any { it.wonByRon }, seats.any { it.dealtIn }, "ron and deal-in must match: $seats")
         }
     }
 

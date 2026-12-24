@@ -1,0 +1,26 @@
+{
+  "voice.guobiao.chi": {
+    "subtitle": "subtitles.mahjongcraft.voice.guobiao.chi",
+    "sounds": ["mahjongcraft:voice/guobiao/chi"]
+  },
+  "voice.guobiao.pon": {
+    "subtitle": "subtitles.mahjongcraft.voice.guobiao.pon",
+    "sounds": ["mahjongcraft:voice/guobiao/pon"]
+  },
+  "voice.guobiao.kan": {
+    "subtitle": "subtitles.mahjongcraft.voice.guobiao.kan",
+    "sounds": ["mahjongcraft:voice/guobiao/kan"]
+  },
+  "voice.guobiao.hu": {
+    "subtitle": "subtitles.mahjongcraft.voice.guobiao.hu",
+    "sounds": ["mahjongcraft:voice/guobiao/hu"]
+  },
+  "voice.guobiao.tsumo": {
+    "subtitle": "subtitles.mahjongcraft.voice.guobiao.tsumo",
+    "sounds": ["mahjongcraft:voice/guobiao/tsumo"]
+  },
+  "voice.guobiao.flower": {
+    "subtitle": "subtitles.mahjongcraft.voice.guobiao.flower",
+    "sounds": ["mahjongcraft:voice/guobiao/flower"]
+  }
+}

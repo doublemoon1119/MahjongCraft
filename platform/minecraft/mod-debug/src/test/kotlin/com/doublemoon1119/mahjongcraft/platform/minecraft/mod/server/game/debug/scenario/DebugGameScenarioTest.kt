@@ -100,7 +100,11 @@ class DebugGameScenarioTest {
             assertEquals(before.players.map { it.id }, state.players.map { it.id }, id)
             val invokerSeat = before.players.indexOfFirst { it.id == context.invokingPlayerId }
             val expectedDealer = when (id) {
-                "mahjongcraft:sichuan/debug/opening", "mahjongcraft:taiwan/debug/dealer_flower" -> context.invokingPlayerId
+                "mahjongcraft:guobiao/debug/opening_flowers",
+                "mahjongcraft:guobiao/debug/optional_flowers",
+                "mahjongcraft:sichuan/debug/opening",
+                "mahjongcraft:taiwan/debug/dealer_flower",
+                -> context.invokingPlayerId
                 "mahjongcraft:taiwan/debug/unsorted_replacements" -> before.players[(invokerSeat + 1) % before.players.size].id
                 else -> before.dealerPlayerId
             }
@@ -166,7 +170,7 @@ class DebugGameScenarioTest {
         val presentation = assertIs<DebugGameScenarioPresentation.InitialRound>(result.presentation)
         val allTileIds = allTileIds(result)
 
-        assertEquals(2, assertNotNull(presentation.diceRoll).values.size)
+        assertEquals(2, state.openingDiceRolls.single().dice.values.size)
         assertEquals(allTileIds, result.wallStructure.keys)
         assertEquals(allTileIds, assertNotNull(result.wallLayout).placements.keys)
         assertEquals(
@@ -196,8 +200,8 @@ class DebugGameScenarioTest {
         val initialDeal = assertNotNull(publisher.getPublishedInitialDeal(gameId))
         assertTrue(publisher.werePlayerTilesCleared(gameId))
         assertTrue(wallContext.isNewOpening)
-        assertEquals(listOf(assertNotNull(presentation.diceRoll).values.size), wallContext.openingDiceCounts)
-        assertEquals(presentation.diceRoll, publisher.getPublishedOpeningRolls(gameId).single().dice)
+        assertEquals(result.game.tableState.openingDiceRolls.map { it.dice.values.size }, wallContext.openingDiceCounts)
+        assertEquals(result.game.tableState.openingDiceRolls, publisher.getPublishedOpeningRolls(gameId))
         assertEquals(presentation.dealOrderHandTileIdsBySeatIndex, initialDeal.handTileIdsBySeatIndex)
         assertEquals(presentation.postFlipHandTileIdsBySeatIndex, initialDeal.postFlipHandTileIdsBySeatIndex)
         assertTrue(publisher.getPublishedTableStepBatches(gameId).isEmpty(), "The opening is presented by the initial deal.")
@@ -453,7 +457,8 @@ class DebugGameScenarioTest {
             assertTrue(result.wallStructure.isEmpty())
             assertEquals(null, result.game.tableState.physicalWallLayout)
         }
-        assertEquals(null, assertIs<DebugGameScenarioPresentation.InitialRound>(opening.presentation).diceRoll)
+        assertIs<DebugGameScenarioPresentation.InitialRound>(opening.presentation)
+        assertTrue(opening.game.tableState.openingDiceRolls.isEmpty())
         assertEquals(DebugGameScenarioPresentation.StaticWall, kan.presentation)
     }
 
@@ -671,6 +676,8 @@ class DebugGameScenarioTest {
 
         /** 所有內建情境應採用的固定排序。 */
         val EXPECTED_IDS: List<String> = listOf(
+            "mahjongcraft:guobiao/debug/opening_flowers",
+            "mahjongcraft:guobiao/debug/optional_flowers",
             "mahjongcraft:riichi/debug/automatic_auto_win_ron",
             "mahjongcraft:riichi/debug/automatic_auto_win_tsumo",
             "mahjongcraft:riichi/debug/automatic_decline_calls_keeps_win",
@@ -734,6 +741,8 @@ class DebugGameScenarioTest {
 
         /** 以正式開局呈現的情境。 */
         val INITIAL_ROUND_IDS: Set<String> = setOf(
+            "mahjongcraft:guobiao/debug/opening_flowers",
+            "mahjongcraft:guobiao/debug/optional_flowers",
             "mahjongcraft:riichi/debug/wall_opening",
             "mahjongcraft:riichi/debug/washizu_opening",
             "mahjongcraft:sichuan/debug/opening",

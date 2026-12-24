@@ -9,6 +9,10 @@ Changes to the MahjongCraft format library: stored and network formats. The rule
 
 ### Deprecated
 
+### Changed
+
+- Uses the logic library 0.4.1.
+
 ## 0.4.1 - 2026-12-24
 
 ### Breaking changes

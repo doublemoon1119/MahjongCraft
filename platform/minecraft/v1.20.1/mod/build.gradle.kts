@@ -79,5 +79,6 @@ dependencies {
     testImplementation(project(":mahjong-rules:riichi:mahjong-rules-riichi-minecraft-v1.20.1"))
     testImplementation(project(":mahjong-rules:taiwan:mahjong-rules-taiwan-minecraft-v1.20.1"))
     testImplementation(project(":mahjong-rules:sichuan:mahjong-rules-sichuan-minecraft-v1.20.1"))
+    testImplementation(project(":mahjong-rules:guobiao:mahjong-rules-guobiao-minecraft-v1.20.1"))
     testImplementation(project(":mahjong-format:mahjong-format-testing"))
 }

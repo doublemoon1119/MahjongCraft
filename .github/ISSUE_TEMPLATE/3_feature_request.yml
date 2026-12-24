@@ -41,6 +41,7 @@ body:
         - Riichi mahjong / 日本麻將
         - Taiwanese mahjong / 台灣麻將
         - Sichuan mahjong / 四川麻將
+        - Guobiao mahjong / 國標麻將
         - Other / 其他
     validations:
       required: true

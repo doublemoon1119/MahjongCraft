@@ -9,6 +9,10 @@ Changes to the MahjongCraft flow library: rooms, matches and their services. The
 
 ### Deprecated
 
+### Changed
+
+- Uses the logic library 0.4.1.
+
 ## 0.4.1 - 2026-12-24
 
 ### Breaking changes

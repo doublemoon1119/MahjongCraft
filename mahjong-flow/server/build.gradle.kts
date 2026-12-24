@@ -37,6 +37,7 @@ kotlin {
             implementation(project(":mahjong-rules:riichi:mahjong-rules-riichi"))
             implementation(project(":mahjong-rules:taiwan:mahjong-rules-taiwan"))
             implementation(project(":mahjong-rules:sichuan:mahjong-rules-sichuan"))
+            implementation(project(":mahjong-rules:guobiao:mahjong-rules-guobiao"))
             implementation(kotlin("test"))
             implementation(libs.kotlinx.coroutines.test)
             implementation(libs.kotlinx.serialization.json)

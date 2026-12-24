@@ -1,0 +1,29 @@
+{
+  "parent": "mahjongcraft:guobiao/root",
+  "display": {
+    "icon": {
+      "item": "mahjongcraft:mahjong_tile",
+      "nbt": "{tile:\"p4\"}"
+    },
+    "title": {
+      "translate": "mahjongcraft.guobiao.fan.four_kongs"
+    },
+    "description": {
+      "translate": "advancements.mahjongcraft.guobiao.four_kongs.description"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "achieved": {
+      "trigger": "mahjongcraft:mahjong_achievement",
+      "conditions": {
+        "achievements": [
+          "mahjongcraft:guobiao/four_kongs"
+        ]
+      }
+    }
+  }
+}

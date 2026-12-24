@@ -39,6 +39,7 @@ kotlin {
             implementation(project(":mahjong-rules:riichi:mahjong-rules-riichi-minecraft-common"))
             implementation(project(":mahjong-rules:taiwan:mahjong-rules-taiwan-minecraft-common"))
             implementation(project(":mahjong-rules:sichuan:mahjong-rules-sichuan-minecraft-common"))
+            implementation(project(":mahjong-rules:guobiao:mahjong-rules-guobiao-minecraft-common"))
         }
 
         jvmTest {

@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.MahjongAnimationSounds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.testsupport.mergedJsonResource
+import com.doublemoon1119.mahjongcraft.rules.guobiao.platform.minecraft.GuobiaoGameActionVoiceSoundIds
 import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.RiichiGameActionVoiceSoundIds
 import com.doublemoon1119.mahjongcraft.rules.sichuan.platform.minecraft.SichuanGameActionVoiceSoundIds
 import com.doublemoon1119.mahjongcraft.rules.taiwan.platform.minecraft.TaiwanGameActionVoiceSoundIds
@@ -90,6 +91,12 @@ class ModSoundResourceTest {
         SichuanGameActionVoiceSoundIds.KAN to "mahjongcraft:voice/sichuan/kan",
         SichuanGameActionVoiceSoundIds.HU to "mahjongcraft:voice/sichuan/hu",
         SichuanGameActionVoiceSoundIds.TSUMO to "mahjongcraft:voice/sichuan/tsumo",
+        GuobiaoGameActionVoiceSoundIds.CHI to "mahjongcraft:voice/guobiao/chi",
+        GuobiaoGameActionVoiceSoundIds.PON to "mahjongcraft:voice/guobiao/pon",
+        GuobiaoGameActionVoiceSoundIds.KAN to "mahjongcraft:voice/guobiao/kan",
+        GuobiaoGameActionVoiceSoundIds.HU to "mahjongcraft:voice/guobiao/hu",
+        GuobiaoGameActionVoiceSoundIds.TSUMO to "mahjongcraft:voice/guobiao/tsumo",
+        GuobiaoGameActionVoiceSoundIds.FLOWER to "mahjongcraft:voice/guobiao/flower",
         MahjongAnimationSounds.WIN_LIGHTNING to "mahjongcraft:win/lightning",
     )
 

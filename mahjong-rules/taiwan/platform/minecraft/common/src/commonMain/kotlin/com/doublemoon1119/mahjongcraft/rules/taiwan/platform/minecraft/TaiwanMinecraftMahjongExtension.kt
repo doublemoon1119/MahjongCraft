@@ -28,8 +28,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.Ru
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.RuleModuleDisplayNameRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.TableTileLayoutProfileRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.TileDisplayNameRegistrar
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.TileEmojiRegistrar
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.TileLabelRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.WinCelebrationShowcaseRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.WinSettlementPresentationTemplateRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.rule.v0.RuleModuleDisplayNameDefinition
@@ -60,11 +58,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableTileL
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableTileLayoutProfileDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableWallStagger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TileDisplayNameDefinition
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TileEmojiDefinition
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TileLabel
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TileLabelColor
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TileLabelDefinition
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TileLabelText
 import com.doublemoon1119.mahjongcraft.rules.taiwan.flow.TaiwanRoundOutcomeIds
 import com.doublemoon1119.mahjongcraft.rules.taiwan.flow.TaiwanWinSettlementIds
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanDiscardReadinessAnalyzer
@@ -265,39 +258,6 @@ object TaiwanMinecraftMahjongExtension : MinecraftMahjongExtension {
         registry.register(TileDisplayNameDefinition(TaiwanTileTypes.CHRYSANTHEMUM, TaiwanTranslationKeys.TILE_CHRYSANTHEMUM))
     }
 
-    override fun registerTileEmojis(registry: TileEmojiRegistrar) {
-        registry.register(TileEmojiDefinition("flower_plum", "🀣"))
-        registry.register(TileEmojiDefinition("flower_orchid", "🀤"))
-        registry.register(TileEmojiDefinition("flower_bamboo", "🀥"))
-        registry.register(TileEmojiDefinition("flower_chrysanthemum", "🀦"))
-        registry.register(TileEmojiDefinition("flower_spring", "🀧"))
-        registry.register(TileEmojiDefinition("flower_summer", "🀨"))
-        registry.register(TileEmojiDefinition("flower_autumn", "🀩"))
-        registry.register(TileEmojiDefinition("flower_winter", "🀪"))
-    }
-
-    /**
-     * 花牌成對出現：春夏秋冬右上角是紅色中文字、左上角是黑色數字（依春夏秋冬排序，1～4）。梅蘭菊竹右上角是
-     * 紅色數字（依梅蘭菊竹排序，1～4，對應 [TaiwanTileTypes.ALL] 的順序）、左上角是黑色中文字。
-     *
-     * 花牌標籤一律標記 [TileLabel.forced]＝`true`：八張花牌都是同一個樹形剪影配不同季節配色（見
-     * `mahjong_tile_flower_*.png`），彼此外觀相近、單靠材質不容易一眼分辨花色與順序，標籤本身兼有辨識
-     * 功能，不只是給非中文圈玩家看的輔助資訊，因此無視玩家本機開關、永遠顯示。
-     */
-    override fun registerTileLabels(registry: TileLabelRegistrar) {
-        // 四季花牌：右上紅色中文字、左上黑色數字，依春夏秋冬排序
-        registry.register(TileLabelDefinition("flower_spring", seasonalFlower(chinese = "春", order = "1")))
-        registry.register(TileLabelDefinition("flower_summer", seasonalFlower(chinese = "夏", order = "2")))
-        registry.register(TileLabelDefinition("flower_autumn", seasonalFlower(chinese = "秋", order = "3")))
-        registry.register(TileLabelDefinition("flower_winter", seasonalFlower(chinese = "冬", order = "4")))
-
-        // 四君子花牌：右上紅色數字、左上黑色中文字，依梅蘭菊竹排序
-        registry.register(TileLabelDefinition("flower_plum", plantFlower(chinese = "梅", order = "1")))
-        registry.register(TileLabelDefinition("flower_orchid", plantFlower(chinese = "蘭", order = "2")))
-        registry.register(TileLabelDefinition("flower_chrysanthemum", plantFlower(chinese = "菊", order = "3")))
-        registry.register(TileLabelDefinition("flower_bamboo", plantFlower(chinese = "竹", order = "4")))
-    }
-
     override fun registerGameConfigPresentations(registry: GameConfigPresentationRegistrar) {
         registry.register(taiwanGameConfigPresentation())
     }
@@ -318,32 +278,6 @@ object TaiwanMinecraftMahjongExtension : MinecraftMahjongExtension {
         )
     }
 }
-
-/**
- * 建立四季花牌標籤：右上紅色中文字、左上黑色排序數字，永遠顯示（理由見 [TaiwanMinecraftMahjongExtension.registerTileLabels]）。
- *
- * @param chinese 花牌的中文字。
- * @param order 春夏秋冬順序中的數字。
- * @return 永遠顯示的季節花牌標籤。
- */
-private fun seasonalFlower(chinese: String, order: String): TileLabel = TileLabel(
-    topLeft = TileLabelText(order, TileLabelColor.BLACK),
-    topRight = TileLabelText(chinese, TileLabelColor.RED),
-    forced = true,
-)
-
-/**
- * 建立四君子花牌標籤：右上紅色排序數字、左上黑色中文字，永遠顯示（理由見 [TaiwanMinecraftMahjongExtension.registerTileLabels]）。
- *
- * @param chinese 花牌的中文字。
- * @param order 梅蘭菊竹順序中的數字。
- * @return 永遠顯示的四君子花牌標籤。
- */
-private fun plantFlower(chinese: String, order: String): TileLabel = TileLabel(
-    topLeft = TileLabelText(chinese, TileLabelColor.BLACK),
-    topRight = TileLabelText(order, TileLabelColor.RED),
-    forced = true,
-)
 
 /**
  * 台灣麻將的局況資訊行。

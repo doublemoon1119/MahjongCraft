@@ -60,7 +60,8 @@ interface MinecraftTileAssetRegistry : MinecraftTileAssetRegistrar {
     fun baseAssetKey(assetKey: String): String
 
     /**
-     * 取得素材 key 代表的牌面，與 [toAssetKey] 相反。
+     * 取得素材 key 代表的牌面，與 [toAssetKey] 相反。多個牌種共用素材 key 時，取得最先登記的牌種。
+     * 裝飾用的麻將牌只記錄素材 key，因此顯示名稱不同的牌種應使用不同的素材 key，兩個 key 可以指定相同的圖案資源。
      *
      * @param assetKey 要查詢的素材 key。
      * @return 對應的牌面，外觀樣式的素材帶有樣式 ID。未知牌或未登記的 key 為 `null`。
