@@ -1,12 +1,15 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.screen
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.google.gson.JsonArray
 import com.google.gson.JsonElement
 import com.google.gson.JsonObject
 import com.google.gson.JsonParseException
 import com.google.gson.JsonParser
 import net.minecraft.resources.ResourceLocation
+import net.minecraft.server.packs.resources.Resource
 import net.minecraft.server.packs.resources.ResourceProvider
+import java.io.IOException
 
 /**
  * 從方塊狀態與模型檔案，找出它們用到的其他模型與圖片。
@@ -14,6 +17,9 @@ import net.minecraft.server.packs.resources.ResourceProvider
  * @property resources 讀取檔案的來源。
  */
 internal class ModelAssetReader(private val resources: ResourceProvider) {
+    /** 記錄無法讀取的檔案。 */
+    private val logger = mahjongCraftLogger(ModelAssetReader::class)
+
     /**
      * 讀取指定的檔案，以及它們用到的全部模型。不存在的檔案略過，無法解析的檔案只保留內容。
      *
@@ -27,7 +33,7 @@ internal class ModelAssetReader(private val resources: ResourceProvider) {
         val pending = ArrayDeque(visited)
         while (pending.isNotEmpty()) {
             val file = pending.removeFirst()
-            val content = resources.getResource(file).orElse(null)?.openAsReader()?.use { it.readText() } ?: continue
+            val content = resources.getResource(file).orElse(null)?.let { text(file, it) } ?: continue
             definitions[file] = content
             val json = try {
                 JsonParser.parseString(content)
@@ -37,6 +43,20 @@ internal class ModelAssetReader(private val resources: ResourceProvider) {
             collect(json, onModel = { if (visited.add(it)) pending.addLast(it) }, onTexture = textures::add)
         }
         return ModelAssets(definitions, textures)
+    }
+
+    /**
+     * 讀取檔案的內容。
+     *
+     * @param file 檔案位置。
+     * @param resource 檔案。
+     * @return 內容。檔案損壞時為空白，與正常的內容不同。
+     */
+    private fun text(file: ResourceLocation, resource: Resource): String = try {
+        resource.openAsReader().use { it.readText() }
+    } catch (e: IOException) {
+        logger.warn("Could not read {} from {} for the theme preview", file, resource.sourcePackId(), e)
+        ""
     }
 
     /**

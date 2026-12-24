@@ -1,7 +1,13 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.screen
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.resourceId
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.testPackResources
 import net.minecraft.resources.ResourceLocation
+import net.minecraft.server.packs.resources.Resource
+import java.io.InputStream
+import java.nio.file.Path
+import java.util.Optional
+import java.util.zip.ZipException
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -42,6 +48,20 @@ class ModelAssetReaderTest {
         )
         assertEquals("{", assets.definitions[resourceId("mahjongcraft", "models/broken.json")])
         assertEquals(4, assets.definitions.size)
+    }
+
+    /** 檔案損壞、讀不出內容時視為空白，不影響其他檔案。 */
+    @Test
+    fun `a damaged file counts as blank`() {
+        val good = fakeResources(mapOf(id("blockstates/table.json") to ("test" to """{"model":"mahjongcraft:a","textures":{"0":"mahjongcraft:felt"}}""")))
+        val damaged = Resource(testPackResources("test", Path.of(""))) {
+            object : InputStream() {
+                override fun read(): Int = throw ZipException("damaged")
+            }
+        }
+        val assets = ModelAssetReader { file -> if (file == id("models/a.json")) Optional.of(damaged) else good.getResource(file) }.read(setOf(id("blockstates/table.json")))
+        assertEquals("", assets.definitions[id("models/a.json")])
+        assertEquals(setOf(id("textures/felt.png")), assets.textures)
     }
 
     /**

@@ -6,9 +6,9 @@ import com.mojang.blaze3d.platform.NativeImage
 import com.mojang.blaze3d.platform.TextureUtil
 import net.minecraft.client.Minecraft
 import net.minecraft.client.renderer.texture.AbstractTexture
+import net.minecraft.client.renderer.texture.MissingTextureAtlasSprite
 import net.minecraft.client.renderer.texture.TextureAtlas
 import net.minecraft.client.renderer.texture.TextureAtlasSprite
-import net.minecraft.client.resources.metadata.animation.AnimationMetadataSection
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.packs.resources.Resource
 import net.minecraft.world.inventory.InventoryMenu
@@ -33,8 +33,7 @@ internal class GamePreviewModelTextures : PreviewModelTextures {
         addModelImages(modelImages)
         val textures = Minecraft.getInstance().textureManager
         images.forEach { (file, resource) ->
-            val image = read(file, resource) ?: return@forEach
-            standalone.put(textures.getTexture(file), image.use(::upload))?.let(TextureUtil::releaseTextureId)
+            standalone.put(textures.getTexture(file), read(file, resource).use(::upload))?.let(TextureUtil::releaseTextureId)
         }
     }
 
@@ -49,7 +48,7 @@ internal class GamePreviewModelTextures : PreviewModelTextures {
         try {
             images.forEach { (file, resource) ->
                 val sprite = sprite(atlas, file) ?: return@forEach
-                sprites[sprite] = read(file, resource) ?: return@forEach
+                sprites[sprite] = read(file, resource, ::firstFrame)
             }
             if (sprites.isNotEmpty()) (atlasCopy ?: PreviewAtlasCopy(atlas).also { atlasCopy = it }).put(sprites)
         } finally {
@@ -76,20 +75,62 @@ internal class GamePreviewModelTextures : PreviewModelTextures {
     }
 
     /**
-     * 讀取一張圖片。動畫只取第一格。
+     * 讀取一張圖片。
      *
      * @param file 圖片檔案的位置。
      * @param resource 圖片內容。
-     * @return 圖片。損壞時為 null。
+     * @param convert 讀取後的處理，收到的圖片由它負責關閉。
+     * @return 圖片。圖片或動畫設定損壞時為紫黑格，與套用後相同。
      */
-    private fun read(file: ResourceLocation, resource: Resource): NativeImage? = try {
-        val image = resource.open().use(NativeImage::read)
-        val frame = resource.metadata().getSection(AnimationMetadataSection.SERIALIZER).map { it.calculateFrameSize(image.width, image.height) }.orElse(null)
-        if (frame == null) image else image.use { it.scaled(sourceWidth = frame.width(), sourceHeight = frame.height(), width = frame.width(), height = frame.height()) }
+    private fun read(file: ResourceLocation, resource: Resource, convert: (Resource, NativeImage) -> NativeImage = { _, image -> image }): NativeImage = try {
+        convert(resource, resource.open().use(NativeImage::read))
     } catch (e: IOException) {
         logger.warn("Could not read {} from {} for the theme preview", file, resource.sourcePackId(), e)
-        null
+        missingImage()
     }
+
+    /**
+     * 複製遊戲在圖片損壞時顯示的紫黑格。
+     *
+     * @return 新的圖片，由呼叫端關閉。
+     */
+    private fun missingImage(): NativeImage = checkNotNull(MissingTextureAtlasSprite.getTexture().pixels) { "The missing texture has no pixels" }
+        .let { it.scaled(width = it.width, height = it.height) }
+
+    /**
+     * 從動畫圖片取出套用後先看到的一格。只有畫在模型上的圖片會播放動畫。
+     *
+     * @param resource 圖片檔案，提供動畫設定。
+     * @param image 整張圖片。已經關閉，或就是傳回的圖片。
+     * @return 要顯示的圖片。
+     * @throws IOException 動畫設定損壞。
+     */
+    private fun firstFrame(resource: Resource, image: NativeImage): NativeImage {
+        var result: NativeImage? = null
+        try {
+            val frame = PreviewFrame.first(resource, imageWidth = image.width, imageHeight = image.height)
+                ?: throw IOException("The animation frame size does not fit the image")
+            val isWhole = frame.width == image.width && frame.height == image.height
+            return (if (isWhole) image else image.cut(frame)).also { result = it }
+        } finally {
+            if (result !== image) image.close()
+        }
+    }
+
+    /**
+     * 取出圖片的一格。
+     *
+     * @param frame 要取出的一格。
+     * @return 新的圖片。
+     */
+    private fun NativeImage.cut(frame: PreviewFrame): NativeImage = scaled(
+        sourceX = frame.x,
+        sourceY = frame.y,
+        sourceWidth = frame.width,
+        sourceHeight = frame.height,
+        width = frame.width,
+        height = frame.height,
+    )
 
     /**
      * 圖片在合併圖片中的位置。
