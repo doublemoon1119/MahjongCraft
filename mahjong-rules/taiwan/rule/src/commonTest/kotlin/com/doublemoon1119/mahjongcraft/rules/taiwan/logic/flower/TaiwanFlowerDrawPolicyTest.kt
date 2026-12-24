@@ -7,7 +7,6 @@ import com.doublemoon1119.mahjongcraft.logic.table.DrawFollowUpDecision
 import com.doublemoon1119.mahjongcraft.logic.table.DrawSource
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.TileWall
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanExhaustiveDrawReason
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tile.TaiwanTileTypes
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
@@ -38,14 +37,14 @@ class TaiwanFlowerDrawPolicyTest {
         )
     }
 
-    /** 花牌沒有合法補牌來源時以明確流局結束。 */
+    /** 花牌沒有合法補牌來源時仍先公開，流局由補花流程在公開之後判定。 */
     @Test
-    fun `flower ends the round when no replacement remains`() {
+    fun `flower is set aside even when no replacement remains`() {
         val flower = FakeIdentifiedTileFactory.create(Tile.Extension(TaiwanTileTypes.SPRING))
         val state = FakeTableStateFactory.create(tileWall = TileWall(emptyList()))
 
         assertEquals(
-            expected = DrawFollowUpDecision.EndRound(TaiwanExhaustiveDrawReason.NoSupplementalTile),
+            expected = DrawFollowUpDecision.SetAsideThenDecide(TAIWAN_REVEAL_FLOWER_ACTION),
             actual = TaiwanFlowerDrawPolicy.resolve(context(state, flower)),
         )
     }
