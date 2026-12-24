@@ -106,7 +106,7 @@ internal class AutotestClientRunner(
      *
      * - 遊戲第一次到主選單、而且啟動時的資源載入已經結束時，開始執行。
      * - 第一次啟動的無障礙設定引導會被略過。
-     * - 開始計算世界繪製的幀數，見 [AutotestRenderFrames]。
+     * - 開始計算世界繪製的幀數與用戶端的刻數，見 [AutotestRenderFrames] 與 [AutotestClientTicks]。
      * - 記下遊戲已啟動（[AutotestRunEvidence.launched]）。
      *
      * @param events 登記用戶端事件用的事件來源。
@@ -114,6 +114,7 @@ internal class AutotestClientRunner(
     fun register(events: ClientEvents) {
         evidence?.launched()
         AutotestRenderFrames.register(events)
+        AutotestClientTicks.register(events)
         events.onClientTickEnd { client ->
             // Gradle 的自動測試啟動前已寫好選項，不會出現無障礙設定引導；不經過 Gradle 啟動時（例如從 IDE 執行）執行目錄
             // 第一次啟動仍會顯示，略過它並記下已完成，之後直接到主選單。

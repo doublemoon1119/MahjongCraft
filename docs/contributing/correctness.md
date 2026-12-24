@@ -124,7 +124,8 @@ build check for it.
   - In-game autotests follow the same rules. Their waits (`waitUntil`, `awaitOutcome`) have no
     deadline; they end on the condition or when the world, connection or server they depend on goes
     away, and an open wait is listed in the run's pending-wait record. Time that must pass is counted
-    in game ticks, so tick acceleration speeds it up. The `AutotestTimedWait` detekt rule rejects
+    in game ticks, so tick acceleration speeds it up. `waitUntil` gives up only after both the integrated
+    server and the client have run its tick limit, because either side can lag behind the other. The `AutotestTimedWait` detekt rule rejects
     `delay`, `sleep` and `withTimeout` in autotest packages. An exception suppresses the rule on a
     declaration that owns only that wait and states why it decides no result: the wait loop's poll pause,
     and the pending-wait record's publication interval and its bounded wait when stopping.
