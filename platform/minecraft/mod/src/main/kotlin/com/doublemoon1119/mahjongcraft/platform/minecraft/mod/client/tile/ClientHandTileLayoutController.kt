@@ -166,14 +166,17 @@ class ClientHandTileLayoutController(
                     drawnId = order.drawnId,
                     inputs = inputs,
                     releaseHand = LocalHandRelease.isReleased(
-                        ownerId = player.id,
                         handIds = (player.hand.standingTiles.map { it.id } + listOfNotNull(player.hand.lastDrawn?.id)).toSet(),
-                        finishedPlayerIds = snapshot.finishedPlayerIds,
                         faceUpIds = faceUpIds,
                     ),
                     releaseTileIds = faceUpIds,
                     unsortedIds = order.unsortedIds,
-                    releaseOnMoveIds = snapshot.publicEvidenceTileIds,
+                    releaseOnMoveIds = LocalHandRelease.releaseOnMoveIds(
+                        ownerId = player.id,
+                        handIds = (order.standing.filterNotNull() + listOfNotNull(order.drawnId)).toSet(),
+                        finishedPlayerIds = snapshot.finishedPlayerIds,
+                        publicEvidenceIds = snapshot.publicEvidenceTileIds,
+                    ),
                 ).mapNotNull { (tileId, transform) -> tilesBySnapshotId[tileId]?.let { tile -> tile.uuid.toKotlinUuid() to transform } }
                 if (player.id == own?.first?.id) nextSeatedFrame = nextSeatedFrame?.copy(handMoving = layout.isMoving())
             }

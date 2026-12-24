@@ -90,7 +90,7 @@ class PrivateHandLayoutTest {
         }
     }
 
-    /** 換位置就交回的牌在共享呈現排序之前維持本人排列，共享位置一換就交回並從此不再接管，沒換位置的牌照樣留在本人排列。 */
+    /** 換位置就交回的牌在共享呈現排序之前維持本人排列，共享位置一換就交回並從此不再接管。沒換位置的牌稍後一起交回，不會用本人格位壓在排好的牌上。 */
     @Test
     fun `tiles released on move stay arranged until the shared layout moves them`() {
         val layout = PrivateHandLayout(MahjongTileSize.BASE)
@@ -130,6 +130,16 @@ class PrivateHandLayoutTest {
         )
         assertFalse(firstId in later)
         assertTrue(secondId in later)
+
+        val settled = layout.update(
+            time = 5.0,
+            standingOrder = order,
+            drawnId = null,
+            inputs = sorted,
+            releaseHand = false,
+            releaseOnMoveIds = order.toSet(),
+        )
+        assertTrue(settled.isEmpty())
     }
 
     /** 靜止牌張依私人牌序占用固定格位，並保留獨立摸牌位。 */

@@ -79,8 +79,8 @@ class PrivateHandLayout(private val tileSize: MahjongTileSize) {
     /** 只是重新排序（立牌組成不變）時，下次換到新格位要直接到位的牌。 */
     private val snappingIds = mutableSetOf<Uuid>()
 
-    /** 因共享位置換了而交回的牌。仍在換位置就交回的名單上時不再接管，例如流局攤牌時排序後才翻開的牌。 */
-    private val releasedOnMoveIds = mutableSetOf<Uuid>()
+    /** 因共享位置換了而交回的牌與交回的時間。仍在換位置就交回的名單上時不再接管，例如流局攤牌時排序後才翻開的牌。 */
+    private val releasedOnMove = mutableMapOf<Uuid, Double>()
 
     /**
      * 上一次 [update] 的時間是否還有接管的牌在移動，例如理牌時換位的牌還沒落到新位置。
@@ -100,6 +100,7 @@ class PrivateHandLayout(private val tileSize: MahjongTileSize) {
      * @param releaseTileIds 立即交回共享呈現的個別牌張，不使用缺少封包時的短暫保留機制。
      * @param unsortedIds 還沒理過、共享呈現接在立牌最右邊的牌，依共享呈現的順序排列。用來對照共享位置推算牌排。
      * @param releaseOnMoveIds 共享呈現一換位置就交回的牌，例如流局要攤開的手牌：維持本人看到的順序，直到共享呈現把它們排序。
+     *   有立牌換了位置之後，名單上沒換位置的牌也在 [HANDOFF_GRACE_TICKS] 之後交回，整副牌才會是同一份順序。
      * @return 本幀由私人布局接管的最終絕對位置與姿態。
      */
     fun update(
@@ -167,9 +168,11 @@ class PrivateHandLayout(private val tileSize: MahjongTileSize) {
             }
         }
         val frame = mutableMapOf<Uuid, TileDisplayTransform>()
-        releasedOnMoveIds.retainAll(releaseOnMoveIds)
+        releasedOnMove.keys.retainAll(releaseOnMoveIds)
+        val sharedSortedAt = releasedOnMove.filterKeys { it in standingIds }.values.minOrNull()
+        val sharedSortSettled = sharedSortedAt != null && now - sharedSortedAt >= HANDOFF_GRACE_TICKS
         (entries.keys + privateIds).toList().forEach { id ->
-            if (id in releaseTileIds || id in releasedOnMoveIds) {
+            if (id in releaseTileIds || id in releasedOnMove || (sharedSortSettled && id in releaseOnMoveIds)) {
                 entries.remove(id)
                 return@forEach
             }
@@ -177,7 +180,7 @@ class PrivateHandLayout(private val tileSize: MahjongTileSize) {
             var entry = entries[id]
             if (input != null && entry != null && id in releaseOnMoveIds && input.target.position != entry.input.target.position) {
                 entries.remove(id)
-                releasedOnMoveIds += id
+                releasedOnMove[id] = now
                 return@forEach
             }
             if (input == null || !input.visible) {
@@ -357,7 +360,7 @@ class PrivateHandLayout(private val tileSize: MahjongTileSize) {
         crossingLayers.clear()
         layeredCrossing = null
         snappingIds.clear()
-        releasedOnMoveIds.clear()
+        releasedOnMove.clear()
         row = null
         rowProvisional = false
         previousTargets = emptyMap()

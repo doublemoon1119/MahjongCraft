@@ -52,6 +52,7 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
 - Riichi mahjong: Ittsuu needs the sequences 123, 456 and 789, not only one tile of each number.
 - Riichi mahjong: four identical sequences count as Ryanpeikou.
 - Riichi mahjong: Shousangen is no longer listed beside a yakuman.
+- Sichuan mahjong: in blood battle, your winning hand no longer loses its order for a moment before it is laid down.
 - The big hand showcase picks up the winner's tiles in the order they were laid down.
 
 ### 不相容改動
@@ -90,6 +91,7 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
 - 日本麻將：一氣通貫要有 123、456、789 三個順子，不再只看九種數字是否都有。
 - 日本麻將：四個相同的順子算二杯口。
 - 日本麻將：役滿不再同時列出小三元。
+- 四川麻將：血戰到底和牌時，自己的手牌不會在攤開前短暫打亂順序。
 - 大牌演出開始時，贏家的手牌會維持攤開的順序，不會突然打亂。
 
 ## 0.4.0 - 2026-12-24
