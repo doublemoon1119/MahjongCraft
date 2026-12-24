@@ -53,11 +53,11 @@ internal object AutotestThemesStep : AutotestStep {
         val packs = client.resourcePackRepository
         val selected = packs.selectedIds.toList()
         val themes = GlobalContext.get().get<ResourcePackSelection>().themes()
-        val title = BuiltInThemePack.WOOD_AND_FELT.title.string
+        val title = BuiltInThemePack.WOODEN.title.string
         val theme = themes.find { it.title.string == title }
         if (!context.check("The built-in theme is listed", theme != null, "themes $themes") || theme == null) return
         if (!context.check("The built-in theme is off by default", theme.id !in selected, "selected $selected")) return
-        context.check("The theme has a translated name", title != BuiltInThemePack.WOOD_AND_FELT.titleKey, title)
+        context.check("The theme has a translated name", title != BuiltInThemePack.WOODEN.titleKey, title)
         val player = AutotestBackgroundPack.ID
         try {
             AutotestBackgroundPack.write(client.resourcePackDirectory)
@@ -111,7 +111,7 @@ internal object AutotestThemesStep : AutotestStep {
      */
     private suspend fun AutotestContext.checkScreen(theme: ThemePack, base: List<String>, player: String) {
         val default = MinecraftThemeScreenKeys.DEFAULT
-        val named = BuiltInThemePack.WOOD_AND_FELT.titleKey
+        val named = BuiltInThemePack.WOODEN.titleKey
         if (!openThemes()) return
         shoot("screen")
         if (!turnTo(theme, named)) return
@@ -158,7 +158,7 @@ internal object AutotestThemesStep : AutotestStep {
      */
     private suspend fun AutotestContext.checkPreview(theme: ThemePack, base: List<String>) {
         check("The active look needs no preview images", previewed().isEmpty(), "previewed ${previewed()}")
-        if (!turnTo(theme, BuiltInThemePack.WOOD_AND_FELT.titleKey)) return
+        if (!turnTo(theme, BuiltInThemePack.WOODEN.titleKey)) return
         check("The preview loads every image of the theme", previewed() == InterfaceBackground.entries, "previewed ${previewed()}")
         check("The preview does not change the packs", client.resourcePackRepository.selectedIds.toList() == base)
         val applied = InterfaceBackground.entries.filter { client.resourceManager.getResource(resourceId("mahjongcraft", it.texturePath)).isPresent }

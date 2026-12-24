@@ -118,7 +118,7 @@
   "mahjongcraft.theme.screen.restored": "主題無法載入，已恢復原本的外觀",
   "mahjongcraft.theme.screen.title": "主題",
   "mahjongcraft.theme.screen.unavailable": "找不到選擇的主題，外觀沒有更改",
-  "mahjongcraft.theme.wood_and_felt": "木紋絨布",
+  "mahjongcraft.theme.wooden": "木質風格",
   "mahjongcraft.client_config.edit_hud_layout": "編輯 HUD 位置",
   "mahjongcraft.client_config.edit_hud_layout.description": "調整 MahjongCraft 遊戲 HUD 的顯示位置",
   "mahjongcraft.client_config.enabled": "開啟",

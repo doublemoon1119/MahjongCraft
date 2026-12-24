@@ -10,7 +10,7 @@ import net.minecraft.network.chat.Component
  */
 enum class BuiltInThemePack(val folder: String, val titleKey: String) {
     /** 木紋邊框與綠色絨布的介面背景。 */
-    WOOD_AND_FELT(folder = "wood_and_felt", titleKey = "mahjongcraft.theme.wood_and_felt"),
+    WOODEN(folder = "wooden", titleKey = "mahjongcraft.theme.wooden"),
     ;
 
     /** 資源包在模組檔案中的位置。 */

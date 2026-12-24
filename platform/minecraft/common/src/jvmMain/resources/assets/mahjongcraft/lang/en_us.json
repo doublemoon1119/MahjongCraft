@@ -118,7 +118,7 @@
   "mahjongcraft.theme.screen.restored": "The theme could not be loaded. The previous look was restored.",
   "mahjongcraft.theme.screen.title": "Themes",
   "mahjongcraft.theme.screen.unavailable": "The selected theme could not be found. The look was not changed.",
-  "mahjongcraft.theme.wood_and_felt": "Wood and Felt",
+  "mahjongcraft.theme.wooden": "Wooden",
   "mahjongcraft.client_config.edit_hud_layout": "Edit HUD Layout",
   "mahjongcraft.client_config.edit_hud_layout.description": "Move MahjongCraft's in-game HUD elements.",
   "mahjongcraft.client_config.enabled": "On",
