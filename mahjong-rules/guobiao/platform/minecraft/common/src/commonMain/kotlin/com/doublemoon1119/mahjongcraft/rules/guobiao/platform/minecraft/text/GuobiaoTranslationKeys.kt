@@ -59,6 +59,12 @@ object GuobiaoTranslationKeys {
     /** 局況面板的圈風與局數，帶圈風與局數。 */
     const val ROUND_INFO_TITLE: String = "mahjongcraft.guobiao.round_info.title"
 
+    /** 桌面局況面板的圈風，帶圈風。 */
+    const val ROUND_INFO_TABLE_WIND: String = "mahjongcraft.guobiao.round_info.table_wind"
+
+    /** 桌面局況面板的局數，帶局數。 */
+    const val ROUND_INFO_TABLE_HAND: String = "mahjongcraft.guobiao.round_info.table_hand"
+
     /** 聽牌提示：自摸才達到起和番數。 */
     const val HUD_WIN_TSUMO_ONLY: String = "mahjongcraft.guobiao.hud.win_availability.tsumo_only"
 
@@ -101,6 +107,8 @@ object GuobiaoTranslationKeys {
         TILE_BAMBOO,
         TILE_CHRYSANTHEMUM,
         ROUND_INFO_TITLE,
+        ROUND_INFO_TABLE_WIND,
+        ROUND_INFO_TABLE_HAND,
         HUD_WIN_TSUMO_ONLY,
         HUD_WIN_BELOW_MINIMUM,
         EXHAUSTIVE_DRAW_NO_REPLACEMENT_TILE,

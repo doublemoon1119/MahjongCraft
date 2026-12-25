@@ -60,6 +60,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.pane
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PublicPlayerIndicatorIconResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PublicPlayerIndicatorTextResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.RoundInfoPanelRenderer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.TableStatusPanelPass
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.TableStatusPanelRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile.MahjongTileFaceRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.room.RoomConfigScreenCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientDecisionPromptStore
@@ -67,6 +69,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.Clien
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientTileAppearanceResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.table.ClientTableSpaceObstructionStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.table.TableSpaceObstructionRenderer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.table.status.TableStatusPageController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tableprop.ClientTablePropPreviewRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tableprop.ClientTablePropPreviews
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.theme.MinecraftResourcePackSelection
@@ -175,6 +178,9 @@ val modClientModule = module {
     single<PublicPlayerIndicatorTextResolver>()
     single { PublicPlayerIndicatorIconResolver(displays = get(), tableProps = get()) }
     single<RoundInfoPanelRenderer>()
+    single<TableStatusPanelRenderer>()
+    single<TableStatusPanelPass>()
+    single<TableStatusPageController>()
     single<PlayerInfoPanelRenderer>()
     single<GuideSceneRendererFactory>()
 

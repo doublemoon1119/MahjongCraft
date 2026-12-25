@@ -49,6 +49,7 @@ import net.neoforged.neoforge.common.NeoForge
 import net.neoforged.neoforge.event.AddPackFindersEvent
 import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent
+import org.joml.Matrix4f
 import java.util.concurrent.CopyOnWriteArrayList
 
 /**
@@ -188,6 +189,13 @@ object NeoForgeClientEvents : ClientEvents {
 
     override fun onWorldRenderStart(listener: () -> Unit) {
         listen<RenderLevelStageEvent> { if (it.stage == RenderLevelStageEvent.Stage.AFTER_SKY) listener() }
+    }
+
+    /** 鏤空方塊是畫實體之前的最後一種地形方塊。 */
+    override fun onWorldRenderBeforeEntities(listener: (Matrix4f, Camera) -> Unit) {
+        listen<RenderLevelStageEvent> { event ->
+            if (event.stage == RenderLevelStageEvent.Stage.AFTER_CUTOUT_BLOCKS) listener(event.modelViewMatrix, event.camera)
+        }
     }
 
     /** NeoForge 沒有這個時間點的事件，由共用的 mixin 經 [WorldRenderFinishedHook] 通知。 */

@@ -16,6 +16,9 @@ internal class HistoryReplayVisibility {
     /** 是否畫出桌子中央上方的本局資訊。 */
     var roundInfo: Boolean = DEFAULT_ROUND_INFO
 
+    /** 是否畫出桌面局況面板。 */
+    var tableStatus: Boolean = DEFAULT_TABLE_STATUS
+
     /** 是否畫出桌上物件。 */
     var tableProps: Boolean = DEFAULT_TABLE_PROPS
 
@@ -27,6 +30,7 @@ internal class HistoryReplayVisibility {
         get() = figures.isEmpty() &&
             playerInfo.isEmpty() &&
             roundInfo == DEFAULT_ROUND_INFO &&
+            tableStatus == DEFAULT_TABLE_STATUS &&
             tableProps == DEFAULT_TABLE_PROPS &&
             winEffect == DEFAULT_WIN_EFFECT
 
@@ -71,6 +75,7 @@ internal class HistoryReplayVisibility {
         figures.clear()
         playerInfo.clear()
         roundInfo = DEFAULT_ROUND_INFO
+        tableStatus = DEFAULT_TABLE_STATUS
         tableProps = DEFAULT_TABLE_PROPS
         winEffect = DEFAULT_WIN_EFFECT
     }
@@ -82,6 +87,9 @@ internal class HistoryReplayVisibility {
 
         /** 本局資訊預設不畫。 */
         const val DEFAULT_ROUND_INFO: Boolean = false
+
+        /** 桌面局況面板預設畫出。 */
+        const val DEFAULT_TABLE_STATUS: Boolean = true
 
         /** 玩家資訊預設不畫。 */
         const val DEFAULT_PLAYER_INFO: Boolean = false

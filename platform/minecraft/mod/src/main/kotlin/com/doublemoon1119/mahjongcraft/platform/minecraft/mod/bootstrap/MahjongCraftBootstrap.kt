@@ -4,6 +4,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.character.v0.M
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.table.v0.MahjongTables
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.ModBlockRegistration
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.world.MahjongCraftDevelopmentEntrypoint
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.TableStatusInteraction
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.item.ModItemGroups
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.item.ModItemRegistration
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ModRegistrar
@@ -55,6 +56,7 @@ class MahjongCraftBootstrap(
         ModAchievements.register(registrar)
         val holder = koin.get<WorldRuntimeHolder>()
         MahjongTables.install { level -> holder.findOwnedBy(level.server)?.let(::RuntimeMahjongTableWorld) }
+        MahjongTables.installStatusPanelClick(TableStatusInteraction::click)
         MahjongRooms.installAdmission { entity -> entity.level().server?.let { holder.find(it, WorldEntryKind.BUSINESS) } != null }
         ModBlockRegistration.register(registrar = registrar, sitOnStool = { level, pos, player ->
             holder.find(level.server, WorldEntryKind.BUSINESS)?.services?.stoolSeatService?.sit(level, pos, player)

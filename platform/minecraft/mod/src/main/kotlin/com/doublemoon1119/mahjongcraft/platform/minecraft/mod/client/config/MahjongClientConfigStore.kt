@@ -371,6 +371,7 @@ class MahjongClientConfigStore private constructor(
         /** 所有可選呈現欄位。 */
         private val VISIBILITY_FIELDS: List<VisibilityField> = listOf(
             visibilityField("round-info-enabled", MahjongPresentationVisibilityConfig::roundInfoEnabled),
+            visibilityField("table-status-enabled", MahjongPresentationVisibilityConfig::tableStatusEnabled),
             visibilityField("player-info-enabled", MahjongPresentationVisibilityConfig::playerInfoEnabled),
             visibilityField("lobby-info-enabled", MahjongPresentationVisibilityConfig::lobbyInfoEnabled),
             visibilityField("dice-result-enabled", MahjongPresentationVisibilityConfig::diceResultEnabled),

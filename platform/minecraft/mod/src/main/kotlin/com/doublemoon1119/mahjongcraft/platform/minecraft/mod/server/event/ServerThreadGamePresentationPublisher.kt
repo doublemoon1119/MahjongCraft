@@ -85,6 +85,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.table.info.MahjongRoun
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.prop.TablePropPresenter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.settlement.findTile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocationRegistry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.status.TableStatusPresenter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongPlayerAreaPresenter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.handorder.PrivateHandOrderSteps
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.handorder.SettledHandOrder
@@ -127,6 +128,7 @@ import kotlin.uuid.Uuid
  * @property playerAreaPresenter 手牌、摸牌位、副露與另置牌的呈現元件。
  * @property tablePropPresenter 規則桌面物件（例如點棒）的差量同步邏輯。
  * @property roundInfoPresenter 桌面中央局況顯示的實際呈現邏輯。
+ * @property tableStatusPresenter 桌面局況面板的呈現邏輯。
  * @property playerInfoPresenter 座位玩家資訊的呈現邏輯。
  * @property tileSelectionConfirmPresenter 實體選牌確認提示的呈現邏輯。
  * @property tableLocationRegistry 麻將桌最後已知位置索引。
@@ -165,6 +167,7 @@ class ServerThreadGamePresentationPublisher(
     private val playerAreaPresenter: MahjongPlayerAreaPresenter,
     private val tablePropPresenter: TablePropPresenter,
     private val roundInfoPresenter: MahjongRoundInfoPresenter,
+    private val tableStatusPresenter: TableStatusPresenter,
     private val playerInfoPresenter: MahjongPlayerInfoPresenter,
     private val tileSelectionConfirmPresenter: MahjongTileSelectionConfirmPresenter,
     private val tableLocationRegistry: TableLocationRegistry,
@@ -722,6 +725,7 @@ class ServerThreadGamePresentationPublisher(
             presentedTables.remove(gameId)
             tablePropPresenter.clear(gameId, matchId, location)
             roundInfoPresenter.clear(gameId, matchId, location)
+            tableStatusPresenter.clear(gameId, matchId, location)
             playerInfoPresenter.clear(gameId, matchId, location)
         }
     }
@@ -783,6 +787,7 @@ class ServerThreadGamePresentationPublisher(
      * 見 [TableSnapshotAdopter.adopt]。
      *
      * - 呈現紀錄與手牌排列的基準同 [present]，擺放用存檔時記下的那一份。
+     * - 桌面局況面板依目前桌況更新，存檔中沒有時建立。
      * - 局況、玩家資訊與桌上物件的實體保留原狀，包括它們的隱藏期限；桌上物件由重建完成後的重新整理接手。
      * - 呈現時間軸保留控制方塊存檔中的期限，讓接著播的演出照原本的時間讓桌子忙碌。
      */
@@ -790,6 +795,7 @@ class ServerThreadGamePresentationPublisher(
         val resolved = tableContexts.resolve(server, game.id, "adoptSnapshot") ?: return false
         presentedTables[game.id] = PresentedTable(game.matchId, game.openingGeneration, game.tableState, arrangement)
         writeHandOrderBaseline(game, resolved, arrangement)
+        roundAndPlayerInfo.presentTableStatus(game.id, game, resolved, game.tableState)
         return true
     }
 

@@ -68,6 +68,12 @@ object MinecraftClientConfigScreenKeys {
     /** 顯示開關說明：局況資訊。 */
     const val PRESENTATION_ROUND_INFO_DESCRIPTION: String = "mahjongcraft.client_config.presentation.round_info.description"
 
+    /** 顯示開關：桌面局況面板。 */
+    const val PRESENTATION_TABLE_STATUS: String = "mahjongcraft.client_config.presentation.table_status"
+
+    /** 顯示開關說明：桌面局況面板。 */
+    const val PRESENTATION_TABLE_STATUS_DESCRIPTION: String = "mahjongcraft.client_config.presentation.table_status.description"
+
     /** 顯示開關：玩家資訊。 */
     const val PRESENTATION_PLAYER_INFO: String = "mahjongcraft.client_config.presentation.player_info"
 

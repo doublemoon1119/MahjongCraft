@@ -16,6 +16,7 @@ internal object ShowcasePresentations {
     /** 關掉全部可由玩家關閉的面板、高亮與提示。 */
     private val HIDDEN = MahjongPresentationVisibilityConfig(
         roundInfoEnabled = false,
+        tableStatusEnabled = false,
         playerInfoEnabled = false,
         lobbyInfoEnabled = false,
         diceResultEnabled = false,

@@ -18,6 +18,7 @@ import net.minecraft.world.InteractionResult
 import net.minecraft.world.InteractionResultHolder
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.item.ItemStack
+import org.joml.Matrix4f
 
 /**
  * 載入器提供的用戶端事件。
@@ -80,6 +81,15 @@ interface ClientEvents {
      * @param listener 繪製開始時的處理。
      */
     fun onWorldRenderStart(listener: () -> Unit)
+
+    /**
+     * 每一幀不透明的地形方塊畫完、所有實體還沒畫時。這時畫在方塊表面的東西，會被之後畫的實體擋住，也會透過半透明的實體看見。
+     *
+     * 光影模組畫陰影圖時不一定呼叫。
+     *
+     * @param listener 收到把以鏡頭為原點的世界座標轉成鏡頭方向的座標轉換，以及攝影機。
+     */
+    fun onWorldRenderBeforeEntities(listener: (Matrix4f, Camera) -> Unit)
 
     /**
      * 每一幀整個世界畫完、手上物品與介面還沒畫時。光影模組的陰影與後製也已完成，之後畫的東西不會再被加上光影。

@@ -10,6 +10,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.Mahjo
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongRoundInfoEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongRulerEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongScoringStickEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongTableStatusEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTileEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTileSelectionConfirmEntity
 import kotlin.reflect.KClass
@@ -24,6 +25,7 @@ class HiddenDebugHitboxEntityTest {
     fun `display panels hide their debug hitbox`() {
         listOf(
             MahjongRoundInfoEntity::class,
+            MahjongTableStatusEntity::class,
             MahjongLobbyInfoEntity::class,
             MahjongPlayerInfoEntity::class,
             WinSettlementPresentationEntity::class,

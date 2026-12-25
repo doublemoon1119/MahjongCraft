@@ -4,6 +4,7 @@ import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.ReplayW
 import com.doublemoon1119.mahjongcraft.format.protocol.conversion.platform.NetworkDtoRegistries
 import com.doublemoon1119.mahjongcraft.logic.module.PublicPlayerIndicator
 import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallPlacement
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.BuiltInRoundInfoLineKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.RoundInfoLine
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.TablePropPlacement
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.info.RoundInfoLineCodec
@@ -23,6 +24,8 @@ import kotlinx.serialization.json.intOrNull
  * @property extraWallReach 手牌與副露要讓開、但目前沒有牌牆牌的牌牆格位，例如之後補牌會用到的位置。
  * @property scatterPatternSeed 散放牌河這一局使用的位置表種子。牌河不散放時為 null。
  * @property roundInfo 本局資訊面板的內容，由規則提供。
+ * @property tableInfo 桌面局況面板中央的文字，由規則提供。牌譜只在它與 [roundInfo] 不同時記下，沒有記下時與 [roundInfo] 相同，
+ * 例如 0.4.0 保存的牌譜。
  * @property playerIndicators 各座位玩家資訊上的公開標記，例如立直。沒有列出的座位沒有標記。
  * @property tableProps 規則描述的桌上物件，例如點棒。
  * @property drawHandReveals 流局（包含途中流局）結束時各座位的手牌是否公開：公開的倒下、其他的蓋起來。本局先胡牌退場的座位與不是流局
@@ -32,6 +35,7 @@ data class ReplayTableNotes(
     val extraWallReach: Set<TileWallPlacement>,
     val scatterPatternSeed: Int?,
     val roundInfo: List<RoundInfoLine>,
+    val tableInfo: List<RoundInfoLine>,
     val playerIndicators: Map<Int, List<PublicPlayerIndicator>>,
     val tableProps: List<TablePropPlacement>,
     val drawHandReveals: Map<Int, Boolean>,
@@ -47,6 +51,7 @@ data class ReplayTableNotes(
             if (extraWallReach.isNotEmpty()) put(WALL_REACH, JsonArray(extraWallReach.map(ReplayWallLayoutFormat::encodePlacement)))
             scatterPatternSeed?.let { put(SCATTER_SEED, JsonPrimitive(it)) }
             if (roundInfo.isNotEmpty()) put(ROUND_INFO, Json.parseToJsonElement(RoundInfoLineCodec.encode(roundInfo)))
+            if (tableInfo != roundInfo) put(TABLE_INFO, Json.parseToJsonElement(RoundInfoLineCodec.encode(tableInfo)))
             val indicators = playerIndicators.filterValues { it.isNotEmpty() }
             if (indicators.isNotEmpty()) put(INDICATORS, ReplayPanelNotesFormat.encodeIndicators(indicators))
             if (tableProps.isNotEmpty()) put(TABLE_PROPS, JsonArray(tableProps.map { ReplayPanelNotesFormat.encodeProp(it, registries) }))
@@ -66,6 +71,12 @@ data class ReplayTableNotes(
         /** 本局資訊欄位。 */
         private const val ROUND_INFO: String = "roundInfo"
 
+        /** 桌面局況面板文字欄位。 */
+        private const val TABLE_INFO: String = "tableInfo"
+
+        /** 0.4.0 的日麻記下剩餘張數用的 key。 */
+        private const val RIICHI_WALL_REMAINING: String = "mahjongcraft:riichi/wall_remaining"
+
         /** 玩家公開標記欄位。 */
         private const val INDICATORS: String = "indicators"
 
@@ -76,13 +87,14 @@ data class ReplayTableNotes(
         private const val DRAW_HANDS: String = "drawHands"
 
         /** 所有欄位名稱。 */
-        private val FIELDS: Set<String> = setOf(WALL_REACH, SCATTER_SEED, ROUND_INFO, INDICATORS, TABLE_PROPS, DRAW_HANDS)
+        private val FIELDS: Set<String> = setOf(WALL_REACH, SCATTER_SEED, ROUND_INFO, TABLE_INFO, INDICATORS, TABLE_PROPS, DRAW_HANDS)
 
         /** 沒有任何附註時的內容。 */
         val EMPTY: ReplayTableNotes = ReplayTableNotes(
             extraWallReach = emptySet(),
             scatterPatternSeed = null,
             roundInfo = emptyList(),
+            tableInfo = emptyList(),
             playerIndicators = emptyMap(),
             tableProps = emptyList(),
             drawHandReveals = emptyMap(),
@@ -105,11 +117,8 @@ data class ReplayTableNotes(
                 else -> return null
             }
             val seed = root[SCATTER_SEED]?.let { integer(it) ?: return null }
-            val roundInfo = when (val value = root[ROUND_INFO]) {
-                null -> emptyList()
-                is JsonArray -> RoundInfoLineCodec.decode(value.toString()).takeIf { it.size == value.size } ?: return null
-                else -> return null
-            }
+            val roundInfo = root[ROUND_INFO]?.let { lines(it) ?: return null }.orEmpty()
+            val tableInfo = root[TABLE_INFO]?.let { lines(it) ?: return null } ?: roundInfo.map(::withSharedRemainingKey)
             val indicators = root[INDICATORS]?.let { ReplayPanelNotesFormat.decodeIndicators(it) ?: return null }.orEmpty()
             val props = when (val value = root[TABLE_PROPS]) {
                 null -> emptyList()
@@ -128,11 +137,30 @@ data class ReplayTableNotes(
                 extraWallReach = reach,
                 scatterPatternSeed = seed,
                 roundInfo = roundInfo,
+                tableInfo = tableInfo,
                 playerIndicators = indicators,
                 tableProps = props,
                 drawHandReveals = drawHands,
             )
         }
+
+        /**
+         * 讀取局況行。
+         *
+         * @param value 待讀取的值。
+         * @return 局況行。格式不符時為 null。
+         */
+        private fun lines(value: JsonElement): List<RoundInfoLine>? = (value as? JsonArray)?.let { array ->
+            RoundInfoLineCodec.decode(array.toString()).takeIf { it.size == array.size }
+        }
+
+        /**
+         * 0.4.0 的日麻以自己的 key 記下剩餘張數。改成共用的 key，桌面局況面板才認得出來。
+         *
+         * @param line 本局資訊的文字行。
+         * @return 使用共用 key 的文字行。
+         */
+        private fun withSharedRemainingKey(line: RoundInfoLine): RoundInfoLine = if (line.key == RIICHI_WALL_REMAINING) line.copy(key = BuiltInRoundInfoLineKeys.WALL_REMAINING) else line
 
         /**
          * 讀取整數。

@@ -2586,6 +2586,7 @@ public final class com/doublemoon1119/mahjongcraft/platform/minecraft/api/table/
 
 public abstract interface class com/doublemoon1119/mahjongcraft/platform/minecraft/api/table/v0/RoundInfoLineProvider {
 	public abstract fun buildLines (Lcom/doublemoon1119/mahjongcraft/logic/table/TableState;)Ljava/util/List;
+	public fun buildTableLines (Lcom/doublemoon1119/mahjongcraft/logic/table/TableState;)Ljava/util/List;
 }
 
 public final class com/doublemoon1119/mahjongcraft/platform/minecraft/api/table/v0/RoundInfoLineProviderDefinition {

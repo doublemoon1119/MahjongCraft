@@ -75,6 +75,9 @@ enum class InterfaceBackground(
     /** 桌上的本局資訊。 */
     WORLD_ROUND_INFO("world_round_info"),
 
+    /** 平放在桌子中央的局況，包含外框、分隔線與中央方塊。 */
+    WORLD_TABLE_STATUS("world_table_status"),
+
     /** 等待房間的資訊。 */
     WORLD_ROOM_INFO("world_room_info"),
 

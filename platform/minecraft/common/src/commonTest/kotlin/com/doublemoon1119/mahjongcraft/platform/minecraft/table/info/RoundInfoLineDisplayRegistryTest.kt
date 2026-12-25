@@ -4,6 +4,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailu
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.Wind
 import com.doublemoon1119.mahjongcraft.logic.table.TileWall
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.BuiltInRoundInfoLineKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.RoundInfoArgument
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.RoundInfoLine
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.RoundInfoLineDisplay
@@ -63,9 +64,18 @@ class RoundInfoLineDisplayRegistryTest {
                     ),
                 ),
                 RoundInfoLine("mahjongcraft:riichi/stick_pot", listOf(RoundInfoArgument.Number(2))),
-                RoundInfoLine("mahjongcraft:riichi/wall_remaining", listOf(RoundInfoArgument.Number(50))),
+                RoundInfoLine(BuiltInRoundInfoLineKeys.WALL_REMAINING, listOf(RoundInfoArgument.Number(50))),
             ),
             actual = registry.buildLines(RiichiRuleModuleIds.RIICHI, state),
+        )
+        assertEquals(
+            expected = listOf(
+                RoundInfoLine("mahjongcraft:riichi/table_round", listOf(RoundInfoArgument.WindValue(Wind.SOUTH), RoundInfoArgument.Number(state.localRoundNumber))),
+                RoundInfoLine("mahjongcraft:riichi/table_repeat", listOf(RoundInfoArgument.Number(1))),
+                RoundInfoLine("mahjongcraft:riichi/stick_pot", listOf(RoundInfoArgument.Number(2))),
+                RoundInfoLine(BuiltInRoundInfoLineKeys.WALL_REMAINING, listOf(RoundInfoArgument.Number(50))),
+            ),
+            actual = registry.buildTableLines(RiichiRuleModuleIds.RIICHI, state),
         )
     }
 
@@ -79,6 +89,7 @@ class RoundInfoLineDisplayRegistryTest {
         }
 
         assertEquals(listOf(RoundInfoLine("example:custom", listOf(RoundInfoArgument.Number(state.comboCount)))), registry.buildLines("example:rule", state))
+        assertEquals(registry.buildLines("example:rule", state), registry.buildTableLines("example:rule", state))
         assertEquals(emptyList(), registry.buildLines("example:missing", state))
     }
 

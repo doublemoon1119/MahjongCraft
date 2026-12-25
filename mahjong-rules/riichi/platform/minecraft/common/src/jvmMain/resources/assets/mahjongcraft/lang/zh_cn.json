@@ -126,6 +126,8 @@
   "mahjongcraft.riichi.room.config.variant.washizu.description": "鹫巢麻将：每种牌的四张中有三张是透明牌\n不砌牌墙，从牌池摸牌\n不使用赤宝牌\n开局不掷骰，表宝牌指示牌放在桌面中央",
   "mahjongcraft.riichi.room.config.variant.washizu.no_red_dora": "鹫巢麻将不使用赤宝牌",
   "mahjongcraft.riichi.round_info.stick_pot": "供托：%d",
+  "mahjongcraft.riichi.round_info.table_repeat": "%d本场",
+  "mahjongcraft.riichi.round_info.table_round": "%s%d局",
   "mahjongcraft.riichi.round_info.title": "%s%d局，%d本场",
   "mahjongcraft.riichi.round_info.wall_remaining": "牌山剩余：%d",
   "mahjongcraft.riichi.rule_catalogue.basics.calls": "鸣牌",

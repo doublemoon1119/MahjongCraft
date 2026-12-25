@@ -34,7 +34,7 @@ class ClientConfigFormatSampleTest {
             tileLabelsEnabled = true,
             autoSortHandEnabled = false,
             hudLayout = defaults.hudLayout.copy(decisionPanelY = 0.5, automaticControlStatusX = 0.1),
-            presentationVisibility = defaults.presentationVisibility.copy(roundInfoEnabled = false, meldPopupEnabled = false),
+            presentationVisibility = defaults.presentationVisibility.copy(roundInfoEnabled = false, tableStatusEnabled = false, meldPopupEnabled = false),
         )
         withStore { store, path ->
             assertIs<MahjongClientConfigUpdateResult.Success>(store.load())

@@ -4,6 +4,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.RoundInfo
 import com.doublemoon1119.mahjongcraft.platform.minecraft.guide.MinecraftGuideScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTilePose
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.info.MahjongPlayerInfoEntry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.status.TableStatusPages
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.status.TableStatusSeat
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.TileLean
 import net.minecraft.core.BlockPos
 import net.minecraft.world.entity.Entity
@@ -27,6 +29,7 @@ import kotlin.uuid.Uuid
  * 有 [focus] 時不使用，兩者都沒有時以所有方塊、角色與牌為準。
  * @property rotatable 玩家能否用滑鼠拖曳轉動場景的水平方向。
  * @property roundInfo 浮在桌子中央上方的局況。沒有時為 null。
+ * @property tableStatus 平放在桌面中央的局況面板。沒有時為 null。
  * @property playerInfo 各座位後上方的玩家資訊。沒有時為 null。
  */
 internal data class GuideScene(
@@ -41,6 +44,7 @@ internal data class GuideScene(
     val frame: GuideSceneBox? = null,
     val rotatable: Boolean = false,
     val roundInfo: GuideSceneRoundInfo? = null,
+    val tableStatus: GuideSceneTableStatus? = null,
     val playerInfo: GuideScenePlayerInfo? = null,
 )
 
@@ -216,6 +220,29 @@ internal data class GuideSceneRoundInfo(
     val y: Double,
     val z: Double,
     val yaw: Float = 0f,
+)
+
+/**
+ * 平放在桌面中央的局況面板，交給遊戲的面板繪製器畫出。
+ *
+ * @property seats 依座位順序排列的各家資料。
+ * @property dealerSeat 莊家的座位。
+ * @property turnSeat 目前輪到的座位。沒有輪到特定一家時為 null。
+ * @property page 中央要顯示的頁面。
+ * @property remainingCount 剩餘張數。沒有時為 null。
+ * @property x 面板中心的 X 座標。
+ * @property y 桌面的 Y 座標。
+ * @property z 面板中心的 Z 座標。
+ */
+internal data class GuideSceneTableStatus(
+    val seats: List<TableStatusSeat>,
+    val dealerSeat: Int,
+    val turnSeat: Int?,
+    val page: TableStatusPages.Page,
+    val remainingCount: Int?,
+    val x: Double,
+    val y: Double,
+    val z: Double,
 )
 
 /**

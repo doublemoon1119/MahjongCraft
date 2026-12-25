@@ -171,6 +171,12 @@ object RiichiTranslationKeys {
     /** 局況資訊的供託行，帶供託點數。 */
     const val ROUND_INFO_STICK_POT: String = "mahjongcraft.riichi.round_info.stick_pot"
 
+    /** 桌面局況面板的場風與局數，帶場風與局數。 */
+    const val ROUND_INFO_TABLE_ROUND: String = "mahjongcraft.riichi.round_info.table_round"
+
+    /** 桌面局況面板的本場數，帶本場數。 */
+    const val ROUND_INFO_TABLE_REPEAT: String = "mahjongcraft.riichi.round_info.table_repeat"
+
     /** 結算面板寶牌指示牌列的標題。 */
     const val SETTLEMENT_DORA: String = "mahjongcraft.riichi.settlement.dora"
 
@@ -271,6 +277,8 @@ object RiichiTranslationKeys {
         HISTORY_TILE_AREA_NORTH,
         ROUND_INFO_TITLE,
         ROUND_INFO_STICK_POT,
+        ROUND_INFO_TABLE_ROUND,
+        ROUND_INFO_TABLE_REPEAT,
         SETTLEMENT_DORA,
         SETTLEMENT_URA_DORA,
         SETTLEMENT_DORA_INDICATOR,

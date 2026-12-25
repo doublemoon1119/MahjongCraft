@@ -162,8 +162,10 @@ object TaiwanMinecraftMahjongExtension : MinecraftMahjongExtension {
     /** 局況資訊：圈風與局數、連莊一次以上時的連莊次數，以及活牌剩餘張數。剩餘張數使用內建的 [BuiltInRoundInfoLineKeys.WALL_REMAINING]。 */
     override fun registerRoundInfoPresentations(registry: RoundInfoLineDisplayRegistrar) {
         registry.register(RoundInfoLineDisplayDefinition(TAIWAN_ROUND_TITLE_LINE, RoundInfoLineDisplay(TaiwanTranslationKeys.ROUND_INFO_TITLE)))
+        registry.register(RoundInfoLineDisplayDefinition(TAIWAN_TABLE_WIND_LINE, RoundInfoLineDisplay(TaiwanTranslationKeys.ROUND_INFO_TABLE_WIND)))
+        registry.register(RoundInfoLineDisplayDefinition(TAIWAN_TABLE_HAND_LINE, RoundInfoLineDisplay(TaiwanTranslationKeys.ROUND_INFO_TABLE_HAND)))
         registry.register(RoundInfoLineDisplayDefinition(TAIWAN_DEALER_STREAK_LINE, RoundInfoLineDisplay(TaiwanTranslationKeys.ROUND_INFO_DEALER_STREAK)))
-        registry.register(RoundInfoLineProviderDefinition(TaiwanRuleModuleIds.TAIWAN, RoundInfoLineProvider(::taiwanRoundInfoLines)))
+        registry.register(RoundInfoLineProviderDefinition(TaiwanRuleModuleIds.TAIWAN, TaiwanRoundInfoLines))
     }
 
     /** 登記台灣麻將吃、碰、槓、胡牌、自摸、宣告聽牌與補花的宣告語音。補花在開局常連續出現，音量比其他宣告小。 */
@@ -279,17 +281,36 @@ object TaiwanMinecraftMahjongExtension : MinecraftMahjongExtension {
     }
 }
 
-/**
- * 台灣麻將的局況資訊行。
- *
- * @param tableState 目前桌況。
- * @return 依顯示順序排列的資訊行。
- */
-internal fun taiwanRoundInfoLines(tableState: TableState): List<RoundInfoLine> = listOfNotNull(
-    RoundInfoLine(TAIWAN_ROUND_TITLE_LINE, listOf(RoundInfoArgument.WindValue(tableState.prevalentWind), RoundInfoArgument.Number(tableState.localRoundNumber))),
-    RoundInfoLine(TAIWAN_DEALER_STREAK_LINE, listOf(RoundInfoArgument.Number(tableState.comboCount))).takeIf { tableState.comboCount > 0 },
-    RoundInfoLine(BuiltInRoundInfoLineKeys.WALL_REMAINING, listOf(RoundInfoArgument.Number(tableState.tileWall.remainingCount))),
-)
+/** 台灣麻將的局況資訊行。 */
+internal object TaiwanRoundInfoLines : RoundInfoLineProvider {
+    override fun buildLines(tableState: TableState): List<RoundInfoLine> = listOfNotNull(
+        RoundInfoLine(TAIWAN_ROUND_TITLE_LINE, listOf(RoundInfoArgument.WindValue(tableState.prevalentWind), RoundInfoArgument.Number(tableState.localRoundNumber))),
+        dealerStreakLine(tableState),
+        RoundInfoLine(BuiltInRoundInfoLineKeys.WALL_REMAINING, listOf(RoundInfoArgument.Number(tableState.tileWall.remainingCount))),
+    )
+
+    override fun buildTableLines(tableState: TableState): List<RoundInfoLine> = listOfNotNull(
+        RoundInfoLine(TAIWAN_TABLE_WIND_LINE, listOf(RoundInfoArgument.WindValue(tableState.prevalentWind))),
+        RoundInfoLine(TAIWAN_TABLE_HAND_LINE, listOf(RoundInfoArgument.Number(tableState.localRoundNumber))),
+        dealerStreakLine(tableState),
+        RoundInfoLine(BuiltInRoundInfoLineKeys.WALL_REMAINING, listOf(RoundInfoArgument.Number(tableState.tileWall.remainingCount))),
+    )
+
+    /**
+     * 連莊次數行。
+     *
+     * @param tableState 目前桌況。
+     * @return 連莊次數行。沒有連莊時為 null。
+     */
+    private fun dealerStreakLine(tableState: TableState): RoundInfoLine? = RoundInfoLine(TAIWAN_DEALER_STREAK_LINE, listOf(RoundInfoArgument.Number(tableState.comboCount)))
+        .takeIf { tableState.comboCount > 0 }
+}
+
+/** 桌面局況面板的圈風行。 */
+internal const val TAIWAN_TABLE_WIND_LINE: String = "mahjongcraft:taiwan/table_wind"
+
+/** 桌面局況面板的局數行。 */
+internal const val TAIWAN_TABLE_HAND_LINE: String = "mahjongcraft:taiwan/table_hand"
 
 /** 圈風與局數行。 */
 internal const val TAIWAN_ROUND_TITLE_LINE: String = "mahjongcraft:taiwan/round_title"

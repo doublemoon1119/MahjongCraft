@@ -13,6 +13,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.TableSeat
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.TableSeatOffset
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableTileLayoutProfile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocation
+import kotlin.math.roundToInt
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -51,6 +52,24 @@ class TablePropLayoutTest {
 
         assertEquals(first.targets, second.targets)
         assertTrue(first.targets.all { target -> target.x in 0.0..1.0 && target.z in 0.0..1.0 })
+    }
+
+    /** 中央物件每排最多三個，每一排都置中。 */
+    @Test
+    fun `center props form centered rows of three`() {
+        val placements = List(5) { placement("example:center_$it", it) }
+        val definitions = placements.associate { placement ->
+            placement.kind to TablePropKindDefinition(
+                id = placement.kind,
+                dimensions = TablePropDimensions(width = 0.1, height = 0.1, depth = 0.1),
+                acceptsContent = { true },
+            )
+        }
+        val result = assertIs<TablePropLayoutResult.Success>(presentation(*placements.toTypedArray()).targets(definitions))
+        val rows = result.targets.map(::local).groupBy { (it.z * 1000).roundToInt() }.toSortedMap().values
+
+        assertEquals(listOf(3, 2), rows.map { it.size })
+        rows.forEach { row -> assertEquals(0.0, row.sumOf { it.x }, 1.0e-6) }
     }
 
     /** 未通過種類內容驗證時，不產生部分配置。 */

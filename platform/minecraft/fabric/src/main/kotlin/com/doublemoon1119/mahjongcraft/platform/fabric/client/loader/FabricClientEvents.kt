@@ -37,6 +37,7 @@ import net.minecraft.world.InteractionResult
 import net.minecraft.world.InteractionResultHolder
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.item.ItemStack
+import org.joml.Matrix4f
 
 /** 以 Fabric API 的用戶端事件實作 [ClientEvents]。 */
 object FabricClientEvents : ClientEvents {
@@ -78,6 +79,10 @@ object FabricClientEvents : ClientEvents {
 
     override fun onWorldRenderStart(listener: () -> Unit) {
         WorldRenderEvents.START.register { listener() }
+    }
+
+    override fun onWorldRenderBeforeEntities(listener: (Matrix4f, Camera) -> Unit) {
+        WorldRenderEvents.BEFORE_ENTITIES.register { context -> listener(context.cameraRotation, context.camera()) }
     }
 
     /** Fabric API 沒有這個時間點的事件，由共用的 mixin 經 [WorldRenderFinishedHook] 通知。 */

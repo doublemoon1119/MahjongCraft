@@ -58,6 +58,14 @@ internal class HistoryReplayVisibilityScreen(
                 show = { visibility.roundInfo = it },
             ),
         )
+        add(
+            element = shownOrHidden(
+                label = Component.translatable(MinecraftHistoryScreenKeys.REPLAY_VISIBILITY_TABLE_STATUS),
+                descriptionKey = MinecraftHistoryScreenKeys.REPLAY_VISIBILITY_TABLE_STATUS_DESCRIPTION,
+                shown = { visibility.tableStatus },
+                show = { visibility.tableStatus = it },
+            ),
+        )
         context.seats.forEach { add(playerInfo(it)) }
         add(heading(MinecraftHistoryScreenKeys.REPLAY_VISIBILITY_TABLE_PROPS))
         add(

@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.prop
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.TablePropLocation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.TablePropTarget
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.tableprop.v0.MatchOwnedTableProp
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.tableprop.v0.TablePropKind
@@ -28,6 +29,7 @@ import net.minecraft.server.MinecraftServer
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.world.entity.Entity
 import kotlin.uuid.Uuid
+import kotlin.uuid.toKotlinUuid
 
 /**
  * 使用 Minecraft entity 差量同步規則桌面物件。
@@ -54,11 +56,15 @@ class EntityTablePropPresenter(
     /** 最近一次有效描述，供擲骰開始時立即移除已占用中央的物件。 */
     private val scenes = mutableMapOf<Uuid, TablePropPresentation>()
 
+    /** 各桌最近一次成功擺在桌中央的物件，以擺放識別對應實體 UUID。 */
+    private val centerEntities = mutableMapOf<Uuid, CenterEntities>()
+
     /** 每桌最近一次顯示的錯誤，避免相同錯誤在每次更新時洗版。 */
     private val notifiedFailures = mutableMapOf<Uuid, String>()
 
     override fun resetSession() {
         scenes.clear()
+        centerEntities.clear()
         centerReservations.clear()
         notifiedFailures.clear()
     }
@@ -85,12 +91,22 @@ class EntityTablePropPresenter(
     override fun hasActiveCenterReservation(tableId: Uuid, matchId: Uuid): Boolean = centerReservations[tableId]?.values?.any { it.active && it.matchId == matchId } == true
 
     /**
+     * [matchId] 這一場目前擺在桌中央的物件。
+     *
+     * @param tableId 桌子 UUID。
+     * @param matchId 場次。
+     * @return 以擺放識別對應實體 UUID。沒有時為空。
+     */
+    internal fun centerEntities(tableId: Uuid, matchId: Uuid): Map<String, Uuid> = centerEntities[tableId]?.takeIf { it.matchId == matchId }?.entityIds.orEmpty()
+
+    /**
      * 移除 [matchId] 這一場已在桌中央的規則桌面物件。桌子位置取自最近一次的場景。
      *
      * @param tableId 桌子 UUID。
      * @param matchId 預約所屬的場次。
      */
     private fun clearCenter(tableId: Uuid, matchId: Uuid) {
+        centerEntities.remove(tableId)
         val scene = scenes[tableId] ?: return
         val world = resolveWorld(scene.tableLocation) ?: return
         findManagedProps(world, tableId, matchId, scene.tableLocation.toBlockPos()).forEach { prop ->
@@ -158,6 +174,7 @@ class EntityTablePropPresenter(
             )
             if (!applied) return fail(presentation, world, existing, spawned, "Entity creation or spawn rejected")
             notifiedFailures.remove(presentation.tableId)
+            recordCenterEntities(presentation, targets, findManagedProps(world, presentation.tableId, presentation.matchId, controllerPos))
             table.blockEntity.setChanged()
             return TablePropPresentationResult.PRESENTED
         } catch (cancelled: CancellationException) {
@@ -171,6 +188,22 @@ class EntityTablePropPresenter(
             logger.warn("Table prop extension linkage failed for table {}", presentation.tableId, failure)
             return fail(presentation, world, existing, spawned, failure.javaClass.simpleName)
         }
+    }
+
+    /**
+     * 記下這次擺在桌中央的物件。
+     *
+     * @param presentation 剛套用的桌面呈現。
+     * @param targets 實際套用的落點。
+     * @param props 套用後桌上的物件。
+     */
+    private fun recordCenterEntities(presentation: TablePropPresentation, targets: List<TablePropTarget>, props: List<ManagedProp>) {
+        val centerIds = presentation.placements.filter { it.location is TablePropLocation.Center }.mapTo(mutableSetOf()) { it.id }
+        centerIds.retainAll(targets.mapTo(mutableSetOf()) { it.id })
+        centerEntities[presentation.tableId] = CenterEntities(
+            matchId = presentation.matchId,
+            entityIds = props.mapNotNull { prop -> prop.kind.placementIdOf(prop.entity)?.takeIf(centerIds::contains)?.let { it to prop.entity.uuid.toKotlinUuid() } }.toMap(),
+        )
     }
 
     /**
@@ -192,6 +225,7 @@ class EntityTablePropPresenter(
     ): TablePropPresentationResult {
         existing.forEach { it.entity.discard() }
         spawned.forEach(Entity::discard)
+        centerEntities.remove(presentation.tableId)
         val previousFailure = notifiedFailures.put(presentation.tableId, diagnostic)
         if (previousFailure != diagnostic) logger.warn("Cleared rule props for table {} rule {}: {}", presentation.tableId, presentation.ruleModuleId, diagnostic)
         if (previousFailure == null) {
@@ -260,6 +294,7 @@ class EntityTablePropPresenter(
     private fun forgetTable(tableId: Uuid) {
         notifiedFailures.remove(tableId)
         scenes.remove(tableId)
+        centerEntities.remove(tableId)
     }
 
     /**
@@ -334,6 +369,14 @@ class EntityTablePropPresenter(
         }
     }
 }
+
+/**
+ * 一張桌子擺在桌中央的物件。
+ *
+ * @property matchId 物件所屬的場次。
+ * @property entityIds 以擺放識別對應實體 UUID。
+ */
+private class CenterEntities(val matchId: Uuid, val entityIds: Map<String, Uuid>)
 
 /**
  * 一份桌中央預約的紀錄。

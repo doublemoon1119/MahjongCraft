@@ -58,6 +58,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.Activ
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.ActiveDiceRollsLookup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.OfflineMatchPauseLookup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.SittingHeightRegistry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.TableStatusSourceLookup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.extension.NativeExtensionRegistries
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.achievement.AchievementGrantGateway
@@ -219,7 +220,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.locat
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.overlay.EntityMahjongPlayerInfoPresenter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.overlay.EntityMahjongRoundInfoPresenter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.overlay.EntityMahjongTileSelectionConfirmPresenter
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.overlay.EntityTableStatusPresenter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.overlay.PersistentTableOverlayCoordinator
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.overlay.ServerTableStatusSource
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.prop.EntityTablePropPresenter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.prop.TablePropKindRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.prop.TablePropKindRegistryImpl
@@ -245,6 +248,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.table.info.MahjongPlay
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.info.MahjongRoundInfoPresenter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.prop.TablePropPresenter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocationRegistry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.status.TableStatusPresenter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftPlayerFeedbackPublisher
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongPlayerAreaPresenter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.wall.MahjongTileWallPresenter
@@ -299,6 +303,10 @@ val modServerModule = module {
     single<OfflineMatchPauseLookup> {
         val holder = get<WorldRuntimeHolder>()
         OfflineMatchPauseLookup { level -> holder.find(level.server, WorldEntryKind.BUSINESS)?.services?.offlineMatchPause }
+    }
+    single<TableStatusSourceLookup> {
+        val holder = get<WorldRuntimeHolder>()
+        TableStatusSourceLookup { level -> holder.find(level.server, WorldEntryKind.BUSINESS)?.services?.tableStatusSource }
     }
     single<TableBusySourceRefresher> {
         val holder = get<WorldRuntimeHolder>()
@@ -527,6 +535,8 @@ val modServerModule = module {
 
         scoped<EntityMahjongPlayerInfoPresenter>() bind MahjongPlayerInfoPresenter::class
         scoped<EntityMahjongRoundInfoPresenter>() bind MahjongRoundInfoPresenter::class
+        scoped<EntityTableStatusPresenter>() bind TableStatusPresenter::class
+        scoped<ServerTableStatusSource>()
         scoped<EntityMahjongTileSelectionConfirmPresenter>() bind MahjongTileSelectionConfirmPresenter::class
         scoped<TableLifecycleService>()
         scoped<TableLocationValidationService>()
@@ -572,6 +582,7 @@ private fun Scope.tableWorldEntityClearers(): List<TableWorldEntityClearer> = li
     get<EntityMahjongPlayerAreaPresenter>(),
     get<EntityTablePropPresenter>(),
     get<EntityMahjongRoundInfoPresenter>(),
+    get<EntityTableStatusPresenter>(),
     get<EntityMahjongPlayerInfoPresenter>(),
     get<MahjongLobbyInfoPresenter>(),
     get<EntityMahjongTileSelectionConfirmPresenter>(),

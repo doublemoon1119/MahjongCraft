@@ -74,7 +74,7 @@ class ExampleFlatTableBlock(
         pos: BlockPos,
         player: Player,
         hit: BlockHitResult,
-    ): InteractionResult = MahjongTables.interact(world, pos, state, player)
+    ): InteractionResult = MahjongTables.interact(world, pos, state, player, hit)
 
     /** 9 個位置都可替換、而且沒有實體擋住時才允許放置。放在水源中的中央格含水。 */
     override fun getStateForPlacement(context: BlockPlaceContext): BlockState? {

@@ -64,6 +64,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.adopt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.cleanup.ReplacedTableWorldCleanup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.location.TableLocationValidationService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.location.TableSpaceObstructionService
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.overlay.ServerTableStatusSource
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.source.TableSourceService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.source.state.TableSourceRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.time.ServerLoopTickScheduler
@@ -117,6 +118,7 @@ import com.doublemoon1119.mahjongcraft.storage.history.sqlite.HistoryOutboxWrite
  * @property gameRepository 對局查詢。
  * @property roomRepository 房間查詢。
  * @property offlineMatchPause 離線暫停。
+ * @property tableStatusSource 桌面局況面板的即時資料。
  * @property playerConnections 玩家連線的生命週期。
  * @property characterSnapshots AI 角色快照的傳送。
  * @property aiCharacters AI 角色。
@@ -192,6 +194,7 @@ class WorldEntryServices internal constructor(
     val gameRepository: GameRepository,
     val roomRepository: RoomRepository,
     val offlineMatchPause: OfflineMatchPause,
+    val tableStatusSource: ServerTableStatusSource,
     val playerConnections: PlayerConnectionLifecycleService,
     val characterSnapshots: AiCharacterSnapshotSender,
     val aiCharacters: AiCharacterManager,

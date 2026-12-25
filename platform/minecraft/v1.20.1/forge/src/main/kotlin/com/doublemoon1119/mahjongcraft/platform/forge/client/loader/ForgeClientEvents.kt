@@ -51,6 +51,7 @@ import net.minecraftforge.eventbus.api.EventPriority
 import net.minecraftforge.eventbus.api.IEventBus
 import net.minecraftforge.fml.ModList
 import net.minecraftforge.resource.PathPackResources
+import org.joml.Matrix4f
 import java.util.concurrent.CopyOnWriteArrayList
 
 /**
@@ -201,6 +202,13 @@ object ForgeClientEvents : ClientEvents {
     /** 以畫完天空的階段作為世界開始繪製的時間點，這時世界中的物件都還沒畫。 */
     override fun onWorldRenderStart(listener: () -> Unit) {
         listen<RenderLevelStageEvent> { if (it.stage == RenderLevelStageEvent.Stage.AFTER_SKY) listener() }
+    }
+
+    /** 鏤空方塊是畫實體之前的最後一種地形方塊。 */
+    override fun onWorldRenderBeforeEntities(listener: (Matrix4f, Camera) -> Unit) {
+        listen<RenderLevelStageEvent> { event ->
+            if (event.stage == RenderLevelStageEvent.Stage.AFTER_CUTOUT_BLOCKS) listener(event.poseStack.last().pose(), event.camera)
+        }
     }
 
     override fun onWorldRenderFinished(listener: () -> Unit) {

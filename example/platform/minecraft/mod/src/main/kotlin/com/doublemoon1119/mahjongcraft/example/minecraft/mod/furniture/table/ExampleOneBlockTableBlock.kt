@@ -65,7 +65,7 @@ class ExampleOneBlockTableBlock(
         pos: BlockPos,
         player: Player,
         hit: BlockHitResult,
-    ): InteractionResult = MahjongTables.interact(world, pos, state, player)
+    ): InteractionResult = MahjongTables.interact(world, pos, state, player, hit)
 
     /** 方塊被換成其他方塊時，趁方塊實體仍存在請 MahjongCraft 清理整局呈現。 */
     @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")

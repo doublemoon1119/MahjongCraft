@@ -2,7 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.wor
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.ShaderShadowPass
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.ModelViewMatrix
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.withIdentityModelView
 import com.mojang.blaze3d.systems.RenderSystem
 import com.mojang.blaze3d.vertex.PoseStack
 import net.minecraft.client.Minecraft
@@ -17,6 +17,7 @@ import org.joml.Matrix4f
  *   延到最後畫，面板的半透明底色就能透出後方的一切。
  * - 開了光影時，光影模組畫完世界後才補上陰影與後製。面板等這些都完成才畫，不會被玩家或方塊的影子蓋到，外觀與沒開光影時相同。
  * - 光影的陰影那一輪不畫面板，面板不在桌面投下影子。
+ * - 平放在桌上的局況面板不經過這裡，由 `TableStatusPanelPass` 在實體之前畫。
  * - 不在世界繪製期間時（例如牌譜回放的畫面場景）照常立刻畫。
  */
 internal object WorldPanelDeferral {
@@ -79,14 +80,6 @@ internal object WorldPanelDeferral {
     private fun drawPending() {
         val panels = queue.drain()
         if (panels.isEmpty()) return
-        ModelViewMatrix.push()
-        ModelViewMatrix.setIdentity()
-        ModelViewMatrix.apply()
-        try {
-            panels.forEach { it() }
-        } finally {
-            ModelViewMatrix.pop()
-            ModelViewMatrix.apply()
-        }
+        withIdentityModelView { panels.forEach { it() } }
     }
 }

@@ -120,6 +120,8 @@
   "mahjongcraft.guobiao.room.config.optional_flower_replacement.description": "开启后，摸到花牌可以选择补花、留在手上或直接打出\n关闭时自动补花\n没有使用花牌时，这个设置没有作用",
   "mahjongcraft.guobiao.room.config.use_flower_tiles": "使用花牌",
   "mahjongcraft.guobiao.room.config.use_flower_tiles.description": "加入春夏秋冬、梅兰竹菊八张花牌\n和牌时每张花牌加 1 番",
+  "mahjongcraft.guobiao.round_info.table_hand": "第%d局",
+  "mahjongcraft.guobiao.round_info.table_wind": "%s风圈",
   "mahjongcraft.guobiao.round_info.title": "%s风圈 第%d局",
   "mahjongcraft.guobiao.rule_catalogue.basics.calls": "吃、碰、杠",
   "mahjongcraft.guobiao.rule_catalogue.basics.calls.description": "吃只能吃上家打出的牌，碰和明杠可以拿任何人打出的牌\n暗杠不亮给别人看，要到和牌或流局才公开\n别人加杠时可以抢杠和，暗杠不能抢\n放过和牌之后没有限制，下次出现仍然可以和\n牌墙摸完后打出的最后一张牌只能和，不能吃碰杠",

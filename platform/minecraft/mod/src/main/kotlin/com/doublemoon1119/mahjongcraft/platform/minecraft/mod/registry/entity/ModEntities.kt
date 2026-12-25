@@ -17,6 +17,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.Mahjo
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongSoundTimelineEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongStoolSeatEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongStoolSeatGeometry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongTableStatusEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTileEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTileSelectionConfirmEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.TablePropTileEntity
@@ -94,6 +95,13 @@ object ModEntities {
     /** 桌面中央局況顯示 entity type。 */
     val mahjongRoundInfo: EntityType<MahjongRoundInfoEntity>
         get() = mahjongRoundInfoEntry.get()
+
+    /** 登記完成後可讀取 [mahjongTableStatus] 的項目。 */
+    private lateinit var mahjongTableStatusEntry: RegisteredEntry<EntityType<MahjongTableStatusEntity>>
+
+    /** 平放在桌面中央的局況面板 entity type。 */
+    val mahjongTableStatus: EntityType<MahjongTableStatusEntity>
+        get() = mahjongTableStatusEntry.get()
 
     /** 登記完成後可讀取 [mahjongPlayerInfo] 的項目。 */
     private lateinit var mahjongPlayerInfoEntry: RegisteredEntry<EntityType<MahjongPlayerInfoEntity>>
@@ -282,6 +290,18 @@ object ModEntities {
                 width = MahjongRoundInfoEntity.WIDTH,
                 height = MahjongRoundInfoEntity.HEIGHT,
                 trackingRangeChunks = MahjongEntityTypes.chunksCovering(blocks = 16),
+                updateInterval = 10,
+            )
+        }
+        mahjongTableStatusEntry = registrar.register(
+            registry = Registries.ENTITY_TYPE,
+            id = resourceId(MinecraftModMetadata.MOD_ID, "table_status"),
+        ) {
+            MahjongEntityTypes.create(
+                factory = ::MahjongTableStatusEntity,
+                width = MahjongTableStatusEntity.WIDTH,
+                height = MahjongTableStatusEntity.HEIGHT,
+                trackingRangeChunks = MahjongEntityTypes.chunksCovering(blocks = 32),
                 updateInterval = 10,
             )
         }
