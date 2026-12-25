@@ -154,6 +154,20 @@ class MahjongClientConfigScreen internal constructor(
         }
     }
 
+    /**
+     * 設定已在這個畫面以外變更時，將草稿標為過期。寫入草稿前也要檢查，因為顯示其他畫面時這個畫面不會 tick。
+     *
+     * @return 草稿是否已過期。
+     */
+    private fun detectStaleDraft(): Boolean {
+        if (configStore.revision != baselineRevision && !draftStale) {
+            draftStale = true
+            saveFailed = false
+            refreshButtons()
+        }
+        return draftStale
+    }
+
     /** 偵測畫面開啟期間由 reload／指令造成的外部設定變更。 */
     override fun tick() {
         super.tick()
@@ -162,11 +176,7 @@ class MahjongClientConfigScreen internal constructor(
             rebuildWidgets()
             return
         }
-        if (configStore.revision != baselineRevision && !draftStale) {
-            draftStale = true
-            saveFailed = false
-            refreshButtons()
-        }
+        detectStaleDraft()
         val oldRemote = automaticDraft.state()
         automaticDraft.applySnapshot(automaticCoordinator.snapshot())
         if (oldRemote != automaticDraft.state()) rebuild()
@@ -375,7 +385,7 @@ class MahjongClientConfigScreen internal constructor(
      * @return 本機套用完成或已送出本局設定請求時為 true。不代表伺服器已接受請求。
      */
     private fun applyDraft(closeAfterSave: Boolean): Boolean {
-        if (draftStale || automaticDraft.state().pending) return false
+        if (detectStaleDraft() || automaticDraft.state().pending) return false
         if (draft != baseline || preferenceService.hasPendingSync) {
             when (preferenceService.saveDraft(draft, minecraft?.connection != null)) {
                 is ClientAutoSortHandPreferenceUpdateResult.SaveFailed -> {
@@ -427,34 +437,26 @@ class MahjongClientConfigScreen internal constructor(
     internal fun currentDraft(): MahjongClientConfigState = draft
 
     /**
-     * 將 HUD 配置併入完整草稿並透過既有原子保存流程套用。
+     * 將 HUD 配置併入完整草稿並透過既有原子保存流程套用。本機保存失敗時，這個畫面的草稿不變。
      *
      * @param layout 欲套用的 HUD 配置。
-     * @return 本機保存與所需同步成功時為 true。失敗時仍保留修改後的草稿。
+     * @return 本機保存與同步的結果。設定已在別處變更，或上一筆自動操作仍待確認時，不嘗試保存。
      */
-    internal fun applyHudLayout(layout: MahjongHudLayoutConfig): Boolean {
-        if (draftStale || automaticDraft.state().pending) return false
-        draft = draft.copy(hudLayout = layout)
-        return when (preferenceService.saveDraft(draft, minecraft?.connection != null)) {
-            is ClientAutoSortHandPreferenceUpdateResult.SaveFailed -> {
-                saveFailed = true
-                false
-            }
-            is ClientAutoSortHandPreferenceUpdateResult.SyncFailed -> {
-                baseline = configStore.current
-                baselineRevision = configStore.revision
-                preferenceSyncFailed = true
-                false
-            }
-            else -> {
-                baseline = configStore.current
-                baselineRevision = configStore.revision
-                saveFailed = false
-                preferenceSyncFailed = false
-                rebuild()
-                true
-            }
+    internal fun applyHudLayout(layout: MahjongHudLayoutConfig): HudLayoutApplyResult {
+        if (detectStaleDraft()) return HudLayoutApplyResult.blocked(MinecraftClientConfigScreenKeys.DRAFT_STALE)
+        if (automaticDraft.state().pending) return HudLayoutApplyResult.blocked(AutomaticControlError.PENDING.translationKey)
+        val requested = draft.copy(hudLayout = layout)
+        val update = preferenceService.saveDraft(requested, minecraft?.connection != null)
+        val result = HudLayoutApplyResult.of(update)
+        if (result.saved) {
+            draft = requested
+            baseline = configStore.current
+            baselineRevision = configStore.revision
+            saveFailed = false
+            preferenceSyncFailed = update is ClientAutoSortHandPreferenceUpdateResult.SyncFailed
+            rebuild()
         }
+        return result
     }
 
     /** 依目前草稿、預設值與 revision 更新底部按鈕狀態。 */

@@ -67,6 +67,11 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
 - When the table is laid out again after loading a save, a hand that was already laid open for a win keeps its order.
 - An action or choice is no longer refused as if the table were busy at the moment a tile animation that should not
   hold up play ends, for example while other players lay down their exchange tiles.
+- Client settings are now saved even when another program has the settings file open for a moment. On Windows this
+  could make saving fail.
+- The HUD layout editor now shows why applying a layout failed, also after choosing to apply when leaving. A saved
+  layout no longer counts as unsaved when the automatic sorting preference could not be sent to the server, and a
+  discarded layout is no longer saved later.
 
 ### 不相容改動
 
@@ -114,6 +119,8 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
 - 自己調整過順序的手牌攤開後，自己與其他人看到的順序會一致。
 - 讀取存檔後需要重新擺放牌桌時，和牌時攤開過的手牌會維持原本的順序。
 - 不該擋住遊戲的牌動畫（例如其他玩家放下換三張的牌）結束的瞬間，動作或選擇不會再被當成牌桌忙碌而拒絕。
+- 其他程式短暫開著設定檔時，仍能保存客戶端設定。先前在 Windows 上可能因此保存失敗。
+- HUD 編輯畫面會顯示套用失敗的實際原因，離開時選擇套用也一樣。自動理牌偏好無法同步至伺服器時，已保存的配置不再算成未保存，放棄的配置也不會在之後被存下來。
 
 ## 0.4.0 - 2026-12-24
 

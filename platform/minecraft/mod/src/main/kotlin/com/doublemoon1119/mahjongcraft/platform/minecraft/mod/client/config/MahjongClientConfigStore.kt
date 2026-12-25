@@ -13,7 +13,7 @@ import kotlinx.serialization.encodeToString
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.nio.file.Path
-import java.nio.file.StandardCopyOption
+import kotlin.time.TimeSource
 
 /**
  * MahjongCraft client 設定的檔案存取，只存在單機／client 環境。
@@ -31,14 +31,23 @@ import java.nio.file.StandardCopyOption
  *   只更新受控欄位的值，保留模板註解與人工排版。
  *
  * @property resolvePath 取得設定檔位置。正式環境由載入器的設定檔資料夾決定，測試使用隔離路徑。
+ * @property moveFile 嘗試一次以寫完的暫存檔（第一個參數）原子替換設定檔（第二個參數）。暫時遭拒時由 [save] 重試。
+ * @property timeSource 判斷重試期限的時鐘。
  */
-class MahjongClientConfigStore private constructor(private val resolvePath: () -> Path) {
+class MahjongClientConfigStore private constructor(
+    private val resolvePath: () -> Path,
+    private val moveFile: (Path, Path) -> Unit,
+    private val timeSource: TimeSource = TimeSource.Monotonic,
+) {
     /**
      * 建立使用載入器設定檔資料夾的儲存區。
      *
      * @param platform 提供設定檔資料夾的載入器資訊。
      */
-    constructor(platform: LoaderPlatform) : this({ defaultConfigPath(platform.configDirectory) })
+    constructor(platform: LoaderPlatform) : this(
+        resolvePath = { defaultConfigPath(platform.configDirectory) },
+        moveFile = ::moveAtomically,
+    )
 
     /** [path] 供檔案 I/O 使用。 */
     val path: Path
@@ -167,7 +176,7 @@ class MahjongClientConfigStore private constructor(private val resolvePath: () -
             }
             temporaryPath = Files.createTempFile(path.parent, "client-", ".toml.tmp")
             Files.writeString(temporaryPath, updated, StandardCharsets.UTF_8)
-            Files.move(temporaryPath, path, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+            replaceFileAtomically(temporary = temporaryPath, target = path, move = moveFile, timeSource = timeSource)
             temporaryPath = null
             current = config
             revision += 1
@@ -272,9 +281,15 @@ class MahjongClientConfigStore private constructor(private val resolvePath: () -
          * 建立使用指定路徑的測試儲存區，不立即讀寫檔案。
          *
          * @param path 測試隔離的設定檔位置。
+         * @param timeSource 判斷重試期限的時鐘。預設與正式環境相同。
+         * @param moveFile 嘗試一次以暫存檔（第一個參數）替換設定檔（第二個參數）。預設與正式環境相同。
          * @return 使用指定位置的新儲存區。
          */
-        fun createForTesting(path: Path): MahjongClientConfigStore = MahjongClientConfigStore { path }
+        fun createForTesting(
+            path: Path,
+            timeSource: TimeSource = TimeSource.Monotonic,
+            moveFile: (Path, Path) -> Unit = ::moveAtomically,
+        ): MahjongClientConfigStore = MahjongClientConfigStore({ path }, moveFile, timeSource)
 
         /** 打包於 Minecraft common resources 的帶註解預設 template。 */
         const val DEFAULT_TEMPLATE_RESOURCE: String = "/mahjongcraft/client-config-default.toml"

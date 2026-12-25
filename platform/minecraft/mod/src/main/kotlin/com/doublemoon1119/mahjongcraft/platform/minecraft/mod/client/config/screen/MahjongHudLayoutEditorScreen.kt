@@ -11,8 +11,11 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.Dropdow
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.DropdownOverlay
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.MahjongScreen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.RestartableMarqueeButtonWidget
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.ScreenRendering
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.SettingsFooterButtons
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.UnsavedChangesConfirmationScreen
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.text.MarqueeState
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.text.MarqueeText
 import net.minecraft.ChatFormatting
 import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.components.Button
@@ -46,8 +49,11 @@ class MahjongHudLayoutEditorScreen(
     /** 編輯器的全部可測試狀態。拖曳、選取、草稿與控制項顯示都由它決定。 */
     private var model = MahjongHudLayoutEditorModel(baseline = initialLayout)
 
-    /** 最近一次保存是否失敗。 */
-    private var saveFailed = false
+    /** 最近一次套用失敗的訊息翻譯鍵。沒有失敗時為 null。 */
+    private var applyFailureKey: String? = null
+
+    /** 套用失敗訊息放不下時的跑馬燈進度。 */
+    private val applyFailureMarquee = MarqueeState()
 
     /** 套用按鈕。 */
     private var applyButton: Button? = null
@@ -84,12 +90,12 @@ class MahjongHudLayoutEditorScreen(
         addToolbarButtons()
         resetButton = addFooterButton(SettingsFooterButtons.RESET, Component.translatable(MinecraftClientConfigScreenKeys.HUD_LAYOUT_RESET)) {
             model = model.reset()
-            saveFailed = false
+            applyFailureKey = null
             refreshButtons()
         }
         undoButton = addFooterButton(SettingsFooterButtons.UNDO, Component.translatable(MinecraftClientConfigScreenKeys.UNDO)) {
             model = model.undo()
-            saveFailed = false
+            applyFailureKey = null
             refreshButtons()
         }
         applyButton = addFooterButton(SettingsFooterButtons.APPLY, Component.translatable(MinecraftClientConfigScreenKeys.APPLY)) {
@@ -262,15 +268,7 @@ class MahjongHudLayoutEditorScreen(
                 }
             }
         }
-        if (saveFailed) {
-            context.drawCenteredString(
-                font,
-                Component.translatable(MinecraftClientConfigScreenKeys.SAVE_FAILED).withStyle(ChatFormatting.RED),
-                width / 2,
-                toolbar.footerTop - SAVE_FAILED_GAP,
-                0xFFFFFF,
-            )
-        }
+        applyFailureKey?.let { key -> renderApplyFailure(context, key, mouseX, mouseY) }
         if (model.controlsVisible) {
             context.pose().pushPose()
             context.pose().translate(0.0, 0.0, EDITOR_CONTROLS_Z)
@@ -350,7 +348,7 @@ class MahjongHudLayoutEditorScreen(
             screenWidth = width,
             screenHeight = height,
         )
-        saveFailed = false
+        applyFailureKey = null
         refreshButtons()
         return true
     }
@@ -385,21 +383,45 @@ class MahjongHudLayoutEditorScreen(
     /**
      * 透過父畫面的完整草稿保存流程套用 HUD 配置。
      *
-     * @param returnAfterSave 沒有變更或保存成功時是否返回父畫面。
+     * @param returnAfterSave 沒有變更或已保存在本機時是否返回父畫面。同步失敗的訊息與重試由父畫面提供。
      */
     private fun apply(returnAfterSave: Boolean) {
         if (!model.hasUnsavedChanges) {
             if (returnAfterSave) minecraft?.setScreen(parent)
             return
         }
-        if (parent.applyHudLayout(model.draft)) {
+        val result = parent.applyHudLayout(model.draft)
+        applyFailureKey = result.failureKey
+        if (result.saved) {
             model = model.markApplied()
-            saveFailed = false
             refreshButtons()
             if (returnAfterSave) minecraft?.setScreen(parent)
-        } else {
-            saveFailed = true
         }
+    }
+
+    /**
+     * 在底部按鈕列上方繪製套用失敗訊息。放不下時截斷，游標停在上面時以跑馬燈顯示全文。
+     *
+     * @param context 畫面繪製情境。
+     * @param key 失敗訊息的翻譯鍵。
+     * @param mouseX 游標的水平座標。
+     * @param mouseY 游標的垂直座標。
+     */
+    private fun renderApplyFailure(context: GuiGraphics, key: String, mouseX: Int, mouseY: Int) {
+        val y = toolbar.footerTop - APPLY_FAILURE_GAP
+        val hovered = mouseX in APPLY_FAILURE_MARGIN until width - APPLY_FAILURE_MARGIN && mouseY in y until y + font.lineHeight
+        MarqueeText.draw(
+            context = context,
+            textRenderer = font,
+            text = Component.translatable(key),
+            left = APPLY_FAILURE_MARGIN,
+            width = width - 2 * APPLY_FAILURE_MARGIN,
+            y = y,
+            color = ScreenRendering.ERROR_TEXT_COLOR,
+            state = applyFailureMarquee,
+            subject = key.takeIf { hovered },
+            centered = true,
+        )
     }
 
     /** 無變更時直接返回。有變更時開啟三選項確認畫面。 */
@@ -410,7 +432,10 @@ class MahjongHudLayoutEditorScreen(
             minecraft?.setScreen(
                 UnsavedChangesConfirmationScreen(
                     previousScreen = this,
-                    onApply = { apply(true) },
+                    onApply = {
+                        minecraft?.setScreen(this)
+                        apply(returnAfterSave = true)
+                    },
                     onDiscard = { minecraft?.setScreen(parent) },
                     changesPreview = clientConfigDifferenceText(
                         from = MahjongClientConfigState(hudLayout = model.baseline),
@@ -634,8 +659,11 @@ class MahjongHudLayoutEditorScreen(
         /** 預覽情境選擇器展開清單的識別值。 */
         const val SCENARIO_SELECTOR_KEY = "scenario"
 
-        /** 保存失敗訊息與底部按鈕列之間的距離。 */
-        const val SAVE_FAILED_GAP = 12
+        /** 套用失敗訊息與底部按鈕列之間的距離。 */
+        const val APPLY_FAILURE_GAP = 12
+
+        /** 套用失敗訊息與畫面左右邊緣之間的最小距離。 */
+        const val APPLY_FAILURE_MARGIN = 8
 
         /** 工具列標籤的文字顏色。 */
         const val CAPTION_COLOR = 0xBBBBBB

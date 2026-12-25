@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.tomlDateTimeTypes
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.hud.MahjongHudLayoutConfig
+import java.nio.file.AccessDeniedException
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.Comparator
@@ -9,6 +10,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
+import kotlin.time.TestTimeSource
 
 /** 驗證 client config 的註解保留、原子套用與失敗保護。 */
 class MahjongClientConfigStoreTest {
@@ -149,6 +151,40 @@ class MahjongClientConfigStoreTest {
         assertTrue(Files.readString(path).contains("meld-popup-enabled = true"))
         assertTrue(Files.readString(path).contains("tile-labels-enabled = false"))
         assertEquals(MahjongClientConfigState(), store.current)
+    }
+
+    /** 替換設定檔第一次遭拒、第二次成功時，仍完成保存。 */
+    @Test
+    fun `save succeeds when the file is refused once`() = withTemporaryConfig { _, path ->
+        var attempts = 0
+        val store = MahjongClientConfigStore.createForTesting(path, timeSource = TestTimeSource()) { temporary, target ->
+            attempts += 1
+            if (attempts == 1) throw AccessDeniedException(target.toString())
+            moveAtomically(temporary, target)
+        }
+        assertIs<MahjongClientConfigUpdateResult.Success>(store.load())
+
+        assertIs<MahjongClientConfigUpdateResult.Success>(store.save(store.current.copy(tileLabelsEnabled = true)))
+
+        assertEquals(2, attempts)
+        assertTrue(Files.readString(path).contains("tile-labels-enabled = true"))
+    }
+
+    /** 一直無法替換設定檔時回報失敗，保留磁碟與記憶體中的原設定，也不留下暫存檔。 */
+    @Test
+    fun `save keeps the previous settings when the file cannot be replaced`() = withTemporaryConfig { _, path ->
+        val store = MahjongClientConfigStore.createForTesting(path) { _, target -> throw AccessDeniedException(target.toString()) }
+        assertIs<MahjongClientConfigUpdateResult.Success>(store.load())
+        val content = Files.readString(path)
+        val revision = store.revision
+
+        val result = assertIs<MahjongClientConfigUpdateResult.Failure>(store.save(store.current.copy(tileLabelsEnabled = true)))
+
+        assertIs<AccessDeniedException>(result.cause)
+        assertEquals(MahjongClientConfigState(), store.current)
+        assertEquals(revision, store.revision)
+        assertEquals(content, Files.readString(path))
+        assertEquals(listOf(path), Files.list(path.parent).use { files -> files.toList() })
     }
 
     /** 客戶端設定檔不用日期時間型別，理由見 [tomlDateTimeTypes]。 */
