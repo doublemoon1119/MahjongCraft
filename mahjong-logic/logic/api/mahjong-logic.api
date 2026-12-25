@@ -3002,6 +3002,7 @@ public final class com/doublemoon1119/mahjongcraft/logic/table/TileWall {
 	public static synthetic fun copy$default (Lcom/doublemoon1119/mahjongcraft/logic/table/TileWall;Ljava/util/List;ILjava/lang/Object;)Lcom/doublemoon1119/mahjongcraft/logic/table/TileWall;
 	public final fun draw ()Lcom/doublemoon1119/mahjongcraft/logic/table/TileWall$DrawResult;
 	public final fun drawLast ()Lcom/doublemoon1119/mahjongcraft/logic/table/TileWall$DrawResult;
+	public final fun drawReplacement (I)Lcom/doublemoon1119/mahjongcraft/logic/table/TileWall$DrawResult;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getAllTiles ()Ljava/util/List;
 	public final fun getRemainingCount ()I
@@ -3204,6 +3205,14 @@ public final class com/doublemoon1119/mahjongcraft/logic/table/WinnerHandPose : 
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public static fun valueOf (Ljava/lang/String;)Lcom/doublemoon1119/mahjongcraft/logic/table/WinnerHandPose;
 	public static fun values ()[Lcom/doublemoon1119/mahjongcraft/logic/table/WinnerHandPose;
+}
+
+public final class com/doublemoon1119/mahjongcraft/logic/table/layout/EvenTileWallLayout : com/doublemoon1119/mahjongcraft/logic/table/layout/TileWallLayout {
+	public fun <init> (I)V
+	public final fun getStacksPerSide ()I
+	public fun resolve (Ljava/util/List;Lcom/doublemoon1119/mahjongcraft/logic/table/layout/WallOpening;)Lcom/doublemoon1119/mahjongcraft/logic/table/layout/TileWallLayoutResult;
+	public fun sideArrangement (I)Lcom/doublemoon1119/mahjongcraft/logic/table/layout/TileWallSideArrangement;
+	public fun sideStackCounts ()Ljava/util/List;
 }
 
 public final class com/doublemoon1119/mahjongcraft/logic/table/layout/InitialPhysicalWallLayoutContext {

@@ -10,19 +10,13 @@ object HongKongReplacementWall {
     /**
      * 從牌牆尾端取一張補牌。
      *
-     * [TileWall] 依摸牌順序排列，每墩的上層在前。最後一墩完整時，上層是倒數第二張。
-     *
      * @param tableState 已亮出花牌或完成開槓，尚未補牌的桌況。
      * @param replacementsDue 包含本次在內，尚待補入的張數。
      * @return 補到的牌與剩下的牌牆。牌牆已空時補牌為 null。
      */
     fun draw(tableState: TableState, replacementsDue: Int = 1): TileWall.DrawResult {
         require(replacementsDue > 0) { "Replacements due must be positive" }
-        val tiles = tableState.tileWall.getAllTiles()
-        val isLastStackComplete = (replacementEventCount(tableState) - replacementsDue) % TILES_PER_STACK == 0
-        val index = if (isLastStackComplete && tiles.size >= TILES_PER_STACK) tiles.size - TILES_PER_STACK else tiles.lastIndex
-        val tile = tiles.getOrNull(index) ?: return TileWall.DrawResult(null, tableState.tileWall)
-        return TileWall.DrawResult(tile, TileWall(tiles.filterIndexed { position, _ -> position != index }))
+        return tableState.tileWall.drawReplacement(replacementsDrawn = replacementEventCount(tableState) - replacementsDue)
     }
 
     /**
@@ -35,9 +29,6 @@ object HongKongReplacementWall {
         val flowerCount = player.tileAreas[HongKongPlayerTileAreaIds.FLOWERS]?.tiles?.size ?: 0
         flowerCount + player.hand.melds.count { it.type in KONG_TYPES }
     }
-
-    /** 每墩的張數。 */
-    private const val TILES_PER_STACK: Int = 2
 
     /** 需要補牌的副露種類。 */
     private val KONG_TYPES: Set<MeldType> = setOf(MeldType.OpenKan, MeldType.ClosedKan, MeldType.AddedKan)

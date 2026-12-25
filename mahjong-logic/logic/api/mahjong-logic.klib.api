@@ -2592,6 +2592,17 @@ final class com.doublemoon1119.mahjongcraft.logic.table.layout.policy/Replenishi
     final fun roundReach(com.doublemoon1119.mahjongcraft.logic.table/TableState): kotlin.collections/Set<com.doublemoon1119.mahjongcraft.logic.table.layout/TileWallPlacement> // com.doublemoon1119.mahjongcraft.logic.table.layout.policy/ReplenishingReservedWallPhysicalLayoutPolicy.roundReach|roundReach(com.doublemoon1119.mahjongcraft.logic.table.TableState){}[0]
 }
 
+final class com.doublemoon1119.mahjongcraft.logic.table.layout/EvenTileWallLayout : com.doublemoon1119.mahjongcraft.logic.table.layout/TileWallLayout { // com.doublemoon1119.mahjongcraft.logic.table.layout/EvenTileWallLayout|null[0]
+    constructor <init>(kotlin/Int) // com.doublemoon1119.mahjongcraft.logic.table.layout/EvenTileWallLayout.<init>|<init>(kotlin.Int){}[0]
+
+    final val stacksPerSide // com.doublemoon1119.mahjongcraft.logic.table.layout/EvenTileWallLayout.stacksPerSide|{}stacksPerSide[0]
+        final fun <get-stacksPerSide>(): kotlin/Int // com.doublemoon1119.mahjongcraft.logic.table.layout/EvenTileWallLayout.stacksPerSide.<get-stacksPerSide>|<get-stacksPerSide>(){}[0]
+
+    final fun resolve(kotlin.collections/List<com.doublemoon1119.mahjongcraft.logic.base/IdentifiedTile>, com.doublemoon1119.mahjongcraft.logic.table.layout/WallOpening): com.doublemoon1119.mahjongcraft.logic.table.layout/TileWallLayoutResult // com.doublemoon1119.mahjongcraft.logic.table.layout/EvenTileWallLayout.resolve|resolve(kotlin.collections.List<com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile>;com.doublemoon1119.mahjongcraft.logic.table.layout.WallOpening){}[0]
+    final fun sideArrangement(kotlin/Int): com.doublemoon1119.mahjongcraft.logic.table.layout/TileWallSideArrangement // com.doublemoon1119.mahjongcraft.logic.table.layout/EvenTileWallLayout.sideArrangement|sideArrangement(kotlin.Int){}[0]
+    final fun sideStackCounts(): kotlin.collections/List<kotlin/Int> // com.doublemoon1119.mahjongcraft.logic.table.layout/EvenTileWallLayout.sideStackCounts|sideStackCounts(){}[0]
+}
+
 final class com.doublemoon1119.mahjongcraft.logic.table.layout/InitialPhysicalWallLayoutContext { // com.doublemoon1119.mahjongcraft.logic.table.layout/InitialPhysicalWallLayoutContext|null[0]
     constructor <init>(com.doublemoon1119.mahjongcraft.logic.table.layout/TileWallLayoutResult, com.doublemoon1119.mahjongcraft.logic.table.layout/WallOpening, kotlin.collections/Set<kotlin.uuid/Uuid>) // com.doublemoon1119.mahjongcraft.logic.table.layout/InitialPhysicalWallLayoutContext.<init>|<init>(com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallLayoutResult;com.doublemoon1119.mahjongcraft.logic.table.layout.WallOpening;kotlin.collections.Set<kotlin.uuid.Uuid>){}[0]
 
@@ -3683,6 +3694,7 @@ final class com.doublemoon1119.mahjongcraft.logic.table/TileWall { // com.double
     final fun copy(kotlin.collections/List<com.doublemoon1119.mahjongcraft.logic.base/IdentifiedTile> = ...): com.doublemoon1119.mahjongcraft.logic.table/TileWall // com.doublemoon1119.mahjongcraft.logic.table/TileWall.copy|copy(kotlin.collections.List<com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile>){}[0]
     final fun draw(): com.doublemoon1119.mahjongcraft.logic.table/TileWall.DrawResult // com.doublemoon1119.mahjongcraft.logic.table/TileWall.draw|draw(){}[0]
     final fun drawLast(): com.doublemoon1119.mahjongcraft.logic.table/TileWall.DrawResult // com.doublemoon1119.mahjongcraft.logic.table/TileWall.drawLast|drawLast(){}[0]
+    final fun drawReplacement(kotlin/Int): com.doublemoon1119.mahjongcraft.logic.table/TileWall.DrawResult // com.doublemoon1119.mahjongcraft.logic.table/TileWall.drawReplacement|drawReplacement(kotlin.Int){}[0]
     final fun equals(kotlin/Any?): kotlin/Boolean // com.doublemoon1119.mahjongcraft.logic.table/TileWall.equals|equals(kotlin.Any?){}[0]
     final fun getAllTiles(): kotlin.collections/List<com.doublemoon1119.mahjongcraft.logic.base/IdentifiedTile> // com.doublemoon1119.mahjongcraft.logic.table/TileWall.getAllTiles|getAllTiles(){}[0]
     final fun hashCode(): kotlin/Int // com.doublemoon1119.mahjongcraft.logic.table/TileWall.hashCode|hashCode(){}[0]
