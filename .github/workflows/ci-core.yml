@@ -49,7 +49,7 @@ jobs:
       - uses: ./.github/actions/setup-gradle
       - name: Check links, READMEs, changelogs and versions
         run: >-
-          ./gradlew verifyMarkdownLinks verifyTutorialVersions verifyModuleReadmes verifyChangelogs verifyReleasePolicy --continue --stacktrace
+          ./gradlew verifyMarkdownLinks verifyTutorialVersions verifyModuleReadmes verifyChangelogs verifyPendingRemovals verifyReleasePolicy --continue --stacktrace
           "-PmahjongcraftTarget=core"
           "-Porg.gradle.java.installations.auto-download=false"
 

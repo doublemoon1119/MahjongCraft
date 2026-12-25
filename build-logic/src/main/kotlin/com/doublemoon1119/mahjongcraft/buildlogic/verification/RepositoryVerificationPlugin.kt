@@ -111,6 +111,13 @@ class RepositoryVerificationPlugin : Plugin<Project> {
             // 平台發行版的更新說明給玩家看，以兩種語言撰寫；函式庫的給開發者看，只有英文。
             bilingualDirectories.set(VERSION_LINE_DIRECTORIES.filter { it.startsWith("platform/") }.map { rootDirectory.dir(it).asFile }.toSet())
         }
+        val verifyPendingRemovals = project.tasks.register("verifyPendingRemovals", VerifyPendingRemovalsTask::class.java) {
+            group = "verification"
+            description = "Fails if compatibility code marked with @RemoveIn is still there in the version that should remove it."
+            this.rootDirectory.set(rootDirectory)
+            scannedDirectories.set(VERSION_LINE_DIRECTORIES.map { rootDirectory.dir(it).asFile })
+            versions.set(project.provider { versionLineVersions(project, PlatformTargetCatalog.loadAll(project.rootDir).map(PlatformTarget::releaseTrain).distinct()) })
+        }
         val verifyMarkdownLinks = project.tasks.register("verifyMarkdownLinks", VerifyMarkdownLinksTask::class.java) {
             group = "verification"
             description = "Verifies that relative links in Markdown files reach an existing file and heading."
@@ -174,6 +181,7 @@ class RepositoryVerificationPlugin : Plugin<Project> {
                 verifyModuleDependencies,
                 verifyModuleReadmes,
                 verifyChangelogs,
+                verifyPendingRemovals,
                 verifyMarkdownLinks,
                 verifyTutorialVersions,
                 verifyProvidedVersions,

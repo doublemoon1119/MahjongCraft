@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout
 
 import com.doublemoon1119.mahjongcraft.logic.config.MahjongRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.registry.MahjongModuleRegistry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.compatibility.RemoveIn
 
 /**
  * 開局前確認依房間選項排出的牌桌放得下所有的牌，見 [MahjongTileTableLayout.tableFitProblem]。
@@ -41,6 +42,7 @@ class TableLayoutFitChecker(
      * @param playerCount 開局的人數。
      * @return 供記錄檔說明的原因。避得開桌子中央、啟動時已列出、有牌牆布局或這個規則沒有安裝時為 null。
      */
+    @RemoveIn("0.5.0", "Remove the warning; such a match does not start anymore.")
     fun centreDiscardReason(ruleConfig: MahjongRuleConfig, playerCount: Int): String? {
         val module = try {
             moduleRegistry.getModule(ruleConfig)

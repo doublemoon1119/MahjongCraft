@@ -52,6 +52,41 @@ class RepositoryTasksConfigurationCacheTest {
         assertTrue(result.output.contains(":mahjong-logic: expected 1.0.0, found 9.9.9"))
     }
 
+    /**
+     * 相容程式的標記依模組所屬的版本線判斷。
+     *
+     * - 還沒到指定版本時通過並列出來。提高版本後，從 configuration cache 重用時也會失敗，指出位置與要做的事。
+     * - 測試原始碼的標記不檢查。參數讀不出來，或模組不屬於任何版本線時失敗。
+     */
+    @Test
+    fun `pending removals fail once the version line reaches their version`() = withFixture { root ->
+        prepareBuild(root)
+        val marked = "@RemoveIn(\"1.1.0\", \"Reject old data.\")\nfun old() = Unit\n"
+        fun source(path: String, text: String) = root.resolve(path).apply { parentFile.mkdirs() }.writeText(text)
+        source("mahjong-logic/src/commonTest/kotlin/OldTest.kt", marked.replace("1.1.0", "0.1.0"))
+        source("mahjong-logic/src/commonMain/kotlin/build/Old.kt", marked)
+        source("mahjong-logic/build/src/commonMain/kotlin/Generated.kt", marked)
+        val libs = root.resolve("gradle/libs.versions.toml")
+        fun setVersion(name: String, version: String) = libs.writeText(libs.readText().replace(Regex("$name = \".*\""), "$name = \"$version\""))
+
+        val pending = runner(root, "verifyPendingRemovals", "--configuration-cache").build()
+        setVersion("ai-version", "1.1.0-SNAPSHOT")
+        runner(root, "verifyPendingRemovals", "--configuration-cache").build()
+        setVersion("logic-version", "1.1.0-SNAPSHOT")
+        val due = runner(root, "verifyPendingRemovals", "--configuration-cache").buildAndFail()
+
+        assertTrue("mahjong-logic/src/commonMain/kotlin/build/Old.kt:1: to be removed in 1.1.0: Reject old data." in pending.output, pending.output)
+        assertTrue("mahjong-logic/src/commonMain/kotlin/build/Old.kt:1: due in 1.1.0, now 1.1.0-SNAPSHOT: Reject old data." in due.output, due.output)
+        assertTrue("OldTest.kt" !in due.output && "Generated.kt" !in due.output, due.output)
+
+        setVersion("logic-version", "1.0.0")
+        source("mahjong-logic/src/commonMain/kotlin/build/Old.kt", "@RemoveIn(VERSION, \"Reject old data.\")\nfun old() = Unit\n")
+        source("platform/minecraft/orphan/src/main/kotlin/Orphan.kt", marked)
+        val unreadable = runner(root, "verifyPendingRemovals", "--configuration-cache").buildAndFail()
+        assertTrue("Old.kt:1: write it as @RemoveIn(" in unreadable.output, unreadable.output)
+        assertTrue("Orphan.kt:1: the module belongs to no version line" in unreadable.output, unreadable.output)
+    }
+
     /** 範例平台模組使用所屬 target 的發布線版本，而不是被誤判成 extension API 版本。 */
     @Test
     fun `example platform modules follow their release train`() = withFixture { root ->
@@ -351,6 +386,7 @@ class RepositoryTasksConfigurationCacheTest {
             ":verifyMarkdownLinks",
             ":verifyTutorialVersions",
             ":verifyChangelogs",
+            ":verifyPendingRemovals",
             ":verifyMinecraftLangFileKeyOrder",
             ":verifyMinecraftLangKeysUsed",
         )

@@ -80,6 +80,8 @@ CI checks these rules on every change:
   member of an interface only MahjongCraft implements or a new parent without abstract members, goes into
   `config/api-compatibility/accepted.txt` with a reason. The signature files cannot tell everything apart, such as an
   interface of the Minecraft API that became sealed; the lists above still need review.
+- `verifyPendingRemovals` fails when a version line reaches the version in which its compatibility code should be
+  removed, see [Temporary Compatibility Code](#temporary-compatibility-code).
 - `verifyReleasedLibraries` builds the libraries that are still at a released version and compares them with the
   files on Maven Central. If they differ, the line moves to the next `-SNAPSHOT`. A line also moves when a library it
   depends on does, because its published files name that version.
@@ -106,6 +108,26 @@ Subsystems live in versioned packages such as `api.tile.v0` (see
 - Record each deprecation in the changelog: the deprecated symbols, the replacement, the release and date the
   deprecation started, and the earliest removal date. Extensions that treat warnings as errors still have to
   migrate or suppress the warning.
+
+## Temporary Compatibility Code
+
+Code that only keeps older extensions or data working until a later version is marked with `@RemoveIn`, which holds
+that version and, in English, what to do then:
+
+```kotlin
+@RemoveIn("0.5.0", "Reject such profiles at registration.")
+```
+
+- Keep the compatibility code in its own declarations and mark each one that will be removed or rewritten. Its
+  callers need no mark. Write both arguments in this order as plain strings; the check reads the source files.
+- Record the deprecation in the changelog, and log a warning when extension authors need to act.
+- `verifyPendingRemovals` lists the marks and passes until the version line reaches the version, `-SNAPSHOT`
+  included. Then it fails until the code is removed. The removal is a breaking change in the changelog.
+- To keep the code longer, change the version of the mark, the warning and the changelog together.
+- `@RemoveIn` is a reminder for MahjongCraft itself. A deprecated public API is marked `@Deprecated` for extension
+  authors, and may carry both. The check does not know the three months of the
+  [removal rule](#versioned-api-packages); check them by hand.
+- The annotation is in the Minecraft `common` module. Move it when another version line needs it.
 
 ## Stored Data and Network
 

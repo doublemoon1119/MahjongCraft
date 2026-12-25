@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.buildlogic.publishing
 
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.PlatformTarget
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.PlatformTargetCatalog
+import com.doublemoon1119.mahjongcraft.buildlogic.platform.modulePathToProjectPath
 import org.gradle.api.Project
 import org.gradle.api.artifacts.VersionCatalogsExtension
 
@@ -27,6 +28,31 @@ private val CORE_VERSION_LINES: Map<String, String> = mapOf(
 internal fun versionAliasOf(projectPath: String, releaseTrains: Map<String, String>): String? =
     releaseTrains[projectPath]?.let(PlatformTargetCatalog::releaseTrainVersionAlias)
         ?: CORE_VERSION_LINES.entries.firstOrNull { (prefix, _) -> projectPath == prefix || projectPath.startsWith("$prefix:") }?.value
+
+/**
+ * 取得模組資料夾使用的版本名稱。
+ *
+ * @param module 模組資料夾，相對於 repository 根目錄，例如 `platform/minecraft/common`。
+ * @param releaseTrains 平台模組所屬的發布線，key 為 project path。
+ * @return `libs` version catalog 的版本名稱。模組不屬於任何版本線，例如沒有 target 使用的平台模組，為 null。
+ */
+internal fun versionAliasOfModule(module: String, releaseTrains: Map<String, String>): String? {
+    val isPlatformModule = module.startsWith("platform/") || module.startsWith("mahjong-rules/") && "/platform/" in module
+    return versionAliasOf(if (isPlatformModule) modulePathToProjectPath(module) else ":" + module.replace('/', ':'), releaseTrains)
+}
+
+/**
+ * 取得原始碼檔案使用的版本名稱。
+ *
+ * 幾個平台模組共用的原始碼資料夾本身不是模組，改依它所在的版本線資料夾判斷。
+ *
+ * @param path 檔案路徑，相對於 repository 根目錄，例如 `platform/minecraft/common/src/commonMain/kotlin/A.kt`。
+ * @param targets catalog 中全部的 target。
+ * @return `libs` version catalog 的版本名稱。不屬於任何版本線，或同一個資料夾有好幾條版本線而無法判斷時為 null。
+ */
+internal fun versionAliasOfSource(path: String, targets: List<PlatformTarget>): String? =
+    versionAliasOfModule(path.substringBefore("/src/"), PlatformTargetCatalog.releaseTrains(targets))
+        ?: versionLineDirectories(targets).filterValues { path.startsWith("$it/") }.keys.singleOrNull()
 
 /**
  * 找出每條版本線放更新說明的資料夾。

@@ -14,6 +14,7 @@ import com.doublemoon1119.mahjongcraft.extension.platform.CoreExtensionRegistrie
 import com.doublemoon1119.mahjongcraft.extension.platform.aiRuleDefaultRegistrationId
 import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.extension.v0.MinecraftMahjongExtension
+import com.doublemoon1119.mahjongcraft.platform.minecraft.compatibility.RemoveIn
 import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.MinecraftMahjongExtensionBootstrap
 import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.MinecraftPresentationRegistries
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
@@ -78,6 +79,7 @@ internal object MahjongCraftExtensions {
      * @param reason 放進桌子中央的原因與調整方式。
      * @return 記錄用的訊息。
      */
+    @RemoveIn("0.5.0", "Remove the warning; registration rejects such profiles.")
     internal fun centreDiscardMessage(ruleModuleId: String, reason: String): String = "The table tile layout profile of $ruleModuleId is deprecated: $reason. MahjongCraft 0.5.0 will reject it."
 
     /**

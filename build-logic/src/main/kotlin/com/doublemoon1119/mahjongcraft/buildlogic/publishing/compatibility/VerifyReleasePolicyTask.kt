@@ -2,9 +2,8 @@ package com.doublemoon1119.mahjongcraft.buildlogic.publishing.compatibility
 
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.PlatformTarget
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.PlatformTargetCatalog
-import com.doublemoon1119.mahjongcraft.buildlogic.platform.modulePathToProjectPath
 import com.doublemoon1119.mahjongcraft.buildlogic.publishing.VERSION_ALIAS_SUFFIX
-import com.doublemoon1119.mahjongcraft.buildlogic.publishing.versionAliasOf
+import com.doublemoon1119.mahjongcraft.buildlogic.publishing.versionAliasOfModule
 import com.doublemoon1119.mahjongcraft.buildlogic.publishing.versionLineDirectories
 import com.doublemoon1119.mahjongcraft.buildlogic.publishing.versionLineVersions
 import com.doublemoon1119.mahjongcraft.buildlogic.verification.parseReasonedBlocks
@@ -31,9 +30,6 @@ private const val ACCEPTED_API_CHANGES: String = "config/api-compatibility/accep
 
 /** 放簽章檔的資料夾名稱，在模組資料夾之下。 */
 private const val DUMP_DIRECTORY: String = "api"
-
-/** 平台模組所在的資料夾。 */
-private const val PLATFORM_DIRECTORY: String = "platform/"
 
 /**
  * 檢查每條版本線的版本號碼、更新說明與公開 API 是否符合版本規則，不需要編譯。
@@ -133,11 +129,7 @@ private fun moduleOf(path: String): String = path.substringBeforeLast("/$DUMP_DI
  * @param targets catalog 中全部的 target。
  * @return `libs` version catalog 的版本名稱；沒有 target 使用的平台模組為 null。
  */
-private fun dumpOwner(path: String, targets: List<PlatformTarget>): String? {
-    val module = moduleOf(path)
-    val project = if (module.startsWith(PLATFORM_DIRECTORY)) modulePathToProjectPath(module) else ":" + module.replace('/', ':')
-    return versionAliasOf(project, PlatformTargetCatalog.releaseTrains(targets))
-}
+private fun dumpOwner(path: String, targets: List<PlatformTarget>): String? = versionAliasOfModule(moduleOf(path), PlatformTargetCatalog.releaseTrains(targets))
 
 /** 在根專案登記 [VERIFY_RELEASE_POLICY_TASK_NAME]。它需要已發布版本的 Git tag，所以不接到 `check`，由 CI 執行。 */
 fun Project.registerReleasePolicyCheck() {

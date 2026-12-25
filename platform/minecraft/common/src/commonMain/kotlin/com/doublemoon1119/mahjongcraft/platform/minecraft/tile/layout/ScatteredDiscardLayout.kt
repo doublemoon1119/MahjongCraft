@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MahjongTileSize
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableDiscardArea
+import com.doublemoon1119.mahjongcraft.platform.minecraft.compatibility.RemoveIn
 import kotlin.concurrent.Volatile
 import kotlin.math.PI
 import kotlin.math.abs
@@ -81,8 +82,7 @@ internal object ScatteredDiscardLayout {
     /**
      * 排出位置表：先排滿桌面局況以外的地方，再排它的外圈。
      *
-     * 牌牆太靠近桌心而一個位置都排不出來時，不再避開中央方塊，並先試範圍的四個角，那裡離桌心最遠，
-     * 只要還放得下一張牌就不會因為隨機沒挑到而排不出位置。
+     * 牌牆太靠近桌心而一個位置都排不出來時，不再避開中央方塊，見 [fillCentreBlock]。
      *
      * @param seed 種子。
      * @param bounds 牌河範圍。
@@ -94,13 +94,23 @@ internal object ScatteredDiscardLayout {
         fill(slots, random, bounds, bounds.panelReach)
         fill(slots, random, bounds, bounds.centerBlockReach)
         val usesCentreBlock = slots.isEmpty()
-        if (usesCentreBlock) {
-            cornerSlots(bounds).filterTo(slots) { fits(it, bounds) }
-            fill(slots, random, bounds, emptySquareReach = 0.0)
-        }
+        if (usesCentreBlock) fillCentreBlock(slots, random, bounds)
         // 排外圈時也可能補進不碰到桌面局況的位置，所以依實際位置分。
         val (onPanel, offPanel) = slots.partition { touchesCentreSquare(it, bounds.panelReach, bounds.tileSize) }
         return ScatterPattern(offPanel + onPanel, offPanel.size, usesCentreBlock)
+    }
+
+    /**
+     * 不避開中央方塊排位置。先試範圍的四個角，那裡離桌心最遠，只要還放得下一張牌就不會因為隨機沒挑到而排不出位置。
+     *
+     * @param slots 還沒有位置的清單，新的位置加在後面。
+     * @param random 排位置表用的隨機序列。
+     * @param bounds 牌河範圍。
+     */
+    @RemoveIn("0.5.0", "Never fill the centre block; remove cornerSlots too.")
+    private fun fillCentreBlock(slots: MutableList<ScatteredDiscard>, random: Random, bounds: ScatterBounds) {
+        cornerSlots(bounds).filterTo(slots) { fits(it, bounds) }
+        fill(slots, random, bounds, emptySquareReach = 0.0)
     }
 
     /**
@@ -402,7 +412,12 @@ internal data class ScatteredDiscard(val x: Double, val y: Double, val z: Double
  * @property offPanelCount 不碰到桌面局況的位置數。
  * @property usesCentreBlock 避開桌面局況的中央方塊就排不出位置，所以也放進中央方塊。
  */
-internal data class ScatterPattern(val slots: List<ScatteredDiscard>, val offPanelCount: Int, val usesCentreBlock: Boolean)
+internal data class ScatterPattern(
+    val slots: List<ScatteredDiscard>,
+    val offPanelCount: Int,
+    @property:RemoveIn("0.5.0", "Remove it; no pattern uses the centre block anymore.")
+    val usesCentreBlock: Boolean,
+)
 
 /**
  * 散放牌河的範圍：四面牌牆內側圍出的正方形，牌牆斜擺時正方形跟著斜擺。座標以桌子為準，見 [ScatteredDiscard]。

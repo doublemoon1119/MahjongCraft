@@ -16,6 +16,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableDisca
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableMeldArea
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableTileLayoutProfile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableWallStagger
+import com.doublemoon1119.mahjongcraft.platform.minecraft.compatibility.RemoveIn
 import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.MahjongDiceTableLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.seating.MahjongSeatingTableLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileTableLayout.localDiscardVector
@@ -1053,6 +1054,7 @@ object MahjongTileTableLayout {
      * @param centerRowTileLimit 沒有實體牌牆時排在桌子中央那一排公開牌最多幾張。只看配置時為 `0`。
      * @return 供記錄檔說明的原因與調整方式。避得開中央方塊時為 null。
      */
+    @RemoveIn("0.5.0", "Reject profiles without a scattered spot outside the centre block at registration, or before the match starts when the rule has no wall layout.")
     internal fun centreDiscardReason(tileLayout: TableTileLayoutProfile, centerRowTileLimit: Int = 0): String? {
         if (tileLayout.discardArea != TableDiscardArea.SCATTERED) return null
         val bounds = scatterBounds(tileLayout, null, centerRowTileLimit)
