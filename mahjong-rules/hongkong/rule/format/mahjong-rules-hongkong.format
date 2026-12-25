@@ -1,0 +1,119 @@
+## network registrations
+componentViews/mahjongcraft:hongkong/player_view/passed_wins -> mahjongcraft:hongkong/player_view/passed_wins
+exhaustiveDrawReason/mahjongcraft:hongkong/exhaustive_draw_reason/no_replacement_tile -> mahjongcraft:hongkong/exhaustive_draw_reason/no_replacement_tile
+exhaustiveDrawReason/mahjongcraft:hongkong/exhaustive_draw_reason/normal -> mahjongcraft:hongkong/exhaustive_draw_reason/normal
+extensionGameAction/mahjongcraft:hongkong/game_action/reveal_flower -> mahjongcraft:hongkong/game_action/reveal_flower
+gameLength/mahjongcraft:hongkong/game_length -> mahjongcraft:hongkong/game_length
+ruleConfig/mahjongcraft:hongkong/rule_config -> mahjongcraft:hongkong/rule_config
+scoreConfig/mahjongcraft:hongkong/score_config -> mahjongcraft:hongkong/score_config
+
+## network types
+roots: mahjongcraft:hongkong/exhaustive_draw_reason/no_replacement_tile, mahjongcraft:hongkong/exhaustive_draw_reason/normal, mahjongcraft:hongkong/game_action/reveal_flower, mahjongcraft:hongkong/game_length, mahjongcraft:hongkong/player_view/passed_wins, mahjongcraft:hongkong/rule_config, mahjongcraft:hongkong/score_config
+ENUM com.doublemoon1119.mahjongcraft.rules.hongkong.format.protocol.HongKongGameLengthValueDto
+  ONE_GAME
+  ONE_WIND
+  TWO_WINDS
+  FOUR_WINDS
+OBJECT mahjongcraft:hongkong/exhaustive_draw_reason/no_replacement_tile
+OBJECT mahjongcraft:hongkong/exhaustive_draw_reason/normal
+OBJECT mahjongcraft:hongkong/game_action/reveal_flower
+CLASS mahjongcraft:hongkong/game_length
+  value: com.doublemoon1119.mahjongcraft.rules.hongkong.format.protocol.HongKongGameLengthValueDto
+CLASS mahjongcraft:hongkong/player_view/passed_wins
+  tileIndices: List<kotlin.Int>
+CLASS mahjongcraft:hongkong/rule_config
+  useFlowerTiles: kotlin.Boolean
+  multipleWinners: kotlin.Boolean
+  liability: kotlin.Boolean
+  dealerRepeats: kotlin.Boolean
+  minimumWinConstraint: kotlin.Int
+  gameLength: mahjongcraft:hongkong/game_length
+OBJECT mahjongcraft:hongkong/score_config
+
+## persistence registrations
+components/mahjongcraft:hongkong/player/liability -> hongkong_liability
+components/mahjongcraft:hongkong/player/passed_claims -> hongkong_passed_claims
+components/mahjongcraft:hongkong/player/passed_opening_flower_win -> hongkong_passed_opening_flower_win
+components/mahjongcraft:hongkong/player/passed_wins -> hongkong_passed_wins
+components/mahjongcraft:hongkong/table/pending_flower -> hongkong_pending_flower
+discardPiles/mahjongcraft:hongkong/discard_pile -> hongkong_discard_pile (compact in replay)
+exhaustiveDrawReasons/mahjongcraft:hongkong/exhaustive_draw/no_replacement_tile -> no_replacement_tile
+exhaustiveDrawReasons/mahjongcraft:hongkong/exhaustive_draw/normal -> normal
+extensionGameActions/mahjongcraft:hongkong/reveal_flower -> reveal_flower
+ruleConfigs/mahjongcraft:hongkong/rule_config -> hongkong_rule_config (compact in replay)
+
+## persistence types
+roots: hongkong_discard_pile, hongkong_liability, hongkong_passed_claims, hongkong_passed_opening_flower_win, hongkong_passed_wins, hongkong_pending_flower, hongkong_rule_config, no_replacement_tile, normal, reveal_flower
+ENUM com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.HonorPersistenceValue
+  EAST
+  SOUTH
+  WEST
+  NORTH
+  RED
+  GREEN
+  WHITE
+ENUM com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.RelativeDirectionPersistenceDto
+  LEFT
+  ACROSS
+  RIGHT
+  SELF
+ENUM com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.SuitPersistenceDto
+  CHARACTER
+  DOT
+  BAMBOO
+ENUM com.doublemoon1119.mahjongcraft.rules.hongkong.format.persistence.HongKongGameLengthPersistenceDto
+  ONE_GAME
+  ONE_WIND
+  TWO_WINDS
+  FOUR_WINDS
+ENUM com.doublemoon1119.mahjongcraft.rules.hongkong.format.persistence.HongKongLiabilityKindPersistenceValue
+  TWELVE_TILES
+  BIG_THREE_DRAGONS
+CLASS discard_entry
+  tile: identified_tile
+  isTaken: kotlin.Boolean
+  components: List<typed>
+CLASS extension
+  typeId: kotlin.String
+CLASS hongkong_discard_pile
+  entries: List<discard_entry>
+CLASS hongkong_liability
+  kind: com.doublemoon1119.mahjongcraft.rules.hongkong.format.persistence.HongKongLiabilityKindPersistenceValue
+  direction: com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.RelativeDirectionPersistenceDto
+CLASS hongkong_passed_claims
+  tiles: List<tile>
+OBJECT hongkong_passed_opening_flower_win
+CLASS hongkong_passed_wins
+  tiles: List<tile>
+CLASS hongkong_pending_flower
+  playerId: kotlin.String
+  replacementsDue: kotlin.Int
+  round: kotlin.Int
+CLASS hongkong_rule_config
+  useFlowerTiles: kotlin.Boolean
+  multipleWinners: kotlin.Boolean
+  liability: kotlin.Boolean
+  dealerRepeats: kotlin.Boolean
+  minimumWinConstraint: kotlin.Int
+  gameLength: com.doublemoon1119.mahjongcraft.rules.hongkong.format.persistence.HongKongGameLengthPersistenceDto
+CLASS honor
+  value: com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.HonorPersistenceValue
+CLASS identified_tile
+  id: kotlin.String
+  tile: tile
+  components: List<typed>
+SEALED kotlinx.serialization.json.JsonElement
+OBJECT no_replacement_tile
+OBJECT normal
+CLASS numeric
+  suit: com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.SuitPersistenceDto
+  value: kotlin.Int
+OBJECT reveal_flower
+SEALED tile
+  | extension
+  | honor
+  | numeric
+CLASS typed
+  typeKey: kotlin.String
+  payload: Map<kotlin.String, kotlinx.serialization.json.JsonElement>
+  typeVersion: kotlin.Int (optional)

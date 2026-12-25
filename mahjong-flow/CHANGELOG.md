@@ -17,6 +17,8 @@ Changes to the MahjongCraft flow library: rooms, matches and their services. The
 - `TileReplacementFlow`: the parts of replacing set-aside tiles, such as flowers, that rules share in a rule decision
   resolver. It orders the players from the dealer, moves the opening replacement of everyone but the dealer from the
   drawn slot into the standing tiles, and turns `TileReplacementRounds` steps into table steps and history rounds.
+- `PaymentReasonOutcomeDetail`: an `ExtensionRoundOutcomeDetail` that also implements it names why players pay for a
+  special win, such as a liability payment. The settlement and the match record list those payments under that reason.
 
 ### Changed
 

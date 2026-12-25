@@ -193,6 +193,15 @@ abstract interface com.doublemoon1119.mahjongcraft.flow.common.game.model/Extens
 
 abstract interface com.doublemoon1119.mahjongcraft.flow.common.game.model/ExtensionRoundOutcomeDetail // com.doublemoon1119.mahjongcraft.flow.common.game.model/ExtensionRoundOutcomeDetail|null[0]
 
+abstract interface com.doublemoon1119.mahjongcraft.flow.common.game.model/PaymentReasonOutcomeDetail : com.doublemoon1119.mahjongcraft.flow.common.game.model/ExtensionRoundOutcomeDetail { // com.doublemoon1119.mahjongcraft.flow.common.game.model/PaymentReasonOutcomeDetail|null[0]
+    abstract val paymentReasonIdsByPlayerId // com.doublemoon1119.mahjongcraft.flow.common.game.model/PaymentReasonOutcomeDetail.paymentReasonIdsByPlayerId|{}paymentReasonIdsByPlayerId[0]
+        abstract fun <get-paymentReasonIdsByPlayerId>(): kotlin.collections/Map<kotlin.uuid/Uuid, kotlin/String> // com.doublemoon1119.mahjongcraft.flow.common.game.model/PaymentReasonOutcomeDetail.paymentReasonIdsByPlayerId.<get-paymentReasonIdsByPlayerId>|<get-paymentReasonIdsByPlayerId>(){}[0]
+
+    final object Companion { // com.doublemoon1119.mahjongcraft.flow.common.game.model/PaymentReasonOutcomeDetail.Companion|null[0]
+        final fun requireValid(com.doublemoon1119.mahjongcraft.flow.common.game.model/ExtensionRoundOutcomeDetail?, kotlin.collections/Map<kotlin.uuid/Uuid, kotlin/Int>) // com.doublemoon1119.mahjongcraft.flow.common.game.model/PaymentReasonOutcomeDetail.Companion.requireValid|requireValid(com.doublemoon1119.mahjongcraft.flow.common.game.model.ExtensionRoundOutcomeDetail?;kotlin.collections.Map<kotlin.uuid.Uuid,kotlin.Int>){}[0]
+    }
+}
+
 sealed interface <#A: out kotlin/Any?, #B: out com.doublemoon1119.mahjongcraft.flow.common.error/ApplicationError> com.doublemoon1119.mahjongcraft.flow.common.result/Outcome { // com.doublemoon1119.mahjongcraft.flow.common.result/Outcome|null[0]
     final class <#A1: com.doublemoon1119.mahjongcraft.flow.common.error/ApplicationError> Error : com.doublemoon1119.mahjongcraft.flow.common.result/Outcome<kotlin/Nothing, #A1> { // com.doublemoon1119.mahjongcraft.flow.common.result/Outcome.Error|null[0]
         constructor <init>(#A1) // com.doublemoon1119.mahjongcraft.flow.common.result/Outcome.Error.<init>|<init>(1:0){}[0]

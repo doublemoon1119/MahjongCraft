@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ExtensionRoundOutcomeDetail
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.PaymentReasonOutcomeDetail
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionWinOutcome
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinCelebrationWinner
 import kotlin.uuid.Uuid
@@ -25,5 +26,6 @@ data class RuleDecisionWin(
     init {
         require(celebrationCueIds.keys.all { it in outcome.winnerPlayerIds }) { "Celebration cues must belong to the winners" }
         celebrationCueIds.values.forEach(WinCelebrationWinner::requireValidCueIds)
+        PaymentReasonOutcomeDetail.requireValid(extensionDetail, scoreDeltas)
     }
 }
