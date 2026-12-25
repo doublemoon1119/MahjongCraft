@@ -1,5 +1,9 @@
 package com.doublemoon1119.mahjongcraft.rules.hongkong.extension
 
+import com.doublemoon1119.mahjongcraft.ai.api.extension.v0.OpponentModelDefinition
+import com.doublemoon1119.mahjongcraft.ai.api.extension.v0.RuleDecisionAiDefinition
+import com.doublemoon1119.mahjongcraft.ai.api.registration.v0.OpponentModelRegistrar
+import com.doublemoon1119.mahjongcraft.ai.api.registration.v0.RuleDecisionAiRegistrar
 import com.doublemoon1119.mahjongcraft.extension.MahjongExtension
 import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.WinCelebrationCueResolverDefinition
 import com.doublemoon1119.mahjongcraft.flow.api.registration.v0.WinCelebrationCueResolverRegistrar
@@ -19,6 +23,8 @@ import com.doublemoon1119.mahjongcraft.logic.base.toValue
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleDefinition
 import com.doublemoon1119.mahjongcraft.logic.tile.TileTypeDefinition
 import com.doublemoon1119.mahjongcraft.metadata.MahjongCraftMetadata
+import com.doublemoon1119.mahjongcraft.rules.hongkong.ai.HongKongOpponentModel
+import com.doublemoon1119.mahjongcraft.rules.hongkong.ai.HongKongRuleDecisionAi
 import com.doublemoon1119.mahjongcraft.rules.hongkong.flow.HongKongWinCelebrationCueResolver
 import com.doublemoon1119.mahjongcraft.rules.hongkong.flow.server.HongKongFlowerRuleDecisionResolver
 import com.doublemoon1119.mahjongcraft.rules.hongkong.flow.server.HongKongWinSettlementDetailResolver
@@ -63,7 +69,7 @@ import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.tile.HongKongTileTyp
  * 香港麻將在平台無關層的所有登記都寫在這裡，透過與第三方相同的 [MahjongExtension] 回呼登記，包含：
  *
  * - 規則模組、花牌牌種與規則資料。
- * - 補花流程與動作、食糊結算詳情、例牌展示理由。
+ * - 補花流程與動作、食糊結算詳情、例牌展示理由，以及 AI 的對手模型與規則選擇。
  * - 規則設定、牌河、補花、過水、包牌與流局原因的網路及存檔格式。
  */
 object HongKongMahjongExtension : MahjongExtension {
@@ -83,6 +89,18 @@ object HongKongMahjongExtension : MahjongExtension {
 
     override fun registerRuleDecisionResolvers(registry: RuleDecisionResolverRegistrar) {
         registry.register(HongKongFlowerRuleDecisionResolver)
+    }
+
+    override fun registerOpponentModels(registry: OpponentModelRegistrar) {
+        registry.register(
+            definition = OpponentModelDefinition(HongKongRuleModuleIds.HONG_KONG) { module, depth ->
+                HongKongOpponentModel(config = module.config as HongKongRuleConfig, readingDepth = depth)
+            },
+        )
+    }
+
+    override fun registerRuleDecisionAiHandlers(registry: RuleDecisionAiRegistrar) {
+        registry.register(RuleDecisionAiDefinition(HongKongRuleModuleIds.HONG_KONG, HongKongRuleDecisionAi))
     }
 
     override fun registerWinSettlementDetailResolvers(registry: WinSettlementDetailResolverRegistrar) {

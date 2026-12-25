@@ -138,7 +138,10 @@ internal class SimulationRuntime(
         moduleRegistry = moduleRegistry,
         extensionActionRegistry = extensionActionRegistry,
         opponentModelRegistry = opponentModelRegistry,
-        ruleDecisionAiRegistry = RuleDecisionAiRegistry().apply { SichuanMahjongExtension.registerRuleDecisionAiHandlers(this) },
+        ruleDecisionAiRegistry = RuleDecisionAiRegistry().apply {
+            SichuanMahjongExtension.registerRuleDecisionAiHandlers(this)
+            HongKongMahjongExtension.registerRuleDecisionAiHandlers(this)
+        },
     )
 
     /** 由呼叫端登記策略的 AI 策略 registry。 */
