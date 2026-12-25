@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.table.prop
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.metadata.v0.MinecraftResourceIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableFacing
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableSeatLayout
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableSide
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.TableLayoutConstants
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.TablePropDimensions
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.TablePropKindDefinition
@@ -11,6 +12,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.TableProp
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.TablePropTarget
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableTileLayoutProfile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocation
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.CenterRows
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileTableLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.MahjongTileWallPlacement
 import kotlin.math.abs
@@ -41,8 +43,9 @@ data class TablePropPresentation(
     val tilePlacements: List<MahjongTileWallPlacement> = emptyList(),
 ) {
     /**
-     * 牌先擺好，再驗證座位物件，最後按穩定順序將中央物件放到第一個可用位置。
+     * 牌先擺好，再驗證座位物件，最後按穩定順序擺放中央物件。
      *
+     * - 中央物件以桌心為中點分排，見 [centerRowTargets]。排不下或會碰到已擺好的東西時，改為逐一放到第一個可用位置。
      * - 座位物件碰到牌或超出桌面時不擺，列在結果的 [TablePropLayoutResult.Success.dropped]。
      * - 座位物件彼此重疊表示規則的描述有誤，整份配置失敗。
      * - 旋轉尺寸使用保守包圍盒。配置順序不受輸入清單順序影響，也不保證能找到最佳裝箱方式。
@@ -98,12 +101,16 @@ data class TablePropPresentation(
             occupied += bounds
         }
         tileBounds.filterTo(occupied) { it.reachesCenter(centerHalfExtent) }
-        for (
-        placement in placements.filter { it.location is TablePropLocation.Center }
+        val centers = placements.filter { it.location is TablePropLocation.Center }
             .sortedWith(compareBy<TablePropPlacement> { (it.location as TablePropLocation.Center).order }.thenBy { it.id })
-        ) {
+        centers.firstOrNull { !(it.location as TablePropLocation.Center).yaw.isFinite() }?.let { placement ->
+            return TablePropLayoutResult.Invalid(TablePropLayoutFailure.INVALID_PLACEMENT, "Invalid center angle: ${placement.id}")
+        }
+        centerRowTargets(centers, definitions, centerHalfExtent, occupied)?.let { rows ->
+            return TablePropLayoutResult.Success(placed + rows.map(::toWorld), dropped)
+        }
+        for (placement in centers) {
             val location = placement.location as TablePropLocation.Center
-            if (!location.yaw.isFinite()) return TablePropLayoutResult.Invalid(TablePropLayoutFailure.INVALID_PLACEMENT, "Invalid center angle: ${placement.id}")
             val dimensions = definitions.getValue(placement.kind).dimensionsAt(tileLayout.tileScale)
             val origin = TablePropTarget(placement.id, ruleModuleId, placement.kind, placement.content, 0.0, 0.0, 0.0, location.yaw)
             val size = TablePropBounds.of(origin, dimensions)
@@ -131,6 +138,61 @@ data class TablePropPresentation(
             placed += toWorld(target)
         }
         return TablePropLayoutResult.Success(placed, dropped)
+    }
+
+    /**
+     * 將中央物件分排置中：每排最多三個，方向與第一個物件的朝向一致，朝向不是直角時依桌子的方向。
+     *
+     * @param centers 依順序排列的中央物件。
+     * @param definitions 登記時固定的種類定義。
+     * @param halfExtent 中央區域的半邊長。
+     * @param occupied 已擺好的占用範圍。
+     * @return 以桌心為原點的全部落點。沒有中央物件、超出中央區域或碰到已擺好的東西時為 null。
+     */
+    private fun centerRowTargets(
+        centers: List<TablePropPlacement>,
+        definitions: Map<String, TablePropKindDefinition>,
+        halfExtent: Double,
+        occupied: List<TablePropBounds>,
+    ): List<TablePropTarget>? {
+        if (centers.isEmpty()) return null
+        val firstYaw = (centers.first().location as TablePropLocation.Center).yaw.mod(360f)
+        val side = MahjongTableSide.entries.firstOrNull { it.yaw == firstYaw } ?: MahjongTableSide.SOUTH
+        val gap = TableLayoutConstants.CENTER_PROP_GAP
+        // 先在面向 side 那一家的座標中排好，再轉回桌子的座標。
+        val sizes = centers.map { placement ->
+            val yaw = (placement.location as TablePropLocation.Center).yaw - side.yaw
+            TablePropBounds.of(x = 0.0, y = 0.0, z = 0.0, yaw = yaw, dimensions = definitions.getValue(placement.kind).dimensionsAt(tileLayout.tileScale))
+        }
+        val rows = CenterRows.of(centers.size)
+        val rowDepths = rows.map { row -> row.maxOf { sizes[it].maxZ - sizes[it].minZ } }
+        var rowStart = -(rowDepths.sum() + gap * (rows.size - 1)) / 2
+        val targets = rows.flatMapIndexed { rowIndex, row ->
+            val z = rowStart + rowDepths[rowIndex] / 2
+            rowStart += rowDepths[rowIndex] + gap
+            var start = -(row.sumOf { sizes[it].maxX - sizes[it].minX } + gap * (row.count() - 1)) / 2
+            row.map { index ->
+                val width = sizes[index].maxX - sizes[index].minX
+                val x = start + width / 2
+                start += width + gap
+                val placement = centers[index]
+                val (tableX, tableZ) = when (side) {
+                    MahjongTableSide.SOUTH -> x to z
+                    MahjongTableSide.EAST -> z to -x
+                    MahjongTableSide.NORTH -> -x to -z
+                    MahjongTableSide.WEST -> -z to x
+                }
+                TablePropTarget(placement.id, ruleModuleId, placement.kind, placement.content, tableX, 0.0, tableZ, (placement.location as TablePropLocation.Center).yaw)
+            }
+        }
+        return targets.takeIf {
+            targets.zip(centers).all { (target, placement) ->
+                val bounds = TablePropBounds.of(target, definitions.getValue(placement.kind).dimensionsAt(tileLayout.tileScale))
+                val inside = maxOf(bounds.maxX, -bounds.minX, bounds.maxZ, -bounds.minZ) <= halfExtent
+                val spaced = bounds.expandedHorizontally(gap)
+                inside && occupied.none { it.overlaps(spaced) }
+            }
+        }
     }
 
     /** 水平範圍是否都在桌面內框之內。 */

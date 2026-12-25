@@ -65,6 +65,8 @@
   "mahjongcraft.taiwan.room.config.option.one_game": "一局",
   "mahjongcraft.taiwan.room.config.option.two_winds": "东南圈",
   "mahjongcraft.taiwan.round_info.dealer_streak": "连 %d 庄",
+  "mahjongcraft.taiwan.round_info.table_hand": "第%d局",
+  "mahjongcraft.taiwan.round_info.table_wind": "%s风圈",
   "mahjongcraft.taiwan.round_info.title": "%s风圈 第%d局",
   "mahjongcraft.taiwan.rule_catalogue.basics.calls": "鸣牌与食替",
   "mahjongcraft.taiwan.rule_catalogue.basics.calls.description": "吃只能吃上家打出的牌，碰和明杠可以拿任何人打出的牌\n吃或碰之后，不能马上打出同一种牌；两头吃时，顺子另一头外侧的牌也不能打（食替）\n暗杠不亮给别人看，要到胡牌或流局才公开",

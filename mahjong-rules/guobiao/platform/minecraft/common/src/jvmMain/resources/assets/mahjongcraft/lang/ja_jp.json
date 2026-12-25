@@ -120,6 +120,8 @@
   "mahjongcraft.guobiao.room.config.optional_flower_replacement.description": "オンにすると、引いた花牌を補充するか、手牌に残すか、そのまま切るかを選べます\nオフのときは自動で補花します\n花牌を使わない場合、この設定は影響しません",
   "mahjongcraft.guobiao.room.config.use_flower_tiles": "花牌を使用",
   "mahjongcraft.guobiao.room.config.use_flower_tiles.description": "春夏秋冬・梅蘭竹菊の花牌8枚を加えます\n和了時に花牌1枚につき1番が加わります",
+  "mahjongcraft.guobiao.round_info.table_hand": "第%d局",
+  "mahjongcraft.guobiao.round_info.table_wind": "%s風圏",
   "mahjongcraft.guobiao.round_info.title": "%s風圏 第%d局",
   "mahjongcraft.guobiao.rule_catalogue.basics.calls": "吃・碰・槓",
   "mahjongcraft.guobiao.rule_catalogue.basics.calls.description": "吃は上家の捨て牌だけ、碰と明槓は誰の捨て牌でもできます\n暗槓は他の人に見せず、和了か流局のときに公開します\n他家の加槓では搶槓和ができますが、暗槓ではできません\n和了を見逃しても制限はなく、次に出た牌で和了できます\n山がなくなった後の最後の捨て牌は和了だけができ、鳴くことはできません",

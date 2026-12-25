@@ -38,6 +38,7 @@ internal class ThemePreviewContents(private val tiles: MinecraftTileAssetRegistr
         if (scene.figures.isNotEmpty()) add(model(BuiltInAiCharacters.TILE_MASCOT_LIMB_MODEL_ID))
         scene.props.mapTo(this, ::prop)
         if (scene.roundInfo != null) add(background(InterfaceBackground.WORLD_ROUND_INFO))
+        if (scene.tableStatus != null) add(background(InterfaceBackground.WORLD_TABLE_STATUS))
         if (scene.playerInfo != null) {
             add(background(InterfaceBackground.WORLD_PLAYER_INFO))
             add(ofFlatTiles(setOf(UNKNOWN_TILE_ASSET_KEY)))

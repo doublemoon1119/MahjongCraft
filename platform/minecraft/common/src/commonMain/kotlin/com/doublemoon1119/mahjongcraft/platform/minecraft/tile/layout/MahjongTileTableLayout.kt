@@ -569,7 +569,9 @@ object MahjongTileTableLayout {
         val stacks = wallStacksPerSide ?: STANDARD_WALL_STACKS_PER_SIDE
         val size = tileLayout.tileSize
         val centerRow = if (wallStacksPerSide == null && centerRowTileLimit > 0) {
-            hypot(centerRowTileLimit * stackStep(size) / 2.0, size.height / 2.0) + size.padding
+            val columns = minOf(centerRowTileLimit, CenterRows.MAX_PER_ROW)
+            val rows = CenterRows.of(centerRowTileLimit).size
+            hypot(columns * stackStep(size) / 2.0, rows * (size.height + size.padding) / 2.0) + size.padding
         } else {
             0.0
         }
@@ -651,8 +653,10 @@ object MahjongTileTableLayout {
     }
 
     /**
-     * 桌子正中央一排平放牌中第 [index] 張的位置：整排以桌心為中點，牌面朝向 [seatIndex] 的玩家，
-     * 從該玩家看由左至右排列，間距與牌河相同。
+     * 桌子正中央平放的牌中第 [index] 張的位置，牌面朝向 [seatIndex] 的玩家。
+     *
+     * - 每排最多 [CenterRows.MAX_PER_ROW] 張，從該玩家看由左至右、由遠到近排列，間距與牌河相同。
+     * - 各排盡量平均，例如五張排成三張加兩張。每一排與全部的排都以桌心為中點。
      *
      * @param controllerX 麻將桌 controller 的世界 X 座標。
      * @param controllerY 麻將桌 controller 的世界 Y 座標。
@@ -661,8 +665,8 @@ object MahjongTileTableLayout {
      * @param seatLayout 本局玩家座位 index 對應的標準桌面布局。
      * @param tileLayout 該規則的桌面牌位配置，決定牌的大小。
      * @param seatIndex 牌面朝向的玩家座位 index。
-     * @param index 這張牌在這一排的零基底順序。
-     * @param count 這一排的總張數。
+     * @param index 這張牌在桌子中央的零基底順序。
+     * @param count 桌子中央的總張數。
      * @return 中央格位的世界座標與 yaw。
      */
     fun centerRowPlacement(
@@ -676,9 +680,16 @@ object MahjongTileTableLayout {
         index: Int,
         count: Int,
     ): MahjongTileWallPlacement {
-        require(index in 0 until count) { "Center row index $index is outside a row of $count tiles" }
+        require(index in 0 until count) { "Center tile index $index is outside $count center tiles" }
         val physicalSide = seatLayout.sideOf(seatIndex)
-        val local = TileTableVector(x = (index - (count - 1) / 2.0) * stackStep(tileLayout.tileSize), y = 0.0, z = 0.0)
+        val rows = CenterRows.of(count)
+        val row = rows.indexOfFirst { index in it }
+        val size = tileLayout.tileSize
+        val local = TileTableVector(
+            x = (index - rows[row].first - (rows[row].count() - 1) / 2.0) * stackStep(size),
+            y = 0.0,
+            z = (row - (rows.size - 1) / 2.0) * (size.height + size.padding),
+        )
         val worldOffset = rotateForFacing(rotateForSide(local, physicalSide), tableFacing)
         return MahjongTileWallPlacement(
             x = controllerX + BLOCK_CENTER + worldOffset.x,
@@ -1377,6 +1388,21 @@ object MahjongTileTableLayout {
     fun roundInfoDisplayPlacement(controllerX: Int, controllerY: Int, controllerZ: Int): MahjongTileWallPlacement = MahjongTileWallPlacement(
         x = controllerX + BLOCK_CENTER,
         y = controllerY + TABLETOP_HEIGHT + ROUND_INFO_HEIGHT_ABOVE_TABLE,
+        z = controllerZ + BLOCK_CENTER,
+        yaw = 0.0f,
+    )
+
+    /**
+     * 桌面局況面板的世界座標：桌面正中央，緊貼桌面。面板的各家方向由 renderer 依桌子朝向決定，`yaw` 固定為 0。
+     *
+     * @param controllerX 麻將桌 controller 的世界 X 座標。
+     * @param controllerY 麻將桌 controller 的世界 Y 座標。
+     * @param controllerZ 麻將桌 controller 的世界 Z 座標。
+     * @return 面板的世界座標。
+     */
+    fun tableStatusPlacement(controllerX: Int, controllerY: Int, controllerZ: Int): MahjongTileWallPlacement = MahjongTileWallPlacement(
+        x = controllerX + BLOCK_CENTER,
+        y = controllerY + TABLETOP_HEIGHT,
         z = controllerZ + BLOCK_CENTER,
         yaw = 0.0f,
     )

@@ -27,6 +27,15 @@ internal enum class MahjongPresentationToggle(
         update = { config, enabled -> config.copy(roundInfoEnabled = enabled) },
     ),
 
+    /** 桌面局況面板。 */
+    TableStatus(
+        nameKey = MinecraftClientConfigScreenKeys.PRESENTATION_TABLE_STATUS,
+        descriptionKey = MinecraftClientConfigScreenKeys.PRESENTATION_TABLE_STATUS_DESCRIPTION,
+        section = MahjongPresentationToggleSection.GAME_PANELS,
+        read = { it.tableStatusEnabled },
+        update = { config, enabled -> config.copy(tableStatusEnabled = enabled) },
+    ),
+
     /** 玩家資訊。 */
     PlayerInfo(
         nameKey = MinecraftClientConfigScreenKeys.PRESENTATION_PLAYER_INFO,

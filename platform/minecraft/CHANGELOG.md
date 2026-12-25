@@ -19,6 +19,13 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
 
 - Guobiao mahjong (Mahjong Competition Rules) for four players, with all 82 fans, optional flower tiles that
   can be replaced automatically or by choice, its own handbook pages, voiced calls and achievements.
+- A panel in the middle of the table shows every player's wind and score, the dealer, whose turn it is and the current
+  round. Right-click it to switch between this text and the tiles or items lying there. Replays show it too, and it can
+  be turned off in the client settings.
+- Extension API `RoundInfoLineProvider.buildTableLines`: shorter text for that panel. By default it shows the same lines
+  as the round info.
+- Extension API `MahjongTables.interact` with the hit position, so that a custom table of the same height
+  supports clicking the panel.
 - Resource packs can replace the buttons and the background of screens, HUD panels and the panels shown at the table.
 - Change the theme of the mod from the client settings, with a preview of screens, blocks, items, entities and scenes
   before applying it. The built-in Wooden Theme has wood and green felt screens and wooden tile backs.
@@ -31,6 +38,7 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
   and stack from the first discard once that corner is full. Placed discards no longer move when the wall runs out.
   Extension rules with discards in rows follow the same layout. When their tilted or inset wall leaves no room for the
   corner, discards stack after three rows.
+- Tiles and items in the middle of the table are placed in centred rows of three instead of one long row.
 - Scattered discards in Taiwanese mahjong keep the centre of the table free and use the area around it last. Replays of
   earlier matches show discards at their new positions.
 - Sichuan mahjong: Golden Single Wait replaces Single Wait on the Last Tile. It adds a fan when all four sets are
@@ -83,6 +91,10 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
 ### 新增
 
 - 四人國標麻將，包含全部 82 個番種、可選的花牌（可設定為自動補花或由玩家決定），以及專屬的規則手冊、動作語音與成就。
+- 桌子中央新增局況面板，顯示各家的風位與分數、莊家、輪到誰，以及目前的局數。對面板按右鍵，可以在文字與放在桌子中央的牌或物件之間切換。
+  牌譜回放也會顯示，並可在用戶端設定關閉。
+- 擴充 API `RoundInfoLineProvider.buildTableLines`：提供這個面板用的較短文字，預設與本局資訊相同。
+- 擴充 API `MahjongTables.interact` 可傳入點擊位置，讓桌面高度相同的自訂桌子也能點擊面板。
 - 資源包可以替換介面的按鈕，以及介面、HUD 與牌桌上各種面板的背景。
 - 可以在用戶端設定更換模組的主題，套用前能先預覽介面、方塊、物品、實體和場景。內建「木質主題」，包含木紋與綠絨布介面，
   以及木紋牌背。
@@ -93,6 +105,7 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
 - 日麻與四川麻將的牌河超過三排後，改放到玩家右手邊的角落，每排三張，角落放滿後從第一張的位置往上疊。
   牌牆摸完時，已經打出的牌不再移動位置。牌河整齊排列的擴充規則也採用這個擺法。牌牆斜擺或內縮得讓角落放不下時，
   放滿三排後直接往上疊。
+- 放在桌子中央的牌與物件改成每排三個並置中，不再排成一長排。
 - 台灣麻將散放的捨牌會避開桌子正中央，周圍一圈也留到最後才放。以前的牌譜回放時，捨牌會顯示在新的位置。
 - 四川麻將：金鉤釣取代海底單吊。四組都已經碰或槓出、手上只剩一張牌單吊將時加一番，不必是最後一張牌。
 - 四川麻將：呼叫轉移會轉出打牌前每個連續槓的槓錢，不再只轉最後一次槓。

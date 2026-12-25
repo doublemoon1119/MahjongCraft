@@ -55,6 +55,7 @@ class ReplayTableNotesRecorder(
             extraWallReach = reach - current,
             scatterPatternSeed = if (scattered) ScatteredDiscardLayout.roundPatternSeed(state.id, state.roundSerial) else null,
             roundInfo = roundInfoLines.buildLines(module.id, state),
+            tableInfo = roundInfoLines.buildTableLines(module.id, state),
             playerIndicators = state.players.withIndex().associate { (seat, player) -> seat to module.getPublicPlayerIndicators(state, player) }.filterValues { it.isNotEmpty() },
             tableProps = describer?.describe(state, publicTileFaces(state, module)).orEmpty(),
             drawHandReveals = drawHandReveals(state),

@@ -147,6 +147,20 @@ rules come from collisions that only showed up in game, so check them even when 
   the [Minecraft mod parameter builder test](../../platform/minecraft/mod/src/test/kotlin/com/doublemoon1119/mahjongcraft/platform/minecraft/mod/client/render/panel/RoundInfoLineTextBuilderTest.kt)
   and the [example provider test](../../example/platform/minecraft/common/src/commonTest/kotlin/com/doublemoon1119/mahjongcraft/example/minecraft/presentation/ExamplePairingPresentationTest.kt).
 
+## Table Status Panel
+
+- Every table shows a flat panel in its middle during a match: each player's wind and score, the dealer, whose turn it
+  is and, in the centre, short text of the rule with the number of tiles left. It is separate from the floating round
+  info panel and players can turn off either one.
+- The text comes from `RoundInfoLineProvider.buildTableLines`, which returns `buildLines` by default. Override it when
+  the usual lines are too long: the centre shows two short lines at a time, shrinks longer text and scrolls text that
+  still does not fit. Further lines go to the next page, which the player reaches with a right-click.
+- Give the line with the number of tiles left the key `BuiltInRoundInfoLineKeys.WALL_REMAINING` and one `Number`. The
+  panel then always shows it as a large number at the bottom.
+- When tiles or props lie in the centre, they show first and the text is the next page. A new object brings the objects
+  back. Hiding them is local to each player; the entities stay in the world.
+- Replays record these lines. Replays from before 0.4.1 use their round info lines.
+
 ## Tile Appearance Styles
 
 - A tile style changes how one tile looks without changing its face or scoring. Riichi red fives are
@@ -251,6 +265,8 @@ rules come from collisions that only showed up in game, so check them even when 
 - A rule supplies the complete scene through `TablePropDescriber`. Give every object a stable,
   namespaced ID. Keep that ID when its content or position changes; do not generate a new UUID on
   each refresh. Objects missing from the next description are removed.
+- Objects in the centre stand in centred rows of three, in their `order`. They share the space with the text of the
+  [table status panel](#table-status-panel), which a player switches to with a right-click.
 - Use `TablePropLocation.Seat` for a standard seat anchor, or `Center(order)` for the shared centre.
   The adapter chooses central coordinates. The centre comes from the four discard rows, independently
   of the number of players or wall faces; no rule receives reserved space by default. Tiles lying in
@@ -658,6 +674,9 @@ like vanilla. The built-in Wooden theme provides all of them.
 - `dropdown`: an open selector list. `tab`, `tab_hover`, `tab_selected`: category tabs. Both include the border.
 - `replay_panel`, `replay_scene`: the control bar and settlement card of a replay, and the area behind its table.
 - `hud_decision`, `hud_analysis`, `hud_automatic`: the decision panel, hand analysis and automatic action status.
+- `world_table_status`: the status panel lying in the middle of the table, always square. On a 64-pixel grid the outer
+  border is one pixel wide and the centre square starts 12 pixels from the edge; the players' areas between them are
+  divided along the diagonals. Keep these lines there, because the mod draws the text and the turn highlight to match.
 - `world_player_info`, `world_round_info`, `world_room_info`, `world_dice`, `world_tile_popup`, `world_confirm`: the
   panels at the table for players, the round, a waiting room, dice results, tile popups and confirming chosen tiles.
 - `settlement`: every settlement panel. In a win settlement it replaces the outermost container's background, whatever

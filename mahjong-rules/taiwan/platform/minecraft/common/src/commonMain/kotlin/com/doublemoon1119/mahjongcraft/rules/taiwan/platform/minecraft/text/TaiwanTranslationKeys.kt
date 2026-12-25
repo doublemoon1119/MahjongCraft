@@ -50,6 +50,12 @@ object TaiwanTranslationKeys {
     /** 局況資訊的圈風與局數行。 */
     const val ROUND_INFO_TITLE: String = "mahjongcraft.taiwan.round_info.title"
 
+    /** 桌面局況面板的圈風，帶圈風。 */
+    const val ROUND_INFO_TABLE_WIND: String = "mahjongcraft.taiwan.round_info.table_wind"
+
+    /** 桌面局況面板的局數，帶局數。 */
+    const val ROUND_INFO_TABLE_HAND: String = "mahjongcraft.taiwan.round_info.table_hand"
+
     /** 局況資訊的連莊次數行。 */
     const val ROUND_INFO_DEALER_STREAK: String = "mahjongcraft.taiwan.round_info.dealer_streak"
 
@@ -131,6 +137,8 @@ object TaiwanTranslationKeys {
         TILE_BAMBOO,
         TILE_CHRYSANTHEMUM,
         ROUND_INFO_TITLE,
+        ROUND_INFO_TABLE_WIND,
+        ROUND_INFO_TABLE_HAND,
         ROUND_INFO_DEALER_STREAK,
         HUD_PASSED_WIN,
         HUD_WIN_AVAILABLE,

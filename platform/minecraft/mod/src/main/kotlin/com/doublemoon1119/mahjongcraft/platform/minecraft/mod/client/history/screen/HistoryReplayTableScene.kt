@@ -187,13 +187,13 @@ internal class HistoryReplayTableScene(
             val built = HistoryReplayScene.build(state.players.size, running.placements(), running.samples(), figures, entities, effects, tileScale) { index ->
                 assetKey(faces, index)
             }
-            return withGlows(withPanels(withView(built, state), state), state, arranged, hoveredTile)
+            return withGlows(withPanels(withView(built, state), state, arranged), state, arranged, hoveredTile)
         }
         val key = SceneKey(state = state, arranged = arranged, viewSeat = viewSeat, figures = figures, entities = entities)
         val built = sceneCache?.takeIf { it.first == key }?.second
             ?: withView(HistoryReplayScene.build(state.players.size, arranged, emptyMap(), figures, entities, emptyList(), tileScale) { index -> assetKey(state, index) }, state)
         sceneCache = key to built
-        return withGlows(withPanels(built, state), state, arranged, hoveredTile)
+        return withGlows(withPanels(built, state, arranged), state, arranged, hoveredTile)
     }
 
     /**
@@ -243,17 +243,19 @@ internal class HistoryReplayTableScene(
     }
 
     /**
-     * 加上本局資訊與玩家資訊。選某一家視角時不畫那一家的玩家資訊，免得擋住視線。
+     * 加上本局資訊、桌面局況面板與玩家資訊。選某一家視角時不畫那一家的玩家資訊，免得擋住視線。
      *
      * @param scene 場景。
      * @param state 目前牌面。
+     * @param arranged 擺好的牌桌。
      * @return 加上面板的場景。
      */
-    private fun withPanels(scene: GuideScene, state: HistoryRoundStateDto): GuideScene {
+    private fun withPanels(scene: GuideScene, state: HistoryRoundStateDto, arranged: Map<Int, ArrangedTile>): GuideScene {
         val hiddenSeat = state.players.indexOfFirst { it.initialSeatIndex == viewSeat }.takeIf { it >= 0 }
         return scene.copy(
             // 選某一家的視角時正對那一家，否則從側邊的座位只看得到面板的側面。
             roundInfo = tableDisplays.roundInfo(state)?.copy(yaw = if (viewSeat == null) 0f else scene.view.yawDegrees),
+            tableStatus = tableDisplays.tableStatus(state, arranged),
             playerInfo = tableDisplays.playerInfo(state, hiddenSeat) { seat -> actorText(state.identity, seat) },
         )
     }

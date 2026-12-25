@@ -120,6 +120,8 @@
   "mahjongcraft.guobiao.room.config.optional_flower_replacement.description": "When on, players choose whether to replace a flower, keep it in hand or discard it. When off, flowers are replaced automatically. This has no effect without flower tiles.",
   "mahjongcraft.guobiao.room.config.use_flower_tiles": "Flower Tiles",
   "mahjongcraft.guobiao.room.config.use_flower_tiles.description": "Add the eight flower tiles. Each one adds 1 fan when you win.",
+  "mahjongcraft.guobiao.round_info.table_hand": "Hand %d",
+  "mahjongcraft.guobiao.round_info.table_wind": "%s Round",
   "mahjongcraft.guobiao.round_info.title": "%s Round, Hand %d",
   "mahjongcraft.guobiao.rule_catalogue.basics.calls": "Calls",
   "mahjongcraft.guobiao.rule_catalogue.basics.calls.description": "Chow only takes the left player's discard; pung and melded kong can take anyone's. A concealed kong stays hidden until the hand is won or drawn. You can win on a tile added to a melded pung, but not on a concealed kong. Passing on a win brings no restriction, so you can still win on the same tile later. The last discard, made after the wall runs out, can only be won, not called.",

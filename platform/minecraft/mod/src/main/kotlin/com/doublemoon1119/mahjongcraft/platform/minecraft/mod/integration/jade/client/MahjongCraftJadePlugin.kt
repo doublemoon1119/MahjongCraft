@@ -104,6 +104,7 @@ class MahjongCraftJadePlugin : IWailaPlugin {
         private fun hiddenEntityTypes(): List<EntityType<*>> = listOf(
             ModEntities.mahjongLobbyInfo,
             ModEntities.mahjongRoundInfo,
+            ModEntities.mahjongTableStatus,
             ModEntities.mahjongPlayerInfo,
             ModEntities.mahjongStoolSeat,
             ModEntities.mahjongSoundTimeline,

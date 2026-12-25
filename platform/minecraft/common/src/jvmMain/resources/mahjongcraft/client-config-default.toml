@@ -24,6 +24,7 @@ auto-sort-hand-enabled = true
 # available because it is required to submit game actions.
 [presentation-visibility]
 round-info-enabled = true
+table-status-enabled = true
 player-info-enabled = true
 lobby-info-enabled = true
 dice-result-enabled = true

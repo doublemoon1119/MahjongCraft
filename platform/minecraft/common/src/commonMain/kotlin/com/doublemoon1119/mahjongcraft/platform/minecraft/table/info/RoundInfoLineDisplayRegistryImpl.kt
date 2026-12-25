@@ -73,7 +73,18 @@ class RoundInfoLineDisplayRegistryImpl(
 
     override fun findMessage(id: String): RoundInfoMessageDefinition? = messages[id]
 
-    override fun buildLines(ruleModuleId: String, tableState: TableState): List<RoundInfoLine> {
+    override fun buildLines(ruleModuleId: String, tableState: TableState): List<RoundInfoLine> = build(ruleModuleId) { it.buildLines(tableState) }
+
+    override fun buildTableLines(ruleModuleId: String, tableState: TableState): List<RoundInfoLine> = build(ruleModuleId) { it.buildTableLines(tableState) }
+
+    /**
+     * 隔離失敗並呼叫規則的 provider。
+     *
+     * @param ruleModuleId 規則模組 ID。
+     * @param lines 向 provider 取得文字行。
+     * @return 文字行。未註冊或失敗時為空清單。
+     */
+    private fun build(ruleModuleId: String, lines: (RoundInfoLineProvider) -> List<RoundInfoLine>): List<RoundInfoLine> {
         val provider = providers[ruleModuleId] ?: return emptyList()
         return isolatedExtensionCall(
             failurePolicy = failurePolicy,
@@ -81,7 +92,7 @@ class RoundInfoLineDisplayRegistryImpl(
             extensionPoint = "round info line provider",
             registrationId = ruleModuleId,
             fallback = { emptyList() },
-        ) { provider.buildLines(tableState) }
+        ) { lines(provider) }
     }
 
     override fun freeze() {

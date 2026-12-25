@@ -17,6 +17,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.WinS
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.sound.v0.BuiltInGameActionSoundIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.sound.v0.GameActionSoundDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.sound.v0.GameActionSoundPresentation
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.BuiltInRoundInfoLineKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.RoundInfoArgument
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.RoundInfoLine
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.RoundInfoLineProvider
@@ -91,7 +92,7 @@ object RiichiFamilyMinecraftPresentation {
      * @param ruleModuleId 要登記的規則模組 ID。
      */
     fun registerRoundInfo(registry: RoundInfoLineDisplayRegistrar, ruleModuleId: String) {
-        registry.register(RoundInfoLineProviderDefinition(ruleModuleId, RoundInfoLineProvider(::buildRiichiRoundInfoLines)))
+        registry.register(RoundInfoLineProviderDefinition(ruleModuleId, RiichiRoundInfoLines))
     }
 
     /**
@@ -191,10 +192,9 @@ object RiichiFamilyMinecraftPresentation {
     }
 }
 
-/** 依目前桌況建立日麻局況行。供託為零時省略供託行。 */
-private fun buildRiichiRoundInfoLines(tableState: TableState): List<RoundInfoLine> {
-    val stickPotCount = tableState.riichiPotPoints() / RIICHI_STICK_POINTS
-    return listOfNotNull(
+/** 日麻的局況行。供託為零時省略供託行。 */
+internal object RiichiRoundInfoLines : RoundInfoLineProvider {
+    override fun buildLines(tableState: TableState): List<RoundInfoLine> = listOfNotNull(
         RoundInfoLine(
             key = RIICHI_TITLE_KEY,
             args = listOf(
@@ -203,22 +203,53 @@ private fun buildRiichiRoundInfoLines(tableState: TableState): List<RoundInfoLin
                 RoundInfoArgument.Number(tableState.comboCount),
             ),
         ),
-        if (stickPotCount > 0) {
-            RoundInfoLine(RIICHI_STICK_POT_KEY, listOf(RoundInfoArgument.Number(stickPotCount)))
-        } else {
-            null
-        },
+        stickPotLine(tableState),
+        wallRemainingLine(tableState),
+    )
+
+    override fun buildTableLines(tableState: TableState): List<RoundInfoLine> = listOfNotNull(
         RoundInfoLine(
-            key = RIICHI_WALL_REMAINING_KEY,
-            args = listOf(RoundInfoArgument.Number(tableState.tileWall.remainingCount)),
+            key = RIICHI_TABLE_ROUND_KEY,
+            args = listOf(RoundInfoArgument.WindValue(tableState.prevalentWind), RoundInfoArgument.Number(tableState.localRoundNumber)),
         ),
+        RoundInfoLine(RIICHI_TABLE_REPEAT_KEY, listOf(RoundInfoArgument.Number(tableState.comboCount))),
+        stickPotLine(tableState),
+        wallRemainingLine(tableState),
+    )
+
+    /**
+     * 累積供託的立直棒數量行。
+     *
+     * @param tableState 目前桌況。
+     * @return 供託行。沒有供託時為 null。
+     */
+    private fun stickPotLine(tableState: TableState): RoundInfoLine? {
+        val stickPotCount = tableState.riichiPotPoints() / RIICHI_STICK_POINTS
+        return RoundInfoLine(RIICHI_STICK_POT_KEY, listOf(RoundInfoArgument.Number(stickPotCount))).takeIf { stickPotCount > 0 }
+    }
+
+    /**
+     * 剩餘張數行。
+     *
+     * @param tableState 目前桌況。
+     * @return 剩餘張數行。
+     */
+    private fun wallRemainingLine(tableState: TableState): RoundInfoLine = RoundInfoLine(
+        key = BuiltInRoundInfoLineKeys.WALL_REMAINING,
+        args = listOf(RoundInfoArgument.Number(tableState.tileWall.remainingCount)),
     )
 }
 
 /** 場風、局數與本場數組成的標題行 key。 */
 internal const val RIICHI_TITLE_KEY: String = "mahjongcraft:riichi/round_title"
 
-/** 活牌區剩餘張數行的 key。 */
+/** 桌面局況面板的場風與局數行 key。 */
+internal const val RIICHI_TABLE_ROUND_KEY: String = "mahjongcraft:riichi/table_round"
+
+/** 桌面局況面板的本場數行 key。 */
+internal const val RIICHI_TABLE_REPEAT_KEY: String = "mahjongcraft:riichi/table_repeat"
+
+/** 0.4.0 保存的牌譜使用的剩餘張數行 key，只用來顯示那些牌譜。 */
 internal const val RIICHI_WALL_REMAINING_KEY: String = "mahjongcraft:riichi/wall_remaining"
 
 /** 累積供託立直棒數量行的 key。 */

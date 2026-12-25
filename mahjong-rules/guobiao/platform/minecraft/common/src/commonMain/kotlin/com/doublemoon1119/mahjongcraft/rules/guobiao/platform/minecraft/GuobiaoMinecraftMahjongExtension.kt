@@ -166,7 +166,9 @@ object GuobiaoMinecraftMahjongExtension : MinecraftMahjongExtension {
     /** 局況資訊：圈風與局數，以及牌牆剩餘張數。剩餘張數使用內建的 [BuiltInRoundInfoLineKeys.WALL_REMAINING]。 */
     override fun registerRoundInfoPresentations(registry: RoundInfoLineDisplayRegistrar) {
         registry.register(RoundInfoLineDisplayDefinition(GUOBIAO_ROUND_TITLE_LINE, RoundInfoLineDisplay(GuobiaoTranslationKeys.ROUND_INFO_TITLE)))
-        registry.register(RoundInfoLineProviderDefinition(GuobiaoRuleModuleIds.GUOBIAO, RoundInfoLineProvider(::guobiaoRoundInfoLines)))
+        registry.register(RoundInfoLineDisplayDefinition(GUOBIAO_TABLE_WIND_LINE, RoundInfoLineDisplay(GuobiaoTranslationKeys.ROUND_INFO_TABLE_WIND)))
+        registry.register(RoundInfoLineDisplayDefinition(GUOBIAO_TABLE_HAND_LINE, RoundInfoLineDisplay(GuobiaoTranslationKeys.ROUND_INFO_TABLE_HAND)))
+        registry.register(RoundInfoLineProviderDefinition(GuobiaoRuleModuleIds.GUOBIAO, GuobiaoRoundInfoLines))
     }
 
     /** 登記國標麻將吃、碰、槓、和牌、自摸與補花的宣告語音。補花在開局常連續出現，音量比其他宣告小。 */
@@ -245,16 +247,25 @@ object GuobiaoMinecraftMahjongExtension : MinecraftMahjongExtension {
     }
 }
 
-/**
- * 國標麻將的局況資訊行。
- *
- * @param tableState 目前桌況。
- * @return 依顯示順序排列的資訊行。
- */
-internal fun guobiaoRoundInfoLines(tableState: TableState): List<RoundInfoLine> = listOf(
-    RoundInfoLine(GUOBIAO_ROUND_TITLE_LINE, listOf(RoundInfoArgument.WindValue(tableState.prevalentWind), RoundInfoArgument.Number(tableState.localRoundNumber))),
-    RoundInfoLine(BuiltInRoundInfoLineKeys.WALL_REMAINING, listOf(RoundInfoArgument.Number(tableState.tileWall.remainingCount))),
-)
+/** 國標麻將的局況資訊行。 */
+internal object GuobiaoRoundInfoLines : RoundInfoLineProvider {
+    override fun buildLines(tableState: TableState): List<RoundInfoLine> = listOf(
+        RoundInfoLine(GUOBIAO_ROUND_TITLE_LINE, listOf(RoundInfoArgument.WindValue(tableState.prevalentWind), RoundInfoArgument.Number(tableState.localRoundNumber))),
+        RoundInfoLine(BuiltInRoundInfoLineKeys.WALL_REMAINING, listOf(RoundInfoArgument.Number(tableState.tileWall.remainingCount))),
+    )
+
+    override fun buildTableLines(tableState: TableState): List<RoundInfoLine> = listOf(
+        RoundInfoLine(GUOBIAO_TABLE_WIND_LINE, listOf(RoundInfoArgument.WindValue(tableState.prevalentWind))),
+        RoundInfoLine(GUOBIAO_TABLE_HAND_LINE, listOf(RoundInfoArgument.Number(tableState.localRoundNumber))),
+        RoundInfoLine(BuiltInRoundInfoLineKeys.WALL_REMAINING, listOf(RoundInfoArgument.Number(tableState.tileWall.remainingCount))),
+    )
+}
+
+/** 桌面局況面板的圈風行。 */
+internal const val GUOBIAO_TABLE_WIND_LINE: String = "mahjongcraft:guobiao/table_wind"
+
+/** 桌面局況面板的局數行。 */
+internal const val GUOBIAO_TABLE_HAND_LINE: String = "mahjongcraft:guobiao/table_hand"
 
 /** 圈風與局數行。 */
 internal const val GUOBIAO_ROUND_TITLE_LINE: String = "mahjongcraft:guobiao/round_title"

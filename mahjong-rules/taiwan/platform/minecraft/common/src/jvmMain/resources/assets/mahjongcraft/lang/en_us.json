@@ -65,6 +65,8 @@
   "mahjongcraft.taiwan.room.config.option.one_game": "One Hand",
   "mahjongcraft.taiwan.room.config.option.two_winds": "East-South Winds",
   "mahjongcraft.taiwan.round_info.dealer_streak": "Dealer Streak %d",
+  "mahjongcraft.taiwan.round_info.table_hand": "Hand %d",
+  "mahjongcraft.taiwan.round_info.table_wind": "%s Round",
   "mahjongcraft.taiwan.round_info.title": "%s Round, Hand %d",
   "mahjongcraft.taiwan.rule_catalogue.basics.calls": "Calls and Swap Calling",
   "mahjongcraft.taiwan.rule_catalogue.basics.calls.description": "Chi only takes the left player's discard; pon and open kan can take anyone's. Right after a chi or pon you cannot discard the same tile, and after a two-sided chi you also cannot discard the tile beyond the other end of the sequence (swap calling). A concealed kan stays hidden until the hand is won or drawn.",

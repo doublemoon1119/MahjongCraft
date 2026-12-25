@@ -126,6 +126,8 @@
   "mahjongcraft.riichi.room.config.variant.washizu.description": "Washizu Mahjong: three of the four copies of every tile are transparent, tiles are drawn from a pool instead of a wall, and red fives are not used. There is no opening roll. Visible dora indicators are shown in the center of the table.",
   "mahjongcraft.riichi.room.config.variant.washizu.no_red_dora": "Washizu Mahjong does not use red fives.",
   "mahjongcraft.riichi.round_info.stick_pot": "Stick Pot: %d",
+  "mahjongcraft.riichi.round_info.table_repeat": "Repeat %d",
+  "mahjongcraft.riichi.round_info.table_round": "%s %d",
   "mahjongcraft.riichi.round_info.title": "%s %d, %d Repeat Counter",
   "mahjongcraft.riichi.round_info.wall_remaining": "Wall Remaining: %d",
   "mahjongcraft.riichi.rule_catalogue.basics.calls": "Calls",

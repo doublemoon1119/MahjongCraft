@@ -189,7 +189,7 @@ class MahjongTableBlock(
                 return InteractionResult.FAIL
             }
         }
-        return MahjongTables.interact(world, pos, state, player)
+        return MahjongTables.interact(world, pos, state, player, hit)
     }
 
     /**

@@ -7,6 +7,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.cele
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PlayerInfoPanelContent
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PlayerInfoPanelRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.RoundInfoPanelRenderer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.TableStatusPanelContent
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.TableStatusPanelRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.scaleKeepingNormals
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.table.MahjongBotModel
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.table.MahjongDiceModel
@@ -73,11 +75,13 @@ import kotlin.math.min
  *
  * @property tileFaces 印上牌面的角落標籤。
  * @property roundInfoPanel 繪製局況面板。
+ * @property tableStatusPanel 繪製桌面局況面板。
  * @property playerInfoPanel 繪製玩家資訊面板。
  */
 internal class GuideSceneRenderer(
     private val tileFaces: MahjongTileFaceRenderer,
     private val roundInfoPanel: RoundInfoPanelRenderer,
+    private val tableStatusPanel: TableStatusPanelRenderer,
     private val playerInfoPanel: PlayerInfoPanelRenderer,
 ) : AutoCloseable {
     /** 胡牌特效的畫法。第一次畫特效時才建立。 */
@@ -384,6 +388,22 @@ internal class GuideSceneRenderer(
         consumers: MultiBufferSource,
     ) {
         val matrices = context.pose()
+        scene.tableStatus?.let { status ->
+            val towardViewer = Matrix4f(rotation).invert().transformDirection(Vector3f(0f, 0f, 1f))
+            val content = TableStatusPanelContent(
+                seats = status.seats,
+                dealerSeat = status.dealerSeat,
+                tableFacing = MahjongTableFacing.NORTH,
+                page = status.page,
+                remainingCount = status.remainingCount,
+                viewerYaw = TableStatusPanelRenderer.viewerYaw(towardViewer.x.toDouble(), towardViewer.z.toDouble()),
+                turnOpacity = { seat -> if (seat == status.turnSeat) 1f else 0f },
+            )
+            matrices.pushPose()
+            matrices.translate(status.x, status.y, status.z)
+            tableStatusPanel.render(content = content, matrices = matrices, consumers = consumers, light = FULL_LIGHT)
+            matrices.popPose()
+        }
         scene.roundInfo?.let { info ->
             // 抵銷場景視角得出正對畫面的轉向，直立的面板據此選擇畫哪一面，文字不會左右相反。
             val facingScreen = Quaternionf().setFromNormalized(rotation).conjugate().rotateY(Math.PI.toFloat())

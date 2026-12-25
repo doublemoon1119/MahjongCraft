@@ -13,7 +13,7 @@ class InterfaceBackgroundTest {
             expected = listOf(
                 "screen", "button", "button_hover", "button_disabled", "selector", "selector_hover", "selector_disabled",
                 "card", "card_hover", "dropdown", "tab", "tab_hover", "tab_selected", "replay_panel", "replay_scene",
-                "hud_decision", "hud_analysis", "hud_automatic", "world_player_info", "world_round_info", "world_room_info",
+                "hud_decision", "hud_analysis", "hud_automatic", "world_player_info", "world_round_info", "world_table_status", "world_room_info",
                 "world_dice", "world_tile_popup", "world_confirm", "settlement",
             ),
             actual = InterfaceBackground.entries.map { it.fileName },

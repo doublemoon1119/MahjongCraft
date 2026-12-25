@@ -873,6 +873,9 @@ object MinecraftHistoryScreenKeys {
     /** 可見性畫面「本局資訊」列的名稱。 */
     const val REPLAY_VISIBILITY_ROUND_INFO = "mahjongcraft.history_screen.replay.visibility.round_info"
 
+    /** 選擇桌面局況面板的列。 */
+    const val REPLAY_VISIBILITY_TABLE_STATUS = "mahjongcraft.history_screen.replay.visibility.table_status"
+
     /** 可見性畫面一家玩家資訊列的名稱，參數為座位與玩家名稱。 */
     const val REPLAY_VISIBILITY_PLAYER_INFO = "mahjongcraft.history_screen.replay.visibility.player_info"
 
@@ -899,6 +902,9 @@ object MinecraftHistoryScreenKeys {
 
     /** 本局資訊選擇器的說明。 */
     const val REPLAY_VISIBILITY_ROUND_INFO_DESCRIPTION = "mahjongcraft.history_screen.replay.visibility.round_info.description"
+
+    /** 桌面局況面板選擇器的說明。 */
+    const val REPLAY_VISIBILITY_TABLE_STATUS_DESCRIPTION = "mahjongcraft.history_screen.replay.visibility.table_status.description"
 
     /** 玩家資訊選擇器的說明。 */
     const val REPLAY_VISIBILITY_PLAYER_INFO_DESCRIPTION = "mahjongcraft.history_screen.replay.visibility.player_info.description"

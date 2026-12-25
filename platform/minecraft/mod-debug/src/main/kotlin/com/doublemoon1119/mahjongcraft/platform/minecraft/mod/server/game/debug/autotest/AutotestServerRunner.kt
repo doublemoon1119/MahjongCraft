@@ -58,6 +58,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.Mahjo
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongPlayerInfoEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongRoundInfoEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongScoringStickEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongTableStatusEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTileSelectionConfirmEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.ManagedTileEntityIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvents
@@ -1218,6 +1219,7 @@ internal class AutotestServerRunner(private val koin: Koin) {
             listOf(
                 "tile" to ManagedTileEntityIds.create(ModEntities.mahjongTile, level, tableId, ownerMatchId, Uuid.random(), TableTileLayoutProfile.STANDARD.tileScale),
                 "point stick" to MahjongScoringStickEntity(type = ModEntities.mahjongScoringStick, world = level).apply { assignMatchOwner(tableId, ownerMatchId) },
+                "table status" to MahjongTableStatusEntity(type = ModEntities.mahjongTableStatus, world = level).apply { assignToTable(tableId, ownerMatchId) },
                 "round info" to MahjongRoundInfoEntity(type = ModEntities.mahjongRoundInfo, world = level).apply { assignToTable(tableId, ownerMatchId) },
                 "player info" to MahjongPlayerInfoEntity(type = ModEntities.mahjongPlayerInfo, world = level).apply { assignToTable(tableId, ownerMatchId, table.position) },
                 "tile selection confirm button" to MahjongTileSelectionConfirmEntity(type = ModEntities.mahjongTileSelectionConfirm, world = level).apply {

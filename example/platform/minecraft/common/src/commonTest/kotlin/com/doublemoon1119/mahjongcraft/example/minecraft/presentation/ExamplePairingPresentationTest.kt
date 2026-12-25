@@ -29,6 +29,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.Pres
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.PresentationLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.PresentationValue
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.WinSettlementPresentationFieldSnapshot
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.BuiltInRoundInfoLineKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.BuiltInTablePropKinds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableFacing
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableSeatLayout
@@ -161,6 +162,10 @@ class ExamplePairingPresentationTest {
         assertEquals(
             expected = listOf(RoundInfoArgument.Message(ExampleMinecraftPresentationIds.EXCHANGE_ENABLED_MESSAGE)),
             actual = lines.single { it.key == ExampleMinecraftPresentationIds.EXCHANGE_STATUS_INFO }.args,
+        )
+        assertEquals(
+            expected = listOf(ExampleMinecraftPresentationIds.ROUND_COUNT_INFO, BuiltInRoundInfoLineKeys.WALL_REMAINING),
+            actual = registry.buildTableLines(ExamplePairingIds.RULE_MODULE, table).map { it.key },
         )
         val disabledTable = table.copy(config = ExamplePairingRuleConfig(exchangeEnabled = false, roundCount = 8))
         assertEquals(

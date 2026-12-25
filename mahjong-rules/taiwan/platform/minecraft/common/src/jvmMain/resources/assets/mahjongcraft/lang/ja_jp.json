@@ -65,6 +65,8 @@
   "mahjongcraft.taiwan.room.config.option.one_game": "一局",
   "mahjongcraft.taiwan.room.config.option.two_winds": "東南圏",
   "mahjongcraft.taiwan.round_info.dealer_streak": "%d 連荘",
+  "mahjongcraft.taiwan.round_info.table_hand": "第%d局",
+  "mahjongcraft.taiwan.round_info.table_wind": "%s風圏",
   "mahjongcraft.taiwan.round_info.title": "%s風圏 第%d局",
   "mahjongcraft.taiwan.rule_catalogue.basics.calls": "鳴きと喰い替え",
   "mahjongcraft.taiwan.rule_catalogue.basics.calls.description": "チーは上家の捨て牌だけ、ポンと明槓は誰の捨て牌でもできます\nチーやポンの直後に同じ牌は切れません\n両面でチーしたときは順子の反対側の外の牌も切れません（喰い替え）\n暗槓は他の人に見せず、和了か流局のときに公開します",

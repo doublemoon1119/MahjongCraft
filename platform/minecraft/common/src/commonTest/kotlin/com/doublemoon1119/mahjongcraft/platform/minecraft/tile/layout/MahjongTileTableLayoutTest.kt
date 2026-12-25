@@ -482,7 +482,7 @@ class MahjongTileTableLayoutTest {
         assertEquals((standard.z - CONTROLLER_CENTER_Z) * SCALE, scaled.z - CONTROLLER_CENTER_Z, ABSOLUTE_TOLERANCE)
     }
 
-    /** 沒有實體牌牆時，散放的牌河在桌心留出中央那排公開牌不論朝向哪一家都放得下的圓；有實體牌牆時只留擲骰區。 */
+    /** 沒有實體牌牆時，散放的牌河在桌心留出中央那幾排公開牌不論朝向哪一家都放得下的圓；有實體牌牆時只留擲骰區。 */
     @Test
     fun `scatter area leaves the centre row free on a table without a wall`() {
         val scattered = TableTileLayoutProfile(discardArea = TableDiscardArea.SCATTERED)
@@ -491,7 +491,7 @@ class MahjongTileTableLayoutTest {
         val wallless = MahjongTileTableLayout.scatterBounds(scattered, null, CENTER_ROW_TILES)
 
         assertEquals(MahjongTileTableLayout.scatterDiceClearance(size), withWall.centerClearance, ABSOLUTE_TOLERANCE)
-        assertTrue(wallless.centerClearance >= hypot(CENTER_ROW_TILES * (size.width + size.padding) / 2.0, size.height / 2.0))
+        assertTrue(wallless.centerClearance >= hypot(CenterRows.MAX_PER_ROW * (size.width + size.padding) / 2.0, size.height))
         ScatteredDiscardLayout.pattern(ScatteredDiscardLayout.roundPatternSeed(Uuid.NIL, 0), wallless).slots.forEach { slot ->
             assertTrue(ScatteredDiscardLayout.distanceFromCentre(slot, size) >= wallless.centerClearance, "$slot reaches the centre row")
         }

@@ -27,8 +27,10 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableDisca
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableTileLayoutProfile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableTileLayoutProfileDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.failure.ExtensionCallFailureReporter
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.info.RoundInfoLineCodec
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.info.RoundInfoLineDisplayRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.prop.TablePropDescriberRegistryImpl
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.status.TableStatusPages
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.ScatteredDiscardLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.TableTileLayoutProfileRegistryImpl
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModule
@@ -38,6 +40,7 @@ import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledNetworkDtos
 import com.doublemoon1119.mahjongcraft.testing.logic.table.testRoundRandomness
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -58,6 +61,7 @@ class ReplayTableNotesTest {
             ),
             scatterPatternSeed = 42,
             roundInfo = listOf(RoundInfoLine("mahjongcraft:test/title"), RoundInfoLine("mahjongcraft:test/remaining", listOf(RoundInfoArgument.Number(70)))),
+            tableInfo = listOf(RoundInfoLine("mahjongcraft:test/short_title")),
             playerIndicators = mapOf(
                 0 to emptyList(),
                 1 to listOf(
@@ -86,6 +90,27 @@ class ReplayTableNotesTest {
         val decoded = ReplayTableNotes.decode(assertNotNull(notes.encode(registries)).toString(), registries)
 
         assertEquals(notes.copy(playerIndicators = notes.playerIndicators.filterValues { it.isNotEmpty() }), decoded)
+    }
+
+    /** 桌面中央的文字與本局資訊相同時不重複寫。沒有記錄的舊牌譜以本局資訊代替。 */
+    @Test
+    fun `table info falls back to the round info`() {
+        val lines = listOf(RoundInfoLine("mahjongcraft:test/title"))
+        val text = assertNotNull(ReplayTableNotes.EMPTY.copy(roundInfo = lines, tableInfo = lines).encode(registries)).toString()
+
+        assertFalse("tableInfo" in text)
+        assertEquals(lines, assertNotNull(ReplayTableNotes.decode(text, registries)).tableInfo)
+    }
+
+    /** 0.4.0 的日麻牌譜以自己的 key 記下剩餘張數，桌面局況面板仍認得，本局資訊維持原樣。 */
+    @Test
+    fun `earlier riichi replays keep their recorded remaining count`() {
+        val lines = listOf("round_title", "stick_pot", "wall_remaining").map { RoundInfoLine("mahjongcraft:riichi/$it", listOf(RoundInfoArgument.Number(52))) }
+        val text = """{"roundInfo":${RoundInfoLineCodec.encode(lines)}}"""
+        val notes = assertNotNull(ReplayTableNotes.decode(text, registries))
+
+        assertEquals(lines, notes.roundInfo)
+        assertEquals(52, TableStatusPages.of(notes.tableInfo, hasObjects = false).remainingCount)
     }
 
     /** 沒有內容的附註不寫，讀回沒有附註時得到空附註。 */

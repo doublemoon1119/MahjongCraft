@@ -6,7 +6,8 @@ import kotlinx.serialization.Serializable
 /**
  * 玩家可選擇是否呈現的非必要客戶端資訊。
  *
- * @property roundInfoEnabled 是否顯示桌面中央局況面板。
+ * @property roundInfoEnabled 是否顯示桌面中央上方的局況面板。
+ * @property tableStatusEnabled 是否顯示平放在桌面中央的局況面板。
  * @property playerInfoEnabled 是否顯示各座位玩家資訊面板。
  * @property lobbyInfoEnabled 是否顯示可加入遊戲提示面板。
  * @property diceResultEnabled 是否顯示擲骰結果面板。
@@ -25,6 +26,7 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class MahjongPresentationVisibilityConfig(
     @SerialName("round-info-enabled") val roundInfoEnabled: Boolean = true,
+    @SerialName("table-status-enabled") val tableStatusEnabled: Boolean = true,
     @SerialName("player-info-enabled") val playerInfoEnabled: Boolean = true,
     @SerialName("lobby-info-enabled") val lobbyInfoEnabled: Boolean = true,
     @SerialName("dice-result-enabled") val diceResultEnabled: Boolean = true,

@@ -35,7 +35,7 @@ example, with the method names of Minecraft 1.20.1, where 1.21.1 names the block
 `useWithoutItem`:
 
 ```kotlin
-override fun use(/* ... */): InteractionResult = MahjongTables.interact(world, pos, state, player)
+override fun use(/* ... */): InteractionResult = MahjongTables.interact(world, pos, state, player, hit)
 
 // In the controller block; pos is the controller position.
 override fun onRemove(state: BlockState, world: Level, pos: BlockPos, newState: BlockState, moved: Boolean) {

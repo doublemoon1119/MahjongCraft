@@ -415,6 +415,18 @@ object MinecraftMessageKeys {
     /** 局況顯示牌牆剩餘張數，帶一個張數參數（一個 `%d`）。 */
     const val ROUND_INFO_WALL_REMAINING = "mahjongcraft.message.round_info_wall_remaining"
 
+    /** 桌面局況面板上的東風位。 */
+    const val TABLE_STATUS_WIND_EAST = "mahjongcraft.message.table_status_wind.east"
+
+    /** 桌面局況面板上的南風位。 */
+    const val TABLE_STATUS_WIND_SOUTH = "mahjongcraft.message.table_status_wind.south"
+
+    /** 桌面局況面板上的西風位。 */
+    const val TABLE_STATUS_WIND_WEST = "mahjongcraft.message.table_status_wind.west"
+
+    /** 桌面局況面板上的北風位。 */
+    const val TABLE_STATUS_WIND_NORTH = "mahjongcraft.message.table_status_wind.north"
+
     /** 局況顯示目前是第幾局，不帶場風或圈風，帶一個局數參數（一個 `%d`）。 */
     const val ROUND_INFO_ROUND_NUMBER = "mahjongcraft.message.round_info_round_number"
 
@@ -698,6 +710,10 @@ object MinecraftMessageKeys {
         HAND_NO_RESPONSE_AVAILABLE,
         HAND_WAITING,
         ROUND_INFO_WALL_REMAINING,
+        TABLE_STATUS_WIND_EAST,
+        TABLE_STATUS_WIND_SOUTH,
+        TABLE_STATUS_WIND_WEST,
+        TABLE_STATUS_WIND_NORTH,
         ROUND_INFO_ROUND_NUMBER,
         ROUND_INFO_OFFLINE_PAUSED,
         ROUND_INFO_PAUSED,

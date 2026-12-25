@@ -99,6 +99,10 @@ entity.table.MahjongRulerEntity.NBT_KEY_COLOR = Color
 entity.table.MahjongRulerEntity.NBT_KEY_POSTURE = Posture
 entity.table.MahjongScoringStickDenominationNbt.NBT_KEY_DENOMINATION = Denomination
 entity.table.MahjongStoolSeatEntity.NBT_KEY_PASSENGER_BOTTOM_HEIGHT = PassengerBottomHeight
+entity.table.MahjongTableStatusEntity.NBT_DEALER_SEAT = DealerSeat
+entity.table.MahjongTableStatusEntity.NBT_LINES = Lines
+entity.table.MahjongTableStatusEntity.NBT_SEATS = Seats
+entity.table.MahjongTableStatusEntity.NBT_TABLE_FACING = TableFacing
 entity.table.TableOverlayVisibilityNbt.NBT_KEY_HIDDEN_UNTIL = HiddenUntilGameTime
 entity.tile.MahjongTileEntity.NBT_KEY_ACTION_POPUP_END_GAME_TIME = ActionPopupEndGameTime
 entity.tile.MahjongTileEntity.NBT_KEY_ACTION_POPUP_KIND = ActionPopupKind
@@ -310,6 +314,14 @@ entity.table.MahjongScoringStickEntity #16 MOTION.startOffsetY: FLOAT
 entity.table.MahjongScoringStickEntity #17 MOTION.startOffsetZ: FLOAT
 entity.table.MahjongSoundTimelineEntity #9 TABLE_ID: STRING
 entity.table.MahjongStoolSeatEntity #8 PASSENGER_BOTTOM_HEIGHT: FLOAT
+entity.table.MahjongTableStatusEntity #8 SEATS: STRING
+entity.table.MahjongTableStatusEntity #9 DEALER_SEAT: INT
+entity.table.MahjongTableStatusEntity #10 LINES: STRING
+entity.table.MahjongTableStatusEntity #11 TABLE_FACING: STRING
+entity.table.MahjongTableStatusEntity #12 TURN_SEAT: INT
+entity.table.MahjongTableStatusEntity #13 CENTER_ENTITIES: STRING
+entity.table.MahjongTableStatusEntity #14 CENTER_ARRIVALS: INT
+entity.table.MahjongTableStatusEntity #15 MANAGED_TABLE_ID: STRING
 entity.tile.MahjongTileEntity #8 TILE_ASSET_KEY: STRING
 entity.tile.MahjongTileEntity #9 ACTION_POPUP_KIND: STRING
 entity.tile.MahjongTileEntity #10 ACTION_POPUP_START_GAME_TIME: LONG

@@ -35,7 +35,7 @@ import kotlin.uuid.Uuid
 
 /** 驗證日麻桌上點棒的描述內容，以及換算出的世界位置與朝向。 */
 class RiichiTablePropsTest {
-    /** 不砌牌牆時，四家立直棒都避開桌子中央那排五張寶牌指示牌，不論莊家是誰。 */
+    /** 不砌牌牆時，四家立直棒都避開桌子中央的五張寶牌指示牌，不論莊家是誰。 */
     @Test
     fun `wallless riichi sticks leave the center row clear`() {
         val seats = MahjongTableSeatLayout.FOUR_PLAYER

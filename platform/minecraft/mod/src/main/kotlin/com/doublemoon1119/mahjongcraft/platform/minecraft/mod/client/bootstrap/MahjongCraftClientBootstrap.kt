@@ -61,11 +61,13 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.cele
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.MahjongLobbyInfoEntityRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.MahjongPlayerInfoEntityRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.MahjongRoundInfoEntityRenderer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.MahjongTableStatusEntityRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PlayerInfoPanelRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PlayerPortraitRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PublicPlayerIndicatorIconResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PublicPlayerIndicatorTextResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.RoundInfoPanelRenderer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.TableStatusPanelRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.settlement.ExhaustiveDrawSettlementPresentationEntityRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.settlement.MatchSettlementPresentationEntityRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.settlement.WinSettlementPresentationEntityRenderer
@@ -95,6 +97,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.Clien
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientTileAppearanceResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.table.ClientTableSpaceObstructionStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.table.TableSpaceObstructionRenderer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.table.status.TableStatusPageController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tableprop.ClientTablePropPreviews
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.theme.ThemeSwitcher
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tile.ClientDiscardSettlementTracker
@@ -188,6 +191,8 @@ class MahjongCraftClientBootstrap(
         koin.get<HandbookScreenCommand>().register(events)
         koin.get<GuideScreenController>().register(events)
         koin.get<GuideScreenCommand>().register(events)
+        // 點桌子中央的牌算是點面板，要比選牌的操作先處理。
+        koin.get<TableStatusPageController>().register(events)
         val decisionHudController = koin.get<PlayerDecisionHudController>()
         decisionHudController.registerEvents(events)
         koin.get<MatchingTileHighlightController>().register(events)
@@ -436,6 +441,9 @@ class MahjongCraftClientBootstrap(
         registrar.registerEntityRenderer(ModEntities.mahjongTileSelectionConfirm, ::MahjongTileSelectionConfirmEntityRenderer)
         registrar.registerEntityRenderer(ModEntities.mahjongRoundInfo) { context ->
             MahjongRoundInfoEntityRenderer(context, koin.get<RoundInfoPanelRenderer>())
+        }
+        registrar.registerEntityRenderer(ModEntities.mahjongTableStatus) { context ->
+            MahjongTableStatusEntityRenderer(context, koin.get<TableStatusPanelRenderer>())
         }
         registrar.registerEntityRenderer(ModEntities.mahjongPlayerInfo) { context ->
             MahjongPlayerInfoEntityRenderer(context, koin.get<PlayerInfoPanelRenderer>())

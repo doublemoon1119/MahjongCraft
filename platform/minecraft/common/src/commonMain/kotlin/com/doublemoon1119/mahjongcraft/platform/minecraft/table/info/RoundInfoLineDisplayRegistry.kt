@@ -20,6 +20,9 @@ interface RoundInfoLineDisplayRegistry : RoundInfoLineDisplayRegistrar {
     /** 依規則模組建立完整局況行。未註冊時回傳空清單。 */
     fun buildLines(ruleModuleId: String, tableState: TableState): List<RoundInfoLine>
 
+    /** 依規則模組建立桌面局況面板中央的文字行。未註冊時回傳空清單。 */
+    fun buildTableLines(ruleModuleId: String, tableState: TableState): List<RoundInfoLine>
+
     /** 凍結 registry，禁止後續登記。 */
     fun freeze()
 }

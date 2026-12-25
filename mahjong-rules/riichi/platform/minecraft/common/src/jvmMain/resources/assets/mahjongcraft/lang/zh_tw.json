@@ -126,6 +126,8 @@
   "mahjongcraft.riichi.room.config.variant.washizu.description": "鷲巢麻將：每種牌的四張中有三張是透明牌\n不砌牌牆，從牌池摸牌\n不使用赤寶牌\n開局不擲骰，表寶牌指示牌放在桌面中央",
   "mahjongcraft.riichi.room.config.variant.washizu.no_red_dora": "鷲巢麻將不使用赤寶牌",
   "mahjongcraft.riichi.round_info.stick_pot": "供託：%d",
+  "mahjongcraft.riichi.round_info.table_repeat": "%d本場",
+  "mahjongcraft.riichi.round_info.table_round": "%s%d局",
   "mahjongcraft.riichi.round_info.title": "%s%d局，%d本場",
   "mahjongcraft.riichi.round_info.wall_remaining": "牌山剩餘：%d",
   "mahjongcraft.riichi.rule_catalogue.basics.calls": "鳴牌",

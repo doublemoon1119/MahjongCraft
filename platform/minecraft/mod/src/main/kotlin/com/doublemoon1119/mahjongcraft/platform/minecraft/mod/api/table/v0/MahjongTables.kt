@@ -13,6 +13,8 @@ import net.minecraft.world.InteractionResult
 import net.minecraft.world.entity.player.Player
 import net.minecraft.world.level.Level
 import net.minecraft.world.level.block.state.BlockState
+import net.minecraft.world.phys.BlockHitResult
+import net.minecraft.world.phys.Vec3
 
 /**
  * 麻將桌方塊在自己的回呼中呼叫的 MahjongCraft 功能。
@@ -26,6 +28,10 @@ object MahjongTables {
     /** MahjongCraft 初始化時提供、以伺服器世界找出這個伺服器所屬存檔（不看准入階段）的查找。初始化前為 null。 */
     @Volatile
     private var lookup: ((ServerLevel) -> MahjongTableWorld?)? = null
+
+    /** MahjongCraft 初始化時提供、判斷並處理點在桌面局況面板上的點擊。初始化前一律當作沒有點到。 */
+    @Volatile
+    private var statusPanelClick: (Level, BlockPos, Vec3) -> Boolean = { _, _, _ -> false }
 
     /**
      * 右鍵桌子任何一格時呼叫，開啟房間畫面。取代方塊 `use` 的內容。
@@ -49,8 +55,49 @@ object MahjongTables {
         pos: BlockPos,
         state: BlockState,
         player: Player,
+    ): InteractionResult = interactAt(world, pos, state, player, hit = null)
+
+    /**
+     * 與另一個 [interact] 相同，另外支援桌面中央的局況面板：對局中點在面板上時切換面板的頁面，不開啟房間畫面。
+     *
+     * 桌面高度與內建桌子相同、對局會顯示局況面板的桌子應使用這一個。
+     *
+     * @param world 方塊所在世界。
+     * @param pos 被右鍵的方塊位置。
+     * @param state 被右鍵的方塊狀態。
+     * @param player 右鍵的玩家。
+     * @param hit 點擊的位置。
+     * @return 互動的結果。點在面板上時為 [InteractionResult.SUCCESS]，其他情況與另一個 [interact] 相同。
+     */
+    fun interact(
+        world: Level,
+        pos: BlockPos,
+        state: BlockState,
+        player: Player,
+        hit: BlockHitResult,
+    ): InteractionResult = interactAt(world, pos, state, player, hit)
+
+    /**
+     * 處理右鍵桌子。
+     *
+     * @param world 方塊所在世界。
+     * @param pos 被右鍵的方塊位置。
+     * @param state 被右鍵的方塊狀態。
+     * @param player 右鍵的玩家。
+     * @param hit 點擊的位置。呼叫端沒有提供時為 null，不判斷面板。
+     * @return 互動的結果。
+     */
+    private fun interactAt(
+        world: Level,
+        pos: BlockPos,
+        state: BlockState,
+        player: Player,
+        hit: BlockHitResult?,
     ): InteractionResult {
-        if (world.isClientSide) return InteractionResult.SUCCESS
+        val clickedPanel = hit != null &&
+            (state.block as? MahjongTableStructureBlock)?.mahjongTableControllerPos(world, pos, state)
+                ?.let { controllerPos -> statusPanelClick(world, controllerPos, hit.location) } == true
+        if (clickedPanel || world.isClientSide) return InteractionResult.SUCCESS
         val level = world as? ServerLevel ?: return InteractionResult.FAIL
         val tables = requireLookup()(level)?.takeIf { it.admits(WorldEntryKind.BUSINESS) }
         if (tables == null) {
@@ -134,6 +181,16 @@ object MahjongTables {
     @JvmSynthetic
     internal fun install(lookup: (ServerLevel) -> MahjongTableWorld?) {
         this.lookup = lookup
+    }
+
+    /**
+     * 由 MahjongCraft 初始化時提供桌面局況面板的點擊處理。
+     *
+     * @param click 收到世界、控制方塊位置與點擊的世界座標，回傳是否點在面板上。兩端都會呼叫。
+     */
+    @JvmSynthetic
+    internal fun installStatusPanelClick(click: (Level, BlockPos, Vec3) -> Boolean) {
+        statusPanelClick = click
     }
 
     /** @return 已安裝的查找。MahjongCraft 尚未初始化時拋出例外。 */

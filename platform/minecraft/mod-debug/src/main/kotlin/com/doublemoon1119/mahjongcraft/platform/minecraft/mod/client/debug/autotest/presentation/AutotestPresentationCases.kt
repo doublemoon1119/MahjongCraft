@@ -12,6 +12,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.TableOwnedPresentationEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongRoundInfoEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongScoringStickEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongTableStatusEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTileEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.TableWorldEntityClearer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.queue.PresentationAdmission
@@ -344,7 +345,8 @@ internal suspend fun AutotestContext.recordTableContent(name: String, tableId: U
         val tableProps = propPresenter.findIn(level, tableId, AutotestTable.POSITION).filter { (it as? MatchOwnedTableProp)?.managedMatchId == matchId }
         val sticks = level.getEntitiesOfClass(MahjongScoringStickEntity::class.java, area) { it.managedTableId == tableId && it.managedMatchId == matchId }
         val roundInfo = level.getEntitiesOfClass(MahjongRoundInfoEntity::class.java, area) { it.managedTableId == tableId && it.managedMatchId == matchId }
-        val props = tableProps + sticks + roundInfo
+        val tableStatus = level.getEntitiesOfClass(MahjongTableStatusEntity::class.java, area) { it.managedTableId == tableId && it.managedMatchId == matchId }
+        val props = tableProps + sticks + roundInfo + tableStatus
         RecordedTableContent(tiles = tiles.map(Entity::getUUID).toSet(), props = props.map(Entity::getUUID).toSet())
     }
     if (!check("[$name] The match has tiles at the table before the room return", recorded.tiles.isNotEmpty())) return null
