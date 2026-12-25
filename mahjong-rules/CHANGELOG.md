@@ -13,6 +13,8 @@ Changes to the MahjongCraft built-in rules. The rules for versions and for this 
 
 - Guobiao mahjong (Chinese Official rules), with its match flow, save and network formats. The Minecraft mod does not
   bundle it yet; it is available by registering `GuobiaoMahjongExtension`.
+- Hong Kong mahjong, with its match flow, save and network formats and opponent model, available by registering
+  `HongKongMahjongExtension`.
 
 ### Changed
 

@@ -20,6 +20,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.WinSettleme
 import com.doublemoon1119.mahjongcraft.rules.guobiao.platform.minecraft.text.GuobiaoFanTranslationKeys
 import com.doublemoon1119.mahjongcraft.rules.guobiao.platform.minecraft.text.GuobiaoShowcaseTranslationKeys
 import com.doublemoon1119.mahjongcraft.rules.guobiao.platform.minecraft.text.GuobiaoTranslationKeys
+import com.doublemoon1119.mahjongcraft.rules.hongkong.platform.minecraft.text.HongKongFanTranslationKeys
+import com.doublemoon1119.mahjongcraft.rules.hongkong.platform.minecraft.text.HongKongShowcaseTranslationKeys
+import com.doublemoon1119.mahjongcraft.rules.hongkong.platform.minecraft.text.HongKongTranslationKeys
 import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.text.RiichiShowcaseTranslationKeys
 import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.text.RiichiTranslationKeys
 import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.text.RiichiYakuTranslationKeys
@@ -106,7 +109,17 @@ class MinecraftLanguageFilesTest {
         }
     }
 
-    /** 驗證語系檔中的四川麻將與國標麻將番種 key 與程式碼定義完全一致。 */
+    /** 香港麻將專屬文字的 key 都在 `mahjongcraft.hongkong.` 底下，且每個語系都有翻譯。 */
+    @Test
+    fun `hongkong text keys live under the hongkong prefix and exist in every locale`() {
+        HongKongTranslationKeys.ALL.forEach { key -> assertTrue(key.startsWith("mahjongcraft.hongkong."), "Hong Kong text key outside the hongkong prefix: $key") }
+        locales.forEach { locale ->
+            val translations = loadTranslations(locale)
+            HongKongTranslationKeys.ALL.forEach { key -> assertTrue(key in translations, "$locale is missing hongkong translation: $key") }
+        }
+    }
+
+    /** 驗證語系檔中的四川、國標與香港麻將番種 key 與程式碼定義完全一致。 */
     @Test
     fun `language fan keys match the production fan key schema`() {
         locales.forEach { locale ->
@@ -114,6 +127,7 @@ class MinecraftLanguageFilesTest {
             listOf(
                 SichuanFanTranslationKeys.PREFIX to SichuanFanTranslationKeys.ALL,
                 GuobiaoFanTranslationKeys.PREFIX to GuobiaoFanTranslationKeys.ALL,
+                HongKongFanTranslationKeys.PREFIX to HongKongFanTranslationKeys.ALL,
             ).forEach { (prefix, expected) ->
                 val fanKeys = translationKeys.filterTo(mutableSetOf()) { it.startsWith(prefix) }
                 assertEquals(expected, fanKeys, "$locale $prefix keys do not match the production fan schema")
@@ -181,6 +195,7 @@ class MinecraftLanguageFilesTest {
         "mahjongcraft.taiwan.showcase.",
         "mahjongcraft.sichuan.showcase.",
         "mahjongcraft.guobiao.showcase.",
+        "mahjongcraft.hongkong.showcase.",
     )
 
     /** 日麻役種 translation key 的命名空間前綴。 */
@@ -270,7 +285,8 @@ class MinecraftLanguageFilesTest {
             val showcaseKeys = loadTranslations(locale).keys.filterTo(mutableSetOf()) { key -> showcasePrefixes.any(key::startsWith) }
 
             assertEquals(
-                expected = RiichiShowcaseTranslationKeys.ALL + TaiwanShowcaseTranslationKeys.ALL + SichuanShowcaseTranslationKeys.ALL + GuobiaoShowcaseTranslationKeys.ALL,
+                expected = RiichiShowcaseTranslationKeys.ALL + TaiwanShowcaseTranslationKeys.ALL + SichuanShowcaseTranslationKeys.ALL + GuobiaoShowcaseTranslationKeys.ALL +
+                    HongKongShowcaseTranslationKeys.ALL,
                 actual = showcaseKeys,
                 message = "$locale showcase keys do not match the production showcase schema",
             )

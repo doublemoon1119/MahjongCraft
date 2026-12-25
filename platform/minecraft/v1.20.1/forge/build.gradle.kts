@@ -69,10 +69,12 @@ includeResourcesOf(":mahjong-rules:riichi:mahjong-rules-riichi-minecraft-common"
 includeResourcesOf(":mahjong-rules:taiwan:mahjong-rules-taiwan-minecraft-common", "src/jvmMain")
 includeResourcesOf(":mahjong-rules:sichuan:mahjong-rules-sichuan-minecraft-common", "src/jvmMain")
 includeResourcesOf(":mahjong-rules:guobiao:mahjong-rules-guobiao-minecraft-common", "src/jvmMain")
+includeResourcesOf(":mahjong-rules:hongkong:mahjong-rules-hongkong-minecraft-common", "src/jvmMain")
 includeResourcesOf(":mahjong-rules:riichi:mahjong-rules-riichi-minecraft-v1.20.1", "src/jvmMain")
 includeResourcesOf(":mahjong-rules:taiwan:mahjong-rules-taiwan-minecraft-v1.20.1", "src/jvmMain")
 includeResourcesOf(":mahjong-rules:sichuan:mahjong-rules-sichuan-minecraft-v1.20.1", "src/jvmMain")
 includeResourcesOf(":mahjong-rules:guobiao:mahjong-rules-guobiao-minecraft-v1.20.1", "src/jvmMain")
+includeResourcesOf(":mahjong-rules:hongkong:mahjong-rules-hongkong-minecraft-v1.20.1", "src/jvmMain")
 includeSourcesOf(":minecraft_v1.20.1_mod")
 // Forge 與 NeoForge 共用、Fabric 用不到的程式與測試，例如與車萬女僕的整合。
 includeSharedLoaderSources("forge-neoforge")

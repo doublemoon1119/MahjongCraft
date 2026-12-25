@@ -19,6 +19,9 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
 
 - Guobiao mahjong (Mahjong Competition Rules) for four players, with all 82 fans, optional flower tiles that
   can be replaced automatically or by choice, its own handbook pages, voiced calls and achievements.
+- Hong Kong mahjong for four players, with 31 fans, a minimum of 3 fan to win and a limit of 10. Flower tiles, the
+  minimum fan, several winners on one tile, liability and dealer repeats can be changed in the room settings. It has
+  its own handbook pages, voiced calls and achievements.
 - A panel in the middle of the table shows every player's wind and score, the dealer, whose turn it is and the current
   round. Right-click it to switch between this text and the tiles or items lying there. Replays show it too, and it can
   be turned off in the client settings.
@@ -91,6 +94,7 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
 ### 新增
 
 - 四人國標麻將，包含全部 82 個番種、可選的花牌（可設定為自動補花或由玩家決定），以及專屬的規則手冊、動作語音與成就。
+- 四人香港麻將，包含 31 個番種，3 番起糊、10 番封頂。花牌、起糊番數、一炮多響、包牌與連莊都可以在房間設定調整，並有專屬的規則手冊、動作語音與成就。
 - 桌子中央新增局況面板，顯示各家的風位與分數、莊家、輪到誰，以及目前的局數。對面板按右鍵，可以在文字與放在桌子中央的牌或物件之間切換。
   牌譜回放也會顯示，並可在用戶端設定關閉。
 - 擴充 API `RoundInfoLineProvider.buildTableLines`：提供這個面板用的較短文字，預設與本局資訊相同。

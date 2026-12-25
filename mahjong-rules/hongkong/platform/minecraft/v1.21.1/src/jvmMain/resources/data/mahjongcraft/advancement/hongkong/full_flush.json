@@ -1,0 +1,31 @@
+{
+  "parent": "mahjongcraft:hongkong/root",
+  "display": {
+    "icon": {
+      "id": "mahjongcraft:mahjong_tile",
+      "components": {
+        "mahjongcraft:tile": "p5"
+      }
+    },
+    "title": {
+      "translate": "mahjongcraft.hongkong.fan.full_flush"
+    },
+    "description": {
+      "translate": "advancements.mahjongcraft.hongkong.full_flush.description"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "achieved": {
+      "trigger": "mahjongcraft:mahjong_achievement",
+      "conditions": {
+        "achievements": [
+          "mahjongcraft:hongkong/full_flush"
+        ]
+      }
+    }
+  }
+}

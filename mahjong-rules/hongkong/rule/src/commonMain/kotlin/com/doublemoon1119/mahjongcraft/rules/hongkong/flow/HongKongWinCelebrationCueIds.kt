@@ -26,6 +26,15 @@ object HongKongWinCelebrationCueIds {
     val limitHandTypes: List<HongKongFanType> get() = LIMIT_HAND_CUE_IDS.keys.toList()
 
     /**
+     * 取得例牌的展示理由 ID。
+     *
+     * @param type 例牌番種，見 [limitHandTypes]。
+     * @return 展示理由 ID。
+     * @throws NoSuchElementException [type] 不是例牌時拋出。
+     */
+    fun limitHand(type: HongKongFanType): String = LIMIT_HAND_CUE_IDS.getValue(type)
+
+    /**
      * 列出計番結果中所有例牌的展示理由 ID。
      *
      * @param value 計番結果。

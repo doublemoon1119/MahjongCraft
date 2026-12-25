@@ -1,0 +1,19 @@
+MahjongCraft Voice Asset Notice
+
+The following entries identify voice files excluded from MahjongCraft's MIT
+license and state the terms under which they are distributed. File paths are
+relative to this notice.
+
+Declaration voices
+
+Generated with TTSMaker and distributed under its generated audio terms:
+https://ttsmaker.com/copyright_and_commercial_license_terms
+
+Hong Kong mahjong - Xiao Xiao (voice 204), the same recordings as the Taiwanese
+mahjong voices
+  chi.ogg
+  flower.ogg
+  hu.ogg
+  kan.ogg
+  pon.ogg
+  tsumo.ogg

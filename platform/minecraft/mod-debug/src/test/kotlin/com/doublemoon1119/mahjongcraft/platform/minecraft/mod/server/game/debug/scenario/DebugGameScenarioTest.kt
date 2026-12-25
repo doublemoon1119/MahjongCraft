@@ -102,6 +102,8 @@ class DebugGameScenarioTest {
             val expectedDealer = when (id) {
                 "mahjongcraft:guobiao/debug/opening_flowers",
                 "mahjongcraft:guobiao/debug/optional_flowers",
+                "mahjongcraft:hongkong/debug/flower_win",
+                "mahjongcraft:hongkong/debug/opening_limit_hand",
                 "mahjongcraft:sichuan/debug/opening",
                 "mahjongcraft:taiwan/debug/dealer_flower",
                 -> context.invokingPlayerId
@@ -678,6 +680,11 @@ class DebugGameScenarioTest {
         val EXPECTED_IDS: List<String> = listOf(
             "mahjongcraft:guobiao/debug/opening_flowers",
             "mahjongcraft:guobiao/debug/optional_flowers",
+            "mahjongcraft:hongkong/debug/before_big_three_dragons_liability",
+            "mahjongcraft:hongkong/debug/before_twelve_tile_liability",
+            "mahjongcraft:hongkong/debug/flower_win",
+            "mahjongcraft:hongkong/debug/opening_limit_hand",
+            "mahjongcraft:hongkong/debug/robbed_kong",
             "mahjongcraft:riichi/debug/automatic_auto_win_ron",
             "mahjongcraft:riichi/debug/automatic_auto_win_tsumo",
             "mahjongcraft:riichi/debug/automatic_decline_calls_keeps_win",
@@ -745,6 +752,8 @@ class DebugGameScenarioTest {
         val INITIAL_ROUND_IDS: Set<String> = setOf(
             "mahjongcraft:guobiao/debug/opening_flowers",
             "mahjongcraft:guobiao/debug/optional_flowers",
+            "mahjongcraft:hongkong/debug/flower_win",
+            "mahjongcraft:hongkong/debug/opening_limit_hand",
             "mahjongcraft:riichi/debug/wall_opening",
             "mahjongcraft:riichi/debug/washizu_opening",
             "mahjongcraft:sichuan/debug/opening",
