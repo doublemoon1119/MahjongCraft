@@ -574,6 +574,9 @@ class MahjongTableRoomService internal constructor(
                 feedbackPublisher.publish(playerId, MinecraftPlayerFeedback.StartBlockedByTableLayout)
                 return null
             }
+            tableLayoutFit.centreDiscardReason(room.gameConfig.ruleConfig, room.playerIds.size)?.let { reason ->
+                logger.warn("The room options of table {} use a deprecated table layout: {}. MahjongCraft 0.5.0 will not start such a match.", tableId, reason)
+            }
         }
         val participants = if (room == null) emptyList() else withContext(dispatchers.main) { seatedParticipants.prepareStart(room) }
         if (participants == null) {

@@ -5,7 +5,6 @@ import com.doublemoon1119.mahjongcraft.logic.tile.component.TileRegion
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableDiscardArea
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.ArrangedTile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.TileRowKey
-import kotlin.math.abs
 import kotlin.uuid.Uuid
 /**
  * 依一份桌況算出整桌每張牌的位置與姿態：牌牆、保留區、立牌、摸牌位、副露、移出的牌與牌河。
@@ -25,8 +24,7 @@ object TableTileArrangement {
     fun arrange(input: TableTileArrangementInput): Map<Uuid, ArrangedTile> {
         val state = input.table
         val result = linkedMapOf<Uuid, ArrangedTile>()
-        val wallPlacements = wallTiles(input)
-        wallPlacements.forEach { result[it.tileId] = it }
+        wallTiles(input).forEach { result[it.tileId] = it }
         val handPoses = input.handPoseStates.associate { it.tileId to it.pose }
         val scatteredDiscards = if (input.tileLayout.discardArea == TableDiscardArea.SCATTERED) {
             val entryByTileId = state.players.withIndex().flatMap { (seatIndex, player) ->
@@ -139,8 +137,6 @@ object TableTileArrangement {
             val discards = player.discards.filterNot { it.isTaken }.map { it.tileId }
             val sidewaysTileId = player.sidewaysMarkedTileId
             val sidewaysIndex = sidewaysTileId?.let(discards::indexOf)?.takeIf { it >= 0 }
-            val seatYaw = MahjongTileTableLayout.seatYaw(input.tableFacing, input.seatLayout, seatIndex)
-            val wallRemaining = wallPlacements.any { it.pose == TilePose.FACE_DOWN && yawMatches(it.placement.yaw, seatYaw) }
             val discardRow = TileRowKey(TileRegion.DISCARD, player.id, null)
             discards.forEachIndexed { index, tileId ->
                 val placement = MahjongTileTableLayout.discardPlacement(
@@ -154,7 +150,6 @@ object TableTileArrangement {
                     discardIndex = index,
                     isSidewaysMarked = tileId == sidewaysTileId,
                     sidewaysMarkedDiscardIndex = sidewaysIndex,
-                    wallRemaining = wallRemaining,
                 )
                 result[tileId] = ArrangedTile(tileId, discardRow, index, placement, TilePose.FACE_UP)
             }
@@ -225,17 +220,4 @@ object TableTileArrangement {
             )
         }
     }
-
-    /** 兩個水平朝向是否相同，容許浮點誤差並把角度換算到同一圈。 */
-    private fun yawMatches(a: Float, b: Float): Boolean {
-        val normalizedA = ((a % FULL_YAW_DEGREES) + FULL_YAW_DEGREES) % FULL_YAW_DEGREES
-        val normalizedB = ((b % FULL_YAW_DEGREES) + FULL_YAW_DEGREES) % FULL_YAW_DEGREES
-        return abs(normalizedA - normalizedB) < YAW_TOLERANCE_DEGREES
-    }
-
-    /** 判斷朝向相同的容許誤差。 */
-    private const val YAW_TOLERANCE_DEGREES: Float = 0.01f
-
-    /** 一圈的角度。 */
-    private const val FULL_YAW_DEGREES: Float = 360.0f
 }

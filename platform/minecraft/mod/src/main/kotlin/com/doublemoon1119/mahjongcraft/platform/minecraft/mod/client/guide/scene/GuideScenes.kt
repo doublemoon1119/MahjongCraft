@@ -183,7 +183,6 @@ internal object GuideScenes {
                     discardIndex = discardIndex,
                     isSidewaysMarked = false,
                     sidewaysMarkedDiscardIndex = null,
-                    wallRemaining = true,
                 )
                 GuideSceneTile(
                     assetKey = face,

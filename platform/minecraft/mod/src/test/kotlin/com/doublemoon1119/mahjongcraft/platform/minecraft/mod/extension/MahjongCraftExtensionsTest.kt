@@ -106,6 +106,14 @@ class MahjongCraftExtensionsTest {
         assertTrue(actual = expected.all { it in message }, message = message)
     }
 
+    /** 散放的牌河要放進桌子中央的配置，警告寫出規則、原因與開始拒絕的版本。 */
+    @Test
+    fun `a deprecated discard layout names the rule and the version that rejects it`() {
+        val message = MahjongCraftExtensions.centreDiscardMessage("example:rule", "no room; lower the wall yaw")
+
+        assertTrue(listOf("example:rule", "no room; lower the wall yaw", "0.5.0").all { it in message }, message)
+    }
+
     /**
      * 建立記錄一個規則預設策略的登記類別。
      *

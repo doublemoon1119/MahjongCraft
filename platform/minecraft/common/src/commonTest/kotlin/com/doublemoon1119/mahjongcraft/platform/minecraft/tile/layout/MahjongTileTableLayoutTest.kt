@@ -492,7 +492,7 @@ class MahjongTileTableLayoutTest {
 
         assertEquals(MahjongTileTableLayout.scatterDiceClearance(size), withWall.centerClearance, ABSOLUTE_TOLERANCE)
         assertTrue(wallless.centerClearance >= hypot(CENTER_ROW_TILES * (size.width + size.padding) / 2.0, size.height / 2.0))
-        ScatteredDiscardLayout.pattern(ScatteredDiscardLayout.roundPatternSeed(Uuid.NIL, 0), wallless).forEach { slot ->
+        ScatteredDiscardLayout.pattern(ScatteredDiscardLayout.roundPatternSeed(Uuid.NIL, 0), wallless).slots.forEach { slot ->
             assertTrue(ScatteredDiscardLayout.distanceFromCentre(slot, size) >= wallless.centerClearance, "$slot reaches the centre row")
         }
     }
@@ -811,30 +811,6 @@ class MahjongTileTableLayoutTest {
         assertFailsWith<IllegalArgumentException> { discardPlacement(MahjongTableSeatLayout.FOUR_PLAYER, discardIndex = -1) }
     }
 
-    /**
-     * 牌山還有剩餘牌時，第 [MahjongTileTableLayout.DISCARD_SAFE_ROWS] 排放滿後不應該新增第四排——
-     * 應該固定停在最後一個安全排，沿著同一排方向繼續延伸（`z` 不變，`x` 持續往外）。
-     */
-    @Test
-    fun `discard pile extends the last safe row instead of adding a fourth row while wall remains`() {
-        val lastSafeRowStart = (MahjongTileTableLayout.DISCARD_SAFE_ROWS - 1) * MahjongTileTableLayout.DISCARD_TILES_PER_ROW
-        val lastTileOfSafeRows = discardPlacement(MahjongTableSeatLayout.FOUR_PLAYER, discardIndex = lastSafeRowStart, wallRemaining = true)
-        val overflow = discardPlacement(MahjongTableSeatLayout.FOUR_PLAYER, discardIndex = lastSafeRowStart + MahjongTileTableLayout.DISCARD_TILES_PER_ROW, wallRemaining = true)
-
-        assertEquals(lastTileOfSafeRows.z, overflow.z, ABSOLUTE_TOLERANCE)
-        assertNotEquals(lastTileOfSafeRows.x, overflow.x)
-    }
-
-    /** 牌山已經摸完時，第四排應該正常往桌緣方向新增，不再固定停在最後一個安全排。 */
-    @Test
-    fun `discard pile adds a fourth row once the wall is exhausted`() {
-        val lastSafeRowStart = (MahjongTileTableLayout.DISCARD_SAFE_ROWS - 1) * MahjongTileTableLayout.DISCARD_TILES_PER_ROW
-        val lastTileOfSafeRows = discardPlacement(MahjongTableSeatLayout.FOUR_PLAYER, discardIndex = lastSafeRowStart, wallRemaining = false)
-        val fourthRowFirstTile = discardPlacement(MahjongTableSeatLayout.FOUR_PLAYER, discardIndex = lastSafeRowStart + MahjongTileTableLayout.DISCARD_TILES_PER_ROW, wallRemaining = false)
-
-        assertNotEquals(lastTileOfSafeRows.z, fourthRowFirstTile.z)
-    }
-
     /** 角落有物件時，第一組副露與物件之間隔一個 [MahjongTileTableLayout.meldGroupGap]。沒有物件時從桌角開始。 */
     @Test
     fun `meld start leaves a group gap after corner props only when there are any`() {
@@ -994,7 +970,6 @@ class MahjongTileTableLayoutTest {
         discardIndex: Int = 0,
         isSidewaysMarked: Boolean = false,
         sidewaysMarkedDiscardIndex: Int? = null,
-        wallRemaining: Boolean = true,
     ): MahjongTileWallPlacement = MahjongTileTableLayout.discardPlacement(
         controllerX = 10,
         controllerY = 64,
@@ -1006,7 +981,6 @@ class MahjongTileTableLayoutTest {
         discardIndex = discardIndex,
         isSidewaysMarked = isSidewaysMarked,
         sidewaysMarkedDiscardIndex = sidewaysMarkedDiscardIndex,
-        wallRemaining = wallRemaining,
     )
 
     /** showcase 錨點固定落在 controller 的桌面中心，不受牌張、座位或桌子朝向影響。 */

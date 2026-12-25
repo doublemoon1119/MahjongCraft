@@ -15,6 +15,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableTileL
  * - 有正要交給其他玩家的牌區，牌牆中段卻碰到手牌前方的走道。
  *
  * 墩數更多的牌牆要等擺牌時才知道墩數，留在建立牌牆投影時檢查，見 [MahjongTileTableLayout.requireWallFits]。
+ * 散放的牌河放不放得下也取決於實際的墩數，留在開局前檢查，見 [MahjongTileTableLayout.requireScatterRoom]。
  */
 class TableTileLayoutProfileRegistryImpl : TableTileLayoutProfileRegistry {
     /** 依規則模組識別碼索引的登記內容。 */
@@ -42,6 +43,10 @@ class TableTileLayoutProfileRegistryImpl : TableTileLayoutProfileRegistry {
     override fun setAsideTileLimitFor(ruleModuleId: String): Int = definitions[ruleModuleId]?.setAsideTileLimit ?: 0
 
     override fun passingAreaIdsFor(ruleModuleId: String): Set<String> = definitions[ruleModuleId]?.passingAreaIds.orEmpty()
+
+    override fun centreDiscardReasons(): Map<String, String> = definitions.entries.mapNotNull { (ruleModuleId, definition) ->
+        MahjongTileTableLayout.centreDiscardReason(definition.profile)?.let { ruleModuleId to it }
+    }.toMap()
 
     /**
      * 拒絕只看配置就知道放不下的組合。

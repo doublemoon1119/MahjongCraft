@@ -135,7 +135,6 @@ data class DebugVirtualTableLayout(
         discardIndex = discardIndex,
         isSidewaysMarked = false,
         sidewaysMarkedDiscardIndex = null,
-        wallRemaining = true,
     )
 
     /**

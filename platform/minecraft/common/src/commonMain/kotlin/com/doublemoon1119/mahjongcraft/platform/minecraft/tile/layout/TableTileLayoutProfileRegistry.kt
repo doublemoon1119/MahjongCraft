@@ -29,6 +29,13 @@ interface TableTileLayoutProfileRegistry : TableTileLayoutProfileRegistrar {
      */
     fun passingAreaIdsFor(ruleModuleId: String): Set<String>
 
+    /**
+     * 找出散放的牌河要放進桌子中央才有位置的已登記配置。這樣的配置已棄用，0.5.0 起在登記時拒絕。
+     *
+     * @return 規則模組識別碼對應到供記錄檔說明的原因。
+     */
+    fun centreDiscardReasons(): Map<String, String>
+
     /** 凍結 registry，禁止後續登記。 */
     fun freeze()
 }

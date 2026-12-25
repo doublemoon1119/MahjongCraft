@@ -11,6 +11,10 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
 
 ### Deprecated
 
+- Extension API `TableTileLayoutProfile`: profiles with scattered discards whose tilted or inset wall leaves room only
+  at the centre of the table, since 0.4.1. They still work and log a warning. Registration will reject them in 0.5.0 at
+  the earliest. Lower `wallYaw` or `wallInset`.
+
 ### Added
 
 - Guobiao mahjong (Mahjong Competition Rules) for four players, with all 82 fans, optional flower tiles that
@@ -21,6 +25,15 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
 - An optional built-in resource pack, Traditional Tile Faces, changes only the faces of the tiles and works with any
   theme.
 
+### Changed
+
+- Discards in riichi and Sichuan mahjong now go to the corner on the player's right after three rows, in rows of three,
+  and stack from the first discard once that corner is full. Placed discards no longer move when the wall runs out.
+  Extension rules with discards in rows follow the same layout. When their tilted or inset wall leaves no room for the
+  corner, discards stack after three rows.
+- Scattered discards in Taiwanese mahjong keep the centre of the table free and use the area around it last. Replays of
+  earlier matches show discards at their new positions.
+
 ### Fixed
 
 - Tiles in the getting started guide and in replays now show their corner labels and the text of flower tiles.
@@ -29,6 +42,9 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
 
 ### 已棄用
 
+- 擴充 API `TableTileLayoutProfile`：散放的牌河因為牌牆斜擺或內縮，只剩桌子中央放得下牌的配置，從 0.4.1 起棄用。
+  這些配置仍可使用，但會記錄警告。最早從 0.5.0 起拒絕登記。請調低 `wallYaw` 或 `wallInset`。
+
 ### 新增
 
 - 四人國標麻將，包含全部 82 個番種、可選的花牌（可設定為自動補花或由玩家決定），以及專屬的規則手冊、動作語音與成就。
@@ -36,6 +52,13 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
 - 可以在用戶端設定更換模組的主題，套用前能先預覽介面、方塊、物品、實體和場景。內建「木質主題」，包含木紋與綠絨布介面，
   以及木紋牌背。
 - 內建可選用的「傳統牌面」資源包，只更換麻將牌的牌面，可以搭配任何主題使用。
+
+### 變更
+
+- 日麻與四川麻將的牌河超過三排後，改放到玩家右手邊的角落，每排三張，角落放滿後從第一張的位置往上疊。
+  牌牆摸完時，已經打出的牌不再移動位置。牌河整齊排列的擴充規則也採用這個擺法。牌牆斜擺或內縮得讓角落放不下時，
+  放滿三排後直接往上疊。
+- 台灣麻將散放的捨牌會避開桌子正中央，周圍一圈也留到最後才放。以前的牌譜回放時，捨牌會顯示在新的位置。
 
 ### 修正
 
