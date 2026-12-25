@@ -1185,7 +1185,7 @@ object MahjongTileTableLayout {
     }
 
     /**
-     * 正要交給其他玩家的牌在持有人走道上的世界座標：背面朝上放在手牌前方、手牌與牌牆之間，整排以座位中央置中，
+     * 正要交給其他玩家的牌在持有人走道上的世界座標：背面朝上放在牌牆內側、桌子中央保留區的外圍，整排以座位中央置中，
      * 牌的擺法與牌牆相同，短邊順著走道。
      *
      * @param controllerX 麻將桌 controller 的世界 X 座標。
@@ -1236,15 +1236,15 @@ object MahjongTileTableLayout {
     internal fun passingLane(controllerX: Int, controllerZ: Int): PassingLane = PassingLane(controllerX + BLOCK_CENTER, controllerZ + BLOCK_CENTER)
 
     /**
-     * 走道上的牌中心的局部 Z：緊貼直立手牌靠桌心的那一側。換牌時手牌直立，不會碰到。
+     * 走道上的牌中心的局部 Z：在桌子中央保留區外圍，隔著 [PASSING_LANE_CENTER_GAP]，轉過桌角時也不會進到保留區。
      *
      * @param size 牌的尺寸。
      * @return 局部 Z。
      */
-    internal fun passingLaneZ(size: MahjongTileSize): Double = handEdgeOffset(size) - size.depth / 2.0 - size.padding - size.height / 2.0
+    internal fun passingLaneZ(size: MahjongTileSize): Double = TABLE_CENTER_RESERVED_SIZE / 2.0 + PASSING_LANE_CENTER_GAP + size.height / 2.0
 
     /**
-     * 標準 17 墩牌牆中段的外緣還要再往桌心移動多少才不碰到走道上的牌，以標準大小的牌計算，與
+     * 標準 17 墩牌牆的內緣還要再往桌緣移動多少才不碰到走道上的牌，以標準大小的牌計算，與
      * [TableTileLayoutProfile.wallInset] 同一個單位。
      *
      * @param tileLayout 該規則的桌面牌位配置。
@@ -1252,8 +1252,8 @@ object MahjongTileTableLayout {
      */
     internal fun passingLaneWallShortfall(tileLayout: TableTileLayoutProfile): Double {
         val size = tileLayout.tileSize
-        val laneInnerEdge = passingLaneZ(size) - size.height / 2.0
-        return (wallOuterFace(STANDARD_WALL_STACKS_PER_SIDE, tileLayout) - laneInnerEdge) / tileLayout.tileScale
+        val laneOuterEdge = passingLaneZ(size) + size.height / 2.0
+        return (laneOuterEdge - wallInnerLine(STANDARD_WALL_STACKS_PER_SIDE, tileLayout)) / tileLayout.tileScale
     }
 
     /**
@@ -1587,6 +1587,9 @@ object MahjongTileTableLayout {
     /** 牌河主要區塊每排張數，超過往下一排堆疊。 */
     internal const val DISCARD_TILES_PER_ROW: Int = 6
 
+    /** 走道上的牌與桌子中央保留區之間的距離（世界方塊）。 */
+    private const val PASSING_LANE_CENTER_GAP: Double = 0.12
+
     /** 標準桌面以每面 17 墩的牌牆，決定短牌牆離桌心的最小距離及牌河的預留空間。 */
     internal const val STANDARD_WALL_STACKS_PER_SIDE: Int = 17
 
@@ -1844,7 +1847,7 @@ object MahjongTileTableLayout {
     /** [handCornerGap] 相對 [MahjongTileSize.width] 的比例。 */
     private const val HAND_CORNER_GAP_RATIO: Double = 0.2
 
-    /** 標準大小的牌時，桌子中央留給桌面局況的正方形邊長（世界方塊）。 */
+    /** 標準大小的牌時，桌子中央留給桌面局況的正方形邊長（世界方塊）。交給其他玩家的牌從外圍繞過，不進到這個範圍。 */
     internal const val TABLE_CENTER_RESERVED_SIZE: Double = 0.57
 
     /** 標準大小的牌時，桌面局況中央方塊的邊長（世界方塊），顯示局名與剩餘張數。 */

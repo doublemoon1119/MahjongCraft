@@ -45,7 +45,7 @@ class TableTileLayoutProfileRegistryTest {
         assertFailsWith<IllegalArgumentException> { TableTileLayoutProfileDefinition("example:other", TableTileLayoutProfile.STANDARD, setAsideTileLimit = -1) }
     }
 
-    /** 正要交給其他玩家的牌區照登記回傳；標準配置的牌牆不碰到走道，牌牆往桌緣擠到走道上的配置在登記時被拒絕。 */
+    /** 正要交給其他玩家的牌區照登記回傳；標準配置的牌牆不碰到走道，牌牆往桌心收到走道上的配置在登記時被拒絕。 */
     @Test
     fun `passing areas come from the registration and need a clear lane`() {
         val registry = TableTileLayoutProfileRegistryImpl()
@@ -55,6 +55,9 @@ class TableTileLayoutProfileRegistryTest {
         assertEquals(emptySet(), registry.passingAreaIdsFor("example:unknown"))
         assertTrue(MahjongTileTableLayout.passingLaneWallShortfall(TableTileLayoutProfile.STANDARD) <= 0.0)
         assertFailsWith<IllegalArgumentException> { TableTileLayoutProfileDefinition("example:other", TableTileLayoutProfile.STANDARD, passingAreaIds = setOf("passing")) }
+        val narrow = TableTileLayoutProfile(wallInset = 0.5, discardArea = TableDiscardArea.SCATTERED)
+        registry.register(TableTileLayoutProfileDefinition("example:narrow", narrow))
+        assertFailsWith<IllegalArgumentException> { registry.register(TableTileLayoutProfileDefinition("example:blocked", narrow, passingAreaIds = setOf("example:passing"))) }
     }
 
     /** 內建規則登記的移出牌上限：台麻是八張花牌，三人日麻是四張北，四人日麻不移出牌。 */

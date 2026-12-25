@@ -545,6 +545,27 @@ class PrivateHandLayoutTest {
         assertTrue(faceUp.values.all { it.poseDegrees == 0.0f })
     }
 
+    /** 第一次接手時牌正從別處飛來、途中翻面（例如換牌收到的牌）：從飛行中的位置接著飛到本人格位，不直接出現在手牌裡。 */
+    @Test
+    fun `tiles flying in while they turn up keep flying to their private slots`() {
+        val layout = PrivateHandLayout(MahjongTileSize.BASE)
+        val flight = TileDisplayMotion(
+            startedAt = 0L,
+            spec = TileMotionAnimationSpec(durationTicks = 10, startPoseRotationDegrees = -90.0f, endPoseRotationDegrees = 0.0f, liftCarryLower = true),
+            startOffset = DiceAnimationVector(x = 0.0, y = 0.0, z = -1.0),
+            startYawOffset = 0.0f,
+        )
+        val inputs = displayInputs(firstId to input(transform(0.0)), secondId to input(transform(1.0), flight))
+
+        val positions = (0..10).map { tick ->
+            layout.update(time = tick.toDouble(), standingOrder = listOf(firstId, secondId), drawnId = null, inputs = inputs, releaseHand = false).getValue(secondId).position
+        }
+
+        assertEquals(transform(1.0).position.z - 1.0, positions.first().z, 0.000001, "The tile starts where the shared motion starts.")
+        assertTrue(positions.zipWithNext().all { (earlier, later) -> later.z >= earlier.z && later.z - earlier.z < 0.5 }, "The tile never jumps.")
+        assertEquals(transform(1.0).position, positions.last())
+    }
+
     /** 立牌數量變少但原生資料尚未更新時，沿用原生舊中心，不自行壓縮牌列。 */
     @Test
     fun `shortened hand keeps the old native row positions`() {

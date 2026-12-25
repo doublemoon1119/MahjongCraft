@@ -15,12 +15,14 @@ import kotlin.math.sqrt
  * @property end 本段真實終點。
  * @property durationTicks 本段播放時間。
  * @property corners 途中依序經過的轉折點，朝向是轉過該角一半時的朝向。直線移動時為空清單。
+ * @property cornerRadius 轉折點的圓角半徑，見 [MotionSlide.cornerRadius]。
  */
 data class TileWallMotionSegment(
     val start: MahjongTileWallPlacement,
     val end: MahjongTileWallPlacement,
     val durationTicks: Int,
     val corners: List<MahjongTileWallPlacement> = emptyList(),
+    val cornerRadius: Double = MotionSlide.DEFAULT_CORNER_RADIUS,
 ) {
     init {
         require(durationTicks > 0) { "Wall motion segment duration must be positive" }
@@ -38,9 +40,14 @@ data class TileWallMotionSegment(
          *
          * @param vertices 起點、各轉折點與終點，至少兩點。
          * @param ticksPerBlock 每移動一個世界方塊所需的 tick 數。
+         * @param cornerRadius 轉折點的圓角半徑。
          * @return 含換算播放時長的路徑段。
          */
-        fun along(vertices: List<MahjongTileWallPlacement>, ticksPerBlock: Double): TileWallMotionSegment {
+        fun along(
+            vertices: List<MahjongTileWallPlacement>,
+            ticksPerBlock: Double,
+            cornerRadius: Double = MotionSlide.DEFAULT_CORNER_RADIUS,
+        ): TileWallMotionSegment {
             val distance = vertices.zipWithNext { from, to ->
                 val dx = to.x - from.x
                 val dy = to.y - from.y
@@ -52,6 +59,7 @@ data class TileWallMotionSegment(
                 end = vertices.last(),
                 durationTicks = ceil(distance * ticksPerBlock - DURATION_EPSILON).toInt().coerceAtLeast(MIN_DURATION_TICKS),
                 corners = vertices.subList(1, vertices.lastIndex),
+                cornerRadius = cornerRadius,
             )
         }
     }
@@ -76,7 +84,14 @@ fun TileWallMotionSegment.animationSteps(poseRotationDegrees: Float): List<Anima
             startPoseRotationDegrees = poseRotationDegrees,
             endPoseRotationDegrees = poseRotationDegrees,
             startYawOffsetDegrees = shortestYawDeltaDegrees(end.yaw, start.yaw),
-            slide = if (vertical) null else MotionSlide(corners.map { MotionSlideCorner(it.x - end.x, it.z - end.z, shortestYawDeltaDegrees(end.yaw, it.yaw)) }),
+            slide = if (vertical) {
+                null
+            } else {
+                MotionSlide(
+                    corners = corners.map { MotionSlideCorner(it.x - end.x, it.z - end.z, shortestYawDeltaDegrees(end.yaw, it.yaw)) },
+                    cornerRadius = cornerRadius,
+                )
+            },
         ),
     )
 }

@@ -20,6 +20,9 @@ internal object MotionSlideNbt {
     /** 轉折點朝向角差的 key。 */
     private const val NBT_KEY_YAW_OFFSET = "Yaw"
 
+    /** 圓角半徑的 key。 */
+    private const val NBT_KEY_CORNER_RADIUS = "CornerRadius"
+
     /**
      * 將路線寫成 NBT。
      *
@@ -38,11 +41,12 @@ internal object MotionSlideNbt {
             corners.add(cornerNbt)
         }
         nbt.put(NBT_KEY_CORNERS, corners)
+        nbt.putDouble(NBT_KEY_CORNER_RADIUS, slide.cornerRadius)
         return nbt
     }
 
     /**
-     * 從 NBT 還原路線。
+     * 從 NBT 還原路線。NBT 沒有圓角半徑時使用 [MotionSlide.DEFAULT_CORNER_RADIUS]。
      *
      * @param nbt [write] 寫出的 NBT。
      * @return 平移的路線。沒有路線時為 null。
@@ -55,6 +59,7 @@ internal object MotionSlideNbt {
                 val corner = corners.getCompound(index)
                 MotionSlideCorner(corner.getDouble(NBT_KEY_OFFSET_X), corner.getDouble(NBT_KEY_OFFSET_Z), corner.getFloat(NBT_KEY_YAW_OFFSET))
             },
+            cornerRadius = if (nbt.contains(NBT_KEY_CORNER_RADIUS)) nbt.getDouble(NBT_KEY_CORNER_RADIUS) else MotionSlide.DEFAULT_CORNER_RADIUS,
         )
     }
 }

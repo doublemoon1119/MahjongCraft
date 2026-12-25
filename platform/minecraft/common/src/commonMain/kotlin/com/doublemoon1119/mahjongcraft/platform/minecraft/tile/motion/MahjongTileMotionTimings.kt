@@ -238,14 +238,25 @@ object MahjongTileMotionTimings {
      */
     fun rowCrossingEndTick(topLayer: Int): Int = rowCrossingLowerStartTick(topLayer) + ROW_CROSSING_LOWER_TICKS
 
-    /** 交給其他玩家的牌從走道升起或落下的時長。 */
-    const val PASS_LIFT_DURATION_TICKS: Int = 4
+    /** 牌在手牌與自己的走道之間飛行的時長。 */
+    const val LANE_FLIGHT_DURATION_TICKS: Int = 16
 
-    /** 交給其他玩家的牌升起的高度，高過牌牆。以標準大小的牌計算。 */
-    const val PASS_LIFT_HEIGHT: Double = 0.2
+    /**
+     * 牌在手牌與自己的走道之間飛行時抬起的高度，讓直立的牌也能從兩層的牌牆上方越過。
+     *
+     * @param size 桌上的牌大小。
+     * @return 抬起的高度。
+     */
+    fun laneFlightArcHeight(size: MahjongTileSize): Double = size.depth * WALL_LAYERS + size.height
 
-    /** 交給其他玩家的牌在空中滑行時，每移動一個世界方塊所需的 tick 數，比牌牆滑行快。 */
-    const val PASS_TICKS_PER_BLOCK: Double = 10.0
+    /** 交給其他玩家的牌沿走道滑行時，每移動一個世界方塊所需的 tick 數。 */
+    const val PASS_TICKS_PER_BLOCK: Double = 16.0
+
+    /** 交給其他玩家的牌繞過桌角的圓角半徑。走道離桌心近，用比牌牆大的圓角讓整圈路線接近圓形。 */
+    const val PASS_CORNER_RADIUS: Double = 0.45
+
+    /** 牌牆疊起的層數。 */
+    private const val WALL_LAYERS = 2
 
     /**
      * 胡牌展示中，手牌瞬間整理到位後、開始倒牌流程前的短暫等待。

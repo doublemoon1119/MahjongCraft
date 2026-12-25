@@ -12,7 +12,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableTileL
  * - 副露放在牌牆與手牌之間，標準 17 墩的牌牆卻沒有往桌心移動夠多。
  * - 斜擺的標準 17 墩牌牆超出桌面。
  * - 牌河排成整齊的列，牌牆內縮或斜擺得太多，牌河往桌心收到相鄰兩家碰在一起。
- * - 有正要交給其他玩家的牌區，牌牆中段卻碰到手牌前方的走道。
+ * - 有正要交給其他玩家的牌區，牌牆卻往桌心收到走道上。
  *
  * 墩數更多的牌牆要等擺牌時才知道墩數，留在建立牌牆投影時檢查，見 [MahjongTileTableLayout.requireWallFits]。
  * 散放的牌河放不放得下也取決於實際的墩數，留在開局前檢查，見 [MahjongTileTableLayout.requireScatterRoom]。

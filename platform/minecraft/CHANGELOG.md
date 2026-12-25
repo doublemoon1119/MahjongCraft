@@ -41,6 +41,8 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
 - Sichuan mahjong: in blood battle and blood flow, the won tile moves in front of the winner after the win effects.
   In blood battle the winner's hand is put face down after that, in the order it was shown. When several players win on one tile, it goes to the first of them after the player it was taken from.
 - When a kan is robbed, the tile stays in the kan while the win effects play instead of going back to the hand first.
+- Sichuan mahjong: exchanged tiles now circle the centre of the table inside the wall, and fly to and from the hand in
+  full view.
 - Sichuan mahjong: blood flow no longer plays the big hand showcase, which would reveal a hand that is still in play.
 
 ### Fixed
@@ -90,6 +92,7 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
 - 四川麻將：流局查花豬時，花豬也要付給已經和牌的玩家。
 - 四川麻將：血戰到底與血流成河在和牌特效播完後，會把和下的牌移到贏家面前，血戰到底的贏家手牌在這之後才照攤開的順序蓋起來。多人和同一張牌時，放在從被和的玩家下家起算的第一位贏家面前。
 - 搶槓時，被搶的牌在和牌特效播放期間留在槓的副露，不再先收回手牌。
+- 四川麻將：換三張的牌改成在牌牆內側繞著桌子中央移動，進出手牌時也看得到整段飛行。
 - 四川麻將：血流成河不再播放大牌演出，以免洩露贏家還在用的手牌。
 
 ### 修正

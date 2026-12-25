@@ -11,15 +11,16 @@ import kotlin.uuid.Uuid
 /**
  * 把一個規劃好的牌動作展開成依序播放的動畫步驟。對局中的牌實體與牌譜回放的場景播放同一份步驟。
  *
- * - 摸牌：抬起後隱形移到新位置再落下。手牌與自己的走道之間的移動也一樣：放到走道上時背面朝上落下，放回手牌時直立落下。
+ * - 摸牌：抬起後隱形移到新位置再落下。
  * - 拋物線與弧線：一段連續可見的飛行。
- * - 交給其他玩家：從走道上升起，在空中以牌牆的滑行方式沿走道繞過桌角，到對方的走道上落下，見 [PassingLanePath]。
+ * - 手牌與自己的走道之間：抬高後從牌牆上方越過的一段連續飛行，途中翻面，放到走道上時背面朝上，放回手牌時直立。
+ * - 交給其他玩家：貼著桌面以牌牆的滑行方式沿走道繞過桌角，見 [PassingLanePath]。
  * - 平移：沒有弧線。
  * - 翻面：只轉姿態。
  * - 落地聲依動作與目的區域：
  *   - 牌河為捨牌聲，副露與移出區為副露聲。
  *   - 從牌牆摸進手牌，以及在手牌與自己的走道之間移動為摸牌聲。
- *   - 交給其他玩家、落到對方走道上為副露聲。
+ *   - 交給其他玩家、停在對方走道上為副露聲。
  * - 起點使用規劃的位置與姿態，不讀牌目前的位置。前面還有動畫在排隊時，也會從那些動畫結束的位置接著動。
  */
 object PlannedTileMotionSteps {
@@ -71,7 +72,7 @@ object PlannedTileMotionSteps {
                     steps += dropMotion(liftHeight, toPose)
                 }
             }
-            TileMotionKind.DRAW, TileMotionKind.INTO_LANE, TileMotionKind.OUT_OF_LANE -> {
+            TileMotionKind.DRAW -> {
                 val origin = checkNotNull(from)
                 val peakY = origin.y + liftHeight
                 steps += AnimationStep.Teleport(origin.x, peakY, origin.z, origin.yaw)
@@ -96,12 +97,10 @@ object PlannedTileMotionSteps {
                 steps += dropMotion(liftHeight, toPose)
             }
             TileMotionKind.PASS -> {
-                val liftHeight = MahjongTileMotionTimings.scaledHeight(MahjongTileMotionTimings.PASS_LIFT_HEIGHT, size)
                 steps += AnimationStep.Custom(toPose)
-                PassingLanePath.segments(checkNotNull(from), to, checkNotNull(motion.passingLane), liftHeight).forEach { segment ->
-                    steps += segment.animationSteps(toPose.rotationDegrees)
-                }
+                steps += PassingLanePath.segment(checkNotNull(from), to, checkNotNull(motion.passingLane)).animationSteps(toPose.rotationDegrees)
             }
+            TileMotionKind.INTO_LANE, TileMotionKind.OUT_OF_LANE -> steps += visibleMove(motion, startGameTime, size, delay = 0)
             TileMotionKind.ARC -> steps += if (motion.rowTopCrossingLayer > 0) {
                 layeredCrossing(motion, startGameTime, size)
             } else {
@@ -132,7 +131,7 @@ object PlannedTileMotionSteps {
     }
 
     /**
-     * 一段連續可見的移動：拋物線、平移，或只有一張牌越過其他牌時的弧線。
+     * 一段連續可見的移動：拋物線、平移、在手牌與自己的走道之間飛行，或只有一張牌越過其他牌時的弧線。
      *
      * @param motion 規劃好的動作。
      * @param startGameTime 動作開始的絕對遊戲 tick。
@@ -146,6 +145,7 @@ object PlannedTileMotionSteps {
         val origin = checkNotNull(motion.from)
         val fromPose = motion.fromPose ?: toPose
         val arc = motion.kind == TileMotionKind.ARC
+        val laneFlight = motion.kind == TileMotionKind.INTO_LANE || motion.kind == TileMotionKind.OUT_OF_LANE
         return buildList {
             if (delay > 0) add(AnimationStep.WaitUntil(startGameTime + delay))
             add(AnimationStep.Teleport(to.x, to.y, to.z, to.yaw))
@@ -156,6 +156,7 @@ object PlannedTileMotionSteps {
                     arcHeight = when (motion.kind) {
                         TileMotionKind.FLIGHT -> MahjongTileMotionTimings.DISCARD_ARC_HEIGHT
                         TileMotionKind.ARC -> MahjongTileMotionTimings.rowArcHeight(size)
+                        TileMotionKind.INTO_LANE, TileMotionKind.OUT_OF_LANE -> MahjongTileMotionTimings.laneFlightArcHeight(size)
                         else -> 0.0
                     },
                     startOffsetX = origin.x - to.x,
@@ -163,9 +164,9 @@ object PlannedTileMotionSteps {
                     startOffsetZ = origin.z - to.z,
                     startPoseRotationDegrees = fromPose.rotationDegrees,
                     endPoseRotationDegrees = toPose.rotationDegrees,
-                    liftCarryLower = arc,
+                    liftCarryLower = arc || laneFlight,
                     leanDegrees = if (arc && toPose == TilePose.UPRIGHT) MahjongTileMotionTimings.ROW_ARC_LEAN_DEGREES else 0.0f,
-                    startYawOffsetDegrees = if (arc) yawDelta(origin.yaw, to.yaw) else 0.0f,
+                    startYawOffsetDegrees = if (arc || laneFlight) yawDelta(origin.yaw, to.yaw) else 0.0f,
                 ),
             )
         }

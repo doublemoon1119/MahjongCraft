@@ -146,56 +146,34 @@ class PlannedTileMotionStepsTest {
         assertEquals(1, melds.count { meld -> steps.getValue(meld.tileId).any { it is AnimationStep.PlaySound } })
     }
 
-    /** 放到走道上：比照摸牌原地抬起、隱形移到走道上方，再背面朝上落下，落地播放摸牌聲。 */
+    /** 放到走道上：從手牌一路飛到走道，全程看得見，途中翻成背面朝上，高度越過牌牆，落地播放摸牌聲。 */
     @Test
-    fun `moving into the lane lifts, hides and drops face down like a draw`() {
-        val motion = motion(TileMotionKind.INTO_LANE, TileRegion.HAND, TileRegion.SET_ASIDE, TilePose.UPRIGHT, TilePose.FACE_DOWN)
-        val draw = motion.copy(kind = TileMotionKind.DRAW)
-
-        val steps = PlannedTileMotionSteps.steps(motion, START, MahjongTileSize.BASE)
-
-        assertEquals(PlannedTileMotionSteps.steps(draw, START, MahjongTileSize.BASE), steps)
-        val (lift, drop) = steps.filterIsInstance<AnimationStep.PlayMotion>()
-        assertEquals(TilePose.UPRIGHT.rotationDegrees, lift.startPoseRotationDegrees, "The tile keeps facing its owner while it rises.")
-        assertEquals(0.0 to 0.0, lift.startOffsetX to lift.startOffsetZ)
-        assertEquals(TilePose.FACE_DOWN.rotationDegrees, drop.startPoseRotationDegrees)
-        assertEquals(TableStepMotionPlanner.durationTicks(draw), TableStepMotionPlanner.durationTicks(motion))
-        assertEquals(listOf(MahjongAnimationSounds.DRAW_TILE_LAND), steps.filterIsInstance<AnimationStep.PlaySound>().map { it.soundId })
+    fun `moving into the lane flies over the wall in one visible motion and turns face down`() {
+        assertLaneFlight(TileMotionKind.INTO_LANE, TileRegion.HAND, TileRegion.SET_ASIDE, TilePose.UPRIGHT, TilePose.FACE_DOWN)
     }
 
-    /** 放回手牌：比照摸牌，背面朝上原地抬起、隱形移到手牌位置上方，再直立落下，落地播放摸牌聲。 */
+    /** 放回手牌：從走道一路飛到手牌，全程看得見，途中翻成直立，高度越過牌牆，落地播放摸牌聲。 */
     @Test
-    fun `moving out of the lane lifts, hides and drops upright like a draw`() {
-        val motion = motion(TileMotionKind.OUT_OF_LANE, TileRegion.SET_ASIDE, TileRegion.HAND, TilePose.FACE_DOWN, TilePose.UPRIGHT)
-
-        val steps = PlannedTileMotionSteps.steps(motion, START, MahjongTileSize.BASE)
-
-        assertEquals(PlannedTileMotionSteps.steps(motion.copy(kind = TileMotionKind.DRAW), START, MahjongTileSize.BASE), steps)
-        val (lift, drop) = steps.filterIsInstance<AnimationStep.PlayMotion>()
-        assertEquals(TilePose.FACE_DOWN.rotationDegrees, lift.startPoseRotationDegrees)
-        assertEquals(TilePose.UPRIGHT.rotationDegrees to TilePose.UPRIGHT.rotationDegrees, drop.startPoseRotationDegrees to drop.endPoseRotationDegrees)
-        assertEquals(listOf(MahjongAnimationSounds.DRAW_TILE_LAND), steps.filterIsInstance<AnimationStep.PlaySound>().map { it.soundId })
+    fun `moving out of the lane flies over the wall in one visible motion and turns upright`() {
+        assertLaneFlight(TileMotionKind.OUT_OF_LANE, TileRegion.SET_ASIDE, TileRegion.HAND, TilePose.FACE_DOWN, TilePose.UPRIGHT)
     }
 
-    /** 交給相鄰玩家：原地升起，在空中沿走道繞過兩條走道相交的桌角，到對方的走道上落下並播放副露聲；朝向只在桌角轉動。 */
+    /** 交給相鄰玩家：貼著桌面沿走道繞過兩條走道相交的桌角，停在對方的走道上並播放副露聲；朝向只在桌角轉動。 */
     @Test
-    fun `passing to a neighbour lifts, rounds the shared corner and drops`() {
+    fun `passing to a neighbour slides round the shared corner on the table`() {
         val from = MahjongTileWallPlacement(0.2, 1.0, LANE, 0.0f)
         val to = MahjongTileWallPlacement(-LANE, 1.0, 0.2, 90.0f)
         val motion = passMotion(from, to)
 
         val steps = PlannedTileMotionSteps.steps(motion, START, MahjongTileSize.BASE)
 
-        val motions = steps.filterIsInstance<AnimationStep.PlayMotion>()
-        val liftHeight = MahjongTileMotionTimings.PASS_LIFT_HEIGHT
-        assertEquals(-liftHeight, motions.first().startOffsetY, TOLERANCE)
-        assertEquals(liftHeight, motions.last().startOffsetY, TOLERANCE)
-        assertEquals(TableStepMotionPlanner.durationTicks(motion), motions.sumOf { it.durationTicks })
-        assertEquals(3, motions.size, "The tile rises, slides in one go and drops.")
-        val airborne = airborne(motion)
-        assertTrue(airborne.all { abs(it.y - (1.0 + liftHeight)) < TOLERANCE }, "The tile slides at one height in the air.")
-        assertTrue(airborne.all { it.x <= 0.2 + TOLERANCE && it.z >= 0.2 - TOLERANCE }, "The tile rounds the corner between the two lanes.")
-        assertTrue(airborne.filter { abs(it.z - LANE) < TOLERANCE }.all { abs(it.yaw.mod(360.0f)) < YAW_TOLERANCE }, "The tile keeps its yaw along its own lane.")
+        val slide = steps.filterIsInstance<AnimationStep.PlayMotion>().single()
+        assertEquals(TableStepMotionPlanner.durationTicks(motion), slide.durationTicks)
+        assertEquals(MahjongTileMotionTimings.PASS_CORNER_RADIUS, slide.slide?.cornerRadius)
+        val path = path(motion)
+        assertTrue(path.all { abs(it.y - 1.0) < TOLERANCE }, "The tile stays on the table.")
+        assertTrue(path.all { it.x <= 0.2 + TOLERANCE && it.z >= 0.2 - TOLERANCE }, "The tile rounds the corner between the two lanes.")
+        assertTrue(path.filter { abs(it.z - LANE) < TOLERANCE }.all { abs(it.yaw.mod(360.0f)) < YAW_TOLERANCE }, "The tile keeps its yaw along its own lane.")
         assertEquals(to, steps.filterIsInstance<AnimationStep.Teleport>().last().let { MahjongTileWallPlacement(it.x, it.y, it.z, it.yaw) })
         val landing = START + TableStepMotionPlanner.durationTicks(motion)
         assertEquals(listOf(MahjongAnimationSounds.TILE_MELD_LAND to landing), steps.filterIsInstance<AnimationStep.PlaySound>().map { it.soundId to it.playAtGameTime })
@@ -209,12 +187,12 @@ class PlannedTileMotionStepsTest {
         val neighbour = passMotion(from, MahjongTileWallPlacement(-LANE, 1.0, 0.2, 90.0f))
         val across = passMotion(from, to)
 
-        val airborne = airborne(across)
+        val path = path(across)
 
-        val alongThirdLane = airborne.filter { abs(it.x + LANE) < TOLERANCE }
+        val alongThirdLane = path.filter { abs(it.x + LANE) < TOLERANCE }
         assertTrue(alongThirdLane.isNotEmpty(), "The tile travels along the lane between the two players.")
         assertTrue(alongThirdLane.all { abs(it.yaw.mod(360.0f) - 90.0f) < YAW_TOLERANCE })
-        assertTrue(airborne.none { it.x > 0.2 + TOLERANCE }, "Both groups circulate in the same direction.")
+        assertTrue(path.none { it.x > 0.2 + TOLERANCE }, "Both groups circulate in the same direction.")
         assertTrue(TableStepMotionPlanner.durationTicks(across) > TableStepMotionPlanner.durationTicks(neighbour))
     }
 
@@ -224,9 +202,9 @@ class PlannedTileMotionStepsTest {
         val from = MahjongTileWallPlacement(0.2, 1.0, LANE, 0.0f)
         val to = MahjongTileWallPlacement(LANE, 1.0, -0.2, 270.0f)
 
-        val airborne = airborne(passMotion(from, to))
+        val path = path(passMotion(from, to))
 
-        assertTrue(airborne.all { it.x >= 0.2 - TOLERANCE && it.z >= -0.2 - TOLERANCE })
+        assertTrue(path.all { it.x >= 0.2 - TOLERANCE && it.z >= -0.2 - TOLERANCE })
     }
 
     /** 縮小的牌：摸牌抬起、越過其他牌與翻牌抬起的高度都依牌的高度等比縮小，捨牌拋物線不變。 */
@@ -245,16 +223,38 @@ class PlannedTileMotionStepsTest {
     }
 
     /**
-     * 交給其他玩家的牌在空中滑行時，逐格取樣的位置。
+     * 驗證手牌與走道之間的動作是一段全程可見的飛行。
+     *
+     * @param kind 動作種類。
+     * @param fromRegion 起點區域。
+     * @param toRegion 終點區域。
+     * @param fromPose 起點姿態。
+     * @param toPose 終點姿態。
+     */
+    private fun assertLaneFlight(kind: TileMotionKind, fromRegion: TileRegion, toRegion: TileRegion, fromPose: TilePose, toPose: TilePose) {
+        val motion = motion(kind, fromRegion, toRegion, fromPose, toPose)
+
+        val steps = PlannedTileMotionSteps.steps(motion, START, MahjongTileSize.BASE)
+
+        assertTrue(steps.none { it is AnimationStep.SetInvisible }, "The tile stays visible all the way.")
+        val flight = steps.filterIsInstance<AnimationStep.PlayMotion>().single()
+        assertEquals(TableStepMotionPlanner.durationTicks(motion), flight.durationTicks)
+        assertEquals(FROM.x - TO.x to FROM.z - TO.z, flight.startOffsetX to flight.startOffsetZ)
+        assertEquals(fromPose.rotationDegrees to toPose.rotationDegrees, flight.startPoseRotationDegrees to flight.endPoseRotationDegrees)
+        assertTrue(flight.arcHeight > MahjongTileSize.BASE.depth * 2, "The tile clears a wall of two layers.")
+        assertEquals(listOf(MahjongAnimationSounds.DRAW_TILE_LAND), steps.filterIsInstance<AnimationStep.PlaySound>().map { it.soundId })
+    }
+
+    /**
+     * 交給其他玩家的牌滑行時，逐格取樣的位置。
      *
      * @param motion 交給其他玩家的動作。
-     * @return 從升到最高到開始落下之間的位置與朝向。
+     * @return 從出發到停下的位置與朝向。
      */
-    private fun airborne(motion: PlannedTileMotion): List<MahjongTileWallPlacement> {
+    private fun path(motion: PlannedTileMotion): List<MahjongTileWallPlacement> {
         val steps = PlannedTileMotionSteps.steps(motion, START, MahjongTileSize.BASE)
-        val first = START + MahjongTileMotionTimings.PASS_LIFT_DURATION_TICKS
-        val last = START + TableStepMotionPlanner.durationTicks(motion) - MahjongTileMotionTimings.PASS_LIFT_DURATION_TICKS
-        return (first * SAMPLES_PER_TICK..last * SAMPLES_PER_TICK).map { sample ->
+        val last = START + TableStepMotionPlanner.durationTicks(motion)
+        return (START * SAMPLES_PER_TICK..last * SAMPLES_PER_TICK).map { sample ->
             TileAnimationSampler.sample(steps, checkNotNull(motion.from), motion.toPose, sample.toDouble() / SAMPLES_PER_TICK).placement
         }
     }

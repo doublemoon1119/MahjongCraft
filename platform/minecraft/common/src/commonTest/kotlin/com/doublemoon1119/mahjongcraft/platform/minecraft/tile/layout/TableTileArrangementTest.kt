@@ -75,7 +75,7 @@ class TableTileArrangementTest {
         standing.forEach { tile -> assertEquals(TileRowKey(TileRegion.HAND, player.id, null), arrangement.getValue(tile.id).row) }
     }
 
-    /** 正要交給其他玩家的牌背面朝上、與牌牆同樣擺法，在手牌前方的走道置中排成一列，其他移出的牌照舊正面朝上擺在桌角。 */
+    /** 正要交給其他玩家的牌背面朝上、與牌牆同樣擺法，在牌牆內側的走道置中排成一列，其他移出的牌照舊正面朝上擺在桌角。 */
     @Test
     fun `passing area tiles lie face down in the lane in front of the hand`() {
         val passing = List(3) { FakeIdentifiedTileFactory.create(Tile.Numeric(Tile.Suit.Bamboo, it + 1)) }

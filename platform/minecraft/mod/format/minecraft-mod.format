@@ -29,6 +29,7 @@ entity.GameManagedEntityNbt.NBT_KEY_MANAGED_BY_GAME = ManagedByGame
 entity.ManagedMatchNbt.NBT_KEY_MANAGED_MATCH_ID = ManagedMatchId
 entity.ManagedTableNbt.NBT_KEY_MANAGED_TABLE_ID = ManagedTableId
 entity.MotionSlideNbt.NBT_KEY_CORNERS = Corners
+entity.MotionSlideNbt.NBT_KEY_CORNER_RADIUS = CornerRadius
 entity.MotionSlideNbt.NBT_KEY_OFFSET_X = X
 entity.MotionSlideNbt.NBT_KEY_OFFSET_Z = Z
 entity.MotionSlideNbt.NBT_KEY_YAW_OFFSET = Yaw

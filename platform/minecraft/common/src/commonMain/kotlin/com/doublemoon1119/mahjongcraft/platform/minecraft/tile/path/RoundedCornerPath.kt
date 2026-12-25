@@ -6,16 +6,17 @@ import kotlin.math.hypot
 /**
  * 沿折線移動、轉折點改成外圓角的路線，牌牆滑過桌角與其他沿桌緣滑行的牌共用。
  *
- * - 每個轉折點前後各取最多 [CORNER_RADIUS] 的距離作為圓角的入口與出口，中間以二次曲線近似。
+ * - 每個轉折點前後各取最多 `cornerRadius` 的距離作為圓角的入口與出口，中間以二次曲線近似。
  *   兩個轉折點之間的直線不足兩個半徑時，兩邊各取一半，圓角不重疊。
  * - 直線段維持固定朝向，轉向只在圓角內完成：第一段沿用起點朝向，最後一段沿用終點朝向，
  *   中間的直線段取兩端轉折點朝向的中間值。沒有轉折點時，朝向沿整段路線從起點轉到終點。
  *
  * @param vertices 起點、各轉折點與終點，至少兩點。轉折點的朝向是轉過該角一半時的朝向。
+ * @param cornerRadius 圓角入口及出口距離轉折點的世界距離。
  */
-internal class RoundedCornerPath(vertices: List<SlidePoint>) {
+internal class RoundedCornerPath(vertices: List<SlidePoint>, cornerRadius: Double) {
     /** 依序連成整段路線的點，圓角以短直線近似。 */
-    private val points: List<SlidePoint> = roundedPoints(vertices)
+    private val points: List<SlidePoint> = roundedPoints(vertices, cornerRadius)
 
     /** 從起點走到各點的路程。 */
     private val distances: List<Double> = points.zipWithNext(::distance).runningFold(0.0, Double::plus)
@@ -41,9 +42,6 @@ internal class RoundedCornerPath(vertices: List<SlidePoint>) {
     }
 
     private companion object {
-        /** 圓角入口及出口距離轉折點的世界距離。 */
-        const val CORNER_RADIUS = 0.35
-
         /** 二次曲線使用的固定折線細分數。 */
         const val CORNER_SUBDIVISIONS = 8
 
@@ -51,9 +49,10 @@ internal class RoundedCornerPath(vertices: List<SlidePoint>) {
          * 把折線的轉折點改成圓角。
          *
          * @param vertices 起點、各轉折點與終點。
+         * @param cornerRadius 圓角入口及出口距離轉折點的世界距離。
          * @return 依序連成路線的點。
          */
-        fun roundedPoints(vertices: List<SlidePoint>): List<SlidePoint> {
+        fun roundedPoints(vertices: List<SlidePoint>, cornerRadius: Double): List<SlidePoint> {
             require(vertices.size >= 2) { "A slide needs a start and an end" }
             if (vertices.size == 2) return vertices
             val legYaws = legYaws(vertices)
@@ -61,8 +60,8 @@ internal class RoundedCornerPath(vertices: List<SlidePoint>) {
                 add(vertices.first())
                 for (index in 1 until vertices.lastIndex) {
                     val corner = vertices[index]
-                    val entry = pointToward(corner, vertices[index - 1], cornerRadius(vertices, leg = index - 1))
-                    val exit = pointToward(corner, vertices[index + 1], cornerRadius(vertices, leg = index))
+                    val entry = pointToward(corner, vertices[index - 1], availableRadius(vertices, leg = index - 1, cornerRadius))
+                    val exit = pointToward(corner, vertices[index + 1], availableRadius(vertices, leg = index, cornerRadius))
                     val yawIn = legYaws[index - 1]
                     val turn = shortestYawDeltaDegrees(yawIn, legYaws[index])
                     for (step in 0..CORNER_SUBDIVISIONS) {
@@ -93,11 +92,12 @@ internal class RoundedCornerPath(vertices: List<SlidePoint>) {
          *
          * @param vertices 起點、各轉折點與終點。
          * @param leg 直線段的序號，從 `vertices[leg]` 到 `vertices[leg + 1]`。
+         * @param cornerRadius 圓角入口及出口距離轉折點的世界距離。
          * @return 這段直線上每個圓角可用的半徑。
          */
-        fun cornerRadius(vertices: List<SlidePoint>, leg: Int): Double {
+        fun availableRadius(vertices: List<SlidePoint>, leg: Int, cornerRadius: Double): Double {
             val betweenCorners = leg > 0 && leg + 1 < vertices.lastIndex
-            return if (betweenCorners) minOf(CORNER_RADIUS, distance(vertices[leg], vertices[leg + 1]) / 2.0) else CORNER_RADIUS
+            return if (betweenCorners) minOf(cornerRadius, distance(vertices[leg], vertices[leg + 1]) / 2.0) else cornerRadius
         }
 
         /**

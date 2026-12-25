@@ -489,7 +489,7 @@ class MahjongTileEntityRenderer(
      *
      * - 查得到牌面時換算成對應正面 asset key。
      * - 查不到（不在目前對局範圍）或未對目前觀察者揭露時顯示牌背。
-     * - 原本讀得到的牌在離開視線前就變成讀不到時（例如換牌時選出的牌抬起後才隱形），只要牌還沒隱形、也沒有牌面朝下，
+     * - 原本讀得到的牌在離開視線前就變成讀不到時（例如換牌時選出的牌飛往走道、途中才翻面），只要牌還沒牌面朝下停好，
      *   就沿用最後讀到的牌面，不在這位觀察者眼前突然變成牌背。
      *
      * @return 此觀察者可見的牌面資產 key。無可見快照時為牌背 key。
@@ -503,7 +503,9 @@ class MahjongTileEntityRenderer(
             if (tileId != null) lastReadableFaces[this] = tileId to key
             return key
         }
-        val remembered = lastReadableFaces[this]?.takeIf { (rememberedId, _) -> rememberedId == tileId && tilePose != MahjongTilePose.FACE_DOWN }
+        // 正在翻成牌面朝下的動畫途中，牌面還看得到；從牌面朝下開始的動畫不沿用。
+        val turningDown = animating && animationStartPoseRotationDegrees != MahjongTilePose.FACE_DOWN.rotationDegrees
+        val remembered = lastReadableFaces[this]?.takeIf { (rememberedId, _) -> rememberedId == tileId && (tilePose != MahjongTilePose.FACE_DOWN || turningDown) }
         if (remembered == null) lastReadableFaces.remove(this)
         return remembered?.second ?: UNKNOWN_TILE_ASSET_KEY
     }

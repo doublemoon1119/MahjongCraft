@@ -210,8 +210,13 @@ class PrivateHandLayout(private val tileSize: MahjongTileSize) {
                     lastAvailable = now,
                 )
                 val motionSpec = input.motion?.spec
-                if (motionSpec != null && motionSpec.startPoseRotationDegrees != motionSpec.endPoseRotationDegrees && id !in seen) {
+                val turnsInPlace = motionSpec != null &&
+                    motionSpec.startPoseRotationDegrees != motionSpec.endPoseRotationDegrees &&
+                    input.motion.startOffset.x == 0.0 &&
+                    input.motion.startOffset.z == 0.0
+                if (turnsInPlace && id !in seen) {
                     // 第一次接手時正在翻牌（例如開局發完牌翻起）：牌背還朝上，直接放到本人格位，翻牌在新位置原地播放。
+                    // 從別處飛來、途中翻面的牌（例如換牌收到的牌）不走這裡，沿原本的路線飛到本人格位。
                     entry.move(
                         from = shared.copy(position = target.position, yawDegrees = target.yawDegrees),
                         to = target,
