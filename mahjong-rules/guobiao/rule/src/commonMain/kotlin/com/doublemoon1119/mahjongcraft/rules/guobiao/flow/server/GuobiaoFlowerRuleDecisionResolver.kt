@@ -8,11 +8,11 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionStep
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionSubmission
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTimeSource
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.TileReplacementRemoval
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.TileReplacementRound
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.accepts
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.RuleDecisionResolution
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.RuleDecisionResolver
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.TileReplacementFlow
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
@@ -116,10 +116,10 @@ object GuobiaoFlowerRuleDecisionResolver : RuleDecisionResolver {
      */
     private fun resolveOpening(tableState: TableState, ruleModule: MahjongRuleModule<*>): RuleDecisionResolution {
         val openingState = tableState.drawDealerOpeningTile(ruleModule)?.tableState
-        val outcome = TileReplacementRounds.process(openingState ?: tableState, tableState.openingOrder(), GuobiaoFlowerReplacement)
+        val outcome = TileReplacementRounds.process(openingState ?: tableState, TileReplacementFlow.openingOrder(tableState), GuobiaoFlowerReplacement)
         val openingSteps = listOfNotNull(openingState?.let { TableStep(it, emptyList()) })
         if (outcome !is TileReplacementRounds.Outcome.Completed) return outcome.toResolution(openingSteps)
-        val settled = outcome.copy(tableState = outcome.tableState.withOpeningReplacementsStanding())
+        val settled = outcome.copy(tableState = TileReplacementFlow.withOpeningReplacementsStanding(outcome.tableState))
         return settled.toResolution(openingSteps, listOf(settled.tableState.sortingStep()))
     }
 
@@ -134,7 +134,7 @@ object GuobiaoFlowerRuleDecisionResolver : RuleDecisionResolver {
         val progress = requireNotNull(tableState.components[GuobiaoTableComponents.OPENING_FLOWER_PROGRESS]) { "Guobiao opening choice is missing its progress" }
         val playerId = decision.participantPlayerIds.single()
         val submission = decision.submissionsByPlayerId.getValue(playerId) as RuleDecisionSubmission.Choice
-        val order = tableState.openingOrder()
+        val order = TileReplacementFlow.openingOrder(tableState)
         val orderIndex = order.indexOf(playerId)
         if (submission.optionId == GuobiaoFlowerRuleDecisionIds.KEEP_FLOWERS) {
             return tableState.askNextOpeningPlayer(
@@ -156,12 +156,12 @@ object GuobiaoFlowerRuleDecisionResolver : RuleDecisionResolver {
             is TileReplacementRounds.Outcome.Paused -> {
                 val before = tableState.flowersInHand(playerId).toSet()
                 val drawnFlowers = outcome.tableState.flowersInHand(playerId).filterNot { it in before }
-                outcome.tableState.withOpeningReplacementsStanding().askNextOpeningPlayer(
+                TileReplacementFlow.withOpeningReplacementsStanding(outcome.tableState).askNextOpeningPlayer(
                     progress = progress.copy(deferredFlowerIds = progress.deferredFlowerIds + drawnFlowers.map { it.id }),
                     fromOrderIndex = orderIndex,
                     stepIndex = decision.stepIndex + 1,
-                    steps = outcome.steps.map { it.toTableStep() },
-                    replacementRounds = outcome.steps.toReplacementRounds(),
+                    steps = TileReplacementFlow.toTableSteps(outcome.steps, GUOBIAO_REVEAL_FLOWER_ACTION),
+                    replacementRounds = TileReplacementFlow.toReplacementRounds(outcome.steps),
                 )
             }
             is TileReplacementRounds.Outcome.Completed -> error("The asked player holds no flower")
@@ -186,7 +186,7 @@ object GuobiaoFlowerRuleDecisionResolver : RuleDecisionResolver {
         steps: List<TableStep> = emptyList(),
         replacementRounds: List<TileReplacementRound> = emptyList(),
     ): RuleDecisionResolution {
-        val order = openingOrder()
+        val order = TileReplacementFlow.openingOrder(this)
         val nextThisRound = order.drop(fromOrderIndex).firstOrNull { id -> id !in progress.keptPlayerIds && askableFlowers(id, progress).isNotEmpty() }
         val askedId = nextThisRound ?: order.firstOrNull { id -> id !in progress.keptPlayerIds && flowersInHand(id).isNotEmpty() }
         if (askedId == null) {
@@ -275,49 +275,10 @@ object GuobiaoFlowerRuleDecisionResolver : RuleDecisionResolver {
                     .without(GuobiaoTableComponents.OPENING_FLOWER_PROGRESS),
             ),
             nextStep = null,
-            steps = before + steps.map { it.toTableStep() } + after,
-            replacementRounds = steps.toReplacementRounds(),
+            steps = before + TileReplacementFlow.toTableSteps(steps, GUOBIAO_REVEAL_FLOWER_ACTION) + after,
+            replacementRounds = TileReplacementFlow.toReplacementRounds(steps),
         )
     }
-
-    /**
-     * 將一次亮花或補牌轉成中間步驟。每次亮花都宣告一次補花，不論亮出幾張。
-     *
-     * @return 中間步驟。
-     */
-    private fun TileReplacementRounds.Step.toTableStep(): TableStep = TableStep(
-        tableState = tableState,
-        events = when (this) {
-            is TileReplacementRounds.Step.SetAside -> listOf(TableStepEvent.ActionDeclared(playerId, GUOBIAO_REVEAL_FLOWER_ACTION))
-            is TileReplacementRounds.Step.Replaced -> emptyList()
-        },
-    )
-
-    /**
-     * 依輪次整理各玩家亮出的花牌。補到的牌不公開，不列入。
-     *
-     * @return 依輪次排列的補花紀錄。
-     */
-    private fun List<TileReplacementRounds.Step>.toReplacementRounds(): List<TileReplacementRound> = filterIsInstance<TileReplacementRounds.Step.SetAside>()
-        .groupBy { it.round }
-        .map { (round, steps) ->
-            TileReplacementRound(
-                round = round,
-                removals = steps.map { step -> TileReplacementRemoval(step.playerId, step.tiles.map { it.id }) },
-            )
-        }
-
-    /**
-     * 將閒家摸牌位上的補牌併入立牌。莊家保留第一次行動的摸牌位。
-     *
-     * @return 可以開始第一巡的桌況。
-     */
-    private fun TableState.withOpeningReplacementsStanding(): TableState = copy(
-        players = players.map { player ->
-            val drawn = player.hand.lastDrawn
-            if (player.id == dealerPlayerId || drawn == null) player else player.copy(hand = player.hand.copy(tiles = player.hand.tiles + drawn, lastDrawn = null))
-        },
-    )
 
     /**
      * 各家一起理牌的中間步驟。
@@ -342,13 +303,6 @@ object GuobiaoFlowerRuleDecisionResolver : RuleDecisionResolver {
      * @return 依手牌順序排列的花牌。
      */
     private fun TableState.askableFlowers(playerId: Uuid, progress: GuobiaoOpeningFlowerProgress): List<IdentifiedTile> = flowersInHand(playerId).filterNot { it.id in progress.deferredFlowerIds }
-
-    /**
-     * 由莊家起依行牌順序排列玩家。
-     *
-     * @return 玩家識別碼。
-     */
-    private fun TableState.openingOrder(): List<Uuid> = players.indices.map { players[(dealerIndex + it) % players.size].id }
 
     /**
      * 只補指定的花牌，補完就暫停，讓流程繼續詢問。

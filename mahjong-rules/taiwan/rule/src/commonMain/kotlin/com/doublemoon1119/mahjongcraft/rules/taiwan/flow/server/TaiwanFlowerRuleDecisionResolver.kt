@@ -10,12 +10,11 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionSubmis
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTimeSource
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionWinOutcome
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.TileReplacementRemoval
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.TileReplacementRound
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.accepts
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.RuleDecisionResolution
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.RuleDecisionResolver
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.RuleDecisionWin
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.TileReplacementFlow
 import com.doublemoon1119.mahjongcraft.flow.server.api.settlement.v0.WinSettlementScores
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
@@ -92,7 +91,7 @@ object TaiwanFlowerRuleDecisionResolver : RuleDecisionResolver {
         require(ruleModule.config is TaiwanRuleConfig) { "Taiwan flower flow requires Taiwan config" }
         val openingDraw = if (decision.stepId == TaiwanFlowerRuleDecisionIds.PROCESS_FLOWERS) tableState.drawDealerOpeningTile(ruleModule) else null
         val result = when (decision.stepId) {
-            TaiwanFlowerRuleDecisionIds.PROCESS_FLOWERS -> TaiwanFlowerFlow.process(openingDraw?.tableState ?: tableState, openingOrder(tableState))
+            TaiwanFlowerRuleDecisionIds.PROCESS_FLOWERS -> TaiwanFlowerFlow.process(openingDraw?.tableState ?: tableState, TileReplacementFlow.openingOrder(tableState))
             TaiwanFlowerRuleDecisionIds.PROCESS_DRAW_FOLLOW_UP -> {
                 val pending = requireNotNull(tableState.components[TaiwanTableComponents.PENDING_FLOWER_FOLLOW_UP]) {
                     "Taiwan draw follow-up is missing its pending flower"
@@ -126,7 +125,7 @@ object TaiwanFlowerRuleDecisionResolver : RuleDecisionResolver {
         return resolution(settled, decision.stepIndex) { steps ->
             buildList {
                 addAll(openingDrawStep)
-                addAll(steps.toTableSteps())
+                addAll(TileReplacementFlow.toTableSteps(steps, TAIWAN_REVEAL_FLOWER_ACTION))
                 addAll(sortStep)
             }
         }
@@ -149,7 +148,7 @@ object TaiwanFlowerRuleDecisionResolver : RuleDecisionResolver {
             tableState = result.tableState.withoutPendingFlower(),
             nextStep = null,
             steps = presentationSteps(result.steps),
-            replacementRounds = result.steps.toReplacementRounds(),
+            replacementRounds = TileReplacementFlow.toReplacementRounds(result.steps),
         )
         is TaiwanFlowerFlow.Result.Exhausted -> RuleDecisionResolution(
             tableState = result.tableState.withoutPendingFlower().copy(
@@ -160,7 +159,7 @@ object TaiwanFlowerRuleDecisionResolver : RuleDecisionResolver {
             ),
             nextStep = null,
             steps = presentationSteps(result.steps),
-            replacementRounds = result.steps.toReplacementRounds(),
+            replacementRounds = TileReplacementFlow.toReplacementRounds(result.steps),
         )
 
         is TaiwanFlowerFlow.Result.AwaitingDecision -> RuleDecisionResolution(
@@ -172,7 +171,7 @@ object TaiwanFlowerRuleDecisionResolver : RuleDecisionResolver {
             ),
             nextStep = flowerWinStep(result.pending, stepIndex + 1),
             steps = presentationSteps(result.steps),
-            replacementRounds = result.steps.toReplacementRounds(),
+            replacementRounds = TileReplacementFlow.toReplacementRounds(result.steps),
         )
 
         is TaiwanFlowerFlow.Result.Won -> {
@@ -238,7 +237,7 @@ object TaiwanFlowerRuleDecisionResolver : RuleDecisionResolver {
             "Taiwan pending flower no longer forms a special flower win"
         }
         require(opportunity.winnerId == winnerId) { "Taiwan special flower win belongs to another player" }
-        val order = if (timing == RuleDecisionTiming.ROUND_START) openingOrder(tableState) else listOf(pending.playerId)
+        val order = if (timing == RuleDecisionTiming.ROUND_START) TileReplacementFlow.openingOrder(tableState) else listOf(pending.playerId)
         val revealerIndex = order.indexOf(pending.playerId)
         val position = if (pending.replacementsDue > 0) {
             TileReplacementRounds.Position(revealerIndex, pending.replacementsDue, pending.resumeRound)
@@ -253,11 +252,6 @@ object TaiwanFlowerRuleDecisionResolver : RuleDecisionResolver {
             revealingPlayerId = pending.playerId,
             revealedFlower = flower,
         )
-    }
-
-    /** 莊家起依固定行牌順序排列玩家。 */
-    private fun openingOrder(tableState: TableState): List<Uuid> = tableState.players.indices.map { offset ->
-        tableState.players[(tableState.dealerIndex + offset) % tableState.players.size].id
     }
 
     /** 建立自動補花步驟。 */
@@ -294,50 +288,12 @@ object TaiwanFlowerRuleDecisionResolver : RuleDecisionResolver {
     }
 }
 
-/**
- * 依輪次整理每一輪各玩家移出的花牌。補到的牌不公開，不列入。
- *
- * @return 依輪次排列的換牌結果。
- */
-private fun List<TileReplacementRounds.Step>.toReplacementRounds(): List<TileReplacementRound> = filterIsInstance<TileReplacementRounds.Step.SetAside>()
-    .groupBy { it.round }
-    .map { (round, setAsides) ->
-        TileReplacementRound(
-            round = round,
-            removals = setAsides.groupBy { it.playerId }.map { (playerId, steps) -> TileReplacementRemoval(playerId, steps.flatMap { step -> step.tiles.map { it.id } }) },
-        )
-    }
-
-/**
- * 將補花的牌區變化依序轉成中間步驟，每一次移出或補牌是一步。
- *
- * 補到的牌照一般摸牌先放在摸牌位，再補下一張時，摸牌位上的牌接到立牌最右邊。局首補完後各家一起理牌時才收進立牌。
- * 每次移出都宣告一次補花，不論一次移出幾張。
- *
- * @return 依原順序排列的中間步驟。
- */
-private fun List<TileReplacementRounds.Step>.toTableSteps(): List<TableStep> = map { step ->
-    val events = when (step) {
-        is TileReplacementRounds.Step.SetAside -> listOf(TableStepEvent.ActionDeclared(step.playerId, TAIWAN_REVEAL_FLOWER_ACTION))
-        is TileReplacementRounds.Step.Replaced -> emptyList()
-    }
-    TableStep(step.tableState, events)
-}
-
 /** 局首補花時，閒家補到的牌併入立牌。莊家保留首次行動所需的摸牌位。 */
 private fun TaiwanFlowerFlow.Result.withOpeningReplacementsStanding(): TaiwanFlowerFlow.Result = when (this) {
-    is TaiwanFlowerFlow.Result.Completed -> copy(tableState = tableState.withOpeningReplacementsStanding())
-    is TaiwanFlowerFlow.Result.AwaitingDecision -> copy(pending = pending.copy(tableState = pending.tableState.withOpeningReplacementsStanding()))
+    is TaiwanFlowerFlow.Result.Completed -> copy(tableState = TileReplacementFlow.withOpeningReplacementsStanding(tableState))
+    is TaiwanFlowerFlow.Result.AwaitingDecision -> copy(pending = pending.copy(tableState = TileReplacementFlow.withOpeningReplacementsStanding(pending.tableState)))
     is TaiwanFlowerFlow.Result.Exhausted, is TaiwanFlowerFlow.Result.Won -> this
 }
-
-/** 將閒家摸牌位上的補牌併入立牌。 */
-private fun TableState.withOpeningReplacementsStanding(): TableState = copy(
-    players = players.map { player ->
-        val drawn = player.hand.lastDrawn
-        if (player.id == dealerPlayerId || drawn == null) player else player.copy(hand = player.hand.copy(tiles = player.hand.tiles + drawn, lastDrawn = null))
-    },
-)
 
 /** 清除已完成的摸牌後花牌處理標記。 */
 private fun TableState.withoutPendingFlower(): TableState = copy(
