@@ -329,9 +329,11 @@ internal class SimulationRuntime(
                     freeze()
                 },
                 ruleDecisionResolverRegistry = ruleDecisionResolverRegistry,
+                handSortPreferenceStore = handSortPreferenceStore,
+                componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
                 abortGameHandler = abortHandler,
             ),
-            endContinuationPresentationWaitUseCase = EndContinuationPresentationWaitUseCase(gameRepository, decisionTimerManager),
+            endContinuationPresentationWaitUseCase = EndContinuationPresentationWaitUseCase(gameRepository, decisionTimerManager, presentationPublisher),
             exhaustiveDrawSettlementPresentationService = ExhaustiveDrawSettlementPresentationService(presentationPublisher, moduleRegistry),
             winPresentationHandoff = winPresentationHandoff,
             presentationPublisher = presentationPublisher,

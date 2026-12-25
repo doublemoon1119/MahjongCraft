@@ -25,6 +25,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementDetai
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementPresentationRequest
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementQuantity
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementWinnerPresentation
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.WonTileMove
 import com.doublemoon1119.mahjongcraft.flow.common.game.random.MatchSeed
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.platform.Room
 import com.doublemoon1119.mahjongcraft.format.persistence.core.PersistenceEnvelopeDto
@@ -465,7 +466,15 @@ class AuthoritativeStatePersistenceDtoTest {
             game.copy(ruleDecisionWin = RuleDecisionWinOutcome(basis.outcomeId, basis.winnerPlayerIds, basis.responsiblePlayerIds, basis.winningTileId, revealsWinnerHands = false))
         }
         val continuationWindow = PendingRuleDecision.open(RuleDecisionStep("test:continue", 0, emptyMap()), RuleDecisionTiming.WIN_CONTINUES)
-        val continuationWaits = listOf(continuationWaitGame(table), continuationWaitGame(table).copy(pendingRuleDecision = continuationWindow))
+        val movingWait = PendingGameTransition.AwaitContinuationPresentation(
+            instance = 7L,
+            wonTile = WonTileMove(tileId = Uuid.random(), winnerPlayerId = table.players.single().id, areaId = "test:won_tiles"),
+        )
+        val continuationWaits = listOf(
+            continuationWaitGame(table),
+            continuationWaitGame(table).copy(pendingRuleDecision = continuationWindow),
+            continuationWaitGame(table).copy(pendingTransition = movingWait),
+        )
         val games = simple + listOf(roundEndDecisionGame(table), roundEndAfterDraw, olderInstance, concludedWinGame(table), concludedDrawGame(table), ruleDecisionWin) +
             continuationWaits + exhaustedWallGame(table)
         games.forEach { game ->
@@ -520,6 +529,12 @@ class AuthoritativeStatePersistenceDtoTest {
             "round end decision without round completion" to roundEndDecisionGame(table).copy(roundCompletion = null),
             "round end decision with an open window" to roundEndDecisionGame(table).copy(pendingRuleDecision = openWindow),
             "concluded round with an open window" to win.copy(pendingRuleDecision = openWindow),
+            "continuation wait for an absent winner" to continuationWaitGame(table).copy(
+                pendingTransition = PendingGameTransition.AwaitContinuationPresentation(
+                    instance = 7L,
+                    wonTile = WonTileMove(tileId = Uuid.random(), winnerPlayerId = Uuid.random(), areaId = "test:won_tiles"),
+                ),
+            ),
             "continuation wait in a concluded round" to continuationWaitGame(win.tableState),
             "continuation wait with a round completion" to continuationWaitGame(table).copy(roundCompletion = roundCompletion(table)),
             "continuation wait with a round end window" to continuationWaitGame(table).copy(pendingRuleDecision = openWindow),

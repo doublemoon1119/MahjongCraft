@@ -7,6 +7,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransit
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingRuleDecision
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionStep
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.WonTileMove
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.BuiltInRoundOutcomeIds
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.RuleContractViolationException
 import com.doublemoon1119.mahjongcraft.flow.server.game.round.testWinSettlement
@@ -285,6 +286,13 @@ class RoundConclusionRegistrationTest {
 
         assertEquals(wait, RoundConclusionRegistration.register(concluded, continued, 0L).credential?.transition)
         assertEquals(wait, RoundConclusionRegistration.register(concluded, continued.copy(pendingRuleDecision = window), 0L).credential?.transition)
+        val wonTileId = checkNotNull(assertIs<PendingGameTransition.ConcludeRound>(concluded.pendingTransition).winBasis).winningTileId
+        val move = WonTileMove(tileId = wonTileId, winnerPlayerId = winner.id, areaId = "test:won_tiles")
+        val moving = wait.copy(wonTile = move)
+        assertEquals(moving, RoundConclusionRegistration.register(concluded, continued.copy(pendingTransition = moving), 0L).credential?.transition)
+        listOf(move.copy(tileId = Uuid.random()), move.copy(winnerPlayerId = previous.tableState.players.last().id)).forEach { invalid ->
+            assertViolation(concluded, continued.copy(pendingTransition = wait.copy(wonTile = invalid)))
+        }
         assertViolation(concluded, continued.copy(pendingRuleDecision = window.copy(timing = RuleDecisionTiming.ROUND_END)))
         assertViolation(concluded, continued.copy(roundCompletion = continued.summary(RoundCompletionClassification.WIN)))
         assertViolation(concluded, continued.copy(pendingTransition = PendingGameTransition.AwaitContinuationPresentation(REVISION + 1)))

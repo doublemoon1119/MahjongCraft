@@ -23,7 +23,7 @@ class NonBlockingPresentationLeaseCodecTest {
         assertEquals(1_234L, NonBlockingPresentationLeaseCodec.read(nbt))
     }
 
-    /** 讀回的到期時間在到期前仍會讓牌的動畫維持豁免。 */
+    /** 讀回的到期時間在到期前仍會讓牌的動畫維持豁免，過了收尾時間才恢復阻塞。 */
     @Test
     fun `a lease restored from a save file still exempts the tile`() {
         val nbt = CompoundTag()
@@ -34,6 +34,12 @@ class NonBlockingPresentationLeaseCodecTest {
             actual = TablePresentationBusyPolicy.tileBlocksTableBusy(true, restored, 1_233L),
             message = "A lease restored from the save file must still exempt the tile.",
         )
-        assertTrue(TablePresentationBusyPolicy.tileBlocksTableBusy(true, restored, 1_234L))
+        assertTrue(
+            actual = TablePresentationBusyPolicy.tileBlocksTableBusy(
+                isAnimating = true,
+                nonBlockingUntilGameTime = restored,
+                currentGameTime = TablePresentationBusyPolicy.blockingFromGameTime(1_234L),
+            ),
+        )
     }
 }

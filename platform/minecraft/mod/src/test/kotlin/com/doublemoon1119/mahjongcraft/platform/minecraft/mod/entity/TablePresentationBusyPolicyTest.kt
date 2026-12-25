@@ -1,8 +1,11 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.TablePresentationBusyPolicy
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.busy.TableBusyContribution
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.busy.TableBusyKind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.MahjongTileMotionTimings
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -112,13 +115,39 @@ class TablePresentationBusyPolicyTest {
             actual = TablePresentationBusyPolicy.tileBlocksTableBusy(true, exemptUntil, exemptUntil - 1),
         )
         assertTrue(
-            actual = TablePresentationBusyPolicy.tileBlocksTableBusy(true, exemptUntil, exemptUntil),
-            message = "At the lease's expiry the tile is no longer exempt.",
+            actual = TablePresentationBusyPolicy.tileBlocksTableBusy(true, exemptUntil, TablePresentationBusyPolicy.blockingFromGameTime(exemptUntil)),
+            message = "Once the lease has expired the tile is no longer exempt.",
         )
+    }
+
+    /** 動畫預定在豁免到期時結束。從結束前到最慢清空動畫的那個 tick，已發布的遊戲時間都不讓整桌忙碌。 */
+    @Test
+    fun `an exempt animation does not make the table busy while it finishes`() {
+        val exemptUntil = 1_000L
+        val contribution = TableBusyContribution(
+            kind = TableBusyKind.WHOLE_TABLE,
+            dimensionId = DIMENSION,
+            from = TablePresentationBusyPolicy.blockingFromGameTime(exemptUntil),
+        )
+        // 晚一個 tick 開始的動畫在到期後一個 tick 清空；在那之前最後發布的是到期當下的時間。
+        listOf(exemptUntil - 2, exemptUntil - 1, exemptUntil).forEach { published ->
+            assertFalse(contribution.isActive(mapOf(DIMENSION to published)), "The table must stay free at published game time $published.")
+        }
+        assertTrue(contribution.isActive(mapOf(DIMENSION to exemptUntil + 1)), "An animation that keeps playing blocks the table again.")
+    }
+
+    /** 沒有豁免的動畫從頭就讓整桌忙碌，不多留時間。 */
+    @Test
+    fun `an animation without an exemption blocks from the start`() {
+        assertEquals(0L, TablePresentationBusyPolicy.blockingFromGameTime(NO_EXEMPTION))
+        assertTrue(TablePresentationBusyPolicy.tileBlocksTableBusy(isAnimating = true, nonBlockingUntilGameTime = NO_EXEMPTION, currentGameTime = 0L))
     }
 
     private companion object {
         /** 沒有豁免時的欄位值。直接引用生產程式碼的常數，不鏡射字面值。 */
         const val NO_EXEMPTION = NonBlockingPresentationLeaseCodec.NO_LEASE
+
+        /** 測試用的維度。 */
+        const val DIMENSION = "minecraft:overworld"
     }
 }

@@ -9,6 +9,9 @@ import com.doublemoon1119.mahjongcraft.logic.module.PublicPlayerIndicator
 import com.doublemoon1119.mahjongcraft.logic.module.PublicPlayerIndicatorValue
 import com.doublemoon1119.mahjongcraft.logic.registry.ComponentRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.registry.platform.MahjongModuleRegistryImpl
+import com.doublemoon1119.mahjongcraft.logic.table.RevealedHandSettlement
+import com.doublemoon1119.mahjongcraft.logic.table.RoundConclusion
+import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
 import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallPlacement
 import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallPlacementOffset
 import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallPosition
@@ -29,6 +32,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.table.prop.TablePropDe
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.ScatteredDiscardLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.TableTileLayoutProfileRegistryImpl
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModule
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiExhaustiveDrawReason
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledNetworkDtos
 import com.doublemoon1119.mahjongcraft.testing.logic.table.testRoundRandomness
@@ -125,6 +129,26 @@ class ReplayTableNotesTest {
         assertEquals(reach, current + standard.extraWallReach)
         assertNull(standard.scatterPatternSeed)
         assertEquals(ScatteredDiscardLayout.roundPatternSeed(state.id, state.roundSerial), scattered.scatterPatternSeed)
+    }
+
+    /** 牌摸完的流局與途中流局都記下各座位的手牌要公開或蓋起來。胡牌結束與還沒結束的桌況不記。 */
+    @Test
+    fun `recorder saves which hands show at every kind of draw`() {
+        val module = RiichiRuleModule(RULE_MODULE_ID, RiichiRuleConfig())
+        val playing = GameInitializer.initialize(Uuid.random(), List(4) { Uuid.random() }, module, randomness = testRoundRandomness()).tableState
+        val shown = playing.players[1]
+        val settled = playing.copy(
+            publicTileEvidenceIds = shown.hand.standingTiles.mapTo(mutableSetOf()) { it.id },
+            revealedHandSettlements = listOf(RevealedHandSettlement(playerId = shown.id, waitingTiles = emptySet())),
+        )
+        val recorder = recorder(riichiModules(), TableTileLayoutProfileRegistryImpl())
+        fun hands(conclusion: RoundConclusion) = recorder.notes(settled.copy(turnPhase = TurnPhase.RoundOver(conclusion))).drawHandReveals
+
+        val expected = mapOf(0 to false, 1 to true, 2 to false, 3 to false)
+        assertEquals(expected, hands(RoundConclusion.ExhaustiveDraw(RiichiExhaustiveDrawReason.Normal, tenpaiPlayerIds = setOf(shown.id))))
+        assertEquals(expected, hands(RoundConclusion.AbortiveDraw(RiichiExhaustiveDrawReason.Normal)))
+        assertEquals(emptyMap(), hands(RoundConclusion.Win(setOf(shown.id))))
+        assertEquals(emptyMap(), recorder.notes(playing).drawHandReveals)
     }
 
     /**

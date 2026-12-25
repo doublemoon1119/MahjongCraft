@@ -241,10 +241,13 @@ class RespondToRobbingUseCaseTest {
         assertEquals(MeldType.Pon, declarer.hand.melds.single().type, "The kan must not be applied; it was robbed.")
         assertEquals(robbedWhiteTile, declarer.hand.lastDrawn, "The declarer's hand should remain untouched.")
 
-        // 搶槓成立只宣告和牌，槓沒有成立，也沒有補牌。
+        // 搶槓成立只宣告和牌，沒有補牌。被搶的牌在呈現上留在槓的副露裡，不收回手牌。
         val ronStep = fixtures.presentationPublisher.getPublishedTableStepBatches(gameId).single().single()
         assertEquals(listOf<TableStepEvent>(TableStepEvent.ActionDeclared(robberId, GameAction.Ron(robbedWhiteTile.id))), ronStep.events)
-        assertEquals(TileRegion.DRAWN, ronStep.tableState.tileRegion(robbedWhiteTile.id))
+        assertEquals(TileRegion.MELD, ronStep.tableState.tileRegion(robbedWhiteTile.id))
+        val shownDeclarer = ronStep.tableState.players.first { it.id == declarerId }
+        assertEquals(MeldType.AddedKan, shownDeclarer.hand.melds.single().type)
+        assertEquals(newState, ronStep.tableState.copy(players = ronStep.tableState.players.map { if (it.id == declarerId) it.copy(hand = declarer.hand) else it }))
         val settled = fixtures.gameRepo.historyDrafts.map { it.fact }.filterIsInstance<HistoryFact.WinSettled>().single()
         assertEquals(setOf(robberId), settled.winDetails.map { it.playerId }.toSet())
 

@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.adoption
 
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.ArrangedTile
 import kotlin.uuid.Uuid
 
@@ -18,4 +19,14 @@ data class PresentedTableRecord(
     val tableState: String,
     val arrangement: List<ArrangedTile>?,
     val presentationKey: Uuid?,
-)
+) {
+    /**
+     * 重擺 [game] 的桌面時，可以沿用手牌順序的擺放。
+     *
+     * @param game 場地目前的對局。
+     * @return 以牌索引的擺放。不是同一場的同一開局，或存檔時沒有擺放時為 null。
+     */
+    fun arrangementFor(game: Game): Map<Uuid, ArrangedTile>? = arrangement
+        ?.takeIf { matchId == game.matchId && openingGeneration == game.openingGeneration }
+        ?.associateBy { it.tileId }
+}

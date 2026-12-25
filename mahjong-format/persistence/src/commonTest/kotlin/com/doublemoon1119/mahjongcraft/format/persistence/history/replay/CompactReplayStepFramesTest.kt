@@ -11,8 +11,17 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryRo
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
 import com.doublemoon1119.mahjongcraft.format.persistence.history.HistoryRecordingPersistenceMapper
 import com.doublemoon1119.mahjongcraft.logic.base.DiceRollResult
+import com.doublemoon1119.mahjongcraft.logic.base.GameAction
+import com.doublemoon1119.mahjongcraft.logic.base.Hand
+import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
+import com.doublemoon1119.mahjongcraft.logic.base.Meld
+import com.doublemoon1119.mahjongcraft.logic.base.MeldType
+import com.doublemoon1119.mahjongcraft.logic.base.RelativeDirection
+import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.table.DiceRollSource
+import com.doublemoon1119.mahjongcraft.logic.table.PendingRobbingReaction
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
+import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
 import com.doublemoon1119.mahjongcraft.logic.table.setup.platform.GameInitializer
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModule
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleConfig
@@ -72,6 +81,24 @@ class CompactReplayStepFramesTest {
         assertEquals(listOf(0, 0, 2), withFrames.map { it.stepFrames.size })
         assertTrue(withoutFrames.all { it.stepFrames.isEmpty() })
         assertEquals(withoutFrames, withFrames.map { it.copy(stepFrames = emptyList()) })
+    }
+
+    /** 被搶的槓在等待、被搶和與之後的位置都留在副露；牌移走後，沒有成立的槓恢復成碰。查詢有沒有要求中間段落都一樣。 */
+    @Test
+    fun `a robbed kan stays in the meld until its tile moves`() = runTest {
+        val fixture = robbedKanFixture()
+        val document = fixture.encode(includeStepFrames = true)
+        val reader = CompactReplayRoundReader(bundledPersistenceRegistries().componentViews)
+
+        listOf(true, false).forEach { includeStepFrames ->
+            val declarers = assertIs<ReplayReadResult.Success<List<HistoryRoundState>>>(
+                value = reader.readStates(document, fixture.matchId, 1, HistoryRoundPosition.Initial, 6, includeStepFrames),
+            ).value.map { state -> state.players.first { it.initialSeatIndex == 0 } }
+
+            assertEquals(listOf(MeldType.Pon, MeldType.Pon, MeldType.AddedKan, MeldType.AddedKan, MeldType.AddedKan, MeldType.Pon), declarers.map { it.melds.single().type })
+            assertEquals(listOf(true, true, false, false, false, false), declarers.map { it.lastDrawn != null })
+        }
+        assertIs<ReplayReadResult.Success<Unit>>(reader.readAll(document, fixture.matchId))
     }
 
     /** 不保存中間段落時文件沒有段落，讀取得到空清單，交易後的桌況不受影響。 */
@@ -233,6 +260,59 @@ class CompactReplayStepFramesTest {
             HistoryOutboxEvent(matchId, opening.id, 1, 4, 4, 300, null, HistoryFact.MatchCompleted("test:complete", second.players.associate { it.id to it.score }, emptyMap())),
             HistoryOutboxEvent(matchId, opening.id, 1, 5, 5, 400, null, HistoryFact.ReturnedToRoom),
         )
+        return Fixture(matchId, events)
+    }
+
+    /**
+     * 座位 0 加槓而被座位 1 搶和，之後牌移到贏家面前。依序為開局、宣告加槓、搶和、一筆沒有桌況變化的交易與移牌。
+     *
+     * @return 測試資料。
+     */
+    private fun robbedKanFixture(): Fixture {
+        val base = opening().copy(turnPhase = TurnPhase.AwaitingAction)
+        val declarer = base.players.first { it.initialSeatIndex == 0 }
+        val winner = base.players.first { it.initialSeatIndex == 1 }
+        val pon = List(3) { IdentifiedTile(tile = Tile.Honor.White, id = Uuid.random()) }
+        val robbed = IdentifiedTile(tile = Tile.Honor.White, id = Uuid.random())
+
+        /** 換掉宣告者的手牌，保留其他內容。 */
+        fun TableState.withDeclarerHand(meld: Meld, lastDrawn: IdentifiedTile?): TableState = copy(
+            players = players.map { if (it.id == declarer.id) it.copy(hand = Hand(tiles = declarer.hand.tiles.take(10), melds = listOf(meld), lastDrawn = lastDrawn)) else it },
+        )
+
+        /** 由指定的牌組成的副露。 */
+        fun meldOf(type: MeldType, tiles: List<IdentifiedTile>) = Meld(
+            type = type,
+            tiles = tiles,
+            sourceTile = pon.last(),
+            sourceDirection = RelativeDirection.Left,
+            publiclyRevealedTileIds = tiles.map { it.id }.toSet(),
+            faceDownTileIds = emptySet(),
+        )
+        val start = base.withDeclarerHand(meldOf(MeldType.Pon, pon), robbed)
+        val shown = start.withDeclarerHand(meldOf(MeldType.AddedKan, pon + robbed), null)
+        val kan = GameAction.Kan(GameAction.KanType.ADDED_KAN, robbed.id, emptyList())
+        val waiting = start.copy(turnPhase = TurnPhase.AwaitingRobbingReaction(PendingRobbingReaction(declarer.id, kan, robbed, setOf(winner.id), id = Uuid.random())))
+        val moved = start.withDeclarerHand(meldOf(MeldType.Pon, pon), null)
+        val matchId = Uuid.random()
+
+        /** 記下兩個桌況之間的變化。 */
+        fun changed(before: TableState, after: TableState) = HistoryFact.TableChanged(HistoryTableResult.Change(assertNotNull(HistoryTableChange.between(before, after))))
+        val frame = HistoryStepFrame(HistoryTableResult.Change(assertNotNull(HistoryTableChange.between(start, shown))))
+        val transactions = listOf(
+            listOf(HistoryFact.MatchStarted(start, GameFlowConfig(), emptyMap())),
+            listOf(HistoryFact.TableStepsPresented(listOf(frame)), changed(start, waiting)),
+            listOf(changed(waiting, start)),
+            listOf(HistoryFact.RuleEffectResolved(reasonId = "test:continues", roundCompletion = null)),
+            listOf(HistoryFact.RuleEffectResolved(reasonId = "test:won_tile_moved", roundCompletion = null), changed(start, moved)),
+            listOf(HistoryFact.MatchCompleted("test:complete", base.players.associate { it.id to it.score }, emptyMap())),
+            listOf(HistoryFact.ReturnedToRoom),
+        )
+        var sequence = 0L
+        val events = transactions.flatMap { facts ->
+            val first = sequence + 1
+            facts.map { HistoryOutboxEvent(matchId, base.id, 1, ++sequence, first, 100L * first, null, it) }
+        }
         return Fixture(matchId, events)
     }
 

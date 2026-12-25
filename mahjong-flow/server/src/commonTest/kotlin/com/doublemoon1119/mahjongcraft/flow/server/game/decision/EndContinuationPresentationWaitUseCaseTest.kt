@@ -1,12 +1,15 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.decision
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryEventDraft
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransition
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingRuleDecision
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionStep
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.WonTileMove
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.BuiltInRuleEffectIds
 import com.doublemoon1119.mahjongcraft.flow.common.time.MonotonicClock
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.FakeGameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
@@ -16,8 +19,10 @@ import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.Wind
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
+import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.testMatchSeed
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeHandFactory
+import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
@@ -49,10 +54,14 @@ class EndContinuationPresentationWaitUseCaseTest {
         clock = clock,
     )
 
+    /** 記錄發布內容的呈現替身。 */
+    private val presentation = FakeGamePresentationPublisher()
+
     /** 受測用例。 */
     private val useCase = EndContinuationPresentationWaitUseCase(
         gameRepository = repository,
         timerManager = timerManager,
+        presentationPublisher = presentation,
     )
 
     /** 移除讀到的那一次等待，開著的續打選擇與桌況不變。 */
@@ -64,6 +73,37 @@ class EndContinuationPresentationWaitUseCaseTest {
         assertTrue(useCase(waiting, WAIT, repository.loadGeneration()))
 
         assertEquals(waiting.copy(pendingTransition = null), repository.getGame(waiting.id)?.copy(decisionRevision = waiting.decisionRevision))
+        assertEquals(emptyList(), presentation.getPublishedTableSteps(waiting.id))
+        assertEquals(emptyList(), repository.historyDrafts)
+    }
+
+    /** 等待帶有和牌張時，同一筆寫入移牌、移除等待並記入牌譜，再發布一步移牌後的桌況；同一次等待再處理一次不會改變。 */
+    @Test
+    fun `a wait with a won tile moves it once in the same write`() = runTest {
+        val base = waitingGame()
+        val won = FakeIdentifiedTileFactory.create(Tile.Honor.Red)
+        val (discarder, winner) = base.tableState.players
+        val wait = WAIT.copy(wonTile = WonTileMove(tileId = won.id, winnerPlayerId = winner.id, areaId = "test:won_tiles"))
+        val waiting = base.copy(
+            tableState = base.tableState.copy(players = base.tableState.players.map { if (it.id == discarder.id) it.copy(discardPile = it.discardPile.discardTile(won)) else it }, discardOrder = listOf(won.id)),
+            pendingTransition = wait,
+        )
+        repository.setGame(waiting)
+        val writes = repository.writeCount
+
+        assertTrue(useCase(waiting, wait, repository.loadGeneration()))
+        assertEquals(1, repository.writeCount - writes)
+        assertFalse(useCase(waiting, wait, repository.loadGeneration()))
+
+        val ended = assertNotNull(repository.getGame(waiting.id))
+        assertNull(ended.pendingTransition)
+        assertEquals(waiting.pendingRuleDecision, ended.pendingRuleDecision)
+        assertEquals(listOf(won), ended.tableState.players.first { it.id == winner.id }.tileAreas["test:won_tiles"]?.tiles)
+        assertEquals(
+            expected = listOf(HistoryFact.RuleEffectResolved(reasonId = BuiltInRuleEffectIds.WON_TILE_SET_ASIDE, roundCompletion = null)),
+            actual = repository.historyDrafts.map { it.fact },
+        )
+        assertEquals(listOf(ended.tableState), presentation.getPublishedTableSteps(waiting.id).map { it.tableState })
     }
 
     /** 對局已換成另一次等待、另一局或另一場，或已移除時不改變對局。 */
@@ -220,7 +260,7 @@ class EndContinuationPresentationWaitUseCaseTest {
         writes.setGame(waiting)
         intercepted.startCounting()
 
-        assertFailsWith<CancellationException> { EndContinuationPresentationWaitUseCase(intercepted, timers)(waiting, WAIT, writes.loadGeneration()) }
+        assertFailsWith<CancellationException> { EndContinuationPresentationWaitUseCase(intercepted, timers, presentation)(waiting, WAIT, writes.loadGeneration()) }
 
         assertEquals(waiting, writes.getGame(waiting.id))
         assertEquals(running, timers.getStatuses(waiting.id))
@@ -246,7 +286,7 @@ class EndContinuationPresentationWaitUseCaseTest {
         intercepted.startCounting()
         clock.now += 1.seconds
 
-        assertFailsWith<IllegalStateException> { EndContinuationPresentationWaitUseCase(intercepted, timers)(waiting, WAIT, writes.loadGeneration()) }
+        assertFailsWith<IllegalStateException> { EndContinuationPresentationWaitUseCase(intercepted, timers, presentation)(waiting, WAIT, writes.loadGeneration()) }
 
         val ended = assertNotNull(writes.getGame(waiting.id))
         assertNull(ended.pendingTransition)
@@ -386,5 +426,9 @@ private class InterceptedWrites(
      * @param clock 時間來源。
      * @return 受測用例。
      */
-    fun useCase(clock: MonotonicClock): EndContinuationPresentationWaitUseCase = EndContinuationPresentationWaitUseCase(this, timers(clock))
+    fun useCase(clock: MonotonicClock): EndContinuationPresentationWaitUseCase = EndContinuationPresentationWaitUseCase(
+        gameRepository = this,
+        timerManager = timers(clock),
+        presentationPublisher = FakeGamePresentationPublisher(),
+    )
 }

@@ -33,10 +33,45 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
   corner, discards stack after three rows.
 - Scattered discards in Taiwanese mahjong keep the centre of the table free and use the area around it last. Replays of
   earlier matches show discards at their new positions.
+- Sichuan mahjong: Golden Single Wait replaces Single Wait on the Last Tile. It adds a fan when all four sets are
+  melds and only one tile is left waiting for the pair, whether or not it is the last tile.
+- Sichuan mahjong: Kan Transfer now moves the payments of every consecutive kan before the discard, not only the
+  last one.
+- Sichuan mahjong: at an exhaustive draw, a flower pig also pays the players who have already won.
+- Sichuan mahjong: in blood battle and blood flow, the won tile moves in front of the winner after the win effects.
+  In blood battle the winner's hand is put face down after that, in the order it was shown. When several players win on one tile, it goes to the first of them after the player it was taken from.
+- When a kan is robbed, the tile stays in the kan while the win effects play instead of going back to the hand first.
+- Sichuan mahjong: exchanged tiles now circle the centre of the table inside the wall, and fly to and from the hand in
+  full view.
+- Sichuan mahjong: blood flow no longer plays the big hand showcase, which would reveal a hand that is still in play.
 
 ### Fixed
 
 - Tiles in the getting started guide and in replays now show their corner labels and the text of flower tiles.
+- Sichuan mahjong: robbing a kan no longer aborts the match when the round goes on. When two or more players rob
+  the kan at the first win of a round, the robbed player deals next.
+- Riichi mahjong: Chanta no longer adds to Honroutou, and it counts when only the pair is an honor.
+- Riichi mahjong: Ittsuu needs the sequences 123, 456 and 789, not only one tile of each number.
+- Riichi mahjong: four identical sequences count as Ryanpeikou.
+- Riichi mahjong: Shousangen is no longer listed beside a yakuman.
+- Sichuan mahjong: in blood battle, your winning hand no longer loses its order for a moment before it is laid down.
+- The big hand showcase picks up the winner's tiles in the order they were laid down.
+- Taiwanese mahjong: a flower drawn as the last tile is now shown in the flower area before the round ends in a draw.
+- Replays: when a self-drawn win keeps the hand hidden, as in blood flow, the won tile now lies down before the win
+  effects, as it does at the table.
+- Replays: the hands are now shown or put face down when a round ends in an abortive draw, as they are at the table.
+  Matches saved earlier keep the hands standing.
+- Replays: tiles received in an exchange, and flower replacements drawn before play starts, now join the right end of
+  the hand first and are sorted in afterwards, as they are at the table.
+- A hand you arranged yourself now ends up in the same order for you and for everyone else after it is laid open.
+- When the table is laid out again after loading a save, a hand that was already laid open for a win keeps its order.
+- An action or choice is no longer refused as if the table were busy at the moment a tile animation that should not
+  hold up play ends, for example while other players lay down their exchange tiles.
+- Client settings are now saved even when another program has the settings file open for a moment. On Windows this
+  could make saving fail.
+- The HUD layout editor now shows why applying a layout failed, also after choosing to apply when leaving. A saved
+  layout no longer counts as unsaved when the automatic sorting preference could not be sent to the server, and a
+  discarded layout is no longer saved later.
 
 ### 不相容改動
 
@@ -59,10 +94,33 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
   牌牆摸完時，已經打出的牌不再移動位置。牌河整齊排列的擴充規則也採用這個擺法。牌牆斜擺或內縮得讓角落放不下時，
   放滿三排後直接往上疊。
 - 台灣麻將散放的捨牌會避開桌子正中央，周圍一圈也留到最後才放。以前的牌譜回放時，捨牌會顯示在新的位置。
+- 四川麻將：金鉤釣取代海底單吊。四組都已經碰或槓出、手上只剩一張牌單吊將時加一番，不必是最後一張牌。
+- 四川麻將：呼叫轉移會轉出打牌前每個連續槓的槓錢，不再只轉最後一次槓。
+- 四川麻將：流局查花豬時，花豬也要付給已經和牌的玩家。
+- 四川麻將：血戰到底與血流成河在和牌特效播完後，會把和下的牌移到贏家面前，血戰到底的贏家手牌在這之後才照攤開的順序蓋起來。多人和同一張牌時，放在從被和的玩家下家起算的第一位贏家面前。
+- 搶槓時，被搶的牌在和牌特效播放期間留在槓的副露，不再先收回手牌。
+- 四川麻將：換三張的牌改成在牌牆內側繞著桌子中央移動，進出手牌時也看得到整段飛行。
+- 四川麻將：血流成河不再播放大牌演出，以免洩露贏家還在用的手牌。
 
 ### 修正
 
 - 「如何開始」與回放場景裡的麻將牌，現在會顯示角落標示與花牌文字。
+- 四川麻將：搶槓和牌後本局繼續時，對局不再中止。一局的第一次和牌就有兩人以上搶槓時，下一局由被搶的玩家坐莊。
+- 日本麻將：混老頭不再另外加計混全帶么九；只有雀頭是字牌時也算混全帶么九。
+- 日本麻將：一氣通貫要有 123、456、789 三個順子，不再只看九種數字是否都有。
+- 日本麻將：四個相同的順子算二杯口。
+- 日本麻將：役滿不再同時列出小三元。
+- 四川麻將：血戰到底和牌時，自己的手牌不會在攤開前短暫打亂順序。
+- 大牌演出開始時，贏家的手牌會維持攤開的順序，不會突然打亂。
+- 台灣麻將：最後一張摸到花牌時，會先把花牌亮到花牌區，再流局。
+- 牌譜回放：自摸但不攤手牌時（例如血流成河），和牌張會先倒下再播放和牌特效，與對局中相同。
+- 牌譜回放：途中流局時，各家手牌會照對局中的方式公開或蓋起來。先前保存的牌譜仍維持手牌立著。
+- 牌譜回放：換牌收到的牌與開打前補花補到的牌，會先接在手牌最右邊，再理進手牌，與對局中相同。
+- 自己調整過順序的手牌攤開後，自己與其他人看到的順序會一致。
+- 讀取存檔後需要重新擺放牌桌時，和牌時攤開過的手牌會維持原本的順序。
+- 不該擋住遊戲的牌動畫（例如其他玩家放下換三張的牌）結束的瞬間，動作或選擇不會再被當成牌桌忙碌而拒絕。
+- 其他程式短暫開著設定檔時，仍能保存客戶端設定。先前在 Windows 上可能因此保存失敗。
+- HUD 編輯畫面會顯示套用失敗的實際原因，離開時選擇套用也一樣。自動理牌偏好無法同步至伺服器時，已保存的配置不再算成未保存，放棄的配置也不會在之後被存下來。
 
 ## 0.4.0 - 2026-12-24
 

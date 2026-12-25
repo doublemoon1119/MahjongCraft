@@ -173,6 +173,8 @@ class HistoryReplayArrangementTest {
 
         assertEquals(lane.toSet(), unsorted.toSet())
         assertTrue(lane.all { arranged.getValue(it).unsorted })
+        val standing = arranged.entries.filter { (index, _) -> index in owner.handTiles || index in lane }.sortedBy { it.value.orderInRow }.map { it.key }
+        assertEquals(owner.handTiles + unsorted, standing, "The tiles taken in wait at the right end of the hand.")
         assertEquals(emptyList(), HistoryReplayArrangement.unsortedAfter(previous, takenIn, notes, sortedSeats = setOf(owner.initialSeatIndex)))
     }
 

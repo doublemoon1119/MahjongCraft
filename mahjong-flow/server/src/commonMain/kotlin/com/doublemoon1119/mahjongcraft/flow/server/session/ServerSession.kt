@@ -494,6 +494,8 @@ class ServerSession(
             moduleRegistry = ports.mahjongModuleRegistry,
             resolution = ports.winRoundContinuationResolution,
             ruleDecisionResolverRegistry = ports.ruleDecisionResolverRegistry,
+            handSortPreferenceStore = handSortPreferenceStore,
+            componentRegistry = ports.componentRegistry,
             abortGameHandler = abortGameUseCase,
         )
     }
@@ -502,6 +504,7 @@ class ServerSession(
         EndContinuationPresentationWaitUseCase(
             gameRepository = gameRepository,
             timerManager = gameDecisionTimerManager,
+            presentationPublisher = ports.gamePresentationPublisher,
         )
     }
 

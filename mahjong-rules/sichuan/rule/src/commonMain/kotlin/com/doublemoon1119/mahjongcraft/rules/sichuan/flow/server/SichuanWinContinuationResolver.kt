@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.rules.sichuan.flow.server
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ContinuingWinSettlementDetail
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinRoundContinuationContext
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinRoundDirective
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.ContinuingWinTileAreaProvider
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.WinRoundContinuationResolver
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
 import com.doublemoon1119.mahjongcraft.logic.table.WinnerHand
@@ -10,6 +11,7 @@ import com.doublemoon1119.mahjongcraft.logic.table.WinnerHandAudience
 import com.doublemoon1119.mahjongcraft.logic.table.WinnerHandPose
 import com.doublemoon1119.mahjongcraft.metadata.MahjongCraftMetadata
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanAfterWin
+import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanPlayerTileAreaIds
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanRuleModuleIds
 
@@ -26,12 +28,16 @@ import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanRuleMod
  * - 血戰到底：和牌時倒牌給所有人看，演出之後蓋起來，仍對所有人公開。
  * - 血流成河：和牌時不倒牌，手牌照常立著、只有自己看得到。
  *
+ * 本局繼續時，和下的牌移到贏家面前的 [SichuanPlayerTileAreaIds.WON_TILES]。
  * 兩種玩法在和牌當下都只列出分數變化，每次和牌的詳情在本局結束時依和牌先後一起列出。
  */
-object SichuanWinContinuationResolver : WinRoundContinuationResolver {
+object SichuanWinContinuationResolver :
+    WinRoundContinuationResolver,
+    ContinuingWinTileAreaProvider {
     override val id: String = MahjongCraftMetadata.id("sichuan/after_win")
     override val ruleModuleId: String = SichuanRuleModuleIds.SICHUAN
     override val priority: Int = 0
+    override val wonTileAreaId: String = SichuanPlayerTileAreaIds.WON_TILES
 
     override fun resolve(context: WinRoundContinuationContext, ruleModule: MahjongRuleModule<*>): WinRoundDirective? {
         val config = ruleModule.config as? SichuanRuleConfig ?: return null

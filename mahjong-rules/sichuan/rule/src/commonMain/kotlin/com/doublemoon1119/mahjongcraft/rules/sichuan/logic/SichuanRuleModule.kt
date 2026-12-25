@@ -235,16 +235,17 @@ class SichuanRuleModule(
     }
 
     /**
-     * 開啟呼叫轉移時，點炮者槓後補摸打出的牌被人和下，就把這次槓收到的槓錢交給從點炮者下家起算的第一位和牌者。
+     * 開啟呼叫轉移時，點炮者槓後補摸打出的牌被人和下，就把這串連續的槓收到的槓錢全部交給從點炮者下家起算的第一位和牌者。
      */
     override fun resolveWinExtraPayments(context: WinExtraPaymentContext): List<WinExtraPayment> {
         val discarderId = context.discarderId
         if (!config.kanTransfer || discarderId == null) return emptyList()
-        val payment = SichuanKanTransfer.transferredPayment(context.tableState, discarderId) ?: return emptyList()
+        val total = SichuanKanTransfer.transferredPayments(context.tableState, discarderId).sumOf { it.total }
+        if (total == 0) return emptyList()
         return listOf(
             element = WinExtraPayment(
                 reasonId = SichuanSettlementIds.KAN_TRANSFER,
-                scoreDeltas = mapOf(discarderId to -payment.total, context.winnerIds.first() to payment.total),
+                scoreDeltas = mapOf(discarderId to -total, context.winnerIds.first() to total),
             ),
         )
     }

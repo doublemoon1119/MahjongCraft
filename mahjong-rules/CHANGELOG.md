@@ -14,6 +14,28 @@ Changes to the MahjongCraft built-in rules. The rules for versions and for this 
 - Guobiao mahjong (Chinese Official rules), with its match flow, save and network formats. The Minecraft mod does not
   bundle it yet; it is available by registering `GuobiaoMahjongExtension`.
 
+### Changed
+
+- Sichuan: the golden single wait (`SichuanFanType.GOLDEN_SINGLE_WAIT`) replaces the single wait on the last tile.
+  It adds a fan when all four sets are melds and one tile waits for the pair, on any tile of the wall.
+- Sichuan: kan transfer moves the payments of every consecutive kan before the discard, not only the last one, and
+  none of them is refunded at an exhaustive draw.
+- Sichuan: at an exhaustive draw, a flower pig also pays the players who have already won and left the round.
+- Sichuan: when the round goes on after a win, the won tile moves in front of the winner. When several players win on
+  one tile, it goes to the first of them after the player it was taken from.
+- Riichi: `calculateRiichiIttsuu` takes the hand structure instead of the hand and the winning tile.
+
+### Fixed
+
+- Sichuan: robbing an added kan no longer aborts the match when the round goes on, and a player robbed by two or
+  more winners at the first win deals the next round.
+- Riichi: chanta needs at least one sequence, so it no longer adds to honroutou, and it counts when only the pair is
+  an honor.
+- Riichi: ittsuu needs the sequences 123, 456 and 789 instead of only one tile of each number.
+- Riichi: four identical sequences count as ryanpeikou.
+- Riichi: shousangen is no longer listed beside a yakuman.
+- Taiwanese: a flower drawn as the last tile is set aside before the round ends for want of a replacement.
+
 ## 0.4.0 - 2026-12-24
 
 ### Breaking changes

@@ -68,6 +68,32 @@ class SichuanDebugGameScenariosTest {
         }
     }
 
+    /** 別家和呼叫者的牌的兩個情境：呼叫者碰過五筒又摸到五筒，下家與對家都能和這張牌，上家不能。 */
+    @Test
+    fun `claimed win scenarios let two opponents win on the drawn tile`() {
+        mapOf(
+            "mahjongcraft:sichuan/debug/blood_battle_claimed_win" to SichuanAfterWin.BLOOD_BATTLE,
+            "mahjongcraft:sichuan/debug/blood_flow_claimed_win" to SichuanAfterWin.BLOOD_FLOW,
+        ).forEach { (id, afterWin) ->
+            val context = createRiichiScenarioContext()
+            val result = registry.get(id)!!.build(context)
+            validator.validate(context, result.asNewMatch())
+            val state = result.game.tableState
+            val config = assertIs<SichuanRuleConfig>(state.config, id)
+            val module = SichuanRuleModule(SichuanRuleModuleIds.SICHUAN, config)
+            val invokerIndex = state.players.indexOfFirst { it.id == context.invokingPlayerId }
+            val drawn = assertNotNull(state.players[invokerIndex].hand.lastDrawn, id)
+
+            assertEquals(afterWin, config.afterWin, id)
+            assertEquals(drawn.tile, state.players[invokerIndex].hand.melds.single().tiles.map { it.tile }.distinct().single(), id)
+            val waits = (1 until state.players.size).map { offset ->
+                val opponent = state.players[(invokerIndex + offset) % state.players.size]
+                module.declareTsumo(state, opponent.copy(hand = opponent.hand.copy(lastDrawn = drawn))) != null
+            }
+            assertEquals(listOf(true, true, false), waits, id)
+        }
+    }
+
     private companion object {
         /** 開局情境。 */
         const val SCENARIO_ID = "mahjongcraft:sichuan/debug/opening"

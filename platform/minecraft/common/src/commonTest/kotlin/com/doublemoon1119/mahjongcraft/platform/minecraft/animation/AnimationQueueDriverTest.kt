@@ -21,6 +21,18 @@ class AnimationQueueDriverTest {
         assertEquals("face_up", AnimationQueueDriver.finalCustomState(queue.take(2), "standing"))
     }
 
+    /** 有多筆定位時採用最後排定的一筆，不受後面的等待與姿態步驟影響。沒有定位時為 null。 */
+    @Test
+    fun `final teleport follows the last queued placement`() {
+        val reorder = AnimationStep.Teleport(1.0, 2.0, 3.0, 90.0f)
+        val move = AnimationStep.Teleport(4.0, 5.0, 6.0, 180.0f)
+        val laydown = listOf(AnimationStep.WaitUntil(100L), AnimationStep.Custom("face_up"))
+
+        assertNull(AnimationQueueDriver.finalTeleport(laydown))
+        assertEquals(reorder, AnimationQueueDriver.finalTeleport(listOf(reorder) + laydown))
+        assertEquals(move, AnimationQueueDriver.finalTeleport(listOf(reorder, move) + laydown))
+    }
+
     /** 只移除指定的步驟物件本身：內容相同的另一個可見度步驟與無關的移動都保留。 */
     @Test
     fun `withoutStep removes only the exact step object`() {

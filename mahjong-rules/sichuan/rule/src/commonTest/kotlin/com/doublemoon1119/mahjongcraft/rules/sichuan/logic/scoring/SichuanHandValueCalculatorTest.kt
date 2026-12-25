@@ -104,19 +104,27 @@ class SichuanHandValueCalculatorTest {
         )
     }
 
-    /** 海底的牌只能當將時，海底與海底單吊各加一番。 */
+    /** 四組都已經碰或槓出（暗槓也算）、只剩一張單吊時加金鉤釣，不必是海底；海底和牌時兩項都加。 */
     @Test
-    fun `a single wait on the last tile adds both last tile fans`() {
-        val result = calculator.calculate(context("123m 456m 789m 234p 5p", winning = "5p", situation = SichuanWinSituation(isLastTile = true)))
+    fun `four melds and a single wait add the golden single wait`() {
+        val melds = listOf(meld(MeldType.Pon, "111m"), meld(MeldType.Pon, "333p"), meld(MeldType.Pon, "777p"), meld(MeldType.ClosedKan, "4444s"))
+        val expected = listOf(SichuanFanResult(SichuanFanType.ALL_PUNGS), SichuanFanResult(SichuanFanType.ROOT))
+        val golden = SichuanFanResult(SichuanFanType.GOLDEN_SINGLE_WAIT)
 
-        assertEquals(
-            expected = listOf(
-                SichuanFanResult(SichuanFanType.PLAIN),
-                SichuanFanResult(SichuanFanType.LAST_TILE),
-                SichuanFanResult(SichuanFanType.SINGLE_WAIT_ON_LAST_TILE),
-            ),
-            actual = result.fans,
-        )
+        val ordinary = calculator.calculate(context("5p", winning = "5p", melds = melds))
+        val last = calculator.calculate(context("5p", winning = "5p", melds = melds, situation = SichuanWinSituation(isLastTile = true)))
+
+        assertEquals(expected + golden, ordinary.fans)
+        assertEquals(expected + SichuanFanResult(SichuanFanType.LAST_TILE) + golden, last.fans)
+    }
+
+    /** 還有一組沒有碰或槓出時，單吊海底的牌也只加海底。 */
+    @Test
+    fun `a single wait with a concealed set adds only the last tile fan`() {
+        val melds = listOf(meld(MeldType.Pon, "111m"), meld(MeldType.Pon, "333p"), meld(MeldType.Pon, "777p"))
+        val result = calculator.calculate(context("234s 5p", winning = "5p", melds = melds, situation = SichuanWinSituation(isLastTile = true)))
+
+        assertEquals(listOf(SichuanFanResult(SichuanFanType.PLAIN), SichuanFanResult(SichuanFanType.LAST_TILE)), result.fans)
     }
 
     /** 海底的牌可以完成面子時，只算海底。 */

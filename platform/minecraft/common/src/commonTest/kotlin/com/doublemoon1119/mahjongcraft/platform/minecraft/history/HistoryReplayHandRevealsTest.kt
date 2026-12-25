@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.history
 
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.BuiltInRuleEffectIds
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryReplayFactDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryReplayIdentityDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryReplayMeldDto
@@ -98,6 +99,22 @@ class HistoryReplayHandRevealsTest {
         (0..4).forEach { step -> assertEquals(emptyMap(), HistoryReplayHandReveals.revealedWinners(transactions, step), "step $step") }
     }
 
+    /** 規則不攤牌的胡牌只列出和牌張，到移走和牌張的那一步為止。沒有移牌的規則到判定本局繼續為止。 */
+    @Test
+    fun `a win decided not to show the hand keeps its winning tile until it moves away`() {
+        val win = transaction(index = 0, winner(seat = 1, standing = listOf(3, 4), winningTile = 9))
+        val decision = continuation(index = 1, roundContinues = true, revealsWinnerHands = false)
+        val setAside = HistoryReplayFactDto.RuleEffect("test:effect", BuiltInRuleEffectIds.WON_TILE_SET_ASIDE, outcome = null)
+        val moved = listOf(win, decision, decision.copy(index = 2, facts = listOf(setAside)))
+        assertEquals(emptyMap(), HistoryReplayHandReveals.standingWinners(moved, step = 0))
+        (1..2).forEach { step -> assertEquals(mapOf(1 to 9), HistoryReplayHandReveals.standingWinners(moved, step), "step $step") }
+        assertEquals(emptyMap(), HistoryReplayHandReveals.standingWinners(moved, step = 3))
+
+        assertEquals(emptyMap(), HistoryReplayHandReveals.standingWinners(listOf(win, decision), step = 2))
+        val revealed = listOf(win, continuation(index = 1, roundContinues = true, revealsWinnerHands = true))
+        assertEquals(emptyMap(), HistoryReplayHandReveals.standingWinners(revealed, step = 1))
+    }
+
     /** 倒牌的胡牌在判定本局繼續的那一步收起來，例如血戰到底。判定本局結束時一直倒著。 */
     @Test
     fun `a laid down hand is put away when the round continues`() {
@@ -110,6 +127,21 @@ class HistoryReplayHandRevealsTest {
 
         val ending = continuing.dropLast(1) + continuation(index = 1, roundContinues = false, revealsWinnerHands = true)
         assertEquals(mapOf(1 to 9), HistoryReplayHandReveals.revealedWinners(ending, step = 2))
+    }
+
+    /** 規則接著把和牌張移到贏家面前時，倒牌到移牌的那一步才收起來。中間的規則選擇不影響，下一次出手之後的移牌不算。 */
+    @Test
+    fun `a laid down hand is put away with the step that moves the won tile`() {
+        val win = transaction(index = 0, winner(seat = 1, standing = listOf(3, 4), winningTile = 9))
+        val decision = continuation(index = 1, roundContinues = true, revealsWinnerHands = true)
+        val setAside = HistoryReplayFactDto.RuleEffect("test:effect", BuiltInRuleEffectIds.WON_TILE_SET_ASIDE, outcome = null)
+        val moved = listOf(win, decision, decision.copy(index = 2, facts = listOf(setAside)))
+        assertEquals(mapOf(1 to 9), HistoryReplayHandReveals.revealedWinners(moved, step = 2))
+        assertEquals(emptyMap(), HistoryReplayHandReveals.revealedWinners(moved, step = 3))
+
+        val draw = HistoryReplayFactDto.KnownAction("test:action", 0, "test:draw", emptyList(), emptyList(), null)
+        val unrelated = listOf(win, decision, decision.copy(index = 2, facts = listOf(draw)), decision.copy(index = 3, facts = listOf(setAside)))
+        assertEquals(emptyMap(), HistoryReplayHandReveals.revealedWinners(unrelated, step = 2))
     }
 
     /** 每次胡牌只看自己的判定：前一次沒有判定時，不拿下一次胡牌的判定來用，下一次沒有記下手牌也一樣。 */
@@ -205,6 +237,9 @@ class HistoryReplayHandRevealsTest {
             tileAreas = emptyList(),
         )
         assertEquals(listOf(1, 2, 3, 4), HistoryReplayHandReveals.flippedClosedKanTiles(player))
+
+        val drawnWin = HistoryReplayHandReveals.handPoses(roundState(player), mapOf(0 to HandReveal.WinningTile(winningTile = 21)))
+        assertEquals(mapOf(21 to TilePose.FACE_UP), drawnWin, "Only the winning tile lies down")
 
         val state = roundState(player)
         val won = HistoryReplayHandReveals.handPoses(state, mapOf(0 to HandReveal.Win(winningTile = null)))

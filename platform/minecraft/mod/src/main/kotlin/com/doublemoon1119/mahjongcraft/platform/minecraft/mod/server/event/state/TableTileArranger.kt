@@ -51,6 +51,7 @@ class TableTileArranger(
      * @param state 要擺放的桌況。
      * @param unsortedTileIds 直接補進立牌、還沒理過的牌，依補進的順序排列。
      * @param wallReach 手牌、副露與移出的牌要讓開的牌牆位置。
+     * @param settledOrderTileIds 沿用桌上已經擺出的順序的立牌，依那個順序排列。
      * @return 依牌識別碼索引的擺放。
      */
     fun arrange(
@@ -59,6 +60,7 @@ class TableTileArranger(
         state: TableState,
         unsortedTileIds: List<Uuid>,
         wallReach: Collection<TileWallPlacement>,
+        settledOrderTileIds: List<Uuid> = emptyList(),
     ): Map<Uuid, ArrangedTile> {
         val module = moduleRegistry.getModule(state.config)
         val projection = wallSideStacks(state)?.let {
@@ -87,6 +89,7 @@ class TableTileArranger(
                 faceUpWallTileIds = module.publicFaceUpWallTileIds(state, componentRegistry),
                 faceUpWallTileLimit = module.maxFaceUpWallTileCount(),
                 unsortedTileIds = unsortedTileIds,
+                settledOrderTileIds = settledOrderTileIds,
                 passingAreaIds = tableTileLayoutProfileRegistry.passingAreaIdsFor(module.id),
             ),
         )

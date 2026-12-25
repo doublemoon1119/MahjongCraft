@@ -283,9 +283,15 @@ class MahjongTileEntity(
     override val busyTableId: Uuid?
         get() = managedTableId
 
-    /** 佇列還有步驟時讓所屬牌桌整桌忙碌，從不阻塞期限 [nonBlockingPresentationUntilGameTime] 開始算。 */
+    /** 佇列還有步驟時讓所屬牌桌整桌忙碌，從 [TablePresentationBusyPolicy.blockingFromGameTime] 開始算。 */
     override fun busyContributions(dimensionId: String): List<TableBusyContribution> = if (isAnimating) {
-        listOf(TableBusyContribution(TableBusyKind.WHOLE_TABLE, dimensionId, from = nonBlockingPresentationUntilGameTime))
+        listOf(
+            element = TableBusyContribution(
+                kind = TableBusyKind.WHOLE_TABLE,
+                dimensionId = dimensionId,
+                from = TablePresentationBusyPolicy.blockingFromGameTime(nonBlockingPresentationUntilGameTime),
+            ),
+        )
     } else {
         emptyList()
     }

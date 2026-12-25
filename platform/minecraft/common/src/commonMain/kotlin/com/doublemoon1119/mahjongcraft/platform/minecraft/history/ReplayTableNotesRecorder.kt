@@ -62,13 +62,14 @@ class ReplayTableNotesRecorder(
     }
 
     /**
-     * 流局結束時各座位的手牌是否公開，與對局中的流局演出相同。本局先胡牌退場的座位不列出。
+     * 流局（包含途中流局）結束時各座位的手牌是否公開，與對局中的流局演出相同。本局先胡牌退場的座位不列出。
      *
      * @param state 權威桌況。
      * @return 依座位的公開與否。不是流局結束的桌況為空。
      */
     private fun drawHandReveals(state: TableState): Map<Int, Boolean> {
-        if ((state.turnPhase as? TurnPhase.RoundOver)?.conclusion !is RoundConclusion.ExhaustiveDraw) return emptyMap()
+        val conclusion = (state.turnPhase as? TurnPhase.RoundOver)?.conclusion
+        if (conclusion !is RoundConclusion.ExhaustiveDraw && conclusion !is RoundConclusion.AbortiveDraw) return emptyMap()
         val revealed = ExhaustiveDrawSettlementPresentationRequestFactory.revealedHandPlayerIds(state, state.revealedHandSettlements)
         return state.players.withIndex()
             .filter { (_, player) -> player.id !in state.finishedPlayerIds }

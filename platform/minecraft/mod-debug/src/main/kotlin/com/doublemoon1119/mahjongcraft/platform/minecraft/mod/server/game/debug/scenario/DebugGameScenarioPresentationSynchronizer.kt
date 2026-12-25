@@ -60,7 +60,7 @@ class DebugGameScenarioPresentationSynchronizer(
             when (val presentation = result.presentation) {
                 DebugGameScenarioPresentation.StaticWall -> steps.step {
                     ownership.launch(game.id, game.matchId, game.openingGeneration, "presentScenarioSnapshot", blocksTable = true) { world, current ->
-                        check(snapshotPresenter.present(world.server, current)) { "The scenario table could not be laid out" }
+                        check(snapshotPresenter.present(world.server, current, previous = null)) { "The scenario table could not be laid out" }
                     }
                 }
                 is DebugGameScenarioPresentation.InitialRound -> presentationPublisher.publishOpening(result, presentation, steps::step)

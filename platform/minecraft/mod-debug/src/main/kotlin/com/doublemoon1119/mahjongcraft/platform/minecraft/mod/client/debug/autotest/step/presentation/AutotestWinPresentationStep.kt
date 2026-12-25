@@ -73,6 +73,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import net.minecraft.server.MinecraftServer
 import net.minecraft.world.phys.AABB
+import net.minecraft.world.phys.Vec3
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.uuid.Uuid
@@ -626,6 +627,7 @@ internal object AutotestWinPresentationStep : AutotestStep {
                 detail = "drawnAt=$drawnAt continuingEnd=$continuingEnd",
             )
         } else {
+            checkShowcaseStartsInHandOrder(name, tableId)
             checkOverlaysHiddenDuringShowcase(name, tableId)
         }
     }
@@ -1025,6 +1027,23 @@ internal object AutotestWinPresentationStep : AutotestStep {
     }
 
     /**
+     * 展示接手時手牌維持攤開的順序：依編隊順序相鄰的兩張手牌，起點也相鄰，方向與間距都一樣。
+     *
+     * @param name 案例名稱。
+     * @param tableId 牌桌。
+     */
+    private fun AutotestContext.checkShowcaseStartsInHandOrder(name: String, tableId: Uuid) {
+        val stage = AutotestWorldServices.debug().tableTickRecorder.recording(tableId)?.spawnedEntities()?.singleOrNull { it.kind == DebugPresentationEntityKind.SHOWCASE }
+        val starts = stage?.showcaseCards.orEmpty().filter { it.group == 0 }.map { Vec3(it.startOffsetX, it.startOffsetY, it.startOffsetZ) }
+        val steps = starts.zipWithNext { from, to -> to.subtract(from) }
+        check(
+            name = "[$name] The showcase picks the hand up in the order it was laid down",
+            passed = steps.size > 1 && steps.all { it.distanceTo(steps.first()) < SHOWCASE_START_TOLERANCE },
+            detail = starts.toString(),
+        )
+    }
+
+    /**
      * 展示舞台播放期間，桌上的局況顯示都保持隱形：舞台加入世界之後到舞台結束之前的每一次取樣，
      * 當時存在的每個局況顯示都是隱形的。舞台生成時各家資訊與場況顯示都要在桌上。
      *
@@ -1185,6 +1204,9 @@ internal object AutotestWinPresentationStep : AutotestStep {
 
     /** 展示舞台的生成來源。 */
     private const val SHOWCASE_SPAWN_SOURCE = "win-celebration-showcase"
+
+    /** 判斷相鄰手牌的起點方向與間距相同時容許的誤差。 */
+    private const val SHOWCASE_START_TOLERANCE = 1.0E-3
 
     /** 要求續打期間等它播完的展示理由。 */
     private val SHOWCASE_CUE: String = RiichiWinCelebrationCueIds.yakuman(RiichiYakuType.Tsuuiisou)

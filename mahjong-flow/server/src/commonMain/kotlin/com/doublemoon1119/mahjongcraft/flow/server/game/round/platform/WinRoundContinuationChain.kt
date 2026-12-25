@@ -1,10 +1,10 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.round.platform
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinRoundContinuationContext
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinRoundDirective
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.WinRoundContinuationResolver
 import com.doublemoon1119.mahjongcraft.flow.server.game.round.WinRoundContinuationResolution
 import com.doublemoon1119.mahjongcraft.flow.server.game.round.WinRoundContinuationResolverRegistry
+import com.doublemoon1119.mahjongcraft.flow.server.game.step.ResolvedWinContinuation
 import com.doublemoon1119.mahjongcraft.flow.server.game.step.requireRegistrable
 import com.doublemoon1119.mahjongcraft.flow.server.game.step.resolutionOrder
 import com.doublemoon1119.mahjongcraft.flow.server.game.step.resolveInOrder
@@ -20,7 +20,7 @@ import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
  */
 @MahjongCraftPlatformApi
 class WinRoundContinuationChain private constructor(private val ordered: List<WinRoundContinuationResolver>) : WinRoundContinuationResolution {
-    override fun resolve(context: WinRoundContinuationContext, ruleModule: MahjongRuleModule<*>): WinRoundDirective = resolveInOrder(ordered, context, ruleModule)
+    override fun resolve(context: WinRoundContinuationContext, ruleModule: MahjongRuleModule<*>): ResolvedWinContinuation = resolveInOrder(ordered, context, ruleModule)
 
     /** 建立判定的入口。 */
     @MahjongCraftPlatformApi

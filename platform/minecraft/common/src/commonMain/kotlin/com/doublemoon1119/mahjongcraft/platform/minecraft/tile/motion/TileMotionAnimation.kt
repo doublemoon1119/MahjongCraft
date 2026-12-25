@@ -98,7 +98,7 @@ class TileMotionAnimation(
             slide.corners.forEach { add(SlidePoint(it.offsetX, it.offsetZ, it.yawOffsetDegrees)) }
             add(SlidePoint(x = 0.0, z = 0.0, yaw = 0.0f))
         }
-        val point = RoundedCornerPath(vertices).at(travelled)
+        val point = RoundedCornerPath(vertices, slide.cornerRadius).at(travelled)
         return TileMotionAnimationFrame(
             offset = DiceAnimationVector(x = point.x, y = startOffset.y * (1.0 - travelled), z = point.z),
             poseRotationDegrees = spec.startPoseRotationDegrees +

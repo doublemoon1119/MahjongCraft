@@ -52,7 +52,7 @@ internal object SichuanCatalogueKeys {
         SichuanFanType.WIN_ON_KAN_DISCARD to "mahjongcraft.sichuan.rule_catalogue.fan.win_on_kan_discard.description",
         SichuanFanType.ROBBING_KAN to "mahjongcraft.sichuan.rule_catalogue.fan.robbing_kan.description",
         SichuanFanType.LAST_TILE to "mahjongcraft.sichuan.rule_catalogue.fan.last_tile.description",
-        SichuanFanType.SINGLE_WAIT_ON_LAST_TILE to "mahjongcraft.sichuan.rule_catalogue.fan.single_wait_on_last_tile.description",
+        SichuanFanType.GOLDEN_SINGLE_WAIT to "mahjongcraft.sichuan.rule_catalogue.fan.golden_single_wait.description",
         SichuanFanType.SELF_DRAW to "mahjongcraft.sichuan.rule_catalogue.fan.self_draw.description",
         SichuanFanType.HEAVENLY_WIN to "mahjongcraft.sichuan.rule_catalogue.fan.heavenly_win.description",
         SichuanFanType.EARTHLY_WIN to "mahjongcraft.sichuan.rule_catalogue.fan.earthly_win.description",

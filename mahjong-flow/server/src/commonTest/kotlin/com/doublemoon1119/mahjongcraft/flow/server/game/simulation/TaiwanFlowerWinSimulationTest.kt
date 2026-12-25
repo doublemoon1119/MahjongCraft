@@ -8,9 +8,14 @@ import com.doublemoon1119.mahjongcraft.ai.registerBuiltInAiStrategies
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransition
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
 import com.doublemoon1119.mahjongcraft.logic.component.table.platform.initializeRuleComponents
+import com.doublemoon1119.mahjongcraft.logic.table.RoundConclusion
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.TileWall
+import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
 import com.doublemoon1119.mahjongcraft.logic.table.setup.platform.GameInitializer
+import com.doublemoon1119.mahjongcraft.logic.table.toSnapshot
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanExhaustiveDrawReason
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanPlayerTileAreaIds
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tile.TaiwanTileTypes
 import com.doublemoon1119.mahjongcraft.rules.testing.bundledCoreExtensionRegistries
@@ -58,6 +63,37 @@ class TaiwanFlowerWinSimulationTest {
             assertEquals(0, deltas.values.sum(), "$key: $deltas")
             assertMatchContinued(runtime, dealt.id, key)
         }
+    }
+
+    /** 最後一張活牌是花：摸到的玩家先把花公開到花牌區，本局才以無牌可補流局，花不留在手牌裡。 */
+    @Test
+    fun `a flower drawn as the last tile is set aside before the round ends`() = runTest {
+        val key = BuiltInAiStrategyKeys.BEGINNER
+        val (runtime, dealt) = setUp(key)
+        val live = dealt.tileWall.getAllTiles()
+        val prepared = dealt.withFlowersIn(live.subList(1, 1 + EIGHT))
+        val faceUp = prepared.tileWall.getAllTiles()
+        val lastFlower = faceUp[1]
+        val earlierFlowers = faceUp.subList(2, 1 + EIGHT)
+        val remaining = faceUp.take(2)
+        val remainingIds = (remaining + prepared.reservedWallTiles).mapTo(mutableSetOf()) { it.id }
+        val state = prepared.copy(
+            players = prepared.players.mapIndexed { index, player ->
+                player.copy(tileAreas = player.tileAreas.withArea(TaiwanPlayerTileAreaIds.FLOWERS, earlierFlowers.filterIndexed { order, _ -> order % 4 == index }))
+            },
+            tileWall = TileWall(remaining),
+            physicalWallLayout = prepared.physicalWallLayout?.retainOnly(remainingIds),
+        )
+
+        runtime.start(state, state.players.associate { it.id to key }, testMatchSeed(1))
+        runtime.driveLikeServer(state.id)
+
+        val final = runtime.gameRepository.rounds(state.id).first().final
+        assertEquals(TurnPhase.RoundOver(RoundConclusion.AbortiveDraw(TaiwanExhaustiveDrawReason.NoSupplementalTile)), final.turnPhase, "abort: ${runtime.abortDiagnostic}")
+        val holder = final.players.single { player -> player.tileAreas[TaiwanPlayerTileAreaIds.FLOWERS]?.tiles.orEmpty().any { it.id == lastFlower.id } }
+        assertTrue(holder.hand.standingTiles.none { it.id == lastFlower.id }, "The flower must leave the hand")
+        val seenByOthers = final.toSnapshot(visibleHandPlayerIds = emptySet()).players.single { it.id == holder.id }.setAsideTiles.single { it.id == lastFlower.id }
+        assertEquals(lastFlower.tile, seenByOthers.tile, "Everyone can see the flower")
     }
 
     /**

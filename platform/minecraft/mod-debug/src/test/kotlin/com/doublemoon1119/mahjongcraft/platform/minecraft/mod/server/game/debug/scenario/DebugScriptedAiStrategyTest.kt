@@ -105,7 +105,7 @@ class DebugScriptedAiStrategyTest {
         )
     }
 
-    /** 和牌優先的腳本 AI 可以榮和時送出規則提供的榮和命令，可以自摸時自摸。 */
+    /** 和牌優先的腳本 AI 可以榮和時送出規則提供的榮和命令，可以搶槓時搶槓，可以自摸時自摸。 */
     @Test
     fun `win first strategy takes an offered ron or tsumo`() = runTest {
         val strategy = DebugScriptedAiStrategy(declaresKanFirst = false, winsFirst = true)
@@ -117,6 +117,10 @@ class DebugScriptedAiStrategyTest {
             actual = strategy.decideGameCommand(
                 context = context(AiDecisionPhase.RespondingToDiscard, listOf(ronCommand.action, GameAction.Pass), reactionCommands = listOf(passCommand, ronCommand)),
             ),
+        )
+        assertEquals(
+            expected = GameCommand.RespondToRobbing(ronCommand.action, reactionId),
+            actual = strategy.decideGameCommand(context(AiDecisionPhase.RespondingToRobbing, listOf(GameAction.Pass, ronCommand.action))),
         )
         assertEquals(GameCommand.Tsumo, strategy.decideGameCommand(context(AiDecisionPhase.OwnTurn, listOf(GameAction.Tsumo))))
         assertEquals(GameCommand.Discard(drawnTile.id), strategy.decideGameCommand(context(AiDecisionPhase.OwnTurn, emptyList())))

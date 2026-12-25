@@ -1,7 +1,9 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.state
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.ArrangedTile
 import net.minecraft.server.MinecraftServer
+import kotlin.uuid.Uuid
 
 /** 依對局目前的桌況，一次擺好整張桌面，不播動畫。 */
 fun interface TableSnapshotPresenter {
@@ -11,7 +13,8 @@ fun interface TableSnapshotPresenter {
      *
      * @param server 目前的伺服器。
      * @param game 要擺放的對局。
+     * @param previous 這一場先前擺在桌上的樣子。胡牌後已經攤開過的手牌沿用其中的順序。為 null 時改用同一開局最後一次呈現的擺放。
      * @return 桌子可用而且每張牌都生成時為 true。生成失敗時已生成的牌一併移除。
      */
-    fun present(server: MinecraftServer, game: Game): Boolean
+    fun present(server: MinecraftServer, game: Game, previous: Map<Uuid, ArrangedTile>?): Boolean
 }

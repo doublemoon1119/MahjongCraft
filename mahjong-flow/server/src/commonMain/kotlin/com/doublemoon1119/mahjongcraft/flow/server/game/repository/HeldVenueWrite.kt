@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.repository
 
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryEventDraft
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.server.state.venue.UnavailableVenueWrite
 import com.doublemoon1119.mahjongcraft.flow.server.state.venue.VenueCommitReceipt
@@ -40,19 +41,30 @@ internal class HeldVenueWrite(val proof: VenueWriteProof, private val repository
      *
      * @param T 結果型別。
      * @param unavailableWrite 場地不可用時仍可寫入的操作。null 時場地不可用就被拒。
+     * @param history 同 [GameRepository.updateGame]。
+     * @param afterReleased 同 [GameRepository.updateGame]。
      * @param onAdopted 寫入被採用時執行。
      * @param block 根據目前的對局計算寫入的對局與結果。
      * @return [block] 的結果。
      */
     suspend fun <T> updateGame(
         unavailableWrite: UnavailableVenueWrite? = null,
+        history: (Game?, Game?, T) -> List<HistoryEventDraft> = { _, _, _ -> emptyList() },
+        afterReleased: (Game?, T) -> (() -> Unit)? = { _, _ -> null },
         onAdopted: () -> Unit = {},
         block: suspend (Game?) -> Pair<Game?, T>,
     ): T {
         val record = AdoptionRecord()
         current = record
         try {
-            return repository.updateGame(gameId = venueId, held = proof, unavailableWrite = unavailableWrite, block = block).also { record.adopted = true }
+            return repository.updateGame(
+                gameId = venueId,
+                history = history,
+                afterReleased = afterReleased,
+                held = proof,
+                unavailableWrite = unavailableWrite,
+                block = block,
+            ).also { record.adopted = true }
         } finally {
             current = null
             if (record.adopted) onAdopted()

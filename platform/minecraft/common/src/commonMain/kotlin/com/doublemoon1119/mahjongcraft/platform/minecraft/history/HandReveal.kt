@@ -9,6 +9,13 @@ sealed interface HandReveal {
      */
     data class Win(val winningTile: Int?) : HandReveal
 
+    /**
+     * 自摸但規則不攤牌時，只有和牌張在摸牌位上單獨倒下，其餘手牌照常立著，例如血流成河。
+     *
+     * @property winningTile 和牌張的局內牌索引。
+     */
+    data class WinningTile(val winningTile: Int) : HandReveal
+
     /** 流局時公開倒牌。 */
     data object DrawRevealed : HandReveal
 

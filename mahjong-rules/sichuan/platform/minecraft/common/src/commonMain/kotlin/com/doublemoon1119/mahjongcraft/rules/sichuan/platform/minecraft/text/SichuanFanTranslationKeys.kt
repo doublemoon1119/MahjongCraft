@@ -23,7 +23,7 @@ object SichuanFanTranslationKeys {
         SichuanFanType.WIN_ON_KAN_DISCARD to "mahjongcraft.sichuan.fan.win_on_kan_discard",
         SichuanFanType.ROBBING_KAN to "mahjongcraft.sichuan.fan.robbing_kan",
         SichuanFanType.LAST_TILE to "mahjongcraft.sichuan.fan.last_tile",
-        SichuanFanType.SINGLE_WAIT_ON_LAST_TILE to "mahjongcraft.sichuan.fan.single_wait_on_last_tile",
+        SichuanFanType.GOLDEN_SINGLE_WAIT to "mahjongcraft.sichuan.fan.golden_single_wait",
         SichuanFanType.SELF_DRAW to "mahjongcraft.sichuan.fan.self_draw",
         SichuanFanType.HEAVENLY_WIN to "mahjongcraft.sichuan.fan.heavenly_win",
         SichuanFanType.EARTHLY_WIN to "mahjongcraft.sichuan.fan.earthly_win",

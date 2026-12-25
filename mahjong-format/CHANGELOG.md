@@ -9,8 +9,15 @@ Changes to the MahjongCraft format library: stored and network formats. The rule
 
 ### Deprecated
 
+### Added
+
+- The saved wait for a continuing win keeps the won tile that still has to move in front of the winner (`wonTile`). The
+  field is optional: earlier saves stay readable.
+
 ### Changed
 
+- Reading a replay keeps a tile that is waiting to be robbed, or was robbed, where it was declared instead of putting it
+  back into the hand. Saved replays are unchanged.
 - Uses the logic library 0.4.1.
 
 ## 0.4.1 - 2026-12-24

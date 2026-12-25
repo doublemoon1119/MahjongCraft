@@ -101,6 +101,29 @@ class HistoryReplayAnimationTest {
         assertEquals(TilePose.FACE_UP.rotationDegrees, animation.samples().getValue(0).poseDegrees)
     }
 
+    /** 不攤牌的自摸只有和牌張倒下，特效等它倒完才開始，其他手牌不動。 */
+    @Test
+    fun `a self drawn win without a shown hand lays only the winning tile down before the effect`() {
+        val standing = tile(index = 0, region = TileRegion.HAND, placement = HAND, pose = TilePose.UPRIGHT)
+        val drawn = tile(index = 1, region = TileRegion.DRAWN, placement = OTHER, pose = TilePose.UPRIGHT)
+        val animation = HistoryReplayAnimation(
+            roundNumber = 1,
+            toStep = 5,
+            before = mapOf(0 to standing, 1 to drawn),
+            after = mapOf(0 to standing, 1 to drawn.copy(pose = TilePose.FACE_UP)),
+            reveals = listOf(HistoryReplayHandRevealMotion(tiles = listOf(1), reveal = HandReveal.WinningTile(winningTile = 1), flippedClosedKanTiles = emptyList())),
+            tileSize = MahjongTileSize.BASE,
+            winningTiles = listOf(1),
+        )
+
+        assertEquals(setOf(1), animation.movingTiles)
+        val laydown = MahjongTileMotionTimings.WIN_LAYDOWN_DURATION_TICKS.toDouble()
+        assertEquals(listOf(MahjongAnimationSounds.TILE_HAND_TURN), animation.advance(laydown).map { it.soundId })
+        assertTrue(animation.winEffects().isEmpty(), "The effect waits for the tile to lie down")
+        assertEquals(TilePose.FACE_UP.rotationDegrees, animation.samples().getValue(1).poseDegrees)
+        assertEquals(laydown + WinCelebrationEffectSteps.START_DELAY_TICKS + WinCelebrationEffectSteps.DURATION_TICKS, animation.durationTicks)
+    }
+
     /** 贏家整組朝下的暗槓在手牌倒下時翻開，原地落回牌面朝上，動畫等翻完才結束。 */
     @Test
     fun `a win flips the winner's hidden closed kan with the hand laydown`() {

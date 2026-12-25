@@ -564,6 +564,7 @@
   "mahjongcraft.history_screen.round.completion": "本局结束：%s（%s）",
   "mahjongcraft.history_screen.round.completion_reason_only": "本局结束：%s",
   "mahjongcraft.history_screen.round.direct_tiles": "直接涉及的牌",
+  "mahjongcraft.history_screen.round.effect.won_tile_set_aside": "和牌张移到赢家面前",
   "mahjongcraft.history_screen.round.empty_facts": "没有记录详情",
   "mahjongcraft.history_screen.round.event.dice_rolled": "第 %s 轮掷骰：%s",
   "mahjongcraft.history_screen.round.event.match_started": "对局开始",

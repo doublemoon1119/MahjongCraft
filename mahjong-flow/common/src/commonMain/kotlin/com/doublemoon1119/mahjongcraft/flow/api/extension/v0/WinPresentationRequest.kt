@@ -28,7 +28,8 @@ import kotlin.uuid.Uuid
  * - 暫停期間停止玩家輸入、AI、強制自動操作與決策計時器。
  * - 其餘段落（包括整個結算）不得阻擋仍在本局中的玩家。
  * - 不論是否暫停，換局都會等整段呈現結束。
- * - 整段結束後，平台須把贏家的手牌呈現收尾（見 `GamePresentationBusyGate.isPresentingContinuingWin`）。
+ * - 整段結束後，平台須把贏家的手牌呈現收尾（見 `GamePresentationBusyGate.isPresentingContinuingWin`）。之後還要把和下的牌
+ *   移到贏家面前時，攤開的手牌留到那一步，牌移到之後才蓋起來。
  */
 data class WinPresentationRequest(
     val winnerPlayerIds: Set<Uuid>,

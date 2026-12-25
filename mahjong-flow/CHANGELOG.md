@@ -9,9 +9,24 @@ Changes to the MahjongCraft flow library: rooms, matches and their services. The
 
 ### Deprecated
 
+### Added
+
+- `ContinuingWinTileAreaProvider`: a `WinRoundContinuationResolver` that also implements it names the tile area for won
+  tiles. When its win lets the round go on, the won tile moves to that area in front of the winner after the win
+  presentation, and play continues after that. Without it the tile stays where it was won.
+
 ### Changed
 
 - Uses the logic library 0.4.1.
+- After a robbed kan or set-aside tile is won, the presented table keeps the tile where it was declared, and the replay
+  records the same. The committed table still treats the declaration as not made.
+- A win that lets the round go on without revealing the winner's hand no longer carries celebration cues, because the
+  name of the hand would give away tiles that are still in play.
+
+### Fixed
+
+- When a win on a declared tile, such as robbing a kan, does not end the round, that tile now moves from the
+  declarer's hand to their discards. The match used to be aborted at the declarer's next decision.
 
 ## 0.4.1 - 2026-12-24
 

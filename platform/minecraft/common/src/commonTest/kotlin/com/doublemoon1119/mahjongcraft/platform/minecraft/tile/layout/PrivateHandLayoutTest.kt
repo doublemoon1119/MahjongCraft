@@ -90,7 +90,45 @@ class PrivateHandLayoutTest {
         }
     }
 
-    /** 換位置就交回的牌在共享呈現排序之前維持本人排列，共享位置一換就交回並從此不再接管，沒換位置的牌照樣留在本人排列。 */
+    /** 要攤開的手牌剛好不必排序、只翻成正面時，牌邊翻邊移到共享呈現的格位並交回，蓋回去後本人與其他人看到同一份順序。 */
+    @Test
+    fun `tiles laid open without being sorted move to their shared slots`() {
+        val layout = PrivateHandLayout(MahjongTileSize.BASE)
+        val order = listOf(firstId, secondId)
+        // 共享呈現的順序與本人排列相反。
+        val standing = transforms(firstId to transform(1.0), secondId to transform(0.0))
+        val arranged = layout.update(time = 0.0, standingOrder = order, drawnId = null, inputs = standing, releaseHand = false, releaseOnMoveIds = order.toSet())
+        val laidOpen = standing.mapValues { (_, input) -> input.copy(target = input.target.copy(poseDegrees = -faceDownDegrees)) }
+
+        val turning = layout.update(time = 1.0, standingOrder = order, drawnId = null, inputs = laidOpen, releaseHand = false, releaseOnMoveIds = order.toSet())
+        val settled = layout.update(time = 40.0, standingOrder = order, drawnId = null, inputs = laidOpen, releaseHand = false, releaseOnMoveIds = order.toSet())
+
+        order.forEach { id -> assertEquals(arranged.getValue(id).position, turning.getValue(id).position, "Tile $id starts from where it stood.") }
+        assertTrue(settled.isEmpty(), "The shared layout shows the tiles once they lie open.")
+        val concealed = standing.mapValues { (_, input) -> input.copy(target = input.target.copy(poseDegrees = faceDownDegrees)) }
+        assertTrue(layout.update(time = 41.0, standingOrder = order, drawnId = null, inputs = concealed, releaseHand = false, releaseOnMoveIds = order.toSet()).isEmpty())
+    }
+
+    /** 攤牌時交回的手牌放倒後又立起，即使仍在換位置就交回的名單上，也重新依本人排列顯示。 */
+    @Test
+    fun `tiles that stand up again after being laid open return to the private order`() {
+        val layout = PrivateHandLayout(MahjongTileSize.BASE)
+        val order = listOf(firstId, secondId)
+        fun update(time: Double, inputs: Map<Uuid, TileDisplayInput>) = layout.update(time = time, standingOrder = order, drawnId = null, inputs = inputs, releaseHand = false, releaseOnMoveIds = order.toSet())
+        // 本人把識別碼的順序反過來排時，共享呈現攤牌前會換位置。
+        val sorted = transforms(firstId to transform(1.0), secondId to transform(0.0))
+        update(time = 0.0, inputs = transforms(firstId to transform(0.0), secondId to transform(1.0)))
+        assertTrue(update(time = 1.0, inputs = sorted).isEmpty(), "Sorted tiles are released.")
+        update(time = 10.0, inputs = sorted.mapValues { (_, input) -> input.copy(target = input.target.copy(poseDegrees = -faceDownDegrees)) })
+
+        update(time = 20.0, inputs = sorted)
+        val settled = update(time = 60.0, inputs = sorted)
+
+        assertEquals(order.toSet(), settled.keys)
+        assertTrue(settled.getValue(firstId).position.x < settled.getValue(secondId).position.x, "The hand is back in the private order.")
+    }
+
+    /** 換位置就交回的牌在共享呈現排序之前維持本人排列，共享位置一換就交回並從此不再接管。沒換位置的牌稍後一起交回，不會用本人格位壓在排好的牌上。 */
     @Test
     fun `tiles released on move stay arranged until the shared layout moves them`() {
         val layout = PrivateHandLayout(MahjongTileSize.BASE)
@@ -130,6 +168,16 @@ class PrivateHandLayoutTest {
         )
         assertFalse(firstId in later)
         assertTrue(secondId in later)
+
+        val settled = layout.update(
+            time = 5.0,
+            standingOrder = order,
+            drawnId = null,
+            inputs = sorted,
+            releaseHand = false,
+            releaseOnMoveIds = order.toSet(),
+        )
+        assertTrue(settled.isEmpty())
     }
 
     /** 靜止牌張依私人牌序占用固定格位，並保留獨立摸牌位。 */
@@ -495,6 +543,27 @@ class PrivateHandLayoutTest {
         assertTrue(flipping.values.all { it.poseDegrees < 0.0f }, "The tiles are still turning up from face down.")
         val faceUp = layout.update(time = 4.0, standingOrder = listOf(right, left), drawnId = null, inputs = inputs, releaseHand = false)
         assertTrue(faceUp.values.all { it.poseDegrees == 0.0f })
+    }
+
+    /** 第一次接手時牌正從別處飛來、途中翻面（例如換牌收到的牌）：從飛行中的位置接著飛到本人格位，不直接出現在手牌裡。 */
+    @Test
+    fun `tiles flying in while they turn up keep flying to their private slots`() {
+        val layout = PrivateHandLayout(MahjongTileSize.BASE)
+        val flight = TileDisplayMotion(
+            startedAt = 0L,
+            spec = TileMotionAnimationSpec(durationTicks = 10, startPoseRotationDegrees = -90.0f, endPoseRotationDegrees = 0.0f, liftCarryLower = true),
+            startOffset = DiceAnimationVector(x = 0.0, y = 0.0, z = -1.0),
+            startYawOffset = 0.0f,
+        )
+        val inputs = displayInputs(firstId to input(transform(0.0)), secondId to input(transform(1.0), flight))
+
+        val positions = (0..10).map { tick ->
+            layout.update(time = tick.toDouble(), standingOrder = listOf(firstId, secondId), drawnId = null, inputs = inputs, releaseHand = false).getValue(secondId).position
+        }
+
+        assertEquals(transform(1.0).position.z - 1.0, positions.first().z, 0.000001, "The tile starts where the shared motion starts.")
+        assertTrue(positions.zipWithNext().all { (earlier, later) -> later.z >= earlier.z && later.z - earlier.z < 0.5 }, "The tile never jumps.")
+        assertEquals(transform(1.0).position, positions.last())
     }
 
     /** 立牌數量變少但原生資料尚未更新時，沿用原生舊中心，不自行壓縮牌列。 */

@@ -191,9 +191,9 @@ class TableSourceService(
         val world = contextResolver.resolveWorld(server, entry.location) ?: return false
         val pos = BlockPos(entry.location.x, entry.location.y, entry.location.z)
         val table = MahjongTableLookup.findComplete(world, pos, entry.tableId) ?: return false
-        when (val step = adoption.prepare(server, world, entry, table.facing)) {
+        val saved = when (val step = adoption.prepare(server, world, entry, table.facing)) {
             TableAdoptionStep.Wait -> return false
-            TableAdoptionStep.Rebuild -> Unit
+            is TableAdoptionStep.Rebuild -> step.presented
             is TableAdoptionStep.Adopt -> {
                 val activation = sources.nextActivation()
                 sources.rebuilding(entry.tableId, activation) {
@@ -217,7 +217,7 @@ class TableSourceService(
         val activation = sources.nextActivation()
         sources.rebuilding(entry.tableId, activation) {
             matchLookup.currentGame(entry.tableId)?.let { game ->
-                check(snapshotPresenter.present(server, game)) { "Could not lay out the table of game ${game.id}" }
+                check(snapshotPresenter.present(server, game, previous = saved?.arrangementFor(game))) { "Could not lay out the table of game ${game.id}" }
             }
         }
         if (!sources.activate(entry.tableId, pending.attempt, activation)) return false

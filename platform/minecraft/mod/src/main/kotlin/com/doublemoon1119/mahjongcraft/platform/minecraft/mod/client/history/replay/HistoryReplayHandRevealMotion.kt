@@ -12,7 +12,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.Arrange
 /**
  * 回放某一步開始攤牌的一家手牌。
  *
- * @property tiles 這一家的手牌，依局內牌索引，立牌在前、剛摸進的牌在最後。
+ * @property tiles 這一家要攤開的手牌，依局內牌索引，立牌在前、剛摸進的牌在最後。只倒和牌張時只有那一張。
  * @property reveal 攤牌方式。
  * @property flippedClosedKanTiles 和牌時在手牌倒下的同時翻開的暗槓牌，依局內牌索引，見 [HistoryReplayHandReveals.flippedClosedKanTiles]。
  *   不是和牌或沒有要翻開的暗槓時為空。
@@ -58,6 +58,11 @@ internal data class HistoryReplayHandRevealMotion(
                         HandRevealSteps.laydown(startPose(winningTile), startTick + winningLaydown, playSound = true)
                 }
                 startTick + timings.end
+            }
+            is HandReveal.WinningTile -> {
+                val winningTile = reveal.winningTile
+                if (winningTile in present) steps[winningTile] = HandRevealSteps.laydown(startPose(winningTile), startTick, playSound = true)
+                startTick + MahjongTileMotionTimings.WIN_LAYDOWN_DURATION_TICKS
             }
             HandReveal.DrawRevealed -> {
                 val soundIndex = HandRevealSteps.groupSoundIndex(present.map(::startPose))

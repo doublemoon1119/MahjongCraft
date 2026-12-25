@@ -60,7 +60,7 @@ class TileSlideSpacingTest {
     }
 
     /**
-     * 交給其他玩家的一張牌在空中滑行的路徑。
+     * 交給其他玩家的一張牌沿走道滑行的路徑。
      *
      * @param offset 牌在走道上偏離中央的距離。
      * @param quarterTurns 繞過的桌角數，1 為相鄰玩家，2 為對家。
@@ -72,7 +72,7 @@ class TileSlideSpacingTest {
             1 -> MahjongTileWallPlacement(-LANE, 1.0, offset, 90.0f)
             else -> MahjongTileWallPlacement(-offset, 1.0, -LANE, 180.0f)
         }
-        return PassingLanePath.segments(from, to, PassingLane(0.0, 0.0), liftHeight = 0.2).single { it.corners.isNotEmpty() }
+        return PassingLanePath.segment(from, to, PassingLane(0.0, 0.0))
     }
 
     /**

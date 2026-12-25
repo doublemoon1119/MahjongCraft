@@ -9,6 +9,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransition
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RoundDecisionBasis
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinCelebrationRequest
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinRoundDirective
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementPresentationRequest
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.SettledWinPresentation
@@ -297,7 +298,7 @@ class RoundConclusionFollowUp(
             return when (concluded) {
                 is ConcludeRoundUseCase.Result.Ended -> followUpOf(concluded.game, scheduleRoundChange(concluded.game, concluded.roundEnd, credential.loadGeneration))
 
-                is ConcludeRoundUseCase.Result.Continued -> endWait(current, concluded.wait, credential.loadGeneration)
+                is ConcludeRoundUseCase.Result.Continued -> startContinuing(current, concluded.wait, credential.loadGeneration)
 
                 ConcludeRoundUseCase.Result.Stale -> RoundFollowUpResult.Stale
 
@@ -389,7 +390,8 @@ class RoundConclusionFollowUp(
      * 恢復本局已結束、待補結算摘要的待完成流程：補上摘要或判定和牌後續局，不發布結算或和牌呈現。
      *
      * - 補上摘要時，接著以同一次結果帶回的實例開啟本局結算後的規則選擇並排定換局。
-     * - 和牌後本局繼續時，續打的規則選擇已在同一筆寫入開啟，不再排定換局；接著移除同筆掛上的等待，讓續打開始。
+     * - 和牌後本局繼續時，續打的規則選擇已在同一筆寫入開啟，不再排定換局；接著移除同筆掛上的等待，讓續打開始；有要移動的
+     *   和牌張時保留等待，由恢復流程另外接手。
      * - 另一個接手的工作已完成同一步，或對局已改變時，不做任何事。
      *
      * @param round 讀到 [transition] 時的對局，用來辨認同一局。
@@ -403,7 +405,7 @@ class RoundConclusionFollowUp(
         loadGeneration: Long,
     ): RoundFollowUpResult = when (val concluded = concludeRoundUseCase(round, transition, loadGeneration)) {
         is ConcludeRoundUseCase.Result.Ended -> beginRoundEndDecision(concluded.game, concluded.roundEnd, loadGeneration)
-        is ConcludeRoundUseCase.Result.Continued -> endWait(round, concluded.wait, loadGeneration)
+        is ConcludeRoundUseCase.Result.Continued -> startContinuing(round, concluded.wait, loadGeneration)
         ConcludeRoundUseCase.Result.Stale -> RoundFollowUpResult.Stale
         is ConcludeRoundUseCase.Result.Aborted -> RoundFollowUpResult.Aborted(Outcome.Error(GameError.MatchAborted(round.id, concluded.reasonId)))
     }
@@ -423,7 +425,21 @@ class RoundConclusionFollowUp(
     ): RoundFollowUpResult = endWait(round, wait, loadGeneration)
 
     /**
-     * 移除續打等待。
+     * 本局繼續的寫入採用之後讓續打開始：沒有要移動的和牌張時立即移除等待；有時保留等待，由恢復流程在和牌呈現結束後移牌並移除。
+     *
+     * @param round 讀到待完成流程時的對局。
+     * @param wait 這次掛上的等待。
+     * @param loadGeneration 採用 [wait] 時權威狀態的載入代數。
+     * @return 保留等待或確實移除時為 [RoundFollowUpResult.Handled]，否則為 [RoundFollowUpResult.Stale]。
+     */
+    private suspend fun startContinuing(
+        round: Game,
+        wait: PendingGameTransition.AwaitContinuationPresentation,
+        loadGeneration: Long,
+    ): RoundFollowUpResult = if (wait.wonTile != null) RoundFollowUpResult.Handled else endWait(round, wait, loadGeneration)
+
+    /**
+     * 移除續打等待，有要移動的和牌張時一併移動。
      *
      * @param round 讀到 [wait] 時的對局。
      * @param wait 要移除的等待。
@@ -501,8 +517,8 @@ class RoundConclusionFollowUp(
                 roundSerial = round.tableState.roundSerial,
                 request = WinPresentationRequest(
                     winnerPlayerIds = presentation.winnerPlayerIds,
-                    // 胡牌呈現在任何模式下都完整提供（見 ContinuingWinSettlementDetail KDoc）；模式只決定結算提供的資訊範圍。
-                    celebration = presentation.celebration.copy(revealsWinnerHands = revealsWinnerHands(presentation, continuing)),
+                    // 結算模式只決定結算提供的資訊範圍，不影響胡牌演出（見 ContinuingWinSettlementDetail KDoc）。
+                    celebration = shownCelebration(presentation, continuing),
                     settlement = shown,
                     roundContinues = continuing != null,
                     earlierWinSettlements = earlier,
@@ -510,6 +526,22 @@ class RoundConclusionFollowUp(
                 ),
             )
         }
+    }
+
+    /**
+     * 呈現給玩家的胡牌演出。
+     *
+     * 本局繼續而且規則回報不倒牌時，贏家之後還要用同一副手牌，所以去掉所有展示理由：大牌展示的名稱會讓其他玩家推測出手牌。
+     * 規則選擇直接成立的和牌不受影響，例如湊齊的花牌本來就公開。
+     *
+     * @param presentation 胡牌 use case 建構的呈現內容。
+     * @param continuing 本局繼續時的判定。本局結束時為 null。
+     * @return 胡牌演出請求。
+     */
+    private fun shownCelebration(presentation: SettledWinPresentation, continuing: WinRoundDirective.ContinueRound?): WinCelebrationRequest {
+        val celebration = presentation.celebration.copy(revealsWinnerHands = revealsWinnerHands(presentation, continuing))
+        if (continuing == null || presentation.fromRuleDecision || continuing.revealsWinnerHands) return celebration
+        return celebration.copy(winners = celebration.winners.map { it.copy(cueIds = emptyList()) })
     }
 
     /**

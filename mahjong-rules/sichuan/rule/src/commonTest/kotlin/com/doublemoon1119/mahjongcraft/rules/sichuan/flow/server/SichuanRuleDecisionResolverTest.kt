@@ -33,7 +33,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
 
-/** 四川麻將開局的換三張、棄三張與定缺。 */
+/** 四川麻將開局的換三張與定缺。 */
 class SichuanRuleDecisionResolverTest {
     private val resolver = SichuanRuleDecisionResolver
 

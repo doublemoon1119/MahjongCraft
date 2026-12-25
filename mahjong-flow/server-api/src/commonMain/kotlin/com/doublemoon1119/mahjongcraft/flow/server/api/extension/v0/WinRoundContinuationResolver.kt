@@ -4,7 +4,11 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinRoundContinuati
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinRoundDirective
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
 
-/** 一次胡牌即時結算完成後，以規則特有邏輯判斷本局後續應採取的權威決策。 */
+/**
+ * 一次胡牌即時結算完成後，以規則特有邏輯判斷本局後續應採取的權威決策。
+ *
+ * 本局繼續時要把和下的牌移到贏家面前的規則，另外實作 [ContinuingWinTileAreaProvider]。
+ */
 interface WinRoundContinuationResolver {
     /** Resolver 的識別碼，依註冊 ID 慣例使用 `namespace:path` 格式。同優先序時作為穩定排序的最後決勝鍵。 */
     val id: String

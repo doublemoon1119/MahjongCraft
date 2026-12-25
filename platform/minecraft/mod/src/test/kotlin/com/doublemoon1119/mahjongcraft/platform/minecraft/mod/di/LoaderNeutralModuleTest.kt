@@ -5,6 +5,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinRoundContinuati
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinRoundDirective
 import com.doublemoon1119.mahjongcraft.flow.server.game.command.GameFlowCoordinator
 import com.doublemoon1119.mahjongcraft.flow.server.game.round.WinRoundContinuationResolution
+import com.doublemoon1119.mahjongcraft.flow.server.game.step.ResolvedWinContinuation
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
 import com.doublemoon1119.mahjongcraft.platform.minecraft.di.WorldScope
 import com.doublemoon1119.mahjongcraft.platform.minecraft.environment.MinecraftEnvironment
@@ -48,7 +49,7 @@ class LoaderNeutralModuleTest {
         val source = WorldScopeSource(WorldRuntimeTestSupport.server())
         source.completeWinRoundContinuation(
             resolution = object : WinRoundContinuationResolution {
-                override fun resolve(context: WinRoundContinuationContext, ruleModule: MahjongRuleModule<*>): WinRoundDirective = WinRoundDirective.EndRound
+                override fun resolve(context: WinRoundContinuationContext, ruleModule: MahjongRuleModule<*>): ResolvedWinContinuation = ResolvedWinContinuation(directive = WinRoundDirective.EndRound, wonTileAreaId = null)
             },
         )
         // 開存檔流程在建立服務之前一定提供這次存檔的停止時限。

@@ -38,6 +38,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.toAssetKey
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.celebration.HandRevealSteps
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.celebration.MahjongWinCelebrationPresentation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.celebration.WinCelebrationEffectSteps
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.handorder.SettledHandOrder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongPlayerAreaLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileTableLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.meldTileGroups
@@ -112,6 +113,8 @@ class WinPresentationSequence(
      * - 本局結束：有安裝任何部分時，整桌時間軸延展到收尾開始的時間。不收尾手牌，下一局的重設會處理牌。
      * - 續打：展示要求等待且已生成時，整桌時間軸延展到展示結束；中途胡牌時間軸延展到蓋牌結束；之後收尾贏家手牌。
      *   收尾不等只列分數變化的面板，面板與續打同時進行。
+     * - 續打而且和牌張接著要移到贏家面前（[movesWonTile]）：手牌維持演出時的樣子，中途胡牌時間軸只延展到收尾開始。
+     *   之後移牌的那一步先移牌，再把手牌收起來。
      *
      * @param gameId 桌子識別碼。
      * @param matchId 請求所屬的場次。
@@ -119,6 +122,7 @@ class WinPresentationSequence(
      * @param state 用來取得贏家手牌的桌況。
      * @param request 調整後的請求。
      * @param pausesContinuingRound 展示是否要求續打的玩家等它播完。
+     * @param movesWonTile 演出結束後是否接著把和牌張移到贏家面前。
      * @param progress 已安裝的部分。
      * @param startGameTime 演出最早開始的絕對世界遊戲時間。
      * @return 演出管理的牌收尾時放到的位置與姿態。呼叫端以此更新桌面最後呈現的擺放，之後的步驟從這裡接續。沒有時為空。
@@ -130,6 +134,7 @@ class WinPresentationSequence(
         state: TableState,
         request: WinPresentationRequest,
         pausesContinuingRound: Boolean,
+        movesWonTile: Boolean,
         progress: WinPresentationProgress,
         startGameTime: Long,
     ): Map<Uuid, ArrangedTile> {
@@ -139,9 +144,9 @@ class WinPresentationSequence(
         }
         val cleanupStart = progress.continuingCleanupStartGameTime(startGameTime)
         if (pausesContinuingRound) progress.showcaseEndGameTime?.let { resolved.tableState.extendPresentationUntil(it) }
-        val cleanupEnd = cleanupStart + MahjongTileMotionTimings.WIN_LAYDOWN_DURATION_TICKS
+        val cleanupEnd = if (movesWonTile) cleanupStart else cleanupStart + MahjongTileMotionTimings.WIN_LAYDOWN_DURATION_TICKS
         resolved.tableState.extendContinuingWinPresentationUntil(cleanupEnd)
-        return restoreAndSettleWinnerHands(gameId, matchId, resolved, state, request, progress, cleanupStart, cleanupEnd)
+        return restoreAndSettleWinnerHands(gameId, matchId, resolved, state, request, movesWonTile, progress, cleanupStart, cleanupEnd)
     }
 
     /**
@@ -362,7 +367,9 @@ class WinPresentationSequence(
      * 翻開的暗槓一律蓋回，其他副露與榮和張不動。
      *
      * - 轉姿態：所有贏家的立牌，以及攤牌時翻開的暗槓牌，依桌況決定。已經是目標姿態的牌不排動畫，例如沒有倒牌、照常立著的贏家。
-     * - 演出管理的牌（[heldTileIds]）放到桌況算出的位置，轉成桌況的姿態。
+     * - 演出管理的牌（[heldTileIds]）放到桌況算出的位置，轉成桌況的姿態。接著蓋起來或維持攤開的手牌留在演出理好的順序，
+     *   見 [SettledHandOrder]。
+     * - 和牌張接著要移到贏家面前時，攤開的手牌、翻開的暗槓與自摸倒下的和牌張維持正面朝上，由移牌的那一步接手。
      * - 恢復可見：只恢復 [progress] 記錄的隱形牌。排入恢復失敗時，當場移除這次演出排入的隱形步驟並設為可見，
      *   不動牌上其他待執行的動畫。
      * - 「動畫不阻塞全桌」租約涵蓋慶祝動到的牌、隱形的牌與轉姿態的對象，到 [cleanupEndGameTime] 為止。
@@ -373,6 +380,7 @@ class WinPresentationSequence(
      * @param resolved 已解析的桌子與世界。
      * @param state 用來取得贏家手牌的桌況。
      * @param request 決定哪些贏家需要收尾的呈現請求。
+     * @param movesWonTile 演出結束後是否接著把和牌張移到贏家面前。
      * @param progress 已安裝的部分。
      * @param cleanupStartGameTime 開始收尾的絕對世界遊戲時間。
      * @param cleanupEndGameTime 轉姿態結束的絕對世界遊戲時間。
@@ -384,6 +392,7 @@ class WinPresentationSequence(
         resolved: ResolvedTableContext,
         state: TableState,
         request: WinPresentationRequest,
+        movesWonTile: Boolean,
         progress: WinPresentationProgress,
         cleanupStartGameTime: Long,
         cleanupEndGameTime: Long,
@@ -424,11 +433,34 @@ class WinPresentationSequence(
         }
         // 演出理過、倒下的牌收尾時直接放到桌況的位置並轉成桌況的姿態，之後的步驟從這裡接續。
         val heldTileIds = heldTileIds(state, request)
-        val arranged = if (heldTileIds.isEmpty()) emptyMap() else arranger.arrange(resolved.location, resolved.facing, state, emptyList(), arranger.roundWallReach(state))
-        (plan.settleTilePoses.keys + heldTileIds).forEach { tileId ->
+        val stillFaceUpTileIds = when {
+            !movesWonTile -> emptySet()
+            request.celebration.revealsWinnerHands -> plan.settleTilePoses.keys
+            else -> setOfNotNull(laidDownWinningTileId)
+        }
+        val arranged = if (heldTileIds.isEmpty() && stillFaceUpTileIds.isEmpty()) {
+            emptyMap()
+        } else {
+            val tileOrder = moduleRegistry.getModule(state.config).tileOrder
+            arranger.arrange(
+                location = resolved.location,
+                facing = resolved.facing,
+                state = state,
+                unsortedTileIds = emptyList(),
+                wallReach = arranger.roundWallReach(state),
+                settledOrderTileIds = if (request.celebration.revealsWinnerHands) {
+                    winners.filter(SettledHandOrder::appliesTo).flatMap { winner -> winner.hand.organize(tileOrder).tiles.map { it.id } }
+                } else {
+                    emptyList()
+                },
+            )
+                .filterKeys { it in heldTileIds || it in stillFaceUpTileIds }
+                .mapValues { (tileId, tile) -> if (tileId in stillFaceUpTileIds) tile.copy(pose = TilePose.FACE_UP) else tile }
+        }
+        (plan.settleTilePoses.keys + arranged.keys).forEach { tileId ->
             isolateTileCleanup(tileId, "settle") {
                 val tile = resolved.findTile(tileId, matchId) ?: return@isolateTileCleanup
-                val target = arranged[tileId]?.takeIf { tileId in heldTileIds }
+                val target = arranged[tileId]
                 if (target != null) {
                     TileAnimationSteps.scheduleInstantReorder(tile, target.placement, cleanupStartGameTime)
                     TileAnimationSteps.scheduleTurn(tile, target.pose, cleanupStartGameTime)
@@ -437,7 +469,7 @@ class WinPresentationSequence(
                 }
             }
         }
-        return arranged.filterKeys { it in heldTileIds }
+        return arranged
     }
 
     /**

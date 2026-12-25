@@ -1,9 +1,14 @@
 package com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.standard
 
-import com.doublemoon1119.mahjongcraft.logic.base.Hand
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.scoring.RiichiHandDecomposer
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.structure.RiichiHandStructure
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.structure.RiichiMentsu
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.RiichiYakuResult
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.RiichiYakuType
+
+/** 一氣通貫三個順子各自的最小數字，依序是 123、456、789。 */
+private val ITTSUU_HEAD_VALUES = setOf(1, 4, 7)
 
 /**
  * 一氣通貫 (Ittsuu) 役種檢測器。
@@ -11,44 +16,27 @@ import com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.RiichiYakuType
  * 萬、筒、條三種花色中，某種花色同時擁有 123、456、789 三個順子。
  * 門前清時為 2 番，副露時為 1 番。
  *
- * @param hand 玩家手牌（包含立牌與副露）。
- * @param winningTile 胡牌張。
+ * 順子可以來自手牌或副露。只是九種數字都有，但沒有拆成這三個順子時不成立。
+ *
+ * @param handStructure 手牌結構（由 [RiichiHandDecomposer] 分割後的結果）。
  * @param isMenzen 是否為門前清（無副露）。
  * @return 一氣通貫役種結果，若不符合則返回 null。
  */
 fun calculateRiichiIttsuu(
-    hand: Hand,
-    winningTile: Tile,
+    handStructure: RiichiHandStructure,
     isMenzen: Boolean,
 ): RiichiYakuResult? {
-    val allTiles = (hand.allTiles.map { it.tile } + winningTile)
+    val standard = handStructure as? RiichiHandStructure.Standard ?: return null
 
-    for (suit in listOf(Tile.Suit.Character, Tile.Suit.Dot, Tile.Suit.Bamboo)) {
-        val suitTiles = allTiles.filter { it is Tile.Numeric && it.suit == suit }
-        val hasLower = hasMelds(suitTiles, 1, 2, 3)
-        val hasMiddle = hasMelds(suitTiles, 4, 5, 6)
-        val hasUpper = hasMelds(suitTiles, 7, 8, 9)
+    // 收集所有面子（手牌 + 副露）
+    val allMentsus = standard.mentsus + standard.fuuro.map { it.mentsu }
 
-        if (hasLower && hasMiddle && hasUpper) {
-            val han = if (isMenzen) 2 else 1
-            return RiichiYakuResult.han(RiichiYakuType.Ittsuu, han)
-        }
-    }
+    // 每種花色的順子從哪些數字開始
+    val headValuesBySuit = allMentsus
+        .mapNotNull { (it as? RiichiMentsu.Shuntsu)?.headTile as? Tile.Numeric }
+        .groupBy({ it.suit }, { it.value })
+    if (headValuesBySuit.values.none { it.containsAll(ITTSUU_HEAD_VALUES) }) return null
 
-    return null
-}
-
-/**
- * 檢查是否包含指定數值的三張牌（可來自順子或刻子）。
- *
- * @param tiles 要檢查的牌。
- * @param first 第一個必須出現的數值。
- * @param second 第二個必須出現的數值。
- * @param third 第三個必須出現的數值。
- * @return 三個數值都至少出現一次時為 true。
- */
-private fun hasMelds(tiles: List<Tile>, first: Int, second: Int, third: Int): Boolean {
-    val counts = tiles.filterIsInstance<Tile.Numeric>().groupBy { it.value }.mapValues { it.value.size }
-
-    return (counts[first] ?: 0) > 0 && (counts[second] ?: 0) > 0 && (counts[third] ?: 0) > 0
+    val han = if (isMenzen) 2 else 1
+    return RiichiYakuResult.han(RiichiYakuType.Ittsuu, han)
 }

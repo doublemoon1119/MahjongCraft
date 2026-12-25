@@ -1,10 +1,15 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.scenario
 
+import com.doublemoon1119.mahjongcraft.logic.base.Hand
+import com.doublemoon1119.mahjongcraft.logic.base.Meld
+import com.doublemoon1119.mahjongcraft.logic.base.MeldType
+import com.doublemoon1119.mahjongcraft.logic.base.RelativeDirection
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.DebugGameScenario
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.DebugGameScenarioContext
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.DebugGameScenarioPresentation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.DebugGameScenarioResult
+import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.DebugScriptedAiStrategy
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.formalFirstRoundKeepingSeats
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.SichuanRuleModule
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.component.SichuanPlayerComponents
@@ -25,6 +30,8 @@ internal object SichuanDebugGameScenarios {
         SichuanOpeningScenario,
         SichuanContinuingWinScenario(id = "mahjongcraft:sichuan/debug/blood_battle_win", afterWin = SichuanAfterWin.BLOOD_BATTLE),
         SichuanContinuingWinScenario(id = "mahjongcraft:sichuan/debug/blood_flow_win", afterWin = SichuanAfterWin.BLOOD_FLOW),
+        SichuanClaimedWinScenario(id = "mahjongcraft:sichuan/debug/blood_battle_claimed_win", afterWin = SichuanAfterWin.BLOOD_BATTLE),
+        SichuanClaimedWinScenario(id = "mahjongcraft:sichuan/debug/blood_flow_claimed_win", afterWin = SichuanAfterWin.BLOOD_FLOW),
     )
 }
 
@@ -107,6 +114,73 @@ private class SichuanContinuingWinScenario(override val id: String, private val 
 }
 
 /**
+ * 呼叫者當莊家，碰過五筒又摸到最後一張五筒，下家與對家都只聽五筒，和牌後本局繼續。
+ *
+ * - 呼叫者打出五筒是一炮兩響，加槓五筒則兩家一起搶槓。
+ * - 下家與對家能和牌就和牌，上家只摸切。局首的換三張與定缺已經做完，全部的人都缺條。
+ * - 這一桌原本是四川麻將時沿用其餘設定。
+ *
+ * @property id 情境識別碼。
+ * @property afterWin 和牌後的進行方式。
+ */
+private class SichuanClaimedWinScenario(override val id: String, private val afterWin: SichuanAfterWin) : DebugGameScenario {
+    override fun build(context: DebugGameScenarioContext): DebugGameScenarioResult {
+        val module = SichuanRuleModule(SichuanRuleModuleIds.SICHUAN, sichuanScenarioConfig(context).copy(afterWin = afterWin))
+        val initialization = formalFirstRoundKeepingSeats(context, module, dealerPlayerId = context.invokingPlayerId)
+        val initial = initialization.tableState
+        val invokerIndex = initial.seatOf(context.invokingPlayerId)
+        val dealt = initial.withFaces(
+            assignments = buildList {
+                CLAIMED_WIN_HANDS.forEachIndexed { offset, faces ->
+                    addAll(initial.handTilesOf(invokerIndex + offset).zip(faces) { tile, face -> tile.id to face })
+                }
+                add(initial.tileWall.getAllTiles().first().id to CLAIMED_WIN_TILE)
+            },
+        )
+        val state = dealt.copy(
+            players = dealt.players.mapIndexed { index, player ->
+                val hand = if (index == invokerIndex) player.hand.withClaimedPon() else player.hand
+                player.copy(
+                    hand = hand.organize(module.tileOrder),
+                    components = player.components.with(SichuanPlayerComponents.VOID_SUIT, Tile.Suit.Bamboo),
+                )
+            },
+        ).withInvokerToAct(context.invokingPlayerId)
+        val winnerIds = (1..2).map { state.players[(invokerIndex + it) % PLAYER_COUNT].id }
+        val strategyKeys = context.currentGame.aiPlayerStrategyKeys.mapValues { (playerId, current) ->
+            when (playerId) {
+                context.invokingPlayerId -> current
+                in winnerIds -> DebugScriptedAiStrategy.WIN_FIRST_KEY
+                else -> DebugScriptedAiStrategy.TSUMOGIRI_KEY
+            }
+        }
+        return DebugGameScenarioResult(
+            game = context.currentGame.withTableState(state).copy(aiPlayerStrategyKeys = strategyKeys),
+            wallStructure = requireNotNull(initialization.wallStructure) { "Sichuan initialization did not produce wall structure" },
+            wallLayout = requireNotNull(initialization.initialPhysicalWallLayout) { "Sichuan initialization did not produce physical wall layout" },
+        )
+    }
+
+    /** 把三張五筒從立牌改成碰自對家的副露。 */
+    private fun Hand.withClaimedPon(): Hand {
+        val claimed = tiles.filter { it.tile == CLAIMED_WIN_TILE }
+        return copy(
+            tiles = tiles - claimed.toSet(),
+            melds = listOf(
+                element = Meld(
+                    type = MeldType.Pon,
+                    tiles = claimed,
+                    sourceTile = claimed.last(),
+                    sourceDirection = RelativeDirection.Across,
+                    publiclyRevealedTileIds = claimed.map { it.id }.toSet(),
+                    faceDownTileIds = emptySet(),
+                ),
+            ),
+        )
+    }
+}
+
+/**
  * 情境載入後使用的四川麻將設定。這一桌原本是四川麻將時沿用它的設定。
  *
  * @param context 建立情境的內容。
@@ -144,3 +218,24 @@ private val CONTINUING_WIN_DRAWS: List<Tile> = buildList {
 
 /** 自摸後本局繼續的情境中，牌牆尾端放幾張剩下的和牌張。 */
 private const val CONTINUING_WIN_REMAINING_WAITS = 2
+
+/** 別家和呼叫者的牌的情境中，兩家一起和的牌。 */
+private val CLAIMED_WIN_TILE: Tile = Tile.Numeric(Tile.Suit.Dot, 5)
+
+/**
+ * 別家和呼叫者的牌的情境中各家發到的十三張牌，依呼叫者、下家、對家、上家排列。
+ *
+ * - 呼叫者有三張五筒，其餘都不成對。
+ * - 下家與對家是一到九萬、四六筒與一對，只聽五筒。
+ * - 上家沒有五筒，也沒有對子，八張是定缺的條。
+ */
+private val CLAIMED_WIN_HANDS: List<List<Tile>> = run {
+    fun characters(vararg values: Int) = values.map { Tile.Numeric(Tile.Suit.Character, it) }
+    fun dots(vararg values: Int) = values.map { Tile.Numeric(Tile.Suit.Dot, it) }
+    listOf(
+        characters(1, 3, 5, 7, 9) + dots(2, 4, 6, 7, 9, 5, 5, 5),
+        characters(1, 2, 3, 4, 5, 6, 7, 8, 9) + dots(4, 6, 1, 1),
+        characters(1, 2, 3, 4, 5, 6, 7, 8, 9) + dots(4, 6, 3, 3),
+        CONTINUING_WIN_OPPONENT_HAND,
+    )
+}

@@ -3,16 +3,21 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout
 import com.doublemoon1119.mahjongcraft.logic.base.Hand
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.Wind
+import com.doublemoon1119.mahjongcraft.logic.table.BuiltInPlayerComponents
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.TilePose
 import com.doublemoon1119.mahjongcraft.logic.table.TilePoseState
 import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
+import com.doublemoon1119.mahjongcraft.logic.table.WinnerHand
+import com.doublemoon1119.mahjongcraft.logic.table.WinnerHandAudience
+import com.doublemoon1119.mahjongcraft.logic.table.WinnerHandPose
 import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallPlacement
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TileRegion
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableFacing
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableSeatLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableDiscardArea
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableTileLayoutProfile
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.handorder.SettledHandOrder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.handorder.UnsortedHandTiles
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.TableStepMotionPlanner
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.TileMotionKind
@@ -70,7 +75,7 @@ class TableTileArrangementTest {
         standing.forEach { tile -> assertEquals(TileRowKey(TileRegion.HAND, player.id, null), arrangement.getValue(tile.id).row) }
     }
 
-    /** 正要交給其他玩家的牌背面朝上、與牌牆同樣擺法，在手牌前方的走道置中排成一列，其他移出的牌照舊正面朝上擺在桌角。 */
+    /** 正要交給其他玩家的牌背面朝上、與牌牆同樣擺法，在牌牆內側的走道置中排成一列，其他移出的牌照舊正面朝上擺在桌角。 */
     @Test
     fun `passing area tiles lie face down in the lane in front of the hand`() {
         val passing = List(3) { FakeIdentifiedTileFactory.create(Tile.Numeric(Tile.Suit.Bamboo, it + 1)) }
@@ -245,6 +250,41 @@ class TableTileArrangementTest {
         )
 
         assertEquals(emptyList(), UnsortedHandTiles.after(TableTileArrangement.arrange(input(before)), after, sortedPlayerIds = emptySet()))
+    }
+
+    /** 贏家攤開的手牌在本局繼續後蓋起來或維持攤開時，留在已經擺出的順序；照常立著時回到公開順序。 */
+    @Test
+    fun `a winner hand put away keeps the order it was shown in`() {
+        // 識別碼與攤開的順序相反，公開順序必定與攤開的順序不同。
+        val shown = List(4) { FakeIdentifiedTileFactory.create(Tile.Numeric(Tile.Suit.Dot, it + 1), id = Uuid.fromLongs(0L, 10L - it)) }
+        val player = FakeMahjongPlayerFactory.create(Wind.EAST, hand = Hand(tiles = shown))
+        val before = FakeTableStateFactory.create(players = listOf(player, FakeMahjongPlayerFactory.create(Wind.SOUTH)))
+        val faceUp = shown.map { TilePoseState(it.id, TilePose.FACE_UP) }
+        val previous = TableTileArrangement.arrange(input(before).copy(handPoseStates = faceUp))
+        val shownOrder = shown.map { it.id }
+        val poses = mapOf(
+            WinnerHandPose.CONCEALED to TilePose.FACE_DOWN,
+            WinnerHandPose.REVEALED to TilePose.FACE_UP,
+            WinnerHandPose.STANDING to TilePose.UPRIGHT,
+        )
+
+        poses.forEach { (winnerPose, tilePose) ->
+            // 桌況中的手牌順序與攤開的順序不同。
+            val winner = player.copy(
+                hand = Hand(tiles = shown.drop(1) + shown.first()),
+                components = player.components.with(BuiltInPlayerComponents.WINNER_HAND, WinnerHand(pose = winnerPose, audience = WinnerHandAudience.EVERYONE)),
+            )
+            val after = before.copy(players = before.players.map { if (it.id == player.id) winner else it })
+            val arranged = TableTileArrangement.arrange(
+                input = input(after).copy(
+                    handPoseStates = shownOrder.map { TilePoseState(it, tilePose) },
+                    settledOrderTileIds = SettledHandOrder.after(previous, after),
+                ),
+            )
+
+            val expected = if (winnerPose == WinnerHandPose.STANDING) shownOrder.reversed() else shownOrder
+            assertEquals(expected, arranged.values.filter { it.row.region == TileRegion.HAND }.sortedBy { it.orderInRow }.map { it.tileId }, "$winnerPose")
+        }
     }
 
     /** 沒有實體牌牆的桌況不擺放牌牆的牌。 */

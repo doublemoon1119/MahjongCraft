@@ -15,14 +15,14 @@ import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanSettlem
 import kotlin.uuid.Uuid
 
 /**
- * 牌牆摸完時，對還在牌局中的玩家結算：
+ * 牌牆摸完時的結算。要付錢的是還在牌局中的玩家：
  *
- * - 查花豬：手上還有定缺花色的牌的玩家是花豬，付給每位不是花豬的玩家封頂的分數。
+ * - 查花豬：手上還有定缺花色的牌的玩家是花豬，付給每位不是花豬的玩家封頂的分數，包含已經和牌離開的玩家。
  * - 查大叫：不是花豬也沒有聽牌的玩家，付給每位聽牌的玩家該玩家聽的牌中最大的番數。手上或副露還有定缺花色的牌時不算聽牌，
  *   關閉查花豬時也一樣。
  * - 退槓錢：花豬與沒聽牌的玩家把這局收到的槓錢退還付款者。已經呼叫轉移給別人的槓錢不退。
  *
- * 已經和牌離開的玩家不參與。每項都可以在規則設定中關閉。花豬標上花豬的狀態；每項實際收付的雙方都列出那一項與
+ * 已經和牌離開的玩家不用付錢，查大叫也不付給他們。每項都可以在規則設定中關閉。花豬標上花豬的狀態；每項實際收付的雙方都列出那一項與
  * 自己因它增減的分數，依上面的順序排列。
  *
  * @property config 規則設定。
@@ -59,7 +59,7 @@ internal class SichuanExhaustiveDrawSettlement(private val config: SichuanRuleCo
 
         val score = config.scoreConfig
         flowerPigIds.forEach { pigId ->
-            active.filter { it.id !in flowerPigIds }.forEach { pay(pigId, it.id, score.baseScore.toLong() shl score.fanCap, SichuanSettlementIds.FLOWER_PIG_CHECK) }
+            tableState.players.filter { it.id !in flowerPigIds }.forEach { pay(pigId, it.id, score.baseScore.toLong() shl score.fanCap, SichuanSettlementIds.FLOWER_PIG_CHECK) }
         }
         if (config.notReadyCheck) {
             notReadyIds.forEach { payerId ->

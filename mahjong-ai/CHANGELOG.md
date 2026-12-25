@@ -13,6 +13,10 @@ Changes to the MahjongCraft AI library. The rules for versions and for this file
 
 - Uses the logic library 0.4.1.
 
+### Fixed
+
+- `WaitShapeDanger` counts the face-up tiles set aside in front of the players as seen tiles.
+
 ## 0.4.1 - 2026-12-24
 
 ### Breaking changes

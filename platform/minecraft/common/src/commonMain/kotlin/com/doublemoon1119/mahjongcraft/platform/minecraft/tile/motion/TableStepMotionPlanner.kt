@@ -9,7 +9,7 @@ import kotlin.uuid.Uuid
  * 比較前後兩份整桌擺放，決定每張牌在這一步怎麼移動，以及這一步要多久。
  *
  * - 區域改變的牌依來源與目的區域選擇動作。
- * - 牌在不同玩家面前的走道之間移動時交給對方（[TileMotionKind.PASS]）。在自己的手牌與走道之間移動時比照摸牌隱形移過去
+ * - 牌在不同玩家面前的走道之間移動時交給對方（[TileMotionKind.PASS]）。在自己的手牌與走道之間移動時從牌牆上方飛過去
  *   （[TileMotionKind.INTO_LANE]、[TileMotionKind.OUT_OF_LANE]）。
  * - 一步的時長依動作決定：交給其他玩家的牌依路線長度，其他動作依種類固定。
  * - 同一排內換位置的牌，能維持原本前後順序的最多一組牌平移，其餘越過其他牌的牌以弧線從上方越過。
@@ -128,7 +128,8 @@ object TableStepMotionPlanner {
     fun durationTicks(motion: PlannedTileMotion): Int = when (motion.kind) {
         TileMotionKind.PLACE -> 0
         TileMotionKind.DROP -> MahjongTileMotionTimings.DRAW_DROP_DURATION_TICKS
-        TileMotionKind.DRAW, TileMotionKind.INTO_LANE, TileMotionKind.OUT_OF_LANE ->
+        TileMotionKind.INTO_LANE, TileMotionKind.OUT_OF_LANE -> MahjongTileMotionTimings.LANE_FLIGHT_DURATION_TICKS
+        TileMotionKind.DRAW ->
             MahjongTileMotionTimings.DRAW_LIFT_DURATION_TICKS + MahjongTileMotionTimings.DRAW_SNAP_GAP_TICKS +
                 MahjongTileMotionTimings.DRAW_DROP_DURATION_TICKS
         TileMotionKind.FLIGHT -> if (motion.roomReadyTick > 0) motion.roomReadyTick else MahjongTileMotionTimings.DISCARD_FLIGHT_DURATION_TICKS
@@ -143,7 +144,7 @@ object TableStepMotionPlanner {
             MahjongTileMotionTimings.ROW_ARC_DURATION_TICKS
         }
         TileMotionKind.TURN -> MahjongTileMotionTimings.WIN_LAYDOWN_DURATION_TICKS
-        TileMotionKind.PASS -> PassingLanePath.durationTicks(checkNotNull(motion.from), motion.to, checkNotNull(motion.passingLane))
+        TileMotionKind.PASS -> PassingLanePath.segment(checkNotNull(motion.from), motion.to, checkNotNull(motion.passingLane)).durationTicks
     }
 
     /**

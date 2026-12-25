@@ -60,6 +60,7 @@ import kotlin.uuid.Uuid
  * 每位有資格搶和的玩家各自呼叫一次本用例記錄自己的回應，等全部人都回應完才結算。有人宣告搶和時，
  * 依宣告人數套用一炮多響設定（見 [DeclaredRonResolver]）。結算有三種結果：
  * - **有人搶和成功**：這次宣告的動作視為沒發生，改用 [RonSettlementResolver] 結算榮和。只有搶加槓計搶槓。
+ *   呈現上被搶的牌留在宣告時擺出去的位置（槓的副露或移出手牌的牌區），和牌演出在那裡播放。
  * - **依設定流局**：這次宣告的動作視為沒發生，本局以途中流局結束，不結算點數。
  * - **全員放過**：動作成立。這時才呼叫 [SelfDeclarationApplier] 補做原本暫緩的套用與收付，並讓宣告者摸嶺上牌。
  *   只有這個分支會摸牌。補到的牌再交給 [DrawFollowUpApplier] 依規則自動處理，自動處理可能再開一次搶和視窗。
@@ -248,9 +249,24 @@ class RespondToRobbingUseCase(
                             extraPaymentReasons = resolved.extraPaymentReasons,
                             detailResolverRegistry = winSettlementDetailResolverRegistry,
                         )
+                        val declaredState = SelfDeclarationApplier.declaredState(
+                            state = state,
+                            declarerId = pending.declarerId,
+                            action = pending.declaredAction,
+                            incomingTile = pending.robbedTile,
+                            module = module,
+                            componentRegistry = componentRegistry,
+                            ids = ids,
+                        )
                         newState to Outcome.Success(
                             value = RobbingResult(
                                 tableState = newState,
+                                steps = listOf(
+                                    element = TableStep(
+                                        tableState = newState.withDeclaredTilesOf(declaredState, pending.declarerId),
+                                        events = ronWinnerIds.map { TableStepEvent.ActionDeclared(it, GameAction.Ron(pending.robbedTile.id)) },
+                                    ),
+                                ),
                                 ronWinnerIds = ronWinnerIds,
                                 ronWinningTileId = pending.robbedTile.id,
                                 ronResolutions = resolved.resolutions,
@@ -361,15 +377,21 @@ class RespondToRobbingUseCase(
      */
     private fun presentationSteps(result: RobbingResult): List<TableStep> {
         if (result.steps == null && result.tableState.pendingRobbingReaction != null) return emptyList()
-        // 呈現回應的結果：全員放過時接續收付、補牌與補牌後的自動處理；搶和成立時宣告和牌。
-        return result.steps ?: listOf(
-            element = TableStep(
-                tableState = result.tableState,
-                events = result.ronWinningTileId?.let { tileId ->
-                    result.ronWinnerIds.map { winnerId -> TableStepEvent.ActionDeclared(winnerId, GameAction.Ron(tileId)) }
-                }.orEmpty(),
-            ),
-        )
+        // 全員放過時接續收付、補牌與補牌後的自動處理；搶和成立時宣告和牌；流局時直接呈現提交的桌況。
+        return result.steps ?: listOf(TableStep(tableState = result.tableState, events = emptyList()))
+    }
+
+    /**
+     * 換上宣告者擺出這次宣告的樣子，其餘維持結算後的桌況。只用來呈現，提交的桌況仍視為宣告沒有成立。
+     *
+     * @receiver 搶和結算後的桌況。
+     * @param declared 宣告者擺出這次宣告時的桌況。沒有這種桌況時為 null，此時不更換。
+     * @param declarerId 宣告者。
+     * @return 供呈現使用的桌況。
+     */
+    private fun TableState.withDeclaredTilesOf(declared: TableState?, declarerId: Uuid): TableState {
+        val shown = declared?.players?.first { it.id == declarerId } ?: return this
+        return copy(players = players.map { if (it.id == declarerId) it.copy(hand = shown.hand, tileAreas = shown.tileAreas) else it })
     }
 
     /**
@@ -389,7 +411,7 @@ class RespondToRobbingUseCase(
      * @property ruleModuleId 本次榮和所用規則模組的識別碼。
      * @property ronDiscarderId 搶槓榮和結算中的放銃者識別碼。
      * @property settlement 同一搶槓榮和交易建立的胡牌呈現詳情。
-     * @property steps 全員放過而動作成立時依序的步驟。其他結果為 null，由呼叫端以提交的桌況呈現。
+     * @property steps 全員放過而動作成立，或有人搶和成功時依序的步驟。其他結果為 null，由呼叫端以提交的桌況呈現。
      * @property abortiveDrawReason 多人宣告搶和而依一炮多響設定流局時的原因。其他結果為 null。
      * @property abortiveDrawActorId 記錄途中流局動作的玩家識別碼，即被搶的宣告者。沒有流局時為 null。
      */

@@ -9,8 +9,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.history.HistoryReplayW
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongBotArmAnimation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.celebration.HandRevealSteps
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.celebration.WinCelebrationEffectSteps
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.PlannedTileMotionSteps
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.TableStepMotionPlanner
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.TableStepMotionStages
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.TileAnimationSample
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.TileAnimationSampler
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.ArrangedTile
@@ -67,16 +66,16 @@ internal class HistoryReplayAnimation(
 
     init {
         revealing = reveals.flatMapTo(mutableSetOf()) { it.animatedTiles }
-        val motions = TableStepMotionPlanner.plan(
+        val stages = TableStepMotionStages.plan(
             previous = before.entries.associate { (index, tile) -> HistoryReplayArrangement.tileId(index) to tile },
             next = after.entries.associate { (index, tile) -> HistoryReplayArrangement.tileId(index) to tile },
             excludedTileIds = revealing.mapTo(mutableSetOf(), HistoryReplayArrangement::tileId),
         )
         val indexById = after.keys.associateBy(HistoryReplayArrangement::tileId)
-        val motionTicks = TableStepMotionPlanner.stepDurationTicks(motions).toDouble()
+        val motionTicks = stages.durationTicks.toDouble()
         val revealStart = motionTicks.toLong()
         val revealSteps = reveals.map { it.steps(before, after, revealStart, tileSize) }
-        tileSteps = PlannedTileMotionSteps.forStep(motions, startGameTime = 0L, size = tileSize).entries.associate { (id, steps) -> indexById.getValue(id) to steps } +
+        tileSteps = stages.steps(startGameTime = 0L, size = tileSize).entries.associate { (id, steps) -> indexById.getValue(id) to steps } +
             revealSteps.flatMap { it.steps.entries }.associate { it.key to it.value }
         swingingPlayers = after.entries.mapNotNull { (index, tile) ->
             val from = before[index]?.row ?: return@mapNotNull null

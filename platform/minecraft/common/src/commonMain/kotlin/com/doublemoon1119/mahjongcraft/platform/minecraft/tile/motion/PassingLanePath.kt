@@ -8,11 +8,8 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * 牌從一位玩家面前的走道交給另一位玩家的路線：
- *
- * - 從走道上原地升起。
- * - 在空中以牌牆的滑行方式沿走道前進，轉過桌角時走圓角，朝向只在圓角內轉動。
- * - 到對方的走道上原地落下。
+ * 牌從一位玩家面前的走道交給另一位玩家的路線：貼著桌面以牌牆的滑行方式沿走道前進，轉過桌角時走圓角
+ * （[MahjongTileMotionTimings.PASS_CORNER_RADIUS]），朝向只在圓角內轉動，直接停在對方的走道上。
  *
  * 各家的走道繞著桌心圍成一圈。交給相鄰的玩家時從比較近的那一側繞過一個桌角；交給對家時繞過兩個桌角，
  * 一律往同一個方向繞，兩組互換的牌不會迎面相撞。同一位玩家的牌以相同順序擺在對方走道上，
@@ -25,34 +22,13 @@ internal object PassingLanePath {
      * @param from 起點，在交出牌的玩家的走道上。
      * @param to 終點，在收到牌的玩家的走道上。
      * @param lane 兩條走道所圍的桌心。
-     * @param liftHeight 升起的高度。
-     * @return 依序播放的路徑段：升起、沿走道滑行、落下。
+     * @return 沿走道滑行的路徑段。
      */
-    fun segments(
-        from: MahjongTileWallPlacement,
-        to: MahjongTileWallPlacement,
-        lane: PassingLane,
-        liftHeight: Double,
-    ): List<TileWallMotionSegment> {
-        val airY = maxOf(from.y, to.y) + liftHeight
-        val liftedFrom = from.copy(y = airY)
-        val liftedTo = to.copy(y = airY)
-        return buildList {
-            add(TileWallMotionSegment(from, liftedFrom, MahjongTileMotionTimings.PASS_LIFT_DURATION_TICKS))
-            add(TileWallMotionSegment.along(vertices(liftedFrom, liftedTo, lane), MahjongTileMotionTimings.PASS_TICKS_PER_BLOCK))
-            add(TileWallMotionSegment(liftedTo, to, MahjongTileMotionTimings.PASS_LIFT_DURATION_TICKS))
-        }
-    }
-
-    /**
-     * 整段路線的時長。升起與落下的時長固定，與牌的大小無關。
-     *
-     * @param from 起點。
-     * @param to 終點。
-     * @param lane 兩條走道所圍的桌心。
-     * @return 時長（tick）。
-     */
-    fun durationTicks(from: MahjongTileWallPlacement, to: MahjongTileWallPlacement, lane: PassingLane): Int = segments(from, to, lane, liftHeight = 0.0).sumOf { it.durationTicks }
+    fun segment(from: MahjongTileWallPlacement, to: MahjongTileWallPlacement, lane: PassingLane): TileWallMotionSegment = TileWallMotionSegment.along(
+        vertices = vertices(from, to, lane),
+        ticksPerBlock = MahjongTileMotionTimings.PASS_TICKS_PER_BLOCK,
+        cornerRadius = MahjongTileMotionTimings.PASS_CORNER_RADIUS,
+    )
 
     /**
      * 沿走道滑行的起點、桌角與終點。
@@ -60,8 +36,8 @@ internal object PassingLanePath {
      * 走道上的牌以短邊順著走道，走道方向是 `(cos yaw, sin yaw)`。牌中心離桌心的位移扣掉順著走道的分量，
      * 就是桌心到走道的垂直位移；兩條互相垂直的走道相交在桌心加上兩段垂直位移的位置。
      *
-     * @param from 升起後的起點。
-     * @param to 落下前的終點。
+     * @param from 起點。
+     * @param to 終點。
      * @param lane 兩條走道所圍的桌心。
      * @return 起點、各桌角與終點。桌角的朝向是轉過該角一半時的朝向。
      */

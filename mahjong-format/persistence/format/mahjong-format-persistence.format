@@ -437,6 +437,7 @@ CLASS pending_game_transition
   instance: kotlin.Long?
   previousTableState: table_state?
   winBasis: concluded_win_basis?
+  wonTile: won_tile_move? (optional)
 CLASS pending_reaction
   discarderId: kotlin.String
   tileId: kotlin.String
@@ -691,6 +692,10 @@ CLASS win_settled
   responsiblePlayerIds: List<kotlin.String>
   winningTileId: kotlin.String?
   paymentReasonsByPlayerId: Map<kotlin.String, List<settlement_payment_reason>>
+CLASS won_tile_move
+  tileId: kotlin.String
+  winnerPlayerId: kotlin.String
+  areaId: kotlin.String
 
 ## history
 roots: game_flow_config, history_outbox_event, history_recording

@@ -105,7 +105,7 @@ internal object HistoryReplayProjectionMapper {
         // 牌河的牌只會因為副露被取走，所以每張取走的牌都是某組副露的來源牌；副露牌不重複，對應的副露只有一組。
         val meldSources = players.flatMap { player -> player.melds.mapNotNull { it.sourceTile } }.toSet()
         require(players.all { player -> player.discards.all { !it.isTaken || it.tile in meldSources } }) { "Replay taken discard must be the source of a meld" }
-        val phaseType = string(obj(root.getValue(ReplaySourceKeys.TURN_PHASE)).getValue(ReplaySourceKeys.TYPE))
+        val phaseType = phaseType(root)
         val wallPlacements = wallPlacements(root.getValue(ReplaySourceKeys.PHYSICAL_WALL_LAYOUT), wall + reserved, context)
         val discardOrder = refs(root.getValue(ReplaySourceKeys.DISCARD_ORDER), context)
         val discarded = players.flatMap { player -> player.discards.map { it.tile } }.toSet()
@@ -122,6 +122,22 @@ internal object HistoryReplayProjectionMapper {
             },
         )
     }
+
+    /**
+     * 桌況是否正在等待搶和的回應。
+     *
+     * @param projection 已還原桌況。
+     * @return 是時為 true。
+     */
+    fun awaitsRobbingReaction(projection: JsonElement): Boolean = phaseType(obj(projection)) == TurnPhaseSerialNames.AWAITING_ROBBING_REACTION
+
+    /**
+     * 桌況目前的階段。
+     *
+     * @param root 已還原桌況的內容。
+     * @return 階段的序列化名稱。
+     */
+    private fun phaseType(root: JsonObject): String = string(obj(root.getValue(ReplaySourceKeys.TURN_PHASE)).getValue(ReplaySourceKeys.TYPE))
 
     /**
      * 讀取依局內牌索引保存的實體牌牆格位，只取當時仍在牌牆與保留區的牌。

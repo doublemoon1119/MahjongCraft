@@ -179,6 +179,7 @@ fun AuthoritativeStatePersistenceDto.toGames(
  *   贏家、責任人與和牌張相同。
  * - [PendingGameTransition.BeginRoundEndDecision]：已有本局的結算摘要，沒有開著的規則選擇。
  * - [PendingGameTransition.AwaitContinuationPresentation]：本局進行中、沒有本局的結算摘要，開著的規則選擇只能是和牌後續打的時機。
+ *   要移動的和牌張由本桌的玩家收下。
  *
  * @throws IllegalArgumentException 不一致時。
  */
@@ -234,6 +235,9 @@ private fun Game.requireRestorablePendingTransition() {
             }
             require(pendingRuleDecision.let { it == null || it.timing == RuleDecisionTiming.WIN_CONTINUES }) {
                 "Continuation presentation wait may only keep the win continuation decision open"
+            }
+            require(transition.wonTile.let { move -> move == null || tableState.players.any { it.id == move.winnerPlayerId } }) {
+                "Continuation presentation wait must give the won tile to a player of the table"
             }
         }
 

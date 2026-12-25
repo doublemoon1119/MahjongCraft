@@ -50,8 +50,8 @@ enum class SichuanFanType(val fan: Int, val isPattern: Boolean) {
     /** 海底：牌牆摸完後的最後一張牌和牌，包括自摸最後一張與和最後一張打出的牌。 */
     LAST_TILE(fan = 1, isPattern = false),
 
-    /** 海底單吊：海底和牌，而且那張牌只能當將。 */
-    SINGLE_WAIT_ON_LAST_TILE(fan = 1, isPattern = false),
+    /** 金鉤釣：四組都已經碰或槓出，手上只剩一張牌單吊將。 */
+    GOLDEN_SINGLE_WAIT(fan = 1, isPattern = false),
 
     /** 自摸加番：自摸時多算的一番，只在設定為加番時成立。 */
     SELF_DRAW(fan = 1, isPattern = false),
