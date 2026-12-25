@@ -19,7 +19,13 @@ rules come from collisions that only showed up in game, so check them even when 
   through `WorldPanelDeferral.draw`. During world rendering it records the panel's transform and draws every
   panel after the rest of the world, clouds and weather included, from far to near. Vanilla does not sort
   entities by distance, so a panel drawn in the entity pass would hide entities drawn later behind it.
-- Draw panel backgrounds with `WorldPanelRenderer`. They test depth but do not write it, so everything
+- The status panel lying on the table is the exception. `TableStatusPanelPass` draws it after the terrain and
+  before every entity (`ClientEvents.onWorldRenderBeforeEntities`), so it shows through transparent tiles. Only
+  the table is behind it, so nothing drawn later can be hidden by it. A shader pack shades it like the table.
+  It is drawn at full brightness, and its colours, image and text all use the text shader
+  (`TablePanelRenderType`). A shader pack then treats them alike, and the text stays readable on them.
+  That shader discards everything below 10% opacity, so fainter colours use a plain colour layer instead.
+- Draw the backgrounds of all other panels with `WorldPanelRenderer`. They test depth but do not write it, so everything
   behind a panel shows through. Text, portraits and tile faces inside a panel keep writing depth.
 - A panel is not drawn while a shader mod renders its shadow map (`ShaderShadowPass`), so panels cast no
   shadows and the deferral never records the light's view. Outside world rendering, for example in replay
@@ -677,6 +683,7 @@ like vanilla. The built-in Wooden theme provides all of them.
 - `world_table_status`: the status panel lying in the middle of the table, always square. On a 64-pixel grid the outer
   border is one pixel wide and the centre square starts 12 pixels from the edge; the players' areas between them are
   divided along the diagonals. Keep these lines there, because the mod draws the text and the turn highlight to match.
+  Pixels with less than 10% opacity are not drawn.
 - `world_player_info`, `world_round_info`, `world_room_info`, `world_dice`, `world_tile_popup`, `world_confirm`: the
   panels at the table for players, the round, a waiting room, dice results, tile popups and confirming chosen tiles.
 - `settlement`: every settlement panel. In a win settlement it replaces the outermost container's background, whatever

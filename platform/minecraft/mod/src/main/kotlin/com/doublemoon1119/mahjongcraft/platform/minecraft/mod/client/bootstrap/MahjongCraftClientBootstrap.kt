@@ -61,13 +61,12 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.cele
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.MahjongLobbyInfoEntityRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.MahjongPlayerInfoEntityRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.MahjongRoundInfoEntityRenderer
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.MahjongTableStatusEntityRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PlayerInfoPanelRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PlayerPortraitRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PublicPlayerIndicatorIconResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PublicPlayerIndicatorTextResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.RoundInfoPanelRenderer
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.TableStatusPanelRenderer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.TableStatusPanelPass
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.settlement.ExhaustiveDrawSettlementPresentationEntityRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.settlement.MatchSettlementPresentationEntityRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.settlement.WinSettlementPresentationEntityRenderer
@@ -128,6 +127,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.WinSettleme
 import com.doublemoon1119.mahjongcraft.platform.minecraft.showcase.WinCelebrationShowcaseRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.MinecraftTileAssetRegistry
 import net.minecraft.client.Minecraft
+import net.minecraft.client.renderer.entity.NoopRenderer
 import org.koin.core.Koin
 import kotlin.uuid.Uuid
 
@@ -249,6 +249,7 @@ class MahjongCraftClientBootstrap(
         koin.get<TableSpaceObstructionRenderer>().registerEvents(events)
         InterfaceBackgroundImages.register(events)
         WorldPanelDeferral.register(events)
+        koin.get<TableStatusPanelPass>().register(events)
         val handTileLayoutController = koin.get<ClientHandTileLayoutController>()
         ClientHandTileLayoutBridge.activate(handTileLayoutController)
         val automaticControlUpdateCoordinator = koin.get<ClientAutomaticControlUpdateCoordinator>()
@@ -442,9 +443,8 @@ class MahjongCraftClientBootstrap(
         registrar.registerEntityRenderer(ModEntities.mahjongRoundInfo) { context ->
             MahjongRoundInfoEntityRenderer(context, koin.get<RoundInfoPanelRenderer>())
         }
-        registrar.registerEntityRenderer(ModEntities.mahjongTableStatus) { context ->
-            MahjongTableStatusEntityRenderer(context, koin.get<TableStatusPanelRenderer>())
-        }
+        // 面板由 TableStatusPanelPass 在所有實體之前畫，實體本身不畫任何東西。
+        registrar.registerEntityRenderer(ModEntities.mahjongTableStatus, ::NoopRenderer)
         registrar.registerEntityRenderer(ModEntities.mahjongPlayerInfo) { context ->
             MahjongPlayerInfoEntityRenderer(context, koin.get<PlayerInfoPanelRenderer>())
         }

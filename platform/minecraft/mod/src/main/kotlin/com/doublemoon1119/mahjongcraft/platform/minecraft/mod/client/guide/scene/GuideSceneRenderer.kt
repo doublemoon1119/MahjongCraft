@@ -401,7 +401,7 @@ internal class GuideSceneRenderer(
             )
             matrices.pushPose()
             matrices.translate(status.x, status.y, status.z)
-            tableStatusPanel.render(content = content, matrices = matrices, consumers = consumers, light = FULL_LIGHT)
+            tableStatusPanel.render(content = content, matrices = matrices, consumers = consumers)
             matrices.popPose()
         }
         scene.roundInfo?.let { info ->

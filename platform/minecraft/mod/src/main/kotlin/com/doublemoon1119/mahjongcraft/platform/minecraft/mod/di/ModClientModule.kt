@@ -60,6 +60,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.pane
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PublicPlayerIndicatorIconResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PublicPlayerIndicatorTextResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.RoundInfoPanelRenderer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.TableStatusPanelPass
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.TableStatusPanelRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile.MahjongTileFaceRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.room.RoomConfigScreenCommand
@@ -178,6 +179,7 @@ val modClientModule = module {
     single { PublicPlayerIndicatorIconResolver(displays = get(), tableProps = get()) }
     single<RoundInfoPanelRenderer>()
     single<TableStatusPanelRenderer>()
+    single<TableStatusPanelPass>()
     single<TableStatusPageController>()
     single<PlayerInfoPanelRenderer>()
     single<GuideSceneRendererFactory>()

@@ -12,6 +12,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.ensureGameRunning
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.holdLocalTurn
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.waitUntilTableIdle
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.TableStatusPanelPass
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.table.status.HiddenTableCenterEntities
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongTableStatusEntity
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleConfig
@@ -92,6 +93,9 @@ internal object AutotestTableStatusStep : AutotestStep {
         if (!check("The center tiles are at the table", ids.isNotEmpty() && center.size == ids.size, "${center.size} of ${ids.size}")) return
         check("The center tiles show first", center.none(HiddenTableCenterEntities::isHidden))
         client.setScreen(null)
+        // 透明牌只透得出在它之前畫好的東西。
+        val pass = GlobalContext.get().get<TableStatusPanelPass>()
+        check("The panel is drawn before the tiles", waitUntil(CLICK_TICKS) { pass.drawnBeforeEntities(panel) })
         shootTableStatus("objects")
 
         val tile = center.first()
@@ -156,7 +160,7 @@ internal object AutotestTableStatusStep : AutotestStep {
     /** 輪到本人出牌、不砌牌牆的情境。 */
     private const val SCENARIO_ID = "mahjongcraft:riichi/debug/washizu_tiles"
 
-    /** 等待準星與點擊生效的最長 tick 數。 */
+    /** 等待準星、點擊與畫面更新生效的最長 tick 數。 */
     private const val CLICK_TICKS = 40
 
     /** 點面板時離中央多遠，避開中央的牌。 */

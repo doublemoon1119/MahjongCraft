@@ -12,26 +12,14 @@ import net.minecraft.client.renderer.RenderType
  * 能透過底色看到。前方的東西照常擋住面板。
  */
 internal object WorldPanelRenderType {
-    /** 面板底色的四邊形使用的繪製圖層。同一批四邊形依離鏡頭的距離重新排序。 */
-    val layer: RenderType = create(name = "mahjongcraft_world_panel", sorted = true)
-
-    /** 外觀與 [layer] 相同，但依送出的順序繪製。用於平放在桌上、好幾層半透明圖形疊在同一平面的面板。 */
-    val orderedLayer: RenderType = create(name = "mahjongcraft_world_panel_ordered", sorted = false)
-
-    /**
-     * 建立繪製圖層。
-     *
-     * @param name 圖層名稱。
-     * @param sorted 是否依離鏡頭的距離重新排序。
-     * @return 繪製圖層。
-     */
-    private fun create(name: String, sorted: Boolean): RenderType = RenderType.create(
-        name,
+    /** 面板底色的四邊形使用的繪製圖層。 */
+    val layer: RenderType = RenderType.create(
+        "mahjongcraft_world_panel",
         DefaultVertexFormat.POSITION_COLOR,
         VertexFormat.Mode.QUADS,
         256,
         false,
-        sorted,
+        true,
         RenderType.CompositeState.builder()
             .setShaderState(RenderStateShard.POSITION_COLOR_SHADER)
             .setTransparencyState(RenderStateShard.TRANSLUCENT_TRANSPARENCY)
