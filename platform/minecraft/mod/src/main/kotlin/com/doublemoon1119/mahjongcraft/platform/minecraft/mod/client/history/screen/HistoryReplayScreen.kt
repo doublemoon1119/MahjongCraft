@@ -19,7 +19,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.Restart
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.ScreenRendering
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.scroll.VerticalScrollbar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.text.measuringTimeNow
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scene.GuideSceneRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryBrowseReplayState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryBrowseStatus
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryOutcomeCardRows
@@ -59,7 +58,7 @@ internal class HistoryReplayScreen(
     private val playback = session.replayPlayback
 
     /** 場景繪製器。 */
-    private val renderer = GuideSceneRenderer()
+    private val renderer = session.sceneRenderers.create()
 
     /** 下拉清單。 */
     private val dropdown = DropdownOverlay()
@@ -552,6 +551,15 @@ internal class HistoryReplayScreen(
      * @return 有這一頁時為 true。
      */
     fun showSettlementPage(page: Int): Boolean = session.controller.state.value.replay?.let { settlementCard.showPage(it, page) } == true
+
+    /**
+     * 改變視角。
+     *
+     * @param seat 觀看的玩家初始座位。自由視角為 null。
+     */
+    fun viewSeat(seat: Int?) {
+        tableScene.viewSeat = seat
+    }
 
     /**
      * 自由視角時可以按住轉動場景的位置，讓自動測試以真實的滑鼠事件轉動場景。

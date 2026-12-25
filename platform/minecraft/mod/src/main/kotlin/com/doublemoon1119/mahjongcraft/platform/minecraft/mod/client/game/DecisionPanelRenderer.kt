@@ -5,6 +5,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.background.InterfaceBa
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.DecisionPlayerRelationDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionPromptDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.background.fillBackground
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.enablePoseScissor
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.CardBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.ClaimedTileMarker
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.scroll.HorizontalScrollbar
@@ -15,8 +16,6 @@ import net.minecraft.client.gui.Font
 import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.network.chat.Component
 import net.minecraft.util.FormattedCharSequence
-import org.joml.Vector3f
-import kotlin.math.roundToInt
 
 /**
  * 操作面板一次繪製所需的內容。
@@ -198,11 +197,7 @@ internal fun GuiGraphics.drawDecisionPanel(
         val tile = layout.triggerTileBounds
         drawTile(assetKey, tile.x, tile.y)
     }
-    // 裁切範圍以畫面座標指定，不受矩陣影響；面板平移到其他位置繪製時，裁切範圍跟著平移。
-    val offset = pose().last().pose().getTranslation(Vector3f())
-    val offsetX = offset.x.roundToInt()
-    val offsetY = offset.y.roundToInt()
-    enableScissor(layout.viewportLeft + offsetX, layout.cardTop + offsetY, layout.viewportRight + offsetX, layout.cardBottom + offsetY)
+    enablePoseScissor(layout.viewportLeft, layout.cardTop, layout.viewportRight, layout.cardBottom)
     content.entries.forEachIndexed { index, entry ->
         drawDecisionCard(
             renderer = renderer,

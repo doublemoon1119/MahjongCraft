@@ -4,8 +4,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.ButtonR
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.FormScreenLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.TabStripLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.scroll.PixelScrollViewport
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.scroll.ScrollbarLayout
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.scroll.VerticalScrollbar
 
 /**
  * 「如何開始」畫面的版面：標題、三個頁籤、可捲動的內容區與底部按鈕列，左右邊界與設定類畫面相同。
@@ -17,13 +15,13 @@ internal data class GuideScreenLayout(val frame: FormScreenLayout) : PixelScroll
     val contentLeft: Int get() = frame.contentLeft
 
     /** 內容區上界。 */
-    val contentTop: Int get() = frame.fieldsTop
+    override val contentTop: Int get() = frame.fieldsTop
 
     /** 內容區寬度。 */
     val contentWidth: Int get() = frame.contentWidth
 
     /** 內容區高度。 */
-    val contentHeight: Int get() = (frame.fieldsBottom - frame.fieldsTop).coerceAtLeast(0)
+    override val contentHeight: Int get() = (frame.fieldsBottom - frame.fieldsTop).coerceAtLeast(0)
 
     /** 內容區下界（不含）。 */
     val contentBottom: Int get() = contentTop + contentHeight
@@ -57,34 +55,6 @@ internal data class GuideScreenLayout(val frame: FormScreenLayout) : PixelScroll
      * @return 在捲軸命中範圍內時為 true。
      */
     fun onScrollbar(x: Double, y: Double): Boolean = frame.isOverScrollbar(x, y)
-
-    /**
-     * 依內容總高度與目前像素偏移建立垂直捲軸。
-     *
-     * @param contentHeight 內容總高度，單位為像素。
-     * @param scroll 目前內容偏移，單位為像素。
-     * @return 以像素為單位的捲軸幾何。
-     */
-    override fun scrollbar(contentHeight: Int, scroll: Double): ScrollbarLayout {
-        val viewport = this.contentHeight.coerceAtLeast(1)
-        return ScrollbarLayout(
-            trackTop = contentTop,
-            trackBottom = contentBottom,
-            itemCount = contentHeight.coerceAtLeast(viewport),
-            visibleItemCount = viewport,
-            scrollIndex = clampScroll(scroll = scroll, contentHeight = contentHeight).toInt(),
-            minimumThumbHeight = VerticalScrollbar.MINIMUM_THUMB_HEIGHT.coerceAtMost(viewport),
-        )
-    }
-
-    /**
-     * 將內容偏移限制在可捲動範圍內。
-     *
-     * @param scroll 目前內容偏移，單位為像素。
-     * @param contentHeight 內容總高度，單位為像素。
-     * @return 限制後的內容偏移。
-     */
-    override fun clampScroll(scroll: Double, contentHeight: Int): Double = scroll.coerceIn(0.0, (contentHeight - this.contentHeight).coerceAtLeast(0).toDouble())
 
     /** 版面的建立入口與尺寸。 */
     internal companion object {

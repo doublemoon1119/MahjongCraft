@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.background.InterfaceBackground
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.background.InterfaceBackgroundImages
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.background.drawBackgroundImage
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.GuiGraphics
@@ -35,15 +36,37 @@ abstract class MahjongScreen(title: Component) : Screen(title) {
     }
 
     /**
+     * 在一塊範圍內畫出清單畫面的底，與依序呼叫 [renderScreenBackground]、[renderContentBackground] 相同，但不包含後方的遊戲畫面
+     * 與分隔線，例如主題預覽。
+     *
+     * @param context 繪製環境。
+     * @param left 左界。
+     * @param top 上界。
+     * @param width 寬度。
+     * @param height 高度。
+     */
+    protected fun renderScreenBackgroundIn(context: GuiGraphics, left: Int, top: Int, width: Int, height: Int) {
+        val replaced = context.drawBackgroundImage(InterfaceBackground.SCREEN, left = left, top = top, right = left + width, bottom = top + height)
+        if (replaced) {
+            context.fill(left, top, left + width, top + height, CONTENT_COLOR)
+        } else {
+            context.fillGradient(left, top, left + width, top + height, BACKGROUND_TOP_COLOR, BACKGROUND_BOTTOM_COLOR)
+        }
+    }
+
+    /**
      * 在標題下方到底部按鈕上方之間，畫出清單內容區的底。
      *
      * - 這個版本的原版背景已經是整片深色，清單不另外墊底，這裡不畫任何東西。
+     * - 資源包換掉畫面背景時，墊一層半透明深色底，讓底圖與其他版本一樣深，上面的文字與元件才看得清楚。
      * - 只用在以清單或表單為主的畫面。只有幾個按鈕的畫面，以及整個畫面就是一個視圖的畫面不畫。
      *
      * @param context 繪製環境。
      */
-    @Suppress("UnusedParameter")
-    protected fun renderContentBackground(context: GuiGraphics) = Unit
+    protected fun renderContentBackground(context: GuiGraphics) {
+        if (InterfaceBackgroundImages.select(InterfaceBackground.SCREEN) == null) return
+        context.fill(0, ContentBackground.TOP, width, ContentBackground.bottom(height), CONTENT_COLOR)
+    }
 
     /**
      * 畫出加入這個畫面的按鈕等元件，不畫背景。
@@ -83,4 +106,15 @@ abstract class MahjongScreen(title: Component) : Screen(title) {
 
     /** 結束進行中的拖曳，例如捲軸或場景的拖曳。預設沒有拖曳可結束，有拖曳狀態的畫面覆寫這個方法。 */
     protected open fun endPointerDrags() = Unit
+
+    private companion object {
+        /** 資源包換掉畫面背景時，清單內容區的半透明深色底，深淺與較新版本原版的清單底相同。 */
+        const val CONTENT_COLOR: Int = 0x70000000
+
+        /** 原版在遊戲中的背景漸層上緣的顏色。 */
+        const val BACKGROUND_TOP_COLOR: Int = 0xC0101010.toInt()
+
+        /** 原版在遊戲中的背景漸層下緣的顏色。 */
+        const val BACKGROUND_BOTTOM_COLOR: Int = 0xD0101010.toInt()
+    }
 }

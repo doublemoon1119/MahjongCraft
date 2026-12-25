@@ -1,8 +1,11 @@
 package com.doublemoon1119.mahjongcraft.platform.forge.client.loader
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.metadata.v0.MinecraftModMetadata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.WorldRenderFinishedHook
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.theme.BuiltInResourcePack
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.mojang.blaze3d.vertex.PoseStack
 import com.mojang.blaze3d.vertex.VertexFormat
 import net.minecraft.client.Camera
@@ -17,6 +20,9 @@ import net.minecraft.client.renderer.ShaderInstance
 import net.minecraft.commands.CommandSourceStack
 import net.minecraft.network.protocol.game.ServerboundInteractPacket
 import net.minecraft.resources.ResourceLocation
+import net.minecraft.server.packs.PackType
+import net.minecraft.server.packs.repository.Pack
+import net.minecraft.server.packs.repository.PackSource
 import net.minecraft.server.packs.resources.ResourceManager
 import net.minecraft.server.packs.resources.ResourceManagerReloadListener
 import net.minecraft.world.InteractionHand
@@ -36,12 +42,15 @@ import net.minecraftforge.client.event.RenderLevelStageEvent
 import net.minecraftforge.client.event.ScreenEvent
 import net.minecraftforge.client.gui.overlay.VanillaGuiOverlay
 import net.minecraftforge.common.MinecraftForge
+import net.minecraftforge.event.AddPackFindersEvent
 import net.minecraftforge.event.TickEvent
 import net.minecraftforge.event.entity.EntityLeaveLevelEvent
 import net.minecraftforge.event.entity.player.PlayerInteractEvent
 import net.minecraftforge.eventbus.api.Event
 import net.minecraftforge.eventbus.api.EventPriority
 import net.minecraftforge.eventbus.api.IEventBus
+import net.minecraftforge.fml.ModList
+import net.minecraftforge.resource.PathPackResources
 import java.util.concurrent.CopyOnWriteArrayList
 
 /**
@@ -51,6 +60,9 @@ import java.util.concurrent.CopyOnWriteArrayList
  * mixin 經 [WorldRenderFinishedHook] 提供。
  */
 object ForgeClientEvents : ClientEvents {
+    /** 記錄找不到的主題資源包。 */
+    private val logger = mahjongCraftLogger(ForgeClientEvents::class)
+
     /** 等待 Forge 按鍵登記事件的按鍵。 */
     private val pendingKeyMappings = mutableListOf<KeyMapping>()
 
@@ -78,6 +90,7 @@ object ForgeClientEvents : ClientEvents {
      * @param modBus 本 mod 的事件匯流排。
      */
     fun attach(modBus: IEventBus) {
+        modBus.addListener(EventPriority.NORMAL, false, AddPackFindersEvent::class.java, ::addResourcePacks)
         modBus.addListener(EventPriority.NORMAL, false, RegisterKeyMappingsEvent::class.java) { event ->
             pendingKeyMappings.forEach(event::register)
             pendingKeyMappings.clear()
@@ -97,6 +110,31 @@ object ForgeClientEvents : ClientEvents {
         modBus.addListener(EventPriority.NORMAL, false, RegisterClientReloadListenersEvent::class.java) { event ->
             pendingReloadListeners.forEach { listener -> event.registerReloadListener(ResourceManagerReloadListener { listener(it) }) }
             pendingReloadListeners.clear()
+        }
+    }
+
+    /**
+     * 登記附帶的資源包，預設不啟用。
+     *
+     * @param event 建立資源包清單的事件。
+     */
+    private fun addResourcePacks(event: AddPackFindersEvent) {
+        if (event.packType != PackType.CLIENT_RESOURCES) return
+        val file = ModList.get().getModFileById(MinecraftModMetadata.MOD_ID).file
+        BuiltInResourcePack.entries.forEach { pack ->
+            val root = file.findResource(pack.location)
+            event.addRepositorySource { packs ->
+                val created = Pack.readMetaAndCreate(
+                    "mod/${MinecraftModMetadata.MOD_ID}:${pack.location}",
+                    pack.title,
+                    false,
+                    { id -> PathPackResources(id, true, root) },
+                    PackType.CLIENT_RESOURCES,
+                    Pack.Position.TOP,
+                    PackSource.BUILT_IN,
+                )
+                if (created == null) logger.warn("The built-in resource pack {} is missing from the mod file", pack.folder) else packs.accept(created)
+            }
         }
     }
 

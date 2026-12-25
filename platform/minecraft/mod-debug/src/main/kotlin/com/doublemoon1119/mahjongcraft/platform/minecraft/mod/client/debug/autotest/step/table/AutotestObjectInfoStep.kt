@@ -153,7 +153,7 @@ internal object AutotestObjectInfoStep : AutotestStep {
     }
 
     /** 等畫面上的內容更新。這些都在幾個 tick 內發生，等太久就是不會發生，直接失敗。 */
-    private suspend fun AutotestContext.waitBriefly(condition: suspend () -> Boolean): Boolean = waitUntil(maxServerTicks = UPDATE_TICKS, condition = condition)
+    private suspend fun AutotestContext.waitBriefly(condition: suspend () -> Boolean): Boolean = waitUntil(maxTicks = UPDATE_TICKS, condition = condition)
 
     /** 把本機玩家的準星移到 [position]。 */
     private fun AutotestContext.lookAt(position: Vec3) = checkNotNull(client.player).lookAt(EntityAnchorArgument.Anchor.EYES, position)
@@ -183,7 +183,7 @@ internal object AutotestObjectInfoStep : AutotestStep {
     /** @return 本機已收到的對局。 */
     private fun stateStore(): ClientMahjongStateStore = GlobalContext.get().get()
 
-    /** [waitBriefly] 最多等多少個伺服器 tick，5 秒。 */
+    /** [waitBriefly] 最多等伺服器與用戶端各跑多少刻，5 秒。 */
     private const val UPDATE_TICKS = 100
 
     /** Jade 的模組 ID。 */

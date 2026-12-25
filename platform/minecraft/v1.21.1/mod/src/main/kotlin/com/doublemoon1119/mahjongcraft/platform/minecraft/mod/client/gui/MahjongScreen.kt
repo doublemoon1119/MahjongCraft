@@ -43,6 +43,24 @@ abstract class MahjongScreen(title: Component) : Screen(title) {
     }
 
     /**
+     * 在一塊範圍內畫出清單畫面的底，與依序呼叫 [renderScreenBackground]、[renderContentBackground] 相同，但不包含後方的遊戲畫面
+     * 與分隔線，例如主題預覽。
+     *
+     * @param context 繪製環境。
+     * @param left 左界。
+     * @param top 上界。
+     * @param width 寬度。
+     * @param height 高度。
+     */
+    protected fun renderScreenBackgroundIn(context: GuiGraphics, left: Int, top: Int, width: Int, height: Int) {
+        val replaced = context.drawBackgroundImage(InterfaceBackground.SCREEN, left = left, top = top, right = left + width, bottom = top + height)
+        if (!replaced) super.renderMenuBackground(context, left, top, width, height)
+        RenderSystem.enableBlend()
+        renderListBackground(context, left, top, width, height)
+        RenderSystem.disableBlend()
+    }
+
+    /**
      * 在標題下方到底部按鈕上方之間，畫出清單內容區的底。
      *
      * - 這個版本的原版在模糊背景上替清單墊一層半透明深色底，並在上下畫分隔線。這裡畫出同樣的底，讓文字在明亮的背景上仍然清楚。
@@ -55,10 +73,24 @@ abstract class MahjongScreen(title: Component) : Screen(title) {
         val bottom = ContentBackground.bottom(height)
         val inWorld = minecraft?.level != null
         RenderSystem.enableBlend()
-        context.blit(if (inWorld) INWORLD_LIST_BACKGROUND else LIST_BACKGROUND, 0, top, width.toFloat(), bottom.toFloat(), width, bottom - top, TILE_SIZE, TILE_SIZE)
+        renderListBackground(context, left = 0, top = top, width = width, height = bottom - top)
         context.blit(if (inWorld) INWORLD_HEADER_SEPARATOR else HEADER_SEPARATOR, 0, top - SEPARATOR_HEIGHT, 0f, 0f, width, SEPARATOR_HEIGHT, TILE_SIZE, SEPARATOR_HEIGHT)
         context.blit(if (inWorld) INWORLD_FOOTER_SEPARATOR else FOOTER_SEPARATOR, 0, bottom, 0f, 0f, width, SEPARATOR_HEIGHT, TILE_SIZE, SEPARATOR_HEIGHT)
         RenderSystem.disableBlend()
+    }
+
+    /**
+     * 畫出原版清單的半透明深色底。
+     *
+     * @param context 繪製環境。
+     * @param left 左界。
+     * @param top 上界。
+     * @param width 寬度。
+     * @param height 高度。
+     */
+    private fun renderListBackground(context: GuiGraphics, left: Int, top: Int, width: Int, height: Int) {
+        val texture = if (minecraft?.level != null) INWORLD_LIST_BACKGROUND else LIST_BACKGROUND
+        context.blit(texture, left, top, (left + width).toFloat(), (top + height).toFloat(), width, height, TILE_SIZE, TILE_SIZE)
     }
 
     /**

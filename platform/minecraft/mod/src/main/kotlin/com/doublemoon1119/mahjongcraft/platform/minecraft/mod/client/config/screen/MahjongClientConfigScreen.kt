@@ -25,9 +25,13 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.Unsaved
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.scroll.ScrollState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.scroll.VerticalScrollbar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.text.MarqueeState
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scene.GuideSceneRendererFactory
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.handorder.ClientAutoSortHandPreferenceService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.handorder.ClientAutoSortHandPreferenceUpdateResult
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.theme.ThemeSwitcher
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftMessageKeys
+import com.doublemoon1119.mahjongcraft.platform.minecraft.theme.MinecraftThemeScreenKeys
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.MinecraftTileAssetRegistry
 import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.components.Button
 import net.minecraft.client.gui.components.Tooltip
@@ -44,6 +48,9 @@ import kotlin.uuid.Uuid
  * @property displayResolver 自動操作顯示解析器。
  * @property preferenceService 手牌偏好保存服務。
  * @property hudPreviewRenderer HUD 位置編輯器的真實 HUD 預覽繪製。
+ * @property themeSwitcher 讀取與更換主題，供主題畫面使用。
+ * @property sceneRenderers 建立主題畫面中場景的繪製器。
+ * @property tileAssets 全部麻將牌的牌面，供主題畫面使用。
  * @param initialCategory 開啟時顯示的設定分類。
  */
 class MahjongClientConfigScreen internal constructor(
@@ -53,6 +60,9 @@ class MahjongClientConfigScreen internal constructor(
     private val displayResolver: AutomaticControlDisplayResolver,
     private val preferenceService: ClientAutoSortHandPreferenceService,
     private val hudPreviewRenderer: MahjongHudPreviewRenderer,
+    private val themeSwitcher: ThemeSwitcher,
+    private val sceneRenderers: GuideSceneRendererFactory,
+    private val tileAssets: MinecraftTileAssetRegistry,
     initialCategory: Category = Category.HUD,
 ) : MahjongScreen(Component.translatable(MinecraftClientConfigScreenKeys.TITLE)) {
     /** 伺服器權威狀態之外的畫面專用本局草稿。 */
@@ -344,6 +354,9 @@ class MahjongClientConfigScreen internal constructor(
             saveFailed = false
             rebuild()
         }
+        resetButton?.tooltip = Tooltip.create(
+            ControlTooltip.description(Component.translatable(MinecraftClientConfigScreenKeys.RESET_DEFAULTS_DESCRIPTION)),
+        )
         undoButton = button(SettingsFooterButtons.UNDO, MinecraftClientConfigScreenKeys.UNDO) { undoDraft() }
         applyButton = button(SettingsFooterButtons.APPLY, MinecraftClientConfigScreenKeys.APPLY) { applyDraft(closeAfterSave = false) }
         doneButton = button(SettingsFooterButtons.DONE, MinecraftClientConfigScreenKeys.DONE) {
@@ -595,7 +608,23 @@ class MahjongClientConfigScreen internal constructor(
 
         Category.GAME_PANELS -> presentationRows(MahjongPresentationToggleSection.GAME_PANELS)
         Category.VISUAL_FEEDBACK -> listOf(
-            element = localToggle(
+            ConfigRow.Action(
+                name = Component.translatable(MinecraftThemeScreenKeys.OPEN),
+                description = Component.translatable(MinecraftThemeScreenKeys.OPEN_DESCRIPTION),
+                activate = {
+                    minecraft?.setScreen(
+                        ThemeScreen(
+                            parent = this,
+                            switcher = themeSwitcher,
+                            hudPreview = hudPreviewRenderer,
+                            automaticControlLabels = automaticControlPreviewLabels(),
+                            sceneRenderers = sceneRenderers,
+                            tileAssets = tileAssets,
+                        ),
+                    )
+                },
+            ),
+            localToggle(
                 nameKey = MinecraftClientConfigScreenKeys.TILE_LABELS,
                 descriptionKey = MinecraftClientConfigScreenKeys.TILE_LABELS_DESCRIPTION,
                 read = { it.tileLabelsEnabled },
@@ -741,7 +770,7 @@ class MahjongClientConfigScreen internal constructor(
         /** 世界空間面板。 */
         GAME_PANELS(MinecraftClientConfigScreenKeys.CATEGORY_GAME_PANELS),
 
-        /** 世界視覺提示。 */
+        /** 主題與世界視覺提示。 */
         VISUAL_FEEDBACK(MinecraftClientConfigScreenKeys.CATEGORY_VISUAL_FEEDBACK),
 
         /** 永久理牌偏好與本局自動操作。 */

@@ -16,6 +16,14 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
 - Guobiao mahjong (Mahjong Competition Rules) for four players, with all 82 fans, optional flower tiles that
   can be replaced automatically or by choice, its own handbook pages, voiced calls and achievements.
 - Resource packs can replace the buttons and the background of screens, HUD panels and the panels shown at the table.
+- Change the theme of the mod from the client settings, with a preview of screens, blocks, items, entities and scenes
+  before applying it. The built-in Wooden Theme has wood and green felt screens and wooden tile backs.
+- An optional built-in resource pack, Traditional Tile Faces, changes only the faces of the tiles and works with any
+  theme.
+
+### Fixed
+
+- Tiles in the getting started guide and in replays now show their corner labels and the text of flower tiles.
 
 ### 不相容改動
 
@@ -25,6 +33,13 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
 
 - 四人國標麻將，包含全部 82 個番種、可選的花牌（可設定為自動補花或由玩家決定），以及專屬的規則手冊、動作語音與成就。
 - 資源包可以替換介面的按鈕，以及介面、HUD 與牌桌上各種面板的背景。
+- 可以在用戶端設定更換模組的主題，套用前能先預覽介面、方塊、物品、實體和場景。內建「木質主題」，包含木紋與綠絨布介面，
+  以及木紋牌背。
+- 內建可選用的「傳統牌面」資源包，只更換麻將牌的牌面，可以搭配任何主題使用。
+
+### 修正
+
+- 「如何開始」與回放場景裡的麻將牌，現在會顯示角落標示與花牌文字。
 
 ## 0.4.0 - 2026-12-24
 

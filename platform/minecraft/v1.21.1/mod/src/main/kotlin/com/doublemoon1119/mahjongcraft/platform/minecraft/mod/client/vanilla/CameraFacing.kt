@@ -15,26 +15,9 @@ import kotlin.math.PI
 fun EntityRenderDispatcher.cameraFacingRotation(): Quaternionf = cameraFacingRotation(cameraOrientation())
 
 /**
- * 暫時指定面向鏡頭的轉向，之後 [cameraFacingRotation] 回傳它。用於畫面中的場景。
- *
- * @param rotation 面向鏡頭的轉向。
- */
-fun EntityRenderDispatcher.overrideCameraFacingRotation(rotation: Quaternionf) {
-    overrideCameraOrientation(cameraOrientationFacing(rotation))
-}
-
-/**
  * 原版鏡頭轉向對應的面向鏡頭轉向。
  *
  * @param orientation 原版的鏡頭轉向。
  * @return 新的面向鏡頭轉向。不改動傳入的轉向。
  */
 internal fun cameraFacingRotation(orientation: Quaternionf): Quaternionf = Quaternionf(orientation).rotateY(PI.toFloat())
-
-/**
- * 面向鏡頭轉向對應的原版鏡頭轉向。原版的鏡頭轉向與它相差繞垂直軸半圈。
- *
- * @param facing 面向鏡頭的轉向。
- * @return 新的原版鏡頭轉向。不改動傳入的轉向。
- */
-internal fun cameraOrientationFacing(facing: Quaternionf): Quaternionf = Quaternionf(facing).rotateY(PI.toFloat())

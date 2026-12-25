@@ -16,45 +16,46 @@ import java.io.IOException
 import java.io.InputStream
 
 /**
- * 從目前的資源包找出可以使用的底圖與延展方式。
+ * 從資源包找出可以使用的底圖與延展方式。
  *
  * - 沒有提供的底圖不在結果中。
  * - 圖片無法讀取時記錄警告，視為沒有提供。
  * - 設定檔有錯時記錄警告，底圖改為整張拉伸。
  *
- * @property checkImage 讀取圖片內容，無法讀取時擲出 [IOException]。
+ * @property readTexture 讀取圖片內容並決定繪製時使用的貼圖，無法讀取時擲出 [IOException]。
  */
-internal class BackgroundImageLoader(private val checkImage: (InputStream) -> Unit = ::readImage) {
+internal class BackgroundImageLoader(private val readTexture: (InterfaceBackground, InputStream) -> ResourceLocation = ::checkImage) {
     /** 記錄無法使用的底圖與設定檔。 */
     private val logger = mahjongCraftLogger(BackgroundImageLoader::class)
 
     /**
      * 讀取全部底圖。
      *
-     * @param resources 重新載入後的資源來源。
+     * @param resources 疊放後的資源來源。
      * @return 資源包提供的底圖。
      */
     fun load(resources: ResourceProvider): Map<InterfaceBackground, BackgroundImage> = buildMap {
         InterfaceBackground.entries.forEach { background ->
-            val texture = resourceId("mahjongcraft", background.texturePath)
-            val resource = resources.getResource(texture).orElse(null) ?: return@forEach
-            if (isReadable(texture, resource)) put(background, BackgroundImage(texture, scaling(texture, resource)))
+            val id = resourceId("mahjongcraft", background.texturePath)
+            val resource = resources.getResource(id).orElse(null) ?: return@forEach
+            val texture = read(background, id, resource) ?: return@forEach
+            put(background, BackgroundImage(texture, scaling(id, resource)))
         }
     }
 
     /**
-     * 確認圖片可以讀取。
+     * 讀取圖片。
      *
-     * @param texture 底圖的資源識別碼。
+     * @param background 介面背景。
+     * @param id 底圖的資源識別碼。
      * @param resource 底圖資源。
-     * @return 可以讀取時為 true。
+     * @return 繪製時使用的貼圖。無法讀取時為 null。
      */
-    private fun isReadable(texture: ResourceLocation, resource: Resource): Boolean = try {
-        resource.open().use(checkImage)
-        true
+    private fun read(background: InterfaceBackground, id: ResourceLocation, resource: Resource): ResourceLocation? = try {
+        resource.open().use { readTexture(background, it) }
     } catch (exception: IOException) {
-        logger.warn("Could not read the interface background {} of resource pack {}; the default colour is used", texture, resource.sourcePackId(), exception)
-        false
+        logger.warn("Could not read the interface background {} of resource pack {}; the default colour is used", id, resource.sourcePackId(), exception)
+        null
     }
 
     /**
@@ -96,10 +97,15 @@ internal class BackgroundImageLoader(private val checkImage: (InputStream) -> Un
 
     private companion object {
         /**
-         * 以遊戲讀取貼圖的方式讀一次圖片。
+         * 以遊戲讀取貼圖的方式讀一次圖片，繪製時由遊戲從目前的資源包載入。
          *
+         * @param background 介面背景。
          * @param stream 圖片內容。
+         * @return 底圖在資源包中的識別碼。
          */
-        fun readImage(stream: InputStream) = NativeImage.read(stream).close()
+        fun checkImage(background: InterfaceBackground, stream: InputStream): ResourceLocation {
+            NativeImage.read(stream).close()
+            return resourceId("mahjongcraft", background.texturePath)
+        }
     }
 }

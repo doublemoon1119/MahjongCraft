@@ -1,7 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla
 
 import net.minecraft.client.Camera
-import org.joml.Quaternionf
 import org.joml.Vector3f
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -17,17 +16,6 @@ class CameraFacingTest {
             assertClose(Vector3f(camera.lookVector), facing.transform(Vector3f(0f, 0f, 1f)), "look at $yaw, $pitch")
             assertClose(Vector3f(camera.upVector), facing.transform(Vector3f(0f, 1f, 0f)), "up at $yaw, $pitch")
         }
-    }
-
-    /** 由面向鏡頭轉向換成原版鏡頭轉向，再換回來時不變。 */
-    @Test
-    fun `converts a facing rotation back and forth`() {
-        val rotation = Quaternionf().rotationYXZ(0.7f, -0.3f, 0f)
-
-        val facing = cameraFacingRotation(cameraOrientationFacing(rotation))
-
-        assertClose(rotation.transform(Vector3f(0f, 0f, 1f)), facing.transform(Vector3f(0f, 0f, 1f)), "look")
-        assertClose(rotation.transform(Vector3f(0f, 1f, 0f)), facing.transform(Vector3f(0f, 1f, 0f)), "up")
     }
 
     /** 可以直接指定視角的鏡頭。 */

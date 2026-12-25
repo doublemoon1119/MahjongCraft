@@ -9,6 +9,7 @@ import net.minecraft.server.packs.resources.Resource
 import net.minecraft.server.packs.resources.ResourceMetadata
 import net.minecraft.server.packs.resources.ResourceProvider
 import java.io.IOException
+import java.io.InputStream
 import java.nio.file.Path
 import java.util.Optional
 import kotlin.test.Test
@@ -29,7 +30,7 @@ class BackgroundImageLoaderTest {
                 InterfaceBackground.CARD to BackgroundImage(texture(InterfaceBackground.CARD), BackgroundScaling.Stretch),
                 InterfaceBackground.SETTLEMENT to BackgroundImage(texture(InterfaceBackground.SETTLEMENT), BackgroundScaling.Tile(width = 16, height = 16)),
             ),
-            actual = BackgroundImageLoader(checkImage = {}).load(resources),
+            actual = loader().load(resources),
         )
     }
 
@@ -39,7 +40,7 @@ class BackgroundImageLoaderTest {
         val broken = listOf("not json", """{"gui":{"scaling":{"type":"unknown"}}}""", """{"gui":5}""")
 
         broken.forEach { metadata ->
-            val loaded = BackgroundImageLoader(checkImage = {}).load(resources(InterfaceBackground.TAB to metadata))
+            val loaded = loader().load(resources(InterfaceBackground.TAB to metadata))
             assertEquals(BackgroundScaling.Stretch, loaded[InterfaceBackground.TAB]?.scaling, "Metadata: $metadata")
         }
     }
@@ -47,9 +48,32 @@ class BackgroundImageLoaderTest {
     /** 圖片讀不出來時視為沒有提供，不影響其他底圖。 */
     @Test
     fun `skips an unreadable image`() {
-        val loader = BackgroundImageLoader(checkImage = { stream -> if (stream.read() == InterfaceBackground.TAB.ordinal) throw IOException("Broken image") })
+        val loader = loader { stream -> if (stream.read() == InterfaceBackground.TAB.ordinal) throw IOException("Broken image") }
 
         assertEquals(setOf(InterfaceBackground.CARD), loader.load(resources(InterfaceBackground.CARD to null, InterfaceBackground.TAB to null)).keys)
+    }
+
+    /** 讀取時可以決定另外使用的貼圖，延展方式仍然來自資源包中同名的設定檔。 */
+    @Test
+    fun `uses the texture chosen while reading`() {
+        val texture = resourceId("mahjongcraft", "elsewhere")
+        val resources = resources(InterfaceBackground.CARD to """{"gui":{"scaling":{"type":"tile","width":16,"height":16}}}""")
+
+        assertEquals(
+            expected = mapOf(InterfaceBackground.CARD to BackgroundImage(texture, BackgroundScaling.Tile(width = 16, height = 16))),
+            actual = BackgroundImageLoader { _, _ -> texture }.load(resources),
+        )
+    }
+
+    /**
+     * 建立沿用資源包識別碼的讀取器。
+     *
+     * @param check 讀取圖片內容。
+     * @return 讀取器。
+     */
+    private fun loader(check: (InputStream) -> Unit = {}): BackgroundImageLoader = BackgroundImageLoader { background, stream ->
+        check(stream)
+        texture(background)
     }
 
     /**

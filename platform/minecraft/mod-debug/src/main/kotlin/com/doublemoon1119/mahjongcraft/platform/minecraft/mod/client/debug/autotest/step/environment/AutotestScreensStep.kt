@@ -101,6 +101,8 @@ internal object AutotestScreensStep : AutotestStep {
      * 先點選有可轉動場景的「準備」頁籤，不受上次停在哪一頁影響。重建直接呼叫畫面的初始化，和切換語言時的重建相同，
      * 不經過改變視窗大小的入口。
      *
+     * 最後截下「對局」頁籤的牌桌場景。
+     *
      * @return 全部檢查通過時為 true。
      */
     private suspend fun AutotestContext.guideSceneDragEndsOnRebuild(): Boolean {
@@ -124,6 +126,10 @@ internal object AutotestScreensStep : AutotestStep {
         val rotated = guide.automationSceneYaw()
         screen.mouseReleased(againX + SCENE_DRAG_PIXELS, againY, GLFW.GLFW_MOUSE_BUTTON_LEFT)
         if (!check("A new press on a guide scene rotates it", rotated != null && rotated != start, "yaw $start -> $rotated")) return false
+        pressButton(MinecraftGuideScreenKeys.TAB_PLAY)
+        if (!check("The guide shows the table in play", guide.automationRevealRotatableScene() != null)) return false
+        waitTicks(SCREEN_SETTLE_TICKS)
+        screenshot("guide-table")
         screen.onClose()
         return check("The guide closes after the scene drag check", waitUntil { client.screen == null }, "screen ${client.screen?.javaClass?.simpleName}")
     }

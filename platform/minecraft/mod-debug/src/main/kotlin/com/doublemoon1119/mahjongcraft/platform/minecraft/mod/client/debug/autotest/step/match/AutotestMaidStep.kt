@@ -219,7 +219,7 @@ internal object AutotestMaidStep : AutotestStep {
             started.takeIf { awaitMatchReturn(tableId, it.matchId) }
         }
         if (!check("The match with the maid ends", played != null)) return false
-        val raised = waitUntil(maxServerTicks = UPDATE_TICKS) { (onServer { maid(it)?.favorability() } ?: 0) >= before + MATCH_FAVORABILITY }
+        val raised = waitUntil(maxTicks = UPDATE_TICKS) { (onServer { maid(it)?.favorability() } ?: 0) >= before + MATCH_FAVORABILITY }
         check("The maid swings her arm when she discards", clientMaid()?.swingingArm == InteractionHand.MAIN_HAND, "${clientMaid()?.swingingArm}")
         val after = onServer { maid(it)?.favorability() } ?: 0
         check("The maid likes her owner more after the match", raised && after == before + MATCH_FAVORABILITY, "before $before, after $after")
@@ -284,7 +284,7 @@ internal object AutotestMaidStep : AutotestStep {
                         moveTo(start.x, start.y, start.z)
                     }
                 }
-                val back = waitUntil(maxServerTicks = RETURN_TICKS) { onServer(::isAtOwnSeat) }
+                val back = waitUntil(maxTicks = RETURN_TICKS) { onServer(::isAtOwnSeat) }
                 check("The maid returns to her seat from the $side side", back, onServer { "at ${maid(it)?.position()}" })
             }
             returnWithoutOwner()
@@ -305,7 +305,7 @@ internal object AutotestMaidStep : AutotestStep {
             maid.moveTo(start.x, start.y, start.z)
             boat
         }
-        val back = waitUntil(maxServerTicks = RETURN_TICKS) { onServer(::isAtOwnSeat) }
+        val back = waitUntil(maxTicks = RETURN_TICKS) { onServer(::isAtOwnSeat) }
         check("The maid returns to her seat instead of boarding her owner's boat", back, onServer { "at ${maid(it)?.position()}, riding ${maid(it)?.vehicle?.typeId()}" })
         onServer { boat.discard() }
     }
@@ -377,17 +377,17 @@ internal object AutotestMaidStep : AutotestStep {
         val states = GlobalContext.get().get<ClientMahjongStateStore>()
         val players = original.ruleConfig.maxPlayers
         if (rooms.getRoom(tableId)?.gameConfig != original) applyRoomSettings(tableId, original, "The room uses its original settings")
-        val left = waitUntil(maxServerTicks = UPDATE_TICKS) { rooms.getRoom(tableId)?.playerIds?.size == players - 1 && states.roomSnapshot(tableId)?.playerIds?.size == players - 1 }
+        val left = waitUntil(maxTicks = UPDATE_TICKS) { rooms.getRoom(tableId)?.playerIds?.size == players - 1 && states.roomSnapshot(tableId)?.playerIds?.size == players - 1 }
         if (!check("The removed maid leaves the room", left)) return
         MahjongChannels.roomAction.sendToServer(GlobalContext.get().get<NetworkJson>(), RoomActionDto.AddAi(tableId.toString()))
-        check("The room is full again", waitUntil(maxServerTicks = UPDATE_TICKS) { states.roomSnapshot(tableId)?.playerIds?.size == players })
+        check("The room is full again", waitUntil(maxTicks = UPDATE_TICKS) { states.roomSnapshot(tableId)?.playerIds?.size == players })
     }
 
     /** 打開房間畫面，拍女僕的模型預覽。 */
     private suspend fun AutotestContext.roomScreenshot(): Boolean {
         val position = AutotestTable.POSITION
         client.gameMode?.useItemOn(checkNotNull(client.player), InteractionHand.MAIN_HAND, BlockHitResult(Vec3.atCenterOf(position), Direction.UP, position, false))
-        if (!check("The room screen opens", waitUntil(maxServerTicks = UPDATE_TICKS) { client.screen is RoomScreen })) return false
+        if (!check("The room screen opens", waitUntil(maxTicks = UPDATE_TICKS) { client.screen is RoomScreen })) return false
         waitTicks(SCREEN_SETTLE_TICKS)
         screenshot("room", expectedScreen = client.screen)
         client.setScreen(null)
@@ -399,7 +399,7 @@ internal object AutotestMaidStep : AutotestStep {
 
     /** 等女僕坐著並加入房間，或起身並離開房間。 */
     private suspend fun AutotestContext.waitForMember(tableId: Uuid, name: String, joined: Boolean): Boolean {
-        val passed = waitUntil(maxServerTicks = WALK_TICKS) { onServer { server -> maid(server)?.let { it.isPassenger == joined && (MahjongRooms.findMembership(it)?.tableId == tableId) == joined } == true } }
+        val passed = waitUntil(maxTicks = WALK_TICKS) { onServer { server -> maid(server)?.let { it.isPassenger == joined && (MahjongRooms.findMembership(it)?.tableId == tableId) == joined } == true } }
         val state = onServer { server -> maid(server)?.let { "at ${it.position()}, riding ${it.vehicle?.typeId()}, membership ${MahjongRooms.findMembership(it)}" } }
         return check(name, passed, state)
     }
@@ -459,7 +459,7 @@ internal object AutotestMaidStep : AutotestStep {
     /** 走到牌桌並加入房間最多等多少個伺服器 tick，20 秒。 */
     private const val WALK_TICKS = 400
 
-    /** 狀態更新最多等多少個伺服器 tick，5 秒。 */
+    /** 狀態更新最多等伺服器與用戶端各跑多少刻，5 秒。 */
     private const val UPDATE_TICKS = 100
 
     /** 座位與女僕的水平距離容許差。 */

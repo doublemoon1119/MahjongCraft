@@ -11,6 +11,9 @@ internal object InterfaceBackgroundImages {
     @Volatile
     private var images: Map<InterfaceBackground, BackgroundImage> = emptyMap()
 
+    /** [drawWith] 進行中時代替 [images] 的底圖。只在繪製執行緒使用。 */
+    private var substitute: Map<InterfaceBackground, BackgroundImage>? = null
+
     /**
      * 登記資源重新載入時的讀取。
      *
@@ -27,5 +30,21 @@ internal object InterfaceBackgroundImages {
      * @param background 要繪製的背景。
      * @return 選出的底圖。資源包沒有提供時為 null，呼叫端以自己的顏色繪製。
      */
-    fun select(background: InterfaceBackground): SelectedBackground<BackgroundImage>? = background.select(images)
+    fun select(background: InterfaceBackground): SelectedBackground<BackgroundImage>? = background.select(substitute ?: images)
+
+    /**
+     * 執行一段繪製，期間全部介面背景改用指定的底圖，結束後恢復。
+     *
+     * @param images 暫時使用的底圖。沒有列出的背景視為沒有提供。
+     * @param draw 要執行的繪製。
+     */
+    fun drawWith(images: Map<InterfaceBackground, BackgroundImage>, draw: () -> Unit) {
+        val outer = substitute
+        substitute = images
+        try {
+            draw()
+        } finally {
+            substitute = outer
+        }
+    }
 }

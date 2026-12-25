@@ -21,6 +21,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.catalogue.R
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.character.ClientAiCharacterPreviews
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.concurrency.ClientThreadCoroutineDispatcher
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongClientConfigStore
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scene.GuideSceneRendererFactory
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryBrowsePage
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryBrowseStatus
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryFilterDraft
@@ -69,6 +70,7 @@ import kotlin.time.Duration
  * @property discardMarkers 牌河公開標記的呈現方式來源。
  * @property settlementTemplates 結算明細欄位的規則專屬標題來源。
  * @property tileFaces 共用 GUI 牌面 renderer。
+ * @property sceneRenderers 建立牌桌場景的繪製器。
  * @property tileAssets 牌種與 Minecraft 素材的映射來源。
  * @property tileDisplayNames 牌面提示中牌名的查詢來源。
  * @property ruleCatalogue 從規則設定頁開啟規則一覽。
@@ -99,6 +101,7 @@ internal class HistoryBrowseSession(
     val discardMarkers: HistoryDiscardMarkerDisplayRegistry,
     val settlementTemplates: WinSettlementPresentationTemplateRegistry,
     val tileFaces: MahjongTileFaceRenderer,
+    val sceneRenderers: GuideSceneRendererFactory,
     val tileAssets: MinecraftTileAssetRegistry,
     val tileDisplayNames: TileDisplayNameRegistry,
     private val ruleCatalogue: RuleCatalogueScreenController,

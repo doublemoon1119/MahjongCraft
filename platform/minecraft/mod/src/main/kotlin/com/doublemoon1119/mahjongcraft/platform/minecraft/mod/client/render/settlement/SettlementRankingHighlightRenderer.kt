@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.settlement
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.indicator.PageIndicator
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel.WorldPanelRenderType
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel.WorldPanelRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.addVertex
@@ -26,30 +27,6 @@ internal object SettlementRankingHighlightRenderer {
 
     /** 分隔線從中間展開到全長的時間。 */
     private const val DIVIDER_REVEAL_TICKS = 8.0
-
-    /** 指示器圓點的直徑，也是進度條的高度。 */
-    private const val INDICATOR_DOT_SIZE = 3f
-
-    /** 指示器進度條的長度。 */
-    private const val INDICATOR_BAR_WIDTH = 12f
-
-    /** 指示器各點之間的間距。 */
-    private const val INDICATOR_GAP = 3f
-
-    /** 指示器削去的角相對高度的比例。 */
-    private const val INDICATOR_CORNER_RATIO = 0.25f
-
-    /** 指示器沒輪到的點與進度條底色的顏色。 */
-    private const val INDICATOR_IDLE_RGB = 0xFFFFFF
-
-    /** 指示器沒輪到的點的透明度。 */
-    private const val INDICATOR_IDLE_ALPHA = 0.45f
-
-    /** 指示器進度條底色的透明度。 */
-    private const val INDICATOR_TRACK_ALPHA = 0.25f
-
-    /** 指示器進度條填滿部分的顏色，與排名標題的金色相同。 */
-    private const val INDICATOR_FILL_RGB = 0xFFD45A
 
     /** 分隔線厚度的一半。 */
     private const val DIVIDER_HALF_THICKNESS = 1f
@@ -137,19 +114,14 @@ internal object SettlementRankingHighlightRenderer {
      * @param consumers 提供指示器頂點緩衝。
      */
     fun renderIndicator(indicator: SettlementBreakdownIndicator, rightX: Float, textTop: Float, alpha: Float, matrices: PoseStack, consumers: MultiBufferSource) {
-        val top = WorldPanelRenderer.iconTopCenteredOnText(textTop, INDICATOR_DOT_SIZE)
-        val bottom = top + INDICATOR_DOT_SIZE
-        var left = rightX - (indicator.count - 1) * (INDICATOR_DOT_SIZE + INDICATOR_GAP) - INDICATOR_BAR_WIDTH
-        repeat(indicator.count) { index ->
-            if (index == indicator.current) {
-                val right = left + INDICATOR_BAR_WIDTH
-                renderRounded(left, right, top, bottom, INDICATOR_IDLE_RGB, alpha * INDICATOR_TRACK_ALPHA, matrices, consumers)
-                renderRounded(left, left + INDICATOR_BAR_WIDTH * indicator.progress, top, bottom, INDICATOR_FILL_RGB, alpha, matrices, consumers)
-                left = right + INDICATOR_GAP
-            } else {
-                renderRounded(left, left + INDICATOR_DOT_SIZE, top, bottom, INDICATOR_IDLE_RGB, alpha * INDICATOR_IDLE_ALPHA, matrices, consumers)
-                left += INDICATOR_DOT_SIZE + INDICATOR_GAP
-            }
+        PageIndicator.forEachRectangle(
+            count = indicator.count,
+            current = indicator.current,
+            progress = indicator.progress,
+            left = rightX - PageIndicator.width(indicator.count),
+            top = WorldPanelRenderer.iconTopCenteredOnText(textTop, PageIndicator.DOT_SIZE),
+        ) { left, right, top, bottom, rgb, opacity ->
+            renderSolid(left, right, top, bottom, rgb, alpha * opacity, matrices, consumers)
         }
     }
 
@@ -181,34 +153,6 @@ internal object SettlementRankingHighlightRenderer {
          */
         fun channel(shift: Int): Int = (((from shr shift) and 0xFF) + ((((to shr shift) and 0xFF) - ((from shr shift) and 0xFF)) * amount)).roundToInt()
         return (channel(16) shl 16) or (channel(8) shl 8) or channel(0)
-    }
-
-    /**
-     * 以單一顏色繪製四角削去的矩形，小尺寸時看起來接近圓點或圓角長條。三塊矩形互不重疊，半透明時顏色一致。
-     *
-     * @param left 左緣。
-     * @param right 右緣。
-     * @param top 上緣。
-     * @param bottom 下緣。
-     * @param rgb 顏色。
-     * @param alpha 透明度。
-     * @param matrices 目前的模型矩陣。
-     * @param consumers 提供頂點緩衝。
-     */
-    private fun renderRounded(
-        left: Float,
-        right: Float,
-        top: Float,
-        bottom: Float,
-        rgb: Int,
-        alpha: Float,
-        matrices: PoseStack,
-        consumers: MultiBufferSource,
-    ) {
-        val inset = minOf((bottom - top) * INDICATOR_CORNER_RATIO, (right - left) / 2f)
-        renderSolid(left, right, top + inset, bottom - inset, rgb, alpha, matrices, consumers)
-        renderSolid(left + inset, right - inset, top, top + inset, rgb, alpha, matrices, consumers)
-        renderSolid(left + inset, right - inset, bottom - inset, bottom, rgb, alpha, matrices, consumers)
     }
 
     /**

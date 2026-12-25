@@ -585,8 +585,9 @@ override fun registerSittingHeights(registry: SittingHeightRegistrar) {
   match or a table scene drawn in a screen. Do not cover the whole screen with an overlay.
 - Screens built around lists or forms call `MahjongScreen.renderContentBackground` after the background. On
   Minecraft versions whose menus blur the world, it draws vanilla's list backing and separators between the
-  title and the footer, as vanilla lists do; on older versions it draws nothing. Screens with only a few
-  buttons, confirmations and screens that are one view, such as the round replay, do not call it.
+  title and the footer, as vanilla lists do; on older versions it only darkens that area when a resource
+  pack replaces the screen background. Screens with only a few buttons, confirmations and screens that are
+  one view, such as the round replay, do not call it.
 - Mark the current page, or a selector whose list is open, with the white outline
   (`RestartableMarqueeButtonWidget.outlined`). Keep the disabled look for buttons that cannot be pressed;
   it does not mean "you are here".
@@ -633,9 +634,9 @@ override fun registerSittingHeights(registry: SittingHeightRegistrar) {
 
 ## Replaceable backgrounds
 
-A resource pack can replace these backgrounds with `assets/mahjongcraft/textures/gui/background/<name>.png`. The mod
-ships none of the images; without one, a panel keeps its colour from the code, and screens and buttons look like
-vanilla.
+A resource pack can replace these backgrounds with `assets/mahjongcraft/textures/gui/background/<name>.png`. The
+default look has none of the images; without one, a panel keeps its colour from the code, and screens and buttons look
+like vanilla. The built-in Wooden theme provides all of them.
 
 - `screen`: the whole backdrop behind every screen of the mod, instead of the vanilla one. It may be translucent. The
   HUD layout editor does not use it, because the player needs to see the game there.
@@ -659,6 +660,44 @@ bright, so images should be dark.
 
 To make another background replaceable, add it to `InterfaceBackground` and draw it with `GuiGraphics.fillBackground`
 or `WorldPanelRenderer.drawPanel`. The file names are what resource packs rely on; do not rename them.
+
+## Themes
+
+A theme is a resource pack whose `pack.mcmeta` has a `mahjongcraft_theme` object next to `pack`. The object is empty:
+
+```json
+{
+  "pack": {
+    "pack_format": 15,
+    "supported_formats": [15, 34],
+    "description": "My theme"
+  },
+  "mahjongcraft_theme": {}
+}
+```
+
+The theme screen in the mod's settings lists every such pack and switches between them. It leaves the player's other
+resource packs and their order alone. A theme can replace any image or model of the mod, not only the backgrounds above.
+
+Choosing a theme on this screen turns every other theme off. Players can still turn on several themes in the vanilla
+resource pack screen. The game then uses all of them, the upper ones first, and the theme screen shows the top one as the
+active theme. Leave the marker out of a pack that players should combine with any theme, such as one that only changes the
+tile faces. Players turn such a pack on in the vanilla resource pack screen.
+
+The screen previews a theme before the player applies it:
+
+- Replaced images show up right away, on the interface, entities, blocks, items and whole tables.
+- Models and block states are loaded only when the theme is applied. If a theme changes one, every page that uses it
+  shows a note instead of the preview.
+- A damaged image shows the missing texture in the preview, as after applying. A damaged model counts as changed.
+- The default font also uses the images of ordinary tile faces for the tile characters in text. When one of them cannot
+  be read, the game cannot load the resource pack at all, and the theme switch restores the previous packs.
+- `ThemePreviewContents` lists the files each page uses. When something in a preview draws an image that no model names,
+  add the image there, or the preview keeps the old look and the page counts as unchanged.
+
+The built-in packs are in `platform/minecraft/common/src/jvmMain/resources/resourcepacks/` and listed in
+`BuiltInResourcePack`. All of them are off by default. The Traditional Tile Faces pack has no marker, so it works with
+any theme.
 
 ## Rule catalogue
 

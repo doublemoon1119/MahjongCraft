@@ -6,9 +6,12 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.automatic.A
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.automatic.AutomaticControlSettingsOpener
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.catalogue.RuleCatalogueScreenController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongClientConfigStore
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scene.GuideSceneRendererFactory
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.handorder.ClientAutoSortHandPreferenceService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.screen.HistoryScreenController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientEvents
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.theme.ThemeSwitcher
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.MinecraftTileAssetRegistry
 import com.mojang.blaze3d.platform.InputConstants
 import net.minecraft.client.KeyMapping
 import net.minecraft.client.Minecraft
@@ -24,6 +27,9 @@ import net.minecraft.client.gui.screens.Screen
  * @property historyScreenController 對局歷史畫面控制器。
  * @property ruleCatalogueScreenController 規則一覽畫面控制器。
  * @property hudPreviewRenderer HUD 位置編輯器的真實 HUD 預覽繪製。
+ * @property themeSwitcher 讀取與更換主題。
+ * @property sceneRenderers 建立主題畫面中場景的繪製器。
+ * @property tileAssets 全部麻將牌的牌面，供主題畫面使用。
  */
 class MahjongClientConfigScreenController(
     private val configStore: MahjongClientConfigStore,
@@ -33,6 +39,9 @@ class MahjongClientConfigScreenController(
     private val historyScreenController: HistoryScreenController,
     private val ruleCatalogueScreenController: RuleCatalogueScreenController,
     private val hudPreviewRenderer: MahjongHudPreviewRenderer,
+    private val themeSwitcher: ThemeSwitcher,
+    private val sceneRenderers: GuideSceneRendererFactory,
+    private val tileAssets: MinecraftTileAssetRegistry,
 ) : AutomaticControlSettingsOpener {
     /** 開啟 Client Config Screen 的按鍵綁定，預設不綁定。分號預設開啟麻將手冊。 */
     private lateinit var openKeyBinding: KeyMapping
@@ -162,5 +171,8 @@ class MahjongClientConfigScreenController(
         displayResolver = displayResolver,
         preferenceService = preferenceService,
         hudPreviewRenderer = hudPreviewRenderer,
+        themeSwitcher = themeSwitcher,
+        sceneRenderers = sceneRenderers,
+        tileAssets = tileAssets,
     )
 }

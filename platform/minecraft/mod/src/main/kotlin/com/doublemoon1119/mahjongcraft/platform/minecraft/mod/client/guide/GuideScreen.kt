@@ -18,17 +18,15 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.scroll.
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.text.measuringTimeNow
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scene.GuideSceneHover
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scene.GuideSceneRegion
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scene.GuideSceneRenderer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scene.GuideSceneRendererFactory
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scene.GuideViewer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile.MahjongTileFaceRenderer
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.gameProfile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.toNameText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.resourceId
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.MinecraftTileAssetRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.TileDisplayNameRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.toAssetKey
 import net.minecraft.ChatFormatting
-import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.components.Tooltip
 import net.minecraft.client.gui.screens.Screen
@@ -41,7 +39,6 @@ import net.minecraft.world.item.ItemStack
 import org.lwjgl.glfw.GLFW
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
-import kotlin.uuid.toKotlinUuid
 
 /**
  * 「如何開始」畫面：三個頁籤分別說明準備與開局、對局操作與麻將基礎，內容區可以捲動。
@@ -50,6 +47,7 @@ import kotlin.uuid.toKotlinUuid
  * 從其他畫面開啟時返回原畫面，從按鍵或指令開啟時關回遊戲。
  *
  * @property tileFaces 平面牌面的繪製。
+ * @param sceneRenderers 建立示意場景的繪製器。
  * @property hudPreview 範例操作面板的繪製。
  * @property tileNames 牌名的查詢來源。
  * @property tileAssets 牌面素材鍵的查詢來源。
@@ -60,6 +58,7 @@ import kotlin.uuid.toKotlinUuid
  */
 internal class GuideScreen(
     private val tileFaces: MahjongTileFaceRenderer,
+    sceneRenderers: GuideSceneRendererFactory,
     private val hudPreview: MahjongHudPreviewRenderer,
     private val tileNames: TileDisplayNameRegistry,
     private val tileAssets: MinecraftTileAssetRegistry,
@@ -69,7 +68,7 @@ internal class GuideScreen(
     private val onTabChanged: (GuideTab) -> Unit,
 ) : MahjongScreen(Component.translatable(MinecraftGuideScreenKeys.TITLE)) {
     /** 目前頁籤的區塊。切換頁籤時重新建立。 */
-    private var blocks: List<GuideBlock> = GuidePages.blocks(tab, viewer(), hudPreview.declarationTileChoiceExample)
+    private var blocks: List<GuideBlock> = GuidePages.blocks(tab, GuideViewer.current(), hudPreview.declarationTileChoiceExample)
 
     /** 目前的畫面版面。 */
     private var layout = GuideScreenLayout.of(width = 1, height = 1)
@@ -81,7 +80,7 @@ internal class GuideScreen(
     private val scroll = PixelScrollState()
 
     /** 畫示意場景。畫面移除時釋放。 */
-    private val sceneRenderer = GuideSceneRenderer()
+    private val sceneRenderer = sceneRenderers.create()
 
     /** 各場景被拖曳轉動的水平角度，以場景在 [GuideContentLayout.elements] 中的位置為鍵。 */
     private val yawOffsets = mutableMapOf<Int, Float>()
@@ -242,21 +241,11 @@ internal class GuideScreen(
         if (next == tab) return
         tab = next
         onTabChanged(next)
-        blocks = GuidePages.blocks(next, viewer(), hudPreview.declarationTileChoiceExample)
+        blocks = GuidePages.blocks(next, GuideViewer.current(), hudPreview.declarationTileChoiceExample)
         yawOffsets.clear()
         draggingScene = null
         scroll.reset()
         rebuildWidgets()
-    }
-
-    /**
-     * 看著畫面的玩家：目前登入的帳號名稱與 UUID。
-     *
-     * @return 看著畫面的玩家。
-     */
-    private fun viewer(): GuideViewer {
-        val profile = Minecraft.getInstance().gameProfile
-        return GuideViewer(id = profile.id.toKotlinUuid(), name = profile.name)
     }
 
     /** 以目前的文字繪製器與操作面板量測內容。 */
@@ -391,12 +380,12 @@ internal class GuideScreen(
         originY: Int,
     ) {
         val color = when (label.style) {
-            GuideTextStyle.HEADING -> HEADING_COLOR
+            GuideTextStyle.HEADING -> ScreenRendering.HEADING_TEXT_COLOR
             GuideTextStyle.BODY -> ScreenRendering.TEXT_COLOR
             GuideTextStyle.HINT -> ScreenRendering.MUTED_TEXT_COLOR
             GuideTextStyle.LABEL -> LABEL_COLOR
             GuideTextStyle.OPERATOR -> OPERATOR_COLOR
-            GuideTextStyle.ACCENT -> HEADING_COLOR
+            GuideTextStyle.ACCENT -> ScreenRendering.HEADING_TEXT_COLOR
         }
         val lines = if (label.lineCount == 1 && label.width < font.width(label.text)) {
             listOf(label.text.visualOrderText)
@@ -618,9 +607,6 @@ internal class GuideScreen(
 
         /** 場景提示框文字寬度的下限。 */
         const val MINIMUM_TOOLTIP_WIDTH = 120
-
-        /** 段落標題與強調文字的顏色。 */
-        const val HEADING_COLOR = 0xFFD54F
 
         /** 牌組標籤與牌名的顏色。 */
         const val LABEL_COLOR = 0xD6D6D6

@@ -3,6 +3,7 @@
   "package": "com.doublemoon1119.mahjongcraft.platform.minecraft.mod.mixin.client",
   "compatibilityLevel": "JAVA_21",
   "client": [
+    "AbstractTextureAccessor",
     "CapeLayerMixin",
     "ChatScreenAccessor",
     "CommandSuggestionsMixin",
@@ -12,6 +13,7 @@
     "LivingEntityPreviewPoseMixin",
     "LivingEntityRendererMixin",
     "LocalPlayerPreviewPoseMixin",
+    "MinecraftResourcePacksMixin",
     "PlayerModelAccessor"
   ],
   "injectors": {

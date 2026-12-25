@@ -262,6 +262,12 @@ internal object AutotestReplayStep : AutotestStep {
         // 遊戲面板預設隱藏；打開本局資訊與每一家的玩家資訊截一張，再恢復預設值。
         if (!check("The replay shows its game panels", automation().automationShowReplayPanels(shown = true))) return false
         shot("$name-panels")
+        if (checkDrags) {
+            // 側邊座位的視角與桌子的正面垂直，面板要轉向那一家才看得到內容。
+            if (!check("The replay is viewed from a side seat", automation().automationViewReplaySeat(seat = 1))) return false
+            shot("$name-seat-view")
+            if (!check("The replay returns to the free view", automation().automationViewReplaySeat(seat = null))) return false
+        }
         if (!check("The replay restores its game panels", automation().automationShowReplayPanels(shown = false))) return false
         if (!openPage("round $round events after the replay", HistoryScreenAutomationPage.ROUND_EVENTS) { it.automationBackToRound() }) return false
         // 動作當下收付的分數（例如立直棒）顯示在事件頁那一步的卡片裡；捲到那張卡片截圖。

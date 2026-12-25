@@ -18,6 +18,12 @@ internal object ScreenRendering {
     /** 錯誤狀態的文字顏色。 */
     const val ERROR_TEXT_COLOR: Int = 0xFF5555
 
+    /** 內容中段落標題的顏色。 */
+    const val HEADING_TEXT_COLOR: Int = 0xFFD54F
+
+    /** 需要留意但不是錯誤的文字顏色。 */
+    const val WARNING_TEXT_COLOR: Int = 0xFFFF55
+
     /** 分類頁籤底線的顏色。 */
     private const val TAB_LINE_COLOR: Int = 0xFFFFFFFF.toInt()
 

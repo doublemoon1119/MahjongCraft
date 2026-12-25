@@ -6,8 +6,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.ButtonR
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.FormScreenLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.TabStripLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.scroll.PixelScrollViewport
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.scroll.ScrollbarLayout
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.scroll.VerticalScrollbar
 
 /**
  * 目錄畫面使用的矩形邊界。
@@ -106,33 +104,11 @@ internal data class RuleCatalogueScreenLayout(
         scroll = scroll,
     )
 
-    /**
-     * 依內容總高度與目前像素偏移建立垂直捲軸。
-     *
-     * @param contentHeight 內容總高度，單位為像素。
-     * @param scroll 目前內容偏移，單位為像素。
-     * @return 以像素為單位的捲軸幾何。
-     */
-    override fun scrollbar(contentHeight: Int, scroll: Double): ScrollbarLayout {
-        val viewportHeight = contentBounds.height.coerceAtLeast(1)
-        return ScrollbarLayout(
-            trackTop = scrollbarBounds.y,
-            trackBottom = scrollbarBounds.bottom,
-            itemCount = contentHeight.coerceAtLeast(viewportHeight),
-            visibleItemCount = viewportHeight,
-            scrollIndex = clampScroll(scroll = scroll, contentHeight = contentHeight).toInt(),
-            minimumThumbHeight = VerticalScrollbar.MINIMUM_THUMB_HEIGHT.coerceAtMost(viewportHeight),
-        )
-    }
+    /** 內容區上界。 */
+    override val contentTop: Int get() = contentBounds.y
 
-    /**
-     * 將內容偏移限制在可捲動範圍內。
-     *
-     * @param scroll 目前內容偏移，單位為像素。
-     * @param contentHeight 內容總高度，單位為像素。
-     * @return 限制後的內容偏移。
-     */
-    override fun clampScroll(scroll: Double, contentHeight: Int): Double = scroll.coerceIn(0.0, maximumScroll(contentHeight).toDouble())
+    /** 內容區高度。 */
+    override val contentHeight: Int get() = contentBounds.height
 
     /**
      * 內容可捲動的最大像素偏移。

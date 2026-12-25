@@ -30,6 +30,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.Decisi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.PlayerDecisionHudController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.GuideScreenCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.GuideScreenController
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scene.GuideSceneRendererFactory
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.handbook.HandbookScreenCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.handbook.MahjongHandbookScreenController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.handorder.ClientAutoSortHandPreferencePacketSender
@@ -54,9 +55,11 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.objectinfo.
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.objectinfo.ClientObjectInfoText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.player.ClientPlayerDisplayNameResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.player.ClientPlayerProfileResolver
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PlayerInfoPanelRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PlayerPortraitRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PublicPlayerIndicatorIconResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PublicPlayerIndicatorTextResolver
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.RoundInfoPanelRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile.MahjongTileFaceRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.room.RoomConfigScreenCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientDecisionPromptStore
@@ -66,6 +69,10 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.table.Clien
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.table.TableSpaceObstructionRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tableprop.ClientTablePropPreviewRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tableprop.ClientTablePropPreviews
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.theme.MinecraftResourcePackSelection
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.theme.ResourcePackSelection
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.theme.ThemePackFinder
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.theme.ThemeSwitcher
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tile.ClientDiscardSettlementTracker
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tile.ClientHandTileLayoutController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tile.DiscardSourceHudRenderer
@@ -167,6 +174,9 @@ val modClientModule = module {
     single<PlayerPortraitRenderer>()
     single<PublicPlayerIndicatorTextResolver>()
     single { PublicPlayerIndicatorIconResolver(displays = get(), tableProps = get()) }
+    single<RoundInfoPanelRenderer>()
+    single<PlayerInfoPanelRenderer>()
+    single<GuideSceneRendererFactory>()
 
     single<RoomConfigScreenCommand>()
 
@@ -185,6 +195,9 @@ val modClientModule = module {
     single<MatchingTileHighlightController>()
     single<ClientDiscardSettlementTracker>()
     single<LatestDiscardHighlightController>()
+    single<ThemePackFinder>()
+    single<ResourcePackSelection> { MinecraftResourcePackSelection(get<ThemePackFinder>()) }
+    single { ThemeSwitcher(get<ResourcePackSelection>()) }
     single<DiscardSourceHudRenderer>()
 
     single<ClientObjectInfoText>()
