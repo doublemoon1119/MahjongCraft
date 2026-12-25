@@ -105,7 +105,6 @@ class RiichiHandValueContextCalculator(
             isRobbingKan = isRobbingKan,
             isRinshanKaihou = if (actionHistory.size >= 2) {
                 // 嶺上花需要「槓牌 → 摸牌 → 自摸」的動作序列
-                // 依循 M League 公式競技規則（見 RiichiRuleConfig 的規則基準），
                 // 大明槓後槓上開花不採用包牌，直接視為一般自摸胡牌。
                 // 三人麻將拔北後的補牌同樣是嶺上牌。
                 val lastTwoActions = actionHistory.takeLast(2)
