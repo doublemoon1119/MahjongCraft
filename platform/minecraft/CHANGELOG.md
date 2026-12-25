@@ -65,6 +65,8 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
   the hand first and are sorted in afterwards, as they are at the table.
 - A hand you arranged yourself now ends up in the same order for you and for everyone else after it is laid open.
 - When the table is laid out again after loading a save, a hand that was already laid open for a win keeps its order.
+- An action or choice is no longer refused as if the table were busy at the moment a tile animation that should not
+  hold up play ends, for example while other players lay down their exchange tiles.
 
 ### 不相容改動
 
@@ -111,6 +113,7 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
 - 牌譜回放：換牌收到的牌與開打前補花補到的牌，會先接在手牌最右邊，再理進手牌，與對局中相同。
 - 自己調整過順序的手牌攤開後，自己與其他人看到的順序會一致。
 - 讀取存檔後需要重新擺放牌桌時，和牌時攤開過的手牌會維持原本的順序。
+- 不該擋住遊戲的牌動畫（例如其他玩家放下換三張的牌）結束的瞬間，動作或選擇不會再被當成牌桌忙碌而拒絕。
 
 ## 0.4.0 - 2026-12-24
 
