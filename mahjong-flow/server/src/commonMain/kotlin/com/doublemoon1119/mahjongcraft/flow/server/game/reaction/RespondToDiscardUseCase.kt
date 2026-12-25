@@ -40,6 +40,7 @@ import com.doublemoon1119.mahjongcraft.logic.base.ExhaustiveDrawReason
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
 import com.doublemoon1119.mahjongcraft.logic.base.toValue
+import com.doublemoon1119.mahjongcraft.logic.module.DeclinedClaimContext
 import com.doublemoon1119.mahjongcraft.logic.module.DeclinedWinContext
 import com.doublemoon1119.mahjongcraft.logic.module.DiscardReactionCandidate
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
@@ -195,23 +196,8 @@ class RespondToDiscardUseCase(
                         return@updateTableStateWithBasis state to Outcome.Error(GameError.IllegalAction(playerId, gameId, action))
                     }
 
-                    // 放過原本合法的榮和：後果交給規則決定，見 MahjongRuleModule.onPlayerDeclinedWin。
-                    // 這張牌記入放過清單的時機是反應視窗結束且沒有人榮和時，見 resolvePendingReaction。
-                    val updatedResponder = if (action == GameAction.Pass && candidates.any { it.action is GameAction.Ron }) {
-                        RuleComponentChecker(componentRegistry, module.id).applyPlayerPatch(
-                            tableState = state,
-                            player = responder,
-                            patch = module.onPlayerDeclinedWin(
-                                context = DeclinedWinContext(
-                                    tableState = state,
-                                    player = responder,
-                                    winningTile = discardedTile,
-                                    discarderId = pendingReaction.discarderId,
-                                    isRobbingKan = false,
-                                ),
-                            ),
-                            source = "onPlayerDeclinedWin",
-                        )
+                    val updatedResponder = if (action == GameAction.Pass) {
+                        afterPassing(state, responder, discardedTile, candidates.map { it.action }, module)
                     } else {
                         responder
                     }
@@ -274,6 +260,55 @@ class RespondToDiscardUseCase(
         }
 
         return Outcome.Success(Unit)
+    }
+
+    /**
+     * 在這次回應的寫入內套用玩家放過這張牌的後果，後果由規則決定。先套用放過和牌的後果，再套用放過副露的後果。
+     *
+     * [MahjongPlayer.passedTilesInRound] 不在這裡更新，它要等反應視窗結束且沒有人榮和，見 [resolvePendingReaction]。
+     *
+     * @param state 放過當下的桌況。
+     * @param responder 放過的玩家。
+     * @param discardedTile 別人打出的牌。
+     * @param declinedActions 玩家原本可以選擇的動作。
+     * @param module 本局的規則模組。
+     * @return 套用後果後的玩家。
+     */
+    private fun afterPassing(
+        state: TableState,
+        responder: MahjongPlayer,
+        discardedTile: IdentifiedTile,
+        declinedActions: List<GameAction>,
+        module: MahjongRuleModule<*>,
+    ): MahjongPlayer {
+        val discarderId = checkNotNull(state.pendingReaction).discarderId
+        val checker = RuleComponentChecker(componentRegistry, module.id)
+        val afterWin = if (declinedActions.any { it is GameAction.Ron }) {
+            checker.applyPlayerPatch(
+                tableState = state,
+                player = responder,
+                patch = module.onPlayerDeclinedWin(
+                    context = DeclinedWinContext(
+                        tableState = state,
+                        player = responder,
+                        winningTile = discardedTile,
+                        discarderId = discarderId,
+                        isRobbingKan = false,
+                    ),
+                ),
+                source = "onPlayerDeclinedWin",
+            )
+        } else {
+            responder
+        }
+        if (declinedActions.none { it != GameAction.Pass && it !is GameAction.Ron }) return afterWin
+        val stateAfterWin = state.copy(players = state.players.map { if (it.id == afterWin.id) afterWin else it })
+        return checker.applyPlayerPatch(
+            tableState = stateAfterWin,
+            player = afterWin,
+            patch = module.onPlayerDeclinedClaim(DeclinedClaimContext(stateAfterWin, afterWin, discardedTile, discarderId)),
+            source = "onPlayerDeclinedClaim",
+        )
     }
 
     /** 回應動作直接涉及的牌。過牌沒有牌面變更。 */

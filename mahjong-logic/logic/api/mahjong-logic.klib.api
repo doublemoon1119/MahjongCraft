@@ -308,6 +308,7 @@ abstract interface <#A: com.doublemoon1119.mahjongcraft.logic.config/MahjongRule
     open fun isBonusTile(com.doublemoon1119.mahjongcraft.logic.base/TileFaceView, kotlin.collections/List<com.doublemoon1119.mahjongcraft.logic.base/TileFaceView>): kotlin/Boolean // com.doublemoon1119.mahjongcraft.logic.module/MahjongRuleModule.isBonusTile|isBonusTile(com.doublemoon1119.mahjongcraft.logic.base.TileFaceView;kotlin.collections.List<com.doublemoon1119.mahjongcraft.logic.base.TileFaceView>){}[0]
     open fun maxFaceUpWallTileCount(): kotlin/Int // com.doublemoon1119.mahjongcraft.logic.module/MahjongRuleModule.maxFaceUpWallTileCount|maxFaceUpWallTileCount(){}[0]
     open fun onMeldCompleted(com.doublemoon1119.mahjongcraft.logic.module/MeldCompletedContext): kotlin.collections/Map<kotlin.uuid/Uuid, com.doublemoon1119.mahjongcraft.logic.component/ComponentPatch> // com.doublemoon1119.mahjongcraft.logic.module/MahjongRuleModule.onMeldCompleted|onMeldCompleted(com.doublemoon1119.mahjongcraft.logic.module.MeldCompletedContext){}[0]
+    open fun onPlayerDeclinedClaim(com.doublemoon1119.mahjongcraft.logic.module/DeclinedClaimContext): com.doublemoon1119.mahjongcraft.logic.component/ComponentPatch // com.doublemoon1119.mahjongcraft.logic.module/MahjongRuleModule.onPlayerDeclinedClaim|onPlayerDeclinedClaim(com.doublemoon1119.mahjongcraft.logic.module.DeclinedClaimContext){}[0]
     open fun onPlayerDeclinedWin(com.doublemoon1119.mahjongcraft.logic.module/DeclinedWinContext): com.doublemoon1119.mahjongcraft.logic.component/ComponentPatch // com.doublemoon1119.mahjongcraft.logic.module/MahjongRuleModule.onPlayerDeclinedWin|onPlayerDeclinedWin(com.doublemoon1119.mahjongcraft.logic.module.DeclinedWinContext){}[0]
     open fun onPlayerDiscarded(com.doublemoon1119.mahjongcraft.logic.table/MahjongPlayer): com.doublemoon1119.mahjongcraft.logic.component/ComponentPatch // com.doublemoon1119.mahjongcraft.logic.module/MahjongRuleModule.onPlayerDiscarded|onPlayerDiscarded(com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer){}[0]
     open fun onPlayerDrew(com.doublemoon1119.mahjongcraft.logic.table/MahjongPlayer): com.doublemoon1119.mahjongcraft.logic.component/ComponentPatch // com.doublemoon1119.mahjongcraft.logic.module/MahjongRuleModule.onPlayerDrew|onPlayerDrew(com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer){}[0]
@@ -2170,6 +2171,28 @@ final class com.doublemoon1119.mahjongcraft.logic.module/DeclarationEffect { // 
         final val NONE // com.doublemoon1119.mahjongcraft.logic.module/DeclarationEffect.Companion.NONE|{}NONE[0]
             final fun <get-NONE>(): com.doublemoon1119.mahjongcraft.logic.module/DeclarationEffect // com.doublemoon1119.mahjongcraft.logic.module/DeclarationEffect.Companion.NONE.<get-NONE>|<get-NONE>(){}[0]
     }
+}
+
+final class com.doublemoon1119.mahjongcraft.logic.module/DeclinedClaimContext { // com.doublemoon1119.mahjongcraft.logic.module/DeclinedClaimContext|null[0]
+    constructor <init>(com.doublemoon1119.mahjongcraft.logic.table/TableState, com.doublemoon1119.mahjongcraft.logic.table/MahjongPlayer, com.doublemoon1119.mahjongcraft.logic.base/IdentifiedTile, kotlin.uuid/Uuid) // com.doublemoon1119.mahjongcraft.logic.module/DeclinedClaimContext.<init>|<init>(com.doublemoon1119.mahjongcraft.logic.table.TableState;com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer;com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile;kotlin.uuid.Uuid){}[0]
+
+    final val discardedTile // com.doublemoon1119.mahjongcraft.logic.module/DeclinedClaimContext.discardedTile|{}discardedTile[0]
+        final fun <get-discardedTile>(): com.doublemoon1119.mahjongcraft.logic.base/IdentifiedTile // com.doublemoon1119.mahjongcraft.logic.module/DeclinedClaimContext.discardedTile.<get-discardedTile>|<get-discardedTile>(){}[0]
+    final val discarderId // com.doublemoon1119.mahjongcraft.logic.module/DeclinedClaimContext.discarderId|{}discarderId[0]
+        final fun <get-discarderId>(): kotlin.uuid/Uuid // com.doublemoon1119.mahjongcraft.logic.module/DeclinedClaimContext.discarderId.<get-discarderId>|<get-discarderId>(){}[0]
+    final val player // com.doublemoon1119.mahjongcraft.logic.module/DeclinedClaimContext.player|{}player[0]
+        final fun <get-player>(): com.doublemoon1119.mahjongcraft.logic.table/MahjongPlayer // com.doublemoon1119.mahjongcraft.logic.module/DeclinedClaimContext.player.<get-player>|<get-player>(){}[0]
+    final val tableState // com.doublemoon1119.mahjongcraft.logic.module/DeclinedClaimContext.tableState|{}tableState[0]
+        final fun <get-tableState>(): com.doublemoon1119.mahjongcraft.logic.table/TableState // com.doublemoon1119.mahjongcraft.logic.module/DeclinedClaimContext.tableState.<get-tableState>|<get-tableState>(){}[0]
+
+    final fun component1(): com.doublemoon1119.mahjongcraft.logic.table/TableState // com.doublemoon1119.mahjongcraft.logic.module/DeclinedClaimContext.component1|component1(){}[0]
+    final fun component2(): com.doublemoon1119.mahjongcraft.logic.table/MahjongPlayer // com.doublemoon1119.mahjongcraft.logic.module/DeclinedClaimContext.component2|component2(){}[0]
+    final fun component3(): com.doublemoon1119.mahjongcraft.logic.base/IdentifiedTile // com.doublemoon1119.mahjongcraft.logic.module/DeclinedClaimContext.component3|component3(){}[0]
+    final fun component4(): kotlin.uuid/Uuid // com.doublemoon1119.mahjongcraft.logic.module/DeclinedClaimContext.component4|component4(){}[0]
+    final fun copy(com.doublemoon1119.mahjongcraft.logic.table/TableState = ..., com.doublemoon1119.mahjongcraft.logic.table/MahjongPlayer = ..., com.doublemoon1119.mahjongcraft.logic.base/IdentifiedTile = ..., kotlin.uuid/Uuid = ...): com.doublemoon1119.mahjongcraft.logic.module/DeclinedClaimContext // com.doublemoon1119.mahjongcraft.logic.module/DeclinedClaimContext.copy|copy(com.doublemoon1119.mahjongcraft.logic.table.TableState;com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer;com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile;kotlin.uuid.Uuid){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.doublemoon1119.mahjongcraft.logic.module/DeclinedClaimContext.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.doublemoon1119.mahjongcraft.logic.module/DeclinedClaimContext.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.doublemoon1119.mahjongcraft.logic.module/DeclinedClaimContext.toString|toString(){}[0]
 }
 
 final class com.doublemoon1119.mahjongcraft.logic.module/DeclinedWinContext { // com.doublemoon1119.mahjongcraft.logic.module/DeclinedWinContext|null[0]

@@ -21,6 +21,8 @@ Changes to the MahjongCraft flow library: rooms, matches and their services. The
 ### Changed
 
 - Uses the logic library 0.4.1.
+- A rule can open a decision at `RuleDecisionTiming.DRAW_FOLLOW_UP` before the next player draws. The draw is rejected
+  until the decision is made.
 - After a robbed kan or set-aside tile is won, the presented table keeps the tile where it was declared, and the replay
   records the same. The committed table still treats the declaration as not made.
 - A win that lets the round go on without revealing the winner's hand no longer carries celebration cues, because the

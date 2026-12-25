@@ -9,6 +9,11 @@ Changes to the MahjongCraft logic library: tiles, hands, scoring and rule-indepe
 
 ### Deprecated
 
+### Added
+
+- `MahjongRuleModule.onPlayerDeclinedClaim` lets a rule react when a player could call a discarded tile but passed. It
+  runs whoever takes the tile in the end, and does nothing by default.
+
 ### Changed
 
 - `TableState.advanceRound` accepts `RoundTransitionDirective.RepeatDealer` together with `MatchRoundTransition.AdvanceTo`

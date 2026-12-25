@@ -1,17 +1,26 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.turn
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingRuleDecision
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionInputSpec
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionStep
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.RuleDecisionResolution
+import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.RuleDecisionResolver
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.FakeGameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.runAsSingleWrite
 import com.doublemoon1119.mahjongcraft.flow.server.game.round.assertExhaustedWallRecorded
+import com.doublemoon1119.mahjongcraft.flow.server.game.ruledecision.RuleDecisionResolverRegistry
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.Hand
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.Wind
+import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
 import com.doublemoon1119.mahjongcraft.logic.registry.platform.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.table.PendingReaction
 import com.doublemoon1119.mahjongcraft.logic.table.PendingRobbingReaction
+import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.TileWall
 import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
 import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallPhysicalLayout
@@ -19,6 +28,7 @@ import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallPlacement
 import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallPosition
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TileRegion
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleModuleIds
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.declaration.riichiDeclaration
 import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
 import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiDeclarationComponents
@@ -49,8 +59,9 @@ class DrawTileUseCaseTest {
     private class Fixtures {
         val gameRepo = FakeGameRepository()
         val moduleRegistry = MahjongModuleRegistryImpl().also(::registerBundledRuleModules)
+        val resolvers = RuleDecisionResolverRegistry()
         val presentationPublisher = FakeGamePresentationPublisher()
-        val useCase = DrawTileUseCase(gameRepo, moduleRegistry, presentationPublisher, componentRegistry = bundledCoreExtensionRegistries().componentRegistry)
+        val useCase = DrawTileUseCase(gameRepo, moduleRegistry, resolvers, presentationPublisher, componentRegistry = bundledCoreExtensionRegistries().componentRegistry)
     }
 
     private val drawnTile = FakeIdentifiedTileFactory.create(Tile.Numeric(Tile.Suit.Dot, 1))
@@ -298,5 +309,43 @@ class DrawTileUseCaseTest {
 
         assertTrue(result is Outcome.Error)
         fixtures.gameRepo.assertExhaustedWallRecorded(before, result.error)
+    }
+
+    /** 規則在摸牌前要先請玩家選擇，而選擇視窗還沒開啟時，拒絕摸牌且不改變桌況。 */
+    @Test
+    fun `a draw waits for the rule decision that is about to open`() = runTest {
+        val fixtures = Fixtures()
+        fixtures.resolvers.register(AskBeforeDrawResolver)
+        val table = FakeRiichiTableStateFactory.create(
+            id = gameId,
+            players = listOf(FakeMahjongPlayerFactory.create(id = currentPlayerId, initialSeat = Wind.EAST)),
+            config = RiichiRuleConfig(),
+            tileWall = TileWall(listOf(drawnTile)),
+            currentPlayerIndex = 0,
+        )
+        fixtures.gameRepo.setTableState(table)
+
+        val result = fixtures.useCase(gameId, currentPlayerId)
+
+        assertEquals(Outcome.Error(GameError.IllegalAction(currentPlayerId, gameId, GameAction.Draw)), result)
+        assertEquals(table, fixtures.gameRepo.getTableState(gameId))
+    }
+
+    /** 在下一次摸牌前請第一位玩家確認。 */
+    private object AskBeforeDrawResolver : RuleDecisionResolver {
+        override val ruleModuleId: String = RiichiRuleModuleIds.RIICHI
+
+        override fun begin(
+            timing: RuleDecisionTiming,
+            tableState: TableState,
+            ruleModule: MahjongRuleModule<*>,
+        ): RuleDecisionStep? = RuleDecisionStep("test:before_draw", 0, mapOf(tableState.players.first().id to RuleDecisionInputSpec.Confirmation))
+            .takeIf { timing == RuleDecisionTiming.DRAW_FOLLOW_UP && tableState.turnPhase == TurnPhase.AwaitingDraw }
+
+        override fun resolve(
+            tableState: TableState,
+            decision: PendingRuleDecision,
+            ruleModule: MahjongRuleModule<*>,
+        ): RuleDecisionResolution = RuleDecisionResolution(tableState, nextStep = null)
     }
 }

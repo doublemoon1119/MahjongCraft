@@ -219,7 +219,7 @@ internal class SimulationRuntime(
 
     /** 把命令分派給各 use case。 */
     private val router = GameActionRouter(
-        drawTileUseCase = DrawTileUseCase(gameRepository, moduleRegistry, presentationPublisher, componentRegistry = bundledCoreExtensionRegistries().componentRegistry),
+        drawTileUseCase = DrawTileUseCase(gameRepository, moduleRegistry, ruleDecisionResolverRegistry, presentationPublisher, componentRegistry = bundledCoreExtensionRegistries().componentRegistry),
         discardTileUseCase = DiscardTileUseCase(
             gameRepository = gameRepository,
             moduleRegistry = moduleRegistry,
