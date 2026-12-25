@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.sc
 
 import com.doublemoon1119.mahjongcraft.format.protocol.config.GameConfigDto
 import com.doublemoon1119.mahjongcraft.format.protocol.config.toDomain
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.v0.GameConfigCategoryDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.v0.GameConfigEditorSpec
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.v0.GameConfigFieldDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.v0.GameConfigPresentationValue
@@ -114,7 +115,7 @@ internal class HistoryRuleSettingsScreen(
      * @param layout 目前版面。
      */
     private fun addTabs(layout: FormScreenLayout) {
-        val categories = builtFor?.definition?.categories.orEmpty()
+        val categories = visibleCategories()
         if (categories.isEmpty()) return
         val selectedIndex = categories.indexOfFirst { it.id == selectedCategoryId }.coerceAtLeast(0)
         if (revealSelectedTab) {
@@ -165,10 +166,14 @@ internal class HistoryRuleSettingsScreen(
         scroll = tabScroll,
     )
 
+    /** 有設定可以顯示的分類。設定尚未載入或沒有呈現定義時為空。 */
+    private fun visibleCategories(): List<GameConfigCategoryDefinition> = builtFor?.definition?.let(GameConfigVariantResolver::visibleCategories).orEmpty()
+
     /** 目前分類的欄位。設定尚未載入或沒有呈現定義時為空。 */
     private fun currentFields(): List<GameConfigFieldDefinition> {
         val definition = builtFor?.definition ?: return emptyList()
-        val categoryId = definition.categories.firstOrNull { it.id == selectedCategoryId }?.id ?: definition.categories.firstOrNull()?.id
+        val categories = visibleCategories()
+        val categoryId = (categories.firstOrNull { it.id == selectedCategoryId } ?: categories.firstOrNull())?.id
         return GameConfigVariantResolver.visibleFields(definition).filter { it.categoryId == categoryId }
     }
 
@@ -241,7 +246,7 @@ internal class HistoryRuleSettingsScreen(
      */
     override fun mouseWheelScrolled(mouseX: Double, mouseY: Double, amount: Double): Boolean {
         val layout = layout
-        val strip = tabStrip(layout, builtFor?.definition?.categories?.size ?: 0)
+        val strip = tabStrip(layout, visibleCategories().size)
         if (strip.contains(mouseX, mouseY) && strip.maximumScroll > 0) {
             val next = strip.scrollByWheel(amount)
             if (next != tabScroll) {
@@ -330,7 +335,7 @@ internal class HistoryRuleSettingsScreen(
             HistoryBrowseStatus.Ready -> if (builtFor?.definition == null) {
                 statusText(context, layout, Component.translatable(MinecraftHistoryScreenKeys.RULE_SETTINGS_UNAVAILABLE), ERROR_COLOR)
             } else {
-                ScreenRendering.tabLine(context, tabStrip(layout, builtFor?.definition?.categories?.size ?: 0))
+                ScreenRendering.tabLine(context, tabStrip(layout, visibleCategories().size))
                 hoveredTooltip = renderFields(context, layout, mouseX, mouseY)
             }
         }

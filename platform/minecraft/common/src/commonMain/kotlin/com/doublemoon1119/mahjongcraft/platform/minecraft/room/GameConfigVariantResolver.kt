@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.room
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.v0.GameConfigCategoryDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.v0.GameConfigFieldDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.v0.GameConfigLockedField
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.v0.GameConfigPresentationDefinition
@@ -63,6 +64,17 @@ object GameConfigVariantResolver {
     fun visibleFields(definition: GameConfigPresentationDefinition): List<GameConfigFieldDefinition> {
         val hidden = identifyingFieldIds(definition)
         return definition.fields.filter { it.id !in hidden }
+    }
+
+    /**
+     * 取得設定頁顯示的分類：至少有一個顯示的欄位的分類，依原順序排列。
+     *
+     * @param definition 規則的設定呈現定義。
+     * @return 顯示的分類。
+     */
+    fun visibleCategories(definition: GameConfigPresentationDefinition): List<GameConfigCategoryDefinition> {
+        val used = visibleFields(definition).mapTo(mutableSetOf()) { it.categoryId }
+        return definition.categories.filter { it.id in used }
     }
 
     /**

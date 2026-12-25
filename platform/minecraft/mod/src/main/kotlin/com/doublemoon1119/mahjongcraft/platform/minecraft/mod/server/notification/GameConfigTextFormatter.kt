@@ -105,7 +105,7 @@ class GameConfigTextFormatter(
                 .append(Component.translatable(variant.nameTranslationKey))
         }
         val fields = GameConfigVariantResolver.visibleFields(definition)
-        definition.categories.forEach { category ->
+        GameConfigVariantResolver.visibleCategories(definition).forEach { category ->
             result.append("\n\n").append(Component.translatable(category.nameTranslationKey))
             fields.filter { it.categoryId == category.id }.forEach { field ->
                 result.append("\n").append(Component.translatable(field.nameTranslationKey))
