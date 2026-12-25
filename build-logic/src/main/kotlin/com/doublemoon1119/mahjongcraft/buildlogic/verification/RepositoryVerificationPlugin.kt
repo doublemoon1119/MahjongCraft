@@ -279,6 +279,7 @@ private val JSON_FREE_PROJECT_PATHS: Set<String> = setOf(
     ":mahjong-rules:taiwan:mahjong-rules-taiwan",
     ":mahjong-rules:sichuan:mahjong-rules-sichuan",
     ":mahjong-rules:guobiao:mahjong-rules-guobiao",
+    ":mahjong-rules:hongkong:mahjong-rules-hongkong",
     ":example:example-rule",
 )
 
@@ -290,6 +291,7 @@ private val FORMAT_PROJECT_PATHS: Set<String> = setOf(
     ":mahjong-rules:taiwan:mahjong-rules-taiwan",
     ":mahjong-rules:sichuan:mahjong-rules-sichuan",
     ":mahjong-rules:guobiao:mahjong-rules-guobiao",
+    ":mahjong-rules:hongkong:mahjong-rules-hongkong",
 )
 
 /** 每條版本線的資料夾，相對於 repository 根目錄；與版本指南的版本線表格一致。 */
