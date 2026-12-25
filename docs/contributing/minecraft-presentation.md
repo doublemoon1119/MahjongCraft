@@ -214,8 +214,18 @@ rules come from collisions that only showed up in game, so check them even when 
   items to the right of the hand row and the hand moves left. The wall must move in far enough to leave
   that row free.
 - A profile chooses whether discards form rows in front of each player or scatter across the centre.
-  Scattered discards take spots from a position table chosen for each round, preferring free spots on the
-  discarder's side. A placed discard never moves, and a claimed tile frees its spot.
+  A placed discard never moves in either form, with or without a physical wall.
+  - Rows hold three rows of six. Later discards go to the corner on the player's right, in three rows of
+    three that line up with the first block, and then stack from the first discard's position. The corner
+    always leaves room for one sideways tile per row. When a tilted or inset wall leaves no room for the
+    corner, discards stack after the three rows instead.
+  - Scattered discards take spots from a position table chosen for each round, preferring free spots on the
+    discarder's side, and a claimed tile frees its spot. Spots outside the square at the table centre
+    reserved for the match status are used first, then its outer ring. Its centre block has no spots.
+    When every spot is taken, discards stack in the same order.
+  - The centre block gets spots only when the wall leaves scattered discards no room anywhere else. Such
+    profiles are deprecated: MahjongCraft logs a warning at startup, and 0.5.0 will reject them. When a rule has no wall layout and only its room options leave too little room, the warning
+    comes when somebody tries to start the match, and 0.5.0 will refuse to start it.
 - Hand rows and meld rows avoid the wall positions the rule reports through
   `PhysicalWallLayoutPolicy.roundReach`: the tiles still in the wall plus the positions its tiles may
   still move to this round. Rows therefore only gain room during a round and come back when the stacks in

@@ -39,8 +39,8 @@ import kotlin.time.Duration
 
 /** 驗證關服收尾開始之後，壓力測試不再發布新的一輪。 */
 class StressTestControllerTest {
-    /** 測試用的資料夾。 */
-    private val directory: Path = createTempDirectory("mahjongcraft-stress-controller-test")
+    /** 測試用的資料夾。名稱保持簡短：專案放在較深的資料夾時，SQLite 的檔案路徑會超過 Windows 的 260 字元上限而開不起來。 */
+    private val directory: Path = createTempDirectory("stress")
 
     /** 這一輪開啟的壓力測試資料庫主檔。 */
     private val databasePath: Path = directory.resolve("stress-test-history.sqlite")

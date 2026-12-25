@@ -7,6 +7,7 @@ import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.TilePose
 import com.doublemoon1119.mahjongcraft.logic.table.TilePoseState
 import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
+import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallPlacement
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TileRegion
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableFacing
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableSeatLayout
@@ -18,6 +19,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.TileMotion
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.ArrangedTile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.MahjongTileWallPlacement
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.TileRowKey
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.wall.FULL_WALL_SIDE_LAYOUT
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.wall.fullWallPlacements
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.wall.fullWallSideStacks
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeDiscardPile
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
@@ -267,7 +271,51 @@ class TableTileArrangementTest {
         pose = TilePose.FACE_DOWN,
     )
 
-    /** 北向、兩人桌、沒有牌牆投影的擺放輸入。 */
+    /** 打出很多牌、放到角落與上一層時，先前打出的牌都留在原位。 */
+    @Test
+    fun `placed row discards stay where they are as the river grows`() {
+        val tiles = List(MANY_DISCARDS) { FakeIdentifiedTileFactory.create(Tile.Numeric(Tile.Suit.Dot, it % 9 + 1)) }
+        val other = FakeMahjongPlayerFactory.create(Wind.SOUTH)
+        val player = FakeMahjongPlayerFactory.create(Wind.EAST)
+        fun arrange(count: Int): Map<Uuid, ArrangedTile> {
+            val pile = tiles.take(count).fold(FakeDiscardPile()) { acc, tile -> acc.discardTile(tile) }
+            return TableTileArrangement.arrange(input(FakeTableStateFactory.create(players = listOf(player.copy(discardPile = pile), other))))
+        }
+        val all = arrange(tiles.size)
+
+        (1 until tiles.size).forEach { count ->
+            val earlier = arrange(count)
+            tiles.take(count).forEach { tile -> assertEquals(all.getValue(tile.id).placement, earlier.getValue(tile.id).placement) }
+        }
+    }
+
+    /** 牌牆還在與摸完之後，已經打出的牌都在同一個位置。 */
+    @Test
+    fun `row discards stay where they are when the wall runs out`() {
+        val discards = List(MANY_DISCARDS) { FakeIdentifiedTileFactory.create(Tile.Numeric(Tile.Suit.Dot, it % 9 + 1)) }
+        val pile = discards.fold(FakeDiscardPile()) { acc, tile -> acc.discardTile(tile) }
+        val state = FakeTableStateFactory.create(players = Wind.entries.map { FakeMahjongPlayerFactory.create(it, discardPile = if (it == Wind.EAST) pile else FakeDiscardPile()) })
+        val placements = fullWallPlacements(WALL_STACKS).associateBy { Uuid.random() }
+        val projection = MahjongTileWallProjectionContext(
+            controllerX = 0,
+            controllerY = 64,
+            controllerZ = 0,
+            tableFacing = MahjongTableFacing.NORTH,
+            sideLayout = FULL_WALL_SIDE_LAYOUT,
+            tileLayout = TableTileLayoutProfile.STANDARD,
+            sideStacks = fullWallSideStacks(WALL_STACKS),
+        )
+        fun arrange(wall: Map<Uuid, TileWallPlacement>): Map<Uuid, ArrangedTile> {
+            val base = input(state)
+            return TableTileArrangement.arrange(base.copy(table = base.table.copy(wallTileIds = wall.keys.toList(), wallPlacements = wall), wallProjection = projection))
+        }
+        val standing = arrange(placements)
+        val exhausted = arrange(emptyMap())
+
+        assertEquals(placements.size, standing.values.count { it.row.region == TileRegion.WALL })
+        discards.forEach { tile -> assertEquals(standing.getValue(tile.id).placement, exhausted.getValue(tile.id).placement) }
+    }
+
     /** 沒有實體牌牆時，正面朝上的公開保留牌依保留區順序在桌子中央排成一排，面向莊家。朝下的牌不擺。 */
     @Test
     fun `wallless face-up reserved tiles line up in the center facing the dealer`() {
@@ -321,6 +369,7 @@ class TableTileArrangementTest {
         assertFailsWith<IllegalStateException> { TableTileArrangement.arrange(scattered.copy(faceUpWallTileIds = reserved.mapTo(linkedSetOf()) { it.id })) }
     }
 
+    /** 北向、沒有牌牆投影的擺放輸入。 */
     private fun input(state: TableState) = TableTileArrangementInput(
         controllerX = 0,
         controllerY = 64,
@@ -336,6 +385,12 @@ class TableTileArrangementTest {
     )
 
     private companion object {
+        /** 超過一層的捨牌數。 */
+        const val MANY_DISCARDS = 60
+
+        /** 牌牆每面的墩數。 */
+        const val WALL_STACKS = 17
+
         /** 中央位置比較使用的誤差容許值。 */
         const val CENTER_EPSILON = 1.0e-9
 
