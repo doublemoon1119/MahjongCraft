@@ -1,12 +1,14 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout
 
 import com.doublemoon1119.mahjongcraft.logic.base.platform.PublicHandOrder
+import com.doublemoon1119.mahjongcraft.logic.table.TilePose
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MahjongTileSize
 import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.DiceAnimationVector
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.MahjongTileMotionTimings
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.TableStepMotionPlanner
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.TileMotionAnimation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.TileMotionAnimationSpec
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.rotationDegrees
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.TileDisplayTransform
 import kotlin.math.PI
 import kotlin.math.abs
@@ -82,6 +84,9 @@ class PrivateHandLayout(private val tileSize: MahjongTileSize) {
     /** 因共享位置換了而交回的牌與交回的時間。仍在換位置就交回的名單上時不再接管，例如流局攤牌時排序後才翻開的牌。 */
     private val releasedOnMove = mutableMapOf<Uuid, Double>()
 
+    /** [releasedOnMove] 中，交回之後共享呈現已經放倒過的牌。再次立起時重新由本人排列接管。 */
+    private val laidDownSinceRelease = mutableSetOf<Uuid>()
+
     /**
      * 上一次 [update] 的時間是否還有接管的牌在移動，例如理牌時換位的牌還沒落到新位置。
      *
@@ -100,7 +105,9 @@ class PrivateHandLayout(private val tileSize: MahjongTileSize) {
      * @param releaseTileIds 立即交回共享呈現的個別牌張，不使用缺少封包時的短暫保留機制。
      * @param unsortedIds 還沒理過、共享呈現接在立牌最右邊的牌，依共享呈現的順序排列。用來對照共享位置推算牌排。
      * @param releaseOnMoveIds 共享呈現一換位置就交回的牌，例如流局要攤開的手牌：維持本人看到的順序，直到共享呈現把它們排序。
-     *   有立牌換了位置之後，名單上沒換位置的牌也在 [HANDOFF_GRACE_TICKS] 之後交回，整副牌才會是同一份順序。
+     *   - 有立牌換了位置之後，名單上沒換位置的牌也在 [HANDOFF_GRACE_TICKS] 之後交回，整副牌才會是同一份順序。
+     *   - 共享呈現沒有換任何牌的位置就直接翻成正面時，牌邊翻邊移到共享呈現的格位。
+     *   - 交回的牌放倒後又立起時，重新由本人排列接管。
      * @return 本幀由私人布局接管的最終絕對位置與姿態。
      */
     fun update(
@@ -169,6 +176,7 @@ class PrivateHandLayout(private val tileSize: MahjongTileSize) {
         }
         val frame = mutableMapOf<Uuid, TileDisplayTransform>()
         releasedOnMove.keys.retainAll(releaseOnMoveIds)
+        reclaimStoodUpTiles(inputs)
         val sharedSortedAt = releasedOnMove.filterKeys { it in standingIds }.values.minOrNull()
         val sharedSortSettled = sharedSortedAt != null && now - sharedSortedAt >= HANDOFF_GRACE_TICKS
         (entries.keys + privateIds).toList().forEach { id ->
@@ -271,8 +279,10 @@ class PrivateHandLayout(private val tileSize: MahjongTileSize) {
                     val turnsInPlace = input.target.position == previous.position &&
                         input.target.yawDegrees == previous.yawDegrees &&
                         input.target.poseDegrees != previous.poseDegrees
-                    if (entry.isPrivate && turnsInPlace) {
+                    val laidOpen = id in releaseOnMoveIds && input.target.poseDegrees == TilePose.FACE_UP.rotationDegrees
+                    if (entry.isPrivate && turnsInPlace && !laidOpen) {
                         // 共享呈現原地翻面（例如流局蓋牌）：在本人看到的格位原地翻，不跳回共享呈現的格位。
+                        // 要攤開給大家看的牌則交回共享呈現，否則牌蓋回去後，本人與其他人會看到不同的順序。
                         entry.move(
                             from = current,
                             to = entry.target.copy(poseDegrees = input.target.poseDegrees),
@@ -331,6 +341,23 @@ class PrivateHandLayout(private val tileSize: MahjongTileSize) {
     }
 
     /**
+     * 找出交回之後放倒過、現在又立起的牌，移除交回紀錄，讓本人排列重新接管。
+     *
+     * @param inputs 本幀原生資料。
+     */
+    private fun reclaimStoodUpTiles(inputs: Map<Uuid, TileDisplayInput>) {
+        laidDownSinceRelease.retainAll(releasedOnMove.keys)
+        releasedOnMove.keys.toList().forEach { id ->
+            val pose = inputs[id]?.target?.poseDegrees ?: return@forEach
+            if (pose != 0.0f) {
+                laidDownSinceRelease += id
+            } else if (laidDownSinceRelease.remove(id)) {
+                releasedOnMove.remove(id)
+            }
+        }
+    }
+
+    /**
      * 離開本人排列的牌要前往的位置。共享呈現原地抬起這張牌時（例如抬起後隱形移到別處），從本人看到的位置往上抬同樣的高度，
      * 不先移到共享排列中的格位；其他動作直接前往共享呈現的終點。
      *
@@ -361,6 +388,7 @@ class PrivateHandLayout(private val tileSize: MahjongTileSize) {
         layeredCrossing = null
         snappingIds.clear()
         releasedOnMove.clear()
+        laidDownSinceRelease.clear()
         row = null
         rowProvisional = false
         previousTargets = emptyMap()

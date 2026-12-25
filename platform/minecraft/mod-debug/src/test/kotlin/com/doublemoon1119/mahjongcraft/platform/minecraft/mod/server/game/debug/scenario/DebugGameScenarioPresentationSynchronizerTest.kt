@@ -116,7 +116,7 @@ class DebugGameScenarioPresentationSynchronizerTest {
                 moduleRegistry = MahjongModuleRegistryImpl(),
                 componentRegistry = ComponentRegistryImpl(),
             ),
-            snapshotPresenter = { _, _ -> true },
+            snapshotPresenter = { _, _, _ -> true },
             matchLookup = matchLookup,
             ownership = TablePresentationOwnership(
                 queue = TablePresentationQueue(tickScheduler = { _, _ -> DisposableHandle {} }, sessionState = NoSessionState),

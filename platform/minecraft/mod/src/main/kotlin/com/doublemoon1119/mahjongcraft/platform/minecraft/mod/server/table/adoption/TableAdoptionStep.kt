@@ -8,8 +8,12 @@ sealed interface TableAdoptionStep {
     /** 存檔中的實體還沒全部載入：桌子維持等待，之後再判斷。 */
     data object Wait : TableAdoptionStep
 
-    /** 沒有桌面紀錄或條件不成立：照原本的方式清掉重擺。 */
-    data object Rebuild : TableAdoptionStep
+    /**
+     * 沒有桌面紀錄或條件不成立：照原本的方式清掉重擺。
+     *
+     * @property presented 存檔時桌上呈現的內容，重擺時用來沿用已經攤開過的手牌順序。沒有時為 null。
+     */
+    data class Rebuild(val presented: PresentedTableRecord?) : TableAdoptionStep
 
     /**
      * 可以接手存檔中的桌面。

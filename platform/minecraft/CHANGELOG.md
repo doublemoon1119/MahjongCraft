@@ -59,6 +59,8 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
   effects, as it does at the table.
 - Replays: the hands are now shown or put face down when a round ends in an abortive draw, as they are at the table.
   Matches saved earlier keep the hands standing.
+- A hand you arranged yourself now ends up in the same order for you and for everyone else after it is laid open.
+- When the table is laid out again after loading a save, a hand that was already laid open for a win keeps its order.
 
 ### 不相容改動
 
@@ -101,6 +103,8 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
 - 台灣麻將：最後一張摸到花牌時，會先把花牌亮到花牌區，再流局。
 - 牌譜回放：自摸但不攤手牌時（例如血流成河），和牌張會先倒下再播放和牌特效，與對局中相同。
 - 牌譜回放：途中流局時，各家手牌會照對局中的方式公開或蓋起來。先前保存的牌譜仍維持手牌立著。
+- 自己調整過順序的手牌攤開後，自己與其他人看到的順序會一致。
+- 讀取存檔後需要重新擺放牌桌時，和牌時攤開過的手牌會維持原本的順序。
 
 ## 0.4.0 - 2026-12-24
 

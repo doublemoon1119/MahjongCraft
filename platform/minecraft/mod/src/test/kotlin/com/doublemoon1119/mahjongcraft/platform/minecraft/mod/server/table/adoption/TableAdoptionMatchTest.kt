@@ -44,6 +44,15 @@ class TableAdoptionMatchTest {
         assertEquals(TableAdoption.TABLE_STATE_DIFFERS, TableAdoption.mismatch(presented, game, "current", cohort))
     }
 
+    /** 重擺桌面時只沿用同一場同一開局的擺放。桌況不同或缺少牌的實體不影響。 */
+    @Test
+    fun `a rebuilt table reuses the saved arrangement of the same opening only`() {
+        assertEquals(tiles.associateBy { it.tileId }, presented.arrangementFor(game))
+        assertNull(presented.copy(matchId = Uuid.random()).arrangementFor(game))
+        assertNull(presented.copy(openingGeneration = game.openingGeneration + 1).arrangementFor(game))
+        assertNull(presented.copy(arrangement = null).arrangementFor(game))
+    }
+
     /** 缺少擺放，或有牌的實體不在保存名單內時不一致。 */
     @Test
     fun `missing arrangement or tile entities do not match`() {

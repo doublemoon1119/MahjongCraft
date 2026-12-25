@@ -68,7 +68,7 @@ class TableAdoption(
      */
     fun prepare(server: MinecraftServer, world: ServerLevel, entry: TableLocationEntry, facing: MahjongTableFacing): TableAdoptionStep {
         val tableId = entry.tableId
-        val record = candidates.get(tableId) ?: return TableAdoptionStep.Rebuild
+        val record = candidates.get(tableId) ?: return TableAdoptionStep.Rebuild(presented = null)
         if (record.entry.location != entry.location || record.entry.revision != entry.revision) return giveUp(tableId, "the table moved")
         if (record.facing != facing) return giveUp(tableId, "the table turned from ${record.facing} to $facing")
         val members = record.cohort.associateWith { world.getEntity(it.toJavaUuid()) }
@@ -139,11 +139,11 @@ class TableAdoption(
      * @return [TableAdoptionStep.Rebuild]。
      */
     private fun giveUp(tableId: Uuid, reason: String): TableAdoptionStep {
-        candidates.take(tableId)
+        val record = candidates.take(tableId)
         waitingSince.remove(tableId)
         presentations.dropCandidate(tableId)
         logger.info("Rebuilding Mahjong table {} instead of taking over its saved entities: {}", tableId, reason)
-        return TableAdoptionStep.Rebuild
+        return TableAdoptionStep.Rebuild(presented = record?.presented)
     }
 
     /** 等待上限與一致判斷。 */

@@ -733,16 +733,24 @@ class ServerThreadGamePresentationPublisher(
      * - 每張牌在目前位置生成後直接顯示，不落下、不翻動。
      * - 桌子的呈現時間軸不延長。
      */
-    override fun present(server: MinecraftServer, game: Game): Boolean {
+    override fun present(server: MinecraftServer, game: Game, previous: Map<Uuid, ArrangedTile>?): Boolean {
         val gameId = game.id
         val matchId = game.matchId
         val state = game.tableState
         val resolved = tableContexts.resolve(server, gameId, "presentSnapshot") ?: return false
         if (resolved.tableState.presentedMatchId != matchId) resolved.tableState.beginMatch(matchId)
+        val shown = previous ?: presentedTables.ofMatch(gameId, matchId)?.takeIf { it.openingGeneration == game.openingGeneration }?.arrangement
         tileWallPresenter.clear(gameId, matchId, resolved.location)
         playerAreaPresenter.clear(gameId, matchId, resolved.location)
         presentedTables.remove(gameId)
-        val arrangement = arranger.arrange(resolved.location, resolved.facing, state, emptyList(), arranger.roundWallReach(state))
+        val arrangement = arranger.arrange(
+            location = resolved.location,
+            facing = resolved.facing,
+            state = state,
+            unsortedTileIds = emptyList(),
+            wallReach = arranger.roundWallReach(state),
+            settledOrderTileIds = SettledHandOrder.after(shown, state),
+        )
         val spawned = mutableListOf<MahjongTileEntity>()
         val tileScale = arranger.tileLayoutFor(state).tileScale
         arrangement.values.forEach { arranged ->
