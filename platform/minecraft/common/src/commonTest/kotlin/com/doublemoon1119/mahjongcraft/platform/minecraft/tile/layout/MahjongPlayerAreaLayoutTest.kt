@@ -56,6 +56,19 @@ class MahjongPlayerAreaLayoutTest {
         assertEquals(hidden.standing.map { it.placement }, public.standing.map { it.placement })
     }
 
+    /** 立牌順序可以公開時，還沒理過的牌仍依補進的順序接在最右邊，其他立牌照傳入順序排列。 */
+    @Test
+    fun `public standing order still keeps unsorted tiles at the right end`() {
+        val ids = List(13) { Uuid.random() }
+        val unsorted = listOf(ids[7], ids[2], ids[4])
+
+        val layout = MahjongPlayerAreaLayout.compute(
+            input = inputForPose(ids, handIsLaidDown = false).copy(standingOrderPublic = true, unsortedTileIds = unsorted),
+        )
+
+        assertEquals(ids - unsorted.toSet() + unsorted, layout.standing.map { it.tileId })
+    }
+
     /** 已攤牌的立牌遵循傳入牌序，關閉排序時不自作主張重排。摸牌位不加入立牌列。 */
     @Test
     fun `face up hand respects both supplied sorted and manual orders`() {

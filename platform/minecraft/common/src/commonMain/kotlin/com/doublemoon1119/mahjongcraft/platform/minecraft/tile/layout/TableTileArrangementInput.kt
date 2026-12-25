@@ -22,7 +22,7 @@ import kotlin.uuid.Uuid
  * @property faceUpWallTileLimit 規則宣告一局最多同時翻開幾張牌山的牌，見
  * [com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule.maxFaceUpWallTileCount]。散放的牌河依此在桌子中央留位。
  * @property unsortedTileIds 直接補進立牌、還沒理過的牌，依補進的順序排列。
- * @property standingOrderPublic 立牌順序是否可以公開，例如牌譜回放。為 true 時直立的牌也照桌況中的立牌順序排列。
+ * @property standingOrderPublic 立牌順序是否可以公開，例如牌譜回放。為 true 時直立的牌也照桌況中的立牌順序排列，[unsortedTileIds] 仍接在最右邊。
  * @property passingAreaIds 正在交給其他玩家的牌所在的玩家牌區。這些牌背面朝上、與牌牆同樣擺法放在持有人手牌前方的走道，不擺在副露後面。
  * @property settledOrderTileIds 沿用桌上已經擺出的順序的立牌，依那個順序排列，例如胡牌演出攤開後要蓋起來的手牌。
  */

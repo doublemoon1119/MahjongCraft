@@ -33,13 +33,13 @@ object MahjongPlayerAreaLayout {
             standingTileCount = input.standingTileIds.size,
             playerCount = input.seatLayout.playerCount,
         )
-        // 只有全部立牌已公開平放或牌序本來就公開時才使用玩家牌序；仍有隱藏或直立牌時不洩漏私人排序。還沒理過的牌依補進順序接在最右邊。
+        // 只有全部立牌已公開平放或牌序本來就公開時才使用玩家牌序；仍有隱藏或直立牌時不洩漏私人排序。還沒理過的牌依補進順序接在最右邊，牌序公開時也一樣。
         // 沿用已經擺出的順序的牌先排，那個順序全桌都看得到。
         val faceUpIds = input.tilePoseStates.filter { it.pose == TilePose.FACE_UP }.mapTo(mutableSetOf()) { it.tileId }
         val unsorted = input.unsortedTileIds.filter { it in input.standingTileIds }
         val settled = input.settledOrderTileIds.filter { it in input.standingTileIds }
         val standingOrder = when {
-            input.standingOrderPublic -> input.standingTileIds
+            input.standingOrderPublic -> input.standingTileIds - unsorted.toSet() + unsorted
             settled.isEmpty() && input.standingTileIds.all { it in faceUpIds } -> input.standingTileIds
             else -> settled + PublicHandOrder.arrange(input.standingTileIds - settled.toSet() - unsorted.toSet()) + (unsorted - settled.toSet())
         }
