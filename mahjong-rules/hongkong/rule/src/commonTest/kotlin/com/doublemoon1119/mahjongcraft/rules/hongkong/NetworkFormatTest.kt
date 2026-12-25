@@ -5,8 +5,10 @@ import com.doublemoon1119.mahjongcraft.rules.hongkong.extension.HongKongMahjongE
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.action.HongKongGameAction
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.component.HongKongPassedWins
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.component.HongKongPlayerComponentViews
+import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.config.HongKongDiscardPayment
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.config.HongKongExhaustiveDrawReason
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.config.HongKongGameLength
+import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.config.HongKongPointScale
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.config.HongKongRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.config.HongKongScoreConfig
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.scoring.tilesOf
@@ -17,6 +19,7 @@ class NetworkFormatTest {
     /** 規則設定的每個欄位都改成非預設值。 */
     @Test
     fun `everything Hong Kong mahjong registers survives the network format`() {
+        val scoreConfig = HongKongScoreConfig(HongKongDiscardPayment.Shared, HongKongPointScale.FullSpicy)
         with(NetworkFormatRoundTrip(HongKongMahjongExtension::registerNetworkDtos)) {
             assertRuleConfigs(
                 HongKongRuleConfig(
@@ -26,9 +29,10 @@ class NetworkFormatTest {
                     dealerRepeats = true,
                     minimumWinConstraint = 1,
                     gameLength = HongKongGameLength.TwoWinds,
+                    scoreConfig = scoreConfig,
                 ),
             )
-            assertScoreConfigs(HongKongScoreConfig)
+            assertScoreConfigs(HongKongScoreConfig(), scoreConfig)
             assertGameLengths(*HongKongGameLength.entries.toTypedArray())
             assertExhaustiveDrawReasons(HongKongExhaustiveDrawReason.Normal, HongKongExhaustiveDrawReason.NoReplacementTile)
             assertGameActions(HongKongGameAction.RevealFlower)

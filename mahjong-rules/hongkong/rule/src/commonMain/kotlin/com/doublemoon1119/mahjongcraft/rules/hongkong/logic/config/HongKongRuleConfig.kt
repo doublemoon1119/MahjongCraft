@@ -14,6 +14,7 @@ import com.doublemoon1119.mahjongcraft.logic.config.validate
  * @property dealerRepeats 莊家食糊後是否續莊。流局一律換莊。
  * @property minimumWinConstraint 起糊番數，包含花牌的番數。標準為 3 番，可以調低，不能調高。
  * @property gameLength 一場打幾局。
+ * @property scoreConfig 計分設定。
  */
 data class HongKongRuleConfig(
     val useFlowerTiles: Boolean = true,
@@ -22,9 +23,8 @@ data class HongKongRuleConfig(
     val dealerRepeats: Boolean = false,
     override val minimumWinConstraint: Int = STANDARD_MINIMUM_FAN,
     override val gameLength: HongKongGameLength = HongKongGameLength.OneGame,
+    override val scoreConfig: HongKongScoreConfig = HongKongScoreConfig(),
 ) : MahjongRuleConfig {
-    override val scoreConfig: HongKongScoreConfig get() = HongKongScoreConfig
-
     override val initialHandSize: Int get() = 13
 
     override val reservedTileCount: Int get() = 0

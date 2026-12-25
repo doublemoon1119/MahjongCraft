@@ -1,7 +1,10 @@
 package com.doublemoon1119.mahjongcraft.rules.hongkong.format.protocol
 
+import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.config.HongKongDiscardPayment
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.config.HongKongGameLength
+import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.config.HongKongPointScale
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.config.HongKongRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.config.HongKongScoreConfig
 
 /**
  * 將香港麻將規則設定轉為網路 DTO。
@@ -15,6 +18,7 @@ fun HongKongRuleConfig.toHongKongDto(): HongKongRuleConfigDto = HongKongRuleConf
     dealerRepeats = dealerRepeats,
     minimumWinConstraint = minimumWinConstraint,
     gameLength = gameLength.toHongKongDto(),
+    scoreConfig = scoreConfig.toHongKongDto(),
 )
 
 /**
@@ -29,6 +33,39 @@ fun HongKongRuleConfigDto.toDomain(): HongKongRuleConfig = HongKongRuleConfig(
     dealerRepeats = dealerRepeats,
     minimumWinConstraint = minimumWinConstraint,
     gameLength = gameLength.toDomain(),
+    scoreConfig = scoreConfig.toDomain(),
+)
+
+/**
+ * 將計分設定轉為網路 DTO。
+ *
+ * @return 轉換後的資料。
+ */
+fun HongKongScoreConfig.toHongKongDto(): HongKongScoreConfigDto = HongKongScoreConfigDto(
+    discardPayment = when (discardPayment) {
+        HongKongDiscardPayment.DiscarderOnly -> HongKongDiscardPaymentDto.DISCARDER_ONLY
+        HongKongDiscardPayment.Shared -> HongKongDiscardPaymentDto.SHARED
+    },
+    pointScale = when (pointScale) {
+        HongKongPointScale.HalfSpicy -> HongKongPointScaleDto.HALF_SPICY
+        HongKongPointScale.FullSpicy -> HongKongPointScaleDto.FULL_SPICY
+    },
+)
+
+/**
+ * 將計分設定 DTO 還原為計分設定。
+ *
+ * @return 轉換後的資料。
+ */
+fun HongKongScoreConfigDto.toDomain(): HongKongScoreConfig = HongKongScoreConfig(
+    discardPayment = when (discardPayment) {
+        HongKongDiscardPaymentDto.DISCARDER_ONLY -> HongKongDiscardPayment.DiscarderOnly
+        HongKongDiscardPaymentDto.SHARED -> HongKongDiscardPayment.Shared
+    },
+    pointScale = when (pointScale) {
+        HongKongPointScaleDto.HALF_SPICY -> HongKongPointScale.HalfSpicy
+        HongKongPointScaleDto.FULL_SPICY -> HongKongPointScale.FullSpicy
+    },
 )
 
 /**

@@ -14,6 +14,7 @@ import kotlinx.serialization.Serializable
  * @property dealerRepeats 莊家食糊後是否續莊。
  * @property minimumWinConstraint 起糊番數。
  * @property gameLength 一場打幾局。
+ * @property scoreConfig 計分設定。
  */
 @Serializable
 @SerialName("mahjongcraft:hongkong/rule_config")
@@ -24,4 +25,5 @@ data class HongKongRuleConfigDto(
     val dealerRepeats: Boolean,
     val minimumWinConstraint: Int,
     val gameLength: HongKongGameLengthDto,
+    val scoreConfig: HongKongScoreConfigDto,
 ) : MahjongRuleConfigDto

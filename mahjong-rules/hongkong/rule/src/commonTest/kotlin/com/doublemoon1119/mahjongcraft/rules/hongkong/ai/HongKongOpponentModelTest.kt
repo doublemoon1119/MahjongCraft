@@ -18,8 +18,11 @@ import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.HongKongTestTables.p
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.HongKongTestTables.table
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.HongKongTestTables.tile
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.HongKongTestTables.tiles
+import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.config.HongKongDiscardPayment
+import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.config.HongKongPointScale
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.config.HongKongRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.config.HongKongRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.config.HongKongScoreConfig
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.flower.HongKongFlowerRuleDecisionIds
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.scoring.HongKongPoints
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.tile.HongKongTileTypes
@@ -84,16 +87,27 @@ class HongKongOpponentModelTest {
     @Test
     fun `visible fans raise the expected value`() {
         val oneFan = HongKongOpponentModel(HongKongRuleConfig(minimumWinConstraint = 1), ReadingDepth.BASIC)
+        val pointTable = HongKongPoints(HongKongPointScale.HalfSpicy)
         val otherFlower = listOf(flower(HongKongTileTypes.SPRING))
         fun points(melds: List<String> = emptyList(), flowers: List<IdentifiedTile> = otherFlower) = value(table(player(Wind.SOUTH, hand("", melds), flowers = flowers)), oneFan)
 
-        assertEquals(HongKongPoints.forDiscard(1), points())
-        assertEquals(HongKongPoints.forDiscard(2), points(flowers = emptyList()))
-        assertEquals(HongKongPoints.forDiscard(2), points(flowers = otherFlower + flower(HongKongTileTypes.SUMMER)))
-        assertEquals(HongKongPoints.forDiscard(3), points(flowers = HongKongTileTypes.SEASONS.map(::flower)))
-        assertEquals(HongKongPoints.forDiscard(2), points(listOf("pon CCC")))
-        assertEquals(HongKongPoints.forDiscard(4), points(listOf("pon 222m", "pon 777p")))
-        assertEquals(HongKongPoints.forDiscard(3), value(table(player(Wind.SOUTH, flowers = otherFlower))))
+        assertEquals(pointTable.forDiscard(1), points())
+        assertEquals(pointTable.forDiscard(2), points(flowers = emptyList()))
+        assertEquals(pointTable.forDiscard(2), points(flowers = otherFlower + flower(HongKongTileTypes.SUMMER)))
+        assertEquals(pointTable.forDiscard(3), points(flowers = HongKongTileTypes.SEASONS.map(::flower)))
+        assertEquals(pointTable.forDiscard(2), points(listOf("pon CCC")))
+        assertEquals(pointTable.forDiscard(4), points(listOf("pon 222m", "pon 777p")))
+        assertEquals(pointTable.forDiscard(3), value(table(player(Wind.SOUTH, flowers = otherFlower))))
+    }
+
+    /** 半銃時出銃者只付一半，因此對手的打點也減半。辣辣上提高 5 番以上的打點。 */
+    @Test
+    fun `the score settings change the expected value`() {
+        fun model(scoreConfig: HongKongScoreConfig) = HongKongOpponentModel(HongKongRuleConfig(scoreConfig = scoreConfig), ReadingDepth.BASIC)
+        val large = table(player(Wind.SOUTH, hand("", listOf("pon 222m", "pon 777m"))))
+
+        assertEquals(value(table()) / 2, value(table(), model(HongKongScoreConfig(discardPayment = HongKongDiscardPayment.Shared))))
+        assertTrue(value(large, model(HongKongScoreConfig(pointScale = HongKongPointScale.FullSpicy))) > value(large))
     }
 
     /** 自己的手牌離起糊番數越近，估計的分數越高。對手的手牌不影響估計。 */

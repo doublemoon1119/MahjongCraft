@@ -27,6 +27,9 @@ import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.scoring.HongKongPaym
 class HongKongPositionRules(private val config: HongKongRuleConfig) : PositionRules {
     private val handValueCalculator = HongKongHandValueCalculator(config.minimumWinConstraint)
 
+    /** 依計分設定計算付分。 */
+    private val payments = HongKongPaymentCalculator(config.scoreConfig)
+
     override fun winValue(
         view: PositionView,
         hand: Hand,
@@ -50,9 +53,9 @@ class HongKongPositionRules(private val config: HongKongRuleConfig) : PositionRu
         if (!result.isWinningHand) return WinValue.NotWinnable
         val opponentIds = view.snapshot.players.map { it.id }.filter { it != self.id }
         val payment = if (isTsumo) {
-            HongKongPaymentCalculator.forSelfDraw(result.totalFan, opponentIds, liablePlayerId = null)
+            payments.forSelfDraw(result.totalFan, opponentIds, liablePlayerId = null)
         } else {
-            HongKongPaymentCalculator.forDiscard(result.totalFan, opponentIds.first())
+            payments.forDiscard(result.totalFan, opponentIds, discarderId = opponentIds.first())
         }
         return WinValue.Points(payment.totalGained)
     }

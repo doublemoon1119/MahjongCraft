@@ -5,6 +5,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementDetai
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementQuantity
 import com.doublemoon1119.mahjongcraft.logic.judgment.WaitingTileAvailabilityIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.GameActionSoundPresentationRegistrar
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.v0.BuiltInGameConfigFields
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.v0.GameConfigEditorSpec
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.v0.GameConfigPresentationValue
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.BuiltInExhaustiveDrawReasonTranslationKeys
@@ -19,9 +20,12 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.TileDisplay
 import com.doublemoon1119.mahjongcraft.rules.hongkong.flow.HongKongWinSettlementIds
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.HongKongDiscardReadinessAnalyzer
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.action.HongKongGameAction
+import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.config.HongKongDiscardPayment
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.config.HongKongExhaustiveDrawReason
+import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.config.HongKongPointScale
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.config.HongKongRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.config.HongKongRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.config.HongKongScoreConfig
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.fan.HongKongFanType
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.tile.HongKongTileTypes
 import com.doublemoon1119.mahjongcraft.rules.hongkong.platform.minecraft.text.HongKongFanTranslationKeys
@@ -177,6 +181,29 @@ class HongKongMinecraftMahjongExtensionTest {
             val updated = checkNotNull(field.update)(GameConfig(HongKongRuleConfig()), GameConfigPresentationValue.BooleanValue(!initial.enabled))
             assertEquals(config, updated.ruleConfig, id)
         }
+    }
+
+    /** 分數分類有出銃付法與番數倍率，各自只改變自己的設定。 */
+    @Test
+    fun `the score settings can be changed`() {
+        val expected = mapOf(
+            HongKongGameConfigIds.DISCARD_PAYMENT_DISCARDER_ONLY to HongKongScoreConfig(),
+            HongKongGameConfigIds.DISCARD_PAYMENT_SHARED to HongKongScoreConfig(discardPayment = HongKongDiscardPayment.Shared),
+            HongKongGameConfigIds.POINT_SCALE_HALF_SPICY to HongKongScoreConfig(),
+            HongKongGameConfigIds.POINT_SCALE_FULL_SPICY to HongKongScoreConfig(pointScale = HongKongPointScale.FullSpicy),
+        )
+        val fields = hongKongGameConfigPresentation().fields.filter { it.categoryId == BuiltInGameConfigFields.SCORE }
+        val changed = fields.flatMap { field ->
+            assertIs<GameConfigEditorSpec.SingleChoice>(field.editor).optionIds.map { option ->
+                val value = GameConfigPresentationValue.ChoiceValue(option)
+                val updated = checkNotNull(field.update)(GameConfig(HongKongRuleConfig()), value)
+                assertEquals(value, field.read(updated))
+                option to (updated.ruleConfig as HongKongRuleConfig).scoreConfig
+            }
+        }
+
+        assertEquals(listOf(HongKongGameConfigIds.DISCARD_PAYMENT, HongKongGameConfigIds.POINT_SCALE), fields.map { it.id })
+        assertEquals(expected, changed.toMap())
     }
 
     /** 連莊次數只在連莊時顯示，排在圈風與局數之後。桌面局況面板的圈風與局數分成兩行。 */

@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.rules.hongkong.ai
 import com.doublemoon1119.mahjongcraft.logic.base.MeldType
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayerSnapshot
+import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.config.HongKongPointScale
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.fan.HongKongFanType
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.scoring.HongKongPoints
 import kotlin.math.pow
@@ -15,8 +16,12 @@ import kotlin.math.roundToInt
  * 再依還缺多少張牌打折，取最高的一條。
  *
  * @property minimumFan 起糊番數。
+ * @param pointScale 番數增加時分數的倍率。
  */
-internal class HongKongOwnHandValue(private val minimumFan: Int) {
+internal class HongKongOwnHandValue(private val minimumFan: Int, pointScale: HongKongPointScale) {
+    /** 把番數換成分數的分數表。 */
+    private val handPoints = HongKongPoints(pointScale)
+
     /**
      * 估計 [player] 的手牌。
      *
@@ -64,7 +69,7 @@ internal class HongKongOwnHandValue(private val minimumFan: Int) {
             missing++
         }
         val shortage = (minimumFan - fan).coerceAtLeast(0)
-        val points = HongKongPoints.forDiscard((fan + shortage).coerceIn(1, HongKongFanType.MAX_FAN))
+        val points = handPoints.forDiscard((fan + shortage).coerceIn(1, HongKongFanType.MAX_FAN))
         return points * MISSING_TILE_FACTOR.pow(missing) * SHORT_FAN_FACTOR.pow(shortage)
     }
 

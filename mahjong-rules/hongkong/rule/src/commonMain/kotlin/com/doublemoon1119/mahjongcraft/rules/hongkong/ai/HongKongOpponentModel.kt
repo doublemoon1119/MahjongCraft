@@ -12,7 +12,7 @@ import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayerSnapshot
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.config.HongKongPlayerTileAreaIds
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.config.HongKongRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.fan.HongKongFanType
-import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.scoring.HongKongPoints
+import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.scoring.HongKongPaymentCalculator
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.tile.HongKongTileFaces
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.tile.HongKongTileTypes
 import kotlin.uuid.Uuid
@@ -24,7 +24,7 @@ import kotlin.uuid.Uuid
  *   對手的副露看得出收集同一種花色時，其他花色較安全。
  * - 包牌：會讓自己包牌的牌提高危險度，因為之後對手自摸時要付三家的分數。
  * - 對手威脅：依副露數與捨牌數估計聽牌可能性。
- * - 打點：以看得到的花牌與副露估計番數，至少是起糊番數，再換成分數。
+ * - 打點：以看得到的花牌與副露估計番數，至少是起糊番數，再換成出銃者要付的分數。
  *
  * 所有規則共用的讀牌由 AI 的讀牌登記在進階深度時另外套用，不在這裡處理。
  *
@@ -37,12 +37,15 @@ class HongKongOpponentModel(
 ) : OpponentModel {
     private val waitShapeDanger = WaitShapeDanger(tileKinds = HongKongTileFaces.ALL, copiesPerTile = COPIES_PER_TILE)
 
-    private val ownHandValue = HongKongOwnHandValue(config.minimumWinConstraint)
+    private val ownHandValue = HongKongOwnHandValue(config.minimumWinConstraint, config.scoreConfig.pointScale)
+
+    /** 依計分設定計算付分。 */
+    private val payments = HongKongPaymentCalculator(config.scoreConfig)
 
     /** 評估者本人依手牌離起糊番數多遠估計，其他玩家只看公開資訊。 */
     override fun baselineWinValue(view: PositionView, playerId: Uuid): Int {
         val player = view.player(playerId)
-        if (playerId != view.evaluatorId) return HongKongPoints.forDiscard(estimatedFan(view, player))
+        if (playerId != view.evaluatorId) return payments.discarderPayment(estimatedFan(view, player))
         val concealedFan = if (!config.useFlowerTiles && player.hand.melds.isEmpty()) HongKongFanType.ConcealedHand.fan else 0
         return ownHandValue.estimate(player, flowerFan(player) + concealedFan) { honorFan(view, player, it) }
     }

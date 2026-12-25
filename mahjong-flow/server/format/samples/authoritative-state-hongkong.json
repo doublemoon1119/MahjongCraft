@@ -2431,7 +2431,9 @@
             "liability": true,
             "dealerRepeats": false,
             "minimumWinConstraint": 3,
-            "gameLength": "ONE_GAME"
+            "gameLength": "ONE_GAME",
+            "discardPayment": "DISCARDER_ONLY",
+            "pointScale": "HALF_SPICY"
           }
         },
         "tileWall": {
@@ -5126,7 +5128,9 @@
                 "liability": true,
                 "dealerRepeats": false,
                 "minimumWinConstraint": 3,
-                "gameLength": "ONE_GAME"
+                "gameLength": "ONE_GAME",
+                "discardPayment": "DISCARDER_ONLY",
+                "pointScale": "HALF_SPICY"
               }
             },
             "tileWall": {

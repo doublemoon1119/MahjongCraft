@@ -4,6 +4,7 @@ import com.doublemoon1119.mahjongcraft.logic.base.MeldType
 import com.doublemoon1119.mahjongcraft.logic.base.MeldTypeId
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.Wind
+import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.config.HongKongPointScale
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.shape.HongKongWinningShape
 import kotlin.test.Test
 import kotlin.test.assertContains
@@ -184,7 +185,17 @@ class HongKongHandValueCalculatorTest {
     /** 分數表的每一番，自摸時每家付一半。 */
     @Test
     fun `points follow the published table`() {
-        assertEquals(listOf(8, 16, 32, 64, 96, 128, 192, 256, 384, 512), (1..10).map(HongKongPoints::forDiscard))
-        assertEquals(listOf(4, 8, 16, 32, 48, 64, 96, 128, 192, 256), (1..10).map(HongKongPoints::forSelfDraw))
+        val points = HongKongPoints(HongKongPointScale.HalfSpicy)
+
+        assertEquals(listOf(8, 16, 32, 64, 96, 128, 192, 256, 384, 512), (1..10).map(points::forDiscard))
+        assertEquals(listOf(4, 8, 16, 32, 48, 64, 96, 128, 192, 256), (1..10).map(points::forSelfDraw))
+    }
+
+    /** 辣辣上從 1 番到 10 番每番加倍。 */
+    @Test
+    fun `the full spicy scale doubles with every fan`() {
+        val points = HongKongPoints(HongKongPointScale.FullSpicy)
+
+        assertEquals(listOf(8, 16, 32, 64, 128, 256, 512, 1024, 2048, 4096), (1..10).map(points::forDiscard))
     }
 }

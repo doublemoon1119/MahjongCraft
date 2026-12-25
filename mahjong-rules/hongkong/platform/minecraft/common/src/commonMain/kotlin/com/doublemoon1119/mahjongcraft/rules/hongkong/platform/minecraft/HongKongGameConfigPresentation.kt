@@ -2,18 +2,21 @@ package com.doublemoon1119.mahjongcraft.rules.hongkong.platform.minecraft
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.v0.BuiltInGameConfigFields.RULE
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.v0.BuiltInGameConfigFields.SCORE
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.v0.BuiltInGameConfigFields.boolField
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.v0.BuiltInGameConfigFields.categories
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.v0.BuiltInGameConfigFields.choiceField
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.v0.BuiltInGameConfigFields.intField
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.v0.BuiltInGameConfigOption
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.v0.GameConfigPresentationDefinition
+import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.config.HongKongDiscardPayment
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.config.HongKongGameLength
+import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.config.HongKongPointScale
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.config.HongKongRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.config.HongKongRuleModuleIds
 import com.doublemoon1119.mahjongcraft.rules.hongkong.platform.minecraft.text.HongKongGameConfigTranslationKeys
 
-/** 香港麻將設定畫面的 schema。共用流程欄位由 registry 登記時附加。計分固定，沒有分數設定。 */
+/** 香港麻將設定畫面的 schema。共用流程欄位由 registry 登記時附加。 */
 internal fun hongKongGameConfigPresentation(): GameConfigPresentationDefinition = GameConfigPresentationDefinition(
     ruleModuleId = HongKongRuleModuleIds.HONG_KONG,
     descriptionTranslationKey = HongKongGameConfigTranslationKeys.DESCRIPTION,
@@ -76,6 +79,30 @@ internal fun hongKongGameConfigPresentation(): GameConfigPresentationDefinition 
             descriptionKey = HongKongGameConfigTranslationKeys.DEALER_REPEATS_DESCRIPTION,
             read = { it.hongKong.dealerRepeats },
             update = { config, enabled -> config.withHongKong { copy(dealerRepeats = enabled) } },
+        ),
+        choiceField(
+            id = HongKongGameConfigIds.DISCARD_PAYMENT,
+            category = SCORE,
+            nameKey = HongKongGameConfigTranslationKeys.DISCARD_PAYMENT,
+            descriptionKey = HongKongGameConfigTranslationKeys.DISCARD_PAYMENT_DESCRIPTION,
+            options = listOf(
+                BuiltInGameConfigOption(HongKongGameConfigIds.DISCARD_PAYMENT_DISCARDER_ONLY, HongKongGameConfigTranslationKeys.OPTION_DISCARDER_ONLY, HongKongDiscardPayment.DiscarderOnly),
+                BuiltInGameConfigOption(HongKongGameConfigIds.DISCARD_PAYMENT_SHARED, HongKongGameConfigTranslationKeys.OPTION_SHARED, HongKongDiscardPayment.Shared),
+            ),
+            read = { it.hongKong.scoreConfig.discardPayment },
+            update = { config, discardPayment -> config.withHongKong { copy(scoreConfig = scoreConfig.copy(discardPayment = discardPayment)) } },
+        ),
+        choiceField(
+            id = HongKongGameConfigIds.POINT_SCALE,
+            category = SCORE,
+            nameKey = HongKongGameConfigTranslationKeys.POINT_SCALE,
+            descriptionKey = HongKongGameConfigTranslationKeys.POINT_SCALE_DESCRIPTION,
+            options = listOf(
+                BuiltInGameConfigOption(HongKongGameConfigIds.POINT_SCALE_HALF_SPICY, HongKongGameConfigTranslationKeys.OPTION_HALF_SPICY, HongKongPointScale.HalfSpicy),
+                BuiltInGameConfigOption(HongKongGameConfigIds.POINT_SCALE_FULL_SPICY, HongKongGameConfigTranslationKeys.OPTION_FULL_SPICY, HongKongPointScale.FullSpicy),
+            ),
+            read = { it.hongKong.scoreConfig.pointScale },
+            update = { config, pointScale -> config.withHongKong { copy(scoreConfig = scoreConfig.copy(pointScale = pointScale)) } },
         ),
     ),
 )

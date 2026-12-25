@@ -14,13 +14,15 @@ Fan counting follows the general rules the Hong Kong Mahjong Association publish
 - A win by discard is paid by the discarder alone. A self-drawn win is paid by all three opponents, each half of
   the discard amount.
 - The association's point table starts at 3 fan. The amounts for 1 and 2 fan continue its doubling downwards.
+- Two common house variations can be chosen instead. With the shared payment, the discarder pays half and the other two
+  opponents a quarter each. On the full spicy scale, points double with every fan up to the limit.
 
 ## Responsibilities
 
 - Tile types of the eight flowers.
 - Win detection: four sets and a pair, thirteen orphans, and wins with seven or eight flowers.
 - Fan counting: the 31 fans and the highest-scoring reading of a hand.
-- The point table.
+- The point tables and who pays.
 
 ## Boundaries
 

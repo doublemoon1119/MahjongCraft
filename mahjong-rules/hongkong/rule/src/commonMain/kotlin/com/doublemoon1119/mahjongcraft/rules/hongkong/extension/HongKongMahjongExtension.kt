@@ -126,8 +126,8 @@ object HongKongMahjongExtension : MahjongExtension {
                 domainClass = HongKongScoreConfig::class,
                 dtoClass = HongKongScoreConfigDto::class,
                 serializer = HongKongScoreConfigDto.serializer(),
-                toDto = { HongKongScoreConfigDto },
-                toDomain = { HongKongScoreConfig },
+                toDto = { it.toHongKongDto() },
+                toDomain = { it.toDomain() },
             ),
         )
         registries.gameLength.register(

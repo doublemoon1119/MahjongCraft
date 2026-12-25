@@ -103,7 +103,7 @@ internal enum class HongKongCatalogueBasic(
         slug = "payment",
         nameKey = "mahjongcraft.hongkong.rule_catalogue.basics.payment",
         descriptionKey = "mahjongcraft.hongkong.rule_catalogue.basics.payment.description",
-        settingNameKeys = emptyList(),
+        settingNameKeys = listOf(HongKongGameConfigTranslationKeys.DISCARD_PAYMENT, HongKongGameConfigTranslationKeys.POINT_SCALE),
     ),
 
     /** 包牌。 */

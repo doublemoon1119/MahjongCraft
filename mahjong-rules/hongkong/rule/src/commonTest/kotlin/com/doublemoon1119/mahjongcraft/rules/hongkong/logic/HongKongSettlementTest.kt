@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.rules.hongkong.logic
 
+import com.doublemoon1119.mahjongcraft.flow.server.api.settlement.v0.WinSettlementScores
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.MeldType
 import com.doublemoon1119.mahjongcraft.logic.base.RelativeDirection
@@ -28,8 +29,11 @@ import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.component.HongKongLi
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.component.HongKongPassedWins
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.component.HongKongPlayerComponents
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.component.registerHongKongComponents
+import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.config.HongKongDiscardPayment
+import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.config.HongKongPointScale
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.config.HongKongRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.config.HongKongRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.config.HongKongScoreConfig
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.fan.HongKongFanType
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.scoring.HongKongHandValueResult
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.scoring.fanTypes
@@ -114,6 +118,50 @@ class HongKongSettlementTest {
         assertNull(liability("5m5m9s1p", melds, "5m", MeldType.Pon, HongKongRuleConfig(liability = false)))
     }
 
+    /** 半銃時三家都付，合計與全銃相同。自摸、搶槓與包牌的付法不變。 */
+    @Test
+    fun `a shared discard is paid by everyone`() {
+        val shared = moduleOf(HongKongScoreConfig(discardPayment = HongKongDiscardPayment.Shared))
+        val state = table(player(Wind.SOUTH, hand(WAIT)))
+        val liable = table(player(Wind.SOUTH, hand(WAIT)).with(HongKongPlayerComponents.LIABILITY, LIABLE_PREVIOUS))
+        val winner = state.players[SOUTH]
+        val declarer = state.players[NORTH].id
+        val claimed = claim(state, from = WEST, rules = shared).settlement
+
+        assertEquals(mapOf(state.players[EAST].id to 4, state.players[WEST].id to 8, declarer to 4), claimed.paymentsByPlayerId)
+        assertEquals(claim(state, from = WEST).settlement.totalGained, claimed.totalGained)
+        assertEquals(selfDraw(state), selfDraw(state, shared))
+        assertEquals(selfDraw(liable), selfDraw(liable, shared))
+        assertEquals(
+            expected = module.declareRon(state, winner, tile("9p"), declarer, isRobbingKan = true),
+            actual = shared.declareRon(state, winner, tile("9p"), declarer, isRobbingKan = true),
+        )
+    }
+
+    /** 半銃遇到兩人食同一張牌時，每位食糊者各自向其他三家收分，彼此也要付。 */
+    @Test
+    fun `two winners of a shared discard also pay each other`() {
+        val rules = moduleOf(HongKongScoreConfig(discardPayment = HongKongDiscardPayment.Shared))
+        val state = table(player(Wind.SOUTH, hand(WAIT)), player(Wind.NORTH, hand(WAIT)))
+        val settlements = listOf(SOUTH, NORTH).map { state.players[it] }.associate { winner ->
+            winner.id to assertNotNull(rules.declareRon(state, winner, tile("9p"), state.players[WEST].id, isRobbingKan = false)).settlement
+        }
+
+        val scores = WinSettlementScores.resolve(rules.id, state.players, settlements)
+
+        assertEquals(listOf(-8, 12, -16, 12), state.players.map { scores.getValue(it.id) - it.score })
+    }
+
+    /** 辣辣上套用到出銃。 */
+    @Test
+    fun `the full spicy scale applies to a win`() {
+        val spicy = moduleOf(HongKongScoreConfig(pointScale = HongKongPointScale.FullSpicy))
+        val state = table(player(Wind.SOUTH, hand(FIVE_FAN_WAIT)))
+
+        assertEquals(96, claim(state, from = WEST).settlement.totalGained)
+        assertEquals(128, claim(state, from = WEST, rules = spicy).settlement.totalGained)
+    }
+
     /** 流局沒有人付分。牌牆還有牌時不流局。 */
     @Test
     fun `an exhausted wall settles without payments`() {
@@ -160,13 +208,16 @@ class HongKongSettlementTest {
         return PositionView(snapshot.copy(players = players), observerId)
     }
 
+    /** 使用 [scoreConfig] 的規則。 */
+    private fun moduleOf(scoreConfig: HongKongScoreConfig) = HongKongRuleModule(HongKongRuleModuleIds.HONG_KONG, HongKongRuleConfig(minimumWinConstraint = 1, scoreConfig = scoreConfig))
+
     /** 食別人打出的九筒。 */
-    private fun claim(state: TableState, from: Int): WinResolutionResult = assertNotNull(module.declareRon(state, state.players[SOUTH], tile("9p"), state.players[from].id, isRobbingKan = false))
+    private fun claim(state: TableState, from: Int, rules: HongKongRuleModule = module): WinResolutionResult = assertNotNull(rules.declareRon(state, state.players[SOUTH], tile("9p"), state.players[from].id, isRobbingKan = false))
 
     /** 自摸九筒。 */
-    private fun selfDraw(state: TableState): WinResolutionResult {
+    private fun selfDraw(state: TableState, rules: HongKongRuleModule = module): WinResolutionResult {
         val winner = state.players[SOUTH]
-        return assertNotNull(module.declareTsumo(state, winner.copy(hand = winner.hand.copy(lastDrawn = tile("9p")))))
+        return assertNotNull(rules.declareTsumo(state, winner.copy(hand = winner.hand.copy(lastDrawn = tile("9p")))))
     }
 
     /** 取走上家的牌後成立的包牌原因，並確認包牌者的方位。 */
@@ -186,6 +237,9 @@ class HongKongSettlementTest {
     private companion object {
         /** 平糊加無花，食九筒兩番，自摸三番。 */
         const val WAIT = "123456789m11p78p"
+
+        /** 混一色、圈風與無花，食九筒五番。 */
+        const val FIVE_FAN_WAIT = "1112345678pEEE"
 
         /** 由上家包牌。 */
         val LIABLE_PREVIOUS = HongKongLiability(HongKongLiabilityKind.TWELVE_TILES, RelativeDirection.Left)

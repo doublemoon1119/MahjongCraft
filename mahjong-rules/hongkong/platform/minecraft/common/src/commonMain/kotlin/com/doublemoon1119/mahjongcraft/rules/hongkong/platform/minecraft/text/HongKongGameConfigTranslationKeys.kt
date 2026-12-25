@@ -52,4 +52,28 @@ object HongKongGameConfigTranslationKeys {
 
     /** 連莊欄位說明。 */
     const val DEALER_REPEATS_DESCRIPTION: String = "mahjongcraft.hongkong.room.config.dealer_repeats.description"
+
+    /** 出銃付法欄位名稱。 */
+    const val DISCARD_PAYMENT: String = "mahjongcraft.hongkong.room.config.discard_payment"
+
+    /** 出銃付法欄位說明。 */
+    const val DISCARD_PAYMENT_DESCRIPTION: String = "mahjongcraft.hongkong.room.config.discard_payment.description"
+
+    /** 全銃選項。 */
+    const val OPTION_DISCARDER_ONLY: String = "mahjongcraft.hongkong.room.config.discard_payment.discarder_only"
+
+    /** 半銃選項。 */
+    const val OPTION_SHARED: String = "mahjongcraft.hongkong.room.config.discard_payment.shared"
+
+    /** 番數倍率欄位名稱。 */
+    const val POINT_SCALE: String = "mahjongcraft.hongkong.room.config.point_scale"
+
+    /** 番數倍率欄位說明。 */
+    const val POINT_SCALE_DESCRIPTION: String = "mahjongcraft.hongkong.room.config.point_scale.description"
+
+    /** 半辣上選項。 */
+    const val OPTION_HALF_SPICY: String = "mahjongcraft.hongkong.room.config.point_scale.half_spicy"
+
+    /** 辣辣上選項。 */
+    const val OPTION_FULL_SPICY: String = "mahjongcraft.hongkong.room.config.point_scale.full_spicy"
 }

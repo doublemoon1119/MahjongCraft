@@ -13,6 +13,8 @@ import kotlinx.serialization.Serializable
  * @property dealerRepeats 莊家食糊後是否續莊。
  * @property minimumWinConstraint 起糊番數。
  * @property gameLength 一場打幾局。
+ * @property discardPayment 食出銃時由誰付分。
+ * @property pointScale 番數增加時分數的倍率。
  */
 @Serializable
 @SerialName("hongkong_rule_config")
@@ -23,4 +25,6 @@ data class HongKongRuleConfigPersistenceDto(
     val dealerRepeats: Boolean,
     val minimumWinConstraint: Int,
     val gameLength: HongKongGameLengthPersistenceDto,
+    val discardPayment: HongKongDiscardPaymentPersistenceDto,
+    val pointScale: HongKongPointScalePersistenceDto,
 )

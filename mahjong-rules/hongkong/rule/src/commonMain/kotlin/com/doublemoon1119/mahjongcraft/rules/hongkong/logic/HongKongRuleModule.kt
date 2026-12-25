@@ -67,6 +67,9 @@ class HongKongRuleModule(
 ) : MahjongRuleModule<HongKongRuleConfig> {
     private val winEvaluation = HongKongWinEvaluation(config)
 
+    /** 依計分設定計算付分。 */
+    private val payments = HongKongPaymentCalculator(config.scoreConfig)
+
     override val tileOrder: TileOrder = HongKongTileOrder
 
     override fun getSupportedAutomaticControlIds(): Set<String> = setOf(
@@ -188,7 +191,7 @@ class HongKongRuleModule(
         val winningTile = player.hand.lastDrawn ?: return null
         val handValue = winEvaluation.evaluateSelfDraw(tableState, player.copy(hand = player.hand.copy(lastDrawn = null)), winningTile)
         if (!handValue.isWinningHand) return null
-        val settlement = HongKongPaymentCalculator.forSelfDraw(
+        val settlement = payments.forSelfDraw(
             totalFan = handValue.totalFan,
             opponentIds = tableState.players.map { it.id } - player.id,
             liablePlayerId = HongKongLiabilityRules.liablePlayerId(tableState, player, winEvaluation.consecutiveKongs(player)),
@@ -197,7 +200,7 @@ class HongKongRuleModule(
     }
 
     /**
-     * 食出銃由出銃者支付，搶槓由開槓者支付三家自摸的分數。手牌不成立或未達起糊番數時為 null。
+     * 食出銃依設定由出銃者或三家支付，搶槓由開槓者支付三家自摸的分數。手牌不成立或未達起糊番數時為 null。
      *
      * 搶暗槓時 [isRobbingKan] 不為 true，因此也從桌況中等待搶槓的宣告判斷。
      */
@@ -212,9 +215,9 @@ class HongKongRuleModule(
         val handValue = winEvaluation.evaluateClaim(tableState, player, winningTile, isRobbingKong)
         if (!handValue.isWinningHand) return null
         val settlement = if (isRobbingKong) {
-            HongKongPaymentCalculator.forRobbedKong(handValue.totalFan, discarderId)
+            payments.forRobbedKong(handValue.totalFan, discarderId)
         } else {
-            HongKongPaymentCalculator.forDiscard(handValue.totalFan, discarderId)
+            payments.forDiscard(handValue.totalFan, opponentIds = tableState.players.map { it.id } - player.id, discarderId = discarderId)
         }
         return WinResolutionResult(settlement, handValue)
     }

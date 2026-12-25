@@ -7,7 +7,7 @@ import kotlin.test.assertFailsWith
 
 /** 香港麻將的可調設定與固定值。 */
 class HongKongRuleConfigTest {
-    /** 預設 3 番起糊、使用花牌、包牌、不連莊、只有一家食糊，打一局。 */
+    /** 預設 3 番起糊、使用花牌、包牌、不連莊、只有一家食糊，打一局，全銃半辣上。 */
     @Test
     fun `the defaults follow the standard rules`() {
         val config = HongKongRuleConfig()
@@ -19,6 +19,7 @@ class HongKongRuleConfigTest {
         assertEquals(RonResolution.NEAREST_WINNER, config.multiRonPolicy.doubleRonResolution)
         assertEquals(1, config.scheduledRoundCount)
         assertEquals(0, config.scoreConfig.initialScore)
+        assertEquals(HongKongScoreConfig(HongKongDiscardPayment.DiscarderOnly, HongKongPointScale.HalfSpicy), config.scoreConfig)
         assertEquals(listOf(1, 4, 8, 16), HongKongGameLength.entries.map { it.totalRounds })
     }
 

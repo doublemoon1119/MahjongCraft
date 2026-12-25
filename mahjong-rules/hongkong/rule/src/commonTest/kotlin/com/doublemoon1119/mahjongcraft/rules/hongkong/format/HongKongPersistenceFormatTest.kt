@@ -14,8 +14,11 @@ import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.component.HongKongLi
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.component.HongKongPassedClaims
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.component.HongKongPassedWins
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.component.HongKongPendingFlower
+import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.config.HongKongDiscardPayment
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.config.HongKongGameLength
+import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.config.HongKongPointScale
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.config.HongKongRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.config.HongKongScoreConfig
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.scoring.tilesOf
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.Json
@@ -28,7 +31,14 @@ class HongKongPersistenceFormatTest {
     /** 規則設定的每個欄位與每種長度。 */
     @Test
     fun `the save format keeps every setting`() {
-        val changed = HongKongRuleConfig(useFlowerTiles = false, multipleWinners = true, liability = false, dealerRepeats = true, minimumWinConstraint = 1)
+        val changed = HongKongRuleConfig(
+            useFlowerTiles = false,
+            multipleWinners = true,
+            liability = false,
+            dealerRepeats = true,
+            minimumWinConstraint = 1,
+            scoreConfig = HongKongScoreConfig(HongKongDiscardPayment.Shared, HongKongPointScale.FullSpicy),
+        )
 
         (HongKongGameLength.entries.map { changed.copy(gameLength = it) } + HongKongRuleConfig()).forEach { config ->
             assertEquals(config, roundTrip(HongKongRuleConfigPersistenceDto.serializer(), config.toPersistenceDto()).toDomain())

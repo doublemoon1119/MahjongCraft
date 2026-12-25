@@ -9,11 +9,17 @@ scoreConfig/mahjongcraft:hongkong/score_config -> mahjongcraft:hongkong/score_co
 
 ## network types
 roots: mahjongcraft:hongkong/exhaustive_draw_reason/no_replacement_tile, mahjongcraft:hongkong/exhaustive_draw_reason/normal, mahjongcraft:hongkong/game_action/reveal_flower, mahjongcraft:hongkong/game_length, mahjongcraft:hongkong/player_view/passed_wins, mahjongcraft:hongkong/rule_config, mahjongcraft:hongkong/score_config
+ENUM com.doublemoon1119.mahjongcraft.rules.hongkong.format.protocol.HongKongDiscardPaymentDto
+  DISCARDER_ONLY
+  SHARED
 ENUM com.doublemoon1119.mahjongcraft.rules.hongkong.format.protocol.HongKongGameLengthValueDto
   ONE_GAME
   ONE_WIND
   TWO_WINDS
   FOUR_WINDS
+ENUM com.doublemoon1119.mahjongcraft.rules.hongkong.format.protocol.HongKongPointScaleDto
+  HALF_SPICY
+  FULL_SPICY
 OBJECT mahjongcraft:hongkong/exhaustive_draw_reason/no_replacement_tile
 OBJECT mahjongcraft:hongkong/exhaustive_draw_reason/normal
 OBJECT mahjongcraft:hongkong/game_action/reveal_flower
@@ -28,7 +34,10 @@ CLASS mahjongcraft:hongkong/rule_config
   dealerRepeats: kotlin.Boolean
   minimumWinConstraint: kotlin.Int
   gameLength: mahjongcraft:hongkong/game_length
-OBJECT mahjongcraft:hongkong/score_config
+  scoreConfig: mahjongcraft:hongkong/score_config
+CLASS mahjongcraft:hongkong/score_config
+  discardPayment: com.doublemoon1119.mahjongcraft.rules.hongkong.format.protocol.HongKongDiscardPaymentDto
+  pointScale: com.doublemoon1119.mahjongcraft.rules.hongkong.format.protocol.HongKongPointScaleDto
 
 ## persistence registrations
 components/mahjongcraft:hongkong/player/liability -> hongkong_liability
@@ -61,6 +70,9 @@ ENUM com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.SuitPer
   CHARACTER
   DOT
   BAMBOO
+ENUM com.doublemoon1119.mahjongcraft.rules.hongkong.format.persistence.HongKongDiscardPaymentPersistenceDto
+  DISCARDER_ONLY
+  SHARED
 ENUM com.doublemoon1119.mahjongcraft.rules.hongkong.format.persistence.HongKongGameLengthPersistenceDto
   ONE_GAME
   ONE_WIND
@@ -69,6 +81,9 @@ ENUM com.doublemoon1119.mahjongcraft.rules.hongkong.format.persistence.HongKongG
 ENUM com.doublemoon1119.mahjongcraft.rules.hongkong.format.persistence.HongKongLiabilityKindPersistenceValue
   TWELVE_TILES
   BIG_THREE_DRAGONS
+ENUM com.doublemoon1119.mahjongcraft.rules.hongkong.format.persistence.HongKongPointScalePersistenceDto
+  HALF_SPICY
+  FULL_SPICY
 CLASS discard_entry
   tile: identified_tile
   isTaken: kotlin.Boolean
@@ -96,6 +111,8 @@ CLASS hongkong_rule_config
   dealerRepeats: kotlin.Boolean
   minimumWinConstraint: kotlin.Int
   gameLength: com.doublemoon1119.mahjongcraft.rules.hongkong.format.persistence.HongKongGameLengthPersistenceDto
+  discardPayment: com.doublemoon1119.mahjongcraft.rules.hongkong.format.persistence.HongKongDiscardPaymentPersistenceDto
+  pointScale: com.doublemoon1119.mahjongcraft.rules.hongkong.format.persistence.HongKongPointScalePersistenceDto
 CLASS honor
   value: com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.HonorPersistenceValue
 CLASS identified_tile

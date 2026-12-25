@@ -31,11 +31,12 @@ data class HongKongFlowerWin(
          * @throws IllegalStateException 花牌不足時拋出。
          */
         fun resolve(tableState: TableState, winnerId: Uuid, isOpening: Boolean): HongKongFlowerWin {
-            val evaluation = HongKongWinEvaluation(tableState.config as HongKongRuleConfig)
+            val config = tableState.config as HongKongRuleConfig
+            val evaluation = HongKongWinEvaluation(config)
             val winner = tableState.players.first { it.id == winnerId }
             val handValue = evaluation.evaluateFlowerWin(tableState, winner, isOpening)
             check(handValue.isWinningHand) { "The revealed flowers do not form a win" }
-            val settlement = HongKongPaymentCalculator.forSelfDraw(
+            val settlement = HongKongPaymentCalculator(config.scoreConfig).forSelfDraw(
                 totalFan = handValue.totalFan,
                 opponentIds = tableState.players.map { it.id } - winnerId,
                 liablePlayerId = HongKongLiabilityRules.liablePlayerId(tableState, winner, evaluation.consecutiveKongs(winner)),
