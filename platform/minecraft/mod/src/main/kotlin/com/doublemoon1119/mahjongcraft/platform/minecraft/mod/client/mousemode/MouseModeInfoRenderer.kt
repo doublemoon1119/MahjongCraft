@@ -10,7 +10,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TileFaceRa
 import com.doublemoon1119.mahjongcraft.platform.minecraft.background.InterfaceBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.automatic.AutomaticControlStatusHudRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.background.fillBackground
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongClientConfigStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.hud.MouseModeHudElement
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.player.ClientPlayerDisplayNameResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.player.playerInfoDisplayName
@@ -62,7 +61,7 @@ import kotlin.uuid.toKotlinUuid
  * @property indicatorIcons 找出公開指示器旁邊的圖示與牌面範圍。
  * @property displayNames 解析各家顯示的名稱。
  * @property automaticControls 畫面左側的自動操作清單，各家的資訊要讓開它。
- * @property configStore HUD 位置設定。
+ * @property positions 各個 HUD 的位置。
  * @property clock 計算淡入淡出的時鐘。
  */
 class MouseModeInfoRenderer(
@@ -75,7 +74,7 @@ class MouseModeInfoRenderer(
     private val indicatorIcons: PublicPlayerIndicatorIconResolver,
     private val displayNames: ClientPlayerDisplayNameResolver,
     private val automaticControls: AutomaticControlStatusHudRenderer,
-    private val configStore: MahjongClientConfigStore,
+    private val positions: MouseModeHudPositions,
     private val clock: RealTimeClientMonotonicClock,
 ) {
     /**
@@ -127,6 +126,26 @@ class MouseModeInfoRenderer(
      */
     fun seatAt(mouseX: Double, mouseY: Double): Int? = boxAreas.entries.firstOrNull { (_, area) -> area.covers(mouseX, mouseY) }?.key
 
+    /** 最近一幀各家資訊框的範圍，以畫面上的方向為鍵。 */
+    private val sideAreas = mutableMapOf<MouseModeHudElement, ScreenRectangle>()
+
+    /**
+     * 畫面上正在顯示的資訊的範圍，包含自動操作清單。
+     *
+     * @param screenWidth 畫面寬度。
+     * @param screenHeight 畫面高度。
+     * @return 各個資訊的範圍，沒有顯示的不包含在內。
+     */
+    fun shownAreas(screenWidth: Int, screenHeight: Int): Map<MouseModeHudElement, ScreenRectangle> = buildMap {
+        roundArea?.let { put(MouseModeHudElement.ROUND_INFO, it) }
+        automaticArea(screenWidth, screenHeight)?.let { put(MouseModeHudElement.AUTOMATIC_CONTROL, it) }
+        putAll(sideAreas)
+    }
+
+    /** 自動操作清單的範圍。沒有顯示時為 null。 */
+    private fun automaticArea(screenWidth: Int, screenHeight: Int): ScreenRectangle? = automaticControls.currentPanel(screenWidth, screenHeight)?.layout?.bounds
+        ?.let { ScreenRectangle(it.left, it.top, it.width, it.height) }
+
     /** 最近一幀本局資訊的範圍。沒有顯示時為 null。 */
     private var roundArea: ScreenRectangle? = null
 
@@ -173,6 +192,7 @@ class MouseModeInfoRenderer(
      */
     fun render(context: GuiGraphics) {
         boxAreas.clear()
+        sideAreas.clear()
         roundArea = null
         val shown = seat ?: return
         if (!camera.isAway) {
@@ -191,7 +211,7 @@ class MouseModeInfoRenderer(
         if (opacity < MINIMUM_OPACITY) return
         context.setColor(1f, 1f, 1f, opacity)
         RenderSystem.enableBlend()
-        val layout = MouseModeHudLayout(context.guiWidth(), context.guiHeight(), configStore.current.hudLayout.mouseMode)
+        val layout = MouseModeHudLayout(context.guiWidth(), context.guiHeight(), positions.current)
         roundArea = round?.let { drawRound(context, roundInfo.texts(it.lines, it.offlinePaused), layout) }
         if (players != null) drawPlayers(context, players, shown, layout, status?.turnSeat, drawsIcons = opacity >= ICON_OPACITY)
         context.setColor(1f, 1f, 1f, 1f)
@@ -221,7 +241,7 @@ class MouseModeInfoRenderer(
     fun automaticControlArea(screenWidth: Int, screenHeight: Int, width: Int, height: Int): ScreenRectangle = MouseModeHudLayout(
         screenWidth = screenWidth,
         screenHeight = screenHeight,
-        config = configStore.current.hudLayout.mouseMode,
+        config = positions.current,
     ).place(MouseModeHudElement.AUTOMATIC_CONTROL, width, height, listOfNotNull(roundArea))
 
     /**
@@ -236,11 +256,22 @@ class MouseModeInfoRenderer(
         if (texts.isEmpty()) return null
         val (width, height) = roundSize(texts)
         val area = layout.place(MouseModeHudElement.ROUND_INFO, width, height)
+        drawRoundAt(context, texts, area)
+        return area
+    }
+
+    /**
+     * 在指定範圍畫本局資訊。
+     *
+     * @param context 本次 GUI 繪製環境。
+     * @param texts 每一行文字。
+     * @param area 範圍，大小與 [roundSize] 相同。
+     */
+    private fun drawRoundAt(context: GuiGraphics, texts: List<Component>, area: ScreenRectangle) {
         context.fillBackground(InterfaceBackground.WORLD_ROUND_INFO, area.left(), area.top(), area.right(), area.bottom(), BACKGROUND)
         texts.forEachIndexed { index, text ->
             context.drawString(font, text, area.left() + PADDING, area.top() + PADDING + index * ROW_HEIGHT, TEXT_COLOR)
         }
-        return area
     }
 
     /**
@@ -268,16 +299,15 @@ class MouseModeInfoRenderer(
      *
      * @param context 本次 GUI 繪製環境。
      * @param element 本局資訊或某一家的資訊。
-     * @param layout 正在編輯的位置。
+     * @param area 範圍，大小與 [previewSize] 相同。
      */
-    internal fun renderPreview(context: GuiGraphics, element: MouseModeHudElement, layout: MouseModeHudLayout) {
+    internal fun renderPreview(context: GuiGraphics, element: MouseModeHudElement, area: ScreenRectangle) {
         if (element == MouseModeHudElement.ROUND_INFO) {
-            drawRound(context, previewRoundTexts(), layout)
+            drawRoundAt(context, previewRoundTexts(), area)
             return
         }
-        val (width, height) = previewSize(element)
         val hasTurn = element == MouseModeHudElement.PLAYER_SELF
-        drawBox(context, previewBox(element), layout.place(element, width, height), hasTurn = hasTurn, drawsIcons = true)
+        drawBox(context, previewBox(element), area, hasTurn = hasTurn, drawsIcons = true)
     }
 
     /** 範例的本局資訊。 */
@@ -334,14 +364,13 @@ class MouseModeInfoRenderer(
         val sides = MahjongTableSeatLayout.forPlayerCount(players.size)
         val boxes = players.map { box(it, entity) }
         val width = boxes.maxOf(::widthOf).coerceIn(MINIMUM_WIDTH, MAXIMUM_WIDTH)
-        val automatic = automaticControls.currentPanel(context.guiWidth(), context.guiHeight())?.layout?.bounds
-            ?.let { ScreenRectangle(it.left, it.top, it.width, it.height) }
-        val occupied = listOfNotNull(roundArea, automatic).toMutableList()
+        val occupied = listOfNotNull(roundArea, automaticArea(context.guiWidth(), context.guiHeight())).toMutableList()
         boxes.forEach { box ->
             val side = MouseModeInfoSide.of(side = sides.sideOf(box.player.seatIndex), own = sides.sideOf(seat.seatIndex))
             val area = layout.place(side.element, width, heightOf(box), occupied)
             occupied += area
             boxAreas[box.player.seatIndex] = area
+            sideAreas[side.element] = area
             drawBox(context, box, area, hasTurn = box.player.seatIndex == turnSeat, drawsIcons = drawsIcons)
         }
     }

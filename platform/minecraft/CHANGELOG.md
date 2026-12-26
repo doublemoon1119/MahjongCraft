@@ -34,8 +34,8 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
   before applying it. The built-in Wooden Theme has wood and green felt screens and wooden tile backs.
 - Mouse Mode: press `'` during a match to look down at the table and play with the cursor. Click a tile to discard it and
   use the buttons above the hand for calls and wins. The Settings button in the top right corner changes the camera, the
-  hand tilt and the controls while you play, and the HUD layout editor moves the information on the screen. Press F1 to
-  hide everything but the table.
+  hand tilt and the controls while you play, and lets you drag the information and buttons on the table to other places.
+  Press F1 to hide everything but the table.
   It also shows nearby matches you are not playing in.
 - A sound plays when you have a choice to make, such as a call or a win. It can be turned off in the client
   settings and replaced by a resource pack.
@@ -124,7 +124,7 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
 - 可以在用戶端設定更換模組的主題，套用前能先預覽介面、方塊、物品、實體和場景。內建「木質主題」，包含木紋與綠絨布介面，
   以及木紋牌背。
 - 滑鼠模式：對局中按 `'` 從上方看著牌桌，用游標操作。點一下手牌就會打出，手牌上方的按鈕可以鳴牌與胡牌。右上角的「設定」可以邊打邊
-  調整鏡頭、手牌傾斜與操作方式，畫面上各項資訊的位置可以在 HUD 位置編輯器拖動。
+  調整鏡頭、手牌傾斜與操作方式，也可以直接在牌桌上拖動各項資訊與按鈕的位置。
   按 F1 可以隱藏介面，只看牌桌。也可以用來旁觀附近的對局。
 - 可以吃、碰、槓或胡牌等，需要自己選擇時播放提示音。可以在用戶端設定關閉，也可以用資源包替換。
 - 資源包可以單獨替換結算面板與大牌演出的音效，不影響遊戲中其他地方的同一個音效。

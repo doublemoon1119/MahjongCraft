@@ -25,6 +25,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.scre
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.screen.HudLayoutCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.screen.MahjongClientConfigScreenController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.screen.MahjongHudPreviewRenderer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.screen.MouseModeLayoutExampleRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.screen.ThemeCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.development.ClientResultObservers
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.DecisionTextResolver
@@ -55,7 +56,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.scr
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ShadowPassProbe
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModeCamera
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModeController
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModeHudPositions
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModeInfoRenderer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModeLayoutExamples
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModePointer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModePopupRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModeSettingsOpener
@@ -149,7 +152,9 @@ val modClientModule = module {
     single<MahjongHudPreviewRenderer>()
 
     single<MouseModeCamera>()
+    single<MouseModeHudPositions>()
     single<MouseModeInfoRenderer>()
+    single<MouseModeLayoutExampleRenderer>() bind MouseModeLayoutExamples::class
     single<MouseModePopupRenderer>()
     single<MouseModePointer>()
     single<MouseModeController>()

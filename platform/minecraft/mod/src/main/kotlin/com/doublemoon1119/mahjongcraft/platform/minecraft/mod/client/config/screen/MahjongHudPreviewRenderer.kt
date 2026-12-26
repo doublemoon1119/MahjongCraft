@@ -15,7 +15,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.automatic.A
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.automatic.automaticControlStatusHudLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.hud.MahjongHudLayoutConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.hud.MouseModeHudElement
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.hud.MouseModeHudLayoutConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.CompactDecisionHudContent
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.DecisionBounds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.DecisionCardLayout
@@ -33,6 +32,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.drawDe
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.drawDecisionTimer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.RestartableMarqueeButtonWidget
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModeActionBar
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModeActionLayout
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModeHandArea
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModeHudLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModeInfoRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.RuleModuleDisplayNameRegistry
@@ -133,7 +134,7 @@ class MahjongHudPreviewRenderer(
     }
 
     /**
-     * 以 [opacity] 不透明度畫出 [element] 的範例內容，位置依 [layout] 草稿決定。
+     * 以 [opacity] 不透明度畫出平常顯示的 [element] 的範例內容，位置依 [layout] 草稿決定。滑鼠模式的 HUD 見 [renderMouseModeAt]。
      *
      * @param context 遊戲 GUI 繪製環境。
      * @param element 要繪製的 HUD 類型。
@@ -178,7 +179,7 @@ class MahjongHudPreviewRenderer(
                 ratioX = layout.automaticControlStatusX,
                 ratioY = layout.automaticControlStatusY,
             )
-            else -> element.mouseModeElement?.let { renderMouseMode(context, it, scenario, layout.mouseMode, automaticControlLabels, opacity) }
+            else -> Unit
         }
         context.flush()
         context.setColor(1f, 1f, 1f, 1f)
@@ -186,44 +187,67 @@ class MahjongHudPreviewRenderer(
     }
 
     /**
-     * 畫出滑鼠模式的一個 HUD。
+     * 在 [area] 畫出滑鼠模式的一個 HUD 的範例內容。
      *
      * @param context 遊戲 GUI 繪製環境。
      * @param element 要繪製的 HUD。
      * @param scenario 操作按鈕使用的預覽情境。
-     * @param config 預覽使用的位置草稿。
+     * @param area HUD 的範圍，大小與 [size] 相同。
      * @param automaticControlLabels 自動操作狀態要列出的項目名稱。
      * @param opacity 預覽的不透明度。
+     * @param actions 操作按鈕的位置。null 時在 [area] 中靠右對齊排成一列。
      */
-    private fun renderMouseMode(
+    internal fun renderMouseModeAt(
         context: GuiGraphics,
         element: MouseModeHudElement,
         scenario: HudPreviewScenario,
-        config: MouseModeHudLayoutConfig,
+        area: ScreenRectangle,
         automaticControlLabels: List<Component>,
         opacity: Float,
+        actions: MouseModeActionLayout? = null,
     ) {
-        val layout = MouseModeHudLayout(context.guiWidth(), context.guiHeight(), config)
+        context.flush()
+        RenderSystem.enableBlend()
+        context.setColor(1f, 1f, 1f, opacity)
         when (element) {
-            MouseModeHudElement.AUTOMATIC_CONTROL -> automaticControlHud.renderRows(
-                context = context,
-                rows = automaticControlRows(automaticControlLabels),
-                ratioX = config.automaticControlX,
-                ratioY = config.automaticControlY,
-            )
-            MouseModeHudElement.ACTIONS -> renderMouseModeActions(context, scenario.prompt, layout, opacity)
-            MouseModeHudElement.COUNTDOWN -> MouseModeActionBar.drawCountdown(
-                context = context,
-                parts = PREVIEW_TIMER_PARTS,
-                area = layout.place(element, MouseModeHudLayout.COUNTDOWN_WIDTH, MouseModeHudLayout.COUNTDOWN_HEIGHT),
-            )
+            MouseModeHudElement.AUTOMATIC_CONTROL -> automaticControlLayout(automaticControlLabels, context.guiWidth(), context.guiHeight())?.bounds?.let { origin ->
+                context.pose().pushPose()
+                context.pose().translate((area.left() - origin.left).toDouble(), (area.top() - origin.top).toDouble(), 0.0)
+                automaticControlHud.renderRows(context = context, rows = automaticControlRows(automaticControlLabels), ratioX = 0.0, ratioY = 0.0)
+                context.pose().popPose()
+            }
+
+            MouseModeHudElement.ACTIONS -> renderMouseModeActions(context, scenario.prompt, area, actions, opacity)
+
+            MouseModeHudElement.COUNTDOWN -> MouseModeActionBar.drawCountdown(context = context, parts = PREVIEW_TIMER_PARTS, area = area)
+
             MouseModeHudElement.HAND_ANALYSIS -> analysisContent().let { content ->
                 val panel = decisionHud.analysisLayout(context.guiWidth(), context.guiHeight(), content, ratioY = 0.0)
-                val area = layout.place(element, panel.panelWidth, panel.panelHeight)
                 decisionHud.renderAnalysisPanel(context, content, panel.copy(fixedLeft = area.left(), fixedTop = area.top()))
             }
-            else -> mouseModeInfo.renderPreview(context, element, layout)
+
+            else -> mouseModeInfo.renderPreview(context, element, area)
         }
+        context.flush()
+        context.setColor(1f, 1f, 1f, 1f)
+        RenderSystem.disableBlend()
+    }
+
+    /**
+     * 範例情境的操作按鈕與倒數在對局中會放在哪裡。
+     *
+     * @param scenario 預覽情境。
+     * @param layout 依位置草稿計算位置。
+     * @param hand 移到鏡頭前面的手牌。
+     * @return 按鈕與倒數的位置。
+     */
+    internal fun mouseModeActions(scenario: HudPreviewScenario, layout: MouseModeHudLayout, hand: MouseModeHandArea): MouseModeActionLayout {
+        val font = Minecraft.getInstance().font
+        return layout.actions(
+            widths = decisionEntriesFrom(decisionHud.decisionTexts, scenario.prompt).map { MouseModeActionBar.buttonWidth(font, it) },
+            skipWidth = MouseModeActionBar.buttonWidth(font, decisionHud.decisionTexts.skipLabel(scenario.prompt.ruleModuleId)),
+            hand = hand,
+        )
     }
 
     /**
@@ -231,30 +255,36 @@ class MahjongHudPreviewRenderer(
      *
      * @param context 遊戲 GUI 繪製環境。
      * @param prompt 範例決策提示。
-     * @param layout 滑鼠模式各個 HUD 的位置。
+     * @param area 按鈕列的範圍。
+     * @param actions 按鈕的位置。null 時在 [area] 中靠右對齊排成一列。
      * @param opacity 預覽的不透明度。
      */
-    private fun renderMouseModeActions(context: GuiGraphics, prompt: PlayerDecisionPromptDto, layout: MouseModeHudLayout, opacity: Float) {
+    private fun renderMouseModeActions(
+        context: GuiGraphics,
+        prompt: PlayerDecisionPromptDto,
+        area: ScreenRectangle,
+        actions: MouseModeActionLayout?,
+        opacity: Float,
+    ) {
         val font = Minecraft.getInstance().font
-        val entries = decisionEntriesFrom(decisionHud.decisionTexts, prompt)
         val skipLabel = decisionHud.decisionTexts.skipLabel(prompt.ruleModuleId)
-        val areas = layout.actions(
-            widths = entries.map { MouseModeActionBar.buttonWidth(font, it) },
-            skipWidth = MouseModeActionBar.buttonWidth(font, skipLabel),
-            hand = null,
-        )
+        val entries = decisionEntriesFrom(decisionHud.decisionTexts, prompt)
+        var right = area.right()
+
+        /** 上一顆按鈕左邊的範圍。 */
+        fun beside(width: Int): ScreenRectangle = ScreenRectangle(right - width, area.top(), width, area.height()).also { right = it.left() - MouseModeHudLayout.GAP }
 
         /** 以預覽不透明度畫出一顆按鈕，並恢復後續內容使用的著色。 */
-        fun renderButton(area: ScreenRectangle, content: () -> Unit) {
-            val button = RestartableMarqueeButtonWidget.builder(Component.empty()) {}.dimensions(area.left(), area.top(), area.width(), area.height()).build().apply { drawsDarkPlate = true }
-            MouseModeActionBar.renderButton(context, button, opacity, NO_POINTER, NO_POINTER, 0f, content)
+        fun renderButton(place: ScreenRectangle, content: () -> Unit) {
+            val button = RestartableMarqueeButtonWidget.builder(Component.empty()) {}.dimensions(place.left(), place.top(), place.width(), place.height()).build().apply { drawsDarkPlate = true }
+            MouseModeActionBar.renderButton(context, button, opacity, NO_POINTER, NO_POINTER, 0f) { content() }
             context.setColor(1f, 1f, 1f, opacity)
         }
-        entries.zip(areas.buttons).forEach { (entry, area) ->
-            renderButton(area) { MouseModeActionBar.drawContent(context, decisionHud, entry, area.left(), area.top(), active = true) }
-        }
-        areas.skip?.let { area ->
-            renderButton(area) { MouseModeActionBar.drawLabel(context, skipLabel, area.left() + area.width() / 2, area.top(), active = true) }
+        val skip = actions?.skip ?: beside(MouseModeActionBar.buttonWidth(font, skipLabel))
+        renderButton(skip) { MouseModeActionBar.drawLabel(context, skipLabel, skip.left() + skip.width() / 2, skip.top(), active = true) }
+        entries.indices.reversed().forEach { index ->
+            val place = actions?.buttons?.get(index) ?: beside(MouseModeActionBar.buttonWidth(font, entries[index]))
+            renderButton(place) { MouseModeActionBar.drawContent(context, decisionHud, entries[index], place.left(), place.top(), active = true) }
         }
     }
 

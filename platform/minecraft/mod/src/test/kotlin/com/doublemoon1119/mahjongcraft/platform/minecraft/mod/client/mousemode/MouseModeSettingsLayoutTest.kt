@@ -43,6 +43,12 @@ class MouseModeSettingsLayoutTest {
             assertTrue(layout.labelLeft + layout.labelWidth < layout.controlLeft)
             assertTrue(layout.controlLeft + MouseModeSettingsLayout.CONTROL_WIDTH < layout.scrollbarLeft)
             assertTrue(layout.scrollbarLeft < layout.panel.right())
+
+            val left = layout.footerButton(index = 0, count = 2)
+            val right = layout.footerButton(index = 1, count = 2)
+            assertEquals(layout.labelLeft, left.left())
+            assertTrue(left.right() < right.left())
+            assertTrue(right.right() <= layout.panel.right() - MouseModeSettingsLayout.PADDING)
         }
     }
 

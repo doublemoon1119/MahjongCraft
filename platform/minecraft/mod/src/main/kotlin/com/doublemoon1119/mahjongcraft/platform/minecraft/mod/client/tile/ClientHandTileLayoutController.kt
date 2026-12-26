@@ -414,16 +414,7 @@ class ClientHandTileLayoutController(
         val hand = snapshot.players.firstOrNull { it.id == playerId }?.hand ?: return null
         val size = tileSize(snapshot.config)
         val standing = hand.standingTiles.map { it.id }.filterNot { it == hand.lastDrawn?.id }.size
-        // 鳴牌後還沒出牌時多一張，以三張一組換算後不受影響。
-        val columns = (standing / TILES_PER_MELD + hand.melds.size) * TILES_PER_MELD + 2 + DRAWN_GAP_COLUMNS
-        val pitch = size.width + size.padding
-        return HandSize(
-            width = columns * pitch,
-            standingReach = (standing * pitch - size.padding) / 2,
-            drawnReach = standing * pitch / 2 + DRAWN_GAP_COLUMNS * size.width + size.padding / 2,
-            rightReach = (standing / 2.0 + DRAWN_GAP_COLUMNS + 1) * pitch,
-            tileSize = size,
-        )
+        return HandSize.of(standing = standing, melds = hand.melds.size, size = size)
     }
 
     /**
@@ -441,7 +432,37 @@ class ClientHandTileLayoutController(
         val drawnReach: Double,
         val rightReach: Double,
         val tileSize: MahjongTileSize,
-    )
+    ) {
+        /** 計算的入口。 */
+        companion object {
+            /** 一組鳴牌佔手牌的張數。 */
+            private const val TILES_PER_MELD: Int = 3
+
+            /** 摸牌位與手牌之間的空隙是幾張牌寬。 */
+            private const val DRAWN_GAP_COLUMNS: Double = 0.5
+
+            /**
+             * 依張數計算手牌佔的大小。
+             *
+             * @param standing 立牌的張數，不含剛摸到的牌。
+             * @param melds 副露的組數。
+             * @param size 一張牌的大小。
+             * @return 手牌佔的大小。
+             */
+            fun of(standing: Int, melds: Int, size: MahjongTileSize): HandSize {
+                // 鳴牌後還沒出牌時多一張，以三張一組換算後不受影響。
+                val columns = (standing / TILES_PER_MELD + melds) * TILES_PER_MELD + 2 + DRAWN_GAP_COLUMNS
+                val pitch = size.width + size.padding
+                return HandSize(
+                    width = columns * pitch,
+                    standingReach = (standing * pitch - size.padding) / 2,
+                    drawnReach = standing * pitch / 2 + DRAWN_GAP_COLUMNS * size.width + size.padding / 2,
+                    rightReach = (standing / 2.0 + DRAWN_GAP_COLUMNS + 1) * pitch,
+                    tileSize = size,
+                )
+            }
+        }
+    }
 
     /**
      * 本人平放在桌上的副露與移出手牌的牌，例如花牌。還沒放平的不包含在內。
@@ -687,11 +708,5 @@ class ClientHandTileLayoutController(
     private companion object {
         /** 選中的牌完全升起時，離原位多少個牌高。 */
         const val RAISED_RATIO: Double = 0.25
-
-        /** 一組鳴牌佔手牌的張數。 */
-        const val TILES_PER_MELD: Int = 3
-
-        /** 摸牌位與手牌之間的空隙是幾張牌寬。 */
-        const val DRAWN_GAP_COLUMNS: Double = 0.5
     }
 }

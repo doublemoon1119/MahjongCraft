@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scen
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableFacing
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MahjongTileSize
+import com.doublemoon1119.mahjongcraft.platform.minecraft.camera.CameraShot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.SceneEntityTranslucency
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.celebration.WinCelebrationEffectGeometry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PlayerInfoPanelContent
@@ -20,6 +21,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel.UprightPanelFacing
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tile.LatestDiscardHighlightController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tile.MatchingTileHighlightController
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.ModelViewMatrix
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.addVertex
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.begin
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.buildOrThrow
@@ -36,6 +38,7 @@ import com.mojang.blaze3d.vertex.BufferUploader
 import com.mojang.blaze3d.vertex.DefaultVertexFormat
 import com.mojang.blaze3d.vertex.Tesselator
 import com.mojang.blaze3d.vertex.VertexFormat
+import com.mojang.blaze3d.vertex.VertexSorting
 import com.mojang.math.Axis
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.GuiGraphics
@@ -160,44 +163,7 @@ internal class GuideSceneRenderer(
             val sceneToScreen = Matrix4f(matrices.last().pose())
             val hovered = if (clip.contains(mouseX, mouseY)) hoveredRegion(scene, sceneToScreen, scale, mouseX, mouseY) else null
             hoveredTileKey = if (clip.contains(mouseX, mouseY)) hoveredTile(scene, sceneToScreen, mouseX, mouseY) else null
-            RenderSystem.setShaderLights(
-                Vector3f(-SIDE_LIGHT, UP_LIGHT, FRONT_LIGHT).normalize(),
-                Vector3f(SIDE_LIGHT, UP_LIGHT, FRONT_LIGHT).normalize(),
-            )
-            RenderSystem.enableDepthTest()
-            val consumers = client.renderBuffers().bufferSource()
-            try {
-                scene.blocks.forEach { block ->
-                    matrices.pushPose()
-                    matrices.translate(block.position.x.toDouble(), block.position.y.toDouble(), block.position.z.toDouble())
-                    client.blockRenderer.renderSingleBlock(block.state, matrices, consumers, FULL_LIGHT, OverlayTexture.NO_OVERLAY)
-                    matrices.popPose()
-                }
-                renderFigures(scene.figures.filter { it.alpha >= 1f }, context, consumers)
-                renderEntities(client, scene.entities.filter { it.alpha >= 1f }, context, consumers)
-                val tiles = GuideSceneTileDrawOrder.split(scene.tiles, sceneToScreen, ::isTranslucent)
-                tiles.opaque.forEach { tile -> renderTile(tile, context, consumers) }
-                scene.props.filter { it !is GuideSceneProp.Ruler }.forEach { prop -> renderProp(prop, context, consumers) }
-                // 方塊等使用固定緩衝，最後才一起畫；先畫完它們，面板底色才不會被之後畫上的方塊蓋掉。
-                consumers.endBatch()
-                renderInfo(scene, rotation, context, consumers)
-                // 半透明的牌與人物最後畫：不透明的東西先全部畫進畫面，半透明的部分才透得出它後面的東西。
-                consumers.endBatch()
-                tiles.translucentFarToNear.forEach { tile -> renderTile(tile, context, consumers) }
-                // 牌尺是半透明的，由遠到近畫，近的牌尺才透得出後面的牌尺。
-                scene.props.filterIsInstance<GuideSceneProp.Ruler>()
-                    .sortedBy { sceneToScreen.transformPosition(Vector3f(it.x.toFloat(), it.y.toFloat(), it.z.toFloat())).z }
-                    .forEach { ruler ->
-                        renderProp(ruler, context, consumers)
-                        consumers.endBatch()
-                    }
-                consumers.endBatch()
-                renderFigures(scene.figures.filter { it.alpha < 1f }, context, consumers)
-                renderEntities(client, scene.entities.filter { it.alpha < 1f }, context, consumers)
-                renderWinEffects(client, scene.winEffects, context, consumers)
-            } finally {
-                consumers.endBatch()
-            }
+            drawContents(client, scene, rotation, sceneToScreen, context)
             val time = (client.level?.gameTime ?: 0L) + client.framePartialTick.toDouble()
             val outlined = scene.tiles.mapNotNull { tile ->
                 when {
@@ -215,6 +181,102 @@ internal class GuideSceneRenderer(
             context.disableScissor()
             Lighting.setupFor3DItems()
             RenderSystem.clear(GL11.GL_DEPTH_BUFFER_BIT, Minecraft.ON_OSX)
+        }
+    }
+
+    /**
+     * 以對局中的鏡頭看著場景，畫滿整個畫面。鏡頭有遠近感，與遊戲世界中看到的相同，不提示滑鼠指著的東西。
+     *
+     * @param context GUI 繪製上下文。
+     * @param scene 要繪製的場景。場景自己的視角不使用。
+     * @param shot 鏡頭在場景座標中的位置、方向與視野。
+     */
+    fun render(context: GuiGraphics, scene: GuideScene, shot: CameraShot) {
+        val client = Minecraft.getInstance()
+        val rotation = rotation(shot.pose.pitch.toFloat(), shot.pose.yaw.toFloat() + HALF_TURN_DEGREES)
+        val projection = Matrix4f(RenderSystem.getProjectionMatrix())
+        val sorting = RenderSystem.getVertexSorting()
+        val aspect = client.window.width.coerceAtLeast(1).toFloat() / client.window.height.coerceAtLeast(1)
+        context.flush()
+        RenderSystem.clear(GL11.GL_DEPTH_BUFFER_BIT, Minecraft.ON_OSX)
+        val matrices = context.pose()
+        matrices.pushPose()
+        ModelViewMatrix.push()
+        try {
+            ModelViewMatrix.setIdentity()
+            ModelViewMatrix.apply()
+            RenderSystem.setProjectionMatrix(
+                Matrix4f().setPerspective(Math.toRadians(shot.fovDegrees).toFloat(), aspect, NEAR_DISTANCE, FAR_DISTANCE),
+                VertexSorting.DISTANCE_TO_ORIGIN,
+            )
+            matrices.setIdentity()
+            matrices.mulPose(Quaternionf().setFromNormalized(rotation))
+            matrices.translate(-shot.pose.x, -shot.pose.y, -shot.pose.z)
+            drawContents(client, scene, rotation, Matrix4f(matrices.last().pose()), context)
+        } finally {
+            matrices.popPose()
+            ModelViewMatrix.pop()
+            ModelViewMatrix.apply()
+            RenderSystem.setProjectionMatrix(projection, sorting)
+            Lighting.setupFor3DItems()
+            RenderSystem.clear(GL11.GL_DEPTH_BUFFER_BIT, Minecraft.ON_OSX)
+        }
+    }
+
+    /**
+     * 依序畫出場景中的方塊、角色、牌、用品、面板與特效。
+     *
+     * @param client 用戶端。
+     * @param scene 場景。
+     * @param rotation 場景視角。
+     * @param sceneToScreen 場景座標換算成鏡頭或畫面座標的矩陣，Z 越大越靠近鏡頭。
+     * @param context GUI 繪製上下文，矩陣已套用場景視角。
+     */
+    private fun drawContents(
+        client: Minecraft,
+        scene: GuideScene,
+        rotation: Matrix4f,
+        sceneToScreen: Matrix4f,
+        context: GuiGraphics,
+    ) {
+        val matrices = context.pose()
+        RenderSystem.setShaderLights(
+            Vector3f(-SIDE_LIGHT, UP_LIGHT, FRONT_LIGHT).normalize(),
+            Vector3f(SIDE_LIGHT, UP_LIGHT, FRONT_LIGHT).normalize(),
+        )
+        RenderSystem.enableDepthTest()
+        val consumers = client.renderBuffers().bufferSource()
+        try {
+            scene.blocks.forEach { block ->
+                matrices.pushPose()
+                matrices.translate(block.position.x.toDouble(), block.position.y.toDouble(), block.position.z.toDouble())
+                client.blockRenderer.renderSingleBlock(block.state, matrices, consumers, FULL_LIGHT, OverlayTexture.NO_OVERLAY)
+                matrices.popPose()
+            }
+            renderFigures(scene.figures.filter { it.alpha >= 1f }, context, consumers)
+            renderEntities(client, scene.entities.filter { it.alpha >= 1f }, context, consumers)
+            val tiles = GuideSceneTileDrawOrder.split(scene.tiles, sceneToScreen, ::isTranslucent)
+            tiles.opaque.forEach { tile -> renderTile(tile, context, consumers) }
+            scene.props.filter { it !is GuideSceneProp.Ruler }.forEach { prop -> renderProp(prop, context, consumers) }
+            // 方塊等使用固定緩衝，最後才一起畫；先畫完它們，面板底色才不會被之後畫上的方塊蓋掉。
+            consumers.endBatch()
+            renderInfo(scene, rotation, context, consumers)
+            // 半透明的牌與人物最後畫：不透明的東西先全部畫進畫面，半透明的部分才透得出它後面的東西。
+            consumers.endBatch()
+            tiles.translucentFarToNear.forEach { tile -> renderTile(tile, context, consumers) }
+            // 牌尺是半透明的，由遠到近畫，近的牌尺才透得出後面的牌尺。
+            scene.props.filterIsInstance<GuideSceneProp.Ruler>()
+                .sortedBy { sceneToScreen.transformPosition(Vector3f(it.x.toFloat(), it.y.toFloat(), it.z.toFloat())).z }
+                .forEach { ruler ->
+                    renderProp(ruler, context, consumers)
+                    consumers.endBatch()
+                }
+            consumers.endBatch()
+            renderFigures(scene.figures.filter { it.alpha < 1f }, context, consumers)
+            renderEntities(client, scene.entities.filter { it.alpha < 1f }, context, consumers)
+            renderWinEffects(client, scene.winEffects, context, consumers)
+        } finally {
+            consumers.endBatch()
         }
     }
 
@@ -946,6 +1008,12 @@ internal class GuideSceneRenderer(
 
     /** 視角、尺寸與顏色。 */
     private companion object {
+        /** 有遠近感的鏡頭至少看得到多近的東西。 */
+        const val NEAR_DISTANCE: Float = 0.05f
+
+        /** 有遠近感的鏡頭最遠看得到哪裡。 */
+        const val FAR_DISTANCE: Float = 64f
+
         /** 場景佔可用範圍的比例，四周留一點空白。 */
         const val FILL_RATIO: Float = 0.92f
 

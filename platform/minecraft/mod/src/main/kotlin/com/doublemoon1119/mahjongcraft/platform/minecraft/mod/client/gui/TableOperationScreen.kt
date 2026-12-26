@@ -38,6 +38,9 @@ interface TableOperationScreen {
 
     /** 自動操作清單的不透明度，0 時不顯示也不能點。演出與結算時畫面收起清單。 */
     val automaticControlOpacity: Float get() = 1f
+
+    /** 是否顯示手牌分析。 */
+    val showsHandAnalysis: Boolean get() = true
 }
 
 /** 游標在 GUI 座標中的水平位置。 */

@@ -37,4 +37,16 @@ object MinecraftMouseModeKeys {
 
     /** 開啟完整客戶端設定的按鈕說明。 */
     const val MORE_SETTINGS_DESCRIPTION: String = "mahjongcraft.mouse_mode.more_settings.description"
+
+    /** 設定面板中，在牌桌上編輯畫面配置的按鈕。 */
+    const val EDIT_LAYOUT: String = "mahjongcraft.mouse_mode.edit_layout"
+
+    /** 編輯畫面配置的按鈕說明。 */
+    const val EDIT_LAYOUT_DESCRIPTION: String = "mahjongcraft.mouse_mode.edit_layout.description"
+
+    /** 編輯畫面配置時，復原按鈕的說明。 */
+    const val LAYOUT_UNDO_DESCRIPTION: String = "mahjongcraft.mouse_mode.layout.undo.description"
+
+    /** 編輯畫面配置時，提醒對局正在等玩家打牌或選擇。 */
+    const val LAYOUT_YOUR_TURN: String = "mahjongcraft.mouse_mode.layout.your_turn"
 }

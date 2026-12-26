@@ -46,8 +46,17 @@ internal class MouseModeSettingsLayout(screenWidth: Int, maximumBottom: Int, but
     /** 最下方按鈕列的上界。 */
     val footerTop: Int = panel.bottom() - PADDING - CONTROL_HEIGHT
 
-    /** 最下方按鈕列的寬度。 */
-    val footerWidth: Int = panel.width() - PADDING * 2
+    /**
+     * 最下方並排的一顆按鈕。
+     *
+     * @param index 由左至右的第幾顆，從 0 開始。
+     * @param count 總共幾顆。
+     * @return 按鈕的範圍。
+     */
+    fun footerButton(index: Int, count: Int): ScreenRectangle {
+        val buttonWidth = (panel.width() - PADDING * 2 - FOOTER_GAP * (count - 1)) / count
+        return ScreenRectangle(labelLeft + index * (buttonWidth + FOOTER_GAP), footerTop, buttonWidth, CONTROL_HEIGHT)
+    }
 
     /**
      * 看得到的第幾列的控制項上界。
@@ -114,6 +123,9 @@ internal class MouseModeSettingsLayout(screenWidth: Int, maximumBottom: Int, but
 
         /** 選項下方按鈕列佔的高度。 */
         private const val FOOTER_HEIGHT: Int = CONTROL_HEIGHT + 4
+
+        /** 最下方相鄰按鈕的距離。 */
+        private const val FOOTER_GAP: Int = 4
 
         /** 控制項右邊留給捲軸的寬度。 */
         private const val SCROLLBAR_SPACE: Int = 6

@@ -294,6 +294,9 @@ object MinecraftClientConfigScreenKeys {
     /** 選取的 HUD 沒有情境時，預覽情境按鈕停用的原因。參數為 HUD 名稱。 */
     const val HUD_LAYOUT_SELECTOR_SCENARIO_UNAVAILABLE: String = "mahjongcraft.hud_layout.selector.scenario.unavailable"
 
+    /** 滑鼠模式的頁面中，其他 HUD 的顯示方式按鈕停用的原因。 */
+    const val HUD_LAYOUT_SELECTOR_VISIBILITY_UNAVAILABLE: String = "mahjongcraft.hud_layout.selector.visibility.unavailable"
+
     /** 隱藏 editor 控制項按鈕。 */
     const val HUD_LAYOUT_HIDE_CONTROLS: String = "mahjongcraft.hud_layout.hide_controls"
 

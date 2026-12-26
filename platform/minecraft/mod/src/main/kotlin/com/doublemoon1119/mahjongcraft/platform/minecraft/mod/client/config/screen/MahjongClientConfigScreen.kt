@@ -3,8 +3,6 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.scr
 import com.doublemoon1119.mahjongcraft.flow.client.automatic.ClientAutomaticControlResultKind
 import com.doublemoon1119.mahjongcraft.flow.client.automatic.ClientAutomaticControlSubmitResult
 import com.doublemoon1119.mahjongcraft.flow.client.automatic.ClientAutomaticControlUpdateCoordinator
-import com.doublemoon1119.mahjongcraft.logic.module.BuiltInAutomaticControlIds
-import com.doublemoon1119.mahjongcraft.platform.minecraft.automatic.BuiltInMinecraftAutomaticControlIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftClientConfigScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.automatic.AutomaticControlDisplayResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.automatic.ClientAutomaticControlDraftSession
@@ -619,7 +617,9 @@ class MahjongClientConfigScreen internal constructor(
                 parent = this,
                 initialLayout = currentDraft().hudLayout,
                 automaticControlLabels = automaticControlPreviewLabels(),
+                mouseMode = currentDraft().mouseMode,
                 previewRenderer = hudPreviewRenderer,
+                sceneRenderers = sceneRenderers,
             ),
         )
     }
@@ -676,11 +676,7 @@ class MahjongClientConfigScreen internal constructor(
      */
     private fun automaticControlPreviewLabels(): List<Component> {
         val baseline = automaticDraft.state().baseline?.takeIf { it.supportedControlIds.isNotEmpty() }
-        val ruleModuleId = baseline?.ruleModuleId
-        val supported = baseline?.supportedControlIds ?: AUTOMATIC_CONTROL_PREVIEW_SAMPLE_IDS
-        val sortId = BuiltInMinecraftAutomaticControlIds.AUTO_SORT_HAND
-        return listOf(displayResolver.resolve(ruleModuleId, sortId).label) +
-            displayResolver.resolveAll(ruleModuleId, supported - sortId).map { it.label }
+        return AutomaticControlPreviewLabels.of(displayResolver, baseline?.ruleModuleId, baseline?.supportedControlIds)
     }
 
     /** 依權威支援集合建立本局控制列，不憑規則名稱猜測可用功能。 */
@@ -780,15 +776,6 @@ class MahjongClientConfigScreen internal constructor(
 
         /** 永久理牌偏好與本局自動操作。 */
         AUTOMATIC(MinecraftClientConfigScreenKeys.CATEGORY_AUTOMATIC),
-    }
-
-    private companion object {
-        /** 不在對局中時，用來量測自動操作狀態預覽的內建項目樣本。 */
-        val AUTOMATIC_CONTROL_PREVIEW_SAMPLE_IDS = setOf(
-            BuiltInAutomaticControlIds.AUTO_WIN,
-            BuiltInAutomaticControlIds.DECLINE_CALLS,
-            BuiltInAutomaticControlIds.AUTO_TSUMOGIRI,
-        )
     }
 }
 

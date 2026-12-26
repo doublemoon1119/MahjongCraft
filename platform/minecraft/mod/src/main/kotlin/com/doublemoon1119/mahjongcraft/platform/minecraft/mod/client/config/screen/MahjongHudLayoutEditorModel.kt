@@ -12,11 +12,10 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.hud.
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.hud.MahjongHudLayoutConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.hud.MouseModeHudElement
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.hud.MouseModeHudLayoutConfig
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.hud.draggedHudRatio
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.hud.hudCoordinate
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.hud.hudRatio
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.DecisionCard
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.DecisionCardLayout
-import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
@@ -61,7 +60,7 @@ internal enum class HudElement(
 
     /** 滑鼠模式的操作按鈕。兩軸皆可調整。 */
     MOUSE_ACTIONS(
-        translationKey = MinecraftClientConfigScreenKeys.HUD_LAYOUT_ACTIONS,
+        translationKey = MouseModeHudElement.ACTIONS.translationKey,
         adjustsHorizontally = true,
         hasScenarios = true,
         mouseModeElement = MouseModeHudElement.ACTIONS,
@@ -69,56 +68,56 @@ internal enum class HudElement(
 
     /** 滑鼠模式的倒數。兩軸皆可調整。 */
     MOUSE_COUNTDOWN(
-        translationKey = MinecraftClientConfigScreenKeys.HUD_LAYOUT_COUNTDOWN,
+        translationKey = MouseModeHudElement.COUNTDOWN.translationKey,
         adjustsHorizontally = true,
         mouseModeElement = MouseModeHudElement.COUNTDOWN,
     ),
 
     /** 滑鼠模式的手牌分析。兩軸皆可調整。 */
     MOUSE_HAND_ANALYSIS(
-        translationKey = MinecraftClientConfigScreenKeys.HUD_LAYOUT_DISCARD_ANALYSIS,
+        translationKey = MouseModeHudElement.HAND_ANALYSIS.translationKey,
         adjustsHorizontally = true,
         mouseModeElement = MouseModeHudElement.HAND_ANALYSIS,
     ),
 
     /** 滑鼠模式的本局資訊。兩軸皆可調整。 */
     MOUSE_ROUND_INFO(
-        translationKey = MinecraftClientConfigScreenKeys.HUD_LAYOUT_ROUND_INFO,
+        translationKey = MouseModeHudElement.ROUND_INFO.translationKey,
         adjustsHorizontally = true,
         mouseModeElement = MouseModeHudElement.ROUND_INFO,
     ),
 
     /** 滑鼠模式的自動操作清單。兩軸皆可調整。 */
     MOUSE_AUTOMATIC_CONTROL(
-        translationKey = MinecraftClientConfigScreenKeys.HUD_LAYOUT_AUTOMATIC_CONTROL_STATUS,
+        translationKey = MouseModeHudElement.AUTOMATIC_CONTROL.translationKey,
         adjustsHorizontally = true,
         mouseModeElement = MouseModeHudElement.AUTOMATIC_CONTROL,
     ),
 
     /** 滑鼠模式的對面那一家的資訊。兩軸皆可調整。 */
     MOUSE_PLAYER_ACROSS(
-        translationKey = MinecraftClientConfigScreenKeys.HUD_LAYOUT_PLAYER_ACROSS,
+        translationKey = MouseModeHudElement.PLAYER_ACROSS.translationKey,
         adjustsHorizontally = true,
         mouseModeElement = MouseModeHudElement.PLAYER_ACROSS,
     ),
 
     /** 滑鼠模式的左邊那一家的資訊。兩軸皆可調整。 */
     MOUSE_PLAYER_LEFT(
-        translationKey = MinecraftClientConfigScreenKeys.HUD_LAYOUT_PLAYER_LEFT,
+        translationKey = MouseModeHudElement.PLAYER_LEFT.translationKey,
         adjustsHorizontally = true,
         mouseModeElement = MouseModeHudElement.PLAYER_LEFT,
     ),
 
     /** 滑鼠模式的右邊那一家的資訊。兩軸皆可調整。 */
     MOUSE_PLAYER_RIGHT(
-        translationKey = MinecraftClientConfigScreenKeys.HUD_LAYOUT_PLAYER_RIGHT,
+        translationKey = MouseModeHudElement.PLAYER_RIGHT.translationKey,
         adjustsHorizontally = true,
         mouseModeElement = MouseModeHudElement.PLAYER_RIGHT,
     ),
 
     /** 滑鼠模式的自己的資訊。兩軸皆可調整。 */
     MOUSE_PLAYER_SELF(
-        translationKey = MinecraftClientConfigScreenKeys.HUD_LAYOUT_PLAYER_SELF,
+        translationKey = MouseModeHudElement.PLAYER_SELF.translationKey,
         adjustsHorizontally = true,
         mouseModeElement = MouseModeHudElement.PLAYER_SELF,
     ),
@@ -352,6 +351,8 @@ internal data class MahjongHudPreviewSize(
  * @property otherHudVisibility 所有未選取 HUD 共用的預覽方式。
  * @property measuredSizes 各 HUD 以範例內容在目前畫面上量到的實際尺寸。量測需要文字寬高，由編輯器畫面在每次
  * 繪製時寫入，尚未量測的 HUD 退回內建預設尺寸。
+ * @property mouseModeBounds 滑鼠模式各個 HUD 在示範牌桌上的範圍，會避開手牌與彼此。還沒計算時依設定的比例放置。
+ * @property mouseModeButtons 滑鼠模式全部操作按鈕合起來的範圍，按鈕多時比放置的範圍寬。還沒計算時為 null。
  * @property controlsManuallyHidden 玩家是否手動隱藏所有編輯器控制項。
  * @property dragging 目前被拖曳的 HUD 區塊。`null` 代表沒有拖曳進行中。
  * @property dragOffsetX 拖曳起點相對 HUD 左上角的 X。
@@ -364,6 +365,8 @@ internal data class MahjongHudLayoutEditorModel(
     val scenario: HudPreviewScenario = HudPreviewScenario.CALL,
     val otherHudVisibility: HudPreviewVisibility = HudPreviewVisibility.HIDDEN,
     val measuredSizes: Map<HudElement, MahjongHudPreviewSize> = emptyMap(),
+    val mouseModeBounds: Map<HudElement, MahjongHudBounds> = emptyMap(),
+    val mouseModeButtons: MahjongHudBounds? = null,
     val controlsManuallyHidden: Boolean = false,
     val dragging: HudElement? = null,
     val dragOffsetX: Double = 0.0,
@@ -424,6 +427,7 @@ internal data class MahjongHudLayoutEditorModel(
         screenWidth: Int,
         screenHeight: Int,
     ): MahjongHudBounds {
+        mouseModeBounds[element]?.let { return it }
         val size = previewSize(
             element = element,
             screenWidth = screenWidth,
@@ -451,7 +455,21 @@ internal data class MahjongHudLayoutEditorModel(
     }
 
     /**
-     * 找出畫面座標命中的 HUD 區塊。目前選取的區塊優先於其他區塊，而其他區塊只在未被隱藏時可命中。
+     * 一個 HUD 區塊看得到、可以拖曳的範圍。除了按鈕很多時的滑鼠模式操作按鈕，都與 [bounds] 相同。
+     *
+     * @param element 要取得範圍的 HUD 區塊。
+     * @param screenWidth 畫面寬度。
+     * @param screenHeight 畫面高度。
+     * @return 看得到的畫面座標範圍。
+     */
+    fun visibleBounds(element: HudElement, screenWidth: Int, screenHeight: Int): MahjongHudBounds = mouseModeButtons?.takeIf { element == HudElement.MOUSE_ACTIONS }
+        ?: bounds(element, screenWidth, screenHeight)
+
+    /**
+     * 找出畫面座標命中的 HUD 區塊。
+     *
+     * - 平常的頁面以目前選取的區塊優先，其他區塊只在未被隱藏時可命中。
+     * - 滑鼠模式的頁面全部區塊都可命中，重疊時選較小的。
      *
      * @param mouseX 游標水平座標。
      * @param mouseY 游標垂直座標。
@@ -465,6 +483,12 @@ internal data class MahjongHudLayoutEditorModel(
         screenWidth: Int,
         screenHeight: Int,
     ): HudElement? {
+        if (page == HudLayoutPage.MOUSE_MODE) {
+            return page.elements.associateWith { visibleBounds(it, screenWidth, screenHeight) }
+                .filterValues { it.contains(mouseX, mouseY) }
+                .minByOrNull { (_, area) -> area.width * area.height }
+                ?.key
+        }
         val candidates = buildList {
             add(selectedElement)
             if (otherHudVisibility != HudPreviewVisibility.HIDDEN) {
@@ -512,7 +536,7 @@ internal data class MahjongHudLayoutEditorModel(
 
     /**
      * 依目前游標位置更新草稿。只寫入該區塊允許調整的軸，且比例本身即受
-     * [hudRatio] 限制，因此 bounds 永遠不會超出畫面。沒有拖曳進行中時原樣回傳。
+     * [draggedHudRatio] 限制，因此 bounds 永遠不會超出畫面。沒有拖曳進行中時原樣回傳。
      *
      * @param mouseX 游標水平座標。
      * @param mouseY 游標垂直座標。
@@ -527,24 +551,23 @@ internal data class MahjongHudLayoutEditorModel(
         screenHeight: Int,
     ): MahjongHudLayoutEditorModel {
         val element = dragging ?: return this
-        val size = previewSize(
+        val size = bounds(
             element = element,
             screenWidth = screenWidth,
             screenHeight = screenHeight,
         )
-        val horizontal = snap(
-            value = hudRatio(
-                coordinate = (mouseX - dragOffsetX).roundToInt(),
-                screenSize = screenWidth,
-                elementSize = size.width,
-            ),
+        val (previousX, previousY) = element.mouseModeElement?.let(draft.mouseMode::positionOf) ?: (0.0 to 0.0)
+        val horizontal = draggedHudRatio(
+            coordinate = (mouseX - dragOffsetX).roundToInt(),
+            screenSize = screenWidth,
+            elementSize = size.width,
+            previous = previousX,
         )
-        val vertical = snap(
-            value = hudRatio(
-                coordinate = (mouseY - dragOffsetY).roundToInt(),
-                screenSize = screenHeight,
-                elementSize = size.height,
-            ),
+        val vertical = draggedHudRatio(
+            coordinate = (mouseY - dragOffsetY).roundToInt(),
+            screenSize = screenHeight,
+            elementSize = size.height,
+            previous = previousY,
         )
         val updated = when (element) {
             HudElement.DECISION -> draft.copy(decisionPanelY = vertical)
@@ -613,6 +636,15 @@ internal data class MahjongHudLayoutEditorModel(
     fun withMeasuredSize(element: HudElement, size: MahjongHudPreviewSize): MahjongHudLayoutEditorModel = copy(measuredSizes = measuredSizes + (element to size))
 
     /**
+     * 記錄滑鼠模式各個 HUD 在示範牌桌上的範圍。
+     *
+     * @param bounds 各個 HUD 放置的範圍。
+     * @param buttons 全部操作按鈕合起來的範圍。
+     * @return 更新範圍後的新模型。
+     */
+    fun withMouseModeBounds(bounds: Map<HudElement, MahjongHudBounds>, buttons: MahjongHudBounds): MahjongHudLayoutEditorModel = copy(mouseModeBounds = bounds, mouseModeButtons = buttons)
+
+    /**
      * 切換未選取 HUD 的預覽方式。
      *
      * @param visibility 未選取 HUD 的顯示方式。
@@ -656,9 +688,6 @@ internal data class MahjongHudLayoutEditorModel(
 
     /** 編輯器的吸附與預覽尺寸常數。 */
     internal companion object {
-        /** 中線吸附比例範圍。 */
-        internal const val SNAP_THRESHOLD = 0.015
-
         /** 畫面中線比例。 */
         internal const val CENTER_RATIO = 0.5
 
@@ -689,16 +718,4 @@ internal data class MahjongHudLayoutEditorModel(
         /** 尚未量測到內容時，滑鼠模式 HUD 的預覽高度。 */
         internal const val MOUSE_MODE_PREVIEW_HEIGHT = 32
     }
-}
-
-/**
- * 靠近畫面中線時吸附至正中央，避免玩家難以手動對齊。
- *
- * @param value 要檢查的水平或垂直位置比例。
- * @return 位於吸附範圍時為中線比例，否則保留原值。
- */
-internal fun snap(value: Double): Double = if (abs(value - MahjongHudLayoutEditorModel.CENTER_RATIO) <= MahjongHudLayoutEditorModel.SNAP_THRESHOLD) {
-    MahjongHudLayoutEditorModel.CENTER_RATIO
-} else {
-    value
 }

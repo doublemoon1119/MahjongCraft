@@ -91,6 +91,13 @@ internal class MouseModeActionBar(
         arrange(width, height, hand)
     }
 
+    /** 全部按鈕合起來的範圍。沒有按鈕時為 null。 */
+    val buttonsArea: ScreenRectangle?
+        get() = current?.all?.map { ScreenRectangle(it.x, it.y, it.width, it.height) }?.takeIf { it.isNotEmpty() }?.reduce(ScreenRectangle::enclosing)
+
+    /** 是否正在倒數。 */
+    val hasCountdown: Boolean get() = decisions.currentTimerParts() != null
+
     /** 收起全部按鈕。 */
     fun clear() {
         current = null

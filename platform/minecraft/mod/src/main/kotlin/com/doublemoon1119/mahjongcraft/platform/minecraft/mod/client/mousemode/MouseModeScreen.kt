@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.hud.MouseModeHudLayoutConfig
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.hud.MouseModeHudElement
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.PlayerDecisionHudController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.MahjongScreen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.TableOperationScreen
@@ -17,25 +17,35 @@ import org.lwjgl.glfw.GLFW
  *
  * - 走路、蹲下、物品欄與切換視角等按鍵在畫面開著時不起作用。
  * - 聊天、指令與玩家列表的按鍵照常使用。聊天畫面關閉後由 [MouseModeController] 重新開啟這個畫面。
+ * - 編輯畫面配置時點擊都不會傳到牌桌。
  * - 有動作可以選擇時在手牌右上方顯示按鈕。右上角可以展開設定面板。其餘的點擊都交給牌桌。
  *
  * @property controller 滑鼠模式。
- * @param decisions 提供可以選擇的動作與倒數。
+ * @property decisions 提供可以選擇的動作與倒數。
  * @property info 畫面邊緣的資訊。
- * @param config 玩家設定的 HUD 位置。
+ * @param positions 各個 HUD 的位置。
+ * @param layoutExamples 編輯畫面配置時的範例內容。
  */
 internal class MouseModeScreen(
     private val controller: MouseModeController,
-    decisions: PlayerDecisionHudController,
+    private val decisions: PlayerDecisionHudController,
     private val info: MouseModeInfoRenderer,
-    config: () -> MouseModeHudLayoutConfig,
+    positions: MouseModeHudPositions,
+    layoutExamples: MouseModeLayoutExamples,
 ) : MahjongScreen(Component.translatable(MinecraftMouseModeKeys.TITLE)),
     TableOperationScreen {
     /** 操作按鈕與倒數。 */
-    private val actions = MouseModeActionBar(decisions, config)
+    private val actions = MouseModeActionBar(decisions, positions::current)
 
     /** 右上角的設定按鈕與面板。 */
-    private val settings = MouseModeSettingsPanel(controller, openAllSettings = { controller.openAllSettings(this) })
+    private val settings = MouseModeSettingsPanel(
+        controller = controller,
+        editLayout = ::editLayout,
+        openAllSettings = { controller.openAllSettings(this) },
+    )
+
+    /** 在牌桌上編輯畫面配置。結束時多點的一下不會點到牌。 */
+    private val editor = MouseModeLayoutEditor(positions, layoutExamples, onFinished = controller::screenShown)
 
     override fun init() {
         controller.screenShown()
@@ -69,7 +79,41 @@ internal class MouseModeScreen(
         settings.update(width, maximumBottom = bottom ?: (height - MouseModeSettingsLayout.MARGIN))
     }
 
+    /** 結束畫面配置的編輯，例如對局結束時。沒有在編輯時沒有作用。 */
+    fun finishEditing() = editor.finish()
+
+    /** 收起設定面板，開始編輯畫面配置。 */
+    private fun editLayout() {
+        settings.close()
+        editor.begin()
+    }
+
+    /**
+     * 編輯畫面配置時的畫面。按鈕與倒數照常顯示但不能按，沒有內容的 HUD 以範例代替。
+     *
+     * @param context 本幀繪製環境。
+     * @param mouseX 滑鼠的水平位置。
+     * @param mouseY 滑鼠的垂直位置。
+     * @param delta 這一幀的時間進度。
+     */
+    private fun renderEditor(context: GuiGraphics, mouseX: Int, mouseY: Int, delta: Float) {
+        val hand = controller.handArea(width, height)
+        val shown = info.shownAreas(width, height)
+        val drawn = shown.keys.toMutableSet()
+        if (!controller.isSpectating) {
+            actions.render(context, NO_POINTER, NO_POINTER, delta, hand)
+            if (actions.buttonsArea != null) drawn += MouseModeHudElement.ACTIONS
+            if (actions.hasCountdown) drawn += MouseModeHudElement.COUNTDOWN
+        }
+        editor.update(width, height, hand, shown, buttons = actions.buttonsArea.takeUnless { controller.isSpectating })
+        editor.render(context, mouseX, mouseY, delta, drawn, awaitsPlayer = !controller.isSpectating && decisions.decisionKey != null)
+    }
+
     override fun render(context: GuiGraphics, mouseX: Int, mouseY: Int, delta: Float) {
+        if (editor.isActive) {
+            renderEditor(context, mouseX, mouseY, delta)
+            return
+        }
         updateSettings()
         if (!hidesInterface) {
             val pointsAtSettings = settings.contains(mouseX.toDouble(), mouseY.toDouble())
@@ -91,18 +135,28 @@ internal class MouseModeScreen(
     fun buttonCenter(token: String): Pair<Int, Int>? = actions.buttonCenter(token)
 
     /**
-     * 設定按鈕或設定面板上一顆按鈕的中心。
+     * 設定按鈕、設定面板或編輯畫面配置時的一顆按鈕的中心。
      *
      * @param label 按鈕上的文字。
      * @param occurrence 相同文字的按鈕中由上而下的第幾顆，從 0 開始。
      * @return 按鈕中心的 GUI 座標。沒有這顆按鈕時為 null。
      */
-    fun settingsButtonCenter(label: String, occurrence: Int): Pair<Int, Int>? = settings.buttonCenter(label, occurrence)
+    fun settingsButtonCenter(label: String, occurrence: Int): Pair<Int, Int>? = if (editor.isActive) editor.buttonCenter(label) else settings.buttonCenter(label, occurrence)
+
+    /**
+     * 編輯畫面配置時一個 HUD 的範圍。
+     *
+     * @param element HUD。
+     * @return 範圍。沒有在編輯時為 null。
+     */
+    fun editedArea(element: MouseModeHudElement): ScreenRectangle? = if (editor.isActive) editor.areaOf(element) else null
 
     /** 游標是否在看得到的設定按鈕或面板上。 */
     private fun pointsAtSettings(mouseX: Double, mouseY: Double): Boolean = !hidesInterface && settings.contains(mouseX, mouseY)
 
-    override fun pointsAtTable(mouseX: Double, mouseY: Double): Boolean = hidesInterface || !settings.contains(mouseX, mouseY) && !actions.contains(mouseX, mouseY) && !info.covers(mouseX, mouseY)
+    override fun pointsAtTable(mouseX: Double, mouseY: Double): Boolean = !editor.isActive && (hidesInterface || !settings.contains(mouseX, mouseY) && !actions.contains(mouseX, mouseY) && !info.covers(mouseX, mouseY))
+
+    override val showsHandAnalysis: Boolean get() = !editor.isActive
 
     override fun analysisArea(width: Int, height: Int): ScreenRectangle = actions.analysisArea(this.width, this.height, width, height, controller.handArea(this.width, this.height))
 
@@ -119,6 +173,9 @@ internal class MouseModeScreen(
                 controller.toggle(client)
                 true
             }
+
+            // 編輯畫面配置時不開啟聊天或設定，也不隱藏介面。
+            editor.isActive && (keyCode == GLFW.GLFW_KEY_F1 || blockedWhileEditing().any { it.matches(keyCode, scanCode) }) -> true
 
             controller.settingsKey.matches(keyCode, scanCode) -> {
                 toggleSettings()
@@ -153,6 +210,9 @@ internal class MouseModeScreen(
         }
     }
 
+    /** 編輯畫面配置時沒有作用的按鍵。 */
+    private fun blockedWhileEditing(): List<KeyMapping> = listOfNotNull(controller.settingsKey, minecraft?.options?.keyChat, minecraft?.options?.keyCommand)
+
     override fun keyReleased(keyCode: Int, scanCode: Int, modifiers: Int): Boolean {
         if (keyCode == GLFW.GLFW_KEY_F1) holdsHideKey = false
         val playerList = minecraft?.options?.keyPlayerList
@@ -169,6 +229,10 @@ internal class MouseModeScreen(
         val client = minecraft
         if (client != null && controller.toggleKey.matchesMouse(button)) {
             controller.toggle(client)
+            return true
+        }
+        if (editor.isActive) {
+            editor.mouseClicked(mouseX, mouseY, button)
             return true
         }
         if (controller.settingsKey.matchesMouse(button)) {
@@ -204,17 +268,31 @@ internal class MouseModeScreen(
         return true
     }
 
-    override fun mouseDragged(mouseX: Double, mouseY: Double, button: Int, deltaX: Double, deltaY: Double): Boolean = settings.mouseDragged(mouseY, button) || super.mouseDragged(mouseX, mouseY, button, deltaX, deltaY)
+    override fun mouseDragged(mouseX: Double, mouseY: Double, button: Int, deltaX: Double, deltaY: Double): Boolean {
+        if (editor.isActive) {
+            if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT) editor.mouseDragged(mouseX, mouseY)
+            return true
+        }
+        return settings.mouseDragged(mouseY, button) || super.mouseDragged(mouseX, mouseY, button, deltaX, deltaY)
+    }
 
     override fun mouseReleased(mouseX: Double, mouseY: Double, button: Int): Boolean {
         settings.endDrag()
+        if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT) editor.endDrag()
         return super.mouseReleased(mouseX, mouseY, button)
     }
 
-    override fun endPointerDrags() = settings.endDrag()
+    override fun endPointerDrags() {
+        settings.endDrag()
+        editor.cancelDrag()
+    }
 
-    /** 按 Esc 時先收起看得到的設定面板，沒有面板時離開滑鼠模式。 */
+    /** 按 Esc 時先完成畫面配置的編輯，或收起看得到的設定面板，都沒有時離開滑鼠模式。 */
     override fun onClose() {
+        if (editor.isActive) {
+            editor.finish()
+            return
+        }
         if (settings.isOpen && !hidesInterface) {
             settings.close()
             return
@@ -224,6 +302,7 @@ internal class MouseModeScreen(
     }
 
     override fun removed() {
+        endPointerDrags()
         minecraft?.options?.keyPlayerList?.isDown = false
     }
 

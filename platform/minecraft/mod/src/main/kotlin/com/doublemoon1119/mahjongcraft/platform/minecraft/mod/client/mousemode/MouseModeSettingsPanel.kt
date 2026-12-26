@@ -23,13 +23,18 @@ import net.minecraft.network.chat.Component
  * 滑鼠模式右上角的設定按鈕，按下後往下展開滑鼠模式的全部選項。
  *
  * - 選項改了馬上生效並保存，牌桌一直看得到，可以邊調邊看。
- * - 最下方可以開啟完整的客戶端設定。
+ * - 最下方可以編輯畫面配置，或開啟完整的客戶端設定。
  * - 設定、畫面大小或捲動位置改變時重新建立按鈕。
  *
  * @property controller 提供目前的設定並套用改變。
+ * @property editLayout 開始在牌桌上編輯畫面配置。
  * @property openAllSettings 開啟完整的客戶端設定。
  */
-internal class MouseModeSettingsPanel(private val controller: MouseModeController, private val openAllSettings: () -> Unit) {
+internal class MouseModeSettingsPanel(
+    private val controller: MouseModeController,
+    private val editLayout: () -> Unit,
+    private val openAllSettings: () -> Unit,
+) {
     /**
      * 目前的按鈕是依什麼建立的，任何一項不同時重新建立。
      *
@@ -112,12 +117,16 @@ internal class MouseModeSettingsPanel(private val controller: MouseModeControlle
 
     /** 最下方的按鈕。 */
     private fun footer(): List<RestartableMarqueeButtonWidget> = listOf(
-        element = button(
-            label = Component.translatable(MinecraftMouseModeKeys.MORE_SETTINGS),
-            area = ScreenRectangle(layout.labelLeft, layout.footerTop, layout.footerWidth, MouseModeSettingsLayout.CONTROL_HEIGHT),
-            press = openAllSettings,
-        ).also { it.tooltip = Tooltip.create(ControlTooltip.description(Component.translatable(MinecraftMouseModeKeys.MORE_SETTINGS_DESCRIPTION))) },
+        footerButton(index = 0, labelKey = MinecraftMouseModeKeys.EDIT_LAYOUT, descriptionKey = MinecraftMouseModeKeys.EDIT_LAYOUT_DESCRIPTION, press = editLayout),
+        footerButton(index = 1, labelKey = MinecraftMouseModeKeys.MORE_SETTINGS, descriptionKey = MinecraftMouseModeKeys.MORE_SETTINGS_DESCRIPTION, press = openAllSettings),
     )
+
+    /** 建立最下方由左至右的第 [index] 顆按鈕。 */
+    private fun footerButton(index: Int, labelKey: String, descriptionKey: String, press: () -> Unit): RestartableMarqueeButtonWidget = button(
+        label = Component.translatable(labelKey),
+        area = layout.footerButton(index, FOOTER_BUTTONS),
+        press = press,
+    ).also { it.tooltip = Tooltip.create(ControlTooltip.description(Component.translatable(descriptionKey))) }
 
     /** 看得到的選項。 */
     private fun shownRows(): List<ConfigRow> = rows.drop(scroll.index).take(layout.visibleRows)
@@ -229,6 +238,9 @@ internal class MouseModeSettingsPanel(private val controller: MouseModeControlle
     private companion object {
         /** 設定按鈕文字兩側額外的留白，合計。 */
         const val BUTTON_EXTRA_WIDTH: Int = 8
+
+        /** 最下方有幾顆按鈕。 */
+        const val FOOTER_BUTTONS: Int = 2
 
         /** 文字的可見高度。 */
         const val TEXT_HEIGHT: Int = 8

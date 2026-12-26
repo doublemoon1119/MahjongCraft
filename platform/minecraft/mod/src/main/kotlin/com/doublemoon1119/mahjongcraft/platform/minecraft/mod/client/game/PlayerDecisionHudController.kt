@@ -640,11 +640,12 @@ class PlayerDecisionHudController(
         if (client.options.hideGui) return
         if (client.screen is MahjongHudPreviewScreen) return
         automaticControlStatusHudRenderer.render(context)
-        val operatingTable = client.screen is TableOperationScreen
+        val tableScreen = client.screen as? TableOperationScreen
+        val operatingTable = tableScreen != null
         // 以游標操作牌桌的畫面自己顯示按鈕與倒數。
         if (client.screen !is PlayerDecisionScreen && !operatingTable) renderCompactDecisionHud(context)
         if (client.screen == null || operatingTable) {
-            renderHandAnalysis(context, promptStore.prompt, client.hitResult)
+            if (tableScreen?.showsHandAnalysis != false) renderHandAnalysis(context, promptStore.prompt, client.hitResult)
             discardSourceHudRenderer.render(context)
         }
     }

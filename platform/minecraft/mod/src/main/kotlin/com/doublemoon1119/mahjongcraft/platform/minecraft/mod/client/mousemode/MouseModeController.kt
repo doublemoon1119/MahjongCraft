@@ -15,6 +15,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.Mahj
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MouseModeConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MouseModeDiscardStyle
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MouseModeQuickInput
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.hud.MouseModeHudElement
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.PlayerDecisionHudController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.PlayerDecisionScreen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.TableTileClick
@@ -55,6 +56,7 @@ import net.minecraft.ChatFormatting
 import net.minecraft.client.Camera
 import net.minecraft.client.KeyMapping
 import net.minecraft.client.Minecraft
+import net.minecraft.client.gui.navigation.ScreenRectangle
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.client.player.LocalPlayer
 import net.minecraft.core.BlockPos
@@ -90,6 +92,8 @@ import kotlin.uuid.toKotlinUuid
  * @property popups 打牌與鳴牌的提示。
  * @property configStore 個人設定。
  * @property settingsOpener 開啟完整的客戶端設定。
+ * @property positions 各個 HUD 的位置。
+ * @property layoutExamples 編輯畫面配置時的範例內容。
  * @property clock 判斷誤點、連點與選中的牌升起多少的時鐘。
  */
 class MouseModeController(
@@ -103,6 +107,8 @@ class MouseModeController(
     private val popups: MouseModePopupRenderer,
     private val configStore: MahjongClientConfigStore,
     private val settingsOpener: MouseModeSettingsOpener,
+    private val positions: MouseModeHudPositions,
+    private val layoutExamples: MouseModeLayoutExamples,
     private val clock: RealTimeClientMonotonicClock,
 ) {
     /**
@@ -401,13 +407,7 @@ class MouseModeController(
      * @param height 畫面高度。
      * @return 手牌的範圍。沒有把手牌移到鏡頭前面時為 null。
      */
-    internal fun handArea(width: Int, height: Int): MouseModeHandArea? = camera.handTarget?.let {
-        MouseModeHandArea(
-            top = ((1 - it.top) / 2 * height).roundToInt(),
-            right = ((1 + it.standingRight) / 2 * width).roundToInt(),
-            drawnLeft = ((1 + it.drawnLeft) / 2 * width).roundToInt(),
-        )
-    }
+    internal fun handArea(width: Int, height: Int): MouseModeHandArea? = camera.handTarget?.let { MouseModeHandArea.of(it, width, height) }
 
     /** 點了畫面上的按鈕或資訊，之前在空白處的點擊不再算進連點。 */
     fun interruptBlankClicks() = blankClicks.reset()
@@ -438,7 +438,7 @@ class MouseModeController(
     fun buttonCenter(client: Minecraft, token: String): Pair<Int, Int>? = (client.screen as? MouseModeScreen)?.buttonCenter(token)
 
     /**
-     * 設定按鈕或設定面板上一顆按鈕的中心，供自動測試把游標放在按鈕上。
+     * 設定按鈕、設定面板或編輯畫面配置時的一顆按鈕的中心，供自動測試把游標放在按鈕上。
      *
      * @param client 用戶端。
      * @param label 按鈕上的文字。
@@ -446,6 +446,15 @@ class MouseModeController(
      * @return 按鈕中心的 GUI 座標。沒有顯示這顆按鈕時為 null。
      */
     fun settingsButtonCenter(client: Minecraft, label: String, occurrence: Int = 0): Pair<Int, Int>? = (client.screen as? MouseModeScreen)?.settingsButtonCenter(label, occurrence)
+
+    /**
+     * 編輯畫面配置時一個 HUD 的範圍，供自動測試拖動。
+     *
+     * @param client 用戶端。
+     * @param element HUD。
+     * @return 範圍。沒有在編輯時為 null。
+     */
+    fun editedArea(client: Minecraft, element: MouseModeHudElement): ScreenRectangle? = (client.screen as? MouseModeScreen)?.editedArea(element)
 
     /**
      * 處理按鍵，檢查是否要離開，並更新鏡頭要停的位置。
@@ -478,6 +487,8 @@ class MouseModeController(
         val stage = updateStage(client, current)
         // 終局結算在對局結束之後才播放，播完才離開。
         val playing = if (current.spectating) stateStore.allowsSpectating(current.seat.tableId) else runningTable(player) == current.seat.tableId
+        // 對局結束後要看終局結算，不再編輯畫面配置。
+        if (!playing) (client.screen as? MouseModeScreen)?.finishEditing()
         val matchRunning = playing || stage != MouseModeStage.TABLE
         current.finishedTicks = if (matchRunning) 0 else current.finishedTicks + 1
         val reason = MouseModeLeavePolicy.reasonToLeave(
@@ -593,7 +604,7 @@ class MouseModeController(
      * @param client 用戶端。
      */
     private fun showScreen(client: Minecraft) {
-        client.setScreen(MouseModeScreen(this, decisions, info, config = { configStore.current.hudLayout.mouseMode }))
+        client.setScreen(MouseModeScreen(this, decisions, info, positions, layoutExamples))
     }
 
     /**

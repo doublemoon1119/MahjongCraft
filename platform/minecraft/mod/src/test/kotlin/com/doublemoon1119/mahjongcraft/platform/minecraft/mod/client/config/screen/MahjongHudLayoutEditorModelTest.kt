@@ -4,8 +4,11 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.action.GameActionVocab
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.v0.BuiltInGameActionIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.BuiltInMinecraftMahjongExtension
 import com.doublemoon1119.mahjongcraft.platform.minecraft.hud.HudPreviewScenarioRegistryImpl
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.hud.MahjongHudBounds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.hud.MahjongHudLayoutConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.hud.MouseModeHudLayoutConfig
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.hud.SNAP_THRESHOLD
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.hud.snap
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.action.RiichiGameAction
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleModuleIds
 import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.RiichiMinecraftMahjongExtension
@@ -533,14 +536,30 @@ class MahjongHudLayoutEditorModelTest {
         }
     }
 
+    /** 滑鼠模式的頁面使用示範牌桌上的範圍，全部區塊都能直接拖曳，重疊時選較小的。 */
+    @Test
+    fun `mouse mode huds are picked where they are shown`() {
+        val model = model().selectPage(HudLayoutPage.MOUSE_MODE).withMouseModeBounds(
+            bounds = mapOf(
+                HudElement.MOUSE_ACTIONS to MahjongHudBounds(left = 300, top = 200, width = 240, height = 32),
+                HudElement.MOUSE_COUNTDOWN to MahjongHudBounds(left = 310, top = 205, width = 50, height = 20),
+            ),
+            buttons = MahjongHudBounds(left = 100, top = 200, width = 440, height = 32),
+        )
+
+        assertEquals(HudElement.MOUSE_COUNTDOWN, model.hitTest(mouseX = 320.0, mouseY = 210.0, screenWidth = SCREEN_WIDTH, screenHeight = SCREEN_HEIGHT))
+        assertEquals(HudElement.MOUSE_ACTIONS, model.hitTest(mouseX = 120.0, mouseY = 210.0, screenWidth = SCREEN_WIDTH, screenHeight = SCREEN_HEIGHT))
+        assertEquals(300, model.bounds(HudElement.MOUSE_ACTIONS, SCREEN_WIDTH, SCREEN_HEIGHT).left)
+    }
+
     /** 靠近畫面中線時吸附至正中央，超出吸附範圍則保留原值。 */
     @Test
     fun `snapping pulls near-center ratios to the exact center`() {
-        assertEquals(0.5, snap(0.5 + MahjongHudLayoutEditorModel.SNAP_THRESHOLD / 2))
-        assertEquals(0.5, snap(0.5 - MahjongHudLayoutEditorModel.SNAP_THRESHOLD / 2))
+        assertEquals(0.5, snap(0.5 + SNAP_THRESHOLD / 2))
+        assertEquals(0.5, snap(0.5 - SNAP_THRESHOLD / 2))
         assertEquals(0.5, snap(0.5))
 
-        val outside = 0.5 + MahjongHudLayoutEditorModel.SNAP_THRESHOLD * 2
+        val outside = 0.5 + SNAP_THRESHOLD * 2
         assertEquals(outside, snap(outside))
     }
 

@@ -3,11 +3,13 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.auto
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ActionTimeControl
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.v0.BuiltInGameActionIds
+import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftClientConfigScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.DecisionSounds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongClientConfigStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MouseModeConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MouseModeDiscardStyle
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MouseModeQuickInput
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.hud.MouseModeHudElement
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.screen.MahjongClientConfigScreen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestContext
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestCursor
@@ -47,6 +49,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import net.minecraft.client.gui.screens.ChatScreen
+import net.minecraft.network.chat.CommonComponents
 import net.minecraft.network.chat.Component
 import net.minecraft.util.Mth
 import net.minecraft.world.phys.EntityHitResult
@@ -167,6 +170,7 @@ internal object AutotestMouseModeStep : AutotestStep {
         check("Closing the chat returns to the mode", waitUntil(MOUSE_MODE_TICKS) { inMouseMode() })
 
         checkSettings()
+        checkLayoutEditing()
 
         checkNotNull(client.screen).keyPressed(GLFW.GLFW_KEY_ESCAPE, 0, 0)
         check("Escape leaves the mode", waitUntil(MOUSE_MODE_TICKS) { !mouseMode.isActive && client.screen == null })
@@ -229,6 +233,71 @@ internal object AutotestMouseModeStep : AutotestStep {
         check("Closing the client settings returns to the mode", waitUntil(MOUSE_MODE_TICKS) { inMouseMode() })
         checkNotNull(client.screen).keyPressed(GLFW.GLFW_KEY_ESCAPE, 0, 0)
         AutotestCursor.release()
+    }
+
+    /** 在牌桌上編輯畫面配置：拖動倒數，復原後再拖一次，按完成回到對局。 */
+    private suspend fun AutotestContext.checkLayoutEditing() {
+        /** 保存在個人設定中的位置。 */
+        fun saved() = configStore.current.hudLayout.mouseMode
+        val original = saved()
+        if (!startLayoutEditing()) return
+        AutotestCursor.placeAt(client, 1, client.window.guiScaledHeight - 1)
+        waitTicks(POINTING_TICKS)
+        screenshot("editing")
+
+        if (!dragCountdown()) return
+        check("Releasing saves the new position", saved().countdownX != original.countdownX && saved().countdownY != original.countdownY, "${saved()}")
+        waitTicks(POINTING_TICKS)
+        screenshot("editing-dragged")
+        val moved = mouseMode.editedArea(client, MouseModeHudElement.COUNTDOWN)
+        if (!clickSetting(Component.translatable(MinecraftClientConfigScreenKeys.UNDO).string)) return
+        check("Undo returns to the positions before the edit", saved() == original, "${saved()}")
+        check("The countdown moves back", waitUntil(MOUSE_MODE_TICKS) { mouseMode.editedArea(client, MouseModeHudElement.COUNTDOWN) != moved })
+
+        if (!dragCountdown()) return
+        if (!clickSetting(CommonComponents.GUI_DONE.string)) return
+        check("Done returns to the match", waitUntil(MOUSE_MODE_TICKS) { inMouseMode() && mouseMode.editedArea(client, MouseModeHudElement.COUNTDOWN) == null })
+        check("Done keeps the new positions", saved() != original)
+        configStore.save(configStore.current.copy(hudLayout = configStore.current.hudLayout.copy(mouseMode = original)))
+
+        if (!startLayoutEditing() || !dragCountdown(releases = false)) return
+        checkNotNull(client.screen).onClose()
+        check("Esc ends editing without leaving mouse mode", waitUntil(MOUSE_MODE_TICKS) { inMouseMode() && mouseMode.editedArea(client, MouseModeHudElement.COUNTDOWN) == null })
+        check("An unfinished drag is not saved", saved() == original, "${saved()}")
+        AutotestCursor.release()
+    }
+
+    /**
+     * 從設定面板開始編輯畫面配置。
+     *
+     * @return 每一個 HUD 都可以拖動時為 true。
+     */
+    private suspend fun AutotestContext.startLayoutEditing(): Boolean {
+        if (!clickSetting(Component.translatable(MinecraftMouseModeKeys.SETTINGS).string)) return false
+        val edit = Component.translatable(MinecraftMouseModeKeys.EDIT_LAYOUT).string
+        waitUntil(MOUSE_MODE_TICKS) { mouseMode.settingsButtonCenter(client, edit) != null }
+        if (!clickSetting(edit)) return false
+        val shown = waitUntil(MOUSE_MODE_TICKS) { MouseModeHudElement.entries.all { mouseMode.editedArea(client, it) != null } }
+        return check("Every part of the layout can be edited", shown)
+    }
+
+    /**
+     * 把倒數往左上方拖到牌桌中間附近。
+     *
+     * @param releases 拖完是否放開。
+     * @return 倒數有顯示時為 true。
+     */
+    private fun AutotestContext.dragCountdown(releases: Boolean = true): Boolean {
+        val area = mouseMode.editedArea(client, MouseModeHudElement.COUNTDOWN)
+        if (!check("The countdown can be dragged", area != null) || area == null) return false
+        val screen = checkNotNull(client.screen)
+        val x = area.left() + 2.0
+        val y = area.top() + 2.0
+        AutotestCursor.placeAt(client, (x - DRAG_DISTANCE).toInt(), (y - DRAG_DISTANCE).toInt())
+        screen.mouseClicked(x, y, GLFW.GLFW_MOUSE_BUTTON_LEFT)
+        screen.mouseDragged(x - DRAG_DISTANCE, y - DRAG_DISTANCE, GLFW.GLFW_MOUSE_BUTTON_LEFT, -DRAG_DISTANCE, -DRAG_DISTANCE)
+        if (releases) screen.mouseReleased(x - DRAG_DISTANCE, y - DRAG_DISTANCE, GLFW.GLFW_MOUSE_BUTTON_LEFT)
+        return true
     }
 
     /**
@@ -428,6 +497,9 @@ internal object AutotestMouseModeStep : AutotestStep {
 
     /** 上家打出的牌可以碰的情境。 */
     private const val PON_SCENARIO = "mahjongcraft:riichi/debug/before_pao_pon"
+
+    /** 編輯畫面配置時拖動多遠，單位是 GUI 像素。 */
+    private const val DRAG_DISTANCE = 60.0
 
     /** 設定面板的「+」按鈕中，俯視角度是第幾顆。 */
     private const val PITCH_STEP_BUTTON = 1
