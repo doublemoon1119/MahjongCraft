@@ -361,11 +361,13 @@ MAHJONGCRAFT_REPLAY_MEASUREMENT_BATCHES=5 ./gradlew -PmahjongcraftTarget=core \
     fails the job.
   - `setup-gradle` sets up Gradle for every job that runs it, including `list-targets`, `setup-target` and the
     core jobs.
-    Every job restores the Gradle cache. Only the verification jobs and `list-targets` save it, through the
-    `save-cache` input, and only on the default branch, whose caches every other branch and pull request can
-    restore. GitHub keeps 10 GB of caches for a repository by default and drops the ones unused for longest, so
-    when every job saves its own, the next run finds none of the large ones left. Check the total under the
-    repository's Actions caches before letting another job save.
+    Only the verification jobs save the Gradle cache, through the `save-cache` input, and only on the default
+    branch, whose caches every other branch and pull request can restore. Such a run starts without a cache:
+    a job whose own cache is gone restores that of another job, and saving it again would make the caches grow
+    with every run. Every other job and branch restores the cache and saves nothing. GitHub keeps 10 GB of
+    caches for a repository by default and drops the ones unused for longest, so when every job saves its
+    own, the next run finds none of the large ones left. Check the total under the repository's Actions
+    caches before letting another job save.
 
     Maven Central rate-limits busy CI runners (HTTP 429), and GitHub-hosted runners share their
     addresses with other jobs, so CI downloads from Google's mirror of Maven Central first:
@@ -400,7 +402,7 @@ MAHJONGCRAFT_REPLAY_MEASUREMENT_BATCHES=5 ./gradlew -PmahjongcraftTarget=core \
     `build/ci/artifacts/`; a target without distributable files, such as `core`, uploads only the coverage
     report. Each platform's build convention decides what is distributable. All uploads are kept for seven days
     and are not releases.
-- `CI (core)` also has two jobs that do not depend on a target:
+- `CI (core)` also has jobs that do not depend on a target, among them:
   - `Repository checks` runs `verifyMarkdownLinks`, `verifyTutorialVersions` and `verifyModuleReadmes`
     with the `core` target on every change, a change to Markdown alone included, since that is the change most
     likely to break a link. The checks read files only, so the job installs no target JDK.
@@ -408,8 +410,9 @@ MAHJONGCRAFT_REPLAY_MEASUREMENT_BATCHES=5 ./gradlew -PmahjongcraftTarget=core \
     detekt rules. The root build only compiles them. A change to Markdown alone skips it.
 - Each target is verified in its own job. CI sets the `CI` environment variable, so modules that start Koin
   recheck their whole dependency graph on every build, as `-PmahjongcraftKoinStrictSafety=true` does locally.
-- The `core` target runs the core modules' tests in every environment they support, so its job grows with each
-  environment. Keep it within about ten minutes. When it takes more than fifteen, first give the tests of the
-  slowest environment, such as wasmJs, their own job.
+- The `core` target runs the core modules' tests in every environment they support, so its verification grows with
+  each environment. In `CI (core)` the `Wasm tests` job runs the wasmJs tests beside the verification, which leaves
+  out only them with `-x`. A new environment runs in the verification until it gets a job of its own; that job and
+  the `-x` arguments always change together, or its tests run twice or not at all.
 - What a platform's workflow adds is described in that platform's build guide; for Minecraft see
   [Continuous Integration](minecraft-build.md#continuous-integration).

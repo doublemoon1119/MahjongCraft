@@ -12,7 +12,7 @@ inputs:
     description: The JDK Gradle itself runs on, the same version used for local development.
     default: "25"
   save-cache:
-    description: Whether a run on the default branch saves the Gradle cache at the end of the job. Every job restores it.
+    description: Whether a run on the default branch starts without the Gradle cache and saves a new one. Other jobs restore it.
     default: "false"
 
 runs:

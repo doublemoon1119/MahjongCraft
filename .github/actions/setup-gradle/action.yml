@@ -9,12 +9,14 @@
 # GitHub keeps 10 GB of caches for a repository by default and drops the ones unused for longest, and one run of every
 # workflow would fill more than that. So only the jobs that ask for it save one, and only on the default branch, whose
 # caches every other branch and pull request can restore. A job without a cache of its own restores the newest one.
+# A job that saves one starts without any: it would otherwise restore the cache of another job when its own is gone, and
+# save that content again as its own.
 name: Set up Gradle
 description: Sets up Gradle with a Maven Central mirror and longer retries for dependency downloads.
 
 inputs:
   save-cache:
-    description: Whether a run on the default branch saves the Gradle cache at the end of the job. Every job restores it.
+    description: Whether a run on the default branch starts without the Gradle cache and saves a new one. Other jobs restore it.
     default: "false"
 
 runs:
@@ -22,7 +24,8 @@ runs:
   steps:
     - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
       with:
-        cache-read-only: ${{ inputs.save-cache != 'true' || github.ref_name != github.event.repository.default_branch }}
+        cache-read-only: ${{ !(inputs.save-cache == 'true' && github.ref_name == github.event.repository.default_branch) }}
+        cache-write-only: ${{ inputs.save-cache == 'true' && github.ref_name == github.event.repository.default_branch }}
     - name: Retry dependency downloads longer
       shell: bash
       run: |

@@ -45,7 +45,6 @@ jobs:
         uses: ./.github/actions/list-targets
         with:
           release-train: minecraft-mod
-          save-cache: true
 
   verify:
     name: Verify (${{ matrix.target }})
