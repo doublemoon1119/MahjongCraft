@@ -1,0 +1,79 @@
+# Commands
+
+Commands for players and server administrators of the MahjongCraft Minecraft mod. Most of them can also be done with the
+buttons on the screens. Press `Tab` while typing to complete a command; the tooltips show what each choice means.
+
+- `/mahjongcraft` commands run on the server.
+- `/mahjongcraft_client` commands run in your own game. They change your own settings and open screens.
+- `<…>` is a value to fill in, and `[…]` can be left out.
+
+## Rooms
+
+| Command | What it does |
+| --- | --- |
+| `/mahjongcraft room join <table>` | Joins the room of a nearby table. |
+| `/mahjongcraft room leave <table>` | Leaves the room of a nearby table. |
+| `/mahjongcraft room ready` | Switches between ready and not ready. |
+| `/mahjongcraft room start` | Starts the match (host only). |
+| `/mahjongcraft room config` | Shows the settings of the room. |
+| `/mahjongcraft room ai add [strategy]` | Adds an AI player (host only). |
+| `/mahjongcraft room ai strategy <player> <strategy>` | Changes how an AI player plays (host only). |
+| `/mahjongcraft room kick <player>` | Removes a player from the room (host only). A removed player cannot rejoin. |
+| `/mahjongcraft room allow <player>` | Lets a removed player rejoin (host only). They are not put back into the room. |
+| `/mahjongcraft room allow all` | Lets every removed player rejoin (host only). |
+
+## Playing
+
+| Command | What it does |
+| --- | --- |
+| `/mahjongcraft game hand` | Shows your hand, melds and possible actions, and the choice the rules are asking for. |
+| `/mahjongcraft game discard <tile>` | Discards a tile. |
+| `/mahjongcraft game action <action> [tiles]` | Takes an action, such as a call or a win. |
+| `/mahjongcraft game decide <option>` | Answers a choice of the rules, such as the void suit in Sichuan mahjong. |
+| `/mahjongcraft game decide <tile> <tile> …` | Selects tiles for a choice of the rules, such as the three tiles to exchange. |
+| `/mahjongcraft game decide confirm` | Confirms when the rules only ask for a confirmation, or selects no tiles when that is allowed. |
+
+`game decide` answers the choice that is open when you send it.
+
+Tiles are written as in `5m`. When you hold several copies of a tile, the others are `5m_2`, `5m_3` and so on.
+
+## Your own settings and screens
+
+| Command | What it does |
+| --- | --- |
+| `/mahjongcraft_client config screen` | Opens the client settings. |
+| `/mahjongcraft_client config show` | Shows the client settings in the chat. |
+| `/mahjongcraft_client config reload` | Reads the client settings file again. |
+| `/mahjongcraft_client room_config screen` | Opens the settings of the room you are in. |
+| `/mahjongcraft_client theme screen` | Opens the theme screen. |
+| `/mahjongcraft_client theme set <theme>` | Changes the theme. |
+| `/mahjongcraft_client theme set default` | Goes back to the default look. |
+| `/mahjongcraft_client hud_layout screen` | Opens the editor for the positions of the HUD panels. |
+| `/mahjongcraft_client label on\|off\|toggle` | Shows or hides the labels in the corner of the tiles. |
+| `/mahjongcraft_client hand_sort on\|off\|toggle` | Turns automatic hand sorting on or off. |
+| `/mahjongcraft_client automatic_control <control> on\|off\|toggle` | Switches one of the automatic actions, such as declaring wins. |
+| `/mahjongcraft_client guide screen` | Opens the guide. |
+| `/mahjongcraft_client handbook screen` | Opens the handbook. |
+| `/mahjongcraft_client catalogue screen` | Opens the rule catalogue. |
+| `/mahjongcraft_client history screen` | Opens the match history. |
+
+## Server administration
+
+These commands need permission level 2 and also work from the server console.
+
+| Command | What it does |
+| --- | --- |
+| `/mahjongcraft table list` | Lists the running matches with their position, dimension, rule, round and players. |
+| `/mahjongcraft table abort <table>` | Aborts the match at a table at once. Nothing is scored, and the players return to the room. |
+| `/mahjongcraft config show` | Shows the server settings. |
+| `/mahjongcraft config reload` | Reads the server settings file again. |
+| `/mahjongcraft history status` | Shows the state of the match history database. |
+| `/mahjongcraft history retry` | Connects to the match history database again. |
+| `/mahjongcraft history storage` | Shows how much space the match history uses. |
+| `/mahjongcraft history cleanup preview` | Shows what a cleanup would delete, without deleting it. |
+| `/mahjongcraft history cleanup run` | Deletes old match history. It checks again what to delete, so the result can differ from an earlier preview. |
+
+`<table>` in `table abort` is the position of the table, such as `120_64_-35`. A table outside the Overworld starts with
+its dimension, such as `minecraft:the_nether/120_64_-35`, and a table whose position is unknown is named by the ID that
+`table list` shows. The table does not have to be loaded. The command aborts the match that is running there when you
+send it.

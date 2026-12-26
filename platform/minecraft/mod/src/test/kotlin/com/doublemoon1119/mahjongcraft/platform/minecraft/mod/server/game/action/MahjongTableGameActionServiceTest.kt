@@ -59,6 +59,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world.World
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocationRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftPlayerFeedback
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftPlayerFeedbackPublisher
+import com.doublemoon1119.mahjongcraft.platform.minecraft.text.RuleDecisionInputProblem
+import com.doublemoon1119.mahjongcraft.platform.minecraft.text.RuleDecisionQuestion
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.MinecraftTileAssetRegistryImpl
 import com.doublemoon1119.mahjongcraft.rules.riichi.extension.RiichiMahjongExtension
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleConfig
@@ -459,6 +461,85 @@ class MahjongTableGameActionServiceTest {
         }
     }
 
+    /** 以指令回答規則選擇時，三種輸入都送到目前的視窗並關閉它，選牌另發布選牌結束，不另外回覆玩家。 */
+    @Test
+    fun `a command answers the open rule decision`() = runBlocking {
+        RuleSubmission.entries.forEach { submission ->
+            val fixture = Fixture(resolverRegistry = RuleDecisionResolverRegistry().apply { register(ClosingResolver) })
+            val gameId = fixture.createStartedGame()
+            val matchId = fixture.gameRepo.getGame(gameId)!!.matchId
+            fixture.openWindow(gameId, submission)
+            val key = fixture.currentKey(gameId)
+
+            fixture.decide(gameId, listOf(fixture.commandToken(gameId, submission)))
+
+            assertNull(fixture.gameRepo.getGame(gameId)!!.pendingRuleDecision, "$submission feedback: ${fixture.feedback}")
+            assertEquals(emptyList(), fixture.feedback, "$submission")
+            val isTiles = submission == RuleSubmission.TILES
+            assertEquals(if (isTiles) listOf(Triple(gameId, matchId, fixture.dealerId(gameId))) else emptyList(), fixture.tileSelectionEnded, "$submission")
+            assertEquals(if (isTiles) listOf(key) else emptyList(), fixture.tileSelectionEndedKeys, "$submission")
+        }
+    }
+
+    /** 以指令回答規則選擇的內容不符合時只說明原因，視窗不變。 */
+    @Test
+    fun `a command that does not match the rule decision submits nothing`() = runBlocking {
+        val expected = mapOf(
+            RuleSubmission.CONFIRM to RuleDecisionInputProblem.ConfirmationOnly,
+            RuleSubmission.CHOICE to RuleDecisionInputProblem.UnknownOption(WRONG_TOKEN),
+            RuleSubmission.TILES to RuleDecisionInputProblem.TileNotSelectable(WRONG_TOKEN),
+        )
+        expected.forEach { (submission, problem) ->
+            val fixture = Fixture(resolverRegistry = RuleDecisionResolverRegistry().apply { register(ClosingResolver) })
+            val gameId = fixture.createStartedGame()
+            fixture.openWindow(gameId, submission)
+            val before = fixture.gameRepo.getGame(gameId)
+
+            fixture.decide(gameId, listOf(WRONG_TOKEN))
+
+            assertEquals(before, fixture.gameRepo.getGame(gameId), "$submission")
+            assertEquals(listOf<MinecraftPlayerFeedback>(MinecraftPlayerFeedback.RuleDecisionInputRejected(problem)), fixture.feedback, "$submission")
+        }
+    }
+
+    /** 沒有等玩家回答的規則選擇時，指令說明原因，對局不變：對局沒有選擇，或只等別的玩家回答。 */
+    @Test
+    fun `a command without an open rule decision says so`() = runBlocking {
+        listOf(false, true).forEach { waitsForOther ->
+            val fixture = Fixture(resolverRegistry = RuleDecisionResolverRegistry().apply { register(ClosingResolver) })
+            val gameId = fixture.createStartedGame()
+            if (waitsForOther) {
+                val window = fixture.openWindow(gameId, RuleSubmission.CONFIRM)
+                val otherId = fixture.gameRepo.getGame(gameId)!!.tableState.players.first { it.id != fixture.dealerId(gameId) }.id
+                val step = window.step.copy(inputSpecsByPlayerId = mapOf(otherId to RuleDecisionInputSpec.Confirmation))
+                fixture.gameRepo.updateGame(gameId) { game -> game!!.copy(pendingRuleDecision = window.copy(step = step)) to Unit }
+            }
+            val before = fixture.gameRepo.getGame(gameId)
+
+            fixture.decide(gameId, listOf("confirm"))
+
+            assertEquals(before, fixture.gameRepo.getGame(gameId), "waitsForOther=$waitsForOther")
+            assertEquals(listOf<MinecraftPlayerFeedback>(MinecraftPlayerFeedback.NoOpenRuleDecision), fixture.feedback, "waitsForOther=$waitsForOther")
+        }
+    }
+
+    /** 查詢手牌時一併列出規則目前的選擇，沒有選擇時不列出。 */
+    @Test
+    fun `showing the hand includes the open rule decision`() = runBlocking {
+        val fixture = Fixture()
+        val gameId = fixture.createStartedGame()
+
+        fixture.showHand(gameId)
+        fixture.openWindow(gameId, RuleSubmission.TILES, maxCount = 2)
+        fixture.showHand(gameId)
+
+        val (without, with) = fixture.feedback.map { (it as MinecraftPlayerFeedback.ShowHand).ruleDecision }
+        assertNull(without)
+        val question = assertNotNull(with) as RuleDecisionQuestion.TileSelection
+        assertEquals("test:pick", question.stepId)
+        assertEquals(listOf(1, 2, 2), listOf(question.minCount, question.maxCount, question.tiles.size))
+    }
+
     /**
      * 以原提交的識別欄位組成預期的回覆。
      *
@@ -742,6 +823,49 @@ class MahjongTableGameActionServiceTest {
         }
 
         /**
+         * 莊家以指令回答規則選擇，跑完背景與主執行緒上的工作。
+         *
+         * @param gameId 場地。
+         * @param tokens 指令輸入的文字。
+         */
+        suspend fun decide(gameId: Uuid, tokens: List<String>) = asDealer(gameId) { service.decide(it, tokens) }
+
+        /**
+         * 莊家以指令查詢手牌，跑完背景與主執行緒上的工作。
+         *
+         * @param gameId 場地。
+         */
+        suspend fun showHand(gameId: Uuid) = asDealer(gameId) { service.showHand(it) }
+
+        /**
+         * 以連線中的莊家執行 [action]，跑完背景與主執行緒上的工作。
+         *
+         * @param gameId 場地。
+         * @param action 莊家的操作。
+         */
+        private suspend fun asDealer(gameId: Uuid, action: (ServerPlayer) -> Unit) {
+            action(WorldRuntimeTestSupport.player(dealerId(gameId), runtime.server).also { WorldRuntimeTestSupport.connect(it, runtime.server) })
+            main.drain()
+            assertTrue(failures.isEmpty(), "background failures: $failures")
+        }
+
+        /**
+         * 莊家目前的選擇中，符合 [submission] 的指令文字。
+         *
+         * @param gameId 場地。
+         * @param submission 提交的種類。
+         * @return 補全會列出的第一項。
+         */
+        suspend fun commandToken(gameId: Uuid, submission: RuleSubmission): String {
+            val open = assertNotNull(candidateResolver.resolveRuleDecision(gameRepo.getGame(gameId)!!, dealerId(gameId)))
+            return when (submission) {
+                RuleSubmission.CONFIRM -> RuleDecisionQuestion.Confirmation.TOKEN
+                RuleSubmission.CHOICE -> open.options.first().token
+                RuleSubmission.TILES -> open.tiles.first().token
+            }
+        }
+
+        /**
          * 莊家以連線中的玩家送出開始多選，跑完背景與主執行緒上的工作。開始多選沒有回覆。
          *
          * @param gameId 場地。
@@ -927,6 +1051,9 @@ class MahjongTableGameActionServiceTest {
 
     /** 測試用的牌與次數。 */
     private companion object {
+        /** 不屬於任何選項或手牌的指令文字。 */
+        const val WRONG_TOKEN = "wrong"
+
         /** 立直動作的 token。 */
         const val RIICHI_TOKEN = "mahjongcraft:riichi/declare_riichi"
 

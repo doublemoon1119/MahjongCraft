@@ -58,6 +58,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room.Server
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.MahjongStoolSeatService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.SeatingSessionFactory
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableLifecycleService
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.admin.TableAdminCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.adoption.LoadedManagedEntities
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.adoption.TableAdoptionCandidates
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.adoption.TableAdoptionCapture
@@ -156,6 +157,7 @@ import com.doublemoon1119.mahjongcraft.storage.history.sqlite.HistoryOutboxWrite
  * @property roomCommand 房間指令的處理。
  * @property inGameCommand 對局指令的處理。
  * @property historyCommand 牌譜指令的處理。
+ * @property tableAdminCommand 管理進行中牌桌的指令的處理。
  * @property configCommand 設定指令的處理。
  * @property warmUp 伺服器啟動後在背景跑的熱身。
  * @property selectableRules 目前開放的規則與它們的新房間設定。
@@ -232,6 +234,7 @@ class WorldEntryServices internal constructor(
     val roomCommand: RoomCommand,
     val inGameCommand: InGameCommand,
     val historyCommand: HistoryCommand,
+    val tableAdminCommand: TableAdminCommand,
     val configCommand: ServerConfigCommand,
     internal val warmUp: ServerWarmUp,
     internal val selectableRules: ServerSelectableRules,

@@ -47,6 +47,10 @@ class ThemeSwitcher(
         ResourcePacksClearedHook.addListener(::savePrevious)
     }
 
+    /** 是否正在更換主題或載入資源。這時不接受更換，[activeTheme] 也可能是還沒套用完成的主題。 */
+    val isBusy: Boolean
+        get() = isSwitching || packs.isReloading
+
     /**
      * 目前生效的主題。
      *
@@ -64,7 +68,7 @@ class ThemeSwitcher(
      * @return 可以使用的主題。
      */
     fun availableThemes(): List<ThemePack> {
-        if (!isSwitching && !packs.isReloading) packs.refresh()
+        if (!isBusy) packs.refresh()
         return packs.themes()
     }
 
@@ -112,7 +116,7 @@ class ThemeSwitcher(
      * @return 接受這次更換時為 true。遊戲正在載入資源或上一次更換還沒完成時為 false，不會呼叫 [onFinished]。
      */
     fun switchTo(themeId: String?, onFinished: (ThemeSwitchResult) -> Unit): Boolean {
-        if (isSwitching || packs.isReloading) return false
+        if (isBusy) return false
         packs.refresh()
         val themes = packs.themes().map(ThemePack::id).toSet()
         if (themeId != null && themeId !in themes) {

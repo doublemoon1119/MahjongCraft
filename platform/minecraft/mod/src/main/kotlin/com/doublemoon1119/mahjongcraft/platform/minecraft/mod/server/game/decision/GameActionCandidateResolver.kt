@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.decision
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionInputSpec
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.server.game.decision.GetPlayerDecisionOptionsUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.decision.PlayerActionContextResolver
@@ -107,6 +108,39 @@ class GameActionCandidateResolver(
         val eligibleTiles = listTileSelectionCandidates(game, playerId, candidate)
         val selectedTileIds = tileTokens.map { tileToken -> eligibleTiles.firstOrNull { it.token == tileToken }?.tileId ?: return null }
         return ResolvedActionSelection(decision = ActionDecision(game.id, identity), candidate = candidate, selectedTileIds = selectedTileIds)
+    }
+
+    /**
+     * 讀一次玩家目前所在的對局，解析規則正在等他回答的選擇。
+     *
+     * @param playerId 要查詢的玩家識別碼。
+     * @return 等待中的選擇。玩家不在桌上，或沒有等他回答的選擇時為 null。
+     */
+    internal suspend fun resolveRuleDecision(playerId: Uuid): OpenRuleDecision? {
+        val gameId = membershipRepository.getVenueId(playerId) ?: return null
+        return gameRepository.getGame(gameId)?.let { resolveRuleDecision(it, playerId) }
+    }
+
+    /**
+     * 只依 [game] 解析規則正在等玩家回答的選擇，不再讀取權威狀態。
+     *
+     * @param game 已讀到的對局。
+     * @param playerId 要查詢的玩家識別碼。
+     * @return 等待中的選擇。沒有等這位玩家回答的選擇時為 null。
+     */
+    internal fun resolveRuleDecision(game: Game, playerId: Uuid): OpenRuleDecision? {
+        val pending = game.pendingRuleDecision ?: return null
+        val identity = game.playerDecisionIdentity(playerId, actionContexts) ?: return null
+        val input = pending.inputSpecsByPlayerId[playerId] ?: return null
+        val eligibleTileIds = (input as? RuleDecisionInputSpec.TileSelection)?.eligibleTileIds.orEmpty()
+        return OpenRuleDecision(
+            decision = identity,
+            windowId = pending.id,
+            stepId = pending.stepId,
+            input = input,
+            options = ruleDecisionOptions((input as? RuleDecisionInputSpec.SingleChoice)?.optionIds.orEmpty()),
+            tiles = if (eligibleTileIds.isEmpty()) emptyList() else listHandTileCandidates(game, playerId).filter { it.tileId in eligibleTileIds },
+        )
     }
 
     /**

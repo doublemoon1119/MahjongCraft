@@ -22,8 +22,10 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.concurrency
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.concurrency.ClientThreadCoroutineDispatcher
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongClientConfigStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.screen.ClientConfigCommand
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.screen.HudLayoutCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.screen.MahjongClientConfigScreenController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.screen.MahjongHudPreviewRenderer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.screen.ThemeCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.development.ClientResultObservers
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.DecisionTextResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.DecisionTimerDisplay
@@ -128,6 +130,8 @@ val modClientModule = module {
     single<ClientThreadCoroutineDispatcher>() bind CoroutineDispatcher::class
 
     single<ClientConfigCommand>()
+    single<HudLayoutCommand>()
+    single<ThemeCommand>()
     single<MahjongClientConfigScreenController>() bind AutomaticControlSettingsOpener::class
     single<HandbookScreenCommand>()
     single<MahjongHandbookScreenController>()

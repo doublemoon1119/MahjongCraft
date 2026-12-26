@@ -5,11 +5,13 @@ import com.doublemoon1119.mahjongcraft.flow.common.concurrency.CoroutineDispatch
 import com.doublemoon1119.mahjongcraft.platform.minecraft.action.GameActionVocabularyRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.ai.AiStrategyDisplayNameRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.text.v0.BuiltInRuleWordingIds
+import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.RuleDecisionDisplayNameRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.room.RoomConfigScreenCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.player.ServerPlayerIdentityStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.bracketedInteractiveLabel
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.displayText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.toDisplayText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.RuleModuleDisplayNameRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.ExhaustiveDrawReasonDisplayNameRegistry
@@ -19,6 +21,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftMessageK
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftPlayerFeedback
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftPlayerFeedbackPublisher
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftPlayerKeys
+import com.doublemoon1119.mahjongcraft.platform.minecraft.text.RuleDecisionInputProblem
+import com.doublemoon1119.mahjongcraft.platform.minecraft.text.RuleDecisionQuestion
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.RuleWordingRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.minecraftAbortReasonTranslationKey
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.MinecraftTileAssetRegistry
@@ -28,6 +32,7 @@ import kotlinx.coroutines.launch
 import net.minecraft.ChatFormatting
 import net.minecraft.network.chat.ClickEvent
 import net.minecraft.network.chat.Component
+import net.minecraft.network.chat.ComponentUtils
 import net.minecraft.network.chat.MutableComponent
 import net.minecraft.server.MinecraftServer
 import net.minecraft.server.level.ServerPlayer
@@ -49,6 +54,7 @@ import kotlin.uuid.toJavaUuid
  * @property actionVocabulary 規則動作的用語註冊表。
  * @property exhaustiveDrawReasonDisplayNames 流局原因的顯示名稱註冊表。
  * @property ruleWordings 依規則選擇共用文字說法的註冊表。
+ * @property ruleDecisionDisplayNames 規則選擇步驟與選項的顯示名稱註冊表。
  * @property tileDisplayNames 牌種的顯示名稱註冊表。
  * @property tileAssetRegistry 牌面資產註冊表。
  * @property tileEmojiRegistry 聊天牌面圖示註冊表。
@@ -64,6 +70,7 @@ class PlayerFeedbackPublisher(
     private val actionVocabulary: GameActionVocabularyRegistry,
     private val exhaustiveDrawReasonDisplayNames: ExhaustiveDrawReasonDisplayNameRegistry,
     private val ruleWordings: RuleWordingRegistry,
+    private val ruleDecisionDisplayNames: RuleDecisionDisplayNameRegistry,
     private val tileDisplayNames: TileDisplayNameRegistry,
     private val tileAssetRegistry: MinecraftTileAssetRegistry,
     private val tileEmojiRegistry: TileEmojiRegistry,
@@ -238,6 +245,20 @@ class PlayerFeedbackPublisher(
                 player.sendSystemMessage(matchAbortedMessage(feedback.reasonId))
             is MinecraftPlayerFeedback.ShowHand ->
                 player.sendSystemMessage(showHandMessage(feedback))
+            MinecraftPlayerFeedback.NoOpenRuleDecision ->
+                player.displayClientMessage(Component.translatable(MinecraftMessageKeys.NO_OPEN_RULE_DECISION), true)
+            is MinecraftPlayerFeedback.RuleDecisionInputRejected ->
+                player.displayClientMessage(ruleDecisionProblemMessage(feedback.problem), true)
+            is MinecraftPlayerFeedback.RejoinAllowed -> {
+                val name = feedback.nameTranslationKey?.let(Component::translatable) ?: Component.literal(feedback.name)
+                player.sendSystemMessage(Component.translatable(MinecraftMessageKeys.REJOIN_ALLOWED, name))
+            }
+            is MinecraftPlayerFeedback.RejoinAllowedForAll ->
+                player.sendSystemMessage(Component.translatable(MinecraftMessageKeys.REJOIN_ALLOWED_FOR_ALL, feedback.count))
+            MinecraftPlayerFeedback.NoExcludedParticipants ->
+                player.displayClientMessage(Component.translatable(MinecraftMessageKeys.NO_EXCLUDED_PARTICIPANTS), true)
+            is MinecraftPlayerFeedback.ExcludedParticipantNotFound ->
+                player.displayClientMessage(Component.translatable(MinecraftMessageKeys.EXCLUDED_PARTICIPANT_NOT_FOUND, feedback.token), true)
         }
     }
 
@@ -417,7 +438,8 @@ class PlayerFeedbackPublisher(
 
     /**
      * 建立 `/mahjongcraft game hand` 的手牌畫面：手牌列表、副露（有的話）、目前可執行的特殊動作
-     * （沒有的話顯示 [MinecraftMessageKeys.HAND_NO_LEGAL_ACTIONS] 提示玩家改用 `discard`）。
+     * （沒有的話顯示 [MinecraftMessageKeys.HAND_NO_LEGAL_ACTIONS] 提示玩家改用 `discard`）。規則正在等玩家回答選擇時列出選擇的
+     * 內容；這時沒有特殊動作就不顯示動作那一行，因為玩家要先回答，還不能打牌。
      *
      * @param feedback 手牌、副露、回合狀態與合法動作資料。
      * @return 組合後的手牌及可執行動作訊息。
@@ -438,6 +460,11 @@ class PlayerFeedbackPublisher(
                 }
                 message.append(Component.literal("]"))
             }
+        }
+
+        feedback.ruleDecision?.let { question ->
+            message.append(Component.literal("\n")).append(ruleDecisionQuestionMessage(question))
+            if (feedback.legalActions.isEmpty()) return message
         }
 
         message.append(Component.literal("\n")).append(Component.translatable(MinecraftMessageKeys.HAND_LEGAL_ACTIONS_TITLE))
@@ -468,6 +495,58 @@ class PlayerFeedbackPublisher(
     }
 
     /**
+     * 建立手牌查詢中規則選擇的內容：要選什麼、選項或可選的牌與張數，以及回答用的指令。
+     *
+     * @param question 規則目前要玩家回答的選擇。
+     * @return 選擇的內容。
+     */
+    private fun ruleDecisionQuestionMessage(question: RuleDecisionQuestion): MutableComponent {
+        val message = Component.translatable(MinecraftMessageKeys.HAND_DECISION_TITLE, ruleDecisionDisplayNames.displayText(question.stepId))
+        when (question) {
+            is RuleDecisionQuestion.Confirmation -> Unit
+            is RuleDecisionQuestion.Choice -> {
+                val options = question.options.map { option ->
+                    Component.literal("${option.token} (").append(ruleDecisionDisplayNames.displayText(option.optionId)).append(")")
+                }
+                message.append("\n")
+                    .append(Component.translatable(MinecraftMessageKeys.HAND_DECISION_OPTIONS, ComponentUtils.formatList(options, Component.literal(", "))))
+            }
+            is RuleDecisionQuestion.TileSelection -> {
+                val tiles = ComponentUtils.formatList(question.tiles.map { it.toDisplayText(tileDisplayNames, tileAssetRegistry, tileEmojiRegistry) }, Component.literal(" "))
+                message.append("\n").append(
+                    if (question.minCount == question.maxCount) {
+                        Component.translatable(MinecraftMessageKeys.HAND_DECISION_TILES, question.minCount, tiles)
+                    } else {
+                        Component.translatable(MinecraftMessageKeys.HAND_DECISION_TILES_RANGE, question.minCount, question.maxCount, tiles)
+                    },
+                )
+            }
+        }
+        val command = if (question is RuleDecisionQuestion.Confirmation) CONFIRM_DECISION_COMMAND else DECIDE_COMMAND
+        return message.append("\n").append(Component.translatable(MinecraftMessageKeys.HAND_DECISION_HINT, command))
+    }
+
+    /**
+     * 說明指令回答規則選擇的輸入為什麼不符合。
+     *
+     * @param problem 不符合的原因。
+     * @return 給玩家的說明。
+     */
+    private fun ruleDecisionProblemMessage(problem: RuleDecisionInputProblem): Component = when (problem) {
+        RuleDecisionInputProblem.ConfirmationOnly -> Component.translatable(MinecraftMessageKeys.RULE_DECISION_CONFIRMATION_ONLY, CONFIRM_DECISION_COMMAND)
+        RuleDecisionInputProblem.SingleOptionOnly -> Component.translatable(MinecraftMessageKeys.RULE_DECISION_SINGLE_OPTION_ONLY)
+        is RuleDecisionInputProblem.UnknownOption -> Component.translatable(MinecraftMessageKeys.RULE_DECISION_UNKNOWN_OPTION, problem.token)
+        is RuleDecisionInputProblem.TileNotSelectable -> Component.translatable(MinecraftMessageKeys.RULE_DECISION_TILE_NOT_SELECTABLE, problem.token)
+        is RuleDecisionInputProblem.RepeatedTile -> Component.translatable(MinecraftMessageKeys.RULE_DECISION_REPEATED_TILE, problem.token)
+        is RuleDecisionInputProblem.WrongTileCount -> if (problem.minCount == problem.maxCount) {
+            Component.translatable(MinecraftMessageKeys.RULE_DECISION_WRONG_TILE_COUNT, problem.minCount, problem.selectedCount)
+        } else {
+            Component.translatable(MinecraftMessageKeys.RULE_DECISION_WRONG_TILE_COUNT_RANGE, problem.minCount, problem.maxCount, problem.selectedCount)
+        }
+        RuleDecisionInputProblem.MixedGroups -> Component.translatable(MinecraftMessageKeys.RULE_DECISION_MIXED_GROUPS)
+    }
+
+    /**
      * 組合準備狀態切換訊息：前綴 + 切換前狀態 → 切換後狀態，「準備」亮綠、「尚未準備」亮紅。
      *
      * @param isReady 切換完成後是否已準備。
@@ -488,6 +567,12 @@ class PlayerFeedbackPublisher(
     private companion object {
         /** 主世界的 dimension registry identifier。hover 顯示位置時，這個維度不額外標示。 */
         const val OVERWORLD_DIMENSION_ID: String = "minecraft:overworld"
+
+        /** 回答規則選擇的指令。 */
+        const val DECIDE_COMMAND: String = "/mahjongcraft game decide"
+
+        /** 確認規則選擇的指令。 */
+        const val CONFIRM_DECISION_COMMAND: String = "$DECIDE_COMMAND ${RuleDecisionQuestion.Confirmation.TOKEN}"
 
         /** 開啟房間規則設定編輯畫面的 client-only 指令。點擊這個訊息或玩家自己手動輸入都能觸發，見 [RoomConfigScreenCommand] 的類別 KDoc。 */
         const val OPEN_ROOM_CONFIG_SCREEN_COMMAND: String = "/mahjongcraft_client room_config screen"

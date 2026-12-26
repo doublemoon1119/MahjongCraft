@@ -288,6 +288,7 @@ sealed interface MinecraftPlayerFeedback {
      *   與 [LegalActionValidator] 既有的「空清單不代表
      *   不能捨牌」慣例一致。每個項目額外帶上該動作涉及的牌面（可能為 null），且與
      *   `/mahjongcraft game action` 指令 Tab 補全候選項目使用同一份查詢結果、同一個順序。
+     * @property ruleDecision 規則目前要玩家回答的選擇。沒有時為 null。
      */
     data class ShowHand(
         val ruleModuleId: String,
@@ -295,5 +296,41 @@ sealed interface MinecraftPlayerFeedback {
         val melds: List<List<TileFaceView>>,
         val turnStatus: GameTurnStatus,
         val legalActions: List<Pair<GameAction, TileFaceView?>>,
+        val ruleDecision: RuleDecisionQuestion?,
     ) : MinecraftPlayerFeedback
+
+    /** 目前沒有需要玩家回答的規則選擇。 */
+    data object NoOpenRuleDecision : MinecraftPlayerFeedback
+
+    /**
+     * 指令回答規則選擇的輸入不符合目前的選擇，沒有送出。
+     *
+     * @property problem 不符合的原因。
+     */
+    data class RuleDecisionInputRejected(val problem: RuleDecisionInputProblem) : MinecraftPlayerFeedback
+
+    /**
+     * 房主已允許一位被排除的參與者重新加入。
+     *
+     * @property name 參與者的名稱。
+     * @property nameTranslationKey 名稱的翻譯鍵，有值時取代 [name]。
+     */
+    data class RejoinAllowed(val name: String, val nameTranslationKey: String?) : MinecraftPlayerFeedback
+
+    /**
+     * 房主已解除全部排除。
+     *
+     * @property count 原本被排除的人數。
+     */
+    data class RejoinAllowedForAll(val count: Int) : MinecraftPlayerFeedback
+
+    /** 房間目前沒有被排除的參與者。 */
+    data object NoExcludedParticipants : MinecraftPlayerFeedback
+
+    /**
+     * 指令指定的對象不在排除名單上。
+     *
+     * @property token 輸入的文字。
+     */
+    data class ExcludedParticipantNotFound(val token: String) : MinecraftPlayerFeedback
 }

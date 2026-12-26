@@ -111,4 +111,16 @@ internal object MinecraftRoomFeedbackResolver {
         is RoomError.NotHost -> MinecraftPlayerFeedback.NotGameHost
         else -> MinecraftPlayerFeedback.ChangeGameConfigFailed
     }
+
+    /**
+     * 將解除排除的 [error] 轉成可呈現的回饋。
+     *
+     * @param error 解除排除操作回傳的錯誤。
+     * @return 對應的玩家回饋。
+     */
+    fun allowRejoiningError(error: RoomError): MinecraftPlayerFeedback = when (error) {
+        is RoomError.NotHost -> MinecraftPlayerFeedback.NotGameHost
+        is RoomError.RoomNotFound -> MinecraftPlayerFeedback.PlayerNotInAnyGame
+        else -> MinecraftPlayerFeedback.RoomLayoutConflict
+    }
 }

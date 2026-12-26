@@ -34,6 +34,14 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
   before applying it. The built-in Wooden Theme has wood and green felt screens and wooden tile backs.
 - An optional built-in resource pack, Traditional Tile Faces, changes only the faces of the tiles and works with any
   theme.
+- `/mahjongcraft game decide` answers the choices a rule asks for, such as the void suit, the tiles to exchange or a win
+  with flower tiles. `/mahjongcraft game hand` lists the current choice.
+- `/mahjongcraft room allow` lets the host allow removed players to rejoin the room.
+- `/mahjongcraft table list` and `/mahjongcraft table abort` let server administrators list the running matches and
+  abort one, also from the console and for tables that are not loaded.
+- `/mahjongcraft_client theme` and `/mahjongcraft_client hud_layout` change the theme and open the theme screen and the
+  HUD layout editor. The `label` and `hand_sort` commands accept `on` and `off` besides `toggle`.
+- [Commands](https://github.com/doublemoon1119/MahjongCraft/blob/main/platform/minecraft/commands.md) lists every command.
 
 ### Changed
 
@@ -104,6 +112,14 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
 - 可以在用戶端設定更換模組的主題，套用前能先預覽介面、方塊、物品、實體和場景。內建「木質主題」，包含木紋與綠絨布介面，
   以及木紋牌背。
 - 內建可選用的「傳統牌面」資源包，只更換麻將牌的牌面，可以搭配任何主題使用。
+- `/mahjongcraft game decide` 可以回答規則要求的選擇，例如定缺、換三張要交出的牌或花牌胡牌；`/mahjongcraft game hand`
+  會列出目前的選擇。
+- `/mahjongcraft room allow` 讓房主允許被移出的玩家重新加入房間。
+- `/mahjongcraft table list` 與 `/mahjongcraft table abort` 讓伺服器管理員列出進行中的對局並中止其中一場，主控台也能使用，
+  牌桌所在的區塊不必載入。
+- `/mahjongcraft_client theme` 與 `/mahjongcraft_client hud_layout` 可以更換主題、開啟主題畫面與 HUD 位置編輯器。
+  `label` 與 `hand_sort` 指令除了 `toggle`，也能用 `on` 與 `off`。
+- [指令說明](https://github.com/doublemoon1119/MahjongCraft/blob/main/platform/minecraft/commands.md)（英文）列出所有指令。
 
 ### 變更
 

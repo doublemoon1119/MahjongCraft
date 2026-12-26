@@ -2,6 +2,8 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tile
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftClientConfigScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.CLIENT_COMMAND_ROOT
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.command.clientSettingUnchangedMessage
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.command.thenOnOffToggle
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongClientConfigState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongClientConfigStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongClientConfigUpdateResult
@@ -19,15 +21,13 @@ import net.minecraft.network.chat.Component
 import net.minecraft.network.chat.MutableComponent
 
 /**
- * 純 client-only 指令 `/mahjongcraft_client label toggle`：切換牌面角落輔助標籤（給非中文圈玩家看的
- * 數字／字母，見 [TileLabelRegistry]）開關，
+ * 純 client-only 指令 `/mahjongcraft_client label on|off|toggle`：開啟、關閉或切換牌面角落輔助標籤（給非中文圈玩家看的
+ * 數字／字母，見 [TileLabelRegistry]）。
  * 純本機設定，不會送到伺服器（客戶端指令在到達網路層之前就被攔截處理）。
  *
  * 根節點用共用的 [CLIENT_COMMAND_ROOT]，理由見該常數 KDoc。
  *
- * 這裡先只做「指令＋持久化」這一步：切換 [MahjongClientConfigStore] 裡的 [MahjongClientConfigState.tileLabelsEnabled]
- * 並立即寫回磁碟，還沒有渲染端消費這個開關去實際畫出標籤——那是下一步，等這個開關本身可以正常切換、
- * 持久化沒問題之後再接上去。
+ * @property configStore 讀取與保存 [MahjongClientConfigState.tileLabelsEnabled] 的本機設定。
  */
 class TileLabelCommand(
     private val configStore: MahjongClientConfigStore,
@@ -42,14 +42,23 @@ class TileLabelCommand(
     }
 
     override fun <S : Any> build(): LiteralArgumentBuilder<S> = literal<S>(CLIENT_COMMAND_ROOT).then(
-        literal<S>(LABEL_SUBCOMMAND).then(
-            literal<S>(TOGGLE_SUBCOMMAND).executes { toggle() },
-        ),
+        literal<S>(LABEL_SUBCOMMAND).thenOnOffToggle(current = { configStore.current.tileLabelsEnabled }, set = ::set),
     )
 
-    /** 切換開關、立即持久化，並在本地聊天欄回饋「切換前狀態 → 切換後狀態」。 */
-    private fun toggle(): Int {
-        val enabled = !configStore.current.tileLabelsEnabled
+    /**
+     * 設定開關、立即持久化，並在本地聊天欄回饋「變更前狀態 → 變更後狀態」。已經是該狀態時只說明沒有改變。
+     *
+     * @param enabled 要設定的狀態。
+     * @return Brigadier 結果碼。
+     */
+    private fun set(enabled: Boolean): Int {
+        if (enabled == configStore.current.tileLabelsEnabled) {
+            Minecraft.getInstance().player?.displayClientMessage(
+                clientSettingUnchangedMessage(settingName = Component.translatable(MinecraftClientConfigScreenKeys.TILE_LABELS), enabled = enabled),
+                false,
+            )
+            return COMMAND_SUCCESS
+        }
         return when (val result = configStore.setTileLabelsEnabled(enabled)) {
             is MahjongClientConfigUpdateResult.Success -> {
                 Minecraft.getInstance().player?.displayClientMessage(tileLabelsToggledMessage(enabled), false)
@@ -92,9 +101,6 @@ class TileLabelCommand(
     private companion object {
         /** `label` 子指令節點。 */
         const val LABEL_SUBCOMMAND: String = "label"
-
-        /** `toggle` 子指令節點。 */
-        const val TOGGLE_SUBCOMMAND: String = "toggle"
 
         /** Brigadier 成功回傳值。 */
         const val COMMAND_SUCCESS: Int = 1
