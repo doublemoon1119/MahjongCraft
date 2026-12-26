@@ -119,8 +119,9 @@ class MouseModeController(
      * @property seat 所在的牌桌與座位。
      * @property condition 上一個 tick 的玩家狀況。
      * @property spectating 是否在旁觀別人的對局。
+     * @param settlementClicks 進入前點過結算面板幾次。接著往上數，重新進入時不會被當成又點了一次。
      */
-    private class Session(var seat: MouseModeSeat, var condition: MouseModePlayerCondition, val spectating: Boolean) {
+    private class Session(var seat: MouseModeSeat, var condition: MouseModePlayerCondition, val spectating: Boolean, settlementClicks: Int) {
         /** 鏡頭該看牌桌、演出還是結算面板。 */
         val stages = MouseModeStageTracker()
 
@@ -128,7 +129,7 @@ class MouseModeController(
         var finishedTicks = 0
 
         /** 最近一次點擊結算面板。 */
-        var settlementClick = SettlementClick(count = 0, direction = null)
+        var settlementClick = SettlementClick(count = settlementClicks, playing = !spectating, direction = null)
     }
 
     /** 提供給畫面繪製的鏡頭與游標。 */
@@ -196,6 +197,9 @@ class MouseModeController(
 
     /** 判斷是否在空白處連點兩下。 */
     private val blankClicks = DoubleClickDetector()
+
+    /** 點過結算面板幾次，離開滑鼠模式後也不歸零。 */
+    private var settlementClicks = 0
 
     /** 桌上的手牌離座位正中間多遠，往右手邊為正。移到鏡頭前面時以它置中。 */
     private var handShift = 0.0
@@ -360,7 +364,8 @@ class MouseModeController(
     fun clickTable(client: Minecraft) {
         val current = session ?: return
         if (current.stages.stage == MouseModeStage.SETTLEMENT) {
-            current.settlementClick = SettlementClick(count = current.settlementClick.count + 1, direction = pointer.direction(client))
+            settlementClicks++
+            current.settlementClick = current.settlementClick.copy(count = settlementClicks, direction = pointer.direction(client))
             return
         }
         val level = client.level ?: return
@@ -486,6 +491,8 @@ class MouseModeController(
         }
         val seat = if (current.spectating) findSeat(client, current.seat.tableId, current.seat.seatIndex) else findSeat(client, player)
         if (seat != null) current.seat = seat
+        // 滑鼠模式中換成新的一場時已經在裡面，之後離開不再自動進入。
+        if (!current.spectating) stateStore.matchId(current.seat.tableId)?.let { greetedMatch = it }
         info.show(current.seat)
         wall.update(client, current.seat.tableId)
         val condition = conditionOf(client, player, current.seat, current.spectating, extraReach = LEAVING_REACH)
@@ -533,7 +540,7 @@ class MouseModeController(
             condition != null && !condition.alive -> Unit
 
             condition?.inReach == true -> {
-                session = Session(seat, condition, spectating)
+                session = Session(seat, condition, spectating, settlementClicks)
                 zoom = zoomOf(config)
                 savedZoomPercent = config.zoomPercent
                 if (spectating) {

@@ -92,7 +92,7 @@ allowTrailingComma = false
 allowComments = false
 
 ## network messages
-roots: com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterHistoryPayload, com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterSyncPayload, com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterTargetPayload, com.doublemoon1119.mahjongcraft.platform.minecraft.decision.DecisionPreviewPayloadDto, com.doublemoon1119.mahjongcraft.platform.minecraft.decision.ManagedTileClickDto, com.doublemoon1119.mahjongcraft.platform.minecraft.decision.ObserverDecisionPayloadDto, com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionSelectionDto, com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionSubmissionResultDto, com.doublemoon1119.mahjongcraft.platform.minecraft.history.HistoryQuerySettingsPayload, com.doublemoon1119.mahjongcraft.platform.minecraft.participant.ResultNamesPayload, com.doublemoon1119.mahjongcraft.platform.minecraft.player.PlayerIdentityPayload, com.doublemoon1119.mahjongcraft.platform.minecraft.room.TableOccupancyPayloadDto, com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.MatchResultPayloadDto, com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.RoundResultPayloadDto, com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableSpaceObstructionPayloadDto, com.doublemoon1119.mahjongcraft.platform.minecraft.tile.handorder.HandOrderEntryPayloadDto, com.doublemoon1119.mahjongcraft.platform.minecraft.tile.handorder.HandOrderResetPayloadDto
+roots: com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterHistoryPayload, com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterSyncPayload, com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterTargetPayload, com.doublemoon1119.mahjongcraft.platform.minecraft.decision.DecisionPreviewPayloadDto, com.doublemoon1119.mahjongcraft.platform.minecraft.decision.ManagedTileClickDto, com.doublemoon1119.mahjongcraft.platform.minecraft.decision.ObserverDecisionPayloadDto, com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionSelectionDto, com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionSubmissionResultDto, com.doublemoon1119.mahjongcraft.platform.minecraft.history.HistoryQuerySettingsPayload, com.doublemoon1119.mahjongcraft.platform.minecraft.participant.ResultNamesPayload, com.doublemoon1119.mahjongcraft.platform.minecraft.player.PlayerIdentityPayload, com.doublemoon1119.mahjongcraft.platform.minecraft.room.TableOccupancyPayloadDto, com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.MatchResultPayloadDto, com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.RoundResultPayloadDto, com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.SettlementPageConfirmationDto, com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableSpaceObstructionPayloadDto, com.doublemoon1119.mahjongcraft.platform.minecraft.tile.handorder.HandOrderEntryPayloadDto, com.doublemoon1119.mahjongcraft.platform.minecraft.tile.handorder.HandOrderResetPayloadDto
 ENUM com.doublemoon1119.mahjongcraft.format.protocol.model.SuitDto
   CHARACTER
   DOT
@@ -277,6 +277,9 @@ CLASS com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.RoundResultP
   currentScore: kotlin.Int
   previousRank: kotlin.Int
   currentRank: kotlin.Int
+CLASS com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.SettlementPageConfirmationDto
+  panelId: kotlin.String
+  page: kotlin.Int
 CLASS com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableSpaceCellDto
   x: kotlin.Int
   y: kotlin.Int

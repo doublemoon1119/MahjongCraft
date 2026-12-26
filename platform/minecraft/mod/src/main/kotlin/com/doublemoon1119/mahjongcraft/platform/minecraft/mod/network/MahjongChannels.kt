@@ -33,6 +33,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.player.PlayerIdentityP
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.TableOccupancyPayloadDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.MatchResultPayloadDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.RoundResultPayloadDto
+import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.SettlementPageConfirmationDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableSpaceObstructionPayloadDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.handorder.HandOrderEntryPayloadDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.handorder.HandOrderResetPayloadDto
@@ -139,6 +140,14 @@ object MahjongChannels {
         serializer = ManagedTileClickDto.serializer(),
         rateLimit = C2SRateLimits.decisionSelection,
         maxPayloadBytes = C2SRateLimits.DECISION_SELECTION_BYTES,
+    )
+
+    /** 玩家在滑鼠模式中表示結算面板的一頁看完了。 */
+    val settlementPageConfirmation = C2SChannel(
+        id = "settlement_page_confirmation",
+        serializer = SettlementPageConfirmationDto.serializer(),
+        rateLimit = C2SRateLimits.decisionSelection,
+        maxPayloadBytes = C2SRateLimits.SETTLEMENT_PAGE_CONFIRMATION_BYTES,
     )
 
     /** 等待室內玩家送出的房間操作。 */

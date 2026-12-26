@@ -120,7 +120,7 @@ internal fun winSettlement(server: MinecraftServer, tableId: Uuid): WinSettlemen
  * @param tableId 牌桌。
  * @return 結算實體。沒有時為 null。
  */
-private fun drawSettlement(server: MinecraftServer, tableId: Uuid): ExhaustiveDrawSettlementPresentationEntity? = confirmedOn<ExhaustiveDrawSettlementPresentationEntity>(server, tableId)
+internal fun drawSettlement(server: MinecraftServer, tableId: Uuid): ExhaustiveDrawSettlementPresentationEntity? = confirmedOn<ExhaustiveDrawSettlementPresentationEntity>(server, tableId)
 
 /**
  * 牌桌上指定種類、已確認顯示的演出實體。
@@ -130,6 +130,6 @@ private fun drawSettlement(server: MinecraftServer, tableId: Uuid): ExhaustiveDr
  * @param tableId 牌桌。
  * @return 演出實體。沒有時為 null。
  */
-private inline fun <reified T : TablePresentationEntity> confirmedOn(server: MinecraftServer, tableId: Uuid): T? = server.overworld().allEntities
+internal inline fun <reified T : TablePresentationEntity> confirmedOn(server: MinecraftServer, tableId: Uuid): T? = server.overworld().allEntities
     .filterIsInstance<T>()
     .firstOrNull { entity -> entity.managedTableId == tableId && entity.displayConfirmed }

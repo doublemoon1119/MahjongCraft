@@ -50,6 +50,7 @@ import kotlin.uuid.Uuid as KotlinUuid
  * @property configStore 控制流局結算呈現可見性的客戶端設定。
  * @property tileAppearanceResolver 依桌子目前公開規則解析牌組外觀。
  * @property indicatorTexts 規則自訂的玩家結算狀態與收付原因的文字與顏色。
+ * @property continueClicks 處理點擊空白處換頁。
  */
 class ExhaustiveDrawSettlementPresentationEntityRenderer(
     context: EntityRendererProvider.Context,
@@ -60,6 +61,7 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
     private val configStore: MahjongClientConfigStore,
     private val tileAppearanceResolver: ClientTileAppearanceResolver,
     private val indicatorTexts: PublicPlayerIndicatorTextResolver,
+    private val continueClicks: SettlementContinueClicks,
 ) : EntityRenderer<ExhaustiveDrawSettlementPresentationEntity>(context) {
     private val logger = mahjongCraftLogger(ExhaustiveDrawSettlementPresentationEntityRenderer::class)
 
@@ -94,7 +96,7 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
         val duration = (entity.endGameTime - entity.startGameTime).toDouble()
         if (elapsed !in 0.0..duration) return
         val hasInformationPhase = entity.hasInformationPhase
-        val informationAlpha = if (hasInformationPhase) WorldPanelRenderer.phaseAlpha(elapsed, 30.0, 40.0, INFORMATION_FADE_OUT_START, 100.0) else 0f
+        val informationAlpha = if (hasInformationPhase) WorldPanelRenderer.phaseAlpha(elapsed, ExhaustiveDrawSettlementPresentationEntity.INFORMATION_FADE_IN_TICK.toDouble(), 40.0, INFORMATION_FADE_OUT_START, 100.0) else 0f
         // 有收付明細時，排行榜多留時間讓每位有明細的玩家輪流展開。
         val turnOrder = ExhaustiveDrawSettlementPresentationEntity.breakdownTurnOrder(entity.players)
         val extraTicks = SettlementBreakdownTiming.extraTicks(turnOrder.map { it.second }).toDouble()
@@ -124,11 +126,12 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
             )
         }
         val informationPlayers = informationPlayers(entity.players)
-        val informationLayout = measureInformationLayout(informationPlayers)
+        val continueOffered = continueClicks.isOffered(entity.managedTableId)
+        val informationLayout = measureInformationLayout(informationPlayers, continueOffered)
         // 排名列下方的明細區一次顯示一位玩家，排行頁的大小整段不變。聽牌頁與排行頁的背景各照自己的內容決定大小，
         // 換頁的淡出淡入期間平順過渡；會碰到桌面時整個面板墊高。
         val maxLineCount = turnOrder.maxOfOrNull { it.second } ?: 0
-        val rankingLayout = measureLayout(entity.reasonId, entity.players, maxLineCount)
+        val rankingLayout = measureLayout(entity.reasonId, entity.players, maxLineCount, continueOffered)
         val rankingShare = if (hasInformationPhase) {
             val linear = ((elapsed - INFORMATION_FADE_OUT_START) / (RANKING_FADE_IN_END - INFORMATION_FADE_OUT_START)).coerceIn(0.0, 1.0).toFloat()
             linear * linear * (3f - 2f * linear)
@@ -156,12 +159,12 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
             val top = FIRST_ROW_Y + rowTop(row, animatedRows) - ROW_HIT_TOP_MARGIN
             Triple(row.player.playerId, top, top + ROW_HEIGHT)
         }
-        focus.click(
-            count = aim.clickCount,
-            target = SettlementPanelGaze.rowAt(aim.clicked, sharedPanelHalfWidth, rowAreas),
-            turnOrder = turnOrder,
-        )
-        val hintVisible = SettlementInspectHint.isOffered(turnOrder.map { it.second }) &&
+        // 聽牌頁還沒有排行可以點，點在哪裡都算空白處。
+        val clickedRow = SettlementPanelGaze.rowAt(aim.clicked, sharedPanelHalfWidth, rowAreas).takeIf { rankingAlpha > 0f }
+        focus.click(count = aim.clickCount, target = clickedRow, turnOrder = turnOrder)
+        val prompt = continueClicks.update(entity, elapsed, onPlayer = turnOrder.any { it.first == clickedRow && it.second > 0 })
+        val inspectable = rankingAlpha > 0f &&
+            SettlementInspectHint.isOffered(turnOrder.map { it.second }) &&
             !inspecting &&
             focus.pinned == null &&
             SettlementPanelGaze.within(lookPoint, sharedPanelHalfWidth, PANEL_TOP, sharedPanelBottom)
@@ -242,7 +245,7 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
                 if (areaAlpha > 0f && player != null) drawBreakdownArea(player, rankingLayout, areaTop, areaAlpha, panelMatrices, panelConsumers)
             }
             focus.indicator?.let { SettlementRankingHighlightRenderer.renderIndicator(it, rankingLayout.deltaRightX, areaTop, rankingAlpha, panelMatrices, panelConsumers) }
-            if (hintVisible) SettlementInspectHint.render(textRenderer, sharedPanelHalfWidth, sharedPanelBottom, rankingAlpha, panelMatrices, panelConsumers)
+            SettlementInspectHint.render(textRenderer, SettlementInspectHint.text(inspectable, prompt), sharedPanelHalfWidth, sharedPanelBottom, panelAlpha, panelMatrices, panelConsumers)
             panelMatrices.popPose()
         }
     }
@@ -630,9 +633,10 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
      * 建立集中式公開資訊欄位，最多十三張等待牌仍維持單列且不壓縮玩家名稱。
      *
      * @param players 要呈現公開資訊的玩家。
+     * @param continueOffered 底部留位置放換頁提示。
      * @return 公開資訊面板尺寸及欄位位置。
      */
-    private fun measureInformationLayout(players: List<ExhaustiveDrawSettlementPlayerSnapshot>): InformationLayout {
+    private fun measureInformationLayout(players: List<ExhaustiveDrawSettlementPlayerSnapshot>, continueOffered: Boolean): InformationLayout {
         val maximumWaitingTileCount = players.maxOfOrNull { it.waitingTileAssetKeys.size } ?: 0
         val waitingTilesWidth = maximumWaitingTileCount * WAIT_TILE_WIDTH +
             (maximumWaitingTileCount - 1).coerceAtLeast(0) * WAIT_TILE_GAP
@@ -647,7 +651,7 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
         cursor += INFORMATION_STATUS_WIDTH + SECTION_GAP
         val waitingTilesLeftX = cursor
         val rowCount = players.size.coerceAtLeast(1)
-        val panelBottom = FIRST_ROW_Y + rowCount * INFORMATION_ROW_HEIGHT + PANEL_BOTTOM_PADDING
+        val panelBottom = FIRST_ROW_Y + rowCount * INFORMATION_ROW_HEIGHT + (if (continueOffered) SettlementInspectHint.bandHeight() else 0f) + PANEL_BOTTOM_PADDING
         return InformationLayout(totalWidth / 2f, panelBottom, faceLeftX, nameLeftX, statusLeftX, waitingTilesLeftX)
     }
 
@@ -657,9 +661,10 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
      * @param reasonId 流局原因的完整識別碼。
      * @param players 本局所有玩家的保存結算資料。
      * @param maxLineCount 明細最多的玩家的行數。
+     * @param continueOffered 底部留位置放換頁提示。
      * @return 排名面板欄位及尺寸。
      */
-    private fun measureLayout(reasonId: String, players: List<ExhaustiveDrawSettlementPlayerSnapshot>, maxLineCount: Int): TableLayout {
+    private fun measureLayout(reasonId: String, players: List<ExhaustiveDrawSettlementPlayerSnapshot>, maxLineCount: Int, continueOffered: Boolean): TableLayout {
         val (scoreWidth, plainDeltaWidth) = SettlementRankingLayout.scoreColumnWidths(players.map { it.previousScore to it.currentScore }, textRenderer::width)
         val deltaWidth = SettlementPaymentBreakdown.deltaColumnWidth(plainDeltaWidth)
         val statusWidth = SettlementRankingLayout.contentColumnWidth(
@@ -688,7 +693,7 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
             panelHalfWidth = columns.panelHalfWidth,
             panelPadding = PANEL_PADDING,
         )
-        val hintHeight = if (SettlementInspectHint.isOffered(players.map { it.paymentReasons.size })) SettlementInspectHint.bandHeight() else 0f
+        val hintHeight = if (continueOffered || SettlementInspectHint.isOffered(players.map { it.paymentReasons.size })) SettlementInspectHint.bandHeight() else 0f
         val panelBottom = FIRST_ROW_Y + (players.size * ROW_HEIGHT).coerceAtLeast(ROW_HEIGHT) + SettlementPaymentBreakdown.areaHeight(maxLineCount) + hintHeight + PANEL_BOTTOM_PADDING
         return TableLayout(
             panelHalfWidth = breakdown.panelHalfWidth,
@@ -812,7 +817,7 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
 
     private companion object {
         /** 聽牌頁開始淡出的時間點（tick），背景大小從這裡開始往排行頁過渡。 */
-        const val INFORMATION_FADE_OUT_START: Double = 92.0
+        const val INFORMATION_FADE_OUT_START: Double = ExhaustiveDrawSettlementPresentationEntity.INFORMATION_FADE_OUT_TICK.toDouble()
 
         /** 排行頁完成淡入的時間點（tick），背景大小在這裡過渡完成。 */
         const val RANKING_FADE_IN_END: Double = 110.0

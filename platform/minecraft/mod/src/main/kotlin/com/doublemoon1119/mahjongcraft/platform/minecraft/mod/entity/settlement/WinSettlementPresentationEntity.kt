@@ -28,15 +28,16 @@ class WinSettlementPresentationEntity(
     type: EntityType<out WinSettlementPresentationEntity>,
     world: Level,
 ) : TablePresentationEntity(type, world),
-    HiddenDebugHitboxEntity {
+    HiddenDebugHitboxEntity,
+    PagedSettlementPanel {
     /** 所屬麻將桌。資料未設定或損壞時為 `null`。 */
     override val managedTableId: Uuid? get() = entityData[TABLE_ID].takeIf(String::isNotBlank)?.let { parseCanonicalUuidOrNull(it) }
 
     /** 舞台開始的絕對遊戲時間。 */
-    val startGameTime: Long get() = entityData[START_GAME_TIME]
+    override val startGameTime: Long get() = entityData[START_GAME_TIME]
 
     /** 舞台結束的絕對遊戲時間。 */
-    val endGameTime: Long get() = entityData[END_GAME_TIME]
+    override val endGameTime: Long get() = entityData[END_GAME_TIME]
 
     /** 本次結算的結果識別碼。 */
     val outcomeId: String get() = entityData[OUTCOME_ID]
@@ -140,6 +141,24 @@ class WinSettlementPresentationEntity(
         check(!level().isClientSide)
         if (!isCompact || gameTime >= endGameTime) return
         entityData.set(END_GAME_TIME, maxOf(gameTime, startGameTime + 1))
+    }
+
+    override fun pages(): List<SettlementPage> {
+        if (isCompact) return emptyList()
+        val details = winners.mapIndexed { index, winner ->
+            val start = winnerStartTick(index)
+            SettlementPage(index = index, startTick = start, fadeOutTick = start + winnerDurationTicks(winner) - TRANSITION_TICKS)
+        }
+        if (rankings.isEmpty()) return details
+        val start = rankingStartTick()
+        return details + SettlementPage(index = details.size, startTick = start, fadeOutTick = start + rankingTicks())
+    }
+
+    override fun bringForward(ticks: Long) {
+        check(!level().isClientSide) { "Settlement panels must be brought forward by the server" }
+        entityData.set(START_GAME_TIME, startGameTime - ticks)
+        entityData.set(END_GAME_TIME, endGameTime - ticks)
+        bringQueueForward(ticks)
     }
 
     /**

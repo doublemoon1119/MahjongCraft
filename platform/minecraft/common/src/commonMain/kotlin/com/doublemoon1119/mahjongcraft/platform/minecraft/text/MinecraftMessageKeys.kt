@@ -285,6 +285,12 @@ object MinecraftMessageKeys {
     /** 滑鼠模式中，結算排行面板右下角提醒玩家可以點擊查看明細的提示，不帶參數。 */
     const val SETTLEMENT_CLICK_HINT = "mahjongcraft.message.settlement_click_hint"
 
+    /** 滑鼠模式中，結算面板右下角提醒玩家可以點擊空白處換頁的提示，不帶參數。 */
+    const val SETTLEMENT_CONTINUE_HINT = "mahjongcraft.message.settlement_continue_hint"
+
+    /** 滑鼠模式中，玩家已經看完結算的一頁、正在等其他玩家的提示，不帶參數。 */
+    const val SETTLEMENT_WAITING_HINT = "mahjongcraft.message.settlement_waiting_hint"
+
     /** round-result 訊息末尾可 hover 顯示完整結算內容的標籤。 */
     const val ROUND_RESULT_DETAILS_LABEL = "mahjongcraft.message.round_result_details_label"
 
@@ -784,6 +790,8 @@ object MinecraftMessageKeys {
         ROUND_ENDED_TITLE,
         SETTLEMENT_INSPECT_HINT,
         SETTLEMENT_CLICK_HINT,
+        SETTLEMENT_CONTINUE_HINT,
+        SETTLEMENT_WAITING_HINT,
         LIST_SEPARATOR,
         ROUND_RESULT_DETAILS_LABEL,
         ROUND_RESULT_BROADCAST,

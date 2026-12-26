@@ -78,6 +78,7 @@ import kotlin.uuid.Uuid
  * @property indicatorTextResolver 解析排名中的付款原因指示器文字與顏色。
  * @property tileAppearanceResolver 依桌子目前公開規則解析牌組外觀。
  * @property tileAssets 查詢牌面樣式指定的牌身與牌背外觀。
+ * @property continueClicks 處理點擊空白處換頁。
  */
 class WinSettlementPresentationEntityRenderer(
     context: EntityRendererProvider.Context,
@@ -89,6 +90,7 @@ class WinSettlementPresentationEntityRenderer(
     private val indicatorTextResolver: PublicPlayerIndicatorTextResolver,
     private val tileAppearanceResolver: ClientTileAppearanceResolver,
     private val tileAssets: MinecraftTileAssetRegistry,
+    private val continueClicks: SettlementContinueClicks,
 ) : EntityRenderer<WinSettlementPresentationEntity>(context) {
     private val textRenderer = context.font
 
@@ -119,6 +121,9 @@ class WinSettlementPresentationEntityRenderer(
     /** 目前繪製的胡牌明細中最外層的容器。它的背景就是整個面板的底，可以換成底圖。 */
     private var panelContainer: PresentationLayout? = null
 
+    /** 目前繪製的胡牌明細底部為換頁提示多留的高度。 */
+    private var detailHintHeight = 0f
+
     /** 目前正在繪製的面板固定在畫面上的程度。 */
     private var screenShare = 0f
 
@@ -143,8 +148,11 @@ class WinSettlementPresentationEntityRenderer(
         val elapsed = entity.elapsedTicks(tickDelta)
         if (elapsed < 0.0 || elapsed > entity.endGameTime - entity.startGameTime) return
         val rankingStart = entity.rankingStartTick().toDouble()
+        val continueOffered = !entity.isCompact && continueClicks.isOffered(entity.managedTableId)
+        detailHintHeight = if (continueOffered) SettlementInspectHint.bandHeight() else 0f
+        val hintHeight = detailHintHeight
         val ranking = if (!entity.isCompact && elapsed >= rankingStart && entity.rankings.isNotEmpty()) {
-            measureRankingPanel(entity.rankings, SettlementPanelPlacement.screenShareOf(entity.managedTableId))
+            measureRankingPanel(entity.rankings, SettlementPanelPlacement.screenShareOf(entity.managedTableId), continueOffered)
         } else {
             null
         }
@@ -155,12 +163,13 @@ class WinSettlementPresentationEntityRenderer(
             worldScale = SCALE,
             tableId = entity.managedTableId,
             // 只列分數變化的小面板出現時還在打牌，留在牌桌上方，不擋住畫面。
-            bounds = if (entity.isCompact) null else ranking?.bounds ?: DETAIL_BOUNDS,
+            bounds = if (entity.isCompact) null else ranking?.bounds ?: DETAIL_BOUNDS.copy(bottom = DETAIL_BOUNDS.bottom + hintHeight),
         )
         WorldPanelDeferral.draw(matrices, vertexConsumers) { panelMatrices, panelConsumers ->
             // 面板在世界畫完後才畫，期間其他實體可能已改過目前的桌子，畫之前重新指定。
             currentTableId = entity.managedTableId
             screenShare = placement.screenShare
+            detailHintHeight = hintHeight
             // 換下一位贏家或排名時面板淡出淡入，後面的牌桌維持調暗。
             val duration = (entity.endGameTime - entity.startGameTime).toDouble()
             val backdropAlpha = WorldPanelRenderer.phaseAlpha(elapsed, 0.0, 12.0, duration - WinSettlementPresentationEntity.FADE_OUT_TICKS, duration)
@@ -210,7 +219,8 @@ class WinSettlementPresentationEntityRenderer(
         val template = templateRegistry.findTemplate(entity.templateKey)
             ?: templateRegistry.findTemplate(BuiltInWinSettlementTemplateKeys.GENERIC)
         if (template != null) {
-            renderDeclarativeTemplate(entity, winner, template.root, local, alpha, matrices, consumers, appearance)
+            val prompt = continueClicks.update(entity, elapsed, onPlayer = false)
+            renderDeclarativeTemplate(entity, winner, template.root, local, alpha, prompt, matrices, consumers, appearance)
         }
     }
 
@@ -222,6 +232,7 @@ class WinSettlementPresentationEntityRenderer(
      * @param root 模板版面的根節點。
      * @param local 此位贏家演出已經過的 tick。
      * @param alpha 面板透明度。
+     * @param prompt 面板右下角的換頁提示。沒有時為 null。
      * @param matrices 目前的模型矩陣。
      * @param consumers 提供面板、文字與牌面頂點緩衝。
      * @param appearance 本次結算使用的公開牌組外觀。
@@ -232,6 +243,7 @@ class WinSettlementPresentationEntityRenderer(
         root: PresentationLayout,
         local: Double,
         alpha: Float,
+        prompt: SettlementContinuePrompt?,
         matrices: PoseStack,
         consumers: MultiBufferSource,
         appearance: MinecraftTileSetAppearanceDefinition,
@@ -243,6 +255,15 @@ class WinSettlementPresentationEntityRenderer(
         matrices.scale(scale, scale, 1f)
         panelContainer = outermostContainer(root)
         renderLayout(root, snapshot, -size.width / 2f, -size.height / 2f, local, alpha, matrices, consumers, appearance = appearance)
+        SettlementInspectHint.render(
+            font = textRenderer,
+            text = SettlementInspectHint.text(inspectable = false, prompt = prompt),
+            panelHalfWidth = size.width / 2f,
+            panelBottom = size.height / 2f + detailHintHeight,
+            alpha = alpha,
+            matrices = matrices,
+            consumers = consumers,
+        )
         matrices.popPose()
     }
 
@@ -736,13 +757,13 @@ class WinSettlementPresentationEntityRenderer(
     )
 
     /**
-     * 繪製容器背景與邊框。兩者皆透明時不輸出頂點。整個面板最外層的背景可以換成底圖，不受模板的顏色影響。
+     * 繪製容器背景與邊框。兩者皆透明時不輸出頂點。整個面板最外層的背景可以換成底圖，不受模板的顏色影響，底部多留放換頁提示的高度。
      *
      * @param isPanel 是否為整個面板最外層的容器，見 [panelContainer]。
      * @param style 背景、邊框顏色與邊框寬度。
      * @param x 容器左上角 X 座標。
      * @param y 容器左上角 Y 座標。
-     * @param size 容器寬高。
+     * @param contentSize 容器內容的寬高。
      * @param alpha 動畫透明度。
      * @param matrices 目前的模型矩陣。
      * @param consumers 提供背景及邊框頂點緩衝。
@@ -752,11 +773,12 @@ class WinSettlementPresentationEntityRenderer(
         style: PresentationContainerStyle,
         x: Float,
         y: Float,
-        size: PresentationNodeSize,
+        contentSize: PresentationNodeSize,
         alpha: Float,
         matrices: PoseStack,
         consumers: MultiBufferSource,
     ) {
+        val size = if (isPanel) contentSize.copy(height = contentSize.height + detailHintHeight) else contentSize
         val backgroundAlpha = style.backgroundArgb ushr 24
         if (backgroundAlpha == 0 && style.borderWidth <= 0f) return
         if (backgroundAlpha != 0) {
@@ -852,10 +874,13 @@ class WinSettlementPresentationEntityRenderer(
         val inspecting = SettlementPanelGaze.inspecting()
         val gazePoint = lookPoint.takeIf { inspecting }
         val rowAreas = rowTopById.map { (id, top) -> Triple(id, top - ROW_HIT_TOP_MARGIN, top + RANKING_ROW_HEIGHT - ROW_HIT_TOP_MARGIN) }
-        focus.click(
-            count = aim.clickCount,
-            target = SettlementPanelGaze.rowAt(aim.clicked, panelHalfWidth, rowAreas),
-            turnOrder = turnOrder,
+        // 只有一位玩家有明細時沒有別人可以查看，點在哪裡都算空白處。
+        val clickedRow = SettlementPanelGaze.rowAt(aim.clicked, panelHalfWidth, rowAreas).takeIf { SettlementInspectHint.isOffered(turnOrder.map { it.second }) }
+        focus.click(count = aim.clickCount, target = clickedRow, turnOrder = turnOrder)
+        val prompt = continueClicks.update(
+            panel = entity,
+            elapsed = local + entity.rankingStartTick(),
+            onPlayer = turnOrder.any { it.first == clickedRow && it.second > 0 },
         )
         val gazed = SettlementPanelGaze.rowAt(point = gazePoint, panelHalfWidth = panelHalfWidth, rows = rowAreas)
         val levels = focus.update(
@@ -944,13 +969,11 @@ class WinSettlementPresentationEntityRenderer(
             matrices.popPose()
         }
         focus.indicator?.let { SettlementRankingHighlightRenderer.renderIndicator(it, deltaRightX, areaTop, alpha, matrices, consumers) }
-        val hintVisible = SettlementInspectHint.isOffered(turnOrder.map { it.second }) &&
+        val inspectable = SettlementInspectHint.isOffered(turnOrder.map { it.second }) &&
             !inspecting &&
             focus.pinned == null &&
             SettlementPanelGaze.within(lookPoint, panelHalfWidth, RANKING_PANEL_TOP, panelBottom)
-        if (hintVisible) {
-            SettlementInspectHint.render(textRenderer, panelHalfWidth, panelBottom, alpha, matrices, consumers)
-        }
+        SettlementInspectHint.render(textRenderer, SettlementInspectHint.text(inspectable, prompt), panelHalfWidth, panelBottom, alpha, matrices, consumers)
         matrices.popPose()
     }
 
@@ -986,9 +1009,10 @@ class WinSettlementPresentationEntityRenderer(
      *
      * @param rankings 依名次排列的玩家結算資料。
      * @param screenShare 面板固定在畫面上的程度，0 到 1。
+     * @param continueOffered 底部留位置放換頁提示。
      * @return 面板的內容與大小。
      */
-    private fun measureRankingPanel(rankings: List<WinSettlementRankingSnapshot>, screenShare: Float): RankingPanel {
+    private fun measureRankingPanel(rankings: List<WinSettlementRankingSnapshot>, screenShare: Float, continueOffered: Boolean): RankingPanel {
         val natural = measureRankingLayout(rankings, minPanelHalfWidth = 0f)
         val layout = if (screenShare > 0f) {
             measureRankingLayout(rankings, minPanelHalfWidth = Mth.lerp(screenShare, natural.panelHalfWidth, maxOf(natural.panelHalfWidth, DETAIL_BOUNDS.halfWidth)))
@@ -1001,7 +1025,7 @@ class WinSettlementPresentationEntityRenderer(
         val turnOrder = WinSettlementPresentationEntity.breakdownTurnOrder(rankings)
         val rowsBottom = RANKING_FIRST_ROW_Y + rankings.size * RANKING_ROW_HEIGHT
         val maxLineCount = turnOrder.maxOfOrNull { it.second } ?: 0
-        val hintHeight = if (SettlementInspectHint.isOffered(turnOrder.map { it.second })) SettlementInspectHint.bandHeight() else 0f
+        val hintHeight = if (continueOffered || SettlementInspectHint.isOffered(turnOrder.map { it.second })) SettlementInspectHint.bandHeight() else 0f
         val panelBottom = rowsBottom + SettlementPaymentBreakdown.areaHeight(maxLineCount) + hintHeight + RANKING_PANEL_BOTTOM_PADDING
         return RankingPanel(
             layout = layout,

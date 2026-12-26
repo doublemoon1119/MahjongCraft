@@ -664,6 +664,10 @@ class WorldRuntimeLifecycle(
         packets.on(MahjongChannels.decisionSelection) { _, player, selection -> services.gameActionService.select(player, selection) }
         // 右鍵受牌局管理的牌，例如自己回合直接點手牌捨牌。
         packets.on(MahjongChannels.managedTileClick) { _, player, click -> services.gameActionService.clickManagedTile(player, click) }
+        // 滑鼠模式中點擊結算面板空白處；麻將停用時直接略過、不提示玩家。
+        packets.on(MahjongChannels.settlementPageConfirmation) { _, player, confirmation ->
+            if (services.dataStatus.isMahjongAvailable) services.settlementPageAdvancer.confirm(player, confirmation)
+        }
         // 客戶端加入世界後主動送出的快照補送請求；麻將停用時直接略過、不提示玩家。
         packets.on(MahjongChannels.requestSnapshot) { _, player, _ ->
             if (services.dataStatus.isMahjongAvailable) services.playerConnections.onSnapshotRequested(services.replyGate.replyTo(player))
@@ -728,6 +732,7 @@ class WorldRuntimeLifecycle(
      *
      * - 加入時通知玩家麻將資料狀態。
      * - 麻將資料可用時，另通知玩家連線服務：加入時取消舊的離線工作，離線時套用離線政策。
+     *   結算換頁也不再等離線的玩家。
      * - 離線政策是業務：只在就緒時收到，所以關服時原版登出玩家不會觸發它。同一個 UUID 已有另一條仍在玩家表中的連線時不套用。
      *
      * @param services 這個存檔的伺服器端服務。
@@ -741,6 +746,7 @@ class WorldRuntimeLifecycle(
         worldEvents.onPlayerDisconnect { player ->
             if (services.dataStatus.isMahjongAvailable && player.hasNoOtherLiveConnection()) {
                 services.playerConnections.onDisconnected(player.uuid.toKotlinUuid())
+                services.settlementPageAdvancer.playerLeft(player.server, player.uuid.toKotlinUuid())
             }
         }
     }

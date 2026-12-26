@@ -107,4 +107,22 @@ class MahjongTableControllerStateTest {
     fun `new states get distinct table ids`() {
         assertNotEquals(MahjongTableControllerState {}.tableId, MahjongTableControllerState {}.tableId)
     }
+
+    /** 演出略過一段時，還沒到的時間軸一起提早但不早於現在，已過的不變。 */
+    @Test
+    fun `bringing presentations forward keeps finished timelines`() {
+        var dirtyCount = 0
+        val state = MahjongTableControllerState { dirtyCount += 1 }
+        state.extendPresentationUntil(200L)
+        state.extendContinuingWinPresentationUntil(90L)
+        state.extendConcurrentPresentationUntil(110L)
+        dirtyCount = 0
+
+        state.bringPresentationsForward(currentGameTime = 100L, ticks = 40L)
+
+        assertEquals(160L, state.presentationBusyUntilGameTime)
+        assertEquals(90L, state.continuingWinPresentationBusyUntilGameTime)
+        assertEquals(100L, state.concurrentPresentationUntilGameTime)
+        assertEquals(1, dirtyCount)
+    }
 }

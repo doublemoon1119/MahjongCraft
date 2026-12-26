@@ -41,6 +41,7 @@ import kotlin.uuid.Uuid
  * @property portraitRenderer 繪製玩家頭像。
  * @property playerNames 依桌子及玩家 ID 解析顯示名稱。
  * @property configStore 提供終局頒獎面板的可見性設定。
+ * @property continueClicks 處理點擊空白處換頁。
  */
 class MatchSettlementPresentationEntityRenderer(
     context: EntityRendererProvider.Context,
@@ -48,6 +49,7 @@ class MatchSettlementPresentationEntityRenderer(
     private val portraitRenderer: PlayerPortraitRenderer,
     private val playerNames: ClientPlayerDisplayNameResolver,
     private val configStore: MahjongClientConfigStore,
+    private val continueClicks: SettlementContinueClicks,
 ) : EntityRenderer<MatchSettlementPresentationEntity>(context) {
     private val logger = mahjongCraftLogger(MatchSettlementPresentationEntityRenderer::class)
 
@@ -80,7 +82,8 @@ class MatchSettlementPresentationEntityRenderer(
         val template = resolveTemplate(entity.templateKey) ?: return
         val alpha = panelAlpha(elapsed, duration)
         if (alpha <= 0f) return
-        val layout = measureLayout(entity.players.size)
+        val prompt = continueClicks.update(entity, elapsed, onPlayer = false)
+        val layout = measureLayout(entity.players.size, continueClicks.isOffered(entity.managedTableId))
         val revealIndexByPlayer = entity.revealSequence().mapIndexed { index, player -> player.playerId to index }.toMap()
 
         val position = entity.getPosition(tickDelta)
@@ -115,6 +118,15 @@ class MatchSettlementPresentationEntityRenderer(
                 if (progress <= 0f) return@forEach
                 renderPlacement(player, layout, template, alpha * progress, progress, panelMatrices, panelConsumers)
             }
+            SettlementInspectHint.render(
+                font = textRenderer,
+                text = SettlementInspectHint.text(inspectable = false, prompt = prompt),
+                panelHalfWidth = layout.panelHalfWidth,
+                panelBottom = layout.panelBottom,
+                alpha = alpha,
+                matrices = panelMatrices,
+                consumers = panelConsumers,
+            )
             panelMatrices.popPose()
         }
     }
@@ -328,9 +340,10 @@ class MatchSettlementPresentationEntityRenderer(
      * 依玩家數建立冠軍居中、其餘名次分層的自適應頒獎位置。
      *
      * @param playerCount 頒獎名單中的玩家數量。
+     * @param continueOffered 底部留位置放換頁提示。
      * @return 含面板範圍與各最終名次位置的版面。
      */
-    private fun measureLayout(playerCount: Int): Layout {
+    private fun measureLayout(playerCount: Int, continueOffered: Boolean): Layout {
         val otherCount = (playerCount - 1).coerceAtLeast(0)
         val columnCount = otherCount.coerceIn(1, MAX_PLACEMENTS_PER_ROW)
         val rowCount = if (otherCount == 0) 0 else (otherCount + MAX_PLACEMENTS_PER_ROW - 1) / MAX_PLACEMENTS_PER_ROW
@@ -345,7 +358,8 @@ class MatchSettlementPresentationEntityRenderer(
             val x = -rowWidth / 2f + PLACEMENT_CARD_WIDTH * (column + 0.5f)
             placements[rank] = Placement(x, PLACEMENT_FIRST_ROW_Y + row * PLACEMENT_ROW_HEIGHT, PLACEMENT_NAME_WIDTH)
         }
-        val panelBottom = if (rowCount == 0) {
+        val hintHeight = if (continueOffered) SettlementInspectHint.bandHeight() else 0f
+        val panelBottom = hintHeight + if (rowCount == 0) {
             CHAMPION_Y + CHAMPION_CARD_HEIGHT + PANEL_BOTTOM_PADDING
         } else {
             PLACEMENT_FIRST_ROW_Y + (rowCount - 1) * PLACEMENT_ROW_HEIGHT + PLACEMENT_CARD_HEIGHT + PANEL_BOTTOM_PADDING

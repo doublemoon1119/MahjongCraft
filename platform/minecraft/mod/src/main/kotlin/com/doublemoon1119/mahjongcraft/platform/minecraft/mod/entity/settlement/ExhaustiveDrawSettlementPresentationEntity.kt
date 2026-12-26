@@ -25,17 +25,18 @@ class ExhaustiveDrawSettlementPresentationEntity(
     type: EntityType<out ExhaustiveDrawSettlementPresentationEntity>,
     world: Level,
 ) : TablePresentationEntity(type, world),
-    HiddenDebugHitboxEntity {
+    HiddenDebugHitboxEntity,
+    PagedSettlementPanel {
 
     /** 所屬麻將桌。 */
     override val managedTableId: Uuid?
         get() = entityData[TABLE_ID].takeIf(String::isNotBlank)?.let { parseCanonicalUuidOrNull(it) }
 
     /** 舞台開始的絕對遊戲時間。 */
-    val startGameTime: Long get() = entityData[START_GAME_TIME]
+    override val startGameTime: Long get() = entityData[START_GAME_TIME]
 
     /** 舞台結束的絕對遊戲時間。 */
-    val endGameTime: Long get() = entityData[END_GAME_TIME]
+    override val endGameTime: Long get() = entityData[END_GAME_TIME]
 
     /** 完整 namespaced 流局原因 ID。 */
     val reasonId: String get() = entityData[REASON_ID]
@@ -80,6 +81,15 @@ class ExhaustiveDrawSettlementPresentationEntity(
         entityData.set(AFTER_WINS, afterWins)
         entityData.set(PLAYERS, encodePlayers(players))
         enqueueSettlementSounds(startGameTime)
+    }
+
+    override fun pages(): List<SettlementPage> = pages(hasInformationPhase, durationTicks(players))
+
+    override fun bringForward(ticks: Long) {
+        check(!level().isClientSide) { "Settlement panels must be brought forward by the server" }
+        entityData.set(START_GAME_TIME, startGameTime - ticks)
+        entityData.set(END_GAME_TIME, endGameTime - ticks)
+        bringQueueForward(ticks)
     }
 
     /**
@@ -257,6 +267,37 @@ class ExhaustiveDrawSettlementPresentationEntity(
          */
         fun durationTicks(players: List<ExhaustiveDrawSettlementPlayerSnapshot>): Long = SettlementBreakdownTiming.extraTicks(breakdownTurnOrder(players).map { it.second }) +
             if (players.any { it.waitingTileAssetKeys.isNotEmpty() }) DURATION_TICKS else RANKING_ONLY_DURATION_TICKS
+
+        /** 聽牌頁開始出現的 tick，此時手牌正在倒下。 */
+        const val INFORMATION_FADE_IN_TICK: Long = 30L
+
+        /** 聽牌頁開始淡出的 tick。 */
+        const val INFORMATION_FADE_OUT_TICK: Long = 92L
+
+        /** 先顯示聽牌頁時，排行頁開始出現的 tick。 */
+        const val RANKING_FADE_IN_TICK: Long = 100L
+
+        /** 沒有聽牌頁時，排行頁開始出現的 tick。 */
+        const val RANKING_ONLY_FADE_IN_TICK: Long = 40L
+
+        /** 排行頁淡出的時間。 */
+        const val FADE_OUT_TICKS: Long = 20L
+
+        /**
+         * 舞台的每一頁。
+         *
+         * @param hasInformationPhase 是否先顯示聽牌頁。
+         * @param durationTicks 舞台總長度，見 [durationTicks]。
+         * @return 依時間排列的每一頁。
+         */
+        fun pages(hasInformationPhase: Boolean, durationTicks: Long): List<SettlementPage> {
+            val rankingFadeOut = durationTicks - FADE_OUT_TICKS
+            if (!hasInformationPhase) return listOf(SettlementPage(index = 0, startTick = RANKING_ONLY_FADE_IN_TICK, fadeOutTick = rankingFadeOut))
+            return listOf(
+                SettlementPage(index = 0, startTick = INFORMATION_FADE_IN_TICK, fadeOutTick = INFORMATION_FADE_OUT_TICK),
+                SettlementPage(index = 1, startTick = RANKING_FADE_IN_TICK, fadeOutTick = rankingFadeOut),
+            )
+        }
 
         /**
          * 依明細輪流展開的順序（最後名次）排列的玩家與明細行數。
