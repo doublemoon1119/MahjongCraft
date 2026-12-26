@@ -140,7 +140,7 @@ class WinSettlementPresentationEntityRenderer(
         vertexConsumers: MultiBufferSource,
         light: Int,
     ) {
-        if (!entity.displayConfirmed) return
+        if (!entity.displayConfirmed || !entity.isCompact && SettlementPanelPlacement.hiddenWithInterface(entity.managedTableId)) return
         // 固定在畫面上的結算面板一律顯示。留在牌桌上方的照個人設定。
         if (!configStore.current.presentationVisibility.winSettlementEnabled && (entity.isCompact || !SettlementPanelPlacement.followsScreen(entity.managedTableId))) return
         currentTableId = entity.managedTableId
@@ -171,10 +171,6 @@ class WinSettlementPresentationEntityRenderer(
             currentTableId = entity.managedTableId
             screenShare = placement.screenShare
             detailHintHeight = hintHeight
-            // 換下一位贏家或排名時面板淡出淡入，後面的牌桌維持調暗。
-            val duration = (entity.endGameTime - entity.startGameTime).toDouble()
-            val backdropAlpha = WorldPanelRenderer.phaseAlpha(elapsed, 0.0, 12.0, duration - WinSettlementPresentationEntity.FADE_OUT_TICKS, duration)
-            placement.drawBackdrop(panelMatrices, position, backdropAlpha, panelConsumers)
             panelMatrices.pushPose()
             placement.apply(panelMatrices, position)
             when {
@@ -258,7 +254,7 @@ class WinSettlementPresentationEntityRenderer(
         renderLayout(root, snapshot, -size.width / 2f, -size.height / 2f, local, alpha, matrices, consumers, appearance = appearance)
         SettlementInspectHint.render(
             font = textRenderer,
-            text = SettlementInspectHint.text(inspectable = false, prompt = prompt),
+            text = SettlementInspectHint.text(selectable = false, inspectable = false, prompt = prompt),
             panelHalfWidth = size.width / 2f,
             panelBottom = size.height / 2f + detailHintHeight,
             alpha = alpha,
@@ -876,7 +872,8 @@ class WinSettlementPresentationEntityRenderer(
         val gazePoint = lookPoint.takeIf { inspecting }
         val rowAreas = rowTopById.map { (id, top) -> Triple(id, top - ROW_HIT_TOP_MARGIN, top + RANKING_ROW_HEIGHT - ROW_HIT_TOP_MARGIN) }
         // 只有一位玩家有明細時沒有別人可以查看，點在哪裡都算空白處。
-        val clickedRow = SettlementPanelGaze.rowAt(aim.clicked, panelHalfWidth, rowAreas).takeIf { SettlementInspectHint.isOffered(turnOrder.map { it.second }) }
+        val selectable = SettlementInspectHint.isOffered(turnOrder.map { it.second })
+        val clickedRow = SettlementPanelGaze.rowAt(aim.clicked, panelHalfWidth, rowAreas).takeIf { selectable }
         focus.click(count = aim.clickCount, target = clickedRow, turnOrder = turnOrder)
         val prompt = continueClicks.update(
             panel = entity,
@@ -975,11 +972,11 @@ class WinSettlementPresentationEntityRenderer(
             matrices.popPose()
         }
         focus.indicator?.let { SettlementRankingHighlightRenderer.renderIndicator(it, deltaRightX, areaTop, alpha, matrices, consumers) }
-        val inspectable = SettlementInspectHint.isOffered(turnOrder.map { it.second }) &&
+        val inspectable = selectable &&
             !inspecting &&
             focus.pinned == null &&
             SettlementPanelGaze.within(lookPoint, panelHalfWidth, RANKING_PANEL_TOP, panelBottom)
-        SettlementInspectHint.render(textRenderer, SettlementInspectHint.text(inspectable, prompt), panelHalfWidth, panelBottom, alpha, matrices, consumers)
+        SettlementInspectHint.render(textRenderer, SettlementInspectHint.text(selectable, inspectable, prompt), panelHalfWidth, panelBottom, alpha, matrices, consumers)
         matrices.popPose()
     }
 

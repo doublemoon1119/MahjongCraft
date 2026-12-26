@@ -11,6 +11,7 @@ import kotlin.time.Duration
  *
  * - 有目標時從玩家的視角移到目標，沒有目標時移回玩家的視角。中途改變方向時從當下的位置與速度繼續。
  * - 目標改變時平順地移到新的目標，例如放大或換到另一個鏡頭。期間繞著所看的東西移動，不會從桌子上方直接穿過去。
+ * - 停在牌桌的鏡頭期間繞了幾圈都不算，離開時走較短的方向。
  * - 移回玩家的視角時跟著玩家轉頭或走動，最後剛好停在玩家的視角。
  */
 class TableCameraMotion {
@@ -73,6 +74,8 @@ class TableCameraMotion {
         yaw.advance(yaw.value + shortestTurn(target.pose.yaw - yaw.value), elapsed)
         pitch.advance(target.pose.pitch, elapsed)
         fov.advance(target.fovDegrees, elapsed)
+        // 完全停在牌桌的鏡頭時，玩家的視角不影響畫面，這時去掉繞過的整圈不會跳動。
+        if (weight.value > SETTLED_WEIGHT) turn = turn?.let(::shortestTurn)
     }
 
     /** 立刻回到玩家的視角。 */
@@ -139,6 +142,9 @@ class TableCameraMotion {
 
         /** 牌桌鏡頭剩下不到這個比例時，和玩家的視角已經看不出差別。 */
         const val FINISHED_WEIGHT: Double = 0.0005
+
+        /** 牌桌鏡頭佔到這個比例時，和玩家的視角已經沒有關係。 */
+        const val SETTLED_WEIGHT: Double = 0.9999
 
         /** 轉一圈的角度。 */
         const val FULL_TURN: Double = 360.0

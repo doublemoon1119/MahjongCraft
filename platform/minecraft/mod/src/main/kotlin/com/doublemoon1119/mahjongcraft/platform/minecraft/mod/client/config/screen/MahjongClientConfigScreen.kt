@@ -468,8 +468,10 @@ class MahjongClientConfigScreen internal constructor(
         rebuild()
     }
 
-    /** 預設的設定。滑鼠模式的按鍵提示不列在畫面上，維持目前的狀態。 */
-    private fun defaults(): MahjongClientConfigState = MahjongClientConfigState(mouseMode = MouseModeConfig(keyHintEnabled = draft.mouseMode.keyHintEnabled))
+    /** 預設的設定。滑鼠模式的按鍵提示與離開過的場次不列在畫面上，維持目前的狀態。 */
+    private fun defaults(): MahjongClientConfigState = MahjongClientConfigState(
+        mouseMode = MouseModeConfig(keyHintEnabled = draft.mouseMode.keyHintEnabled),
+    )
 
     /** 兩份草稿中任一份尚未套用。 */
     private fun hasChanges(): Boolean = draft != baseline || automaticDraft.state().dirty

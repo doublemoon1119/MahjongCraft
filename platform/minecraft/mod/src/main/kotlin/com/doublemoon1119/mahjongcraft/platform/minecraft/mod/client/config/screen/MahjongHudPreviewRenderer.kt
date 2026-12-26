@@ -36,6 +36,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.M
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModeHandArea
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModeHudLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModeInfoRenderer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModePopupRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModeSettingsPanel
 import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.RuleModuleDisplayNameRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.MinecraftTileAssetRegistry
@@ -56,6 +57,7 @@ import kotlin.time.Duration.Companion.seconds
  * @property decisionHud 操作面板、精簡提示與手牌分析的繪製。
  * @property automaticControlHud 自動操作狀態的繪製。
  * @property mouseModeInfo 滑鼠模式的本局資訊與各家資訊的繪製。
+ * @property mouseModePopups 滑鼠模式中打牌提示的繪製。
  * @property scenarioRegistry 規則與擴充登記的操作面板預覽情境。
  * @property ruleNames 規則名稱，標在規則登記的預覽情境名稱後面。
  */
@@ -63,6 +65,7 @@ class MahjongHudPreviewRenderer(
     private val decisionHud: PlayerDecisionHudController,
     private val automaticControlHud: AutomaticControlStatusHudRenderer,
     private val mouseModeInfo: MouseModeInfoRenderer,
+    private val mouseModePopups: MouseModePopupRenderer,
     private val scenarioRegistry: HudPreviewScenarioRegistry,
     private val ruleNames: RuleModuleDisplayNameRegistry,
 ) {
@@ -236,6 +239,16 @@ class MahjongHudPreviewRenderer(
         context.setColor(1f, 1f, 1f, 1f)
         RenderSystem.disableBlend()
     }
+
+    /**
+     * 畫出滑鼠模式中打出一張牌的範例提示。
+     *
+     * @param context 遊戲 GUI 繪製環境。
+     * @param assetKey 牌面資源鍵。
+     * @param centerX 牌的水平位置。
+     * @param tileTop 牌的垂直位置，提示顯示在上方。
+     */
+    internal fun renderMouseModePopup(context: GuiGraphics, assetKey: String, centerX: Int, tileTop: Int) = mouseModePopups.renderPreview(context, assetKey, centerX, tileTop)
 
     /**
      * 範例情境的操作按鈕與倒數在對局中會放在哪裡。

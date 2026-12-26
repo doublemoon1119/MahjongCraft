@@ -20,6 +20,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.Claimed
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.RestartableMarqueeButtonWidget
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.text.measuringTimeNow
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile.TileFaceRangeSeparator
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mousemode.MinecraftMouseModeKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftHudKeys
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.Font
@@ -50,12 +51,19 @@ internal class MouseModeActionBar(
     /**
      * 一個決策的全部按鈕。
      *
-     * @property prompt 這個決策。
-     * @property entries 由左至右的動作。
-     * @property buttons 與動作順序相同的按鈕。
+     * @property decisionKey 決策的識別碼。
+     * @property prompt 顯示動作的決策。只有確認選牌的按鈕時為 null。
+     * @property entries 由左至右的動作。只有確認選牌的按鈕時為空。
+     * @property buttons 與動作順序相同的按鈕，或確認選牌的按鈕。
      * @property skip 跳過按鈕。不能跳過時為 null。
      */
-    private class Buttons(val prompt: PlayerDecisionPromptDto, val entries: List<DecisionEntry>, val buttons: List<Button>, val skip: Button?) {
+    private class Buttons(
+        val decisionKey: String,
+        val prompt: PlayerDecisionPromptDto?,
+        val entries: List<DecisionEntry>,
+        val buttons: List<Button>,
+        val skip: Button?,
+    ) {
         /** 包含跳過在內的全部按鈕。 */
         val all: List<Button> = buttons + listOfNotNull(skip)
     }
@@ -84,8 +92,9 @@ internal class MouseModeActionBar(
      */
     fun update(width: Int, height: Int, hand: MouseModeHandArea?) {
         val prompt = decisions.shownPanelPrompt()
-        if (prompt?.decisionKey != current?.prompt?.decisionKey) {
-            current = prompt?.let(::buttonsOf)
+        val confirmedKey = if (prompt == null && decisions.awaitsTileConfirmation) decisions.decisionKey else null
+        if ((prompt?.decisionKey ?: confirmedKey) != current?.decisionKey || prompt?.decisionKey != current?.prompt?.decisionKey) {
+            current = prompt?.let(::buttonsOf) ?: confirmedKey?.let(::confirmButtonOf)
             shownAt = measuringTimeNow()
         }
         arrange(width, height, hand)
@@ -113,6 +122,7 @@ internal class MouseModeActionBar(
         val choices = DecisionChoices(prompt, decisions.isReacting, decisions)
         val entries = decisionEntriesFrom(decisions.decisionTexts, prompt)
         return Buttons(
+            decisionKey = prompt.decisionKey,
             prompt = prompt,
             entries = entries,
             buttons = entries.map { entry -> button(entry.label, buttonWidth(font, entry)) { choices.choose(entry) } },
@@ -122,6 +132,23 @@ internal class MouseModeActionBar(
             } else {
                 null
             },
+        )
+    }
+
+    /**
+     * 正在選好幾張牌時，建立選完後確認的按鈕。
+     *
+     * @param decisionKey 選牌所屬的決策。
+     * @return 只有確認的按鈕。
+     */
+    private fun confirmButtonOf(decisionKey: String): Buttons {
+        val label = Component.translatable(MinecraftMouseModeKeys.CONFIRM_SELECTION)
+        return Buttons(
+            decisionKey = decisionKey,
+            prompt = null,
+            entries = emptyList(),
+            buttons = listOf(button(label, buttonWidth(font, label)) { decisions.confirmTileSelection() }),
+            skip = null,
         )
     }
 
@@ -142,7 +169,7 @@ internal class MouseModeActionBar(
         }
 
     /**
-     * 擺放按鈕。等待伺服器確認最終提交期間停用全部按鈕。
+     * 擺放按鈕。等待伺服器確認最終提交期間停用全部按鈕，還沒選夠牌時停用確認的按鈕。
      *
      * @param width 畫面寬度。
      * @param height 畫面高度。
@@ -157,7 +184,7 @@ internal class MouseModeActionBar(
             hand = hand,
         )
         if (shown == null) return layout
-        val active = !decisions.isSubmissionPending(shown.prompt.decisionKey)
+        val active = !decisions.isSubmissionPending(shown.decisionKey) && (shown.prompt != null || decisions.currentTileSelectionConfirmable() == true)
         shown.buttons.zip(layout.buttons).forEach { (button, area) -> button.moveTo(area) }
         layout.skip?.let { shown.skip?.moveTo(it) }
         shown.all.forEach { it.active = active }
@@ -183,15 +210,17 @@ internal class MouseModeActionBar(
     private fun Button.contains(mouseX: Double, mouseY: Double): Boolean = mouseX >= x && mouseX < x + width && mouseY >= y && mouseY < y + height
 
     /**
-     * 按下滑鼠。
+     * 一個位置上的按鈕。
      *
      * @param mouseX 滑鼠的水平位置。
      * @param mouseY 滑鼠的垂直位置。
-     * @param button 滑鼠按鈕。
+     * @return 按鈕，停用的也算。沒有按鈕時為 null。
      */
-    fun mouseClicked(mouseX: Double, mouseY: Double, button: Int) {
-        current?.all.orEmpty().lastOrNull { it.contains(mouseX, mouseY) }?.mouseClicked(mouseX, mouseY, button)
-    }
+    fun buttonAt(mouseX: Double, mouseY: Double): Button? = current?.all.orEmpty().lastOrNull { it.contains(mouseX, mouseY) }
+
+    /** 確認選牌的按鈕中心，供自動測試把游標放在上面。沒有在選好幾張牌時為 null。 */
+    val confirmButtonCenter: Pair<Int, Int>?
+        get() = current?.takeIf { it.prompt == null }?.buttons?.singleOrNull()?.let { it.x + it.width / 2 to it.y + it.height / 2 }
 
     /**
      * 一個動作的按鈕中心，供自動測試把游標放在上面。

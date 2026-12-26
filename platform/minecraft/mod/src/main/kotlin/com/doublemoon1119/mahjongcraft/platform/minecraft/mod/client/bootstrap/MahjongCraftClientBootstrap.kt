@@ -72,6 +72,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.pane
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.TableStatusPanelPass
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.settlement.ExhaustiveDrawSettlementPresentationEntityRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.settlement.MatchSettlementPresentationEntityRenderer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.settlement.SettlementBackdropRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.settlement.SettlementContinueClicks
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.settlement.WinSettlementPresentationEntityRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.table.DiceRollPresentationEntityRenderer
@@ -256,6 +257,7 @@ class MahjongCraftClientBootstrap(
         koin.get<TableSpaceObstructionRenderer>().registerEvents(events)
         InterfaceBackgroundImages.register(events)
         WorldPanelDeferral.register(events)
+        SettlementBackdropRenderer.register(events)
         koin.get<TableStatusPanelPass>().register(events)
         val handTileLayoutController = koin.get<ClientHandTileLayoutController>()
         ClientHandTileLayoutBridge.activate(handTileLayoutController)

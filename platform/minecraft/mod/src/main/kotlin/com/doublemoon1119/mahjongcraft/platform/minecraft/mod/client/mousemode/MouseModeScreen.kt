@@ -7,11 +7,14 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.TableOp
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mousemode.MinecraftMouseModeKeys
 import com.mojang.blaze3d.platform.InputConstants
 import net.minecraft.client.KeyMapping
+import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.GuiGraphics
+import net.minecraft.client.gui.components.Button
 import net.minecraft.client.gui.components.Tooltip
 import net.minecraft.client.gui.navigation.ScreenRectangle
 import net.minecraft.network.chat.Component
 import org.lwjgl.glfw.GLFW
+import kotlin.math.abs
 
 /**
  * 滑鼠模式期間開著的透明畫面，讓游標可以自由移動。
@@ -20,6 +23,7 @@ import org.lwjgl.glfw.GLFW
  * - 聊天、指令與玩家列表的按鍵照常使用。聊天畫面關閉後由 [MouseModeController] 重新開啟這個畫面。
  * - 編輯畫面配置時點擊都不會傳到牌桌。
  * - 有動作可以選擇時在手牌右上方顯示按鈕。設定按鈕可以展開設定面板。其餘的點擊都交給牌桌。
+ * - 牌與操作按鈕在放開滑鼠時才作用，按住後移到別處放開就是取消。
  *
  * @property controller 滑鼠模式。
  * @property decisions 提供可以選擇的動作與倒數。
@@ -66,8 +70,33 @@ internal class MouseModeScreen(
     /** 是否以 F1 隱藏介面，與原版共用同一個開關。隱藏時看不見的按鈕與資訊框也不能點。 */
     private val hidesInterface: Boolean get() = minecraft?.options?.hideGui == true
 
-    /** 是否還按著 F1。按住時系統會重複送出按鍵，放開之前只切換一次。 */
-    private var holdsHideKey = false
+    /** 還按著、放開之前只作用一次的按鍵。按住時系統會重複送出按鍵。 */
+    private val heldKeys = mutableSetOf<Int>()
+
+    /** 按下後還沒放開的滑鼠按鍵與指著的東西。放開時仍指著同一個東西才作用。 */
+    private sealed interface HeldPress {
+        /** 按住的滑鼠按鍵。 */
+        val button: Int
+
+        /**
+         * 按在牌桌上。
+         *
+         * @property target 指著的東西。
+         * @property mouseX 按下時滑鼠的水平位置。
+         * @property mouseY 按下時滑鼠的垂直位置。
+         */
+        data class OnTable(override val button: Int, val target: MouseModePress, val mouseX: Double, val mouseY: Double) : HeldPress
+
+        /**
+         * 按在操作按鈕上。
+         *
+         * @property widget 操作按鈕。換了決策後按鈕會重新建立，不會是同一個。
+         */
+        data class OnAction(override val button: Int, val widget: Button) : HeldPress
+    }
+
+    /** 目前按住的東西。沒有時為 null。 */
+    private var held: HeldPress? = null
 
     /** 更新操作按鈕。旁觀時只能看，沒有按鈕。 */
     private fun updateActions() {
@@ -148,6 +177,9 @@ internal class MouseModeScreen(
      */
     fun buttonCenter(token: String): Pair<Int, Int>? = actions.buttonCenter(token)
 
+    /** 確認選牌的按鈕中心。沒有在選好幾張牌時為 null。 */
+    val confirmButtonCenter: Pair<Int, Int>? get() = actions.confirmButtonCenter
+
     /**
      * 設定按鈕、設定面板或編輯畫面配置時的一顆按鈕的中心。
      *
@@ -205,13 +237,12 @@ internal class MouseModeScreen(
 
             // 原版只在沒有開啟畫面時處理這個按鍵。
             keyCode == GLFW.GLFW_KEY_F1 -> {
-                if (!holdsHideKey) options.hideGui = !options.hideGui
-                holdsHideKey = true
+                if (heldKeys.add(keyCode)) options.hideGui = !options.hideGui
                 true
             }
 
             keyCode == GLFW.GLFW_KEY_LEFT || keyCode == GLFW.GLFW_KEY_RIGHT -> {
-                controller.lookFromNextSeat(clockwise = keyCode == GLFW.GLFW_KEY_LEFT)
+                if (heldKeys.add(keyCode)) controller.lookFromNextSeat(clockwise = keyCode == GLFW.GLFW_KEY_LEFT)
                 true
             }
 
@@ -228,7 +259,7 @@ internal class MouseModeScreen(
     private fun blockedWhileEditing(): List<KeyMapping> = listOfNotNull(controller.settingsKey, minecraft?.options?.keyChat, minecraft?.options?.keyCommand)
 
     override fun keyReleased(keyCode: Int, scanCode: Int, modifiers: Int): Boolean {
-        if (keyCode == GLFW.GLFW_KEY_F1) holdsHideKey = false
+        heldKeys -= keyCode
         val playerList = minecraft?.options?.keyPlayerList
         if (playerList?.matches(keyCode, scanCode) == true) playerList.isDown = false
         return super.keyReleased(keyCode, scanCode, modifiers)
@@ -236,11 +267,17 @@ internal class MouseModeScreen(
 
     /** 展開或收起設定面板。隱藏介面時沒有作用。 */
     private fun toggleSettings() {
-        if (!hidesInterface) settings.toggle()
+        if (hidesInterface) return
+        held = null
+        settings.toggle()
     }
 
+    /**
+     * 按下滑鼠。設定、桌面中央的面板與旁觀時換方向馬上作用，牌、操作按鈕與結算面板等放開時才作用，見 [mouseReleased]。
+     */
     override fun mouseClicked(mouseX: Double, mouseY: Double, button: Int): Boolean {
         val client = minecraft
+        held = null
         if (client != null && controller.toggleKey.matchesMouse(button)) {
             controller.toggle(client)
             return true
@@ -258,27 +295,70 @@ internal class MouseModeScreen(
             settings.mouseClicked(mouseX, mouseY, button)
             return true
         }
-        if (client != null && button == GLFW.GLFW_MOUSE_BUTTON_RIGHT) {
-            if (pointsAtTable(mouseX, mouseY) && controller.acceptsClicks(client)) controller.clickSecondary()
-            return true
+        if (client == null || button != GLFW.GLFW_MOUSE_BUTTON_LEFT && button != GLFW.GLFW_MOUSE_BUTTON_RIGHT) return super.mouseClicked(mouseX, mouseY, button)
+        val action = if (hidesInterface || button != GLFW.GLFW_MOUSE_BUTTON_LEFT) null else actions.buttonAt(mouseX, mouseY)
+        if (settings.isOpen && !hidesInterface) {
+            settings.close()
+            // 點牌桌只收起設定，不會同時打出牌。操作按鈕有時間限制，照常作用。
+            if (action == null) return true
         }
-        if (client == null || button != GLFW.GLFW_MOUSE_BUTTON_LEFT) return super.mouseClicked(mouseX, mouseY, button)
-        val seat = if (hidesInterface) null else info.seatAt(mouseX, mouseY)
-        if (seat != null && controller.isSpectating) {
-            controller.lookFrom(seat)
-        } else if (controller.acceptsClicks(client)) {
-            if (pointsAtTable(mouseX, mouseY)) {
-                controller.clickTable(client)
-            } else {
-                controller.interruptBlankClicks()
-                actions.mouseClicked(mouseX, mouseY, button)
-            }
-        }
+        press(client, mouseX, mouseY, button, action)
         return true
     }
 
+    /**
+     * 記下按住的東西。旁觀時點各家的資訊馬上換方向。
+     *
+     * @param client 用戶端。
+     * @param mouseX 滑鼠的水平位置。
+     * @param mouseY 滑鼠的垂直位置。
+     * @param button 滑鼠按鍵，左鍵或右鍵。
+     * @param action 按到的操作按鈕。沒有時為 null。
+     */
+    private fun press(client: Minecraft, mouseX: Double, mouseY: Double, button: Int, action: Button?) {
+        val left = button == GLFW.GLFW_MOUSE_BUTTON_LEFT
+        val seat = if (hidesInterface || !left) null else info.seatAt(mouseX, mouseY)
+        if (seat != null && controller.isSpectating) {
+            controller.lookFrom(seat)
+            return
+        }
+        if (!controller.acceptsClicks(client)) return
+        if (pointsAtTable(mouseX, mouseY)) {
+            val target = if (left) controller.pressTable(client) else controller.pressSecondary(client)
+            held = target?.let { HeldPress.OnTable(button = button, target = it, mouseX = mouseX, mouseY = mouseY) }
+        } else if (left) {
+            controller.interruptBlankClicks()
+            held = action?.let { HeldPress.OnAction(button = button, widget = it) }
+        }
+    }
+
+    /**
+     * 放開滑鼠時對按住的東西作用。
+     *
+     * @param client 用戶端。
+     * @param mouseX 滑鼠的水平位置。
+     * @param mouseY 滑鼠的垂直位置。
+     * @param press 按住的東西。
+     */
+    private fun release(client: Minecraft, mouseX: Double, mouseY: Double, press: HeldPress) {
+        when (press) {
+            is HeldPress.OnAction -> if (actions.buttonAt(mouseX, mouseY) === press.widget) press.widget.mouseClicked(mouseX, mouseY, press.button)
+
+            is HeldPress.OnTable -> {
+                // 結算面板上點不同的地方有不同的作用，拖動之後不算點擊。
+                val dragged = abs(mouseX - press.mouseX) > SETTLEMENT_CLICK_TOLERANCE || abs(mouseY - press.mouseY) > SETTLEMENT_CLICK_TOLERANCE
+                if (!pointsAtTable(mouseX, mouseY) || press.target.settlement && dragged) return
+                if (press.button == GLFW.GLFW_MOUSE_BUTTON_LEFT) controller.releaseTable(client, press.target) else controller.releaseSecondary(client, press.target)
+            }
+        }
+    }
+
     override fun mouseWheelScrolled(mouseX: Double, mouseY: Double, amount: Double): Boolean {
-        if (pointsAtSettings(mouseX, mouseY)) settings.mouseScrolled(amount) else controller.zoomBy(amount)
+        when {
+            pointsAtSettings(mouseX, mouseY) -> settings.mouseScrolled(amount)
+            hasControlDown() -> controller.tiltBy(amount)
+            else -> controller.zoomBy(amount)
+        }
         return true
     }
 
@@ -293,10 +373,16 @@ internal class MouseModeScreen(
     override fun mouseReleased(mouseX: Double, mouseY: Double, button: Int): Boolean {
         settings.endDrag()
         if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT) editor.endDrag()
+        val client = minecraft
+        held?.takeIf { it.button == button }?.let { press ->
+            held = null
+            if (client != null) release(client, mouseX, mouseY, press)
+        }
         return super.mouseReleased(mouseX, mouseY, button)
     }
 
     override fun endPointerDrags() {
+        held = null
         settings.endDrag()
         editor.cancelDrag()
     }
@@ -328,5 +414,8 @@ internal class MouseModeScreen(
 
         /** 設定按鈕與面板畫在操作按鈕上面，移到同一個地方時仍然看得到。 */
         const val SETTINGS_Z: Double = 200.0
+
+        /** 點結算面板時，按下與放開之間最多可以移動多遠。 */
+        const val SETTLEMENT_CLICK_TOLERANCE: Double = 6.0
     }
 }

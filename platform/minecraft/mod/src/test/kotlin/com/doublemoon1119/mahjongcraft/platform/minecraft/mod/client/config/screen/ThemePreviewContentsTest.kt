@@ -85,6 +85,15 @@ class ThemePreviewContentsTest {
         assertTrue(resourceId("mahjongcraft", InterfaceBackground.HUD_ANALYSIS.texturePath) in content.backgrounds)
     }
 
+    /** 滑鼠模式的一頁列出牌提示、骰子結果與不能按的按鈕的底圖。 */
+    @Test
+    fun `the mouse mode page uses its panels and buttons`() {
+        val backgrounds = contents.of(InterfacePreviewSample.MOUSE_MODE, emptySet()).backgrounds
+        listOf(InterfaceBackground.WORLD_TILE_POPUP, InterfaceBackground.WORLD_DICE, InterfaceBackground.BUTTON_DISABLED, InterfaceBackground.WORLD_ROUND_INFO).forEach {
+            assertTrue(resourceId("mahjongcraft", it.texturePath) in backgrounds, "The page must list $it")
+        }
+    }
+
     /** 玩家資訊面板上的 AI 頭像是未知牌面。 */
     @Test
     fun `player panels use the unknown face`() {

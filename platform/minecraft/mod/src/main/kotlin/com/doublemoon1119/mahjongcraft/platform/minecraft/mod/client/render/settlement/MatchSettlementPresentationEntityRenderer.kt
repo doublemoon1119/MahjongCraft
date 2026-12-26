@@ -71,7 +71,7 @@ class MatchSettlementPresentationEntityRenderer(
         vertexConsumers: MultiBufferSource,
         light: Int,
     ) {
-        if (!entity.displayConfirmed) return
+        if (!entity.displayConfirmed || SettlementPanelPlacement.hiddenWithInterface(entity.managedTableId)) return
         // 滑鼠模式中結算面板是畫面的一部分，一律顯示。
         if (!configStore.current.presentationVisibility.matchSettlementEnabled && !SettlementPanelPlacement.followsScreen(entity.managedTableId)) return
         currentTableId = entity.managedTableId
@@ -98,7 +98,6 @@ class MatchSettlementPresentationEntityRenderer(
         WorldPanelDeferral.draw(matrices, vertexConsumers) { panelMatrices, panelConsumers ->
             // 面板在世界畫完後才畫，期間其他實體可能已改過目前的桌子，畫之前重新指定。
             currentTableId = entity.managedTableId
-            placement.drawBackdrop(panelMatrices, position, alpha, panelConsumers)
             panelMatrices.pushPose()
             placement.apply(panelMatrices, position)
             renderPanel(layout, template, alpha, placement.screenShare, panelMatrices, panelConsumers)
@@ -120,7 +119,7 @@ class MatchSettlementPresentationEntityRenderer(
             }
             SettlementInspectHint.render(
                 font = textRenderer,
-                text = SettlementInspectHint.text(inspectable = false, prompt = prompt),
+                text = SettlementInspectHint.text(selectable = false, inspectable = false, prompt = prompt),
                 panelHalfWidth = layout.panelHalfWidth,
                 panelBottom = layout.panelBottom,
                 alpha = alpha,

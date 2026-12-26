@@ -39,7 +39,7 @@ class HandCloseUpTest {
     @Test
     fun `the hand lines up with the inner rim of the table`() {
         listOf(0.0, 30.0, 45.0).forEach { tilt ->
-            listOf(0.6, 1.0, 1.6).forEach { zoom ->
+            listOf(0.6, 1.0, 1.3).forEach { zoom ->
                 val shot = shot(zoom)
                 val closeUp = closeUp(shot, width = 1.7, tilt = tilt)
                 val angle = tilt * PI / 180
@@ -103,7 +103,7 @@ class HandCloseUpTest {
     /** 張數多的手牌兩側仍留白，放大牌桌時手牌的大小不變。 */
     @Test
     fun `a wide hand stays on the screen at any zoom`() {
-        val widths = listOf(1.0, 1.6).map { zoom ->
+        val widths = listOf(1.0, 1.3).map { zoom ->
             val shot = shot(zoom)
             val closeUp = closeUp(shot, width = 2.1)
             val center = centerOf(tilt = 45.0)

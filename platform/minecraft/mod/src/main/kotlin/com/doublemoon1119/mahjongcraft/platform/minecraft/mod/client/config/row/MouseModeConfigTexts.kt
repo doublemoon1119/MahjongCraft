@@ -5,7 +5,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.Mous
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MouseModeHandTilt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MouseModeQuickInput
 import net.minecraft.network.chat.Component
-import kotlin.math.abs
 
 /** 滑鼠模式各項設定值的文字，供設定畫面與差異清單共用。 */
 internal object MouseModeConfigTexts {
@@ -24,18 +23,6 @@ internal object MouseModeConfigTexts {
      * @return 例如「45°」。
      */
     fun degrees(degrees: Int): Component = Component.literal("$degrees°")
-
-    /**
-     * 鏡頭往左右偏多少。
-     *
-     * @param degrees 往右偏的角度，負數為往左。
-     * @return 正中，或往哪一邊偏幾度。
-     */
-    fun side(degrees: Int): Component = when {
-        degrees == 0 -> Component.translatable(MinecraftClientConfigScreenKeys.MOUSE_MODE_SIDE_CENTER)
-        degrees < 0 -> Component.translatable(MinecraftClientConfigScreenKeys.MOUSE_MODE_SIDE_LEFT, abs(degrees))
-        else -> Component.translatable(MinecraftClientConfigScreenKeys.MOUSE_MODE_SIDE_RIGHT, degrees)
-    }
 
     /**
      * 手牌的傾斜。

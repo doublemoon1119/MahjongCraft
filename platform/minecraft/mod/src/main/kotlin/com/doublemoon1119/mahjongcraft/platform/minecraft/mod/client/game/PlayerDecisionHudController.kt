@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game
 
+import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.parseCanonicalUuidOrNull
 import com.doublemoon1119.mahjongcraft.flow.client.game.ClientDecisionTimerStateStore
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PlayerDecisionPhase
 import com.doublemoon1119.mahjongcraft.format.protocol.conversion.platform.NetworkJson
@@ -420,6 +421,21 @@ class PlayerDecisionHudController(
         // 別場或較早決策留下的面板不送出，也不讓它的點擊落到其他處理。
         if (entity.managedMatchId?.toString() != prompt.matchId || entity.decisionKey != prompt.decisionKey) return true
         return applyOutcome(prompt, tileSelection.confirm(prompt, promptStore.isTileSelectionActive()), panelMatchId = entity.managedMatchId)
+    }
+
+    /** 是否正在選好幾張牌，選完還要再確認才送出。 */
+    internal val awaitsTileConfirmation: Boolean
+        get() = (currentTileSelectionProgress()?.validRange?.last ?: 1) > 1
+
+    /** 送出目前選好的牌，與右鍵自己的確認面板相同。張數不對或正在等伺服器回應時沒有作用。 */
+    internal fun confirmTileSelection() {
+        val prompt = promptStore.prompt ?: return
+        if (submissionTracker.isPending()) return
+        applyOutcome(
+            prompt = prompt,
+            outcome = tileSelection.confirm(prompt, promptStore.isTileSelectionActive()),
+            panelMatchId = prompt.matchId?.let(::parseCanonicalUuidOrNull),
+        )
     }
 
     /**

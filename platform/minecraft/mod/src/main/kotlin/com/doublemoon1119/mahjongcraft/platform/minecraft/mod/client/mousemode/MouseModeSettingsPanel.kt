@@ -44,6 +44,7 @@ internal class MouseModeSettingsPanel(
      * @property maximumBottom 面板往下展開時最多到哪裡。
      * @property opener 設定按鈕的範圍。
      * @property config 設定。
+     * @property maximumZoomPercent 最多能放大到多少。
      * @property scrollIndex 看得到的第一列。
      * @property isOpen 面板是否展開。
      */
@@ -53,6 +54,7 @@ internal class MouseModeSettingsPanel(
         val maximumBottom: Int,
         val opener: ScreenRectangle,
         val config: MouseModeConfig,
+        val maximumZoomPercent: Int,
         val scrollIndex: Int,
         val isOpen: Boolean,
     )
@@ -101,8 +103,9 @@ internal class MouseModeSettingsPanel(
      */
     fun update(width: Int, height: Int, maximumBottom: Int, opener: ScreenRectangle) {
         val config = controller.settings
-        if (source == Source(width, height, maximumBottom, opener, config, scroll.index, isOpen)) return
-        rows = MouseModeConfigRows.rows(config, controller::changeSettings)
+        val maximumZoom = controller.maximumZoomPercent
+        if (source == Source(width, height, maximumBottom, opener, config, maximumZoom, scroll.index, isOpen)) return
+        rows = MouseModeConfigRows.rows(config, maximumZoom, controller::changeSettings)
         layout = MouseModeSettingsLayout(
             screenWidth = width,
             screenHeight = height,
@@ -111,7 +114,7 @@ internal class MouseModeSettingsPanel(
             rowCount = rows.size,
         )
         scroll.clamp(layout.scrollbar(scroll.index).maximumScroll)
-        source = Source(width, height, maximumBottom, opener, config, scroll.index, isOpen)
+        source = Source(width, height, maximumBottom, opener, config, maximumZoom, scroll.index, isOpen)
         buttons = listOf(openerButton(opener) { toggle() }.also { it.outlined = isOpen }) + if (isOpen) controls() + footer() else emptyList()
     }
 

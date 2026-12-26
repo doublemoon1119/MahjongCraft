@@ -17,7 +17,7 @@ data class ScreenPanelFraming(val origin: DiceAnimationVector, val scale: Double
     /** 計算面板位置的入口。 */
     companion object {
         /** 面板離鏡頭多遠。很近才不會被牌桌旁的東西擋住。 */
-        private const val DEPTH: Double = 0.5
+        const val DEPTH: Double = 0.5
 
         /** 面板寬與高最多佔畫面的比例，四周留給牌桌。 */
         const val COVERAGE: Double = 0.85

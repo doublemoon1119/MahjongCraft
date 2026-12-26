@@ -14,6 +14,9 @@ interface MouseModeView {
     /** 鏡頭是否不在玩家的視角。 */
     val isAway: Boolean
 
+    /** 這一幀結算面板後面的暗幕。沒有調暗時為 null。 */
+    val settlementBackdrop: MouseModeBackdrop?
+
     /**
      * 原版決定好玩家的視角之後，取得鏡頭要移到哪裡。
      *

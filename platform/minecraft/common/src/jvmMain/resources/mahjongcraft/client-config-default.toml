@@ -79,12 +79,11 @@ settings-button-y = 0.01
 [mouse-mode]
 # Enter mouse mode when a match starts.
 auto-enter-enabled = false
-# Camera zoom in percent, from 60 to 160. The mouse wheel changes this too.
+# Camera zoom in percent, from 60 to 130. The mouse wheel changes this too.
+# Wide hands and narrow windows stop earlier, before the hand would sink into the table.
 zoom-percent = 100
-# How far the camera looks down in degrees, from 40 to 65.
+# How far the camera looks down in degrees, from 40 to 65. Ctrl + mouse wheel changes this too.
 pitch-degrees = 45
-# How far the camera moves around the table in degrees, from -20 (your left) to 20 (your right).
-side-degrees = 0
 # How far your own hand leans back: "upright", "tilted-30" or "tilted-45".
 hand-tilt = "tilted-45"
 # "single-click" discards at once. "double-click" raises the tile first and discards it on the second click.

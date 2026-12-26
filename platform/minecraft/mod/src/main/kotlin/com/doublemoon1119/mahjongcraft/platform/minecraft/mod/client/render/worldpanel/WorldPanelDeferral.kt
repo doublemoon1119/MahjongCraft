@@ -60,6 +60,22 @@ internal object WorldPanelDeferral {
     }
 
     /**
+     * 等世界畫完再畫一個固定在鏡頭前面的面板。座標的原點在鏡頭，X 往右、Y 往上、Z 往鏡頭後方。
+     *
+     * 只能在世界繪製開始之後、畫完之前呼叫，其他時候不畫。
+     *
+     * @param distance 面板算是離鏡頭多遠，決定與其他面板的先後。
+     * @param panel 以指定的座標轉換與繪製緩衝畫出整個面板。
+     */
+    fun drawBeforeCamera(distance: Double, panel: (PoseStack, MultiBufferSource) -> Unit) {
+        queue.submit(distance * distance) {
+            val immediate = Minecraft.getInstance().renderBuffers().bufferSource()
+            panel(PoseStack(), immediate)
+            immediate.endBatch()
+        }
+    }
+
+    /**
      * 以鏡頭為原點、鏡頭轉向為座標軸的座標轉換。
      *
      * - 鏡頭的轉向依 Minecraft 版本，放在實體的座標轉換，或繪製狀態的模型檢視矩陣。

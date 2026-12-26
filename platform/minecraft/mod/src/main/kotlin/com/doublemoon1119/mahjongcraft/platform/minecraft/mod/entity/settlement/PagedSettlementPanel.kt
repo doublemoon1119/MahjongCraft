@@ -14,6 +14,14 @@ interface PagedSettlementPanel {
     val endGameTime: Long
 
     /**
+     * 面板開始後經過多久。
+     *
+     * @param tickDelta 本 tick 的部分經過時間。
+     * @return 經過的 tick，還沒開始時為負值。
+     */
+    fun elapsedTicks(tickDelta: Float): Double
+
+    /**
      * 依時間排列的每一頁。
      *
      * @return 每一頁。打牌途中只列分數變化的小面板不能提早，為空。

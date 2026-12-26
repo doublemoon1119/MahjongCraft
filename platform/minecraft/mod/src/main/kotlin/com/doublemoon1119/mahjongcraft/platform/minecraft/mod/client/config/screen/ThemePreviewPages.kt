@@ -17,6 +17,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.entity.Mo
 import com.doublemoon1119.mahjongcraft.platform.minecraft.stick.MahjongScoringStickDenomination
 import com.doublemoon1119.mahjongcraft.platform.minecraft.theme.MinecraftThemeScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.MinecraftTileAssetRegistry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.UNKNOWN_TILE_ASSET_KEY
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.allTileAssetKeys
 import net.minecraft.core.BlockPos
 import net.minecraft.core.registries.BuiltInRegistries
@@ -49,8 +50,14 @@ internal class ThemePreviewPages(
      */
     fun of(category: ThemePreviewCategory): List<ThemePreviewPage> = when (category) {
         ThemePreviewCategory.INTERFACE -> InterfacePreviewSample.entries.map { sample ->
-            val tileAssetKeys = if (sample == InterfacePreviewSample.HUD) hudTileAssetKeys else emptySet()
-            ThemePreviewPage.Interface(sample = sample, content = contents.of(sample, tileAssetKeys))
+            val content = when (sample) {
+                InterfacePreviewSample.MENUS -> contents.of(sample, emptySet())
+                InterfacePreviewSample.HUD -> contents.of(sample, hudTileAssetKeys)
+                InterfacePreviewSample.MOUSE_MODE -> ThemePreviewMouseMode.scene.let { scene ->
+                    contents.of(sample, hudTileAssetKeys + UNKNOWN_TILE_ASSET_KEY + scene.tiles.mapNotNull { it.assetKey }) + contents.of(scene) + contents.ofItems(listOf(ModItems.MAHJONG_DICE))
+                }
+            }
+            ThemePreviewPage.Interface(sample = sample, content = content)
         }
         ThemePreviewCategory.ENTITIES -> listOf(
             entityPage(ModEntities.mahjongTile, ThemePreviewObjectScenes.tiles()),

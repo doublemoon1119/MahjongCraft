@@ -42,6 +42,7 @@ import com.mojang.blaze3d.vertex.VertexSorting
 import com.mojang.math.Axis
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.GuiGraphics
+import net.minecraft.client.gui.navigation.ScreenRectangle
 import net.minecraft.client.model.TridentModel
 import net.minecraft.client.model.geom.ModelLayers
 import net.minecraft.client.multiplayer.ClientLevel
@@ -185,18 +186,30 @@ internal class GuideSceneRenderer(
     }
 
     /**
-     * 以對局中的鏡頭看著場景，畫滿整個畫面。鏡頭有遠近感，與遊戲世界中看到的相同，不提示滑鼠指著的東西。
+     * 以對局中的鏡頭看著場景，畫滿整個畫面或指定的範圍。鏡頭有遠近感，與遊戲世界中看到的相同，不提示滑鼠指著的東西。
      *
      * @param context GUI 繪製上下文。
      * @param scene 要繪製的場景。場景自己的視角不使用。
      * @param shot 鏡頭在場景座標中的位置、方向與視野。
+     * @param area 畫在畫面的哪個範圍，超出範圍的部分不會裁掉。預設為整個畫面。
      */
-    fun render(context: GuiGraphics, scene: GuideScene, shot: CameraShot) {
+    fun render(
+        context: GuiGraphics,
+        scene: GuideScene,
+        shot: CameraShot,
+        area: ScreenRectangle = ScreenRectangle(0, 0, context.guiWidth(), context.guiHeight()),
+    ) {
         val client = Minecraft.getInstance()
         val rotation = rotation(shot.pose.pitch.toFloat(), shot.pose.yaw.toFloat() + HALF_TURN_DEGREES)
         val projection = Matrix4f(RenderSystem.getProjectionMatrix())
         val sorting = RenderSystem.getVertexSorting()
-        val aspect = client.window.width.coerceAtLeast(1).toFloat() / client.window.height.coerceAtLeast(1)
+        val screenAspect = client.window.width.coerceAtLeast(1).toFloat() / client.window.height.coerceAtLeast(1)
+        val widthShare = area.width().toFloat() / context.guiWidth()
+        val heightShare = area.height().toFloat() / context.guiHeight()
+        // 先把整個畫面縮小並移到指定的範圍，再套用鏡頭的遠近感。
+        val placement = Matrix4f()
+            .translation((area.left() + area.right()).toFloat() / context.guiWidth() - 1f, 1f - (area.top() + area.bottom()).toFloat() / context.guiHeight(), 0f)
+            .scale(widthShare, heightShare, 1f)
         context.flush()
         RenderSystem.clear(GL11.GL_DEPTH_BUFFER_BIT, Minecraft.ON_OSX)
         val matrices = context.pose()
@@ -206,7 +219,7 @@ internal class GuideSceneRenderer(
             ModelViewMatrix.setIdentity()
             ModelViewMatrix.apply()
             RenderSystem.setProjectionMatrix(
-                Matrix4f().setPerspective(Math.toRadians(shot.fovDegrees).toFloat(), aspect, NEAR_DISTANCE, FAR_DISTANCE),
+                placement.mul(Matrix4f().setPerspective(Math.toRadians(shot.fovDegrees).toFloat(), screenAspect * widthShare / heightShare, NEAR_DISTANCE, FAR_DISTANCE)),
                 VertexSorting.DISTANCE_TO_ORIGIN,
             )
             matrices.setIdentity()

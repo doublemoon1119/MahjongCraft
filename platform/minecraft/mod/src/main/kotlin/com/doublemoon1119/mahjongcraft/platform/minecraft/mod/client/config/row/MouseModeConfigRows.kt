@@ -13,10 +13,11 @@ internal object MouseModeConfigRows {
      * 建立全部選項。
      *
      * @param config 目前的設定。
+     * @param maximumZoomPercent 目前的畫面與手牌最多能放大到多少。
      * @param change 玩家改了一個選項時，收到改好的設定。
      * @return 由上而下的每一列。
      */
-    fun rows(config: MouseModeConfig, change: (MouseModeConfig) -> Unit): List<ConfigRow> = listOf(
+    fun rows(config: MouseModeConfig, maximumZoomPercent: Int = MouseModeConfig.ZOOM_PERCENT_RANGE.last, change: (MouseModeConfig) -> Unit): List<ConfigRow> = listOf(
         ConfigRow.Toggle(
             name = Component.translatable(MinecraftClientConfigScreenKeys.MOUSE_MODE_AUTO_ENTER),
             description = Component.translatable(MinecraftClientConfigScreenKeys.MOUSE_MODE_AUTO_ENTER_DESCRIPTION),
@@ -27,7 +28,7 @@ internal object MouseModeConfigRows {
             name = Component.translatable(MinecraftClientConfigScreenKeys.MOUSE_MODE_ZOOM),
             description = Component.translatable(MinecraftClientConfigScreenKeys.MOUSE_MODE_ZOOM_DESCRIPTION),
             value = config.zoomPercent,
-            range = SteppedRange(values = MouseModeConfig.ZOOM_PERCENT_RANGE, step = 5, shiftStep = 20),
+            range = SteppedRange(values = MouseModeConfig.ZOOM_PERCENT_RANGE.first..maximumZoomPercent, step = 5, shiftStep = 20),
             text = MouseModeConfigTexts::zoom,
             change = { change(config.copy(zoomPercent = it)) },
         ),
@@ -38,14 +39,6 @@ internal object MouseModeConfigRows {
             range = SteppedRange(values = MouseModeConfig.PITCH_DEGREES_RANGE, step = 1, shiftStep = 5),
             text = MouseModeConfigTexts::degrees,
             change = { change(config.copy(pitchDegrees = it)) },
-        ),
-        ConfigRow.Number(
-            name = Component.translatable(MinecraftClientConfigScreenKeys.MOUSE_MODE_SIDE),
-            description = Component.translatable(MinecraftClientConfigScreenKeys.MOUSE_MODE_SIDE_DESCRIPTION),
-            value = config.sideDegrees,
-            range = SteppedRange(values = MouseModeConfig.SIDE_DEGREES_RANGE, step = 1, shiftStep = 5),
-            text = MouseModeConfigTexts::side,
-            change = { change(config.copy(sideDegrees = it)) },
         ),
         choice(
             nameKey = MinecraftClientConfigScreenKeys.MOUSE_MODE_HAND_TILT,

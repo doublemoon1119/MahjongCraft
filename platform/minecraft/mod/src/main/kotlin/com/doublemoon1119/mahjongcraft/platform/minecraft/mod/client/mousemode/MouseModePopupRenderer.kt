@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode
 
 import com.doublemoon1119.mahjongcraft.logic.base.RelativeDirection
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MinecraftTileSetAppearanceDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.background.InterfaceBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.background.fillBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongClientConfigStore
@@ -119,18 +120,55 @@ class MouseModePopupRenderer(
      */
     private fun draw(context: GuiGraphics, tile: MahjongTileEntity, view: MouseModeCameraView, content: List<PopupTile>, opacity: Float) {
         val (right, up) = view.shot.screenPosition(tile.x, tile.y, tile.z, view.aspect) ?: return
-        val markerHeight = if (content.any { it.claimed }) ClaimedTileMarker.height + MARKER_GAP else 0
-        val width = content.size * TILE_WIDTH + (content.size - 1) * TILE_GAP + PADDING * 2
-        val height = TILE_HEIGHT + markerHeight + PADDING * 2
+        val (width, height) = sizeOf(content)
         val left = ((right + 1) / 2 * context.guiWidth() - width / 2.0).roundToInt().coerceIn(MARGIN, (context.guiWidth() - MARGIN - width).coerceAtLeast(MARGIN))
         val top = ((1 - up) / 2 * context.guiHeight() - DISTANCE - height).roundToInt().coerceIn(MARGIN, (context.guiHeight() - MARGIN - height).coerceAtLeast(MARGIN))
+        drawAt(context, left, top, content, appearances.resolve(tile.managedTableId), opacity)
+    }
+
+    /**
+     * 畫出打出一張牌的範例提示。
+     *
+     * @param context 本次 GUI 繪製環境。
+     * @param assetKey 牌面資源鍵。
+     * @param centerX 牌的水平位置。
+     * @param tileTop 牌的垂直位置，提示顯示在上方。
+     */
+    internal fun renderPreview(context: GuiGraphics, assetKey: String, centerX: Int, tileTop: Int) {
+        val content = listOf(PopupTile(assetKey, claimed = false))
+        val (width, height) = sizeOf(content)
+        drawAt(context, centerX - width / 2, tileTop - DISTANCE - height, content, appearances.resolve(null), opacity = 1f)
+    }
+
+    /**
+     * 提示的大小。
+     *
+     * @param content 由左至右的牌。
+     * @return 寬度與高度。
+     */
+    private fun sizeOf(content: List<PopupTile>): Pair<Int, Int> = content.size * TILE_WIDTH + (content.size - 1) * TILE_GAP + PADDING * 2 to TILE_HEIGHT + markerHeight(content) + PADDING * 2
+
+    /** 牌面上方留給鳴牌標記的高度。沒有鳴取的牌時為 0。 */
+    private fun markerHeight(content: List<PopupTile>): Int = if (content.any { it.claimed }) ClaimedTileMarker.height + MARKER_GAP else 0
+
+    /**
+     * 在指定的位置畫一個提示。
+     *
+     * @param context 本次 GUI 繪製環境。
+     * @param left 左界。
+     * @param top 上界。
+     * @param content 由左至右的牌。
+     * @param appearance 牌組外觀。
+     * @param opacity 不透明度。
+     */
+    private fun drawAt(context: GuiGraphics, left: Int, top: Int, content: List<PopupTile>, appearance: MinecraftTileSetAppearanceDefinition, opacity: Float) {
+        val (width, height) = sizeOf(content)
         context.setColor(1f, 1f, 1f, opacity)
         RenderSystem.enableBlend()
         context.fillBackground(InterfaceBackground.WORLD_TILE_POPUP, left, top, left + width, top + height, BACKGROUND)
-        val appearance = appearances.resolve(tile.managedTableId)
         content.forEachIndexed { index, popup ->
             val tileLeft = left + PADDING + index * (TILE_WIDTH + TILE_GAP)
-            val tileTop = top + PADDING + markerHeight
+            val tileTop = top + PADDING + markerHeight(content)
             tileFaces.renderGui(
                 context = context,
                 assetKey = popup.assetKey,

@@ -137,6 +137,22 @@ class TableCameraMotionTest {
         assertEquals(opposite.pose.z, poses.last().z, 0.01)
     }
 
+    /** 旁觀時依序換過每一家、繞了一整圈之後離開，鏡頭走較短的方向，不會再繞回去。 */
+    @Test
+    fun `leaving after circling the table takes the short way`() {
+        val motion = TableCameraMotion()
+        val view = TableCameraFraming.of(TableCameraView(aspect = 16.0 / 9))
+        val seats = listOf(180.0, 270.0, 0.0, 90.0, 180.0).map { view.shot(centerX = 0.0, tabletopY = 1.0, centerZ = 0.0, seatYaw = it) }
+        motion.advance(seats.first(), Duration.ZERO)
+        seats.forEach { seat -> motion.play(seat, 2.seconds) { it.yaw } }
+
+        val yaws = motion.play(null, 2.seconds) { it.yaw }
+
+        val travelled = yaws.zipWithNext { before, after -> abs(after - before) }.sum()
+        assertTrue(travelled < 15, "The camera turned $travelled degrees on the way back")
+        assertFalse(motion.isActive)
+    }
+
     /** 立刻切回時不再移動。 */
     @Test
     fun `cutting returns to the player's view at once`() {

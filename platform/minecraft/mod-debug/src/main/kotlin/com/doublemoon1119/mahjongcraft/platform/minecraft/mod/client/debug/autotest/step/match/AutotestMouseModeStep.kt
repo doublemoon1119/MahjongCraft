@@ -17,6 +17,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestRuntime
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestWorldServices
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.armHold
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.awaitHold
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.releaseWorld
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.AutotestTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.MOUSE_MODE_CAMERA_TICKS
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.MOUSE_MODE_TICKS
@@ -42,6 +45,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.M
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModeWall
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientMahjongStateStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tile.ClientHandTileLayoutController
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.DiceRollPresentationEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongTableStatusEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTileEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mousemode.MinecraftMouseModeKeys
@@ -117,14 +121,23 @@ internal object AutotestMouseModeStep : AutotestStep {
     private suspend fun AutotestContext.watchOpening(): Boolean = coroutineScope {
         val config = configStore.current
         configStore.save(config.copy(mouseMode = MouseModeConfig(autoEnterEnabled = true, wallEnabled = false)))
+        // 結果面板淡入完成時停住世界，加速時也截得到。
+        val dice = armHold { server ->
+            server.overworld().allEntities.any { it is DiceRollPresentationEntity && it.displayConfirmed && it.level().gameTime >= it.revealGameTime + DICE_SHOWN_TICKS }
+        }
         val opening = async {
             if (!check("The mode starts by itself with the match", waitUntil { inMouseMode() })) return@async
             check("The mode starts before the round information appears", client.level?.entitiesForRendering()?.none { it is MahjongTableStatusEntity } == true)
             // 加速時鏡頭停穩之前可能已經發完牌，牌牆一出現就確認。
             val wallAppeared = waitUntil { client.level?.entitiesForRendering()?.any { it is MahjongTileEntity && !it.isInvisible } == true }
             check("The wall is shown while it is built", wallAppeared && hiddenWallTiles() == 0, "appeared $wallAppeared, hidden ${hiddenWallTiles()}")
-            waitUntil(MOUSE_MODE_CAMERA_TICKS) { mouseModeCameraSettled() }
-            screenshot("opening")
+            try {
+                if (!awaitHold("the dice result", dice)) return@async
+                waitUntil(MOUSE_MODE_CAMERA_TICKS) { mouseModeCameraSettled() }
+                screenshot("opening")
+            } finally {
+                withContext(NonCancellable) { releaseWorld() }
+            }
         }
         val running = check("A game is ready", ensureGameRunning())
         opening.await()
@@ -213,7 +226,11 @@ internal object AutotestMouseModeStep : AutotestStep {
         if (!check("The cursor is on the tile", pointed, "$point ${(client.hitResult as? EntityHitResult)?.entity}")) return
         screenshot("pointing")
         if (!check("Clicks are accepted", waitUntil(MOUSE_MODE_TICKS) { mouseMode.acceptsClicks(client) })) return
-        AutotestMouse.click(client, point.first, point.second)
+        val screen = checkNotNull(client.screen)
+        screen.mouseClicked(point.first.toDouble(), point.second.toDouble(), GLFW.GLFW_MOUSE_BUTTON_LEFT)
+        waitTicks(NOTHING_HAPPENS_TICKS)
+        check("Pressing a tile does not discard it yet", ownPlayer(tableId)?.hand == hand)
+        screen.mouseReleased(point.first.toDouble(), point.second.toDouble(), GLFW.GLFW_MOUSE_BUTTON_LEFT)
         val discarded = waitUntil {
             val player = AutotestWorldServices.services().gameRepository.getGame(tableId)?.tableState?.players?.firstOrNull { it.id == playerId }
             player?.discardPile?.entries?.lastOrNull()?.tile?.id == chosen.id
@@ -248,6 +265,11 @@ internal object AutotestMouseModeStep : AutotestStep {
 
         checkNotNull(client.screen).keyPressed(GLFW.GLFW_KEY_ESCAPE, 0, 0)
         check("Escape closes only the panel", waitUntil(MOUSE_MODE_TICKS) { mouseMode.settingsButtonCenter(client, more) == null } && inMouseMode())
+
+        if (!clickSetting(settings)) return
+        waitUntil(MOUSE_MODE_TICKS) { mouseMode.settingsButtonCenter(client, more) != null }
+        AutotestMouse.click(client, client.window.guiScaledWidth / 4, client.window.guiScaledHeight / 2)
+        check("Clicking the table only closes the panel", waitUntil(MOUSE_MODE_TICKS) { mouseMode.settingsButtonCenter(client, more) == null } && inMouseMode())
 
         if (!clickSetting(settings)) return
         waitUntil(MOUSE_MODE_TICKS) { mouseMode.settingsButtonCenter(client, more) != null }
@@ -549,6 +571,9 @@ internal object AutotestMouseModeStep : AutotestStep {
         if (!check("The table is a room at the end of the step", endMatch(tableId))) return
         applyRoomSettings(tableId, original, "The room uses its original settings")
     }
+
+    /** 擲骰結果揭示後過幾刻截圖，已經完整顯示。 */
+    private const val DICE_SHOWN_TICKS = 15L
 
     /** 步驟中止對局時的原因。 */
     private const val ABORT_REASON_ID = "mahjongcraft:autotest_mouse_mode"

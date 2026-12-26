@@ -17,12 +17,10 @@ class TableCameraFramingTest {
     fun `every corner of the table is visible from every allowed angle`() {
         listOf(4.0 / 3, 16.0 / 9, 21.0 / 9, 0.7).forEach { aspect ->
             listOf(40.0, 45.0, 65.0).forEach { pitch ->
-                listOf(-20.0, 0.0, 20.0).forEach { side ->
-                    val shot = shotOf(TableCameraView(aspect = aspect, pitchDegrees = pitch, sideDegrees = side))
-                    corners().forEach { (x, z) ->
-                        val (right, up) = project(shot, x, 0.0, z, aspect)
-                        assertTrue(abs(right) <= 0.95 && abs(up) <= 0.95, "Corner $x,$z is at $right,$up for $aspect/$pitch/$side")
-                    }
+                val shot = shotOf(TableCameraView(aspect = aspect, pitchDegrees = pitch))
+                corners().forEach { (x, z) ->
+                    val (right, up) = project(shot, x, 0.0, z, aspect)
+                    assertTrue(abs(right) <= 0.95 && abs(up) <= 0.95, "Corner $x,$z is at $right,$up for $aspect/$pitch")
                 }
             }
         }
@@ -60,21 +58,11 @@ class TableCameraFramingTest {
         }
     }
 
-    /** 往右偏時鏡頭移到座位的右手邊，仍朝向桌子。 */
-    @Test
-    fun `a positive side angle moves the camera to the right of the seat`() {
-        // 角度 180 朝北，坐在南側，右手邊是東。
-        val pose = shotOf(TableCameraView(aspect = WIDE, sideDegrees = 20.0)).pose
-
-        assertTrue(pose.x > 0.5, "The camera is at ${pose.x}")
-        assertEquals(160.0, pose.yaw)
-    }
-
     /** 放大時靠近桌子，自己這一側的桌邊留在原來的高度。 */
     @Test
     fun `zooming in keeps the near edge in place`() {
         val normal = shotOf(TableCameraView(aspect = WIDE))
-        val zoomed = shotOf(TableCameraView(aspect = WIDE, zoom = 1.5))
+        val zoomed = shotOf(TableCameraView(aspect = WIDE, zoom = 1.3))
 
         assertTrue(zoomed.pose.y < normal.pose.y, "${zoomed.pose.y} is not below ${normal.pose.y}")
         assertEquals(project(normal, 0.0, 0.0, 1.5, WIDE).second, project(zoomed, 0.0, 0.0, 1.5, WIDE).second, 0.001)
@@ -107,7 +95,6 @@ class TableCameraFramingTest {
     fun `values outside the allowed ranges are rejected`() {
         assertFailsWith<IllegalArgumentException> { TableCameraView(aspect = 0.0) }
         assertFailsWith<IllegalArgumentException> { TableCameraView(aspect = WIDE, pitchDegrees = 30.0) }
-        assertFailsWith<IllegalArgumentException> { TableCameraView(aspect = WIDE, sideDegrees = 21.0) }
         assertFailsWith<IllegalArgumentException> { TableCameraView(aspect = WIDE, zoom = 2.0) }
     }
 

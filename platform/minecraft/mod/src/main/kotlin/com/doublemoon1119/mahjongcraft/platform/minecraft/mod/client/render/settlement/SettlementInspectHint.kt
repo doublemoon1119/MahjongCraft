@@ -13,7 +13,7 @@ import net.minecraft.network.chat.Component
  * 結算面板右下角的提示。
  *
  * - 排行面板教玩家查看明細：滑鼠模式中是點擊玩家，平常是蹲下看著玩家。
- * - 滑鼠模式中打這一場的玩家可以點空白處換頁，見 [SettlementContinuePrompt]。
+ * - 滑鼠模式中打這一場的玩家可以點擊換頁。可以查看明細時點玩家不會換頁，見 [SettlementContinuePrompt]。
  *
  * 查看明細的提示：
  *
@@ -56,17 +56,18 @@ internal object SettlementInspectHint {
     /**
      * 這一刻要顯示的提示文字：可以查看明細，以及滑鼠模式中的換頁提示。兩項都有時並排在同一行。
      *
+     * @param selectable 有可以點選查看明細的玩家，要點其他地方才會換頁。
      * @param inspectable 顯示查看明細的提示。
      * @param prompt 換頁提示。沒有時為 null。
      * @return 提示文字。都沒有時為 null。
      */
-    fun text(inspectable: Boolean, prompt: SettlementContinuePrompt?): Component? {
+    fun text(selectable: Boolean, inspectable: Boolean, prompt: SettlementContinuePrompt?): Component? {
         val inspect = when {
             !inspectable -> null
             MouseModeHook.cursorDirection() == null -> MinecraftMessageKeys.SETTLEMENT_INSPECT_HINT
             else -> MinecraftMessageKeys.SETTLEMENT_CLICK_HINT
         }
-        val keys = listOfNotNull(inspect, prompt?.translationKey)
+        val keys = listOfNotNull(inspect, prompt?.translationKey(selectable))
         if (keys.isEmpty()) return null
         return keys.drop(1).fold(Component.translatable(keys.first())) { line, key -> line.append(SEPARATOR).append(Component.translatable(key)) }
     }

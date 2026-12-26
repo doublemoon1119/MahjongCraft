@@ -463,7 +463,6 @@ class MahjongClientConfigStore private constructor(
             MouseModeField("auto-enter-enabled") { it.autoEnterEnabled.toString() },
             MouseModeField("zoom-percent") { it.zoomPercent.toString() },
             MouseModeField("pitch-degrees") { it.pitchDegrees.toString() },
-            MouseModeField("side-degrees") { it.sideDegrees.toString() },
             MouseModeField("hand-tilt") { quoted(MouseModeHandTilt.serializer(), it.handTilt) },
             MouseModeField("discard-style") { quoted(MouseModeDiscardStyle.serializer(), it.discardStyle) },
             MouseModeField("quick-pass") { quoted(MouseModeQuickInput.serializer(), it.quickPass) },

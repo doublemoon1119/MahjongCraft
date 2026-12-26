@@ -88,7 +88,7 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
         vertexConsumers: MultiBufferSource,
         light: Int,
     ) {
-        if (!entity.displayConfirmed) return
+        if (!entity.displayConfirmed || SettlementPanelPlacement.hiddenWithInterface(entity.managedTableId)) return
         // 滑鼠模式中結算面板是畫面的一部分，一律顯示。
         if (!configStore.current.presentationVisibility.drawSettlementEnabled && !SettlementPanelPlacement.followsScreen(entity.managedTableId)) return
         currentTableId = entity.managedTableId
@@ -107,11 +107,11 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
         } else {
             WorldPanelRenderer.phaseAlpha(elapsed, 40.0, 50.0, 160.0 + extraTicks, 180.0 + extraTicks)
         }
-        // 換頁時面板淡出淡入，後面的牌桌維持調暗。
-        val backdropAlpha = if (hasInformationPhase) WorldPanelRenderer.phaseAlpha(elapsed, 30.0, 40.0, 220.0 + extraTicks, 240.0 + extraTicks) else rankingAlpha
         val settledTick = ExhaustiveDrawSettlementPresentationEntity.rankingSettledSoundTick(hasInformationPhase).toDouble()
         val panelAlpha = maxOf(informationAlpha, rankingAlpha)
-        if (maxOf(panelAlpha, backdropAlpha) <= 0f) return
+        // 換頁的瞬間兩頁都看不見，點擊仍要照常處理。
+        val betweenPages = hasInformationPhase && elapsed in INFORMATION_FADE_OUT_START..RANKING_FADE_IN_END
+        if (panelAlpha <= 0f && !betweenPages) return
         val scoreAnimationStart = if (hasInformationPhase) 130.0 else 70.0
         val scoreProgress = ((elapsed - scoreAnimationStart) / 40.0).coerceIn(0.0, 1.0)
         val rankingPresentation = ScoreRankingPresentation(entity.players.map { player -> player.toScoreRankingPlayer() })
@@ -201,8 +201,6 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
         WorldPanelDeferral.draw(matrices, vertexConsumers) { panelMatrices, panelConsumers ->
             // 面板在世界畫完後才畫，期間其他實體可能已改過目前的桌子，畫之前重新指定。
             currentTableId = entity.managedTableId
-            placement.drawBackdrop(panelMatrices, position, backdropAlpha, panelConsumers)
-            // 換頁的瞬間兩頁都看不見，只留下調暗的牌桌。
             if (panelAlpha <= 0f) return@draw
             panelMatrices.pushPose()
             placement.apply(panelMatrices, position)
@@ -268,7 +266,7 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
                 if (areaAlpha > 0f && player != null) drawBreakdownArea(player, rankingLayout, areaTop, areaAlpha, panelMatrices, panelConsumers)
             }
             focus.indicator?.let { SettlementRankingHighlightRenderer.renderIndicator(it, rankingLayout.deltaRightX, areaTop, rankingAlpha, panelMatrices, panelConsumers) }
-            SettlementInspectHint.render(textRenderer, SettlementInspectHint.text(inspectable, prompt), sharedPanelHalfWidth, sharedPanelBottom, panelAlpha, panelMatrices, panelConsumers)
+            SettlementInspectHint.render(textRenderer, SettlementInspectHint.text(selectable, inspectable, prompt), sharedPanelHalfWidth, sharedPanelBottom, panelAlpha, panelMatrices, panelConsumers)
             panelMatrices.popPose()
         }
     }

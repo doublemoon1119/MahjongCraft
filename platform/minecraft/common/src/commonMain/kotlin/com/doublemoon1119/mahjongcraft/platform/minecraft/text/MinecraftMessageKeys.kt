@@ -288,6 +288,9 @@ object MinecraftMessageKeys {
     /** 滑鼠模式中，結算面板右下角提醒玩家可以點擊空白處換頁的提示，不帶參數。 */
     const val SETTLEMENT_CONTINUE_HINT = "mahjongcraft.message.settlement_continue_hint"
 
+    /** 滑鼠模式中，結算面板上有可以查看明細的玩家時的換頁提示：點玩家以外的地方。 */
+    const val SETTLEMENT_CONTINUE_ELSEWHERE_HINT = "mahjongcraft.message.settlement_continue_elsewhere_hint"
+
     /** 滑鼠模式中，玩家已經看完結算的一頁、正在等其他玩家的提示，不帶參數。 */
     const val SETTLEMENT_WAITING_HINT = "mahjongcraft.message.settlement_waiting_hint"
 
@@ -791,6 +794,7 @@ object MinecraftMessageKeys {
         SETTLEMENT_INSPECT_HINT,
         SETTLEMENT_CLICK_HINT,
         SETTLEMENT_CONTINUE_HINT,
+        SETTLEMENT_CONTINUE_ELSEWHERE_HINT,
         SETTLEMENT_WAITING_HINT,
         LIST_SEPARATOR,
         ROUND_RESULT_DETAILS_LABEL,

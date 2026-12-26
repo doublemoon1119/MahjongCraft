@@ -163,7 +163,6 @@ private fun MutableComponent.appendMouseModeChanges(from: MouseModeConfig, to: M
     append(MinecraftClientConfigScreenKeys.MOUSE_MODE_AUTO_ENTER, MouseModeConfig::autoEnterEnabled, ::booleanText)
     append(MinecraftClientConfigScreenKeys.MOUSE_MODE_ZOOM, MouseModeConfig::zoomPercent, MouseModeConfigTexts::zoom)
     append(MinecraftClientConfigScreenKeys.MOUSE_MODE_PITCH, MouseModeConfig::pitchDegrees, MouseModeConfigTexts::degrees)
-    append(MinecraftClientConfigScreenKeys.MOUSE_MODE_SIDE, MouseModeConfig::sideDegrees, MouseModeConfigTexts::side)
     append(MinecraftClientConfigScreenKeys.MOUSE_MODE_HAND_TILT, MouseModeConfig::handTilt, MouseModeConfigTexts::handTilt)
     append(MinecraftClientConfigScreenKeys.MOUSE_MODE_DISCARD_STYLE, MouseModeConfig::discardStyle, MouseModeConfigTexts::discardStyle)
     append(MinecraftClientConfigScreenKeys.MOUSE_MODE_QUICK_PASS, MouseModeConfig::quickPass, MouseModeConfigTexts::quickInput)

@@ -167,7 +167,7 @@ class WinSettlementPresentationEntity(
      * @param tickDelta 本 tick 的部分經過時間。
      * @return 從舞台開始起算、包含部分 tick 的相對時間。
      */
-    fun elapsedTicks(tickDelta: Float): Double = level().gameTime + tickDelta.toDouble() - startGameTime
+    override fun elapsedTicks(tickDelta: Float): Double = level().gameTime + tickDelta.toDouble() - startGameTime
 
     /**
      * 排行榜上要播名次落定效果的列，見 [SettlementRankSettling]。

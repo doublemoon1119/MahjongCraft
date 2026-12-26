@@ -97,7 +97,7 @@ class ExhaustiveDrawSettlementPresentationEntity(
      *
      * @param tickDelta 本 tick 的部分經過時間。
      */
-    fun elapsedTicks(tickDelta: Float): Double = level().gameTime + tickDelta.toDouble() - startGameTime
+    override fun elapsedTicks(tickDelta: Float): Double = level().gameTime + tickDelta.toDouble() - startGameTime
 
     /**
      * 排行榜上要播名次落定效果的玩家，見 [SettlementRankSettling]。

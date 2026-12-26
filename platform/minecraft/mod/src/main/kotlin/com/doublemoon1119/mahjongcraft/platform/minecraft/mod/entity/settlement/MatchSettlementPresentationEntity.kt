@@ -114,7 +114,7 @@ class MatchSettlementPresentationEntity(
      * @param tickDelta 本 tick 的部分經過時間。
      * @return 相對舞台開始時間經過的 tick。
      */
-    fun elapsedTicks(tickDelta: Float): Double = level().gameTime + tickDelta.toDouble() - startGameTime
+    override fun elapsedTicks(tickDelta: Float): Double = level().gameTime + tickDelta.toDouble() - startGameTime
 
     /**
      * 依模板順序取得逐列揭曉的玩家。

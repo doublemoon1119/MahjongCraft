@@ -581,7 +581,7 @@ class PrivateHandLayout(private val tileSize: MahjongTileSize) {
 
     /**
      * 依本人順序換位時會越過其他牌的牌：兩次順序都有的牌中，能維持原本前後順序的最多一組之外的牌，以及從摸牌位插入立牌的牌。
-     * 第一次出現在立牌的牌（例如開局發完牌）不算插入。
+     * 第一次出現在立牌的牌（例如開局發完牌）不算插入。插入後仍在最右邊的牌不會越過任何牌，與其他牌一起平移。
      *
      * 每張牌的層數依移動的格數決定，見 [TableStepMotionPlanner.crossingLayers]。摸牌位算在立牌最右邊再過去一格。
      *
@@ -595,7 +595,7 @@ class PrivateHandLayout(private val tileSize: MahjongTileSize) {
         val currentIndex = current.withIndex().associate { (index, id) -> id to index }
         val stayed = current.filter { it in previousIndex }.sortedBy { previousIndex.getValue(it) }
         val kept = TableStepMotionPlanner.longestIncreasingSubsequence(stayed.map { currentIndex.getValue(it) }).mapTo(mutableSetOf()) { stayed[it] }
-        val inserted = setOfNotNull(previousDrawnId?.takeIf { it in currentIndex })
+        val inserted = setOfNotNull(previousDrawnId?.takeIf { it in currentIndex && it != current.last() })
         val crossing = buildSet {
             addAll(stayed)
             removeAll(kept)

@@ -17,6 +17,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scene
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scene.GuideViewer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tile.ClientHandTileLayoutController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mousemode.MouseModeSeat
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mousemode.MouseModeZoomLimit
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.status.TableStatusPages
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.status.TableStatusSeat
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileTableLayout
@@ -25,6 +26,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.tilted
 import net.minecraft.core.BlockPos
 import net.minecraft.world.level.block.Blocks
 import kotlin.math.abs
+import kotlin.math.min
 import kotlin.uuid.Uuid
 
 /**
@@ -71,8 +73,15 @@ internal class MouseModeDemoTable {
             centerZ = TABLE_CENTER,
             yaw = VIEWER_YAW,
         )
-        val shot = shot(seat, config, aspect, zoom = config.zoomPercent / PERCENT)
         val size = ClientHandTileLayoutController.HandSize.of(standing = ownHand.size, melds = 0, size = MahjongTileSize.BASE)
+        val maximumZoom = MouseModeZoomLimit.of(
+            aspect = aspect,
+            pitchDegrees = config.pitchDegrees.toDouble(),
+            tiltDegrees = config.handTilt.degrees.toDouble(),
+            handWidth = size.width,
+            tileSize = size.tileSize,
+        )
+        val shot = shot(seat, config, aspect, zoom = min(config.zoomPercent / PERCENT, maximumZoom))
         val (footX, footZ) = seat.handCenterAt(seat.handShift(ownHand.map { it.x to it.z }) ?: 0.0)
         val hand = HandCloseUp.of(
             shot = shot,
@@ -104,7 +113,6 @@ internal class MouseModeDemoTable {
         view = TableCameraView(
             aspect = aspect,
             pitchDegrees = config.pitchDegrees.toDouble(),
-            sideDegrees = config.sideDegrees.toDouble(),
             zoom = zoom,
         ),
     ).shot(seat.centerX, seat.tabletopY, seat.centerZ, seat.yaw)

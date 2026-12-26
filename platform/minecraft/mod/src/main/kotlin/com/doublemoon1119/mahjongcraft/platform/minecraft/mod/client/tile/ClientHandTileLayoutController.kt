@@ -100,6 +100,12 @@ class ClientHandTileLayoutController(
     /** 剛摸到、還沒落在手牌旁邊的牌。 */
     private val landingIds = mutableSetOf<Uuid>()
 
+    /** 滑鼠模式旁觀時要傾斜並移到鏡頭前面的手牌屬於哪張牌桌的誰。沒有時為 null，每幀讀取一次。 */
+    var watchedHand: () -> Pair<Uuid, Uuid>? = { null }
+
+    /** 上一幀傾斜與移動的手牌屬於誰。 */
+    private var posedPlayer: Uuid? = null
+
     /** 本人升起的手牌與高度，0 為原位，1 為完全升起，每幀讀取一次。只改變本人看到的樣子。 */
     var ownRaisedTiles: () -> Map<Uuid, Float> = { emptyMap() }
 
@@ -213,52 +219,87 @@ class ClientHandTileLayoutController(
         }
         slots.keys.retainAll(active)
         raisedHeights = emptyMap()
-        nextSeatedFrame?.let { seated -> poseOwnHand(seated, tilesByTable[seated.tableId].orEmpty(), next) }
+        posedHand(nextSeatedFrame, time)?.let { posed -> poseHand(posed, tilesByTable[posed.tableId].orEmpty(), next) }
         frame = next
         seatedFrame = nextSeatedFrame
     }
 
     /**
-     * 讓本人立著的手牌往後傾斜並整排移動，選中的牌升起。
+     * 要傾斜並移動的手牌。
+     *
+     * @property tableId 牌桌。
+     * @property matchId 場次。
+     * @property player 手牌的主人。
+     * @property worldTime 世界時間，包含部分 tick。
+     */
+    private data class PosedHand(val tableId: Uuid, val matchId: Uuid, val player: MahjongPlayerSnapshot, val worldTime: Double)
+
+    /**
+     * 這一幀要傾斜並移動誰的手牌：正在旁觀的那一家，否則為本人。
+     *
+     * @param seated 本幀擺放本人手牌依據的資料。本人沒有對局時為 null。
+     * @param time 世界時間，包含部分 tick。
+     * @return 手牌。沒有時為 null。
+     */
+    private fun posedHand(seated: SeatedHandFrame?, time: Double): PosedHand? {
+        val posed = watchedHand()?.let { (tableId, playerId) ->
+            val matchId = stateStore.matchId(tableId) ?: return@let null
+            val player = stateStore.gameSnapshot(tableId)?.players?.firstOrNull { it.id == playerId } ?: return@let null
+            PosedHand(tableId, matchId, player, time)
+        } ?: seated?.let { PosedHand(it.tableId, it.matchId, it.player, it.worldTime) }
+        if (posed?.player?.id != posedPlayer) {
+            posedPlayer = posed?.player?.id
+            clearPose()
+        }
+        return posed
+    }
+
+    /** 清除傾斜與移動手牌時的暫存。 */
+    private fun clearPose() {
+        handMembership.clear()
+        landingIds.clear()
+        handPositions.clear()
+    }
+
+    /**
+     * 讓本人或正在旁觀的那一家立著的手牌往後傾斜並整排移動，本人選中的牌升起。
      *
      * 攤開、打出或鳴出的牌從當下的樣子漸漸回到共享呈現。摸到的牌出現時已經在手牌旁邊的位置上方，短短地落下。
      * 理牌與落下時沿著往後傾斜的牌面移動，不會往鏡頭靠近。
      *
-     * @param seated 本幀擺放本人手牌依據的資料。
+     * @param posed 要傾斜並移動的手牌。
      * @param tiles 桌上的牌。
      * @param transforms 本幀的顯示位置，直接更新。
      */
-    private fun poseOwnHand(seated: SeatedHandFrame, tiles: List<MahjongTileEntity>, transforms: MutableMap<Uuid, TileDisplayTransform>) {
+    private fun poseHand(posed: PosedHand, tiles: List<MahjongTileEntity>, transforms: MutableMap<Uuid, TileDisplayTransform>) {
         val tilt = ownHandTilt()
         val raised = ownRaisedTiles()
-        val hand = seated.player.hand
-        val tilesById = tiles.mapNotNull { tile -> tile.snapshotTileId(seated.matchId)?.let { it to tile } }.toMap()
+        val hand = posed.player.hand
+        val tilesById = tiles.mapNotNull { tile -> tile.snapshotTileId(posed.matchId)?.let { it to tile } }.toMap()
         val standingTiles = hand.standingTiles.filterNot { it.id == hand.lastDrawn?.id }.mapNotNull { tilesById[it.id] }
         val offset = ownHandOffset(slideOf(standingTiles, transforms))
         if (tilt == 0.0f && raised.isEmpty() && offset == DiceAnimationVector.ZERO) {
-            handMembership.clear()
-            landingIds.clear()
-            handPositions.clear()
+            clearPose()
             return
         }
         val heights = mutableMapOf<Uuid, Double>()
         val handIds = (hand.standingTiles.map { it.id } + listOfNotNull(hand.lastDrawn?.id)).toSet()
-        val ownLayout = slots[SlotKey(seated.tableId, seated.matchId, seated.player.id)]?.layout
+        val ownLayout = slots[SlotKey(posed.tableId, posed.matchId, posed.player.id)]?.layout
         val standingIds = tilesById.filter { (tileId, tile) ->
             (tileId in handIds || ownLayout?.arranges(tileId) == true) && tile.tilePose == MahjongTilePose.STANDING
         }.keys
         val unseenIds = standingIds.filter { tilesById.getValue(it).isInvisible }.toSet()
-        handMembership.update(standingIds, seated.worldTime, unseenIds)
+        handMembership.update(standingIds, posed.worldTime, unseenIds)
         landingIds += unseenIds
         landingIds.retainAll(standingIds)
         // 越過其他牌的牌會先移到半空中，最低的才是手牌停好的高度。
         val restingY = standingIds.minOfOrNull { tilesById.getValue(it).y }
         handPositions.keys.retainAll(handMembership.tileIds)
-        val laidIds = seated.player.laidTileIds()
+        val laidIds = posed.player.laidTileIds()
         handMembership.tileIds.forEach { tileId ->
             val tile = tilesById[tileId] ?: return@forEach
             val id = tile.uuid.toKotlinUuid()
-            val shown = transforms[id] ?: tile.takeIf { !it.isInvisible }?.displayInput()?.sample(seated.worldTime) ?: return@forEach
+            val shown = transforms[id] ?: tile.takeIf { !it.isInvisible }?.displayInput()?.sample(posed.worldTime) ?: return@forEach
             if (tileId in standingIds) handPositions[tileId] = shown.position
             if (tileId !in unseenIds && restingY != null && shown.position.y - restingY < RESTING_TOLERANCE) landingIds -= tileId
             val departedTicks = if (tileId in standingIds || tileId !in laidIds) null else handMembership.departedTicks(tileId)
@@ -336,10 +377,10 @@ class ClientHandTileLayoutController(
     private fun MahjongPlayerSnapshot.laidTileIds(): Set<Uuid> = (hand.melds.flatMap { it.tiles } + setAsideTiles).map { it.id }.toSet()
 
     /**
-     * 本人鳴出或移出手牌的牌是否還有正要離開手牌的。這時還不知道副露會佔多少位置。
+     * 一家鳴出或移出手牌的牌是否還有正要離開手牌的。這時還不知道副露會佔多少位置。
      *
      * @param tableId 桌子。
-     * @param playerId 本人。
+     * @param playerId 玩家。
      * @return 有牌還立著時為 true。
      */
     fun awaitsLaidTiles(tableId: Uuid, playerId: Uuid): Boolean {
@@ -429,10 +470,10 @@ class ClientHandTileLayoutController(
     }
 
     /**
-     * 本人的手牌全部排在桌上時佔的大小。寬度以含鳴牌與摸牌的張數計算，摸牌與出牌前後不變。
+     * 一家的手牌全部排在桌上時佔的大小。寬度以含鳴牌與摸牌的張數計算，摸牌與出牌前後不變。
      *
      * @param tableId 桌子。
-     * @param playerId 本人。
+     * @param playerId 玩家。
      * @return 手牌佔的大小。不在這張桌子的對局中時為 null。
      */
     fun handSize(tableId: Uuid, playerId: Uuid): HandSize? {
@@ -491,10 +532,10 @@ class ClientHandTileLayoutController(
     }
 
     /**
-     * 本人平放在桌上的副露與移出手牌的牌，例如花牌。還沒放平的不包含在內。
+     * 一家平放在桌上的副露與移出手牌的牌，例如花牌。還沒放平的不包含在內。
      *
      * @param tableId 桌子。
-     * @param playerId 本人。
+     * @param playerId 玩家。
      * @return 每張牌的世界範圍。
      */
     fun laidTileBoxes(tableId: Uuid, playerId: Uuid): List<AABB> {
@@ -508,10 +549,10 @@ class ClientHandTileLayoutController(
     }
 
     /**
-     * 本人立牌在桌上排好的位置，不含剛摸到的牌。
+     * 一家的立牌在桌上排好的位置，不含剛摸到的牌。
      *
      * @param tableId 桌子。
-     * @param playerId 本人。
+     * @param playerId 玩家。
      * @return 每張牌的世界 X 與 Z 座標。有任何一張找不到時為空清單。
      */
     fun standingPositions(tableId: Uuid, playerId: Uuid): List<Pair<Double, Double>> {
@@ -696,7 +737,8 @@ class ClientHandTileLayoutController(
         slots.clear()
         frame = emptyMap()
         raisedHeights = emptyMap()
-        handPositions.clear()
+        posedPlayer = null
+        clearPose()
         seatedFrame = null
         world = null
     }

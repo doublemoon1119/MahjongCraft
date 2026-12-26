@@ -43,7 +43,6 @@ class ClientConfigFormatSampleTest {
                 autoEnterEnabled = true,
                 zoomPercent = 120,
                 pitchDegrees = 50,
-                sideDegrees = -5,
                 handTilt = MouseModeHandTilt.TILTED_30,
                 discardStyle = MouseModeDiscardStyle.DOUBLE_CLICK,
                 quickPass = MouseModeQuickInput.RIGHT_CLICK,

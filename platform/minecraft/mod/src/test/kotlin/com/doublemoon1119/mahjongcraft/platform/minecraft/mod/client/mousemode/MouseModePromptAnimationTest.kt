@@ -23,7 +23,7 @@ class MouseModePromptAnimationTest {
     @Test
     fun `the countdown grows once and returns to its size`() {
         assertEquals(1f, MouseModePromptAnimation.countdownScale(Duration.ZERO), absoluteTolerance = 0.001f)
-        assertTrue(MouseModePromptAnimation.countdownScale(125.milliseconds) > 1.2f)
+        assertTrue(MouseModePromptAnimation.countdownScale(125.milliseconds) in 1.1f..1.15f)
         assertEquals(1f, MouseModePromptAnimation.countdownScale(10.seconds), absoluteTolerance = 0.001f)
     }
 }

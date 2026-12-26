@@ -5,7 +5,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.guiCurs
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.guiCursorY
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tile.ClientHandTileLayoutController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTileEntity
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTileSelectionConfirmEntity
 import net.minecraft.client.Minecraft
 import net.minecraft.core.BlockPos
 import net.minecraft.core.Direction
@@ -36,7 +35,7 @@ class MouseModePointer(
     private data class Ray(val start: Vec3, val end: Vec3)
 
     /**
-     * 游標指著的東西。只找牌與選牌的確認面板，玩家、麻將機器人與方塊不算。
+     * 游標指著的東西。只找牌，玩家、麻將機器人與方塊不算。
      *
      * @param client 用戶端。
      * @return 指著的實體。沒有指著東西，或指著畫面上的按鈕時，為沒有命中的結果。
@@ -55,7 +54,6 @@ class MouseModePointer(
             .mapNotNull { entity ->
                 when (entity) {
                     is MahjongTileEntity -> if (wall.hides(entity)) null else handLayout.hitPoint(entity, ray.start, ray.end)
-                    is MahjongTileSelectionConfirmEntity -> entity.boundingBox.clip(ray.start, ray.end).orElse(null)
                     else -> null
                 }?.let { EntityHitResult(entity, it) }
             }

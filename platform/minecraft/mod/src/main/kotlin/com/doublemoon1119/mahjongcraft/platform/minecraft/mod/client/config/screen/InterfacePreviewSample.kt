@@ -40,4 +40,17 @@ internal enum class InterfacePreviewSample(
             InterfaceBackground.BUTTON,
         ),
     ),
+
+    /** 滑鼠模式的牌桌與畫面上的資訊。 */
+    MOUSE_MODE(
+        translationKey = MinecraftThemeScreenKeys.PREVIEW_MOUSE_MODE,
+        backgrounds = setOf(
+            InterfaceBackground.WORLD_ROUND_INFO,
+            InterfaceBackground.WORLD_PLAYER_INFO,
+            InterfaceBackground.WORLD_TILE_POPUP,
+            InterfaceBackground.WORLD_DICE,
+            InterfaceBackground.BUTTON,
+            InterfaceBackground.BUTTON_DISABLED,
+        ),
+    ),
 }

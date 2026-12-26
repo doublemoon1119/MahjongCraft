@@ -264,6 +264,7 @@ internal object AutotestThemePreviewStep : AutotestStep {
     private val PAGES = listOf(
         Page("menus", MinecraftThemeScreenKeys.PREVIEW_INTERFACE, isChanged = false),
         Page("hud", MinecraftThemeScreenKeys.PREVIEW_INTERFACE),
+        Page("mouse-mode", MinecraftThemeScreenKeys.PREVIEW_INTERFACE),
         Page("tile-entity", MinecraftThemeScreenKeys.PREVIEW_ENTITIES),
         Page("tile-set", MinecraftThemeScreenKeys.PREVIEW_ENTITIES),
         Page("dice", MinecraftThemeScreenKeys.PREVIEW_ENTITIES),

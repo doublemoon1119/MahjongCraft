@@ -78,6 +78,9 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
 - Sichuan mahjong: exchanged tiles now circle the centre of the table inside the wall, and fly to and from the hand in
   full view.
 - Sichuan mahjong: blood flow no longer plays the big hand showcase, which would reveal a hand that is still in play.
+- Sichuan mahjong: in blood battle and blood flow, the hand analysis is no longer shown for the rest of the round after
+  you win.
+- A drawn tile that is sorted to the right end of your hand now slides into place instead of lifting over nothing.
 
 ### Fixed
 
@@ -161,6 +164,8 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
 - 搶槓時，被搶的牌在和牌特效播放期間留在槓的副露，不再先收回手牌。
 - 四川麻將：換三張的牌改成在牌牆內側繞著桌子中央移動，進出手牌時也看得到整段飛行。
 - 四川麻將：血流成河不再播放大牌演出，以免洩露贏家還在用的手牌。
+- 四川麻將：血戰到底與血流成河中，自己和牌後到這一局結束前不再顯示手牌分析。
+- 摸到的牌理牌後仍在自己手牌最右邊時，改成直接平移，不再抬起來。
 
 ### 修正
 

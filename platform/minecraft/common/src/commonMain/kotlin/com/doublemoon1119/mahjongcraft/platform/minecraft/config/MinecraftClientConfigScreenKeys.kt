@@ -345,21 +345,6 @@ object MinecraftClientConfigScreenKeys {
     /** 俯視角度的說明。 */
     const val MOUSE_MODE_PITCH_DESCRIPTION: String = "mahjongcraft.client_config.mouse_mode.pitch.description"
 
-    /** 左右偏移的欄位。 */
-    const val MOUSE_MODE_SIDE: String = "mahjongcraft.client_config.mouse_mode.side"
-
-    /** 左右偏移的說明。 */
-    const val MOUSE_MODE_SIDE_DESCRIPTION: String = "mahjongcraft.client_config.mouse_mode.side.description"
-
-    /** 鏡頭在正中。 */
-    const val MOUSE_MODE_SIDE_CENTER: String = "mahjongcraft.client_config.mouse_mode.side.center"
-
-    /** 鏡頭往左偏。參數：角度。 */
-    const val MOUSE_MODE_SIDE_LEFT: String = "mahjongcraft.client_config.mouse_mode.side.left"
-
-    /** 鏡頭往右偏。參數：角度。 */
-    const val MOUSE_MODE_SIDE_RIGHT: String = "mahjongcraft.client_config.mouse_mode.side.right"
-
     /** 手牌傾斜的欄位。 */
     const val MOUSE_MODE_HAND_TILT: String = "mahjongcraft.client_config.mouse_mode.hand_tilt"
 

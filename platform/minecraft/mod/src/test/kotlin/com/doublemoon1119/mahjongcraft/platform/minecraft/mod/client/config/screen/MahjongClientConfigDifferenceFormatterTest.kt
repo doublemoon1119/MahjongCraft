@@ -60,7 +60,7 @@ class MahjongClientConfigDifferenceFormatterTest {
         assertEquals("mahjongcraft.hud_layout.automatic_control_status", name.key)
     }
 
-    /** 滑鼠模式的每一項設定改變時都列出來。不列在畫面上的按鍵提示不算。 */
+    /** 滑鼠模式的每一項設定改變時都列出來。不列在畫面上的按鍵提示與離開過的場次不算。 */
     @Test
     fun `mouse mode changes list every setting on the screen`() {
         val from = MahjongClientConfigState()
@@ -69,7 +69,6 @@ class MahjongClientConfigDifferenceFormatterTest {
                 autoEnterEnabled = true,
                 zoomPercent = 120,
                 pitchDegrees = 50,
-                sideDegrees = -5,
                 handTilt = MouseModeHandTilt.UPRIGHT,
                 discardStyle = MouseModeDiscardStyle.DOUBLE_CLICK,
                 quickPass = MouseModeQuickInput.RIGHT_CLICK,
@@ -85,7 +84,7 @@ class MahjongClientConfigDifferenceFormatterTest {
             ((change.args.firstOrNull() as? Component)?.contents as? TranslatableContents)?.key?.substringAfterLast('.')
         }
 
-        assertEquals(listOf("auto_enter", "zoom", "pitch", "side", "hand_tilt", "discard_style", "quick_pass", "quick_discard", "wall", "hand_analysis"), names)
+        assertEquals(listOf("auto_enter", "zoom", "pitch", "hand_tilt", "discard_style", "quick_pass", "quick_discard", "wall", "hand_analysis"), names)
     }
 
     /** 遠端本局草稿差異能顯示已登記名稱與未知 ID 回退名稱。 */

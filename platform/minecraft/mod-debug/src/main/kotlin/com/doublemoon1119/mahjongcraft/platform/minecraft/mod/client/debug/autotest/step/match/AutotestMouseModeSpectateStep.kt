@@ -37,7 +37,7 @@ import kotlin.uuid.Uuid
  * 滑鼠模式的旁觀：機器人在另一張牌桌對局，本機玩家沒有對局，站在旁邊以按鍵進入。
  *
  * - 方向鍵與點資訊框都可以換到另一家的方向。
- * - 只能看，自己的手牌不會移到鏡頭前面，點牌桌也不會離開。
+ * - 只能看，點牌桌不會離開。看得到牌面時，正在看的那一家的手牌移到鏡頭前面，換方向後換成另一家的。
  * - 對局結束後自動離開。
  */
 internal object AutotestMouseModeSpectateStep : AutotestStep {
@@ -78,7 +78,8 @@ internal object AutotestMouseModeSpectateStep : AutotestStep {
      */
     private suspend fun AutotestContext.watch(tableId: Uuid) {
         if (!enterMouseMode("spectated table")) return
-        check("The mode only watches", mouseMode.isSpectating && mouseModeCamera.handTarget == null)
+        check("The mode only watches", mouseMode.isSpectating)
+        check("The watched hand moves to the camera", waitUntil(MOUSE_MODE_CAMERA_TICKS) { mouseModeCamera.handTarget != null && mouseModeCameraSettled() })
         val others = client.level?.entitiesForRendering()?.toList().orEmpty().filter { it is Player && it !== client.player }
         check("The watched player does not block the camera", others.isNotEmpty() && others.all(MouseModeHook::hides), "${others.map { it.position() }}")
         screenshot("watching")
@@ -86,7 +87,13 @@ internal object AutotestMouseModeSpectateStep : AutotestStep {
         val first = mouseModeCamera.target
         checkNotNull(client.screen).keyPressed(GLFW.GLFW_KEY_RIGHT, 0, 0)
         check("The arrow key looks from the next seat", waitUntil(MOUSE_MODE_TICKS) { mouseModeCamera.target != first })
-        check("The camera settles at the next seat", waitUntil(MOUSE_MODE_CAMERA_TICKS) { mouseModeCameraSettled() })
+        val turned = mouseModeCamera.target
+        // 按住時會重複收到按鍵，只轉一次。
+        repeat(KEY_REPEATS) { checkNotNull(client.screen).keyPressed(GLFW.GLFW_KEY_RIGHT, 0, 0) }
+        waitTicks(MOUSE_MODE_TICKS)
+        check("Holding the arrow key turns only once", mouseModeCamera.target == turned)
+        checkNotNull(client.screen).keyReleased(GLFW.GLFW_KEY_RIGHT, 0, 0)
+        check("The camera settles at the next seat", waitUntil(MOUSE_MODE_CAMERA_TICKS) { mouseModeCamera.handTarget != null && mouseModeCameraSettled() })
         check("The player on the side is shown", others.none(MouseModeHook::hides))
         screenshot("next-seat")
 
@@ -123,6 +130,9 @@ internal object AutotestMouseModeSpectateStep : AutotestStep {
 
     /** 本機玩家站在牌桌南方多遠。 */
     private const val STANDING_DISTANCE = 3.5
+
+    /** 按住按鍵時重複收到幾次。 */
+    private const val KEY_REPEATS = 3
 
     /** 牌桌的座位數。 */
     private const val SEAT_COUNT = 4

@@ -42,16 +42,15 @@ class TableCameraFraming private constructor(
         availableDistance: Double = distance,
     ): CameraShot {
         val used = availableDistance.coerceIn(MIN_DISTANCE, distance)
-        val yaw = seatYaw - view.sideDegrees
         val pitch = view.pitchDegrees.radians
         val back = focusOffset + used * cos(pitch)
         val halfFov = atan(HALF_FOV_TANGENT * distance / used).coerceAtMost(MAX_FOV.radians / 2)
         return CameraShot(
             pose = CameraPose(
-                x = centerX + sin(yaw.radians) * back,
+                x = centerX + sin(seatYaw.radians) * back,
                 y = tabletopY + used * sin(pitch),
-                z = centerZ - cos(yaw.radians) * back,
-                yaw = yaw,
+                z = centerZ - cos(seatYaw.radians) * back,
+                yaw = seatYaw,
                 pitch = view.pitchDegrees,
             ),
             fovDegrees = halfFov * 2 * 180 / PI,
@@ -163,18 +162,16 @@ class TableCameraFraming private constructor(
          */
         private fun extent(view: TableCameraView, distance: Double, focusOffset: Double): Extent {
             val pitch = view.pitchDegrees.radians
-            val side = view.sideDegrees.radians
             var bottom = Double.POSITIVE_INFINITY
             var top = Double.NEGATIVE_INFINITY
             var horizontal = 0.0
             POINTS.forEach { point ->
-                val toward = point.x * sin(side) + point.z * cos(side) - focusOffset
-                val right = point.x * cos(side) - point.z * sin(side)
+                val toward = point.z - focusOffset
                 val depth = max(distance - toward * cos(pitch) - point.y * sin(pitch), MIN_DEPTH)
                 val vertical = (point.y * cos(pitch) - toward * sin(pitch)) / (depth * HALF_FOV_TANGENT)
                 bottom = minOf(bottom, vertical)
                 top = maxOf(top, vertical)
-                horizontal = max(horizontal, abs(right) / (depth * HALF_FOV_TANGENT * view.aspect))
+                horizontal = max(horizontal, abs(point.x) / (depth * HALF_FOV_TANGENT * view.aspect))
             }
             return Extent(bottom = bottom, top = top, horizontal = horizontal)
         }

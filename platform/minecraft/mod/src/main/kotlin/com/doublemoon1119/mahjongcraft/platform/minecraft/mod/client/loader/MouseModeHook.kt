@@ -39,6 +39,9 @@ object MouseModeHook {
      */
     fun cameraView(tableId: Uuid): MouseModeCameraView? = view?.cameraView(tableId)
 
+    /** 這一幀結算面板後面的暗幕。沒有調暗時為 null。 */
+    fun settlementBackdrop(): MouseModeBackdrop? = view?.settlementBackdrop
+
     /**
      * 最近一次點擊一張牌桌的結算面板。
      *

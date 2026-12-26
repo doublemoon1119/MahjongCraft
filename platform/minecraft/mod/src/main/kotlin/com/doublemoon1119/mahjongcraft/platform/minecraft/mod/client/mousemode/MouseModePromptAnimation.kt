@@ -20,7 +20,7 @@ internal object MouseModePromptAnimation {
     private val COUNTDOWN_DURATION: Duration = 250.milliseconds
 
     /** 倒數最多放大多少。 */
-    private const val COUNTDOWN_GROWTH: Float = 0.25f
+    private const val COUNTDOWN_GROWTH: Float = 0.12f
 
     /**
      * 一顆按鈕的入場進度，先快後慢。
