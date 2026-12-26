@@ -36,6 +36,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.M
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModeHandArea
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModeHudLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModeInfoRenderer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModeSettingsPanel
 import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.RuleModuleDisplayNameRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.MinecraftTileAssetRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.toAssetKey
@@ -130,6 +131,7 @@ class MahjongHudPreviewRenderer(
         HudElement.MOUSE_AUTOMATIC_CONTROL -> size(HudElement.AUTOMATIC_CONTROL, scenario, automaticControlLabels, screenWidth, screenHeight)
         HudElement.MOUSE_ACTIONS -> MahjongHudPreviewSize(width = MouseModeHudLayout.ACTIONS_WIDTH, height = MouseModeHudLayout.ACTION_HEIGHT)
         HudElement.MOUSE_COUNTDOWN -> MahjongHudPreviewSize(width = MouseModeHudLayout.COUNTDOWN_WIDTH, height = MouseModeHudLayout.COUNTDOWN_HEIGHT)
+        HudElement.MOUSE_SETTINGS_BUTTON -> MouseModeSettingsPanel.buttonSize().let { (width, height) -> MahjongHudPreviewSize(width = width, height = height) }
         else -> element.mouseModeElement?.let(mouseModeInfo::previewSize)?.let { (width, height) -> MahjongHudPreviewSize(width = width, height = height) }
     }
 
@@ -225,6 +227,8 @@ class MahjongHudPreviewRenderer(
                 val panel = decisionHud.analysisLayout(context.guiWidth(), context.guiHeight(), content, ratioY = 0.0)
                 decisionHud.renderAnalysisPanel(context, content, panel.copy(fixedLeft = area.left(), fixedTop = area.top()))
             }
+
+            MouseModeHudElement.SETTINGS_BUTTON -> MouseModeSettingsPanel.drawButton(context, area, opacity)
 
             else -> mouseModeInfo.renderPreview(context, element, area)
         }

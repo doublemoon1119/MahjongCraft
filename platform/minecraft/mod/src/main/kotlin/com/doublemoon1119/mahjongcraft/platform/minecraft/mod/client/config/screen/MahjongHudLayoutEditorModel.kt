@@ -122,6 +122,13 @@ internal enum class HudElement(
         mouseModeElement = MouseModeHudElement.PLAYER_SELF,
     ),
 
+    /** 滑鼠模式的設定按鈕。兩軸皆可調整。 */
+    MOUSE_SETTINGS_BUTTON(
+        translationKey = MouseModeHudElement.SETTINGS_BUTTON.translationKey,
+        adjustsHorizontally = true,
+        mouseModeElement = MouseModeHudElement.SETTINGS_BUTTON,
+    ),
+
     ;
 
     /** 這個區塊屬於編輯器的哪一頁。 */

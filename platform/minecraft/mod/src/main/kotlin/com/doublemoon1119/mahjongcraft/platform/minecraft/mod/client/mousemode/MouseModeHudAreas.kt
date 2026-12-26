@@ -49,6 +49,9 @@ internal object MouseModeHudAreas {
             actions = actions,
             texts = null,
         )
+        // 設定按鈕畫在最上面，與別的 HUD 重疊時也找得到。
+        val (buttonWidth, buttonHeight) = sizeOf(MouseModeHudElement.SETTINGS_BUTTON)
+        areas[MouseModeHudElement.SETTINGS_BUTTON] = layout.place(MouseModeHudElement.SETTINGS_BUTTON, buttonWidth, buttonHeight)
         return areas
     }
 }

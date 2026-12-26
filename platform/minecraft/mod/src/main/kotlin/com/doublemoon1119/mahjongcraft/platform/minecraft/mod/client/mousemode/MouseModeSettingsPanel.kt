@@ -21,7 +21,7 @@ import net.minecraft.client.gui.navigation.ScreenRectangle
 import net.minecraft.network.chat.Component
 
 /**
- * 滑鼠模式右上角的設定按鈕，按下後往下展開滑鼠模式的全部選項。
+ * 滑鼠模式的設定按鈕，按下後展開滑鼠模式的全部選項。
  *
  * - 選項改了馬上生效並保存，牌桌一直看得到，可以邊調邊看。
  * - 最下方可以編輯畫面配置，或開啟完整的客戶端設定。
@@ -40,12 +40,22 @@ internal class MouseModeSettingsPanel(
      * 目前的按鈕是依什麼建立的，任何一項不同時重新建立。
      *
      * @property width 畫面寬度。
-     * @property maximumBottom 面板最多往下到哪裡。
+     * @property height 畫面高度。
+     * @property maximumBottom 面板往下展開時最多到哪裡。
+     * @property opener 設定按鈕的範圍。
      * @property config 設定。
      * @property scrollIndex 看得到的第一列。
      * @property isOpen 面板是否展開。
      */
-    private data class Source(val width: Int, val maximumBottom: Int, val config: MouseModeConfig, val scrollIndex: Int, val isOpen: Boolean)
+    private data class Source(
+        val width: Int,
+        val height: Int,
+        val maximumBottom: Int,
+        val opener: ScreenRectangle,
+        val config: MouseModeConfig,
+        val scrollIndex: Int,
+        val isOpen: Boolean,
+    )
 
     /** 面板是否展開。 */
     var isOpen: Boolean = false
@@ -55,7 +65,7 @@ internal class MouseModeSettingsPanel(
     private var source: Source? = null
 
     /** 目前的位置。 */
-    private var layout = MouseModeSettingsLayout(screenWidth = 0, maximumBottom = 0, buttonWidth = 0, rowCount = 0)
+    private var layout = MouseModeSettingsLayout(screenWidth = 0, screenHeight = 0, maximumBottom = 0, button = ScreenRectangle.empty(), rowCount = 0)
 
     /** 全部選項。 */
     private var rows: List<ConfigRow> = emptyList()
@@ -85,26 +95,24 @@ internal class MouseModeSettingsPanel(
      * 讓按鈕跟上目前的設定與畫面大小。
      *
      * @param width 畫面寬度。
-     * @param maximumBottom 面板最多往下到哪裡。
+     * @param height 畫面高度。
+     * @param maximumBottom 面板往下展開時最多到哪裡。
+     * @param opener 設定按鈕的範圍，大小為 [buttonSize]。
      */
-    fun update(width: Int, maximumBottom: Int) {
+    fun update(width: Int, height: Int, maximumBottom: Int, opener: ScreenRectangle) {
         val config = controller.settings
-        if (source == Source(width, maximumBottom, config, scroll.index, isOpen)) return
+        if (source == Source(width, height, maximumBottom, opener, config, scroll.index, isOpen)) return
         rows = MouseModeConfigRows.rows(config, controller::changeSettings)
-        val label = Component.translatable(MinecraftMouseModeKeys.SETTINGS)
         layout = MouseModeSettingsLayout(
             screenWidth = width,
+            screenHeight = height,
             maximumBottom = maximumBottom,
-            buttonWidth = RestartableMarqueeButtonWidget.buttonWidth(font.width(label)) + RestartableMarqueeButtonWidget.leadingIconSpace(PixelIcon.SETTINGS),
+            button = opener,
             rowCount = rows.size,
         )
         scroll.clamp(layout.scrollbar(scroll.index).maximumScroll)
-        source = Source(width, maximumBottom, config, scroll.index, isOpen)
-        val opener = button(label, layout.button) { toggle() }.also {
-            it.outlined = isOpen
-            it.leadingIcon = PixelIcon.SETTINGS
-        }
-        buttons = listOf(opener) + if (isOpen) controls() + footer() else emptyList()
+        source = Source(width, height, maximumBottom, opener, config, scroll.index, isOpen)
+        buttons = listOf(openerButton(opener) { toggle() }.also { it.outlined = isOpen }) + if (isOpen) controls() + footer() else emptyList()
     }
 
     /** 看得到的各列的控制項。 */
@@ -134,13 +142,6 @@ internal class MouseModeSettingsPanel(
 
     /** 看得到的選項。 */
     private fun shownRows(): List<ConfigRow> = rows.drop(scroll.index).take(layout.visibleRows)
-
-    /** 建立一顆深色按鈕。 */
-    private fun button(label: Component, area: ScreenRectangle, press: () -> Unit): RestartableMarqueeButtonWidget = RestartableMarqueeButtonWidget
-        .builder(label) { press() }
-        .dimensions(area.left(), area.top(), area.width(), area.height())
-        .build()
-        .also { it.drawsDarkPlate = true }
 
     /**
      * 畫出按鈕與展開的面板。
@@ -239,17 +240,54 @@ internal class MouseModeSettingsPanel(
     fun buttonCenter(label: String, occurrence: Int): Pair<Int, Int>? = buttons.filter { it.message.string == label }.getOrNull(occurrence)
         ?.let { it.x + it.width / 2 to it.y + it.height / 2 }
 
-    private companion object {
+    internal companion object {
+        /** 設定按鈕上的文字。 */
+        private val OPENER_LABEL: Component = Component.translatable(MinecraftMouseModeKeys.SETTINGS)
+
+        /**
+         * 設定按鈕的大小，依目前語言的文字而定。
+         *
+         * @return 寬度與高度。
+         */
+        fun buttonSize(): Pair<Int, Int> {
+            val textWidth = Minecraft.getInstance().font.width(OPENER_LABEL)
+            return RestartableMarqueeButtonWidget.buttonWidth(textWidth) + RestartableMarqueeButtonWidget.leadingIconSpace(PixelIcon.SETTINGS) to MouseModeSettingsLayout.BUTTON_HEIGHT
+        }
+
+        /**
+         * 畫出不能按的設定按鈕，用於編輯它的位置。
+         *
+         * @param context 本幀繪製環境。
+         * @param area 按鈕的範圍，大小為 [buttonSize]。
+         * @param opacity 不透明度。
+         */
+        fun drawButton(context: GuiGraphics, area: ScreenRectangle, opacity: Float) {
+            openerButton(area) {}.also { it.setAlpha(opacity) }.render(context, NO_POINTER, NO_POINTER, 0f)
+        }
+
+        /** 建立設定按鈕。 */
+        private fun openerButton(area: ScreenRectangle, press: () -> Unit): RestartableMarqueeButtonWidget = button(OPENER_LABEL, area, press).also { it.leadingIcon = PixelIcon.SETTINGS }
+
+        /** 建立一顆深色按鈕。 */
+        private fun button(label: Component, area: ScreenRectangle, press: () -> Unit): RestartableMarqueeButtonWidget = RestartableMarqueeButtonWidget
+            .builder(label) { press() }
+            .dimensions(area.left(), area.top(), area.width(), area.height())
+            .build()
+            .also { it.drawsDarkPlate = true }
+
+        /** 游標不在按鈕上時的座標。 */
+        private const val NO_POINTER: Int = -1
+
         /** 最下方有幾顆按鈕。 */
-        const val FOOTER_BUTTONS: Int = 2
+        private const val FOOTER_BUTTONS: Int = 2
 
         /** 文字的可見高度。 */
-        const val TEXT_HEIGHT: Int = 8
+        private const val TEXT_HEIGHT: Int = 8
 
         /** 面板的底色，深到後面的資訊不會透出來。 */
-        const val BACKGROUND_COLOR: Int = 0xF0101820.toInt()
+        private const val BACKGROUND_COLOR: Int = 0xF0101820.toInt()
 
         /** 面板外框的顏色。 */
-        const val OUTLINE_COLOR: Int = 0xFF46505C.toInt()
+        private const val OUTLINE_COLOR: Int = 0xFF46505C.toInt()
     }
 }

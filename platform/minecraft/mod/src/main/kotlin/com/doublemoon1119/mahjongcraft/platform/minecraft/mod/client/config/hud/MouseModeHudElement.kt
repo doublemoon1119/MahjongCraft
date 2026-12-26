@@ -34,4 +34,7 @@ enum class MouseModeHudElement(val translationKey: String) {
 
     /** 手牌分析。 */
     HAND_ANALYSIS(MinecraftClientConfigScreenKeys.HUD_LAYOUT_DISCARD_ANALYSIS),
+
+    /** 展開設定面板的按鈕。 */
+    SETTINGS_BUTTON(MinecraftClientConfigScreenKeys.HUD_LAYOUT_SETTINGS_BUTTON),
 }

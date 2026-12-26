@@ -797,6 +797,7 @@
   "mahjongcraft.hud_layout.selector.visibility": "他の HUD",
   "mahjongcraft.hud_layout.selector.visibility.description": "移動していない HUD の表示方法です",
   "mahjongcraft.hud_layout.selector.visibility.unavailable": "マウスモードでは、すべての HUD を表示します",
+  "mahjongcraft.hud_layout.settings_button": "設定ボタン",
   "mahjongcraft.hud_layout.show_controls_hint": "Esc キーで編集操作を表示",
   "mahjongcraft.hud_layout.title": "HUD 配置を編集",
   "mahjongcraft.hud_layout.visibility.hidden": "非表示",

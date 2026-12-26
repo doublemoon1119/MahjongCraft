@@ -46,8 +46,7 @@ internal fun snap(value: Double): Double = if (abs(value - CENTER_RATIO) <= SNAP
  * @param previous 拖動前的比例。畫面放不下元素而不能移動時維持這個比例，畫面變大後仍在原位。
  * @return 新的位置比例。
  */
-internal fun draggedHudRatio(coordinate: Int, screenSize: Int, elementSize: Int, previous: Double): Double =
-    if (elementSize >= screenSize) previous else snap(hudRatio(coordinate, screenSize, elementSize))
+internal fun draggedHudRatio(coordinate: Int, screenSize: Int, elementSize: Int, previous: Double): Double = if (elementSize >= screenSize) previous else snap(hudRatio(coordinate, screenSize, elementSize))
 
 /** 中線吸附比例範圍。 */
 internal const val SNAP_THRESHOLD: Double = 0.015

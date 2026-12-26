@@ -416,6 +416,8 @@ class MahjongClientConfigStore private constructor(
             MouseModeHudField("countdown-y", MouseModeHudLayoutConfig::countdownY),
             MouseModeHudField("hand-analysis-x", MouseModeHudLayoutConfig::handAnalysisX),
             MouseModeHudField("hand-analysis-y", MouseModeHudLayoutConfig::handAnalysisY),
+            MouseModeHudField("settings-button-x", MouseModeHudLayoutConfig::settingsButtonX),
+            MouseModeHudField("settings-button-y", MouseModeHudLayoutConfig::settingsButtonY),
         )
 
         /** 所有可選呈現欄位。 */

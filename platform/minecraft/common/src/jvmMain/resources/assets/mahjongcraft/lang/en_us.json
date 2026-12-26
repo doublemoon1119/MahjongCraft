@@ -797,6 +797,7 @@
   "mahjongcraft.hud_layout.selector.visibility": "Other HUDs",
   "mahjongcraft.hud_layout.selector.visibility.description": "How the HUDs you are not moving are shown.",
   "mahjongcraft.hud_layout.selector.visibility.unavailable": "In Mouse Mode, all HUDs are shown.",
+  "mahjongcraft.hud_layout.settings_button": "Settings button",
   "mahjongcraft.hud_layout.show_controls_hint": "Press Esc to show editor controls",
   "mahjongcraft.hud_layout.title": "Edit HUD Layout",
   "mahjongcraft.hud_layout.visibility.hidden": "Hidden",

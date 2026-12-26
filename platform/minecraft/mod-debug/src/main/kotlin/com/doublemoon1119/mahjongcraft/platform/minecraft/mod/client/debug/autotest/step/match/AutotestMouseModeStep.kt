@@ -48,6 +48,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
+import net.minecraft.client.gui.navigation.ScreenRectangle
 import net.minecraft.client.gui.screens.ChatScreen
 import net.minecraft.network.chat.CommonComponents
 import net.minecraft.network.chat.Component
@@ -199,7 +200,7 @@ internal object AutotestMouseModeStep : AutotestStep {
         leaveMouseMode()
     }
 
-    /** 展開右上角的設定面板，改一個選項、捲動、收起，再從面板開啟完整的客戶端設定並返回。 */
+    /** 展開設定面板，改一個選項、捲動、收起，再從面板開啟完整的客戶端設定並返回。 */
     private suspend fun AutotestContext.checkSettings() {
         val settings = Component.translatable(MinecraftMouseModeKeys.SETTINGS).string
         val more = Component.translatable(MinecraftMouseModeKeys.MORE_SETTINGS).string
@@ -264,7 +265,30 @@ internal object AutotestMouseModeStep : AutotestStep {
         checkNotNull(client.screen).onClose()
         check("Esc ends editing without leaving mouse mode", waitUntil(MOUSE_MODE_TICKS) { inMouseMode() && mouseMode.editedArea(client, MouseModeHudElement.COUNTDOWN) == null })
         check("An unfinished drag is not saved", saved() == original, "${saved()}")
+        checkMovedSettingsButton()
+        configStore.save(configStore.current.copy(hudLayout = configStore.current.hudLayout.copy(mouseMode = original)))
         AutotestCursor.release()
+    }
+
+    /** 把設定按鈕拖到左下方，編輯時按它不會展開面板，之後面板從它上方展開。 */
+    private suspend fun AutotestContext.checkMovedSettingsButton() {
+        if (!startLayoutEditing()) return
+        val area = mouseMode.editedArea(client, MouseModeHudElement.SETTINGS_BUTTON) ?: return
+        drag(area, toX = SETTINGS_BUTTON_LEFT, toY = client.window.guiScaledHeight * 0.6)
+        val more = Component.translatable(MinecraftMouseModeKeys.MORE_SETTINGS).string
+        check("Dragging the settings button does not open the panel", mouseMode.settingsButtonCenter(client, more) == null)
+        if (!clickSetting(CommonComponents.GUI_DONE.string)) return
+        val settings = Component.translatable(MinecraftMouseModeKeys.SETTINGS).string
+        waitUntil(MOUSE_MODE_TICKS) { mouseMode.settingsButtonCenter(client, settings)?.let { it.first < area.left() } == true }
+        if (!clickSetting(settings)) return
+        if (!check("The moved settings button opens the panel", waitUntil(MOUSE_MODE_TICKS) { mouseMode.settingsButtonCenter(client, more) != null })) return
+        val button = checkNotNull(mouseMode.settingsButtonCenter(client, settings))
+        val last = checkNotNull(mouseMode.settingsButtonCenter(client, more))
+        check("The panel opens above the moved button", last.second < button.second, "$last $button")
+        AutotestCursor.placeAt(client, 1, 1)
+        waitTicks(POINTING_TICKS)
+        screenshot("settings-moved")
+        checkNotNull(client.screen).onClose()
     }
 
     /**
@@ -290,14 +314,28 @@ internal object AutotestMouseModeStep : AutotestStep {
     private fun AutotestContext.dragCountdown(releases: Boolean = true): Boolean {
         val area = mouseMode.editedArea(client, MouseModeHudElement.COUNTDOWN)
         if (!check("The countdown can be dragged", area != null) || area == null) return false
+        drag(area, toX = area.left() - DRAG_DISTANCE, toY = area.top() - DRAG_DISTANCE, releases = releases)
+        return true
+    }
+
+    /**
+     * 拖動一個 HUD。
+     *
+     * @param area HUD 目前的範圍。
+     * @param toX 拖到哪裡，HUD 的左界。
+     * @param toY 拖到哪裡，HUD 的上界。
+     * @param releases 拖完是否放開。
+     */
+    private fun AutotestContext.drag(area: ScreenRectangle, toX: Double, toY: Double, releases: Boolean = true) {
         val screen = checkNotNull(client.screen)
         val x = area.left() + 2.0
         val y = area.top() + 2.0
-        AutotestCursor.placeAt(client, (x - DRAG_DISTANCE).toInt(), (y - DRAG_DISTANCE).toInt())
+        val endX = toX + 2.0
+        val endY = toY + 2.0
+        AutotestCursor.placeAt(client, endX.toInt(), endY.toInt())
         screen.mouseClicked(x, y, GLFW.GLFW_MOUSE_BUTTON_LEFT)
-        screen.mouseDragged(x - DRAG_DISTANCE, y - DRAG_DISTANCE, GLFW.GLFW_MOUSE_BUTTON_LEFT, -DRAG_DISTANCE, -DRAG_DISTANCE)
-        if (releases) screen.mouseReleased(x - DRAG_DISTANCE, y - DRAG_DISTANCE, GLFW.GLFW_MOUSE_BUTTON_LEFT)
-        return true
+        screen.mouseDragged(endX, endY, GLFW.GLFW_MOUSE_BUTTON_LEFT, endX - x, endY - y)
+        if (releases) screen.mouseReleased(endX, endY, GLFW.GLFW_MOUSE_BUTTON_LEFT)
     }
 
     /**
@@ -500,6 +538,9 @@ internal object AutotestMouseModeStep : AutotestStep {
 
     /** 編輯畫面配置時拖動多遠，單位是 GUI 像素。 */
     private const val DRAG_DISTANCE = 60.0
+
+    /** 設定按鈕拖到離畫面左緣多遠。 */
+    private const val SETTINGS_BUTTON_LEFT: Double = 20.0
 
     /** 設定面板的「+」按鈕中，俯視角度是第幾顆。 */
     private const val PITCH_STEP_BUTTON = 1

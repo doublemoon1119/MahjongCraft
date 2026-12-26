@@ -72,6 +72,8 @@ countdown-x = 0.94
 countdown-y = 0.7
 hand-analysis-x = 0.66
 hand-analysis-y = 0.48
+settings-button-x = 0.99
+settings-button-y = 0.01
 
 # Mouse mode: play with a free cursor and a fixed camera above the table.
 [mouse-mode]

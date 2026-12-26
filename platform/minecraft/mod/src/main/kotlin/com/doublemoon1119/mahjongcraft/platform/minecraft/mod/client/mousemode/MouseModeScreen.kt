@@ -18,26 +18,26 @@ import org.lwjgl.glfw.GLFW
  * - 走路、蹲下、物品欄與切換視角等按鍵在畫面開著時不起作用。
  * - 聊天、指令與玩家列表的按鍵照常使用。聊天畫面關閉後由 [MouseModeController] 重新開啟這個畫面。
  * - 編輯畫面配置時點擊都不會傳到牌桌。
- * - 有動作可以選擇時在手牌右上方顯示按鈕。右上角可以展開設定面板。其餘的點擊都交給牌桌。
+ * - 有動作可以選擇時在手牌右上方顯示按鈕。設定按鈕可以展開設定面板。其餘的點擊都交給牌桌。
  *
  * @property controller 滑鼠模式。
  * @property decisions 提供可以選擇的動作與倒數。
  * @property info 畫面邊緣的資訊。
- * @param positions 各個 HUD 的位置。
+ * @property positions 各個 HUD 的位置。
  * @param layoutExamples 編輯畫面配置時的範例內容。
  */
 internal class MouseModeScreen(
     private val controller: MouseModeController,
     private val decisions: PlayerDecisionHudController,
     private val info: MouseModeInfoRenderer,
-    positions: MouseModeHudPositions,
+    private val positions: MouseModeHudPositions,
     layoutExamples: MouseModeLayoutExamples,
 ) : MahjongScreen(Component.translatable(MinecraftMouseModeKeys.TITLE)),
     TableOperationScreen {
     /** 操作按鈕與倒數。 */
     private val actions = MouseModeActionBar(decisions, positions::current)
 
-    /** 右上角的設定按鈕與面板。 */
+    /** 設定按鈕與面板。 */
     private val settings = MouseModeSettingsPanel(
         controller = controller,
         editLayout = ::editLayout,
@@ -73,10 +73,16 @@ internal class MouseModeScreen(
         if (controller.isSpectating) actions.clear() else actions.update(width, height, controller.handArea(width, height))
     }
 
-    /** 更新設定面板。面板不蓋住手牌與它上方的按鈕。 */
+    /** 更新設定按鈕與面板。面板往下展開時不蓋住手牌與它上方的按鈕。 */
     private fun updateSettings() {
         val bottom = controller.handArea(width, height)?.let { it.top - MouseModeHudLayout.GAP * 2 - MouseModeHudLayout.ACTION_HEIGHT }
-        settings.update(width, maximumBottom = bottom ?: (height - MouseModeSettingsLayout.MARGIN))
+        val (buttonWidth, buttonHeight) = MouseModeSettingsPanel.buttonSize()
+        settings.update(
+            width = width,
+            height = height,
+            maximumBottom = bottom ?: (height - MouseModeSettingsLayout.MARGIN),
+            opener = MouseModeHudLayout(width, height, positions.current).place(MouseModeHudElement.SETTINGS_BUTTON, buttonWidth, buttonHeight),
+        )
     }
 
     /** 結束畫面配置的編輯，例如對局結束時。沒有在編輯時沒有作用。 */
@@ -121,7 +127,10 @@ internal class MouseModeScreen(
                 val pointer = if (pointsAtSettings) NO_POINTER to NO_POINTER else mouseX to mouseY
                 actions.render(context, pointer.first, pointer.second, delta, controller.handArea(width, height))
             }
+            context.pose().pushPose()
+            context.pose().translate(0.0, 0.0, SETTINGS_Z)
             settings.render(context, mouseX, mouseY, delta)
+            context.pose().popPose()
         }
         renderWidgets(context, mouseX, mouseY, delta)
     }
@@ -311,5 +320,8 @@ internal class MouseModeScreen(
     private companion object {
         /** 游標不在任何按鈕上時的座標。 */
         const val NO_POINTER: Int = -1
+
+        /** 設定按鈕與面板畫在操作按鈕上面，移到同一個地方時仍然看得到。 */
+        const val SETTINGS_Z: Double = 200.0
     }
 }

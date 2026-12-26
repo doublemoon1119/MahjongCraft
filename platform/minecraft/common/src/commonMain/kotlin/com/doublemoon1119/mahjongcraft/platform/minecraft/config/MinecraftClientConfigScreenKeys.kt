@@ -228,6 +228,9 @@ object MinecraftClientConfigScreenKeys {
     /** 自己資訊的名稱。 */
     const val HUD_LAYOUT_PLAYER_SELF: String = "mahjongcraft.hud_layout.player_self"
 
+    /** 滑鼠模式中展開設定面板的按鈕的名稱。 */
+    const val HUD_LAYOUT_SETTINGS_BUTTON: String = "mahjongcraft.hud_layout.settings_button"
+
     /** 操作按鈕的名稱。 */
     const val HUD_LAYOUT_ACTIONS: String = "mahjongcraft.hud_layout.actions"
 

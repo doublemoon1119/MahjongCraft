@@ -797,6 +797,7 @@
   "mahjongcraft.hud_layout.selector.visibility": "其他 HUD",
   "mahjongcraft.hud_layout.selector.visibility.description": "没有在移动的 HUD 要怎么显示",
   "mahjongcraft.hud_layout.selector.visibility.unavailable": "鼠标模式的 HUD 会全部显示",
+  "mahjongcraft.hud_layout.settings_button": "设置按钮",
   "mahjongcraft.hud_layout.show_controls_hint": "按 Esc 显示编辑器控件",
   "mahjongcraft.hud_layout.title": "编辑 HUD 布局",
   "mahjongcraft.hud_layout.visibility.hidden": "隐藏",
