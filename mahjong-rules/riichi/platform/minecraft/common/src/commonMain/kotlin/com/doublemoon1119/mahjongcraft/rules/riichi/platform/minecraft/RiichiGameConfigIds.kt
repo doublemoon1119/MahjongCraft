@@ -44,6 +44,9 @@ object RiichiGameConfigIds {
     /** 古役欄位。 */
     const val USE_LOCAL_YAKU: String = "mahjongcraft:riichi/config/use_local_yaku"
 
+    /** 是否採用包牌的欄位。 */
+    const val PAO_LIABILITY: String = "mahjongcraft:riichi/config/pao_liability"
+
     /** 起胡限制欄位。 */
     const val MINIMUM_WIN_CONSTRAINT: String = "mahjongcraft:riichi/config/minimum_win_constraint"
 

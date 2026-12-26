@@ -72,6 +72,7 @@ CLASS mahjongcraft:riichi/rule_config
   revealsClosedKanTiles: kotlin.Boolean
   transparentTiles: kotlin.Boolean
   buildsWall: kotlin.Boolean
+  paoLiability: kotlin.Boolean
 CLASS mahjongcraft:riichi/score_config
   initialScore: kotlin.Int
   bustThreshold: kotlin.Int?
@@ -96,6 +97,7 @@ CLASS mahjongcraft:riichi_three_player/rule_config
   revealsClosedKanTiles: kotlin.Boolean
   transparentTiles: kotlin.Boolean
   buildsWall: kotlin.Boolean
+  paoLiability: kotlin.Boolean
 CLASS multi_ron_policy
   doubleRonResolution: com.doublemoon1119.mahjongcraft.format.protocol.rule.RonResolutionDto
   tripleRonResolution: com.doublemoon1119.mahjongcraft.format.protocol.rule.RonResolutionDto
@@ -228,6 +230,7 @@ CLASS riichi_rule_config
   multiRonPolicy: multi_ron_policy
   transparentTiles: kotlin.Boolean
   buildsWall: kotlin.Boolean
+  paoLiability: kotlin.Boolean (optional)
 CLASS riichi_wall_progress
   completedSupplementalDrawCount: kotlin.Int
   revealedKanDoraCount: kotlin.Int
@@ -246,6 +249,7 @@ CLASS three_player_riichi_rule_config
   multiRonPolicy: multi_ron_policy
   transparentTiles: kotlin.Boolean
   buildsWall: kotlin.Boolean
+  paoLiability: kotlin.Boolean (optional)
 SEALED tile
   | extension
   | honor

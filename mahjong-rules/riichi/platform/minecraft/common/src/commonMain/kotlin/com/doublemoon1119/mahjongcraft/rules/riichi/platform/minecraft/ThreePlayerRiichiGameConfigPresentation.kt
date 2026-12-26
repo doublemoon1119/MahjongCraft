@@ -70,6 +70,14 @@ internal fun threePlayerRiichiGameConfigPresentation(): GameConfigPresentationDe
             read = { (it.ruleConfig as ThreePlayerRiichiRuleConfig).useLocalYaku },
             update = { config, enabled -> config.withThreePlayerRiichi { copy(useLocalYaku = enabled) } },
         ),
+        boolField(
+            id = RiichiGameConfigIds.PAO_LIABILITY,
+            category = RULE,
+            nameKey = RiichiGameConfigTranslationKeys.PAO_LIABILITY,
+            descriptionKey = RiichiGameConfigTranslationKeys.PAO_LIABILITY_DESCRIPTION,
+            read = { (it.ruleConfig as ThreePlayerRiichiRuleConfig).paoLiability },
+            update = { config, enabled -> config.withThreePlayerRiichi { copy(paoLiability = enabled) } },
+        ),
         intField(
             id = RiichiGameConfigIds.MINIMUM_WIN_CONSTRAINT,
             category = RULE,

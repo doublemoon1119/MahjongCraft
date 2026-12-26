@@ -20,6 +20,7 @@ import kotlinx.serialization.Serializable
  * @property multiRonPolicy 一炮多響的處理方式。
  * @property transparentTiles 是否使用透明牌。
  * @property buildsWall 是否砌牌牆。
+ * @property paoLiability 是否採用包牌。舊資料沒有這個欄位，視為採用。
  */
 @Serializable
 @SerialName("three_player_riichi_rule_config")
@@ -36,4 +37,5 @@ data class ThreePlayerRiichiRuleConfigPersistenceDto(
     val multiRonPolicy: MultiRonPolicyPersistenceDto,
     val transparentTiles: Boolean,
     val buildsWall: Boolean,
+    val paoLiability: Boolean = true,
 )

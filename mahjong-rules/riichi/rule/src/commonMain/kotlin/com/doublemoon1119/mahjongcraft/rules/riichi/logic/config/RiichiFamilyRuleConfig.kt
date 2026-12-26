@@ -14,6 +14,7 @@ import com.doublemoon1119.mahjongcraft.logic.config.MahjongRuleConfig
  * @property rinshanTileCount 王牌最前方供補牌的嶺上牌張數。寶牌指示牌從這些牌之後開始。
  * @property transparentTiles 是否使用透明牌：同一種牌的四張中，部分實體牌對所有人公開牌面。
  * @property buildsWall 是否砌牌牆。為 false 時牌不排成牌牆，摸牌時才從牌池取出。
+ * @property paoLiability 是否採用大三元、大四喜的包牌。沒有這項設定的實作一律採用。
  */
 interface RiichiFamilyRuleConfig : MahjongRuleConfig {
     val allowOpenTanyao: Boolean
@@ -25,4 +26,5 @@ interface RiichiFamilyRuleConfig : MahjongRuleConfig {
     val rinshanTileCount: Int
     val transparentTiles: Boolean
     val buildsWall: Boolean
+    val paoLiability: Boolean get() = true
 }

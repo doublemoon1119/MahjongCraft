@@ -213,14 +213,14 @@ class RiichiRuleModule(
     /**
      * 檢查本次碰／明槓是否觸發大三元／大四喜的包牌責任，若觸發則寫入 [claimingPlayer] 的包牌組件。
      *
-     * 吃不構成包牌，不做任何變更。
+     * 吃不構成包牌，不做任何變更。規則設定不採用包牌時也不做任何變更。
      */
     override fun beforeDiscardClaimed(
         claimingPlayer: MahjongPlayer,
         meldType: MeldType,
         calledTile: IdentifiedTile,
         sourceDirection: RelativeDirection,
-    ): ComponentPatch = claimingPlayer.riichiPaoLiabilityPatch(meldType, calledTile, sourceDirection)
+    ): ComponentPatch = if (config.paoLiability) claimingPlayer.riichiPaoLiabilityPatch(meldType, calledTile, sourceDirection) else ComponentPatch()
 
     /**
      * 計算日本麻將自摸的點數結算：透過 [RiichiHandValueContextCalculator] 與 [RiichiHandValueCalculator]

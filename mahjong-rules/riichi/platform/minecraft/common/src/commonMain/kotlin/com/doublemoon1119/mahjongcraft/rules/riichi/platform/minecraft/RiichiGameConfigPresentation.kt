@@ -73,6 +73,14 @@ internal fun riichiGameConfigPresentation(): GameConfigPresentationDefinition = 
             read = { (it.ruleConfig as RiichiRuleConfig).useLocalYaku },
             update = { config, enabled -> config.withRiichi { copy(useLocalYaku = enabled) } },
         ),
+        boolField(
+            id = RiichiGameConfigIds.PAO_LIABILITY,
+            category = RULE,
+            nameKey = RiichiGameConfigTranslationKeys.PAO_LIABILITY,
+            descriptionKey = RiichiGameConfigTranslationKeys.PAO_LIABILITY_DESCRIPTION,
+            read = { (it.ruleConfig as RiichiRuleConfig).paoLiability },
+            update = { config, enabled -> config.withRiichi { copy(paoLiability = enabled) } },
+        ),
         intField(
             id = RiichiGameConfigIds.MINIMUM_WIN_CONSTRAINT,
             category = RULE,

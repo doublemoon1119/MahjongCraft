@@ -194,13 +194,13 @@ class ThreePlayerRiichiRuleModule(
     /** 任何一次鳴牌都會讓場上所有玩家的一發資格失效。 */
     override fun onMeldCompleted(context: MeldCompletedContext): Map<Uuid, ComponentPatch> = context.playersAfter.associate { it.id to it.riichiIppatsuEndPatch() }
 
-    /** 碰／明槓觸發大三元或大四喜時記錄包牌責任。三人麻將不能吃。 */
+    /** 碰／明槓觸發大三元或大四喜時記錄包牌責任，規則設定不採用包牌時不記錄。三人麻將不能吃。 */
     override fun beforeDiscardClaimed(
         claimingPlayer: MahjongPlayer,
         meldType: MeldType,
         calledTile: IdentifiedTile,
         sourceDirection: RelativeDirection,
-    ): ComponentPatch = claimingPlayer.riichiPaoLiabilityPatch(meldType, calledTile, sourceDirection)
+    ): ComponentPatch = if (config.paoLiability) claimingPlayer.riichiPaoLiabilityPatch(meldType, calledTile, sourceDirection) else ComponentPatch()
 
     /** 自摸結算。少一家支付，贏家收到的點數是兩家付款的總和（自摸損）。 */
     override fun declareTsumo(tableState: TableState, player: MahjongPlayer): WinResolutionResult? {

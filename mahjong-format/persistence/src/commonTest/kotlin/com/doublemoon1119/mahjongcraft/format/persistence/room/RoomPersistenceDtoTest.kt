@@ -6,9 +6,11 @@ import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.Typed
 import com.doublemoon1119.mahjongcraft.logic.config.MahjongRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.config.MultiRonPolicy
 import com.doublemoon1119.mahjongcraft.logic.config.RonResolution
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiFamilyRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiGameLength
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiScoreConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.threeplayer.ThreePlayerRiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanGameLength
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanScoreConfig
@@ -19,6 +21,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
 
 /** 驗證 Room 權威狀態與 persistence DTO 的 encoded round-trip。 */
@@ -37,8 +40,24 @@ class RoomPersistenceDtoTest {
             scoreConfig = RiichiScoreConfig(30000, -100, 35000, 1500),
             gameLength = RiichiGameLength.TwoWinds,
             multiRonPolicy = MultiRonPolicy(RonResolution.NEAREST_WINNER, RonResolution.ABORTIVE_DRAW),
+            paoLiability = false,
         )
         assertRoomRoundTrip(config)
+    }
+
+    /** 沒有包牌欄位的日麻存檔，讀取後採用包牌。 */
+    @Test
+    fun `riichi rooms saved without the liability field use liability`() {
+        val registry = bundledPersistenceRegistries().ruleConfigs
+        listOf(RiichiRuleConfig(paoLiability = false), ThreePlayerRiichiRuleConfig(paoLiability = false)).forEach { config ->
+            val encoded = json.encodeToString(RoomPersistenceDto.serializer(), createRoom(config).toPersistenceDto(registry))
+            val older = encoded.replace(Regex(""","paoLiability":false"""), "")
+            assertTrue(older != encoded, encoded)
+
+            val restored = json.decodeFromString(RoomPersistenceDto.serializer(), older).toDomain(registry)
+
+            assertTrue((restored.gameConfig.ruleConfig as RiichiFamilyRuleConfig).paoLiability)
+        }
     }
 
     /** 驗證自訂台麻規則完整恢復，且不依賴 network DTO schema。 */

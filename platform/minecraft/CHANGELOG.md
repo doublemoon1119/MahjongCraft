@@ -55,6 +55,7 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
 - `/mahjongcraft_client theme` and `/mahjongcraft_client hud_layout` change the theme and open the theme screen and the
   HUD layout editor. The `label` and `hand_sort` commands accept `on` and `off` besides `toggle`.
 - [Commands](https://github.com/doublemoon1119/MahjongCraft/blob/main/platform/minecraft/commands.md) lists every command.
+- Riichi mahjong: Liability Payment can be turned off in the room settings, for four and three players.
 
 ### Changed
 
@@ -143,6 +144,7 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
 - `/mahjongcraft_client theme` 與 `/mahjongcraft_client hud_layout` 可以更換主題、開啟主題畫面與 HUD 位置編輯器。
   `label` 與 `hand_sort` 指令除了 `toggle`，也能用 `on` 與 `off`。
 - [指令說明](https://github.com/doublemoon1119/MahjongCraft/blob/main/platform/minecraft/commands.md)（英文）列出所有指令。
+- 日本麻將：四人與三人的房間設定都可以關閉包牌。
 
 ### 變更
 

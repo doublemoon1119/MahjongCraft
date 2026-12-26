@@ -31,6 +31,7 @@ fun RiichiRuleConfig.toRiichiDto(registries: NetworkDtoConverter): RiichiRuleCon
     revealsClosedKanTiles = revealsClosedKanTiles,
     transparentTiles = transparentTiles,
     buildsWall = buildsWall,
+    paoLiability = paoLiability,
 )
 
 /**
@@ -49,6 +50,7 @@ fun RiichiRuleConfigDto.toDomain(registries: NetworkDtoConverter): RiichiRuleCon
     multiRonPolicy = multiRonPolicy.toRuleDomain(),
     transparentTiles = transparentTiles,
     buildsWall = buildsWall,
+    paoLiability = paoLiability,
 )
 
 /**
@@ -72,6 +74,7 @@ fun ThreePlayerRiichiRuleConfig.toThreePlayerRiichiDto(registries: NetworkDtoCon
     revealsClosedKanTiles = revealsClosedKanTiles,
     transparentTiles = transparentTiles,
     buildsWall = buildsWall,
+    paoLiability = paoLiability,
 )
 
 /**
@@ -90,6 +93,7 @@ fun ThreePlayerRiichiRuleConfigDto.toDomain(registries: NetworkDtoConverter): Th
     multiRonPolicy = multiRonPolicy.toRuleDomain(),
     transparentTiles = transparentTiles,
     buildsWall = buildsWall,
+    paoLiability = paoLiability,
 )
 
 /**
