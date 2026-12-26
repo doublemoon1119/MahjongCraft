@@ -2,10 +2,13 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.set
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.camera.ScreenPanelFraming
 import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.DiceAnimationVector
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.MouseModeCameraView
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.MouseModeHook
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel.UprightPanelFacing
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel.WorldPanelRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.cameraFacingRotation
 import com.mojang.blaze3d.vertex.PoseStack
+import net.minecraft.client.renderer.MultiBufferSource
 import net.minecraft.client.renderer.entity.EntityRenderDispatcher
 import net.minecraft.util.Mth
 import net.minecraft.world.phys.Vec3
@@ -22,8 +25,26 @@ import kotlin.uuid.Uuid
  * @property origin 面板原點的世界座標。
  * @property rotation 面板的轉向。
  * @property scale 面板一個文字座標單位的世界長度。
+ * @property screenShare 面板固定在畫面上的程度，0 為在牌桌上方，1 為完全固定在畫面上。
+ * @property backdrop 面板後面遮住整個畫面的暗幕。在牌桌上方時為 null。
  */
-internal class SettlementPanelPlacement private constructor(val origin: Vec3, val rotation: Quaternionf, val scale: Float) {
+internal class SettlementPanelPlacement private constructor(
+    val origin: Vec3,
+    val rotation: Quaternionf,
+    val scale: Float,
+    val screenShare: Float = 0f,
+    private val backdrop: Backdrop? = null,
+) {
+    /**
+     * 剛好蓋住整個畫面的範圍。
+     *
+     * @property center 畫面正中央的世界座標。
+     * @property rotation 面向鏡頭的轉向。
+     * @property halfWidth 世界中的半寬。
+     * @property halfHeight 世界中的半高。
+     */
+    private class Backdrop(val center: Vec3, val rotation: Quaternionf, val halfWidth: Float, val halfHeight: Float)
+
     /**
      * 面板佔用的範圍，以面板的文字座標表示：y 往下，原點在面板原點。
      *
@@ -44,6 +65,35 @@ internal class SettlementPanelPlacement private constructor(val origin: Vec3, va
         matrices.translate(offset.x, offset.y, offset.z)
         matrices.mulPose(rotation)
         matrices.scale(-scale, -scale, scale)
+    }
+
+    /**
+     * 面板固定在畫面上時，把後面的牌桌調暗。要在面板之前畫，換頁時面板淡出淡入，暗幕維持不變。
+     *
+     * @param matrices 原點在面板所屬實體的座標轉換。
+     * @param entityPosition 面板所屬實體的世界座標。
+     * @param opacity 整段結算淡入淡出的不透明度，0 到 1。
+     * @param consumers 接收暗幕頂點的繪製緩衝來源。
+     */
+    fun drawBackdrop(matrices: PoseStack, entityPosition: Vec3, opacity: Float, consumers: MultiBufferSource) {
+        val area = backdrop ?: return
+        val alpha = opacity * screenShare * BACKDROP_ALPHA
+        if (alpha <= 0f) return
+        val offset = area.center.subtract(entityPosition)
+        matrices.pushPose()
+        matrices.translate(offset.x, offset.y, offset.z)
+        matrices.mulPose(area.rotation)
+        WorldPanelRenderer.drawBackground(
+            left = -area.halfWidth,
+            top = -area.halfHeight,
+            right = area.halfWidth,
+            bottom = area.halfHeight,
+            color = WorldPanelRenderer.withAlpha(0x000000, alpha),
+            z = 0f,
+            matrices = matrices,
+            consumers = consumers,
+        )
+        matrices.popPose()
     }
 
     /**
@@ -76,6 +126,12 @@ internal class SettlementPanelPlacement private constructor(val origin: Vec3, va
 
     /** 計算面板位置的入口。 */
     companion object {
+        /** 暗幕的不透明度。看得出牌桌，但不會搶走面板的注意。 */
+        private const val BACKDROP_ALPHA: Float = 0.45f
+
+        /** 暗幕比畫面大多少，走路與受傷時畫面晃動也不露出邊緣。 */
+        private const val BACKDROP_MARGIN: Double = 1.25
+
         /**
          * 計算面板這一幀的位置。
          *
@@ -102,6 +158,20 @@ internal class SettlementPanelPlacement private constructor(val origin: Vec3, va
                 origin = worldOrigin.lerp(screenOrigin, view.progress),
                 rotation = rotation.slerp(dispatcher.cameraFacingRotation(), view.progress.toFloat()),
                 scale = Mth.lerp(view.progress.toFloat(), worldScale, framing.scale.toFloat()),
+                screenShare = view.progress.toFloat(),
+                backdrop = backdropOf(view, dispatcher.cameraFacingRotation()),
+            )
+        }
+
+        /** 目前的鏡頭看出去，蓋住整個畫面的暗幕。 */
+        private fun backdropOf(view: MouseModeCameraView, rotation: Quaternionf): Backdrop {
+            val screen = ScreenPanelFraming.of(shot = view.shot, aspect = view.aspect, halfWidth = 1.0, top = -1.0, bottom = 1.0)
+            val halfHeight = ScreenPanelFraming.screenHeight(view.shot) / 2 * BACKDROP_MARGIN
+            return Backdrop(
+                center = Vec3(screen.origin.x, screen.origin.y, screen.origin.z),
+                rotation = Quaternionf(rotation),
+                halfWidth = (halfHeight * view.aspect).toFloat(),
+                halfHeight = halfHeight.toFloat(),
             )
         }
 

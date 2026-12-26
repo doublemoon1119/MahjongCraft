@@ -17,7 +17,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.Pres
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.StandardWinSettlementLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.WinSettlementPresentationFieldSnapshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MinecraftTileSetAppearanceDefinition
-import com.doublemoon1119.mahjongcraft.platform.minecraft.background.InterfaceBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongClientConfigStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.entity.winSettlementTileGroups
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.player.ClientPlayerDisplayNameResolver
@@ -119,6 +118,9 @@ class WinSettlementPresentationEntityRenderer(
     /** 目前繪製的胡牌明細中最外層的容器。它的背景就是整個面板的底，可以換成底圖。 */
     private var panelContainer: PresentationLayout? = null
 
+    /** 目前正在繪製的面板固定在畫面上的程度。 */
+    private var screenShare = 0f
+
     /** 面板固定在畫面上時，不管牌桌是否在畫面中都要繪製。 */
     override fun shouldRender(entity: WinSettlementPresentationEntity, frustum: Frustum, x: Double, y: Double, z: Double): Boolean = SettlementPanelPlacement.followsScreen(entity.managedTableId) ||
         super.shouldRender(entity, frustum, x, y, z)
@@ -153,6 +155,11 @@ class WinSettlementPresentationEntityRenderer(
         WorldPanelDeferral.draw(matrices, vertexConsumers) { panelMatrices, panelConsumers ->
             // 面板在世界畫完後才畫，期間其他實體可能已改過目前的桌子，畫之前重新指定。
             currentTableId = entity.managedTableId
+            screenShare = placement.screenShare
+            // 換下一位贏家或排名時面板淡出淡入，後面的牌桌維持調暗。
+            val duration = (entity.endGameTime - entity.startGameTime).toDouble()
+            val backdropAlpha = WorldPanelRenderer.phaseAlpha(elapsed, 0.0, 12.0, duration - WinSettlementPresentationEntity.FADE_OUT_TICKS, duration)
+            placement.drawBackdrop(panelMatrices, position, backdropAlpha, panelConsumers)
             panelMatrices.pushPose()
             placement.apply(panelMatrices, position)
             when {
@@ -748,21 +755,23 @@ class WinSettlementPresentationEntityRenderer(
         val backgroundAlpha = style.backgroundArgb ushr 24
         if (backgroundAlpha == 0 && style.borderWidth <= 0f) return
         if (backgroundAlpha != 0) {
-            val color = WorldPanelRenderer.withAlpha(style.backgroundArgb, backgroundAlpha / 255f * alpha)
             if (isPanel) {
-                WorldPanelRenderer.drawPanel(
-                    background = InterfaceBackground.SETTLEMENT,
+                SettlementPanelBackground.draw(
                     left = x,
                     top = y,
                     right = x + size.width,
                     bottom = y + size.height,
-                    color = color,
+                    worldArgb = style.backgroundArgb,
+                    alpha = alpha,
+                    screenShare = screenShare,
                     z = 0.5f,
                     matrices = matrices,
                     consumers = consumers,
-                    opacity = alpha,
+                    // 模板有自己的邊框時不再加上另一圈。
+                    outlined = style.borderWidth <= 0f,
                 )
             } else {
+                val color = WorldPanelRenderer.withAlpha(style.backgroundArgb, backgroundAlpha / 255f * alpha)
                 WorldPanelRenderer.drawBackground(x, y, x + size.width, y + size.height, color, 0.5f, matrices, consumers)
             }
         }
@@ -1093,17 +1102,17 @@ class WinSettlementPresentationEntityRenderer(
      * @param consumers 提供面板頂點緩衝。
      */
     private fun renderPanel(halfWidth: Float, top: Float, bottom: Float, alpha: Float, matrices: PoseStack, consumers: MultiBufferSource) {
-        WorldPanelRenderer.drawPanel(
-            background = InterfaceBackground.SETTLEMENT,
+        SettlementPanelBackground.draw(
             left = -halfWidth,
             top = top,
             right = halfWidth,
             bottom = bottom,
-            color = WorldPanelRenderer.withAlpha(0x000000, alpha * 0.78f),
+            worldArgb = WorldPanelRenderer.withAlpha(0x000000, 0.78f),
+            alpha = alpha,
+            screenShare = screenShare,
             z = 0.5f,
             matrices = matrices,
             consumers = consumers,
-            opacity = alpha,
         )
     }
 

@@ -8,7 +8,6 @@ import com.doublemoon1119.mahjongcraft.logic.module.PublicPlayerIndicator
 import com.doublemoon1119.mahjongcraft.logic.table.RoundConclusion
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.BuiltInExhaustiveDrawReasonTranslationKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MinecraftTileSetAppearanceDefinition
-import com.doublemoon1119.mahjongcraft.platform.minecraft.background.InterfaceBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongClientConfigStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.player.ClientPlayerDisplayNameResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PlayerPortraitRenderer
@@ -104,6 +103,8 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
         } else {
             WorldPanelRenderer.phaseAlpha(elapsed, 40.0, 50.0, 160.0 + extraTicks, 180.0 + extraTicks)
         }
+        // 換頁時面板淡出淡入，後面的牌桌維持調暗。
+        val backdropAlpha = if (hasInformationPhase) WorldPanelRenderer.phaseAlpha(elapsed, 30.0, 40.0, 220.0 + extraTicks, 240.0 + extraTicks) else rankingAlpha
         val settledTick = ExhaustiveDrawSettlementPresentationEntity.rankingSettledSoundTick(hasInformationPhase).toDouble()
         val panelAlpha = maxOf(informationAlpha, rankingAlpha)
         if (panelAlpha <= 0f) return
@@ -176,10 +177,11 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
         WorldPanelDeferral.draw(matrices, vertexConsumers) { panelMatrices, panelConsumers ->
             // 面板在世界畫完後才畫，期間其他實體可能已改過目前的桌子，畫之前重新指定。
             currentTableId = entity.managedTableId
+            placement.drawBackdrop(panelMatrices, position, backdropAlpha, panelConsumers)
             panelMatrices.pushPose()
             placement.apply(panelMatrices, position)
             panelMatrices.translate(0f, -raise, 0f)
-            renderPanel(sharedPanelHalfWidth, sharedPanelBottom, panelAlpha, panelMatrices, panelConsumers)
+            renderPanel(sharedPanelHalfWidth, sharedPanelBottom, panelAlpha, placement.screenShare, panelMatrices, panelConsumers)
             renderTitle(entity, panelAlpha, panelMatrices, panelConsumers)
             informationPlayers.forEachIndexed { index, player ->
                 val rowProgress = informationRowRevealProgress(elapsed, index)
@@ -251,6 +253,7 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
      * @param panelHalfWidth 面板半寬。
      * @param panelBottom 面板下界。
      * @param alpha 背景透明度基準。
+     * @param screenShare 面板固定在畫面上的程度。
      * @param matrices 目前繪製矩陣。
      * @param vertexConsumers 頂點消費者。
      */
@@ -258,20 +261,21 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
         panelHalfWidth: Float,
         panelBottom: Float,
         alpha: Float,
+        screenShare: Float,
         matrices: PoseStack,
         vertexConsumers: MultiBufferSource,
     ) {
-        WorldPanelRenderer.drawPanel(
-            background = InterfaceBackground.SETTLEMENT,
+        SettlementPanelBackground.draw(
             left = -panelHalfWidth,
             top = PANEL_TOP,
             right = panelHalfWidth,
             bottom = panelBottom,
-            color = WorldPanelRenderer.withAlpha(0x000000, alpha * PANEL_ALPHA),
+            worldArgb = WorldPanelRenderer.withAlpha(0x000000, PANEL_ALPHA),
+            alpha = alpha,
+            screenShare = screenShare,
             z = PANEL_Z,
             matrices = matrices,
             consumers = vertexConsumers,
-            opacity = alpha,
         )
     }
 

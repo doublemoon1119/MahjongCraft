@@ -26,6 +26,14 @@ data class ScreenPanelFraming(val origin: DiceAnimationVector, val scale: Double
         const val MINIMUM_SCREEN_HEIGHT: Double = 240.0
 
         /**
+         * 面板所在的距離，整個畫面有多高。
+         *
+         * @param shot 目前的鏡頭。
+         * @return 世界中的高度。
+         */
+        fun screenHeight(shot: CameraShot): Double = 2 * DEPTH * tan(shot.fovDegrees * PI / 360)
+
+        /**
          * 計算面板的位置與大小。
          *
          * @param shot 目前的鏡頭。
@@ -36,7 +44,7 @@ data class ScreenPanelFraming(val origin: DiceAnimationVector, val scale: Double
          * @return 面板的位置與大小。
          */
         fun of(shot: CameraShot, aspect: Double, halfWidth: Double, top: Double, bottom: Double): ScreenPanelFraming {
-            val screenHeight = 2 * DEPTH * tan(shot.fovDegrees * PI / 360)
+            val screenHeight = screenHeight(shot)
             val fitting = min(screenHeight / (bottom - top), screenHeight * aspect / (halfWidth * 2)) * COVERAGE
             val scale = min(fitting, screenHeight / MINIMUM_SCREEN_HEIGHT)
             val yaw = shot.pose.yaw * PI / 180

@@ -95,6 +95,13 @@ internal object AutotestMouseModeSettlementStep : AutotestStep {
             tsumo.timeoutHold.close()
             decisionTimeoutHolds -= tsumo.timeoutHold
         }
+        val detailed = holdWorldWhen("the mouse mode hand details") { server ->
+            winSettlement(server, tableId)?.let { server.overworld().gameTime >= it.startGameTime + it.rankingStartTick() - DETAILS_BEFORE_RANKING_TICKS } == true
+        }
+        if (!detailed) return
+        check("The camera settles for the hand details", waitUntil(MOUSE_MODE_CAMERA_TICKS) { mouseModeCameraSettled() })
+        screenshot("details")
+        releaseWorld()
         val ranked = holdWorldWhen("the mouse mode ranking") { server ->
             winSettlement(server, tableId)?.let { server.overworld().gameTime >= it.startGameTime + it.rankingSettledTick() + AFTER_RANKING_SETTLED_TICKS } == true
         }
@@ -141,6 +148,9 @@ internal object AutotestMouseModeSettlementStep : AutotestStep {
 
     /** 本人可以自摸的情境。 */
     private const val WIN_SCENARIO = "mahjongcraft:riichi/debug/showcase_tsumo"
+
+    /** 分數排行開始前多久截取胡牌的明細，這時所有內容都已經出現，面板還沒開始淡出。 */
+    private const val DETAILS_BEFORE_RANKING_TICKS = 16
 
     /** 每次往下移動多少再點，小於一行的高度。 */
     private const val ROW_STEP = 6

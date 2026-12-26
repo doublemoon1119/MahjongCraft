@@ -2,7 +2,6 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.set
 
 import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.parseCanonicalUuid
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.MatchSettlementPresentationTemplate
-import com.doublemoon1119.mahjongcraft.platform.minecraft.background.InterfaceBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongClientConfigStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.player.ClientPlayerDisplayNameResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PlayerPortraitRenderer
@@ -96,9 +95,10 @@ class MatchSettlementPresentationEntityRenderer(
         WorldPanelDeferral.draw(matrices, vertexConsumers) { panelMatrices, panelConsumers ->
             // 面板在世界畫完後才畫，期間其他實體可能已改過目前的桌子，畫之前重新指定。
             currentTableId = entity.managedTableId
+            placement.drawBackdrop(panelMatrices, position, alpha, panelConsumers)
             panelMatrices.pushPose()
             placement.apply(panelMatrices, position)
-            renderPanel(layout, template, alpha, panelMatrices, panelConsumers)
+            renderPanel(layout, template, alpha, placement.screenShare, panelMatrices, panelConsumers)
             drawText(
                 text = Component.translatable(template.titleTranslationKey),
                 anchorX = 0f,
@@ -267,6 +267,7 @@ class MatchSettlementPresentationEntityRenderer(
      * @param layout 面板尺寸與玩家位置。
      * @param template 提供背景顏色的模板。
      * @param alpha 顯示透明度。
+     * @param screenShare 面板固定在畫面上的程度。
      * @param matrices 目前的模型矩陣。
      * @param consumers 提供背景頂點緩衝。
      */
@@ -274,20 +275,21 @@ class MatchSettlementPresentationEntityRenderer(
         layout: Layout,
         template: MatchSettlementPresentationTemplate,
         alpha: Float,
+        screenShare: Float,
         matrices: PoseStack,
         consumers: MultiBufferSource,
     ) {
-        WorldPanelRenderer.drawPanel(
-            background = InterfaceBackground.SETTLEMENT,
+        SettlementPanelBackground.draw(
             left = -layout.panelHalfWidth,
             top = PANEL_TOP,
             right = layout.panelHalfWidth,
             bottom = layout.panelBottom,
-            color = WorldPanelRenderer.withAlpha(template.backgroundArgb, (template.backgroundArgb ushr 24) / 255f * alpha),
+            worldArgb = template.backgroundArgb,
+            alpha = alpha,
+            screenShare = screenShare,
             z = PANEL_Z,
             matrices = matrices,
             consumers = consumers,
-            opacity = alpha,
         )
     }
 
