@@ -59,6 +59,7 @@ import net.minecraft.client.renderer.entity.EntityRenderer
 import net.minecraft.client.renderer.entity.EntityRendererProvider
 import net.minecraft.network.chat.Component
 import net.minecraft.resources.ResourceLocation
+import net.minecraft.util.Mth
 import net.minecraft.world.inventory.InventoryMenu
 import java.util.WeakHashMap
 import kotlin.math.abs
@@ -142,7 +143,11 @@ class WinSettlementPresentationEntityRenderer(
         val elapsed = entity.elapsedTicks(tickDelta)
         if (elapsed < 0.0 || elapsed > entity.endGameTime - entity.startGameTime) return
         val rankingStart = entity.rankingStartTick().toDouble()
-        val ranking = if (!entity.isCompact && elapsed >= rankingStart && entity.rankings.isNotEmpty()) measureRankingPanel(entity.rankings) else null
+        val ranking = if (!entity.isCompact && elapsed >= rankingStart && entity.rankings.isNotEmpty()) {
+            measureRankingPanel(entity.rankings, SettlementPanelPlacement.screenShareOf(entity.managedTableId))
+        } else {
+            null
+        }
         val position = entity.getPosition(tickDelta)
         val placement = SettlementPanelPlacement.of(
             dispatcher = entityRenderDispatcher,
@@ -974,11 +979,19 @@ class WinSettlementPresentationEntityRenderer(
     /**
      * 量測排名面板。明細區以最多行的玩家計算，整段播放期間面板大小不變。
      *
+     * 固定在畫面上時加寬到與贏家詳情一樣寬，換頁時左右邊緣不動。
+     *
      * @param rankings 依名次排列的玩家結算資料。
+     * @param screenShare 面板固定在畫面上的程度，0 到 1。
      * @return 面板的內容與大小。
      */
-    private fun measureRankingPanel(rankings: List<WinSettlementRankingSnapshot>): RankingPanel {
-        val layout = measureRankingLayout(rankings)
+    private fun measureRankingPanel(rankings: List<WinSettlementRankingSnapshot>, screenShare: Float): RankingPanel {
+        val natural = measureRankingLayout(rankings, minPanelHalfWidth = 0f)
+        val layout = if (screenShare > 0f) {
+            measureRankingLayout(rankings, minPanelHalfWidth = Mth.lerp(screenShare, natural.panelHalfWidth, maxOf(natural.panelHalfWidth, DETAIL_BOUNDS.halfWidth)))
+        } else {
+            natural
+        }
         // 明細區從名次欄的左界開始，不對齊排名列的頭像欄；原因較長時面板跟著變寬。
         val areaNameLeftX = layout[SettlementRankingColumnId.RANK].left + layout[SettlementRankingColumnId.NAME].left - layout[SettlementRankingColumnId.FACE].left
         val linesById = rankings.associate { it.playerId to SettlementPaymentBreakdown.lines(it.paymentReasons, indicatorTextResolver) }
@@ -1054,9 +1067,10 @@ class WinSettlementPresentationEntityRenderer(
      * 依排名文字的實際像素寬度量測欄位，包含分數與增減。
      *
      * @param players 所有排名玩家快照。
+     * @param minPanelHalfWidth 面板半寬至少多少。
      * @return 排名列共用的水平欄位版面。
      */
-    private fun measureRankingLayout(players: List<WinSettlementRankingSnapshot>): SettlementRankingLayout {
+    private fun measureRankingLayout(players: List<WinSettlementRankingSnapshot>, minPanelHalfWidth: Float): SettlementRankingLayout {
         val (scoreWidth, plainDeltaWidth) = SettlementRankingLayout.scoreColumnWidths(players.map { it.previousScore to it.currentScore }, textRenderer::width)
         return SettlementRankingLayout.arrange(
             columns = SettlementRankingLayout.standardColumns(
@@ -1065,6 +1079,7 @@ class WinSettlementPresentationEntityRenderer(
                 deltaWidth = SettlementPaymentBreakdown.deltaColumnWidth(plainDeltaWidth),
             ),
             panelPadding = PANEL_PADDING,
+            minPanelHalfWidth = minPanelHalfWidth,
         )
     }
 

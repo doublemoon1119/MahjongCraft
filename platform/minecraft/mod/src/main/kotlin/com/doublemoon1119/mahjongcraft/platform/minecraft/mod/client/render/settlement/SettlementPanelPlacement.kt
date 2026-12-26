@@ -176,6 +176,14 @@ internal class SettlementPanelPlacement private constructor(
         }
 
         /**
+         * 牌桌的結算面板固定在畫面上的程度，與 [screenShare] 相同。量測面板大小時還沒有位置，先從這裡取得。
+         *
+         * @param tableId 牌桌識別碼。
+         * @return 0 為在牌桌上方，1 為完全固定在畫面上。
+         */
+        fun screenShareOf(tableId: Uuid?): Float = tableId?.let(MouseModeHook::cameraView)?.progress?.toFloat() ?: 0f
+
+        /**
          * 牌桌的結算面板是否固定在畫面上。這時面板所屬的實體不在畫面中也要繪製。
          *
          * @param tableId 牌桌識別碼。
