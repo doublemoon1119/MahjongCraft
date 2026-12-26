@@ -4,13 +4,13 @@ import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.fan.HongKongFanType
 
 /** 香港麻將圖鑑的分頁名稱、說明、牌例與不適用原因的翻譯鍵。 */
 internal object HongKongCatalogueKeys {
-    /** 每種番數的名稱，依番數由高到低排列，用作分頁名稱與條目標籤。 */
+    /** 每種番數的名稱，依番數由低到高排列，用作分頁名稱與條目標籤。 */
     val FAN_VALUES: Map<Int, String> = mapOf(
-        10 to "mahjongcraft.hongkong.rule_catalogue.fan_value.10",
-        7 to "mahjongcraft.hongkong.rule_catalogue.fan_value.7",
-        5 to "mahjongcraft.hongkong.rule_catalogue.fan_value.5",
-        3 to "mahjongcraft.hongkong.rule_catalogue.fan_value.3",
         1 to "mahjongcraft.hongkong.rule_catalogue.fan_value.1",
+        3 to "mahjongcraft.hongkong.rule_catalogue.fan_value.3",
+        5 to "mahjongcraft.hongkong.rule_catalogue.fan_value.5",
+        7 to "mahjongcraft.hongkong.rule_catalogue.fan_value.7",
+        10 to "mahjongcraft.hongkong.rule_catalogue.fan_value.10",
     )
 
     /** 這場對局沒有使用花牌。 */
