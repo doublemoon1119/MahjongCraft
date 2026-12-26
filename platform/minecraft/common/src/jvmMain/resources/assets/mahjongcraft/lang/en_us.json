@@ -272,7 +272,7 @@
   "mahjongcraft.guide_screen.play.declare.hint": "The tiles on the card are the ones you can discard",
   "mahjongcraft.guide_screen.play.declare.text": "Some declarations also choose a tile to discard: press the declaration on the panel, then right-click the tile to discard",
   "mahjongcraft.guide_screen.play.mouse.heading": "Playing with the Mouse",
-  "mahjongcraft.guide_screen.play.mouse.hint": "When you can win by self-draw, choose \"Pass\" before discarding\nThe camera, hand tilt and way of discarding are under \"Mouse Mode\" in Client Settings\nYou can drag the information on the screen to other places with \"Edit HUD Layout\" in Client Settings\nPress F1 to hide the information and buttons on the screen, and press it again to show them",
+  "mahjongcraft.guide_screen.play.mouse.hint": "The camera, hand tilt and way of discarding are under \"Mouse Mode\" in Client Settings\nYou can drag the information on the screen to other places with \"Edit HUD Layout\" in Client Settings\nPress F1 to hide the information and buttons on the screen, and press it again to show them",
   "mahjongcraft.guide_screen.play.mouse.spectate": "It also works for watching other matches: it shows the table under your crosshair, or else the nearest one\nClick a player's info or press ← → to change sides",
   "mahjongcraft.guide_screen.play.mouse.text": "Press %s to enter Mouse Mode, and press it again or Esc to leave. You do not have to look at the table\nClick a tile in your hand to discard it, and use the wheel to zoom",
   "mahjongcraft.guide_screen.play.settings.button": "Open Client Settings",
