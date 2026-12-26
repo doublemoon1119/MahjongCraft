@@ -36,7 +36,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.settlement.
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.settlement.WinSettlementPresentationEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongBotEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongPlayerInfoEntity
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongTableStatusEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTileEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTileSelectionConfirmEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mousemode.AccidentalClickGuard
@@ -56,6 +55,7 @@ import net.minecraft.ChatFormatting
 import net.minecraft.client.Camera
 import net.minecraft.client.KeyMapping
 import net.minecraft.client.Minecraft
+import net.minecraft.client.gui.screens.Screen
 import net.minecraft.client.player.LocalPlayer
 import net.minecraft.core.BlockPos
 import net.minecraft.network.chat.Component
@@ -67,7 +67,6 @@ import net.minecraft.world.phys.EntityHitResult
 import net.minecraft.world.phys.HitResult
 import net.minecraft.world.phys.Vec3
 import org.lwjgl.glfw.GLFW
-import kotlin.math.floor
 import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlin.uuid.Uuid
@@ -90,6 +89,7 @@ import kotlin.uuid.toKotlinUuid
  * @property info 畫面邊緣的本局資訊與各家資訊。
  * @property popups 打牌與鳴牌的提示。
  * @property configStore 個人設定。
+ * @property settingsOpener 開啟完整的客戶端設定。
  * @property clock 判斷誤點、連點與選中的牌升起多少的時鐘。
  */
 class MouseModeController(
@@ -102,6 +102,7 @@ class MouseModeController(
     private val info: MouseModeInfoRenderer,
     private val popups: MouseModePopupRenderer,
     private val configStore: MahjongClientConfigStore,
+    private val settingsOpener: MouseModeSettingsOpener,
     private val clock: RealTimeClientMonotonicClock,
 ) {
     /**
@@ -171,6 +172,9 @@ class MouseModeController(
     /** 目前的放大倍率。進入時取自個人設定，離開時存回去。 */
     private var zoom = TableCameraView.DEFAULT_ZOOM
 
+    /** [zoom] 上一次取自或存回個人設定時的百分比。不同時表示在別的畫面改過。 */
+    private var savedZoomPercent = 0
+
     /** 已經自動進入或提示過按鍵的場次。 */
     private var greetedMatch: Uuid? = null
 
@@ -188,6 +192,15 @@ class MouseModeController(
 
     /** 滑鼠模式的個人設定。 */
     private val config: MouseModeConfig get() = configStore.current.mouseMode
+
+    /** 目前的設定，遠近包含還沒存回去的滾輪調整。 */
+    internal val settings: MouseModeConfig get() = config.copy(zoomPercent = zoomPercent)
+
+    /** 目前的遠近換算成的百分比。 */
+    private val zoomPercent: Int get() = (zoom * PERCENT).roundToInt().coerceIn(MouseModeConfig.ZOOM_PERCENT_RANGE)
+
+    /** 開啟客戶端設定的按鍵。 */
+    internal val settingsKey: KeyMapping get() = settingsOpener.openKey
 
     /** 忽略剛輪到自己或剛切回視窗時的誤點。 */
     private val clickGuard = AccidentalClickGuard()
@@ -279,6 +292,37 @@ class MouseModeController(
     fun zoomBy(amount: Double) {
         zoom = (zoom * ZOOM_STEP.pow(amount)).coerceIn(TableCameraView.ZOOM_RANGE)
     }
+
+    /**
+     * 在設定面板改了選項，馬上生效並保存。
+     *
+     * @param updated 改好的設定。
+     */
+    internal fun changeSettings(updated: MouseModeConfig) {
+        if (updated.zoomPercent != zoomPercent) zoom = zoomOf(updated)
+        saveConfig { updated }
+        savedZoomPercent = config.zoomPercent
+    }
+
+    /** 在別的畫面改過遠近時改用新的，離開時才不會用舊的蓋掉。 */
+    private fun followSavedZoom() {
+        if (config.zoomPercent == savedZoomPercent) return
+        savedZoomPercent = config.zoomPercent
+        zoom = zoomOf(config)
+    }
+
+    /** 設定中的遠近換算成放大倍率。 */
+    private fun zoomOf(config: MouseModeConfig): Double = (config.zoomPercent / PERCENT).coerceIn(TableCameraView.ZOOM_RANGE)
+
+    /**
+     * 開啟完整的客戶端設定，關閉後回到滑鼠模式。
+     *
+     * @param screen 滑鼠模式的畫面。
+     */
+    internal fun openAllSettings(screen: Screen) = settingsOpener.openFrom(screen)
+
+    /** 滑鼠模式的畫面剛顯示。關閉前一個畫面時多點的一下不會點到牌。 */
+    internal fun screenShown() = clickGuard.restart(clock.now())
 
     /**
      * 現在的點擊是否算數。剛進入、剛輪到自己或剛切回視窗時不算。
@@ -394,6 +438,16 @@ class MouseModeController(
     fun buttonCenter(client: Minecraft, token: String): Pair<Int, Int>? = (client.screen as? MouseModeScreen)?.buttonCenter(token)
 
     /**
+     * 設定按鈕或設定面板上一顆按鈕的中心，供自動測試把游標放在按鈕上。
+     *
+     * @param client 用戶端。
+     * @param label 按鈕上的文字。
+     * @param occurrence 相同文字的按鈕中由上而下的第幾顆，從 0 開始。
+     * @return 按鈕中心的 GUI 座標。沒有顯示這顆按鈕時為 null。
+     */
+    fun settingsButtonCenter(client: Minecraft, label: String, occurrence: Int = 0): Pair<Int, Int>? = (client.screen as? MouseModeScreen)?.settingsButtonCenter(label, occurrence)
+
+    /**
      * 處理按鍵，檢查是否要離開，並更新鏡頭要停的位置。
      *
      * @param client 用戶端。
@@ -404,6 +458,7 @@ class MouseModeController(
             if (client.screen == null) toggle(client)
         }
         val current = session ?: return greet(client)
+        followSavedZoom()
         val player = client.player
         if (player == null) {
             endSession()
@@ -463,7 +518,8 @@ class MouseModeController(
 
             condition?.inReach == true -> {
                 session = Session(seat, condition, spectating)
-                zoom = (config.zoomPercent / PERCENT).coerceIn(TableCameraView.ZOOM_RANGE)
+                zoom = zoomOf(config)
+                savedZoomPercent = config.zoomPercent
                 if (spectating) {
                     player.displayClientMessage(Component.translatable(MinecraftMouseModeKeys.SPECTATE_HINT), true)
                 } else {
@@ -482,7 +538,6 @@ class MouseModeController(
 
             else -> {
                 val message = when {
-                    seat == null && isOpeningNearby(client, player) -> MinecraftMouseModeKeys.OPENING
                     spectating -> MinecraftMouseModeKeys.NO_MATCH
                     else -> MinecraftMouseModeKeys.TOO_FAR
                 }
@@ -528,7 +583,8 @@ class MouseModeController(
         session = null
         raisedTile.select(null, clock.now())
         blankClicks.reset()
-        saveConfig { it.copy(zoomPercent = (zoom * PERCENT).roundToInt().coerceIn(MouseModeConfig.ZOOM_PERCENT_RANGE)) }
+        followSavedZoom()
+        saveConfig { it.copy(zoomPercent = zoomPercent) }
     }
 
     /**
@@ -537,7 +593,6 @@ class MouseModeController(
      * @param client 用戶端。
      */
     private fun showScreen(client: Minecraft) {
-        clickGuard.restart(clock.now())
         client.setScreen(MouseModeScreen(this, decisions, info, config = { configStore.current.hudLayout.mouseMode }))
     }
 
@@ -573,7 +628,7 @@ class MouseModeController(
     }
 
     /**
-     * 一張牌桌上的座位。桌子的位置與方向取自桌面中央的局況面板，它在整場對局中都在桌上。
+     * 一張牌桌上的座位。
      *
      * @param client 用戶端。
      * @param tableId 牌桌識別碼。
@@ -581,9 +636,16 @@ class MouseModeController(
      * @return 座位。桌子沒有對局、沒有這個座位，或不在已載入的範圍內時為 null。
      */
     private fun findSeat(client: Minecraft, tableId: Uuid, seatIndex: Int): MouseModeSeat? {
-        val panel = findPanel(client, tableId) ?: return null
-        val yaw = seatYaws(panel)?.getOrNull(seatIndex) ?: return null
-        return MouseModeSeat(tableId = tableId, seatIndex = seatIndex, centerX = panel.x, tabletopY = panel.y, centerZ = panel.z, yaw = yaw)
+        val table = findTable(client, tableId) ?: return null
+        val yaw = seatYaws(tableId, table)?.getOrNull(seatIndex) ?: return null
+        return MouseModeSeat(
+            tableId = tableId,
+            seatIndex = seatIndex,
+            centerX = table.tabletop.x,
+            tabletopY = table.tabletop.y,
+            centerZ = table.tabletop.z,
+            yaw = yaw,
+        )
     }
 
     /**
@@ -595,7 +657,7 @@ class MouseModeController(
      */
     private fun findSpectatedSeat(client: Minecraft, player: LocalPlayer): MouseModeSeat? {
         val tables = stateStore.gameTableIds().filter(stateStore::allowsSpectating).mapNotNull { tableId ->
-            findPanel(client, tableId)?.let { SpectatedTablePicker.Table(tableId = tableId, centerX = it.x, tabletopY = it.y, centerZ = it.z) }
+            findTable(client, tableId)?.tabletop?.let { SpectatedTablePicker.Table(tableId = tableId, centerX = it.x, tabletopY = it.y, centerZ = it.z) }
         }
         val eye = player.eyePosition
         val direction = player.getViewVector(1.0f)
@@ -611,48 +673,34 @@ class MouseModeController(
         val block = player.level().clip(ClipContext(eye, end, ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, player))
         val visibleDistance = if (block.type == HitResult.Type.MISS) SpectatedTablePicker.MAXIMUM_DISTANCE else block.location.distanceTo(eye)
         val table = SpectatedTablePicker.pick(viewer, visibleDistance, tables) ?: return null
-        val yaws = findPanel(client, table.tableId)?.let(::seatYaws) ?: return null
+        val yaws = findTable(client, table.tableId)?.let { seatYaws(table.tableId, it) } ?: return null
         return findSeat(client, table.tableId, SpectatedTablePicker.nearestSeat(viewer, table, yaws))
     }
 
     /**
-     * 自己的對局或附近可以旁觀的對局是否還在擲骰與發牌。這時桌上已經有牌，中央的局況面板還沒出現。
-     *
-     * @param client 用戶端。
-     * @param player 本機玩家。
-     * @return 還在擲骰與發牌時為 true。
-     */
-    private fun isOpeningNearby(client: Minecraft, player: LocalPlayer): Boolean {
-        val tables = runningTable(player)?.let(::setOf) ?: stateStore.gameTableIds().filter(stateStore::allowsSpectating).toSet()
-        return client.level?.entitiesForRendering()?.any {
-            it is MahjongTileEntity && it.managedTableId in tables && it.distanceTo(player) <= SpectatedTablePicker.MAXIMUM_DISTANCE
-        } == true
-    }
-
-    /**
-     * 牌桌中央的局況面板。
+     * 對局所在的麻將桌。
      *
      * @param client 用戶端。
      * @param tableId 牌桌識別碼。
-     * @return 面板。桌子沒有對局或不在已載入的範圍內時為 null。
+     * @return 麻將桌。桌上還沒有這場對局的東西，或桌子不在已載入的範圍內時為 null。
      */
-    private fun findPanel(client: Minecraft, tableId: Uuid): MahjongTableStatusEntity? = client.level?.entitiesForRendering()
-        ?.firstOrNull { it is MahjongTableStatusEntity && it.managedTableId == tableId } as? MahjongTableStatusEntity
+    private fun findTable(client: Minecraft, tableId: Uuid): MouseModeTable? = client.level?.let { MouseModeTable.find(it, tableId) }
 
     /**
      * 各家面向桌子中心的角度，依座位索引排列。
      *
-     * @param panel 牌桌中央的局況面板。
+     * @param tableId 牌桌識別碼。
+     * @param table 對局所在的麻將桌。
      * @return 角度。桌子沒有對局時為 null。
      */
-    private fun seatYaws(panel: MahjongTableStatusEntity): List<Double>? {
-        val playerCount = panel.managedTableId?.let(stateStore::gameSnapshot)?.players?.size ?: return null
+    private fun seatYaws(tableId: Uuid, table: MouseModeTable): List<Double>? {
+        val playerCount = stateStore.gameSnapshot(tableId)?.players?.size ?: return null
         return MahjongSeatingTableLayout.seatPlacements(
             layout = MahjongTableSeatLayout.forPlayerCount(playerCount),
-            controllerX = floor(panel.x).toInt(),
-            controllerY = floor(panel.y).toInt(),
-            controllerZ = floor(panel.z).toInt(),
-            tableFacing = panel.tableFacing,
+            controllerX = table.controllerPos.x,
+            controllerY = table.controllerPos.y,
+            controllerZ = table.controllerPos.z,
+            tableFacing = table.facing,
         ).map { it.yaw.toDouble() }
     }
 

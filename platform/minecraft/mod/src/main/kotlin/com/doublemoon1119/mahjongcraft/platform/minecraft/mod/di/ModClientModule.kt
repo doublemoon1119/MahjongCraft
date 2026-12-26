@@ -58,6 +58,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.M
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModeInfoRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModePointer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModePopupRenderer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModeSettingsOpener
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.objectinfo.ClientObjectInfo
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.objectinfo.ClientObjectInfoText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.player.ClientPlayerDisplayNameResolver
@@ -100,6 +101,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.LoaderPlatf
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import org.koin.dsl.bind
+import org.koin.dsl.binds
 import org.koin.dsl.module
 import org.koin.plugin.module.dsl.single
 
@@ -137,7 +139,7 @@ val modClientModule = module {
     single<ClientConfigCommand>()
     single<HudLayoutCommand>()
     single<ThemeCommand>()
-    single<MahjongClientConfigScreenController>() bind AutomaticControlSettingsOpener::class
+    single<MahjongClientConfigScreenController>() binds arrayOf(AutomaticControlSettingsOpener::class, MouseModeSettingsOpener::class)
     single<HandbookScreenCommand>()
     single<MahjongHandbookScreenController>()
     single<GuideScreenCommand>()

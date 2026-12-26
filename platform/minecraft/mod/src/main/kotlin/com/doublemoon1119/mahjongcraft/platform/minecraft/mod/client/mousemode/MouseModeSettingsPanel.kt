@@ -1,0 +1,242 @@
+package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode
+
+import com.doublemoon1119.mahjongcraft.platform.minecraft.background.InterfaceBackground
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.background.fillBackground
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MouseModeConfig
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.row.ConfigRow
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.row.ConfigRowControls
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.row.MouseModeConfigRows
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.ControlTooltip
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.RestartableMarqueeButtonWidget
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.ScreenRendering
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.scroll.ScrollState
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.scroll.VerticalScrollbar
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mousemode.MinecraftMouseModeKeys
+import net.minecraft.client.Minecraft
+import net.minecraft.client.gui.Font
+import net.minecraft.client.gui.GuiGraphics
+import net.minecraft.client.gui.components.Tooltip
+import net.minecraft.client.gui.navigation.ScreenRectangle
+import net.minecraft.network.chat.Component
+
+/**
+ * 滑鼠模式右上角的設定按鈕，按下後往下展開滑鼠模式的全部選項。
+ *
+ * - 選項改了馬上生效並保存，牌桌一直看得到，可以邊調邊看。
+ * - 最下方可以開啟完整的客戶端設定。
+ * - 設定、畫面大小或捲動位置改變時重新建立按鈕。
+ *
+ * @property controller 提供目前的設定並套用改變。
+ * @property openAllSettings 開啟完整的客戶端設定。
+ */
+internal class MouseModeSettingsPanel(private val controller: MouseModeController, private val openAllSettings: () -> Unit) {
+    /**
+     * 目前的按鈕是依什麼建立的，任何一項不同時重新建立。
+     *
+     * @property width 畫面寬度。
+     * @property maximumBottom 面板最多往下到哪裡。
+     * @property config 設定。
+     * @property scrollIndex 看得到的第一列。
+     * @property isOpen 面板是否展開。
+     */
+    private data class Source(val width: Int, val maximumBottom: Int, val config: MouseModeConfig, val scrollIndex: Int, val isOpen: Boolean)
+
+    /** 面板是否展開。 */
+    var isOpen: Boolean = false
+        private set
+
+    /** 建立目前按鈕的依據。還沒建立時為 null。 */
+    private var source: Source? = null
+
+    /** 目前的位置。 */
+    private var layout = MouseModeSettingsLayout(screenWidth = 0, maximumBottom = 0, buttonWidth = 0, rowCount = 0)
+
+    /** 全部選項。 */
+    private var rows: List<ConfigRow> = emptyList()
+
+    /** 設定按鈕，以及展開時面板上的全部按鈕。 */
+    private var buttons: List<RestartableMarqueeButtonWidget> = emptyList()
+
+    /** 選項的捲動位置。 */
+    private val scroll = ScrollState()
+
+    /** 繪製與量測文字的字型。 */
+    private val font: Font get() = Minecraft.getInstance().font
+
+    /** 展開或收起。 */
+    fun toggle() {
+        isOpen = !isOpen
+        endDrag()
+    }
+
+    /** 收起。 */
+    fun close() {
+        isOpen = false
+        endDrag()
+    }
+
+    /**
+     * 讓按鈕跟上目前的設定與畫面大小。
+     *
+     * @param width 畫面寬度。
+     * @param maximumBottom 面板最多往下到哪裡。
+     */
+    fun update(width: Int, maximumBottom: Int) {
+        val config = controller.settings
+        if (source == Source(width, maximumBottom, config, scroll.index, isOpen)) return
+        rows = MouseModeConfigRows.rows(config, controller::changeSettings)
+        val label = Component.translatable(MinecraftMouseModeKeys.SETTINGS)
+        layout = MouseModeSettingsLayout(
+            screenWidth = width,
+            maximumBottom = maximumBottom,
+            buttonWidth = RestartableMarqueeButtonWidget.buttonWidth(font.width(label)) + BUTTON_EXTRA_WIDTH,
+            rowCount = rows.size,
+        )
+        scroll.clamp(layout.scrollbar(scroll.index).maximumScroll)
+        source = Source(width, maximumBottom, config, scroll.index, isOpen)
+        val opener = button(label, layout.button) { toggle() }.also { it.outlined = isOpen }
+        buttons = listOf(opener) + if (isOpen) controls() + footer() else emptyList()
+    }
+
+    /** 看得到的各列的控制項。 */
+    private fun controls(): List<RestartableMarqueeButtonWidget> = shownRows().flatMapIndexed { index, row ->
+        ConfigRowControls.create(
+            row = row,
+            x = layout.controlLeft,
+            y = layout.controlTop(index),
+            width = MouseModeSettingsLayout.CONTROL_WIDTH,
+            height = MouseModeSettingsLayout.CONTROL_HEIGHT,
+            active = true,
+        ).onEach { it.drawsDarkPlate = true }
+    }
+
+    /** 最下方的按鈕。 */
+    private fun footer(): List<RestartableMarqueeButtonWidget> = listOf(
+        element = button(
+            label = Component.translatable(MinecraftMouseModeKeys.MORE_SETTINGS),
+            area = ScreenRectangle(layout.labelLeft, layout.footerTop, layout.footerWidth, MouseModeSettingsLayout.CONTROL_HEIGHT),
+            press = openAllSettings,
+        ).also { it.tooltip = Tooltip.create(ControlTooltip.description(Component.translatable(MinecraftMouseModeKeys.MORE_SETTINGS_DESCRIPTION))) },
+    )
+
+    /** 看得到的選項。 */
+    private fun shownRows(): List<ConfigRow> = rows.drop(scroll.index).take(layout.visibleRows)
+
+    /** 建立一顆深色按鈕。 */
+    private fun button(label: Component, area: ScreenRectangle, press: () -> Unit): RestartableMarqueeButtonWidget = RestartableMarqueeButtonWidget
+        .builder(label) { press() }
+        .dimensions(area.left(), area.top(), area.width(), area.height())
+        .build()
+        .also { it.drawsDarkPlate = true }
+
+    /**
+     * 畫出按鈕與展開的面板。
+     *
+     * @param context 本幀繪製環境。
+     * @param mouseX 滑鼠的水平位置。
+     * @param mouseY 滑鼠的垂直位置。
+     * @param delta 這一幀的時間進度。
+     */
+    fun render(context: GuiGraphics, mouseX: Int, mouseY: Int, delta: Float) {
+        var trimmed: Component? = null
+        if (isOpen) {
+            val panel = layout.panel
+            context.fillBackground(InterfaceBackground.WORLD_PLAYER_INFO, panel.left(), panel.top(), panel.right(), panel.bottom(), BACKGROUND_COLOR)
+            context.renderOutline(panel.left(), panel.top(), panel.width(), panel.height(), OUTLINE_COLOR)
+            shownRows().forEachIndexed { index, row ->
+                val textTop = layout.controlTop(index) + (MouseModeSettingsLayout.CONTROL_HEIGHT - TEXT_HEIGHT) / 2
+                val hovered = ScreenRendering.label(
+                    context = context,
+                    textRenderer = font,
+                    label = row.name,
+                    x = layout.labelLeft,
+                    y = textTop,
+                    maximumWidth = layout.labelWidth,
+                    mouseX = mouseX,
+                    mouseY = mouseY,
+                )
+                if (hovered != null) trimmed = hovered
+                if (row is ConfigRow.Number) {
+                    context.drawCenteredString(
+                        font,
+                        row.text(row.value),
+                        layout.controlLeft + MouseModeSettingsLayout.CONTROL_WIDTH / 2,
+                        textTop,
+                        ScreenRendering.TEXT_COLOR,
+                    )
+                }
+            }
+            VerticalScrollbar.render(context, layout.scrollbarLeft, layout.scrollbar(scroll.index))
+        }
+        buttons.forEach { it.render(context, mouseX, mouseY, delta) }
+        trimmed?.let { context.renderTooltip(font, it, mouseX, mouseY) }
+    }
+
+    /**
+     * 游標是否在設定按鈕或展開的面板上，這時點擊與滾輪不會傳到後面的牌桌。
+     *
+     * @param mouseX 滑鼠的水平位置。
+     * @param mouseY 滑鼠的垂直位置。
+     * @return 在上面時為 true。
+     */
+    fun contains(mouseX: Double, mouseY: Double): Boolean = layout.button.covers(mouseX, mouseY) || isOpen && layout.panel.covers(mouseX, mouseY)
+
+    /**
+     * 按下滑鼠。
+     *
+     * @param mouseX 滑鼠的水平位置。
+     * @param mouseY 滑鼠的垂直位置。
+     * @param button 滑鼠按鈕。右鍵選擇上一個選項。
+     */
+    fun mouseClicked(mouseX: Double, mouseY: Double, button: Int) {
+        val scrollbar = layout.scrollbar(scroll.index)
+        val overScrollbar = isOpen && scrollbar.maximumScroll > 0 && layout.isOverScrollbar(mouseX, mouseY)
+        if (scroll.handlePress(button, overScrollbar, mouseY, scrollbar, onScrolled = {})) return
+        buttons.firstOrNull { it.isMouseOver(mouseX, mouseY) }?.mouseClicked(mouseX, mouseY, button)
+    }
+
+    /**
+     * 拖曳捲軸。
+     *
+     * @param mouseY 滑鼠的垂直位置。
+     * @param button 滑鼠按鈕。
+     * @return 正在拖曳捲軸時為 true。
+     */
+    fun mouseDragged(mouseY: Double, button: Int): Boolean = scroll.handleDrag(button, mouseY, layout = { layout.scrollbar(scroll.index) }, onScrolled = {})
+
+    /** 結束捲軸的拖曳。 */
+    fun endDrag() = scroll.endDrag()
+
+    /**
+     * 以滾輪捲動選項。
+     *
+     * @param amount 捲動量，往上為正。
+     */
+    fun mouseScrolled(amount: Double) {
+        scroll.scrollBy(amount, layout.scrollbar(scroll.index).maximumScroll)
+    }
+
+    /**
+     * 一顆按鈕的中心，供自動測試把游標放在上面。
+     *
+     * @param label 按鈕上的文字。
+     * @param occurrence 相同文字的按鈕中由上而下的第幾顆，從 0 開始。
+     * @return 按鈕中心的 GUI 座標。沒有這顆按鈕時為 null。
+     */
+    fun buttonCenter(label: String, occurrence: Int): Pair<Int, Int>? = buttons.filter { it.message.string == label }.getOrNull(occurrence)
+        ?.let { it.x + it.width / 2 to it.y + it.height / 2 }
+
+    private companion object {
+        /** 設定按鈕文字兩側額外的留白，合計。 */
+        const val BUTTON_EXTRA_WIDTH: Int = 8
+
+        /** 文字的可見高度。 */
+        const val TEXT_HEIGHT: Int = 8
+
+        /** 面板的底色，深到後面的資訊不會透出來。 */
+        const val BACKGROUND_COLOR: Int = 0xF0101820.toInt()
+
+        /** 面板外框的顏色。 */
+        const val OUTLINE_COLOR: Int = 0xFF46505C.toInt()
+    }
+}

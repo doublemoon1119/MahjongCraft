@@ -8,6 +8,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.Mahj
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MouseModeConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MouseModeDiscardStyle
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MouseModeQuickInput
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.screen.MahjongClientConfigScreen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestContext
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestCursor
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestMouse
@@ -37,11 +38,16 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.vanil
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModeInfoRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientMahjongStateStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tile.ClientHandTileLayoutController
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongTableStatusEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTileEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mousemode.MinecraftMouseModeKeys
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleConfig
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import net.minecraft.client.gui.screens.ChatScreen
+import net.minecraft.network.chat.Component
 import net.minecraft.util.Mth
 import net.minecraft.world.phys.EntityHitResult
 import net.minecraft.world.phys.Vec3
@@ -55,6 +61,7 @@ import kotlin.uuid.toKotlinUuid
 /**
  * 滑鼠模式：以按鍵進入，用游標打牌與鳴牌。
  *
+ * - 設定為自動進入時，第一局還在擲骰與發牌就進入，發完牌手牌移到鏡頭前面。
  * - 按鍵進入後鏡頭移到牌桌上方。滾輪可以放大，開啟聊天後回到滑鼠模式，按 Esc 離開後鏡頭回到玩家。
  * - 游標指著的手牌就是選到的牌，點一下就打出那一張。
  * - 設定為點兩下打出時，點一下只升起那張牌。設定以右鍵打出剛摸的牌時，點在資訊框上沒有作用，點在空白處才打出。
@@ -76,7 +83,7 @@ internal object AutotestMouseModeStep : AutotestStep {
         try {
             val settings = original.copy(ruleConfig = RiichiRuleConfig(), flowConfig = original.flowConfig.copy(timeControl = ActionTimeControl.VeryLong))
             if (!context.applyRoomSettings(tableId, settings, "The room plays riichi with a long time limit")) return
-            if (!context.check("A game is ready", context.ensureGameRunning())) return
+            if (!context.watchOpening()) return
             if (!context.loadOwnSeatScenario(DISCARD_SCENARIO)) return
             context.awaitOwnTurn(tableId)?.use { context.playDiscard(tableId) }
             if (!context.loadOwnSeatScenario(DISCARD_SCENARIO)) return
@@ -94,6 +101,32 @@ internal object AutotestMouseModeStep : AutotestStep {
                 context.restoreRoom(tableId, original)
             }
         }
+    }
+
+    /**
+     * 設定為自動進入後開局，在滑鼠模式中看完擲骰與發牌。
+     *
+     * @return 對局開始時為 true。
+     */
+    private suspend fun AutotestContext.watchOpening(): Boolean = coroutineScope {
+        val config = configStore.current
+        configStore.save(config.copy(mouseMode = MouseModeConfig(autoEnterEnabled = true)))
+        val opening = async {
+            if (!check("The mode starts by itself with the match", waitUntil { inMouseMode() })) return@async
+            check("The mode starts before the round information appears", client.level?.entitiesForRendering()?.none { it is MahjongTableStatusEntity } == true)
+            waitUntil(MOUSE_MODE_CAMERA_TICKS) { mouseModeCameraSettled() }
+            screenshot("opening")
+        }
+        val running = check("A game is ready", ensureGameRunning())
+        opening.await()
+        if (running) {
+            check("The mode goes on after the deal", inMouseMode())
+            check("The hand comes to the camera after the deal", waitUntil(MOUSE_MODE_CAMERA_TICKS) { mouseModeCamera.handTarget != null })
+        }
+        leaveMouseMode()
+        // 之後的檢查以按鍵進入，不再自動進入。
+        configStore.save(config)
+        running
     }
 
     /** 個人設定，步驟結束時還原。 */
@@ -133,6 +166,8 @@ internal object AutotestMouseModeStep : AutotestStep {
         client.setScreen(null)
         check("Closing the chat returns to the mode", waitUntil(MOUSE_MODE_TICKS) { inMouseMode() })
 
+        checkSettings()
+
         checkNotNull(client.screen).keyPressed(GLFW.GLFW_KEY_ESCAPE, 0, 0)
         check("Escape leaves the mode", waitUntil(MOUSE_MODE_TICKS) { !mouseMode.isActive && client.screen == null })
         check("The camera returns to the player", waitUntil(MOUSE_MODE_CAMERA_TICKS) { !mouseModeCamera.isAway })
@@ -158,6 +193,57 @@ internal object AutotestMouseModeStep : AutotestStep {
         check("Clicking the tile discards it", discarded)
         AutotestCursor.release()
         leaveMouseMode()
+    }
+
+    /** 展開右上角的設定面板，改一個選項、捲動、收起，再從面板開啟完整的客戶端設定並返回。 */
+    private suspend fun AutotestContext.checkSettings() {
+        val settings = Component.translatable(MinecraftMouseModeKeys.SETTINGS).string
+        val more = Component.translatable(MinecraftMouseModeKeys.MORE_SETTINGS).string
+        if (!clickSetting(settings)) return
+        if (!check("The settings button opens the panel", waitUntil(MOUSE_MODE_TICKS) { mouseMode.settingsButtonCenter(client, more) != null })) return
+        AutotestCursor.placeAt(client, 1, 1)
+        waitTicks(POINTING_TICKS)
+        screenshot("settings")
+
+        val pitch = configStore.current.mouseMode.pitchDegrees
+        val before = mouseModeCamera.target
+        if (!clickSetting("+", occurrence = PITCH_STEP_BUTTON)) return
+        check("A change in the panel is saved at once", configStore.current.mouseMode.pitchDegrees == pitch + 1, "${configStore.current.mouseMode}")
+        check("The camera follows the change", waitUntil(MOUSE_MODE_TICKS) { mouseModeCamera.target != before && mouseModeCameraSettled() })
+        waitTicks(POINTING_TICKS)
+        screenshot("settings-pointing")
+        val changed = mouseModeCamera.target
+        val button = mouseMode.settingsButtonCenter(client, more) ?: return
+        scrollScreen(checkNotNull(client.screen), button.first.toDouble(), button.second.toDouble(), ZOOM_NOTCHES)
+        waitTicks(NOTHING_HAPPENS_TICKS)
+        check("The wheel over the panel does not move the camera", mouseModeCamera.target == changed)
+
+        checkNotNull(client.screen).keyPressed(GLFW.GLFW_KEY_ESCAPE, 0, 0)
+        check("Escape closes only the panel", waitUntil(MOUSE_MODE_TICKS) { mouseMode.settingsButtonCenter(client, more) == null } && inMouseMode())
+
+        if (!clickSetting(settings)) return
+        waitUntil(MOUSE_MODE_TICKS) { mouseMode.settingsButtonCenter(client, more) != null }
+        if (!clickSetting(more)) return
+        check("More settings opens the client settings", waitUntil(MOUSE_MODE_TICKS) { client.screen is MahjongClientConfigScreen })
+        checkNotNull(client.screen).onClose()
+        check("Closing the client settings returns to the mode", waitUntil(MOUSE_MODE_TICKS) { inMouseMode() })
+        checkNotNull(client.screen).keyPressed(GLFW.GLFW_KEY_ESCAPE, 0, 0)
+        AutotestCursor.release()
+    }
+
+    /**
+     * 點設定按鈕或設定面板上的一顆按鈕。
+     *
+     * @param label 按鈕上的文字。
+     * @param occurrence 相同文字的按鈕中由上而下的第幾顆。
+     * @return 按鈕有顯示時為 true。
+     */
+    private fun AutotestContext.clickSetting(label: String, occurrence: Int = 0): Boolean {
+        val center = mouseMode.settingsButtonCenter(client, label, occurrence)
+        if (!check("The $label button is shown", center != null) || center == null) return false
+        AutotestCursor.placeAt(client, center.first, center.second)
+        AutotestMouse.click(client, center.first, center.second)
+        return true
     }
 
     /** 點兩下打出的第一下只升起牌；右鍵打出剛摸的牌時，資訊框上的右鍵沒有作用。 */
@@ -342,6 +428,9 @@ internal object AutotestMouseModeStep : AutotestStep {
 
     /** 上家打出的牌可以碰的情境。 */
     private const val PON_SCENARIO = "mahjongcraft:riichi/debug/before_pao_pon"
+
+    /** 設定面板的「+」按鈕中，俯視角度是第幾顆。 */
+    private const val PITCH_STEP_BUTTON = 1
 
     /** 打出手牌中的第幾張，從 0 起算。 */
     private const val CHOSEN_TILE = 4

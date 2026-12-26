@@ -17,7 +17,7 @@ import org.lwjgl.glfw.GLFW
  *
  * - 走路、蹲下、物品欄與切換視角等按鍵在畫面開著時不起作用。
  * - 聊天、指令與玩家列表的按鍵照常使用。聊天畫面關閉後由 [MouseModeController] 重新開啟這個畫面。
- * - 有動作可以選擇時在手牌右上方顯示按鈕。其餘的點擊都交給牌桌。
+ * - 有動作可以選擇時在手牌右上方顯示按鈕。右上角可以展開設定面板。其餘的點擊都交給牌桌。
  *
  * @property controller 滑鼠模式。
  * @param decisions 提供可以選擇的動作與倒數。
@@ -34,9 +34,23 @@ internal class MouseModeScreen(
     /** 操作按鈕與倒數。 */
     private val actions = MouseModeActionBar(decisions, config)
 
-    override fun init() = updateActions()
+    /** 右上角的設定按鈕與面板。 */
+    private val settings = MouseModeSettingsPanel(controller, openAllSettings = { controller.openAllSettings(this) })
 
-    override fun tick() = updateActions()
+    override fun init() {
+        controller.screenShown()
+        updateActions()
+        updateSettings()
+    }
+
+    override fun tick() {
+        // 從客戶端設定返回時，滑鼠模式可能已經結束。
+        if (!controller.isActive) {
+            minecraft?.setScreen(null)
+            return
+        }
+        updateActions()
+    }
 
     /** 是否以 F1 隱藏介面，與原版共用同一個開關。隱藏時看不見的按鈕與資訊框也不能點。 */
     private val hidesInterface: Boolean get() = minecraft?.options?.hideGui == true
@@ -49,8 +63,22 @@ internal class MouseModeScreen(
         if (controller.isSpectating) actions.clear() else actions.update(width, height, controller.handArea(width, height))
     }
 
+    /** 更新設定面板。面板不蓋住手牌與它上方的按鈕。 */
+    private fun updateSettings() {
+        val bottom = controller.handArea(width, height)?.let { it.top - MouseModeHudLayout.GAP * 2 - MouseModeHudLayout.ACTION_HEIGHT }
+        settings.update(width, maximumBottom = bottom ?: (height - MouseModeSettingsLayout.MARGIN))
+    }
+
     override fun render(context: GuiGraphics, mouseX: Int, mouseY: Int, delta: Float) {
-        if (!controller.isSpectating && !hidesInterface) actions.render(context, mouseX, mouseY, delta, controller.handArea(width, height))
+        updateSettings()
+        if (!hidesInterface) {
+            val pointsAtSettings = settings.contains(mouseX.toDouble(), mouseY.toDouble())
+            if (!controller.isSpectating) {
+                val pointer = if (pointsAtSettings) NO_POINTER to NO_POINTER else mouseX to mouseY
+                actions.render(context, pointer.first, pointer.second, delta, controller.handArea(width, height))
+            }
+            settings.render(context, mouseX, mouseY, delta)
+        }
         renderWidgets(context, mouseX, mouseY, delta)
     }
 
@@ -62,7 +90,19 @@ internal class MouseModeScreen(
      */
     fun buttonCenter(token: String): Pair<Int, Int>? = actions.buttonCenter(token)
 
-    override fun pointsAtTable(mouseX: Double, mouseY: Double): Boolean = hidesInterface || !actions.contains(mouseX, mouseY) && !info.covers(mouseX, mouseY)
+    /**
+     * 設定按鈕或設定面板上一顆按鈕的中心。
+     *
+     * @param label 按鈕上的文字。
+     * @param occurrence 相同文字的按鈕中由上而下的第幾顆，從 0 開始。
+     * @return 按鈕中心的 GUI 座標。沒有這顆按鈕時為 null。
+     */
+    fun settingsButtonCenter(label: String, occurrence: Int): Pair<Int, Int>? = settings.buttonCenter(label, occurrence)
+
+    /** 游標是否在看得到的設定按鈕或面板上。 */
+    private fun pointsAtSettings(mouseX: Double, mouseY: Double): Boolean = !hidesInterface && settings.contains(mouseX, mouseY)
+
+    override fun pointsAtTable(mouseX: Double, mouseY: Double): Boolean = hidesInterface || !settings.contains(mouseX, mouseY) && !actions.contains(mouseX, mouseY) && !info.covers(mouseX, mouseY)
 
     override fun analysisArea(width: Int, height: Int): ScreenRectangle = actions.analysisArea(this.width, this.height, width, height, controller.handArea(this.width, this.height))
 
@@ -77,6 +117,11 @@ internal class MouseModeScreen(
         return when {
             controller.toggleKey.matches(keyCode, scanCode) -> {
                 controller.toggle(client)
+                true
+            }
+
+            controller.settingsKey.matches(keyCode, scanCode) -> {
+                toggleSettings()
                 true
             }
 
@@ -115,10 +160,24 @@ internal class MouseModeScreen(
         return super.keyReleased(keyCode, scanCode, modifiers)
     }
 
+    /** 展開或收起設定面板。隱藏介面時沒有作用。 */
+    private fun toggleSettings() {
+        if (!hidesInterface) settings.toggle()
+    }
+
     override fun mouseClicked(mouseX: Double, mouseY: Double, button: Int): Boolean {
         val client = minecraft
         if (client != null && controller.toggleKey.matchesMouse(button)) {
             controller.toggle(client)
+            return true
+        }
+        if (controller.settingsKey.matchesMouse(button)) {
+            toggleSettings()
+            return true
+        }
+        if (pointsAtSettings(mouseX, mouseY)) {
+            controller.interruptBlankClicks()
+            settings.mouseClicked(mouseX, mouseY, button)
             return true
         }
         if (client != null && button == GLFW.GLFW_MOUSE_BUTTON_RIGHT) {
@@ -141,12 +200,25 @@ internal class MouseModeScreen(
     }
 
     override fun mouseWheelScrolled(mouseX: Double, mouseY: Double, amount: Double): Boolean {
-        controller.zoomBy(amount)
+        if (pointsAtSettings(mouseX, mouseY)) settings.mouseScrolled(amount) else controller.zoomBy(amount)
         return true
     }
 
-    /** 按 Esc 關閉畫面就是離開滑鼠模式。 */
+    override fun mouseDragged(mouseX: Double, mouseY: Double, button: Int, deltaX: Double, deltaY: Double): Boolean = settings.mouseDragged(mouseY, button) || super.mouseDragged(mouseX, mouseY, button, deltaX, deltaY)
+
+    override fun mouseReleased(mouseX: Double, mouseY: Double, button: Int): Boolean {
+        settings.endDrag()
+        return super.mouseReleased(mouseX, mouseY, button)
+    }
+
+    override fun endPointerDrags() = settings.endDrag()
+
+    /** 按 Esc 時先收起看得到的設定面板，沒有面板時離開滑鼠模式。 */
     override fun onClose() {
+        if (settings.isOpen && !hidesInterface) {
+            settings.close()
+            return
+        }
         controller.leave()
         super.onClose()
     }
@@ -156,4 +228,9 @@ internal class MouseModeScreen(
     }
 
     override fun isPauseScreen(): Boolean = false
+
+    private companion object {
+        /** 游標不在任何按鈕上時的座標。 */
+        const val NO_POINTER: Int = -1
+    }
 }

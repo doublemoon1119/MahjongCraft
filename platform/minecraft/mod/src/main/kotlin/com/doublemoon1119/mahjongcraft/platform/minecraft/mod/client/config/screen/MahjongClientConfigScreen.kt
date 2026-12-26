@@ -13,12 +13,11 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.Mahj
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongPresentationToggle
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongPresentationToggleSection
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MouseModeConfig
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MouseModeDiscardStyle
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MouseModeHandTilt
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MouseModeQuickInput
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.hud.MahjongHudLayoutConfig
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.row.ConfigRow
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.row.ConfigRowControls
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.row.MouseModeConfigRows
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.ControlTooltip
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.CycleButtonInput
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.FormScreenLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.MahjongScreen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.RestartableMarqueeButtonWidget
@@ -315,89 +314,10 @@ class MahjongClientConfigScreen internal constructor(
                             it.tooltip = Tooltip.create(ControlTooltip.description(row.description))
                         },
                 )
-                is ConfigRow.Toggle -> {
-                    val enabled = row.enabled()
-                    val toggleActive = active && !row.locked
-                    addRenderableWidget(
-                        RestartableMarqueeButtonWidget.builder(booleanText(enabled)) { row.toggle() }
-                            .pressesOnSecondaryClick()
-                            .dimensions(layout.controlLeft, y, layout.controlWidth, FormScreenLayout.BUTTON_HEIGHT)
-                            .build()
-                            .also {
-                                it.active = toggleActive
-                                it.tooltip = Tooltip.create(
-                                    ControlTooltip.options(
-                                        description = row.description,
-                                        options = listOf(
-                                            ControlTooltip.Option(label = booleanText(true), current = enabled),
-                                            ControlTooltip.Option(label = booleanText(false), current = !enabled),
-                                        ),
-                                        hints = if (toggleActive) ControlTooltip.toggleHints() else emptyList(),
-                                    ),
-                                )
-                            },
-                    )
-                }
-                is ConfigRow.Choice -> addRenderableWidget(
-                    RestartableMarqueeButtonWidget.builder(row.labels[row.selected]) {
-                        row.select(CycleButtonInput.nextIndex(currentIndex = row.selected, size = row.labels.size, step = CycleButtonInput.step()))
-                    }.pressesOnSecondaryClick()
-                        .dimensions(layout.controlLeft, y, layout.controlWidth, FormScreenLayout.BUTTON_HEIGHT)
-                        .build()
-                        .also {
-                            it.active = active
-                            it.tooltip = Tooltip.create(
-                                ControlTooltip.options(
-                                    description = row.description,
-                                    labels = row.labels,
-                                    currentIndex = row.selected,
-                                    hints = CycleButtonInput.hintTexts(optionCount = row.labels.size, active = active),
-                                ),
-                            )
-                        },
-                )
-                is ConfigRow.Number -> addStepButtons(row, layout, y, active)
+                is ConfigRow.Toggle, is ConfigRow.Choice, is ConfigRow.Number ->
+                    ConfigRowControls.create(row = row, x = layout.controlLeft, y = y, width = layout.controlWidth, height = FormScreenLayout.BUTTON_HEIGHT, active = active)
+                        .forEach(::addRenderableWidget)
             }
-        }
-    }
-
-    /**
-     * 建立數值列兩側的加減按鈕。數值本身由 [renderFieldLabels] 畫在中間。
-     *
-     * @param row 數值列。
-     * @param layout 設定頁版面。
-     * @param y 按鈕的上界。
-     * @param active 這一列是否可以操作。
-     */
-    private fun addStepButtons(row: ConfigRow.Number, layout: FormScreenLayout, y: Int, active: Boolean) {
-        val tooltip = Tooltip.create(
-            ControlTooltip.range(
-                description = row.description,
-                range = ControlTooltip.rangeText(minimum = row.text(row.range.values.first), maximum = row.text(row.range.values.last)),
-                hints = if (active) {
-                    ControlTooltip.stepHints(
-                        step = Component.literal(row.range.step.toString()),
-                        shiftStep = Component.literal(row.range.shiftStep.toString()),
-                    )
-                } else {
-                    emptyList()
-                },
-            ),
-        )
-        listOf(false, true).forEach { upward ->
-            addRenderableWidget(
-                RestartableMarqueeButtonWidget.builder(Component.literal(if (upward) "+" else "−")) {
-                    row.change(row.range.next(current = row.value, upward = upward, shiftHeld = Screen.hasShiftDown()))
-                }.dimensions(
-                    x = if (upward) layout.integerPlusX else layout.integerMinusX,
-                    y = y,
-                    width = FormScreenLayout.INTEGER_BUTTON_WIDTH,
-                    height = FormScreenLayout.BUTTON_HEIGHT,
-                ).build().also {
-                    it.active = active && row.value != if (upward) row.range.values.last else row.range.values.first
-                    it.tooltip = tooltip
-                },
-            )
         }
     }
 
@@ -743,110 +663,12 @@ class MahjongClientConfigScreen internal constructor(
         },
     )
 
-    /** 滑鼠模式的設定列。 */
-    private fun mouseModeRows(): List<ConfigRow> = listOf(
-        localToggle(
-            nameKey = MinecraftClientConfigScreenKeys.MOUSE_MODE_AUTO_ENTER,
-            descriptionKey = MinecraftClientConfigScreenKeys.MOUSE_MODE_AUTO_ENTER_DESCRIPTION,
-            read = { it.mouseMode.autoEnterEnabled },
-            update = { config, enabled -> config.copy(mouseMode = config.mouseMode.copy(autoEnterEnabled = enabled)) },
-        ),
-        ConfigRow.Number(
-            name = Component.translatable(MinecraftClientConfigScreenKeys.MOUSE_MODE_ZOOM),
-            description = Component.translatable(MinecraftClientConfigScreenKeys.MOUSE_MODE_ZOOM_DESCRIPTION),
-            value = draft.mouseMode.zoomPercent,
-            range = SteppedRange(values = MouseModeConfig.ZOOM_PERCENT_RANGE, step = 5, shiftStep = 20),
-            text = MouseModeConfigTexts::zoom,
-            change = { value -> updateMouseMode { it.copy(zoomPercent = value) } },
-        ),
-        ConfigRow.Number(
-            name = Component.translatable(MinecraftClientConfigScreenKeys.MOUSE_MODE_PITCH),
-            description = Component.translatable(MinecraftClientConfigScreenKeys.MOUSE_MODE_PITCH_DESCRIPTION),
-            value = draft.mouseMode.pitchDegrees,
-            range = SteppedRange(values = MouseModeConfig.PITCH_DEGREES_RANGE, step = 1, shiftStep = 5),
-            text = MouseModeConfigTexts::degrees,
-            change = { value -> updateMouseMode { it.copy(pitchDegrees = value) } },
-        ),
-        ConfigRow.Number(
-            name = Component.translatable(MinecraftClientConfigScreenKeys.MOUSE_MODE_SIDE),
-            description = Component.translatable(MinecraftClientConfigScreenKeys.MOUSE_MODE_SIDE_DESCRIPTION),
-            value = draft.mouseMode.sideDegrees,
-            range = SteppedRange(values = MouseModeConfig.SIDE_DEGREES_RANGE, step = 1, shiftStep = 5),
-            text = MouseModeConfigTexts::side,
-            change = { value -> updateMouseMode { it.copy(sideDegrees = value) } },
-        ),
-        mouseModeChoice(
-            nameKey = MinecraftClientConfigScreenKeys.MOUSE_MODE_HAND_TILT,
-            descriptionKey = MinecraftClientConfigScreenKeys.MOUSE_MODE_HAND_TILT_DESCRIPTION,
-            options = MouseModeHandTilt.entries,
-            current = draft.mouseMode.handTilt,
-            text = MouseModeConfigTexts::handTilt,
-            update = { config, tilt -> config.copy(handTilt = tilt) },
-        ),
-        mouseModeChoice(
-            nameKey = MinecraftClientConfigScreenKeys.MOUSE_MODE_DISCARD_STYLE,
-            descriptionKey = MinecraftClientConfigScreenKeys.MOUSE_MODE_DISCARD_STYLE_DESCRIPTION,
-            options = MouseModeDiscardStyle.entries,
-            current = draft.mouseMode.discardStyle,
-            text = MouseModeConfigTexts::discardStyle,
-            update = { config, style -> config.copy(discardStyle = style) },
-        ),
-        mouseModeChoice(
-            nameKey = MinecraftClientConfigScreenKeys.MOUSE_MODE_QUICK_PASS,
-            descriptionKey = MinecraftClientConfigScreenKeys.MOUSE_MODE_QUICK_PASS_DESCRIPTION,
-            options = MouseModeQuickInput.entries,
-            current = draft.mouseMode.quickPass,
-            text = MouseModeConfigTexts::quickInput,
-            update = { config, input -> config.copy(quickPass = input) },
-        ),
-        mouseModeChoice(
-            nameKey = MinecraftClientConfigScreenKeys.MOUSE_MODE_QUICK_DISCARD,
-            descriptionKey = MinecraftClientConfigScreenKeys.MOUSE_MODE_QUICK_DISCARD_DESCRIPTION,
-            options = MouseModeQuickInput.entries,
-            current = draft.mouseMode.quickDiscardDrawn,
-            text = MouseModeConfigTexts::quickInput,
-            update = { config, input -> config.copy(quickDiscardDrawn = input) },
-        ),
-        ConfigRow.Information(Component.translatable(MinecraftClientConfigScreenKeys.MOUSE_MODE_PANELS_NOTE)),
-    )
-
-    /**
-     * 建立滑鼠模式的選項列。
-     *
-     * @param T 選項的型別。
-     * @param nameKey 欄位名稱翻譯鍵。
-     * @param descriptionKey 欄位說明翻譯鍵。
-     * @param options 依顯示順序排列的全部選項。
-     * @param current 草稿目前的選項。
-     * @param text 選項的名稱。
-     * @param update 以新的選項建立滑鼠模式設定。
-     * @return 點擊時更新草稿的選項列。
-     */
-    private fun <T> mouseModeChoice(
-        nameKey: String,
-        descriptionKey: String,
-        options: List<T>,
-        current: T,
-        text: (T) -> Component,
-        update: (MouseModeConfig, T) -> MouseModeConfig,
-    ): ConfigRow = ConfigRow.Choice(
-        name = Component.translatable(nameKey),
-        description = Component.translatable(descriptionKey),
-        labels = options.map(text),
-        selected = options.indexOf(current),
-        select = { index -> updateMouseMode { update(it, options[index]) } },
-    )
-
-    /**
-     * 更新草稿中的滑鼠模式設定。
-     *
-     * @param change 由目前的設定建立新的設定。
-     */
-    private fun updateMouseMode(change: (MouseModeConfig) -> MouseModeConfig) {
-        draft = draft.copy(mouseMode = change(draft.mouseMode))
+    /** 滑鼠模式的設定列，與滑鼠模式中的設定面板共用同一份選項。 */
+    private fun mouseModeRows(): List<ConfigRow> = MouseModeConfigRows.rows(draft.mouseMode) { updated ->
+        draft = draft.copy(mouseMode = updated)
         saveFailed = false
         rebuild()
-    }
+    } + ConfigRow.Information(Component.translatable(MinecraftClientConfigScreenKeys.MOUSE_MODE_PANELS_NOTE))
 
     /**
      * 供 HUD 位置編輯器量測自動操作狀態預覽的項目名稱。本局有權威快照時用實際支援的項目，
@@ -907,16 +729,6 @@ class MahjongClientConfigScreen internal constructor(
             )
         }
 
-    /**
-     * 將 Boolean 轉換成本地化的開關狀態。
-     *
-     * @param value 是否啟用。
-     * @return 啟用或停用的本地化文字。
-     */
-    private fun booleanText(value: Boolean): Component = Component.translatable(
-        if (value) MinecraftClientConfigScreenKeys.ENABLED else MinecraftClientConfigScreenKeys.DISABLED,
-    )
-
     /** 在目前輸入事件完成後安全重建 widgets，避免舊 widget 被重新設為 focus。 */
     private fun rebuild() {
         rebuildRequested = true
@@ -968,93 +780,6 @@ class MahjongClientConfigScreen internal constructor(
 
         /** 永久理牌偏好與本局自動操作。 */
         AUTOMATIC(MinecraftClientConfigScreenKeys.CATEGORY_AUTOMATIC),
-    }
-
-    /** 分類中的一列。 */
-    private sealed interface ConfigRow {
-        /** 這一列顯示的名稱或說明文字。 */
-        val name: Component
-
-        /** 本局權威狀態過期時是否不可操作。 */
-        val remote: Boolean
-            get() = false
-
-        /**
-         * 有開啟與關閉兩種狀態的設定。
-         *
-         * @property name 欄位名稱。
-         * @property description 欄位說明。沒有說明時為 null。
-         * @property enabled 讀取目前草稿中的開關狀態。
-         * @property toggle 切換開關並更新草稿。
-         * @property remote 本局權威狀態過期時是否不可操作。
-         * @property locked 是否被規則強制打開而不可操作，例如和牌後只能打剛摸的牌時的自動摸切。
-         */
-        data class Toggle(
-            override val name: Component,
-            val description: Component?,
-            val enabled: () -> Boolean,
-            val toggle: () -> Unit,
-            override val remote: Boolean = false,
-            val locked: Boolean = false,
-        ) : ConfigRow
-
-        /**
-         * 從幾個選項中循環切換的設定。
-         *
-         * @property name 欄位名稱。
-         * @property description 欄位說明。
-         * @property labels 依顯示順序排列的全部選項名稱。
-         * @property selected 目前選項的索引。
-         * @property select 改選另一個索引的選項。
-         */
-        data class Choice(
-            override val name: Component,
-            val description: Component,
-            val labels: List<Component>,
-            val selected: Int,
-            val select: (Int) -> Unit,
-        ) : ConfigRow
-
-        /**
-         * 以加減按鈕調整的整數設定。
-         *
-         * @property name 欄位名稱。
-         * @property description 欄位說明。
-         * @property value 目前的值。
-         * @property range 可以使用的範圍與調整量。
-         * @property text 數值的顯示文字。
-         * @property change 改成另一個值。
-         */
-        data class Number(
-            override val name: Component,
-            val description: Component,
-            val value: Int,
-            val range: SteppedRange,
-            val text: (Int) -> Component,
-            val change: (Int) -> Unit,
-        ) : ConfigRow
-
-        /**
-         * 沒有對應值的動作，佔滿整列的一顆按鈕。
-         *
-         * @property name 按鈕文字。
-         * @property description 按鈕說明。
-         * @property activate 按下按鈕時執行的動作。
-         */
-        data class Action(
-            override val name: Component,
-            val description: Component,
-            val activate: () -> Unit,
-        ) : ConfigRow
-
-        /**
-         * 沒有控制項的說明列。
-         *
-         * @property name 說明文字。
-         */
-        data class Information(
-            override val name: Component,
-        ) : ConfigRow
     }
 
     private companion object {

@@ -147,9 +147,6 @@ class MouseModeInfoRenderer(
      */
     fun boxCenter(seatIndex: Int): Pair<Int, Int>? = boxAreas[seatIndex]?.let { (it.left() + it.right()) / 2 to (it.top() + it.bottom()) / 2 }
 
-    /** 游標是否在這個範圍內。 */
-    private fun ScreenRectangle.covers(mouseX: Double, mouseY: Double): Boolean = mouseX >= left() && mouseX < right() && mouseY >= top() && mouseY < bottom()
-
     /** 遊戲的文字繪製器。 */
     private val font get() = Minecraft.getInstance().font
 

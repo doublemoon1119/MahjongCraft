@@ -1,4 +1,4 @@
-package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.screen
+package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.row
 
 /**
  * 以加減按鈕調整的整數範圍。
