@@ -38,6 +38,8 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
   It also shows nearby matches you are not playing in.
 - A sound plays when you have a choice to make, such as a call, riichi or a win. It can be turned off in the client
   settings and replaced by a resource pack.
+- Resource packs can replace the sounds of the settlement panels and the win showcases without changing the same sounds
+  in the rest of the game.
 - An optional built-in resource pack, Traditional Tile Faces, changes only the faces of the tiles and works with any
   theme.
 - `/mahjongcraft game decide` answers the choices a rule asks for, such as the void suit, the tiles to exchange or a win
@@ -122,6 +124,7 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
 - 滑鼠模式：對局中按 `'` 從上方看著牌桌，用游標操作。點一下手牌就會打出，手牌上方的按鈕可以鳴牌與胡牌。鏡頭、手牌傾斜與操作
   方式可以在用戶端設定調整，畫面上各項資訊的位置可以在 HUD 位置編輯器拖動。也可以用來旁觀附近的對局。
 - 可以吃、碰、槓、立直或胡牌等，需要自己選擇時播放提示音。可以在用戶端設定關閉，也可以用資源包替換。
+- 資源包可以單獨替換結算面板與大牌演出的音效，不影響遊戲中其他地方的同一個音效。
 - 內建可選用的「傳統牌面」資源包，只更換麻將牌的牌面，可以搭配任何主題使用。
 - `/mahjongcraft game decide` 可以回答規則要求的選擇，例如定缺、換三張要交出的牌或花牌胡牌；`/mahjongcraft game hand`
   會列出目前的選擇。

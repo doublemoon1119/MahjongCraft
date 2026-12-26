@@ -6,6 +6,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.HiddenDebug
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ManagedTableNbt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.SyncedDataDefiner
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.TablePresentationEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.SettlementSounds
 import net.minecraft.nbt.CompoundTag
 import net.minecraft.network.syncher.EntityDataAccessor
 import net.minecraft.network.syncher.EntityDataSerializers
@@ -128,7 +129,7 @@ class ExhaustiveDrawSettlementPresentationEntity(
                 add(
                     element = soundStep(
                         gameTime = startGameTime + informationRowRevealTick(index),
-                        soundId = DETAIL_SOUND_ID,
+                        soundId = SettlementSounds.DETAIL_REVEAL,
                         volume = SettlementPresentationSoundSpec.DETAIL_VOLUME,
                         pitch = SettlementPresentationSoundSpec.DETAIL_BASE_PITCH +
                             index * SettlementPresentationSoundSpec.DETAIL_PITCH_STEP,
@@ -139,7 +140,7 @@ class ExhaustiveDrawSettlementPresentationEntity(
                 add(
                     element = soundStep(
                         gameTime = startGameTime + rowRevealTick(index, hasInformationPhase),
-                        soundId = DETAIL_SOUND_ID,
+                        soundId = SettlementSounds.DETAIL_REVEAL,
                         volume = SettlementPresentationSoundSpec.ROW_VOLUME,
                         pitch = SettlementPresentationSoundSpec.ROW_BASE_PITCH +
                             index * SettlementPresentationSoundSpec.ROW_PITCH_STEP,
@@ -150,7 +151,7 @@ class ExhaustiveDrawSettlementPresentationEntity(
                 add(
                     element = soundStep(
                         gameTime = startGameTime + rankingSettledSoundTick(hasInformationPhase),
-                        soundId = RANKING_SETTLED_SOUND_ID,
+                        soundId = SettlementSounds.RANKING_SETTLED,
                         volume = SettlementPresentationSoundSpec.RANKING_SETTLED_VOLUME,
                         pitch = SettlementPresentationSoundSpec.RANKING_SETTLED_PITCH,
                     ),
@@ -242,8 +243,6 @@ class ExhaustiveDrawSettlementPresentationEntity(
         private const val NBT_REASON_ID = "ReasonId"
         private const val NBT_AFTER_WINS = "AfterWins"
         private const val NBT_PLAYERS = "Players"
-        private const val DETAIL_SOUND_ID = "minecraft:entity.experience_orb.pickup"
-        private const val RANKING_SETTLED_SOUND_ID = "minecraft:entity.player.levelup"
         private const val INFORMATION_ROW_REVEAL_START_TICK = 40L
         private const val INFORMATION_ROW_REVEAL_INTERVAL_TICKS = 6L
         private const val ROW_REVEAL_INTERVAL_TICKS = 4L

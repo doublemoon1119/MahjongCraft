@@ -46,5 +46,43 @@
   "win.lightning": {
     "subtitle": "subtitles.mahjongcraft.win.lightning",
     "sounds": ["mahjongcraft:win/lightning"]
+  },
+  "settlement.detail_reveal": {
+    "subtitle": "subtitles.entity.experience_orb.pickup",
+    "sounds": [{ "name": "minecraft:entity.experience_orb.pickup", "type": "event" }]
+  },
+  "settlement.ranking_settled": {
+    "subtitle": "subtitles.entity.player.levelup",
+    "sounds": [{ "name": "minecraft:entity.player.levelup", "type": "event" }]
+  },
+  "match_settlement.row_reveal": {
+    "subtitle": "subtitles.entity.experience_orb.pickup",
+    "sounds": [{ "name": "minecraft:entity.experience_orb.pickup", "type": "event" }]
+  },
+  "match_settlement.champion_reveal": {
+    "sounds": [{ "name": "minecraft:ui.toast.challenge_complete", "type": "event" }]
+  },
+  "win_showcase.firework_launch": {
+    "subtitle": "subtitles.entity.firework_rocket.launch",
+    "sounds": [{ "name": "minecraft:entity.firework_rocket.launch", "type": "event" }]
+  },
+  "win_showcase.ignition": {
+    "subtitle": "subtitles.item.flintandsteel.use",
+    "sounds": [{ "name": "minecraft:item.flintandsteel.use", "type": "event" }]
+  },
+  "win_showcase.fuse": {
+    "subtitle": "subtitles.entity.tnt.primed",
+    "sounds": [{ "name": "minecraft:entity.tnt.primed", "type": "event" }]
+  },
+  "win_showcase.explosion": {
+    "subtitle": "subtitles.entity.generic.explode",
+    "sounds": [{ "name": "minecraft:entity.generic.explode", "type": "event" }]
+  },
+  "win_showcase.title_reveal": {
+    "sounds": [{ "name": "minecraft:ui.toast.challenge_complete", "type": "event" }]
+  },
+  "win.trident_hit": {
+    "subtitle": "subtitles.item.trident.hit_ground",
+    "sounds": [{ "name": "minecraft:item.trident.hit_ground", "type": "event" }]
   }
 }

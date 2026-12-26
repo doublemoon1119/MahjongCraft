@@ -30,8 +30,8 @@ data class MatchSettlementPresentationTemplate(
     val revealOrder: MatchSettlementRevealOrder = MatchSettlementRevealOrder.LAST_TO_FIRST,
     val rowRevealIntervalTicks: Int = 12,
     val readingTicks: Int = 100,
-    val rowSoundId: String = "minecraft:entity.experience_orb.pickup",
-    val championSoundId: String = "minecraft:ui.toast.challenge_complete",
+    val rowSoundId: String = "mahjongcraft:match_settlement.row_reveal",
+    val championSoundId: String = "mahjongcraft:match_settlement.champion_reveal",
 ) {
     init {
         NamespacedId.requireValid(key) { "Match settlement template key must be namespaced: $key" }

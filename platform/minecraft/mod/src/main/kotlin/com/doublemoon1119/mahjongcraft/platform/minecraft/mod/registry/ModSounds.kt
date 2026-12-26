@@ -5,6 +5,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.DecisionSound
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ModRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.RegisteredEntry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.resourceId
+import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.SettlementSounds
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.celebration.WinShowcaseSounds
 import com.doublemoon1119.mahjongcraft.rules.guobiao.platform.minecraft.GuobiaoGameActionVoiceSoundIds
 import com.doublemoon1119.mahjongcraft.rules.hongkong.platform.minecraft.HongKongGameActionVoiceSoundIds
 import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.RiichiGameActionVoiceSoundIds
@@ -67,6 +69,9 @@ object ModSounds {
         scoringStickPlaceEntry = registrar.registerSound(MahjongAnimationSounds.SCORING_STICK_PLACE)
         rulerPlaceEntry = registrar.registerSound(MahjongAnimationSounds.RULER_PLACE)
         registrar.registerSound(MahjongAnimationSounds.WIN_LIGHTNING, fixedRange = LIGHTNING_RANGE)
+        registrar.registerSound(MahjongAnimationSounds.TRIDENT_HIT_GROUND)
+        SettlementSounds.ALL.forEach { registrar.registerSound(it) }
+        WinShowcaseSounds.ALL.forEach { registrar.registerSound(it) }
         choiceOfferedEntry = registrar.registerSound(DecisionSounds.CHOICE_OFFERED)
         RiichiGameActionVoiceSoundIds.ALL.forEach { registrar.registerSound(it) }
         TaiwanGameActionVoiceSoundIds.ALL.forEach { registrar.registerSound(it) }

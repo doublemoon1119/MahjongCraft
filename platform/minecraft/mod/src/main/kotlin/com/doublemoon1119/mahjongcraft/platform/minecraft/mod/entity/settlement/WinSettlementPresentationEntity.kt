@@ -7,6 +7,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.HiddenDebug
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ManagedTableNbt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.SyncedDataDefiner
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.TablePresentationEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.SettlementSounds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.WinSettlementPresentationTemplateRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.WinSettlementRevealTimeline
 import net.minecraft.nbt.CompoundTag
@@ -227,7 +228,7 @@ class WinSettlementPresentationEntity(
      */
     private fun compactSoundCue(): WinSettlementSoundCueSnapshot = WinSettlementSoundCueSnapshot(
         eventTick = 0L,
-        soundId = DETAIL_SOUND_ID,
+        soundId = SettlementSounds.DETAIL_REVEAL,
         volume = SettlementPresentationSoundSpec.ROW_VOLUME,
         pitch = SettlementPresentationSoundSpec.ROW_BASE_PITCH,
     )
@@ -255,7 +256,7 @@ class WinSettlementPresentationEntity(
                 add(
                     element = WinSettlementSoundCueSnapshot(
                         eventTick = eventTick,
-                        soundId = DETAIL_SOUND_ID,
+                        soundId = SettlementSounds.DETAIL_REVEAL,
                         volume = SettlementPresentationSoundSpec.DETAIL_VOLUME,
                         pitch = (
                             SettlementPresentationSoundSpec.DETAIL_BASE_PITCH +
@@ -269,7 +270,7 @@ class WinSettlementPresentationEntity(
                 add(
                     element = WinSettlementSoundCueSnapshot(
                         eventTick = scoreTick + noteIndex * SettlementPresentationSoundSpec.TOTAL_SCORE_MELODY_INTERVAL_TICKS,
-                        soundId = DETAIL_SOUND_ID,
+                        soundId = SettlementSounds.DETAIL_REVEAL,
                         volume = SettlementPresentationSoundSpec.TOTAL_SCORE_VOLUME,
                         pitch = pitch,
                     ),
@@ -289,7 +290,7 @@ class WinSettlementPresentationEntity(
             add(
                 element = WinSettlementSoundCueSnapshot(
                     eventTick = rankingStart + RANKING_ROW_START_TICKS + rowIndex * RANKING_ROW_STAGGER_TICKS,
-                    soundId = DETAIL_SOUND_ID,
+                    soundId = SettlementSounds.DETAIL_REVEAL,
                     volume = SettlementPresentationSoundSpec.ROW_VOLUME,
                     pitch = SettlementPresentationSoundSpec.ROW_BASE_PITCH +
                         rowIndex * SettlementPresentationSoundSpec.ROW_PITCH_STEP,
@@ -300,7 +301,7 @@ class WinSettlementPresentationEntity(
             add(
                 element = WinSettlementSoundCueSnapshot(
                     eventTick = rankingSettledTick(),
-                    soundId = RANKING_SETTLED_SOUND_ID,
+                    soundId = SettlementSounds.RANKING_SETTLED,
                     volume = SettlementPresentationSoundSpec.RANKING_SETTLED_VOLUME,
                     pitch = SettlementPresentationSoundSpec.RANKING_SETTLED_PITCH,
                 ),
@@ -490,12 +491,6 @@ class WinSettlementPresentationEntity(
 
         /** 詳情欄位使用牌列呈現時的型別識別碼。 */
         const val DETAIL_TILES = "L"
-
-        /** 詳情與排行揭示使用的音效事件 ID。 */
-        private const val DETAIL_SOUND_ID = "minecraft:entity.experience_orb.pickup"
-
-        /** 排名改變時的落定音效事件 ID。 */
-        private const val RANKING_SETTLED_SOUND_ID = "minecraft:entity.player.levelup"
 
         /** 詳情欄位使用逐項條目呈現時的型別識別碼。 */
         const val DETAIL_ENTRIES = "E"
