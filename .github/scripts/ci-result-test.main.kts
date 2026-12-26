@@ -51,9 +51,22 @@ val failures = cases.mapNotNull { (name, results, expected) ->
     val code = run(results, "--gate", "changes")
     if (code == expected) null else "$name: exit $code; expected $expected"
 }.toMutableList()
+val succeeded = arrayOf("targets", "verify", "accelerated").map { it to "success" }.toTypedArray()
+val skippableCases = listOf(
+    Triple("the skippable job was skipped", needs(true, "success", *succeeded, "compare" to "skipped"), 0),
+    Triple("the skippable job succeeded", needs(true, "success", *succeeded, "compare" to "success"), 0),
+    Triple("the skippable job failed", needs(true, "success", *succeeded, "compare" to "failure"), 1),
+    Triple("the skippable job was cancelled", needs(true, "success", *succeeded, "compare" to "cancelled"), 1),
+    Triple("another job was skipped", needs(true, "success", "targets" to "success", "verify" to "success", "accelerated" to "skipped", "compare" to "skipped"), 1),
+    Triple("the skippable job is not among the needed jobs", needs(true, "success", *succeeded), 1),
+)
+skippableCases.forEach { (name, results, expected) ->
+    val code = run(results, "--gate", "changes", "--skippable", "compare")
+    if (code != expected) failures += "$name: exit $code; expected $expected"
+}
 if (run(needs(true), "--gate") == 0) failures += "an incomplete option list passed"
 if (failures.isEmpty()) {
-    println("All ${cases.size + 1} cases passed")
+    println("All ${cases.size + skippableCases.size + 1} cases passed")
 } else {
     failures.forEach { println("FAILED $it") }
     exitProcess(1)

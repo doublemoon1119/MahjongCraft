@@ -11,6 +11,9 @@ inputs:
   gradle-java-version:
     description: The JDK Gradle itself runs on, the same version used for local development.
     default: "25"
+  save-cache:
+    description: Whether a run on the default branch saves the Gradle cache at the end of the job. Every job restores it.
+    default: "false"
 
 runs:
   using: composite
@@ -39,3 +42,5 @@ runs:
         done
         echo "JAVA_TOOLCHAIN_VARIABLES=$variables" >> "$GITHUB_ENV"
     - uses: ./.github/actions/setup-gradle
+      with:
+        save-cache: ${{ inputs.save-cache }}

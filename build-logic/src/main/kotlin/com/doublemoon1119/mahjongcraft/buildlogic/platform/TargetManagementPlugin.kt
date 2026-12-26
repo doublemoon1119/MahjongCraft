@@ -48,6 +48,7 @@ class TargetManagementPlugin : Plugin<Project> {
             description = "Collects the distributable mods of the selected target into one directory for CI to upload."
             into(project.layout.buildDirectory.dir("ci/artifacts"))
         }
+        project.registerTargetModulesVerification()
         project.tasks.register("switchTarget", SwitchTargetTask::class.java) {
             group = "mahjong"
             description = "Updates local.dev.properties with a validated MahjongCraft target."

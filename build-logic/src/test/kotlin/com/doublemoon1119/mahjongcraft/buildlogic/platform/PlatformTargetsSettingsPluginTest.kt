@@ -384,6 +384,55 @@ class PlatformTargetsSettingsPluginTest {
         )
     }
 
+    /** 平台 target 只驗證 root 與自己的模組，啟用範例時包括範例；核心模組不驗證。 */
+    @Test
+    fun `verifies only the modules of a platform target`() = withFixture { root ->
+        prepareBuild(root)
+        addVerifiedModules(root)
+
+        val target = verifiedTasks(root, "-PmahjongcraftTarget=minecraft-test")
+        val withExamples = verifiedTasks(root, "-PmahjongcraftTarget=minecraft-test", "-PmahjongcraftExample=true")
+
+        assertEquals(setOf(":build", ":test:build", ":test:detektAll"), target)
+        assertEquals(target + setOf(":example:example-mahjong-extension:build", ":example:example-mahjong-extension:detektAll"), withExamples)
+    }
+
+    /** core 驗證每個模組，也包括 root 自己的 detekt。 */
+    @Test
+    fun `verifies every module of the core target`() = withFixture { root ->
+        prepareBuild(root)
+        addVerifiedModules(root)
+
+        val verified = verifiedTasks(root, "-PmahjongcraftTarget=core")
+
+        assertEquals(setOf(":build", ":detektAll", ":library:build", ":library:detektAll"), verified)
+    }
+
+    /**
+     * 加入一個核心模組 `:library`，並讓 root、核心模組、平台模組與一個範例模組都有 `build` 與 `detektAll`。
+     *
+     * @param root 測試專案根目錄。
+     */
+    private fun addVerifiedModules(root: File) {
+        val tasks = "tasks.register(\"build\")\ntasks.register(\"detektAll\")\n"
+        root.resolve("settings.gradle.kts").appendText("include(\":library\")\n")
+        root.resolve("build.gradle.kts").appendText(tasks)
+        listOf("library", "platform/test", "example/mahjong-extension").forEach { module ->
+            root.resolve(module).mkdirs()
+            root.resolve("$module/build.gradle.kts").writeText(tasks)
+        }
+    }
+
+    /**
+     * 執行 `verifyTargetModules`，列出它執行的其他任務。
+     *
+     * @param root 測試專案根目錄。
+     * @param arguments 選擇 target 的參數。
+     * @return 任務路徑。
+     */
+    private fun verifiedTasks(root: File, vararg arguments: String): Set<String> =
+        runner(root).withArguments("verifyTargetModules", *arguments).build().tasks.map { it.path }.toSet() - ":verifyTargetModules"
+
     /**
      * 建立 Settings plugin 測試所需的 catalog 與 Gradle 專案。
      *
