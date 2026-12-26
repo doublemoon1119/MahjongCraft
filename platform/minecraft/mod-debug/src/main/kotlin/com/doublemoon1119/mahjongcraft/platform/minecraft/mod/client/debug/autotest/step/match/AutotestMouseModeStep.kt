@@ -218,11 +218,13 @@ internal object AutotestMouseModeStep : AutotestStep {
             screenshot("pon")
             val center = mouseMode.buttonCenter(client, pon.action.token) ?: return
             if (!check("Clicks are accepted for the pon", waitUntil(MOUSE_MODE_TICKS) { mouseMode.acceptsClicks(client) })) return
+            val before = ownPlayer(tableId)?.hand?.melds?.size
+            checkHiddenInterface(center) { ownPlayer(tableId)?.hand?.melds?.size == before }
+            AutotestCursor.placeAt(client, center.first, center.second)
+            waitTicks(POINTING_TICKS)
+            screenshot("pon-hover")
             AutotestMouse.click(client, center.first, center.second)
-            val playerId = checkNotNull(client.player).uuid.toKotlinUuid()
-            val called = waitUntil {
-                AutotestWorldServices.services().gameRepository.getGame(tableId)?.tableState?.players?.firstOrNull { it.id == playerId }?.hand?.melds?.isNotEmpty() == true
-            }
+            val called = waitUntil { ownPlayer(tableId)?.hand?.melds?.size == before?.plus(1) }
             check("Clicking pon calls it", called)
             check("The mode goes on after the call", inMouseMode())
             AutotestCursor.release()
@@ -232,6 +234,31 @@ internal object AutotestMouseModeStep : AutotestStep {
         } finally {
             pon.timeoutHold.close()
             decisionTimeoutHolds -= pon.timeoutHold
+        }
+    }
+
+    /**
+     * 按 F1 隱藏介面後，看不見的按鈕不能點，再按一次恢復。
+     *
+     * @param button 按鈕中心的 GUI 座標。
+     * @param unchanged 對局是否還沒有收到選擇。
+     */
+    private suspend fun AutotestContext.checkHiddenInterface(button: Pair<Int, Int>, unchanged: suspend () -> Boolean) {
+        val options = client.options
+        try {
+            // 按住時會重複收到按鍵，只切換一次。
+            repeat(KEY_REPEATS) { checkNotNull(client.screen).keyPressed(GLFW.GLFW_KEY_F1, 0, 0) }
+            checkNotNull(client.screen).keyReleased(GLFW.GLFW_KEY_F1, 0, 0)
+            check("F1 hides the interface", options.hideGui && inMouseMode())
+            screenshot("interface-hidden")
+            AutotestMouse.click(client, button.first, button.second)
+            waitTicks(NOTHING_HAPPENS_TICKS)
+            check("A hidden button cannot be clicked", unchanged())
+            checkNotNull(client.screen).keyPressed(GLFW.GLFW_KEY_F1, 0, 0)
+            checkNotNull(client.screen).keyReleased(GLFW.GLFW_KEY_F1, 0, 0)
+            check("F1 shows the interface again", !options.hideGui)
+        } finally {
+            options.hideGui = false
         }
     }
 
@@ -324,6 +351,12 @@ internal object AutotestMouseModeStep : AutotestStep {
 
     /** 確認點擊沒有作用時等多久。 */
     private const val NOTHING_HAPPENS_TICKS = 20
+
+    /** 按住按鍵時重複送出幾次。 */
+    private const val KEY_REPEATS = 4
+
+    /** 游標移到按鈕上後，等多久才截圖。 */
+    private const val POINTING_TICKS = 5
 
     /** 手牌的中間離要去的位置多近算停好。 */
     private const val HAND_SETTLED_DISTANCE = 0.02

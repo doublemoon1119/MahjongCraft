@@ -38,13 +38,19 @@ internal class MouseModeScreen(
 
     override fun tick() = updateActions()
 
+    /** 是否以 F1 隱藏介面，與原版共用同一個開關。隱藏時看不見的按鈕與資訊框也不能點。 */
+    private val hidesInterface: Boolean get() = minecraft?.options?.hideGui == true
+
+    /** 是否還按著 F1。按住時系統會重複送出按鍵，放開之前只切換一次。 */
+    private var holdsHideKey = false
+
     /** 更新操作按鈕。旁觀時只能看，沒有按鈕。 */
     private fun updateActions() {
         if (controller.isSpectating) actions.clear() else actions.update(width, height, controller.handArea(width, height))
     }
 
     override fun render(context: GuiGraphics, mouseX: Int, mouseY: Int, delta: Float) {
-        if (!controller.isSpectating) actions.render(context, mouseX, mouseY, delta, controller.handArea(width, height))
+        if (!controller.isSpectating && !hidesInterface) actions.render(context, mouseX, mouseY, delta, controller.handArea(width, height))
         renderWidgets(context, mouseX, mouseY, delta)
     }
 
@@ -56,7 +62,7 @@ internal class MouseModeScreen(
      */
     fun buttonCenter(token: String): Pair<Int, Int>? = actions.buttonCenter(token)
 
-    override fun pointsAtTable(mouseX: Double, mouseY: Double): Boolean = !actions.contains(mouseX, mouseY) && !info.covers(mouseX, mouseY)
+    override fun pointsAtTable(mouseX: Double, mouseY: Double): Boolean = hidesInterface || !actions.contains(mouseX, mouseY) && !info.covers(mouseX, mouseY)
 
     override fun analysisArea(width: Int, height: Int): ScreenRectangle = actions.analysisArea(this.width, this.height, width, height, controller.handArea(this.width, this.height))
 
@@ -81,6 +87,13 @@ internal class MouseModeScreen(
                 true
             }
 
+            // 原版只在沒有開啟畫面時處理這個按鍵。
+            keyCode == GLFW.GLFW_KEY_F1 -> {
+                if (!holdsHideKey) options.hideGui = !options.hideGui
+                holdsHideKey = true
+                true
+            }
+
             keyCode == GLFW.GLFW_KEY_LEFT || keyCode == GLFW.GLFW_KEY_RIGHT -> {
                 controller.lookFromNextSeat(clockwise = keyCode == GLFW.GLFW_KEY_LEFT)
                 true
@@ -96,6 +109,7 @@ internal class MouseModeScreen(
     }
 
     override fun keyReleased(keyCode: Int, scanCode: Int, modifiers: Int): Boolean {
+        if (keyCode == GLFW.GLFW_KEY_F1) holdsHideKey = false
         val playerList = minecraft?.options?.keyPlayerList
         if (playerList?.matches(keyCode, scanCode) == true) playerList.isDown = false
         return super.keyReleased(keyCode, scanCode, modifiers)
@@ -112,7 +126,7 @@ internal class MouseModeScreen(
             return true
         }
         if (client == null || button != GLFW.GLFW_MOUSE_BUTTON_LEFT) return super.mouseClicked(mouseX, mouseY, button)
-        val seat = info.seatAt(mouseX, mouseY)
+        val seat = if (hidesInterface) null else info.seatAt(mouseX, mouseY)
         if (seat != null && controller.isSpectating) {
             controller.lookFrom(seat)
         } else if (controller.acceptsClicks(client)) {

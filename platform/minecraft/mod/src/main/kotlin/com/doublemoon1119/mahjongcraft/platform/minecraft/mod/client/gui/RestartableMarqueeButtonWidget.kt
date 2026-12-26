@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.background.drawButtonImage
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.background.drawDarkButton
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.fitClientText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.text.MarqueeTiming
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.text.measuringTimeNow
@@ -51,6 +52,9 @@ internal class RestartableMarqueeButtonWidget private constructor(
     /** 是否在按鈕上繪製文字。關閉時按鈕文字只供旁白使用，例如沒有勾選時是空方塊的勾選方塊。 */
     var showsMessage: Boolean = true
 
+    /** 資源包沒有提供按鈕底圖時，是否以深色半透明底與細框取代原版按鈕，用於直接疊在牌桌上的按鈕。 */
+    var drawsDarkPlate: Boolean = false
+
     /** 上一幀游標是否位於按鈕上，用於偵測重新進入。 */
     private var hoveredLastFrame = false
 
@@ -66,11 +70,15 @@ internal class RestartableMarqueeButtonWidget private constructor(
     override fun renderContents(context: GuiGraphics, mouseX: Int, mouseY: Int, delta: Float) {
         val originalMessage = message
         if (!context.drawButtonImage(button = this, alpha = alpha, selector = selectorExpanded != null)) {
-            try {
-                message = Component.empty()
-                super.renderContents(context, mouseX, mouseY, delta)
-            } finally {
-                message = originalMessage
+            if (drawsDarkPlate) {
+                context.drawDarkButton(button = this, alpha = alpha)
+            } else {
+                try {
+                    message = Component.empty()
+                    super.renderContents(context, mouseX, mouseY, delta)
+                } finally {
+                    message = originalMessage
+                }
             }
         }
 

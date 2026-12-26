@@ -25,6 +25,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel.WorldPanelBreakdownStyle
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel.WorldPanelRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.time.RealTimeClientMonotonicClock
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.gameProfile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongPlayerInfoEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongRoundInfoEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongTableStatusEntity
@@ -183,6 +184,7 @@ class MouseModeInfoRenderer(
             visibility = 1.0
             return
         }
+        if (Minecraft.getInstance().options.hideGui) return
         val entities = Minecraft.getInstance().level?.entitiesForRendering() ?: return
         val round = entities.firstOrNull { it is MahjongRoundInfoEntity && it.managedTableId == shown.tableId } as? MahjongRoundInfoEntity
         val players = entities.firstOrNull { it is MahjongPlayerInfoEntity && it.managedTableId == shown.tableId } as? MahjongPlayerInfoEntity
@@ -297,11 +299,11 @@ class MouseModeInfoRenderer(
      * @return 資訊框的內容。
      */
     private fun previewBox(element: MouseModeHudElement): Box {
-        val user = Minecraft.getInstance().user
+        val profile = Minecraft.getInstance().gameProfile
         val side = PREVIEW_PLAYERS.indexOf(element)
-        val name = if (side == 0) user.name else "AI $side"
+        val name = if (side == 0) profile.name else "AI $side"
         val player = MahjongPlayerInfoEntry(
-            playerId = if (side == 0) user.profileId.toKotlinUuid() else Uuid.fromLongs(0L, side.toLong()),
+            playerId = if (side == 0) profile.id.toKotlinUuid() else Uuid.fromLongs(0L, side.toLong()),
             playerName = name,
             isAi = side != 0,
             seatIndex = side,

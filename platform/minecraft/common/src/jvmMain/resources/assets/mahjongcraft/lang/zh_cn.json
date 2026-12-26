@@ -272,7 +272,7 @@
   "mahjongcraft.guide_screen.play.declare.hint": "卡片上的牌就是可以打出的牌",
   "mahjongcraft.guide_screen.play.declare.text": "有些宣告要同时决定打哪张牌：先在面板点该宣告，再对要打出的那张手牌按右键",
   "mahjongcraft.guide_screen.play.mouse.heading": "用鼠标操作",
-  "mahjongcraft.guide_screen.play.mouse.hint": "可以自摸和牌时，要先按“跳过”才能打牌\n镜头、手牌倾斜与打牌方式可以在客户端设置的“鼠标模式”调整\n画面上各项信息的位置，可以在客户端设置的“编辑 HUD 位置”拖动",
+  "mahjongcraft.guide_screen.play.mouse.hint": "可以自摸和牌时，要先按“跳过”才能打牌\n镜头、手牌倾斜与打牌方式可以在客户端设置的“鼠标模式”调整\n画面上各项信息的位置，可以在客户端设置的“编辑 HUD 位置”拖动\n按 F1 可以隐藏画面上的信息与按钮，再按一次恢复",
   "mahjongcraft.guide_screen.play.mouse.spectate": "旁观别人的对局时也能用，会看准星对着的牌桌，没有对着时看最近的一桌\n点各家的信息或按 ← → 可以换方向看",
   "mahjongcraft.guide_screen.play.mouse.text": "按 %s 进入鼠标模式，再按一次或按 Esc 离开，不必看向牌桌\n点一下手牌就会打出，滚轮可以调整远近",
   "mahjongcraft.guide_screen.play.settings.button": "打开客户端设置",

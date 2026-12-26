@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.v0.BuiltInGameActionIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.background.InterfaceBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionPromptDto
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.background.DARK_PLATE_COLOR
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.background.fillBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.hud.MouseModeHudLayoutConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.CompactDecisionHudContent
@@ -128,7 +129,10 @@ internal class MouseModeActionBar(
     private fun button(label: Component, width: Int, action: () -> Unit): Button = RestartableMarqueeButtonWidget.builder(label) { action() }
         .dimensions(0, 0, width, MouseModeHudLayout.ACTION_HEIGHT)
         .build()
-        .apply { showsMessage = false }
+        .apply {
+            showsMessage = false
+            drawsDarkPlate = true
+        }
 
     /**
      * 擺放按鈕。等待伺服器確認最終提交期間停用全部按鈕。
@@ -516,16 +520,13 @@ internal class MouseModeActionBar(
             context.pose().translate(area.left().coerceAtMost(context.guiWidth() - width) + width / 2f, area.top() + height / 2f, 0f)
             context.pose().scale(growth, growth, 1f)
             context.pose().translate(-width / 2f, -height / 2f, 0f)
-            context.fillBackground(InterfaceBackground.WORLD_PLAYER_INFO, 0, 0, width, height, COUNTDOWN_BACKGROUND)
+            context.fillBackground(InterfaceBackground.WORLD_PLAYER_INFO, 0, 0, width, height, DARK_PLATE_COLOR)
             context.pose().translate((width - digitsWidth) / 2, padding, 0f)
             context.pose().scale(COUNTDOWN_SCALE, COUNTDOWN_SCALE, 1f)
             // 底框已經夠深，不加文字陰影，右側與下方才不會看起來比較窄。
             context.drawDecisionTimerParts(font, parts, x = 0, y = 0, shadow = false)
             context.pose().popPose()
         }
-
-        /** 倒數底框的顏色。 */
-        private const val COUNTDOWN_BACKGROUND: Int = 0xD0101722.toInt()
 
         /** 數字的可見高度。 */
         private const val DIGIT_HEIGHT: Int = 7

@@ -246,7 +246,7 @@ class MahjongHudPreviewRenderer(
 
         /** 以預覽不透明度畫出一顆按鈕，並恢復後續內容使用的著色。 */
         fun renderButton(area: ScreenRectangle, content: () -> Unit) {
-            val button = RestartableMarqueeButtonWidget.builder(Component.empty()) {}.dimensions(area.left(), area.top(), area.width(), area.height()).build()
+            val button = RestartableMarqueeButtonWidget.builder(Component.empty()) {}.dimensions(area.left(), area.top(), area.width(), area.height()).build().apply { drawsDarkPlate = true }
             MouseModeActionBar.renderButton(context, button, opacity, NO_POINTER, NO_POINTER, 0f, content)
             context.setColor(1f, 1f, 1f, opacity)
         }

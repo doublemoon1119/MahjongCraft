@@ -673,7 +673,8 @@ like vanilla. The built-in Wooden theme provides all of them.
 - `screen`: the whole backdrop behind every screen of the mod, instead of the vanilla one. It may be translucent. The
   HUD layout editor does not use it, because the player needs to see the game there.
 - `button`, `button_hover`, `button_disabled`: every button on the mod's screens, including the border. Without its own
-  image, a hovered button is a lighter `button` and a disabled one a darker `button`.
+  image, a hovered button is a lighter `button` and a disabled one a darker `button`. They also replace the
+  dark action buttons in mouse mode.
 - `selector`, `selector_hover`, `selector_disabled`: the buttons that open a selector list, including the border. Without
   `selector`, they look like the other buttons.
 - `card`, `card_hover`: cards and clickable rows on screens and on the decision panel.
