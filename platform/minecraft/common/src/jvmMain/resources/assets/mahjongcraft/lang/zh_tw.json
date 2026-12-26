@@ -1026,7 +1026,7 @@
   "mahjongcraft.mouse_mode.spectate_hint": "點各家的資訊或按 ← → 可以換方向看",
   "mahjongcraft.mouse_mode.title": "滑鼠模式",
   "mahjongcraft.mouse_mode.too_far": "離牌桌太遠，靠近一點才能使用滑鼠模式",
-  "mahjongcraft.mouse_mode.win_first": "可以胡牌，要打牌請先按「跳過」",
+  "mahjongcraft.mouse_mode.win_first": "可以胡牌！不想胡的話，按「跳過」後就能打牌",
   "mahjongcraft.object_info.ai_strategy": "策略：%s",
   "mahjongcraft.object_info.scoring_stick_points": "%s 點",
   "mahjongcraft.object_info.table_playing": "對局中",

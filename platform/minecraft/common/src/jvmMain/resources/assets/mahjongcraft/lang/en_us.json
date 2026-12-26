@@ -1026,7 +1026,7 @@
   "mahjongcraft.mouse_mode.spectate_hint": "Click a player's info or press ← → to change sides",
   "mahjongcraft.mouse_mode.title": "Mouse Mode",
   "mahjongcraft.mouse_mode.too_far": "The table is too far away. Move closer to use Mouse Mode",
-  "mahjongcraft.mouse_mode.win_first": "You can win. Choose \"Pass\" first to discard instead",
+  "mahjongcraft.mouse_mode.win_first": "You can win! If you'd rather not, choose \"Pass\" and then discard",
   "mahjongcraft.object_info.ai_strategy": "Strategy: %s",
   "mahjongcraft.object_info.scoring_stick_points": "%s points",
   "mahjongcraft.object_info.table_playing": "Playing",

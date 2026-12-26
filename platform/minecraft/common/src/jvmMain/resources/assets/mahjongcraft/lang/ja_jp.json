@@ -1026,7 +1026,7 @@
   "mahjongcraft.mouse_mode.spectate_hint": "各プレイヤーの情報をクリックするか ← → で見る向きを変えられます",
   "mahjongcraft.mouse_mode.title": "マウスモード",
   "mahjongcraft.mouse_mode.too_far": "卓から離れすぎています　近づくとマウスモードを使えます",
-  "mahjongcraft.mouse_mode.win_first": "和了できます　打牌する場合は先に「パス」を押してください",
+  "mahjongcraft.mouse_mode.win_first": "和了できます！　見送る場合は「パス」を押すと打牌できます",
   "mahjongcraft.object_info.ai_strategy": "戦略：%s",
   "mahjongcraft.object_info.scoring_stick_points": "%s 点",
   "mahjongcraft.object_info.table_playing": "対局中",
