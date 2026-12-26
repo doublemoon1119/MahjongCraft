@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.v0.BuiltInGameActionIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionPromptDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.hud.hudCoordinate
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftHudKeys
@@ -8,6 +9,12 @@ import net.minecraft.network.chat.Component
 /** Prompt 是否包含需要玩家明確選擇的內容。 */
 internal val PlayerDecisionPromptDto.isInteractive: Boolean
     get() = actions.isNotEmpty() || ruleDecision != null
+
+/** 是否可以自摸。所有規則的自摸都使用共用的動作識別碼。 */
+internal fun PlayerDecisionPromptDto.offersSelfDrawWin(): Boolean = actions.any { it.actionId == BuiltInGameActionIds.TSUMO }
+
+/** 是否可以和牌，包括自摸與和別人打出的牌。 */
+internal fun PlayerDecisionPromptDto.offersWin(): Boolean = offersSelfDrawWin() || actions.any { it.actionId == BuiltInGameActionIds.RON }
 
 /**
  * 取得補充說明可使用的整行寬度，不以 HUD 的標準寬度提早切行。

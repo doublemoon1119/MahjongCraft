@@ -211,6 +211,19 @@ class MahjongTileEntity(
     /** 短暫牌面提示完成淡出的絕對時間。 */
     val actionPopupEndGameTime: Long get() = entityData[ACTION_POPUP_END_GAME_TIME]
 
+    /**
+     * 短暫牌面提示這一刻的不透明度，包含淡入與淡出。
+     *
+     * @param partialTick 部分 tick 進度。
+     * @return 不在顯示期間時為 0。
+     */
+    fun actionPopupOpacity(partialTick: Float): Float {
+        val now = level().gameTime.toDouble() + partialTick
+        val elapsed = now - actionPopupStartGameTime
+        val remaining = actionPopupEndGameTime - now
+        return (minOf(elapsed, remaining) / ACTION_POPUP_FADE_TICKS).coerceIn(0.0, 1.0).toFloat()
+    }
+
     /** 由單一錨點承載的完整副露提示排列。非副露錨點為空集合。 */
     val meldActionPopupTiles: List<MeldActionPopupTile>
         get() = entityData[MELD_ACTION_POPUP_TILES].split(";").mapNotNull { encoded ->
@@ -610,6 +623,9 @@ class MahjongTileEntity(
     }
 
     companion object {
+        /** 短暫牌面提示淡入及淡出的 tick 數。 */
+        private const val ACTION_POPUP_FADE_TICKS = 4.0
+
         /** 標準大小的麻將牌世界寬度，牌模型以這個大小建立。實際大小見 [tileSize]。 */
         val TILE_WIDTH = MahjongTileSize.BASE.width.toFloat()
 

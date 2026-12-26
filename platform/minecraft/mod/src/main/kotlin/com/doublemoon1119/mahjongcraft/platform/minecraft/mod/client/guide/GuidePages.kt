@@ -10,6 +10,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scene
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scene.GuideSceneTileGlow
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scene.GuideScenes
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scene.GuideViewer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mousemode.MinecraftMouseModeKeys
+import net.minecraft.ChatFormatting
 import net.minecraft.network.chat.Component
 
 /**
@@ -75,7 +77,7 @@ internal object GuidePages {
     )
 
     /**
-     * 對局操作：認識牌桌、打牌、操作面板、宣告、倒數與設定。
+     * 對局操作：認識牌桌、打牌、操作面板、宣告、滑鼠模式、倒數與設定。
      *
      * @param viewer 看著畫面的玩家。
      * @param declarationTileChoiceExample 「宣告時指定要打的牌」的範例面板。null 時略過這一段。
@@ -111,6 +113,10 @@ internal object GuidePages {
         hint(MinecraftGuideScreenKeys.PLAY_CALL_HINT),
         GuideBlock.DecisionPanel(CALL_PROMPT),
     ) + declarationTileChoice(declarationTileChoiceExample) + listOf(
+        heading(MinecraftGuideScreenKeys.PLAY_MOUSE_HEADING),
+        GuideBlock.Paragraph(Component.translatable(MinecraftGuideScreenKeys.PLAY_MOUSE_TEXT, Component.keybind(MinecraftMouseModeKeys.TOGGLE_KEY).withStyle(ChatFormatting.YELLOW))),
+        paragraph(MinecraftGuideScreenKeys.PLAY_MOUSE_SPECTATE),
+        hint(MinecraftGuideScreenKeys.PLAY_MOUSE_HINT),
         heading(MinecraftGuideScreenKeys.PLAY_TIMER_HEADING),
         paragraph(MinecraftGuideScreenKeys.PLAY_TIMER_TEXT),
         hint(MinecraftGuideScreenKeys.PLAY_TIMER_HINT),

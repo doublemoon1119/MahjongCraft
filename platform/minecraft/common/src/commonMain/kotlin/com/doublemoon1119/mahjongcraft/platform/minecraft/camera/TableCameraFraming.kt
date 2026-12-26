@@ -1,0 +1,206 @@
+package com.doublemoon1119.mahjongcraft.platform.minecraft.camera
+
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.atan
+import kotlin.math.cos
+import kotlin.math.max
+import kotlin.math.sin
+import kotlin.math.tan
+
+/**
+ * 看得到整張牌桌的鏡頭。
+ *
+ * 鏡頭對著桌面上的一點，從那一點往座位後上方退開一段距離。
+ *
+ * @property distance 鏡頭離所看的點多遠。
+ * @property focusOffset 所看的點從桌子中心往鏡頭這一側移多少。
+ * @property view 使用的角度與畫面比例。
+ */
+class TableCameraFraming private constructor(
+    val distance: Double,
+    val focusOffset: Double,
+    val view: TableCameraView,
+) {
+    /**
+     * 換算成世界中的鏡頭。
+     *
+     * 後方有牆等東西擋住時以 [availableDistance] 指定能退多遠。鏡頭靠近的同時放寬視野，盡量看到同樣大的桌面。
+     *
+     * @param centerX 桌子中心的世界 X 座標。
+     * @param tabletopY 桌面的世界 Y 座標。
+     * @param centerZ 桌子中心的世界 Z 座標。
+     * @param seatYaw 從座位面向桌子中心的 Minecraft 角度。
+     * @param availableDistance 最多能離所看的點多遠。
+     * @return 鏡頭的位置、方向與視野。
+     */
+    fun shot(
+        centerX: Double,
+        tabletopY: Double,
+        centerZ: Double,
+        seatYaw: Double,
+        availableDistance: Double = distance,
+    ): CameraShot {
+        val used = availableDistance.coerceIn(MIN_DISTANCE, distance)
+        val yaw = seatYaw - view.sideDegrees
+        val pitch = view.pitchDegrees.radians
+        val back = focusOffset + used * cos(pitch)
+        val halfFov = atan(HALF_FOV_TANGENT * distance / used).coerceAtMost(MAX_FOV.radians / 2)
+        return CameraShot(
+            pose = CameraPose(
+                x = centerX + sin(yaw.radians) * back,
+                y = tabletopY + used * sin(pitch),
+                z = centerZ - cos(yaw.radians) * back,
+                yaw = yaw,
+                pitch = view.pitchDegrees,
+            ),
+            fovDegrees = halfFov * 2 * 180 / PI,
+            focusDistance = used,
+        )
+    }
+
+    /** 計算鏡頭的入口。 */
+    companion object {
+        /** 沒有東西擋住時的視野角度。比平常的第一人稱窄，桌子的遠近變形較小。 */
+        const val FOV: Double = 40.0
+
+        /** 被擋住而靠近時，視野最多放寬到多少度。 */
+        private const val MAX_FOV: Double = 90.0
+
+        /** 鏡頭離所看的點至少多遠。 */
+        private const val MIN_DISTANCE: Double = 0.5
+
+        /** 找距離時的最遠距離，足夠很窄的視窗也看得到整張桌子。 */
+        private const val MAX_DISTANCE: Double = 40.0
+
+        /** 桌子的邊緣佔畫面一半的比例，其餘留白。 */
+        private const val COVERAGE: Double = 0.94
+
+        /** 桌子中心到桌邊的距離。 */
+        private const val TABLE_HALF_SIZE: Double = 1.5
+
+        /** 對面玩家立著的手牌所在的距離與高度，也要看得到。 */
+        private const val FAR_HAND_DISTANCE: Double = 1.4
+
+        /** 立著的手牌的高度。 */
+        private const val HAND_HEIGHT: Double = 0.2
+
+        /** 逐步逼近答案的次數，足以精確到肉眼看不出差別。 */
+        private const val SEARCH_STEPS: Int = 40
+
+        /** [FOV] 一半的正切。 */
+        private val HALF_FOV_TANGENT: Double = tan(FOV.radians / 2)
+
+        /** 角度換算成弧度。 */
+        private val Double.radians: Double get() = this * PI / 180
+
+        /** 畫面要包含的點，以桌子中心為原點，z 往座位方向。 */
+        private val POINTS: List<Point> = listOf(-TABLE_HALF_SIZE, TABLE_HALF_SIZE).flatMap { x ->
+            listOf(
+                Point(x, 0.0, TABLE_HALF_SIZE),
+                Point(x, 0.0, -TABLE_HALF_SIZE),
+                Point(x, HAND_HEIGHT, -FAR_HAND_DISTANCE),
+            )
+        }
+
+        /**
+         * 找出看得到整張桌子的鏡頭，再依放大倍率靠近。
+         *
+         * 放大時自己這一側的桌邊留在畫面下方原來的位置，往外看不到的是桌子另一側。
+         *
+         * @param view 角度、放大倍率與畫面比例。
+         * @return 鏡頭離桌子多遠、看著哪裡。
+         */
+        fun of(view: TableCameraView): TableCameraFraming {
+            val fitted = search(MIN_DISTANCE * 4, MAX_DISTANCE) { distance -> extent(view, distance, centered(view, distance)).fits }
+            val centered = centered(view, fitted)
+            if (view.zoom <= 1.0) {
+                val distance = fitted / view.zoom
+                return TableCameraFraming(distance = distance, focusOffset = centered(view, distance), view = view)
+            }
+            val nearEdge = extent(view, fitted, centered).bottom
+            val distance = fitted / view.zoom
+            val focus = search(-TABLE_HALF_SIZE, TABLE_HALF_SIZE) { offset -> extent(view, distance, offset).bottom >= nearEdge }
+            return TableCameraFraming(distance = distance, focusOffset = focus, view = view)
+        }
+
+        /**
+         * 讓桌子在畫面中上下置中時，鏡頭該看的點。
+         *
+         * @param view 角度與畫面比例。
+         * @param distance 鏡頭離所看的點多遠。
+         * @return 所看的點往鏡頭這一側移多少。
+         */
+        private fun centered(view: TableCameraView, distance: Double): Double = search(-TABLE_HALF_SIZE, TABLE_HALF_SIZE) { offset ->
+            extent(view, distance, offset).let { it.bottom + it.top >= 0 }
+        }
+
+        /**
+         * 找出讓條件成立的最小數值。數值夠大之後條件必須一直成立。
+         *
+         * @param from 範圍的下限。
+         * @param to 範圍的上限。
+         * @param reached 數值是否已經夠大。
+         * @return 條件剛好成立的數值。
+         */
+        private inline fun search(from: Double, to: Double, reached: (Double) -> Boolean): Double {
+            var low = from
+            var high = to
+            repeat(SEARCH_STEPS) {
+                val middle = (low + high) / 2
+                if (reached(middle)) high = middle else low = middle
+            }
+            return high
+        }
+
+        /**
+         * 桌子在畫面中佔的範圍。
+         *
+         * @param view 角度與畫面比例。
+         * @param distance 鏡頭離所看的點多遠。
+         * @param focusOffset 所看的點往鏡頭這一側移多少。
+         * @return 範圍，以畫面中心為 0、邊緣為 1。
+         */
+        private fun extent(view: TableCameraView, distance: Double, focusOffset: Double): Extent {
+            val pitch = view.pitchDegrees.radians
+            val side = view.sideDegrees.radians
+            var bottom = Double.POSITIVE_INFINITY
+            var top = Double.NEGATIVE_INFINITY
+            var horizontal = 0.0
+            POINTS.forEach { point ->
+                val toward = point.x * sin(side) + point.z * cos(side) - focusOffset
+                val right = point.x * cos(side) - point.z * sin(side)
+                val depth = max(distance - toward * cos(pitch) - point.y * sin(pitch), MIN_DEPTH)
+                val vertical = (point.y * cos(pitch) - toward * sin(pitch)) / (depth * HALF_FOV_TANGENT)
+                bottom = minOf(bottom, vertical)
+                top = maxOf(top, vertical)
+                horizontal = max(horizontal, abs(right) / (depth * HALF_FOV_TANGENT * view.aspect))
+            }
+            return Extent(bottom = bottom, top = top, horizontal = horizontal)
+        }
+
+        /** 計算時離鏡頭最近的深度，避免除以零。 */
+        private const val MIN_DEPTH: Double = 0.01
+
+        /**
+         * 以桌子中心為原點的位置。
+         *
+         * @property x 往座位右手邊的距離。
+         * @property y 高度。
+         * @property z 往座位方向的距離。
+         */
+        private data class Point(val x: Double, val y: Double, val z: Double)
+
+        /**
+         * 桌子在畫面中佔的範圍，以畫面中心為 0、邊緣為 1。
+         *
+         * @property bottom 最下方。
+         * @property top 最上方。
+         * @property horizontal 離畫面中央最遠的水平距離。
+         */
+        private data class Extent(val bottom: Double, val top: Double, val horizontal: Double) {
+            /** 桌子是否完整在畫面中，並留有邊距。 */
+            val fits: Boolean get() = bottom >= -COVERAGE && top <= COVERAGE && horizontal <= COVERAGE
+        }
+    }
+}

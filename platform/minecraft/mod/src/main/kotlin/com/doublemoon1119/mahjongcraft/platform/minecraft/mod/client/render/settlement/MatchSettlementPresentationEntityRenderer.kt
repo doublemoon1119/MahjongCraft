@@ -6,7 +6,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.background.InterfaceBa
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongClientConfigStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.player.ClientPlayerDisplayNameResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PlayerPortraitRenderer
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel.UprightPanelFacing
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel.WorldPanelDeferral
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel.WorldPanelRenderType
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel.WorldPanelRenderer
@@ -24,6 +23,7 @@ import com.mojang.blaze3d.vertex.VertexConsumer
 import net.minecraft.client.gui.Font
 import net.minecraft.client.renderer.LightTexture
 import net.minecraft.client.renderer.MultiBufferSource
+import net.minecraft.client.renderer.culling.Frustum
 import net.minecraft.client.renderer.entity.EntityRenderer
 import net.minecraft.client.renderer.entity.EntityRendererProvider
 import net.minecraft.network.chat.Component
@@ -58,6 +58,10 @@ class MatchSettlementPresentationEntityRenderer(
     /** 目前這次 [render] 呼叫所屬的桌子 ID，[resolvePlayerName] 解析名稱時查詢用。每次 render 開頭重設。 */
     private var currentTableId: Uuid? = null
 
+    /** 面板固定在畫面上時，不管牌桌是否在畫面中都要繪製。 */
+    override fun shouldRender(entity: MatchSettlementPresentationEntity, frustum: Frustum, x: Double, y: Double, z: Double): Boolean = SettlementPanelPlacement.followsScreen(entity.managedTableId) ||
+        super.shouldRender(entity, frustum, x, y, z)
+
     override fun render(
         entity: MatchSettlementPresentationEntity,
         yaw: Float,
@@ -67,7 +71,8 @@ class MatchSettlementPresentationEntityRenderer(
         light: Int,
     ) {
         if (!entity.displayConfirmed) return
-        if (!configStore.current.presentationVisibility.matchSettlementEnabled) return
+        // 滑鼠模式中結算面板是畫面的一部分，一律顯示。
+        if (!configStore.current.presentationVisibility.matchSettlementEnabled && !SettlementPanelPlacement.followsScreen(entity.managedTableId)) return
         currentTableId = entity.managedTableId
         super.render(entity, yaw, tickDelta, matrices, vertexConsumers, light)
         val elapsed = entity.elapsedTicks(tickDelta)
@@ -79,13 +84,20 @@ class MatchSettlementPresentationEntityRenderer(
         val layout = measureLayout(entity.players.size)
         val revealIndexByPlayer = entity.revealSequence().mapIndexed { index, player -> player.playerId to index }.toMap()
 
+        val position = entity.getPosition(tickDelta)
+        val placement = SettlementPanelPlacement.of(
+            dispatcher = entityRenderDispatcher,
+            worldOrigin = position.add(0.0, PANEL_ORIGIN_HEIGHT, 0.0),
+            worldScale = TEXT_SCALE,
+            tableId = entity.managedTableId,
+            bounds = SettlementPanelPlacement.Bounds(halfWidth = layout.panelHalfWidth, top = PANEL_TOP, bottom = layout.panelBottom),
+        )
+
         WorldPanelDeferral.draw(matrices, vertexConsumers) { panelMatrices, panelConsumers ->
             // 面板在世界畫完後才畫，期間其他實體可能已改過目前的桌子，畫之前重新指定。
             currentTableId = entity.managedTableId
             panelMatrices.pushPose()
-            panelMatrices.translate(0.0, 0.55, 0.0)
-            panelMatrices.mulPose(UprightPanelFacing.rotation(entityRenderDispatcher, entity.getPosition(tickDelta).add(0.0, 0.55, 0.0)))
-            panelMatrices.scale(-TEXT_SCALE, -TEXT_SCALE, TEXT_SCALE)
+            placement.apply(panelMatrices, position)
             renderPanel(layout, template, alpha, panelMatrices, panelConsumers)
             drawText(
                 text = Component.translatable(template.titleTranslationKey),
@@ -479,6 +491,9 @@ class MatchSettlementPresentationEntityRenderer(
 
     private companion object {
         const val TEXT_SCALE = 0.02f
+
+        /** 面板原點離實體多高。 */
+        const val PANEL_ORIGIN_HEIGHT = 0.55
         const val TITLE_SCALE = 1.3f
         const val TITLE_Y = -52f
         const val PANEL_TOP = -61f

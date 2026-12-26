@@ -53,6 +53,11 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.que
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.screen.HistoryScreenCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.screen.HistoryScreenController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ShadowPassProbe
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModeCamera
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModeController
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModeInfoRenderer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModePointer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModePopupRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.objectinfo.ClientObjectInfo
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.objectinfo.ClientObjectInfoText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.player.ClientPlayerDisplayNameResolver
@@ -140,6 +145,12 @@ val modClientModule = module {
     single { MahjongClientConfigStore(get<LoaderPlatform>()) }
     single { ReportedClientVersion(get<LoaderPlatform>().modVersion) }
     single<MahjongHudPreviewRenderer>()
+
+    single<MouseModeCamera>()
+    single<MouseModeInfoRenderer>()
+    single<MouseModePopupRenderer>()
+    single<MouseModePointer>()
+    single<MouseModeController>()
 
     single<ClientDecisionPromptStore>()
     single<DecisionTextResolver>()

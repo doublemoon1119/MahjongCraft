@@ -13,6 +13,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MahjongTil
 import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.DiceAnimationVector
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientMahjongStateStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTileEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTilePose
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.handorder.HandOrderEntryPayloadDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.handorder.HandOrderResetPayloadDto
@@ -25,12 +26,19 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.handorder.Private
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.PrivateHandLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.TableTileLayoutProfileRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.TileDisplayInput
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.HandDeparturePath
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.TileDisplayMotion
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.TileGroupMembership
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.TileMotionAnimationSpec
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.remainingRowSlide
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.TileDisplayTransform
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.hitProgress
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.raisedAlongFace
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.tilted
 import net.minecraft.client.Minecraft
 import net.minecraft.client.multiplayer.ClientLevel
 import net.minecraft.world.phys.AABB
+import net.minecraft.world.phys.Vec3
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.max
@@ -78,6 +86,24 @@ class ClientHandTileLayoutController(
 
     /** 最近一次解析牌序的規則設定與結果，同一桌的設定在對局中不變。 */
     private val tileOrders = mutableMapOf<MahjongRuleConfig, Comparator<Tile>?>()
+
+    /** 本人立著的手牌往後傾斜的角度，每幀讀取一次。傾斜只改變本人看到的樣子。 */
+    var ownHandTilt: () -> Float = { 0.0f }
+
+    /** 本人立著的手牌整排移動多少，每幀讀取一次，傳入手牌在桌上還要一起滑多遠才停好。只改變本人看到的樣子。 */
+    var ownHandOffset: (DiceAnimationVector) -> DiceAnimationVector = { DiceAnimationVector.ZERO }
+
+    /** 傾斜與移動時，哪些牌跟著本人的手牌。摸牌與出牌時逐漸加入與離開。 */
+    private val handMembership = TileGroupMembership()
+
+    /** 本人升起的手牌與高度，0 為原位，1 為完全升起，每幀讀取一次。只改變本人看到的樣子。 */
+    var ownRaisedTiles: () -> Map<Uuid, Float> = { emptyMap() }
+
+    /** 本幀升起的牌離原位多高，以牌實體 UUID 為鍵。 */
+    private var raisedHeights: Map<Uuid, Double> = emptyMap()
+
+    /** 本人每張立牌最後一次在手牌中的位置，鳴出的牌從這裡離開。 */
+    private val handPositions = mutableMapOf<Uuid, DiceAnimationVector>()
 
     /** 擺放幀號，每次 [beginFrame] 加一。供開發工具判斷資料屬於哪一幀，見 [HandTileRenderProbe]。 */
     var layoutFrame: Long = 0
@@ -182,8 +208,119 @@ class ClientHandTileLayoutController(
             }
         }
         slots.keys.retainAll(active)
+        raisedHeights = emptyMap()
+        nextSeatedFrame?.let { seated -> poseOwnHand(seated, tilesByTable[seated.tableId].orEmpty(), next) }
         frame = next
         seatedFrame = nextSeatedFrame
+    }
+
+    /**
+     * 讓本人立著的手牌往後傾斜並整排移動，選中的牌升起。
+     *
+     * 攤開、打出或鳴出的牌從當下的樣子漸漸回到共享呈現，摸到的牌漸漸跟上手牌。
+     *
+     * @param seated 本幀擺放本人手牌依據的資料。
+     * @param tiles 桌上的牌。
+     * @param transforms 本幀的顯示位置，直接更新。
+     */
+    private fun poseOwnHand(seated: SeatedHandFrame, tiles: List<MahjongTileEntity>, transforms: MutableMap<Uuid, TileDisplayTransform>) {
+        val tilt = ownHandTilt()
+        val raised = ownRaisedTiles()
+        val hand = seated.player.hand
+        val tilesById = tiles.mapNotNull { tile -> tile.snapshotTileId(seated.matchId)?.let { it to tile } }.toMap()
+        val standingTiles = hand.standingTiles.filterNot { it.id == hand.lastDrawn?.id }.mapNotNull { tilesById[it.id] }
+        val offset = ownHandOffset(slideOf(standingTiles, transforms))
+        if (tilt == 0.0f && raised.isEmpty() && offset == DiceAnimationVector.ZERO) {
+            handMembership.clear()
+            handPositions.clear()
+            return
+        }
+        val heights = mutableMapOf<Uuid, Double>()
+        val handIds = (hand.standingTiles.map { it.id } + listOfNotNull(hand.lastDrawn?.id)).toSet()
+        val ownLayout = slots[SlotKey(seated.tableId, seated.matchId, seated.player.id)]?.layout
+        val standingIds = tilesById.filter { (tileId, tile) ->
+            (tileId in handIds || ownLayout?.arranges(tileId) == true) && tile.tilePose == MahjongTilePose.STANDING
+        }.keys
+        handMembership.update(standingIds, seated.worldTime)
+        handPositions.keys.retainAll(handMembership.tileIds)
+        val laidIds = seated.player.laidTileIds()
+        handMembership.tileIds.forEach { tileId ->
+            val tile = tilesById[tileId] ?: return@forEach
+            val weight = handMembership.weightOf(tileId)
+            val id = tile.uuid.toKotlinUuid()
+            val shown = transforms[id] ?: tile.takeIf { !it.isInvisible }?.displayInput()?.sample(seated.worldTime) ?: return@forEach
+            if (tileId in standingIds) handPositions[tileId] = shown.position
+            val departedTicks = if (tileId in standingIds || tileId !in laidIds) null else handMembership.departedTicks(tileId)
+            val moving = if (departedTicks == null) shown else departing(shown, handPositions[tileId], departedTicks, tilt, tile.tileSize)
+            val tilted = moving.tilted((tilt * weight).toFloat()).let {
+                val position = DiceAnimationVector(
+                    x = it.position.x + offset.x * weight,
+                    y = it.position.y + offset.y * weight,
+                    z = it.position.z + offset.z * weight,
+                )
+                it.copy(position = position)
+            }
+            val height = raised[tileId]?.let { it * tile.tileSize.height * RAISED_RATIO }
+            if (height != null) heights[id] = height
+            transforms[id] = if (height == null) tilted else tilted.copy(position = tilted.position.copy(y = tilted.position.y + height))
+        }
+        raisedHeights = heights
+    }
+
+    /**
+     * 本人的立牌在桌上還要一起滑多遠才停好，見 [remainingRowSlide]。
+     *
+     * @param tiles 本人的立牌，不含剛摸到的牌。
+     * @param transforms 本幀的顯示位置。
+     * @return 這一刻離停好的位置多遠。沒有一起移動時為零。
+     */
+    private fun slideOf(tiles: List<MahjongTileEntity>, transforms: Map<Uuid, TileDisplayTransform>): DiceAnimationVector {
+        val shown = tiles.map { transforms[it.uuid.toKotlinUuid()] ?: return DiceAnimationVector.ZERO }
+        val yaw = Math.toRadians(shown.firstOrNull()?.yawDegrees?.toDouble() ?: return DiceAnimationVector.ZERO)
+        val distance = remainingRowSlide(
+            displayed = shown.map { it.position.x * cos(yaw) + it.position.z * sin(yaw) },
+            settled = tiles.map { it.x * cos(yaw) + it.z * sin(yaw) },
+        )
+        return DiceAnimationVector(x = cos(yaw) * distance, y = 0.0, z = sin(yaw) * distance)
+    }
+
+    /**
+     * 鳴出的牌先升到手牌上方再移到副露，見 [HandDeparturePath]。
+     *
+     * @param shown 共用的路徑在這一刻的位置。
+     * @param start 離開手牌之前的位置。不知道時為 null。
+     * @param ticks 離開手牌多久。
+     * @param tilt 手牌往後傾斜的角度。
+     * @param size 牌的大小。
+     * @return 這一刻的位置。
+     */
+    private fun departing(shown: TileDisplayTransform, start: DiceAnimationVector?, ticks: Double, tilt: Float, size: MahjongTileSize): TileDisplayTransform {
+        val from = start ?: return shown
+        val travel = HandDeparturePath.travel(ticks)
+        val position = DiceAnimationVector(
+            x = from.x + (shown.position.x - from.x) * travel,
+            y = from.y + (shown.position.y - from.y) * travel,
+            z = from.z + (shown.position.z - from.z) * travel,
+        )
+        return shown.copy(position = position).raisedAlongFace(tilt.toDouble(), HandDeparturePath.lift(ticks) * HandDeparturePath.LIFT_RATIO * size.height)
+    }
+
+    /** 已經鳴出或移出手牌的牌。 */
+    private fun MahjongPlayerSnapshot.laidTileIds(): Set<Uuid> = (hand.melds.flatMap { it.tiles } + setAsideTiles).map { it.id }.toSet()
+
+    /**
+     * 本人鳴出或移出手牌的牌是否還有正要離開手牌的。這時還不知道副露會佔多少位置。
+     *
+     * @param tableId 桌子。
+     * @param playerId 本人。
+     * @return 有牌還立著時為 true。
+     */
+    fun awaitsLaidTiles(tableId: Uuid, playerId: Uuid): Boolean {
+        val laidIds = stateStore.gameSnapshot(tableId)?.players?.firstOrNull { it.id == playerId }?.laidTileIds()?.takeIf { it.isNotEmpty() } ?: return false
+        val level = Minecraft.getInstance().level ?: return false
+        return level.entitiesForRendering()
+            .filterIsInstance<MahjongTileEntity>()
+            .any { it.managedTableId == tableId && it.tilePose == MahjongTilePose.STANDING && stateStore.snapshotTileId(it) in laidIds }
     }
 
     /**
@@ -265,6 +402,82 @@ class ClientHandTileLayoutController(
     }
 
     /**
+     * 本人的手牌全部排在桌上時佔的大小。寬度以含鳴牌與摸牌的張數計算，摸牌與出牌前後不變。
+     *
+     * @param tableId 桌子。
+     * @param playerId 本人。
+     * @return 手牌佔的大小。不在這張桌子的對局中時為 null。
+     */
+    fun handSize(tableId: Uuid, playerId: Uuid): HandSize? {
+        val snapshot = stateStore.gameSnapshot(tableId) ?: return null
+        val hand = snapshot.players.firstOrNull { it.id == playerId }?.hand ?: return null
+        val size = tileSize(snapshot.config)
+        val standing = hand.standingTiles.map { it.id }.filterNot { it == hand.lastDrawn?.id }.size
+        // 鳴牌後還沒出牌時多一張，以三張一組換算後不受影響。
+        val columns = (standing / TILES_PER_MELD + hand.melds.size) * TILES_PER_MELD + 2 + DRAWN_GAP_COLUMNS
+        val pitch = size.width + size.padding
+        return HandSize(
+            width = columns * pitch,
+            standingReach = (standing * pitch - size.padding) / 2,
+            drawnReach = standing * pitch / 2 + DRAWN_GAP_COLUMNS * size.width + size.padding / 2,
+            rightReach = (standing / 2.0 + DRAWN_GAP_COLUMNS + 1) * pitch,
+            tileSize = size,
+        )
+    }
+
+    /**
+     * 本人的手牌全部排在桌上時佔的大小。
+     *
+     * @property width 整排的寬度。
+     * @property standingReach 從立牌的中間到最右邊那張立牌右側的距離，不含摸牌的位置。
+     * @property drawnReach 從立牌的中間到摸牌位置左側的距離。
+     * @property rightReach 從立牌的中間到右端的距離。摸牌的位置一律預留，不論目前有沒有摸到的牌。
+     * @property tileSize 一張牌的大小。
+     */
+    data class HandSize(
+        val width: Double,
+        val standingReach: Double,
+        val drawnReach: Double,
+        val rightReach: Double,
+        val tileSize: MahjongTileSize,
+    )
+
+    /**
+     * 本人平放在桌上的副露與移出手牌的牌，例如花牌。還沒放平的不包含在內。
+     *
+     * @param tableId 桌子。
+     * @param playerId 本人。
+     * @return 每張牌的世界範圍。
+     */
+    fun laidTileBoxes(tableId: Uuid, playerId: Uuid): List<AABB> {
+        val player = stateStore.gameSnapshot(tableId)?.players?.firstOrNull { it.id == playerId } ?: return emptyList()
+        val laidIds = player.laidTileIds()
+        val level = Minecraft.getInstance().level ?: return emptyList()
+        return level.entitiesForRendering()
+            .filterIsInstance<MahjongTileEntity>()
+            .filter { it.managedTableId == tableId && it.tilePose != MahjongTilePose.STANDING && stateStore.snapshotTileId(it) in laidIds }
+            .map { it.boundingBox }
+    }
+
+    /**
+     * 本人立牌在桌上排好的位置，不含剛摸到的牌。
+     *
+     * @param tableId 桌子。
+     * @param playerId 本人。
+     * @return 每張牌的世界 X 與 Z 座標。有任何一張找不到時為空清單。
+     */
+    fun standingPositions(tableId: Uuid, playerId: Uuid): List<Pair<Double, Double>> {
+        val hand = stateStore.gameSnapshot(tableId)?.players?.firstOrNull { it.id == playerId }?.hand ?: return emptyList()
+        val standingIds = hand.standingTiles.map { it.id }.toSet() - setOfNotNull(hand.lastDrawn?.id)
+        val level = Minecraft.getInstance().level ?: return emptyList()
+        val positions = level.entitiesForRendering()
+            .filterIsInstance<MahjongTileEntity>()
+            .filter { it.managedTableId == tableId && stateStore.snapshotTileId(it) in standingIds }
+            .map { it.x to it.z }
+        return positions.takeIf { it.size == standingIds.size }.orEmpty()
+    }
+
+    /**
      * 解析該桌規則的牌大小。規則無法解析時使用標準大小。
      *
      * @param config 該桌規則設定。
@@ -323,6 +536,27 @@ class ClientHandTileLayoutController(
      * @return 本幀絕對位置與姿態。不是本機排列的牌時為 null。
      */
     fun display(entity: MahjongTileEntity): TileDisplayTransform? = if (entity.level() === world) frame[entity.uuid.toKotlinUuid()] else null
+
+    /**
+     * 一條線從 [start] 到 [end] 最先在哪裡碰到牌。本機排列的牌使用貼著牌的範圍，傾斜而相鄰的牌不會互相遮住。
+     * 升起的牌連同原位一起算，游標停在牌的下緣時不會因為牌升起而落空。
+     *
+     * @param entity 要選取的牌張。
+     * @param start 線的起點。
+     * @param end 線的終點。
+     * @return 碰到的位置。沒有碰到時為 null。
+     */
+    fun hitPoint(entity: MahjongTileEntity, start: Vec3, end: Vec3): Vec3? {
+        val transform = display(entity) ?: return entity.boundingBox.clip(start, end).orElse(null)
+        val height = raisedHeights[entity.uuid.toKotlinUuid()] ?: 0.0
+        return listOf(0.0, height).distinct().mapNotNull { offset ->
+            transform.hitProgress(
+                size = entity.tileSize,
+                start = DiceAnimationVector(start.x, start.y + offset, start.z),
+                end = DiceAnimationVector(end.x, end.y + offset, end.z),
+            )
+        }.minOrNull()?.let { start.lerp(end, it) }
+    }
 
     /**
      * 依本人看見的位置與翻轉角建立包圍盒。未接管的牌保留原生結果。
@@ -413,6 +647,8 @@ class ClientHandTileLayoutController(
         slots.values.forEach { it.layout.clear() }
         slots.clear()
         frame = emptyMap()
+        raisedHeights = emptyMap()
+        handPositions.clear()
         seatedFrame = null
         world = null
     }
@@ -446,4 +682,15 @@ class ClientHandTileLayoutController(
         val roundPosition: MatchRoundPosition,
         val comboCount: Int,
     )
+
+    private companion object {
+        /** 選中的牌完全升起時，離原位多少個牌高。 */
+        const val RAISED_RATIO: Double = 0.25
+
+        /** 一組鳴牌佔手牌的張數。 */
+        const val TILES_PER_MELD: Int = 3
+
+        /** 摸牌位與手牌之間的空隙是幾張牌寬。 */
+        const val DRAWN_GAP_COLUMNS: Double = 0.5
+    }
 }

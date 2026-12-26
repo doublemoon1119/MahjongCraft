@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.MahjongAnimationSounds
+import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.DecisionSounds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.testsupport.mergedJsonResource
 import com.doublemoon1119.mahjongcraft.rules.guobiao.platform.minecraft.GuobiaoGameActionVoiceSoundIds
 import com.doublemoon1119.mahjongcraft.rules.hongkong.platform.minecraft.HongKongGameActionVoiceSoundIds
@@ -20,7 +21,7 @@ class ModSoundResourceTest {
     @Test
     fun `custom sound events reference one existing ogg resource`() {
         val soundsJson = mergedJsonResource("assets/mahjongcraft/sounds.json")
-        assertEquals(expectedSounds.keys.map { it.substringAfter(':') }.toSet(), soundsJson.keys)
+        assertEquals((expectedSounds.keys + expectedReferences.keys).map { it.substringAfter(':') }.toSet(), soundsJson.keys)
 
         expectedSounds.forEach { (soundId, resourcePath) ->
             val eventPath = soundId.substringAfter(':')
@@ -33,6 +34,19 @@ class ModSoundResourceTest {
         }
 
         expectedSounds.values.toSet().forEach(::assertMonoFortyEightKilohertzVorbis)
+    }
+
+    /** 使用原版聲音的事件只引用原版事件的名稱，模組不附帶原版的檔案。 */
+    @Test
+    fun `sound events that reuse a vanilla sound only refer to it`() {
+        val soundsJson = mergedJsonResource("assets/mahjongcraft/sounds.json")
+
+        expectedReferences.forEach { (soundId, vanillaId) ->
+            val event = checkNotNull(soundsJson[soundId.substringAfter(':')]) { "Missing sound event: $soundId" }.jsonObject
+            val sound = event.getValue("sounds").jsonArray.single().jsonObject
+            assertEquals(vanillaId, sound.getValue("name").jsonPrimitive.content)
+            assertEquals("event", sound.getValue("type").jsonPrimitive.content)
+        }
     }
 
     /**
@@ -105,6 +119,11 @@ class ModSoundResourceTest {
         HongKongGameActionVoiceSoundIds.TSUMO to "mahjongcraft:voice/hongkong/tsumo",
         HongKongGameActionVoiceSoundIds.FLOWER to "mahjongcraft:voice/hongkong/flower",
         MahjongAnimationSounds.WIN_LIGHTNING to "mahjongcraft:win/lightning",
+    )
+
+    /** 使用原版聲音的事件與它引用的原版事件。 */
+    private val expectedReferences: Map<String, String> = mapOf(
+        DecisionSounds.CHOICE_OFFERED to "minecraft:entity.arrow.hit_player",
     )
 
     /** Vorbis 檔案格式驗證使用的常數。 */

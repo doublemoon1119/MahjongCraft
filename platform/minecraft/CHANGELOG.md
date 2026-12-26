@@ -32,6 +32,12 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
 - Resource packs can replace the buttons and the background of screens, HUD panels and the panels shown at the table.
 - Change the theme of the mod from the client settings, with a preview of screens, blocks, items, entities and scenes
   before applying it. The built-in Wooden Theme has wood and green felt screens and wooden tile backs.
+- Mouse Mode: press `'` during a match to look down at the table and play with the cursor. Click a tile to discard it and
+  use the buttons above the hand for calls and wins. The camera, hand tilt and controls are in the client settings,
+  and the HUD layout editor moves the information on the screen.
+  It also shows nearby matches you are not playing in.
+- A sound plays when you have a choice to make, such as a call, riichi or a win. It can be turned off in the client
+  settings and replaced by a resource pack.
 - An optional built-in resource pack, Traditional Tile Faces, changes only the faces of the tiles and works with any
   theme.
 - `/mahjongcraft game decide` answers the choices a rule asks for, such as the void suit, the tiles to exchange or a win
@@ -113,6 +119,9 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
 - 資源包可以替換介面的按鈕，以及介面、HUD 與牌桌上各種面板的背景。
 - 可以在用戶端設定更換模組的主題，套用前能先預覽介面、方塊、物品、實體和場景。內建「木質主題」，包含木紋與綠絨布介面，
   以及木紋牌背。
+- 滑鼠模式：對局中按 `'` 從上方看著牌桌，用游標操作。點一下手牌就會打出，手牌上方的按鈕可以鳴牌與胡牌。鏡頭、手牌傾斜與操作
+  方式可以在用戶端設定調整，畫面上各項資訊的位置可以在 HUD 位置編輯器拖動。也可以用來旁觀附近的對局。
+- 可以吃、碰、槓、立直或胡牌等，需要自己選擇時播放提示音。可以在用戶端設定關閉，也可以用資源包替換。
 - 內建可選用的「傳統牌面」資源包，只更換麻將牌的牌面，可以搭配任何主題使用。
 - `/mahjongcraft game decide` 可以回答規則要求的選擇，例如定缺、換三張要交出的牌或花牌胡牌；`/mahjongcraft game hand`
   會列出目前的選擇。

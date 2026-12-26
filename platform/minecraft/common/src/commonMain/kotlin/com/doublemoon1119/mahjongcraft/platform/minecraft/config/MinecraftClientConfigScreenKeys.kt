@@ -110,6 +110,12 @@ object MinecraftClientConfigScreenKeys {
     /** 顯示開關說明：自動操作狀態。 */
     const val PRESENTATION_AUTOMATIC_CONTROL_STATUS_DESCRIPTION: String = "mahjongcraft.client_config.presentation.automatic_control_status.description"
 
+    /** 顯示開關：選項提示音。 */
+    const val PRESENTATION_CHOICE_SOUND: String = "mahjongcraft.client_config.presentation.choice_sound"
+
+    /** 顯示開關說明：選項提示音。 */
+    const val PRESENTATION_CHOICE_SOUND_DESCRIPTION: String = "mahjongcraft.client_config.presentation.choice_sound.description"
+
     /** 顯示開關：和牌結算。 */
     const val PRESENTATION_WIN_SETTLEMENT: String = "mahjongcraft.client_config.presentation.win_settlement"
 
@@ -191,6 +197,42 @@ object MinecraftClientConfigScreenKeys {
 
     /** HUD 位置編輯器中的自動操作狀態元素名稱。 */
     const val HUD_LAYOUT_AUTOMATIC_CONTROL_STATUS: String = "mahjongcraft.hud_layout.automatic_control_status"
+
+    /** 編輯器中平常 HUD 的頁面名稱。 */
+    const val HUD_LAYOUT_PAGE_STANDARD: String = "mahjongcraft.hud_layout.page.standard"
+
+    /** 編輯器中滑鼠模式 HUD 的頁面名稱。 */
+    const val HUD_LAYOUT_PAGE_MOUSE_MODE: String = "mahjongcraft.hud_layout.page.mouse_mode"
+
+    /** 頁面切換按鈕的標籤。 */
+    const val HUD_LAYOUT_SELECTOR_PAGE: String = "mahjongcraft.hud_layout.selector.page"
+
+    /** 頁面切換按鈕的說明。 */
+    const val HUD_LAYOUT_SELECTOR_PAGE_DESCRIPTION: String = "mahjongcraft.hud_layout.selector.page.description"
+
+    /** 滑鼠模式 HUD 在變更清單中的名稱。 */
+    const val HUD_LAYOUT_MOUSE_MODE_ELEMENT: String = "mahjongcraft.hud_layout.mouse_mode_element"
+
+    /** 本局資訊的名稱。 */
+    const val HUD_LAYOUT_ROUND_INFO: String = "mahjongcraft.hud_layout.round_info"
+
+    /** 對面玩家資訊的名稱。 */
+    const val HUD_LAYOUT_PLAYER_ACROSS: String = "mahjongcraft.hud_layout.player_across"
+
+    /** 左邊玩家資訊的名稱。 */
+    const val HUD_LAYOUT_PLAYER_LEFT: String = "mahjongcraft.hud_layout.player_left"
+
+    /** 右邊玩家資訊的名稱。 */
+    const val HUD_LAYOUT_PLAYER_RIGHT: String = "mahjongcraft.hud_layout.player_right"
+
+    /** 自己資訊的名稱。 */
+    const val HUD_LAYOUT_PLAYER_SELF: String = "mahjongcraft.hud_layout.player_self"
+
+    /** 操作按鈕的名稱。 */
+    const val HUD_LAYOUT_ACTIONS: String = "mahjongcraft.hud_layout.actions"
+
+    /** 倒數的名稱。 */
+    const val HUD_LAYOUT_COUNTDOWN: String = "mahjongcraft.hud_layout.countdown"
 
     /** 重設 HUD 配置按鈕。 */
     const val HUD_LAYOUT_RESET: String = "mahjongcraft.hud_layout.reset"
@@ -275,6 +317,84 @@ object MinecraftClientConfigScreenKeys {
 
     /** 恢復預設值按鈕的說明。 */
     const val RESET_DEFAULTS_DESCRIPTION: String = "mahjongcraft.client_config.reset_defaults.description"
+
+    /** 滑鼠模式類別。 */
+    const val CATEGORY_MOUSE_MODE: String = "mahjongcraft.client_config.category.mouse_mode"
+
+    /** 對局開始時自動進入滑鼠模式的欄位。 */
+    const val MOUSE_MODE_AUTO_ENTER: String = "mahjongcraft.client_config.mouse_mode.auto_enter"
+
+    /** 對局開始時自動進入滑鼠模式的說明。 */
+    const val MOUSE_MODE_AUTO_ENTER_DESCRIPTION: String = "mahjongcraft.client_config.mouse_mode.auto_enter.description"
+
+    /** 鏡頭遠近的欄位。 */
+    const val MOUSE_MODE_ZOOM: String = "mahjongcraft.client_config.mouse_mode.zoom"
+
+    /** 鏡頭遠近的說明。 */
+    const val MOUSE_MODE_ZOOM_DESCRIPTION: String = "mahjongcraft.client_config.mouse_mode.zoom.description"
+
+    /** 俯視角度的欄位。 */
+    const val MOUSE_MODE_PITCH: String = "mahjongcraft.client_config.mouse_mode.pitch"
+
+    /** 俯視角度的說明。 */
+    const val MOUSE_MODE_PITCH_DESCRIPTION: String = "mahjongcraft.client_config.mouse_mode.pitch.description"
+
+    /** 左右偏移的欄位。 */
+    const val MOUSE_MODE_SIDE: String = "mahjongcraft.client_config.mouse_mode.side"
+
+    /** 左右偏移的說明。 */
+    const val MOUSE_MODE_SIDE_DESCRIPTION: String = "mahjongcraft.client_config.mouse_mode.side.description"
+
+    /** 鏡頭在正中。 */
+    const val MOUSE_MODE_SIDE_CENTER: String = "mahjongcraft.client_config.mouse_mode.side.center"
+
+    /** 鏡頭往左偏。參數：角度。 */
+    const val MOUSE_MODE_SIDE_LEFT: String = "mahjongcraft.client_config.mouse_mode.side.left"
+
+    /** 鏡頭往右偏。參數：角度。 */
+    const val MOUSE_MODE_SIDE_RIGHT: String = "mahjongcraft.client_config.mouse_mode.side.right"
+
+    /** 手牌傾斜的欄位。 */
+    const val MOUSE_MODE_HAND_TILT: String = "mahjongcraft.client_config.mouse_mode.hand_tilt"
+
+    /** 手牌傾斜的說明。 */
+    const val MOUSE_MODE_HAND_TILT_DESCRIPTION: String = "mahjongcraft.client_config.mouse_mode.hand_tilt.description"
+
+    /** 手牌直立。 */
+    const val MOUSE_MODE_HAND_TILT_UPRIGHT: String = "mahjongcraft.client_config.mouse_mode.hand_tilt.upright"
+
+    /** 打牌方式的欄位。 */
+    const val MOUSE_MODE_DISCARD_STYLE: String = "mahjongcraft.client_config.mouse_mode.discard_style"
+
+    /** 打牌方式的說明。 */
+    const val MOUSE_MODE_DISCARD_STYLE_DESCRIPTION: String = "mahjongcraft.client_config.mouse_mode.discard_style.description"
+
+    /** 點一下打出。 */
+    const val MOUSE_MODE_DISCARD_STYLE_SINGLE: String = "mahjongcraft.client_config.mouse_mode.discard_style.single"
+
+    /** 點兩下打出。 */
+    const val MOUSE_MODE_DISCARD_STYLE_DOUBLE: String = "mahjongcraft.client_config.mouse_mode.discard_style.double"
+
+    /** 快速跳過的欄位。 */
+    const val MOUSE_MODE_QUICK_PASS: String = "mahjongcraft.client_config.mouse_mode.quick_pass"
+
+    /** 快速跳過的說明。 */
+    const val MOUSE_MODE_QUICK_PASS_DESCRIPTION: String = "mahjongcraft.client_config.mouse_mode.quick_pass.description"
+
+    /** 快速打出剛摸到的牌的欄位。 */
+    const val MOUSE_MODE_QUICK_DISCARD: String = "mahjongcraft.client_config.mouse_mode.quick_discard"
+
+    /** 快速打出剛摸到的牌的說明。 */
+    const val MOUSE_MODE_QUICK_DISCARD_DESCRIPTION: String = "mahjongcraft.client_config.mouse_mode.quick_discard.description"
+
+    /** 以右鍵觸發快速操作。 */
+    const val MOUSE_MODE_QUICK_RIGHT_CLICK: String = "mahjongcraft.client_config.mouse_mode.quick.right_click"
+
+    /** 以雙擊空白處觸發快速操作。 */
+    const val MOUSE_MODE_QUICK_DOUBLE_CLICK: String = "mahjongcraft.client_config.mouse_mode.quick.double_click"
+
+    /** 滑鼠模式不受顯示開關影響的說明。 */
+    const val MOUSE_MODE_PANELS_NOTE: String = "mahjongcraft.client_config.mouse_mode.panels_note"
 
     /** 復原未套用變更按鈕。 */
     const val UNDO: String = "mahjongcraft.client_config.undo"

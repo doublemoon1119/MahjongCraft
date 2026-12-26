@@ -126,6 +126,37 @@ class SettlementBreakdownFocusTest {
         assertEquals(1, focus.indicator?.current)
     }
 
+    /** 點一位玩家就停在那一位，再點一次繼續輪流。 */
+    @Test
+    fun `a clicked row stays until it is clicked again`() {
+        val focus = SettlementBreakdownFocus<String>()
+        focus.click(count = 3, target = "c", turnOrder = turnOrder)
+        assertNull(focus.pinned, "Clicks made before the panel appeared do not count")
+        focus.update(start, settled, turnOrder, gazed = null)
+
+        focus.click(count = 4, target = "c", turnOrder = turnOrder)
+        assertEquals(1f, focus.drawEveryTick(from = start, to = start + turnC * 3, gazed = null)["c"])
+
+        focus.click(count = 5, target = "c", turnOrder = turnOrder)
+        assertEquals(1f, focus.drawEveryTick(from = start + turnC * 3, to = start + turnC * 4 + done + 1.0, gazed = null)["a"])
+    }
+
+    /** 點沒有明細的玩家、其他地方，或離開滑鼠模式時都不再停住。 */
+    @Test
+    fun `clicking elsewhere or leaving mouse mode releases the row`() {
+        val focus = SettlementBreakdownFocus<String>()
+        focus.click(count = 0, target = null, turnOrder = turnOrder)
+        focus.click(count = 1, target = "c", turnOrder = turnOrder)
+        focus.click(count = 1, target = null, turnOrder = turnOrder)
+        assertEquals("c", focus.pinned)
+        focus.click(count = 2, target = "b", turnOrder = turnOrder)
+        assertNull(focus.pinned)
+
+        focus.click(count = 3, target = "a", turnOrder = turnOrder)
+        focus.click(count = null, target = null, turnOrder = turnOrder)
+        assertNull(focus.pinned)
+    }
+
     /** 換回收起到一半的玩家時，從目前的展開程度繼續展開，不會先跳回收起。 */
     @Test
     fun `switching back resumes from the current level`() {

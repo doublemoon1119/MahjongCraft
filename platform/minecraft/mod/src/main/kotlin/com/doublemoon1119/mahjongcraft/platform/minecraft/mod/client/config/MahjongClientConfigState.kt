@@ -13,6 +13,7 @@ import kotlinx.serialization.Serializable
  * @property autoSortHandEnabled 自動整理手牌的永久偏好。另須同步至伺服器，由伺服器調整手牌實體位置。
  * @property hudLayout 內建遊戲 HUD 的本機位置設定。
  * @property presentationVisibility 可由玩家個別關閉的 HUD、遊戲面板與短暫視覺回饋。
+ * @property mouseMode 滑鼠模式的個人設定。
  */
 @Serializable
 data class MahjongClientConfigState(
@@ -27,4 +28,7 @@ data class MahjongClientConfigState(
 
     @SerialName("presentation-visibility")
     val presentationVisibility: MahjongPresentationVisibilityConfig = MahjongPresentationVisibilityConfig(),
+
+    @SerialName("mouse-mode")
+    val mouseMode: MouseModeConfig = MouseModeConfig(),
 )

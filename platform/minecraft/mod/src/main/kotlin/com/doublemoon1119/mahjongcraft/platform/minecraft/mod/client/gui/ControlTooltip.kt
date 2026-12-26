@@ -180,11 +180,22 @@ internal object ControlTooltip {
      * @return 加減按鈕、按住 Shift、直接輸入的提示。欄位可以不設定時再加一行改為不設定的方法。
      */
     fun integerHints(step: Component, shiftStep: Component, minimum: Component, unsetLabel: Component? = null): List<Component> = buildList {
-        add(hint(Component.translatable(MinecraftControlTooltipKeys.HINT_STEP, step)))
-        add(hint(Component.translatable(MinecraftControlTooltipKeys.HINT_SHIFT_STEP, shiftStep)))
+        addAll(stepHints(step, shiftStep))
         add(hint(Component.translatable(MinecraftControlTooltipKeys.HINT_TYPE_NUMBER)))
         if (unsetLabel != null) add(hint(Component.translatable(MinecraftControlTooltipKeys.HINT_CLEAR, minimum, unsetLabel)))
     }
+
+    /**
+     * 建立只能用加減按鈕調整的數值提示。
+     *
+     * @param step 每次點擊的調整量。
+     * @param shiftStep 按住 Shift 時每次點擊的調整量。
+     * @return 加減按鈕與按住 Shift 的提示。
+     */
+    fun stepHints(step: Component, shiftStep: Component): List<Component> = listOf(
+        hint(Component.translatable(MinecraftControlTooltipKeys.HINT_STEP, step)),
+        hint(Component.translatable(MinecraftControlTooltipKeys.HINT_SHIFT_STEP, shiftStep)),
+    )
 
     /**
      * 將文字設為操作提示的顏色。

@@ -159,16 +159,17 @@ class HistoryReplayHandRevealsTest {
         assertEquals(emptyMap(), HistoryReplayHandReveals.revealedWinners(withoutHand, step = 2))
     }
 
-    /** 自摸時自摸那張先倒，其餘的牌等它倒完再停一下才倒。榮和時理好後停一下全部一起倒。 */
+    /** 自摸時停一下，自摸那張先倒，其餘的牌等它倒完再停一下才倒。榮和時理好後停一下全部一起倒。 */
     @Test
     fun `win timings follow the live game`() {
         val tsumo = HandRevealSteps.winTimings(isTsumo = true)
         val ron = HandRevealSteps.winTimings(isTsumo = false)
         val reorder = MahjongTileMotionTimings.WIN_POST_REORDER_DELAY_TICKS.toLong()
+        val winningTileDelay = MahjongTileMotionTimings.WIN_WINNING_TILE_LAYDOWN_DELAY_TICKS.toLong()
         val laydown = MahjongTileMotionTimings.WIN_LAYDOWN_DURATION_TICKS.toLong()
         val pause = MahjongTileMotionTimings.WIN_PRE_HAND_LAYDOWN_DELAY_TICKS.toLong()
-        assertEquals(reorder, tsumo.winningTileLaydown)
-        assertEquals(reorder + laydown + pause, tsumo.handLaydown)
+        assertEquals(winningTileDelay, tsumo.winningTileLaydown)
+        assertEquals(winningTileDelay + laydown + pause, tsumo.handLaydown)
         assertNull(ron.winningTileLaydown)
         assertEquals(reorder + pause, ron.handLaydown)
         assertEquals(ron.handLaydown + laydown, ron.end)

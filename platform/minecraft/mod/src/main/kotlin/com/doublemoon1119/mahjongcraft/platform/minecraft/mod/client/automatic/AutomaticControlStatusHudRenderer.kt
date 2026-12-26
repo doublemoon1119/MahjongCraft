@@ -4,7 +4,9 @@ import com.doublemoon1119.mahjongcraft.flow.client.automatic.ClientAutomaticCont
 import com.doublemoon1119.mahjongcraft.platform.minecraft.background.InterfaceBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.background.fillBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongClientConfigStore
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.TableOperationScreen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientMahjongStateStore
+import com.mojang.blaze3d.systems.RenderSystem
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.screens.ChatScreen
@@ -31,7 +33,13 @@ class AutomaticControlStatusHudRenderer(
      */
     fun render(context: GuiGraphics) {
         val panel = currentPanel(context.guiWidth(), context.guiHeight()) ?: return
+        val opacity = (Minecraft.getInstance().screen as? TableOperationScreen)?.automaticControlOpacity ?: 1f
+        if (opacity < 1f) {
+            context.setColor(1f, 1f, 1f, opacity)
+            RenderSystem.enableBlend()
+        }
         renderRows(context, panel.rows, panel.layout)
+        if (opacity < 1f) context.setColor(1f, 1f, 1f, 1f)
     }
 
     /**
@@ -44,7 +52,8 @@ class AutomaticControlStatusHudRenderer(
     internal fun currentPanel(screenWidth: Int, screenHeight: Int): AutomaticControlStatusPanel? {
         val client = Minecraft.getInstance()
         if (client.options.hideGui || !configStore.current.presentationVisibility.automaticControlStatusEnabled) return null
-        if (client.screen != null && client.screen !is ChatScreen) return null
+        if (client.screen != null && client.screen !is ChatScreen && client.screen !is TableOperationScreen) return null
+        if ((client.screen as? TableOperationScreen)?.automaticControlOpacity?.let { it < MINIMUM_OPACITY } == true) return null
         val playerId = client.player?.uuid?.toKotlinUuid() ?: return null
         val snapshot = coordinator.snapshot() ?: return null
         val gameId = snapshot.gameId
@@ -60,7 +69,9 @@ class AutomaticControlStatusHudRenderer(
         if (rows.isEmpty()) return null
         val hudLayout = configStore.current.hudLayout
         val layout = layout(rows, screenWidth, screenHeight, hudLayout.automaticControlStatusX, hudLayout.automaticControlStatusY) ?: return null
-        return AutomaticControlStatusPanel(rows, layout)
+        val area = (client.screen as? TableOperationScreen)?.automaticControlArea(layout.bounds.width, layout.bounds.height)
+            ?: return AutomaticControlStatusPanel(rows, layout)
+        return AutomaticControlStatusPanel(rows, layout.copy(bounds = layout.bounds.copy(left = area.left(), top = area.top())))
     }
 
     /**
@@ -156,6 +167,9 @@ class AutomaticControlStatusHudRenderer(
     }
 
     private companion object {
+        /** 低於這個不透明度時不顯示清單。 */
+        const val MINIMUM_OPACITY = 0.05f
+
         /** 面板底色（ARGB）。 */
         const val BACKGROUND_COLOR = 0xB0182028.toInt()
 

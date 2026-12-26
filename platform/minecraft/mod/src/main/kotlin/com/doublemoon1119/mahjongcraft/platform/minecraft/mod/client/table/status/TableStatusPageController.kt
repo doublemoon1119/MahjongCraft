@@ -6,8 +6,10 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.Mahjo
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.TableStatusInteraction
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.status.TableStatusPages
 import net.minecraft.client.multiplayer.ClientLevel
+import net.minecraft.core.BlockPos
 import net.minecraft.world.InteractionResult
 import net.minecraft.world.entity.Entity
+import net.minecraft.world.phys.Vec3
 import kotlin.uuid.Uuid
 import kotlin.uuid.toKotlinUuid
 
@@ -30,6 +32,21 @@ class TableStatusPageController(private val panel: TableStatusPanelRenderer) {
         events.onClientUseEntity { _, level, _, entity -> useEntity(level, entity) }
         events.onClientTickEnd { client -> refreshHidden(client.level) }
         events.onClientDisconnect { HiddenTableCenterEntities.replace(emptySet()) }
+    }
+
+    /**
+     * 以游標點擊牌桌時，點到桌子中央的牌、物件或面板就翻頁。
+     *
+     * @param level 用戶端世界。
+     * @param entity 點到的實體。沒有點到時為 null。
+     * @param tabletop 點到的桌面位置。沒有點到桌面時為 null。
+     * @param controllerPos 桌子的控制方塊位置。
+     * @return 已翻頁時為 true。
+     */
+    internal fun click(level: ClientLevel, entity: Entity?, tabletop: Vec3?, controllerPos: BlockPos): Boolean = if (entity != null) {
+        useEntity(level, entity) != InteractionResult.PASS
+    } else {
+        panel.isEnabled && tabletop != null && TableStatusInteraction.click(level, controllerPos, tabletop)
     }
 
     /**

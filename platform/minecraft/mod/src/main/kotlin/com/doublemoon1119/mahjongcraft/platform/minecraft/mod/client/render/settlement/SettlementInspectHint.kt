@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.settlement
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.MouseModeHook
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel.WorldPanelRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftMessageKeys
 import com.mojang.blaze3d.vertex.PoseStack
@@ -9,11 +10,11 @@ import net.minecraft.client.renderer.MultiBufferSource
 import net.minecraft.network.chat.Component
 
 /**
- * 結算排行面板右下角的「蹲下仔細查看」提示。
+ * 結算排行面板右下角教玩家查看明細的提示。滑鼠模式中是點擊玩家，平常是蹲下看著玩家。
  *
  * - 面板有收付明細時，面板底部固定多留一段放提示，看不看得到提示都不改變面板大小。
  * - 提示與面板右緣、下緣，以及與上方內容之間都至少留 [PADDING]。
- * - 玩家看著面板但沒有蹲下時才顯示，蹲下後消失；見 [SettlementPanelGaze.inspecting]。
+ * - 玩家看著面板但還沒查看時才顯示，蹲下或點了玩家後消失。
  */
 internal object SettlementInspectHint {
     /** 提示與面板右緣、下緣及上方內容之間的距離。 */
@@ -47,7 +48,9 @@ internal object SettlementInspectHint {
      */
     fun render(font: Font, panelHalfWidth: Float, panelBottom: Float, alpha: Float, matrices: PoseStack, consumers: MultiBufferSource) {
         if (alpha <= 0f) return
-        val text = Component.translatable(MinecraftMessageKeys.SETTLEMENT_INSPECT_HINT)
+        val text = Component.translatable(
+            if (MouseModeHook.cursorDirection() == null) MinecraftMessageKeys.SETTLEMENT_INSPECT_HINT else MinecraftMessageKeys.SETTLEMENT_CLICK_HINT,
+        )
         matrices.pushPose()
         matrices.translate(panelHalfWidth - PADDING, panelBottom - PADDING - WorldPanelRenderer.VISIBLE_TEXT_HEIGHT * SCALE, 0f)
         matrices.scale(SCALE, SCALE, 1f)

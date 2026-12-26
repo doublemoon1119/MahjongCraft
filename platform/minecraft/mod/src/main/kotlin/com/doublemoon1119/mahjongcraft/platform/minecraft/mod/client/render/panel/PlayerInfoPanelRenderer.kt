@@ -1,6 +1,5 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel
 
-import com.doublemoon1119.mahjongcraft.logic.base.Wind
 import com.doublemoon1119.mahjongcraft.logic.module.PublicPlayerIndicator
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableSeatLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableSide
@@ -15,7 +14,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel.WorldPanelRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.info.MahjongPlayerInfoEntry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.info.shownChangesFor
-import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftMessageKeys
 import com.mojang.blaze3d.vertex.PoseStack
 import com.mojang.math.Axis
 import net.minecraft.client.Minecraft
@@ -52,6 +50,17 @@ class PlayerInfoPanelRenderer(
     /** 畫指示器圖示的物品 renderer，與桌上點棒共用同一個物品外觀。 */
     private val itemRenderer
         get() = Minecraft.getInstance().itemRenderer
+
+    /** 改以畫面邊緣的資訊代替這種面板的牌桌。沒有時為 null。 */
+    var replacedTable: () -> Uuid? = { null }
+
+    /**
+     * 這張牌桌是否改以畫面邊緣的資訊代替面板。
+     *
+     * @param tableId 面板所屬的牌桌。不屬於任何牌桌時為 null。
+     * @return 不必畫面板時為 true。
+     */
+    fun isReplacedAt(tableId: Uuid?): Boolean = tableId != null && tableId == replacedTable()
 
     /** 玩家是否要顯示玩家資訊面板。 */
     val isEnabled: Boolean
@@ -332,21 +341,6 @@ class PlayerInfoPanelRenderer(
         }
         return width.coerceAtMost(MAX_PANEL_WIDTH)
     }
-
-    /**
-     * 將座風轉成對應的本地化文字。
-     *
-     * @param wind 要顯示的座風。
-     * @return 對應風牌翻譯 key 的文字。
-     */
-    private fun windText(wind: Wind): Component = Component.translatable(
-        when (wind) {
-            Wind.EAST -> MinecraftMessageKeys.TILE_HONOR_EAST
-            Wind.SOUTH -> MinecraftMessageKeys.TILE_HONOR_SOUTH
-            Wind.WEST -> MinecraftMessageKeys.TILE_HONOR_WEST
-            Wind.NORTH -> MinecraftMessageKeys.TILE_HONOR_NORTH
-        },
-    )
 
     /**
      * 依桌面朝向將座位側別旋轉指定的四方位步數。

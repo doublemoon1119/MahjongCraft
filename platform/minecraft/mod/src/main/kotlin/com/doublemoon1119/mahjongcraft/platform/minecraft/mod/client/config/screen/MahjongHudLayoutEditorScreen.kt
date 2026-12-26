@@ -123,13 +123,32 @@ class MahjongHudLayoutEditorScreen(
         )
     }
 
-    /** 建立工具列的 HUD 選擇器、預覽情境、其他 HUD 的顯示方式與隱藏控制項四個控制項。 */
+    /** 建立工具列的頁面、HUD 選擇器、預覽情境、其他 HUD 的顯示方式與隱藏控制項五個控制項。 */
     private fun addToolbarButtons() {
         toolbarTooltips.clear()
+        addRenderableWidget(pageSelectorButton(toolbar.control(MahjongHudToolbarLayout.PAGE)))
         addRenderableWidget(hudSelectorButton(toolbar.control(MahjongHudToolbarLayout.HUD)))
         scenarioButton = addRenderableWidget(scenarioSelectorButton(toolbar.control(MahjongHudToolbarLayout.SCENARIO)))
         addRenderableWidget(visibilitySelectorButton(toolbar.control(MahjongHudToolbarLayout.VISIBILITY)))
         addRenderableWidget(hideControlsButtonWidget(toolbar.control(MahjongHudToolbarLayout.HIDE_CONTROLS)))
+    }
+
+    /**
+     * 切換編輯平常還是滑鼠模式的 HUD。
+     *
+     * @param area 控制項範圍。
+     * @return 切換頁面的按鈕。
+     */
+    private fun pageSelectorButton(area: MahjongHudToolbarLayout.Area): Button {
+        val button = RestartableMarqueeButtonWidget.builder(Component.translatable(model.page.translationKey)) {
+            model = model.selectPage(CycleButtonInput.next(options = HudLayoutPage.entries, current = model.page))
+            rebuildWidgets()
+        }.pressesOnSecondaryClick().dimensions(area.x, area.y, area.width, area.height).build()
+        toolbarTooltips[button] = selectionTooltip(
+            description = Component.translatable(MinecraftClientConfigScreenKeys.HUD_LAYOUT_SELECTOR_PAGE_DESCRIPTION),
+            options = HudLayoutPage.entries.map { Component.translatable(it.translationKey) to (it == model.page) },
+        )
+        return button
     }
 
     /**
@@ -141,7 +160,7 @@ class MahjongHudLayoutEditorScreen(
     private fun hudSelectorButton(area: MahjongHudToolbarLayout.Area): Button {
         lateinit var button: RestartableMarqueeButtonWidget
         button = RestartableMarqueeButtonWidget.builder(Component.translatable(model.selectedElement.translationKey)) {
-            val entries = HudElement.entries
+            val entries = model.page.elements
             dropdown.toggle(
                 key = HUD_SELECTOR_KEY,
                 anchor = button,
@@ -155,7 +174,7 @@ class MahjongHudLayoutEditorScreen(
         button.selectorExpanded = { dropdown.isOpenFor(HUD_SELECTOR_KEY) }
         toolbarTooltips[button] = ControlTooltip.optionLines(
             description = Component.translatable(MinecraftClientConfigScreenKeys.HUD_LAYOUT_SELECTOR_HUD_DESCRIPTION),
-            options = HudElement.entries.map { ControlTooltip.Option(label = Component.translatable(it.translationKey), current = it == model.selectedElement) },
+            options = model.page.elements.map { ControlTooltip.Option(label = Component.translatable(it.translationKey), current = it == model.selectedElement) },
         )
         return button
     }
@@ -258,7 +277,7 @@ class MahjongHudLayoutEditorScreen(
         context.fill(width / 2, 24, width / 2 + 1, height - 34, GUIDE_COLOR)
         context.fill(0, height / 2, width, height / 2 + 1, GUIDE_COLOR)
         context.drawCenteredString(font, title, width / 2, 10, TITLE_COLOR)
-        HudElement.entries.forEach { element ->
+        model.page.elements.forEach { element ->
             if (element == model.selectedElement) {
                 renderPreview(context, element, bounds(element), mouseX, mouseY)
             } else {
@@ -483,6 +502,7 @@ class MahjongHudLayoutEditorScreen(
      */
     private fun renderControls(context: GuiGraphics, mouseX: Int, mouseY: Int, delta: Float) {
         listOf(
+            MahjongHudToolbarLayout.PAGE to MinecraftClientConfigScreenKeys.HUD_LAYOUT_SELECTOR_PAGE,
             MahjongHudToolbarLayout.HUD to MinecraftClientConfigScreenKeys.HUD_LAYOUT_SELECTOR_HUD,
             MahjongHudToolbarLayout.SCENARIO to MinecraftClientConfigScreenKeys.HUD_LAYOUT_SELECTOR_SCENARIO,
             MahjongHudToolbarLayout.VISIBILITY to MinecraftClientConfigScreenKeys.HUD_LAYOUT_SELECTOR_VISIBILITY,
@@ -514,7 +534,7 @@ class MahjongHudLayoutEditorScreen(
 
     /** 以範例內容量測每個 HUD 的實際尺寸，讓預覽框與實際 HUD 同寬同高。無法量測的 HUD 沿用模型的內建預設尺寸。 */
     private fun measurePreviews() {
-        HudElement.entries.forEach { element ->
+        model.page.elements.forEach { element ->
             val size = previewRenderer.size(
                 element = element,
                 scenario = model.scenario,
@@ -555,12 +575,9 @@ class MahjongHudLayoutEditorScreen(
      * @param element 欲顯示位置的 HUD 元件。
      * @return 可調整軸的位置百分比文字。
      */
-    private fun positionText(element: HudElement): String = when (element) {
-        HudElement.DECISION -> "Y ${percent(model.draft.decisionPanelY)}%"
-        HudElement.COMPACT -> "X ${percent(model.draft.compactPromptX)}%  Y ${percent(model.draft.compactPromptY)}%"
-        HudElement.ANALYSIS -> "Y ${percent(model.draft.discardAnalysisY)}%"
-        HudElement.AUTOMATIC_CONTROL ->
-            "X ${percent(model.draft.automaticControlStatusX)}%  Y ${percent(model.draft.automaticControlStatusY)}%"
+    private fun positionText(element: HudElement): String {
+        val vertical = "Y ${percent(model.verticalRatio(element))}%"
+        return if (element.adjustsHorizontally) "X ${percent(model.horizontalRatio(element))}%  $vertical" else vertical
     }
 
     /**

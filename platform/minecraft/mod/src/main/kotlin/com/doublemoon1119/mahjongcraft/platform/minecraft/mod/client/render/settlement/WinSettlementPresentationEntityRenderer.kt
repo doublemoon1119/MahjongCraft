@@ -24,7 +24,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.player.Clie
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PlayerPortraitRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PublicPlayerIndicatorTextResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile.MahjongTileFaceRenderer
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel.UprightPanelFacing
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel.WorldPanelDeferral
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel.WorldPanelRenderType
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel.WorldPanelRenderer
@@ -56,6 +55,7 @@ import com.mojang.blaze3d.vertex.PoseStack
 import net.minecraft.client.gui.Font
 import net.minecraft.client.renderer.LightTexture
 import net.minecraft.client.renderer.MultiBufferSource
+import net.minecraft.client.renderer.culling.Frustum
 import net.minecraft.client.renderer.entity.EntityRenderer
 import net.minecraft.client.renderer.entity.EntityRendererProvider
 import net.minecraft.network.chat.Component
@@ -111,6 +111,10 @@ class WinSettlementPresentationEntityRenderer(
     /** 目前繪製的胡牌明細中最外層的容器。它的背景就是整個面板的底，可以換成底圖。 */
     private var panelContainer: PresentationLayout? = null
 
+    /** 面板固定在畫面上時，不管牌桌是否在畫面中都要繪製。 */
+    override fun shouldRender(entity: WinSettlementPresentationEntity, frustum: Frustum, x: Double, y: Double, z: Double): Boolean = SettlementPanelPlacement.followsScreen(entity.managedTableId) ||
+        super.shouldRender(entity, frustum, x, y, z)
+
     override fun render(
         entity: WinSettlementPresentationEntity,
         yaw: Float,
@@ -120,25 +124,41 @@ class WinSettlementPresentationEntityRenderer(
         light: Int,
     ) {
         if (!entity.displayConfirmed) return
-        if (!configStore.current.presentationVisibility.winSettlementEnabled) return
+        // 固定在畫面上的結算面板一律顯示。留在牌桌上方的照個人設定。
+        if (!configStore.current.presentationVisibility.winSettlementEnabled && (entity.isCompact || !SettlementPanelPlacement.followsScreen(entity.managedTableId))) return
         currentTableId = entity.managedTableId
         val appearance = tileAppearanceResolver.resolve(entity.managedTableId)
         super.render(entity, yaw, tickDelta, matrices, vertexConsumers, light)
         val elapsed = entity.elapsedTicks(tickDelta)
         if (elapsed < 0.0 || elapsed > entity.endGameTime - entity.startGameTime) return
-        val gaze = SettlementPanelGaze.pointOnPanel(entityRenderDispatcher.camera, entity.getPosition(tickDelta).add(0.0, PANEL_ORIGIN_HEIGHT, 0.0), SCALE)
+        val rankingStart = entity.rankingStartTick().toDouble()
+        val ranking = if (!entity.isCompact && elapsed >= rankingStart && entity.rankings.isNotEmpty()) measureRankingPanel(entity.rankings) else null
+        val position = entity.getPosition(tickDelta)
+        val placement = SettlementPanelPlacement.of(
+            dispatcher = entityRenderDispatcher,
+            worldOrigin = position.add(0.0, PANEL_ORIGIN_HEIGHT, 0.0),
+            worldScale = SCALE,
+            tableId = entity.managedTableId,
+            // 只列分數變化的小面板出現時還在打牌，留在牌桌上方，不擋住畫面。
+            bounds = if (entity.isCompact) null else ranking?.bounds ?: DETAIL_BOUNDS,
+        )
         WorldPanelDeferral.draw(matrices, vertexConsumers) { panelMatrices, panelConsumers ->
             // 面板在世界畫完後才畫，期間其他實體可能已改過目前的桌子，畫之前重新指定。
             currentTableId = entity.managedTableId
             panelMatrices.pushPose()
-            panelMatrices.translate(0.0, PANEL_ORIGIN_HEIGHT, 0.0)
-            panelMatrices.mulPose(UprightPanelFacing.rotation(entityRenderDispatcher, entity.getPosition(tickDelta).add(0.0, PANEL_ORIGIN_HEIGHT, 0.0)))
-            panelMatrices.scale(-SCALE, -SCALE, SCALE)
-            val rankingStart = entity.rankingStartTick().toDouble()
+            placement.apply(panelMatrices, position)
             when {
                 entity.isCompact -> renderCompactPanel(entity, elapsed, panelMatrices, panelConsumers)
                 elapsed < rankingStart -> renderWinnerPhase(entity, elapsed, panelMatrices, panelConsumers, appearance)
-                entity.rankings.isNotEmpty() -> renderRankingPhase(entity, elapsed - rankingStart, gaze, panelMatrices, panelConsumers)
+                ranking != null -> {
+                    val aim = SettlementPanelGaze.aim(
+                        camera = entityRenderDispatcher.camera,
+                        tableId = entity.managedTableId,
+                        placement = placement,
+                        raise = ranking.raise,
+                    )
+                    renderRankingPhase(entity, ranking, elapsed - rankingStart, aim, panelMatrices, panelConsumers)
+                }
             }
             panelMatrices.popPose()
         }
@@ -764,17 +784,25 @@ class WinSettlementPresentationEntityRenderer(
      * 玩家看著哪一行就顯示哪一行，見 [SettlementBreakdownFocus.update]。面板大小整段不變，會碰到桌面時整個面板墊高。
      *
      * @param entity 提供排名快照及時間軸的結算 entity。
+     * @param panel 量測好的排名面板內容與大小。
      * @param local 排名階段開始後已經過的 tick。
-     * @param gaze 準星在面板上的位置，見 [SettlementPanelGaze.pointOnPanel]。沒有看著面板時為 null。蹲下時才用來停住或挑選明細，
+     * @param aim 玩家看著與點擊面板上的哪裡，見 [SettlementPanelGaze.aim]。看著的位置在蹲下時才用來停住或挑選明細，
      *   沒蹲下時只用來決定是否顯示 [SettlementInspectHint]。
      * @param matrices 目前的模型矩陣。
      * @param consumers 提供面板、頭像與文字頂點緩衝。
      */
-    private fun renderRankingPhase(entity: WinSettlementPresentationEntity, local: Double, gaze: Pair<Float, Float>?, matrices: PoseStack, consumers: MultiBufferSource) {
+    private fun renderRankingPhase(
+        entity: WinSettlementPresentationEntity,
+        panel: RankingPanel,
+        local: Double,
+        aim: SettlementPanelAim,
+        matrices: PoseStack,
+        consumers: MultiBufferSource,
+    ) {
         val rankingTicks = entity.rankingTicks().toDouble()
         val alpha = WorldPanelRenderer.phaseAlpha(local, 0.0, 12.0, rankingTicks, rankingTicks + WinSettlementPresentationEntity.FADE_OUT_TICKS)
         if (alpha <= MIN_VISIBLE_ALPHA) return
-        val layout = measureRankingLayout(entity.rankings)
+        val (layout, linesById, breakdown, turnOrder, areaTop, panelBottom, raise) = panel
         val rankRightX = layout[SettlementRankingColumnId.RANK].right
         val faceLeftX = layout[SettlementRankingColumnId.FACE].left
         val nameLeftX = layout[SettlementRankingColumnId.NAME].left
@@ -783,23 +811,8 @@ class WinSettlementPresentationEntityRenderer(
         // 明細區從名次欄的左界開始，不對齊排名列的頭像欄；原因較長時面板跟著變寬。
         val areaFaceLeftX = layout[SettlementRankingColumnId.RANK].left
         val areaNameLeftX = areaFaceLeftX + (nameLeftX - faceLeftX)
-        val linesById = entity.rankings.associate { it.playerId to SettlementPaymentBreakdown.lines(it.paymentReasons, indicatorTextResolver) }
-        val breakdown = SettlementPaymentBreakdown.columns(
-            font = textRenderer,
-            lines = linesById.values.flatten(),
-            nameLeftX = areaNameLeftX,
-            deltaRightX = deltaRightX,
-            panelHalfWidth = layout.panelHalfWidth,
-            panelPadding = PANEL_PADDING,
-        )
         val panelHalfWidth = breakdown.panelHalfWidth
-        val turnOrder = WinSettlementPresentationEntity.breakdownTurnOrder(entity.rankings)
-        val rowsBottom = RANKING_FIRST_ROW_Y + entity.rankings.size * RANKING_ROW_HEIGHT
-        val areaTop = rowsBottom + SettlementPaymentBreakdown.AREA_GAP
         val maxLineCount = turnOrder.maxOfOrNull { it.second } ?: 0
-        val hintHeight = if (maxLineCount > 0) SettlementInspectHint.bandHeight() else 0f
-        val panelBottom = rowsBottom + SettlementPaymentBreakdown.areaHeight(maxLineCount) + hintHeight + RANKING_PANEL_BOTTOM_PADDING
-        val raise = SettlementPanelLift.raise(panelBottom, WinSettlementPresentationEntity.STAGE_HEIGHT_ABOVE_TABLE + PANEL_ORIGIN_HEIGHT, SCALE)
         matrices.pushPose()
         matrices.translate(0f, -raise, 0f)
         val progress = ((local - 35.0) / 48.0).coerceIn(0.0, 1.0)
@@ -814,14 +827,16 @@ class WinSettlementPresentationEntityRenderer(
                 (row.position - other.position).coerceIn(0.0, 1.0)
             }.toFloat()
         }
-        val lookPoint = gaze?.let { (x, y) -> x to y + raise }
+        val lookPoint = aim.look
         val inspecting = SettlementPanelGaze.inspecting()
         val gazePoint = lookPoint.takeIf { inspecting }
-        val gazed = SettlementPanelGaze.rowAt(
-            point = gazePoint,
-            panelHalfWidth = panelHalfWidth,
-            rows = rowTopById.map { (id, top) -> Triple(id, top - ROW_HIT_TOP_MARGIN, top + RANKING_ROW_HEIGHT - ROW_HIT_TOP_MARGIN) },
+        val rowAreas = rowTopById.map { (id, top) -> Triple(id, top - ROW_HIT_TOP_MARGIN, top + RANKING_ROW_HEIGHT - ROW_HIT_TOP_MARGIN) }
+        focus.click(
+            count = aim.clickCount,
+            target = SettlementPanelGaze.rowAt(aim.clicked, panelHalfWidth, rowAreas),
+            turnOrder = turnOrder,
         )
+        val gazed = SettlementPanelGaze.rowAt(point = gazePoint, panelHalfWidth = panelHalfWidth, rows = rowAreas)
         val levels = focus.update(
             elapsed = local,
             settledTick = WinSettlementPresentationEntity.RANKING_SETTLED_SOUND_TICKS.toDouble(),
@@ -908,10 +923,69 @@ class WinSettlementPresentationEntityRenderer(
             matrices.popPose()
         }
         focus.indicator?.let { SettlementRankingHighlightRenderer.renderIndicator(it, deltaRightX, areaTop, alpha, matrices, consumers) }
-        if (maxLineCount > 0 && !inspecting && SettlementPanelGaze.within(lookPoint, panelHalfWidth, RANKING_PANEL_TOP, panelBottom)) {
+        if (maxLineCount > 0 && !inspecting && focus.pinned == null && SettlementPanelGaze.within(lookPoint, panelHalfWidth, RANKING_PANEL_TOP, panelBottom)) {
             SettlementInspectHint.render(textRenderer, panelHalfWidth, panelBottom, alpha, matrices, consumers)
         }
         matrices.popPose()
+    }
+
+    /**
+     * 排名面板的內容與大小。
+     *
+     * @property layout 排名各欄的位置。
+     * @property linesById 每位玩家的收付明細。
+     * @property breakdown 明細區各欄的位置，也決定面板寬度。
+     * @property turnOrder 輪流展開明細的玩家與行數。
+     * @property areaTop 明細區上緣。
+     * @property panelBottom 面板下界，還沒有往上移。
+     * @property raise 內容往上移多少，避免碰到桌面。
+     */
+    private data class RankingPanel(
+        val layout: SettlementRankingLayout,
+        val linesById: Map<String, List<SettlementPaymentBreakdown.Line>>,
+        val breakdown: SettlementPaymentBreakdown.Columns,
+        val turnOrder: List<Pair<String, Int>>,
+        val areaTop: Float,
+        val panelBottom: Float,
+        val raise: Float,
+    ) {
+        /** 面板往上移之後佔用的範圍。 */
+        val bounds: SettlementPanelPlacement.Bounds
+            get() = SettlementPanelPlacement.Bounds(halfWidth = breakdown.panelHalfWidth, top = RANKING_PANEL_TOP - raise, bottom = panelBottom - raise)
+    }
+
+    /**
+     * 量測排名面板。明細區以最多行的玩家計算，整段播放期間面板大小不變。
+     *
+     * @param rankings 依名次排列的玩家結算資料。
+     * @return 面板的內容與大小。
+     */
+    private fun measureRankingPanel(rankings: List<WinSettlementRankingSnapshot>): RankingPanel {
+        val layout = measureRankingLayout(rankings)
+        // 明細區從名次欄的左界開始，不對齊排名列的頭像欄；原因較長時面板跟著變寬。
+        val areaNameLeftX = layout[SettlementRankingColumnId.RANK].left + layout[SettlementRankingColumnId.NAME].left - layout[SettlementRankingColumnId.FACE].left
+        val linesById = rankings.associate { it.playerId to SettlementPaymentBreakdown.lines(it.paymentReasons, indicatorTextResolver) }
+        val turnOrder = WinSettlementPresentationEntity.breakdownTurnOrder(rankings)
+        val rowsBottom = RANKING_FIRST_ROW_Y + rankings.size * RANKING_ROW_HEIGHT
+        val maxLineCount = turnOrder.maxOfOrNull { it.second } ?: 0
+        val hintHeight = if (maxLineCount > 0) SettlementInspectHint.bandHeight() else 0f
+        val panelBottom = rowsBottom + SettlementPaymentBreakdown.areaHeight(maxLineCount) + hintHeight + RANKING_PANEL_BOTTOM_PADDING
+        return RankingPanel(
+            layout = layout,
+            linesById = linesById,
+            breakdown = SettlementPaymentBreakdown.columns(
+                font = textRenderer,
+                lines = linesById.values.flatten(),
+                nameLeftX = areaNameLeftX,
+                deltaRightX = layout[SettlementRankingColumnId.DELTA].right,
+                panelHalfWidth = layout.panelHalfWidth,
+                panelPadding = PANEL_PADDING,
+            ),
+            turnOrder = turnOrder,
+            areaTop = rowsBottom + SettlementPaymentBreakdown.AREA_GAP,
+            panelBottom = panelBottom,
+            raise = SettlementPanelLift.raise(panelBottom, WinSettlementPresentationEntity.STAGE_HEIGHT_ABOVE_TABLE + PANEL_ORIGIN_HEIGHT, SCALE),
+        )
     }
 
     /**
@@ -1115,6 +1189,13 @@ class WinSettlementPresentationEntityRenderer(
 
         /** 面板原點在舞台上方的高度。 */
         const val PANEL_ORIGIN_HEIGHT = 0.55
+
+        /** 贏家詳情面板最大的範圍，內容較少時大小仍以它計算，換贏家時文字大小不變。 */
+        val DETAIL_BOUNDS = SettlementPanelPlacement.Bounds(
+            halfWidth = PresentationLayoutSolver.MAX_WIDTH / 2f,
+            top = -PresentationLayoutSolver.MAX_HEIGHT / 2f,
+            bottom = PresentationLayoutSolver.MAX_HEIGHT / 2f,
+        )
 
         /** 排名面板最後一行下方的留白。 */
         const val RANKING_PANEL_BOTTOM_PADDING = 8f

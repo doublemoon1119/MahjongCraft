@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.platform.neoforge.client.loader
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.metadata.v0.MinecraftModMetadata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientEvents
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.PlayerHudHidingHook
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.WorldRenderFinishedHook
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.theme.BuiltInResourcePack
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.resourceId
@@ -42,6 +43,7 @@ import net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent
 import net.neoforged.neoforge.client.event.RegisterShadersEvent
+import net.neoforged.neoforge.client.event.RenderGuiLayerEvent
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent
 import net.neoforged.neoforge.client.event.ScreenEvent
 import net.neoforged.neoforge.client.gui.VanillaGuiLayers
@@ -208,6 +210,12 @@ object NeoForgeClientEvents : ClientEvents {
         pendingHudBeforeChat += listener
     }
 
+    /** 取消 NeoForge 中屬於玩家狀態的畫面圖層。 */
+    override fun hidePlayerHudWhile(condition: () -> Boolean) {
+        PlayerHudHidingHook.addCondition(condition)
+        listen<RenderGuiLayerEvent.Pre> { event -> if (event.name in PLAYER_HUD_LAYERS && condition()) event.isCanceled = true }
+    }
+
     override fun onScreenMouseClick(listener: (Screen, Double, Double, Int) -> Boolean) {
         listen<ScreenEvent.MouseButtonPressed.Pre> { event ->
             if (listener(event.screen, event.mouseX, event.mouseY, event.button)) event.isCanceled = true
@@ -245,4 +253,19 @@ object NeoForgeClientEvents : ClientEvents {
     private inline fun <reified E : Event> listen(crossinline handler: (E) -> Unit) {
         NeoForge.EVENT_BUS.addListener(EventPriority.NORMAL, false, E::class.java) { handler(it) }
     }
+
+    /** 顯示玩家與座騎狀態的原版圖層。 */
+    private val PLAYER_HUD_LAYERS = setOf(
+        VanillaGuiLayers.CROSSHAIR,
+        VanillaGuiLayers.HOTBAR,
+        VanillaGuiLayers.JUMP_METER,
+        VanillaGuiLayers.EXPERIENCE_BAR,
+        VanillaGuiLayers.EXPERIENCE_LEVEL,
+        VanillaGuiLayers.PLAYER_HEALTH,
+        VanillaGuiLayers.ARMOR_LEVEL,
+        VanillaGuiLayers.FOOD_LEVEL,
+        VanillaGuiLayers.VEHICLE_HEALTH,
+        VanillaGuiLayers.AIR_LEVEL,
+        VanillaGuiLayers.SELECTED_ITEM_NAME,
+    )
 }

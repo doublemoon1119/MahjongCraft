@@ -17,6 +17,7 @@ import net.minecraft.client.Minecraft
 import net.minecraft.client.renderer.MultiBufferSource
 import net.minecraft.network.chat.Component
 import org.joml.Quaternionf
+import kotlin.uuid.Uuid
 
 /**
  * 繪製局況面板的內容，牌桌上的局況與畫面中的場景共用。不需要載入世界。
@@ -49,9 +50,29 @@ class RoundInfoPanelRenderer(
         tileEmojiRegistry = tileEmojiRegistry,
     ) { message -> logger.warn(message) }
 
+    /** 改以畫面邊緣的資訊代替這種面板的牌桌。沒有時為 null。 */
+    var replacedTable: () -> Uuid? = { null }
+
+    /**
+     * 這張牌桌是否改以畫面邊緣的資訊代替面板。
+     *
+     * @param tableId 面板所屬的牌桌。不屬於任何牌桌時為 null。
+     * @return 不必畫面板時為 true。
+     */
+    fun isReplacedAt(tableId: Uuid?): Boolean = tableId != null && tableId == replacedTable()
+
     /** 玩家是否要顯示局況面板。 */
     val isEnabled: Boolean
         get() = configStore.current.presentationVisibility.roundInfoEnabled
+
+    /**
+     * 局況的每一行文字。
+     *
+     * @param lines 局況資料列。
+     * @param offlinePaused 是否在最後加上一行離線暫停提示。
+     * @return 依顯示順序排列的文字。
+     */
+    fun texts(lines: List<RoundInfoLine>, offlinePaused: Boolean): List<Component> = lines.map(lineTextBuilder::buildLineText) + listOfNotNull(OFFLINE_PAUSED_LINE.takeIf { offlinePaused })
 
     /**
      * 繪製面板。玩家關閉局況面板時不畫。
@@ -73,7 +94,7 @@ class RoundInfoPanelRenderer(
     ) {
         if (!isEnabled) return
         val textRenderer = Minecraft.getInstance().font
-        val texts = lines.map(lineTextBuilder::buildLineText) + listOfNotNull(OFFLINE_PAUSED_LINE.takeIf { offlinePaused })
+        val texts = texts(lines, offlinePaused)
         matrices.pushPose()
         matrices.mulPose(facing)
         matrices.scale(-TEXT_SCALE, -TEXT_SCALE, TEXT_SCALE)

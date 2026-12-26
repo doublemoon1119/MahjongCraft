@@ -282,6 +282,9 @@ object MinecraftMessageKeys {
     /** 結算排行面板右下角提醒玩家蹲下才能停住或挑選明細的提示，不帶參數。 */
     const val SETTLEMENT_INSPECT_HINT = "mahjongcraft.message.settlement_inspect_hint"
 
+    /** 滑鼠模式中，結算排行面板右下角提醒玩家可以點擊查看明細的提示，不帶參數。 */
+    const val SETTLEMENT_CLICK_HINT = "mahjongcraft.message.settlement_click_hint"
+
     /** round-result 訊息末尾可 hover 顯示完整結算內容的標籤。 */
     const val ROUND_RESULT_DETAILS_LABEL = "mahjongcraft.message.round_result_details_label"
 
@@ -780,6 +783,7 @@ object MinecraftMessageKeys {
         ROUND_OUTCOME_WALL_EXHAUSTED,
         ROUND_ENDED_TITLE,
         SETTLEMENT_INSPECT_HINT,
+        SETTLEMENT_CLICK_HINT,
         LIST_SEPARATOR,
         ROUND_RESULT_DETAILS_LABEL,
         ROUND_RESULT_BROADCAST,

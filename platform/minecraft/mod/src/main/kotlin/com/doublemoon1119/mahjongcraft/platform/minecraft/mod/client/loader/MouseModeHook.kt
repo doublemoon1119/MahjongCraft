@@ -1,0 +1,78 @@
+package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader
+
+import com.doublemoon1119.mahjongcraft.platform.minecraft.camera.CameraPose
+import net.minecraft.client.Camera
+import net.minecraft.client.Minecraft
+import net.minecraft.world.phys.HitResult
+import net.minecraft.world.phys.Vec3
+import kotlin.uuid.Uuid
+
+/** 讓 mixin 與世界中的面板取得滑鼠模式的鏡頭與游標。用戶端初始化之前都視同不在滑鼠模式中。 */
+object MouseModeHook {
+    /** 滑鼠模式的鏡頭與游標。用戶端初始化之前為 null。 */
+    @Volatile
+    private var view: MouseModeView? = null
+
+    /**
+     * 指定鏡頭與游標的來源。
+     *
+     * @param view 滑鼠模式的鏡頭與游標。
+     */
+    fun activate(view: MouseModeView) {
+        this.view = view
+    }
+
+    /**
+     * 游標從鏡頭看出去的方向，在滑鼠模式中取代玩家的視線。
+     *
+     * @return 方向。不在滑鼠模式中時為 null。
+     */
+    fun cursorDirection(): Vec3? = view?.cursorDirection(Minecraft.getInstance())
+
+    /**
+     * 這一幀看著一張牌桌的鏡頭，包含正在離開的時候。
+     *
+     * @param tableId 牌桌識別碼。
+     * @return 鏡頭。沒有以滑鼠模式看著這張牌桌時為 null。
+     */
+    fun cameraView(tableId: Uuid): MouseModeCameraView? = view?.cameraView(tableId)
+
+    /**
+     * 最近一次點擊一張牌桌的結算面板。
+     *
+     * @param tableId 牌桌識別碼。
+     * @return 點擊。沒有以滑鼠模式看著這張牌桌時為 null。
+     */
+    fun settlementClick(tableId: Uuid): SettlementClick? = view?.settlementClick(tableId)
+
+    /**
+     * 游標指著的東西，在滑鼠模式中取代準星指著的東西。
+     *
+     * @param client 用戶端。
+     * @return 選取結果。不在滑鼠模式中時為 null，維持準星的選取結果。
+     */
+    @JvmStatic
+    fun pick(client: Minecraft): HitResult? = view?.pick(client)
+
+    /**
+     * 原版決定好玩家的視角之後，取得鏡頭要移到哪裡。
+     *
+     * @param camera 原版的鏡頭。
+     * @return 鏡頭要移到哪裡。維持玩家的視角時為 null。
+     */
+    @JvmStatic
+    fun nextFrame(camera: Camera): CameraPose? = view?.nextFrame(camera)
+
+    /**
+     * 這一幀的視野角度。
+     *
+     * @param player 原版決定的視野角度。
+     * @return 視野角度。
+     */
+    @JvmStatic
+    fun fov(player: Double): Double = view?.fov(player) ?: player
+
+    /** 鏡頭是否不在玩家的視角，這時不畫玩家拿在手上的東西。 */
+    @JvmStatic
+    fun isAway(): Boolean = view?.isAway == true
+}

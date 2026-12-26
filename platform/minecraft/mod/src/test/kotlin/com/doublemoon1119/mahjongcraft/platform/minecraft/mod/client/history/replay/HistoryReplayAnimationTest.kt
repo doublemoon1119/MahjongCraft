@@ -117,7 +117,7 @@ class HistoryReplayAnimationTest {
         )
 
         assertEquals(setOf(1), animation.movingTiles)
-        val laydown = MahjongTileMotionTimings.WIN_LAYDOWN_DURATION_TICKS.toDouble()
+        val laydown = (MahjongTileMotionTimings.WIN_WINNING_TILE_LAYDOWN_DELAY_TICKS + MahjongTileMotionTimings.WIN_LAYDOWN_DURATION_TICKS).toDouble()
         assertEquals(listOf(MahjongAnimationSounds.TILE_HAND_TURN), animation.advance(laydown).map { it.soundId })
         assertTrue(animation.winEffects().isEmpty(), "The effect waits for the tile to lie down")
         assertEquals(TilePose.FACE_UP.rotationDegrees, animation.samples().getValue(1).poseDegrees)

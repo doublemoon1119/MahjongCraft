@@ -6,6 +6,7 @@
   "refmap": "mahjongcraft.refmap.json",
   "client": [
     "AbstractTextureAccessor",
+    "CameraMixin",
     "CapeLayerMixin",
     "ChatScreenAccessor",
     "CommandSuggestionsMixin",

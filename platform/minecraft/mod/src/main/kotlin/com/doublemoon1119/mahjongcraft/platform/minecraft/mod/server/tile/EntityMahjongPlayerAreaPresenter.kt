@@ -62,12 +62,12 @@ class EntityMahjongPlayerAreaPresenter(
      *    [MahjongWinCelebrationPresentation.organizedStandingTileIds] 裡每一張牌都在同一時刻瞬間到達整理後格位
      *    （[TileAnimationSteps.scheduleInstantReorder]）。自摸胡牌張保留在 [MahjongTileTableLayout.drawnTilePlacement]
      *    的右側間隔位置，其餘牌使用 [MahjongTileTableLayout.handPlacement]。
-     *    定位後等待 [MahjongTileMotionTimings.WIN_POST_REORDER_DELAY_TICKS] 再開始倒牌。
      * 2. 只有自摸（[MahjongWinCelebrationPresentation.isTsumo]）才有：自摸牌（[MahjongWinCelebrationPresentation.winningTileId]）
-     *    單獨倒下（[TileAnimationSteps.scheduleLaydown]），從立牌轉成平放牌面朝上，位置不變。
+     *    在理牌後等待 [MahjongTileMotionTimings.WIN_WINNING_TILE_LAYDOWN_DELAY_TICKS]，再單獨倒下
+     *    （[TileAnimationSteps.scheduleLaydown]），從立牌轉成平放牌面朝上，位置不變。
      * 3. 其餘立牌（自摸時排除自摸牌，榮和／搶槓時是全部）在共用的絕對時刻一起倒下。
      *    自摸要等自摸牌倒下播完，再等 [MahjongTileMotionTimings.WIN_PRE_HAND_LAYDOWN_DELAY_TICKS]。
-     *    榮和／搶槓省略第 2 步，在理牌到位及短暫停頓後等待同一個常數。
+     *    榮和／搶槓省略第 2 步，在理牌到位後先等 [MahjongTileMotionTimings.WIN_POST_REORDER_DELAY_TICKS]，再等同一個常數。
      *    [MahjongWinCelebrationPresentation.flippedClosedKanTileIds] 的暗槓牌在同一時刻於副露區原地翻開
      *    （[HandRevealSteps.closedKanFlip]），整段演出的結束時間延到倒牌與翻牌都完成。
      *
@@ -121,13 +121,14 @@ class EntityMahjongPlayerAreaPresenter(
             val startGameTime = maxOf(world.gameTime, presentation.earliestStartGameTime)
             val winningTile = claimTile(presentation.winningTileId)
             val result = if (winningTile == null) MahjongPlayerAreaPresentationResult.SPAWN_FAILED else MahjongPlayerAreaPresentationResult.PRESENTED
-            // 自摸的胡牌張在摸牌位上原地倒下再接特效，其餘手牌照樣立著。
+            // 自摸的胡牌張停一下，在摸牌位上原地倒下再接特效，其餘手牌照樣立著。
             val laysDownWinningTile = presentation.laysDownWinningTileAlone
+            val laydownStart = startGameTime + MahjongTileMotionTimings.WIN_WINNING_TILE_LAYDOWN_DELAY_TICKS
             if (laysDownWinningTile && winningTile != null) {
-                recorder.recordTiles(tileIds = listOf(presentation.winningTileId), endGameTime = startGameTime + MahjongTileMotionTimings.WIN_LAYDOWN_DURATION_TICKS)
-                TileAnimationSteps.scheduleLaydown(winningTile, startGameTime, playGroupSound = true)
+                recorder.recordTiles(tileIds = listOf(presentation.winningTileId), endGameTime = laydownStart + MahjongTileMotionTimings.WIN_LAYDOWN_DURATION_TICKS)
+                TileAnimationSteps.scheduleLaydown(winningTile, laydownStart, playGroupSound = true)
             }
-            val endGameTime = if (laysDownWinningTile) startGameTime + MahjongTileMotionTimings.WIN_LAYDOWN_DURATION_TICKS else startGameTime
+            val endGameTime = if (laysDownWinningTile) laydownStart + MahjongTileMotionTimings.WIN_LAYDOWN_DURATION_TICKS else startGameTime
             return MahjongWinCelebrationResult(result, winningTile?.let { endGameTime })
         }
 

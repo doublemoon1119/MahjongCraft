@@ -84,6 +84,9 @@ internal object AutotestScreensStep : AutotestStep {
         waitTicks(SCREEN_SETTLE_TICKS)
         screenshot("hud-layout-editor")
         if (!hudLayoutScenarios()) return
+        if (!check("The page of the HUD layout editor is switched", pressButton(MinecraftClientConfigScreenKeys.HUD_LAYOUT_PAGE_STANDARD))) return
+        waitTicks(SCREEN_SETTLE_TICKS)
+        screenshot("hud-layout-editor-mouse-mode")
         checkNotNull(client.screen).onClose()
         if (!check("The HUD layout editor returns to the config screen", waitForScreen("MahjongClientConfigScreen"))) return
         if (!check("A setting is changed", pressButton(MinecraftClientConfigScreenKeys.ENABLED))) return

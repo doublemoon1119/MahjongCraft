@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.platform.fabric.client.loader
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.HudBeforeChatHook
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.PlayerHudHidingHook
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.WorldRenderFinishedHook
 import com.mojang.blaze3d.vertex.PoseStack
 import com.mojang.blaze3d.vertex.VertexFormat
@@ -93,6 +94,11 @@ object FabricClientEvents : ClientEvents {
     /** Fabric 以原版 `Gui.render` 繪製遊戲畫面，由共用的 mixin 經 [HudBeforeChatHook] 通知。 */
     override fun onHudRenderBeforeChat(listener: (GuiGraphics) -> Unit) {
         HudBeforeChatHook.addListener(listener)
+    }
+
+    /** Fabric 以原版 `Gui.render` 繪製遊戲畫面，由共用的 `GuiMixin` 查詢。 */
+    override fun hidePlayerHudWhile(condition: () -> Boolean) {
+        PlayerHudHidingHook.addCondition(condition)
     }
 
     /** Fabric 的畫面事件跟著畫面，每次畫面初始化後登記到那個畫面上。 */

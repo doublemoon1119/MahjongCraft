@@ -52,6 +52,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.item.toMode
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.model.MahjongTileModelLoadingPlugin
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModeController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.network.registerClientReceiver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.network.registerConnectionReceiver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.network.sendToServer
@@ -194,6 +195,7 @@ class MahjongCraftClientBootstrap(
         koin.get<MahjongHandbookScreenController>().register(events)
         koin.get<HandbookScreenCommand>().register(events)
         koin.get<GuideScreenController>().register(events)
+        koin.get<MouseModeController>().register(events)
         koin.get<GuideScreenCommand>().register(events)
         // 點桌子中央的牌算是點面板，要比選牌的操作先處理。
         koin.get<TableStatusPageController>().register(events)

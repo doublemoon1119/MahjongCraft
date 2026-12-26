@@ -7,6 +7,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.background.InterfaceBa
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongClientConfigStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.DecisionCardLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.ClaimedTileMarker
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.MouseModeHook
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.ShaderShadowPass
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel.WorldPanelDeferral
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel.WorldPanelRenderer
@@ -27,6 +28,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.toAssetKey
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.TileMotionAnimation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.TileMotionAnimationFrame
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.TileMotionAnimationSpec
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.restingCenterHeight
 import com.mojang.blaze3d.vertex.PoseStack
 import com.mojang.math.Axis
 import net.minecraft.client.multiplayer.ClientLevel
@@ -43,6 +45,8 @@ import net.minecraft.world.inventory.InventoryMenu
 import net.minecraft.world.item.ItemDisplayContext
 import org.joml.Quaternionf
 import java.util.WeakHashMap
+import kotlin.math.cos
+import kotlin.math.sin
 import kotlin.uuid.Uuid
 import kotlin.uuid.toJavaUuid
 
@@ -283,12 +287,10 @@ class MahjongTileEntityRenderer(
             TileActionPopupKind.MELD -> visibility.meldPopupEnabled
             TileActionPopupKind.NONE -> false
         }
-        if (!enabled) return
-        val now = entity.level().gameTime.toDouble() + tickDelta
-        if (now !in entity.actionPopupStartGameTime.toDouble()..<entity.actionPopupEndGameTime.toDouble()) return
-        val elapsed = now - entity.actionPopupStartGameTime
-        val remaining = entity.actionPopupEndGameTime - now
-        val alpha = minOf(elapsed / ACTION_POPUP_FADE_TICKS, remaining / ACTION_POPUP_FADE_TICKS, 1.0).toFloat()
+        // 滑鼠模式中改畫在畫面上。
+        if (!enabled || entity.managedTableId?.let(MouseModeHook::cameraView) != null) return
+        val alpha = entity.actionPopupOpacity(tickDelta)
+        if (alpha <= 0f) return
         if (kind == TileActionPopupKind.MELD) {
             renderMeldActionPopup(entity, appearance, alpha, matrices, consumers)
             return
@@ -557,15 +559,15 @@ class MahjongTileEntityRenderer(
 
     companion object {
         /**
-         * 本人過渡使用連續翻轉角補償牌底，模型組裝時只套用一次。
+         * 本人過渡使用連續翻轉角補償牌底，模型組裝時只套用一次。任何角度的牌最低處都剛好碰到桌面，起訖姿態與 [poseOriginOffset] 相同。
          *
          * @param rotationDegrees 本幀的絕對翻轉角。
          * @return 模型原點相對牌底的位置差。
          */
-        internal fun displayPoseOriginOffset(rotationDegrees: Float): Triple<Double, Double, Double> = if (rotationDegrees >= 0.0f) {
-            lerpPoseOriginOffset(0.0f, 90.0f, (rotationDegrees / 90.0f).toDouble().coerceIn(0.0, 1.0))
-        } else {
-            lerpPoseOriginOffset(-90.0f, 0.0f, ((rotationDegrees + 90.0f) / 90.0f).toDouble().coerceIn(0.0, 1.0))
+        internal fun displayPoseOriginOffset(rotationDegrees: Float): Triple<Double, Double, Double> {
+            val angle = Math.toRadians(rotationDegrees.toDouble())
+            val centerHeight = restingCenterHeight(rotationDegrees, MahjongTileEntity.TILE_HEIGHT.toDouble(), MahjongTileEntity.TILE_DEPTH.toDouble())
+            return Triple(0.0, centerHeight * cos(angle), -centerHeight * sin(angle))
         }
 
         /**
@@ -642,9 +644,6 @@ class MahjongTileEntityRenderer(
 
         /** 副露提示內容左右內距。 */
         private const val ACTION_POPUP_GROUP_PADDING = 4f
-
-        /** 落地提示淡入及淡出的 tick 數。 */
-        private const val ACTION_POPUP_FADE_TICKS = 4.0
 
         /** 落地提示背景 RGB。 */
         private const val ACTION_POPUP_BACKGROUND = 0x101820

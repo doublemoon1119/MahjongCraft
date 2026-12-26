@@ -23,21 +23,22 @@ object AutotestMouse {
     fun isPressing(): Boolean = pressing
 
     /**
-     * 在畫面座標的指定位置按下並放開滑鼠左鍵。游標同時停在那裡，直到 [AutotestCursor.release]。只能在用戶端主執行緒呼叫。
+     * 在畫面座標的指定位置按下並放開滑鼠按鍵。游標同時停在那裡，直到 [AutotestCursor.release]。只能在用戶端主執行緒呼叫。
      *
      * @param client 遊戲用戶端。
      * @param guiX 畫面座標的水平位置。
      * @param guiY 畫面座標的垂直位置。
+     * @param button 要按的按鍵，預設為左鍵。
      */
-    fun click(client: Minecraft, guiX: Int, guiY: Int) {
+    fun click(client: Minecraft, guiX: Int, guiY: Int, button: Int = GLFW.GLFW_MOUSE_BUTTON_LEFT) {
         AutotestCursor.placeAt(client, guiX, guiY)
         val handler = client.mouseHandler as MouseHandlerAccessor
         handler.`mahjongcraft$setXpos`(checkNotNull(AutotestCursor.x()))
         handler.`mahjongcraft$setYpos`(checkNotNull(AutotestCursor.y()))
         pressing = true
         try {
-            handler.`mahjongcraft$onPress`(client.window.window, GLFW.GLFW_MOUSE_BUTTON_LEFT, GLFW.GLFW_PRESS, 0)
-            handler.`mahjongcraft$onPress`(client.window.window, GLFW.GLFW_MOUSE_BUTTON_LEFT, GLFW.GLFW_RELEASE, 0)
+            handler.`mahjongcraft$onPress`(client.window.window, button, GLFW.GLFW_PRESS, 0)
+            handler.`mahjongcraft$onPress`(client.window.window, button, GLFW.GLFW_RELEASE, 0)
         } finally {
             pressing = false
         }

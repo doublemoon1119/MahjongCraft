@@ -382,6 +382,14 @@ class PrivateHandLayout(private val tileSize: MahjongTileSize) {
         return current.copy(position = current.position.copy(y = current.position.y - offset.y))
     }
 
+    /**
+     * 這張牌目前是否由本人排列，包含正在離開手牌的牌。
+     *
+     * @param tileId 牌的識別碼。
+     * @return 由本人排列時為 true。
+     */
+    fun arranges(tileId: Uuid): Boolean = tileId in entries
+
     /** 清除回合與連線專用的所有位置、過渡及時間暫存。 */
     fun clear() {
         entries.clear()

@@ -5,6 +5,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.v0.BuiltInG
 import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.BuiltInMinecraftMahjongExtension
 import com.doublemoon1119.mahjongcraft.platform.minecraft.hud.HudPreviewScenarioRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.hud.MahjongHudLayoutConfig
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.hud.MouseModeHudLayoutConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.action.RiichiGameAction
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleModuleIds
 import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.RiichiMinecraftMahjongExtension
@@ -503,6 +504,33 @@ class MahjongHudLayoutEditorModelTest {
         val reset = dragged.reset()
         assertTrue(reset.isDefault)
         assertEquals(MahjongHudLayoutConfig(), reset.draft)
+    }
+
+    /** 重設只影響目前頁面，另一頁的調整保留。 */
+    @Test
+    fun `resetting a page keeps the other page`() {
+        val adjusted = MahjongHudLayoutConfig(decisionPanelY = 0.2, mouseMode = MouseModeHudLayoutConfig(actionsX = 0.3))
+        val standard = model().copy(draft = adjusted)
+        val mouseMode = standard.selectPage(HudLayoutPage.MOUSE_MODE)
+
+        assertEquals(MahjongHudLayoutConfig(mouseMode = adjusted.mouseMode), standard.reset().draft)
+        assertEquals(MahjongHudLayoutConfig(decisionPanelY = 0.2), mouseMode.reset().draft)
+        assertTrue(mouseMode.reset().isDefault)
+    }
+
+    /** 滑鼠模式的每個 HUD 兩軸都能拖曳，而且只改到自己的位置。 */
+    @Test
+    fun `mouse mode huds move on both axes`() {
+        HudLayoutPage.MOUSE_MODE.elements.forEach { element ->
+            val mouseElement = assertNotNull(element.mouseModeElement, "$element should belong to mouse mode")
+            val initial = model().selectElement(element)
+            val dragged = initial
+                .beginDrag(element = element, mouseX = 0.0, mouseY = 0.0, screenWidth = SCREEN_WIDTH, screenHeight = SCREEN_HEIGHT)
+                .dragTo(mouseX = 10_000.0, mouseY = 10_000.0, screenWidth = SCREEN_WIDTH, screenHeight = SCREEN_HEIGHT)
+
+            assertEquals(1.0 to 1.0, dragged.draft.mouseMode.positionOf(mouseElement), "$element should reach the corner")
+            assertEquals(initial.draft.copy(mouseMode = initial.draft.mouseMode.withPosition(mouseElement, x = 1.0, y = 1.0)), dragged.draft)
+        }
     }
 
     /** 靠近畫面中線時吸附至正中央，超出吸附範圍則保留原值。 */

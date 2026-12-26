@@ -1,0 +1,873 @@
+package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode
+
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableSeatLayout
+import com.doublemoon1119.mahjongcraft.platform.minecraft.camera.CameraPose
+import com.doublemoon1119.mahjongcraft.platform.minecraft.camera.CameraShot
+import com.doublemoon1119.mahjongcraft.platform.minecraft.camera.HandCloseUp
+import com.doublemoon1119.mahjongcraft.platform.minecraft.camera.HandCloseUpRow
+import com.doublemoon1119.mahjongcraft.platform.minecraft.camera.PresentationArea
+import com.doublemoon1119.mahjongcraft.platform.minecraft.camera.PresentationCameraFraming
+import com.doublemoon1119.mahjongcraft.platform.minecraft.camera.TableCameraFraming
+import com.doublemoon1119.mahjongcraft.platform.minecraft.camera.TableCameraView
+import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftClientConfigScreenKeys
+import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.DiceAnimationVector
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongClientConfigStore
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MouseModeConfig
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MouseModeDiscardStyle
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MouseModeQuickInput
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.PlayerDecisionHudController
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.PlayerDecisionScreen
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.TableTileClick
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientEvents
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.MouseModeCameraView
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.MouseModeHook
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.MouseModeView
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.SettlementClick
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.celebration.ShowcaseTimings
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientMahjongStateStore
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.table.status.TableStatusPageController
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tile.ClientHandTileLayoutController
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.time.RealTimeClientMonotonicClock
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.entityInteractionReach
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.TablePresentationEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.celebration.WinCelebrationShowcaseEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.settlement.ExhaustiveDrawSettlementPresentationEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.settlement.MatchSettlementPresentationEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.settlement.WinSettlementPresentationEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongPlayerInfoEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongTableStatusEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTileEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTileSelectionConfirmEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mousemode.AccidentalClickGuard
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mousemode.DoubleClickDetector
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mousemode.MinecraftMouseModeKeys
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mousemode.MouseModeLeavePolicy
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mousemode.MouseModeLeaveReason
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mousemode.MouseModePlayerCondition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mousemode.MouseModeSeat
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mousemode.MouseModeStage
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mousemode.MouseModeStageTracker
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mousemode.RaisedTile
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mousemode.SpectatedTablePicker
+import com.doublemoon1119.mahjongcraft.platform.minecraft.seating.MahjongSeatingTableLayout
+import com.mojang.blaze3d.platform.InputConstants
+import net.minecraft.ChatFormatting
+import net.minecraft.client.Camera
+import net.minecraft.client.KeyMapping
+import net.minecraft.client.Minecraft
+import net.minecraft.client.player.LocalPlayer
+import net.minecraft.core.BlockPos
+import net.minecraft.network.chat.Component
+import net.minecraft.world.level.ClipContext
+import net.minecraft.world.phys.AABB
+import net.minecraft.world.phys.EntityHitResult
+import net.minecraft.world.phys.HitResult
+import net.minecraft.world.phys.Vec3
+import org.lwjgl.glfw.GLFW
+import kotlin.math.floor
+import kotlin.math.pow
+import kotlin.math.roundToInt
+import kotlin.uuid.Uuid
+import kotlin.uuid.toKotlinUuid
+
+/**
+ * 滑鼠模式：鏡頭固定在自己座位的後上方看著牌桌，以游標操作。
+ *
+ * - 對局進行中，而且摸得到自己的手牌時才能進入，坐著或站著都可以，不必看向牌桌。
+ * - 自己沒有對局時旁觀附近的對局：準星對著的牌桌優先，否則是最近的一桌。只能看，可以換到任何一家的方向。
+ * - 再按一次按鍵或 Esc 離開。離牌桌太遠、受傷、死亡、被傳送或對局結束時自動離開，見 [MouseModeLeavePolicy]。
+ * - 期間開著 [MouseModeScreen]。開啟聊天等其他畫面時鏡頭留在原處，關閉後回到滑鼠模式。
+ *
+ * @property stateStore 目前同步的牌桌與對局。
+ * @property camera 滑鼠模式的鏡頭。
+ * @property pointer 游標指著牌桌上的什麼。
+ * @property decisions 接收玩家的打牌與選擇。
+ * @property statusPages 桌面中央的局況面板。
+ * @property handLayout 手牌實際顯示的位置與角度。
+ * @property info 畫面邊緣的本局資訊與各家資訊。
+ * @property popups 打牌與鳴牌的提示。
+ * @property configStore 個人設定。
+ * @property clock 判斷誤點、連點與選中的牌升起多少的時鐘。
+ */
+class MouseModeController(
+    private val stateStore: ClientMahjongStateStore,
+    private val camera: MouseModeCamera,
+    private val pointer: MouseModePointer,
+    private val decisions: PlayerDecisionHudController,
+    private val statusPages: TableStatusPageController,
+    private val handLayout: ClientHandTileLayoutController,
+    private val info: MouseModeInfoRenderer,
+    private val popups: MouseModePopupRenderer,
+    private val configStore: MahjongClientConfigStore,
+    private val clock: RealTimeClientMonotonicClock,
+) {
+    /**
+     * 進行中的滑鼠模式。
+     *
+     * @property seat 所在的牌桌與座位。
+     * @property condition 上一個 tick 的玩家狀況。
+     * @property spectating 是否在旁觀別人的對局。
+     */
+    private class Session(var seat: MouseModeSeat, var condition: MouseModePlayerCondition, val spectating: Boolean) {
+        /** 鏡頭該看牌桌、演出還是結算面板。 */
+        val stages = MouseModeStageTracker()
+
+        /** 對局結束、也沒有演出後過了幾個 tick。 */
+        var finishedTicks = 0
+
+        /** 最近一次點擊結算面板。 */
+        var settlementClick = SettlementClick(count = 0, direction = null)
+    }
+
+    /** 提供給畫面繪製的鏡頭與游標。 */
+    private inner class View : MouseModeView {
+        override val isAway: Boolean get() = camera.isAway
+
+        override fun nextFrame(camera: Camera): CameraPose? = this@MouseModeController.camera.nextFrame(camera)
+
+        override fun fov(player: Double): Double = camera.fov(player)
+
+        override fun pick(client: Minecraft): HitResult? = if (isActive) pointer.pick(client) else null
+
+        override fun cursorDirection(client: Minecraft): Vec3? = if (isActive) pointer.direction(client) else null
+
+        override fun cameraView(tableId: Uuid): MouseModeCameraView? = camera.current?.takeIf { viewedTable == tableId }?.let {
+            MouseModeCameraView(shot = it, aspect = aspectOf(Minecraft.getInstance()), progress = camera.progress)
+        }
+
+        override fun settlementClick(tableId: Uuid): SettlementClick? = session?.takeIf { it.seat.tableId == tableId }?.settlementClick
+    }
+
+    /** 開關滑鼠模式的按鍵，預設單引號。 */
+    lateinit var toggleKey: KeyMapping
+        private set
+
+    /** 進行中的滑鼠模式。不在模式中時為 null。 */
+    private var session: Session? = null
+
+    /** 鏡頭最近看著的牌桌。離開後鏡頭移回去的期間仍是同一張。 */
+    private var viewedTable: Uuid? = null
+
+    /** 按鍵按下後還沒放開。按住不放時系統會重複送出按鍵，這段期間不再切換。 */
+    private var holdingKey = false
+
+    /** 目前的放大倍率。進入時取自個人設定，離開時存回去。 */
+    private var zoom = TableCameraView.DEFAULT_ZOOM
+
+    /** 已經自動進入或提示過按鍵的場次。 */
+    private var greetedMatch: Uuid? = null
+
+    /** 點兩下打出時，第一下選中的牌。 */
+    private val raisedTile = RaisedTile()
+
+    /** 選中牌時所屬的決策。換了決策就放下。 */
+    private var raisedDecision: String? = null
+
+    /** 判斷是否在空白處連點兩下。 */
+    private val blankClicks = DoubleClickDetector()
+
+    /** 桌上的手牌離座位正中間多遠，往右手邊為正。移到鏡頭前面時以它置中。 */
+    private var handShift = 0.0
+
+    /** 滑鼠模式的個人設定。 */
+    private val config: MouseModeConfig get() = configStore.current.mouseMode
+
+    /** 忽略剛輪到自己或剛切回視窗時的誤點。 */
+    private val clickGuard = AccidentalClickGuard()
+
+    /** 是否在滑鼠模式中。 */
+    val isActive: Boolean get() = session != null
+
+    /** 是否正在以滑鼠模式旁觀。 */
+    val isSpectating: Boolean get() = session?.spectating == true
+
+    /**
+     * 登記按鍵與事件。
+     *
+     * @param events 用戶端事件。
+     */
+    fun register(events: ClientEvents) {
+        toggleKey = events.registerKeyMapping(
+            mapping = KeyMapping(
+                MinecraftMouseModeKeys.TOGGLE_KEY,
+                InputConstants.Type.KEYSYM,
+                GLFW.GLFW_KEY_APOSTROPHE,
+                MinecraftClientConfigScreenKeys.KEY_CATEGORY,
+            ),
+        )
+        MouseModeHook.activate(View())
+        events.hidePlayerHudWhile { camera.isAway }
+        info.register()
+        events.onHudRenderBeforeChat(popups::render)
+        events.onHudRenderBeforeChat(info::render)
+        decisions.onScreenInput = { matches ->
+            matches(toggleKey).also { if (it) toggle(Minecraft.getInstance()) }
+        }
+        handLayout.ownHandTilt = { (camera.handProgress * config.handTilt.degrees).toFloat() }
+        handLayout.ownHandOffset = camera::handOffset
+        handLayout.ownRaisedTiles = { raisedTile.heights(clock.now()) }
+        events.onClientTickEnd(::tick)
+        events.onClientDisconnect {
+            endSession()
+            greetedMatch = null
+            camera.cut()
+        }
+    }
+
+    /**
+     * 按下按鍵時進入或離開。
+     *
+     * @param client 用戶端。
+     */
+    fun toggle(client: Minecraft) {
+        if (holdingKey) return
+        holdingKey = true
+        if (session == null) {
+            enter(client)
+        } else {
+            leave()
+            if (client.screen is MouseModeScreen) client.setScreen(null)
+        }
+    }
+
+    /** 玩家自己離開。 */
+    fun leave() = leave(MouseModeLeaveReason.PLAYER)
+
+    /**
+     * 旁觀時換到另一家的方向看。不在旁觀時沒有作用。
+     *
+     * @param seatIndex 座位索引。
+     */
+    fun lookFrom(seatIndex: Int) {
+        val current = session?.takeIf { it.spectating } ?: return
+        current.seat = findSeat(Minecraft.getInstance(), current.seat.tableId, seatIndex) ?: return
+    }
+
+    /**
+     * 旁觀時換到相鄰一家的方向看。不在旁觀時沒有作用。
+     *
+     * @param clockwise 是否換到畫面左邊的那一家，否則為右邊。
+     */
+    fun lookFromNextSeat(clockwise: Boolean) {
+        val current = session?.takeIf { it.spectating } ?: return
+        val count = stateStore.gameSnapshot(current.seat.tableId)?.players?.size ?: return
+        lookFrom((current.seat.seatIndex + if (clockwise) -1 else 1).mod(count))
+    }
+
+    /**
+     * 以滾輪放大或縮小。
+     *
+     * @param amount 捲動量，往上為正、放大。
+     */
+    fun zoomBy(amount: Double) {
+        zoom = (zoom * ZOOM_STEP.pow(amount)).coerceIn(TableCameraView.ZOOM_RANGE)
+    }
+
+    /**
+     * 現在的點擊是否算數。剛進入、剛輪到自己或剛切回視窗時不算。
+     *
+     * @param client 用戶端。
+     * @return 算數時為 true。
+     */
+    fun acceptsClicks(client: Minecraft): Boolean {
+        updateClickGuard(client)
+        return clickGuard.accepts(clock.now())
+    }
+
+    /**
+     * 讓誤點的判斷跟上目前的決策與視窗。點擊可能比 tick 更早看到新的狀況，所以每次點擊前也要更新。
+     *
+     * @param client 用戶端。
+     */
+    private fun updateClickGuard(client: Minecraft) = clickGuard.update(decisions.decisionKey, windowActive = client.isWindowActive, now = clock.now())
+
+    /**
+     * 點擊牌桌：打出或選取游標指著的牌、確認選牌，或切換桌面中央的面板。
+     *
+     * @param client 用戶端。
+     */
+    fun clickTable(client: Minecraft) {
+        val current = session ?: return
+        if (current.stages.stage == MouseModeStage.SETTLEMENT) {
+            current.settlementClick = SettlementClick(count = current.settlementClick.count + 1, direction = pointer.direction(client))
+            return
+        }
+        val level = client.level ?: return
+        val now = clock.now()
+        val entity = (pointer.pick(client) as? EntityHitResult)?.entity
+        val tabletop = if (entity == null) pointer.tabletopPoint(client, current.seat.tabletopY) else null
+        val controllerPos = BlockPos.containing(current.seat.centerX, current.seat.tabletopY - HALF_BLOCK, current.seat.centerZ)
+        val blank = !statusPages.click(level, entity, tabletop, controllerPos) && entity == null
+        if (!blank) blankClicks.reset()
+        // 旁觀時只能看。
+        if (current.spectating) return
+        when (entity) {
+            is MahjongTileSelectionConfirmEntity -> decisions.useEntity(entity)
+            is MahjongTileEntity -> clickTile(client, entity)
+            null -> if (blank) {
+                raisedTile.select(null, now)
+                if (blankClicks.click(now)) quickSelect(MouseModeQuickInput.DOUBLE_CLICK_BLANK)
+            }
+        }
+    }
+
+    /**
+     * 點擊一張牌。設定為點兩下打出時，第一下只選中會打出的牌。
+     *
+     * @param client 用戶端。
+     * @param tile 被點的牌。
+     */
+    private fun clickTile(client: Minecraft, tile: MahjongTileEntity) {
+        val now = clock.now()
+        val tileId = stateStore.snapshotTileId(tile)
+        if (config.discardStyle == MouseModeDiscardStyle.DOUBLE_CLICK && tileId != raisedTile.tileId && decisions.submitsOnClick(tile)) {
+            raisedTile.select(tileId, now)
+            return
+        }
+        raisedTile.select(null, now)
+        when (decisions.clickTile(tile)) {
+            TableTileClick.IGNORED -> Unit
+            // 打出後等伺服器回應，這段時間連點不會再送出一次。
+            TableTileClick.HANDLED -> clickGuard.restart(now)
+            TableTileClick.WIN_FIRST -> client.player?.displayClientMessage(Component.translatable(MinecraftMouseModeKeys.WIN_FIRST), true)
+        }
+    }
+
+    /**
+     * 鏡頭與手牌停好時，自己的手牌在畫面的哪裡。按鈕與倒數放在它上方。
+     *
+     * @param width 畫面寬度。
+     * @param height 畫面高度。
+     * @return 手牌的範圍。沒有把手牌移到鏡頭前面時為 null。
+     */
+    internal fun handArea(width: Int, height: Int): MouseModeHandArea? = camera.handTarget?.let {
+        MouseModeHandArea(
+            top = ((1 - it.top) / 2 * height).roundToInt(),
+            right = ((1 + it.standingRight) / 2 * width).roundToInt(),
+            drawnLeft = ((1 + it.drawnLeft) / 2 * width).roundToInt(),
+        )
+    }
+
+    /** 點了畫面上的按鈕或資訊，之前在空白處的點擊不再算進連點。 */
+    fun interruptBlankClicks() = blankClicks.reset()
+
+    /** 按下右鍵。個人設定指定以右鍵快速跳過或打牌時才有作用。 */
+    fun clickSecondary() = quickSelect(MouseModeQuickInput.RIGHT_CLICK)
+
+    /**
+     * 依個人設定以快速操作跳過，或打出剛摸到的牌。
+     *
+     * @param input 玩家做的操作。
+     */
+    private fun quickSelect(input: MouseModeQuickInput) {
+        if (session?.spectating != false) return
+        val sent = decisions.quickSelect(passes = config.quickPass == input, discardsDrawn = config.quickDiscardDrawn == input)
+        if (!sent) return
+        raisedTile.select(null, clock.now())
+        clickGuard.restart(clock.now())
+    }
+
+    /**
+     * 操作面板上一個動作的按鈕中心，供自動測試把游標放在按鈕上。
+     *
+     * @param client 用戶端。
+     * @param token 動作的權威 token。
+     * @return 按鈕中心的 GUI 座標。沒有顯示這個動作時為 null。
+     */
+    fun buttonCenter(client: Minecraft, token: String): Pair<Int, Int>? = (client.screen as? MouseModeScreen)?.buttonCenter(token)
+
+    /**
+     * 處理按鍵，檢查是否要離開，並更新鏡頭要停的位置。
+     *
+     * @param client 用戶端。
+     */
+    private fun tick(client: Minecraft) {
+        if (holdingKey && !isKeyHeld(client)) holdingKey = false
+        while (toggleKey.consumeClick()) {
+            if (client.screen == null) toggle(client)
+        }
+        val current = session ?: return greet(client)
+        val player = client.player
+        if (player == null) {
+            endSession()
+            camera.cut()
+            return
+        }
+        if (current.spectating && runningTable(player) != null) {
+            // 自己的對局開始了，不再旁觀。
+            leave()
+            if (client.screen is MouseModeScreen) client.setScreen(null)
+            return
+        }
+        val seat = if (current.spectating) findSeat(client, current.seat.tableId, current.seat.seatIndex) else findSeat(client, player)
+        if (seat != null) current.seat = seat
+        info.show(current.seat)
+        val condition = conditionOf(client, player, current.seat, current.spectating, extraReach = LEAVING_REACH)
+        val stage = updateStage(client, current)
+        // 終局結算在對局結束之後才播放，播完才離開。
+        val playing = if (current.spectating) stateStore.allowsSpectating(current.seat.tableId) else runningTable(player) == current.seat.tableId
+        val matchRunning = playing || stage != MouseModeStage.TABLE
+        current.finishedTicks = if (matchRunning) 0 else current.finishedTicks + 1
+        val reason = MouseModeLeavePolicy.reasonToLeave(
+            previous = current.condition,
+            current = condition,
+            matchRunning = current.finishedTicks <= FINISHED_GRACE_TICKS,
+        )
+        current.condition = condition
+        if (reason != null) {
+            leave(reason)
+            reason.messageKey?.let { player.displayClientMessage(Component.translatable(it), true) }
+            if (client.screen is MouseModeScreen) client.setScreen(null)
+            return
+        }
+        aimCamera(client, player, current, stage)
+        if (decisions.decisionKey != raisedDecision) {
+            raisedDecision = decisions.decisionKey
+            raisedTile.select(null, clock.now())
+            blankClicks.reset()
+        }
+        updateClickGuard(client)
+        // 聊天期間出現的新決策可能先開了獨立的操作畫面，在滑鼠模式中一律改用同一個畫面。
+        if (client.screen == null || client.screen is PlayerDecisionScreen) showScreen(client)
+    }
+
+    /**
+     * 進入滑鼠模式。不能進入時說明原因。
+     *
+     * @param client 用戶端。
+     */
+    private fun enter(client: Minecraft) {
+        val player = client.player ?: return
+        val spectating = runningTable(player) == null
+        val seat = if (spectating) findSpectatedSeat(client, player) else findSeat(client, player)
+        val condition = seat?.let { conditionOf(client, player, it, spectating, extraReach = 0.0) }
+        when {
+            condition != null && !condition.alive -> Unit
+
+            condition?.inReach == true -> {
+                session = Session(seat, condition, spectating)
+                zoom = (config.zoomPercent / PERCENT).coerceIn(TableCameraView.ZOOM_RANGE)
+                if (spectating) {
+                    player.displayClientMessage(Component.translatable(MinecraftMouseModeKeys.SPECTATE_HINT), true)
+                } else {
+                    greetedMatch = stateStore.matchId(seat.tableId)
+                    // 已經知道打牌時怎麼進入，之後不再提示按鍵。
+                    saveConfig { it.copy(keyHintEnabled = false) }
+                }
+                // 進入前的按鍵提示不再需要。
+                if (!spectating) client.gui.setOverlayMessage(Component.empty(), false)
+                info.show(seat)
+                val started = checkNotNull(session)
+                aimCamera(client, player, started, updateStage(client, started))
+                decisions.restorePanel()
+                showScreen(client)
+            }
+
+            else -> {
+                val message = if (spectating) MinecraftMouseModeKeys.NO_MATCH else MinecraftMouseModeKeys.TOO_FAR
+                player.displayClientMessage(Component.translatable(message), true)
+            }
+        }
+    }
+
+    /**
+     * 新的對局開始時依個人設定自動進入，或提示進入的按鍵。每場只做一次，等玩家在牌桌旁而且沒有開著其他畫面。
+     *
+     * @param client 用戶端。
+     */
+    private fun greet(client: Minecraft) {
+        val player = client.player ?: return
+        val matchId = runningTable(player)?.let(stateStore::matchId) ?: return
+        if (matchId == greetedMatch || (client.screen != null && client.screen !is PlayerDecisionScreen)) return
+        val seat = findSeat(client, player) ?: return
+        val condition = conditionOf(client, player, seat, spectating = false, extraReach = 0.0)
+        if (!condition.alive || !condition.inReach) return
+        greetedMatch = matchId
+        if (config.autoEnterEnabled) {
+            enter(client)
+        } else if (config.keyHintEnabled && !toggleKey.isUnbound) {
+            val key = toggleKey.translatedKeyMessage.copy().withStyle(ChatFormatting.YELLOW)
+            player.displayClientMessage(Component.translatable(MinecraftMouseModeKeys.KEY_HINT, key), true)
+        }
+    }
+
+    /**
+     * 更新並保存滑鼠模式的個人設定。沒有改變時不寫檔。保存失敗時設定檔的存取程式會記錄原因，這次對局不受影響。
+     *
+     * @param change 由目前的設定建立新的設定。
+     */
+    private fun saveConfig(change: (MouseModeConfig) -> MouseModeConfig) {
+        val updated = change(config)
+        if (updated != config) configStore.save(configStore.current.copy(mouseMode = updated))
+    }
+
+    /** 結束滑鼠模式並保存滾輪調整的遠近。 */
+    private fun endSession() {
+        if (session == null) return
+        session = null
+        raisedTile.select(null, clock.now())
+        blankClicks.reset()
+        saveConfig { it.copy(zoomPercent = (zoom * PERCENT).roundToInt().coerceIn(MouseModeConfig.ZOOM_PERCENT_RANGE)) }
+    }
+
+    /**
+     * 開啟滑鼠模式的畫面。
+     *
+     * @param client 用戶端。
+     */
+    private fun showScreen(client: Minecraft) {
+        clickGuard.restart(clock.now())
+        client.setScreen(MouseModeScreen(this, decisions, info, config = { configStore.current.hudLayout.mouseMode }))
+    }
+
+    /**
+     * 離開滑鼠模式，把鏡頭還給玩家。
+     *
+     * @param reason 離開的原因。
+     */
+    private fun leave(reason: MouseModeLeaveReason) {
+        endSession()
+        if (reason.movesCamera) camera.target = null else camera.cut()
+    }
+
+    /**
+     * 本人正在進行的對局所在的牌桌。
+     *
+     * @param player 本機玩家。
+     * @return 牌桌識別碼。沒有進行中的對局時為 null。
+     */
+    private fun runningTable(player: LocalPlayer): Uuid? = stateStore.findTableWhereSeated(player.uuid.toKotlinUuid())?.takeIf { stateStore.gameSnapshot(it) != null }
+
+    /**
+     * 本人在進行中對局的座位。
+     *
+     * @param client 用戶端。
+     * @param player 本機玩家。
+     * @return 座位。沒有進行中的對局，或桌子不在已載入的範圍內時為 null。
+     */
+    private fun findSeat(client: Minecraft, player: LocalPlayer): MouseModeSeat? {
+        val tableId = runningTable(player) ?: return null
+        val seatIndex = stateStore.gameSnapshot(tableId)?.players?.indexOfFirst { it.id == player.uuid.toKotlinUuid() } ?: return null
+        return findSeat(client, tableId, seatIndex)
+    }
+
+    /**
+     * 一張牌桌上的座位。桌子的位置與方向取自桌面中央的局況面板，它在整場對局中都在桌上。
+     *
+     * @param client 用戶端。
+     * @param tableId 牌桌識別碼。
+     * @param seatIndex 座位索引。
+     * @return 座位。桌子沒有對局、沒有這個座位，或不在已載入的範圍內時為 null。
+     */
+    private fun findSeat(client: Minecraft, tableId: Uuid, seatIndex: Int): MouseModeSeat? {
+        val panel = findPanel(client, tableId) ?: return null
+        val yaw = seatYaws(panel)?.getOrNull(seatIndex) ?: return null
+        return MouseModeSeat(tableId = tableId, seatIndex = seatIndex, centerX = panel.x, tabletopY = panel.y, centerZ = panel.z, yaw = yaw)
+    }
+
+    /**
+     * 附近可以旁觀的對局中，要看的牌桌與離玩家最近的一家。
+     *
+     * @param client 用戶端。
+     * @param player 本機玩家。
+     * @return 座位。附近沒有可以旁觀的對局時為 null。
+     */
+    private fun findSpectatedSeat(client: Minecraft, player: LocalPlayer): MouseModeSeat? {
+        val tables = stateStore.gameTableIds().filter(stateStore::allowsSpectating).mapNotNull { tableId ->
+            findPanel(client, tableId)?.let { SpectatedTablePicker.Table(tableId = tableId, centerX = it.x, tabletopY = it.y, centerZ = it.z) }
+        }
+        val eye = player.eyePosition
+        val direction = player.getViewVector(1.0f)
+        val viewer = SpectatedTablePicker.Viewer(
+            x = eye.x,
+            y = eye.y,
+            z = eye.z,
+            directionX = direction.x,
+            directionY = direction.y,
+            directionZ = direction.z,
+        )
+        val end = eye.add(direction.scale(SpectatedTablePicker.MAXIMUM_DISTANCE))
+        val block = player.level().clip(ClipContext(eye, end, ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, player))
+        val visibleDistance = if (block.type == HitResult.Type.MISS) SpectatedTablePicker.MAXIMUM_DISTANCE else block.location.distanceTo(eye)
+        val table = SpectatedTablePicker.pick(viewer, visibleDistance, tables) ?: return null
+        val yaws = findPanel(client, table.tableId)?.let(::seatYaws) ?: return null
+        return findSeat(client, table.tableId, SpectatedTablePicker.nearestSeat(viewer, table, yaws))
+    }
+
+    /**
+     * 牌桌中央的局況面板。
+     *
+     * @param client 用戶端。
+     * @param tableId 牌桌識別碼。
+     * @return 面板。桌子沒有對局或不在已載入的範圍內時為 null。
+     */
+    private fun findPanel(client: Minecraft, tableId: Uuid): MahjongTableStatusEntity? = client.level?.entitiesForRendering()
+        ?.firstOrNull { it is MahjongTableStatusEntity && it.managedTableId == tableId } as? MahjongTableStatusEntity
+
+    /**
+     * 各家面向桌子中心的角度，依座位索引排列。
+     *
+     * @param panel 牌桌中央的局況面板。
+     * @return 角度。桌子沒有對局時為 null。
+     */
+    private fun seatYaws(panel: MahjongTableStatusEntity): List<Double>? {
+        val playerCount = panel.managedTableId?.let(stateStore::gameSnapshot)?.players?.size ?: return null
+        return MahjongSeatingTableLayout.seatPlacements(
+            layout = MahjongTableSeatLayout.forPlayerCount(playerCount),
+            controllerX = floor(panel.x).toInt(),
+            controllerY = floor(panel.y).toInt(),
+            controllerZ = floor(panel.z).toInt(),
+            tableFacing = panel.tableFacing,
+        ).map { it.yaw.toDouble() }
+    }
+
+    /**
+     * 玩家這一刻的狀況。
+     *
+     * @param client 用戶端。
+     * @param player 本機玩家。
+     * @param seat 所在的座位。
+     * @param spectating 是否在旁觀。旁觀時不必摸得到牌，在附近就可以。
+     * @param extraReach 判斷距離時多容許的長度。
+     * @return 狀況。
+     */
+    private fun conditionOf(
+        client: Minecraft,
+        player: LocalPlayer,
+        seat: MouseModeSeat,
+        spectating: Boolean,
+        extraReach: Double,
+    ): MouseModePlayerCondition {
+        val eye = player.eyePosition
+        val reach = extraReach + if (spectating) SpectatedTablePicker.MAXIMUM_DISTANCE else entityInteractionReach(client) ?: 0.0
+        val distance = if (spectating) {
+            eye.distanceTo(Vec3(seat.centerX, seat.tabletopY, seat.centerZ))
+        } else {
+            seat.farthestHandDistance(eye.x, eye.y, eye.z)
+        }
+        return MouseModePlayerCondition(
+            alive = !player.isDeadOrDying,
+            dimensionId = player.level().dimension().location().toString(),
+            x = player.x,
+            y = player.y,
+            z = player.z,
+            hurtTicks = player.hurtTime,
+            inReach = distance <= reach,
+        )
+    }
+
+    /**
+     * 更新鏡頭該看什麼。
+     *
+     * 規則允許胡牌後繼續打時，結算只顯示一小塊面板，鏡頭留在牌桌。
+     *
+     * @param client 用戶端。
+     * @param current 進行中的滑鼠模式。
+     * @return 鏡頭該看什麼。
+     */
+    private fun updateStage(client: Minecraft, current: Session): MouseModeStage {
+        val playing = client.level?.entitiesForRendering()
+            ?.filterIsInstance<TablePresentationEntity>()
+            ?.filter { it.managedTableId == current.seat.tableId && it.displayConfirmed }
+            .orEmpty()
+        return current.stages.update(
+            // 攤開手牌與閃電時留在牌桌，牌起飛才移開，讓玩家看清楚胡了哪張牌。
+            showcase = playing.any { it is WinCelebrationShowcaseEntity && it.elapsedTicks(0f) >= ShowcaseTimings.FLIGHT_START_TICK },
+            settlement = playing.any {
+                when (it) {
+                    is ExhaustiveDrawSettlementPresentationEntity -> it.elapsedTicks(0f) >= 0
+                    is MatchSettlementPresentationEntity -> it.elapsedTicks(0f) >= 0
+                    is WinSettlementPresentationEntity -> !it.isCompact && it.elapsedTicks(0f) >= 0
+                    else -> false
+                }
+            },
+        )
+    }
+
+    /**
+     * 決定鏡頭要停在哪裡，以及自己的手牌要不要移到鏡頭前面。
+     *
+     * 演出與結算開始時手牌先回到桌上立直，攤牌與閃電都在牌真正的位置播放。
+     *
+     * @param client 用戶端。
+     * @param player 本機玩家。
+     * @param current 進行中的滑鼠模式。
+     * @param stage 鏡頭該看什麼。
+     */
+    private fun aimCamera(client: Minecraft, player: LocalPlayer, current: Session, stage: MouseModeStage) {
+        val shot = shotOf(client, player, current.seat, stage)
+        camera.target = shot
+        viewedTable = current.seat.tableId
+        camera.handTarget = if (stage == MouseModeStage.TABLE && !current.spectating && playsRound(client, current.seat.tableId)) {
+            handCloseUp(client, player, current.seat, shot)
+        } else {
+            null
+        }
+    }
+
+    /**
+     * 牌桌是否正在打牌，而不是演出或結算。這段期間才顯示各家的資訊面板。
+     *
+     * @param client 用戶端。
+     * @param tableId 牌桌識別碼。
+     * @return 正在打牌時為 true。
+     */
+    private fun playsRound(client: Minecraft, tableId: Uuid): Boolean = client.level?.entitiesForRendering()
+        ?.any { it is MahjongPlayerInfoEntity && it.managedTableId == tableId && !it.isInvisible } == true
+
+    /**
+     * 自己的手牌移到鏡頭前面的位置。
+     *
+     * @param client 用戶端。
+     * @param player 本機玩家。
+     * @param seat 所在的座位。
+     * @param shot 鏡頭要停的位置。
+     * @return 手牌的位置。沒有手牌時為 null。
+     */
+    private fun handCloseUp(client: Minecraft, player: LocalPlayer, seat: MouseModeSeat, shot: CameraShot): HandCloseUp? {
+        val playerId = player.uuid.toKotlinUuid()
+        val size = handLayout.handSize(seat.tableId, playerId) ?: return null
+        // 鳴出的牌還沒開始移動時先留在原位，等知道副露的位置再一次讓開。
+        if (handLayout.awaitsLaidTiles(seat.tableId, playerId)) camera.handTarget?.let { return it }
+        // 牌還在移動時沿用上一次的位置，沒有副露時手牌本來就在中間附近。
+        seat.handShift(handLayout.standingPositions(seat.tableId, playerId))?.let { handShift = it }
+        val (x, z) = seat.handCenterAt(handShift)
+        val aspect = aspectOf(client)
+        return HandCloseUp.of(
+            shot = shot,
+            normalShot = tableFraming(client, zoom = 1.0).shot(seat.centerX, seat.tabletopY, seat.centerZ, seat.yaw),
+            row = HandCloseUpRow(
+                foot = DiceAnimationVector(x, seat.tabletopY, z),
+                seatYaw = seat.yaw,
+                tiltDegrees = config.handTilt.degrees.toDouble(),
+                width = size.width,
+                standingReach = size.standingReach,
+                drawnReach = size.drawnReach,
+                rightReach = size.rightReach,
+                tileSize = size.tileSize,
+            ),
+            baseline = seat.handBaseline,
+            obstacles = handLayout.laidTileBoxes(seat.tableId, playerId).mapNotNull { obstacleOf(shot, it, aspect) },
+            aspect = aspect,
+        )
+    }
+
+    /**
+     * 一張平放的牌在畫面上的範圍。
+     *
+     * @param shot 鏡頭要停的位置。
+     * @param box 牌的世界範圍。
+     * @param aspect 畫面的寬高比例。
+     * @return 畫面上的範圍。有一部分在鏡頭後方時為 null。
+     */
+    private fun obstacleOf(shot: CameraShot, box: AABB, aspect: Double): HandCloseUp.Obstacle? {
+        val corners = listOf(box.minX, box.maxX).flatMap { x -> listOf(box.minZ, box.maxZ).map { z -> x to z } }
+            .flatMap { (x, z) -> listOf(box.minY, box.maxY).map { y -> shot.screenPosition(x, y, z, aspect) ?: return null } }
+        return HandCloseUp.Obstacle(left = corners.minOf { it.first }, bottom = corners.minOf { it.second })
+    }
+
+    /**
+     * 畫面的寬高比例。
+     *
+     * @param client 用戶端。
+     * @return 寬度除以高度。
+     */
+    private fun aspectOf(client: Minecraft): Double = client.window.width.coerceAtLeast(1).toDouble() / client.window.height.coerceAtLeast(1)
+
+    /**
+     * 依個人設定看著牌桌的鏡頭。
+     *
+     * @param client 用戶端。
+     * @param zoom 放大倍率。
+     * @return 鏡頭離桌子多遠、看著哪裡。
+     */
+    private fun tableFraming(client: Minecraft, zoom: Double): TableCameraFraming = TableCameraFraming.of(
+        view = TableCameraView(
+            aspect = aspectOf(client),
+            pitchDegrees = config.pitchDegrees.toDouble(),
+            sideDegrees = config.sideDegrees.toDouble(),
+            zoom = zoom,
+        ),
+    )
+
+    /**
+     * 從座位看出去的鏡頭。後方有方塊擋住時停在方塊前面。
+     *
+     * @param client 用戶端。
+     * @param player 本機玩家。
+     * @param seat 所在的座位。
+     * @param stage 鏡頭該看什麼。
+     * @return 鏡頭要停在哪裡。
+     */
+    private fun shotOf(client: Minecraft, player: LocalPlayer, seat: MouseModeSeat, stage: MouseModeStage): CameraShot {
+        if (stage == MouseModeStage.SHOWCASE) {
+            val framing = PresentationCameraFraming.of(PresentationArea.SHOWCASE, aspectOf(client))
+            return unblocked(player, framing.distance) { framing.shot(seat.centerX, seat.tabletopY, seat.centerZ, seat.yaw, availableDistance = it) }
+        }
+        // 結算面板固定在畫面上，鏡頭留在牌桌。
+        val framing = tableFraming(client, zoom)
+        return unblocked(player, framing.distance) { framing.shot(seat.centerX, seat.tabletopY, seat.centerZ, seat.yaw, availableDistance = it) }
+    }
+
+    /**
+     * 讓鏡頭停在擋住視線的方塊前面。
+     *
+     * @param player 本機玩家。
+     * @param distance 沒有東西擋住時，鏡頭離所看的點多遠。
+     * @param shot 最多能離所看的點這麼遠時的鏡頭。
+     * @return 沒有被擋住的鏡頭。
+     */
+    private fun unblocked(player: LocalPlayer, distance: Double, shot: (Double) -> CameraShot): CameraShot {
+        val free = shot(distance)
+        val forward = Vec3.directionFromRotation(free.pose.pitch.toFloat(), free.pose.yaw.toFloat())
+        val position = Vec3(free.pose.x, free.pose.y, free.pose.z)
+        // 從所看的點往鏡頭方向一點開始找，桌子本身不算擋住。
+        val start = position.add(forward.scale(distance - TABLE_CLEARANCE))
+        val available = CORNERS.minOf { corner ->
+            val from = start.add(corner)
+            val hit = player.level().clip(ClipContext(from, position.add(corner), ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, player))
+            if (hit.type == HitResult.Type.MISS) distance else TABLE_CLEARANCE + hit.location.distanceTo(from)
+        }
+        return shot(available)
+    }
+
+    /**
+     * 開關滑鼠模式的按鍵是否還按著。綁在滑鼠按鈕時不會重複送出，一律算已放開。
+     *
+     * @param client 用戶端。
+     * @return 還按著時為 true。
+     */
+    private fun isKeyHeld(client: Minecraft): Boolean {
+        val key = InputConstants.getKey(toggleKey.saveString())
+        if (toggleKey.isUnbound || key.type != InputConstants.Type.KEYSYM) return false
+        return InputConstants.isKeyDown(client.window.window, key.value)
+    }
+
+    private companion object {
+        /** 百分比換算成倍率。 */
+        const val PERCENT: Double = 100.0
+
+        /** 從桌面往下半格，落在桌子的控制方塊內。 */
+        const val HALF_BLOCK: Double = 0.5
+
+        /** 滾輪轉一格的放大倍率。 */
+        const val ZOOM_STEP: Double = 1.08
+
+        /** 對局結束後等終局結算出現的 tick 數，沒有出現就離開。 */
+        const val FINISHED_GRACE_TICKS: Int = 40
+
+        /** 進入之後多容許的距離，避免在邊界上稍微移動就離開。 */
+        const val LEAVING_REACH: Double = 1.0
+
+        /** 找擋住鏡頭的方塊時，從所看的點往鏡頭方向多遠開始。 */
+        const val TABLE_CLEARANCE: Double = 0.4
+
+        /** 鏡頭四周要留的空間，避免貼著牆時看穿方塊。 */
+        const val CORNER_OFFSET: Double = 0.1
+
+        /** 找擋住鏡頭的方塊時檢查的位置，為鏡頭周圍的八個角。 */
+        val CORNERS: List<Vec3> = listOf(-CORNER_OFFSET, CORNER_OFFSET).flatMap { x ->
+            listOf(-CORNER_OFFSET, CORNER_OFFSET).flatMap { y -> listOf(-CORNER_OFFSET, CORNER_OFFSET).map { z -> Vec3(x, y, z) } }
+        }
+    }
+}

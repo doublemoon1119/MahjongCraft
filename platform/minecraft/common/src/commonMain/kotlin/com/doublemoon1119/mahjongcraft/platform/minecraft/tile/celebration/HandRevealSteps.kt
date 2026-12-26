@@ -16,7 +16,7 @@ import kotlin.uuid.Uuid
  * 胡牌倒牌與流局攤牌的牌動作，對局中的演出與牌譜回放共用，時間以遊戲 tick 計。
  *
  * - 胡牌：手牌先瞬間理好。
- *   - 自摸時自摸那張先單獨倒下，停一下再讓其餘的牌一起原地倒下。
+ *   - 自摸時停一下，自摸那張先單獨倒下，再停一下再讓其餘的牌一起原地倒下。
  *   - 榮和與搶槓時理好後停一下，全部一起倒下。
  * - 流局：公開的手牌先理好，再一起倒下。不公開的手牌原地蓋下。
  * - 規則不公開暗槓時，贏家的暗槓在手牌一起倒下的同時翻開，動作與翻開牌牆上的牌相同（[TileRevealFlipSteps]）。
@@ -36,12 +36,11 @@ object HandRevealSteps {
      * @return 各段的開始與結束時刻。
      */
     fun winTimings(isTsumo: Boolean, flipsClosedKans: Boolean = false): WinRevealTimings {
-        val reorderEnd = MahjongTileMotionTimings.WIN_POST_REORDER_DELAY_TICKS.toLong()
-        val winningTileLaydown = reorderEnd.takeIf { isTsumo }
+        val winningTileLaydown = MahjongTileMotionTimings.WIN_WINNING_TILE_LAYDOWN_DELAY_TICKS.toLong().takeIf { isTsumo }
         val handLaydown = if (winningTileLaydown != null) {
             winningTileLaydown + MahjongTileMotionTimings.WIN_LAYDOWN_DURATION_TICKS + MahjongTileMotionTimings.WIN_PRE_HAND_LAYDOWN_DELAY_TICKS
         } else {
-            reorderEnd + MahjongTileMotionTimings.WIN_PRE_HAND_LAYDOWN_DELAY_TICKS
+            MahjongTileMotionTimings.WIN_POST_REORDER_DELAY_TICKS.toLong() + MahjongTileMotionTimings.WIN_PRE_HAND_LAYDOWN_DELAY_TICKS
         }
         return WinRevealTimings(
             reorder = 0L,

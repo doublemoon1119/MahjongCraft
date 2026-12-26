@@ -5,8 +5,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.ButtonR
 /**
  * HUD 位置編輯器的工具列與底部按鈕列版面，與原版 widget 完全分離。
  *
- * - 工具列有四個控制項：HUD、預覽情境、其他 HUD 的顯示方式與隱藏控制項。每個控制項上方留一行標籤。
- * - 寬度足夠時四個排成一列。不夠時改成兩欄兩列，底部四顆按鈕也同樣改成兩欄兩列。
+ * - 工具列有五個控制項：頁面、HUD、預覽情境、其他 HUD 的顯示方式與隱藏控制項。每個控制項上方留一行標籤。
+ * - 寬度足夠時五個排成一列，不夠時依序改成三欄與兩欄。
+ * - 底部四顆按鈕寬度足夠時排成一列，不夠時改成兩欄兩列。
  * - 離開畫面的按鈕都在右下角。
  * - 編輯器橫跨整個視窗，不限制內容寬度。
  *
@@ -18,27 +19,36 @@ internal data class MahjongHudToolbarLayout(
     val screenHeight: Int,
 ) {
     /** 工具列與底部按鈕列可用的寬度。 */
-    private val contentWidth: Int = (screenWidth - MARGIN * 2).coerceAtLeast(ButtonRowLayout.minimumWidth(CONTROL_COUNT))
+    private val contentWidth: Int = (screenWidth - MARGIN * 2).coerceAtLeast(ButtonRowLayout.minimumWidth(FOOTER_COUNT))
 
-    /** 每一列放幾個控制項：寬度足夠時四個，否則兩個。 */
-    val columns: Int = if ((contentWidth - ButtonRowLayout.BUTTON_GAP * (CONTROL_COUNT - 1)) / CONTROL_COUNT >= MIN_CONTROL_WIDTH) CONTROL_COUNT else 2
+    /** 工具列的每一列放幾個控制項：寬度足夠時五個，其次三個，否則兩個。 */
+    val columns: Int = listOf(CONTROL_COUNT, 3).firstOrNull(::fits) ?: 2
 
-    /** 工具列與底部按鈕列的列數。 */
-    val rows: Int = CONTROL_COUNT / columns
+    /** 工具列的列數。 */
+    val rows: Int = (CONTROL_COUNT + columns - 1) / columns
 
-    /** 每一列的欄位分配。 */
+    /** 工具列每一列的欄位分配。 */
     private val grid = ButtonRowLayout(left = MARGIN, width = contentWidth, buttonCount = columns)
+
+    /** 底部的每一列放幾顆按鈕：寬度足夠時四顆，否則兩顆。 */
+    val footerColumns: Int = if (fits(FOOTER_COUNT)) FOOTER_COUNT else 2
+
+    /** 底部按鈕列的列數。 */
+    val footerRows: Int = FOOTER_COUNT / footerColumns
+
+    /** 底部每一列的欄位分配。 */
+    private val footerGrid = ButtonRowLayout(left = MARGIN, width = contentWidth, buttonCount = footerColumns)
 
     /** 工具列下界。 */
     val toolbarBottom: Int = TOP + rows * (CAPTION_HEIGHT + BUTTON_HEIGHT) + (rows - 1) * ROW_GAP
 
     /** 底部按鈕列第一列的上界。 */
-    val footerTop: Int = (screenHeight - FOOTER_BOTTOM_MARGIN - rows * BUTTON_HEIGHT - (rows - 1) * ROW_GAP).coerceAtLeast(toolbarBottom)
+    val footerTop: Int = (screenHeight - FOOTER_BOTTOM_MARGIN - footerRows * BUTTON_HEIGHT - (footerRows - 1) * ROW_GAP).coerceAtLeast(toolbarBottom)
 
     /**
      * 取得工具列控制項的範圍。
      *
-     * @param index 控制項順序：[HUD]、[SCENARIO]、[VISIBILITY]、[HIDE_CONTROLS]。
+     * @param index 控制項順序：[PAGE]、[HUD]、[SCENARIO]、[VISIBILITY]、[HIDE_CONTROLS]。
      * @return 控制項本身的範圍，不含上方的標籤。
      */
     fun control(index: Int): Area {
@@ -68,16 +78,24 @@ internal data class MahjongHudToolbarLayout(
      * @return 按鈕的範圍。
      */
     fun footerButton(index: Int): Area {
-        require(index in 0 until CONTROL_COUNT) { "HUD editor footer has no button at index $index" }
-        val row = index / columns
-        val column = index % columns
+        require(index in 0 until FOOTER_COUNT) { "HUD editor footer has no button at index $index" }
+        val row = index / footerColumns
+        val column = index % footerColumns
         return Area(
-            x = grid.buttonX(column),
+            x = footerGrid.buttonX(column),
             y = footerTop + row * (BUTTON_HEIGHT + ROW_GAP),
-            width = grid.buttonWidth(column),
+            width = footerGrid.buttonWidth(column),
             height = BUTTON_HEIGHT,
         )
     }
+
+    /**
+     * 這麼多個控制項能不能排成一列。
+     *
+     * @param count 控制項數量。
+     * @return 每個都有足夠的寬度時為 true。
+     */
+    private fun fits(count: Int): Boolean = (contentWidth - ButtonRowLayout.BUTTON_GAP * (count - 1)) / count >= MIN_CONTROL_WIDTH
 
     /**
      * 矩形範圍。
@@ -121,25 +139,31 @@ internal data class MahjongHudToolbarLayout(
         /** 兩列之間的垂直間距。 */
         const val ROW_GAP = 4
 
-        /** 四個控制項排成一列時，每個控制項至少要有的寬度。 */
+        /** 控制項排成一列時，每個控制項至少要有的寬度。 */
         const val MIN_CONTROL_WIDTH = 90
 
         /** 底部按鈕列與視窗底部的距離。 */
         const val FOOTER_BOTTOM_MARGIN = 8
 
-        /** 工具列控制項與底部按鈕的數量。 */
-        const val CONTROL_COUNT = 4
+        /** 工具列控制項的數量。 */
+        const val CONTROL_COUNT = 5
+
+        /** 底部按鈕的數量。 */
+        const val FOOTER_COUNT = 4
+
+        /** 頁面按鈕。 */
+        const val PAGE = 0
 
         /** HUD 選擇器。 */
-        const val HUD = 0
+        const val HUD = 1
 
         /** 預覽情境按鈕。 */
-        const val SCENARIO = 1
+        const val SCENARIO = 2
 
         /** 其他 HUD 顯示方式按鈕。 */
-        const val VISIBILITY = 2
+        const val VISIBILITY = 3
 
         /** 隱藏控制項按鈕。 */
-        const val HIDE_CONTROLS = 3
+        const val HIDE_CONTROLS = 4
     }
 }

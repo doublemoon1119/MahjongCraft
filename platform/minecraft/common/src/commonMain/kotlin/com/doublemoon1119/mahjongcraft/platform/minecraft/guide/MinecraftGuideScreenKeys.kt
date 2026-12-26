@@ -161,6 +161,18 @@ object MinecraftGuideScreenKeys {
     /** 宣告卡片上的牌的說明。 */
     const val PLAY_DECLARE_HINT: String = "mahjongcraft.guide_screen.play.declare.hint"
 
+    /** 「用滑鼠操作」標題。 */
+    const val PLAY_MOUSE_HEADING: String = "mahjongcraft.guide_screen.play.mouse.heading"
+
+    /** 進入、離開滑鼠模式與打牌的說明。參數：開關滑鼠模式的按鍵。 */
+    const val PLAY_MOUSE_TEXT: String = "mahjongcraft.guide_screen.play.mouse.text"
+
+    /** 以滑鼠模式旁觀的說明。 */
+    const val PLAY_MOUSE_SPECTATE: String = "mahjongcraft.guide_screen.play.mouse.spectate"
+
+    /** 滑鼠模式中可以胡牌時的操作，以及在哪裡調整設定。 */
+    const val PLAY_MOUSE_HINT: String = "mahjongcraft.guide_screen.play.mouse.hint"
+
     /** 「倒數計時」標題。 */
     const val PLAY_TIMER_HEADING: String = "mahjongcraft.guide_screen.play.timer.heading"
 

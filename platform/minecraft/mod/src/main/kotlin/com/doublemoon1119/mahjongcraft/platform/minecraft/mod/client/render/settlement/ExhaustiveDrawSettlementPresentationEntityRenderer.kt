@@ -14,7 +14,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.player.Clie
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PlayerPortraitRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PublicPlayerIndicatorTextResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile.MahjongTileFaceRenderer
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel.UprightPanelFacing
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel.WorldPanelDeferral
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel.WorldPanelRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientTileAppearanceResolver
@@ -32,6 +31,7 @@ import net.minecraft.ChatFormatting
 import net.minecraft.client.gui.Font
 import net.minecraft.client.renderer.LightTexture
 import net.minecraft.client.renderer.MultiBufferSource
+import net.minecraft.client.renderer.culling.Frustum
 import net.minecraft.client.renderer.entity.EntityRenderer
 import net.minecraft.client.renderer.entity.EntityRendererProvider
 import net.minecraft.network.chat.Component
@@ -73,6 +73,10 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
     /** 目前這次 [render] 呼叫所屬的桌子 ID，[resolvePlayerName] 解析名稱時查詢用。每次 render 開頭重設。 */
     private var currentTableId: KotlinUuid? = null
 
+    /** 面板固定在畫面上時，不管牌桌是否在畫面中都要繪製。 */
+    override fun shouldRender(entity: ExhaustiveDrawSettlementPresentationEntity, frustum: Frustum, x: Double, y: Double, z: Double): Boolean = SettlementPanelPlacement.followsScreen(entity.managedTableId) ||
+        super.shouldRender(entity, frustum, x, y, z)
+
     override fun render(
         entity: ExhaustiveDrawSettlementPresentationEntity,
         yaw: Float,
@@ -82,7 +86,8 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
         light: Int,
     ) {
         if (!entity.displayConfirmed) return
-        if (!configStore.current.presentationVisibility.drawSettlementEnabled) return
+        // 滑鼠模式中結算面板是畫面的一部分，一律顯示。
+        if (!configStore.current.presentationVisibility.drawSettlementEnabled && !SettlementPanelPlacement.followsScreen(entity.managedTableId)) return
         currentTableId = entity.managedTableId
         val appearance = tileAppearanceResolver.resolve(entity.managedTableId)
         super.render(entity, yaw, tickDelta, matrices, vertexConsumers, light)
@@ -134,19 +139,32 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
         val raise = SettlementPanelLift.raise(sharedPanelBottom, ExhaustiveDrawSettlementPresentationEntity.STAGE_HEIGHT_ABOVE_TABLE + PANEL_ORIGIN_HEIGHT, TEXT_SCALE)
         val areaTop = FIRST_ROW_Y + entity.players.size * ROW_HEIGHT + SettlementPaymentBreakdown.AREA_GAP
         val focus = breakdownFocuses.getOrPut(entity) { SettlementBreakdownFocus() }
-        val lookPoint = SettlementPanelGaze.pointOnPanel(entityRenderDispatcher.camera, entity.getPosition(tickDelta).add(0.0, PANEL_ORIGIN_HEIGHT, 0.0), TEXT_SCALE)
-            ?.let { (x, y) -> x to y + raise }
+        val position = entity.getPosition(tickDelta)
+        val placement = SettlementPanelPlacement.of(
+            dispatcher = entityRenderDispatcher,
+            worldOrigin = position.add(0.0, PANEL_ORIGIN_HEIGHT, 0.0),
+            worldScale = TEXT_SCALE,
+            tableId = entity.managedTableId,
+            bounds = SettlementPanelPlacement.Bounds(halfWidth = sharedPanelHalfWidth, top = PANEL_TOP - raise, bottom = sharedPanelBottom - raise),
+        )
+        val aim = SettlementPanelGaze.aim(camera = entityRenderDispatcher.camera, tableId = entity.managedTableId, placement = placement, raise = raise)
+        val lookPoint = aim.look
         val inspecting = SettlementPanelGaze.inspecting()
         val gazePoint = lookPoint.takeIf { inspecting }
-        val hintVisible = maxLineCount > 0 && !inspecting && SettlementPanelGaze.within(lookPoint, sharedPanelHalfWidth, PANEL_TOP, sharedPanelBottom)
-        val gazed = SettlementPanelGaze.rowAt(
-            point = gazePoint,
-            panelHalfWidth = sharedPanelHalfWidth,
-            rows = animatedRows.map { row ->
-                val top = FIRST_ROW_Y + rowTop(row, animatedRows) - ROW_HIT_TOP_MARGIN
-                Triple(row.player.playerId, top, top + ROW_HEIGHT)
-            },
+        val rowAreas = animatedRows.map { row ->
+            val top = FIRST_ROW_Y + rowTop(row, animatedRows) - ROW_HIT_TOP_MARGIN
+            Triple(row.player.playerId, top, top + ROW_HEIGHT)
+        }
+        focus.click(
+            count = aim.clickCount,
+            target = SettlementPanelGaze.rowAt(aim.clicked, sharedPanelHalfWidth, rowAreas),
+            turnOrder = turnOrder,
         )
+        val hintVisible = maxLineCount > 0 &&
+            !inspecting &&
+            focus.pinned == null &&
+            SettlementPanelGaze.within(lookPoint, sharedPanelHalfWidth, PANEL_TOP, sharedPanelBottom)
+        val gazed = SettlementPanelGaze.rowAt(point = gazePoint, panelHalfWidth = sharedPanelHalfWidth, rows = rowAreas)
         val levels = focus.update(
             elapsed = elapsed,
             settledTick = settledTick,
@@ -159,9 +177,7 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
             // 面板在世界畫完後才畫，期間其他實體可能已改過目前的桌子，畫之前重新指定。
             currentTableId = entity.managedTableId
             panelMatrices.pushPose()
-            panelMatrices.translate(0.0, PANEL_ORIGIN_HEIGHT, 0.0)
-            panelMatrices.mulPose(UprightPanelFacing.rotation(entityRenderDispatcher, entity.getPosition(tickDelta).add(0.0, PANEL_ORIGIN_HEIGHT, 0.0)))
-            panelMatrices.scale(-TEXT_SCALE, -TEXT_SCALE, TEXT_SCALE)
+            placement.apply(panelMatrices, position)
             panelMatrices.translate(0f, -raise, 0f)
             renderPanel(sharedPanelHalfWidth, sharedPanelBottom, panelAlpha, panelMatrices, panelConsumers)
             renderTitle(entity, panelAlpha, panelMatrices, panelConsumers)

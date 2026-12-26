@@ -28,7 +28,7 @@ class MahjongPlayerInfoEntityRenderer(
         light: Int,
     ) {
         if (!panel.isEnabled) return
-        if (entity.isInvisible) return
+        if (entity.isInvisible || panel.isReplacedAt(entity.managedTableId)) return
         super.render(entity, yaw, tickDelta, matrices, vertexConsumers, light)
         val content = PlayerInfoPanelContent(
             players = entity.players,

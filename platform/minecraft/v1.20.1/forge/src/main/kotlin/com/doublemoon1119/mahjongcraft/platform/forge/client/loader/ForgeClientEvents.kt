@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.platform.forge.client.loader
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.metadata.v0.MinecraftModMetadata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientEvents
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.PlayerHudHidingHook
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.WorldRenderFinishedHook
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.theme.BuiltInResourcePack
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
@@ -38,6 +39,7 @@ import net.minecraftforge.client.event.RegisterClientReloadListenersEvent
 import net.minecraftforge.client.event.RegisterGuiOverlaysEvent
 import net.minecraftforge.client.event.RegisterKeyMappingsEvent
 import net.minecraftforge.client.event.RegisterShadersEvent
+import net.minecraftforge.client.event.RenderGuiOverlayEvent
 import net.minecraftforge.client.event.RenderLevelStageEvent
 import net.minecraftforge.client.event.ScreenEvent
 import net.minecraftforge.client.gui.overlay.VanillaGuiOverlay
@@ -220,6 +222,12 @@ object ForgeClientEvents : ClientEvents {
         pendingHudBeforeChat += listener
     }
 
+    /** 取消 Forge 中屬於玩家狀態的畫面圖層。 */
+    override fun hidePlayerHudWhile(condition: () -> Boolean) {
+        PlayerHudHidingHook.addCondition(condition)
+        listen<RenderGuiOverlayEvent.Pre> { event -> if (event.overlay.id() in PLAYER_HUD_LAYERS && condition()) event.isCanceled = true }
+    }
+
     override fun onScreenMouseClick(listener: (Screen, Double, Double, Int) -> Boolean) {
         listen<ScreenEvent.MouseButtonPressed.Pre> { event ->
             if (listener(event.screen, event.mouseX, event.mouseY, event.button)) event.isCanceled = true
@@ -259,4 +267,18 @@ object ForgeClientEvents : ClientEvents {
     private inline fun <reified E : Event> listen(crossinline handler: (E) -> Unit) {
         MinecraftForge.EVENT_BUS.addListener(EventPriority.NORMAL, false, E::class.java) { handler(it) }
     }
+
+    /** 顯示玩家與座騎狀態的原版圖層。 */
+    private val PLAYER_HUD_LAYERS = setOf(
+        VanillaGuiOverlay.CROSSHAIR.id(),
+        VanillaGuiOverlay.HOTBAR.id(),
+        VanillaGuiOverlay.JUMP_BAR.id(),
+        VanillaGuiOverlay.EXPERIENCE_BAR.id(),
+        VanillaGuiOverlay.PLAYER_HEALTH.id(),
+        VanillaGuiOverlay.ARMOR_LEVEL.id(),
+        VanillaGuiOverlay.FOOD_LEVEL.id(),
+        VanillaGuiOverlay.MOUNT_HEALTH.id(),
+        VanillaGuiOverlay.AIR_LEVEL.id(),
+        VanillaGuiOverlay.ITEM_NAME.id(),
+    )
 }

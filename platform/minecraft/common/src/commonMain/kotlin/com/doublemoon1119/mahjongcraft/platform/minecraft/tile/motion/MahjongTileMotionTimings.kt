@@ -264,6 +264,11 @@ object MahjongTileMotionTimings {
     const val WIN_POST_REORDER_DELAY_TICKS: Int = 5
 
     /**
+     * 自摸那張單獨倒下前的等待，約 0.8 秒。本人的手牌移到鏡頭前面時，在這段時間內回到桌上立好，之後才開始倒牌。
+     */
+    const val WIN_WINNING_TILE_LAYDOWN_DELAY_TICKS: Int = 16
+
+    /**
      * 胡牌慶祝演出中，牌姿態從立牌轉平放（牌面朝上）「倒下」的動畫時長，供自摸牌單獨倒下與其餘手牌
      * 一起倒下這兩個步驟共用。位置不變，只有姿態旋轉角內插，手法比照 [DEAL_FLIP_DURATION_TICKS]。
      */

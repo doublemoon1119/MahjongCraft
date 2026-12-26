@@ -24,17 +24,20 @@ internal data class DecisionTimerPart(
  *
  * @param base 基本時間的剩餘時間。
  * @param reserve 保留時間的剩餘時間。
+ * @param warnsAtEnd 剩下的時間全部加起來不多時，是否整段變成紅色。
  * @return 依顯示順序排列的文字與顏色。
  */
-internal fun decisionTimerParts(base: Duration, reserve: Duration): List<DecisionTimerPart> {
+internal fun decisionTimerParts(base: Duration, reserve: Duration, warnsAtEnd: Boolean = false): List<DecisionTimerPart> {
     val baseSeconds = base.displayedSeconds()
     val reserveSeconds = reserve.displayedSeconds()
     val consumingReserve = baseSeconds <= 0 && reserveSeconds > 0
+    val ending = warnsAtEnd && base + reserve <= RESERVE_CRITICAL_TIME
     return buildList {
-        if (baseSeconds > 0) add(DecisionTimerPart(baseSeconds.toString(), BASE_COLOR))
-        if (baseSeconds > 0 && reserveSeconds > 0) add(DecisionTimerPart(" + ", SEPARATOR_COLOR))
+        if (baseSeconds > 0) add(DecisionTimerPart(baseSeconds.toString(), if (ending) RESERVE_CRITICAL_COLOR else BASE_COLOR))
+        if (baseSeconds > 0 && reserveSeconds > 0) add(DecisionTimerPart(" + ", if (ending) RESERVE_CRITICAL_COLOR else SEPARATOR_COLOR))
         if (reserveSeconds > 0) {
             val reserveColor = when {
+                ending -> RESERVE_CRITICAL_COLOR
                 !consumingReserve -> RESERVE_COLOR
                 reserve <= RESERVE_CRITICAL_TIME -> RESERVE_CRITICAL_COLOR
                 else -> RESERVE_CONSUMING_COLOR

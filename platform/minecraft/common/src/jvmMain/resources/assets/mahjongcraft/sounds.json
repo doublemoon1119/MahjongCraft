@@ -1,4 +1,8 @@
 {
+  "decision.choice_offered": {
+    "subtitle": "subtitles.mahjongcraft.decision.choice_offered",
+    "sounds": [{ "name": "minecraft:entity.arrow.hit_player", "type": "event" }]
+  },
   "dice.land": {
     "subtitle": "subtitles.mahjongcraft.dice.land",
     "sounds": ["mahjongcraft:dice/land"]
