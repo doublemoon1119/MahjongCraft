@@ -91,7 +91,7 @@ internal class MouseModeDemoTable {
             obstacles = emptyList(),
             aspect = aspect,
         )
-        val tiles = table.tiles.map { tile ->
+        val tiles = table.tiles.filter { config.wallEnabled || it.region != GuideSceneRegion.WALL }.map { tile ->
             if (tile.region != GuideSceneRegion.OWN_HAND) return@map tile
             val shown = TileDisplayTransform(DiceAnimationVector(tile.x, tile.y, tile.z), tile.yaw, tile.pose.rotationDegrees).tilted(config.handTilt.degrees.toFloat())
             tile.copy(x = tile.x + hand.offset.x, y = tile.y + hand.offset.y, z = tile.z + hand.offset.z, poseDegrees = shown.poseDegrees)

@@ -35,11 +35,11 @@ class MouseModeHudAreasTest {
     /** 移動過的 HUD 使用設定的位置，不再跟著手牌。 */
     @Test
     fun `a moved element uses its own position`() {
-        val config = MouseModeHudLayoutConfig().withPosition(MouseModeHudElement.COUNTDOWN, x = 0.5, y = 0.25)
+        val config = MouseModeHudLayoutConfig().withPosition(MouseModeHudElement.COUNTDOWN, x = 0.5, y = 0.5)
         val area = areas(config).getValue(MouseModeHudElement.COUNTDOWN)
 
         assertEquals((WIDTH - MouseModeHudLayout.COUNTDOWN_WIDTH) / 2, area.left())
-        assertEquals((HEIGHT - MouseModeHudLayout.COUNTDOWN_HEIGHT) / 4, area.top())
+        assertEquals((HEIGHT - MouseModeHudLayout.COUNTDOWN_HEIGHT) / 2, area.top())
     }
 
     /** 計算每一個 HUD 的範圍。 */

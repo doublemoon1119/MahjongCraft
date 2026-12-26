@@ -168,6 +168,8 @@ private fun MutableComponent.appendMouseModeChanges(from: MouseModeConfig, to: M
     append(MinecraftClientConfigScreenKeys.MOUSE_MODE_DISCARD_STYLE, MouseModeConfig::discardStyle, MouseModeConfigTexts::discardStyle)
     append(MinecraftClientConfigScreenKeys.MOUSE_MODE_QUICK_PASS, MouseModeConfig::quickPass, MouseModeConfigTexts::quickInput)
     append(MinecraftClientConfigScreenKeys.MOUSE_MODE_QUICK_DISCARD, MouseModeConfig::quickDiscardDrawn, MouseModeConfigTexts::quickInput)
+    append(MinecraftClientConfigScreenKeys.MOUSE_MODE_WALL, MouseModeConfig::wallEnabled, ::booleanText)
+    append(MinecraftClientConfigScreenKeys.MOUSE_MODE_HAND_ANALYSIS, MouseModeConfig::handAnalysisEnabled, ::booleanText)
 }
 
 /** 附加一般設定值差異。 */

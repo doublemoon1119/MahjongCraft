@@ -79,6 +79,18 @@ internal object MouseModeConfigRows {
             text = MouseModeConfigTexts::quickInput,
             select = { change(config.copy(quickDiscardDrawn = it)) },
         ),
+        ConfigRow.Toggle(
+            name = Component.translatable(MinecraftClientConfigScreenKeys.MOUSE_MODE_WALL),
+            description = Component.translatable(MinecraftClientConfigScreenKeys.MOUSE_MODE_WALL_DESCRIPTION),
+            enabled = { config.wallEnabled },
+            toggle = { change(config.copy(wallEnabled = !config.wallEnabled)) },
+        ),
+        ConfigRow.Toggle(
+            name = Component.translatable(MinecraftClientConfigScreenKeys.MOUSE_MODE_HAND_ANALYSIS),
+            description = Component.translatable(MinecraftClientConfigScreenKeys.MOUSE_MODE_HAND_ANALYSIS_DESCRIPTION),
+            enabled = { config.handAnalysisEnabled },
+            toggle = { change(config.copy(handAnalysisEnabled = !config.handAnalysisEnabled)) },
+        ),
     )
 
     /**

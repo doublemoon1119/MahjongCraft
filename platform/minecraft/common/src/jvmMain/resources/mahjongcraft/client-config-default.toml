@@ -93,5 +93,9 @@ discard-style = "single-click"
 # "off", "right-click" or "double-click-blank" (double-click where there is no tile or button).
 quick-pass = "off"
 quick-discard-drawn = "off"
+# Show the wall after the tiles are dealt.
+wall-enabled = true
+# Show hand analysis in mouse mode. First person uses "discard-analysis-enabled" instead.
+hand-analysis-enabled = true
 # Show the key for mouse mode when a match starts. Turned off once you have used mouse mode.
 key-hint-enabled = true

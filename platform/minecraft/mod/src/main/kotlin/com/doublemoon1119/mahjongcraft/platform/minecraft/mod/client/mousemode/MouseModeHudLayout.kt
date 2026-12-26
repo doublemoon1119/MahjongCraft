@@ -182,7 +182,7 @@ internal class MouseModeHudLayout(
         const val ACTIONS_WIDTH: Int = 240
 
         /** 操作按鈕的高度。 */
-        const val ACTION_HEIGHT: Int = 32
+        const val ACTION_HEIGHT: Int = 38
 
         /** 相鄰兩列按鈕的間隔。 */
         private const val ROW_STEP: Int = ACTION_HEIGHT + GAP

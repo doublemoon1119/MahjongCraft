@@ -37,7 +37,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.waitForAction
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.waitUntilTableIdle
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.vanilla.scrollScreen
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.MouseModeHook
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModeInfoRenderer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModeWall
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientMahjongStateStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tile.ClientHandTileLayoutController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongTableStatusEntity
@@ -114,10 +116,13 @@ internal object AutotestMouseModeStep : AutotestStep {
      */
     private suspend fun AutotestContext.watchOpening(): Boolean = coroutineScope {
         val config = configStore.current
-        configStore.save(config.copy(mouseMode = MouseModeConfig(autoEnterEnabled = true)))
+        configStore.save(config.copy(mouseMode = MouseModeConfig(autoEnterEnabled = true, wallEnabled = false)))
         val opening = async {
             if (!check("The mode starts by itself with the match", waitUntil { inMouseMode() })) return@async
             check("The mode starts before the round information appears", client.level?.entitiesForRendering()?.none { it is MahjongTableStatusEntity } == true)
+            // 加速時鏡頭停穩之前可能已經發完牌，牌牆一出現就確認。
+            val wallAppeared = waitUntil { client.level?.entitiesForRendering()?.any { it is MahjongTileEntity && !it.isInvisible } == true }
+            check("The wall is shown while it is built", wallAppeared && hiddenWallTiles() == 0, "appeared $wallAppeared, hidden ${hiddenWallTiles()}")
             waitUntil(MOUSE_MODE_CAMERA_TICKS) { mouseModeCameraSettled() }
             screenshot("opening")
         }
@@ -126,11 +131,28 @@ internal object AutotestMouseModeStep : AutotestStep {
         if (running) {
             check("The mode goes on after the deal", inMouseMode())
             check("The hand comes to the camera after the deal", waitUntil(MOUSE_MODE_CAMERA_TICKS) { mouseModeCamera.handTarget != null })
+            check("The wall is hidden after the deal", waitUntil(MOUSE_MODE_CAMERA_TICKS) { hiddenWallTiles() > 0 })
         }
         leaveMouseMode()
         // 之後的檢查以按鍵進入，不再自動進入。
         configStore.save(config)
         running
+    }
+
+    /** 目前在畫面上藏起來的牌有幾張。 */
+    private fun AutotestContext.hiddenWallTiles(): Int = client.level?.entitiesForRendering()?.count { it is MahjongTileEntity && MouseModeHook.hides(it) } ?: 0
+
+    /** 關閉牌牆後整副牌牆都看不到，翻開的指示牌仍列在本局資訊中。 */
+    private suspend fun AutotestContext.checkHiddenWall(tableId: Uuid) {
+        val config = configStore.current
+        val expected = GlobalContext.get().get<ClientMahjongStateStore>().gameSnapshot(tableId)?.tileWall?.tiles?.size
+        check("The wall is shown by default", hiddenWallTiles() == 0)
+        configStore.save(config.copy(mouseMode = config.mouseMode.copy(wallEnabled = false, handAnalysisEnabled = false)))
+        check("Turning the wall off hides every tile of it", waitUntil(MOUSE_MODE_TICKS) { hiddenWallTiles() == expected }, "${hiddenWallTiles()} of $expected")
+        check("The face-up wall tiles are still listed", GlobalContext.get().get<MouseModeWall>().faceUpTiles(client, tableId).isNotEmpty())
+        screenshot("wall-hidden")
+        configStore.save(config)
+        check("Turning the wall on shows it again", waitUntil(MOUSE_MODE_TICKS) { hiddenWallTiles() == 0 })
     }
 
     /** 個人設定，步驟結束時還原。 */
@@ -171,6 +193,7 @@ internal object AutotestMouseModeStep : AutotestStep {
         check("Closing the chat returns to the mode", waitUntil(MOUSE_MODE_TICKS) { inMouseMode() })
 
         checkSettings()
+        checkHiddenWall(tableId)
         checkLayoutEditing()
 
         checkNotNull(client.screen).keyPressed(GLFW.GLFW_KEY_ESCAPE, 0, 0)

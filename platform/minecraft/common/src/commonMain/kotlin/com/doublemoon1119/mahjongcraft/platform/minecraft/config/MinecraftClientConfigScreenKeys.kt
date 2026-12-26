@@ -393,6 +393,18 @@ object MinecraftClientConfigScreenKeys {
     /** 快速打出剛摸到的牌的說明。 */
     const val MOUSE_MODE_QUICK_DISCARD_DESCRIPTION: String = "mahjongcraft.client_config.mouse_mode.quick_discard.description"
 
+    /** 顯示牌牆的欄位。 */
+    const val MOUSE_MODE_WALL: String = "mahjongcraft.client_config.mouse_mode.wall"
+
+    /** 顯示牌牆的說明。 */
+    const val MOUSE_MODE_WALL_DESCRIPTION: String = "mahjongcraft.client_config.mouse_mode.wall.description"
+
+    /** 滑鼠模式手牌分析的欄位。 */
+    const val MOUSE_MODE_HAND_ANALYSIS: String = "mahjongcraft.client_config.mouse_mode.hand_analysis"
+
+    /** 滑鼠模式手牌分析的說明。 */
+    const val MOUSE_MODE_HAND_ANALYSIS_DESCRIPTION: String = "mahjongcraft.client_config.mouse_mode.hand_analysis.description"
+
     /** 以右鍵觸發快速操作。 */
     const val MOUSE_MODE_QUICK_RIGHT_CLICK: String = "mahjongcraft.client_config.mouse_mode.quick.right_click"
 

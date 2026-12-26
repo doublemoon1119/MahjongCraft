@@ -20,10 +20,12 @@ import net.minecraft.world.phys.Vec3
  *
  * @property camera 滑鼠模式的鏡頭。
  * @property handLayout 手牌實際顯示的位置。
+ * @property wall 藏起來的牌牆不會被指到。
  */
 class MouseModePointer(
     private val camera: MouseModeCamera,
     private val handLayout: ClientHandTileLayoutController,
+    private val wall: MouseModeWall,
 ) {
     /**
      * 游標從鏡頭往牌桌延伸的線。
@@ -52,7 +54,7 @@ class MouseModePointer(
             .filter { it.isPickable }
             .mapNotNull { entity ->
                 when (entity) {
-                    is MahjongTileEntity -> handLayout.hitPoint(entity, ray.start, ray.end)
+                    is MahjongTileEntity -> if (wall.hides(entity)) null else handLayout.hitPoint(entity, ray.start, ray.end)
                     is MahjongTileSelectionConfirmEntity -> entity.boundingBox.clip(ray.start, ray.end).orElse(null)
                     else -> null
                 }?.let { EntityHitResult(entity, it) }

@@ -83,9 +83,9 @@ class MouseModeHudLayoutTest {
     @Test
     fun `two rows move down just enough to stay on the screen`() {
         val config = MouseModeHudLayoutConfig(actionsY = 0.05, countdownY = 1.0)
-        val actions = MouseModeHudLayout(screenWidth = 320, screenHeight = 240, config = config).actions(widths = List(4) { 90 }, skipWidth = null, hand = handAt(76))
+        val actions = MouseModeHudLayout(screenWidth = 320, screenHeight = 240, config = config).actions(widths = List(4) { 90 }, skipWidth = null, hand = handAt(88))
 
-        assertEquals(listOf(0, 36), actions.buttons.map { it.top() }.distinct().sorted())
+        assertEquals(listOf(0, MouseModeHudLayout.ACTION_HEIGHT + MouseModeHudLayout.GAP), actions.buttons.map { it.top() }.distinct().sorted())
     }
 
     /** 倒數的位置與按鈕多寡無關，不和按鈕或手牌重疊。 */

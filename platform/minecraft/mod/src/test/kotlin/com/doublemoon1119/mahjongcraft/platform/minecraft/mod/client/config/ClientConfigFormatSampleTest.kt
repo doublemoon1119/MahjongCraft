@@ -48,6 +48,8 @@ class ClientConfigFormatSampleTest {
                 discardStyle = MouseModeDiscardStyle.DOUBLE_CLICK,
                 quickPass = MouseModeQuickInput.RIGHT_CLICK,
                 quickDiscardDrawn = MouseModeQuickInput.DOUBLE_CLICK_BLANK,
+                wallEnabled = false,
+                handAnalysisEnabled = false,
                 keyHintEnabled = false,
             ),
         )

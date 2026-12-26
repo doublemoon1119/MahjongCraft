@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode
 
+import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.Wind
 import com.doublemoon1119.mahjongcraft.logic.module.PublicPlayerIndicator
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.BuiltInRoundInfoLineKeys
@@ -23,6 +24,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile.TileFaceRangeSeparator
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel.WorldPanelBreakdownStyle
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel.WorldPanelRenderer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientTileAppearanceResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.time.RealTimeClientMonotonicClock
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.gameProfile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongPlayerInfoEntity
@@ -31,6 +33,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.Mahjo
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mousemode.MouseModeSeat
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.info.MahjongPlayerInfoEntry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.info.shownChangesFor
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.MinecraftTileAssetRegistry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.toAssetKey
 import com.mojang.blaze3d.systems.RenderSystem
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.GuiGraphics
@@ -48,7 +52,8 @@ import kotlin.uuid.toKotlinUuid
  *
  * - 各家資訊的方向與從鏡頭看過去的相同。玩家可以在 HUD 位置編輯器調整每一個的位置，預設讓開各家的外觀。
  * - 與已經放好的資訊重疊時往下讓開。
- * - 輪到的那一家左側有一條亮線。
+ * - 輪到的那一家外面圍一圈亮黃色的框。
+ * - 牌牆中翻開的牌排在本局資訊的文字下方，牌牆藏起來時也看得到。
  * - 胡大牌演出與結算期間漸漸淡出，之後再淡入。進入與離開時跟著鏡頭淡入淡出。
  * - 不受面板顯示設定影響，因為在這個鏡頭下看不到牌桌上方的面板。
  *
@@ -62,6 +67,9 @@ import kotlin.uuid.toKotlinUuid
  * @property displayNames 解析各家顯示的名稱。
  * @property automaticControls 畫面左側的自動操作清單，各家的資訊要讓開它。
  * @property positions 各個 HUD 的位置。
+ * @property wall 找出牌牆中翻開的牌。
+ * @property tileAssets 牌面資源。
+ * @property appearances 牌組外觀。
  * @property clock 計算淡入淡出的時鐘。
  */
 class MouseModeInfoRenderer(
@@ -75,6 +83,9 @@ class MouseModeInfoRenderer(
     private val displayNames: ClientPlayerDisplayNameResolver,
     private val automaticControls: AutomaticControlStatusHudRenderer,
     private val positions: MouseModeHudPositions,
+    private val wall: MouseModeWall,
+    private val tileAssets: MinecraftTileAssetRegistry,
+    private val appearances: ClientTileAppearanceResolver,
     private val clock: RealTimeClientMonotonicClock,
 ) {
     /**
@@ -103,6 +114,14 @@ class MouseModeInfoRenderer(
      * @property rows 頭像下方的各列。
      */
     private class Box(val player: MahjongPlayerInfoEntry, val name: String, val isDealer: Boolean, val rows: List<Row>)
+
+    /**
+     * 本局資訊的內容。
+     *
+     * @property texts 每一行文字。
+     * @property tiles 排在文字下方的牌面資源鍵。
+     */
+    private class Round(val texts: List<Component>, val tiles: List<String>)
 
     /** 正在顯示的牌桌與自己的座位。沒有顯示時為 null。 */
     private var seat: MouseModeSeat? = null
@@ -212,7 +231,10 @@ class MouseModeInfoRenderer(
         context.setColor(1f, 1f, 1f, opacity)
         RenderSystem.enableBlend()
         val layout = MouseModeHudLayout(context.guiWidth(), context.guiHeight(), positions.current)
-        roundArea = round?.let { drawRound(context, roundInfo.texts(it.lines, it.offlinePaused), layout) }
+        roundArea = round?.let {
+            val tiles = wall.faceUpTiles(Minecraft.getInstance(), shown.tableId).map { face -> face.toAssetKey(tileAssets) }
+            drawRound(context, Round(texts = roundInfo.texts(it.lines, it.offlinePaused), tiles = tiles), layout)
+        }
         if (players != null) drawPlayers(context, players, shown, layout, status?.turnSeat, drawsIcons = opacity >= ICON_OPACITY)
         context.setColor(1f, 1f, 1f, 1f)
     }
@@ -248,15 +270,15 @@ class MouseModeInfoRenderer(
      * 畫本局資訊。
      *
      * @param context 本次 GUI 繪製環境。
-     * @param texts 每一行文字。
+     * @param round 要畫的內容。
      * @param layout 各個資訊的位置。
      * @return 畫出的範圍。沒有內容時為 null。
      */
-    private fun drawRound(context: GuiGraphics, texts: List<Component>, layout: MouseModeHudLayout): ScreenRectangle? {
-        if (texts.isEmpty()) return null
-        val (width, height) = roundSize(texts)
+    private fun drawRound(context: GuiGraphics, round: Round, layout: MouseModeHudLayout): ScreenRectangle? {
+        if (round.texts.isEmpty()) return null
+        val (width, height) = roundSize(round)
         val area = layout.place(MouseModeHudElement.ROUND_INFO, width, height)
-        drawRoundAt(context, texts, area)
+        drawRoundAt(context, round, area)
         return area
     }
 
@@ -264,23 +286,46 @@ class MouseModeInfoRenderer(
      * 在指定範圍畫本局資訊。
      *
      * @param context 本次 GUI 繪製環境。
-     * @param texts 每一行文字。
+     * @param round 要畫的內容。
      * @param area 範圍，大小與 [roundSize] 相同。
      */
-    private fun drawRoundAt(context: GuiGraphics, texts: List<Component>, area: ScreenRectangle) {
+    private fun drawRoundAt(context: GuiGraphics, round: Round, area: ScreenRectangle) {
         context.fillBackground(InterfaceBackground.WORLD_ROUND_INFO, area.left(), area.top(), area.right(), area.bottom(), BACKGROUND)
-        texts.forEachIndexed { index, text ->
+        round.texts.forEachIndexed { index, text ->
             context.drawString(font, text, area.left() + PADDING, area.top() + PADDING + index * ROW_HEIGHT, TEXT_COLOR)
         }
+        val tilesTop = area.top() + PADDING + round.texts.size * ROW_HEIGHT
+        val appearance = appearances.resolve(seat?.tableId)
+        round.tiles.forEachIndexed { index, assetKey ->
+            tileFaces.renderGui(
+                context = context,
+                assetKey = assetKey,
+                x = area.left() + PADDING + index % INDICATOR_COLUMNS * (INDICATOR_WIDTH + INDICATOR_GAP),
+                y = tilesTop + index / INDICATOR_COLUMNS * (INDICATOR_HEIGHT + INDICATOR_GAP),
+                width = INDICATOR_WIDTH,
+                height = INDICATOR_HEIGHT,
+                appearance = appearance,
+            )
+        }
+        RenderSystem.enableBlend()
     }
 
     /**
      * 本局資訊的大小。
      *
-     * @param texts 每一行文字，至少一行。
+     * @param round 內容，至少一行文字。
      * @return 寬度與高度。
      */
-    private fun roundSize(texts: List<Component>): Pair<Int, Int> = PADDING * 2 + texts.maxOf(font::width) to PADDING * 2 + texts.size * ROW_HEIGHT - ROW_SPACING
+    private fun roundSize(round: Round): Pair<Int, Int> {
+        val textWidth = round.texts.maxOf(font::width)
+        val textHeight = round.texts.size * ROW_HEIGHT - ROW_SPACING
+        if (round.tiles.isEmpty()) return PADDING * 2 + textWidth to PADDING * 2 + textHeight
+        val columns = minOf(round.tiles.size, INDICATOR_COLUMNS)
+        val rows = (round.tiles.size + INDICATOR_COLUMNS - 1) / INDICATOR_COLUMNS
+        val tilesWidth = columns * (INDICATOR_WIDTH + INDICATOR_GAP) - INDICATOR_GAP
+        val tilesHeight = rows * (INDICATOR_HEIGHT + INDICATOR_GAP) - INDICATOR_GAP
+        return PADDING * 2 + max(textWidth, tilesWidth) to PADDING * 2 + textHeight + ROW_SPACING + tilesHeight
+    }
 
     /**
      * 版面編輯器中範例內容的大小。
@@ -289,7 +334,7 @@ class MouseModeInfoRenderer(
      * @return 寬度與高度。
      */
     internal fun previewSize(element: MouseModeHudElement): Pair<Int, Int> {
-        if (element == MouseModeHudElement.ROUND_INFO) return roundSize(previewRoundTexts())
+        if (element == MouseModeHudElement.ROUND_INFO) return roundSize(previewRound())
         val box = previewBox(element)
         return widthOf(box).coerceIn(MINIMUM_WIDTH, MAXIMUM_WIDTH) to heightOf(box)
     }
@@ -303,7 +348,7 @@ class MouseModeInfoRenderer(
      */
     internal fun renderPreview(context: GuiGraphics, element: MouseModeHudElement, area: ScreenRectangle) {
         if (element == MouseModeHudElement.ROUND_INFO) {
-            drawRoundAt(context, previewRoundTexts(), area)
+            drawRoundAt(context, previewRound(), area)
             return
         }
         val hasTurn = element == MouseModeHudElement.PLAYER_SELF
@@ -311,12 +356,15 @@ class MouseModeInfoRenderer(
     }
 
     /** 範例的本局資訊。 */
-    private fun previewRoundTexts(): List<Component> = roundInfo.texts(
-        lines = listOf(
-            RoundInfoLine(BuiltInRoundInfoLineKeys.ROUND_NUMBER, listOf(RoundInfoArgument.Number(PREVIEW_ROUND_NUMBER))),
-            RoundInfoLine(BuiltInRoundInfoLineKeys.WALL_REMAINING, listOf(RoundInfoArgument.Number(PREVIEW_WALL_REMAINING))),
+    private fun previewRound(): Round = Round(
+        texts = roundInfo.texts(
+            lines = listOf(
+                RoundInfoLine(BuiltInRoundInfoLineKeys.ROUND_NUMBER, listOf(RoundInfoArgument.Number(PREVIEW_ROUND_NUMBER))),
+                RoundInfoLine(BuiltInRoundInfoLineKeys.WALL_REMAINING, listOf(RoundInfoArgument.Number(PREVIEW_WALL_REMAINING))),
+            ),
+            offlinePaused = false,
         ),
-        offlinePaused = false,
+        tiles = listOf(PREVIEW_INDICATOR.toAssetKey(tileAssets)),
     )
 
     /**
@@ -422,7 +470,7 @@ class MouseModeInfoRenderer(
         val right = area.right()
         val bottom = area.bottom()
         context.fillBackground(InterfaceBackground.WORLD_PLAYER_INFO, left, area.top(), right, bottom, BACKGROUND)
-        if (hasTurn) context.fill(left, area.top(), left + TURN_MARK_WIDTH, bottom, TURN_COLOR)
+        if (hasTurn) drawTurnFrame(context, area)
         val top = area.top() + PADDING
         portraits.renderGui(
             playerId = box.player.playerId,
@@ -449,6 +497,24 @@ class MouseModeInfoRenderer(
         box.rows.forEach { row ->
             drawRow(context, row, left + PADDING, rowTop, right - PADDING, drawsIcons)
             rowTop += heightOf(row)
+        }
+    }
+
+    /**
+     * 在資訊框外面圍一圈亮黃色的框。中間隔一條深色的線，資源包的背景自帶金色邊框時也分得出來。
+     *
+     * @param context 本次 GUI 繪製環境。
+     * @param area 資訊框的範圍。靠著畫面邊緣時框留在畫面內。
+     */
+    private fun drawTurnFrame(context: GuiGraphics, area: ScreenRectangle) {
+        val reach = TURN_FRAME_WIDTH + TURN_FRAME_GAP
+        val left = (area.left() - reach).coerceAtLeast(0)
+        val top = (area.top() - reach).coerceAtLeast(0)
+        val width = (area.right() + reach).coerceAtMost(context.guiWidth()) - left
+        val height = (area.bottom() + reach).coerceAtMost(context.guiHeight()) - top
+        repeat(reach) { inset ->
+            val color = if (inset < TURN_FRAME_WIDTH) TURN_COLOR else TURN_GAP_COLOR
+            context.renderOutline(left + inset, top + inset, width - inset * 2, height - inset * 2, color)
         }
     }
 
@@ -623,8 +689,26 @@ class MouseModeInfoRenderer(
         /** 資訊框的最大寬度。 */
         const val MAXIMUM_WIDTH: Int = 150
 
-        /** 輪到的那一家左側亮線的寬度。 */
-        const val TURN_MARK_WIDTH: Int = 2
+        /** 本局資訊中翻開的牌的寬度。 */
+        const val INDICATOR_WIDTH: Int = 12
+
+        /** 本局資訊中翻開的牌的高度。 */
+        const val INDICATOR_HEIGHT: Int = 16
+
+        /** 相鄰兩張翻開的牌之間的距離。 */
+        const val INDICATOR_GAP: Int = 1
+
+        /** 翻開的牌一列最多幾張。 */
+        const val INDICATOR_COLUMNS: Int = 8
+
+        /** 範例中翻開的牌。 */
+        val PREVIEW_INDICATOR: Tile = Tile.Numeric(Tile.Suit.Dot, 5)
+
+        /** 輪到的那一家外框的粗細。 */
+        const val TURN_FRAME_WIDTH: Int = 2
+
+        /** 外框與資訊框之間深色線的粗細。 */
+        const val TURN_FRAME_GAP: Int = 1
 
         /** 莊家的標記。 */
         const val DEALER_MARK: String = "●"
@@ -647,8 +731,11 @@ class MouseModeInfoRenderer(
         /** 莊家標記的顏色。 */
         const val DEALER_COLOR: Int = 0xFFFF9D45.toInt()
 
-        /** 輪到的那一家左側亮線的顏色。 */
-        const val TURN_COLOR: Int = 0xFFFFD45A.toInt()
+        /** 輪到的那一家外框的顏色。 */
+        const val TURN_COLOR: Int = 0xFFFFEB3B.toInt()
+
+        /** 外框與資訊框之間深色線的顏色。 */
+        const val TURN_GAP_COLOR: Int = 0xFF14100A.toInt()
 
         /** 分數增加的顏色。 */
         const val GAIN_COLOR: Int = 0xFF7DDA8B.toInt()

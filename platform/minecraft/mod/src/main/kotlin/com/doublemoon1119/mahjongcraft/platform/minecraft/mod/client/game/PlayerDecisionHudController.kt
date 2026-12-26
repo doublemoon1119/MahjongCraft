@@ -645,7 +645,7 @@ class PlayerDecisionHudController(
         // 以游標操作牌桌的畫面自己顯示按鈕與倒數。
         if (client.screen !is PlayerDecisionScreen && !operatingTable) renderCompactDecisionHud(context)
         if (client.screen == null || operatingTable) {
-            if (tableScreen?.showsHandAnalysis != false) renderHandAnalysis(context, promptStore.prompt, client.hitResult)
+            if (tableScreen?.showsHandAnalysis ?: configStore.current.presentationVisibility.discardAnalysisEnabled) renderHandAnalysis(context, promptStore.prompt, client.hitResult)
             discardSourceHudRenderer.render(context)
         }
     }
@@ -859,7 +859,6 @@ class PlayerDecisionHudController(
      * @param hit 準星命中結果，沒有時為 null。
      */
     private fun renderHandAnalysis(context: GuiGraphics, prompt: PlayerDecisionPromptDto?, hit: HitResult?) {
-        if (!configStore.current.presentationVisibility.discardAnalysisEnabled) return
         val pointedTile = (hit as? EntityHitResult)?.entity as? MahjongTileEntity
         val client = Minecraft.getInstance()
         val playerId = client.player?.uuid?.toKotlinUuid()

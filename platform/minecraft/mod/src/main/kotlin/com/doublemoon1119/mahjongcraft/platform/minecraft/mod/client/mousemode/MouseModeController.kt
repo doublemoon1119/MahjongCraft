@@ -89,6 +89,7 @@ import kotlin.uuid.toKotlinUuid
  * @property statusPages 桌面中央的局況面板。
  * @property handLayout 手牌實際顯示的位置與角度。
  * @property info 畫面邊緣的本局資訊與各家資訊。
+ * @property wall 依個人設定藏起來的牌牆。
  * @property popups 打牌與鳴牌的提示。
  * @property configStore 個人設定。
  * @property settingsOpener 開啟完整的客戶端設定。
@@ -104,6 +105,7 @@ class MouseModeController(
     private val statusPages: TableStatusPageController,
     private val handLayout: ClientHandTileLayoutController,
     private val info: MouseModeInfoRenderer,
+    private val wall: MouseModeWall,
     private val popups: MouseModePopupRenderer,
     private val configStore: MahjongClientConfigStore,
     private val settingsOpener: MouseModeSettingsOpener,
@@ -154,6 +156,8 @@ class MouseModeController(
             !camera.isAway -> false
 
             entity === Minecraft.getInstance().player -> true
+
+            entity is MahjongTileEntity -> camera.progress >= HIDING_PROGRESS && wall.hides(entity)
 
             entity !is LivingEntity && entity !is MahjongBotEntity -> false
 
@@ -483,6 +487,7 @@ class MouseModeController(
         val seat = if (current.spectating) findSeat(client, current.seat.tableId, current.seat.seatIndex) else findSeat(client, player)
         if (seat != null) current.seat = seat
         info.show(current.seat)
+        wall.update(client, current.seat.tableId)
         val condition = conditionOf(client, player, current.seat, current.spectating, extraReach = LEAVING_REACH)
         val stage = updateStage(client, current)
         // 終局結算在對局結束之後才播放，播完才離開。
@@ -541,6 +546,7 @@ class MouseModeController(
                 // 進入前的按鍵提示不再需要。
                 if (!spectating) client.gui.setOverlayMessage(Component.empty(), false)
                 info.show(seat)
+                wall.update(client, seat.tableId)
                 val started = checkNotNull(session)
                 aimCamera(client, player, started, updateStage(client, started))
                 decisions.restorePanel()

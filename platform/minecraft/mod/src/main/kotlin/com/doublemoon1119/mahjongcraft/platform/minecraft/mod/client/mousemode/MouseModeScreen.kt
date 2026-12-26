@@ -165,7 +165,7 @@ internal class MouseModeScreen(
 
     override fun pointsAtTable(mouseX: Double, mouseY: Double): Boolean = !editor.isActive && (hidesInterface || !settings.contains(mouseX, mouseY) && !actions.contains(mouseX, mouseY) && !info.covers(mouseX, mouseY))
 
-    override val showsHandAnalysis: Boolean get() = !editor.isActive
+    override val showsHandAnalysis: Boolean get() = !editor.isActive && controller.settings.handAnalysisEnabled
 
     override fun analysisArea(width: Int, height: Int): ScreenRectangle = actions.analysisArea(this.width, this.height, width, height, controller.handArea(this.width, this.height))
 

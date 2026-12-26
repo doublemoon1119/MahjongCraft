@@ -14,6 +14,8 @@ import kotlinx.serialization.Serializable
  * @property discardStyle 點手牌時怎麼打出。
  * @property quickPass 跳過吃、碰、槓的快速操作。
  * @property quickDiscardDrawn 打出剛摸到的牌的快速操作。
+ * @property wallEnabled 發完牌之後是否繼續顯示牌牆。
+ * @property handAnalysisEnabled 是否顯示手牌分析，與第一人稱的設定分開。
  * @property keyHintEnabled 對局開始時是否提示開啟滑鼠模式的按鍵。用過一次滑鼠模式後關閉，不列在設定畫面。
  * @throws IllegalArgumentException 倍率或角度超出可以使用的範圍時。
  */
@@ -27,6 +29,8 @@ data class MouseModeConfig(
     @SerialName("discard-style") val discardStyle: MouseModeDiscardStyle = MouseModeDiscardStyle.SINGLE_CLICK,
     @SerialName("quick-pass") val quickPass: MouseModeQuickInput = MouseModeQuickInput.OFF,
     @SerialName("quick-discard-drawn") val quickDiscardDrawn: MouseModeQuickInput = MouseModeQuickInput.OFF,
+    @SerialName("wall-enabled") val wallEnabled: Boolean = true,
+    @SerialName("hand-analysis-enabled") val handAnalysisEnabled: Boolean = true,
     @SerialName("key-hint-enabled") val keyHintEnabled: Boolean = true,
 ) {
     init {

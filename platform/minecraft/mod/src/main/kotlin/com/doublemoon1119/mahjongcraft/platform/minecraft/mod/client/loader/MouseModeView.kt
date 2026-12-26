@@ -62,7 +62,7 @@ interface MouseModeView {
     fun settlementClick(tableId: Uuid): SettlementClick?
 
     /**
-     * 一個實體是否要藏起來才看得到牌桌：自己的身體，以及站在鏡頭與牌桌之間的人。
+     * 一個實體是否要藏起來才看得到牌桌：自己的身體、站在鏡頭與牌桌之間的人，以及個人設定不顯示的牌牆。
      *
      * @param entity 要畫的實體。
      * @return 要藏起來時為 true。
