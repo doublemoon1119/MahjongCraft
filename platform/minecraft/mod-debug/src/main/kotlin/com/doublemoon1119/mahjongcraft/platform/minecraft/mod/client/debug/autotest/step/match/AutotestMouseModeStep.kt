@@ -168,6 +168,12 @@ internal object AutotestMouseModeStep : AutotestStep {
         val before = ownPlayer(tableId)
         val drawn = before?.hand?.lastDrawn
         if (!check("A tile was just drawn", drawn != null, "${before?.hand}") || drawn == null) return
+        val drawnEntity = currentMatchTiles(client, tableId)[drawn.id]
+        val drawnPoint = drawnEntity?.let { screenPoint(shownCenter(it)) }
+        if (!check("The drawn tile is on the screen", drawnPoint != null) || drawnPoint == null) return
+        AutotestCursor.placeAt(client, drawnPoint.first, drawnPoint.second)
+        check("The cursor is on the drawn tile", waitUntil(MOUSE_MODE_TICKS) { (client.hitResult as? EntityHitResult)?.entity === drawnEntity })
+        screenshot("analysis")
         val chosen = before.hand.standingTiles[CHOSEN_TILE]
         val point = currentMatchTiles(client, tableId)[chosen.id]?.let { screenPoint(shownCenter(it)) }
         if (!check("The tile to raise is on the screen", point != null) || point == null) return

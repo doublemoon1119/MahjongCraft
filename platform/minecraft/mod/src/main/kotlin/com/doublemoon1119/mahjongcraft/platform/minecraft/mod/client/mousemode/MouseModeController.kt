@@ -143,11 +143,16 @@ class MouseModeController(
 
         override fun settlementClick(tableId: Uuid): SettlementClick? = session?.takeIf { it.seat.tableId == tableId }?.settlementClick
 
-        override fun hides(entity: Entity): Boolean = (entity is LivingEntity || entity is MahjongBotEntity) &&
+        override fun hides(entity: Entity): Boolean = when {
+            !camera.isAway -> false
+
+            entity === Minecraft.getInstance().player -> true
+
+            entity !is LivingEntity && entity !is MahjongBotEntity -> false
+
             // 移動到一半才藏起來，離開玩家的視角之前看得到的人不會突然消失。
-            camera.isAway &&
-            camera.progress >= HIDING_PROGRESS &&
-            viewedSeat?.blocksView(entity.x, entity.z) == true
+            else -> camera.progress >= HIDING_PROGRESS && viewedSeat?.blocksView(entity.x, entity.z) == true
+        }
     }
 
     /** 開關滑鼠模式的按鍵，預設單引號。 */

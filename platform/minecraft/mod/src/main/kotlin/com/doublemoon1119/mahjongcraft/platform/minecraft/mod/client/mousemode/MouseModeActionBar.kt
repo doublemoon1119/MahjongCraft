@@ -1,7 +1,9 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.v0.BuiltInGameActionIds
+import com.doublemoon1119.mahjongcraft.platform.minecraft.background.InterfaceBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionPromptDto
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.background.fillBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.hud.MouseModeHudLayoutConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.CompactDecisionHudContent
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.DecisionChoices
@@ -10,9 +12,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.Decisi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.DecisionTimerPart
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.PlayerDecisionHudController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.decisionEntriesFrom
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.decisionTimerWidth
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.decisionTriggerText
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.drawDecisionTimer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.drawDecisionTimerParts
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.tileSelectionDetailText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.ClaimedTileMarker
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.RestartableMarqueeButtonWidget
@@ -27,6 +28,7 @@ import net.minecraft.client.gui.navigation.ScreenRectangle
 import net.minecraft.network.chat.Component
 import net.minecraft.util.FormattedCharSequence
 import kotlin.math.ceil
+import kotlin.math.roundToInt
 import kotlin.time.Duration
 
 /**
@@ -238,6 +240,41 @@ internal class MouseModeActionBar(
     }
 
     /**
+     * 手牌分析要放在哪裡，見 [MouseModeHudLayout.analysis]。
+     *
+     * @param width 畫面寬度。
+     * @param height 畫面高度。
+     * @param panelWidth 面板寬度。
+     * @param panelHeight 面板高度。
+     * @param hand 移到鏡頭前面的手牌。沒有移動手牌時為 null。
+     * @return 面板的範圍。
+     */
+    fun analysisArea(width: Int, height: Int, panelWidth: Int, panelHeight: Int, hand: MouseModeHandArea?): ScreenRectangle {
+        val actions = arrange(width, height, hand)
+        return MouseModeHudLayout(width, height, config()).analysis(
+            width = panelWidth,
+            height = panelHeight,
+            hand = hand,
+            actions = actions,
+            texts = textArea(width, height, actions, linesOf(current?.prompt, width)),
+        )
+    }
+
+    /**
+     * 說明文字的範圍，見 [MouseModeHudLayout.texts]。
+     *
+     * @param width 畫面寬度。
+     * @param height 畫面高度。
+     * @param actions 按鈕與倒數的位置。
+     * @param lines 由上而下的每一行與顏色。
+     * @return 說明文字的範圍。沒有文字時為 null。
+     */
+    private fun textArea(width: Int, height: Int, actions: MouseModeActionLayout, lines: List<Pair<FormattedCharSequence, Int>>): ScreenRectangle? {
+        val widest = lines.maxOfOrNull { (text, _) -> font.width(text) } ?: return null
+        return MouseModeHudLayout(width, height, config()).texts(actions, width = widest, height = lines.size * TEXT_LINE_HEIGHT)
+    }
+
+    /**
      * 游標停在按鈕上時顯示的說明。
      *
      * @param entry 按鈕的動作。
@@ -277,10 +314,8 @@ internal class MouseModeActionBar(
      * @param lines 由上而下的每一行與顏色。
      */
     private fun drawLines(context: GuiGraphics, layout: MouseModeActionLayout, lines: List<Pair<FormattedCharSequence, Int>>) {
-        val height = lines.size * TEXT_LINE_HEIGHT
-        val top = layout.textBottom - height
-        val right = MouseModeHudLayout(context.guiWidth(), context.guiHeight(), config()).rightBeside(layout.countdown, top, height, layout.row.right())
-        lines.forEachIndexed { index, (text, color) -> context.drawString(font, text, right - font.width(text), top + index * TEXT_LINE_HEIGHT, color) }
+        val area = textArea(context.guiWidth(), context.guiHeight(), layout, lines) ?: return
+        lines.forEachIndexed { index, (text, color) -> context.drawString(font, text, area.right() - font.width(text), area.top() + index * TEXT_LINE_HEIGHT, color) }
     }
 
     /** 按鈕與倒數的繪製。版面編輯器的預覽也使用這裡。 */
@@ -462,27 +497,43 @@ internal class MouseModeActionBar(
         }
 
         /**
-         * 靠左對齊畫出放大的倒數。
+         * 靠左對齊畫出放大的倒數與深色底框。底框跟著數字的寬度縮短，四邊離數字一樣遠。
          *
          * @param context 本幀繪製環境。
-         * @param parts 倒數文字片段。
+         * @param parts 倒數文字片段。沒有片段時不畫底框。
          * @param area 倒數的範圍。
-         * @param growth 以文字的中心再放大幾倍。
+         * @param growth 以底框的中心再放大幾倍。
          */
         fun drawCountdown(context: GuiGraphics, parts: List<DecisionTimerPart>, area: ScreenRectangle, growth: Float = 1f) {
+            if (parts.isEmpty()) return
             val font = Minecraft.getInstance().font
-            val width = decisionTimerWidth(font, parts, COUNTDOWN_SCALE)
-            val centerX = area.left().coerceAtMost(context.guiWidth() - width) + width / 2
-            val centerY = area.top() + TEXT_HEIGHT * COUNTDOWN_SCALE / 2
+            val height = area.height()
+            val digitsWidth = (parts.sumOf { font.width(it.text) } - LETTER_SPACING) * COUNTDOWN_SCALE
+            val digitsHeight = DIGIT_HEIGHT * COUNTDOWN_SCALE
+            val padding = (height - digitsHeight) / 2
+            val width = (digitsWidth + padding * 2).roundToInt()
             context.pose().pushPose()
-            context.pose().translate(centerX.toFloat(), centerY, 0f)
+            context.pose().translate(area.left().coerceAtMost(context.guiWidth() - width) + width / 2f, area.top() + height / 2f, 0f)
             context.pose().scale(growth, growth, 1f)
-            context.pose().translate(-centerX.toFloat(), -centerY, 0f)
-            context.drawDecisionTimer(renderer = font, parts = parts, y = area.top(), centerX = centerX, scale = COUNTDOWN_SCALE)
+            context.pose().translate(-width / 2f, -height / 2f, 0f)
+            context.fillBackground(InterfaceBackground.WORLD_PLAYER_INFO, 0, 0, width, height, COUNTDOWN_BACKGROUND)
+            context.pose().translate((width - digitsWidth) / 2, padding, 0f)
+            context.pose().scale(COUNTDOWN_SCALE, COUNTDOWN_SCALE, 1f)
+            // 底框已經夠深，不加文字陰影，右側與下方才不會看起來比較窄。
+            context.drawDecisionTimerParts(font, parts, x = 0, y = 0, shadow = false)
             context.pose().popPose()
         }
 
-        /** 文字的可見高度。 */
+        /** 倒數底框的顏色。 */
+        private const val COUNTDOWN_BACKGROUND: Int = 0xD0101722.toInt()
+
+        /** 數字的可見高度。 */
+        private const val DIGIT_HEIGHT: Int = 7
+
+        /** 每個字後面的間隔，最後一個字之後看不見。 */
+        private const val LETTER_SPACING: Int = 1
+
+        /** 按鈕文字的可見高度。 */
         private const val TEXT_HEIGHT: Int = 8
 
         /** 有鳴牌標記時，牌面往下讓出的距離。 */

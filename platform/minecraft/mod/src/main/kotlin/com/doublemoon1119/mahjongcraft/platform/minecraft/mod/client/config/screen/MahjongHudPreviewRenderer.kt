@@ -125,6 +125,7 @@ class MahjongHudPreviewRenderer(
         HudElement.AUTOMATIC_CONTROL -> automaticControlLayout(automaticControlLabels, screenWidth, screenHeight)?.let { layout ->
             MahjongHudPreviewSize(width = layout.bounds.width, height = layout.bounds.height)
         }
+        HudElement.MOUSE_HAND_ANALYSIS -> size(HudElement.ANALYSIS, scenario, automaticControlLabels, screenWidth, screenHeight)
         HudElement.MOUSE_AUTOMATIC_CONTROL -> size(HudElement.AUTOMATIC_CONTROL, scenario, automaticControlLabels, screenWidth, screenHeight)
         HudElement.MOUSE_ACTIONS -> MahjongHudPreviewSize(width = MouseModeHudLayout.ACTIONS_WIDTH, height = MouseModeHudLayout.ACTION_HEIGHT)
         HudElement.MOUSE_COUNTDOWN -> MahjongHudPreviewSize(width = MouseModeHudLayout.COUNTDOWN_WIDTH, height = MouseModeHudLayout.COUNTDOWN_HEIGHT)
@@ -168,7 +169,9 @@ class MahjongHudPreviewRenderer(
                 ratioX = layout.compactPromptX,
                 ratioY = layout.compactPromptY,
             )
-            HudElement.ANALYSIS -> decisionHud.renderAnalysisPanel(context, analysisContent(), layout.discardAnalysisY)
+            HudElement.ANALYSIS -> analysisContent().let { content ->
+                decisionHud.renderAnalysisPanel(context, content, decisionHud.analysisLayout(context.guiWidth(), context.guiHeight(), content, layout.discardAnalysisY))
+            }
             HudElement.AUTOMATIC_CONTROL -> automaticControlHud.renderRows(
                 context = context,
                 rows = automaticControlRows(automaticControlLabels),
@@ -214,6 +217,11 @@ class MahjongHudPreviewRenderer(
                 parts = PREVIEW_TIMER_PARTS,
                 area = layout.place(element, MouseModeHudLayout.COUNTDOWN_WIDTH, MouseModeHudLayout.COUNTDOWN_HEIGHT),
             )
+            MouseModeHudElement.HAND_ANALYSIS -> analysisContent().let { content ->
+                val panel = decisionHud.analysisLayout(context.guiWidth(), context.guiHeight(), content, ratioY = 0.0)
+                val area = layout.place(element, panel.panelWidth, panel.panelHeight)
+                decisionHud.renderAnalysisPanel(context, content, panel.copy(fixedLeft = area.left(), fixedTop = area.top()))
+            }
             else -> mouseModeInfo.renderPreview(context, element, layout)
         }
     }

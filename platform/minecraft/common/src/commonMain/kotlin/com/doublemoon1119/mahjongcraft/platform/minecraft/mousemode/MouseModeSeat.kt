@@ -81,7 +81,7 @@ data class MouseModeSeat(
     }
 
     /**
-     * 站在一個位置的人會不會擋住鏡頭。鏡頭在這個座位的後上方，坐在這裡或站在後面看的人都會擋住，左右與對面的人不會。
+     * 站在一個位置的人會不會擋住鏡頭。鏡頭在這個座位的後上方，坐在這裡、站在後面看或站到桌面上的人都會擋住，左右與對面的人不會。
      *
      * @param x 站的位置的世界 X 座標。
      * @param z 站的位置的世界 Z 座標。
@@ -91,7 +91,8 @@ data class MouseModeSeat(
         val angle = yaw * PI / 180
         val behind = (x - centerX) * sin(angle) - (z - centerZ) * cos(angle)
         val aside = (x - centerX) * cos(angle) + (z - centerZ) * sin(angle)
-        return behind >= TABLE_EDGE_DISTANCE && abs(aside) <= behind
+        val onTable = max(abs(behind), abs(aside)) < TABLE_EDGE_DISTANCE
+        return onTable || behind >= TABLE_EDGE_DISTANCE && abs(aside) <= behind
     }
 
     private companion object {

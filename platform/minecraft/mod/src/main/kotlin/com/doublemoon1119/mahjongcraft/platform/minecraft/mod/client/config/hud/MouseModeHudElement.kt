@@ -25,4 +25,7 @@ enum class MouseModeHudElement {
 
     /** 倒數。 */
     COUNTDOWN,
+
+    /** 手牌分析。 */
+    HAND_ANALYSIS,
 }

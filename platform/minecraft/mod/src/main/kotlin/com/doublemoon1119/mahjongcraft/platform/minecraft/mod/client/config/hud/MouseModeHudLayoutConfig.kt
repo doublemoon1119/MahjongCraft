@@ -5,7 +5,7 @@ import kotlinx.serialization.Serializable
 
 /**
  * 滑鼠模式中各個 HUD 的位置，以合法可移動範圍的比例保存。零代表左／上界，一代表右／下界。
- * 操作按鈕與倒數維持預設值時，實際的位置對齊手牌與摸牌的位置。
+ * 操作按鈕、倒數與手牌分析維持預設值時，實際的位置對齊手牌與摸牌的位置。
  *
  * @property roundInfoX 本局資訊的水平位置比例。
  * @property roundInfoY 本局資訊的垂直位置比例。
@@ -23,6 +23,8 @@ import kotlinx.serialization.Serializable
  * @property actionsY 操作按鈕的垂直位置比例。
  * @property countdownX 倒數的水平位置比例。
  * @property countdownY 倒數的垂直位置比例。
+ * @property handAnalysisX 手牌分析的水平位置比例。
+ * @property handAnalysisY 手牌分析的垂直位置比例。
  * @throws IllegalArgumentException 任一位置比例不在 0 至 1（含邊界）之間時。
  */
 @Serializable
@@ -43,6 +45,8 @@ data class MouseModeHudLayoutConfig(
     @SerialName("actions-y") val actionsY: Double = 0.71,
     @SerialName("countdown-x") val countdownX: Double = 0.94,
     @SerialName("countdown-y") val countdownY: Double = 0.7,
+    @SerialName("hand-analysis-x") val handAnalysisX: Double = 0.66,
+    @SerialName("hand-analysis-y") val handAnalysisY: Double = 0.48,
 ) {
     init {
         MouseModeHudElement.entries.forEach { element ->
@@ -66,6 +70,7 @@ data class MouseModeHudLayoutConfig(
         MouseModeHudElement.PLAYER_SELF -> playerSelfX to playerSelfY
         MouseModeHudElement.ACTIONS -> actionsX to actionsY
         MouseModeHudElement.COUNTDOWN -> countdownX to countdownY
+        MouseModeHudElement.HAND_ANALYSIS -> handAnalysisX to handAnalysisY
     }
 
     /**
@@ -85,5 +90,6 @@ data class MouseModeHudLayoutConfig(
         MouseModeHudElement.PLAYER_SELF -> copy(playerSelfX = x, playerSelfY = y)
         MouseModeHudElement.ACTIONS -> copy(actionsX = x, actionsY = y)
         MouseModeHudElement.COUNTDOWN -> copy(countdownX = x, countdownY = y)
+        MouseModeHudElement.HAND_ANALYSIS -> copy(handAnalysisX = x, handAnalysisY = y)
     }
 }

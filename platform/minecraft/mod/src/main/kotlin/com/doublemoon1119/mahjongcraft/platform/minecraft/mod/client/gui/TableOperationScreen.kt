@@ -18,8 +18,14 @@ interface TableOperationScreen {
      */
     fun pointsAtTable(mouseX: Double, mouseY: Double): Boolean
 
-    /** 移到鏡頭前面的手牌，上緣在畫面的哪裡。其他提示不擋住它。沒有移動手牌時為 null。 */
-    val handTop: Int? get() = null
+    /**
+     * 手牌分析要放在哪裡。
+     *
+     * @param width 面板的寬度。
+     * @param height 面板的高度。
+     * @return 面板的範圍。null 時依玩家設定的一般位置。
+     */
+    fun analysisArea(width: Int, height: Int): ScreenRectangle? = null
 
     /**
      * 自動操作清單要放在哪裡。

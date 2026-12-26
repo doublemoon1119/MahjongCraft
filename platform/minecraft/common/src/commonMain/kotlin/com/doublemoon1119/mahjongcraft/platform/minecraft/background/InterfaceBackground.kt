@@ -69,7 +69,7 @@ enum class InterfaceBackground(
     /** 自動操作狀態。 */
     HUD_AUTOMATIC("hud_automatic"),
 
-    /** 桌邊的玩家資訊。 */
+    /** 桌邊的玩家資訊，也用於滑鼠模式的倒數底框。 */
     WORLD_PLAYER_INFO("world_player_info"),
 
     /** 桌上的本局資訊。 */

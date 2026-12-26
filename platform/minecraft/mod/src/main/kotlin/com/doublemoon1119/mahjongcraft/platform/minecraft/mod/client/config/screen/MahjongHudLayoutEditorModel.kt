@@ -74,6 +74,13 @@ internal enum class HudElement(
         mouseModeElement = MouseModeHudElement.COUNTDOWN,
     ),
 
+    /** 滑鼠模式的手牌分析。兩軸皆可調整。 */
+    MOUSE_HAND_ANALYSIS(
+        translationKey = MinecraftClientConfigScreenKeys.HUD_LAYOUT_DISCARD_ANALYSIS,
+        adjustsHorizontally = true,
+        mouseModeElement = MouseModeHudElement.HAND_ANALYSIS,
+    ),
+
     /** 滑鼠模式的本局資訊。兩軸皆可調整。 */
     MOUSE_ROUND_INFO(
         translationKey = MinecraftClientConfigScreenKeys.HUD_LAYOUT_ROUND_INFO,

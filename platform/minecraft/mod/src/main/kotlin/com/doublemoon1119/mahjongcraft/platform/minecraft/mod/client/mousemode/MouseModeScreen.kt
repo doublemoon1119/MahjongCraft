@@ -58,8 +58,7 @@ internal class MouseModeScreen(
 
     override fun pointsAtTable(mouseX: Double, mouseY: Double): Boolean = !actions.contains(mouseX, mouseY) && !info.covers(mouseX, mouseY)
 
-    override val handTop: Int?
-        get() = controller.handArea(width, height)?.top
+    override fun analysisArea(width: Int, height: Int): ScreenRectangle = actions.analysisArea(this.width, this.height, width, height, controller.handArea(this.width, this.height))
 
     override fun automaticControlArea(width: Int, height: Int): ScreenRectangle = info.automaticControlArea(this.width, this.height, width, height)
 

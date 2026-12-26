@@ -80,12 +80,25 @@ internal fun GuiGraphics.drawDecisionTimer(
     val width = parts.sumOf { renderer.width(it.text) }
     pose().pushPose()
     pose().scale(scale, scale, 1f)
-    var x = centerX / scale - width / 2f
-    parts.forEach { part ->
-        drawString(renderer, part.text, x.toInt(), (y / scale).toInt(), part.color)
-        x += renderer.width(part.text)
-    }
+    drawDecisionTimerParts(renderer, parts, x = (centerX / scale - width / 2f).toInt(), y = (y / scale).toInt(), shadow = true)
     pose().popPose()
+}
+
+/**
+ * 由左至右畫出倒數的每一段文字。
+ *
+ * @param renderer 文字繪製器。
+ * @param parts 依顯示順序排列的倒數文字與顏色。
+ * @param x 第一段文字的左界。
+ * @param y 文字的上緣座標。
+ * @param shadow 是否畫出文字陰影。
+ */
+internal fun GuiGraphics.drawDecisionTimerParts(renderer: Font, parts: List<DecisionTimerPart>, x: Int, y: Int, shadow: Boolean) {
+    var left = x
+    parts.forEach { part ->
+        drawString(renderer, part.text, left, y, part.color, shadow)
+        left += renderer.width(part.text)
+    }
 }
 
 /** 基本時間的文字顏色。 */

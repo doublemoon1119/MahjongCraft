@@ -18,7 +18,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.automatic.A
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.background.fillBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongClientConfigStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.hud.MahjongHudPreviewScreen
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.hud.hudRatio
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.TableOperationScreen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.network.sendToServer
@@ -876,12 +875,10 @@ class PlayerDecisionHudController(
             is HandAnalysisSelection.Current -> handAnalysisContent(decisionTexts, selection.analysis)
         }
         if (content.cells.isEmpty()) return
-        val ratioY = configStore.current.hudLayout.discardAnalysisY
-        val handTop = (client.screen as? TableOperationScreen)?.handTop ?: return renderAnalysisPanel(context, content, ratioY)
-        // 不擋住移到鏡頭前面的手牌。
-        val layout = analysisLayout(context.guiWidth(), context.guiHeight(), content, ratioY)
-        val top = minOf(layout.panelTop, handTop - HAND_GAP - layout.panelHeight)
-        renderAnalysisPanel(context, content, hudRatio(top, context.guiHeight(), layout.panelHeight))
+        val layout = analysisLayout(context.guiWidth(), context.guiHeight(), content, configStore.current.hudLayout.discardAnalysisY)
+        // 以游標操作牌桌的畫面自己決定位置，不擋住手牌與按鈕。
+        val area = (client.screen as? TableOperationScreen)?.analysisArea(layout.panelWidth, layout.panelHeight)
+        renderAnalysisPanel(context, content, if (area == null) layout else layout.copy(fixedLeft = area.left(), fixedTop = area.top()))
     }
 
     /**
@@ -926,11 +923,10 @@ class PlayerDecisionHudController(
      *
      * @param context 繪製環境。
      * @param content 手牌分析內容。
-     * @param ratioY 垂直位置比例。
+     * @param layout 由 [analysisLayout] 依相同內容計算的版位。
      */
-    internal fun renderAnalysisPanel(context: GuiGraphics, content: DiscardAnalysisContent, ratioY: Double) {
+    internal fun renderAnalysisPanel(context: GuiGraphics, content: DiscardAnalysisContent, layout: DiscardAnalysisLayout) {
         val renderer = Minecraft.getInstance().font
-        val layout = analysisLayout(context.guiWidth(), context.guiHeight(), content, ratioY)
         context.fillBackground(
             background = InterfaceBackground.HUD_ANALYSIS,
             left = layout.panelLeft,
@@ -973,9 +969,6 @@ class PlayerDecisionHudController(
 
         /** 單獨顯示倒數時的文字縮放比例。 */
         private const val TIMER_SCALE = 1.5f
-
-        /** 手牌分析與移到鏡頭前面的手牌之間的距離。 */
-        private const val HAND_GAP = 6
 
         /** 精簡提示標題的 RGB 色值。 */
         private const val COMPACT_HUD_TITLE_COLOR = 0xFFD54F

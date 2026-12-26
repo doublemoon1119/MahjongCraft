@@ -686,6 +686,7 @@ like vanilla. The built-in Wooden theme provides all of them.
   Pixels with less than 10% opacity are not drawn.
 - `world_player_info`, `world_round_info`, `world_room_info`, `world_dice`, `world_tile_popup`, `world_confirm`: the
   panels at the table for players, the round, a waiting room, dice results, tile popups and confirming chosen tiles.
+  `world_player_info` is also behind the countdown in mouse mode.
 - `settlement`: every settlement panel. In a win settlement it replaces the outermost container's background, whatever
   colour the template gives it.
 

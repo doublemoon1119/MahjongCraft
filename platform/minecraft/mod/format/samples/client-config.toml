@@ -52,7 +52,7 @@ automatic-control-status-x = 0.1
 automatic-control-status-y = 0.22
 
 # HUD positions in mouse mode. 0.0 is the left or top edge, 1.0 is the right or bottom edge.
-# With the default values, the action buttons and the countdown line up with the hand.
+# With the default values, the action buttons, the countdown and the hand analysis line up with the hand.
 [hud-layout.mouse-mode]
 round-info-x = 0.01
 round-info-y = 0.02
@@ -70,6 +70,8 @@ actions-x = 0.9
 actions-y = 0.71
 countdown-x = 0.94
 countdown-y = 0.7
+hand-analysis-x = 0.66
+hand-analysis-y = 0.48
 
 # Mouse mode: play with a free cursor and a fixed camera above the table.
 [mouse-mode]

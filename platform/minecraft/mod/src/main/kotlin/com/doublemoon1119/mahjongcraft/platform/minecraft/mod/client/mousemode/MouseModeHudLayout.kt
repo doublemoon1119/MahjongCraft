@@ -55,9 +55,8 @@ internal class MouseModeHudLayout(
         val row = hand?.takeUnless { isMoved(MouseModeHudElement.ACTIONS) }
             ?.let { ScreenRectangle(it.right - ACTIONS_WIDTH, maximumBottom - ACTION_HEIGHT, ACTIONS_WIDTH, ACTION_HEIGHT) }
             ?: place(MouseModeHudElement.ACTIONS, ACTIONS_WIDTH, ACTION_HEIGHT).raisedTo(maximumBottom)
-        // 與按鈕的中間同高。
         val countdown = hand?.takeUnless { isMoved(MouseModeHudElement.COUNTDOWN) }
-            ?.let { ScreenRectangle(it.drawnLeft, maximumBottom - (ACTION_HEIGHT + COUNTDOWN_HEIGHT) / 2, COUNTDOWN_WIDTH, COUNTDOWN_HEIGHT) }
+            ?.let { ScreenRectangle(it.drawnLeft, maximumBottom - COUNTDOWN_HEIGHT, COUNTDOWN_WIDTH, COUNTDOWN_HEIGHT) }
             ?: place(MouseModeHudElement.COUNTDOWN, COUNTDOWN_WIDTH, COUNTDOWN_HEIGHT).raisedTo(maximumBottom)
         val all = listOfNotNull(skipWidth) + widths.reversed()
         // 上方不夠放時整組往下移，直到每一列都在畫面中或碰到手牌。
@@ -73,6 +72,50 @@ internal class MouseModeHudLayout(
             row = row,
             textBottom = placed.minOfOrNull { it.top() - GAP } ?: row.bottom(),
         )
+    }
+
+    /**
+     * 手牌分析的位置。
+     *
+     * - 玩家沒有調整過位置時放在按鈕上方，右側對齊最右邊那張立牌的右側，太寬時往左延伸。沒有按鈕時也在同一個高度。
+     * - 調整過或沒有移動手牌時使用設定的位置。
+     * - 都不擋住手牌、按鈕、按鈕上方的說明文字與倒數，重疊時往上讓開，上方放不下時改到下方。
+     *
+     * @param width 面板寬度。
+     * @param height 面板高度。
+     * @param hand 移到鏡頭前面的手牌。沒有移動手牌時為 null。
+     * @param actions 按鈕與倒數的位置。
+     * @param texts 按鈕上方說明文字的範圍。沒有文字時為 null。
+     * @return 面板的範圍。
+     */
+    fun analysis(width: Int, height: Int, hand: MouseModeHandArea?, actions: MouseModeActionLayout, texts: ScreenRectangle?): ScreenRectangle {
+        val maximumBottom = hand?.top?.minus(GAP) ?: screenHeight
+        val occupied = actions.buttons + listOfNotNull(actions.skip, actions.countdown, texts)
+        val preferred = hand?.takeUnless { isMoved(MouseModeHudElement.HAND_ANALYSIS) }
+            ?.let { ScreenRectangle((it.right - width).coerceAtLeast(0), (actions.row.top() - GAP - height).coerceAtLeast(0), width, height) }
+            ?: place(MouseModeHudElement.HAND_ANALYSIS, width, height).raisedTo(maximumBottom)
+        val above = occupied.sortedByDescending(ScreenRectangle::bottom).fold(preferred) { area, other ->
+            if (area.overlaps(other)) area.raisedTo(other.top() - GAP) else area
+        }
+        if (occupied.none { it.overlaps(above) }) return above
+        val below = occupied.sortedBy(ScreenRectangle::top).fold(preferred) { area, other ->
+            if (area.overlaps(other)) ScreenRectangle(area.left(), other.bottom() + GAP, width, height) else area
+        }
+        return if (below.bottom() <= maximumBottom) below else above
+    }
+
+    /**
+     * 按鈕上方說明文字的範圍。靠右對齊，避開倒數。
+     *
+     * @param actions 按鈕與倒數的位置。
+     * @param width 最寬那一行的寬度。
+     * @param height 所有行的高度。
+     * @return 說明文字的範圍。
+     */
+    fun texts(actions: MouseModeActionLayout, width: Int, height: Int): ScreenRectangle {
+        val top = actions.textBottom - height
+        val right = rightBeside(actions.countdown, top, height, actions.row.right())
+        return ScreenRectangle(right - width, top, width, height)
     }
 
     /**
@@ -144,10 +187,10 @@ internal class MouseModeHudLayout(
         /** 相鄰兩列按鈕的間隔。 */
         private const val ROW_STEP: Int = ACTION_HEIGHT + GAP
 
-        /** 位置設定以這個寬度計算倒數，數字靠左對齊。 */
-        const val COUNTDOWN_WIDTH: Int = 90
+        /** 位置設定以這個寬度計算倒數。實際的底框跟著數字縮短，靠左對齊。 */
+        const val COUNTDOWN_WIDTH: Int = 122
 
-        /** 倒數的高度。 */
-        const val COUNTDOWN_HEIGHT: Int = 20
+        /** 倒數的高度，與按鈕相同。 */
+        const val COUNTDOWN_HEIGHT: Int = ACTION_HEIGHT
     }
 }

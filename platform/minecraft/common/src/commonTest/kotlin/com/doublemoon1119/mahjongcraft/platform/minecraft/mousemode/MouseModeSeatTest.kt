@@ -69,7 +69,7 @@ class MouseModeSeatTest {
         assertNull(south.handShift(listOf(south.handCenterAt(0.0), 0.5 to 0.5)))
     }
 
-    /** 坐在這個座位或站在後面的人擋住鏡頭，左右、對面與坐在隔壁的人不會。 */
+    /** 坐在這個座位、站在後面或站到桌面上的人擋住鏡頭，左右、對面與坐在隔壁的人不會。 */
     @Test
     fun `only people on the side of the camera block the view`() {
         listOf(0.0, 90.0, 180.0, 270.0).forEach { yaw ->
@@ -81,6 +81,8 @@ class MouseModeSeatTest {
 
             assertTrue(blocks(behind = 2.0, right = 0.0), "The own seat at $yaw")
             assertTrue(blocks(behind = 3.5, right = 1.0), "Someone behind the seat at $yaw")
+            assertTrue(blocks(behind = 1.0, right = 0.5), "Someone on the near side of the table at $yaw")
+            assertTrue(blocks(behind = -1.0, right = 0.0), "Someone on the far side of the table at $yaw")
             assertFalse(blocks(behind = 0.0, right = 2.0), "The seat on the right at $yaw")
             assertFalse(blocks(behind = 0.0, right = -2.0), "The seat on the left at $yaw")
             assertFalse(blocks(behind = -2.0, right = 0.0), "The opposite seat at $yaw")

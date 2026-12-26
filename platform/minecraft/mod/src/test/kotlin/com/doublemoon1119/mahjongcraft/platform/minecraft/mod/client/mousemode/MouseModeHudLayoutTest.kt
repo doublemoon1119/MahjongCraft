@@ -101,6 +101,60 @@ class MouseModeHudLayoutTest {
         }
     }
 
+    /** 手牌分析在按鈕上方，右側對齊手牌的右側。沒有按鈕時高度不變，按鈕排成兩列或有說明文字時往上讓開。 */
+    @Test
+    fun `the hand analysis sits above the buttons`() {
+        fun place(widths: List<Int>, textHeight: Int? = null) = layout().let { layout ->
+            val actions = layout.actions(widths, skipWidth = 44, hand = handAt(200))
+            layout.analysis(150, 60, handAt(200), actions, textHeight?.let { layout.texts(actions, width = 100, height = it) })
+        }
+
+        val single = place(listOf(80, 60))
+        assertEquals(HAND_RIGHT, single.right())
+        assertEquals(layout().actions(listOf(80, 60), skipWidth = 44, hand = handAt(200)).row.top() - MouseModeHudLayout.GAP, single.bottom())
+        assertEquals(single, place(emptyList()))
+        assertTrue(place(List(8) { 90 }).bottom() < single.bottom())
+        assertTrue(place(listOf(80), textHeight = 22).bottom() < single.bottom())
+    }
+
+    /** 手牌分析很寬時往左延伸，不超出畫面左側。 */
+    @Test
+    fun `a wide hand analysis stays on the screen`() {
+        val area = layout().analysis(340, 60, handAt(200), layout().actions(emptyList(), skipWidth = null, hand = handAt(200)), texts = null)
+
+        assertEquals(0, area.left())
+    }
+
+    /** 調整過位置的手牌分析留在設定的地方，只有擋住按鈕或手牌時才往上讓開。 */
+    @Test
+    fun `a moved hand analysis only gives way to the buttons and the hand`() {
+        val actions = layout().actions(widths = listOf(80, 60), skipWidth = 44, hand = handAt(200))
+        val free = layout(MouseModeHudLayoutConfig(handAnalysisX = 0.0, handAnalysisY = 0.1)).analysis(100, 60, handAt(200), actions, texts = null)
+        val blocked = layout(MouseModeHudLayoutConfig(handAnalysisX = 0.5, handAnalysisY = 1.0)).analysis(100, 60, handAt(200), actions, texts = null)
+
+        assertEquals(ScreenRectangle(0, 21, 100, 60), free)
+        assertEquals(actions.row.top() - MouseModeHudLayout.GAP, blocked.bottom())
+    }
+
+    /** 按鈕拖到畫面最上方時，和它重疊的手牌分析改放在下方。 */
+    @Test
+    fun `the hand analysis goes below buttons at the top`() {
+        val layout = layout(MouseModeHudLayoutConfig(actionsX = 0.0, actionsY = 0.0, handAnalysisX = 0.0, handAnalysisY = 0.0))
+        val actions = layout.actions(widths = listOf(180), skipWidth = 44, hand = handAt(200))
+
+        assertEquals(ScreenRectangle(0, MouseModeHudLayout.ACTION_HEIGHT + MouseModeHudLayout.GAP, 100, 60), layout.analysis(100, 60, handAt(200), actions, texts = null))
+    }
+
+    /** 比按鈕列還寬的說明文字，也不和旁邊的手牌分析重疊。 */
+    @Test
+    fun `the hand analysis avoids long text`() {
+        val layout = layout(MouseModeHudLayoutConfig(handAnalysisX = 0.0, handAnalysisY = 0.5))
+        val actions = layout.actions(widths = listOf(80), skipWidth = 44, hand = handAt(200))
+        val texts = layout.texts(actions, width = 280, height = 22)
+
+        assertTrue(!overlaps(texts, layout.analysis(100, 60, handAt(200), actions, texts)))
+    }
+
     /** 兩個範圍是否重疊。 */
     private fun overlaps(first: ScreenRectangle, second: ScreenRectangle): Boolean = first.left() < second.right() && first.right() > second.left() && first.top() < second.bottom() && first.bottom() > second.top()
 

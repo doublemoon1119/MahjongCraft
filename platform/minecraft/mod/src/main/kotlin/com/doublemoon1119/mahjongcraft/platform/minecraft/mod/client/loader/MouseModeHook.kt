@@ -78,7 +78,7 @@ object MouseModeHook {
     fun isAway(): Boolean = view?.isAway == true
 
     /**
-     * 一個實體是否站在鏡頭與牌桌之間，要藏起來才看得到牌桌。
+     * 一個實體是否要藏起來才看得到牌桌：自己的身體，以及站在鏡頭與牌桌之間的人。
      *
      * @param entity 要畫的實體。
      * @return 要藏起來時為 true。
