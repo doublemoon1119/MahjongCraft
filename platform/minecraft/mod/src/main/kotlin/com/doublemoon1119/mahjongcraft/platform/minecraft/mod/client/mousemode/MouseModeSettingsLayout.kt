@@ -98,7 +98,7 @@ internal class MouseModeSettingsLayout(screenWidth: Int, maximumBottom: Int, but
         const val MARGIN: Int = 4
 
         /** 設定按鈕的高度。 */
-        const val BUTTON_HEIGHT: Int = 16
+        const val BUTTON_HEIGHT: Int = 20
 
         /** 面板的寬度。 */
         const val WIDTH: Int = 236

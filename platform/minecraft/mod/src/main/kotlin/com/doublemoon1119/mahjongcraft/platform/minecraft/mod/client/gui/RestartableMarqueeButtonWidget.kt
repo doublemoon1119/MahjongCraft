@@ -16,7 +16,7 @@ import kotlin.time.Duration
  *
  * 提示框超出畫面上下緣時推回畫面內。比畫面還高時上下捲動，游標重新進入或重新取得焦點後從頂端開始。
  *
- * 可另外設定五種外觀與操作：標示選中狀態的白色外框、展開清單用的選擇器箭頭、取代文字的像素圖示、不繪製文字
+ * 可另外設定六種外觀與操作：標示選中狀態的白色外框、展開清單用的選擇器箭頭、取代文字或放在文字左邊的像素圖示、不繪製文字
  * （文字只供旁白），以及讓右鍵也觸發動作（供循環切換按鈕往回選）。
  *
  * @param x 按鈕左界。
@@ -48,6 +48,9 @@ internal class RestartableMarqueeButtonWidget private constructor(
 
     /** 取代按鈕文字置中繪製的圖示。設定後按鈕文字只供旁白使用。沒有圖示時為 null。 */
     var icon: PixelIcon? = null
+
+    /** 放在按鈕文字左邊的圖示，與文字一起置中。沒有圖示時為 null。 */
+    var leadingIcon: PixelIcon? = null
 
     /** 是否在按鈕上繪製文字。關閉時按鈕文字只供旁白使用，例如沒有勾選時是空方塊的勾選方塊。 */
     var showsMessage: Boolean = true
@@ -144,26 +147,39 @@ internal class RestartableMarqueeButtonWidget private constructor(
     private fun renderMessage(context: GuiGraphics, text: Component, hovered: Boolean) {
         val textRenderer = Minecraft.getInstance().font
         val padding = if (selectorExpanded == null) HORIZONTAL_PADDING else SELECTOR_TEXT_PADDING
-        val availableWidth = (width - padding * 2).coerceAtLeast(1)
+        val iconSpace = leadingIcon?.let(::leadingIconSpace) ?: 0
+        val availableWidth = (width - padding * 2 - iconSpace).coerceAtLeast(1)
         val textWidth = textRenderer.width(text)
         val textY = y + (height - VANILLA_VISIBLE_TEXT_HEIGHT) / 2
         val color = if (active) 0xFFFFFF else 0xA0A0A0
-        if (textWidth <= availableWidth) {
-            context.drawString(textRenderer, text, x + (width - textWidth) / 2, textY, color)
-            return
-        }
-        if (!hovered) {
-            val fitted = fitClientText(textRenderer, text, availableWidth)
-            context.drawString(textRenderer, fitted, x + (width - textRenderer.width(fitted)) / 2, textY, color)
+        if (textWidth <= availableWidth || !hovered) {
+            val shown = if (textWidth <= availableWidth) text else fitClientText(textRenderer, text, availableWidth)
+            val left = x + (width - iconSpace - textRenderer.width(shown)) / 2
+            renderLeadingIcon(context, left, color)
+            context.drawString(textRenderer, shown, left + iconSpace, textY, color)
             return
         }
 
         val overflow = textWidth - availableWidth
         val elapsed = if (hovered) (measuringTimeNow() - hoverStartedAt).coerceAtLeast(Duration.ZERO) else Duration.ZERO
         val scrollX = MarqueeTiming.offset(elapsed, overflow)
-        context.enableScissor(x + padding, y, x + width - padding, y + height)
-        context.drawString(textRenderer, text, x + padding - scrollX, textY, color)
+        val textLeft = x + padding + iconSpace
+        renderLeadingIcon(context, x + padding, color)
+        context.enableScissor(textLeft, y, x + width - padding, y + height)
+        context.drawString(textRenderer, text, textLeft - scrollX, textY, color)
         context.disableScissor()
+    }
+
+    /**
+     * 繪製文字左邊的圖示。沒有圖示時不繪製。
+     *
+     * @param context 本幀繪製環境。
+     * @param left 圖示左界。
+     * @param color 不含透明度的 RGB 顏色。
+     */
+    private fun renderLeadingIcon(context: GuiGraphics, left: Int, color: Int) {
+        val shown = leadingIcon ?: return
+        PixelIcons.icon(context = context, icon = shown, x = left, y = y + (height - shown.height) / 2, color = color)
     }
 
     override fun adjustTooltipPositioner(base: ClientTooltipPositioner): ClientTooltipPositioner = ScreenFittingTooltipPositioner(
@@ -230,6 +246,9 @@ internal class RestartableMarqueeButtonWidget private constructor(
         /** 文字左右預留的像素數。 */
         private const val HORIZONTAL_PADDING = 4
 
+        /** 文字左邊的圖示與文字的距離。 */
+        private const val LEADING_ICON_GAP = 4
+
         /** 用於垂直置中文字的可見字高。 */
         private const val VANILLA_VISIBLE_TEXT_HEIGHT = 8
 
@@ -260,6 +279,14 @@ internal class RestartableMarqueeButtonWidget private constructor(
          * @return 按鈕寬度。
          */
         fun buttonWidth(textWidth: Int): Int = textWidth + HORIZONTAL_PADDING * 2
+
+        /**
+         * 文字左邊的圖示佔的寬度，包含與文字的距離。
+         *
+         * @param icon 圖示。
+         * @return 按鈕要多留的寬度。
+         */
+        fun leadingIconSpace(icon: PixelIcon): Int = icon.width + LEADING_ICON_GAP
 
         /**
          * 建立按鈕建構器。

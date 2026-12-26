@@ -7,6 +7,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.row.
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.row.ConfigRowControls
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.row.MouseModeConfigRows
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.ControlTooltip
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.PixelIcon
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.RestartableMarqueeButtonWidget
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.ScreenRendering
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.scroll.ScrollState
@@ -94,12 +95,15 @@ internal class MouseModeSettingsPanel(
         layout = MouseModeSettingsLayout(
             screenWidth = width,
             maximumBottom = maximumBottom,
-            buttonWidth = RestartableMarqueeButtonWidget.buttonWidth(font.width(label)) + BUTTON_EXTRA_WIDTH,
+            buttonWidth = RestartableMarqueeButtonWidget.buttonWidth(font.width(label)) + RestartableMarqueeButtonWidget.leadingIconSpace(PixelIcon.SETTINGS),
             rowCount = rows.size,
         )
         scroll.clamp(layout.scrollbar(scroll.index).maximumScroll)
         source = Source(width, maximumBottom, config, scroll.index, isOpen)
-        val opener = button(label, layout.button) { toggle() }.also { it.outlined = isOpen }
+        val opener = button(label, layout.button) { toggle() }.also {
+            it.outlined = isOpen
+            it.leadingIcon = PixelIcon.SETTINGS
+        }
         buttons = listOf(opener) + if (isOpen) controls() + footer() else emptyList()
     }
 
@@ -236,9 +240,6 @@ internal class MouseModeSettingsPanel(
         ?.let { it.x + it.width / 2 to it.y + it.height / 2 }
 
     private companion object {
-        /** 設定按鈕文字兩側額外的留白，合計。 */
-        const val BUTTON_EXTRA_WIDTH: Int = 8
-
         /** 最下方有幾顆按鈕。 */
         const val FOOTER_BUTTONS: Int = 2
 

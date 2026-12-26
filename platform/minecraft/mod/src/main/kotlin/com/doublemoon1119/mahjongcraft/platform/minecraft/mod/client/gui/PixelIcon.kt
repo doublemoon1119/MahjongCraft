@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui
 
 /**
- * 只有圖示的按鈕上使用的像素圖示，由 [PixelIcons.icon] 繪製。
+ * 按鈕上使用的像素圖示，由 [PixelIcons.icon] 繪製。
  *
  * @property width 圖示寬度。
  * @property height 圖示高度。
@@ -97,6 +97,25 @@ internal enum class PixelIcon(
             listOf(6 to 2),
             listOf(7 to 2),
             listOf(8 to 1),
+        ),
+    ),
+
+    /** 設定：八個齒的齒輪。 */
+    SETTINGS(
+        width = 11,
+        height = 11,
+        rows = listOf(
+            listOf(4 to 3),
+            listOf(1 to 2, 4 to 3, 8 to 2),
+            listOf(1 to 9),
+            listOf(2 to 7),
+            listOf(0 to 4, 7 to 4),
+            listOf(0 to 4, 7 to 4),
+            listOf(0 to 4, 7 to 4),
+            listOf(2 to 7),
+            listOf(1 to 9),
+            listOf(1 to 2, 4 to 3, 8 to 2),
+            listOf(4 to 3),
         ),
     ),
 
