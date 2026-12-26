@@ -9,7 +9,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scen
  *
  * - 呼叫者是莊家，從上家碰了發，手上是一般的進張中的牌，剛摸到下一張牌。
  * - 莊家與下家各打了八張，對家打了七張後立直，上家打了八張、其中一張被莊家碰走，牌河都混合字牌、么九與中張。
- * - 兩個情境的牌河與副露相同，只差呼叫者剛摸到的牌與之後的牌山。
+ * - 各情境的牌河與副露相同，只差呼叫者剛摸到的牌、之後的牌山與本場數。
  * - 牌河沒有相鄰的四萬與六萬。
  */
 object RiichiShowcaseDebugGameScenarios {
@@ -24,6 +24,13 @@ object RiichiShowcaseDebugGameScenarios {
         ),
         // 剛摸到二條，自摸二、五條，有役牌發，拍和牌演出使用。
         showcaseScenario(id = "mahjongcraft:riichi/debug/showcase_tsumo", drawnTile = TWO_BAMBOO, waitingTiles = setOf(TWO_BAMBOO, FIVE_BAMBOO)),
+        // 與上一個相同，但是一本場。輸家也要付本場的點數，每位玩家都有收付明細，拍結算面板使用。
+        showcaseScenario(
+            id = "mahjongcraft:riichi/debug/showcase_tsumo_repeat",
+            drawnTile = TWO_BAMBOO,
+            waitingTiles = setOf(TWO_BAMBOO, FIVE_BAMBOO),
+            comboCount = 1,
+        ),
     )
 
     /**
@@ -33,6 +40,7 @@ object RiichiShowcaseDebugGameScenarios {
      * @param drawnTile 呼叫者剛摸到的牌。
      * @param waitingTiles 呼叫者的和牌張，不放進王牌區。
      * @param liveWallFront 之後依序摸到的牌。
+     * @param comboCount 本場數。
      * @return 情境。
      */
     private fun showcaseScenario(
@@ -40,6 +48,7 @@ object RiichiShowcaseDebugGameScenarios {
         drawnTile: Tile,
         waitingTiles: Set<Tile>,
         liveWallFront: List<Tile> = emptyList(),
+        comboCount: Int = 0,
     ): DebugGameScenario = SeatSetupScenario(
         id = id,
         invoker = SeatSpec(
@@ -60,6 +69,7 @@ object RiichiShowcaseDebugGameScenarios {
         ),
         liveWallFront = liveWallFront,
         waitingTiles = waitingTiles,
+        comboCount = comboCount,
     )
 }
 

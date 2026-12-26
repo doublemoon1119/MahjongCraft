@@ -834,7 +834,6 @@ class WinSettlementPresentationEntityRenderer(
         val areaFaceLeftX = layout[SettlementRankingColumnId.RANK].left
         val areaNameLeftX = areaFaceLeftX + (nameLeftX - faceLeftX)
         val panelHalfWidth = breakdown.panelHalfWidth
-        val maxLineCount = turnOrder.maxOfOrNull { it.second } ?: 0
         matrices.pushPose()
         matrices.translate(0f, -raise, 0f)
         val progress = ((local - 35.0) / 48.0).coerceIn(0.0, 1.0)
@@ -945,7 +944,11 @@ class WinSettlementPresentationEntityRenderer(
             matrices.popPose()
         }
         focus.indicator?.let { SettlementRankingHighlightRenderer.renderIndicator(it, deltaRightX, areaTop, alpha, matrices, consumers) }
-        if (maxLineCount > 0 && !inspecting && focus.pinned == null && SettlementPanelGaze.within(lookPoint, panelHalfWidth, RANKING_PANEL_TOP, panelBottom)) {
+        val hintVisible = SettlementInspectHint.isOffered(turnOrder.map { it.second }) &&
+            !inspecting &&
+            focus.pinned == null &&
+            SettlementPanelGaze.within(lookPoint, panelHalfWidth, RANKING_PANEL_TOP, panelBottom)
+        if (hintVisible) {
             SettlementInspectHint.render(textRenderer, panelHalfWidth, panelBottom, alpha, matrices, consumers)
         }
         matrices.popPose()
@@ -998,7 +1001,7 @@ class WinSettlementPresentationEntityRenderer(
         val turnOrder = WinSettlementPresentationEntity.breakdownTurnOrder(rankings)
         val rowsBottom = RANKING_FIRST_ROW_Y + rankings.size * RANKING_ROW_HEIGHT
         val maxLineCount = turnOrder.maxOfOrNull { it.second } ?: 0
-        val hintHeight = if (maxLineCount > 0) SettlementInspectHint.bandHeight() else 0f
+        val hintHeight = if (SettlementInspectHint.isOffered(turnOrder.map { it.second })) SettlementInspectHint.bandHeight() else 0f
         val panelBottom = rowsBottom + SettlementPaymentBreakdown.areaHeight(maxLineCount) + hintHeight + RANKING_PANEL_BOTTOM_PADDING
         return RankingPanel(
             layout = layout,

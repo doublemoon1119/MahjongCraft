@@ -146,8 +146,8 @@ internal object AutotestMouseModeSettlementStep : AutotestStep {
     /** 步驟中止對局時的原因。 */
     private const val ABORT_REASON_ID = "mahjongcraft:autotest_mouse_mode_settlement"
 
-    /** 本人可以自摸的情境。 */
-    private const val WIN_SCENARIO = "mahjongcraft:riichi/debug/showcase_tsumo"
+    /** 本人可以自摸的情境。一本場，每位玩家都有收付明細。 */
+    private const val WIN_SCENARIO = "mahjongcraft:riichi/debug/showcase_tsumo_repeat"
 
     /** 分數排行開始前多久截取胡牌的明細，這時所有內容都已經出現，面板還沒開始淡出。 */
     private const val DETAILS_BEFORE_RANKING_TICKS = 16

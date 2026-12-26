@@ -161,7 +161,7 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
             target = SettlementPanelGaze.rowAt(aim.clicked, sharedPanelHalfWidth, rowAreas),
             turnOrder = turnOrder,
         )
-        val hintVisible = maxLineCount > 0 &&
+        val hintVisible = SettlementInspectHint.isOffered(turnOrder.map { it.second }) &&
             !inspecting &&
             focus.pinned == null &&
             SettlementPanelGaze.within(lookPoint, sharedPanelHalfWidth, PANEL_TOP, sharedPanelBottom)
@@ -688,7 +688,7 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
             panelHalfWidth = columns.panelHalfWidth,
             panelPadding = PANEL_PADDING,
         )
-        val hintHeight = if (maxLineCount > 0) SettlementInspectHint.bandHeight() else 0f
+        val hintHeight = if (SettlementInspectHint.isOffered(players.map { it.paymentReasons.size })) SettlementInspectHint.bandHeight() else 0f
         val panelBottom = FIRST_ROW_Y + (players.size * ROW_HEIGHT).coerceAtLeast(ROW_HEIGHT) + SettlementPaymentBreakdown.areaHeight(maxLineCount) + hintHeight + PANEL_BOTTOM_PADDING
         return TableLayout(
             panelHalfWidth = breakdown.panelHalfWidth,

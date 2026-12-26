@@ -12,7 +12,8 @@ import net.minecraft.network.chat.Component
 /**
  * 結算排行面板右下角教玩家查看明細的提示。滑鼠模式中是點擊玩家，平常是蹲下看著玩家。
  *
- * - 面板有收付明細時，面板底部固定多留一段放提示，看不看得到提示都不改變面板大小。
+ * - 兩位以上玩家有收付明細時才有提示，見 [isOffered]。只有一位時明細一直顯示著，沒有別人可以查看。
+ * - 有提示的面板底部固定多留一段放提示，看不看得到提示都不改變面板大小。
  * - 提示與面板右緣、下緣，以及與上方內容之間都至少留 [PADDING]。
  * - 玩家看著面板但還沒查看時才顯示，蹲下或點了玩家後消失。
  */
@@ -28,6 +29,14 @@ internal object SettlementInspectHint {
 
     /** 提示文字相對面板文字的不透明度，看得到但不搶眼。 */
     private const val OPACITY: Float = 0.7f
+
+    /**
+     * 這個面板有沒有提示。
+     *
+     * @param lineCounts 每位玩家的收付明細行數。
+     * @return 兩位以上玩家有明細時為 true。
+     */
+    fun isOffered(lineCounts: List<Int>): Boolean = lineCounts.count { it > 0 } > 1
 
     /**
      * 放提示要在面板底部多留的高度：提示上方的間距加上提示文字。提示下方的間距沿用面板原本的底部留白。
