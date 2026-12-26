@@ -35,6 +35,7 @@ import net.minecraft.client.renderer.entity.EntityRenderer
 import net.minecraft.client.renderer.entity.EntityRendererProvider
 import net.minecraft.network.chat.Component
 import net.minecraft.resources.ResourceLocation
+import net.minecraft.util.Mth
 import net.minecraft.world.inventory.InventoryMenu
 import java.util.WeakHashMap
 import kotlin.uuid.Uuid as KotlinUuid
@@ -109,7 +110,7 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
         val backdropAlpha = if (hasInformationPhase) WorldPanelRenderer.phaseAlpha(elapsed, 30.0, 40.0, 220.0 + extraTicks, 240.0 + extraTicks) else rankingAlpha
         val settledTick = ExhaustiveDrawSettlementPresentationEntity.rankingSettledSoundTick(hasInformationPhase).toDouble()
         val panelAlpha = maxOf(informationAlpha, rankingAlpha)
-        if (panelAlpha <= 0f) return
+        if (maxOf(panelAlpha, backdropAlpha) <= 0f) return
         val scoreAnimationStart = if (hasInformationPhase) 130.0 else 70.0
         val scoreProgress = ((elapsed - scoreAnimationStart) / 40.0).coerceIn(0.0, 1.0)
         val rankingPresentation = ScoreRankingPresentation(entity.players.map { player -> player.toScoreRankingPlayer() })
@@ -131,14 +132,26 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
         // 排名列下方的明細區一次顯示一位玩家，排行頁的大小整段不變。聽牌頁與排行頁的背景各照自己的內容決定大小，
         // 換頁的淡出淡入期間平順過渡；會碰到桌面時整個面板墊高。
         val maxLineCount = turnOrder.maxOfOrNull { it.second } ?: 0
-        val rankingLayout = measureLayout(entity.reasonId, entity.players, maxLineCount, continueOffered)
+        // 固定在畫面上時兩頁一樣寬，換頁時左右邊緣不動。
+        val screenShare = SettlementPanelPlacement.screenShareOf(entity.managedTableId)
+        val rankingLayout = measureLayout(
+            reasonId = entity.reasonId,
+            players = entity.players,
+            maxLineCount = maxLineCount,
+            continueOffered = continueOffered,
+            minPanelHalfWidth = if (hasInformationPhase) informationLayout.panelHalfWidth * screenShare else 0f,
+        )
         val rankingShare = if (hasInformationPhase) {
             val linear = ((elapsed - INFORMATION_FADE_OUT_START) / (RANKING_FADE_IN_END - INFORMATION_FADE_OUT_START)).coerceIn(0.0, 1.0).toFloat()
             linear * linear * (3f - 2f * linear)
         } else {
             1f
         }
-        val sharedPanelHalfWidth = informationLayout.panelHalfWidth + (rankingLayout.panelHalfWidth - informationLayout.panelHalfWidth) * rankingShare
+        val sharedPanelHalfWidth = Mth.lerp(
+            if (hasInformationPhase) screenShare else 0f,
+            Mth.lerp(rankingShare, informationLayout.panelHalfWidth, rankingLayout.panelHalfWidth),
+            maxOf(informationLayout.panelHalfWidth, rankingLayout.panelHalfWidth),
+        )
         val sharedPanelBottom = informationLayout.panelBottom + (rankingLayout.panelBottom - informationLayout.panelBottom) * rankingShare
         val raise = SettlementPanelLift.raise(sharedPanelBottom, ExhaustiveDrawSettlementPresentationEntity.STAGE_HEIGHT_ABOVE_TABLE + PANEL_ORIGIN_HEIGHT, TEXT_SCALE)
         val areaTop = FIRST_ROW_Y + entity.players.size * ROW_HEIGHT + SettlementPaymentBreakdown.AREA_GAP
@@ -159,12 +172,12 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
             val top = FIRST_ROW_Y + rowTop(row, animatedRows) - ROW_HIT_TOP_MARGIN
             Triple(row.player.playerId, top, top + ROW_HEIGHT)
         }
-        // 聽牌頁還沒有排行可以點，點在哪裡都算空白處。
-        val clickedRow = SettlementPanelGaze.rowAt(aim.clicked, sharedPanelHalfWidth, rowAreas).takeIf { rankingAlpha > 0f }
+        // 聽牌頁還沒有排行可以點，只有一位玩家有明細時也沒有別人可以查看，這時點在哪裡都算空白處。
+        val selectable = rankingAlpha > 0f && SettlementInspectHint.isOffered(turnOrder.map { it.second })
+        val clickedRow = SettlementPanelGaze.rowAt(aim.clicked, sharedPanelHalfWidth, rowAreas).takeIf { selectable }
         focus.click(count = aim.clickCount, target = clickedRow, turnOrder = turnOrder)
         val prompt = continueClicks.update(entity, elapsed, onPlayer = turnOrder.any { it.first == clickedRow && it.second > 0 })
-        val inspectable = rankingAlpha > 0f &&
-            SettlementInspectHint.isOffered(turnOrder.map { it.second }) &&
+        val inspectable = selectable &&
             !inspecting &&
             focus.pinned == null &&
             SettlementPanelGaze.within(lookPoint, sharedPanelHalfWidth, PANEL_TOP, sharedPanelBottom)
@@ -181,6 +194,8 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
             // 面板在世界畫完後才畫，期間其他實體可能已改過目前的桌子，畫之前重新指定。
             currentTableId = entity.managedTableId
             placement.drawBackdrop(panelMatrices, position, backdropAlpha, panelConsumers)
+            // 換頁的瞬間兩頁都看不見，只留下調暗的牌桌。
+            if (panelAlpha <= 0f) return@draw
             panelMatrices.pushPose()
             placement.apply(panelMatrices, position)
             panelMatrices.translate(0f, -raise, 0f)
@@ -662,9 +677,10 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
      * @param players 本局所有玩家的保存結算資料。
      * @param maxLineCount 明細最多的玩家的行數。
      * @param continueOffered 底部留位置放換頁提示。
+     * @param minPanelHalfWidth 面板半寬至少多少。
      * @return 排名面板欄位及尺寸。
      */
-    private fun measureLayout(reasonId: String, players: List<ExhaustiveDrawSettlementPlayerSnapshot>, maxLineCount: Int, continueOffered: Boolean): TableLayout {
+    private fun measureLayout(reasonId: String, players: List<ExhaustiveDrawSettlementPlayerSnapshot>, maxLineCount: Int, continueOffered: Boolean, minPanelHalfWidth: Float): TableLayout {
         val (scoreWidth, plainDeltaWidth) = SettlementRankingLayout.scoreColumnWidths(players.map { it.previousScore to it.currentScore }, textRenderer::width)
         val deltaWidth = SettlementPaymentBreakdown.deltaColumnWidth(plainDeltaWidth)
         val statusWidth = SettlementRankingLayout.contentColumnWidth(
@@ -680,6 +696,7 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
                 statusWidth = statusWidth,
             ),
             panelPadding = PANEL_PADDING,
+            minPanelHalfWidth = minPanelHalfWidth,
         )
         val nameLeftX = columns[SettlementRankingColumnId.NAME].left
         // 收付原因在明細區逐項條列，不佔用排名列的寬度；明細區從名次欄的左界開始，不對齊排名列的頭像欄。
