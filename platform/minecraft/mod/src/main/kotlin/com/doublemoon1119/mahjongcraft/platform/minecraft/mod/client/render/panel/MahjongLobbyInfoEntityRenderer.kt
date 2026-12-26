@@ -77,7 +77,6 @@ class MahjongLobbyInfoEntityRenderer(
                     y = -totalHeight / 2f + index * lineHeight,
                     color = color,
                     z = TEXT_Z,
-                    light = light,
                     matrices = panelMatrices,
                     consumers = panelConsumers,
                 )

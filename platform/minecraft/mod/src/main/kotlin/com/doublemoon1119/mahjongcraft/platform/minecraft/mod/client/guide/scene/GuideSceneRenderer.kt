@@ -478,7 +478,6 @@ internal class GuideSceneRenderer(
                 facing = UprightPanelFacing.rotation(facingScreen, toCamera = front),
                 matrices = matrices,
                 consumers = consumers,
-                light = FULL_LIGHT,
             )
             matrices.popPose()
         }
@@ -486,7 +485,7 @@ internal class GuideSceneRenderer(
             val content = PlayerInfoPanelContent(players = info.players, dealerPlayerId = info.dealerPlayerId, tableFacing = MahjongTableFacing.NORTH)
             matrices.pushPose()
             matrices.translate(info.x, info.y, info.z)
-            playerInfoPanel.render(content = content, matrices = matrices, consumers = consumers, light = FULL_LIGHT) { it in info.shownSeats }
+            playerInfoPanel.render(content = content, matrices = matrices, consumers = consumers) { it in info.shownSeats }
             matrices.popPose()
         }
     }

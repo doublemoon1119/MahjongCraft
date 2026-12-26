@@ -9,6 +9,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.set
 import com.mojang.blaze3d.systems.RenderSystem
 import com.mojang.blaze3d.vertex.PoseStack
 import net.minecraft.client.gui.Font
+import net.minecraft.client.renderer.LightTexture
 import net.minecraft.client.renderer.MultiBufferSource
 import net.minecraft.network.chat.Component
 import kotlin.math.roundToInt
@@ -96,13 +97,14 @@ object WorldPanelRenderer {
     /**
      * 在指定深度繪製不帶陰影的文字，完成後還原矩陣堆疊。
      *
+     * 面板的背景不受世界的光照影響，文字也一律以原本的顏色顯示，在晚上或暗處才不會變得與背景相近。
+     *
      * @param renderer 文字繪製器。
      * @param text 要繪製的文字。
      * @param x 文字左界。
      * @param y 文字頂端。
      * @param color 文字顏色。
      * @param z 相對目前矩陣的深度偏移。
-     * @param light Minecraft 的打包光照值。
      * @param matrices 目前的座標轉換矩陣。
      * @param consumers 接收文字頂點的繪製緩衝來源。
      */
@@ -113,13 +115,12 @@ object WorldPanelRenderer {
         y: Float,
         color: Int,
         z: Float,
-        light: Int,
         matrices: PoseStack,
         consumers: MultiBufferSource,
     ) {
         matrices.pushPose()
         matrices.translate(0.0, 0.0, z.toDouble())
-        renderer.drawInBatch(text, x, y, color, false, matrices.last().pose(), consumers, Font.DisplayMode.NORMAL, 0, light)
+        renderer.drawInBatch(text, x, y, color, false, matrices.last().pose(), consumers, Font.DisplayMode.NORMAL, 0, LightTexture.FULL_BRIGHT)
         matrices.popPose()
     }
 

@@ -82,7 +82,6 @@ class RoundInfoPanelRenderer(
      * @param facing 面板的轉向。
      * @param matrices 目前的模型矩陣，原點在面板中心。
      * @param consumers 頂點緩衝。
-     * @param light 光照。
      */
     fun render(
         lines: List<RoundInfoLine>,
@@ -90,7 +89,6 @@ class RoundInfoPanelRenderer(
         facing: Quaternionf,
         matrices: PoseStack,
         consumers: MultiBufferSource,
-        light: Int,
     ) {
         if (!isEnabled) return
         val textRenderer = Minecraft.getInstance().font
@@ -120,7 +118,6 @@ class RoundInfoPanelRenderer(
                 y = -totalHeight / 2.0f + index * lineHeight,
                 color = TEXT_COLOR,
                 z = TEXT_Z,
-                light = light,
                 matrices = matrices,
                 consumers = consumers,
             )

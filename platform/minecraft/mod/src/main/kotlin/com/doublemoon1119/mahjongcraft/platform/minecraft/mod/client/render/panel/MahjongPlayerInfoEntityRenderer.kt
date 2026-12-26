@@ -39,7 +39,7 @@ class MahjongPlayerInfoEntityRenderer(
             gameTime = entity.level().gameTime,
         )
         WorldPanelDeferral.draw(matrices, vertexConsumers) { panelMatrices, panelConsumers ->
-            panel.render(content = content, matrices = panelMatrices, consumers = panelConsumers, light = light)
+            panel.render(content = content, matrices = panelMatrices, consumers = panelConsumers)
         }
     }
 

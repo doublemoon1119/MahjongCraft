@@ -17,6 +17,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.table.info.shownChange
 import com.mojang.blaze3d.vertex.PoseStack
 import com.mojang.math.Axis
 import net.minecraft.client.Minecraft
+import net.minecraft.client.renderer.LightTexture
 import net.minecraft.client.renderer.MultiBufferSource
 import net.minecraft.client.renderer.texture.OverlayTexture
 import net.minecraft.network.chat.Component
@@ -72,14 +73,12 @@ class PlayerInfoPanelRenderer(
      * @param content 要顯示的公開玩家資訊。
      * @param matrices 目前模型矩陣，原點在桌子中心。
      * @param consumers 頂點緩衝。
-     * @param light 光照。
      * @param shownSeat 依座位 index 判斷是否繪製該座位的面板。例如教學畫面的示意場景不畫鏡頭所在座位、會擋住視線的那一面。
      */
     fun render(
         content: PlayerInfoPanelContent,
         matrices: PoseStack,
         consumers: MultiBufferSource,
-        light: Int,
         shownSeat: (Int) -> Boolean = { true },
     ) {
         if (!isEnabled) return
@@ -122,7 +121,6 @@ class PlayerInfoPanelRenderer(
                 isDealer = content.dealerPlayerId == player.playerId,
                 shownChanges = shownChange,
                 width = width,
-                light = light,
                 matrices = matrices,
                 consumers = consumers,
                 names = names,
@@ -138,7 +136,6 @@ class PlayerInfoPanelRenderer(
      * @param isDealer 該玩家是否為莊家。
      * @param shownChanges 正在顯示的分數增減，依原因各一項。
      * @param width 所有玩家共用的面板寬度。
-     * @param light 世界光照值。
      * @param matrices 目前的模型矩陣。
      * @param consumers 提供面板與文字頂點緩衝。
      * @param names 同一次繪製已解析的本地名稱。
@@ -148,7 +145,6 @@ class PlayerInfoPanelRenderer(
         isDealer: Boolean,
         shownChanges: List<ScoreChangeLine>,
         width: Float,
-        light: Int,
         matrices: PoseStack,
         consumers: MultiBufferSource,
         names: Map<Uuid, String>,
@@ -175,18 +171,18 @@ class PlayerInfoPanelRenderer(
             if (isDealer) textRenderer.width(DEALER_MARK) + COLUMN_GAP else 0f
         val displayName = names.getValue(player.playerId)
         val fitted = WorldPanelRenderer.fitText(textRenderer, displayName, (left + width - PANEL_PADDING - nameX - suffixWidth).toInt())
-        WorldPanelRenderer.drawText(textRenderer, Component.literal(fitted), nameX, nameY, NAME_COLOR, TEXT_Z, light, matrices, consumers)
+        WorldPanelRenderer.drawText(textRenderer, Component.literal(fitted), nameX, nameY, NAME_COLOR, TEXT_Z, matrices, consumers)
         var right = left + width - PANEL_PADDING
         if (isDealer) {
-            WorldPanelRenderer.drawText(textRenderer, Component.literal(DEALER_MARK), right - textRenderer.width(DEALER_MARK), nameY, DEALER_COLOR, TEXT_Z, light, matrices, consumers)
+            WorldPanelRenderer.drawText(textRenderer, Component.literal(DEALER_MARK), right - textRenderer.width(DEALER_MARK), nameY, DEALER_COLOR, TEXT_Z, matrices, consumers)
             right -= textRenderer.width(DEALER_MARK) + COLUMN_GAP
         }
         val wind = windText(player.seatWind)
-        WorldPanelRenderer.drawText(textRenderer, wind, right - textRenderer.width(wind), nameY, WIND_COLOR, TEXT_Z, light, matrices, consumers)
+        WorldPanelRenderer.drawText(textRenderer, wind, right - textRenderer.width(wind), nameY, WIND_COLOR, TEXT_Z, matrices, consumers)
         val scoreY = top + FIRST_ROW_HEIGHT
         val score = Component.literal(player.score.toString())
         val scoreX = left + (width - textRenderer.width(score)) / 2f
-        WorldPanelRenderer.drawText(textRenderer, score, scoreX, scoreY, SCORE_COLOR, TEXT_Z, light, matrices, consumers)
+        WorldPanelRenderer.drawText(textRenderer, score, scoreX, scoreY, SCORE_COLOR, TEXT_Z, matrices, consumers)
         var rowY = scoreY + SCORE_ROW_HEIGHT
         val changeColumns = scoreChangeColumns(shownChanges)
         val changeLeft = left + (width - changeColumns.width) / 2f
@@ -194,21 +190,33 @@ class PlayerInfoPanelRenderer(
             val (label, labelArgb) = line.label
             val labelColor = OPAQUE or WorldPanelBreakdownStyle.dim(labelArgb and 0xFFFFFF)
             val labelX = changeLeft + changeColumns.labelLeft
-            WorldPanelRenderer.drawText(textRenderer, SCORE_CHANGE_BULLET, changeLeft, rowY, labelColor, TEXT_Z, light, matrices, consumers)
-            WorldPanelRenderer.drawText(textRenderer, label, labelX, rowY, labelColor, TEXT_Z, light, matrices, consumers)
+            WorldPanelRenderer.drawText(textRenderer, SCORE_CHANGE_BULLET, changeLeft, rowY, labelColor, TEXT_Z, matrices, consumers)
+            WorldPanelRenderer.drawText(textRenderer, label, labelX, rowY, labelColor, TEXT_Z, matrices, consumers)
             val amount = line.amountText()
             val amountX = changeLeft + changeColumns.width - textRenderer.width(amount)
             val leader = Component.literal(
                 WorldPanelBreakdownStyle.leader(textRenderer, amountX - labelX - textRenderer.width(label) - WorldPanelBreakdownStyle.LEADER_GAP * 2),
             )
             WorldPanelRenderer.drawText(
-                renderer = textRenderer, text = leader, x = amountX - WorldPanelBreakdownStyle.LEADER_GAP - textRenderer.width(leader),
-                y = rowY, color = OPAQUE or WorldPanelBreakdownStyle.LEADER_RGB, z = TEXT_Z, light = light, matrices = matrices, consumers = consumers,
+                renderer = textRenderer,
+                text = leader,
+                x = amountX - WorldPanelBreakdownStyle.LEADER_GAP - textRenderer.width(leader),
+                y = rowY,
+                color = OPAQUE or WorldPanelBreakdownStyle.LEADER_RGB,
+                z = TEXT_Z,
+                matrices = matrices,
+                consumers = consumers,
             )
             val amountColor = if (line.delta > 0) SCORE_GAIN_COLOR else SCORE_LOSS_COLOR
             WorldPanelRenderer.drawText(
-                renderer = textRenderer, text = amount, x = amountX,
-                y = rowY, color = amountColor, z = TEXT_Z, light = light, matrices = matrices, consumers = consumers,
+                renderer = textRenderer,
+                text = amount,
+                x = amountX,
+                y = rowY,
+                color = amountColor,
+                z = TEXT_Z,
+                matrices = matrices,
+                consumers = consumers,
             )
             rowY += SCORE_CHANGE_ROW_HEIGHT
         }
@@ -217,10 +225,16 @@ class PlayerInfoPanelRenderer(
             val rowLeft = left + (width - row.width()) / 2f
             val centerY = rowY + row.height() / 2f
             val textY = if (row.tileRange == null) rowY else WorldPanelRenderer.textTopCenteredOn(centerY)
-            row.icon?.let { icon -> renderIcon(icon, rowLeft, textY, light, matrices, consumers) }
+            row.icon?.let { icon -> renderIcon(icon, rowLeft, textY, matrices, consumers) }
             WorldPanelRenderer.drawText(
-                renderer = textRenderer, text = text, x = rowLeft + row.iconWidth(),
-                y = textY, color = color, z = TEXT_Z, light = light, matrices = matrices, consumers = consumers,
+                renderer = textRenderer,
+                text = text,
+                x = rowLeft + row.iconWidth(),
+                y = textY,
+                color = color,
+                z = TEXT_Z,
+                matrices = matrices,
+                consumers = consumers,
             )
             row.tileRange?.let { range ->
                 renderTileRange(range, rowLeft + row.iconWidth() + textRenderer.width(text) + ICON_GAP, centerY, color, matrices, consumers)
@@ -268,12 +282,12 @@ class PlayerInfoPanelRenderer(
      *
      * 面板座標往右、往下為正，朝向觀看者的是負 Z；物品模型往右、往上、朝向觀看者為正，所以繞 X 軸轉半圈對應過去。
      */
-    private fun renderIcon(icon: ItemStack, x: Float, y: Float, light: Int, matrices: PoseStack, consumers: MultiBufferSource) {
+    private fun renderIcon(icon: ItemStack, x: Float, y: Float, matrices: PoseStack, consumers: MultiBufferSource) {
         matrices.pushPose()
         // 整個圖示留在面板背景前面，不穿進背景。
         matrices.translate(x + ICON_SIZE / 2f, y + ICON_SIZE / 2f - ICON_TEXT_BASELINE_OFFSET, TEXT_Z - ICON_SIZE / 2f)
         matrices.scale(ICON_SIZE, -ICON_SIZE, -ICON_SIZE)
-        itemRenderer.renderStatic(icon, ItemDisplayContext.GUI, light, OverlayTexture.NO_OVERLAY, matrices, consumers, null, 0)
+        itemRenderer.renderStatic(icon, ItemDisplayContext.GUI, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, matrices, consumers, null, 0)
         matrices.popPose()
     }
 

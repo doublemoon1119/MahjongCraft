@@ -80,7 +80,7 @@ class DiceRollPresentationEntityRenderer(
                 consumers = panelConsumers,
             )
             renderDice(points, visualScale, panelMatrices, panelConsumers, light)
-            renderTotal(points.sum(), alpha, panelMatrices, panelConsumers, light)
+            renderTotal(points.sum(), alpha, panelMatrices, panelConsumers)
             panelMatrices.popPose()
         }
     }
@@ -155,14 +155,12 @@ class DiceRollPresentationEntityRenderer(
      * @param alpha 文字透明度。
      * @param matrices 目前繪製矩陣。
      * @param consumers 頂點消費者。
-     * @param light 世界光照值。
      */
     private fun renderTotal(
         total: Int,
         alpha: Float,
         matrices: PoseStack,
         consumers: MultiBufferSource,
-        light: Int,
     ) {
         val text = Component.translatable(MinecraftMessageKeys.DICE_ROLL_TOTAL, total)
         val x = -textRenderer.width(text) / 2f
@@ -173,7 +171,6 @@ class DiceRollPresentationEntityRenderer(
             y = TOTAL_TEXT_Y,
             color = WorldPanelRenderer.withAlpha(TOTAL_TEXT_RGB, alpha),
             z = TEXT_Z,
-            light = light,
             matrices = matrices,
             consumers = consumers,
         )

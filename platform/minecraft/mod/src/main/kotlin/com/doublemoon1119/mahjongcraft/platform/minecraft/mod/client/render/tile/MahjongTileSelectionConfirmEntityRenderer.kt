@@ -93,7 +93,7 @@ class MahjongTileSelectionConfirmEntityRenderer(
             panelMatrices.scale(-TEXT_SCALE, -TEXT_SCALE, TEXT_SCALE)
             // 兩面背對背，只畫觀看者那一側的一面，兩面不會互相透出或閃爍。
             if (!WorldPanelRenderer.facesViewer(panelMatrices)) panelMatrices.mulPose(Axis.YP.rotationDegrees(180f))
-            renderFace(drawLabel, confirmable, widthPx, light, panelMatrices, panelConsumers)
+            renderFace(drawLabel, confirmable, widthPx, panelMatrices, panelConsumers)
             panelMatrices.popPose()
         }
     }
@@ -123,11 +123,10 @@ class MahjongTileSelectionConfirmEntityRenderer(
      * @param label 要顯示的文字。
      * @param confirmable 選取數量是否符合可送出的條件。
      * @param widthPx 背景及文字可用寬度。
-     * @param light 世界光照值。
      * @param matrices 目前的模型矩陣。
      * @param consumers 提供面板與文字頂點緩衝。
      */
-    private fun renderFace(label: Component, confirmable: Boolean, widthPx: Float, light: Int, matrices: PoseStack, consumers: MultiBufferSource) {
+    private fun renderFace(label: Component, confirmable: Boolean, widthPx: Float, matrices: PoseStack, consumers: MultiBufferSource) {
         val textColor = if (confirmable) CONFIRMABLE_TEXT_COLOR else NOT_CONFIRMABLE_TEXT_COLOR
         val height = textRenderer.lineHeight
         WorldPanelRenderer.drawPanel(
@@ -151,7 +150,6 @@ class MahjongTileSelectionConfirmEntityRenderer(
             y = -height / 2.0f,
             color = textColor,
             z = TEXT_Z,
-            light = light,
             matrices = matrices,
             consumers = consumers,
         )

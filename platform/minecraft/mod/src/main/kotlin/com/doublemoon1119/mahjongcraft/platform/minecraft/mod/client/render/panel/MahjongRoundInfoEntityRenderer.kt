@@ -44,7 +44,6 @@ class MahjongRoundInfoEntityRenderer(
                 facing = facing,
                 matrices = panelMatrices,
                 consumers = panelConsumers,
-                light = light,
             )
         }
     }
