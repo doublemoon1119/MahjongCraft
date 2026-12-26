@@ -80,7 +80,24 @@ data class MouseModeSeat(
         }
     }
 
+    /**
+     * 站在一個位置的人會不會擋住鏡頭。鏡頭在這個座位的後上方，坐在這裡或站在後面看的人都會擋住，左右與對面的人不會。
+     *
+     * @param x 站的位置的世界 X 座標。
+     * @param z 站的位置的世界 Z 座標。
+     * @return 會擋住時為 true。
+     */
+    fun blocksView(x: Double, z: Double): Boolean {
+        val angle = yaw * PI / 180
+        val behind = (x - centerX) * sin(angle) - (z - centerZ) * cos(angle)
+        val aside = (x - centerX) * cos(angle) + (z - centerZ) * sin(angle)
+        return behind >= TABLE_EDGE_DISTANCE && abs(aside) <= behind
+    }
+
     private companion object {
+        /** 桌子外緣離中心的距離。 */
+        const val TABLE_EDGE_DISTANCE: Double = 1.5
+
         /**
          * [handBaseline] 離桌子中心的距離。
          *

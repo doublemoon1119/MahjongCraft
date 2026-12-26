@@ -45,7 +45,7 @@ class MouseModePointer(
         val player = client.player
         val ray = ray(client)
         if (screen !is TableOperationScreen || level == null || player == null || ray == null || !screen.pointsAtTable(client.guiCursorX, client.guiCursorY)) {
-            return miss(player?.position() ?: Vec3.ZERO)
+            return nothing(client)
         }
         val visibleDistance = visibleDistance(client, ray)
         return level.entitiesForRendering()
@@ -60,6 +60,14 @@ class MouseModePointer(
             .filter { it.location.distanceTo(ray.start) < visibleDistance }
             .minByOrNull { it.location.distanceToSqr(ray.start) } ?: miss(ray.end)
     }
+
+    /**
+     * 沒有指著任何東西的結果。
+     *
+     * @param client 用戶端。
+     * @return 沒有命中的結果。
+     */
+    fun nothing(client: Minecraft): HitResult = miss(client.player?.position() ?: Vec3.ZERO)
 
     /**
      * 游標指著桌面上的哪個位置。

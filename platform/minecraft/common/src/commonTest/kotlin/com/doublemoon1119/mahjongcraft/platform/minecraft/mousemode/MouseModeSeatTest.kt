@@ -1,8 +1,12 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mousemode
 
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 import kotlin.math.sqrt
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -63,5 +67,23 @@ class MouseModeSeatTest {
     fun `a hand that is still being dealt is not measured`() {
         assertNull(south.handShift(emptyList()))
         assertNull(south.handShift(listOf(south.handCenterAt(0.0), 0.5 to 0.5)))
+    }
+
+    /** 坐在這個座位或站在後面的人擋住鏡頭，左右、對面與坐在隔壁的人不會。 */
+    @Test
+    fun `only people on the side of the camera block the view`() {
+        listOf(0.0, 90.0, 180.0, 270.0).forEach { yaw ->
+            val seat = south.copy(yaw = yaw)
+            fun blocks(behind: Double, right: Double): Boolean {
+                val angle = yaw * PI / 180
+                return seat.blocksView(x = 0.5 + sin(angle) * behind - cos(angle) * right, z = 0.5 - cos(angle) * behind - sin(angle) * right)
+            }
+
+            assertTrue(blocks(behind = 2.0, right = 0.0), "The own seat at $yaw")
+            assertTrue(blocks(behind = 3.5, right = 1.0), "Someone behind the seat at $yaw")
+            assertFalse(blocks(behind = 0.0, right = 2.0), "The seat on the right at $yaw")
+            assertFalse(blocks(behind = 0.0, right = -2.0), "The seat on the left at $yaw")
+            assertFalse(blocks(behind = -2.0, right = 0.0), "The opposite seat at $yaw")
+        }
     }
 }

@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader
 import com.doublemoon1119.mahjongcraft.platform.minecraft.camera.CameraPose
 import net.minecraft.client.Camera
 import net.minecraft.client.Minecraft
+import net.minecraft.world.entity.Entity
 import net.minecraft.world.phys.HitResult
 import net.minecraft.world.phys.Vec3
 import kotlin.uuid.Uuid
@@ -75,4 +76,13 @@ object MouseModeHook {
     /** 鏡頭是否不在玩家的視角，這時不畫玩家拿在手上的東西。 */
     @JvmStatic
     fun isAway(): Boolean = view?.isAway == true
+
+    /**
+     * 一個實體是否站在鏡頭與牌桌之間，要藏起來才看得到牌桌。
+     *
+     * @param entity 要畫的實體。
+     * @return 要藏起來時為 true。
+     */
+    @JvmStatic
+    fun hides(entity: Entity): Boolean = view?.hides(entity) == true
 }

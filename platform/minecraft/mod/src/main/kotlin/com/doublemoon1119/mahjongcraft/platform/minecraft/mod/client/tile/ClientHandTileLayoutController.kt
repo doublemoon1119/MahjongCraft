@@ -246,11 +246,12 @@ class ClientHandTileLayoutController(
         val laidIds = seated.player.laidTileIds()
         handMembership.tileIds.forEach { tileId ->
             val tile = tilesById[tileId] ?: return@forEach
-            val weight = handMembership.weightOf(tileId)
             val id = tile.uuid.toKotlinUuid()
             val shown = transforms[id] ?: tile.takeIf { !it.isInvisible }?.displayInput()?.sample(seated.worldTime) ?: return@forEach
             if (tileId in standingIds) handPositions[tileId] = shown.position
             val departedTicks = if (tileId in standingIds || tileId !in laidIds) null else handMembership.departedTicks(tileId)
+            // 鳴出的牌升起時仍留在手牌原本的位置，往副露移動時才離開。
+            val weight = if (departedTicks == null) handMembership.weightOf(tileId) else handMembership.departureWeightOf(tileId) * (1 - HandDeparturePath.travel(departedTicks))
             val moving = if (departedTicks == null) shown else departing(shown, handPositions[tileId], departedTicks, tilt, tile.tileSize)
             val tilted = moving.tilted((tilt * weight).toFloat()).let {
                 val position = DiceAnimationVector(

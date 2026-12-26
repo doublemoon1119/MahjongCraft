@@ -28,6 +28,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.step.match.AutotestMaidStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.step.match.AutotestMatchSettlementReloadStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.step.match.AutotestMatchSwitchStep
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.step.match.AutotestMouseModeSettlementStep
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.step.match.AutotestMouseModeSpectateStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.step.match.AutotestMouseModeStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.step.match.AutotestOpeningRetirementStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.step.match.AutotestPlayStep
@@ -89,6 +91,8 @@ internal val autotestClientSteps: List<AutotestStep> = buildList {
     add(AutotestTableStatusStep)
     add(AutotestTableStatusThemeStep)
     add(AutotestMouseModeStep)
+    add(AutotestMouseModeSettlementStep)
+    add(AutotestMouseModeSpectateStep)
     add(AutotestDealerFlowerStep)
     add(AutotestUnsortedHandSortStep)
     add(AutotestFlowerWinShowcaseStep)

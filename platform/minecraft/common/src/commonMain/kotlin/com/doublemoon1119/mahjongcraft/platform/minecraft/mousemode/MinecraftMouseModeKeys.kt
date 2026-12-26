@@ -17,6 +17,9 @@ object MinecraftMouseModeKeys {
     /** 沒有正在進行的對局，附近也沒有可以旁觀的對局，不能進入。 */
     const val NO_MATCH: String = "mahjongcraft.mouse_mode.no_match"
 
+    /** 對局還在擲骰與發牌，不能進入。 */
+    const val OPENING: String = "mahjongcraft.mouse_mode.opening"
+
     /** 離牌桌太遠，不能進入。 */
     const val TOO_FAR: String = "mahjongcraft.mouse_mode.too_far"
 

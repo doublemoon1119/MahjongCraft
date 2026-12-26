@@ -105,6 +105,14 @@ class WinSettlementPresentationEntityRenderer(
     /** 每個面板目前展開明細的玩家。面板消失後跟著回收。 */
     private val breakdownFocuses = WeakHashMap<WinSettlementPresentationEntity, SettlementBreakdownFocus<String>>()
 
+    /**
+     * 滑鼠模式中點擊後停住明細的玩家，供自動測試確認。
+     *
+     * @param entity 結算面板。
+     * @return 玩家識別碼。沒有停住時為 null。
+     */
+    fun pinnedPlayer(entity: WinSettlementPresentationEntity): String? = breakdownFocuses[entity]?.pinned
+
     /** 目前這次 [render] 呼叫所屬的桌子 ID，[playerName] 解析名稱時查詢用。每次 render 開頭重設。 */
     private var currentTableId: Uuid? = null
 

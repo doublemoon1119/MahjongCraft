@@ -34,6 +34,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.celebration
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.settlement.ExhaustiveDrawSettlementPresentationEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.settlement.MatchSettlementPresentationEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.settlement.WinSettlementPresentationEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongBotEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongPlayerInfoEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongTableStatusEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTileEntity
@@ -58,6 +59,8 @@ import net.minecraft.client.Minecraft
 import net.minecraft.client.player.LocalPlayer
 import net.minecraft.core.BlockPos
 import net.minecraft.network.chat.Component
+import net.minecraft.world.entity.Entity
+import net.minecraft.world.entity.LivingEntity
 import net.minecraft.world.level.ClipContext
 import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.EntityHitResult
@@ -127,15 +130,24 @@ class MouseModeController(
 
         override fun fov(player: Double): Double = camera.fov(player)
 
-        override fun pick(client: Minecraft): HitResult? = if (isActive) pointer.pick(client) else null
+        override fun pick(client: Minecraft): HitResult? = session?.let {
+            // 結算面板擋在牌桌前面，游標不會指到面板後面的牌。
+            if (it.stages.stage == MouseModeStage.SETTLEMENT) pointer.nothing(client) else pointer.pick(client)
+        }
 
         override fun cursorDirection(client: Minecraft): Vec3? = if (isActive) pointer.direction(client) else null
 
-        override fun cameraView(tableId: Uuid): MouseModeCameraView? = camera.current?.takeIf { viewedTable == tableId }?.let {
+        override fun cameraView(tableId: Uuid): MouseModeCameraView? = camera.current?.takeIf { viewedSeat?.tableId == tableId }?.let {
             MouseModeCameraView(shot = it, aspect = aspectOf(Minecraft.getInstance()), progress = camera.progress)
         }
 
         override fun settlementClick(tableId: Uuid): SettlementClick? = session?.takeIf { it.seat.tableId == tableId }?.settlementClick
+
+        override fun hides(entity: Entity): Boolean = (entity is LivingEntity || entity is MahjongBotEntity) &&
+            // 移動到一半才藏起來，離開玩家的視角之前看得到的人不會突然消失。
+            camera.isAway &&
+            camera.progress >= HIDING_PROGRESS &&
+            viewedSeat?.blocksView(entity.x, entity.z) == true
     }
 
     /** 開關滑鼠模式的按鍵，預設單引號。 */
@@ -145,8 +157,8 @@ class MouseModeController(
     /** 進行中的滑鼠模式。不在模式中時為 null。 */
     private var session: Session? = null
 
-    /** 鏡頭最近看著的牌桌。離開後鏡頭移回去的期間仍是同一張。 */
-    private var viewedTable: Uuid? = null
+    /** 鏡頭最近看著的牌桌與座位。離開後鏡頭移回去的期間仍是同一個。 */
+    private var viewedSeat: MouseModeSeat? = null
 
     /** 按鍵按下後還沒放開。按住不放時系統會重複送出按鍵，這段期間不再切換。 */
     private var holdingKey = false
@@ -464,7 +476,11 @@ class MouseModeController(
             }
 
             else -> {
-                val message = if (spectating) MinecraftMouseModeKeys.NO_MATCH else MinecraftMouseModeKeys.TOO_FAR
+                val message = when {
+                    seat == null && isOpeningNearby(client, player) -> MinecraftMouseModeKeys.OPENING
+                    spectating -> MinecraftMouseModeKeys.NO_MATCH
+                    else -> MinecraftMouseModeKeys.TOO_FAR
+                }
                 player.displayClientMessage(Component.translatable(message), true)
             }
         }
@@ -595,6 +611,20 @@ class MouseModeController(
     }
 
     /**
+     * 自己的對局或附近可以旁觀的對局是否還在擲骰與發牌。這時桌上已經有牌，中央的局況面板還沒出現。
+     *
+     * @param client 用戶端。
+     * @param player 本機玩家。
+     * @return 還在擲骰與發牌時為 true。
+     */
+    private fun isOpeningNearby(client: Minecraft, player: LocalPlayer): Boolean {
+        val tables = runningTable(player)?.let(::setOf) ?: stateStore.gameTableIds().filter(stateStore::allowsSpectating).toSet()
+        return client.level?.entitiesForRendering()?.any {
+            it is MahjongTileEntity && it.managedTableId in tables && it.distanceTo(player) <= SpectatedTablePicker.MAXIMUM_DISTANCE
+        } == true
+    }
+
+    /**
      * 牌桌中央的局況面板。
      *
      * @param client 用戶端。
@@ -697,7 +727,7 @@ class MouseModeController(
     private fun aimCamera(client: Minecraft, player: LocalPlayer, current: Session, stage: MouseModeStage) {
         val shot = shotOf(client, player, current.seat, stage)
         camera.target = shot
-        viewedTable = current.seat.tableId
+        viewedSeat = current.seat
         camera.handTarget = if (stage == MouseModeStage.TABLE && !current.spectating && playsRound(client, current.seat.tableId)) {
             handCloseUp(client, player, current.seat, shot)
         } else {
@@ -844,6 +874,9 @@ class MouseModeController(
     }
 
     private companion object {
+        /** 鏡頭離開玩家的視角多少之後，藏起擋在前面的人。 */
+        const val HIDING_PROGRESS: Double = 0.5
+
         /** 百分比換算成倍率。 */
         const val PERCENT: Double = 100.0
 

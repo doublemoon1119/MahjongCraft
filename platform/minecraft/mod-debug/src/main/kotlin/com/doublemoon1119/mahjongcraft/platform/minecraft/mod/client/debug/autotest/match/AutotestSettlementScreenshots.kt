@@ -24,7 +24,7 @@ private const val BEFORE_FADE_OUT_TICKS = 20L
 private const val AFTER_REVEAL_TICKS = 20L
 
 /** 排行落定之後等名次動畫停下、收付明細展開完的刻數。 */
-private const val AFTER_RANKING_SETTLED_TICKS = SettlementBreakdownTiming.EXPAND_DELAY_TICKS + SettlementBreakdownTiming.EXPAND_TICKS + 10L
+internal const val AFTER_RANKING_SETTLED_TICKS = SettlementBreakdownTiming.EXPAND_DELAY_TICKS + SettlementBreakdownTiming.EXPAND_TICKS + 10L
 
 /**
  * 依序停在和牌結算每位贏家的詳情與分數排行完整顯示的時刻，各截兩張牌桌的圖。

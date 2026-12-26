@@ -41,7 +41,7 @@ class MouseModeCamera(private val clock: RealTimeClientMonotonicClock) {
      * @return 要移動多少。
      */
     fun handOffset(slide: DiceAnimationVector): DiceAnimationVector {
-        handMotion.follow(if (handTarget == null) DiceAnimationVector.ZERO else slide)
+        handMotion.follow(slide)
         return handMotion.offset
     }
 

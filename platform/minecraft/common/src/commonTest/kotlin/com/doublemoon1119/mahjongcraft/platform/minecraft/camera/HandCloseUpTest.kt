@@ -152,6 +152,23 @@ class HandCloseUpTest {
         assertTrue(shown.all { it >= -0.2 - 1e-6 }, "The hand overshot to ${shown.min()}")
     }
 
+    /** 手牌還在桌上滑動時就離開滑鼠模式，畫面上的手牌不會往旁邊跳一下。 */
+    @Test
+    fun `a hand that goes back while it slides does not jump`() {
+        val motion = HandCloseUpMotion()
+        motion.advance(DiceAnimationVector(0.0, 1.0, 0.5), 3.seconds)
+        val shown = (0..100).map { frame ->
+            val remaining = DiceAnimationVector((0.6 - frame * 0.05).coerceAtLeast(0.0), 0.0, 0.0)
+            motion.follow(remaining)
+            if (frame > 0) motion.advance(DiceAnimationVector(0.4, 1.0, 0.5).takeIf { frame < 4 }, 16.milliseconds)
+            motion.follow(remaining)
+            remaining.x - 0.6 + motion.offset.x
+        }
+
+        shown.zipWithNext().forEach { (before, after) -> assertTrue(abs(after - before) < 0.06, "The hand jumped from $before to $after") }
+        assertEquals(-0.6, shown.last(), 0.05)
+    }
+
     /** 胡牌時手牌在自摸那張倒下之前就回到桌上立直，不會還在移動就開始倒牌。 */
     @Test
     fun `the hand stands on the table again before the winning tile falls`() {

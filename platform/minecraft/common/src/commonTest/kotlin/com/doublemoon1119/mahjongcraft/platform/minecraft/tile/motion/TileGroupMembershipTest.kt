@@ -43,4 +43,35 @@ class TileGroupMembershipTest {
         assertTrue(group.tileIds.isEmpty())
         assertEquals(0.0, group.weightOf(first))
     }
+
+    /** 還沒完全加入就離開的牌從頭計算離開的時間，跟著移動多少從當下繼續。 */
+    @Test
+    fun `a tile that leaves while still joining takes the full time to leave`() {
+        val group = TileGroupMembership(durationTicks = 10.0)
+        group.update(setOf(first), time = 0.0)
+        group.update(setOf(first, second), time = 5.0)
+        group.update(setOf(first), time = 5.0)
+        assertEquals(0.0, group.departedTicks(second), 1e-9)
+        assertEquals(0.5, group.weightOf(second), 1e-9)
+        assertEquals(0.5, group.departureWeightOf(second), 1e-9)
+
+        group.update(setOf(first), time = 14.0)
+        assertEquals(9.0, group.departedTicks(second), 1e-9)
+        assertTrue(second in group.tileIds)
+        group.update(setOf(first), time = 15.0)
+        assertTrue(second !in group.tileIds)
+    }
+
+    /** 離開到一半又回來的牌從當下的程度繼續，不會跳動。 */
+    @Test
+    fun `a tile that comes back continues from where it was`() {
+        val group = TileGroupMembership(durationTicks = 10.0)
+        group.update(setOf(first), time = 0.0)
+        group.update(emptySet(), time = 3.0)
+        val leaving = group.weightOf(first)
+        group.update(setOf(first), time = 3.0)
+        assertEquals(leaving, group.weightOf(first), 1e-9)
+        group.update(setOf(first), time = 20.0)
+        assertEquals(1.0, group.weightOf(first))
+    }
 }
