@@ -541,7 +541,7 @@ private object TaiwanCrowdedLateRoundScenario : DebugGameScenario {
  * @param direction 被鳴的牌的來源。
  * @return 副露。
  */
-private fun claimedMeld(type: MeldType, tiles: List<IdentifiedTile>, direction: RelativeDirection): Meld = Meld(
+internal fun claimedMeld(type: MeldType, tiles: List<IdentifiedTile>, direction: RelativeDirection): Meld = Meld(
     type = type,
     tiles = tiles,
     sourceTile = tiles.last(),

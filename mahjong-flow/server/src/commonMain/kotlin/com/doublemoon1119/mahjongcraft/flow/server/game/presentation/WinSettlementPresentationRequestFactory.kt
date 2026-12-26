@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.presentation
 
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.PaymentReasonOutcomeDetail
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ResolvedRoundOutcome
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ScoreRankingPlayer
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ScoreRankingPresentation
@@ -63,6 +64,8 @@ object WinSettlementPresentationRequestFactory {
                 )
             },
             detailsUnavailable = resolvedFields == null,
+            paymentReasonsByPlayerId = (outcome.extensionDetail as? PaymentReasonOutcomeDetail)?.paymentReasonIdsByPlayerId.orEmpty()
+                .mapValues { (payerId, reasonId) -> listOf(SettlementPaymentReason(reasonId, outcome.scoreDeltas.getValue(payerId))) },
             ranking = ScoreRankingPresentation(
                 players = currentState.players.mapIndexed { seatIndex, player ->
                     val previous = previousState.players.first { it.id == player.id }

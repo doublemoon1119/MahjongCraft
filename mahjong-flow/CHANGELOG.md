@@ -14,10 +14,17 @@ Changes to the MahjongCraft flow library: rooms, matches and their services. The
 - `ContinuingWinTileAreaProvider`: a `WinRoundContinuationResolver` that also implements it names the tile area for won
   tiles. When its win lets the round go on, the won tile moves to that area in front of the winner after the win
   presentation, and play continues after that. Without it the tile stays where it was won.
+- `TileReplacementFlow`: the parts of replacing set-aside tiles, such as flowers, that rules share in a rule decision
+  resolver. It orders the players from the dealer, moves the opening replacement of everyone but the dealer from the
+  drawn slot into the standing tiles, and turns `TileReplacementRounds` steps into table steps and history rounds.
+- `PaymentReasonOutcomeDetail`: an `ExtensionRoundOutcomeDetail` that also implements it names why players pay for a
+  special win, such as a liability payment. The settlement and the match record list those payments under that reason.
 
 ### Changed
 
 - Uses the logic library 0.4.1.
+- A rule can open a decision at `RuleDecisionTiming.DRAW_FOLLOW_UP` before the next player draws. The draw is rejected
+  until the decision is made.
 - After a robbed kan or set-aside tile is won, the presented table keeps the tile where it was declared, and the replay
   records the same. The committed table still treats the declaration as not made.
 - A win that lets the round go on without revealing the winner's hand no longer carries celebration cues, because the

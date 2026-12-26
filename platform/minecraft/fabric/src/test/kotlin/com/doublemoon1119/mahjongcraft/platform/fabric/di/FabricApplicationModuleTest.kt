@@ -140,6 +140,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.TileEmojiRe
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.TileLabelRegistry
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.config.GuobiaoRuleModuleIds
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.tile.GuobiaoTileTypes
+import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.config.HongKongRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.tile.HongKongTileTypes
 import com.doublemoon1119.mahjongcraft.rules.riichi.flow.RiichiGameCommand
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiDiscardReadinessAnalyzer
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.action.RiichiGameAction
@@ -343,7 +345,7 @@ class FabricApplicationModuleTest {
         assertTrue(presentationRegistries.ruleCatalogueRegistry.isFrozen)
         assertSame(koin.get<GameAchievementResolverRegistry>(), presentationRegistries.gameAchievementResolverRegistry)
         assertTrue(presentationRegistries.gameAchievementResolverRegistry.isFrozen)
-        assertEquals(TaiwanTileTypes.ALL + GuobiaoTileTypes.ALL, tileTypeRegistry.getAll().map { it.id })
+        assertEquals(TaiwanTileTypes.ALL + GuobiaoTileTypes.ALL + HongKongTileTypes.ALL, tileTypeRegistry.getAll().map { it.id })
         assertTrue(minecraftTileAssetRegistry.isFrozen)
         assertTrue(aiStrategyDisplayNameRegistry.isFrozen)
         assertTrue(tileDisplayNameRegistry.isFrozen)
@@ -359,12 +361,13 @@ class FabricApplicationModuleTest {
                 TaiwanRuleModuleIds.TAIWAN,
                 SichuanRuleModuleIds.SICHUAN,
                 GuobiaoRuleModuleIds.GUOBIAO,
+                HongKongRuleModuleIds.HONG_KONG,
             ),
             actual = opponentModelRegistry.registrationKeys,
         )
-        assertEquals(setOf(SichuanRuleModuleIds.SICHUAN, GuobiaoRuleModuleIds.GUOBIAO), koin.get<RuleDecisionAiRegistry>().registrationKeys)
+        assertEquals(setOf(SichuanRuleModuleIds.SICHUAN, GuobiaoRuleModuleIds.GUOBIAO, HongKongRuleModuleIds.HONG_KONG), koin.get<RuleDecisionAiRegistry>().registrationKeys)
         assertEquals(
-            expected = listOf(null, "mahjongcraft:riichi", "mahjongcraft:taiwan", "mahjongcraft:sichuan", "mahjongcraft:guobiao"),
+            expected = listOf(null, "mahjongcraft:riichi", "mahjongcraft:taiwan", "mahjongcraft:sichuan", "mahjongcraft:guobiao", "mahjongcraft:hongkong"),
             actual = result.sources.map { it.extensionId },
         )
         assertTrue(result.sources[0].categories.none { it.id == "mahjongcraft:rule_module" }, "Rule modules must come from their bundled extensions")

@@ -30,6 +30,7 @@ kotlin {
             api(project(":mahjong-rules:taiwan:mahjong-rules-taiwan"))
             api(project(":mahjong-rules:sichuan:mahjong-rules-sichuan"))
             api(project(":mahjong-rules:guobiao:mahjong-rules-guobiao"))
+            api(project(":mahjong-rules:hongkong:mahjong-rules-hongkong"))
         }
         jvmMain.dependencies {
             implementation(libs.kotlinx.serialization.json)

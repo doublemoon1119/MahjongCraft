@@ -1,0 +1,5589 @@
+{
+  "schemaVersion": 1,
+  "state": {
+    "rooms": {},
+    "games": {
+      "00000000-0000-0000-0000-000000000001": {
+        "id": "00000000-0000-0000-0000-000000000001",
+        "components": [],
+        "players": [
+          {
+            "id": "00000000-0000-0000-0000-000000000002",
+            "components": [],
+            "tileAreas": [
+              {
+                "id": "mahjongcraft:hongkong/flowers",
+                "tiles": [
+                  {
+                    "id": "00000000-0000-0000-0000-000000000003",
+                    "tile": {
+                      "type": "extension",
+                      "typeId": "mahjongcraft:hongkong/autumn"
+                    },
+                    "components": []
+                  },
+                  {
+                    "id": "00000000-0000-0000-0000-000000000004",
+                    "tile": {
+                      "type": "extension",
+                      "typeId": "mahjongcraft:hongkong/chrysanthemum"
+                    },
+                    "components": []
+                  },
+                  {
+                    "id": "00000000-0000-0000-0000-000000000005",
+                    "tile": {
+                      "type": "extension",
+                      "typeId": "mahjongcraft:hongkong/plum"
+                    },
+                    "components": []
+                  }
+                ]
+              }
+            ],
+            "initialSeatIndex": 0,
+            "hand": {
+              "tiles": [
+                {
+                  "id": "00000000-0000-0000-0000-000000000006",
+                  "tile": {
+                    "type": "numeric",
+                    "suit": "BAMBOO",
+                    "value": 1
+                  },
+                  "components": []
+                },
+                {
+                  "id": "00000000-0000-0000-0000-000000000007",
+                  "tile": {
+                    "type": "numeric",
+                    "suit": "DOT",
+                    "value": 7
+                  },
+                  "components": []
+                },
+                {
+                  "id": "00000000-0000-0000-0000-000000000008",
+                  "tile": {
+                    "type": "numeric",
+                    "suit": "CHARACTER",
+                    "value": 8
+                  },
+                  "components": []
+                },
+                {
+                  "id": "00000000-0000-0000-0000-000000000009",
+                  "tile": {
+                    "type": "numeric",
+                    "suit": "DOT",
+                    "value": 5
+                  },
+                  "components": []
+                },
+                {
+                  "id": "00000000-0000-0000-0000-000000000010",
+                  "tile": {
+                    "type": "numeric",
+                    "suit": "DOT",
+                    "value": 6
+                  },
+                  "components": []
+                },
+                {
+                  "id": "00000000-0000-0000-0000-000000000011",
+                  "tile": {
+                    "type": "numeric",
+                    "suit": "BAMBOO",
+                    "value": 3
+                  },
+                  "components": []
+                },
+                {
+                  "id": "00000000-0000-0000-0000-000000000012",
+                  "tile": {
+                    "type": "numeric",
+                    "suit": "BAMBOO",
+                    "value": 2
+                  },
+                  "components": []
+                },
+                {
+                  "id": "00000000-0000-0000-0000-000000000013",
+                  "tile": {
+                    "type": "numeric",
+                    "suit": "CHARACTER",
+                    "value": 8
+                  },
+                  "components": []
+                },
+                {
+                  "id": "00000000-0000-0000-0000-000000000014",
+                  "tile": {
+                    "type": "numeric",
+                    "suit": "DOT",
+                    "value": 8
+                  },
+                  "components": []
+                },
+                {
+                  "id": "00000000-0000-0000-0000-000000000015",
+                  "tile": {
+                    "type": "numeric",
+                    "suit": "DOT",
+                    "value": 7
+                  },
+                  "components": []
+                }
+              ],
+              "melds": [
+                {
+                  "id": "00000000-0000-0000-0000-000000000016",
+                  "components": [],
+                  "type": {
+                    "type": "chi"
+                  },
+                  "tiles": [
+                    {
+                      "id": "00000000-0000-0000-0000-000000000017",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "CHARACTER",
+                        "value": 6
+                      },
+                      "components": []
+                    },
+                    {
+                      "id": "00000000-0000-0000-0000-000000000018",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "CHARACTER",
+                        "value": 7
+                      },
+                      "components": []
+                    },
+                    {
+                      "id": "00000000-0000-0000-0000-000000000019",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "CHARACTER",
+                        "value": 8
+                      },
+                      "components": []
+                    }
+                  ],
+                  "sourceTile": {
+                    "id": "00000000-0000-0000-0000-000000000017",
+                    "tile": {
+                      "type": "numeric",
+                      "suit": "CHARACTER",
+                      "value": 6
+                    },
+                    "components": []
+                  },
+                  "sourceDirection": "LEFT",
+                  "publiclyRevealedTileIds": [
+                    "00000000-0000-0000-0000-000000000018",
+                    "00000000-0000-0000-0000-000000000019",
+                    "00000000-0000-0000-0000-000000000017"
+                  ],
+                  "faceDownTileIds": []
+                }
+              ],
+              "lastDrawn": {
+                "id": "00000000-0000-0000-0000-000000000020",
+                "tile": {
+                  "type": "numeric",
+                  "suit": "DOT",
+                  "value": 6
+                },
+                "components": []
+              }
+            },
+            "discardPile": {
+              "typeKey": "mahjongcraft:hongkong/discard_pile",
+              "payload": {
+                "entries": [
+                  {
+                    "tile": {
+                      "id": "00000000-0000-0000-0000-000000000021",
+                      "tile": {
+                        "type": "honor",
+                        "value": "SOUTH"
+                      },
+                      "components": []
+                    },
+                    "isTaken": false,
+                    "components": []
+                  },
+                  {
+                    "tile": {
+                      "id": "00000000-0000-0000-0000-000000000022",
+                      "tile": {
+                        "type": "honor",
+                        "value": "RED"
+                      },
+                      "components": []
+                    },
+                    "isTaken": false,
+                    "components": []
+                  },
+                  {
+                    "tile": {
+                      "id": "00000000-0000-0000-0000-000000000023",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "CHARACTER",
+                        "value": 1
+                      },
+                      "components": []
+                    },
+                    "isTaken": false,
+                    "components": []
+                  },
+                  {
+                    "tile": {
+                      "id": "00000000-0000-0000-0000-000000000024",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "CHARACTER",
+                        "value": 9
+                      },
+                      "components": []
+                    },
+                    "isTaken": false,
+                    "components": []
+                  },
+                  {
+                    "tile": {
+                      "id": "00000000-0000-0000-0000-000000000025",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "DOT",
+                        "value": 1
+                      },
+                      "components": []
+                    },
+                    "isTaken": false,
+                    "components": []
+                  },
+                  {
+                    "tile": {
+                      "id": "00000000-0000-0000-0000-000000000026",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "DOT",
+                        "value": 1
+                      },
+                      "components": []
+                    },
+                    "isTaken": false,
+                    "components": []
+                  },
+                  {
+                    "tile": {
+                      "id": "00000000-0000-0000-0000-000000000027",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "DOT",
+                        "value": 9
+                      },
+                      "components": []
+                    },
+                    "isTaken": false,
+                    "components": []
+                  },
+                  {
+                    "tile": {
+                      "id": "00000000-0000-0000-0000-000000000028",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "DOT",
+                        "value": 2
+                      },
+                      "components": []
+                    },
+                    "isTaken": false,
+                    "components": []
+                  },
+                  {
+                    "tile": {
+                      "id": "00000000-0000-0000-0000-000000000029",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "DOT",
+                        "value": 7
+                      },
+                      "components": []
+                    },
+                    "isTaken": false,
+                    "components": []
+                  },
+                  {
+                    "tile": {
+                      "id": "00000000-0000-0000-0000-000000000030",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "CHARACTER",
+                        "value": 6
+                      },
+                      "components": []
+                    },
+                    "isTaken": false,
+                    "components": []
+                  },
+                  {
+                    "tile": {
+                      "id": "00000000-0000-0000-0000-000000000031",
+                      "tile": {
+                        "type": "honor",
+                        "value": "NORTH"
+                      },
+                      "components": []
+                    },
+                    "isTaken": false,
+                    "components": []
+                  },
+                  {
+                    "tile": {
+                      "id": "00000000-0000-0000-0000-000000000032",
+                      "tile": {
+                        "type": "honor",
+                        "value": "NORTH"
+                      },
+                      "components": []
+                    },
+                    "isTaken": false,
+                    "components": []
+                  },
+                  {
+                    "tile": {
+                      "id": "00000000-0000-0000-0000-000000000033",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "BAMBOO",
+                        "value": 9
+                      },
+                      "components": []
+                    },
+                    "isTaken": false,
+                    "components": []
+                  },
+                  {
+                    "tile": {
+                      "id": "00000000-0000-0000-0000-000000000034",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "BAMBOO",
+                        "value": 7
+                      },
+                      "components": []
+                    },
+                    "isTaken": false,
+                    "components": []
+                  },
+                  {
+                    "tile": {
+                      "id": "00000000-0000-0000-0000-000000000035",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "CHARACTER",
+                        "value": 7
+                      },
+                      "components": []
+                    },
+                    "isTaken": false,
+                    "components": []
+                  },
+                  {
+                    "tile": {
+                      "id": "00000000-0000-0000-0000-000000000036",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "DOT",
+                        "value": 2
+                      },
+                      "components": []
+                    },
+                    "isTaken": false,
+                    "components": []
+                  },
+                  {
+                    "tile": {
+                      "id": "00000000-0000-0000-0000-000000000037",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "BAMBOO",
+                        "value": 2
+                      },
+                      "components": []
+                    },
+                    "isTaken": false,
+                    "components": []
+                  },
+                  {
+                    "tile": {
+                      "id": "00000000-0000-0000-0000-000000000038",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "CHARACTER",
+                        "value": 2
+                      },
+                      "components": []
+                    },
+                    "isTaken": false,
+                    "components": []
+                  },
+                  {
+                    "tile": {
+                      "id": "00000000-0000-0000-0000-000000000039",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "BAMBOO",
+                        "value": 7
+                      },
+                      "components": []
+                    },
+                    "isTaken": false,
+                    "components": []
+                  },
+                  {
+                    "tile": {
+                      "id": "00000000-0000-0000-0000-000000000040",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "BAMBOO",
+                        "value": 3
+                      },
+                      "components": []
+                    },
+                    "isTaken": false,
+                    "components": []
+                  }
+                ]
+              }
+            },
+            "score": 48,
+            "seatWind": "EAST",
+            "passedTilesInRound": [],
+            "actionHistory": [
+              {
+                "type": "draw"
+              },
+              {
+                "type": "extension",
+                "value": {
+                  "typeKey": "mahjongcraft:hongkong/reveal_flower",
+                  "payload": {}
+                }
+              },
+              {
+                "type": "extension",
+                "value": {
+                  "typeKey": "mahjongcraft:hongkong/reveal_flower",
+                  "payload": {}
+                }
+              },
+              {
+                "type": "draw"
+              },
+              {
+                "type": "draw"
+              },
+              {
+                "type": "discard",
+                "tileId": "00000000-0000-0000-0000-000000000021"
+              },
+              {
+                "type": "draw"
+              },
+              {
+                "type": "discard",
+                "tileId": "00000000-0000-0000-0000-000000000022"
+              },
+              {
+                "type": "draw"
+              },
+              {
+                "type": "discard",
+                "tileId": "00000000-0000-0000-0000-000000000023"
+              },
+              {
+                "type": "draw"
+              },
+              {
+                "type": "discard",
+                "tileId": "00000000-0000-0000-0000-000000000024"
+              },
+              {
+                "type": "draw"
+              },
+              {
+                "type": "discard",
+                "tileId": "00000000-0000-0000-0000-000000000025"
+              },
+              {
+                "type": "draw"
+              },
+              {
+                "type": "discard",
+                "tileId": "00000000-0000-0000-0000-000000000026"
+              },
+              {
+                "type": "draw"
+              },
+              {
+                "type": "discard",
+                "tileId": "00000000-0000-0000-0000-000000000027"
+              },
+              {
+                "type": "draw"
+              },
+              {
+                "type": "discard",
+                "tileId": "00000000-0000-0000-0000-000000000028"
+              },
+              {
+                "type": "draw"
+              },
+              {
+                "type": "discard",
+                "tileId": "00000000-0000-0000-0000-000000000029"
+              },
+              {
+                "type": "draw"
+              },
+              {
+                "type": "discard",
+                "tileId": "00000000-0000-0000-0000-000000000030"
+              },
+              {
+                "type": "draw"
+              },
+              {
+                "type": "discard",
+                "tileId": "00000000-0000-0000-0000-000000000031"
+              },
+              {
+                "type": "draw"
+              },
+              {
+                "type": "discard",
+                "tileId": "00000000-0000-0000-0000-000000000032"
+              },
+              {
+                "type": "draw"
+              },
+              {
+                "type": "discard",
+                "tileId": "00000000-0000-0000-0000-000000000033"
+              },
+              {
+                "type": "draw"
+              },
+              {
+                "type": "discard",
+                "tileId": "00000000-0000-0000-0000-000000000034"
+              },
+              {
+                "type": "draw"
+              },
+              {
+                "type": "discard",
+                "tileId": "00000000-0000-0000-0000-000000000035"
+              },
+              {
+                "type": "draw"
+              },
+              {
+                "type": "discard",
+                "tileId": "00000000-0000-0000-0000-000000000036"
+              },
+              {
+                "type": "draw"
+              },
+              {
+                "type": "discard",
+                "tileId": "00000000-0000-0000-0000-000000000037"
+              },
+              {
+                "type": "draw"
+              },
+              {
+                "type": "extension",
+                "value": {
+                  "typeKey": "mahjongcraft:hongkong/reveal_flower",
+                  "payload": {}
+                }
+              },
+              {
+                "type": "draw"
+              },
+              {
+                "type": "discard",
+                "tileId": "00000000-0000-0000-0000-000000000038"
+              },
+              {
+                "type": "chi",
+                "tileId": "00000000-0000-0000-0000-000000000017",
+                "withTileIds": [
+                  "00000000-0000-0000-0000-000000000018",
+                  "00000000-0000-0000-0000-000000000019"
+                ]
+              },
+              {
+                "type": "discard",
+                "tileId": "00000000-0000-0000-0000-000000000039"
+              },
+              {
+                "type": "draw"
+              },
+              {
+                "type": "discard",
+                "tileId": "00000000-0000-0000-0000-000000000040"
+              },
+              {
+                "type": "draw"
+              },
+              {
+                "type": "tsumo"
+              }
+            ]
+          },
+          {
+            "id": "00000000-0000-0000-0000-000000000041",
+            "components": [
+              {
+                "typeKey": "mahjongcraft:hongkong/player/passed_claims",
+                "payload": {
+                  "tiles": [
+                    {
+                      "type": "numeric",
+                      "suit": "BAMBOO",
+                      "value": 3
+                    }
+                  ]
+                }
+              }
+            ],
+            "tileAreas": [
+              {
+                "id": "mahjongcraft:hongkong/flowers",
+                "tiles": [
+                  {
+                    "id": "00000000-0000-0000-0000-000000000042",
+                    "tile": {
+                      "type": "extension",
+                      "typeId": "mahjongcraft:hongkong/orchid"
+                    },
+                    "components": []
+                  },
+                  {
+                    "id": "00000000-0000-0000-0000-000000000043",
+                    "tile": {
+                      "type": "extension",
+                      "typeId": "mahjongcraft:hongkong/winter"
+                    },
+                    "components": []
+                  },
+                  {
+                    "id": "00000000-0000-0000-0000-000000000044",
+                    "tile": {
+                      "type": "extension",
+                      "typeId": "mahjongcraft:hongkong/bamboo"
+                    },
+                    "components": []
+                  }
+                ]
+              }
+            ],
+            "initialSeatIndex": 1,
+            "hand": {
+              "tiles": [
+                {
+                  "id": "00000000-0000-0000-0000-000000000045",
+                  "tile": {
+                    "type": "numeric",
+                    "suit": "CHARACTER",
+                    "value": 9
+                  },
+                  "components": []
+                },
+                {
+                  "id": "00000000-0000-0000-0000-000000000046",
+                  "tile": {
+                    "type": "numeric",
+                    "suit": "CHARACTER",
+                    "value": 7
+                  },
+                  "components": []
+                },
+                {
+                  "id": "00000000-0000-0000-0000-000000000047",
+                  "tile": {
+                    "type": "numeric",
+                    "suit": "CHARACTER",
+                    "value": 5
+                  },
+                  "components": []
+                },
+                {
+                  "id": "00000000-0000-0000-0000-000000000048",
+                  "tile": {
+                    "type": "numeric",
+                    "suit": "CHARACTER",
+                    "value": 7
+                  },
+                  "components": []
+                },
+                {
+                  "id": "00000000-0000-0000-0000-000000000049",
+                  "tile": {
+                    "type": "numeric",
+                    "suit": "DOT",
+                    "value": 3
+                  },
+                  "components": []
+                },
+                {
+                  "id": "00000000-0000-0000-0000-000000000050",
+                  "tile": {
+                    "type": "numeric",
+                    "suit": "DOT",
+                    "value": 2
+                  },
+                  "components": []
+                },
+                {
+                  "id": "00000000-0000-0000-0000-000000000051",
+                  "tile": {
+                    "type": "numeric",
+                    "suit": "DOT",
+                    "value": 2
+                  },
+                  "components": []
+                },
+                {
+                  "id": "00000000-0000-0000-0000-000000000052",
+                  "tile": {
+                    "type": "numeric",
+                    "suit": "CHARACTER",
+                    "value": 9
+                  },
+                  "components": []
+                },
+                {
+                  "id": "00000000-0000-0000-0000-000000000053",
+                  "tile": {
+                    "type": "numeric",
+                    "suit": "CHARACTER",
+                    "value": 9
+                  },
+                  "components": []
+                },
+                {
+                  "id": "00000000-0000-0000-0000-000000000054",
+                  "tile": {
+                    "type": "numeric",
+                    "suit": "DOT",
+                    "value": 4
+                  },
+                  "components": []
+                },
+                {
+                  "id": "00000000-0000-0000-0000-000000000055",
+                  "tile": {
+                    "type": "numeric",
+                    "suit": "BAMBOO",
+                    "value": 7
+                  },
+                  "components": []
+                },
+                {
+                  "id": "00000000-0000-0000-0000-000000000056",
+                  "tile": {
+                    "type": "numeric",
+                    "suit": "DOT",
+                    "value": 3
+                  },
+                  "components": []
+                },
+                {
+                  "id": "00000000-0000-0000-0000-000000000057",
+                  "tile": {
+                    "type": "numeric",
+                    "suit": "CHARACTER",
+                    "value": 6
+                  },
+                  "components": []
+                }
+              ],
+              "melds": [],
+              "lastDrawn": null
+            },
+            "discardPile": {
+              "typeKey": "mahjongcraft:hongkong/discard_pile",
+              "payload": {
+                "entries": [
+                  {
+                    "tile": {
+                      "id": "00000000-0000-0000-0000-000000000058",
+                      "tile": {
+                        "type": "honor",
+                        "value": "EAST"
+                      },
+                      "components": []
+                    },
+                    "isTaken": false,
+                    "components": []
+                  },
+                  {
+                    "tile": {
+                      "id": "00000000-0000-0000-0000-000000000059",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "DOT",
+                        "value": 6
+                      },
+                      "components": []
+                    },
+                    "isTaken": false,
+                    "components": []
+                  },
+                  {
+                    "tile": {
+                      "id": "00000000-0000-0000-0000-000000000060",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "BAMBOO",
+                        "value": 8
+                      },
+                      "components": []
+                    },
+                    "isTaken": false,
+                    "components": []
+                  },
+                  {
+                    "tile": {
+                      "id": "00000000-0000-0000-0000-000000000061",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "BAMBOO",
+                        "value": 6
+                      },
+                      "components": []
+                    },
+                    "isTaken": false,
+                    "components": []
+                  },
+                  {
+                    "tile": {
+                      "id": "00000000-0000-0000-0000-000000000062",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "BAMBOO",
+                        "value": 4
+                      },
+                      "components": []
+                    },
+                    "isTaken": false,
+                    "components": []
+                  },
+                  {
+                    "tile": {
+                      "id": "00000000-0000-0000-0000-000000000063",
+                      "tile": {
+                        "type": "honor",
+                        "value": "WHITE"
+                      },
+                      "components": []
+                    },
+                    "isTaken": false,
+                    "components": []
+                  },
+                  {
+                    "tile": {
+                      "id": "00000000-0000-0000-0000-000000000064",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "CHARACTER",
+                        "value": 5
+                      },
+                      "components": []
+                    },
+                    "isTaken": false,
+                    "components": []
+                  },
+                  {
+                    "tile": {
+                      "id": "00000000-0000-0000-0000-000000000065",
+                      "tile": {
+                        "type": "honor",
+                        "value": "SOUTH"
+                      },
+                      "components": []
+                    },
+                    "isTaken": false,
+                    "components": []
+                  },
+                  {
+                    "tile": {
+                      "id": "00000000-0000-0000-0000-000000000066",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "DOT",
+                        "value": 9
+                      },
+                      "components": []
+                    },
+                    "isTaken": false,
+                    "components": []
+                  },
+                  {
+                    "tile": {
+                      "id": "00000000-0000-0000-0000-000000000067",
+                      "tile": {
+                        "type": "honor",
+                        "value": "SOUTH"
+                      },
+                      "components": []
+                    },
+                    "isTaken": false,
+                    "components": []
+                  },
+                  {
+                    "tile": {
+                      "id": "00000000-0000-0000-0000-000000000068",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "CHARACTER",
+                        "value": 4
+                      },
+                      "components": []
+                    },
+                    "isTaken": false,
+                    "components": []
+                  },
+                  {
+                    "tile": {
+                      "id": "00000000-0000-0000-0000-000000000069",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "DOT",
+                        "value": 1
+                      },
+                      "components": []
+                    },
+                    "isTaken": false,
+                    "components": []
+                  },
+                  {
+                    "tile": {
+                      "id": "00000000-0000-0000-0000-000000000070",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "BAMBOO",
+                        "value": 2
+                      },
+                      "components": []
+                    },
+                    "isTaken": false,
+                    "components": []
+                  },
+                  {
+                    "tile": {
+                      "id": "00000000-0000-0000-0000-000000000071",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "BAMBOO",
+                        "value": 6
+                      },
+                      "components": []
+                    },
+                    "isTaken": false,
+                    "components": []
+                  },
+                  {
+                    "tile": {
+                      "id": "00000000-0000-0000-0000-000000000072",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "BAMBOO",
+                        "value": 9
+                      },
+                      "components": []
+                    },
+                    "isTaken": false,
+                    "components": []
+                  },
+                  {
+                    "tile": {
+                      "id": "00000000-0000-0000-0000-000000000073",
+                      "tile": {
+                        "type": "honor",
+                        "value": "WHITE"
+                      },
+                      "components": []
+                    },
+                    "isTaken": false,
+                    "components": []
+                  },
+                  {
+                    "tile": {
+                      "id": "00000000-0000-0000-0000-000000000074",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "BAMBOO",
+                        "value": 8
+                      },
+                      "components": []
+                    },
+                    "isTaken": false,
+                    "components": []
+                  },
+                  {
+                    "tile": {
+                      "id": "00000000-0000-0000-0000-000000000075",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "DOT",
+                        "value": 8
+                      },
+                      "components": []
+                    },
+                    "isTaken": false,
+                    "components": []
+                  },
+                  {
+                    "tile": {
+                      "id": "00000000-0000-0000-0000-000000000076",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "DOT",
+                        "value": 7
+                      },
+                      "components": []
+                    },
+                    "isTaken": false,
+                    "components": []
+                  },
+                  {
+                    "tile": {
+                      "id": "00000000-0000-0000-0000-000000000077",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "BAMBOO",
+                        "value": 3
+                      },
+                      "components": []
+                    },
+                    "isTaken": false,
+                    "components": []
+                  }
+                ]
+              }
+            },
+            "score": -16,
+            "seatWind": "SOUTH",
+            "passedTilesInRound": [
+              {
+                "type": "numeric",
+                "suit": "CHARACTER",
+                "value": 1
+              },
+              {
+                "type": "numeric",
+                "suit": "BAMBOO",
+                "value": 3
+              }
+            ],
+            "actionHistory": [
+              {
+                "type": "extension",
+                "value": {
+                  "typeKey": "mahjongcraft:hongkong/reveal_flower",
+                  "payload": {}
+                }
+              },
+              {
+                "type": "draw"
+              },
+              {
+                "type": "draw"
+              },
+              {
+                "type": "discard",
+                "tileId": "00000000-0000-0000-0000-000000000058"
+              },
+              {
+                "type": "draw"
+              },
+              {
+                "type": "discard",
+                "tileId": "00000000-0000-0000-0000-000000000059"
+              },
+              {
+                "type": "draw"
+              },
+              {
+                "type": "discard",
+                "tileId": "00000000-0000-0000-0000-000000000060"
+              },
+              {
+                "type": "draw"
+              },
+              {
+                "type": "discard",
+                "tileId": "00000000-0000-0000-0000-000000000061"
+              },
+              {
+                "type": "draw"
+              },
+              {
+                "type": "discard",
+                "tileId": "00000000-0000-0000-0000-000000000062"
+              },
+              {
+                "type": "draw"
+              },
+              {
+                "type": "discard",
+                "tileId": "00000000-0000-0000-0000-000000000063"
+              },
+              {
+                "type": "draw"
+              },
+              {
+                "type": "extension",
+                "value": {
+                  "typeKey": "mahjongcraft:hongkong/reveal_flower",
+                  "payload": {}
+                }
+              },
+              {
+                "type": "draw"
+              },
+              {
+                "type": "discard",
+                "tileId": "00000000-0000-0000-0000-000000000064"
+              },
+              {
+                "type": "draw"
+              },
+              {
+                "type": "discard",
+                "tileId": "00000000-0000-0000-0000-000000000065"
+              },
+              {
+                "type": "draw"
+              },
+              {
+                "type": "discard",
+                "tileId": "00000000-0000-0000-0000-000000000066"
+              },
+              {
+                "type": "draw"
+              },
+              {
+                "type": "discard",
+                "tileId": "00000000-0000-0000-0000-000000000067"
+              },
+              {
+                "type": "draw"
+              },
+              {
+                "type": "discard",
+                "tileId": "00000000-0000-0000-0000-000000000068"
+              },
+              {
+                "type": "draw"
+              },
+              {
+                "type": "discard",
+                "tileId": "00000000-0000-0000-0000-000000000069"
+              },
+              {
+                "type": "draw"
+              },
+              {
+                "type": "discard",
+                "tileId": "00000000-0000-0000-0000-000000000070"
+              },
+              {
+                "type": "draw"
+              },
+              {
+                "type": "discard",
+                "tileId": "00000000-0000-0000-0000-000000000071"
+              },
+              {
+                "type": "draw"
+              },
+              {
+                "type": "discard",
+                "tileId": "00000000-0000-0000-0000-000000000072"
+              },
+              {
+                "type": "draw"
+              },
+              {
+                "type": "discard",
+                "tileId": "00000000-0000-0000-0000-000000000073"
+              },
+              {
+                "type": "draw"
+              },
+              {
+                "type": "discard",
+                "tileId": "00000000-0000-0000-0000-000000000074"
+              },
+              {
+                "type": "draw"
+              },
+              {
+                "type": "extension",
+                "value": {
+                  "typeKey": "mahjongcraft:hongkong/reveal_flower",
+                  "payload": {}
+                }
+              },
+              {
+                "type": "draw"
+              },
+              {
+                "type": "discard",
+                "tileId": "00000000-0000-0000-0000-000000000075"
+              },
+              {
+                "type": "draw"
+              },
+              {
+                "type": "discard",
+                "tileId": "00000000-0000-0000-0000-000000000076"
+              },
+              {
+                "type": "draw"
+              },
+              {
+                "type": "discard",
+                "tileId": "00000000-0000-0000-0000-000000000077"
+              }
+            ]
+          },
+          {
+            "id": "00000000-0000-0000-0000-000000000078",
+            "components": [
+              {
+                "typeKey": "mahjongcraft:hongkong/player/passed_claims",
+                "payload": {
+                  "tiles": [
+                    {
+                      "type": "numeric",
+                      "suit": "CHARACTER",
+                      "value": 1
+                    }
+                  ]
+                }
+              }
+            ],
+            "tileAreas": [
+              {
+                "id": "mahjongcraft:hongkong/flowers",
+                "tiles": [
+                  {
+                    "id": "00000000-0000-0000-0000-000000000079",
+                    "tile": {
+                      "type": "extension",
+                      "typeId": "mahjongcraft:hongkong/spring"
+                    },
+                    "components": []
+                  }
+                ]
+              }
+            ],
+            "initialSeatIndex": 2,
+            "hand": {
+              "tiles": [
+                {
+                  "id": "00000000-0000-0000-0000-000000000080",
+                  "tile": {
+                    "type": "numeric",
+                    "suit": "CHARACTER",
+                    "value": 5
+                  },
+                  "components": []
+                },
+                {
+                  "id": "00000000-0000-0000-0000-000000000081",
+                  "tile": {
+                    "type": "numeric",
+                    "suit": "BAMBOO",
+                    "value": 8
+                  },
+                  "components": []
+                },
+                {
+                  "id": "00000000-0000-0000-0000-000000000082",
+                  "tile": {
+                    "type": "numeric",
+                    "suit": "BAMBOO",
+                    "value": 2
+                  },
+                  "components": []
+                },
+                {
+                  "id": "00000000-0000-0000-0000-000000000083",
+                  "tile": {
+                    "type": "numeric",
+                    "suit": "DOT",
+                    "value": 4
+                  },
+                  "components": []
+                },
+                {
+                  "id": "00000000-0000-0000-0000-000000000084",
+                  "tile": {
+                    "type": "numeric",
+                    "suit": "CHARACTER",
+                    "value": 1
+                  },
+                  "components": []
+                },
+                {
+                  "id": "00000000-0000-0000-0000-000000000085",
+                  "tile": {
+                    "type": "numeric",
+                    "suit": "DOT",
+                    "value": 5
+                  },
+                  "components": []
+                },
+                {
+                  "id": "00000000-0000-0000-0000-000000000086",
+                  "tile": {
+                    "type": "numeric",
+                    "suit": "CHARACTER",
+                    "value": 3
+                  },
+                  "components": []
+                },
+                {
+                  "id": "00000000-0000-0000-0000-000000000087",
+                  "tile": {
+                    "type": "numeric",
+                    "suit": "CHARACTER",
+                    "value": 4
+                  },
+                  "components": []
+                },
+                {
+                  "id": "00000000-0000-0000-0000-000000000088",
+                  "tile": {
+                    "type": "numeric",
+                    "suit": "CHARACTER",
+                    "value": 1
+                  },
+                  "components": []
+                },
+                {
+                  "id": "00000000-0000-0000-0000-000000000089",
+                  "tile": {
+                    "type": "numeric",
+                    "suit": "BAMBOO",
+                    "value": 4
+                  },
+                  "components": []
+                },
+                {
+                  "id": "00000000-0000-0000-0000-000000000090",
+                  "tile": {
+                    "type": "numeric",
+                    "suit": "CHARACTER",
+                    "value": 2
+                  },
+                  "components": []
+                },
+                {
+                  "id": "00000000-0000-0000-0000-000000000091",
+                  "tile": {
+                    "type": "numeric",
+                    "suit": "BAMBOO",
+                    "value": 7
+                  },
+                  "components": []
+                },
+                {
+                  "id": "00000000-0000-0000-0000-000000000092",
+                  "tile": {
+                    "type": "numeric",
+                    "suit": "DOT",
+                    "value": 4
+                  },
+                  "components": []
+                }
+              ],
+              "melds": [],
+              "lastDrawn": null
+            },
+            "discardPile": {
+              "typeKey": "mahjongcraft:hongkong/discard_pile",
+              "payload": {
+                "entries": [
+                  {
+                    "tile": {
+                      "id": "00000000-0000-0000-0000-000000000093",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "BAMBOO",
+                        "value": 9
+                      },
+                      "components": []
+                    },
+                    "isTaken": false,
+                    "components": []
+                  },
+                  {
+                    "tile": {
+                      "id": "00000000-0000-0000-0000-000000000094",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "BAMBOO",
+                        "value": 5
+                      },
+                      "components": []
+                    },
+                    "isTaken": false,
+                    "components": []
+                  },
+                  {
+                    "tile": {
+                      "id": "00000000-0000-0000-0000-000000000095",
+                      "tile": {
+                        "type": "honor",
+                        "value": "EAST"
+                      },
+                      "components": []
+                    },
+                    "isTaken": false,
+                    "components": []
+                  },
+                  {
+                    "tile": {
+                      "id": "00000000-0000-0000-0000-000000000096",
+                      "tile": {
+                        "type": "honor",
+                        "value": "EAST"
+                      },
+                      "components": []
+                    },
+                    "isTaken": false,
+                    "components": []
+                  },
+                  {
+                    "tile": {
+                      "id": "00000000-0000-0000-0000-000000000097",
+                      "tile": {
+                        "type": "honor",
+                        "value": "NORTH"
+                      },
+                      "components": []
+                    },
+                    "isTaken": false,
+                    "components": []
+                  },
+                  {
+                    "tile": {
+                      "id": "00000000-0000-0000-0000-000000000098",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "BAMBOO",
+                        "value": 8
+                      },
+                      "components": []
+                    },
+                    "isTaken": false,
+                    "components": []
+                  },
+                  {
+                    "tile": {
+                      "id": "00000000-0000-0000-0000-000000000099",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "CHARACTER",
+                        "value": 4
+                      },
+                      "components": []
+                    },
+                    "isTaken": false,
+                    "components": []
+                  },
+                  {
+                    "tile": {
+                      "id": "00000000-0000-0000-0000-000000000100",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "BAMBOO",
+                        "value": 6
+                      },
+                      "components": []
+                    },
+                    "isTaken": false,
+                    "components": []
+                  },
+                  {
+                    "tile": {
+                      "id": "00000000-0000-0000-0000-000000000101",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "DOT",
+                        "value": 9
+                      },
+                      "components": []
+                    },
+                    "isTaken": false,
+                    "components": []
+                  },
+                  {
+                    "tile": {
+                      "id": "00000000-0000-0000-0000-000000000102",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "BAMBOO",
+                        "value": 1
+                      },
+                      "components": []
+                    },
+                    "isTaken": false,
+                    "components": []
+                  },
+                  {
+                    "tile": {
+                      "id": "00000000-0000-0000-0000-000000000103",
+                      "tile": {
+                        "type": "honor",
+                        "value": "RED"
+                      },
+                      "components": []
+                    },
+                    "isTaken": false,
+                    "components": []
+                  },
+                  {
+                    "tile": {
+                      "id": "00000000-0000-0000-0000-000000000104",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "DOT",
+                        "value": 8
+                      },
+                      "components": []
+                    },
+                    "isTaken": false,
+                    "components": []
+                  },
+                  {
+                    "tile": {
+                      "id": "00000000-0000-0000-0000-000000000105",
+                      "tile": {
+                        "type": "honor",
+                        "value": "WEST"
+                      },
+                      "components": []
+                    },
+                    "isTaken": false,
+                    "components": []
+                  },
+                  {
+                    "tile": {
+                      "id": "00000000-0000-0000-0000-000000000106",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "CHARACTER",
+                        "value": 3
+                      },
+                      "components": []
+                    },
+                    "isTaken": false,
+                    "components": []
+                  },
+                  {
+                    "tile": {
+                      "id": "00000000-0000-0000-0000-000000000107",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "CHARACTER",
+                        "value": 4
+                      },
+                      "components": []
+                    },
+                    "isTaken": true,
+                    "components": []
+                  },
+                  {
+                    "tile": {
+                      "id": "00000000-0000-0000-0000-000000000108",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "DOT",
+                        "value": 3
+                      },
+                      "components": []
+                    },
+                    "isTaken": false,
+                    "components": []
+                  },
+                  {
+                    "tile": {
+                      "id": "00000000-0000-0000-0000-000000000109",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "BAMBOO",
+                        "value": 9
+                      },
+                      "components": []
+                    },
+                    "isTaken": false,
+                    "components": []
+                  },
+                  {
+                    "tile": {
+                      "id": "00000000-0000-0000-0000-000000000110",
+                      "tile": {
+                        "type": "honor",
+                        "value": "EAST"
+                      },
+                      "components": []
+                    },
+                    "isTaken": false,
+                    "components": []
+                  },
+                  {
+                    "tile": {
+                      "id": "00000000-0000-0000-0000-000000000111",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "DOT",
+                        "value": 1
+                      },
+                      "components": []
+                    },
+                    "isTaken": false,
+                    "components": []
+                  },
+                  {
+                    "tile": {
+                      "id": "00000000-0000-0000-0000-000000000112",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "CHARACTER",
+                        "value": 1
+                      },
+                      "components": []
+                    },
+                    "isTaken": false,
+                    "components": []
+                  }
+                ]
+              }
+            },
+            "score": -16,
+            "seatWind": "WEST",
+            "passedTilesInRound": [
+              {
+                "type": "numeric",
+                "suit": "BAMBOO",
+                "value": 3
+              }
+            ],
+            "actionHistory": [
+              {
+                "type": "draw"
+              },
+              {
+                "type": "discard",
+                "tileId": "00000000-0000-0000-0000-000000000093"
+              },
+              {
+                "type": "draw"
+              },
+              {
+                "type": "discard",
+                "tileId": "00000000-0000-0000-0000-000000000094"
+              },
+              {
+                "type": "draw"
+              },
+              {
+                "type": "discard",
+                "tileId": "00000000-0000-0000-0000-000000000095"
+              },
+              {
+                "type": "draw"
+              },
+              {
+                "type": "discard",
+                "tileId": "00000000-0000-0000-0000-000000000096"
+              },
+              {
+                "type": "draw"
+              },
+              {
+                "type": "discard",
+                "tileId": "00000000-0000-0000-0000-000000000097"
+              },
+              {
+                "type": "draw"
+              },
+              {
+                "type": "discard",
+                "tileId": "00000000-0000-0000-0000-000000000098"
+              },
+              {
+                "type": "draw"
+              },
+              {
+                "type": "discard",
+                "tileId": "00000000-0000-0000-0000-000000000099"
+              },
+              {
+                "type": "draw"
+              },
+              {
+                "type": "discard",
+                "tileId": "00000000-0000-0000-0000-000000000100"
+              },
+              {
+                "type": "draw"
+              },
+              {
+                "type": "discard",
+                "tileId": "00000000-0000-0000-0000-000000000101"
+              },
+              {
+                "type": "draw"
+              },
+              {
+                "type": "discard",
+                "tileId": "00000000-0000-0000-0000-000000000102"
+              },
+              {
+                "type": "draw"
+              },
+              {
+                "type": "discard",
+                "tileId": "00000000-0000-0000-0000-000000000103"
+              },
+              {
+                "type": "draw"
+              },
+              {
+                "type": "discard",
+                "tileId": "00000000-0000-0000-0000-000000000104"
+              },
+              {
+                "type": "draw"
+              },
+              {
+                "type": "extension",
+                "value": {
+                  "typeKey": "mahjongcraft:hongkong/reveal_flower",
+                  "payload": {}
+                }
+              },
+              {
+                "type": "draw"
+              },
+              {
+                "type": "discard",
+                "tileId": "00000000-0000-0000-0000-000000000105"
+              },
+              {
+                "type": "draw"
+              },
+              {
+                "type": "discard",
+                "tileId": "00000000-0000-0000-0000-000000000106"
+              },
+              {
+                "type": "draw"
+              },
+              {
+                "type": "discard",
+                "tileId": "00000000-0000-0000-0000-000000000107"
+              },
+              {
+                "type": "draw"
+              },
+              {
+                "type": "discard",
+                "tileId": "00000000-0000-0000-0000-000000000108"
+              },
+              {
+                "type": "draw"
+              },
+              {
+                "type": "discard",
+                "tileId": "00000000-0000-0000-0000-000000000109"
+              },
+              {
+                "type": "draw"
+              },
+              {
+                "type": "discard",
+                "tileId": "00000000-0000-0000-0000-000000000110"
+              },
+              {
+                "type": "draw"
+              },
+              {
+                "type": "discard",
+                "tileId": "00000000-0000-0000-0000-000000000111"
+              },
+              {
+                "type": "draw"
+              },
+              {
+                "type": "discard",
+                "tileId": "00000000-0000-0000-0000-000000000112"
+              }
+            ]
+          },
+          {
+            "id": "00000000-0000-0000-0000-000000000113",
+            "components": [
+              {
+                "typeKey": "mahjongcraft:hongkong/player/passed_claims",
+                "payload": {
+                  "tiles": [
+                    {
+                      "type": "numeric",
+                      "suit": "BAMBOO",
+                      "value": 3
+                    }
+                  ]
+                }
+              }
+            ],
+            "tileAreas": [],
+            "initialSeatIndex": 3,
+            "hand": {
+              "tiles": [
+                {
+                  "id": "00000000-0000-0000-0000-000000000114",
+                  "tile": {
+                    "type": "numeric",
+                    "suit": "BAMBOO",
+                    "value": 6
+                  },
+                  "components": []
+                },
+                {
+                  "id": "00000000-0000-0000-0000-000000000115",
+                  "tile": {
+                    "type": "numeric",
+                    "suit": "BAMBOO",
+                    "value": 1
+                  },
+                  "components": []
+                },
+                {
+                  "id": "00000000-0000-0000-0000-000000000116",
+                  "tile": {
+                    "type": "numeric",
+                    "suit": "DOT",
+                    "value": 5
+                  },
+                  "components": []
+                },
+                {
+                  "id": "00000000-0000-0000-0000-000000000117",
+                  "tile": {
+                    "type": "numeric",
+                    "suit": "BAMBOO",
+                    "value": 5
+                  },
+                  "components": []
+                },
+                {
+                  "id": "00000000-0000-0000-0000-000000000118",
+                  "tile": {
+                    "type": "numeric",
+                    "suit": "BAMBOO",
+                    "value": 1
+                  },
+                  "components": []
+                },
+                {
+                  "id": "00000000-0000-0000-0000-000000000119",
+                  "tile": {
+                    "type": "numeric",
+                    "suit": "CHARACTER",
+                    "value": 5
+                  },
+                  "components": []
+                },
+                {
+                  "id": "00000000-0000-0000-0000-000000000120",
+                  "tile": {
+                    "type": "numeric",
+                    "suit": "BAMBOO",
+                    "value": 4
+                  },
+                  "components": []
+                },
+                {
+                  "id": "00000000-0000-0000-0000-000000000121",
+                  "tile": {
+                    "type": "numeric",
+                    "suit": "DOT",
+                    "value": 4
+                  },
+                  "components": []
+                },
+                {
+                  "id": "00000000-0000-0000-0000-000000000122",
+                  "tile": {
+                    "type": "numeric",
+                    "suit": "CHARACTER",
+                    "value": 6
+                  },
+                  "components": []
+                },
+                {
+                  "id": "00000000-0000-0000-0000-000000000123",
+                  "tile": {
+                    "type": "numeric",
+                    "suit": "DOT",
+                    "value": 6
+                  },
+                  "components": []
+                }
+              ],
+              "melds": [
+                {
+                  "id": "00000000-0000-0000-0000-000000000124",
+                  "components": [],
+                  "type": {
+                    "type": "chi"
+                  },
+                  "tiles": [
+                    {
+                      "id": "00000000-0000-0000-0000-000000000125",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "CHARACTER",
+                        "value": 2
+                      },
+                      "components": []
+                    },
+                    {
+                      "id": "00000000-0000-0000-0000-000000000126",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "CHARACTER",
+                        "value": 3
+                      },
+                      "components": []
+                    },
+                    {
+                      "id": "00000000-0000-0000-0000-000000000107",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "CHARACTER",
+                        "value": 4
+                      },
+                      "components": []
+                    }
+                  ],
+                  "sourceTile": {
+                    "id": "00000000-0000-0000-0000-000000000107",
+                    "tile": {
+                      "type": "numeric",
+                      "suit": "CHARACTER",
+                      "value": 4
+                    },
+                    "components": []
+                  },
+                  "sourceDirection": "LEFT",
+                  "publiclyRevealedTileIds": [
+                    "00000000-0000-0000-0000-000000000125",
+                    "00000000-0000-0000-0000-000000000126",
+                    "00000000-0000-0000-0000-000000000107"
+                  ],
+                  "faceDownTileIds": []
+                }
+              ],
+              "lastDrawn": null
+            },
+            "discardPile": {
+              "typeKey": "mahjongcraft:hongkong/discard_pile",
+              "payload": {
+                "entries": [
+                  {
+                    "tile": {
+                      "id": "00000000-0000-0000-0000-000000000127",
+                      "tile": {
+                        "type": "honor",
+                        "value": "SOUTH"
+                      },
+                      "components": []
+                    },
+                    "isTaken": false,
+                    "components": []
+                  },
+                  {
+                    "tile": {
+                      "id": "00000000-0000-0000-0000-000000000128",
+                      "tile": {
+                        "type": "honor",
+                        "value": "WEST"
+                      },
+                      "components": []
+                    },
+                    "isTaken": false,
+                    "components": []
+                  },
+                  {
+                    "tile": {
+                      "id": "00000000-0000-0000-0000-000000000129",
+                      "tile": {
+                        "type": "honor",
+                        "value": "NORTH"
+                      },
+                      "components": []
+                    },
+                    "isTaken": false,
+                    "components": []
+                  },
+                  {
+                    "tile": {
+                      "id": "00000000-0000-0000-0000-000000000130",
+                      "tile": {
+                        "type": "honor",
+                        "value": "GREEN"
+                      },
+                      "components": []
+                    },
+                    "isTaken": false,
+                    "components": []
+                  },
+                  {
+                    "tile": {
+                      "id": "00000000-0000-0000-0000-000000000131",
+                      "tile": {
+                        "type": "honor",
+                        "value": "WHITE"
+                      },
+                      "components": []
+                    },
+                    "isTaken": false,
+                    "components": []
+                  },
+                  {
+                    "tile": {
+                      "id": "00000000-0000-0000-0000-000000000132",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "CHARACTER",
+                        "value": 8
+                      },
+                      "components": []
+                    },
+                    "isTaken": false,
+                    "components": []
+                  },
+                  {
+                    "tile": {
+                      "id": "00000000-0000-0000-0000-000000000133",
+                      "tile": {
+                        "type": "honor",
+                        "value": "GREEN"
+                      },
+                      "components": []
+                    },
+                    "isTaken": false,
+                    "components": []
+                  },
+                  {
+                    "tile": {
+                      "id": "00000000-0000-0000-0000-000000000134",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "DOT",
+                        "value": 8
+                      },
+                      "components": []
+                    },
+                    "isTaken": false,
+                    "components": []
+                  },
+                  {
+                    "tile": {
+                      "id": "00000000-0000-0000-0000-000000000135",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "DOT",
+                        "value": 9
+                      },
+                      "components": []
+                    },
+                    "isTaken": false,
+                    "components": []
+                  },
+                  {
+                    "tile": {
+                      "id": "00000000-0000-0000-0000-000000000136",
+                      "tile": {
+                        "type": "honor",
+                        "value": "WEST"
+                      },
+                      "components": []
+                    },
+                    "isTaken": false,
+                    "components": []
+                  },
+                  {
+                    "tile": {
+                      "id": "00000000-0000-0000-0000-000000000137",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "CHARACTER",
+                        "value": 2
+                      },
+                      "components": []
+                    },
+                    "isTaken": false,
+                    "components": []
+                  },
+                  {
+                    "tile": {
+                      "id": "00000000-0000-0000-0000-000000000138",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "CHARACTER",
+                        "value": 3
+                      },
+                      "components": []
+                    },
+                    "isTaken": false,
+                    "components": []
+                  },
+                  {
+                    "tile": {
+                      "id": "00000000-0000-0000-0000-000000000139",
+                      "tile": {
+                        "type": "honor",
+                        "value": "RED"
+                      },
+                      "components": []
+                    },
+                    "isTaken": false,
+                    "components": []
+                  },
+                  {
+                    "tile": {
+                      "id": "00000000-0000-0000-0000-000000000140",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "DOT",
+                        "value": 5
+                      },
+                      "components": []
+                    },
+                    "isTaken": false,
+                    "components": []
+                  },
+                  {
+                    "tile": {
+                      "id": "00000000-0000-0000-0000-000000000141",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "BAMBOO",
+                        "value": 4
+                      },
+                      "components": []
+                    },
+                    "isTaken": false,
+                    "components": []
+                  },
+                  {
+                    "tile": {
+                      "id": "00000000-0000-0000-0000-000000000142",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "DOT",
+                        "value": 3
+                      },
+                      "components": []
+                    },
+                    "isTaken": false,
+                    "components": []
+                  },
+                  {
+                    "tile": {
+                      "id": "00000000-0000-0000-0000-000000000143",
+                      "tile": {
+                        "type": "honor",
+                        "value": "WHITE"
+                      },
+                      "components": []
+                    },
+                    "isTaken": false,
+                    "components": []
+                  },
+                  {
+                    "tile": {
+                      "id": "00000000-0000-0000-0000-000000000017",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "CHARACTER",
+                        "value": 6
+                      },
+                      "components": []
+                    },
+                    "isTaken": true,
+                    "components": []
+                  },
+                  {
+                    "tile": {
+                      "id": "00000000-0000-0000-0000-000000000144",
+                      "tile": {
+                        "type": "honor",
+                        "value": "WEST"
+                      },
+                      "components": []
+                    },
+                    "isTaken": false,
+                    "components": []
+                  },
+                  {
+                    "tile": {
+                      "id": "00000000-0000-0000-0000-000000000145",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "BAMBOO",
+                        "value": 3
+                      },
+                      "components": []
+                    },
+                    "isTaken": false,
+                    "components": []
+                  }
+                ]
+              }
+            },
+            "score": -16,
+            "seatWind": "NORTH",
+            "passedTilesInRound": [],
+            "actionHistory": [
+              {
+                "type": "draw"
+              },
+              {
+                "type": "discard",
+                "tileId": "00000000-0000-0000-0000-000000000127"
+              },
+              {
+                "type": "draw"
+              },
+              {
+                "type": "discard",
+                "tileId": "00000000-0000-0000-0000-000000000128"
+              },
+              {
+                "type": "draw"
+              },
+              {
+                "type": "discard",
+                "tileId": "00000000-0000-0000-0000-000000000129"
+              },
+              {
+                "type": "draw"
+              },
+              {
+                "type": "discard",
+                "tileId": "00000000-0000-0000-0000-000000000130"
+              },
+              {
+                "type": "draw"
+              },
+              {
+                "type": "discard",
+                "tileId": "00000000-0000-0000-0000-000000000131"
+              },
+              {
+                "type": "draw"
+              },
+              {
+                "type": "discard",
+                "tileId": "00000000-0000-0000-0000-000000000132"
+              },
+              {
+                "type": "draw"
+              },
+              {
+                "type": "discard",
+                "tileId": "00000000-0000-0000-0000-000000000133"
+              },
+              {
+                "type": "draw"
+              },
+              {
+                "type": "discard",
+                "tileId": "00000000-0000-0000-0000-000000000134"
+              },
+              {
+                "type": "draw"
+              },
+              {
+                "type": "discard",
+                "tileId": "00000000-0000-0000-0000-000000000135"
+              },
+              {
+                "type": "draw"
+              },
+              {
+                "type": "discard",
+                "tileId": "00000000-0000-0000-0000-000000000136"
+              },
+              {
+                "type": "draw"
+              },
+              {
+                "type": "discard",
+                "tileId": "00000000-0000-0000-0000-000000000137"
+              },
+              {
+                "type": "draw"
+              },
+              {
+                "type": "discard",
+                "tileId": "00000000-0000-0000-0000-000000000138"
+              },
+              {
+                "type": "draw"
+              },
+              {
+                "type": "discard",
+                "tileId": "00000000-0000-0000-0000-000000000139"
+              },
+              {
+                "type": "draw"
+              },
+              {
+                "type": "discard",
+                "tileId": "00000000-0000-0000-0000-000000000140"
+              },
+              {
+                "type": "chi",
+                "tileId": "00000000-0000-0000-0000-000000000107",
+                "withTileIds": [
+                  "00000000-0000-0000-0000-000000000125",
+                  "00000000-0000-0000-0000-000000000126"
+                ]
+              },
+              {
+                "type": "discard",
+                "tileId": "00000000-0000-0000-0000-000000000141"
+              },
+              {
+                "type": "draw"
+              },
+              {
+                "type": "discard",
+                "tileId": "00000000-0000-0000-0000-000000000142"
+              },
+              {
+                "type": "draw"
+              },
+              {
+                "type": "discard",
+                "tileId": "00000000-0000-0000-0000-000000000143"
+              },
+              {
+                "type": "draw"
+              },
+              {
+                "type": "discard",
+                "tileId": "00000000-0000-0000-0000-000000000017"
+              },
+              {
+                "type": "draw"
+              },
+              {
+                "type": "discard",
+                "tileId": "00000000-0000-0000-0000-000000000144"
+              },
+              {
+                "type": "draw"
+              },
+              {
+                "type": "discard",
+                "tileId": "00000000-0000-0000-0000-000000000145"
+              }
+            ]
+          }
+        ],
+        "config": {
+          "typeKey": "mahjongcraft:hongkong/rule_config",
+          "payload": {
+            "useFlowerTiles": true,
+            "multipleWinners": false,
+            "liability": true,
+            "dealerRepeats": false,
+            "minimumWinConstraint": 3,
+            "gameLength": "ONE_GAME",
+            "discardPayment": "DISCARDER_ONLY",
+            "pointScale": "HALF_SPICY"
+          }
+        },
+        "tileWall": {
+          "tiles": [
+            {
+              "id": "00000000-0000-0000-0000-000000000146",
+              "tile": {
+                "type": "numeric",
+                "suit": "BAMBOO",
+                "value": 5
+              },
+              "components": []
+            },
+            {
+              "id": "00000000-0000-0000-0000-000000000147",
+              "tile": {
+                "type": "honor",
+                "value": "GREEN"
+              },
+              "components": []
+            },
+            {
+              "id": "00000000-0000-0000-0000-000000000148",
+              "tile": {
+                "type": "honor",
+                "value": "RED"
+              },
+              "components": []
+            },
+            {
+              "id": "00000000-0000-0000-0000-000000000149",
+              "tile": {
+                "type": "numeric",
+                "suit": "BAMBOO",
+                "value": 5
+              },
+              "components": []
+            },
+            {
+              "id": "00000000-0000-0000-0000-000000000150",
+              "tile": {
+                "type": "honor",
+                "value": "GREEN"
+              },
+              "components": []
+            },
+            {
+              "id": "00000000-0000-0000-0000-000000000151",
+              "tile": {
+                "type": "extension",
+                "typeId": "mahjongcraft:hongkong/summer"
+              },
+              "components": []
+            }
+          ]
+        },
+        "dealerPlayerId": "00000000-0000-0000-0000-000000000002",
+        "prevalentWind": "EAST",
+        "roundNumber": 1,
+        "roundPosition": {
+          "sequenceIndex": 0,
+          "prevalentWind": "EAST",
+          "localRoundNumber": 1,
+          "phase": "REGULAR"
+        },
+        "comboCount": 0,
+        "currentPlayerIndex": 0,
+        "turnPhase": {
+          "type": "round_over",
+          "conclusion": {
+            "type": "win",
+            "winnerPlayerIds": [
+              "00000000-0000-0000-0000-000000000002"
+            ]
+          }
+        },
+        "wallOpening": {
+          "wallSideOffsetFromDealer": 2,
+          "stacksFromRight": 11
+        },
+        "openingDiceRolls": [
+          {
+            "rollIndex": 0,
+            "playerId": "00000000-0000-0000-0000-000000000002",
+            "dice": [
+              6,
+              3,
+              2
+            ]
+          }
+        ],
+        "reservedWallTiles": [],
+        "finishedPlayerIds": [],
+        "physicalWallLayout": {
+          "placements": {
+            "00000000-0000-0000-0000-000000000146": {
+              "side": 2,
+              "stack": 4,
+              "layer": 0,
+              "alongWallStacks": 0.0,
+              "towardTableCenterTiles": 0.0,
+              "upwardLayers": 0.0,
+              "orientation": "DEFAULT"
+            },
+            "00000000-0000-0000-0000-000000000148": {
+              "side": 2,
+              "stack": 5,
+              "layer": 0,
+              "alongWallStacks": 0.0,
+              "towardTableCenterTiles": 0.0,
+              "upwardLayers": 0.0,
+              "orientation": "DEFAULT"
+            },
+            "00000000-0000-0000-0000-000000000147": {
+              "side": 2,
+              "stack": 5,
+              "layer": 1,
+              "alongWallStacks": 0.0,
+              "towardTableCenterTiles": 0.0,
+              "upwardLayers": 0.0,
+              "orientation": "DEFAULT"
+            },
+            "00000000-0000-0000-0000-000000000150": {
+              "side": 2,
+              "stack": 6,
+              "layer": 0,
+              "alongWallStacks": 0.0,
+              "towardTableCenterTiles": 0.0,
+              "upwardLayers": 0.0,
+              "orientation": "DEFAULT"
+            },
+            "00000000-0000-0000-0000-000000000149": {
+              "side": 2,
+              "stack": 6,
+              "layer": 1,
+              "alongWallStacks": 0.0,
+              "towardTableCenterTiles": 0.0,
+              "upwardLayers": 0.0,
+              "orientation": "DEFAULT"
+            },
+            "00000000-0000-0000-0000-000000000151": {
+              "side": 2,
+              "stack": 7,
+              "layer": 0,
+              "alongWallStacks": 0.0,
+              "towardTableCenterTiles": 0.0,
+              "upwardLayers": 0.0,
+              "orientation": "DEFAULT"
+            }
+          }
+        },
+        "publicTileEvidenceIds": [
+          "00000000-0000-0000-0000-000000000003",
+          "00000000-0000-0000-0000-000000000004",
+          "00000000-0000-0000-0000-000000000042"
+        ],
+        "revealedHandSettlements": [],
+        "roundSerial": 0,
+        "discardOrder": [
+          "00000000-0000-0000-0000-000000000021",
+          "00000000-0000-0000-0000-000000000058",
+          "00000000-0000-0000-0000-000000000093",
+          "00000000-0000-0000-0000-000000000127",
+          "00000000-0000-0000-0000-000000000022",
+          "00000000-0000-0000-0000-000000000059",
+          "00000000-0000-0000-0000-000000000094",
+          "00000000-0000-0000-0000-000000000128",
+          "00000000-0000-0000-0000-000000000023",
+          "00000000-0000-0000-0000-000000000060",
+          "00000000-0000-0000-0000-000000000095",
+          "00000000-0000-0000-0000-000000000129",
+          "00000000-0000-0000-0000-000000000024",
+          "00000000-0000-0000-0000-000000000061",
+          "00000000-0000-0000-0000-000000000096",
+          "00000000-0000-0000-0000-000000000130",
+          "00000000-0000-0000-0000-000000000025",
+          "00000000-0000-0000-0000-000000000062",
+          "00000000-0000-0000-0000-000000000097",
+          "00000000-0000-0000-0000-000000000131",
+          "00000000-0000-0000-0000-000000000026",
+          "00000000-0000-0000-0000-000000000063",
+          "00000000-0000-0000-0000-000000000098",
+          "00000000-0000-0000-0000-000000000132",
+          "00000000-0000-0000-0000-000000000027",
+          "00000000-0000-0000-0000-000000000064",
+          "00000000-0000-0000-0000-000000000099",
+          "00000000-0000-0000-0000-000000000133",
+          "00000000-0000-0000-0000-000000000028",
+          "00000000-0000-0000-0000-000000000065",
+          "00000000-0000-0000-0000-000000000100",
+          "00000000-0000-0000-0000-000000000134",
+          "00000000-0000-0000-0000-000000000029",
+          "00000000-0000-0000-0000-000000000066",
+          "00000000-0000-0000-0000-000000000101",
+          "00000000-0000-0000-0000-000000000135",
+          "00000000-0000-0000-0000-000000000030",
+          "00000000-0000-0000-0000-000000000067",
+          "00000000-0000-0000-0000-000000000102",
+          "00000000-0000-0000-0000-000000000136",
+          "00000000-0000-0000-0000-000000000031",
+          "00000000-0000-0000-0000-000000000068",
+          "00000000-0000-0000-0000-000000000103",
+          "00000000-0000-0000-0000-000000000137",
+          "00000000-0000-0000-0000-000000000032",
+          "00000000-0000-0000-0000-000000000069",
+          "00000000-0000-0000-0000-000000000104",
+          "00000000-0000-0000-0000-000000000138",
+          "00000000-0000-0000-0000-000000000033",
+          "00000000-0000-0000-0000-000000000070",
+          "00000000-0000-0000-0000-000000000105",
+          "00000000-0000-0000-0000-000000000139",
+          "00000000-0000-0000-0000-000000000034",
+          "00000000-0000-0000-0000-000000000071",
+          "00000000-0000-0000-0000-000000000106",
+          "00000000-0000-0000-0000-000000000140",
+          "00000000-0000-0000-0000-000000000035",
+          "00000000-0000-0000-0000-000000000072",
+          "00000000-0000-0000-0000-000000000107",
+          "00000000-0000-0000-0000-000000000141",
+          "00000000-0000-0000-0000-000000000036",
+          "00000000-0000-0000-0000-000000000073",
+          "00000000-0000-0000-0000-000000000108",
+          "00000000-0000-0000-0000-000000000142",
+          "00000000-0000-0000-0000-000000000037",
+          "00000000-0000-0000-0000-000000000074",
+          "00000000-0000-0000-0000-000000000109",
+          "00000000-0000-0000-0000-000000000143",
+          "00000000-0000-0000-0000-000000000038",
+          "00000000-0000-0000-0000-000000000075",
+          "00000000-0000-0000-0000-000000000110",
+          "00000000-0000-0000-0000-000000000017",
+          "00000000-0000-0000-0000-000000000039",
+          "00000000-0000-0000-0000-000000000076",
+          "00000000-0000-0000-0000-000000000111",
+          "00000000-0000-0000-0000-000000000144",
+          "00000000-0000-0000-0000-000000000040",
+          "00000000-0000-0000-0000-000000000077",
+          "00000000-0000-0000-0000-000000000112",
+          "00000000-0000-0000-0000-000000000145"
+        ]
+      }
+    },
+    "gameFlowConfigs": {
+      "00000000-0000-0000-0000-000000000001": {
+        "base": "PT5S",
+        "reserve": "PT20S",
+        "ruleDecision": {
+          "base": "PT30S"
+        },
+        "decisionTimeoutPolicy": "FORCED_AUTO_PLAY",
+        "spectatingPolicy": "ENABLED",
+        "spectatorHandVisibility": "REVEALED"
+      }
+    },
+    "gameRuntimeStates": {
+      "00000000-0000-0000-0000-000000000001": {
+        "remainingReserveByPlayerId": {
+          "00000000-0000-0000-0000-000000000002": "PT20S",
+          "00000000-0000-0000-0000-000000000041": "PT20S",
+          "00000000-0000-0000-0000-000000000078": "PT20S",
+          "00000000-0000-0000-0000-000000000113": "PT20S"
+        },
+        "forcedAutoPlayPlayerIds": [],
+        "enabledAutomaticControlIdsByPlayerId": {},
+        "automaticControlRevision": 0,
+        "isMatchOver": false,
+        "pendingTransition": {
+          "type": "CONCLUDE_ROUND",
+          "instance": 198,
+          "previousTableState": {
+            "id": "00000000-0000-0000-0000-000000000001",
+            "components": [],
+            "players": [
+              {
+                "id": "00000000-0000-0000-0000-000000000002",
+                "components": [],
+                "tileAreas": [
+                  {
+                    "id": "mahjongcraft:hongkong/flowers",
+                    "tiles": [
+                      {
+                        "id": "00000000-0000-0000-0000-000000000003",
+                        "tile": {
+                          "type": "extension",
+                          "typeId": "mahjongcraft:hongkong/autumn"
+                        },
+                        "components": []
+                      },
+                      {
+                        "id": "00000000-0000-0000-0000-000000000004",
+                        "tile": {
+                          "type": "extension",
+                          "typeId": "mahjongcraft:hongkong/chrysanthemum"
+                        },
+                        "components": []
+                      },
+                      {
+                        "id": "00000000-0000-0000-0000-000000000005",
+                        "tile": {
+                          "type": "extension",
+                          "typeId": "mahjongcraft:hongkong/plum"
+                        },
+                        "components": []
+                      }
+                    ]
+                  }
+                ],
+                "initialSeatIndex": 0,
+                "hand": {
+                  "tiles": [
+                    {
+                      "id": "00000000-0000-0000-0000-000000000006",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "BAMBOO",
+                        "value": 1
+                      },
+                      "components": []
+                    },
+                    {
+                      "id": "00000000-0000-0000-0000-000000000007",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "DOT",
+                        "value": 7
+                      },
+                      "components": []
+                    },
+                    {
+                      "id": "00000000-0000-0000-0000-000000000008",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "CHARACTER",
+                        "value": 8
+                      },
+                      "components": []
+                    },
+                    {
+                      "id": "00000000-0000-0000-0000-000000000009",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "DOT",
+                        "value": 5
+                      },
+                      "components": []
+                    },
+                    {
+                      "id": "00000000-0000-0000-0000-000000000010",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "DOT",
+                        "value": 6
+                      },
+                      "components": []
+                    },
+                    {
+                      "id": "00000000-0000-0000-0000-000000000011",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "BAMBOO",
+                        "value": 3
+                      },
+                      "components": []
+                    },
+                    {
+                      "id": "00000000-0000-0000-0000-000000000012",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "BAMBOO",
+                        "value": 2
+                      },
+                      "components": []
+                    },
+                    {
+                      "id": "00000000-0000-0000-0000-000000000013",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "CHARACTER",
+                        "value": 8
+                      },
+                      "components": []
+                    },
+                    {
+                      "id": "00000000-0000-0000-0000-000000000014",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "DOT",
+                        "value": 8
+                      },
+                      "components": []
+                    },
+                    {
+                      "id": "00000000-0000-0000-0000-000000000015",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "DOT",
+                        "value": 7
+                      },
+                      "components": []
+                    }
+                  ],
+                  "melds": [
+                    {
+                      "id": "00000000-0000-0000-0000-000000000016",
+                      "components": [],
+                      "type": {
+                        "type": "chi"
+                      },
+                      "tiles": [
+                        {
+                          "id": "00000000-0000-0000-0000-000000000017",
+                          "tile": {
+                            "type": "numeric",
+                            "suit": "CHARACTER",
+                            "value": 6
+                          },
+                          "components": []
+                        },
+                        {
+                          "id": "00000000-0000-0000-0000-000000000018",
+                          "tile": {
+                            "type": "numeric",
+                            "suit": "CHARACTER",
+                            "value": 7
+                          },
+                          "components": []
+                        },
+                        {
+                          "id": "00000000-0000-0000-0000-000000000019",
+                          "tile": {
+                            "type": "numeric",
+                            "suit": "CHARACTER",
+                            "value": 8
+                          },
+                          "components": []
+                        }
+                      ],
+                      "sourceTile": {
+                        "id": "00000000-0000-0000-0000-000000000017",
+                        "tile": {
+                          "type": "numeric",
+                          "suit": "CHARACTER",
+                          "value": 6
+                        },
+                        "components": []
+                      },
+                      "sourceDirection": "LEFT",
+                      "publiclyRevealedTileIds": [
+                        "00000000-0000-0000-0000-000000000018",
+                        "00000000-0000-0000-0000-000000000019",
+                        "00000000-0000-0000-0000-000000000017"
+                      ],
+                      "faceDownTileIds": []
+                    }
+                  ],
+                  "lastDrawn": {
+                    "id": "00000000-0000-0000-0000-000000000020",
+                    "tile": {
+                      "type": "numeric",
+                      "suit": "DOT",
+                      "value": 6
+                    },
+                    "components": []
+                  }
+                },
+                "discardPile": {
+                  "typeKey": "mahjongcraft:hongkong/discard_pile",
+                  "payload": {
+                    "entries": [
+                      {
+                        "tile": {
+                          "id": "00000000-0000-0000-0000-000000000021",
+                          "tile": {
+                            "type": "honor",
+                            "value": "SOUTH"
+                          },
+                          "components": []
+                        },
+                        "isTaken": false,
+                        "components": []
+                      },
+                      {
+                        "tile": {
+                          "id": "00000000-0000-0000-0000-000000000022",
+                          "tile": {
+                            "type": "honor",
+                            "value": "RED"
+                          },
+                          "components": []
+                        },
+                        "isTaken": false,
+                        "components": []
+                      },
+                      {
+                        "tile": {
+                          "id": "00000000-0000-0000-0000-000000000023",
+                          "tile": {
+                            "type": "numeric",
+                            "suit": "CHARACTER",
+                            "value": 1
+                          },
+                          "components": []
+                        },
+                        "isTaken": false,
+                        "components": []
+                      },
+                      {
+                        "tile": {
+                          "id": "00000000-0000-0000-0000-000000000024",
+                          "tile": {
+                            "type": "numeric",
+                            "suit": "CHARACTER",
+                            "value": 9
+                          },
+                          "components": []
+                        },
+                        "isTaken": false,
+                        "components": []
+                      },
+                      {
+                        "tile": {
+                          "id": "00000000-0000-0000-0000-000000000025",
+                          "tile": {
+                            "type": "numeric",
+                            "suit": "DOT",
+                            "value": 1
+                          },
+                          "components": []
+                        },
+                        "isTaken": false,
+                        "components": []
+                      },
+                      {
+                        "tile": {
+                          "id": "00000000-0000-0000-0000-000000000026",
+                          "tile": {
+                            "type": "numeric",
+                            "suit": "DOT",
+                            "value": 1
+                          },
+                          "components": []
+                        },
+                        "isTaken": false,
+                        "components": []
+                      },
+                      {
+                        "tile": {
+                          "id": "00000000-0000-0000-0000-000000000027",
+                          "tile": {
+                            "type": "numeric",
+                            "suit": "DOT",
+                            "value": 9
+                          },
+                          "components": []
+                        },
+                        "isTaken": false,
+                        "components": []
+                      },
+                      {
+                        "tile": {
+                          "id": "00000000-0000-0000-0000-000000000028",
+                          "tile": {
+                            "type": "numeric",
+                            "suit": "DOT",
+                            "value": 2
+                          },
+                          "components": []
+                        },
+                        "isTaken": false,
+                        "components": []
+                      },
+                      {
+                        "tile": {
+                          "id": "00000000-0000-0000-0000-000000000029",
+                          "tile": {
+                            "type": "numeric",
+                            "suit": "DOT",
+                            "value": 7
+                          },
+                          "components": []
+                        },
+                        "isTaken": false,
+                        "components": []
+                      },
+                      {
+                        "tile": {
+                          "id": "00000000-0000-0000-0000-000000000030",
+                          "tile": {
+                            "type": "numeric",
+                            "suit": "CHARACTER",
+                            "value": 6
+                          },
+                          "components": []
+                        },
+                        "isTaken": false,
+                        "components": []
+                      },
+                      {
+                        "tile": {
+                          "id": "00000000-0000-0000-0000-000000000031",
+                          "tile": {
+                            "type": "honor",
+                            "value": "NORTH"
+                          },
+                          "components": []
+                        },
+                        "isTaken": false,
+                        "components": []
+                      },
+                      {
+                        "tile": {
+                          "id": "00000000-0000-0000-0000-000000000032",
+                          "tile": {
+                            "type": "honor",
+                            "value": "NORTH"
+                          },
+                          "components": []
+                        },
+                        "isTaken": false,
+                        "components": []
+                      },
+                      {
+                        "tile": {
+                          "id": "00000000-0000-0000-0000-000000000033",
+                          "tile": {
+                            "type": "numeric",
+                            "suit": "BAMBOO",
+                            "value": 9
+                          },
+                          "components": []
+                        },
+                        "isTaken": false,
+                        "components": []
+                      },
+                      {
+                        "tile": {
+                          "id": "00000000-0000-0000-0000-000000000034",
+                          "tile": {
+                            "type": "numeric",
+                            "suit": "BAMBOO",
+                            "value": 7
+                          },
+                          "components": []
+                        },
+                        "isTaken": false,
+                        "components": []
+                      },
+                      {
+                        "tile": {
+                          "id": "00000000-0000-0000-0000-000000000035",
+                          "tile": {
+                            "type": "numeric",
+                            "suit": "CHARACTER",
+                            "value": 7
+                          },
+                          "components": []
+                        },
+                        "isTaken": false,
+                        "components": []
+                      },
+                      {
+                        "tile": {
+                          "id": "00000000-0000-0000-0000-000000000036",
+                          "tile": {
+                            "type": "numeric",
+                            "suit": "DOT",
+                            "value": 2
+                          },
+                          "components": []
+                        },
+                        "isTaken": false,
+                        "components": []
+                      },
+                      {
+                        "tile": {
+                          "id": "00000000-0000-0000-0000-000000000037",
+                          "tile": {
+                            "type": "numeric",
+                            "suit": "BAMBOO",
+                            "value": 2
+                          },
+                          "components": []
+                        },
+                        "isTaken": false,
+                        "components": []
+                      },
+                      {
+                        "tile": {
+                          "id": "00000000-0000-0000-0000-000000000038",
+                          "tile": {
+                            "type": "numeric",
+                            "suit": "CHARACTER",
+                            "value": 2
+                          },
+                          "components": []
+                        },
+                        "isTaken": false,
+                        "components": []
+                      },
+                      {
+                        "tile": {
+                          "id": "00000000-0000-0000-0000-000000000039",
+                          "tile": {
+                            "type": "numeric",
+                            "suit": "BAMBOO",
+                            "value": 7
+                          },
+                          "components": []
+                        },
+                        "isTaken": false,
+                        "components": []
+                      },
+                      {
+                        "tile": {
+                          "id": "00000000-0000-0000-0000-000000000040",
+                          "tile": {
+                            "type": "numeric",
+                            "suit": "BAMBOO",
+                            "value": 3
+                          },
+                          "components": []
+                        },
+                        "isTaken": false,
+                        "components": []
+                      }
+                    ]
+                  }
+                },
+                "score": 0,
+                "seatWind": "EAST",
+                "passedTilesInRound": [],
+                "actionHistory": [
+                  {
+                    "type": "draw"
+                  },
+                  {
+                    "type": "extension",
+                    "value": {
+                      "typeKey": "mahjongcraft:hongkong/reveal_flower",
+                      "payload": {}
+                    }
+                  },
+                  {
+                    "type": "extension",
+                    "value": {
+                      "typeKey": "mahjongcraft:hongkong/reveal_flower",
+                      "payload": {}
+                    }
+                  },
+                  {
+                    "type": "draw"
+                  },
+                  {
+                    "type": "draw"
+                  },
+                  {
+                    "type": "discard",
+                    "tileId": "00000000-0000-0000-0000-000000000021"
+                  },
+                  {
+                    "type": "draw"
+                  },
+                  {
+                    "type": "discard",
+                    "tileId": "00000000-0000-0000-0000-000000000022"
+                  },
+                  {
+                    "type": "draw"
+                  },
+                  {
+                    "type": "discard",
+                    "tileId": "00000000-0000-0000-0000-000000000023"
+                  },
+                  {
+                    "type": "draw"
+                  },
+                  {
+                    "type": "discard",
+                    "tileId": "00000000-0000-0000-0000-000000000024"
+                  },
+                  {
+                    "type": "draw"
+                  },
+                  {
+                    "type": "discard",
+                    "tileId": "00000000-0000-0000-0000-000000000025"
+                  },
+                  {
+                    "type": "draw"
+                  },
+                  {
+                    "type": "discard",
+                    "tileId": "00000000-0000-0000-0000-000000000026"
+                  },
+                  {
+                    "type": "draw"
+                  },
+                  {
+                    "type": "discard",
+                    "tileId": "00000000-0000-0000-0000-000000000027"
+                  },
+                  {
+                    "type": "draw"
+                  },
+                  {
+                    "type": "discard",
+                    "tileId": "00000000-0000-0000-0000-000000000028"
+                  },
+                  {
+                    "type": "draw"
+                  },
+                  {
+                    "type": "discard",
+                    "tileId": "00000000-0000-0000-0000-000000000029"
+                  },
+                  {
+                    "type": "draw"
+                  },
+                  {
+                    "type": "discard",
+                    "tileId": "00000000-0000-0000-0000-000000000030"
+                  },
+                  {
+                    "type": "draw"
+                  },
+                  {
+                    "type": "discard",
+                    "tileId": "00000000-0000-0000-0000-000000000031"
+                  },
+                  {
+                    "type": "draw"
+                  },
+                  {
+                    "type": "discard",
+                    "tileId": "00000000-0000-0000-0000-000000000032"
+                  },
+                  {
+                    "type": "draw"
+                  },
+                  {
+                    "type": "discard",
+                    "tileId": "00000000-0000-0000-0000-000000000033"
+                  },
+                  {
+                    "type": "draw"
+                  },
+                  {
+                    "type": "discard",
+                    "tileId": "00000000-0000-0000-0000-000000000034"
+                  },
+                  {
+                    "type": "draw"
+                  },
+                  {
+                    "type": "discard",
+                    "tileId": "00000000-0000-0000-0000-000000000035"
+                  },
+                  {
+                    "type": "draw"
+                  },
+                  {
+                    "type": "discard",
+                    "tileId": "00000000-0000-0000-0000-000000000036"
+                  },
+                  {
+                    "type": "draw"
+                  },
+                  {
+                    "type": "discard",
+                    "tileId": "00000000-0000-0000-0000-000000000037"
+                  },
+                  {
+                    "type": "draw"
+                  },
+                  {
+                    "type": "extension",
+                    "value": {
+                      "typeKey": "mahjongcraft:hongkong/reveal_flower",
+                      "payload": {}
+                    }
+                  },
+                  {
+                    "type": "draw"
+                  },
+                  {
+                    "type": "discard",
+                    "tileId": "00000000-0000-0000-0000-000000000038"
+                  },
+                  {
+                    "type": "chi",
+                    "tileId": "00000000-0000-0000-0000-000000000017",
+                    "withTileIds": [
+                      "00000000-0000-0000-0000-000000000018",
+                      "00000000-0000-0000-0000-000000000019"
+                    ]
+                  },
+                  {
+                    "type": "discard",
+                    "tileId": "00000000-0000-0000-0000-000000000039"
+                  },
+                  {
+                    "type": "draw"
+                  },
+                  {
+                    "type": "discard",
+                    "tileId": "00000000-0000-0000-0000-000000000040"
+                  },
+                  {
+                    "type": "draw"
+                  }
+                ]
+              },
+              {
+                "id": "00000000-0000-0000-0000-000000000041",
+                "components": [
+                  {
+                    "typeKey": "mahjongcraft:hongkong/player/passed_claims",
+                    "payload": {
+                      "tiles": [
+                        {
+                          "type": "numeric",
+                          "suit": "BAMBOO",
+                          "value": 3
+                        }
+                      ]
+                    }
+                  }
+                ],
+                "tileAreas": [
+                  {
+                    "id": "mahjongcraft:hongkong/flowers",
+                    "tiles": [
+                      {
+                        "id": "00000000-0000-0000-0000-000000000042",
+                        "tile": {
+                          "type": "extension",
+                          "typeId": "mahjongcraft:hongkong/orchid"
+                        },
+                        "components": []
+                      },
+                      {
+                        "id": "00000000-0000-0000-0000-000000000043",
+                        "tile": {
+                          "type": "extension",
+                          "typeId": "mahjongcraft:hongkong/winter"
+                        },
+                        "components": []
+                      },
+                      {
+                        "id": "00000000-0000-0000-0000-000000000044",
+                        "tile": {
+                          "type": "extension",
+                          "typeId": "mahjongcraft:hongkong/bamboo"
+                        },
+                        "components": []
+                      }
+                    ]
+                  }
+                ],
+                "initialSeatIndex": 1,
+                "hand": {
+                  "tiles": [
+                    {
+                      "id": "00000000-0000-0000-0000-000000000045",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "CHARACTER",
+                        "value": 9
+                      },
+                      "components": []
+                    },
+                    {
+                      "id": "00000000-0000-0000-0000-000000000046",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "CHARACTER",
+                        "value": 7
+                      },
+                      "components": []
+                    },
+                    {
+                      "id": "00000000-0000-0000-0000-000000000047",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "CHARACTER",
+                        "value": 5
+                      },
+                      "components": []
+                    },
+                    {
+                      "id": "00000000-0000-0000-0000-000000000048",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "CHARACTER",
+                        "value": 7
+                      },
+                      "components": []
+                    },
+                    {
+                      "id": "00000000-0000-0000-0000-000000000049",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "DOT",
+                        "value": 3
+                      },
+                      "components": []
+                    },
+                    {
+                      "id": "00000000-0000-0000-0000-000000000050",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "DOT",
+                        "value": 2
+                      },
+                      "components": []
+                    },
+                    {
+                      "id": "00000000-0000-0000-0000-000000000051",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "DOT",
+                        "value": 2
+                      },
+                      "components": []
+                    },
+                    {
+                      "id": "00000000-0000-0000-0000-000000000052",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "CHARACTER",
+                        "value": 9
+                      },
+                      "components": []
+                    },
+                    {
+                      "id": "00000000-0000-0000-0000-000000000053",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "CHARACTER",
+                        "value": 9
+                      },
+                      "components": []
+                    },
+                    {
+                      "id": "00000000-0000-0000-0000-000000000054",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "DOT",
+                        "value": 4
+                      },
+                      "components": []
+                    },
+                    {
+                      "id": "00000000-0000-0000-0000-000000000055",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "BAMBOO",
+                        "value": 7
+                      },
+                      "components": []
+                    },
+                    {
+                      "id": "00000000-0000-0000-0000-000000000056",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "DOT",
+                        "value": 3
+                      },
+                      "components": []
+                    },
+                    {
+                      "id": "00000000-0000-0000-0000-000000000057",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "CHARACTER",
+                        "value": 6
+                      },
+                      "components": []
+                    }
+                  ],
+                  "melds": [],
+                  "lastDrawn": null
+                },
+                "discardPile": {
+                  "typeKey": "mahjongcraft:hongkong/discard_pile",
+                  "payload": {
+                    "entries": [
+                      {
+                        "tile": {
+                          "id": "00000000-0000-0000-0000-000000000058",
+                          "tile": {
+                            "type": "honor",
+                            "value": "EAST"
+                          },
+                          "components": []
+                        },
+                        "isTaken": false,
+                        "components": []
+                      },
+                      {
+                        "tile": {
+                          "id": "00000000-0000-0000-0000-000000000059",
+                          "tile": {
+                            "type": "numeric",
+                            "suit": "DOT",
+                            "value": 6
+                          },
+                          "components": []
+                        },
+                        "isTaken": false,
+                        "components": []
+                      },
+                      {
+                        "tile": {
+                          "id": "00000000-0000-0000-0000-000000000060",
+                          "tile": {
+                            "type": "numeric",
+                            "suit": "BAMBOO",
+                            "value": 8
+                          },
+                          "components": []
+                        },
+                        "isTaken": false,
+                        "components": []
+                      },
+                      {
+                        "tile": {
+                          "id": "00000000-0000-0000-0000-000000000061",
+                          "tile": {
+                            "type": "numeric",
+                            "suit": "BAMBOO",
+                            "value": 6
+                          },
+                          "components": []
+                        },
+                        "isTaken": false,
+                        "components": []
+                      },
+                      {
+                        "tile": {
+                          "id": "00000000-0000-0000-0000-000000000062",
+                          "tile": {
+                            "type": "numeric",
+                            "suit": "BAMBOO",
+                            "value": 4
+                          },
+                          "components": []
+                        },
+                        "isTaken": false,
+                        "components": []
+                      },
+                      {
+                        "tile": {
+                          "id": "00000000-0000-0000-0000-000000000063",
+                          "tile": {
+                            "type": "honor",
+                            "value": "WHITE"
+                          },
+                          "components": []
+                        },
+                        "isTaken": false,
+                        "components": []
+                      },
+                      {
+                        "tile": {
+                          "id": "00000000-0000-0000-0000-000000000064",
+                          "tile": {
+                            "type": "numeric",
+                            "suit": "CHARACTER",
+                            "value": 5
+                          },
+                          "components": []
+                        },
+                        "isTaken": false,
+                        "components": []
+                      },
+                      {
+                        "tile": {
+                          "id": "00000000-0000-0000-0000-000000000065",
+                          "tile": {
+                            "type": "honor",
+                            "value": "SOUTH"
+                          },
+                          "components": []
+                        },
+                        "isTaken": false,
+                        "components": []
+                      },
+                      {
+                        "tile": {
+                          "id": "00000000-0000-0000-0000-000000000066",
+                          "tile": {
+                            "type": "numeric",
+                            "suit": "DOT",
+                            "value": 9
+                          },
+                          "components": []
+                        },
+                        "isTaken": false,
+                        "components": []
+                      },
+                      {
+                        "tile": {
+                          "id": "00000000-0000-0000-0000-000000000067",
+                          "tile": {
+                            "type": "honor",
+                            "value": "SOUTH"
+                          },
+                          "components": []
+                        },
+                        "isTaken": false,
+                        "components": []
+                      },
+                      {
+                        "tile": {
+                          "id": "00000000-0000-0000-0000-000000000068",
+                          "tile": {
+                            "type": "numeric",
+                            "suit": "CHARACTER",
+                            "value": 4
+                          },
+                          "components": []
+                        },
+                        "isTaken": false,
+                        "components": []
+                      },
+                      {
+                        "tile": {
+                          "id": "00000000-0000-0000-0000-000000000069",
+                          "tile": {
+                            "type": "numeric",
+                            "suit": "DOT",
+                            "value": 1
+                          },
+                          "components": []
+                        },
+                        "isTaken": false,
+                        "components": []
+                      },
+                      {
+                        "tile": {
+                          "id": "00000000-0000-0000-0000-000000000070",
+                          "tile": {
+                            "type": "numeric",
+                            "suit": "BAMBOO",
+                            "value": 2
+                          },
+                          "components": []
+                        },
+                        "isTaken": false,
+                        "components": []
+                      },
+                      {
+                        "tile": {
+                          "id": "00000000-0000-0000-0000-000000000071",
+                          "tile": {
+                            "type": "numeric",
+                            "suit": "BAMBOO",
+                            "value": 6
+                          },
+                          "components": []
+                        },
+                        "isTaken": false,
+                        "components": []
+                      },
+                      {
+                        "tile": {
+                          "id": "00000000-0000-0000-0000-000000000072",
+                          "tile": {
+                            "type": "numeric",
+                            "suit": "BAMBOO",
+                            "value": 9
+                          },
+                          "components": []
+                        },
+                        "isTaken": false,
+                        "components": []
+                      },
+                      {
+                        "tile": {
+                          "id": "00000000-0000-0000-0000-000000000073",
+                          "tile": {
+                            "type": "honor",
+                            "value": "WHITE"
+                          },
+                          "components": []
+                        },
+                        "isTaken": false,
+                        "components": []
+                      },
+                      {
+                        "tile": {
+                          "id": "00000000-0000-0000-0000-000000000074",
+                          "tile": {
+                            "type": "numeric",
+                            "suit": "BAMBOO",
+                            "value": 8
+                          },
+                          "components": []
+                        },
+                        "isTaken": false,
+                        "components": []
+                      },
+                      {
+                        "tile": {
+                          "id": "00000000-0000-0000-0000-000000000075",
+                          "tile": {
+                            "type": "numeric",
+                            "suit": "DOT",
+                            "value": 8
+                          },
+                          "components": []
+                        },
+                        "isTaken": false,
+                        "components": []
+                      },
+                      {
+                        "tile": {
+                          "id": "00000000-0000-0000-0000-000000000076",
+                          "tile": {
+                            "type": "numeric",
+                            "suit": "DOT",
+                            "value": 7
+                          },
+                          "components": []
+                        },
+                        "isTaken": false,
+                        "components": []
+                      },
+                      {
+                        "tile": {
+                          "id": "00000000-0000-0000-0000-000000000077",
+                          "tile": {
+                            "type": "numeric",
+                            "suit": "BAMBOO",
+                            "value": 3
+                          },
+                          "components": []
+                        },
+                        "isTaken": false,
+                        "components": []
+                      }
+                    ]
+                  }
+                },
+                "score": 0,
+                "seatWind": "SOUTH",
+                "passedTilesInRound": [
+                  {
+                    "type": "numeric",
+                    "suit": "CHARACTER",
+                    "value": 1
+                  },
+                  {
+                    "type": "numeric",
+                    "suit": "BAMBOO",
+                    "value": 3
+                  }
+                ],
+                "actionHistory": [
+                  {
+                    "type": "extension",
+                    "value": {
+                      "typeKey": "mahjongcraft:hongkong/reveal_flower",
+                      "payload": {}
+                    }
+                  },
+                  {
+                    "type": "draw"
+                  },
+                  {
+                    "type": "draw"
+                  },
+                  {
+                    "type": "discard",
+                    "tileId": "00000000-0000-0000-0000-000000000058"
+                  },
+                  {
+                    "type": "draw"
+                  },
+                  {
+                    "type": "discard",
+                    "tileId": "00000000-0000-0000-0000-000000000059"
+                  },
+                  {
+                    "type": "draw"
+                  },
+                  {
+                    "type": "discard",
+                    "tileId": "00000000-0000-0000-0000-000000000060"
+                  },
+                  {
+                    "type": "draw"
+                  },
+                  {
+                    "type": "discard",
+                    "tileId": "00000000-0000-0000-0000-000000000061"
+                  },
+                  {
+                    "type": "draw"
+                  },
+                  {
+                    "type": "discard",
+                    "tileId": "00000000-0000-0000-0000-000000000062"
+                  },
+                  {
+                    "type": "draw"
+                  },
+                  {
+                    "type": "discard",
+                    "tileId": "00000000-0000-0000-0000-000000000063"
+                  },
+                  {
+                    "type": "draw"
+                  },
+                  {
+                    "type": "extension",
+                    "value": {
+                      "typeKey": "mahjongcraft:hongkong/reveal_flower",
+                      "payload": {}
+                    }
+                  },
+                  {
+                    "type": "draw"
+                  },
+                  {
+                    "type": "discard",
+                    "tileId": "00000000-0000-0000-0000-000000000064"
+                  },
+                  {
+                    "type": "draw"
+                  },
+                  {
+                    "type": "discard",
+                    "tileId": "00000000-0000-0000-0000-000000000065"
+                  },
+                  {
+                    "type": "draw"
+                  },
+                  {
+                    "type": "discard",
+                    "tileId": "00000000-0000-0000-0000-000000000066"
+                  },
+                  {
+                    "type": "draw"
+                  },
+                  {
+                    "type": "discard",
+                    "tileId": "00000000-0000-0000-0000-000000000067"
+                  },
+                  {
+                    "type": "draw"
+                  },
+                  {
+                    "type": "discard",
+                    "tileId": "00000000-0000-0000-0000-000000000068"
+                  },
+                  {
+                    "type": "draw"
+                  },
+                  {
+                    "type": "discard",
+                    "tileId": "00000000-0000-0000-0000-000000000069"
+                  },
+                  {
+                    "type": "draw"
+                  },
+                  {
+                    "type": "discard",
+                    "tileId": "00000000-0000-0000-0000-000000000070"
+                  },
+                  {
+                    "type": "draw"
+                  },
+                  {
+                    "type": "discard",
+                    "tileId": "00000000-0000-0000-0000-000000000071"
+                  },
+                  {
+                    "type": "draw"
+                  },
+                  {
+                    "type": "discard",
+                    "tileId": "00000000-0000-0000-0000-000000000072"
+                  },
+                  {
+                    "type": "draw"
+                  },
+                  {
+                    "type": "discard",
+                    "tileId": "00000000-0000-0000-0000-000000000073"
+                  },
+                  {
+                    "type": "draw"
+                  },
+                  {
+                    "type": "discard",
+                    "tileId": "00000000-0000-0000-0000-000000000074"
+                  },
+                  {
+                    "type": "draw"
+                  },
+                  {
+                    "type": "extension",
+                    "value": {
+                      "typeKey": "mahjongcraft:hongkong/reveal_flower",
+                      "payload": {}
+                    }
+                  },
+                  {
+                    "type": "draw"
+                  },
+                  {
+                    "type": "discard",
+                    "tileId": "00000000-0000-0000-0000-000000000075"
+                  },
+                  {
+                    "type": "draw"
+                  },
+                  {
+                    "type": "discard",
+                    "tileId": "00000000-0000-0000-0000-000000000076"
+                  },
+                  {
+                    "type": "draw"
+                  },
+                  {
+                    "type": "discard",
+                    "tileId": "00000000-0000-0000-0000-000000000077"
+                  }
+                ]
+              },
+              {
+                "id": "00000000-0000-0000-0000-000000000078",
+                "components": [
+                  {
+                    "typeKey": "mahjongcraft:hongkong/player/passed_claims",
+                    "payload": {
+                      "tiles": [
+                        {
+                          "type": "numeric",
+                          "suit": "CHARACTER",
+                          "value": 1
+                        }
+                      ]
+                    }
+                  }
+                ],
+                "tileAreas": [
+                  {
+                    "id": "mahjongcraft:hongkong/flowers",
+                    "tiles": [
+                      {
+                        "id": "00000000-0000-0000-0000-000000000079",
+                        "tile": {
+                          "type": "extension",
+                          "typeId": "mahjongcraft:hongkong/spring"
+                        },
+                        "components": []
+                      }
+                    ]
+                  }
+                ],
+                "initialSeatIndex": 2,
+                "hand": {
+                  "tiles": [
+                    {
+                      "id": "00000000-0000-0000-0000-000000000080",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "CHARACTER",
+                        "value": 5
+                      },
+                      "components": []
+                    },
+                    {
+                      "id": "00000000-0000-0000-0000-000000000081",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "BAMBOO",
+                        "value": 8
+                      },
+                      "components": []
+                    },
+                    {
+                      "id": "00000000-0000-0000-0000-000000000082",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "BAMBOO",
+                        "value": 2
+                      },
+                      "components": []
+                    },
+                    {
+                      "id": "00000000-0000-0000-0000-000000000083",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "DOT",
+                        "value": 4
+                      },
+                      "components": []
+                    },
+                    {
+                      "id": "00000000-0000-0000-0000-000000000084",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "CHARACTER",
+                        "value": 1
+                      },
+                      "components": []
+                    },
+                    {
+                      "id": "00000000-0000-0000-0000-000000000085",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "DOT",
+                        "value": 5
+                      },
+                      "components": []
+                    },
+                    {
+                      "id": "00000000-0000-0000-0000-000000000086",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "CHARACTER",
+                        "value": 3
+                      },
+                      "components": []
+                    },
+                    {
+                      "id": "00000000-0000-0000-0000-000000000087",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "CHARACTER",
+                        "value": 4
+                      },
+                      "components": []
+                    },
+                    {
+                      "id": "00000000-0000-0000-0000-000000000088",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "CHARACTER",
+                        "value": 1
+                      },
+                      "components": []
+                    },
+                    {
+                      "id": "00000000-0000-0000-0000-000000000089",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "BAMBOO",
+                        "value": 4
+                      },
+                      "components": []
+                    },
+                    {
+                      "id": "00000000-0000-0000-0000-000000000090",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "CHARACTER",
+                        "value": 2
+                      },
+                      "components": []
+                    },
+                    {
+                      "id": "00000000-0000-0000-0000-000000000091",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "BAMBOO",
+                        "value": 7
+                      },
+                      "components": []
+                    },
+                    {
+                      "id": "00000000-0000-0000-0000-000000000092",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "DOT",
+                        "value": 4
+                      },
+                      "components": []
+                    }
+                  ],
+                  "melds": [],
+                  "lastDrawn": null
+                },
+                "discardPile": {
+                  "typeKey": "mahjongcraft:hongkong/discard_pile",
+                  "payload": {
+                    "entries": [
+                      {
+                        "tile": {
+                          "id": "00000000-0000-0000-0000-000000000093",
+                          "tile": {
+                            "type": "numeric",
+                            "suit": "BAMBOO",
+                            "value": 9
+                          },
+                          "components": []
+                        },
+                        "isTaken": false,
+                        "components": []
+                      },
+                      {
+                        "tile": {
+                          "id": "00000000-0000-0000-0000-000000000094",
+                          "tile": {
+                            "type": "numeric",
+                            "suit": "BAMBOO",
+                            "value": 5
+                          },
+                          "components": []
+                        },
+                        "isTaken": false,
+                        "components": []
+                      },
+                      {
+                        "tile": {
+                          "id": "00000000-0000-0000-0000-000000000095",
+                          "tile": {
+                            "type": "honor",
+                            "value": "EAST"
+                          },
+                          "components": []
+                        },
+                        "isTaken": false,
+                        "components": []
+                      },
+                      {
+                        "tile": {
+                          "id": "00000000-0000-0000-0000-000000000096",
+                          "tile": {
+                            "type": "honor",
+                            "value": "EAST"
+                          },
+                          "components": []
+                        },
+                        "isTaken": false,
+                        "components": []
+                      },
+                      {
+                        "tile": {
+                          "id": "00000000-0000-0000-0000-000000000097",
+                          "tile": {
+                            "type": "honor",
+                            "value": "NORTH"
+                          },
+                          "components": []
+                        },
+                        "isTaken": false,
+                        "components": []
+                      },
+                      {
+                        "tile": {
+                          "id": "00000000-0000-0000-0000-000000000098",
+                          "tile": {
+                            "type": "numeric",
+                            "suit": "BAMBOO",
+                            "value": 8
+                          },
+                          "components": []
+                        },
+                        "isTaken": false,
+                        "components": []
+                      },
+                      {
+                        "tile": {
+                          "id": "00000000-0000-0000-0000-000000000099",
+                          "tile": {
+                            "type": "numeric",
+                            "suit": "CHARACTER",
+                            "value": 4
+                          },
+                          "components": []
+                        },
+                        "isTaken": false,
+                        "components": []
+                      },
+                      {
+                        "tile": {
+                          "id": "00000000-0000-0000-0000-000000000100",
+                          "tile": {
+                            "type": "numeric",
+                            "suit": "BAMBOO",
+                            "value": 6
+                          },
+                          "components": []
+                        },
+                        "isTaken": false,
+                        "components": []
+                      },
+                      {
+                        "tile": {
+                          "id": "00000000-0000-0000-0000-000000000101",
+                          "tile": {
+                            "type": "numeric",
+                            "suit": "DOT",
+                            "value": 9
+                          },
+                          "components": []
+                        },
+                        "isTaken": false,
+                        "components": []
+                      },
+                      {
+                        "tile": {
+                          "id": "00000000-0000-0000-0000-000000000102",
+                          "tile": {
+                            "type": "numeric",
+                            "suit": "BAMBOO",
+                            "value": 1
+                          },
+                          "components": []
+                        },
+                        "isTaken": false,
+                        "components": []
+                      },
+                      {
+                        "tile": {
+                          "id": "00000000-0000-0000-0000-000000000103",
+                          "tile": {
+                            "type": "honor",
+                            "value": "RED"
+                          },
+                          "components": []
+                        },
+                        "isTaken": false,
+                        "components": []
+                      },
+                      {
+                        "tile": {
+                          "id": "00000000-0000-0000-0000-000000000104",
+                          "tile": {
+                            "type": "numeric",
+                            "suit": "DOT",
+                            "value": 8
+                          },
+                          "components": []
+                        },
+                        "isTaken": false,
+                        "components": []
+                      },
+                      {
+                        "tile": {
+                          "id": "00000000-0000-0000-0000-000000000105",
+                          "tile": {
+                            "type": "honor",
+                            "value": "WEST"
+                          },
+                          "components": []
+                        },
+                        "isTaken": false,
+                        "components": []
+                      },
+                      {
+                        "tile": {
+                          "id": "00000000-0000-0000-0000-000000000106",
+                          "tile": {
+                            "type": "numeric",
+                            "suit": "CHARACTER",
+                            "value": 3
+                          },
+                          "components": []
+                        },
+                        "isTaken": false,
+                        "components": []
+                      },
+                      {
+                        "tile": {
+                          "id": "00000000-0000-0000-0000-000000000107",
+                          "tile": {
+                            "type": "numeric",
+                            "suit": "CHARACTER",
+                            "value": 4
+                          },
+                          "components": []
+                        },
+                        "isTaken": true,
+                        "components": []
+                      },
+                      {
+                        "tile": {
+                          "id": "00000000-0000-0000-0000-000000000108",
+                          "tile": {
+                            "type": "numeric",
+                            "suit": "DOT",
+                            "value": 3
+                          },
+                          "components": []
+                        },
+                        "isTaken": false,
+                        "components": []
+                      },
+                      {
+                        "tile": {
+                          "id": "00000000-0000-0000-0000-000000000109",
+                          "tile": {
+                            "type": "numeric",
+                            "suit": "BAMBOO",
+                            "value": 9
+                          },
+                          "components": []
+                        },
+                        "isTaken": false,
+                        "components": []
+                      },
+                      {
+                        "tile": {
+                          "id": "00000000-0000-0000-0000-000000000110",
+                          "tile": {
+                            "type": "honor",
+                            "value": "EAST"
+                          },
+                          "components": []
+                        },
+                        "isTaken": false,
+                        "components": []
+                      },
+                      {
+                        "tile": {
+                          "id": "00000000-0000-0000-0000-000000000111",
+                          "tile": {
+                            "type": "numeric",
+                            "suit": "DOT",
+                            "value": 1
+                          },
+                          "components": []
+                        },
+                        "isTaken": false,
+                        "components": []
+                      },
+                      {
+                        "tile": {
+                          "id": "00000000-0000-0000-0000-000000000112",
+                          "tile": {
+                            "type": "numeric",
+                            "suit": "CHARACTER",
+                            "value": 1
+                          },
+                          "components": []
+                        },
+                        "isTaken": false,
+                        "components": []
+                      }
+                    ]
+                  }
+                },
+                "score": 0,
+                "seatWind": "WEST",
+                "passedTilesInRound": [
+                  {
+                    "type": "numeric",
+                    "suit": "BAMBOO",
+                    "value": 3
+                  }
+                ],
+                "actionHistory": [
+                  {
+                    "type": "draw"
+                  },
+                  {
+                    "type": "discard",
+                    "tileId": "00000000-0000-0000-0000-000000000093"
+                  },
+                  {
+                    "type": "draw"
+                  },
+                  {
+                    "type": "discard",
+                    "tileId": "00000000-0000-0000-0000-000000000094"
+                  },
+                  {
+                    "type": "draw"
+                  },
+                  {
+                    "type": "discard",
+                    "tileId": "00000000-0000-0000-0000-000000000095"
+                  },
+                  {
+                    "type": "draw"
+                  },
+                  {
+                    "type": "discard",
+                    "tileId": "00000000-0000-0000-0000-000000000096"
+                  },
+                  {
+                    "type": "draw"
+                  },
+                  {
+                    "type": "discard",
+                    "tileId": "00000000-0000-0000-0000-000000000097"
+                  },
+                  {
+                    "type": "draw"
+                  },
+                  {
+                    "type": "discard",
+                    "tileId": "00000000-0000-0000-0000-000000000098"
+                  },
+                  {
+                    "type": "draw"
+                  },
+                  {
+                    "type": "discard",
+                    "tileId": "00000000-0000-0000-0000-000000000099"
+                  },
+                  {
+                    "type": "draw"
+                  },
+                  {
+                    "type": "discard",
+                    "tileId": "00000000-0000-0000-0000-000000000100"
+                  },
+                  {
+                    "type": "draw"
+                  },
+                  {
+                    "type": "discard",
+                    "tileId": "00000000-0000-0000-0000-000000000101"
+                  },
+                  {
+                    "type": "draw"
+                  },
+                  {
+                    "type": "discard",
+                    "tileId": "00000000-0000-0000-0000-000000000102"
+                  },
+                  {
+                    "type": "draw"
+                  },
+                  {
+                    "type": "discard",
+                    "tileId": "00000000-0000-0000-0000-000000000103"
+                  },
+                  {
+                    "type": "draw"
+                  },
+                  {
+                    "type": "discard",
+                    "tileId": "00000000-0000-0000-0000-000000000104"
+                  },
+                  {
+                    "type": "draw"
+                  },
+                  {
+                    "type": "extension",
+                    "value": {
+                      "typeKey": "mahjongcraft:hongkong/reveal_flower",
+                      "payload": {}
+                    }
+                  },
+                  {
+                    "type": "draw"
+                  },
+                  {
+                    "type": "discard",
+                    "tileId": "00000000-0000-0000-0000-000000000105"
+                  },
+                  {
+                    "type": "draw"
+                  },
+                  {
+                    "type": "discard",
+                    "tileId": "00000000-0000-0000-0000-000000000106"
+                  },
+                  {
+                    "type": "draw"
+                  },
+                  {
+                    "type": "discard",
+                    "tileId": "00000000-0000-0000-0000-000000000107"
+                  },
+                  {
+                    "type": "draw"
+                  },
+                  {
+                    "type": "discard",
+                    "tileId": "00000000-0000-0000-0000-000000000108"
+                  },
+                  {
+                    "type": "draw"
+                  },
+                  {
+                    "type": "discard",
+                    "tileId": "00000000-0000-0000-0000-000000000109"
+                  },
+                  {
+                    "type": "draw"
+                  },
+                  {
+                    "type": "discard",
+                    "tileId": "00000000-0000-0000-0000-000000000110"
+                  },
+                  {
+                    "type": "draw"
+                  },
+                  {
+                    "type": "discard",
+                    "tileId": "00000000-0000-0000-0000-000000000111"
+                  },
+                  {
+                    "type": "draw"
+                  },
+                  {
+                    "type": "discard",
+                    "tileId": "00000000-0000-0000-0000-000000000112"
+                  }
+                ]
+              },
+              {
+                "id": "00000000-0000-0000-0000-000000000113",
+                "components": [
+                  {
+                    "typeKey": "mahjongcraft:hongkong/player/passed_claims",
+                    "payload": {
+                      "tiles": [
+                        {
+                          "type": "numeric",
+                          "suit": "BAMBOO",
+                          "value": 3
+                        }
+                      ]
+                    }
+                  }
+                ],
+                "tileAreas": [],
+                "initialSeatIndex": 3,
+                "hand": {
+                  "tiles": [
+                    {
+                      "id": "00000000-0000-0000-0000-000000000114",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "BAMBOO",
+                        "value": 6
+                      },
+                      "components": []
+                    },
+                    {
+                      "id": "00000000-0000-0000-0000-000000000115",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "BAMBOO",
+                        "value": 1
+                      },
+                      "components": []
+                    },
+                    {
+                      "id": "00000000-0000-0000-0000-000000000116",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "DOT",
+                        "value": 5
+                      },
+                      "components": []
+                    },
+                    {
+                      "id": "00000000-0000-0000-0000-000000000117",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "BAMBOO",
+                        "value": 5
+                      },
+                      "components": []
+                    },
+                    {
+                      "id": "00000000-0000-0000-0000-000000000118",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "BAMBOO",
+                        "value": 1
+                      },
+                      "components": []
+                    },
+                    {
+                      "id": "00000000-0000-0000-0000-000000000119",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "CHARACTER",
+                        "value": 5
+                      },
+                      "components": []
+                    },
+                    {
+                      "id": "00000000-0000-0000-0000-000000000120",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "BAMBOO",
+                        "value": 4
+                      },
+                      "components": []
+                    },
+                    {
+                      "id": "00000000-0000-0000-0000-000000000121",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "DOT",
+                        "value": 4
+                      },
+                      "components": []
+                    },
+                    {
+                      "id": "00000000-0000-0000-0000-000000000122",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "CHARACTER",
+                        "value": 6
+                      },
+                      "components": []
+                    },
+                    {
+                      "id": "00000000-0000-0000-0000-000000000123",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "DOT",
+                        "value": 6
+                      },
+                      "components": []
+                    }
+                  ],
+                  "melds": [
+                    {
+                      "id": "00000000-0000-0000-0000-000000000124",
+                      "components": [],
+                      "type": {
+                        "type": "chi"
+                      },
+                      "tiles": [
+                        {
+                          "id": "00000000-0000-0000-0000-000000000125",
+                          "tile": {
+                            "type": "numeric",
+                            "suit": "CHARACTER",
+                            "value": 2
+                          },
+                          "components": []
+                        },
+                        {
+                          "id": "00000000-0000-0000-0000-000000000126",
+                          "tile": {
+                            "type": "numeric",
+                            "suit": "CHARACTER",
+                            "value": 3
+                          },
+                          "components": []
+                        },
+                        {
+                          "id": "00000000-0000-0000-0000-000000000107",
+                          "tile": {
+                            "type": "numeric",
+                            "suit": "CHARACTER",
+                            "value": 4
+                          },
+                          "components": []
+                        }
+                      ],
+                      "sourceTile": {
+                        "id": "00000000-0000-0000-0000-000000000107",
+                        "tile": {
+                          "type": "numeric",
+                          "suit": "CHARACTER",
+                          "value": 4
+                        },
+                        "components": []
+                      },
+                      "sourceDirection": "LEFT",
+                      "publiclyRevealedTileIds": [
+                        "00000000-0000-0000-0000-000000000125",
+                        "00000000-0000-0000-0000-000000000126",
+                        "00000000-0000-0000-0000-000000000107"
+                      ],
+                      "faceDownTileIds": []
+                    }
+                  ],
+                  "lastDrawn": null
+                },
+                "discardPile": {
+                  "typeKey": "mahjongcraft:hongkong/discard_pile",
+                  "payload": {
+                    "entries": [
+                      {
+                        "tile": {
+                          "id": "00000000-0000-0000-0000-000000000127",
+                          "tile": {
+                            "type": "honor",
+                            "value": "SOUTH"
+                          },
+                          "components": []
+                        },
+                        "isTaken": false,
+                        "components": []
+                      },
+                      {
+                        "tile": {
+                          "id": "00000000-0000-0000-0000-000000000128",
+                          "tile": {
+                            "type": "honor",
+                            "value": "WEST"
+                          },
+                          "components": []
+                        },
+                        "isTaken": false,
+                        "components": []
+                      },
+                      {
+                        "tile": {
+                          "id": "00000000-0000-0000-0000-000000000129",
+                          "tile": {
+                            "type": "honor",
+                            "value": "NORTH"
+                          },
+                          "components": []
+                        },
+                        "isTaken": false,
+                        "components": []
+                      },
+                      {
+                        "tile": {
+                          "id": "00000000-0000-0000-0000-000000000130",
+                          "tile": {
+                            "type": "honor",
+                            "value": "GREEN"
+                          },
+                          "components": []
+                        },
+                        "isTaken": false,
+                        "components": []
+                      },
+                      {
+                        "tile": {
+                          "id": "00000000-0000-0000-0000-000000000131",
+                          "tile": {
+                            "type": "honor",
+                            "value": "WHITE"
+                          },
+                          "components": []
+                        },
+                        "isTaken": false,
+                        "components": []
+                      },
+                      {
+                        "tile": {
+                          "id": "00000000-0000-0000-0000-000000000132",
+                          "tile": {
+                            "type": "numeric",
+                            "suit": "CHARACTER",
+                            "value": 8
+                          },
+                          "components": []
+                        },
+                        "isTaken": false,
+                        "components": []
+                      },
+                      {
+                        "tile": {
+                          "id": "00000000-0000-0000-0000-000000000133",
+                          "tile": {
+                            "type": "honor",
+                            "value": "GREEN"
+                          },
+                          "components": []
+                        },
+                        "isTaken": false,
+                        "components": []
+                      },
+                      {
+                        "tile": {
+                          "id": "00000000-0000-0000-0000-000000000134",
+                          "tile": {
+                            "type": "numeric",
+                            "suit": "DOT",
+                            "value": 8
+                          },
+                          "components": []
+                        },
+                        "isTaken": false,
+                        "components": []
+                      },
+                      {
+                        "tile": {
+                          "id": "00000000-0000-0000-0000-000000000135",
+                          "tile": {
+                            "type": "numeric",
+                            "suit": "DOT",
+                            "value": 9
+                          },
+                          "components": []
+                        },
+                        "isTaken": false,
+                        "components": []
+                      },
+                      {
+                        "tile": {
+                          "id": "00000000-0000-0000-0000-000000000136",
+                          "tile": {
+                            "type": "honor",
+                            "value": "WEST"
+                          },
+                          "components": []
+                        },
+                        "isTaken": false,
+                        "components": []
+                      },
+                      {
+                        "tile": {
+                          "id": "00000000-0000-0000-0000-000000000137",
+                          "tile": {
+                            "type": "numeric",
+                            "suit": "CHARACTER",
+                            "value": 2
+                          },
+                          "components": []
+                        },
+                        "isTaken": false,
+                        "components": []
+                      },
+                      {
+                        "tile": {
+                          "id": "00000000-0000-0000-0000-000000000138",
+                          "tile": {
+                            "type": "numeric",
+                            "suit": "CHARACTER",
+                            "value": 3
+                          },
+                          "components": []
+                        },
+                        "isTaken": false,
+                        "components": []
+                      },
+                      {
+                        "tile": {
+                          "id": "00000000-0000-0000-0000-000000000139",
+                          "tile": {
+                            "type": "honor",
+                            "value": "RED"
+                          },
+                          "components": []
+                        },
+                        "isTaken": false,
+                        "components": []
+                      },
+                      {
+                        "tile": {
+                          "id": "00000000-0000-0000-0000-000000000140",
+                          "tile": {
+                            "type": "numeric",
+                            "suit": "DOT",
+                            "value": 5
+                          },
+                          "components": []
+                        },
+                        "isTaken": false,
+                        "components": []
+                      },
+                      {
+                        "tile": {
+                          "id": "00000000-0000-0000-0000-000000000141",
+                          "tile": {
+                            "type": "numeric",
+                            "suit": "BAMBOO",
+                            "value": 4
+                          },
+                          "components": []
+                        },
+                        "isTaken": false,
+                        "components": []
+                      },
+                      {
+                        "tile": {
+                          "id": "00000000-0000-0000-0000-000000000142",
+                          "tile": {
+                            "type": "numeric",
+                            "suit": "DOT",
+                            "value": 3
+                          },
+                          "components": []
+                        },
+                        "isTaken": false,
+                        "components": []
+                      },
+                      {
+                        "tile": {
+                          "id": "00000000-0000-0000-0000-000000000143",
+                          "tile": {
+                            "type": "honor",
+                            "value": "WHITE"
+                          },
+                          "components": []
+                        },
+                        "isTaken": false,
+                        "components": []
+                      },
+                      {
+                        "tile": {
+                          "id": "00000000-0000-0000-0000-000000000017",
+                          "tile": {
+                            "type": "numeric",
+                            "suit": "CHARACTER",
+                            "value": 6
+                          },
+                          "components": []
+                        },
+                        "isTaken": true,
+                        "components": []
+                      },
+                      {
+                        "tile": {
+                          "id": "00000000-0000-0000-0000-000000000144",
+                          "tile": {
+                            "type": "honor",
+                            "value": "WEST"
+                          },
+                          "components": []
+                        },
+                        "isTaken": false,
+                        "components": []
+                      },
+                      {
+                        "tile": {
+                          "id": "00000000-0000-0000-0000-000000000145",
+                          "tile": {
+                            "type": "numeric",
+                            "suit": "BAMBOO",
+                            "value": 3
+                          },
+                          "components": []
+                        },
+                        "isTaken": false,
+                        "components": []
+                      }
+                    ]
+                  }
+                },
+                "score": 0,
+                "seatWind": "NORTH",
+                "passedTilesInRound": [],
+                "actionHistory": [
+                  {
+                    "type": "draw"
+                  },
+                  {
+                    "type": "discard",
+                    "tileId": "00000000-0000-0000-0000-000000000127"
+                  },
+                  {
+                    "type": "draw"
+                  },
+                  {
+                    "type": "discard",
+                    "tileId": "00000000-0000-0000-0000-000000000128"
+                  },
+                  {
+                    "type": "draw"
+                  },
+                  {
+                    "type": "discard",
+                    "tileId": "00000000-0000-0000-0000-000000000129"
+                  },
+                  {
+                    "type": "draw"
+                  },
+                  {
+                    "type": "discard",
+                    "tileId": "00000000-0000-0000-0000-000000000130"
+                  },
+                  {
+                    "type": "draw"
+                  },
+                  {
+                    "type": "discard",
+                    "tileId": "00000000-0000-0000-0000-000000000131"
+                  },
+                  {
+                    "type": "draw"
+                  },
+                  {
+                    "type": "discard",
+                    "tileId": "00000000-0000-0000-0000-000000000132"
+                  },
+                  {
+                    "type": "draw"
+                  },
+                  {
+                    "type": "discard",
+                    "tileId": "00000000-0000-0000-0000-000000000133"
+                  },
+                  {
+                    "type": "draw"
+                  },
+                  {
+                    "type": "discard",
+                    "tileId": "00000000-0000-0000-0000-000000000134"
+                  },
+                  {
+                    "type": "draw"
+                  },
+                  {
+                    "type": "discard",
+                    "tileId": "00000000-0000-0000-0000-000000000135"
+                  },
+                  {
+                    "type": "draw"
+                  },
+                  {
+                    "type": "discard",
+                    "tileId": "00000000-0000-0000-0000-000000000136"
+                  },
+                  {
+                    "type": "draw"
+                  },
+                  {
+                    "type": "discard",
+                    "tileId": "00000000-0000-0000-0000-000000000137"
+                  },
+                  {
+                    "type": "draw"
+                  },
+                  {
+                    "type": "discard",
+                    "tileId": "00000000-0000-0000-0000-000000000138"
+                  },
+                  {
+                    "type": "draw"
+                  },
+                  {
+                    "type": "discard",
+                    "tileId": "00000000-0000-0000-0000-000000000139"
+                  },
+                  {
+                    "type": "draw"
+                  },
+                  {
+                    "type": "discard",
+                    "tileId": "00000000-0000-0000-0000-000000000140"
+                  },
+                  {
+                    "type": "chi",
+                    "tileId": "00000000-0000-0000-0000-000000000107",
+                    "withTileIds": [
+                      "00000000-0000-0000-0000-000000000125",
+                      "00000000-0000-0000-0000-000000000126"
+                    ]
+                  },
+                  {
+                    "type": "discard",
+                    "tileId": "00000000-0000-0000-0000-000000000141"
+                  },
+                  {
+                    "type": "draw"
+                  },
+                  {
+                    "type": "discard",
+                    "tileId": "00000000-0000-0000-0000-000000000142"
+                  },
+                  {
+                    "type": "draw"
+                  },
+                  {
+                    "type": "discard",
+                    "tileId": "00000000-0000-0000-0000-000000000143"
+                  },
+                  {
+                    "type": "draw"
+                  },
+                  {
+                    "type": "discard",
+                    "tileId": "00000000-0000-0000-0000-000000000017"
+                  },
+                  {
+                    "type": "draw"
+                  },
+                  {
+                    "type": "discard",
+                    "tileId": "00000000-0000-0000-0000-000000000144"
+                  },
+                  {
+                    "type": "draw"
+                  },
+                  {
+                    "type": "discard",
+                    "tileId": "00000000-0000-0000-0000-000000000145"
+                  }
+                ]
+              }
+            ],
+            "config": {
+              "typeKey": "mahjongcraft:hongkong/rule_config",
+              "payload": {
+                "useFlowerTiles": true,
+                "multipleWinners": false,
+                "liability": true,
+                "dealerRepeats": false,
+                "minimumWinConstraint": 3,
+                "gameLength": "ONE_GAME",
+                "discardPayment": "DISCARDER_ONLY",
+                "pointScale": "HALF_SPICY"
+              }
+            },
+            "tileWall": {
+              "tiles": [
+                {
+                  "id": "00000000-0000-0000-0000-000000000146",
+                  "tile": {
+                    "type": "numeric",
+                    "suit": "BAMBOO",
+                    "value": 5
+                  },
+                  "components": []
+                },
+                {
+                  "id": "00000000-0000-0000-0000-000000000147",
+                  "tile": {
+                    "type": "honor",
+                    "value": "GREEN"
+                  },
+                  "components": []
+                },
+                {
+                  "id": "00000000-0000-0000-0000-000000000148",
+                  "tile": {
+                    "type": "honor",
+                    "value": "RED"
+                  },
+                  "components": []
+                },
+                {
+                  "id": "00000000-0000-0000-0000-000000000149",
+                  "tile": {
+                    "type": "numeric",
+                    "suit": "BAMBOO",
+                    "value": 5
+                  },
+                  "components": []
+                },
+                {
+                  "id": "00000000-0000-0000-0000-000000000150",
+                  "tile": {
+                    "type": "honor",
+                    "value": "GREEN"
+                  },
+                  "components": []
+                },
+                {
+                  "id": "00000000-0000-0000-0000-000000000151",
+                  "tile": {
+                    "type": "extension",
+                    "typeId": "mahjongcraft:hongkong/summer"
+                  },
+                  "components": []
+                }
+              ]
+            },
+            "dealerPlayerId": "00000000-0000-0000-0000-000000000002",
+            "prevalentWind": "EAST",
+            "roundNumber": 1,
+            "roundPosition": {
+              "sequenceIndex": 0,
+              "prevalentWind": "EAST",
+              "localRoundNumber": 1,
+              "phase": "REGULAR"
+            },
+            "comboCount": 0,
+            "currentPlayerIndex": 0,
+            "turnPhase": {
+              "type": "awaiting_action"
+            },
+            "wallOpening": {
+              "wallSideOffsetFromDealer": 2,
+              "stacksFromRight": 11
+            },
+            "openingDiceRolls": [
+              {
+                "rollIndex": 0,
+                "playerId": "00000000-0000-0000-0000-000000000002",
+                "dice": [
+                  6,
+                  3,
+                  2
+                ]
+              }
+            ],
+            "reservedWallTiles": [],
+            "finishedPlayerIds": [],
+            "physicalWallLayout": {
+              "placements": {
+                "00000000-0000-0000-0000-000000000146": {
+                  "side": 2,
+                  "stack": 4,
+                  "layer": 0,
+                  "alongWallStacks": 0.0,
+                  "towardTableCenterTiles": 0.0,
+                  "upwardLayers": 0.0,
+                  "orientation": "DEFAULT"
+                },
+                "00000000-0000-0000-0000-000000000148": {
+                  "side": 2,
+                  "stack": 5,
+                  "layer": 0,
+                  "alongWallStacks": 0.0,
+                  "towardTableCenterTiles": 0.0,
+                  "upwardLayers": 0.0,
+                  "orientation": "DEFAULT"
+                },
+                "00000000-0000-0000-0000-000000000147": {
+                  "side": 2,
+                  "stack": 5,
+                  "layer": 1,
+                  "alongWallStacks": 0.0,
+                  "towardTableCenterTiles": 0.0,
+                  "upwardLayers": 0.0,
+                  "orientation": "DEFAULT"
+                },
+                "00000000-0000-0000-0000-000000000150": {
+                  "side": 2,
+                  "stack": 6,
+                  "layer": 0,
+                  "alongWallStacks": 0.0,
+                  "towardTableCenterTiles": 0.0,
+                  "upwardLayers": 0.0,
+                  "orientation": "DEFAULT"
+                },
+                "00000000-0000-0000-0000-000000000149": {
+                  "side": 2,
+                  "stack": 6,
+                  "layer": 1,
+                  "alongWallStacks": 0.0,
+                  "towardTableCenterTiles": 0.0,
+                  "upwardLayers": 0.0,
+                  "orientation": "DEFAULT"
+                },
+                "00000000-0000-0000-0000-000000000151": {
+                  "side": 2,
+                  "stack": 7,
+                  "layer": 0,
+                  "alongWallStacks": 0.0,
+                  "towardTableCenterTiles": 0.0,
+                  "upwardLayers": 0.0,
+                  "orientation": "DEFAULT"
+                }
+              }
+            },
+            "publicTileEvidenceIds": [
+              "00000000-0000-0000-0000-000000000003",
+              "00000000-0000-0000-0000-000000000004",
+              "00000000-0000-0000-0000-000000000042"
+            ],
+            "revealedHandSettlements": [],
+            "roundSerial": 0,
+            "discardOrder": [
+              "00000000-0000-0000-0000-000000000021",
+              "00000000-0000-0000-0000-000000000058",
+              "00000000-0000-0000-0000-000000000093",
+              "00000000-0000-0000-0000-000000000127",
+              "00000000-0000-0000-0000-000000000022",
+              "00000000-0000-0000-0000-000000000059",
+              "00000000-0000-0000-0000-000000000094",
+              "00000000-0000-0000-0000-000000000128",
+              "00000000-0000-0000-0000-000000000023",
+              "00000000-0000-0000-0000-000000000060",
+              "00000000-0000-0000-0000-000000000095",
+              "00000000-0000-0000-0000-000000000129",
+              "00000000-0000-0000-0000-000000000024",
+              "00000000-0000-0000-0000-000000000061",
+              "00000000-0000-0000-0000-000000000096",
+              "00000000-0000-0000-0000-000000000130",
+              "00000000-0000-0000-0000-000000000025",
+              "00000000-0000-0000-0000-000000000062",
+              "00000000-0000-0000-0000-000000000097",
+              "00000000-0000-0000-0000-000000000131",
+              "00000000-0000-0000-0000-000000000026",
+              "00000000-0000-0000-0000-000000000063",
+              "00000000-0000-0000-0000-000000000098",
+              "00000000-0000-0000-0000-000000000132",
+              "00000000-0000-0000-0000-000000000027",
+              "00000000-0000-0000-0000-000000000064",
+              "00000000-0000-0000-0000-000000000099",
+              "00000000-0000-0000-0000-000000000133",
+              "00000000-0000-0000-0000-000000000028",
+              "00000000-0000-0000-0000-000000000065",
+              "00000000-0000-0000-0000-000000000100",
+              "00000000-0000-0000-0000-000000000134",
+              "00000000-0000-0000-0000-000000000029",
+              "00000000-0000-0000-0000-000000000066",
+              "00000000-0000-0000-0000-000000000101",
+              "00000000-0000-0000-0000-000000000135",
+              "00000000-0000-0000-0000-000000000030",
+              "00000000-0000-0000-0000-000000000067",
+              "00000000-0000-0000-0000-000000000102",
+              "00000000-0000-0000-0000-000000000136",
+              "00000000-0000-0000-0000-000000000031",
+              "00000000-0000-0000-0000-000000000068",
+              "00000000-0000-0000-0000-000000000103",
+              "00000000-0000-0000-0000-000000000137",
+              "00000000-0000-0000-0000-000000000032",
+              "00000000-0000-0000-0000-000000000069",
+              "00000000-0000-0000-0000-000000000104",
+              "00000000-0000-0000-0000-000000000138",
+              "00000000-0000-0000-0000-000000000033",
+              "00000000-0000-0000-0000-000000000070",
+              "00000000-0000-0000-0000-000000000105",
+              "00000000-0000-0000-0000-000000000139",
+              "00000000-0000-0000-0000-000000000034",
+              "00000000-0000-0000-0000-000000000071",
+              "00000000-0000-0000-0000-000000000106",
+              "00000000-0000-0000-0000-000000000140",
+              "00000000-0000-0000-0000-000000000035",
+              "00000000-0000-0000-0000-000000000072",
+              "00000000-0000-0000-0000-000000000107",
+              "00000000-0000-0000-0000-000000000141",
+              "00000000-0000-0000-0000-000000000036",
+              "00000000-0000-0000-0000-000000000073",
+              "00000000-0000-0000-0000-000000000108",
+              "00000000-0000-0000-0000-000000000142",
+              "00000000-0000-0000-0000-000000000037",
+              "00000000-0000-0000-0000-000000000074",
+              "00000000-0000-0000-0000-000000000109",
+              "00000000-0000-0000-0000-000000000143",
+              "00000000-0000-0000-0000-000000000038",
+              "00000000-0000-0000-0000-000000000075",
+              "00000000-0000-0000-0000-000000000110",
+              "00000000-0000-0000-0000-000000000017",
+              "00000000-0000-0000-0000-000000000039",
+              "00000000-0000-0000-0000-000000000076",
+              "00000000-0000-0000-0000-000000000111",
+              "00000000-0000-0000-0000-000000000144",
+              "00000000-0000-0000-0000-000000000040",
+              "00000000-0000-0000-0000-000000000077",
+              "00000000-0000-0000-0000-000000000112",
+              "00000000-0000-0000-0000-000000000145"
+            ]
+          },
+          "winBasis": {
+            "outcomeId": "mahjongcraft:tsumo",
+            "winnerPlayerIds": [
+              "00000000-0000-0000-0000-000000000002"
+            ],
+            "winningTileId": "00000000-0000-0000-0000-000000000020",
+            "reactionSourcePlayerId": null,
+            "responsiblePlayerIds": []
+          }
+        },
+        "roundCompletion": null,
+        "deferredWinSettlements": [],
+        "roundAccounting": null,
+        "concludedWinSettlement": {
+          "outcomeId": "mahjongcraft:tsumo",
+          "ruleModuleId": "mahjongcraft:hongkong",
+          "isTsumo": true,
+          "winners": [
+            {
+              "playerId": "00000000-0000-0000-0000-000000000002",
+              "seatIndex": 0,
+              "responsiblePlayerId": null,
+              "totalScore": 48,
+              "standingTileIds": [
+                "00000000-0000-0000-0000-000000000008",
+                "00000000-0000-0000-0000-000000000013",
+                "00000000-0000-0000-0000-000000000009",
+                "00000000-0000-0000-0000-000000000010",
+                "00000000-0000-0000-0000-000000000007",
+                "00000000-0000-0000-0000-000000000015",
+                "00000000-0000-0000-0000-000000000014",
+                "00000000-0000-0000-0000-000000000006",
+                "00000000-0000-0000-0000-000000000012",
+                "00000000-0000-0000-0000-000000000011"
+              ],
+              "melds": [
+                {
+                  "type": {
+                    "type": "chi"
+                  },
+                  "tileIds": [
+                    "00000000-0000-0000-0000-000000000017",
+                    "00000000-0000-0000-0000-000000000018",
+                    "00000000-0000-0000-0000-000000000019"
+                  ],
+                  "calledTileId": "00000000-0000-0000-0000-000000000017",
+                  "sourceDirection": "LEFT",
+                  "allTilesFaceDown": false,
+                  "faceDownTileIds": []
+                }
+              ],
+              "winningTileId": "00000000-0000-0000-0000-000000000020",
+              "detailFields": [
+                {
+                  "id": "mahjongcraft:hongkong/win_settlement/flowers",
+                  "value": {
+                    "type": "tile_faces",
+                    "faces": [
+                      {
+                        "tile": {
+                          "type": "extension",
+                          "typeId": "mahjongcraft:hongkong/autumn"
+                        },
+                        "views": [],
+                        "appearanceId": null
+                      },
+                      {
+                        "tile": {
+                          "type": "extension",
+                          "typeId": "mahjongcraft:hongkong/chrysanthemum"
+                        },
+                        "views": [],
+                        "appearanceId": null
+                      },
+                      {
+                        "tile": {
+                          "type": "extension",
+                          "typeId": "mahjongcraft:hongkong/plum"
+                        },
+                        "views": [],
+                        "appearanceId": null
+                      }
+                    ]
+                  }
+                },
+                {
+                  "id": "mahjongcraft:hongkong/win_settlement/fan",
+                  "value": {
+                    "type": "entries",
+                    "entries": [
+                      {
+                        "id": "mahjongcraft:hongkong/fan/all_sequences",
+                        "quantity": {
+                          "unitId": "mahjongcraft:hongkong/unit/fan",
+                          "amount": 1
+                        },
+                        "nameQuantity": null,
+                        "appliesToSomePayersOnly": false
+                      },
+                      {
+                        "id": "mahjongcraft:hongkong/fan/self_draw",
+                        "quantity": {
+                          "unitId": "mahjongcraft:hongkong/unit/fan",
+                          "amount": 1
+                        },
+                        "nameQuantity": null,
+                        "appliesToSomePayersOnly": false
+                      },
+                      {
+                        "id": "mahjongcraft:hongkong/fan/seat_flower",
+                        "quantity": {
+                          "unitId": "mahjongcraft:hongkong/unit/fan",
+                          "amount": 1
+                        },
+                        "nameQuantity": null,
+                        "appliesToSomePayersOnly": false
+                      }
+                    ]
+                  }
+                },
+                {
+                  "id": "mahjongcraft:hongkong/win_settlement/fan_total",
+                  "value": {
+                    "type": "quantities",
+                    "quantities": [
+                      {
+                        "unitId": "mahjongcraft:hongkong/unit/fan",
+                        "amount": 3
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          ],
+          "ranking": [
+            {
+              "playerId": "00000000-0000-0000-0000-000000000002",
+              "seatIndex": 0,
+              "isAi": true,
+              "previousScore": 0,
+              "currentScore": 48,
+              "previousRank": 1,
+              "currentRank": 1
+            },
+            {
+              "playerId": "00000000-0000-0000-0000-000000000041",
+              "seatIndex": 1,
+              "isAi": true,
+              "previousScore": 0,
+              "currentScore": -16,
+              "previousRank": 2,
+              "currentRank": 2
+            },
+            {
+              "playerId": "00000000-0000-0000-0000-000000000078",
+              "seatIndex": 2,
+              "isAi": true,
+              "previousScore": 0,
+              "currentScore": -16,
+              "previousRank": 3,
+              "currentRank": 3
+            },
+            {
+              "playerId": "00000000-0000-0000-0000-000000000113",
+              "seatIndex": 3,
+              "isAi": true,
+              "previousScore": 0,
+              "currentScore": -16,
+              "previousRank": 4,
+              "currentRank": 4
+            }
+          ],
+          "includesWinnerDetails": true,
+          "paymentReasonsByPlayerId": {},
+          "detailsUnavailable": false
+        },
+        "matchEndReasonId": null,
+        "matchResult": null,
+        "pendingRuleDecision": null,
+        "ruleDecisionWin": null,
+        "hostId": "00000000-0000-0000-0000-000000000002",
+        "roomPlayerIds": [
+          "00000000-0000-0000-0000-000000000002",
+          "00000000-0000-0000-0000-000000000041",
+          "00000000-0000-0000-0000-000000000078",
+          "00000000-0000-0000-0000-000000000113"
+        ],
+        "interruptedBaseByPlayerId": {},
+        "matchId": "00000000-0000-0000-0000-000000000152",
+        "aiPlayerStrategyKeys": {
+          "00000000-0000-0000-0000-000000000041": "mahjongcraft:beginner",
+          "00000000-0000-0000-0000-000000000002": "mahjongcraft:beginner",
+          "00000000-0000-0000-0000-000000000113": "mahjongcraft:beginner",
+          "00000000-0000-0000-0000-000000000078": "mahjongcraft:beginner"
+        },
+        "roomAdmission": {
+          "instanceId": "00000000-0000-0000-0000-000000000153",
+          "members": [],
+          "excluded": []
+        },
+        "matchSeed": "0b00000000000000000000000000000000000000000000000000000000000000",
+        "activePlayerIds": [],
+        "timedOutPlayerIds": [],
+        "inactiveRoundStreak": 0,
+        "offlinePauseElapsed": "PT0S",
+        "openingGeneration": 0,
+        "decisionRevision": 198
+      }
+    },
+    "historyRecordingState": {
+      "formatVersion": 1,
+      "nextSequenceByMatchId": {},
+      "pendingEvents": [],
+      "firstMissingSequenceByMatchId": {},
+      "decisionsByMatchId": {},
+      "terminalByMatchId": {},
+      "transfersByMatchId": {}
+    }
+  }
+}

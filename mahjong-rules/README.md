@@ -15,6 +15,7 @@ a third-party extension uses its own namespace instead.
 | Taiwan | [Taiwan](taiwan/README.md) |
 | Sichuan | [Sichuan](sichuan/README.md) |
 | Guobiao (Mahjong Competition Rules) | [Guobiao](guobiao/README.md) |
+| Hong Kong | [Hong Kong](hongkong/README.md) |
 
 ## Structure
 

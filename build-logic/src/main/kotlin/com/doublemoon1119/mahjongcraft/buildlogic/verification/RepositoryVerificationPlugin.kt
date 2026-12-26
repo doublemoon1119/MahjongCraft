@@ -254,7 +254,7 @@ private const val MINECRAFT_LANG_DIRECTORY: String = "platform/minecraft/common/
 private const val DEBUG_MINECRAFT_LANG_DIRECTORY: String = "platform/minecraft/common-debug/src/jvmMain/resources/assets/mahjongcraft/lang"
 
 /** 內建規則的 Minecraft 顯示模組的語系檔目錄，相對於 root project。 */
-private val RULE_MINECRAFT_LANG_DIRECTORIES: List<String> = listOf("riichi", "taiwan", "sichuan", "guobiao").map { rule ->
+private val RULE_MINECRAFT_LANG_DIRECTORIES: List<String> = listOf("riichi", "taiwan", "sichuan", "guobiao", "hongkong").map { rule ->
     "mahjong-rules/$rule/platform/minecraft/common/src/jvmMain/resources/assets/mahjongcraft/lang"
 }
 
@@ -279,6 +279,8 @@ private val JSON_FREE_PROJECT_PATHS: Set<String> = setOf(
     ":mahjong-rules:taiwan:mahjong-rules-taiwan",
     ":mahjong-rules:sichuan:mahjong-rules-sichuan",
     ":mahjong-rules:guobiao:mahjong-rules-guobiao",
+    ":mahjong-rules:hongkong:mahjong-rules-hongkong",
+    ":mahjong-rules:hongkong:mahjong-rules-hongkong",
     ":example:example-rule",
 )
 
@@ -290,6 +292,8 @@ private val FORMAT_PROJECT_PATHS: Set<String> = setOf(
     ":mahjong-rules:taiwan:mahjong-rules-taiwan",
     ":mahjong-rules:sichuan:mahjong-rules-sichuan",
     ":mahjong-rules:guobiao:mahjong-rules-guobiao",
+    ":mahjong-rules:hongkong:mahjong-rules-hongkong",
+    ":mahjong-rules:hongkong:mahjong-rules-hongkong",
 )
 
 /** 每條版本線的資料夾，相對於 repository 根目錄；與版本指南的版本線表格一致。 */

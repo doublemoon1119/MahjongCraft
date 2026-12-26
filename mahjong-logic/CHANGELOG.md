@@ -9,6 +9,13 @@ Changes to the MahjongCraft logic library: tiles, hands, scoring and rule-indepe
 
 ### Deprecated
 
+### Added
+
+- `TileWall.drawReplacement` draws a replacement from the end of the wall, taking the upper tile of each stack first.
+- `EvenTileWallLayout`, a wall with four sides of the same length and no reserved tiles.
+- `MahjongRuleModule.onPlayerDeclinedClaim` lets a rule react when a player could call a discarded tile but passed. It
+  runs whoever takes the tile in the end, and does nothing by default.
+
 ### Changed
 
 - `TableState.advanceRound` accepts `RoundTransitionDirective.RepeatDealer` together with `MatchRoundTransition.AdvanceTo`

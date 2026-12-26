@@ -93,6 +93,7 @@ import com.doublemoon1119.mahjongcraft.testing.flow.bundled.failOnSkippedHistory
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.componentValidatedGameRepository
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationBusyGate
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationPublisher
+import com.doublemoon1119.mahjongcraft.testing.flow.server.emptyRuleDecisionResolverRegistry
 import com.doublemoon1119.mahjongcraft.testing.flow.server.observer.RecordingObserverVenueSynchronizer
 import com.doublemoon1119.mahjongcraft.testing.logic.table.testRoundRandomness
 import kotlinx.coroutines.CancellationException
@@ -978,6 +979,7 @@ class AuthoritativeStateRecoveryIntegrationTest {
         suspend fun drawTile(gameId: Uuid, playerId: Uuid): Outcome<Unit, *> = DrawTileUseCase(
             gameRepository = gameRepository,
             moduleRegistry = moduleRegistry,
+            ruleDecisionResolverRegistry = emptyRuleDecisionResolverRegistry(),
             presentationPublisher = FakeGamePresentationPublisher(),
             componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
         )(gameId, playerId)

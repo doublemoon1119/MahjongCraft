@@ -374,7 +374,7 @@ class GameFlowCoordinatorTest {
             ),
         )
         val router = GameActionRouter(
-            drawTileUseCase = DrawTileUseCase(gameRepo, moduleRegistry, presentationPublisher, componentRegistry = bundledCoreExtensionRegistries().componentRegistry),
+            drawTileUseCase = DrawTileUseCase(gameRepo, moduleRegistry, ruleDecisionResolvers, presentationPublisher, componentRegistry = bundledCoreExtensionRegistries().componentRegistry),
             discardTileUseCase = DiscardTileUseCase(
                 gameRepository = gameRepo,
                 moduleRegistry = moduleRegistry,
@@ -6180,7 +6180,7 @@ class GameFlowCoordinatorTest {
                 FakeMahjongPlayerFactory.create(initialSeat = Wind.SOUTH),
             ),
             config = RiichiRuleConfig(),
-        )
+        ).copy(turnPhase = TurnPhase.AwaitingAction)
         fixtures.gameRepo.setGame(
             game = Game(
                 tableState = table,
@@ -11148,7 +11148,7 @@ class GameFlowCoordinatorTest {
     }
 
     /**
-     * 在指定時間點請第一位玩家確認的規則選擇解析器。收齊後不改桌況。
+     * 在指定時間點請第一位玩家確認的規則選擇解析器。收齊後不改桌況。等待摸牌時不詢問摸牌後的確認。
      *
      * @property timings 要開啟確認的時間點。
      * @property ruleModuleId 對應的規則模組 ID。
@@ -11164,7 +11164,7 @@ class GameFlowCoordinatorTest {
             stepId = "test:confirm_${timing.name.lowercase()}",
             stepIndex = 0,
             inputSpecsByPlayerId = mapOf(tableState.players.first().id to RuleDecisionInputSpec.Confirmation),
-        ).takeIf { timing in timings }
+        ).takeIf { timing in timings && (timing != RuleDecisionTiming.DRAW_FOLLOW_UP || tableState.turnPhase != TurnPhase.AwaitingDraw) }
 
         override fun resolve(
             tableState: TableState,

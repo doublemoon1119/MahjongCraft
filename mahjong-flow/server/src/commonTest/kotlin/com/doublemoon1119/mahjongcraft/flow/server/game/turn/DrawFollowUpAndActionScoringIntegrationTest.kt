@@ -686,7 +686,7 @@ class DrawFollowUpAndActionScoringIntegrationTest {
         private val modules = registries.moduleRegistry
 
         /** 正式摸牌用例。 */
-        val draw = DrawTileUseCase(repository, modules, presentation, componentRegistry = registries.componentRegistry)
+        val draw = DrawTileUseCase(repository, modules, registries.ruleDecisionResolverRegistry, presentation, componentRegistry = registries.componentRegistry)
 
         /** 正式暗槓與加槓用例。 */
         val kan = DeclareKanUseCase(repository, modules, presentation, componentRegistry = registries.componentRegistry)

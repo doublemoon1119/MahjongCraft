@@ -30,6 +30,11 @@ import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.GuobiaoRuleModule
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.config.GuobiaoRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.config.GuobiaoRuleModuleIds
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.tile.GuobiaoTileTypes
+import com.doublemoon1119.mahjongcraft.rules.hongkong.extension.HongKongMahjongExtension
+import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.HongKongRuleModule
+import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.config.HongKongRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.config.HongKongRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.tile.HongKongTileTypes
 import com.doublemoon1119.mahjongcraft.rules.riichi.extension.RiichiMahjongExtension
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModule
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleConfig
@@ -53,9 +58,9 @@ import kotlin.test.assertTrue
 /** 驗證隨 MahjongCraft 發布的規則 extension 經由正式啟動流程登記各自的平台無關整合。 */
 class BuiltInRuleExtensionsRegistrationTest {
     /** 隨 MahjongCraft 發布的規則 extension，依登記順序排列。 */
-    private val ruleExtensions = listOf(RiichiMahjongExtension, TaiwanMahjongExtension, SichuanMahjongExtension, GuobiaoMahjongExtension)
+    private val ruleExtensions = listOf(RiichiMahjongExtension, TaiwanMahjongExtension, SichuanMahjongExtension, GuobiaoMahjongExtension, HongKongMahjongExtension)
 
-    /** 日麻、台麻、四川麻將與國標麻將依序登記，各自的規則模組與牌種歸在自己名下，空的 registry 不會預先帶有任何規則。 */
+    /** 日麻、台麻、四川麻將、國標麻將與香港麻將依序登記，各自的規則模組與牌種歸在自己名下，空的 registry 不會預先帶有任何規則。 */
     @Test
     fun `each built-in rule registers under its own source`() {
         val registries = registries()
@@ -68,14 +73,17 @@ class BuiltInRuleExtensionsRegistrationTest {
         assertEquals(listOf(TaiwanRuleModuleIds.TAIWAN), sources[2].ids("mahjongcraft:rule_module"))
         assertEquals(listOf(SichuanRuleModuleIds.SICHUAN), sources[3].ids("mahjongcraft:rule_module"))
         assertEquals(listOf(GuobiaoRuleModuleIds.GUOBIAO), sources[4].ids("mahjongcraft:rule_module"))
+        assertEquals(listOf(HongKongRuleModuleIds.HONG_KONG), sources[5].ids("mahjongcraft:rule_module"))
         assertTrue(sources[1].ids("mahjongcraft:tile_type").isEmpty(), "Riichi red fives are ordinary fives with a tile feature")
         assertEquals(TaiwanTileTypes.ALL.map { it.toString() }.sorted(), sources[2].ids("mahjongcraft:tile_type"))
         assertEquals(GuobiaoTileTypes.ALL.map { it.toString() }.sorted(), sources[4].ids("mahjongcraft:tile_type"))
+        assertEquals(HongKongTileTypes.ALL.map { it.toString() }.sorted(), sources[5].ids("mahjongcraft:tile_type"))
         assertIs<RiichiRuleModule>(registries.moduleRegistry.getModule(RiichiRuleConfig()))
         assertIs<ThreePlayerRiichiRuleModule>(registries.moduleRegistry.getModule(ThreePlayerRiichiRuleConfig()))
         assertIs<TaiwanRuleModule>(registries.moduleRegistry.getModule(TaiwanRuleConfig()))
         assertIs<SichuanRuleModule>(registries.moduleRegistry.getModule(SichuanRuleConfig()))
         assertIs<GuobiaoRuleModule>(registries.moduleRegistry.getModule(GuobiaoRuleConfig()))
+        assertIs<HongKongRuleModule>(registries.moduleRegistry.getModule(HongKongRuleConfig()))
     }
 
     /** 公開的啟動流程一律先登記規則中立的內建整合，例如內建 AI 策略，並把它們列為內建來源。 */
@@ -124,7 +132,7 @@ class BuiltInRuleExtensionsRegistrationTest {
         )
         assertTrue(taiwan.ids("mahjongcraft:persistence_dto").all { "taiwan" in it })
         assertTrue(taiwan.ids("mahjongcraft:network_dto").all { "taiwan" in it })
-        listOf("sichuan" to sources[3], "guobiao" to sources[4]).forEach { (rule, source) ->
+        listOf("sichuan" to sources[3], "guobiao" to sources[4], "hongkong" to sources[5]).forEach { (rule, source) ->
             listOf("mahjongcraft:persistence_dto", "mahjongcraft:network_dto").forEach { categoryId ->
                 val ids = source.ids(categoryId)
                 assertTrue(ids.isNotEmpty() && ids.all { rule in it }, "$rule should register only its own $categoryId entries: $ids")

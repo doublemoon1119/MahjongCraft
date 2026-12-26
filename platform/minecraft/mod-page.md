@@ -14,6 +14,7 @@
 - Taiwanese mahjong (台灣麻將)
 - Sichuan mahjong (四川麻将)
 - Guobiao mahjong (国标麻将)
+- Hong Kong mahjong (香港麻將)
 
 ## Getting started
 

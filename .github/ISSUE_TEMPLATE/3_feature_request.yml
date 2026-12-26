@@ -42,6 +42,7 @@ body:
         - Taiwanese mahjong / 台灣麻將
         - Sichuan mahjong / 四川麻將
         - Guobiao mahjong / 國標麻將
+        - Hong Kong mahjong / 香港麻將
         - Other / 其他
     validations:
       required: true

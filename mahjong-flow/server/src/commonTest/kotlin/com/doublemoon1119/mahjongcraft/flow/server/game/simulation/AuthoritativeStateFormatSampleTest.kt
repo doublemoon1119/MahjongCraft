@@ -7,6 +7,7 @@ import com.doublemoon1119.mahjongcraft.format.testing.FormatContractFiles
 import com.doublemoon1119.mahjongcraft.format.testing.FormatSampleText
 import com.doublemoon1119.mahjongcraft.logic.config.MahjongRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.config.GuobiaoRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.config.HongKongRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.threeplayer.ThreePlayerRiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanRuleConfig
@@ -104,6 +105,7 @@ class AuthoritativeStateFormatSampleTest {
             Sample(name = "taiwan", config = TaiwanRuleConfig(), players = 4),
             Sample(name = "sichuan", config = SichuanRuleConfig(), players = 4),
             Sample(name = "guobiao", config = GuobiaoRuleConfig(), players = 4),
+            Sample(name = "hongkong", config = HongKongRuleConfig(), players = 4),
         )
 
         /** JSON 的欄位名稱。 */

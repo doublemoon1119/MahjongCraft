@@ -233,7 +233,7 @@ class HeadlessFlowSession(
         val beginRuleDecision = BeginRuleDecisionUseCase(gameRepository, moduleRegistry, ruleDecisions, abortGame, ids = ids)
         val scheduleRoundConclusionStep = ScheduleRoundConclusionStepUseCase(gameRepository, moduleRegistry, ruleDecisions, abortGame, ExtensionFailurePolicy.Default, ids = ids)
         val router = GameActionRouter(
-            drawTileUseCase = DrawTileUseCase(gameRepository, moduleRegistry, presentation, componentRegistry = componentRegistry, ids = ids),
+            drawTileUseCase = DrawTileUseCase(gameRepository, moduleRegistry, ruleDecisions, presentation, componentRegistry = componentRegistry, ids = ids),
             discardTileUseCase = DiscardTileUseCase(gameRepository, moduleRegistry, handSort, postAction, presentation, componentRegistry = componentRegistry, ids = ids),
             declareTsumoUseCase = DeclareTsumoUseCase(gameRepository, moduleRegistry, presentation, winHandoff, createCue, winDetails, componentRegistry = componentRegistry),
             declareKanUseCase = DeclareKanUseCase(gameRepository, moduleRegistry, presentation, componentRegistry = componentRegistry, ids = ids),

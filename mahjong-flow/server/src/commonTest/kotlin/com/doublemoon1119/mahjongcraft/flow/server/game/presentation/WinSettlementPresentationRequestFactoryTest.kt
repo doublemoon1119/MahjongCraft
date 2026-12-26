@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.presentation
 
 import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.PaymentReasonOutcomeDetail
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ResolvedRoundOutcome
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RoundOutcomePresentationClassification
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementDetailField
@@ -20,6 +21,7 @@ import com.doublemoon1119.mahjongcraft.logic.base.Wind
 import com.doublemoon1119.mahjongcraft.logic.base.closedKanFaceDownTileIds
 import com.doublemoon1119.mahjongcraft.logic.base.closedKanPubliclyRevealedTileIds
 import com.doublemoon1119.mahjongcraft.logic.judgment.HandValueResult
+import com.doublemoon1119.mahjongcraft.logic.module.BuiltInPaymentReasonIds
 import com.doublemoon1119.mahjongcraft.logic.module.WinResolutionResult
 import com.doublemoon1119.mahjongcraft.logic.module.WinSettlementResult
 import com.doublemoon1119.mahjongcraft.logic.table.RoundTransitionDirective
@@ -95,6 +97,31 @@ class WinSettlementPresentationRequestFactoryTest {
                 message = "A meld tile must never be duplicated into the hand tile group.",
             )
         }
+    }
+
+    /** 詳情說明付款原因時，結算列出那筆付款，沒有責任玩家的和牌仍算自摸。 */
+    @Test
+    fun `special outcome lists the payment reasons of its detail`() {
+        val state = fourPlayerState()
+        val (winner, payer) = state.players
+        val detail = object : PaymentReasonOutcomeDetail {
+            override val paymentReasonIdsByPlayerId = mapOf(payer.id to BuiltInPaymentReasonIds.PAO)
+        }
+        val scoreDeltas = state.players.associate { it.id to 0 } + mapOf(winner.id to 48, payer.id to -48)
+        val outcome = ResolvedRoundOutcome(
+            id = "mahjongcraft:test_outcome",
+            settledTableState = state.copy(players = state.players.map { it.copy(score = it.score + scoreDeltas.getValue(it.id)) }),
+            beneficiaryPlayerIds = setOf(winner.id),
+            scoreDeltas = scoreDeltas,
+            transitionDirective = RoundTransitionDirective.PassToNextSeat,
+            presentationClassification = RoundOutcomePresentationClassification.WIN_EQUIVALENT,
+            extensionDetail = detail,
+        )
+
+        val request = WinSettlementPresentationRequestFactory.createSpecialOutcome(state, outcome, module, emptySet(), detailResolverRegistry, revealsWinnerHands = false)
+
+        assertTrue(request.isTsumo)
+        assertEquals(mapOf(payer.id to listOf(SettlementPaymentReason(BuiltInPaymentReasonIds.PAO, -48))), request.paymentReasonsByPlayerId)
     }
 
     /** 不攤牌的特殊結果不列出贏家的立牌與副露，結算面板與對局紀錄都看不到手牌。 */

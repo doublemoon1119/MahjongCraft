@@ -6,6 +6,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.MinecraftTestBoots
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.testsupport.mergedJsonResource
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.DataPackLayout
 import com.doublemoon1119.mahjongcraft.rules.guobiao.platform.minecraft.achievement.GuobiaoAchievementIds
+import com.doublemoon1119.mahjongcraft.rules.hongkong.platform.minecraft.achievement.HongKongAchievementIds
 import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.achievement.RiichiAchievementIds
 import com.doublemoon1119.mahjongcraft.rules.sichuan.platform.minecraft.achievement.SichuanAchievementIds
 import com.doublemoon1119.mahjongcraft.rules.taiwan.platform.minecraft.achievement.TaiwanAchievementIds
@@ -89,6 +90,18 @@ class MahjongAchievementResourcesTest {
         GuobiaoAchievementIds.GREATER_HONORS_AND_KNITTED_TILES,
         GuobiaoAchievementIds.KNITTED_STRAIGHT,
         GuobiaoAchievementIds.CHICKEN_HAND,
+        HongKongAchievementIds.MATCH_COMPLETED,
+        HongKongAchievementIds.BIG_FOUR_WINDS,
+        HongKongAchievementIds.ALL_HONORS,
+        HongKongAchievementIds.ALL_TERMINALS,
+        HongKongAchievementIds.FOUR_CONCEALED_TRIPLETS,
+        HongKongAchievementIds.FOUR_KONGS,
+        HongKongAchievementIds.THIRTEEN_ORPHANS,
+        HongKongAchievementIds.NINE_GATES,
+        HongKongAchievementIds.BIG_FLOWER_WIN,
+        HongKongAchievementIds.FULL_FLUSH,
+        HongKongAchievementIds.BIG_THREE_DRAGONS,
+        HongKongAchievementIds.SMALL_FLOWER_WIN,
     ) + (RiichiAchievementIds.yakumanTypes + RiichiAchievementIds.doubleYakumanTypes).mapNotNull(RiichiAchievementIds::yakuman)
 
     /** 每個進度的上一層存在、條件引用的成果與統計都存在，且每個內建成果都有對應的進度。 */
@@ -166,6 +179,32 @@ class MahjongAchievementResourcesTest {
             "mahjongcraft:guobiao/greater_honors_and_knitted_tiles",
             "mahjongcraft:guobiao/knitted_straight",
             "mahjongcraft:guobiao/chicken_hand",
+        )
+        assertEquals(12, branch.size)
+        branch.forEach { (id, json) ->
+            val display = json.getAsJsonObject("display")
+            val frame = when (id) {
+                root -> "task"
+                in goals -> "goal"
+                else -> "challenge"
+            }
+            assertEquals(frame, display.get("frame").asString, id)
+            assertEquals(false, display.get("hidden").asBoolean, id)
+            assertEquals(root.takeUnless { id == root }, json.get("parent")?.asString, id)
+        }
+    }
+
+    /** 香港麻將分支的層級符合核定的成就清單：六種例牌是挑戰，其他番種是目標，沒有隱藏的進度。 */
+    @Test
+    fun `the hongkong advancement branch has the approved frames and no hidden entries`() {
+        val branch = loadAdvancements().filterKeys { it.startsWith("mahjongcraft:hongkong/") }
+        val root = "mahjongcraft:hongkong/root"
+        val goals = setOf(
+            "mahjongcraft:hongkong/full_flush",
+            "mahjongcraft:hongkong/big_three_dragons",
+            "mahjongcraft:hongkong/small_flower_win",
+            "mahjongcraft:hongkong/all_honors",
+            "mahjongcraft:hongkong/four_concealed_triplets",
         )
         assertEquals(12, branch.size)
         branch.forEach { (id, json) ->

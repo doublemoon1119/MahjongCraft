@@ -30,6 +30,16 @@ class GameConfigVariantResolverTest {
         assertEquals(definition.fields, GameConfigVariantResolver.visibleFields(definition))
     }
 
+    /** 沒有任何欄位、或欄位全都是識別欄位的分類不顯示，其他分類維持原順序。 */
+    @Test
+    fun `categories without a visible field are hidden`() {
+        val base = definition(variants = listOf(localVariant()))
+        val fields = base.fields.map { if (it.id == LOCAL_YAKU) it.copy(categoryId = "test:variant_only") else it }
+        val categories = listOf("test:empty", CATEGORY, "test:variant_only").map { GameConfigCategoryDefinition(it, "test.category") }
+
+        assertEquals(listOf(CATEGORY), GameConfigVariantResolver.visibleCategories(base.copy(categories = categories, fields = fields)).map { it.id })
+    }
+
     /** 標準玩法排在最前面，其後依登記順序排列。 */
     @Test
     fun `options list standard first then registered order`() {

@@ -23,12 +23,13 @@ import com.doublemoon1119.mahjongcraft.format.protocol.conversion.platform.Netwo
 import com.doublemoon1119.mahjongcraft.logic.registry.MahjongModuleRegistry
 import com.doublemoon1119.mahjongcraft.logic.registry.platform.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.rules.guobiao.extension.GuobiaoMahjongExtension
+import com.doublemoon1119.mahjongcraft.rules.hongkong.extension.HongKongMahjongExtension
 import com.doublemoon1119.mahjongcraft.rules.riichi.extension.RiichiMahjongExtension
 import com.doublemoon1119.mahjongcraft.rules.sichuan.extension.SichuanMahjongExtension
 import com.doublemoon1119.mahjongcraft.rules.taiwan.extension.TaiwanMahjongExtension
 
 /** 隨 MahjongCraft 發布的規則 extension，依正式登記順序排列。 */
-private val bundledRuleExtensions: List<MahjongExtension> = listOf(RiichiMahjongExtension, TaiwanMahjongExtension, SichuanMahjongExtension, GuobiaoMahjongExtension)
+private val bundledRuleExtensions: List<MahjongExtension> = listOf(RiichiMahjongExtension, TaiwanMahjongExtension, SichuanMahjongExtension, GuobiaoMahjongExtension, HongKongMahjongExtension)
 
 /**
  * 測試用：在單一 registry 登記所有隨 MahjongCraft 發布之規則 extension 的規則模組。

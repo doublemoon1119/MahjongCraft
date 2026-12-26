@@ -1,0 +1,29 @@
+{
+  "parent": "mahjongcraft:hongkong/root",
+  "display": {
+    "icon": {
+      "item": "mahjongcraft:mahjong_tile",
+      "nbt": "{tile:\"red_dragon\"}"
+    },
+    "title": {
+      "translate": "mahjongcraft.hongkong.fan.big_three_dragons"
+    },
+    "description": {
+      "translate": "advancements.mahjongcraft.hongkong.big_three_dragons.description"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "achieved": {
+      "trigger": "mahjongcraft:mahjong_achievement",
+      "conditions": {
+        "achievements": [
+          "mahjongcraft:hongkong/big_three_dragons"
+        ]
+      }
+    }
+  }
+}

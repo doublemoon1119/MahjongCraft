@@ -29,5 +29,6 @@ data class ResolvedRoundOutcome(
         require(responsiblePlayerIds.all { it in playerIds }) { "Outcome responsible players must belong to the table" }
         require(stickPotCollectorPlayerIds.all { it in playerIds }) { "Stick pot collectors must belong to the table" }
         require(scoreDeltas.keys == playerIds) { "Outcome score deltas must contain exactly the table players" }
+        PaymentReasonOutcomeDetail.requireValid(extensionDetail, scoreDeltas)
     }
 }

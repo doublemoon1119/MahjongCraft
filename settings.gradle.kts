@@ -105,3 +105,6 @@ project(":mahjong-rules:sichuan:rule").name = "mahjong-rules-sichuan"
 include(":mahjong-rules:guobiao")
 include(":mahjong-rules:guobiao:rule")
 project(":mahjong-rules:guobiao:rule").name = "mahjong-rules-guobiao"
+include(":mahjong-rules:hongkong")
+include(":mahjong-rules:hongkong:rule")
+project(":mahjong-rules:hongkong:rule").name = "mahjong-rules-hongkong"

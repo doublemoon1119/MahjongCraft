@@ -112,7 +112,7 @@ class GameActionRouterTest {
             ),
         )
         val router = GameActionRouter(
-            drawTileUseCase = DrawTileUseCase(gameRepo, moduleRegistry, presentationPublisher, componentRegistry = bundledCoreExtensionRegistries().componentRegistry),
+            drawTileUseCase = DrawTileUseCase(gameRepo, moduleRegistry, emptyRuleDecisionResolverRegistry(), presentationPublisher, componentRegistry = bundledCoreExtensionRegistries().componentRegistry),
             discardTileUseCase = DiscardTileUseCase(
                 gameRepository = gameRepo,
                 moduleRegistry = moduleRegistry,

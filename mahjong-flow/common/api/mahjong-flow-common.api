@@ -881,6 +881,15 @@ public final class com/doublemoon1119/mahjongcraft/flow/common/game/model/MeldPr
 	public fun toString ()Ljava/lang/String;
 }
 
+public abstract interface class com/doublemoon1119/mahjongcraft/flow/common/game/model/PaymentReasonOutcomeDetail : com/doublemoon1119/mahjongcraft/flow/common/game/model/ExtensionRoundOutcomeDetail {
+	public static final field Companion Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/PaymentReasonOutcomeDetail$Companion;
+	public abstract fun getPaymentReasonIdsByPlayerId ()Ljava/util/Map;
+}
+
+public final class com/doublemoon1119/mahjongcraft/flow/common/game/model/PaymentReasonOutcomeDetail$Companion {
+	public final fun requireValid (Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/ExtensionRoundOutcomeDetail;Ljava/util/Map;)V
+}
+
 public final class com/doublemoon1119/mahjongcraft/flow/common/game/model/PendingRuleDecision {
 	public static final field Companion Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/PendingRuleDecision$Companion;
 	public fun <init> (Lkotlin/uuid/Uuid;Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/RuleDecisionTiming;Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/RuleDecisionStep;Ljava/util/Map;)V

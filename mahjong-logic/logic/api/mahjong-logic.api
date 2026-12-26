@@ -1301,6 +1301,23 @@ public final class com/doublemoon1119/mahjongcraft/logic/module/DeclarationEffec
 	public final fun getNONE ()Lcom/doublemoon1119/mahjongcraft/logic/module/DeclarationEffect;
 }
 
+public final class com/doublemoon1119/mahjongcraft/logic/module/DeclinedClaimContext {
+	public fun <init> (Lcom/doublemoon1119/mahjongcraft/logic/table/TableState;Lcom/doublemoon1119/mahjongcraft/logic/table/MahjongPlayer;Lcom/doublemoon1119/mahjongcraft/logic/base/IdentifiedTile;Lkotlin/uuid/Uuid;)V
+	public final fun component1 ()Lcom/doublemoon1119/mahjongcraft/logic/table/TableState;
+	public final fun component2 ()Lcom/doublemoon1119/mahjongcraft/logic/table/MahjongPlayer;
+	public final fun component3 ()Lcom/doublemoon1119/mahjongcraft/logic/base/IdentifiedTile;
+	public final fun component4 ()Lkotlin/uuid/Uuid;
+	public final fun copy (Lcom/doublemoon1119/mahjongcraft/logic/table/TableState;Lcom/doublemoon1119/mahjongcraft/logic/table/MahjongPlayer;Lcom/doublemoon1119/mahjongcraft/logic/base/IdentifiedTile;Lkotlin/uuid/Uuid;)Lcom/doublemoon1119/mahjongcraft/logic/module/DeclinedClaimContext;
+	public static synthetic fun copy$default (Lcom/doublemoon1119/mahjongcraft/logic/module/DeclinedClaimContext;Lcom/doublemoon1119/mahjongcraft/logic/table/TableState;Lcom/doublemoon1119/mahjongcraft/logic/table/MahjongPlayer;Lcom/doublemoon1119/mahjongcraft/logic/base/IdentifiedTile;Lkotlin/uuid/Uuid;ILjava/lang/Object;)Lcom/doublemoon1119/mahjongcraft/logic/module/DeclinedClaimContext;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDiscardedTile ()Lcom/doublemoon1119/mahjongcraft/logic/base/IdentifiedTile;
+	public final fun getDiscarderId ()Lkotlin/uuid/Uuid;
+	public final fun getPlayer ()Lcom/doublemoon1119/mahjongcraft/logic/table/MahjongPlayer;
+	public final fun getTableState ()Lcom/doublemoon1119/mahjongcraft/logic/table/TableState;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
 public final class com/doublemoon1119/mahjongcraft/logic/module/DeclinedWinContext {
 	public fun <init> (Lcom/doublemoon1119/mahjongcraft/logic/table/TableState;Lcom/doublemoon1119/mahjongcraft/logic/table/MahjongPlayer;Lcom/doublemoon1119/mahjongcraft/logic/base/IdentifiedTile;Lkotlin/uuid/Uuid;Z)V
 	public final fun component1 ()Lcom/doublemoon1119/mahjongcraft/logic/table/TableState;
@@ -1455,6 +1472,7 @@ public abstract interface class com/doublemoon1119/mahjongcraft/logic/module/Mah
 	public fun isBonusTile (Lcom/doublemoon1119/mahjongcraft/logic/base/TileFaceView;Ljava/util/List;)Z
 	public fun maxFaceUpWallTileCount ()I
 	public fun onMeldCompleted (Lcom/doublemoon1119/mahjongcraft/logic/module/MeldCompletedContext;)Ljava/util/Map;
+	public fun onPlayerDeclinedClaim (Lcom/doublemoon1119/mahjongcraft/logic/module/DeclinedClaimContext;)Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentPatch;
 	public fun onPlayerDeclinedWin (Lcom/doublemoon1119/mahjongcraft/logic/module/DeclinedWinContext;)Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentPatch;
 	public fun onPlayerDiscarded (Lcom/doublemoon1119/mahjongcraft/logic/table/MahjongPlayer;)Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentPatch;
 	public fun onPlayerDrew (Lcom/doublemoon1119/mahjongcraft/logic/table/MahjongPlayer;)Lcom/doublemoon1119/mahjongcraft/logic/component/ComponentPatch;
@@ -2984,6 +3002,7 @@ public final class com/doublemoon1119/mahjongcraft/logic/table/TileWall {
 	public static synthetic fun copy$default (Lcom/doublemoon1119/mahjongcraft/logic/table/TileWall;Ljava/util/List;ILjava/lang/Object;)Lcom/doublemoon1119/mahjongcraft/logic/table/TileWall;
 	public final fun draw ()Lcom/doublemoon1119/mahjongcraft/logic/table/TileWall$DrawResult;
 	public final fun drawLast ()Lcom/doublemoon1119/mahjongcraft/logic/table/TileWall$DrawResult;
+	public final fun drawReplacement (I)Lcom/doublemoon1119/mahjongcraft/logic/table/TileWall$DrawResult;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getAllTiles ()Ljava/util/List;
 	public final fun getRemainingCount ()I
@@ -3186,6 +3205,14 @@ public final class com/doublemoon1119/mahjongcraft/logic/table/WinnerHandPose : 
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public static fun valueOf (Ljava/lang/String;)Lcom/doublemoon1119/mahjongcraft/logic/table/WinnerHandPose;
 	public static fun values ()[Lcom/doublemoon1119/mahjongcraft/logic/table/WinnerHandPose;
+}
+
+public final class com/doublemoon1119/mahjongcraft/logic/table/layout/EvenTileWallLayout : com/doublemoon1119/mahjongcraft/logic/table/layout/TileWallLayout {
+	public fun <init> (I)V
+	public final fun getStacksPerSide ()I
+	public fun resolve (Ljava/util/List;Lcom/doublemoon1119/mahjongcraft/logic/table/layout/WallOpening;)Lcom/doublemoon1119/mahjongcraft/logic/table/layout/TileWallLayoutResult;
+	public fun sideArrangement (I)Lcom/doublemoon1119/mahjongcraft/logic/table/layout/TileWallSideArrangement;
+	public fun sideStackCounts ()Ljava/util/List;
 }
 
 public final class com/doublemoon1119/mahjongcraft/logic/table/layout/InitialPhysicalWallLayoutContext {

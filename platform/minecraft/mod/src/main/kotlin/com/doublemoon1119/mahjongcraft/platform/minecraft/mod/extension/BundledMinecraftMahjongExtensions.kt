@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.extension
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.extension.v0.MinecraftMahjongExtension
 import com.doublemoon1119.mahjongcraft.rules.guobiao.platform.minecraft.GuobiaoMinecraftMahjongExtension
+import com.doublemoon1119.mahjongcraft.rules.hongkong.platform.minecraft.HongKongMinecraftMahjongExtension
 import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.RiichiMinecraftMahjongExtension
 import com.doublemoon1119.mahjongcraft.rules.sichuan.platform.minecraft.SichuanMinecraftMahjongExtension
 import com.doublemoon1119.mahjongcraft.rules.taiwan.platform.minecraft.TaiwanMinecraftMahjongExtension
@@ -14,5 +15,6 @@ object BundledMinecraftMahjongExtensions {
         TaiwanMinecraftMahjongExtension,
         SichuanMinecraftMahjongExtension,
         GuobiaoMinecraftMahjongExtension,
+        HongKongMinecraftMahjongExtension,
     )
 }

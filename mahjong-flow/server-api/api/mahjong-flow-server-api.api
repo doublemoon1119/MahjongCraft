@@ -134,6 +134,14 @@ public final class com/doublemoon1119/mahjongcraft/flow/server/api/extension/v0/
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class com/doublemoon1119/mahjongcraft/flow/server/api/extension/v0/TileReplacementFlow {
+	public static final field INSTANCE Lcom/doublemoon1119/mahjongcraft/flow/server/api/extension/v0/TileReplacementFlow;
+	public final fun openingOrder (Lcom/doublemoon1119/mahjongcraft/logic/table/TableState;)Ljava/util/List;
+	public final fun toReplacementRounds (Ljava/util/List;)Ljava/util/List;
+	public final fun toTableSteps (Ljava/util/List;Lcom/doublemoon1119/mahjongcraft/logic/base/GameAction;)Ljava/util/List;
+	public final fun withOpeningReplacementsStanding (Lcom/doublemoon1119/mahjongcraft/logic/table/TableState;)Lcom/doublemoon1119/mahjongcraft/logic/table/TableState;
+}
+
 public final class com/doublemoon1119/mahjongcraft/flow/server/api/extension/v0/TurnWindowsKt {
 	public static final fun getHasPendingReaction (Lcom/doublemoon1119/mahjongcraft/logic/table/TableState;)Z
 	public static final fun isDrawWindowOpenFor (Lcom/doublemoon1119/mahjongcraft/logic/table/TableState;Lkotlin/uuid/Uuid;)Z

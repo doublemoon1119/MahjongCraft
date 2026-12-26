@@ -457,6 +457,7 @@ class ServerSession(
         DrawTileUseCase(
             gameRepository = gameRepository,
             moduleRegistry = ports.mahjongModuleRegistry,
+            ruleDecisionResolverRegistry = ports.ruleDecisionResolverRegistry,
             presentationPublisher = ports.gamePresentationPublisher,
             componentRegistry = ports.componentRegistry,
         )

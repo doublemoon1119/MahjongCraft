@@ -4,6 +4,7 @@ import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
@@ -76,5 +77,20 @@ class TileWallTest {
         assertEquals(1, allTiles.size)
         assertEquals(1, wall.remainingCount, "The original wall instance should remain unchanged.")
         assertEquals(0, afterDraw.remainingCount)
+    }
+
+    /** 補牌時每墩先取上層再取下層：完整的最後一墩取倒數第二張，剩一張時取最後一張。 */
+    @Test
+    fun `replacements take the upper tile of each stack first`() {
+        val tiles = (1..5).map { FakeIdentifiedTileFactory.create(Tile.Numeric(Tile.Suit.Dot, it)) }
+        var wall = TileWall(tiles.take(4))
+        val drawn = List(4) { replacementsDrawn ->
+            wall.drawReplacement(replacementsDrawn).also { wall = it.wall }.tile
+        }
+
+        assertEquals(listOf(tiles[2], tiles[3], tiles[0], tiles[1]), drawn)
+        assertNull(wall.drawReplacement(replacementsDrawn = 4).tile)
+        assertEquals(tiles[4], TileWall(tiles.takeLast(1)).drawReplacement(replacementsDrawn = 0).tile)
+        assertFailsWith<IllegalArgumentException> { wall.drawReplacement(replacementsDrawn = -1) }
     }
 }

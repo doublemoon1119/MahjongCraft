@@ -167,7 +167,7 @@ internal class RoomSettingsPage(
         val definition = resolved.definition ?: return
         val canEditRoom = stateStore.tableOccupancy(tableId)?.kind == ClientTableOccupancyKind.ROOM && stateStore.roomSnapshot(tableId)?.isHost == true
         val editable = canEditRoom && definition.selectable
-        val categories = definition.categories
+        val categories = GameConfigVariantResolver.visibleCategories(definition)
         if (selectedCategoryId !in categories.map { it.id }) {
             selectedCategoryId = categories.firstOrNull()?.id
             revealSelectedTab = true
@@ -219,7 +219,7 @@ internal class RoomSettingsPage(
             context.drawString(textRenderer, variantLabel(), row.variantLabelX, row.labelY, ScreenRendering.TEXT_COLOR)
             ScreenRendering.divider(context, layout, row.dividerY)
         }
-        ScreenRendering.tabLine(context, tabStrip(layout, definition.categories.size))
+        ScreenRendering.tabLine(context, tabStrip(layout, GameConfigVariantResolver.visibleCategories(definition).size))
         var hoveredLabel: Component? = null
         val fields = GameConfigVariantResolver.visibleFields(definition).filter { it.categoryId == selectedCategoryId }
         fields.drop(fieldScroll.index).take(layout.visibleFieldCount).forEachIndexed { index, field ->
@@ -269,7 +269,7 @@ internal class RoomSettingsPage(
      */
     fun mouseScrolled(mouseX: Double, mouseY: Double, amount: Double): Boolean {
         val layout = layout()
-        val strip = tabStrip(layout, resolvedDefinition()?.categories?.size ?: 0)
+        val strip = tabStrip(layout, resolvedDefinition()?.let(GameConfigVariantResolver::visibleCategories)?.size ?: 0)
         if (strip.contains(mouseX, mouseY) && strip.maximumScroll > 0) {
             val next = strip.scrollByWheel(amount)
             if (next != tabScroll) {

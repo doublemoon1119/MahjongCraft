@@ -1,0 +1,26 @@
+{
+  "voice.hongkong.chi": {
+    "subtitle": "subtitles.mahjongcraft.voice.hongkong.chi",
+    "sounds": ["mahjongcraft:voice/hongkong/chi"]
+  },
+  "voice.hongkong.pon": {
+    "subtitle": "subtitles.mahjongcraft.voice.hongkong.pon",
+    "sounds": ["mahjongcraft:voice/hongkong/pon"]
+  },
+  "voice.hongkong.kan": {
+    "subtitle": "subtitles.mahjongcraft.voice.hongkong.kan",
+    "sounds": ["mahjongcraft:voice/hongkong/kan"]
+  },
+  "voice.hongkong.hu": {
+    "subtitle": "subtitles.mahjongcraft.voice.hongkong.hu",
+    "sounds": ["mahjongcraft:voice/hongkong/hu"]
+  },
+  "voice.hongkong.tsumo": {
+    "subtitle": "subtitles.mahjongcraft.voice.hongkong.tsumo",
+    "sounds": ["mahjongcraft:voice/hongkong/tsumo"]
+  },
+  "voice.hongkong.flower": {
+    "subtitle": "subtitles.mahjongcraft.voice.hongkong.flower",
+    "sounds": ["mahjongcraft:voice/hongkong/flower"]
+  }
+}

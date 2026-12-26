@@ -31,6 +31,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.Arrange
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.GuobiaoRuleModule
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.config.GuobiaoRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.config.GuobiaoRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.HongKongRuleModule
+import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.config.HongKongRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.config.HongKongRuleModuleIds
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModule
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleModuleIds
@@ -686,6 +689,12 @@ internal object TableLayoutCheck {
         RuleUnderTest(
             label = "guobiao-no-flowers",
             module = GuobiaoRuleModule(GuobiaoRuleModuleIds.GUOBIAO, GuobiaoRuleConfig(useFlowerTiles = false)),
+            setAsideLimit = 0,
+        ),
+        RuleUnderTest("hongkong", HongKongRuleModule(HongKongRuleModuleIds.HONG_KONG, HongKongRuleConfig())),
+        RuleUnderTest(
+            label = "hongkong-no-flowers",
+            module = HongKongRuleModule(HongKongRuleModuleIds.HONG_KONG, HongKongRuleConfig(useFlowerTiles = false)),
             setAsideLimit = 0,
         ),
     )

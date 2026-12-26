@@ -676,6 +676,19 @@ interface MahjongRuleModule<T : MahjongRuleConfig> {
     fun onPlayerDeclinedWin(context: DeclinedWinContext): ComponentPatch = ComponentPatch()
 
     /**
+     * 玩家可以取走別人打出的牌組成副露卻選擇放過時，回傳這位玩家規則資料的變更。
+     *
+     * - 呼叫端在玩家回應放過時呼叫，不論這張牌最後由誰取走。逾時或自動控制代為放過時也會呼叫。
+     * - 同一次放過也放棄了和牌時，先套用 [onPlayerDeclinedWin] 的變更，再以更新後的玩家呼叫。
+     * - 變更帶著讀到的舊值，以 [DeclinedClaimContext.player] 的組件為基準。不符合契約時本局以規則錯誤中止。
+     * - 預設不做任何變更。
+     *
+     * @param context 放過副露的玩家、那張牌與當下的桌況。
+     * @return 這位玩家組件的變更。
+     */
+    fun onPlayerDeclinedClaim(context: DeclinedClaimContext): ComponentPatch = ComponentPatch()
+
+    /**
      * 玩家宣告 [action] 時會移出手牌的那張牌。[action] 不是本規則會移出手牌的動作、或玩家手中沒有對應的牌時回傳 null。
      *
      * 移出手牌的動作是玩家在自己回合宣告、把手中一張牌放到手牌以外的區域，之後由

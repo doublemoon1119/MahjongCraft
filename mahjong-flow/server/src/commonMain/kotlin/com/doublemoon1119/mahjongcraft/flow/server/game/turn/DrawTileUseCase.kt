@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.flow.server.game.turn
 
 import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.TableStep
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.isDrawWindowOpenFor
@@ -9,6 +10,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.history.acceptedActionHi
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.updateTableStateWithBasis
 import com.doublemoon1119.mahjongcraft.flow.server.game.rulecall.RuleComponentChecker
+import com.doublemoon1119.mahjongcraft.flow.server.game.ruledecision.RuleDecisionResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.step.DrawFollowUpApplier
 import com.doublemoon1119.mahjongcraft.flow.server.game.step.publishAdoptedSteps
 import com.doublemoon1119.mahjongcraft.flow.server.game.step.recordingPresentedSteps
@@ -31,6 +33,7 @@ import kotlin.uuid.Uuid
  *
  * @property gameRepository 權威對局數據倉庫。
  * @property moduleRegistry 麻將規則模組註冊中心，用於解析當前對局的規則模組。
+ * @property ruleDecisionResolverRegistry 確認規則在摸牌前是否要先請玩家選擇。
  * @property presentationPublisher 對局 in-process 呈現觸發器。
  * @property componentRegistry 正式組件定義與純效果來源。
  * @property ids 搶和視窗識別碼的來源。
@@ -38,6 +41,7 @@ import kotlin.uuid.Uuid
 class DrawTileUseCase(
     private val gameRepository: GameRepository,
     private val moduleRegistry: MahjongModuleRegistry,
+    private val ruleDecisionResolverRegistry: RuleDecisionResolverRegistry,
     private val presentationPublisher: GamePresentationPublisher,
     private val componentRegistry: ComponentRegistry,
     private val ids: IdSource = IdSource.RANDOM,
@@ -73,6 +77,8 @@ class DrawTileUseCase(
                     val draw = state.drawFromLiveWall(playerId)
                     if (draw == null) {
                         state to Outcome.Error(GameError.WallExhausted(gameId, checkNotNull(basis)))
+                    } else if (opensDecisionBeforeDraw(state)) {
+                        state to Outcome.Error(GameError.IllegalAction(playerId, gameId, GameAction.Draw))
                     } else {
                         val module = moduleRegistry.getModule(state.config)
                         val drawnPlayer = draw.tableState.currentPlayer
@@ -93,6 +99,17 @@ class DrawTileUseCase(
 
         if (outcome is Outcome.Error) return outcome
         return Outcome.Success(Unit)
+    }
+
+    /**
+     * 判斷規則在這次摸牌前是否要先請玩家選擇。選擇視窗由另一筆寫入開啟，兩筆寫入之間不能摸牌。
+     *
+     * @param state 等待摸牌的桌況。
+     * @return 即將開啟規則選擇視窗時為 true。
+     */
+    private fun opensDecisionBeforeDraw(state: TableState): Boolean {
+        val module = moduleRegistry.getModule(state.config)
+        return ruleDecisionResolverRegistry.find(module.id)?.begin(RuleDecisionTiming.DRAW_FOLLOW_UP, state, module) != null
     }
 
     /**

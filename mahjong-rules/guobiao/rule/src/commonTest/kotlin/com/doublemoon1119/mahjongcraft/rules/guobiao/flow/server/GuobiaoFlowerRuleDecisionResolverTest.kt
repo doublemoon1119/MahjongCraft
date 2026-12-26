@@ -153,7 +153,7 @@ class GuobiaoFlowerRuleDecisionResolverTest {
         assertEquals(finished.tableState, finished.steps.last().tableState)
     }
 
-    /** 有兩張以上的花時可以只補一張，補完接著問剩下的花。這一輪補到的花要等下一輪再問。 */
+    /** 有兩張以上的花時可以只補一張，補完接著問剩下的花。這一輪補到的花要等下一輪再問。同一輪分兩次補時，牌譜各記一筆，只含那次補的花。 */
     @Test
     fun `an opening player may replace only some flowers`() {
         val (spring, summer, plum) = listOf(GuobiaoTileTypes.SPRING, GuobiaoTileTypes.SUMMER, GuobiaoTileTypes.PLUM).map(::flower)
@@ -169,6 +169,10 @@ class GuobiaoFlowerRuleDecisionResolverTest {
         assertEquals(listOf(south.id), remaining.askedIds())
         assertEquals(mapOf(REPLACE to listOf(summer.id)), remaining.askedChoice().previewTileIdsByOptionId)
         val nextRound = answer(remaining, REPLACE)
+        assertEquals(
+            expected = listOf(listOf(spring.id), listOf(summer.id)),
+            actual = listOf(remaining, nextRound).map { step -> step.replacementRounds.single().removals.flatMap { removal -> removal.tileIds } },
+        )
         assertEquals(mapOf(REPLACE to listOf(plum.id)), nextRound.askedChoice().previewTileIdsByOptionId)
         assertEquals(2, nextRound.tableState.components[GuobiaoTableComponents.OPENING_FLOWER_PROGRESS]?.round)
 
