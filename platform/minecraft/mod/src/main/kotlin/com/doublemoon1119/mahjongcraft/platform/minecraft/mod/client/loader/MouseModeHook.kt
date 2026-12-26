@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader
 import com.doublemoon1119.mahjongcraft.platform.minecraft.camera.CameraPose
 import net.minecraft.client.Camera
 import net.minecraft.client.Minecraft
+import net.minecraft.network.chat.Component
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.phys.HitResult
 import net.minecraft.world.phys.Vec3
@@ -45,6 +46,15 @@ object MouseModeHook {
      * @return 點擊。沒有以滑鼠模式看著這張牌桌時為 null。
      */
     fun settlementClick(tableId: Uuid): SettlementClick? = view?.settlementClick(tableId)
+
+    /**
+     * 在游標旁顯示一段文字，只顯示這一幀。畫世界中的面板時呼叫，不在滑鼠模式中時沒有作用。
+     *
+     * @param text 要顯示的文字。
+     */
+    fun showTooltip(text: Component) {
+        view?.showTooltip(text)
+    }
 
     /**
      * 游標指著的東西，在滑鼠模式中取代準星指著的東西。

@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader
 import com.doublemoon1119.mahjongcraft.platform.minecraft.camera.CameraPose
 import net.minecraft.client.Camera
 import net.minecraft.client.Minecraft
+import net.minecraft.network.chat.Component
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.phys.HitResult
 import net.minecraft.world.phys.Vec3
@@ -60,6 +61,13 @@ interface MouseModeView {
      * @return 點擊。沒有以滑鼠模式看著這張牌桌時為 null。
      */
     fun settlementClick(tableId: Uuid): SettlementClick?
+
+    /**
+     * 在游標旁顯示一段文字，只顯示這一幀。不在滑鼠模式中時沒有作用。
+     *
+     * @param text 要顯示的文字。
+     */
+    fun showTooltip(text: Component)
 
     /**
      * 一個實體是否要藏起來才看得到牌桌：自己的身體、站在鏡頭與牌桌之間的人，以及個人設定不顯示的牌牆。

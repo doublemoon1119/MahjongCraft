@@ -19,6 +19,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.WinS
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MinecraftTileSetAppearanceDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongClientConfigStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.entity.winSettlementTileGroups
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.MouseModeHook
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.player.ClientPlayerDisplayNameResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PlayerPortraitRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PublicPlayerIndicatorTextResolver
@@ -883,12 +884,17 @@ class WinSettlementPresentationEntityRenderer(
             onPlayer = turnOrder.any { it.first == clickedRow && it.second > 0 },
         )
         val gazed = SettlementPanelGaze.rowAt(point = gazePoint, panelHalfWidth = panelHalfWidth, rows = rowAreas)
+        // 名稱太長被截短時，游標移上去顯示全文，期間停在同一位玩家。
+        val cutLabel = focus.shownAt(local)?.let { shown ->
+            SettlementPaymentBreakdown.hoveredCutLabel(textRenderer, linesById[shown].orEmpty(), breakdown, lookPoint, areaTop)
+        }
+        cutLabel?.let(MouseModeHook::showTooltip)
         val levels = focus.update(
             elapsed = local,
             settledTick = WinSettlementPresentationEntity.RANKING_SETTLED_SOUND_TICKS.toDouble(),
             turnOrder = turnOrder,
             gazed = gazed,
-            holding = SettlementPanelGaze.within(gazePoint, panelHalfWidth, areaTop - SettlementPaymentBreakdown.AREA_GAP / 2f, panelBottom),
+            holding = cutLabel != null || SettlementPanelGaze.within(gazePoint, panelHalfWidth, areaTop - SettlementPaymentBreakdown.AREA_GAP / 2f, panelBottom),
         )
         renderPanel(panelHalfWidth, RANKING_PANEL_TOP, panelBottom, alpha, matrices, consumers)
         if (turnOrder.any { it.second > 0 }) {
@@ -1005,7 +1011,7 @@ class WinSettlementPresentationEntityRenderer(
     /**
      * 量測排名面板。明細區以最多行的玩家計算，整段播放期間面板大小不變。
      *
-     * 固定在畫面上時加寬到與贏家詳情一樣寬，換頁時左右邊緣不動。
+     * 固定在畫面上時加寬到與贏家詳情一樣寬，換頁時左右邊緣不動，太長的收付名稱截短。
      *
      * @param rankings 依名次排列的玩家結算資料。
      * @param screenShare 面板固定在畫面上的程度，0 到 1。
@@ -1037,6 +1043,7 @@ class WinSettlementPresentationEntityRenderer(
                 deltaRightX = layout[SettlementRankingColumnId.DELTA].right,
                 panelHalfWidth = layout.panelHalfWidth,
                 panelPadding = PANEL_PADDING,
+                screenShare = screenShare,
             ),
             turnOrder = turnOrder,
             areaTop = rowsBottom + SettlementPaymentBreakdown.AREA_GAP,

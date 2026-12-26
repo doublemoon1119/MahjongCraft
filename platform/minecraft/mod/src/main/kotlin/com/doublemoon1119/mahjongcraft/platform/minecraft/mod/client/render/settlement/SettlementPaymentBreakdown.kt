@@ -12,6 +12,8 @@ import net.minecraft.client.gui.Font
 import net.minecraft.client.renderer.LightTexture
 import net.minecraft.client.renderer.MultiBufferSource
 import net.minecraft.network.chat.Component
+import net.minecraft.util.Mth
+import kotlin.math.floor
 import kotlin.math.sign
 
 /**
@@ -21,7 +23,7 @@ import kotlin.math.sign
  * - 排名列下方有固定高度的明細區，高度容納明細最多的玩家，整段播放面板大小不變。
  * - 名次落定的閃爍之後，明細區一次顯示一位玩家：開頭是頭像與名稱，之後每項收付原因條列一行：項目符號、調暗的原因名稱、
  *   點線引導，以及靠右對齊總變化欄的金額。顯示誰見 [SettlementBreakdownFocus]。
- * - 原因名稱太長時金額往右推，面板跟著變寬。
+ * - 原因名稱太長時金額往右推，面板跟著變寬。滑鼠模式中面板寬度固定，改為截短名稱，游標移上去顯示全文。
  */
 internal object SettlementPaymentBreakdown {
     /** 總變化放大的倍數。 */
@@ -42,6 +44,12 @@ internal object SettlementPaymentBreakdown {
     /** 原因名稱與金額之間至少保留的距離。 */
     private const val AMOUNT_GAP = 12f
 
+    /** 比可用寬度多不到這麼多時不截短，避免小數誤差。 */
+    private const val CUT_TOLERANCE = 0.5f
+
+    /** 每行文字上方多少距離內也算指著這一行。 */
+    private const val LINE_TOP_MARGIN = 1f
+
     private val BULLET: Component = Component.literal(WorldPanelBreakdownStyle.BULLET)
 
     /**
@@ -50,17 +58,27 @@ internal object SettlementPaymentBreakdown {
      * @property label 原因名稱。
      * @property argb 原因名稱的 ARGB 顏色。
      * @property amount 這項原因的收付分數。
+     * @property count 合併的筆數，兩筆以上時已標在 [label] 後面。
      */
-    data class Line(val label: Component, val argb: Int, val amount: Int)
+    data class Line(val label: Component, val argb: Int, val amount: Int, val count: Int = 1)
 
     /**
      * 明細的水平位置。
      *
      * @property labelLeftX 原因名稱左界。
      * @property amountRightX 金額右界。
+     * @property labelMaxWidth 原因名稱最多多寬，超過的要截短。
      * @property panelHalfWidth 容納明細後的面板半寬。
      */
-    data class Columns(val labelLeftX: Float, val amountRightX: Float, val panelHalfWidth: Float)
+    data class Columns(val labelLeftX: Float, val amountRightX: Float, val labelMaxWidth: Float, val panelHalfWidth: Float) {
+        /**
+         * 原因名稱是否要截短。
+         *
+         * @param labelWidth 完整名稱的寬度。
+         * @return 放不下時為 true。
+         */
+        fun cuts(labelWidth: Float): Boolean = labelWidth > labelMaxWidth + CUT_TOLERANCE
+    }
 
     /**
      * 把收付原因解析成要顯示的行。
@@ -75,8 +93,8 @@ internal object SettlementPaymentBreakdown {
      */
     fun lines(reasons: List<SettlementPaymentReasonSnapshot>, texts: PublicPlayerIndicatorTextResolver): List<Line> = mergedReasons(reasons.map { it.reasonId to it.amount }).map { merged ->
         val (label, argb) = texts.resolve(PublicPlayerIndicator(merged.reasonId))
-        val shown = if (merged.count > 1) Component.empty().append(label).append(" ×${merged.count}") else label
-        Line(shown, argb, merged.amount)
+        val shown = if (merged.count > 1) Component.empty().append(label).append(countSuffix(merged.count)) else label
+        Line(shown, argb, merged.amount, merged.count)
     }
 
     /**
@@ -107,7 +125,7 @@ internal object SettlementPaymentBreakdown {
     fun deltaColumnWidth(plainWidth: Float): Float = (plainWidth + BOLD_EXTRA_WIDTH) * DELTA_SCALE
 
     /**
-     * 決定明細的水平位置。金額靠右對齊總變化欄；原因名稱太長時往右推，面板跟著變寬。
+     * 量測文字，決定明細的水平位置，見 [arrange]。
      *
      * @param font 量測文字的字型。
      * @param lines 所有玩家的明細。
@@ -115,16 +133,103 @@ internal object SettlementPaymentBreakdown {
      * @param deltaRightX 總變化欄右界。
      * @param panelHalfWidth 不含明細時的面板半寬。
      * @param panelPadding 面板左右留白。
+     * @param screenShare 面板固定在畫面上的程度，0 到 1。
      * @return 明細的水平位置與面板半寬。
      */
-    fun columns(font: Font, lines: List<Line>, nameLeftX: Float, deltaRightX: Float, panelHalfWidth: Float, panelPadding: Float): Columns {
-        val labelLeftX = nameLeftX + font.width(BULLET)
-        if (lines.isEmpty()) return Columns(labelLeftX, deltaRightX, panelHalfWidth)
-        val labelWidth = lines.maxOf { font.width(it.label) }
-        val amountWidth = lines.maxOf { font.width(SettlementRankingLayout.formatDelta(it.amount)) }
-        val amountRightX = maxOf(deltaRightX, labelLeftX + labelWidth + AMOUNT_GAP + amountWidth)
-        return Columns(labelLeftX, amountRightX, maxOf(panelHalfWidth, amountRightX + panelPadding))
+    fun columns(
+        font: Font,
+        lines: List<Line>,
+        nameLeftX: Float,
+        deltaRightX: Float,
+        panelHalfWidth: Float,
+        panelPadding: Float,
+        screenShare: Float,
+    ): Columns = arrange(
+        labelLeftX = nameLeftX + font.width(BULLET),
+        labelWidth = lines.maxOfOrNull { font.width(it.label) }?.toFloat() ?: 0f,
+        amountWidth = lines.maxOfOrNull { font.width(SettlementRankingLayout.formatDelta(it.amount)) }?.toFloat() ?: 0f,
+        deltaRightX = deltaRightX,
+        panelHalfWidth = panelHalfWidth,
+        panelPadding = panelPadding,
+        screenShare = screenShare,
+    )
+
+    /**
+     * 決定明細的水平位置。金額靠右對齊總變化欄。
+     *
+     * - 在牌桌上方時，原因名稱太長就把金額往右推，面板跟著變寬。
+     * - 固定在畫面上時面板寬度不變，名稱最寬只到金額左邊。兩者之間平順過渡。
+     *
+     * @param labelLeftX 原因名稱左界。
+     * @param labelWidth 最長的原因名稱的寬度。
+     * @param amountWidth 最長的金額的寬度。
+     * @param deltaRightX 總變化欄右界。
+     * @param panelHalfWidth 不含明細時的面板半寬。
+     * @param panelPadding 面板左右留白。
+     * @param screenShare 面板固定在畫面上的程度，0 到 1。
+     * @return 明細的水平位置與面板半寬。
+     */
+    fun arrange(
+        labelLeftX: Float,
+        labelWidth: Float,
+        amountWidth: Float,
+        deltaRightX: Float,
+        panelHalfWidth: Float,
+        panelPadding: Float,
+        screenShare: Float,
+    ): Columns {
+        val reserved = AMOUNT_GAP + amountWidth
+        val amountRightX = Mth.lerp(screenShare, maxOf(deltaRightX, labelLeftX + labelWidth + reserved), deltaRightX)
+        return Columns(
+            labelLeftX = labelLeftX,
+            amountRightX = amountRightX,
+            labelMaxWidth = amountRightX - reserved - labelLeftX,
+            panelHalfWidth = Mth.lerp(screenShare, maxOf(panelHalfWidth, amountRightX + panelPadding), panelHalfWidth),
+        )
     }
+
+    /**
+     * 游標指著的、已截短的原因名稱。
+     *
+     * @param font 字型。
+     * @param lines 目前顯示的玩家的明細。
+     * @param columns 明細的水平位置。
+     * @param point 游標在面板上的位置。沒有指著面板時為 null。
+     * @param areaTop 明細區上緣。
+     * @return 完整的名稱。沒有指著截短的名稱時為 null。
+     */
+    fun hoveredCutLabel(font: Font, lines: List<Line>, columns: Columns, point: Pair<Float, Float>?, areaTop: Float): Component? {
+        val (x, y) = point ?: return null
+        if (x < columns.labelLeftX || x > columns.labelLeftX + columns.labelMaxWidth) return null
+        val label = lines.getOrNull(lineAt(y - areaTop))?.label ?: return null
+        return label.takeIf { columns.cuts(font.width(it).toFloat()) }
+    }
+
+    /**
+     * 明細區中一個高度落在第幾行明細。
+     *
+     * @param y 離明細區上緣的距離。
+     * @return 第幾行，從 0 開始。在第一行上方時為負數。
+     */
+    fun lineAt(y: Float): Int = floor((y - FIRST_LINE_Y + LINE_TOP_MARGIN) / LINE_HEIGHT).toInt()
+
+    /**
+     * 放得進欄位的原因名稱。截短時保留後面的筆數。
+     *
+     * @param font 字型。
+     * @param line 一項收付原因。
+     * @param columns 明細的水平位置。
+     * @return 完整或截短後的名稱。
+     */
+    private fun fittedLabel(font: Font, line: Line, columns: Columns): Component {
+        if (!columns.cuts(font.width(line.label).toFloat())) return line.label
+        val suffix = if (line.count > 1) countSuffix(line.count) else ""
+        val name = line.label.string.removeSuffix(suffix)
+        return Component.literal(WorldPanelRenderer.fitText(font, name, columns.labelMaxWidth.toInt() - font.width(suffix)) + suffix)
+    }
+
+    /** 合併多筆時接在原因名稱後面的筆數。 */
+    private fun countSuffix(count: Int): String = " ×$count"
 
     /**
      * 明細區佔用的高度，含與排名列之間的距離。沒有人有明細時不留明細區。
@@ -186,10 +291,11 @@ internal object SettlementPaymentBreakdown {
             val y = FIRST_LINE_Y + index * LINE_HEIGHT
             val color = WorldPanelRenderer.withAlpha(WorldPanelBreakdownStyle.dim(line.argb and 0xFFFFFF), alpha)
             drawLeft(font, BULLET, nameLeftX, y, color, matrices, consumers)
-            drawLeft(font, line.label, columns.labelLeftX, y, color, matrices, consumers)
+            val label = fittedLabel(font, line, columns)
+            drawLeft(font, label, columns.labelLeftX, y, color, matrices, consumers)
             val amount = Component.literal(SettlementRankingLayout.formatDelta(line.amount))
             val amountLeftX = columns.amountRightX - font.width(amount)
-            val leaderWidth = amountLeftX - columns.labelLeftX - font.width(line.label) - WorldPanelBreakdownStyle.LEADER_GAP * 2
+            val leaderWidth = amountLeftX - columns.labelLeftX - font.width(label) - WorldPanelBreakdownStyle.LEADER_GAP * 2
             val leader = Component.literal(WorldPanelBreakdownStyle.leader(font = font, width = leaderWidth))
             drawRight(font, leader, amountLeftX - WorldPanelBreakdownStyle.LEADER_GAP, y, WorldPanelRenderer.withAlpha(WorldPanelBreakdownStyle.LEADER_RGB, alpha), matrices, consumers)
             drawRight(font, amount, columns.amountRightX, y, WorldPanelRenderer.withAlpha(deltaColor(line.amount), alpha), matrices, consumers)

@@ -153,6 +153,10 @@ class MouseModeController(
 
         override fun settlementClick(tableId: Uuid): SettlementClick? = session?.takeIf { it.seat.tableId == tableId }?.settlementClick
 
+        override fun showTooltip(text: Component) {
+            if (isActive) tooltip = text
+        }
+
         override fun hides(entity: Entity): Boolean = when {
             !camera.isAway -> false
 
@@ -166,6 +170,9 @@ class MouseModeController(
             else -> camera.progress >= HIDING_PROGRESS && viewedSeat?.blocksView(entity.x, entity.z) == true
         }
     }
+
+    /** 這一幀世界中的面板要在游標旁顯示的文字。沒有時為 null。 */
+    private var tooltip: Component? = null
 
     /** 開關滑鼠模式的按鍵，預設單引號。 */
     lateinit var toggleKey: KeyMapping
@@ -464,6 +471,13 @@ class MouseModeController(
      * @return 範圍。沒有在編輯時為 null。
      */
     fun editedArea(client: Minecraft, element: MouseModeHudElement): ScreenRectangle? = (client.screen as? MouseModeScreen)?.editedArea(element)
+
+    /**
+     * 取出這一幀要在游標旁顯示的文字，下一幀要重新指定。
+     *
+     * @return 文字。沒有時為 null。
+     */
+    fun takeTooltip(): Component? = tooltip.also { tooltip = null }
 
     /**
      * 處理按鍵，檢查是否要離開，並更新鏡頭要停的位置。

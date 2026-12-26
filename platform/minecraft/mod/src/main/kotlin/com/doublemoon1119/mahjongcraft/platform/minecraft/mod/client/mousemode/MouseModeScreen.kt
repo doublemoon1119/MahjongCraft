@@ -8,6 +8,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mousemode.MinecraftMou
 import com.mojang.blaze3d.platform.InputConstants
 import net.minecraft.client.KeyMapping
 import net.minecraft.client.gui.GuiGraphics
+import net.minecraft.client.gui.components.Tooltip
 import net.minecraft.client.gui.navigation.ScreenRectangle
 import net.minecraft.network.chat.Component
 import org.lwjgl.glfw.GLFW
@@ -116,6 +117,7 @@ internal class MouseModeScreen(
     }
 
     override fun render(context: GuiGraphics, mouseX: Int, mouseY: Int, delta: Float) {
+        val tooltip = controller.takeTooltip()
         if (editor.isActive) {
             renderEditor(context, mouseX, mouseY, delta)
             return
@@ -133,6 +135,9 @@ internal class MouseModeScreen(
             context.pose().popPose()
         }
         renderWidgets(context, mouseX, mouseY, delta)
+        if (tooltip != null && pointsAtTable(mouseX.toDouble(), mouseY.toDouble())) {
+            context.renderTooltip(font, Tooltip.splitTooltip(minecraft ?: return, tooltip), mouseX, mouseY)
+        }
     }
 
     /**

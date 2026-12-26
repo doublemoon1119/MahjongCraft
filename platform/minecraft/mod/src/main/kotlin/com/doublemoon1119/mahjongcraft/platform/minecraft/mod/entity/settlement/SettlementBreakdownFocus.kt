@@ -143,6 +143,14 @@ class SettlementBreakdownFocus<K : Any> {
     }
 
     /**
+     * 目前看得到明細的玩家。換人途中是比較清楚的那一位。
+     *
+     * @param elapsed 面板時間軸上目前的 tick。
+     * @return 玩家。沒有展開任何人時為 null。
+     */
+    fun shownAt(elapsed: Double): K? = levels(elapsed).entries.firstOrNull { it.value > 0.5f }?.key
+
+    /**
      * 每位玩家目前的展開程度。
      *
      * @param elapsed 面板時間軸上目前的 tick。

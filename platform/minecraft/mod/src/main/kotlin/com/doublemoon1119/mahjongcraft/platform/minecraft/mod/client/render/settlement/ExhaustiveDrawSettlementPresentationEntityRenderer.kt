@@ -9,6 +9,7 @@ import com.doublemoon1119.mahjongcraft.logic.table.RoundConclusion
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.BuiltInExhaustiveDrawReasonTranslationKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MinecraftTileSetAppearanceDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongClientConfigStore
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.MouseModeHook
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.player.ClientPlayerDisplayNameResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PlayerPortraitRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PublicPlayerIndicatorTextResolver
@@ -140,6 +141,7 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
             maxLineCount = maxLineCount,
             continueOffered = continueOffered,
             minPanelHalfWidth = if (hasInformationPhase) informationLayout.panelHalfWidth * screenShare else 0f,
+            screenShare = screenShare,
         )
         val rankingShare = if (hasInformationPhase) {
             val linear = ((elapsed - INFORMATION_FADE_OUT_START) / (RANKING_FADE_IN_END - INFORMATION_FADE_OUT_START)).coerceIn(0.0, 1.0).toFloat()
@@ -182,12 +184,18 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
             focus.pinned == null &&
             SettlementPanelGaze.within(lookPoint, sharedPanelHalfWidth, PANEL_TOP, sharedPanelBottom)
         val gazed = SettlementPanelGaze.rowAt(point = gazePoint, panelHalfWidth = sharedPanelHalfWidth, rows = rowAreas)
+        // 名稱太長被截短時，游標移上去顯示全文，期間停在同一位玩家。
+        val cutLabel = focus.shownAt(elapsed)?.takeIf { rankingAlpha > 0f }?.let { shown ->
+            val reasons = entity.players.firstOrNull { it.playerId == shown }?.paymentReasons.orEmpty()
+            SettlementPaymentBreakdown.hoveredCutLabel(textRenderer, SettlementPaymentBreakdown.lines(reasons, indicatorTexts), rankingLayout.breakdown, lookPoint, areaTop)
+        }
+        cutLabel?.let(MouseModeHook::showTooltip)
         val levels = focus.update(
             elapsed = elapsed,
             settledTick = settledTick,
             turnOrder = turnOrder,
             gazed = gazed,
-            holding = SettlementPanelGaze.within(gazePoint, sharedPanelHalfWidth, areaTop - SettlementPaymentBreakdown.AREA_GAP / 2f, rankingLayout.panelBottom),
+            holding = cutLabel != null || SettlementPanelGaze.within(gazePoint, sharedPanelHalfWidth, areaTop - SettlementPaymentBreakdown.AREA_GAP / 2f, rankingLayout.panelBottom),
         )
 
         WorldPanelDeferral.draw(matrices, vertexConsumers) { panelMatrices, panelConsumers ->
@@ -678,9 +686,10 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
      * @param maxLineCount 明細最多的玩家的行數。
      * @param continueOffered 底部留位置放換頁提示。
      * @param minPanelHalfWidth 面板半寬至少多少。
+     * @param screenShare 面板固定在畫面上的程度，0 到 1。
      * @return 排名面板欄位及尺寸。
      */
-    private fun measureLayout(reasonId: String, players: List<ExhaustiveDrawSettlementPlayerSnapshot>, maxLineCount: Int, continueOffered: Boolean, minPanelHalfWidth: Float): TableLayout {
+    private fun measureLayout(reasonId: String, players: List<ExhaustiveDrawSettlementPlayerSnapshot>, maxLineCount: Int, continueOffered: Boolean, minPanelHalfWidth: Float, screenShare: Float): TableLayout {
         val (scoreWidth, plainDeltaWidth) = SettlementRankingLayout.scoreColumnWidths(players.map { it.previousScore to it.currentScore }, textRenderer::width)
         val deltaWidth = SettlementPaymentBreakdown.deltaColumnWidth(plainDeltaWidth)
         val statusWidth = SettlementRankingLayout.contentColumnWidth(
@@ -709,6 +718,7 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
             deltaRightX = columns[SettlementRankingColumnId.DELTA].right,
             panelHalfWidth = columns.panelHalfWidth,
             panelPadding = PANEL_PADDING,
+            screenShare = screenShare,
         )
         val hintHeight = if (continueOffered || SettlementInspectHint.isOffered(players.map { it.paymentReasons.size })) SettlementInspectHint.bandHeight() else 0f
         val panelBottom = FIRST_ROW_Y + (players.size * ROW_HEIGHT).coerceAtLeast(ROW_HEIGHT) + SettlementPaymentBreakdown.areaHeight(maxLineCount) + hintHeight + PANEL_BOTTOM_PADDING
