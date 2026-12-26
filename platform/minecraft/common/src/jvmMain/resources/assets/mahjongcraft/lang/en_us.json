@@ -129,7 +129,7 @@
   "mahjongcraft.client_config.presentation.automatic_control_status": "Automatic Control Status",
   "mahjongcraft.client_config.presentation.automatic_control_status.description": "Show which automatic controls are currently enabled.",
   "mahjongcraft.client_config.presentation.choice_sound": "Choice Sound",
-  "mahjongcraft.client_config.presentation.choice_sound.description": "Play a sound when you have a choice to make, such as a call, riichi or a win.\nOnly you can hear it.",
+  "mahjongcraft.client_config.presentation.choice_sound.description": "Play a sound when you have a choice to make, such as a call or a win.\nOnly you can hear it.",
   "mahjongcraft.client_config.presentation.compact_prompt": "Timer and Waiting Prompt",
   "mahjongcraft.client_config.presentation.compact_prompt.description": "Show the current turn's countdown and waiting-for-action reminder.",
   "mahjongcraft.client_config.presentation.dice_result": "Dice Result",

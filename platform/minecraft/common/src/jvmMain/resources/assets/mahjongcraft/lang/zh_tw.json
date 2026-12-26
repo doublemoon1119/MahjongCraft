@@ -129,7 +129,7 @@
   "mahjongcraft.client_config.presentation.automatic_control_status": "自動操作狀態",
   "mahjongcraft.client_config.presentation.automatic_control_status.description": "顯示目前已啟用的自動操作",
   "mahjongcraft.client_config.presentation.choice_sound": "選項提示音",
-  "mahjongcraft.client_config.presentation.choice_sound.description": "可以吃、碰、槓、立直、胡牌等，需要自己選擇時播放提示音\n只有自己聽得到",
+  "mahjongcraft.client_config.presentation.choice_sound.description": "可以吃、碰、槓、胡牌等，需要自己選擇時播放提示音\n只有自己聽得到",
   "mahjongcraft.client_config.presentation.compact_prompt": "倒數與等待提醒",
   "mahjongcraft.client_config.presentation.compact_prompt.description": "顯示目前回合倒數與等待操作提醒",
   "mahjongcraft.client_config.presentation.dice_result": "擲骰結果",

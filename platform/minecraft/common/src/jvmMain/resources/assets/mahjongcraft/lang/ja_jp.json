@@ -129,7 +129,7 @@
   "mahjongcraft.client_config.presentation.automatic_control_status": "自動操作の状態",
   "mahjongcraft.client_config.presentation.automatic_control_status.description": "現在有効な自動操作を表示します",
   "mahjongcraft.client_config.presentation.choice_sound": "選択肢の通知音",
-  "mahjongcraft.client_config.presentation.choice_sound.description": "鳴き、リーチ、和了など、選択が必要なときに通知音を鳴らします\n自分だけに聞こえます",
+  "mahjongcraft.client_config.presentation.choice_sound.description": "鳴きや和了など、選択が必要なときに通知音を鳴らします\n自分だけに聞こえます",
   "mahjongcraft.client_config.presentation.compact_prompt": "制限時間と待機案内",
   "mahjongcraft.client_config.presentation.compact_prompt.description": "現在の手番の残り時間と操作待ちの案内を表示します",
   "mahjongcraft.client_config.presentation.dice_result": "サイコロ結果",
