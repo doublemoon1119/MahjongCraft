@@ -7,7 +7,7 @@ import kotlin.uuid.Uuid
 /**
  * 一群牌一起移動時，每張牌跟著移動多少。
  *
- * 剛加入的牌從 0 漸漸到 1，離開的牌從當下漸漸回到 0，因此加入與離開都不會跳一下。第一次就在裡面的牌直接是 1。
+ * 剛加入的牌從 0 漸漸到 1，離開的牌從當下漸漸回到 0，因此加入與離開都不會跳一下。第一次就在裡面的牌，以及加入時還看不到的牌直接是 1。
  *
  * @property durationTicks 從 0 到 1，以及從離開到不再跟著移動需要的 tick 數。
  */
@@ -39,8 +39,9 @@ class TileGroupMembership(private val durationTicks: Double = DEFAULT_DURATION_T
      *
      * @param inside 現在在裡面的牌。
      * @param time 世界時間，包含部分 tick。
+     * @param unseen [inside] 之中現在看不到的牌，直接完全跟著移動。
      */
-    fun update(inside: Set<Uuid>, time: Double) {
+    fun update(inside: Set<Uuid>, time: Double, unseen: Set<Uuid> = emptySet()) {
         val ticks = lastTime?.let { (time - it).coerceAtLeast(0.0) }
         lastTime = time
         inside.forEach { tileId ->
@@ -50,7 +51,7 @@ class TileGroupMembership(private val durationTicks: Double = DEFAULT_DURATION_T
                 member.progress = progressAt(weightOf(member))
                 member.departedTicks = null
             }
-            member.progress = (member.progress + (ticks ?: 0.0) / durationTicks).coerceAtMost(1.0)
+            member.progress = if (tileId in unseen) 1.0 else (member.progress + (ticks ?: 0.0) / durationTicks).coerceAtMost(1.0)
         }
         if (ticks == null) return
         members.entries.removeAll { (tileId, member) -> tileId !in inside && depart(member, ticks) >= durationTicks }

@@ -29,6 +29,17 @@ class TileGroupMembershipTest {
         assertEquals(1.0, group.weightOf(first))
     }
 
+    /** 加入時還看不到的牌出現時已經完全跟著移動。 */
+    @Test
+    fun `a tile that joins unseen follows at once`() {
+        val group = TileGroupMembership(durationTicks = 10.0)
+        group.update(setOf(first), time = 0.0)
+        group.update(setOf(first, second), time = 1.0, unseen = setOf(second))
+        assertEquals(1.0, group.weightOf(second))
+        group.update(setOf(first, second), time = 2.0)
+        assertEquals(1.0, group.weightOf(second))
+    }
+
     /** 離開的牌漸漸回到原位，回到之後不再保留。 */
     @Test
     fun `tiles that leave return gradually`() {

@@ -156,7 +156,7 @@ class MahjongTileEntityRenderer(
         // 往前進方向的傾斜繞底部中心、以世界水平軸旋轉，在座位朝向之前套用。
         val lean = localDisplay?.lean ?: animationFrame?.lean
         if (lean != null && lean.degrees != 0.0f) {
-            matrices.mulPose(Quaternionf().rotateAxis(Math.toRadians(lean.degrees.toDouble()).toFloat(), lean.axisX.toFloat(), 0.0f, lean.axisZ.toFloat()))
+            matrices.mulPose(Quaternionf().rotateAxis(Math.toRadians(lean.degrees.toDouble()).toFloat(), lean.axisX.toFloat(), lean.axisY.toFloat(), lean.axisZ.toFloat()))
         }
         // 牌模型以標準大小建立；以牌底中心為原點等比縮放到這張牌的大小，姿態補償位移與牌面文字跟著一起縮放。
         val scale = entity.tileScale.toFloat()

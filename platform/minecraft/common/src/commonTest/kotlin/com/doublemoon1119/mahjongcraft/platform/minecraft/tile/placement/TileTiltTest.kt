@@ -2,6 +2,9 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MahjongTileSize
 import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.DiceAnimationVector
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -42,6 +45,38 @@ class TileTiltTest {
             assertTrue(moved.position.y > start.position.y, "yaw $yaw")
             assertTrue(isInside(0.49), "The path leaves the face at yaw $yaw")
             assertTrue(!isInside(0.51), "The path is too short at yaw $yaw")
+        }
+    }
+
+    /** 垂直抬起的高度全部改成沿著牌面，離手牌的距離不變；沒有抬起時不變。 */
+    @Test
+    fun `a vertical lift turns into a move along the face`() {
+        val resting = tile(pose = 0.0f)
+        val lifted = resting.copy(position = resting.position.copy(y = resting.position.y + 0.2))
+
+        assertEquals(resting, resting.liftedAlongFace(restingY = resting.position.y, degrees = 45.0, weight = 1.0))
+        assertEquals(lifted, lifted.liftedAlongFace(restingY = resting.position.y, degrees = 45.0, weight = 0.0))
+        val expected = resting.raisedAlongFace(degrees = 45.0, distance = 0.2).position
+        val actual = lifted.liftedAlongFace(restingY = resting.position.y, degrees = 45.0, weight = 1.0).position
+        assertEquals(expected.x, actual.x, 1e-9)
+        assertEquals(expected.y, actual.y, 1e-9)
+        assertEquals(expected.z, actual.z, 1e-9)
+    }
+
+    /** 往左右倒的牌傾斜後，旋轉軸垂直於牌面，不論牌朝向哪裡。 */
+    @Test
+    fun `a sideways lean turns within the tilted face`() {
+        listOf(0.0f, 90.0f, 135.0f, 180.0f).forEach { yaw ->
+            val radians = yaw * PI / 180
+            val leaning = tile(pose = 0.0f).copy(yawDegrees = yaw, lean = TileLean(axisX = sin(radians), axisZ = -cos(radians), degrees = 15.0f))
+            val lean = leaning.tilted(45.0f).lean
+            val upward = leaning.raisedAlongFace(degrees = 45.0, distance = 1.0).position.let { moved ->
+                Triple(moved.x - leaning.position.x, moved.y - leaning.position.y, moved.z - leaning.position.z)
+            }
+
+            assertEquals(15.0f, lean.degrees)
+            assertEquals(1.0, lean.axisX * lean.axisX + lean.axisY * lean.axisY + lean.axisZ * lean.axisZ, 1e-9)
+            assertEquals(0.0, lean.axisX * upward.first + lean.axisY * upward.second + lean.axisZ * upward.third, 1e-9, "yaw $yaw")
         }
     }
 

@@ -13,14 +13,54 @@ private const val FLAT_DEGREES: Float = 90.0f
 /**
  * 讓立著的牌往後傾斜，牌面朝上一些。
  *
- * 直立的牌剛好傾斜 [degrees]，越接近躺平傾斜得越少，躺平的牌不變。立起或放倒的途中因此保持連續，不會跳一下。
+ * - 直立的牌剛好傾斜 [degrees]，越接近躺平傾斜得越少，躺平的牌不變。立起或放倒的途中因此保持連續，不會跳一下。
+ * - 移動途中往前進方向的傾斜改在牌面上轉，不會讓牌的一角離開牌面。
  *
  * @param degrees 直立的牌要傾斜的角度，0 為不傾斜。
  * @return 傾斜後的位置與姿態。
  */
 fun TileDisplayTransform.tilted(degrees: Float): TileDisplayTransform {
     val upright = (1.0f - abs(poseDegrees) / FLAT_DEGREES).coerceAtLeast(0.0f)
-    return if (degrees == 0.0f || upright == 0.0f) this else copy(poseDegrees = poseDegrees + degrees * upright)
+    return if (degrees == 0.0f || upright == 0.0f) {
+        this
+    } else {
+        copy(poseDegrees = poseDegrees + degrees * upright, lean = lean.tilted(yawDegrees = yawDegrees, degrees = degrees * upright))
+    }
+}
+
+/**
+ * 讓傾斜的旋轉軸跟著牌面往後傾斜。
+ *
+ * @param yawDegrees 牌的朝向。
+ * @param degrees 牌面往後傾斜的角度。
+ * @return 旋轉軸傾斜後的角度，倒的程度不變。
+ */
+private fun TileLean.tilted(yawDegrees: Float, degrees: Float): TileLean {
+    if (this.degrees == 0.0f) return this
+    val tilt = degrees * PI / 180
+    val yaw = yawDegrees * PI / 180
+    // 牌的背後方向。軸在這個方向上的部分隨牌面轉動，沿著牌寬的部分不變。
+    val backwardX = sin(yaw)
+    val backwardZ = -cos(yaw)
+    val backward = axisX * backwardX + axisZ * backwardZ
+    return copy(
+        axisX = axisX + backwardX * backward * (cos(tilt) - 1),
+        axisY = -backward * sin(tilt),
+        axisZ = axisZ + backwardZ * backward * (cos(tilt) - 1),
+    )
+}
+
+/**
+ * 把垂直抬起的高度改成沿著往後傾斜的牌面移動，離手牌多遠不變。
+ *
+ * @param restingY 手牌停好時的高度。
+ * @param degrees 牌面往後傾斜的角度。
+ * @param weight 改變多少，0 為維持垂直，1 為完全沿著牌面。
+ * @return 改變後的位置，姿態不變。沒有抬起時不變。
+ */
+fun TileDisplayTransform.liftedAlongFace(restingY: Double, degrees: Double, weight: Double): TileDisplayTransform {
+    val lift = (position.y - restingY) * weight
+    return if (lift <= 0.0) this else copy(position = position.copy(y = position.y - lift)).raisedAlongFace(degrees, lift)
 }
 
 /**

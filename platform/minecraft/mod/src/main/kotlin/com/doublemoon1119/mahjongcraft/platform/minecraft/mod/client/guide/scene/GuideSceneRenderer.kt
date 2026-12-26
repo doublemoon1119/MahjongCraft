@@ -546,7 +546,7 @@ internal class GuideSceneRenderer(
         matrices.scale(tile.scale.toFloat(), tile.scale.toFloat(), tile.scale.toFloat())
         // 往前進方向的傾斜繞牌底、以世界水平軸旋轉，在朝向之前套用，與對局中的牌相同。
         if (tile.lean.degrees != 0.0f) {
-            matrices.mulPose(Quaternionf().rotateAxis(Math.toRadians(tile.lean.degrees.toDouble()).toFloat(), tile.lean.axisX.toFloat(), 0.0f, tile.lean.axisZ.toFloat()))
+            matrices.mulPose(Quaternionf().rotateAxis(Math.toRadians(tile.lean.degrees.toDouble()).toFloat(), tile.lean.axisX.toFloat(), tile.lean.axisY.toFloat(), tile.lean.axisZ.toFloat()))
         }
         matrices.mulPose(Axis.YP.rotationDegrees(-tile.yaw + HALF_TURN_DEGREES))
         val poseDegrees = tile.poseDegrees ?: tile.pose.rotationDegrees

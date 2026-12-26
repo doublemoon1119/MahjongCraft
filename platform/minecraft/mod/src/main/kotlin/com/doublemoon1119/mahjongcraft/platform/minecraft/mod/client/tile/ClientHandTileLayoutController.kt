@@ -33,6 +33,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.TileMotion
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.remainingRowSlide
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.TileDisplayTransform
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.hitProgress
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.liftedAlongFace
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.raisedAlongFace
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.tilted
 import net.minecraft.client.Minecraft
@@ -95,6 +96,9 @@ class ClientHandTileLayoutController(
 
     /** 傾斜與移動時，哪些牌跟著本人的手牌。摸牌與出牌時逐漸加入與離開。 */
     private val handMembership = TileGroupMembership()
+
+    /** 剛摸到、還沒落在手牌旁邊的牌。 */
+    private val landingIds = mutableSetOf<Uuid>()
 
     /** 本人升起的手牌與高度，0 為原位，1 為完全升起，每幀讀取一次。只改變本人看到的樣子。 */
     var ownRaisedTiles: () -> Map<Uuid, Float> = { emptyMap() }
@@ -217,7 +221,8 @@ class ClientHandTileLayoutController(
     /**
      * 讓本人立著的手牌往後傾斜並整排移動，選中的牌升起。
      *
-     * 攤開、打出或鳴出的牌從當下的樣子漸漸回到共享呈現，摸到的牌漸漸跟上手牌。
+     * 攤開、打出或鳴出的牌從當下的樣子漸漸回到共享呈現。摸到的牌出現時已經在手牌旁邊的位置上方，短短地落下。
+     * 理牌與落下時沿著往後傾斜的牌面移動，不會往鏡頭靠近。
      *
      * @param seated 本幀擺放本人手牌依據的資料。
      * @param tiles 桌上的牌。
@@ -232,6 +237,7 @@ class ClientHandTileLayoutController(
         val offset = ownHandOffset(slideOf(standingTiles, transforms))
         if (tilt == 0.0f && raised.isEmpty() && offset == DiceAnimationVector.ZERO) {
             handMembership.clear()
+            landingIds.clear()
             handPositions.clear()
             return
         }
@@ -241,7 +247,12 @@ class ClientHandTileLayoutController(
         val standingIds = tilesById.filter { (tileId, tile) ->
             (tileId in handIds || ownLayout?.arranges(tileId) == true) && tile.tilePose == MahjongTilePose.STANDING
         }.keys
-        handMembership.update(standingIds, seated.worldTime)
+        val unseenIds = standingIds.filter { tilesById.getValue(it).isInvisible }.toSet()
+        handMembership.update(standingIds, seated.worldTime, unseenIds)
+        landingIds += unseenIds
+        landingIds.retainAll(standingIds)
+        // 越過其他牌的牌會先移到半空中，最低的才是手牌停好的高度。
+        val restingY = standingIds.minOfOrNull { tilesById.getValue(it).y }
         handPositions.keys.retainAll(handMembership.tileIds)
         val laidIds = seated.player.laidTileIds()
         handMembership.tileIds.forEach { tileId ->
@@ -249,10 +260,15 @@ class ClientHandTileLayoutController(
             val id = tile.uuid.toKotlinUuid()
             val shown = transforms[id] ?: tile.takeIf { !it.isInvisible }?.displayInput()?.sample(seated.worldTime) ?: return@forEach
             if (tileId in standingIds) handPositions[tileId] = shown.position
+            if (tileId !in unseenIds && restingY != null && shown.position.y - restingY < RESTING_TOLERANCE) landingIds -= tileId
             val departedTicks = if (tileId in standingIds || tileId !in laidIds) null else handMembership.departedTicks(tileId)
             // 鳴出的牌升起時仍留在手牌原本的位置，往副露移動時才離開。
             val weight = if (departedTicks == null) handMembership.weightOf(tileId) else handMembership.departureWeightOf(tileId) * (1 - HandDeparturePath.travel(departedTicks))
-            val moving = if (departedTicks == null) shown else departing(shown, handPositions[tileId], departedTicks, tilt, tile.tileSize)
+            val moving = when {
+                departedTicks != null -> departing(shown, handPositions[tileId], departedTicks, tilt, tile.tileSize)
+                restingY == null -> shown
+                else -> shown.landing(tileId, restingY).liftedAlongFace(restingY = restingY, degrees = tilt.toDouble(), weight = weight)
+            }
             val tilted = moving.tilted((tilt * weight).toFloat()).let {
                 val position = DiceAnimationVector(
                     x = it.position.x + offset.x * weight,
@@ -267,6 +283,16 @@ class ClientHandTileLayoutController(
         }
         raisedHeights = heights
     }
+
+    /**
+     * 摸到的牌落下時離手牌多高。手牌移到鏡頭前面時，沿用桌上的高度會從很遠的地方落下。
+     *
+     * @receiver 共用的路徑在這一刻的位置。
+     * @param tileId 牌的識別碼。
+     * @param restingY 手牌停好時的高度。
+     * @return 這一刻的位置。不是正在落下的牌時不變。
+     */
+    private fun TileDisplayTransform.landing(tileId: Uuid, restingY: Double): TileDisplayTransform = if (tileId in landingIds) copy(position = position.copy(y = restingY + (position.y - restingY) * LANDING_HEIGHT_RATIO)) else this
 
     /**
      * 本人的立牌在桌上還要一起滑多遠才停好，見 [remainingRowSlide]。
@@ -708,5 +734,11 @@ class ClientHandTileLayoutController(
     private companion object {
         /** 選中的牌完全升起時，離原位多少個牌高。 */
         const val RAISED_RATIO: Double = 0.25
+
+        /** 摸到的牌落下時，離手牌的高度是桌上共用高度的幾倍，約為 0.8 個牌高。 */
+        const val LANDING_HEIGHT_RATIO: Double = 0.3
+
+        /** 離手牌停好的高度小於這個距離時，視為已經落下。 */
+        const val RESTING_TOLERANCE: Double = 1e-4
     }
 }
