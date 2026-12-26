@@ -1,4 +1,5 @@
-# Verifies every Minecraft target, one job per target: a Minecraft version with one mod loader.
+# Verifies every Minecraft target, one job per target: a Minecraft version with one mod loader. CI (core) verifies the
+# core modules they are built from.
 # The steps shared with the other platforms' workflows are the actions under .github/actions.
 name: CI (Minecraft)
 
@@ -44,6 +45,7 @@ jobs:
         uses: ./.github/actions/list-targets
         with:
           release-train: minecraft-mod
+          save-cache: true
 
   verify:
     name: Verify (${{ matrix.target }})
@@ -62,6 +64,7 @@ jobs:
       - uses: ./.github/actions/setup-target
         with:
           java-toolchains: ${{ toJSON(matrix.javaToolchains) }}
+          save-cache: true
       # The short commit hash becomes the mod version's build metadata, so a mod built here can be told apart
       # from a release and from other CI builds.
       - name: Read the commit hash
@@ -88,7 +91,8 @@ jobs:
           "-Porg.gradle.java.installations.auto-download=false"
           "-Pkotlin.compiler.execution.strategy=in-process"
       # Starts the target's dedicated server, plays matches at its tables, stops the server in the middle of a
-      # match, starts it again on the same world and finishes the matches.
+      # match, starts it again on the same world and finishes the matches. Only the default branch runs it at normal
+      # speed; other branches and pull requests run the accelerated job alone.
       # The test writes eula=true into its own run directory on the runner: running this workflow accepts the
       # Minecraft EULA (https://aka.ms/MinecraftEULA) on behalf of the owner of the repository it runs in.
       # The supervisor stops a run that reaches 30 minutes after dumping every JVM's threads; the step limit leaves
@@ -96,6 +100,7 @@ jobs:
       # counts as part of the run, including the Gradle daemon the wrapper connects to.
       - name: Automated server test
         id: server-autotest
+        if: github.ref_name == github.event.repository.default_branch
         timeout-minutes: 40
         run: >-
           mkdir -p build/reports/gc &&
@@ -199,7 +204,8 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
-  # Runs each target's automated server test again with the game time sped up, in its own job: the two runs share no
+  # Runs each target's automated server test with the game time sped up, on every branch and in its own job. On the
+  # default branch the verify job also runs the test at normal speed; the two runs share no
   # run directory, phase records, supervisor evidence or time limit. It does not build or verify the target again.
   accelerated:
     name: Accelerated server test (${{ matrix.target }})
@@ -244,11 +250,12 @@ jobs:
           artifact: server-autotest-accelerated
 
   # Compares every target's normal run with its accelerated run: the same matches must end the same way with the same
-  # replays, and every target must play the same matches as the others. Runs no game.
+  # replays, and every target must play the same matches as the others. Runs no game. Only the default branch has both
+  # runs.
   compare:
     name: Compare normal and accelerated runs
     needs: [changes, targets, verify, accelerated]
-    if: needs.changes.outputs.code == 'true'
+    if: needs.changes.outputs.code == 'true' && github.ref_name == github.event.repository.default_branch
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -335,7 +342,8 @@ jobs:
           overwrite: true
 
   # Always runs, so a required check can name this one job whatever the targets are and whether the change skipped
-  # them. When the change needs verification every job must pass, so a comparison that never ran fails it.
+  # them. When the change needs verification every job must pass, so a comparison that never ran fails it on the default
+  # branch. Other branches have nothing to compare.
   result:
     name: CI (Minecraft) result
     needs: [changes, targets, verify, accelerated, compare, duplicate-code, upgrade]
@@ -350,4 +358,6 @@ jobs:
       - name: Check the jobs
         env:
           RESULTS: ${{ toJSON(needs) }}
-        run: kotlin .github/scripts/ci-result.main.kts --gate changes
+        run: >-
+          kotlin .github/scripts/ci-result.main.kts --gate changes
+          ${{ github.ref_name != github.event.repository.default_branch && '--skippable compare' || '' }}

@@ -1,7 +1,8 @@
-# Runs the same full verification as a local pre-commit check for one target. Run setup-target first.
+# Builds, tests and lints the modules of one target. For a platform target that leaves out the checks of the core
+# modules, which the core target runs. Run setup-target first.
 name: Verify a target
 description: >-
-  Builds, tests and lints one build target with test coverage measured, then uploads its reports, or its
+  Builds, tests and lints the modules of one build target with test coverage measured, then uploads its reports, or its
   coverage report and distributable files.
 
 inputs:
@@ -29,9 +30,9 @@ runs:
         read -r -a extra_arguments <<< "${GRADLE_ARGUMENTS}"
         mkdir -p build/reports/gc
         kotlin "${GITHUB_WORKSPACE}/.github/scripts/hang-limit.main.kts" --limit-minutes 60 --jvm-scope all --evidence build/reports/hang -- \
-          ./gradlew build detektAll collectCiArtifacts :koverXmlReport :koverHtmlReport --continue --stacktrace --no-daemon \
+          ./gradlew verifyTargetModules collectCiArtifacts :koverXmlReport :koverHtmlReport --continue --stacktrace --no-daemon \
           "-PmahjongcraftTarget=${TARGET}" \
-          "-PmahjongcraftCoverage=true" \
+          "-PmahjongcraftCoverage=target" \
           "${extra_arguments[@]}" \
           "-Porg.gradle.java.installations.fromEnv=${JAVA_TOOLCHAIN_VARIABLES}" \
           "-Porg.gradle.java.installations.auto-download=false" \

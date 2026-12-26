@@ -600,9 +600,13 @@ all platforms (see [Build](build.md#continuous-integration)). On top of them it 
 - It passes the short commit hash as [build metadata](#mod-versions), so a mod built by CI reads like
   `0.4.0-SNAPSHOT+1.20.1-fabric.a0f6307` and its JAR like
   `mahjongcraft-fabric-1.20.1-0.4.0-SNAPSHOT+a0f6307.jar`. Local builds leave it out.
-- The Gradle cache it saves on pushes includes the Minecraft files Fabric Loom and ModDevGradle prepared.
-- After the verification passes it runs the target's [automated server test](#automated-server-test) in a
-  separate step:
+- The Gradle cache the verification saves on the default branch includes the Minecraft files Fabric Loom and
+  ModDevGradle prepared.
+- The target's [automated server test](#automated-server-test) runs with the game time sped up in a job of its own,
+  `Accelerated server test`, on every branch. On the default branch it also runs at normal speed, in a separate step
+  after the verification passes, and a `Compare normal and accelerated runs` job checks that both runs ended the same
+  matches the same way with the same replays. A difference between the two speeds therefore shows up only after a
+  merge. The step at normal speed is:
 
   ```shell
   ./gradlew autotestServer --stacktrace "-PmahjongcraftTarget=<target>"
@@ -631,6 +635,10 @@ all platforms (see [Build](build.md#continuous-integration)). On top of them it 
   ```shell
   xvfb-run --auto-servernum --server-args="-screen 0 1920x1080x24" ./gradlew autotestClient --stacktrace "-PmahjongcraftAutotest=true" "-PmahjongcraftExample=<true|false>" "-PmahjongcraftTarget=<target>"
   ```
+
+  The default branch runs it at normal speed. Other branches and pull requests add
+  `-PmahjongcraftAutotestAccelerate=true`, which finishes sooner, so a problem that only shows at normal speed
+  appears after a merge.
 
   It uploads `build/reports/autotest-client/`, with the summary, the client's report, screenshots and logs, as
   `client-autotest-<target>`, or the files from the client's own `run/autotest-client/` as

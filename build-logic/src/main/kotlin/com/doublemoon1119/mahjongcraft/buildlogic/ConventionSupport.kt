@@ -195,5 +195,20 @@ private fun <T> Project.targetSetting(key: String): T {
     return settings.getValue(path)
 }
 
+/**
+ * 這個模組是否屬於這次選擇的 target。
+ *
+ * - 平台 target：只有 target 與啟用的範例的模組。核心模組與 root project 不算。
+ * - `core`，或沒有套用 Settings plugin 的建置：每個模組都算。
+ *
+ * @return 屬於選擇的 target 時為 `true`。
+ */
+internal fun Project.isTargetModule(): Boolean {
+    val extras = gradleExtras()
+    if (!extras.has(PlatformTargetsSettingsPlugin.TARGET_JAVA_RELEASE_EXTRA)) return true
+    val modules = extras.get(PlatformTargetsSettingsPlugin.TARGET_JAVA_RELEASE_EXTRA) as Map<*, *>
+    return modules.isEmpty() || path in modules
+}
+
 /** 讀取 Gradle instance 的 extra properties。 */
 private fun Project.gradleExtras() = (gradle as ExtensionAware).extensions.extraProperties

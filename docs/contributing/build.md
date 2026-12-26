@@ -273,7 +273,9 @@ themselves for about a minute when a service is busy, but never an upload or ano
 
 - `-PmahjongcraftCoverage=true` measures test coverage with [Kover](https://github.com/Kotlin/kotlinx-kover). Without
   it Kover is not applied at all: it attaches an agent to every test task, which makes tests about a quarter slower.
-- With the switch, every Kotlin module applies Kover except the test support modules under `testing/`, and the root
+- `-PmahjongcraftCoverage=target` measures only the modules of the selected target and leaves the core modules out of
+  the report. CI uses it, so the coverage of the core modules is in the report of the `core` target.
+- With `true`, every Kotlin module applies Kover except the test support modules under `testing/`, and the root
   merges them. The root report covers the selected targets:
 
   ```shell
@@ -356,9 +358,16 @@ MAHJONGCRAFT_REPLAY_MEASUREMENT_BATCHES=5 ./gradlew -PmahjongcraftTarget=core \
   - `setup-target` installs the JDKs the target declares, its `java-toolchain` and any
     `additional-java-toolchains`, then JDK 25 to run Gradle, and sets up Gradle. Gradle finds the target's
     JDKs through `org.gradle.java.installations.fromEnv`; toolchain downloads are disabled, so a missing JDK
-    fails the job. Pushes save the Gradle cache; pull requests only read it.
+    fails the job.
   - `setup-gradle` sets up Gradle for every job that runs it, including `list-targets`, `setup-target` and the
-    core jobs. Maven Central rate-limits busy CI runners (HTTP 429), and GitHub-hosted runners share their
+    core jobs.
+    Every job restores the Gradle cache. Only the verification jobs and `list-targets` save it, through the
+    `save-cache` input, and only on the default branch, whose caches every other branch and pull request can
+    restore. GitHub keeps 10 GB of caches for a repository by default and drops the ones unused for longest, so
+    when every job saves its own, the next run finds none of the large ones left. Check the total under the
+    repository's Actions caches before letting another job save.
+
+    Maven Central rate-limits busy CI runners (HTTP 429), and GitHub-hosted runners share their
     addresses with other jobs, so CI downloads from Google's mirror of Maven Central first:
     - The init script `maven-central-mirror.init.gradle.kts` is copied into the Gradle user home's `init.d`. In
       every repository list that holds Maven Central or the Gradle Plugin Portal, which forwards what it does not
@@ -374,12 +383,17 @@ MAHJONGCRAFT_REPLAY_MEASUREMENT_BATCHES=5 ./gradlew -PmahjongcraftTarget=core \
     - Gradle's retries for dependency downloads go up to six attempts starting at two seconds, about a minute
       in all. The settings go into the Gradle user home's `gradle.properties`, because the daemon downloads
       dependencies and `GRADLE_OPTS` only reaches the client.
-  - `verify-target` runs the same full verification as a local check with [test coverage](#test-coverage)
-    measured, with any further arguments the platform's workflow passes:
+  - `verify-target` verifies the modules of one target with [test coverage](#test-coverage) measured, with any
+    further arguments the platform's workflow passes:
 
     ```shell
-    ./gradlew build detektAll collectCiArtifacts :koverXmlReport :koverHtmlReport --continue --stacktrace "-PmahjongcraftTarget=<target>" "-PmahjongcraftCoverage=true"
+    ./gradlew verifyTargetModules collectCiArtifacts :koverXmlReport :koverHtmlReport --continue --stacktrace "-PmahjongcraftTarget=<target>" "-PmahjongcraftCoverage=target"
     ```
+
+    `verifyTargetModules` runs `build` and `detektAll` for the target's own modules and its examples, and the
+    root's `build`. The core modules are only compiled as far as those need them: their tests and checks are the
+    same for every target, so `CI (core)` runs them once. With the `core` target it covers every module. A commit
+    is verified only when `CI (core)` and the platform's workflow both pass.
 
     The tests run once, with coverage measured. A failed run uploads its test and detekt reports. A passing run
     uploads the coverage report as `coverage-<target>` and the files `collectCiArtifacts` gathered into

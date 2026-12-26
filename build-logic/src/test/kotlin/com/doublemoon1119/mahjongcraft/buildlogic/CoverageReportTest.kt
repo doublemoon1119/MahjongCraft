@@ -19,18 +19,19 @@ import kotlin.test.assertTrue
  * - 量測的執行任務跑過的程式併入合併報告；沒有執行時報告照常產生。
  */
 class CoverageReportTest {
-    /** 沒有指定或指定為 false 時不量測，指定為 true 時量測。 */
+    /** 沒有指定或指定為 false 時不量測，指定為 true 時量測每個模組，指定為 target 時只量測 target 的模組。 */
     @Test
-    fun `switch is off unless set to true`() {
-        assertFalse(coverageEnabled(property = null))
-        assertFalse(coverageEnabled(property = "false"))
-        assertTrue(coverageEnabled(property = "true"))
+    fun `switch selects the measured modules`() {
+        assertEquals(CoverageScope.NONE, coverageScope(property = null))
+        assertEquals(CoverageScope.NONE, coverageScope(property = "false"))
+        assertEquals(CoverageScope.ALL, coverageScope(property = "true"))
+        assertEquals(CoverageScope.TARGET, coverageScope(property = "target"))
     }
 
-    /** 只接受 true 與 false。 */
+    /** 不接受其他值。 */
     @Test
     fun `switch rejects other values`() {
-        assertFailsWith<GradleException> { coverageEnabled(property = "yes") }
+        assertFailsWith<GradleException> { coverageScope(property = "yes") }
     }
 
     /** 沒有開關時，模組與根專案都沒有 Kover 的任務。 */
@@ -52,6 +53,23 @@ class CoverageReportTest {
         assertFalse(merged.contains("support:testing"), merged)
         assertTrue(tasks.contains("app:koverHtmlReport"), tasks)
         assertFalse(tasks.contains("support:testing:koverHtmlReport"), tasks)
+    }
+
+    /** 只量測 target 的模組時，核心模組不套用 Kover，也不在合併之列。 */
+    @Test
+    fun `target scope leaves out modules outside the target`() = withFixture { root ->
+        root.resolve("library").mkdirs()
+        root.resolve("app/build.gradle.kts").copyTo(root.resolve("library/build.gradle.kts"))
+        root.resolve("settings.gradle.kts").appendText(
+            "include(\":library\")\ngradle.extensions.extraProperties[\"mahjongcraft.targetJavaRelease\"] = mapOf(\":app\" to 17)\n",
+        )
+
+        val target = runner(root, "dependencies", "--configuration", "kover", "-P$COVERAGE_PROPERTY=target").build().output
+        val all = runner(root, "dependencies", "--configuration", "kover", "-P$COVERAGE_PROPERTY=true").build().output
+
+        assertTrue(target.contains("--- project app"), target)
+        assertFalse(target.contains("project library"), target)
+        assertTrue(all.contains("project library"), all)
     }
 
     /** 合併報告列出發布的類別，不列出 debug 套件下的類別與產生的資料庫程式。 */
