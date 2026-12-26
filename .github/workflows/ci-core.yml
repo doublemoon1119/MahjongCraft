@@ -146,7 +146,6 @@ jobs:
         uses: ./.github/actions/list-targets
         with:
           release-train: core
-          save-cache: true
 
   verify:
     name: Verify (${{ matrix.target }})
@@ -171,14 +170,46 @@ jobs:
           target: ${{ matrix.target }}
           # Also publishes the libraries into the build directory and tests them from a separate Gradle project, as a
           # project that depends on them would, prepares them for the upload the way a release does, and compares the
-          # ones at a released version with Maven Central.
-          gradle-arguments: verifyPublishedLibraries verifyReleasedLibraries -PmahjongcraftAllowSnapshotBundle=true
+          # ones at a released version with Maven Central. The wasmJs tests run in a job of their own.
+          gradle-arguments: >-
+            verifyPublishedLibraries verifyReleasedLibraries -PmahjongcraftAllowSnapshotBundle=true
+            -x wasmJsTest -x wasmJsNodeTest
+
+  # Runs the wasmJs tests of every core module beside the verify job, which leaves out only them and still compiles,
+  # lints and publishes the wasmJs libraries. It takes the JDKs of the core target, the only one of its train.
+  wasm-tests:
+    name: Wasm tests
+    needs: targets
+    runs-on: ubuntu-latest
+    # Backstop for a step that cannot be stopped from inside the job; the test step stops a stuck build itself.
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-target
+        with:
+          java-toolchains: ${{ toJSON(fromJSON(needs.targets.outputs.matrix).include[0].javaToolchains) }}
+      - name: Test on wasmJs
+        run: >-
+          kotlin .github/scripts/hang-limit.main.kts --limit-minutes 40 --jvm-scope all --evidence build/reports/hang --
+          ./gradlew wasmJsTest --continue --stacktrace --no-daemon
+          "-PmahjongcraftTarget=core"
+          "-Porg.gradle.java.installations.fromEnv=${JAVA_TOOLCHAIN_VARIABLES}"
+          "-Porg.gradle.java.installations.auto-download=false"
+          "-Pkotlin.compiler.execution.strategy=in-process"
+          "--system-prop=org.gradle.jvmargs=-Xmx7g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8"
+      - name: Upload reports
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: reports-wasm-tests
+          path: "**/build/reports/"
+          retention-days: 7
 
   # Always runs and passes when every job passed or was skipped, so a required check can name this one job whatever
   # the targets are and whether the change skipped them.
   result:
     name: CI (core) result
-    needs: [changes, repository, build-logic, hang-limit, release-plan, targets, verify]
+    needs: [changes, repository, build-logic, hang-limit, release-plan, targets, verify, wasm-tests]
     if: always()
     runs-on: ubuntu-latest
     steps:
