@@ -37,6 +37,8 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
 - `/mahjongcraft game decide` answers the choices a rule asks for, such as the void suit, the tiles to exchange or a win
   with flower tiles. `/mahjongcraft game hand` lists the current choice.
 - `/mahjongcraft room allow` lets the host allow removed players to rejoin the room.
+- `/mahjongcraft room config` can now change the rule, the variant and every setting of the room, and reset them, without
+  opening the settings screen.
 - `/mahjongcraft table list` and `/mahjongcraft table abort` let server administrators list the running matches and
   abort one, also from the console and for tables that are not loaded.
 - `/mahjongcraft_client theme` and `/mahjongcraft_client hud_layout` change the theme and open the theme screen and the
@@ -115,6 +117,7 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
 - `/mahjongcraft game decide` 可以回答規則要求的選擇，例如定缺、換三張要交出的牌或花牌胡牌；`/mahjongcraft game hand`
   會列出目前的選擇。
 - `/mahjongcraft room allow` 讓房主允許被移出的玩家重新加入房間。
+- `/mahjongcraft room config` 現在可以更換規則與玩法、修改房間的每一項設定並重設為預設值，不必開啟設定畫面。
 - `/mahjongcraft table list` 與 `/mahjongcraft table abort` 讓伺服器管理員列出進行中的對局並中止其中一場，主控台也能使用，
   牌桌所在的區塊不必載入。
 - `/mahjongcraft_client theme` 與 `/mahjongcraft_client hud_layout` 可以更換主題、開啟主題畫面與 HUD 位置編輯器。

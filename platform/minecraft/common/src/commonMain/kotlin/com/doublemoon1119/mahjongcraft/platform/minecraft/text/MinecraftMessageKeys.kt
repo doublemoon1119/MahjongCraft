@@ -613,6 +613,27 @@ object MinecraftMessageKeys {
     /** 選的牌不屬於同一組。 */
     const val RULE_DECISION_MIXED_GROUPS = "mahjongcraft.message.rule_decision_mixed_groups"
 
+    /** 整數設定的範圍與必須的倍數。帶最小值、最大值與倍數。 */
+    const val ROOM_CONFIG_RANGE_MULTIPLE = "mahjongcraft.message.room_config_range_multiple"
+
+    /** 房間設定目前不能修改。帶設定名稱與原因。 */
+    const val ROOM_CONFIG_SETTING_UNAVAILABLE = "mahjongcraft.message.room_config_setting_unavailable"
+
+    /** 房間設定可以輸入的值。帶值的清單。 */
+    const val ROOM_CONFIG_SETTING_VALUES = "mahjongcraft.message.room_config_setting_values"
+
+    /** 指令指定的規則不存在。帶輸入的文字。 */
+    const val ROOM_CONFIG_UNKNOWN_RULE = "mahjongcraft.message.room_config_unknown_rule"
+
+    /** 目前規則沒有指令指定的設定。帶輸入的文字。 */
+    const val ROOM_CONFIG_UNKNOWN_SETTING = "mahjongcraft.message.room_config_unknown_setting"
+
+    /** 目前規則沒有指令指定的玩法。帶輸入的文字。 */
+    const val ROOM_CONFIG_UNKNOWN_VARIANT = "mahjongcraft.message.room_config_unknown_variant"
+
+    /** 房間設定不接受輸入的值。帶設定名稱、輸入的文字與可以輸入的值。 */
+    const val ROOM_CONFIG_VALUE_NOT_ACCEPTED = "mahjongcraft.message.room_config_value_not_accepted"
+
     /** 手牌查詢中目前規則選擇的標題。帶步驟名稱。 */
     const val HAND_DECISION_TITLE = "mahjongcraft.message.hand_decision_title"
 
@@ -848,6 +869,13 @@ object MinecraftMessageKeys {
         RULE_DECISION_WRONG_TILE_COUNT,
         RULE_DECISION_WRONG_TILE_COUNT_RANGE,
         RULE_DECISION_MIXED_GROUPS,
+        ROOM_CONFIG_RANGE_MULTIPLE,
+        ROOM_CONFIG_SETTING_UNAVAILABLE,
+        ROOM_CONFIG_SETTING_VALUES,
+        ROOM_CONFIG_UNKNOWN_RULE,
+        ROOM_CONFIG_UNKNOWN_SETTING,
+        ROOM_CONFIG_UNKNOWN_VARIANT,
+        ROOM_CONFIG_VALUE_NOT_ACCEPTED,
         HAND_DECISION_TITLE,
         HAND_DECISION_OPTIONS,
         HAND_DECISION_TILES,

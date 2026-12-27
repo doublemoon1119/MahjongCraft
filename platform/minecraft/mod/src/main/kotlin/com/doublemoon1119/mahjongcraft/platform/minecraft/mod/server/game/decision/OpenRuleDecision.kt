@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.decis
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PlayerDecisionIdentity
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionInputSpec
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionSubmission
+import com.doublemoon1119.mahjongcraft.platform.minecraft.room.shortIdTokens
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.RuleDecisionInputProblem
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.RuleDecisionOption
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.RuleDecisionQuestion
@@ -128,11 +129,6 @@ internal data class OpenRuleDecision(
  * @param optionIds 選項的完整 ID，依規則列出的順序排列。
  * @return 依相同順序排列的選項。
  */
-internal fun ruleDecisionOptions(optionIds: List<String>): List<RuleDecisionOption> {
-    fun shortToken(optionId: String): String = optionId.substringAfterLast(':').substringAfterLast('/')
-    val counts = optionIds.groupingBy(::shortToken).eachCount()
-    return optionIds.map { optionId ->
-        val short = shortToken(optionId)
-        RuleDecisionOption(token = if (counts[short] == 1) short else optionId, optionId = optionId)
-    }
+internal fun ruleDecisionOptions(optionIds: List<String>): List<RuleDecisionOption> = shortIdTokens(optionIds).map { (token, optionId) ->
+    RuleDecisionOption(token = token, optionId = optionId)
 }

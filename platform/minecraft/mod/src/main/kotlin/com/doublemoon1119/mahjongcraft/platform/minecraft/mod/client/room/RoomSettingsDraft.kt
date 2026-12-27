@@ -1,11 +1,10 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.room
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.SpectatingPolicy
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.SpectatorHandVisibility
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.v0.GameConfigEditorSpec
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.v0.GameConfigFieldDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.v0.GameConfigPresentationValue
+import com.doublemoon1119.mahjongcraft.platform.minecraft.room.withConsistentSpectatorVisibility
 
 /**
  * 房間設定頁的草稿狀態機。
@@ -235,16 +234,6 @@ internal class RoomSettingsDraft {
         isReturningToRoomAfterApply = false
     }
 
-    /**
-     * 依草稿的一致性規則正規化一份設定。
-     *
-     * 供呼叫端準備規則預設值時使用，讓「重設為預設值」與 [canReset] 的比較對象跟草稿內容適用同一組約束。
-     *
-     * @param config 要套用一致性約束的設定。
-     * @return 關閉旁觀時也隱藏旁觀者手牌的設定。其他設定保持不變。
-     */
-    fun normalized(config: GameConfig): GameConfig = config.withConsistentSpectatorVisibility()
-
     /** 房間清空時丟棄草稿、起始權威值與無效欄位。過期與待返回旗標不在此重設。 */
     fun clear() {
         config = null
@@ -298,15 +287,6 @@ internal class RoomSettingsDraft {
     private fun applyFieldResult(fieldId: String, updated: GameConfig?) {
         markFieldValidity(fieldId, updated != null)
         if (updated != null) config = updated.withConsistentSpectatorVisibility()
-    }
-
-    /** 關閉旁觀時同時關閉旁觀者手牌公開，避免草稿存在互相矛盾的設定。 */
-    private fun GameConfig.withConsistentSpectatorVisibility(): GameConfig = if (
-        flowConfig.spectatingPolicy == SpectatingPolicy.DISABLED
-    ) {
-        copy(flowConfig = flowConfig.copy(spectatorHandVisibility = SpectatorHandVisibility.HIDDEN))
-    } else {
-        this
     }
 
     /** [onAuthoritativeChanged] 的結果，由呼叫端決定對應的畫面反應。 */

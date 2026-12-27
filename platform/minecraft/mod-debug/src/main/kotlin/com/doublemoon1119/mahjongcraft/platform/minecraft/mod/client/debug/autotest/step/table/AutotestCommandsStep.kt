@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.step.table
 
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RoomParticipantIdentity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongClientConfigStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestContext
@@ -14,6 +15,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.ensureGameRunning
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.holdLocalTurn
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftMessageKeys
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiScoreConfig
+import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanRuleConfig
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import org.koin.core.context.GlobalContext
@@ -23,6 +27,7 @@ import kotlin.uuid.Uuid
  * 房主與管理員以指令操作牌桌，玩家以指令開啟畫面與切換本機開關。
  *
  * - 房間排除兩位沒有上線過的玩家後，`room allow` 先解除指定的一位，再以 `all` 解除剩下的，結果都印在聊天中。
+ * - 房主以 `room config` 換玩法、修改設定並重設；不接受的值與目前不能修改的設定不會套用，聊天寫出原因。
  * - 對局進行中，`table list` 列出這張牌桌的座標，補全也列得出來；`table abort` 中止這一場，玩家回到房間，聊天註明由管理員中止。
  * - 主題與 HUD 位置編輯器的指令直接開啟對應的畫面；標籤開關的 `on` 與 `off` 設成指定狀態，重複設定時說明沒有改變。
  */
@@ -39,6 +44,14 @@ internal object AutotestCommandsStep : AutotestStep {
             context.allowExcludedPlayers(tableId)
         } finally {
             withContext(NonCancellable) { exclude(tableId, emptySet()) }
+        }
+        val original = checkNotNull(AutotestWorldServices.services().roomRepository.getRoom(tableId))
+        try {
+            context.changeRoomConfig(tableId)
+        } finally {
+            withContext(NonCancellable) {
+                AutotestWorldServices.services().roomRepository.update(tableId) { room -> room?.let { original } to Unit }
+            }
         }
         context.openScreens()
         context.switchTileLabels()
@@ -70,6 +83,76 @@ internal object AutotestCommandsStep : AutotestStep {
         runCommand("mahjongcraft room allow all")
         check("Everyone is allowed back", waitUntil { excluded(tableId).isEmpty() }, excluded(tableId).toString())
         check("The chat confirms that everyone is allowed", waitForMessage(MinecraftMessageKeys.REJOIN_ALLOWED_FOR_ALL))
+    }
+
+    /**
+     * 以日麻的設定檢查補全、修改、拒絕、連續送出的指令與重設。
+     *
+     * @param tableId 牌桌。
+     */
+    private suspend fun AutotestContext.changeRoomConfig(tableId: Uuid) {
+        writeConfig(tableId, GameConfig(RiichiRuleConfig()))
+        val rules = commandSuggestions("mahjongcraft room config rule ")
+        check("The rules are suggested", "mahjongcraft room config rule sichuan" in rules, rules.toString())
+        val lengths = commandSuggestions("mahjongcraft room config set game_length ")
+        check("The options of a setting are suggested", "mahjongcraft room config set game_length east" in lengths, lengths.toString())
+
+        AutotestRuntime.clearChat()
+        runCommand("mahjongcraft room config set red_dora_count 7")
+        check("An unknown option is explained", waitForMessage(MinecraftMessageKeys.ROOM_CONFIG_VALUE_NOT_ACCEPTED))
+        check("An unknown option changes nothing", riichi(tableId) == RiichiRuleConfig(), riichi(tableId).toString())
+        runCommand("mahjongcraft room config set game_length")
+        check("A setting without a value is described", waitForMessage(MinecraftMessageKeys.ROOM_CONFIG_SETTING_VALUES))
+
+        // 在同一次伺服器工作中連續送出，後一條要以前一條的結果為基礎，並依送出的順序套用。
+        val playerId = checkNotNull(client.player).uuid
+        onServer { server ->
+            val source = checkNotNull(server.playerList.getPlayer(playerId)).createCommandSourceStack()
+            listOf("allow_open_tanyao off", "initial_score 40000", "initial_score 30000").forEach { setting ->
+                server.commands.performPrefixedCommand(source, "mahjongcraft room config set $setting")
+            }
+        }
+        val both = RiichiRuleConfig(allowOpenTanyao = false, scoreConfig = RiichiScoreConfig(initialScore = 30_000))
+        check("Commands in a row all take effect in order", waitUntil { riichi(tableId) == both }, riichi(tableId).toString())
+
+        runCommand("mahjongcraft room config variant washizu")
+        check("The variant is changed", waitUntil { riichi(tableId)?.transparentTiles == true }, riichi(tableId).toString())
+        runCommand("mahjongcraft room config set red_dora_count 3")
+        check("A locked setting is explained", waitForMessage(MinecraftMessageKeys.ROOM_CONFIG_SETTING_UNAVAILABLE))
+        check("A locked setting keeps its value", riichi(tableId)?.redDoraCount == 0, riichi(tableId).toString())
+        val locked = commandSuggestions("mahjongcraft room config set red_dora_count ")
+        check("A locked setting suggests no values", locked.isEmpty(), locked.toString())
+        val washizu = RiichiRuleConfig(transparentTiles = true, buildsWall = false, redDoraCount = 0)
+        runCommand("mahjongcraft room config reset")
+        check("The reset keeps the variant", waitUntil { riichi(tableId) == washizu }, riichi(tableId).toString())
+        runCommand("mahjongcraft room config rule sichuan")
+        check("The rule is changed", waitUntil { roomConfig(tableId)?.ruleConfig is SichuanRuleConfig }, roomConfig(tableId).toString())
+    }
+
+    /**
+     * 房間目前的設定。
+     *
+     * @param tableId 牌桌。
+     * @return 設定。沒有房間時為 null。
+     */
+    private suspend fun roomConfig(tableId: Uuid): GameConfig? = AutotestWorldServices.services().roomRepository.getRoom(tableId)?.gameConfig
+
+    /**
+     * 房間目前的日麻規則設定。
+     *
+     * @param tableId 牌桌。
+     * @return 規則設定。不是日麻時為 null。
+     */
+    private suspend fun riichi(tableId: Uuid): RiichiRuleConfig? = roomConfig(tableId)?.ruleConfig as? RiichiRuleConfig
+
+    /**
+     * 直接寫入房間設定。
+     *
+     * @param tableId 牌桌。
+     * @param config 要寫入的設定。
+     */
+    private suspend fun writeConfig(tableId: Uuid, config: GameConfig) {
+        AutotestWorldServices.services().roomRepository.update(tableId) { room -> room?.copy(gameConfig = config) to Unit }
     }
 
     /** 以指令開啟主題畫面與 HUD 位置編輯器。 */

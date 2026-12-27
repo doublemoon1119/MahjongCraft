@@ -48,6 +48,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.delivery.TableStateDelivery
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.location.TableSpaceObstructionScanner
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.GameConfigPresentationRegistry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.room.RoomConfigChange
+import com.doublemoon1119.mahjongcraft.platform.minecraft.room.RoomConfigChanger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.RoomConfigSubmission
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.RulePresentationRequirements
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocationRegistry
@@ -57,6 +59,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.TableLayou
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
 import net.minecraft.core.BlockPos
@@ -99,6 +103,7 @@ import kotlin.uuid.toKotlinUuid
  * @property networkRegistries 轉換網路 DTO 所需的規則註冊表。
  * @property dataStatus 麻將資料無法讀取時拒絕操作並提示玩家。
  * @property presentations 判斷房間設定的規則是否可選。
+ * @property configChanger 算出指令要求的房間設定。
  * @property moduleRegistry 建立房間設定使用的規則模組，檢查能否在麻將桌上呈現。
  * @property seatedParticipants 外部實體的開局前席位複核。
  * @property allowParticipant 房主解除排除的權威操作。
@@ -133,6 +138,7 @@ class MahjongTableRoomService internal constructor(
     private val networkRegistries: NetworkDtoRegistries,
     private val dataStatus: MahjongDataStatus,
     private val presentations: GameConfigPresentationRegistry,
+    private val configChanger: RoomConfigChanger,
     private val moduleRegistry: MahjongModuleRegistry,
     private val seatedParticipants: SeatedParticipantService,
     private val allowParticipant: AllowRoomParticipantUseCase,
@@ -143,6 +149,9 @@ class MahjongTableRoomService internal constructor(
 ) {
     /** 開局前檢查的診斷記錄。 */
     private val logger = mahjongCraftLogger(MahjongTableRoomService::class)
+
+    /** 讓讀取房間設定、計算與寫回依序進行，後一次修改以前一次的結果為基礎。 */
+    private val configUpdates = Mutex()
 
     /** [authority] 的房間倉庫。 */
     private val roomRepository = authority.rooms
@@ -856,50 +865,102 @@ class MahjongTableRoomService internal constructor(
         if (dataStatus.rejectIfUnavailable(player)) return null
         val playerId = player.uuid.toKotlinUuid()
         return scope.launch {
-            val tableId = membershipRepository.getVenueId(playerId)
-            if (tableId == null) {
-                feedbackPublisher.publish(playerId, MinecraftPlayerFeedback.PlayerNotInGame)
-                return@launch
+            configUpdates.withLock {
+                val tableId = membershipRepository.getVenueId(playerId)
+                val room = tableId?.let { roomRepository.getRoom(it) }
+                if (room == null) {
+                    feedbackPublisher.publish(playerId, MinecraftPlayerFeedback.PlayerNotInGame)
+                } else {
+                    submitConfig(tableId, playerId, room, newConfig)
+                }
             }
-            val room = roomRepository.getRoom(tableId)
-            if (room == null) {
-                feedbackPublisher.publish(playerId, MinecraftPlayerFeedback.PlayerNotInGame)
-                return@launch
-            }
-            val reviewedConfig = when (val review = RoomConfigSubmission.review(newConfig, room.gameConfig, presentations, moduleRegistry)) {
-                is RoomConfigSubmission.Result.Accepted -> review.config.takeIf(selectableRules::isOpen) ?: run {
-                    feedbackPublisher.publish(playerId, MinecraftPlayerFeedback.RuleNotOpen)
+        }
+    }
+
+    /**
+     * 讓房主以指令修改目前所在房間的設定。輸入不能套用時說明原因，設定保持不變。
+     *
+     * 依送出的順序處理，連續的修改都以前一次的結果為基礎。
+     *
+     * @param player 發起修改的房主。
+     * @param change 要求的修改。
+     */
+    fun changeConfig(player: ServerPlayer, change: RoomConfigChange) {
+        if (dataStatus.rejectIfUnavailable(player)) return
+        val playerId = player.uuid.toKotlinUuid()
+        scope.launch(dispatchers.main) {
+            configUpdates.withLock {
+                val tableId = membershipRepository.getVenueId(playerId)
+                if (tableId == null) {
+                    feedbackPublisher.publish(playerId, MinecraftPlayerFeedback.PlayerNotInAnyGame)
                     return@launch
                 }
-                RoomConfigSubmission.Result.RuleUnavailable -> {
-                    feedbackPublisher.publish(playerId, MinecraftPlayerFeedback.RuleUnavailable)
+                val room = roomRepository.getRoom(tableId)
+                if (room == null) {
+                    feedbackPublisher.publish(playerId, MinecraftPlayerFeedback.GameAlreadyStarted)
                     return@launch
                 }
-                RoomConfigSubmission.Result.Invalid -> {
-                    feedbackPublisher.publish(playerId, MinecraftPlayerFeedback.GameConfigInvalid)
+                if (room.hostId != playerId) {
+                    feedbackPublisher.publish(playerId, MinecraftPlayerFeedback.NotGameHost)
                     return@launch
                 }
-            }
-            // 審查以讀到的房間為基礎，只套用到同一個房間實例。
-            when (val result = updateConfig(tableId, playerId, reviewedConfig, expectedInstanceId = room.admission.instanceId)) {
-                is Outcome.Success -> {
-                    val oldConfig = result.value.previousConfig
-                    val updated = result.value.room
-                    val newConfigJson = json.encodeToString(updated.gameConfig.toDto(networkRegistries))
-                    if (oldConfig == updated.gameConfig) {
-                        feedbackPublisher.publish(playerId, MinecraftPlayerFeedback.GameConfigUnchanged(newConfigJson))
-                    } else {
-                        val oldConfigJson = json.encodeToString(oldConfig.toDto(networkRegistries))
-                        feedbackPublisher.publish(
-                            playerId = playerId,
-                            feedback = MinecraftPlayerFeedback.GameConfigChanged(oldConfigJson, newConfigJson),
-                        )
-                    }
-                    publishStrategyReplacements(updated, result.value.strategyReplacements)
+                when (val result = configChanger.change(change, room.gameConfig, selectableRules.current(), room.playerIds.size)) {
+                    is RoomConfigChanger.Result.Changed -> submitConfig(tableId, playerId, room, result.config)
+                    RoomConfigChanger.Result.RuleUnavailable -> feedbackPublisher.publish(playerId, MinecraftPlayerFeedback.RuleUnavailable)
+                    RoomConfigChanger.Result.RuleNotOpen -> feedbackPublisher.publish(playerId, MinecraftPlayerFeedback.RuleNotOpen)
+                    is RoomConfigChanger.Result.Rejected -> feedbackPublisher.publish(playerId, MinecraftPlayerFeedback.RoomConfigInputRejected(result.problem))
                 }
-                is Outcome.Error ->
-                    feedbackPublisher.publish(playerId, MinecraftRoomFeedbackResolver.updateConfigError(result.error))
             }
+        }
+    }
+
+    /**
+     * 審查新設定並套用到讀到的房間，把結果告訴操作者。
+     *
+     * @param tableId 房間所在的桌子。
+     * @param playerId 操作者，權限由權威用例重驗。
+     * @param room 讀到的房間。
+     * @param newConfig 要套用的新設定。
+     */
+    private suspend fun submitConfig(
+        tableId: Uuid,
+        playerId: Uuid,
+        room: Room,
+        newConfig: GameConfig,
+    ) {
+        val reviewedConfig = when (val review = RoomConfigSubmission.review(newConfig, room.gameConfig, presentations, moduleRegistry)) {
+            is RoomConfigSubmission.Result.Accepted -> review.config.takeIf(selectableRules::isOpen) ?: run {
+                feedbackPublisher.publish(playerId, MinecraftPlayerFeedback.RuleNotOpen)
+                return
+            }
+            RoomConfigSubmission.Result.RuleUnavailable -> {
+                feedbackPublisher.publish(playerId, MinecraftPlayerFeedback.RuleUnavailable)
+                return
+            }
+            RoomConfigSubmission.Result.Invalid -> {
+                feedbackPublisher.publish(playerId, MinecraftPlayerFeedback.GameConfigInvalid)
+                return
+            }
+        }
+        // 審查以讀到的房間為基礎，只套用到同一個房間實例。
+        when (val result = updateConfig(tableId, playerId, reviewedConfig, expectedInstanceId = room.admission.instanceId)) {
+            is Outcome.Success -> {
+                val oldConfig = result.value.previousConfig
+                val updated = result.value.room
+                val newConfigJson = json.encodeToString(updated.gameConfig.toDto(networkRegistries))
+                if (oldConfig == updated.gameConfig) {
+                    feedbackPublisher.publish(playerId, MinecraftPlayerFeedback.GameConfigUnchanged(newConfigJson))
+                } else {
+                    val oldConfigJson = json.encodeToString(oldConfig.toDto(networkRegistries))
+                    feedbackPublisher.publish(
+                        playerId = playerId,
+                        feedback = MinecraftPlayerFeedback.GameConfigChanged(oldConfigJson, newConfigJson),
+                    )
+                }
+                publishStrategyReplacements(updated, result.value.strategyReplacements)
+            }
+            is Outcome.Error ->
+                feedbackPublisher.publish(playerId, MinecraftRoomFeedbackResolver.updateConfigError(result.error))
         }
     }
 

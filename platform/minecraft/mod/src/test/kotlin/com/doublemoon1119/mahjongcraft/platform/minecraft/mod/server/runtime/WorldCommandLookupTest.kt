@@ -8,6 +8,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.config.Serv
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.action.InGameCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.HistoryCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room.RoomCommand
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room.RoomConfigCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.entry.WorldAdmission
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.admin.TableAdminCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftMessageKeys
@@ -71,7 +72,7 @@ class WorldCommandLookupTest {
         }
     }
 
-    /** 正式的五棵指令樹共用 `/mahjongcraft` 根節點，只有設定、牌譜、房間、牌桌管理與對局五個子指令，沒有 debug 子指令。 */
+    /** 正式的六棵指令樹共用 `/mahjongcraft` 根節點，只有設定、牌譜、房間、牌桌管理與對局五個子指令，沒有 debug 子指令。 */
     @Test
     fun `production command trees mount only their own subcommands`() {
         val events = RecordingServerEvents()
@@ -79,6 +80,7 @@ class WorldCommandLookupTest {
         ServerConfigCommand.register(events, lookup.select { it.services.configCommand })
         HistoryCommand.register(events, lookup.select { it.services.historyCommand })
         RoomCommand.register(events, lookup.select { it.services.roomCommand })
+        RoomConfigCommand.register(events, lookup.select { it.services.roomConfigCommand })
         InGameCommand.register(events, lookup.select { it.services.inGameCommand })
         TableAdminCommand.register(events, lookup.select { it.services.tableAdminCommand })
         val dispatcher = CommandDispatcher<CommandSourceStack>()
@@ -87,6 +89,10 @@ class WorldCommandLookupTest {
 
         assertEquals(listOf("mahjongcraft"), dispatcher.root.children.map { it.name })
         assertEquals(setOf("config", "history", "room", "game", "table"), dispatcher.root.getChild("mahjongcraft").children.map { it.name }.toSet())
+        assertEquals(
+            expected = setOf("join", "leave", "ready", "start", "ai", "kick", "allow", "config"),
+            actual = dispatcher.root.getChild("mahjongcraft").getChild("room").children.map { it.name }.toSet(),
+        )
     }
 
     /** 牌桌管理指令只有管理員等級的來源能用。 */

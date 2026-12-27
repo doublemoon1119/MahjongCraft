@@ -54,6 +54,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.player.Serv
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room.MahjongLobbyInfoLifecycleService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room.MahjongTableRoomService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room.RoomCommand
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room.RoomConfigCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room.ServerSelectableRules
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.MahjongStoolSeatService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.SeatingSessionFactory
@@ -155,6 +156,7 @@ import com.doublemoon1119.mahjongcraft.storage.history.sqlite.HistoryOutboxWrite
  * @property seatingSessionFactory 入座工作階段。
  * @property decisionPromptFactory 決策提示。
  * @property roomCommand 房間指令的處理。
+ * @property roomConfigCommand 房間設定指令的處理。
  * @property inGameCommand 對局指令的處理。
  * @property historyCommand 牌譜指令的處理。
  * @property tableAdminCommand 管理進行中牌桌的指令的處理。
@@ -232,6 +234,7 @@ class WorldEntryServices internal constructor(
     val seatingSessionFactory: SeatingSessionFactory,
     val decisionPromptFactory: PlayerDecisionPromptFactory,
     val roomCommand: RoomCommand,
+    val roomConfigCommand: RoomConfigCommand,
     val inGameCommand: InGameCommand,
     val historyCommand: HistoryCommand,
     val tableAdminCommand: TableAdminCommand,

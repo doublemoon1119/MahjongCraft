@@ -3,11 +3,11 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.DefaultGameConfigProvider
 import com.doublemoon1119.mahjongcraft.logic.registry.MahjongModuleRegistry
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.v0.GameConfigPresentationDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfigState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.GameConfigPresentationRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.SelectableRules
+import com.doublemoon1119.mahjongcraft.platform.minecraft.room.switchRule
 import java.util.concurrent.atomic.AtomicReference
 
 /**
@@ -66,7 +66,7 @@ class ServerSelectableRules(
         val rules = current()
         if (rules.isOpen(moduleRegistry.getModule(defaults.ruleConfig).id)) return defaults
         val replacement = rules.openRuleModuleIds.firstNotNullOfOrNull(presentations::find) ?: return defaults
-        return defaultConfig(replacement, defaults)
+        return presentations.switchRule(replacement, defaults)
     }
 
     /**
@@ -78,27 +78,8 @@ class ServerSelectableRules(
         val defaults = defaultGameConfigProvider.create()
         val defaultRuleId = moduleRegistry.getModule(defaults.ruleConfig).id
         return current().openRuleModuleIds.mapNotNull { ruleId ->
-            if (ruleId == defaultRuleId) defaults else presentations.find(ruleId)?.let { defaultConfig(it, defaults) }
+            if (ruleId == defaultRuleId) defaults else presentations.find(ruleId)?.let { presentations.switchRule(it, defaults) }
         }
-    }
-
-    /**
-     * 規則的預設設定，共用流程設定從 [defaults] 換成這條規則的預設。
-     *
-     * @param definition 規則的設定呈現定義。
-     * @param defaults 新房間原本的預設設定。
-     * @return 這條規則的預設設定。
-     */
-    private fun defaultConfig(definition: GameConfigPresentationDefinition, defaults: GameConfig): GameConfig {
-        val ruleConfig = definition.defaultRuleConfig()
-        return GameConfig(
-            ruleConfig = ruleConfig,
-            flowConfig = presentations.defaultFlowConfig(
-                ruleModuleId = definition.ruleModuleId,
-                ruleConfig = ruleConfig,
-                current = defaults.flowConfig,
-            ),
-        )
     }
 
     private companion object {

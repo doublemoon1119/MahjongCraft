@@ -12,7 +12,12 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolde
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.player.ServerPlayerIdentityStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.bracketedInteractiveLabel
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.displayText
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.gameConfigPresentationText
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.roomSettingValuesText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.toDisplayText
+import com.doublemoon1119.mahjongcraft.platform.minecraft.room.MinecraftRoomScreenKeys
+import com.doublemoon1119.mahjongcraft.platform.minecraft.room.RoomConfigInputProblem
+import com.doublemoon1119.mahjongcraft.platform.minecraft.room.RoomSettingDetails
 import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.RuleModuleDisplayNameRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.ExhaustiveDrawReasonDisplayNameRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocation
@@ -259,6 +264,9 @@ class PlayerFeedbackPublisher(
                 player.displayClientMessage(Component.translatable(MinecraftMessageKeys.NO_EXCLUDED_PARTICIPANTS), true)
             is MinecraftPlayerFeedback.ExcludedParticipantNotFound ->
                 player.displayClientMessage(Component.translatable(MinecraftMessageKeys.EXCLUDED_PARTICIPANT_NOT_FOUND, feedback.token), true)
+            is MinecraftPlayerFeedback.RoomConfigInputRejected ->
+                player.sendSystemMessage(roomConfigProblemMessage(feedback.problem).withStyle(ChatFormatting.RED))
+            is MinecraftPlayerFeedback.ShowRoomSetting -> player.sendSystemMessage(roomSettingMessage(feedback.setting))
         }
     }
 
@@ -545,6 +553,62 @@ class PlayerFeedbackPublisher(
         }
         RuleDecisionInputProblem.MixedGroups -> Component.translatable(MinecraftMessageKeys.RULE_DECISION_MIXED_GROUPS)
     }
+
+    /**
+     * 說明指令為什麼沒有修改房間設定。
+     *
+     * @param problem 不能套用的原因。
+     * @return 本地化的說明。
+     */
+    private fun roomConfigProblemMessage(problem: RoomConfigInputProblem): MutableComponent = when (problem) {
+        is RoomConfigInputProblem.UnknownRule -> Component.translatable(MinecraftMessageKeys.ROOM_CONFIG_UNKNOWN_RULE, problem.token)
+        is RoomConfigInputProblem.UnknownVariant -> Component.translatable(MinecraftMessageKeys.ROOM_CONFIG_UNKNOWN_VARIANT, problem.token)
+        is RoomConfigInputProblem.UnknownSetting -> Component.translatable(MinecraftMessageKeys.ROOM_CONFIG_UNKNOWN_SETTING, problem.token)
+        is RoomConfigInputProblem.SettingUnavailable -> settingUnavailableMessage(problem.setting, problem.reasonTranslationKey)
+        is RoomConfigInputProblem.ValueNotAccepted -> Component.translatable(
+            MinecraftMessageKeys.ROOM_CONFIG_VALUE_NOT_ACCEPTED,
+            Component.translatable(problem.setting.nameTranslationKey),
+            problem.input,
+            roomSettingValuesText(problem.setting),
+        )
+        is RoomConfigInputProblem.TooManyPlayers -> Component.translatable(
+            MinecraftRoomScreenKeys.PLAYER_LIMIT_EXCEEDED,
+            problem.playerCount,
+            ruleNames.find(problem.ruleModuleId)?.let(Component::translatable) ?: Component.literal(problem.ruleModuleId),
+            problem.maxPlayers,
+        )
+    }
+
+    /**
+     * 顯示一個房間設定的名稱、目前的值、說明與可以輸入的值。
+     *
+     * @param setting 要顯示的設定。
+     * @return 本地化的多行說明。
+     */
+    private fun roomSettingMessage(setting: RoomSettingDetails): MutableComponent {
+        val message = Component.empty()
+            .append(Component.translatable(setting.nameTranslationKey).withStyle(ChatFormatting.GOLD))
+            .append(Component.literal(": ")).append(gameConfigPresentationText(setting.value, setting.editor))
+            .append("\n").append(Component.translatable(setting.descriptionTranslationKey).withStyle(ChatFormatting.GRAY))
+            .append("\n").append(Component.translatable(MinecraftMessageKeys.ROOM_CONFIG_SETTING_VALUES, roomSettingValuesText(setting)))
+        setting.unavailableReasonTranslationKey?.let { reason ->
+            message.append("\n").append(settingUnavailableMessage(setting, reason).withStyle(ChatFormatting.RED))
+        }
+        return message
+    }
+
+    /**
+     * 說明房間設定目前不能修改。
+     *
+     * @param setting 設定。
+     * @param reasonTranslationKey 原因的翻譯鍵。
+     * @return 本地化的說明。
+     */
+    private fun settingUnavailableMessage(setting: RoomSettingDetails, reasonTranslationKey: String): MutableComponent = Component.translatable(
+        MinecraftMessageKeys.ROOM_CONFIG_SETTING_UNAVAILABLE,
+        Component.translatable(setting.nameTranslationKey),
+        Component.translatable(reasonTranslationKey),
+    )
 
     /**
      * 組合準備狀態切換訊息：前綴 + 切換前狀態 → 切換後狀態，「準備」亮綠、「尚未準備」亮紅。
