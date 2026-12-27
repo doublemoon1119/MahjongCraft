@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scen
 
 import com.doublemoon1119.mahjongcraft.logic.base.Wind
 import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallPlacement
+import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallPlacementOffset
 import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallPosition
 import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallSideArrangement
 import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallSideReference
@@ -128,14 +129,14 @@ internal object GuideScenes {
      * @param handFaces 由左到右（以坐在座位上的玩家來看）的自己手牌。
      * @param viewer 坐在鏡頭這一側座位的玩家，玩家資訊顯示他的名稱與頭像。
      * @param rivers 各座位牌河中的牌，依座位 index 排列。
-     * @param drawnTiles 牌牆中已被摸走的張數。
+     * @param wall 牌牆的狀態。
      * @return 認識牌桌的場景。
      */
     fun tableOverview(
         handFaces: List<String>,
         viewer: GuideViewer,
         rivers: List<List<String>> = RIVER_FACES,
-        drawnTiles: Int = DRAWN_TILES,
+        wall: GuideSceneWall = GuideSceneWall(drawnTiles = DRAWN_TILES),
     ): GuideScene {
         val seats = seats()
         val viewerSeat = viewerSeatIndex(seats)
@@ -227,7 +228,7 @@ internal object GuideScenes {
         }
         return playedTable(seats, viewer).copy(
             figures = figures,
-            tiles = wall(drawnTiles) + hands + riverTiles + meld,
+            tiles = wallTiles(wall) + hands + riverTiles + meld,
         )
     }
 
@@ -238,7 +239,7 @@ internal object GuideScenes {
      * @return 剛開局的場景。
      */
     fun tableStart(viewer: GuideViewer): GuideScene {
-        val wall = wall(drawnTiles = 0)
+        val wall = wallTiles(GuideSceneWall(drawnTiles = 0))
         val surface = wall.minOf { it.y }
         return playedTable(seats(), viewer).copy(
             figures = tableSetup().figures,
@@ -299,42 +300,39 @@ internal object GuideScenes {
     }
 
     /**
-     * 四面各 [WALL_STACKS_PER_SIDE] 墩、上下兩層的牌牆，牌面朝下。從第一面的開頭依序摸走，每墩先摸上層。
+     * 擺出牌牆的牌。
      *
-     * @param drawnTiles 已被摸走的張數。
+     * @param wall 牌牆的狀態。
      * @return 牌牆的牌。
      */
-    private fun wall(drawnTiles: Int): List<GuideSceneTile> {
+    private fun wallTiles(wall: GuideSceneWall): List<GuideSceneTile> {
         val sideLayout = MahjongTileWallSideLayout.resolve(
-            arrangement = TileWallSideArrangement(reference = TileWallSideReference.TABLE, quarterTurns = (0 until WALL_SIDES).toList()),
+            arrangement = TileWallSideArrangement(reference = TileWallSideReference.TABLE, quarterTurns = WALL_QUARTER_TURNS),
             dealerSide = MahjongTableSide.SOUTH,
         )
-        return (0 until WALL_SIDES).flatMap { side ->
-            (0 until WALL_STACKS_PER_SIDE).flatMap { stack ->
-                (0 until WALL_LAYERS).mapNotNull { layer ->
-                    val drawOrder = (side * WALL_STACKS_PER_SIDE + stack) * WALL_LAYERS + (WALL_LAYERS - 1 - layer)
-                    if (drawOrder < drawnTiles) return@mapNotNull null
-                    val placement = MahjongTileTableLayout.wallPlacement(
-                        controllerX = 0,
-                        controllerY = 0,
-                        controllerZ = 0,
-                        tableFacing = MahjongTableFacing.NORTH,
-                        sideLayout = sideLayout,
-                        tileLayout = TableTileLayoutProfile.STANDARD,
-                        sideStacks = TileWallSideStacks.uniform(sideCount = WALL_SIDES, stacksPerSide = WALL_STACKS_PER_SIDE),
-                        placement = TileWallPlacement(TileWallPosition(side = side, stack = stack, layer = layer)),
-                    )
-                    GuideSceneTile(
-                        assetKey = null,
-                        x = placement.x,
-                        y = placement.y,
-                        z = placement.z,
-                        yaw = placement.yaw,
-                        pose = MahjongTilePose.FACE_DOWN,
-                        region = GuideSceneRegion.WALL,
-                    )
-                }
-            }
+        return wall.tiles().map { tile ->
+            val placement = MahjongTileTableLayout.wallPlacement(
+                controllerX = 0,
+                controllerY = 0,
+                controllerZ = 0,
+                tableFacing = MahjongTableFacing.NORTH,
+                sideLayout = sideLayout,
+                tileLayout = TableTileLayoutProfile.STANDARD,
+                sideStacks = TileWallSideStacks.uniform(sideCount = GuideSceneWall.SIDES, stacksPerSide = GuideSceneWall.STACKS_PER_SIDE),
+                placement = TileWallPlacement(
+                    position = TileWallPosition(side = tile.side, stack = tile.stack, layer = tile.layer),
+                    offset = if (tile.isReserved) TileWallPlacementOffset(alongWallStacks = GuideSceneWall.RESERVED_GAP_STACKS) else TileWallPlacementOffset.Zero,
+                ),
+            )
+            GuideSceneTile(
+                assetKey = tile.face,
+                x = placement.x,
+                y = placement.y,
+                z = placement.z,
+                yaw = placement.yaw,
+                pose = if (tile.face == null) MahjongTilePose.FACE_DOWN else MahjongTilePose.FACE_UP,
+                region = GuideSceneRegion.WALL,
+            )
         }
     }
 
@@ -402,14 +400,8 @@ internal object GuideScenes {
     /** 認識牌桌場景的俯視角度，比準備桌椅高一些，看得清楚桌面上的牌。 */
     private const val TABLE_OVERVIEW_PITCH: Float = 45f
 
-    /** 牌牆的面數。 */
-    const val WALL_SIDES: Int = 4
-
-    /** 牌牆每面的墩數。 */
-    const val WALL_STACKS_PER_SIDE: Int = 17
-
-    /** 牌牆每墩的層數。 */
-    const val WALL_LAYERS: Int = 2
+    /** 牌牆的各面從鏡頭這一側開始往左排，與對局中相同。 */
+    private val WALL_QUARTER_TURNS: List<Int> = listOf(0, 3, 2, 1)
 
     /** 示意已被摸走的張數。 */
     private const val DRAWN_TILES: Int = 12
@@ -424,7 +416,7 @@ internal object GuideScenes {
     private const val STARTING_SCORE: Int = 25000
 
     /** 示意的牌牆剩餘張數。 */
-    const val EXAMPLE_WALL_REMAINING: Int = 70
+    private const val EXAMPLE_WALL_REMAINING: Int = 70
 
     /** 示意的局數。 */
     private const val EXAMPLE_ROUND_NUMBER: Int = 1

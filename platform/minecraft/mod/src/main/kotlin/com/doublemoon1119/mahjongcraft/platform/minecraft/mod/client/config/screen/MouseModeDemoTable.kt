@@ -16,8 +16,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scene
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scene.GuideSceneTileGlow
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scene.GuideScenes
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scene.GuideViewer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModeInfoPreview
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tile.ClientHandTileLayoutController
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTilePose
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mousemode.MouseModeSeat
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mousemode.MouseModeZoomLimit
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.status.TableStatusPages
@@ -136,24 +136,16 @@ internal class MouseModeDemoTable(private val round: MouseModeDemoRound) {
             handFaces = round.hand,
             viewer = GuideViewer.current(),
             rivers = round.rivers,
-            drawnTiles = MouseModeDemoRound.DRAWN_TILES,
+            wall = MouseModeDemoRound.WALL,
         )
         val discard = overview.tiles.last { it.region == GuideSceneRegion.RIVER }
-        // 牌牆最後一墩的上層翻開。
-        val indicator = overview.tiles.filter { it.region == GuideSceneRegion.WALL }.let { wall -> wall.last { tile -> tile.y == wall.maxOf { it.y } } }
         val dealerSeat = overview.playerInfo?.players?.indexOfFirst { it.playerId == overview.playerInfo.dealerPlayerId } ?: 0
         val seats = overview.playerInfo?.players.orEmpty()
         val placement = MahjongTileTableLayout.tableStatusPlacement(0, 0, 0)
         val pages = TableStatusPages.of(overview.roundInfo?.lines.orEmpty(), hasObjects = false)
         return overview.copy(
             blocks = overview.blocks.filter { it.position.y >= 0 },
-            tiles = overview.tiles.map { tile ->
-                when {
-                    tile === discard -> tile.copy(glow = GuideSceneTileGlow.LATEST_DISCARD)
-                    tile === indicator -> tile.copy(assetKey = MouseModeDemoRound.INDICATOR, pose = MahjongTilePose.FACE_UP)
-                    else -> tile
-                }
-            },
+            tiles = overview.tiles.map { tile -> if (tile === discard) tile.copy(glow = GuideSceneTileGlow.LATEST_DISCARD) else tile },
             roundInfo = null,
             playerInfo = null,
             tableStatus = GuideSceneTableStatus(
@@ -167,7 +159,7 @@ internal class MouseModeDemoTable(private val round: MouseModeDemoRound) {
                 dealerSeat = dealerSeat,
                 turnSeat = MouseModeDemoRound.DISCARDING_SEAT,
                 page = pages.pageAt(0),
-                remainingCount = pages.remainingCount,
+                remainingCount = MouseModeInfoPreview.WALL_REMAINING,
                 x = placement.x,
                 y = placement.y,
                 z = placement.z,

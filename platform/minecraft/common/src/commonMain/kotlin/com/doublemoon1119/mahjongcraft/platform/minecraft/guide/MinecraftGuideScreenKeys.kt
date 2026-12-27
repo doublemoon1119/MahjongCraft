@@ -197,6 +197,9 @@ object MinecraftGuideScreenKeys {
     /** 示意畫面中剛打出的牌的說明。 */
     const val PLAY_MOUSE_EXAMPLE_DISCARD: String = "mahjongcraft.guide_screen.play.mouse.example.discard"
 
+    /** 示意畫面中桌面中央局況面板的說明。 */
+    const val PLAY_MOUSE_EXAMPLE_TABLE_STATUS: String = "mahjongcraft.guide_screen.play.mouse.example.table_status"
+
     /** 「倒數計時」標題。 */
     const val PLAY_TIMER_HEADING: String = "mahjongcraft.guide_screen.play.timer.heading"
 

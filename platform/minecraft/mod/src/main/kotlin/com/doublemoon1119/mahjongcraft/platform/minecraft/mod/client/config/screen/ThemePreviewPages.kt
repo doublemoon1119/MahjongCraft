@@ -17,6 +17,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.entity.Mo
 import com.doublemoon1119.mahjongcraft.platform.minecraft.stick.MahjongScoringStickDenomination
 import com.doublemoon1119.mahjongcraft.platform.minecraft.theme.MinecraftThemeScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.MinecraftTileAssetRegistry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.TILE_BACK_PREVIEW_ASSET_KEY
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.UNKNOWN_TILE_ASSET_KEY
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.allTileAssetKeys
 import net.minecraft.core.BlockPos
@@ -54,7 +55,7 @@ internal class ThemePreviewPages(
                 InterfacePreviewSample.MENUS -> contents.of(sample, emptySet())
                 InterfacePreviewSample.HUD -> contents.of(sample, hudTileAssetKeys)
                 InterfacePreviewSample.MOUSE_MODE -> MouseModeDemoRenderer.scene.let { scene ->
-                    contents.of(sample, hudTileAssetKeys + UNKNOWN_TILE_ASSET_KEY + scene.tiles.mapNotNull { it.assetKey }) + contents.of(scene) + contents.ofItems(listOf(ModItems.MAHJONG_DICE))
+                    contents.of(sample, hudTileAssetKeys + UNKNOWN_TILE_ASSET_KEY + TILE_BACK_PREVIEW_ASSET_KEY + scene.tiles.mapNotNull { it.assetKey }) + contents.of(scene) + contents.ofItems(listOf(ModItems.MAHJONG_DICE))
                 }
             }
             ThemePreviewPage.Interface(sample = sample, content = content)

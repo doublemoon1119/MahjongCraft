@@ -13,6 +13,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.M
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModeHandArea
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModeHudAreas
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModeHudLayout
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.TableStatusPanelRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.table.DiceRollPanel
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mousemode.MinecraftMouseModeKeys
 import net.minecraft.client.Minecraft
@@ -65,6 +66,9 @@ internal class MouseModeDemoRenderer(private val hud: MahjongHudPreviewRenderer,
 
         /** 剛打出的牌的提示。 */
         DISCARD,
+
+        /** 桌面中央的局況面板。 */
+        TABLE_STATUS,
     }
 
     /**
@@ -184,7 +188,29 @@ internal class MouseModeDemoRenderer(private val hud: MahjongHudPreviewRenderer,
             (Part.ROUND_INFO to areas.getValue(MouseModeHudElement.ROUND_INFO)) +
             PLAYERS.map { Part.PLAYER to areas.getValue(it) } +
             listOfNotNull(discard?.let { Part.DISCARD to it }) +
-            (Part.HAND to ScreenRectangle(handLeft, hand.top, hand.right - handLeft, handBottom - hand.top))
+            (Part.HAND to ScreenRectangle(handLeft, hand.top, hand.right - handLeft, handBottom - hand.top)) +
+            listOfNotNull(tableStatusArea(view, width, height)?.let { Part.TABLE_STATUS to it })
+    }
+
+    /**
+     * 桌面中央的局況面板在畫面上的範圍。
+     *
+     * @param view 示範牌桌與鏡頭。
+     * @param width 範圍的寬度。
+     * @param height 範圍的高度。
+     * @return 包住面板四個角的範圍。看不到面板時為 null。
+     */
+    private fun tableStatusArea(view: MouseModeDemoTable.View, width: Int, height: Int): ScreenRectangle? {
+        val panel = view.scene.tableStatus ?: return null
+        val half = TableStatusPanelRenderer.HALF.toDouble()
+        val corners = listOf(-half to -half, -half to half, half to -half, half to half).map { (x, z) ->
+            view.shot.screenPosition(panel.x + x, panel.y, panel.z + z, width.toDouble() / height) ?: return null
+        }
+        val left = ((1 + corners.minOf { it.first }) / 2 * width).roundToInt()
+        val right = ((1 + corners.maxOf { it.first }) / 2 * width).roundToInt()
+        val top = ((1 - corners.maxOf { it.second }) / 2 * height).roundToInt()
+        val bottom = ((1 - corners.minOf { it.second }) / 2 * height).roundToInt()
+        return ScreenRectangle(left, top, right - left, bottom - top)
     }
 
     /**
@@ -215,12 +241,12 @@ internal class MouseModeDemoRenderer(private val hud: MahjongHudPreviewRenderer,
      * @param height 範圍的高度。
      */
     private fun renderDice(context: GuiGraphics, width: Int, height: Int) {
-        val diceWidth = DiceRollPanel.width(DICE_POINTS.size).roundToInt()
+        val diceWidth = DiceRollPanel.width(MouseModeDemoRound.DICE_POINTS.size).roundToInt()
         val diceHeight = DiceRollPanel.PANEL_HEIGHT.roundToInt()
         MouseModeDicePopupRenderer.draw(
             context = context,
             area = ScreenRectangle((width * DICE_CENTER).roundToInt() - diceWidth / 2, (height * DICE_MIDDLE).roundToInt() - diceHeight / 2, diceWidth, diceHeight),
-            points = DICE_POINTS,
+            points = MouseModeDemoRound.DICE_POINTS,
             frame = DiceRollPanel.Frame(opacity = 1f, diceScale = 1f),
         )
     }
@@ -274,9 +300,6 @@ internal class MouseModeDemoRenderer(private val hud: MahjongHudPreviewRenderer,
 
         /** 擲骰結果的垂直位置，以範圍的高度為 1。 */
         private const val DICE_MIDDLE: Double = 0.24
-
-        /** 範例的點數。 */
-        private val DICE_POINTS: List<Int> = listOf(3, 5)
 
         /** 範例不跟隨游標。 */
         private const val NO_POINTER: Int = -1

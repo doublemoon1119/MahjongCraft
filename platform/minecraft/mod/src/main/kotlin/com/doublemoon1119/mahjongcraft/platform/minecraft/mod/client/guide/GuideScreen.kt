@@ -548,6 +548,7 @@ internal class GuideScreen(
         MouseModeDemoRenderer.Part.ROUND_INFO -> MinecraftGuideScreenKeys.PLAY_MOUSE_EXAMPLE_ROUND
         MouseModeDemoRenderer.Part.PLAYER -> MinecraftGuideScreenKeys.PLAY_MOUSE_EXAMPLE_PLAYER
         MouseModeDemoRenderer.Part.DISCARD -> MinecraftGuideScreenKeys.PLAY_MOUSE_EXAMPLE_DISCARD
+        MouseModeDemoRenderer.Part.TABLE_STATUS -> MinecraftGuideScreenKeys.PLAY_MOUSE_EXAMPLE_TABLE_STATUS
     }
 
     override fun mouseWheelScrolled(mouseX: Double, mouseY: Double, amount: Double): Boolean {

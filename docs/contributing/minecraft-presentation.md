@@ -149,6 +149,9 @@ rules come from collisions that only showed up in game, so check them even when 
 - If a client receives a message ID that is not registered, it displays the full ID and logs one warning for
   that ID. An argument it cannot understand is preserved in its position as `?`, with one warning. A malformed
   JSON document still decodes to an empty list.
+- Override `maximumFaceUpWallTiles` when the rule reveals tiles of the wall during a round, such as dora indicators in
+  riichi mahjong. Mouse mode lists the revealed tiles in the top left corner and fills up to this number with tile
+  backs. The default of 0 lists only the revealed tiles.
 - See the [pairing example registration](../../example/platform/minecraft/common/src/commonMain/kotlin/com/doublemoon1119/mahjongcraft/example/minecraft/presentation/ExamplePairingRoundInfo.kt),
   the [Minecraft mod parameter builder test](../../platform/minecraft/mod/src/test/kotlin/com/doublemoon1119/mahjongcraft/platform/minecraft/mod/text/RoundInfoLineTextBuilderTest.kt)
   and the [example provider test](../../example/platform/minecraft/common/src/commonTest/kotlin/com/doublemoon1119/mahjongcraft/example/minecraft/presentation/ExamplePairingPresentationTest.kt).

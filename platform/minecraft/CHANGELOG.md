@@ -27,6 +27,9 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
   be turned off in the client settings.
 - Extension API `RoundInfoLineProvider.buildTableLines`: shorter text for that panel. By default it shows the same lines
   as the round info.
+- Extension API `RoundInfoLineProvider.maximumFaceUpWallTiles`: how many tiles of the wall a round can reveal at most,
+  such as dora indicators. Mouse Mode shows those still to be revealed face down. The default of 0 lists only the
+  revealed ones.
 - Extension API `MahjongTables.interact` with the hit position, so that a custom table of the same height
   supports clicking the panel.
 - Resource packs can replace the buttons and the background of screens, HUD panels and the panels shown at the table.
@@ -36,7 +39,7 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
   use the buttons above the hand for calls and wins. The Settings button in the top right corner changes the camera, the
   hand tilt and the controls while you play, and lets you drag the information and buttons on the table to other places.
   The wall and the hand analysis can be hidden, and face-up indicator tiles in the wall are also listed in the top left
-  corner. Press F1 to hide everything but the table.
+  corner. In riichi mahjong, those still to be revealed show their backs. Press F1 to hide everything but the table.
   Drag the tiles in your hand to put them in your own order. This turns auto sort off until you turn it on again.
   Click an empty area of a settlement to move on; once every player in the match has done so, the next page comes early.
   It also shows nearby matches you are not playing in. Drag with the right button to look at them from any angle, and
@@ -129,13 +132,15 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
 - 桌子中央新增局況面板，顯示各家的風位與分數、莊家、輪到誰，以及目前的局數。對面板按右鍵，可以在文字與放在桌子中央的牌或物件之間切換。
   牌譜回放也會顯示，並可在用戶端設定關閉。
 - 擴充 API `RoundInfoLineProvider.buildTableLines`：提供這個面板用的較短文字，預設與本局資訊相同。
+- 擴充 API `RoundInfoLineProvider.maximumFaceUpWallTiles`：一局中牌牆最多會翻開幾張牌，例如寶牌指示牌。滑鼠模式會以牌背
+  顯示還沒翻開的牌。預設為 0，只列出已經翻開的牌。
 - 擴充 API `MahjongTables.interact` 可傳入點擊位置，讓桌面高度相同的自訂桌子也能點擊面板。
 - 資源包可以替換介面的按鈕，以及介面、HUD 與牌桌上各種面板的背景。
 - 可以在用戶端設定更換模組的主題，套用前能先預覽介面、方塊、物品、實體和場景。內建「木質主題」，包含木紋與綠絨布介面，
   以及木紋牌背。
 - 滑鼠模式：對局中按 `'` 從上方看著牌桌，用游標操作。點一下手牌就會打出，手牌上方的按鈕可以鳴牌與胡牌。右上角的「設定」可以邊打邊
   調整鏡頭、手牌傾斜與操作方式，也可以直接在牌桌上拖動各項資訊與按鈕的位置。
-  牌牆與手牌分析可以各自關閉，牌牆中翻開的指示牌也會列在左上角。按 F1 可以隱藏介面，只看牌桌。
+  牌牆與手牌分析可以各自關閉，牌牆中翻開的指示牌也會列在左上角，日麻還沒翻開的以牌背顯示。按 F1 可以隱藏介面，只看牌桌。
   按住手牌拖曳可以自己排順序，自動整理手牌會隨之關閉，重新開啟後恢復排序。
   結算時點空白處表示看完了，同一場的玩家都點過就提早換頁。
   也可以用來旁觀附近的對局。旁觀時按住右鍵拖曳可以從任何角度看，也可以在設定中開啟「攤開其他手牌」，在房間允許旁觀者

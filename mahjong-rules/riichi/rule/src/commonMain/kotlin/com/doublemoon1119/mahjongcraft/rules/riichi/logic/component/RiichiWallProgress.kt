@@ -76,7 +76,7 @@ data class RiichiWallProgress(
         internal const val DEFAULT_RINSHAN_TILE_COUNT = 4
 
         /** 一局最多翻開的寶牌指示牌：開局一張，加上最多四次開槓各一張。 */
-        internal const val MAX_DORA_INDICATOR_COUNT = 5
+        const val MAX_DORA_INDICATOR_COUNT = 5
     }
 }
 

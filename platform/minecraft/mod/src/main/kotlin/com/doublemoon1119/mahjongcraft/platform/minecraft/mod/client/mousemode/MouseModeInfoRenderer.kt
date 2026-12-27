@@ -1,6 +1,5 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode
 
-import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.Wind
 import com.doublemoon1119.mahjongcraft.logic.module.PublicPlayerIndicator
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.BuiltInRoundInfoLineKeys
@@ -33,8 +32,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.Mahjo
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mousemode.MouseModeSeat
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.info.MahjongPlayerInfoEntry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.info.shownChangesFor
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.MinecraftTileAssetRegistry
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.toAssetKey
 import com.mojang.blaze3d.systems.RenderSystem
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.GuiGraphics
@@ -68,7 +65,6 @@ import kotlin.uuid.toKotlinUuid
  * @property automaticControls 畫面左側的自動操作清單，各家的資訊要讓開它。
  * @property positions 各個 HUD 的位置。
  * @property wall 找出牌牆中翻開的牌。
- * @property tileAssets 牌面資源。
  * @property appearances 牌組外觀。
  * @property clock 計算淡入淡出的時鐘。
  */
@@ -84,7 +80,6 @@ class MouseModeInfoRenderer(
     private val automaticControls: AutomaticControlStatusHudRenderer,
     private val positions: MouseModeHudPositions,
     private val wall: MouseModeWall,
-    private val tileAssets: MinecraftTileAssetRegistry,
     private val appearances: ClientTileAppearanceResolver,
     private val clock: RealTimeClientMonotonicClock,
 ) {
@@ -232,7 +227,7 @@ class MouseModeInfoRenderer(
         RenderSystem.enableBlend()
         val layout = MouseModeHudLayout(context.guiWidth(), context.guiHeight(), positions.current)
         roundArea = round?.let {
-            val tiles = wall.faceUpTiles(Minecraft.getInstance(), shown.tableId).map { face -> face.toAssetKey(tileAssets) }
+            val tiles = wall.indicatorAssetKeys(Minecraft.getInstance(), shown.tableId, it.maximumFaceUpWallTiles)
             drawRound(context, Round(texts = roundInfo.texts(it.lines, it.offlinePaused), tiles = tiles), layout)
         }
         if (players != null) drawPlayers(context, players, shown, layout, status?.turnSeat, drawsIcons = opacity >= ICON_OPACITY)
@@ -360,12 +355,12 @@ class MouseModeInfoRenderer(
     private fun previewRound(): Round = Round(
         texts = roundInfo.texts(
             lines = listOf(
-                RoundInfoLine(BuiltInRoundInfoLineKeys.ROUND_NUMBER, listOf(RoundInfoArgument.Number(PREVIEW_ROUND_NUMBER))),
-                RoundInfoLine(BuiltInRoundInfoLineKeys.WALL_REMAINING, listOf(RoundInfoArgument.Number(PREVIEW_WALL_REMAINING))),
+                RoundInfoLine(BuiltInRoundInfoLineKeys.ROUND_NUMBER, listOf(RoundInfoArgument.Number(MouseModeInfoPreview.ROUND_NUMBER))),
+                RoundInfoLine(BuiltInRoundInfoLineKeys.WALL_REMAINING, listOf(RoundInfoArgument.Number(MouseModeInfoPreview.WALL_REMAINING))),
             ),
             offlinePaused = false,
         ),
-        tiles = listOf(PREVIEW_INDICATOR.toAssetKey(tileAssets)),
+        tiles = MouseModeWall.withFaceDown(listOf(MouseModeInfoPreview.INDICATOR), MouseModeInfoPreview.MAXIMUM_INDICATORS),
     )
 
     /**
@@ -636,12 +631,6 @@ class MouseModeInfoRenderer(
         /** 範例的分數。 */
         const val PREVIEW_SCORE: Int = 25_000
 
-        /** 範例的局數。 */
-        const val PREVIEW_ROUND_NUMBER: Int = 1
-
-        /** 範例的牌牆剩餘張數。 */
-        const val PREVIEW_WALL_REMAINING: Int = 70
-
         /** 完全淡入或淡出的時間。 */
         val FADE_TIME: Duration = 300.milliseconds
 
@@ -701,9 +690,6 @@ class MouseModeInfoRenderer(
 
         /** 翻開的牌一列最多幾張。 */
         const val INDICATOR_COLUMNS: Int = 8
-
-        /** 範例中翻開的牌。 */
-        val PREVIEW_INDICATOR: Tile = Tile.Numeric(Tile.Suit.Dot, 5)
 
         /** 輪到的那一家外框的粗細。 */
         const val TURN_FRAME_WIDTH: Int = 2

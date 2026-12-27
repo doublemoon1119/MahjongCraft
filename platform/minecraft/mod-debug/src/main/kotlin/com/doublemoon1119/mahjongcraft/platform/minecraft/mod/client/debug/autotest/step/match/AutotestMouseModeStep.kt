@@ -47,9 +47,11 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.M
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientMahjongStateStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tile.ClientHandTileLayoutController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.DiceRollPresentationEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongRoundInfoEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongTableStatusEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTileEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mousemode.MinecraftMouseModeKeys
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RiichiWallProgress
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleConfig
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
@@ -165,6 +167,8 @@ internal object AutotestMouseModeStep : AutotestStep {
         configStore.save(config.copy(mouseMode = config.mouseMode.copy(wallEnabled = false, handAnalysisEnabled = false)))
         check("Turning the wall off hides every tile of it", waitUntil(MOUSE_MODE_TICKS) { hiddenWallTiles() == expected }, "${hiddenWallTiles()} of $expected")
         check("The face-up wall tiles are still listed", GlobalContext.get().get<MouseModeWall>().faceUpTiles(client, tableId).isNotEmpty())
+        val roundInfo = client.level?.entitiesForRendering()?.filterIsInstance<MahjongRoundInfoEntity>()?.firstOrNull { it.managedTableId == tableId }
+        check("The round info knows how many wall tiles can be revealed", roundInfo?.maximumFaceUpWallTiles == RiichiWallProgress.MAX_DORA_INDICATOR_COUNT, "${roundInfo?.maximumFaceUpWallTiles}")
         screenshot("wall-hidden")
         configStore.save(config)
         check("Turning the wall on shows it again", waitUntil(MOUSE_MODE_TICKS) { hiddenWallTiles() == 0 })
