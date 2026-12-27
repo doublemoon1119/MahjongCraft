@@ -732,7 +732,6 @@ class WorldRuntimeLifecycle(
      *
      * - 加入時通知玩家麻將資料狀態。
      * - 麻將資料可用時，另通知玩家連線服務：加入時取消舊的離線工作，離線時套用離線政策。
-     *   結算換頁也不再等離線的玩家。
      * - 離線政策是業務：只在就緒時收到，所以關服時原版登出玩家不會觸發它。同一個 UUID 已有另一條仍在玩家表中的連線時不套用。
      *
      * @param services 這個存檔的伺服器端服務。
@@ -746,7 +745,6 @@ class WorldRuntimeLifecycle(
         worldEvents.onPlayerDisconnect { player ->
             if (services.dataStatus.isMahjongAvailable && player.hasNoOtherLiveConnection()) {
                 services.playerConnections.onDisconnected(player.uuid.toKotlinUuid())
-                services.settlementPageAdvancer.playerLeft(player.server, player.uuid.toKotlinUuid())
             }
         }
     }

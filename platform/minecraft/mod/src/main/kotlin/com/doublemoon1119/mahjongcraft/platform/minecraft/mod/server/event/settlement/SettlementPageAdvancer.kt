@@ -20,7 +20,8 @@ import kotlin.uuid.toKotlinUuid
 /**
  * 真人玩家都看完結算的一頁時提早換頁。
  *
- * - 只等這一場目前在線上的真人玩家，AI 與旁觀者不算。有人沒有表示看完時照原本的時間換頁；他離線後不再等他。
+ * - 只等這一場目前在線上的真人玩家，AI 與旁觀者不算。有人沒有表示看完時照原本的時間換頁。
+ * - 有人離線時不會因此換頁：這一頁照原本的時間結束，他來得及回來繼續看。之後有人表示看完時，只看當時還在線上的玩家。
  * - 換頁是讓面板直接跳到這一頁開始淡出的時刻。桌上已排在後面的演出與整桌的呈現期限提早同樣的時間：之後的結算面板、
  *   牌還沒開始的動作，順序與間隔都不變。
  * - 打牌途中的面板不提早，別人還在打牌。
@@ -50,21 +51,7 @@ class SettlementPageAdvancer(
         if (ticksUntilFadeOut(player.serverLevel(), panel, confirmation.page) == null) return
         forgetFinished(player.server)
         confirmations.confirm(tableId, panelId, confirmation.page, playerId)
-        turnIfComplete(player.serverLevel(), tableId, panel, confirmation.page, leaving = null)
-    }
-
-    /**
-     * 玩家離線後不再等他：其他人都看完的頁馬上換頁。在伺服器主執行緒呼叫。
-     *
-     * @param server 伺服器。
-     * @param playerId 離線的玩家，這時可能還在線上名單中。
-     */
-    fun playerLeft(server: MinecraftServer, playerId: Uuid) {
-        forgetFinished(server)
-        confirmations.pending.forEach { pending ->
-            val (world, panel) = findPanel(server, pending.panelId) ?: return@forEach
-            turnIfComplete(world, pending.tableId, panel, pending.page, leaving = playerId)
-        }
+        turnIfComplete(player.serverLevel(), tableId, panel, confirmation.page)
     }
 
     /**
@@ -84,11 +71,10 @@ class SettlementPageAdvancer(
      * @param tableId 牌桌。
      * @param panel 目前的面板。
      * @param page 第幾頁。
-     * @param leaving 正在離線的玩家，不等他。沒有時為 null。
      */
-    private fun turnIfComplete(world: ServerLevel, tableId: Uuid, panel: PagedSettlementPanel, page: Int, leaving: Uuid?) {
+    private fun turnIfComplete(world: ServerLevel, tableId: Uuid, panel: PagedSettlementPanel, page: Int) {
         val ticks = ticksUntilFadeOut(world, panel, page) ?: return
-        val online = humansOf(tableId).filterTo(mutableSetOf()) { it != leaving && world.server.playerList.getPlayer(it.toJavaUuid()) != null }
+        val online = humansOf(tableId).filterTo(mutableSetOf()) { world.server.playerList.getPlayer(it.toJavaUuid()) != null }
         if (!confirmations.isComplete(tableId, online)) return
         confirmations.forget(tableId)
         advance(world, tableId, panel, ticks)
