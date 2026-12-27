@@ -5,6 +5,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftClient
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.catalogue.RuleCatalogueScreenController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.screen.MahjongClientConfigScreenController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.capture.AutotestBackgroundPack
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestClientRunner.Companion.withStepTickLease
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestContext
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestCursor
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStep
@@ -44,8 +45,8 @@ import kotlin.math.abs
 internal object AutotestBackgroundsStep : AutotestStep {
     override val id: String = "backgrounds"
 
-    /** 重新載入資源時遊戲會暫停，不能在加速中進行。 */
-    override val tickLease: AutotestStepTickLease = AutotestStepTickLease.NONE
+    /** 重新載入資源時遊戲會暫停，不能在加速中進行，所以只有世界中的演出預覽在刻速租約下執行。 */
+    override val tickLease: AutotestStepTickLease = AutotestStepTickLease.SELF
 
     override suspend fun run(context: AutotestContext) {
         val client = context.client
@@ -101,7 +102,9 @@ internal object AutotestBackgroundsStep : AutotestStep {
         client.setScreen(null)
 
         if (!teleport(x = 0.5, y = -60.0, z = 1.5, yaw = 0f, pitch = 35f)) return
-        WORLD_PREVIEWS.forEach { preview -> if (!checkWorldPreview(preview)) return }
+        withStepTickLease(client.singleplayerServer) {
+            for (preview in WORLD_PREVIEWS) if (!checkWorldPreview(preview)) break
+        }
     }
 
     /**
