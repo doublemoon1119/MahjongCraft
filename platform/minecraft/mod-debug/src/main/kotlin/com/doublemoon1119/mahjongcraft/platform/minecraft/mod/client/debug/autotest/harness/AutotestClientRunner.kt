@@ -430,14 +430,15 @@ internal class AutotestClientRunner(
          *
          * @param server 整合伺服器。沒有時為 null。
          * @param block 要執行的工作。
+         * @return [block] 執行完，而且刻速已確認回到原速時為 true。為 false 時失敗已記錄，呼叫端不應接著存檔或離開世界。
          */
-        internal suspend fun AutotestContext.withStepTickLease(server: MinecraftServer?, block: suspend () -> Unit) {
+        internal suspend fun AutotestContext.withStepTickLease(server: MinecraftServer?, block: suspend () -> Unit): Boolean {
             if (tickMode() != AutotestTickMode.ACCELERATED || server == null) {
                 block()
-                return
+                return true
             }
             val world = AutotestWorldServices.services(server)
-            AutotestWorldServices.debug(server).aiDecisionTimeouts.overrideAll(Duration.INFINITE).use {
+            return AutotestWorldServices.debug(server).aiDecisionTimeouts.overrideAll(Duration.INFINITE).use {
                 // 每個條件成立的刻結束次數，依序為自動推進、在線倒數；在伺服器執行緒寫入。
                 val closedBy = AtomicLongArray(GATE_CONDITIONS.size)
                 val gateClosed = {
@@ -450,6 +451,7 @@ internal class AutotestClientRunner(
                     timings += AutotestTiming(TICK_LEASE_TIMING, mapOf("serverCompleted" to lease.serverCompleted, "clientCompleted" to lease.clientCompleted))
                 }
                 timings += AutotestTiming(GATE_TIMING, GATE_CONDITIONS.mapIndexed { index, name -> name to closedBy.get(index) }.toMap())
+                ran != null
             }
         }
 
