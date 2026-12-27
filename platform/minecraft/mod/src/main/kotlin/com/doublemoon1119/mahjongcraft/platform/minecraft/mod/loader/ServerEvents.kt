@@ -72,7 +72,7 @@ interface ServerEvents {
     fun onPlayerJoin(listener: (ServerPlayer) -> Unit)
 
     /**
-     * 玩家離線時。玩家的連線物件仍是離線前的那一個。
+     * 玩家離線時，在伺服器主執行緒呼叫。玩家的連線物件仍是離線前的那一個。
      *
      * @param listener 收到離線的玩家。
      */
