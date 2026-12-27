@@ -774,15 +774,16 @@ class MahjongTableRoomService internal constructor(
      *
      * @param player 操作者，權限由權威用例重驗。
      * @param previousPlayerId 被排除者上次的成員編號。null 表示解除全部。
+     * @param allowed 成功時送給操作者的回饋。null 時不回饋，例如畫面上的名單本身就會更新。
      */
-    fun allowRejoining(player: ServerPlayer, previousPlayerId: Uuid?) {
+    fun allowRejoining(player: ServerPlayer, previousPlayerId: Uuid?, allowed: MinecraftPlayerFeedback? = null) {
         if (dataStatus.rejectIfUnavailable(player)) return
         val playerId = player.uuid.toKotlinUuid()
         scope.launch(dispatchers.main) {
             val tableId = membershipRepository.getVenueId(playerId) ?: return@launch
             when (val result = allowParticipant(tableId, playerId, previousPlayerId)) {
-                is Outcome.Success -> Unit
-                is Outcome.Error -> publishRoomError(playerId, result.error)
+                is Outcome.Success -> allowed?.let { feedbackPublisher.publish(playerId, it) }
+                is Outcome.Error -> feedbackPublisher.publish(playerId, MinecraftRoomFeedbackResolver.allowRejoiningError(result.error))
             }
         }
     }

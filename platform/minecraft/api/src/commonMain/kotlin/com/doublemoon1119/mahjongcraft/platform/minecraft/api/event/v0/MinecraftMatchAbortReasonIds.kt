@@ -14,4 +14,7 @@ object MinecraftMatchAbortReasonIds {
 
     /** 玩家破壞桌子，且伺服器政策允許移除進行中的對局。 */
     const val TABLE_BROKEN_BY_PLAYER: String = "mahjongcraft:table_broken_by_player"
+
+    /** 管理員以指令中止對局。 */
+    const val ABORTED_BY_ADMINISTRATOR: String = "mahjongcraft:aborted_by_administrator"
 }

@@ -2,9 +2,9 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.objectinfo
 
 import com.doublemoon1119.mahjongcraft.logic.base.TileFaceView
 import com.doublemoon1119.mahjongcraft.platform.minecraft.ai.AiStrategyDisplayNameRegistry
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.RoundInfoLineTextBuilder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTilePose
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.RoundInfoLineTextBuilder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.toNameText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.MinecraftRoomScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.RuleModuleDisplayNameRegistry

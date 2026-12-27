@@ -195,6 +195,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.Sea
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.SeatingSessionFactory
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.StoolSeatServiceLookup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableLifecycleService
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.admin.RunningTables
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.admin.TableAdminCommand
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.admin.TableDescriptions
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.adoption.LoadedManagedEntities
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.adoption.TableAdoption
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.adoption.TableAdoptionCandidates
@@ -442,6 +445,9 @@ val modServerModule = module {
         scoped<TablePresentationSettlementListeners>()
 
         scoped<HistoryCommand>()
+        scoped<RunningTables>()
+        scoped<TableDescriptions>()
+        scoped<TableAdminCommand>()
         // 量測用 observer 只在壓力測試另建的實例傳入，正式組裝不提供。最後寫入的上限取自這次存檔的停止時限。
         scoped {
             val persistence = get<AuthoritativeStatePersistence>()

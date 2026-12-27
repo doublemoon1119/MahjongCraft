@@ -28,7 +28,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.character.C
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongClientConfigStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongClientConfigUpdateResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.screen.ClientConfigCommand
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.screen.HudLayoutCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.screen.MahjongClientConfigScreenController
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.screen.ThemeCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.development.ClientResultObservers
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.ClientResultInbox
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.PlayerDecisionHudController
@@ -183,6 +185,8 @@ class MahjongCraftClientBootstrap(
         koin.get<AutomaticControlCommand>().register(events)
         koin.get<AutomaticControlStatusHudClicks>().register(events)
         koin.get<ClientConfigCommand>().register(events)
+        koin.get<HudLayoutCommand>().register(events)
+        koin.get<ThemeCommand>().register(events)
         koin.get<HistoryScreenController>().register(events)
         koin.get<HistoryScreenCommand>().register(events)
         val ruleCatalogueController = koin.get<RuleCatalogueScreenController>().also { it.register(events) }

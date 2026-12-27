@@ -68,7 +68,7 @@ object MinecraftMessageKeys {
     /** 遊戲主持人不參與準備機制。 */
     const val HOST_READY_NOT_REQUIRED = "mahjongcraft.message.host_ready_not_required"
 
-    /** 只有遊戲主持人可以開始對局。 */
+    /** 只有遊戲主持人可以執行這個操作。 */
     const val NOT_GAME_HOST = "mahjongcraft.message.not_game_host"
 
     /** 目前人數不符合規則限制的人數區間，無法開始對局。 */
@@ -562,6 +562,96 @@ object MinecraftMessageKeys {
     /** 用戶端與伺服器的 MahjongCraft 版本不同而拒絕連線。參數依序為伺服器與用戶端的完整版本。 */
     const val VERSION_MISMATCH = "mahjongcraft.message.version_mismatch"
 
+    /** 用戶端指令要設定的狀態與目前相同。帶設定名稱與狀態。 */
+    const val CLIENT_SETTING_UNCHANGED = "mahjongcraft.message.client_setting_unchanged"
+
+    /** 已換成指定的主題。帶主題名稱。 */
+    const val THEME_CHANGED = "mahjongcraft.message.theme_changed"
+
+    /** 指定的主題已經在使用。帶主題名稱。 */
+    const val THEME_UNCHANGED = "mahjongcraft.message.theme_unchanged"
+
+    /** 資源正在重新載入，暫時不能換主題。 */
+    const val THEME_BUSY = "mahjongcraft.message.theme_busy"
+
+    /** 房主已解除一位參與者的排除。帶名稱。 */
+    const val REJOIN_ALLOWED = "mahjongcraft.message.rejoin_allowed"
+
+    /** 房主已解除全部排除。帶人數。 */
+    const val REJOIN_ALLOWED_FOR_ALL = "mahjongcraft.message.rejoin_allowed_for_all"
+
+    /** 房間目前沒有被排除的參與者。 */
+    const val NO_EXCLUDED_PARTICIPANTS = "mahjongcraft.message.no_excluded_participants"
+
+    /** 指令指定的對象不在排除名單上。帶輸入的文字。 */
+    const val EXCLUDED_PARTICIPANT_NOT_FOUND = "mahjongcraft.message.excluded_participant_not_found"
+
+    /** 目前沒有等待玩家回答的規則選擇。 */
+    const val NO_OPEN_RULE_DECISION = "mahjongcraft.message.no_open_rule_decision"
+
+    /** 這次的規則選擇只需要確認。帶確認用的指令。 */
+    const val RULE_DECISION_CONFIRMATION_ONLY = "mahjongcraft.message.rule_decision_confirmation_only"
+
+    /** 這次的規則選擇只能選一個選項。 */
+    const val RULE_DECISION_SINGLE_OPTION_ONLY = "mahjongcraft.message.rule_decision_single_option_only"
+
+    /** 規則選擇沒有指定的選項。帶輸入的文字。 */
+    const val RULE_DECISION_UNKNOWN_OPTION = "mahjongcraft.message.rule_decision_unknown_option"
+
+    /** 指定的牌目前不能選。帶輸入的文字。 */
+    const val RULE_DECISION_TILE_NOT_SELECTABLE = "mahjongcraft.message.rule_decision_tile_not_selectable"
+
+    /** 同一張牌指定了兩次。帶輸入的文字。 */
+    const val RULE_DECISION_REPEATED_TILE = "mahjongcraft.message.rule_decision_repeated_tile"
+
+    /** 選的張數不等於要求的張數。帶要求與實際的張數。 */
+    const val RULE_DECISION_WRONG_TILE_COUNT = "mahjongcraft.message.rule_decision_wrong_tile_count"
+
+    /** 選的張數不在要求的範圍。帶最少、最多與實際的張數。 */
+    const val RULE_DECISION_WRONG_TILE_COUNT_RANGE = "mahjongcraft.message.rule_decision_wrong_tile_count_range"
+
+    /** 選的牌不屬於同一組。 */
+    const val RULE_DECISION_MIXED_GROUPS = "mahjongcraft.message.rule_decision_mixed_groups"
+
+    /** 手牌查詢中目前規則選擇的標題。帶步驟名稱。 */
+    const val HAND_DECISION_TITLE = "mahjongcraft.message.hand_decision_title"
+
+    /** 手牌查詢中規則選擇的選項。帶選項清單。 */
+    const val HAND_DECISION_OPTIONS = "mahjongcraft.message.hand_decision_options"
+
+    /** 手牌查詢中需要選的張數與可選的牌。帶張數與牌。 */
+    const val HAND_DECISION_TILES = "mahjongcraft.message.hand_decision_tiles"
+
+    /** 手牌查詢中可選的張數範圍與可選的牌。帶最少、最多張數與牌。 */
+    const val HAND_DECISION_TILES_RANGE = "mahjongcraft.message.hand_decision_tiles_range"
+
+    /** 手牌查詢中回答規則選擇的方式。帶指令。 */
+    const val HAND_DECISION_HINT = "mahjongcraft.message.hand_decision_hint"
+
+    /** 管理員以指令中止對局。 */
+    const val GAME_ABORT_REASON_ADMINISTRATOR = "mahjongcraft.message.game_abort_reason_administrator"
+
+    /** 進行中對局清單的標題。帶場數。 */
+    const val TABLE_LIST_TITLE = "mahjongcraft.message.table_list_title"
+
+    /** 沒有進行中的對局。 */
+    const val TABLE_LIST_EMPTY = "mahjongcraft.message.table_list_empty"
+
+    /** 進行中對局的位置。帶座標與維度。 */
+    const val TABLE_LIST_LOCATION = "mahjongcraft.message.table_list_location"
+
+    /** 找不到牌桌位置時顯示的文字。帶牌桌識別碼。 */
+    const val TABLE_LIST_LOCATION_UNKNOWN = "mahjongcraft.message.table_list_location_unknown"
+
+    /** 進行中對局的玩家。帶玩家清單。 */
+    const val TABLE_LIST_PLAYERS = "mahjongcraft.message.table_list_players"
+
+    /** 管理員已中止指定牌桌的對局。帶牌桌。 */
+    const val TABLE_ABORTED = "mahjongcraft.message.table_aborted"
+
+    /** 指定的牌桌沒有進行中的對局。帶輸入的文字。 */
+    const val TABLE_ABORT_NOT_FOUND = "mahjongcraft.message.table_abort_not_found"
+
     /** Minecraft 語系資源必須提供的全部玩家回饋 key。 */
     val ALL: Set<String> = setOf(
         VERSION_MISMATCH,
@@ -741,5 +831,35 @@ object MinecraftMessageKeys {
         DECISION_CONFIRMATION_RETRY,
         AUTOMATIC_CONTROL_STATE_ON,
         AUTOMATIC_CONTROL_STATE_OFF,
+        CLIENT_SETTING_UNCHANGED,
+        THEME_CHANGED,
+        THEME_UNCHANGED,
+        THEME_BUSY,
+        REJOIN_ALLOWED,
+        REJOIN_ALLOWED_FOR_ALL,
+        NO_EXCLUDED_PARTICIPANTS,
+        EXCLUDED_PARTICIPANT_NOT_FOUND,
+        NO_OPEN_RULE_DECISION,
+        RULE_DECISION_CONFIRMATION_ONLY,
+        RULE_DECISION_SINGLE_OPTION_ONLY,
+        RULE_DECISION_UNKNOWN_OPTION,
+        RULE_DECISION_TILE_NOT_SELECTABLE,
+        RULE_DECISION_REPEATED_TILE,
+        RULE_DECISION_WRONG_TILE_COUNT,
+        RULE_DECISION_WRONG_TILE_COUNT_RANGE,
+        RULE_DECISION_MIXED_GROUPS,
+        HAND_DECISION_TITLE,
+        HAND_DECISION_OPTIONS,
+        HAND_DECISION_TILES,
+        HAND_DECISION_TILES_RANGE,
+        HAND_DECISION_HINT,
+        GAME_ABORT_REASON_ADMINISTRATOR,
+        TABLE_LIST_TITLE,
+        TABLE_LIST_EMPTY,
+        TABLE_LIST_LOCATION,
+        TABLE_LIST_LOCATION_UNKNOWN,
+        TABLE_LIST_PLAYERS,
+        TABLE_ABORTED,
+        TABLE_ABORT_NOT_FOUND,
     )
 }

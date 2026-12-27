@@ -595,16 +595,7 @@ class MahjongClientConfigScreen internal constructor(
             element = ConfigRow.Action(
                 name = Component.translatable(MinecraftClientConfigScreenKeys.EDIT_HUD_LAYOUT),
                 description = Component.translatable(MinecraftClientConfigScreenKeys.EDIT_HUD_LAYOUT_DESCRIPTION),
-                activate = {
-                    minecraft?.setScreen(
-                        MahjongHudLayoutEditorScreen(
-                            parent = this,
-                            initialLayout = currentDraft().hudLayout,
-                            automaticControlLabels = automaticControlPreviewLabels(),
-                            previewRenderer = hudPreviewRenderer,
-                        ),
-                    )
-                },
+                activate = ::openHudLayoutEditor,
             ),
         ) + presentationRows(MahjongPresentationToggleSection.HUD)
 
@@ -613,18 +604,7 @@ class MahjongClientConfigScreen internal constructor(
             ConfigRow.Action(
                 name = Component.translatable(MinecraftThemeScreenKeys.OPEN),
                 description = Component.translatable(MinecraftThemeScreenKeys.OPEN_DESCRIPTION),
-                activate = {
-                    minecraft?.setScreen(
-                        ThemeScreen(
-                            parent = this,
-                            switcher = themeSwitcher,
-                            hudPreview = hudPreviewRenderer,
-                            automaticControlLabels = automaticControlPreviewLabels(),
-                            sceneRenderers = sceneRenderers,
-                            tileAssets = tileAssets,
-                        ),
-                    )
-                },
+                activate = ::openThemeScreen,
             ),
             localToggle(
                 nameKey = MinecraftClientConfigScreenKeys.TILE_LABELS,
@@ -633,6 +613,32 @@ class MahjongClientConfigScreen internal constructor(
                 update = { config, enabled -> config.copy(tileLabelsEnabled = enabled) },
             ),
         ) + presentationRows(MahjongPresentationToggleSection.VISUAL_FEEDBACK)
+    }
+
+    /** 開啟 HUD 位置編輯器，返回時回到這個畫面。這個畫面必須已經顯示。 */
+    internal fun openHudLayoutEditor() {
+        minecraft?.setScreen(
+            MahjongHudLayoutEditorScreen(
+                parent = this,
+                initialLayout = currentDraft().hudLayout,
+                automaticControlLabels = automaticControlPreviewLabels(),
+                previewRenderer = hudPreviewRenderer,
+            ),
+        )
+    }
+
+    /** 開啟主題畫面，返回時回到這個畫面。這個畫面必須已經顯示。 */
+    internal fun openThemeScreen() {
+        minecraft?.setScreen(
+            ThemeScreen(
+                parent = this,
+                switcher = themeSwitcher,
+                hudPreview = hudPreviewRenderer,
+                automaticControlLabels = automaticControlPreviewLabels(),
+                sceneRenderers = sceneRenderers,
+                tileAssets = tileAssets,
+            ),
+        )
     }
 
     /**

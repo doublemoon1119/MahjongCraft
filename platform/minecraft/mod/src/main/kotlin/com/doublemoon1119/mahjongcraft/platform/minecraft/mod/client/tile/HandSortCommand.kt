@@ -2,6 +2,8 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tile
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftClientConfigScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.CLIENT_COMMAND_ROOT
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.command.clientSettingUnchangedMessage
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.command.thenOnOffToggle
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.handorder.ClientAutoSortHandPreferenceService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.handorder.ClientAutoSortHandPreferenceUpdateResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientCommand
@@ -17,7 +19,7 @@ import net.minecraft.network.chat.Component
 import net.minecraft.network.chat.MutableComponent
 
 /**
- * `/mahjongcraft_client hand_sort toggle`：切換自動整理手牌開關。跟純 client-only 的
+ * `/mahjongcraft_client hand_sort on|off|toggle`：開啟、關閉或切換自動整理手牌。跟純 client-only 的
  * [TileLabelCommand] 不同，這個偏好還要送一份 C2S 封包給
  * 伺服器——手牌 tile entity 是伺服器端共用的實體，排序結果必須由伺服器套用才會反映在實際世界座標上，
  * 純本機開關做不到，見該 channel KDoc。
@@ -37,19 +39,29 @@ class HandSortCommand(
     }
 
     override fun <S : Any> build(): LiteralArgumentBuilder<S> = literal<S>(CLIENT_COMMAND_ROOT).then(
-        literal<S>(HAND_SORT_SUBCOMMAND).then(
-            literal<S>(TOGGLE_SUBCOMMAND).executes { toggle() },
-        ),
+        literal<S>(HAND_SORT_SUBCOMMAND).thenOnOffToggle(current = preferenceService::current, set = ::set),
     )
 
-    /** 切換開關、立即持久化並同步給伺服器，並在本地聊天欄回饋「切換前狀態 → 切換後狀態」。 */
-    private fun toggle(): Int = when (val result = preferenceService.toggle()) {
+    /**
+     * 設定開關、立即持久化並同步給伺服器，並在本地聊天欄回饋「變更前狀態 → 變更後狀態」。已經是該狀態時說明沒有改變。
+     *
+     * @param enabled 要設定的狀態。
+     * @return Brigadier 結果碼。
+     */
+    private fun set(enabled: Boolean): Int = when (val result = preferenceService.set(enabled)) {
         is ClientAutoSortHandPreferenceUpdateResult.Updated -> {
             Minecraft.getInstance().player?.displayClientMessage(handSortToggledMessage(result.enabled), false)
             COMMAND_SUCCESS
         }
 
-        is ClientAutoSortHandPreferenceUpdateResult.Unchanged -> COMMAND_SUCCESS
+        is ClientAutoSortHandPreferenceUpdateResult.Unchanged -> {
+            Minecraft.getInstance().player?.displayClientMessage(
+                clientSettingUnchangedMessage(settingName = Component.translatable(MinecraftClientConfigScreenKeys.AUTO_SORT_HAND), enabled = enabled),
+                false,
+            )
+            COMMAND_SUCCESS
+        }
+
         is ClientAutoSortHandPreferenceUpdateResult.SaveFailed -> {
             Minecraft.getInstance().player?.displayClientMessage(
                 configSaveFailureMessage(
@@ -93,9 +105,6 @@ class HandSortCommand(
     private companion object {
         /** `hand_sort` 子指令節點。 */
         const val HAND_SORT_SUBCOMMAND: String = "hand_sort"
-
-        /** `toggle` 子指令節點。 */
-        const val TOGGLE_SUBCOMMAND: String = "toggle"
 
         /** Brigadier 成功回傳值。 */
         const val COMMAND_SUCCESS: Int = 1

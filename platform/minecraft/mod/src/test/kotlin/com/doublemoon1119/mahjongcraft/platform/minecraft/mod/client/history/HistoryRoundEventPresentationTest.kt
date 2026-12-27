@@ -354,6 +354,7 @@ class HistoryRoundEventPresentationTest {
         val reasons = mapOf(
             "mahjongcraft:table_missing" to MinecraftHistoryScreenKeys.ROUND_ABORT_REASON_TABLE_MISSING,
             "mahjongcraft:table_broken_by_player" to MinecraftHistoryScreenKeys.ROUND_ABORT_REASON_TABLE_BROKEN_BY_PLAYER,
+            "mahjongcraft:aborted_by_administrator" to MinecraftMessageKeys.GAME_ABORT_REASON_ADMINISTRATOR,
             "mahjongcraft:players_offline" to MinecraftMessageKeys.GAME_ABORT_REASON_PLAYERS_OFFLINE,
         )
         reasons.forEach { (reason, key) ->

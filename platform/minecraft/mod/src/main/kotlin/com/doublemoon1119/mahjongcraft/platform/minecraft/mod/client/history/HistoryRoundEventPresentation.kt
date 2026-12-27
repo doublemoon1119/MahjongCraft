@@ -648,6 +648,7 @@ internal class HistoryRoundEventPresenter(
         GameAbortReasonIds.AUTOMATIC_DECISION_FAILED,
         GameAbortReasonIds.RULE_EXECUTION_FAILED,
         GameAbortReasonIds.PLAYERS_OFFLINE,
+        MinecraftMatchAbortReasonIds.ABORTED_BY_ADMINISTRATOR,
         -> Component.translatable(minecraftAbortReasonTranslationKey(reasonId))
         else -> Component.translatable(roundOutcomes.find(reasonId) ?: exhaustiveDrawReasons.find(reasonId) ?: MinecraftHistoryScreenKeys.ROUND_OUTCOME_OTHER)
     }

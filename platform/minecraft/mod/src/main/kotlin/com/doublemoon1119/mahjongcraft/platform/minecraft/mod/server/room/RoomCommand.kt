@@ -154,6 +154,55 @@ class RoomCommand(
     }
 
     /**
+     * 房主允許一位被排除的參與者重新加入，不會把對方拉進房間。
+     *
+     * @param context Brigadier 的指令來源與候選標籤。
+     * @return 沒有玩家來源時為 0；其他情況為 1，結果以訊息回覆。
+     */
+    internal fun allow(context: CommandContext<CommandSourceStack>): Int = withExcluded(context.source) { player, candidates ->
+        val token = StringArgumentType.getString(context, TARGET_ARGUMENT)
+        val candidate = candidates.firstOrNull { it.token == token }
+        if (candidate == null) {
+            feedbackPublisher.publish(player.uuid.toKotlinUuid(), MinecraftPlayerFeedback.ExcludedParticipantNotFound(token))
+        } else {
+            roomService.allowRejoining(player, candidate.previousPlayerId, MinecraftPlayerFeedback.RejoinAllowed(candidate.name, candidate.nameTranslationKey))
+        }
+    }
+
+    /**
+     * 房主允許所有被排除的參與者重新加入，不會把他們拉進房間。
+     *
+     * @param source Brigadier 指令來源。
+     * @return 沒有玩家來源時為 0；其他情況為 1，結果以訊息回覆。
+     */
+    internal fun allowAll(source: CommandSourceStack): Int = withExcluded(source) { player, candidates ->
+        roomService.allowRejoining(player, previousPlayerId = null, allowed = MinecraftPlayerFeedback.RejoinAllowedForAll(candidates.size))
+    }
+
+    /**
+     * 讀取房主目前的排除名單後執行 [action]。不能管理名單，或名單是空的時回報原因並中止。
+     *
+     * @param source Brigadier 指令來源。
+     * @param action 以房主與不是空的名單執行的操作。
+     * @return 沒有玩家來源時為 0；其他情況為 1。
+     */
+    private fun withExcluded(source: CommandSourceStack, action: (ServerPlayer, List<ExcludedParticipantCandidate>) -> Unit): Int = withPlayer(source) { player ->
+        val playerId = player.uuid.toKotlinUuid()
+        scope.launch {
+            when (val excluded = memberCandidateResolver.listExcluded(playerId)) {
+                ExcludedParticipants.NotInRoom -> feedbackPublisher.publish(playerId, MinecraftPlayerFeedback.PlayerNotInAnyGame)
+                ExcludedParticipants.GameStarted -> feedbackPublisher.publish(playerId, MinecraftPlayerFeedback.GameAlreadyStarted)
+                ExcludedParticipants.NotHost -> feedbackPublisher.publish(playerId, MinecraftPlayerFeedback.NotGameHost)
+                is ExcludedParticipants.Listed -> if (excluded.candidates.isEmpty()) {
+                    feedbackPublisher.publish(playerId, MinecraftPlayerFeedback.NoExcludedParticipants)
+                } else {
+                    action(player, excluded.candidates)
+                }
+            }
+        }
+    }
+
+    /**
      * 房主替目前所在房間內的某個 AI 更換策略。
      *
      * @param context Brigadier 的指令來源、目標標籤與策略 key。
@@ -297,6 +346,31 @@ class RoomCommand(
     }
 
     /**
+     * 列出房主可以解除排除的參與者，作為 `allow <target>` 引數的建議，tooltip 顯示名稱。不是房主或名單是空的時不列出。
+     *
+     * @param context Brigadier 指令來源。
+     * @param builder 收集補全候選的 builder。
+     * @return 完成參與者候選的 future。
+     */
+    internal fun suggestExcluded(
+        context: CommandContext<CommandSourceStack>,
+        builder: SuggestionsBuilder,
+    ): CompletableFuture<Suggestions> {
+        val player = context.source.player ?: return builder.buildFuture()
+        return scope.suggestAsync(builder) {
+            (memberCandidateResolver.listExcluded(player.uuid.toKotlinUuid()) as? ExcludedParticipants.Listed)?.candidates.orEmpty().forEach { candidate ->
+                val token = StringArgumentType.escapeIfRequired(candidate.token)
+                if (!token.startsWith(builder.remaining, ignoreCase = true)) return@forEach
+                builder.suggest(
+                    token,
+                    candidate.nameTranslationKey?.let(Component::translatable) ?: Component.literal(candidate.name),
+                )
+            }
+            builder.build()
+        }
+    }
+
+    /**
      * 依 [listCandidates] 列出候選成員 tooltip 補全建議的共用邏輯。真人只顯示使用者名稱，AI 額外帶上
      * 序號與策略顯示名稱的 tooltip。
      *
@@ -354,7 +428,7 @@ class RoomCommand(
         private const val COMMAND_FAILURE: Int = 0
 
         /**
-         * 將 `/mahjongcraft room join|leave|ready|start|ai|kick|config` 加入每次建立的指令分派器。
+         * 將 `/mahjongcraft room join|leave|ready|start|ai|kick|allow|config` 加入每次建立的指令分派器。
          *
          * @param events 提供指令登記時機的伺服器事件來源。
          * @param commands 以指令來源找出所屬存檔的查找。
@@ -420,6 +494,18 @@ class RoomCommand(
                                             argument(TARGET_ARGUMENT, StringArgumentType.string())
                                                 .suggests { context, builder -> commands.suggest(context.source, builder) { it.suggestAllTargets(context, builder) } }
                                                 .executes { context -> commands.execute(context.source) { it.kick(context) } },
+                                        ),
+                                )
+                                .then(
+                                    literal("allow")
+                                        .then(
+                                            literal(RoomMemberCandidateResolver.ALLOW_ALL_TOKEN)
+                                                .executes { context -> commands.execute(context.source) { it.allowAll(context.source) } },
+                                        )
+                                        .then(
+                                            argument(TARGET_ARGUMENT, StringArgumentType.string())
+                                                .suggests { context, builder -> commands.suggest(context.source, builder) { it.suggestExcluded(context, builder) } }
+                                                .executes { context -> commands.execute(context.source) { it.allow(context) } },
                                         ),
                                 )
                                 .then(literal("config").executes { context -> commands.execute(context.source) { it.showConfig(context.source) } }),

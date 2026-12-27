@@ -14,6 +14,7 @@ fun minecraftAbortReasonTranslationKey(reasonId: String): String = when (reasonI
     MinecraftMatchAbortReasonIds.AI_PLAYER_MISSING -> MinecraftMessageKeys.GAME_ABORT_REASON_AI_PLAYER
     MinecraftMatchAbortReasonIds.TABLE_MISSING -> MinecraftHistoryScreenKeys.ROUND_ABORT_REASON_TABLE_MISSING
     MinecraftMatchAbortReasonIds.TABLE_BROKEN_BY_PLAYER -> MinecraftHistoryScreenKeys.ROUND_ABORT_REASON_TABLE_BROKEN_BY_PLAYER
+    MinecraftMatchAbortReasonIds.ABORTED_BY_ADMINISTRATOR -> MinecraftMessageKeys.GAME_ABORT_REASON_ADMINISTRATOR
     GameAbortReasonIds.MISSING_WIN_SETTLEMENT, GameAbortReasonIds.MISSING_DRAW_SETTLEMENT -> MinecraftMessageKeys.GAME_ABORT_REASON_SETTLEMENT
     GameAbortReasonIds.INVALID_PROGRESSION -> MinecraftMessageKeys.GAME_ABORT_REASON_PROGRESSION
     GameAbortReasonIds.AUTOMATIC_DECISION_FAILED -> MinecraftMessageKeys.GAME_ABORT_REASON_AUTOMATIC

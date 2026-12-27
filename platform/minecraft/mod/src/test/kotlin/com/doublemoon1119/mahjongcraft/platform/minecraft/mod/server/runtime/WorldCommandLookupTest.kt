@@ -9,6 +9,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.action
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.HistoryCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room.RoomCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.entry.WorldAdmission
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.admin.TableAdminCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftMessageKeys
 import com.mojang.brigadier.CommandDispatcher
 import com.mojang.brigadier.arguments.StringArgumentType
@@ -25,6 +26,7 @@ import net.minecraft.world.phys.Vec3
 import java.util.concurrent.CompletableFuture
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /** 驗證程序常駐的指令樹在每次建立的分派器上都可執行，沒有開啟中的存檔時回覆不可用。 */
@@ -69,7 +71,7 @@ class WorldCommandLookupTest {
         }
     }
 
-    /** 正式的四棵指令樹共用 `/mahjongcraft` 根節點，只有設定、牌譜、房間與對局四個子指令，沒有 debug 子指令。 */
+    /** 正式的五棵指令樹共用 `/mahjongcraft` 根節點，只有設定、牌譜、房間、牌桌管理與對局五個子指令，沒有 debug 子指令。 */
     @Test
     fun `production command trees mount only their own subcommands`() {
         val events = RecordingServerEvents()
@@ -78,12 +80,27 @@ class WorldCommandLookupTest {
         HistoryCommand.register(events, lookup.select { it.services.historyCommand })
         RoomCommand.register(events, lookup.select { it.services.roomCommand })
         InGameCommand.register(events, lookup.select { it.services.inGameCommand })
+        TableAdminCommand.register(events, lookup.select { it.services.tableAdminCommand })
         val dispatcher = CommandDispatcher<CommandSourceStack>()
 
         events.commands.forEach { it(dispatcher) }
 
         assertEquals(listOf("mahjongcraft"), dispatcher.root.children.map { it.name })
-        assertEquals(setOf("config", "history", "room", "game"), dispatcher.root.getChild("mahjongcraft").children.map { it.name }.toSet())
+        assertEquals(setOf("config", "history", "room", "game", "table"), dispatcher.root.getChild("mahjongcraft").children.map { it.name }.toSet())
+    }
+
+    /** 牌桌管理指令只有管理員等級的來源能用。 */
+    @Test
+    fun `table administration needs the operator permission level`() {
+        val events = RecordingServerEvents()
+        TableAdminCommand.register(events, WorldCommandLookup(WorldRuntimeHolder()).select { it.services.tableAdminCommand })
+        val dispatcher = CommandDispatcher<CommandSourceStack>()
+        events.commands.forEach { it(dispatcher) }
+        val admin = source(WorldRuntimeTestSupport.server(), mutableListOf())
+        val table = dispatcher.root.getChild("mahjongcraft").getChild("table")
+
+        assertTrue(table.canUse(admin.withPermission(2)))
+        assertFalse(table.canUse(admin.withPermission(1)))
     }
 
     /**

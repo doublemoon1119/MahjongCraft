@@ -3,15 +3,19 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.actio
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.AppCoroutineScope
 import com.doublemoon1119.mahjongcraft.platform.minecraft.action.GameActionVocabularyRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.metadata.v0.MinecraftModMetadata
+import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.RuleDecisionDisplayNameRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.decision.GameActionCandidateResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.decision.HandTileCandidate
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.decision.OpenRuleDecision
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world.WorldCommands
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world.suggestAsync
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.displayText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.toDisplayText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.ExhaustiveDrawReasonDisplayNameRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftPlayerFeedback
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftPlayerFeedbackPublisher
+import com.doublemoon1119.mahjongcraft.platform.minecraft.text.RuleDecisionQuestion
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.MinecraftTileAssetRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.TileDisplayNameRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.TileEmojiRegistry
@@ -23,20 +27,23 @@ import kotlinx.coroutines.launch
 import net.minecraft.commands.CommandSourceStack
 import net.minecraft.commands.Commands.argument
 import net.minecraft.commands.Commands.literal
+import net.minecraft.network.chat.Component
 import net.minecraft.server.level.ServerPlayer
 import java.util.concurrent.CompletableFuture
 import kotlin.uuid.toKotlinUuid
 
 /**
- * `/mahjongcraft game` 底下的對局階段玩家指令：`hand`、`discard`、`action`。
+ * `/mahjongcraft game` 底下的對局階段玩家指令：`hand`、`discard`、`action`、`decide`。
  *
  * - `room` 專屬房間等待階段，`game` 專屬進行中的對局，見 `RoomCommand` KDoc。
  * - 摸牌不開放指令，由伺服器自動觸發，見 [MahjongTableGameActionService] KDoc。
  * - 碰／吃／槓／胡／自摸／過統一透過 `action` 一個指令處理。候選項目由 [GameActionCandidateResolver]
  *   依目前搶槓、回應捨牌或自己回合的情境算出，玩家不需要自己組動作內容。
+ * - 規則要求玩家做的選擇（例如定缺、換三張）以 `decide` 回答，內容隨規則而異，見 [OpenRuleDecision]。
  * - `discard`／`action` 的候選 token 是可讀的牌面或動作簡寫（見 [GameActionCandidateResolver] KDoc），不看 tooltip 也懂。
  * - 第三方牌種的候選 token 可能帶命名空間冒號，因此引數用 [StringArgumentType.string]（而非 [StringArgumentType.word]），
- *   補全時用 [StringArgumentType.escapeIfRequired]，與 `RoomCommand` 策略引數相同。
+ *   補全時用 [StringArgumentType.escapeIfRequired]，與 `RoomCommand` 策略引數相同。佔用指令剩下全部文字的引數不解讀引號，
+ *   補全時直接用原本的 token。
  *
  * @property candidateResolver 依玩家目前桌況列出手牌／合法動作候選項目。
  * @property gameActionService 實際執行對局動作的服務。
@@ -46,6 +53,7 @@ import kotlin.uuid.toKotlinUuid
  * @property tileDisplayNameRegistry 解析候選 tooltip 用的牌面顯示名稱。
  * @property tileAssetRegistry 解析候選 tooltip 牌面 emoji 用的 asset key。
  * @property tileEmojiRegistry 解析候選 tooltip 牌面 emoji 字元。
+ * @property ruleDecisionDisplayNames 解析規則選擇的步驟與選項名稱。
  * @property scope 橋接 suggestion provider 內部 suspend 查詢與 Brigadier 同步 API 的協程 scope。
  */
 class InGameCommand(
@@ -57,6 +65,7 @@ class InGameCommand(
     private val tileDisplayNameRegistry: TileDisplayNameRegistry,
     private val tileAssetRegistry: MinecraftTileAssetRegistry,
     private val tileEmojiRegistry: TileEmojiRegistry,
+    private val ruleDecisionDisplayNames: RuleDecisionDisplayNameRegistry,
     private val scope: AppCoroutineScope,
 ) {
     /**
@@ -106,6 +115,16 @@ class InGameCommand(
             }
             gameActionService.act(player, resolved.candidate, resolved.selectedTileIds, resolved.decision)
         }
+    }
+
+    /**
+     * 回答規則目前要玩家做的選擇。
+     *
+     * @param context 含有指令來源與回答內容的 Brigadier 情境。
+     * @return Brigadier 命令結果碼。
+     */
+    internal fun decide(context: CommandContext<CommandSourceStack>): Int = withPlayer(context.source) { player ->
+        gameActionService.decide(player, parseTokens(context, DECISION_ARGUMENT))
     }
 
     /**
@@ -189,15 +208,8 @@ class InGameCommand(
     ): CompletableFuture<Suggestions> {
         val player = context.source.player ?: return builder.buildFuture()
         return scope.suggestAsync(builder) {
-            val completedTokens = builder.remaining
-                .trimStart()
-                .split(Regex("\\s+"))
-                .dropLast(1)
-                .filter(String::isNotBlank)
-            val currentTokenStart = builder.remaining.lastIndexOf(' ').let { index ->
-                if (index < 0) builder.start else builder.start + index + 1
-            }
-            val currentTokenBuilder = builder.createOffset(currentTokenStart)
+            val completedTokens = completedTokens(builder)
+            val currentTokenBuilder = currentTokenBuilder(builder)
             val playerId = player.uuid.toKotlinUuid()
             val actionToken = StringArgumentType.getString(context, ACTION_ARGUMENT)
             val candidate = candidateResolver.listActionCandidates(playerId).firstOrNull { it.token == actionToken }
@@ -210,13 +222,65 @@ class InGameCommand(
     }
 
     /**
-     * 將手牌候選加入目前的 Brigadier 建議清單。
+     * 列出規則目前的選擇可以輸入的內容，tooltip 顯示選項名稱或牌面。沒有等這位玩家回答的選擇時不列出。
+     *
+     * @param context 含有玩家來源的 Brigadier 情境。
+     * @param builder 收集目前輸入的文字的候選。
+     * @return 非同步建立的候選建議。
+     */
+    internal fun suggestDecision(
+        context: CommandContext<CommandSourceStack>,
+        builder: SuggestionsBuilder,
+    ): CompletableFuture<Suggestions> {
+        val player = context.source.player ?: return builder.buildFuture()
+        return scope.suggestAsync(builder) {
+            val completedTokens = completedTokens(builder)
+            val currentTokenBuilder = currentTokenBuilder(builder)
+            val open = candidateResolver.resolveRuleDecision(player.uuid.toKotlinUuid())
+            if (open != null) {
+                fun suggest(token: String, tooltip: Component) {
+                    if (token.startsWith(currentTokenBuilder.remaining, ignoreCase = true)) currentTokenBuilder.suggest(token, tooltip)
+                }
+                if (completedTokens.isEmpty()) {
+                    if (open.acceptsConfirm) suggest(RuleDecisionQuestion.Confirmation.TOKEN, ruleDecisionDisplayNames.displayText(open.stepId))
+                    open.options.forEach { suggest(it.token, ruleDecisionDisplayNames.displayText(it.optionId)) }
+                }
+                open.nextTiles(completedTokens)
+                    .filter { it.token.startsWith(currentTokenBuilder.remaining, ignoreCase = true) }
+                    .forEach { currentTokenBuilder.suggestTile(it) }
+            }
+            currentTokenBuilder.build()
+        }
+    }
+
+    /**
+     * 取得佔用指令剩下全部文字的引數中，已經輸入完、後面接著空白的文字。
+     *
+     * @param builder 補全建構器。
+     * @return 已經輸入完的文字。
+     */
+    private fun completedTokens(builder: SuggestionsBuilder): List<String> = builder.remaining
+        .trimStart()
+        .split(Regex("\\s+"))
+        .dropLast(1)
+        .filter(String::isNotBlank)
+
+    /**
+     * 建立只取代目前正在輸入的那一段文字的補全建構器。
+     *
+     * @param builder 整個引數的補全建構器。
+     * @return 從最後一個空白之後開始的補全建構器。
+     */
+    private fun currentTokenBuilder(builder: SuggestionsBuilder): SuggestionsBuilder = builder.createOffset(builder.start + builder.remaining.lastIndexOf(' ') + 1)
+
+    /**
+     * 將手牌候選加入目前的 Brigadier 建議清單，用在佔用指令剩下全部文字的引數。
      *
      * @param candidate 要加入建議清單的手牌候選。
      */
     private fun SuggestionsBuilder.suggestTile(candidate: HandTileCandidate) {
         suggest(
-            StringArgumentType.escapeIfRequired(candidate.token),
+            candidate.token,
             candidate.tile.toDisplayText(tileDisplayNameRegistry, tileAssetRegistry, tileEmojiRegistry),
         )
     }
@@ -235,6 +299,9 @@ class InGameCommand(
         /** 動作額外選牌的 greedy string 引數名稱。 */
         private const val ACTION_TILES_ARGUMENT: String = "tiles"
 
+        /** 規則選擇的回答引數名稱（`decide` 使用）。 */
+        private const val DECISION_ARGUMENT: String = "answer"
+
         /** Brigadier 成功回傳值。 */
         private const val COMMAND_SUCCESS: Int = 1
 
@@ -242,16 +309,16 @@ class InGameCommand(
         private const val COMMAND_FAILURE: Int = 0
 
         /**
-         * 將 greedy string 引數拆成不含空白的選牌 token。
+         * 將 greedy string 引數拆成不含空白的 token。
          *
          * @param context 含有 greedy string 值的 Brigadier 情境。
          * @param argumentName 要讀取的引數名稱。
          * @return 依輸入順序排列的非空白 token。
          */
-        private fun parseTileTokens(context: CommandContext<CommandSourceStack>, argumentName: String): List<String> = StringArgumentType.getString(context, argumentName).split(Regex("\\s+")).filter(String::isNotBlank)
+        private fun parseTokens(context: CommandContext<CommandSourceStack>, argumentName: String): List<String> = StringArgumentType.getString(context, argumentName).split(Regex("\\s+")).filter(String::isNotBlank)
 
         /**
-         * 將 `/mahjongcraft game hand|discard|action` 加入每次建立的指令分派器。
+         * 將 `/mahjongcraft game hand|discard|action|decide` 加入每次建立的指令分派器。
          *
          * @param events 提供指令登記時機的伺服器事件來源。
          * @param commands 以指令來源找出所屬存檔的查找。
@@ -282,10 +349,18 @@ class InGameCommand(
                                                         .suggests { context, builder -> commands.suggest(context.source, builder) { it.suggestActionTiles(context, builder) } }
                                                         .executes { context ->
                                                             commands.execute(context.source) {
-                                                                it.act(context, parseTileTokens(context, ACTION_TILES_ARGUMENT))
+                                                                it.act(context, parseTokens(context, ACTION_TILES_ARGUMENT))
                                                             }
                                                         },
                                                 ),
+                                        ),
+                                )
+                                .then(
+                                    literal("decide")
+                                        .then(
+                                            argument(DECISION_ARGUMENT, StringArgumentType.greedyString())
+                                                .suggests { context, builder -> commands.suggest(context.source, builder) { it.suggestDecision(context, builder) } }
+                                                .executes { context -> commands.execute(context.source) { it.decide(context) } },
                                         ),
                                 ),
                         ),

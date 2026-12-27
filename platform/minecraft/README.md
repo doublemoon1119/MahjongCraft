@@ -49,6 +49,10 @@ All of these are optional.
   and play.
 - [Mod Menu](https://github.com/TerraformersMC/ModMenu) (Fabric): opens the MahjongCraft settings from the list of mods.
 
+## Commands
+
+[Commands](commands.md) lists the commands for players and server administrators.
+
 ## Resource packs
 
 The mod's textures, models, sounds and voice lines can all be replaced by a resource pack, as in any other mod, so a

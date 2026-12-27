@@ -55,8 +55,8 @@ class MahjongClientConfigScreenController(
     /** 是否已完成事件註冊。 */
     private var registered = false
 
-    /** 指令要求開啟、等待下一個 client tick 開啟。 */
-    private var openRequested = false
+    /** 指令要求開啟、等待下一個 client tick 開啟的畫面。沒有時為 null。 */
+    private var requestedTarget: ClientConfigCommandTarget? = null
 
     /**
      * 註冊按鍵綁定與 client tick listener。只能在 client entrypoint 呼叫一次。
@@ -106,9 +106,14 @@ class MahjongClientConfigScreenController(
         Minecraft.getInstance().setScreen(screen(parent = null, initialCategory = MahjongClientConfigScreen.Category.AUTOMATIC))
     }
 
-    /** 從指令開啟設定畫面。延到下一個 client tick，避免指令執行後關閉聊天畫面時一併關掉設定畫面。 */
-    fun openFromCommand() {
-        openRequested = true
+    /**
+     * 從指令開啟設定畫面，或直接開啟其中的主題畫面、HUD 位置編輯器。延到下一個 client tick，避免指令執行後關閉聊天畫面時
+     * 一併關掉開啟的畫面。
+     *
+     * @param target 要開啟的畫面。
+     */
+    fun openFromCommand(target: ClientConfigCommandTarget = ClientConfigCommandTarget.SETTINGS) {
+        requestedTarget = target
     }
 
     /**
@@ -117,9 +122,9 @@ class MahjongClientConfigScreenController(
      * @param client 本次 tick 的客戶端。
      */
     private fun tick(client: Minecraft) {
-        if (openRequested) {
-            openRequested = false
-            open(client, null)
+        requestedTarget?.let { target ->
+            requestedTarget = null
+            open(client, target)
         }
         while (openKeyBinding.consumeClick()) {
             if (client.screen == null) {
@@ -135,6 +140,23 @@ class MahjongClientConfigScreenController(
             if (client.screen == null) {
                 ruleCatalogueScreenController.openGeneral()
             }
+        }
+    }
+
+    /**
+     * 開啟指令指定的畫面。主題畫面與 HUD 位置編輯器由設定畫面開啟，所以先顯示設定畫面。
+     *
+     * @param client 要開啟畫面的客戶端。
+     * @param target 要開啟的畫面。
+     */
+    private fun open(client: Minecraft, target: ClientConfigCommandTarget) {
+        val category = if (target == ClientConfigCommandTarget.THEMES) MahjongClientConfigScreen.Category.VISUAL_FEEDBACK else MahjongClientConfigScreen.Category.HUD
+        val settings = screen(parent = null, initialCategory = category)
+        client.setScreen(settings)
+        when (target) {
+            ClientConfigCommandTarget.SETTINGS -> Unit
+            ClientConfigCommandTarget.THEMES -> settings.openThemeScreen()
+            ClientConfigCommandTarget.HUD_LAYOUT -> settings.openHudLayoutEditor()
         }
     }
 
@@ -163,7 +185,7 @@ class MahjongClientConfigScreenController(
      * @param initialCategory 開啟時顯示的分類。
      * @return 設定畫面。
      */
-    private fun screen(parent: Screen?, initialCategory: MahjongClientConfigScreen.Category): Screen = MahjongClientConfigScreen(
+    private fun screen(parent: Screen?, initialCategory: MahjongClientConfigScreen.Category): MahjongClientConfigScreen = MahjongClientConfigScreen(
         parent = parent,
         initialCategory = initialCategory,
         configStore = configStore,

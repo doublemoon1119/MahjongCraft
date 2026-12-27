@@ -40,6 +40,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.decisi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.decision.GameActionCandidate
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.decision.GameActionCandidateResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.decision.PlayerDecisionPromptFactory
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.decision.RuleDecisionInput
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.decision.completeCommandSubmission
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.decision.isolatedFailureResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.decision.replyingAcceptedOnFailure
@@ -455,6 +456,44 @@ class MahjongTableGameActionService(
     }
 
     /**
+     * 以指令輸入的文字回答規則目前的選擇。
+     *
+     * 沒有等這位玩家回答的選擇，或輸入不符合選擇時只回報原因，不送出。
+     *
+     * @param player 回答的玩家。
+     * @param tokens 指令輸入的文字，以空白分開。
+     */
+    internal fun decide(player: ServerPlayer, tokens: List<String>) {
+        if (dataStatus.rejectIfUnavailable(player)) return
+        val playerId = player.uuid.toKotlinUuid()
+        scope.launch {
+            val gameId = resolveGameId(playerId) ?: return@launch
+            val game = gameRepository.getGame(gameId)
+            val open = game?.let { candidateResolver.resolveRuleDecision(it, playerId) }
+            if (open == null) {
+                feedbackPublisher.publish(playerId, MinecraftPlayerFeedback.NoOpenRuleDecision)
+                return@launch
+            }
+            when (val input = open.parse(tokens)) {
+                is RuleDecisionInput.Invalid -> feedbackPublisher.publish(playerId, MinecraftPlayerFeedback.RuleDecisionInputRejected(input.problem))
+                is RuleDecisionInput.Valid -> {
+                    // 選牌確認面板以送出前的決策鍵記錄，接受之後就無法再從對局算出。
+                    val decisionKey = promptFactory.resolve(game, playerId)?.prompt?.decisionKey
+                    val result = execute(
+                        gameId = gameId,
+                        playerId = playerId,
+                        command = GameCommand.SubmitRuleDecision(open.windowId, input.submission),
+                        expectedDecision = open.decision,
+                    )
+                    if (result == PlayerDecisionSubmissionResultKindDto.ACCEPTED && input.submission is RuleDecisionSubmission.Tiles && decisionKey != null) {
+                        presentationPublisher.publishTileSelectionEnded(gameId, playerId, open.decision, decisionKey)
+                    }
+                }
+            }
+        }
+    }
+
+    /**
      * 重新驗證選牌契約，將候選動作轉成命令並執行。
      *
      * 對局已不在等 [decision] 時不建命令，回覆過期並告訴玩家局面已改變；命令只依確認時讀到的對局建立。
@@ -502,7 +541,7 @@ class MahjongTableGameActionService(
     }
 
     /**
-     * 顯示玩家目前的手牌、副露與可執行的特殊動作。
+     * 顯示玩家目前的手牌、副露、可執行的特殊動作，以及規則正在等他回答的選擇。
      *
      * @param player 要顯示手牌資訊的玩家。
      */
@@ -533,6 +572,7 @@ class MahjongTableGameActionService(
                     melds = meldTiles.map { tiles -> tiles.map { faces.getValue(it.id) } },
                     turnStatus = actionContextResolver.resolveFor(state, playerId).toTurnStatus(),
                     legalActions = legalActions,
+                    ruleDecision = candidateResolver.resolveRuleDecision(game, playerId)?.toQuestion(),
                 ),
             )
         }

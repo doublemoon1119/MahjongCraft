@@ -554,7 +554,7 @@ internal class ThemeScreen(
 }
 
 /** 更換主題失敗時的訊息翻譯鍵。成功時為 null。 */
-private val ThemeSwitchResult.messageKey: String?
+internal val ThemeSwitchResult.messageKey: String?
     get() = when (this) {
         ThemeSwitchResult.APPLIED -> null
         ThemeSwitchResult.UNAVAILABLE -> MinecraftThemeScreenKeys.UNAVAILABLE

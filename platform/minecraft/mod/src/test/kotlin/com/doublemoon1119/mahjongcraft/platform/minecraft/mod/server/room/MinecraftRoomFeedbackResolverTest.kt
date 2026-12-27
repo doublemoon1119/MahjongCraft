@@ -37,6 +37,13 @@ class MinecraftRoomFeedbackResolverTest {
         assertEquals(MinecraftPlayerFeedback.AiStrategyNotForRule, MinecraftRoomFeedbackResolver.changeAiStrategyError(error))
     }
 
+    /** 解除排除失敗時說明操作者不是房主，或房間已經不在。 */
+    @Test
+    fun `allow errors tell a guest from a missing room`() {
+        assertEquals(MinecraftPlayerFeedback.NotGameHost, MinecraftRoomFeedbackResolver.allowRejoiningError(RoomError.NotHost(Uuid.random())))
+        assertEquals(MinecraftPlayerFeedback.PlayerNotInAnyGame, MinecraftRoomFeedbackResolver.allowRejoiningError(RoomError.RoomNotFound(Uuid.random())))
+    }
+
     /** 房主成功離開時應回饋遊戲解散。 */
     @Test
     fun `host leave uses game dissolved feedback`() {
