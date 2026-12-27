@@ -45,6 +45,16 @@ class MouseModeHudLayoutTest {
         assertTrue((actions.buttons + skip).all { it.bottom() <= 200 })
     }
 
+    /** 手牌右邊放不下倒數時往左移，不超出畫面。 */
+    @Test
+    fun `the countdown stays on the screen beside a wide hand`() {
+        val hand = handAt(200)
+        val actions = layout().actions(widths = listOf(80), skipWidth = 44, hand = hand.copy(drawnLeft = 440))
+
+        assertEquals(480, actions.countdown.right())
+        assertTrue(actions.buttons.none { overlaps(it, actions.countdown) })
+    }
+
     /** 調整過位置時使用設定的位置，不再對齊手牌。 */
     @Test
     fun `moved buttons stay where the player put them`() {

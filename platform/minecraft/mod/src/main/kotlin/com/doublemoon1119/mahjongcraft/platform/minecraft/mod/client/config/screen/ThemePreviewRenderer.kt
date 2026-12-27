@@ -49,7 +49,7 @@ internal class ThemePreviewRenderer(
     private val scenario = HudPreviewScenario.CALL.let { it.copy(prompt = it.prompt.copy(triggerTileAssetKey = null)) }
 
     /** 滑鼠模式的範例。 */
-    private val mouseMode = ThemePreviewMouseMode(hud)
+    private val mouseMode = MouseModeDemoRenderer(hud, MouseModeDemoRenderer.Contents.THEME)
 
     /**
      * HUD 範例中出現的牌面。

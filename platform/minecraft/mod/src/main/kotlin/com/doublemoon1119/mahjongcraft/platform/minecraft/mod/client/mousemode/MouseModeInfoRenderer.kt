@@ -351,7 +351,8 @@ class MouseModeInfoRenderer(
             drawRoundAt(context, previewRound(), area)
             return
         }
-        val hasTurn = element == MouseModeHudElement.PLAYER_SELF
+        // 按鈕的範例是鳴左邊玩家打出的牌。
+        val hasTurn = element == MouseModeHudElement.PLAYER_LEFT
         drawBox(context, previewBox(element), area, hasTurn = hasTurn, drawsIcons = true)
     }
 

@@ -19,6 +19,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.handorder.HandOrd
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.handorder.HandOrderResetPayloadDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.handorder.HandOrderSample
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.handorder.HandOrderTimelines
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.handorder.HandRearrangement
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.handorder.HandRowLine
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.handorder.LocalHandRelease
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.handorder.ObservedHandOrder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.handorder.PrivateHandOrder
@@ -33,7 +35,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.TileMotion
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.remainingRowSlide
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.TileDisplayTransform
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.hitProgress
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.laidFaceUp
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.liftedAlongFace
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.pulledOut
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.raisedAlongFace
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.tilted
 import net.minecraft.client.Minecraft
@@ -44,6 +48,7 @@ import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.sin
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.uuid.Uuid
 import kotlin.uuid.toKotlinUuid
 
@@ -102,6 +107,22 @@ class ClientHandTileLayoutController(
 
     /** 滑鼠模式旁觀時要傾斜並移到鏡頭前面的手牌屬於哪張牌桌的誰。沒有時為 null，每幀讀取一次。 */
     var watchedHand: () -> Pair<Uuid, Uuid>? = { null }
+
+    /** 旁觀時要攤開平放的手牌。沒有時為 null，每幀讀取一次。只改變本人看到的樣子。 */
+    var laidHands: () -> LaidHands? = { null }
+
+    /** 攤開平放的牌，以牌實體 UUID 為鍵。放倒與立起時逐漸轉動。 */
+    private val laidMembership = TileGroupMembership()
+
+    /** 本人自己拖曳出來的手牌順序。 */
+    val rearrangement = HandRearrangement()
+
+    /** 上一幀前進 [rearrangement] 的世界時間。 */
+    private var rearrangedAt: Double? = null
+
+    /** 本幀本人的整排立牌在哪裡。沒有立牌時為 null。 */
+    var ownRow: HandRowLine? = null
+        private set
 
     /** 上一幀傾斜與移動的手牌屬於誰。 */
     private var posedPlayer: Uuid? = null
@@ -177,7 +198,7 @@ class ClientHandTileLayoutController(
                                 )
                             }
                         }
-                        player to sample.order
+                        player to sample.order.copy(standing = rearrangement.arrange(sample.order.standing))
                     }
                 }
             } else {
@@ -219,9 +240,90 @@ class ClientHandTileLayoutController(
         }
         slots.keys.retainAll(active)
         raisedHeights = emptyMap()
+        layHands(tilesByTable, next, time)
         posedHand(nextSeatedFrame, time)?.let { posed -> poseHand(posed, tilesByTable[posed.tableId].orEmpty(), next) }
+        ownRow = null
+        nextSeatedFrame?.let { seated -> moveRearrangedTiles(seated, tilesByTable[seated.tableId].orEmpty(), next) }
         frame = next
         seatedFrame = nextSeatedFrame
+    }
+
+    /**
+     * 旁觀時攤開平放的手牌。
+     *
+     * @property tableId 牌桌。
+     * @property playerIds 手牌要攤開的玩家。
+     */
+    data class LaidHands(val tableId: Uuid, val playerIds: Set<Uuid>)
+
+    /**
+     * 讓 [laidHands] 的立牌在原地翻成牌面朝上，方向與和牌時攤開的手牌相同。
+     *
+     * 摸到的牌出現時就是平放的。打出或鳴出的牌，以及不再攤開的手牌，漸漸回到共享呈現。
+     *
+     * @param tilesByTable 各桌的牌。
+     * @param transforms 本幀的顯示位置，直接更新。
+     * @param time 世界時間，包含部分 tick。
+     */
+    private fun layHands(tilesByTable: Map<Uuid?, List<MahjongTileEntity>>, transforms: MutableMap<Uuid, TileDisplayTransform>, time: Double) {
+        val laid = laidHands()
+        val handIds = laid?.let { hands ->
+            stateStore.gameSnapshot(hands.tableId)?.players?.filter { it.id in hands.playerIds }
+                ?.flatMap { player -> player.hand.standingTiles.map { it.id } + listOfNotNull(player.hand.lastDrawn?.id) }
+        }.orEmpty().toSet()
+        val standing = if (laid == null || handIds.isEmpty()) {
+            emptyList()
+        } else {
+            tilesByTable[laid.tableId].orEmpty().filter { it.tilePose == MahjongTilePose.STANDING && stateStore.snapshotTileId(it) in handIds }
+        }
+        laidMembership.update(
+            inside = standing.mapTo(mutableSetOf()) { it.uuid.toKotlinUuid() },
+            time = time,
+            unseen = standing.filter { it.isInvisible }.mapTo(mutableSetOf()) { it.uuid.toKotlinUuid() },
+        )
+        if (laidMembership.tileIds.isEmpty()) return
+        tilesByTable.values.forEach { tiles ->
+            tiles.forEach tile@{ tile ->
+                val id = tile.uuid.toKotlinUuid()
+                val weight = laidMembership.weightOf(id)
+                if (weight == 0.0) return@tile
+                val shown = transforms[id] ?: tile.takeIf { !it.isInvisible }?.displayInput()?.sample(time) ?: return@tile
+                transforms[id] = shown.laidFaceUp(weight)
+            }
+        }
+    }
+
+    /**
+     * 記下本人整排立牌的位置，並移動拖曳中與正在讓位的牌。拿起的牌往牌面的方向移出來，不會穿過其他牌。
+     *
+     * @param seated 本幀擺放本人手牌依據的資料。
+     * @param tiles 桌上的牌。
+     * @param transforms 本幀的顯示位置，直接更新。
+     */
+    private fun moveRearrangedTiles(seated: SeatedHandFrame, tiles: List<MahjongTileEntity>, transforms: MutableMap<Uuid, TileDisplayTransform>) {
+        val elapsed = rearrangedAt?.let { (seated.worldTime - it).coerceAtLeast(0.0) } ?: 0.0
+        rearrangedAt = seated.worldTime
+        rearrangement.advance((elapsed * MILLISECONDS_PER_TICK).milliseconds)
+        val tilesById = tiles.mapNotNull { tile -> tile.snapshotTileId(seated.matchId)?.let { it to tile } }.toMap()
+        val order = rearrangement.arranged
+        val (index, first) = order.withIndex().firstNotNullOfOrNull { (index, id) -> id?.let(tilesById::get)?.takeIf { transforms.containsKey(it.uuid.toKotlinUuid()) }?.let { index to it } } ?: return
+        val shown = transforms.getValue(first.uuid.toKotlinUuid())
+        val yaw = Math.toRadians(shown.yawDegrees.toDouble())
+        val pitch = first.tileSize.width + first.tileSize.padding
+        val step = DiceAnimationVector(x = cos(yaw) * pitch, y = 0.0, z = sin(yaw) * pitch)
+        ownRow = HandRowLine(
+            start = DiceAnimationVector(x = shown.position.x - step.x * index, y = shown.position.y, z = shown.position.z - step.z * index),
+            step = step,
+        )
+        rearrangement.movingIds.forEach { tileId ->
+            val tile = tilesById[tileId] ?: return@forEach
+            val id = tile.uuid.toKotlinUuid()
+            val current = transforms[id] ?: return@forEach
+            val shift = rearrangement.shiftOf(tileId)
+            transforms[id] = current.copy(
+                position = DiceAnimationVector(x = current.position.x + step.x * shift, y = current.position.y, z = current.position.z + step.z * shift),
+            ).pulledOut(distance = rearrangement.liftOf(tileId) * tile.tileSize.depth * PULLED_OUT_RATIO)
+        }
     }
 
     /**
@@ -739,6 +841,10 @@ class ClientHandTileLayoutController(
         raisedHeights = emptyMap()
         posedPlayer = null
         clearPose()
+        laidMembership.clear()
+        rearrangement.clear()
+        rearrangedAt = null
+        ownRow = null
         seatedFrame = null
         world = null
     }
@@ -782,5 +888,11 @@ class ClientHandTileLayoutController(
 
         /** 離手牌停好的高度小於這個距離時，視為已經落下。 */
         const val RESTING_TOLERANCE: Double = 1e-4
+
+        /** 拖曳的手牌往牌面的方向移出幾個牌厚，不會碰到同一排的牌。 */
+        const val PULLED_OUT_RATIO: Double = 1.15
+
+        /** 一個 tick 的毫秒數。 */
+        const val MILLISECONDS_PER_TICK: Double = 50.0
     }
 }

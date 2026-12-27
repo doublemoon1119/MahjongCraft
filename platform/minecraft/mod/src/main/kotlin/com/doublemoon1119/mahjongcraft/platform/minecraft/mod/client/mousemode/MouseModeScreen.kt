@@ -59,6 +59,7 @@ internal class MouseModeScreen(
     }
 
     override fun tick() {
+        releaseWithoutFocus()
         // 從客戶端設定返回時，滑鼠模式可能已經結束。
         if (!controller.isActive) {
             minecraft?.setScreen(null)
@@ -84,8 +85,26 @@ internal class MouseModeScreen(
          * @property target 指著的東西。
          * @property mouseX 按下時滑鼠的水平位置。
          * @property mouseY 按下時滑鼠的垂直位置。
+         * @property clickable 放開時是否算點擊。為 false 時只能拖曳。
          */
-        data class OnTable(override val button: Int, val target: MouseModePress, val mouseX: Double, val mouseY: Double) : HeldPress
+        data class OnTable(
+            override val button: Int,
+            val target: MouseModePress,
+            val mouseX: Double,
+            val mouseY: Double,
+            val clickable: Boolean = true,
+        ) : HeldPress
+
+        /** 正在拖曳自己的手牌。 */
+        data class Arranging(override val button: Int) : HeldPress
+
+        /**
+         * 旁觀時正在轉動鏡頭。
+         *
+         * @property mouseX 上一次滑鼠的水平位置。
+         * @property mouseY 上一次滑鼠的垂直位置。
+         */
+        data class Orbiting(override val button: Int, val mouseX: Double, val mouseY: Double) : HeldPress
 
         /**
          * 按在操作按鈕上。
@@ -97,6 +116,25 @@ internal class MouseModeScreen(
 
     /** 目前按住的東西。沒有時為 null。 */
     private var held: HeldPress? = null
+
+    /** 視窗失去焦點時不再處理按住的東西，回來後放開也不會打出牌。 */
+    private fun releaseWithoutFocus() {
+        if (minecraft?.isWindowActive != false) return
+        endPointerDrags()
+        heldKeys.clear()
+    }
+
+    /** 不再處理按住的東西。拖曳中的手牌恢復原本的順序。 */
+    private fun dropHeld() {
+        controller.cancelArranging()
+        held = null
+    }
+
+    /** 提示的下界：手牌上方那一列按鈕的上面。沒有移動手牌時也在同樣的高度。 */
+    private fun noticeBottom(): Int {
+        val handTop = controller.handArea(width, height)?.top ?: (height * DEFAULT_HAND_TOP).toInt()
+        return handTop - MouseModeHudLayout.ACTION_HEIGHT - MouseModeHudLayout.GAP * 2
+    }
 
     /** 更新操作按鈕。旁觀時只能看，沒有按鈕。 */
     private fun updateActions() {
@@ -164,6 +202,7 @@ internal class MouseModeScreen(
             context.pose().popPose()
         }
         renderWidgets(context, mouseX, mouseY, delta)
+        if (!hidesInterface) controller.notice.render(context, bottom = noticeBottom())
         if (tooltip != null && pointsAtTable(mouseX.toDouble(), mouseY.toDouble())) {
             context.renderTooltip(font, Tooltip.splitTooltip(minecraft ?: return, tooltip), mouseX, mouseY)
         }
@@ -268,7 +307,7 @@ internal class MouseModeScreen(
     /** 展開或收起設定面板。隱藏介面時沒有作用。 */
     private fun toggleSettings() {
         if (hidesInterface) return
-        held = null
+        dropHeld()
         settings.toggle()
     }
 
@@ -277,7 +316,9 @@ internal class MouseModeScreen(
      */
     override fun mouseClicked(mouseX: Double, mouseY: Double, button: Int): Boolean {
         val client = minecraft
-        held = null
+        // 拖曳中按到別的按鍵時沒有作用，拖曳繼續。
+        if (held?.let { it.button != button && (it is HeldPress.Arranging || it is HeldPress.Orbiting) } == true) return true
+        dropHeld()
         if (client != null && controller.toggleKey.matchesMouse(button)) {
             controller.toggle(client)
             return true
@@ -322,7 +363,15 @@ internal class MouseModeScreen(
             controller.lookFrom(seat)
             return
         }
-        if (!controller.acceptsClicks(client)) return
+        if (!left && controller.canOrbit) {
+            if (pointsAtTable(mouseX, mouseY)) held = HeldPress.Orbiting(button = button, mouseX = mouseX, mouseY = mouseY)
+            return
+        }
+        if (!controller.acceptsClicks(client)) {
+            val target = if (left && pointsAtTable(mouseX, mouseY)) controller.pressHandTile(client) else null
+            held = target?.let { HeldPress.OnTable(button = button, target = it, mouseX = mouseX, mouseY = mouseY, clickable = false) }
+            return
+        }
         if (pointsAtTable(mouseX, mouseY)) {
             val target = if (left) controller.pressTable(client) else controller.pressSecondary(client)
             held = target?.let { HeldPress.OnTable(button = button, target = it, mouseX = mouseX, mouseY = mouseY) }
@@ -341,13 +390,21 @@ internal class MouseModeScreen(
      * @param press 按住的東西。
      */
     private fun release(client: Minecraft, mouseX: Double, mouseY: Double, press: HeldPress) {
+        // 按住期間換了決策，或視窗失去焦點時，放開不算點擊。
+        val accepted = press is HeldPress.Arranging || press is HeldPress.Orbiting || controller.acceptsClicks(client)
+        if (!accepted) return
         when (press) {
             is HeldPress.OnAction -> if (actions.buttonAt(mouseX, mouseY) === press.widget) press.widget.mouseClicked(mouseX, mouseY, press.button)
+
+            // 切換到別的視窗時系統會送出放開，這時取消拖曳。
+            is HeldPress.Arranging -> if (client.isWindowActive) controller.finishArranging() else controller.cancelArranging()
+
+            is HeldPress.Orbiting -> Unit
 
             is HeldPress.OnTable -> {
                 // 結算面板上點不同的地方有不同的作用，拖動之後不算點擊。
                 val dragged = abs(mouseX - press.mouseX) > SETTLEMENT_CLICK_TOLERANCE || abs(mouseY - press.mouseY) > SETTLEMENT_CLICK_TOLERANCE
-                if (!pointsAtTable(mouseX, mouseY) || press.target.settlement && dragged) return
+                if (!press.clickable || !pointsAtTable(mouseX, mouseY) || press.target.settlement && dragged) return
                 if (press.button == GLFW.GLFW_MOUSE_BUTTON_LEFT) controller.releaseTable(client, press.target) else controller.releaseSecondary(client, press.target)
             }
         }
@@ -370,9 +427,34 @@ internal class MouseModeScreen(
         return settings.mouseDragged(mouseY, button) || super.mouseDragged(mouseX, mouseY, button, deltaX, deltaY)
     }
 
+    /**
+     * 拖曳按住的東西：自己的手牌改變順序，旁觀時右鍵轉動鏡頭。
+     *
+     * 原版的拖曳事件在按下並放開另一個按鍵後就不再送出，所以直接跟著滑鼠移動。
+     */
+    override fun mouseMoved(mouseX: Double, mouseY: Double) {
+        super.mouseMoved(mouseX, mouseY)
+        val client = minecraft ?: return
+        val press = held ?: return
+        if (press is HeldPress.Orbiting) {
+            controller.orbitBy(right = mouseX - press.mouseX, down = mouseY - press.mouseY)
+            held = press.copy(mouseX = mouseX, mouseY = mouseY)
+            return
+        }
+        // 點擊時手稍微晃動不算拖曳。
+        val startsArranging = press is HeldPress.OnTable && press.button == GLFW.GLFW_MOUSE_BUTTON_LEFT && abs(mouseX - press.mouseX) > ARRANGING_TOLERANCE
+        if (press is HeldPress.OnTable && startsArranging && controller.canArrange(client, press.target)) {
+            // 手牌正在讓位時還不能拿起，繼續拖曳時再試一次。已經拖動過，放開時不會打出。
+            held = if (controller.startArranging(client, press.target, press.mouseX)) HeldPress.Arranging(press.button) else press.copy(clickable = false)
+        }
+        if (held is HeldPress.Arranging) controller.arrangeTo(client, mouseX)
+    }
+
     override fun mouseReleased(mouseX: Double, mouseY: Double, button: Int): Boolean {
-        settings.endDrag()
-        if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT) editor.endDrag()
+        if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
+            settings.endDrag()
+            editor.endDrag()
+        }
         val client = minecraft
         held?.takeIf { it.button == button }?.let { press ->
             held = null
@@ -382,7 +464,7 @@ internal class MouseModeScreen(
     }
 
     override fun endPointerDrags() {
-        held = null
+        dropHeld()
         settings.endDrag()
         editor.cancelDrag()
     }
@@ -417,5 +499,11 @@ internal class MouseModeScreen(
 
         /** 點結算面板時，按下與放開之間最多可以移動多遠。 */
         const val SETTLEMENT_CLICK_TOLERANCE: Double = 6.0
+
+        /** 沒有移動手牌時，以畫面高度的這個比例當作手牌的上界。 */
+        const val DEFAULT_HAND_TOP: Double = 0.75
+
+        /** 按住手牌後橫向移動超過多遠才算拖曳。 */
+        const val ARRANGING_TOLERANCE: Double = 4.0
     }
 }

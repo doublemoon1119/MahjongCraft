@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode
 
+import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayerSnapshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableSeatLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MahjongTileSize
 import com.doublemoon1119.mahjongcraft.platform.minecraft.camera.CameraPose
@@ -9,6 +10,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.camera.HandCloseUpRow
 import com.doublemoon1119.mahjongcraft.platform.minecraft.camera.PresentationArea
 import com.doublemoon1119.mahjongcraft.platform.minecraft.camera.PresentationCameraFraming
 import com.doublemoon1119.mahjongcraft.platform.minecraft.camera.TableCameraFraming
+import com.doublemoon1119.mahjongcraft.platform.minecraft.camera.TableCameraOrbit
 import com.doublemoon1119.mahjongcraft.platform.minecraft.camera.TableCameraView
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftClientConfigScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.DiceAnimationVector
@@ -20,6 +22,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.hud.
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.PlayerDecisionHudController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.PlayerDecisionScreen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.TableTileClick
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.handorder.ClientAutoSortHandPreferenceService
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.handorder.ClientAutoSortHandPreferenceUpdateResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.MouseModeBackdrop
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.MouseModeCameraView
@@ -42,6 +46,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.Mahjo
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongPlayerInfoEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTileEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTileSelectionConfirmEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.configSaveFailureMessage
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mousemode.AccidentalClickGuard
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mousemode.DoubleClickDetector
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mousemode.MinecraftMouseModeKeys
@@ -57,6 +62,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mousemode.MouseModeZoo
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mousemode.RaisedTile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mousemode.SpectatedTablePicker
 import com.doublemoon1119.mahjongcraft.platform.minecraft.seating.MahjongSeatingTableLayout
+import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftMessageKeys
 import com.mojang.blaze3d.platform.InputConstants
 import net.minecraft.ChatFormatting
 import net.minecraft.client.Camera
@@ -105,6 +111,7 @@ import kotlin.uuid.toKotlinUuid
  * @property settingsOpener 開啟完整的客戶端設定。
  * @property positions 各個 HUD 的位置。
  * @property layoutExamples 編輯畫面配置時的範例內容。
+ * @property handSort 自動整理手牌的設定。拖曳手牌改變順序後關閉。
  * @property clock 判斷誤點、連點與選中的牌升起多少的時鐘。
  */
 class MouseModeController(
@@ -122,6 +129,7 @@ class MouseModeController(
     private val settingsOpener: MouseModeSettingsOpener,
     private val positions: MouseModeHudPositions,
     private val layoutExamples: MouseModeLayoutExamples,
+    private val handSort: ClientAutoSortHandPreferenceService,
     private val clock: RealTimeClientMonotonicClock,
 ) {
     /**
@@ -135,6 +143,9 @@ class MouseModeController(
     private class Session(var seat: MouseModeSeat, var condition: MouseModePlayerCondition, val spectating: Boolean, settlementClicks: Int) {
         /** 鏡頭該看牌桌、演出還是結算面板。 */
         val stages = MouseModeStageTracker()
+
+        /** 旁觀時自己轉動的鏡頭。正對著 [seat] 時為 null。 */
+        var orbit: TableCameraOrbit? = null
 
         /** 結算面板出現過，後面的牌桌要維持調暗，直到接下來沒有結算面板為止。 */
         var dimmed = false
@@ -243,6 +254,12 @@ class MouseModeController(
     /** 旁觀時移到鏡頭前面的手牌屬於哪張牌桌的誰，包含正在移回桌上的時候。沒有時為 null。 */
     private var watchedHand: Pair<Uuid, Uuid>? = null
 
+    /** 滑鼠模式中的簡短提示。 */
+    internal val notice = MouseModeNotice(clock)
+
+    /** 旁觀時要攤開平放的手牌。沒有時為 null。 */
+    private var laidHands: ClientHandTileLayoutController.LaidHands? = null
+
     /** 滑鼠模式的個人設定。 */
     private val config: MouseModeConfig get() = configStore.current.mouseMode
 
@@ -325,6 +342,7 @@ class MouseModeController(
         handLayout.ownHandTilt = { (camera.handProgress * config.handTilt.degrees).toFloat() }
         handLayout.ownHandOffset = camera::handOffset
         handLayout.watchedHand = { watchedHand }
+        handLayout.laidHands = { laidHands }
         handLayout.ownRaisedTiles = { raisedTile.heights(clock.now()) }
         events.onClientTickEnd(::tick)
         events.onClientDisconnect {
@@ -354,13 +372,35 @@ class MouseModeController(
     fun leave() = leave(MouseModeLeaveReason.PLAYER)
 
     /**
-     * 旁觀時換到另一家的方向看。不在旁觀時沒有作用。
+     * 旁觀時換到另一家的方向看，自己轉動過的鏡頭回到正對著這一家。不在旁觀時沒有作用。
      *
      * @param seatIndex 座位索引。
      */
     fun lookFrom(seatIndex: Int) {
         val current = session?.takeIf { it.spectating } ?: return
         current.seat = findSeat(Minecraft.getInstance(), current.seat.tableId, seatIndex) ?: return
+        current.orbit = null
+    }
+
+    /** 現在是否可以轉動鏡頭。只有旁觀時，而且鏡頭看著牌桌、沒有演出或結算時可以。 */
+    internal val canOrbit: Boolean get() = session?.let { it.spectating && it.stages.stage == MouseModeStage.TABLE } == true
+
+    /**
+     * 旁觀時拖曳轉動鏡頭。手牌先回到桌上，畫面邊緣的資訊依最接近正對著的一家排列。
+     *
+     * @param right 往右拖曳的 GUI 像素。
+     * @param down 往下拖曳的 GUI 像素。
+     */
+    internal fun orbitBy(right: Double, down: Double) {
+        val current = session?.takeIf { canOrbit } ?: return
+        val started = current.orbit ?: TableCameraOrbit(yawDegrees = current.seat.yaw, pitchDegrees = config.pitchDegrees.toDouble())
+        val orbit = started.dragged(right, down)
+        current.orbit = orbit
+        val client = Minecraft.getInstance()
+        val yaws = findTable(client, current.seat.tableId)?.let { seatYaws(current.seat.tableId, it) } ?: return
+        orbit.nearestSeat(yaws)?.let { findSeat(client, current.seat.tableId, it) }?.let { current.seat = it }
+        val player = client.player ?: return
+        aimCamera(client, player, current, current.stages.stage)
     }
 
     /**
@@ -388,11 +428,17 @@ class MouseModeController(
     }
 
     /**
-     * 按著 Ctrl 以滾輪改變往下看的角度，轉一格一度，馬上保存。
+     * 按著 Ctrl 以滾輪改變往下看的角度，轉一格一度，馬上保存。自己轉動鏡頭時只改變現在的角度，不保存。
      *
      * @param amount 捲動量，往上為正、從更高的地方往下看。
      */
     fun tiltBy(amount: Double) {
+        session?.let { current ->
+            current.orbit?.let {
+                current.orbit = it.tilted(amount)
+                return
+            }
+        }
         pendingPitch += amount
         val degrees = pendingPitch.toInt()
         if (degrees == 0) return
@@ -514,6 +560,98 @@ class MouseModeController(
     }
 
     /**
+     * 按住的是不是自己可以拖曳的立牌。剛輪到自己、點擊還不算數時也可以拖曳。
+     *
+     * @param client 用戶端。
+     * @return 按住的東西。不是可以拖曳的立牌時為 null。
+     */
+    internal fun pressHandTile(client: Minecraft): MouseModePress? = pointedEntity(client)?.takeIf { arrangeableTile(it) != null }?.let(::pressAt)
+
+    /**
+     * 一張牌是不是現在可以拖曳的立牌。剛摸到的牌不能拖曳。
+     *
+     * @param entity 牌。
+     * @return 牌的識別碼。不能拖曳時為 null。
+     */
+    private fun arrangeableTile(entity: Entity): Uuid? {
+        val current = session?.takeIf { !it.spectating && it.stages.stage == MouseModeStage.TABLE } ?: return null
+        val tile = (entity as? MahjongTileEntity)?.takeIf { it.managedTableId == current.seat.tableId } ?: return null
+        return stateStore.snapshotTileId(tile)?.takeIf { it in handLayout.rearrangement.arranged }
+    }
+
+    /**
+     * 按住的是不是自己可以拖曳的立牌。手牌正在讓位、暫時還不能拿起時也算。
+     *
+     * @param client 用戶端。
+     * @param press 按住的東西。
+     * @return 是時為 true。
+     */
+    internal fun canArrange(client: Minecraft, press: MouseModePress): Boolean = arrangeableTile(client, press) != null
+
+    /** 按住的立牌的識別碼。不能拖曳時為 null。 */
+    private fun arrangeableTile(client: Minecraft, press: MouseModePress): Uuid? = client.level?.entitiesForRendering()?.firstOrNull { it.uuid.toKotlinUuid() == press.tileEntityId }?.let(::arrangeableTile)
+
+    /**
+     * 開始拖曳按住的手牌。
+     *
+     * @param client 用戶端。
+     * @param press 按住的東西。
+     * @param mouseX 按下時滑鼠的水平位置。
+     * @return 開始拖曳時為 true。按住的不是可以拖曳的立牌時為 false。
+     */
+    internal fun startArranging(client: Minecraft, press: MouseModePress, mouseX: Double): Boolean {
+        val tileId = arrangeableTile(client, press) ?: return false
+        val column = handColumnAt(client, mouseX) ?: return false
+        if (!handLayout.rearrangement.grab(tileId, column)) return false
+        raisedTile.select(null, clock.now())
+        blankClicks.reset()
+        return true
+    }
+
+    /**
+     * 把拖曳中的手牌移到游標的位置。
+     *
+     * @param client 用戶端。
+     * @param mouseX 滑鼠的水平位置。
+     */
+    internal fun arrangeTo(client: Minecraft, mouseX: Double) {
+        handColumnAt(client, mouseX)?.let(handLayout.rearrangement::dragTo)
+    }
+
+    /**
+     * 放開拖曳中的手牌。順序改變時關閉自動整理手牌，否則下一次理牌會把順序改回去。
+     */
+    internal fun finishArranging() {
+        if (!handLayout.rearrangement.release() || !handSort.current()) return
+        val message = when (val result = handSort.set(false)) {
+            is ClientAutoSortHandPreferenceUpdateResult.Updated, is ClientAutoSortHandPreferenceUpdateResult.Unchanged -> Component.translatable(MinecraftMouseModeKeys.HAND_SORT_OFF)
+
+            is ClientAutoSortHandPreferenceUpdateResult.SaveFailed -> configSaveFailureMessage(
+                settingName = Component.translatable(MinecraftClientConfigScreenKeys.AUTO_SORT_HAND),
+                details = result.failure.message,
+            )
+
+            is ClientAutoSortHandPreferenceUpdateResult.SyncFailed -> Component.translatable(MinecraftMessageKeys.AUTOMATIC_CONTROL_PREFERENCE_SYNC_FAILED)
+        }
+        notice.show(message)
+    }
+
+    /** 取消拖曳，手牌恢復拖曳前的順序。沒有在拖曳時沒有作用。 */
+    internal fun cancelArranging() = handLayout.rearrangement.cancel()
+
+    /**
+     * 滑鼠的水平位置對應到手牌的第幾格。
+     *
+     * @param client 用戶端。
+     * @param mouseX 滑鼠的水平位置。
+     * @return 第幾格，最左邊的立牌為 0。沒有手牌時為 null。
+     */
+    private fun handColumnAt(client: Minecraft, mouseX: Double): Double? {
+        val shot = camera.current ?: return null
+        return handLayout.ownRow?.columnAt(shot = shot, right = mouseX / client.window.guiScaledWidth * 2 - 1, aspect = aspectOf(client))
+    }
+
+    /**
      * 在牌桌上按下右鍵，放開時才處理，見 [releaseSecondary]。
      *
      * @param client 用戶端。
@@ -574,7 +712,7 @@ class MouseModeController(
             TableTileClick.IGNORED -> Unit
             // 打出後等伺服器回應，這段時間連點不會再送出一次。
             TableTileClick.HANDLED -> clickGuard.restart(now)
-            TableTileClick.WIN_FIRST -> client.player?.displayClientMessage(Component.translatable(MinecraftMouseModeKeys.WIN_FIRST), true)
+            TableTileClick.WIN_FIRST -> notice.show(Component.translatable(MinecraftMouseModeKeys.WIN_FIRST))
         }
     }
 
@@ -649,6 +787,8 @@ class MouseModeController(
             if (client.screen == null) toggle(client)
         }
         updateMatchStart(client)
+        // 重新開啟自動整理手牌後，恢復伺服器排好的順序。
+        if (handSort.current() && handLayout.rearrangement.isArranged && !handLayout.rearrangement.isDragging) handLayout.rearrangement.clear()
         val current = session
         if (current == null) {
             if (camera.handProgress <= 0.0) watchedHand = null
@@ -723,7 +863,7 @@ class MouseModeController(
                 zoom = zoomOf(config)
                 savedZoomPercent = config.zoomPercent
                 if (spectating) {
-                    player.displayClientMessage(Component.translatable(MinecraftMouseModeKeys.SPECTATE_HINT), true)
+                    notice.show(Component.translatable(MinecraftMouseModeKeys.SPECTATE_HINT))
                 } else {
                     watchedHand = null
                     matchStart.handled()
@@ -758,6 +898,7 @@ class MouseModeController(
     private fun updateMatchStart(client: Minecraft) {
         val tableId = client.player?.let { stateStore.findTableWhereSeated(it.uuid.toKotlinUuid()) }
         matchStart.update(
+            tableId = tableId,
             waiting = tableId != null && stateStore.roomSnapshot(tableId) != null,
             matchId = tableId?.let(stateStore::matchId),
         )
@@ -799,6 +940,9 @@ class MouseModeController(
     private fun endSession() {
         if (session == null) return
         session = null
+        laidHands = null
+        notice.clear()
+        cancelArranging()
         raisedTile.select(null, clock.now())
         blankClicks.reset()
         followSavedZoom()
@@ -1002,14 +1146,49 @@ class MouseModeController(
      * @param stage 鏡頭該看什麼。
      */
     private fun aimCamera(client: Minecraft, player: LocalPlayer, current: Session, stage: MouseModeStage) {
-        val shot = shotOf(client, player, current.seat, stage)
+        val orbit = current.orbit?.takeIf { stage != MouseModeStage.SHOWCASE }
+        val shot = if (orbit == null) shotOf(client, player, current.seat, stage) else orbitShot(client, player, current.seat, orbit)
         camera.target = shot
-        viewedSeat = current.seat
-        val handOwner = if (current.spectating) followWatchedHand(current.seat) else player.uuid.toKotlinUuid()
-        camera.handTarget = if (stage == MouseModeStage.TABLE && handOwner != null && playsRound(client, current.seat.tableId)) {
-            handCloseUp(client, handOwner, current.seat, shot)
-        } else {
-            null
+        // 轉動鏡頭後，擋在鏡頭前面的人要依現在的方向判斷。
+        viewedSeat = if (orbit == null) current.seat else current.seat.copy(yaw = orbit.yawDegrees)
+        val playsRound = stage == MouseModeStage.TABLE && playsRound(client, current.seat.tableId)
+        val handOwner = if (current.spectating) followWatchedHand(current.seat, enlarged = current.orbit == null) else player.uuid.toKotlinUuid()
+        camera.handTarget = if (handOwner != null && playsRound) handCloseUp(client, handOwner, current.seat, shot) else null
+        laidHands = if (current.spectating && config.laidHandsEnabled && playsRound) laidHands(current) else null
+    }
+
+    /**
+     * 旁觀時要攤開平放的手牌：看得到牌面的每一家，不含移到鏡頭前面的那一家。
+     *
+     * @param current 進行中的旁觀。
+     * @return 要攤開的手牌。
+     */
+    private fun laidHands(current: Session): ClientHandTileLayoutController.LaidHands {
+        val players = stateStore.gameSnapshot(current.seat.tableId)?.players.orEmpty()
+        val watched = players.getOrNull(current.seat.seatIndex)?.id.takeIf { current.orbit == null }
+        val returning = watchedHand?.second.takeIf { camera.handProgress > 0.0 }
+        return ClientHandTileLayoutController.LaidHands(
+            tableId = current.seat.tableId,
+            playerIds = players.filter { it.showsHand() && it.id != watched && it.id != returning }.mapTo(mutableSetOf()) { it.id },
+        )
+    }
+
+    /** 是否看得到這一家全部手牌的牌面。 */
+    private fun MahjongPlayerSnapshot.showsHand(): Boolean = hand.standingTiles.isNotEmpty() && hand.standingTiles.all { it.face != null }
+
+    /**
+     * 自己轉動的鏡頭，退到整張牌桌都看得到的距離。
+     *
+     * @param client 用戶端。
+     * @param player 本機玩家。
+     * @param seat 所在的牌桌。
+     * @param orbit 轉動到的角度。
+     * @return 鏡頭要停在哪裡。
+     */
+    private fun orbitShot(client: Minecraft, player: LocalPlayer, seat: MouseModeSeat, orbit: TableCameraOrbit): CameraShot {
+        val framing = tableFraming(client, min(zoom, maximumZoom), orbit)
+        return unblocked(player, framing.distance, clearance = ORBIT_CLEARANCE) {
+            framing.shot(seat.centerX, seat.tabletopY, seat.centerZ, seatYaw = orbit.yawDegrees, availableDistance = it)
         }
     }
 
@@ -1017,11 +1196,12 @@ class MouseModeController(
      * 旁觀時決定誰的手牌要移到鏡頭前面。換到另一家時，原本那家的手牌先回到桌上，新的一家再移過來。
      *
      * @param seat 正在看的座位。
+     * @param enlarged 是否正對著這一家。自己轉動鏡頭時手牌都留在桌上。
      * @return 手牌的主人。看不到牌面，或原本那家的手牌還沒回到桌上時為 null。
      */
-    private fun followWatchedHand(seat: MouseModeSeat): Uuid? {
+    private fun followWatchedHand(seat: MouseModeSeat, enlarged: Boolean): Uuid? {
         val watched = stateStore.gameSnapshot(seat.tableId)?.players?.getOrNull(seat.seatIndex)
-            ?.takeIf { player -> player.hand.standingTiles.isNotEmpty() && player.hand.standingTiles.all { it.face != null } }
+            ?.takeIf { enlarged && it.showsHand() }
             ?.let { seat.tableId to it.id }
         if (watched != watchedHand && camera.handProgress <= 0.0) watchedHand = watched
         return watched?.second?.takeIf { watched == watchedHand }
@@ -1101,14 +1281,16 @@ class MouseModeController(
      *
      * @param client 用戶端。
      * @param zoom 放大倍率。
+     * @param orbit 自己轉動過的鏡頭。正對著一家時為 null。
      * @return 鏡頭離桌子多遠、看著哪裡。
      */
-    private fun tableFraming(client: Minecraft, zoom: Double): TableCameraFraming = TableCameraFraming.of(
+    private fun tableFraming(client: Minecraft, zoom: Double, orbit: TableCameraOrbit? = null): TableCameraFraming = TableCameraFraming.of(
         view = TableCameraView(
             aspect = aspectOf(client),
             pitchDegrees = config.pitchDegrees.toDouble(),
             zoom = zoom,
         ),
+        orbit = orbit,
     )
 
     /**
@@ -1135,19 +1317,20 @@ class MouseModeController(
      *
      * @param player 本機玩家。
      * @param distance 沒有東西擋住時，鏡頭離所看的點多遠。
+     * @param clearance 從所看的點往鏡頭方向多遠開始找，避開桌子本身。
      * @param shot 最多能離所看的點這麼遠時的鏡頭。
      * @return 沒有被擋住的鏡頭。
      */
-    private fun unblocked(player: LocalPlayer, distance: Double, shot: (Double) -> CameraShot): CameraShot {
+    private fun unblocked(player: LocalPlayer, distance: Double, clearance: Double = TABLE_CLEARANCE, shot: (Double) -> CameraShot): CameraShot {
         val free = shot(distance)
         val forward = Vec3.directionFromRotation(free.pose.pitch.toFloat(), free.pose.yaw.toFloat())
         val position = Vec3(free.pose.x, free.pose.y, free.pose.z)
         // 從所看的點往鏡頭方向一點開始找，桌子本身不算擋住。
-        val start = position.add(forward.scale(distance - TABLE_CLEARANCE))
+        val start = position.add(forward.scale(distance - clearance))
         val available = CORNERS.minOf { corner ->
             val from = start.add(corner)
             val hit = player.level().clip(ClipContext(from, position.add(corner), ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, player))
-            if (hit.type == HitResult.Type.MISS) distance else TABLE_CLEARANCE + hit.location.distanceTo(from)
+            if (hit.type == HitResult.Type.MISS) distance else clearance + hit.location.distanceTo(from)
         }
         return shot(available)
     }
@@ -1191,6 +1374,9 @@ class MouseModeController(
 
         /** 找擋住鏡頭的方塊時，從所看的點往鏡頭方向多遠開始。 */
         const val TABLE_CLEARANCE: Double = 0.4
+
+        /** 自己轉動鏡頭時可以接近平視，要從更遠的地方開始找，才不會把桌子當成擋住。 */
+        const val ORBIT_CLEARANCE: Double = 1.2
 
         /** 鏡頭四周要留的空間，避免貼著牆時看穿方塊。 */
         const val CORNER_OFFSET: Double = 0.1

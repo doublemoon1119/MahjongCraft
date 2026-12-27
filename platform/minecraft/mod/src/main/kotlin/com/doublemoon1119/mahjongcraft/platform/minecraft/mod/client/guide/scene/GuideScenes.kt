@@ -127,9 +127,16 @@ internal object GuideScenes {
      *
      * @param handFaces 由左到右（以坐在座位上的玩家來看）的自己手牌。
      * @param viewer 坐在鏡頭這一側座位的玩家，玩家資訊顯示他的名稱與頭像。
+     * @param rivers 各座位牌河中的牌，依座位 index 排列。
+     * @param drawnTiles 牌牆中已被摸走的張數。
      * @return 認識牌桌的場景。
      */
-    fun tableOverview(handFaces: List<String>, viewer: GuideViewer): GuideScene {
+    fun tableOverview(
+        handFaces: List<String>,
+        viewer: GuideViewer,
+        rivers: List<List<String>> = RIVER_FACES,
+        drawnTiles: Int = DRAWN_TILES,
+    ): GuideScene {
         val seats = seats()
         val viewerSeat = viewerSeatIndex(seats)
         val otherSeats = seats.indices.filter { it != viewerSeat }
@@ -170,8 +177,8 @@ internal object GuideScenes {
                 GuideSceneTile(assetKey = face, x = placement.x, y = placement.y, z = placement.z, yaw = placement.yaw, region = region)
             }
         }
-        val rivers = seats.indices.flatMap { seatIndex ->
-            RIVER_FACES[seatIndex].mapIndexed { discardIndex, face ->
+        val riverTiles = seats.indices.flatMap { seatIndex ->
+            rivers[seatIndex].mapIndexed { discardIndex, face ->
                 val placement = MahjongTileTableLayout.discardPlacement(
                     controllerX = 0,
                     controllerY = 0,
@@ -220,7 +227,7 @@ internal object GuideScenes {
         }
         return playedTable(seats, viewer).copy(
             figures = figures,
-            tiles = wall(DRAWN_STACKS) + hands + rivers + meld,
+            tiles = wall(drawnTiles) + hands + riverTiles + meld,
         )
     }
 
@@ -231,7 +238,7 @@ internal object GuideScenes {
      * @return 剛開局的場景。
      */
     fun tableStart(viewer: GuideViewer): GuideScene {
-        val wall = wall(drawnStacks = 0)
+        val wall = wall(drawnTiles = 0)
         val surface = wall.minOf { it.y }
         return playedTable(seats(), viewer).copy(
             figures = tableSetup().figures,
@@ -292,12 +299,12 @@ internal object GuideScenes {
     }
 
     /**
-     * 四面各 [WALL_STACKS_PER_SIDE] 墩、上下兩層的牌牆，牌面朝下。第一面開頭幾墩可以已被摸走。
+     * 四面各 [WALL_STACKS_PER_SIDE] 墩、上下兩層的牌牆，牌面朝下。從第一面的開頭依序摸走，每墩先摸上層。
      *
-     * @param drawnStacks 已被摸走的墩數。
+     * @param drawnTiles 已被摸走的張數。
      * @return 牌牆的牌。
      */
-    private fun wall(drawnStacks: Int): List<GuideSceneTile> {
+    private fun wall(drawnTiles: Int): List<GuideSceneTile> {
         val sideLayout = MahjongTileWallSideLayout.resolve(
             arrangement = TileWallSideArrangement(reference = TileWallSideReference.TABLE, quarterTurns = (0 until WALL_SIDES).toList()),
             dealerSide = MahjongTableSide.SOUTH,
@@ -305,7 +312,8 @@ internal object GuideScenes {
         return (0 until WALL_SIDES).flatMap { side ->
             (0 until WALL_STACKS_PER_SIDE).flatMap { stack ->
                 (0 until WALL_LAYERS).mapNotNull { layer ->
-                    if (side == 0 && stack < drawnStacks) return@mapNotNull null
+                    val drawOrder = (side * WALL_STACKS_PER_SIDE + stack) * WALL_LAYERS + (WALL_LAYERS - 1 - layer)
+                    if (drawOrder < drawnTiles) return@mapNotNull null
                     val placement = MahjongTileTableLayout.wallPlacement(
                         controllerX = 0,
                         controllerY = 0,
@@ -395,28 +403,28 @@ internal object GuideScenes {
     private const val TABLE_OVERVIEW_PITCH: Float = 45f
 
     /** 牌牆的面數。 */
-    private const val WALL_SIDES: Int = 4
+    const val WALL_SIDES: Int = 4
 
     /** 牌牆每面的墩數。 */
-    private const val WALL_STACKS_PER_SIDE: Int = 17
+    const val WALL_STACKS_PER_SIDE: Int = 17
 
     /** 牌牆每墩的層數。 */
-    private const val WALL_LAYERS: Int = 2
+    const val WALL_LAYERS: Int = 2
 
-    /** 示意已被摸走的墩數。 */
-    private const val DRAWN_STACKS: Int = 6
+    /** 示意已被摸走的張數。 */
+    private const val DRAWN_TILES: Int = 12
 
     /** 示意手牌，由左到右。 */
     val EXAMPLE_HAND: List<String> = listOf("m2", "m3", "m4", "p5", "p6", "p7", "s3", "s3", "east", "east", "east", "red_dragon", "red_dragon")
 
     /** 示意副露：碰出的三張發。 */
-    private val MELD_FACES: List<String> = listOf("green_dragon", "green_dragon", "green_dragon")
+    val MELD_FACES: List<String> = listOf("green_dragon", "green_dragon", "green_dragon")
 
     /** 示意的起始分數。 */
     private const val STARTING_SCORE: Int = 25000
 
     /** 示意的牌牆剩餘張數。 */
-    private const val EXAMPLE_WALL_REMAINING: Int = 70
+    const val EXAMPLE_WALL_REMAINING: Int = 70
 
     /** 示意的局數。 */
     private const val EXAMPLE_ROUND_NUMBER: Int = 1

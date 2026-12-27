@@ -59,12 +59,14 @@ import net.minecraft.world.entity.LivingEntity
 import net.minecraft.world.item.ItemDisplayContext
 import org.joml.Matrix4f
 import org.joml.Quaternionf
+import org.joml.Vector3d
 import org.joml.Vector3f
 import org.lwjgl.opengl.GL11
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.tan
 
 /**
  * 在畫面上的一塊範圍內繪製 [GuideScene]：固定斜上方視角，依範圍大小等比例縮放並置中。
@@ -165,17 +167,12 @@ internal class GuideSceneRenderer(
             val hovered = if (clip.contains(mouseX, mouseY)) hoveredRegion(scene, sceneToScreen, scale, mouseX, mouseY) else null
             hoveredTileKey = if (clip.contains(mouseX, mouseY)) hoveredTile(scene, sceneToScreen, mouseX, mouseY) else null
             drawContents(client, scene, rotation, sceneToScreen, context)
-            val time = (client.level?.gameTime ?: 0L) + client.framePartialTick.toDouble()
+            val time = glowTime(client)
             val outlined = scene.tiles.mapNotNull { tile ->
-                when {
-                    hovered != null && tile.region == hovered.region -> tile to HOVER_COLOR
-                    tile.glow == GuideSceneTileGlow.TARGET -> tile to MatchingTileHighlightController.targetColor(time)
-                    tile.glow == GuideSceneTileGlow.MATCHING -> tile to MatchingTileHighlightController.otherMatchColor(time)
-                    tile.glow == GuideSceneTileGlow.LATEST_DISCARD -> tile to LatestDiscardHighlightController.HIGHLIGHT_COLOR
-                    else -> null
-                }
+                val color = if (hovered != null && tile.region == hovered.region) HOVER_COLOR else glowColor(tile, time)
+                color?.let { tile to it }
             }
-            renderOutlines(client, outlined, context, expansion = GLOW_PIXELS / scale)
+            renderOutlines(client, outlined, context) { GLOW_PIXELS / scale }
             return hovered
         } finally {
             matrices.popPose()
@@ -226,6 +223,13 @@ internal class GuideSceneRenderer(
             matrices.mulPose(Quaternionf().setFromNormalized(rotation))
             matrices.translate(-shot.pose.x, -shot.pose.y, -shot.pose.z)
             drawContents(client, scene, rotation, Matrix4f(matrices.last().pose()), context)
+            val time = glowTime(client)
+            // 離鏡頭越遠的東西越小，外框依距離換算才會一樣粗。
+            val pixelSize = 2 * tan(Math.toRadians(shot.fovDegrees) / 2) / area.height().coerceAtLeast(1)
+            renderOutlines(client, scene.tiles.mapNotNull { tile -> glowColor(tile, time)?.let { tile to it } }, context) { tile ->
+                val distance = Vector3d(tile.x - shot.pose.x, tile.y - shot.pose.y, tile.z - shot.pose.z).length()
+                (GLOW_PIXELS * pixelSize * distance).toFloat()
+            }
         } finally {
             matrices.popPose()
             ModelViewMatrix.pop()
@@ -234,6 +238,28 @@ internal class GuideSceneRenderer(
             Lighting.setupFor3DItems()
             RenderSystem.clear(GL11.GL_DEPTH_BUFFER_BIT, Minecraft.ON_OSX)
         }
+    }
+
+    /**
+     * 外框變色所用的時間。
+     *
+     * @param client 用戶端。
+     * @return 以 tick 為單位的時間。
+     */
+    private fun glowTime(client: Minecraft): Double = (client.level?.gameTime ?: 0L) + client.framePartialTick.toDouble()
+
+    /**
+     * 一張牌外框發光的顏色。
+     *
+     * @param tile 場景中的牌。
+     * @param time 以 tick 為單位的時間。
+     * @return 顏色。不發光時為 null。
+     */
+    private fun glowColor(tile: GuideSceneTile, time: Double): Int? = when (tile.glow) {
+        GuideSceneTileGlow.TARGET -> MatchingTileHighlightController.targetColor(time)
+        GuideSceneTileGlow.MATCHING -> MatchingTileHighlightController.otherMatchColor(time)
+        GuideSceneTileGlow.LATEST_DISCARD -> LatestDiscardHighlightController.HIGHLIGHT_COLOR
+        null -> null
     }
 
     /**
@@ -602,13 +628,13 @@ internal class GuideSceneRenderer(
      * @param client 目前客戶端。
      * @param outlined 要畫外框的牌與外框的 RGB 顏色。
      * @param context GUI 繪製上下文，矩陣已套用場景視角。
-     * @param expansion 外框往外擴的距離，以場景座標（方塊）為單位。
+     * @param expansionOf 每張牌的外框往外擴的距離，以場景座標（方塊）為單位。
      */
     private fun renderOutlines(
         client: Minecraft,
         outlined: List<Pair<GuideSceneTile, Int>>,
         context: GuiGraphics,
-        expansion: Float,
+        expansionOf: (GuideSceneTile) -> Float,
     ) {
         if (outlined.isEmpty()) return
         val sceneMatrix = context.pose().last().pose()
@@ -616,8 +642,8 @@ internal class GuideSceneRenderer(
         RenderSystem.disableCull()
         RenderSystem.setShader(GameRenderer::getPositionColorShader)
         val buffer = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR)
-        val grow = Vector3f(expansion, expansion, expansion)
         outlined.forEach { (tile, color) ->
+            val grow = Vector3f(expansionOf(tile))
             addBox(
                 buffer = buffer,
                 matrix = tileModelMatrix(sceneMatrix, tile),

@@ -53,7 +53,7 @@ internal class ThemePreviewPages(
             val content = when (sample) {
                 InterfacePreviewSample.MENUS -> contents.of(sample, emptySet())
                 InterfacePreviewSample.HUD -> contents.of(sample, hudTileAssetKeys)
-                InterfacePreviewSample.MOUSE_MODE -> ThemePreviewMouseMode.scene.let { scene ->
+                InterfacePreviewSample.MOUSE_MODE -> MouseModeDemoRenderer.scene.let { scene ->
                     contents.of(sample, hudTileAssetKeys + UNKNOWN_TILE_ASSET_KEY + scene.tiles.mapNotNull { it.assetKey }) + contents.of(scene) + contents.ofItems(listOf(ModItems.MAHJONG_DICE))
                 }
             }

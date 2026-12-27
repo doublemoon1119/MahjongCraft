@@ -90,6 +90,13 @@ internal sealed interface GuideBlock {
      * @property prompt 範例決策提示。
      */
     data class DecisionPanel(val prompt: PlayerDecisionPromptDto) : GuideBlock
+
+    /**
+     * 滑鼠模式的示意畫面，寬度與內容區相同，比例與一般遊戲畫面相同。
+     *
+     * @property caption 下方置中的灰色說明。
+     */
+    data class MouseMode(val caption: Component) : GuideBlock
 }
 
 /**

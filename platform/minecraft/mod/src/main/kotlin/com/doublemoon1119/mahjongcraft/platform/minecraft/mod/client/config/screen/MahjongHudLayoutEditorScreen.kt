@@ -64,7 +64,7 @@ class MahjongHudLayoutEditorScreen(
     private var model = MahjongHudLayoutEditorModel(baseline = initialLayout)
 
     /** 滑鼠模式頁面的示範牌桌。 */
-    private val demoTable = MouseModeDemoTable()
+    private val demoTable = MouseModeDemoTable(MouseModeDemoRound.CALL)
 
     /** 示範牌桌的繪製器。 */
     private val sceneRenderer = sceneRenderers.create()

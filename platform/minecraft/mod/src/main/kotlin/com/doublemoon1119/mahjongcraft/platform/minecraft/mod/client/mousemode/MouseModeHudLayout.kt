@@ -41,7 +41,7 @@ internal class MouseModeHudLayout(
      *
      * - 按鈕靠右對齊排成一列，跳過在最右邊。放不下時往上加一列，上方也不夠時整組往下移。
      * - 倒數的位置與按鈕多寡無關，沒有按鈕時也在同一個地方。按鈕碰到倒數時往左讓開。
-     * - 玩家沒有調整過位置時，按鈕的右側對齊最右邊那張立牌的右側，倒數的左側對齊摸牌位置的左側。
+     * - 玩家沒有調整過位置時，按鈕的右側對齊最右邊那張立牌的右側，倒數的左側對齊摸牌位置的左側，右邊放不下時往左移。
      *   調整過或沒有移動手牌時使用設定的位置。
      * - 兩者都不擋住手牌。
      *
@@ -56,7 +56,7 @@ internal class MouseModeHudLayout(
             ?.let { ScreenRectangle(it.right - ACTIONS_WIDTH, maximumBottom - ACTION_HEIGHT, ACTIONS_WIDTH, ACTION_HEIGHT) }
             ?: place(MouseModeHudElement.ACTIONS, ACTIONS_WIDTH, ACTION_HEIGHT).raisedTo(maximumBottom)
         val countdown = hand?.takeUnless { isMoved(MouseModeHudElement.COUNTDOWN) }
-            ?.let { ScreenRectangle(it.drawnLeft, maximumBottom - COUNTDOWN_HEIGHT, COUNTDOWN_WIDTH, COUNTDOWN_HEIGHT) }
+            ?.let { ScreenRectangle(it.drawnLeft.coerceAtMost(screenWidth - COUNTDOWN_WIDTH), maximumBottom - COUNTDOWN_HEIGHT, COUNTDOWN_WIDTH, COUNTDOWN_HEIGHT) }
             ?: place(MouseModeHudElement.COUNTDOWN, COUNTDOWN_WIDTH, COUNTDOWN_HEIGHT).raisedTo(maximumBottom)
         val all = listOfNotNull(skipWidth) + widths.reversed()
         // 上方不夠放時整組往下移，直到每一列都在畫面中或碰到手牌。

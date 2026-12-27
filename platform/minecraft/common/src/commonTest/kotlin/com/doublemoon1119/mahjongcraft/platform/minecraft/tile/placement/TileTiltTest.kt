@@ -25,6 +25,35 @@ class TileTiltTest {
         assertEquals(0.0f, tile(pose = 0.0f).tilted(0.0f).poseDegrees)
     }
 
+    /** 攤開時從直立轉到牌面朝上，已經平放的牌不變。 */
+    @Test
+    fun `laying a tile turns it face up in place`() {
+        val standing = tile(pose = 0.0f)
+
+        assertEquals(standing, standing.laidFaceUp(0.0))
+        assertEquals(standing.copy(poseDegrees = 45.0f), standing.laidFaceUp(0.5))
+        assertEquals(standing.copy(poseDegrees = 90.0f), standing.laidFaceUp(1.0))
+        assertEquals(tile(pose = 90.0f), tile(pose = 90.0f).laidFaceUp(0.5))
+    }
+
+    /** 從同一排拿出來的牌往牌面的方向移動，移動一個牌厚就不再碰到原本的位置。 */
+    @Test
+    fun `a pulled out tile leaves its row towards the face`() {
+        listOf(0.0f, 90.0f, 135.0f, 180.0f).forEach { yaw ->
+            val start = tile(pose = 0.0f).copy(yawDegrees = yaw).tilted(45.0f)
+            val height = restingCenterHeight(45.0f, size.height, size.depth)
+
+            /** 移出指定的牌厚後，牌的中心是否還在原本的牌裡面。 */
+            fun isInside(ratio: Double): Boolean {
+                val center = start.pulledOut(size.depth * ratio).position.let { it.copy(y = it.y + height) }
+                return start.hitProgress(size, center, center) != null
+            }
+            assertTrue(isInside(0.49), "yaw $yaw")
+            assertTrue(!isInside(0.51), "yaw $yaw")
+            assertTrue(start.pulledOut(size.depth).position.y > start.position.y, "yaw $yaw")
+        }
+    }
+
     /** 沿著牌面往上移動一個牌高時，剛好接在原本的牌上面，不論牌朝向哪裡。 */
     @Test
     fun `moving along the face stays in the same plane`() {

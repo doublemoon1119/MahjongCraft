@@ -21,6 +21,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.DiscardSou
 import com.mojang.blaze3d.systems.RenderSystem
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.GuiGraphics
+import net.minecraft.client.gui.navigation.ScreenRectangle
 import kotlin.math.roundToInt
 import kotlin.uuid.Uuid
 import kotlin.uuid.toKotlinUuid
@@ -133,11 +134,14 @@ class MouseModePopupRenderer(
      * @param assetKey 牌面資源鍵。
      * @param centerX 牌的水平位置。
      * @param tileTop 牌的垂直位置，提示顯示在上方。
+     * @return 提示的範圍。
      */
-    internal fun renderPreview(context: GuiGraphics, assetKey: String, centerX: Int, tileTop: Int) {
+    internal fun renderPreview(context: GuiGraphics, assetKey: String, centerX: Int, tileTop: Int): ScreenRectangle {
         val content = listOf(PopupTile(assetKey, claimed = false))
         val (width, height) = sizeOf(content)
-        drawAt(context, centerX - width / 2, tileTop - DISTANCE - height, content, appearances.resolve(null), opacity = 1f)
+        val area = ScreenRectangle(centerX - width / 2, tileTop - DISTANCE - height, width, height)
+        drawAt(context, area.left(), area.top(), content, appearances.resolve(null), opacity = 1f)
+        return area
     }
 
     /**

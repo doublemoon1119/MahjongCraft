@@ -9,72 +9,84 @@ import kotlin.uuid.Uuid
 class MouseModeMatchStartTest {
     private val first = Uuid.parse("00000000-0000-0000-0000-000000000001")
     private val second = Uuid.parse("00000000-0000-0000-0000-000000000002")
+    private val table = Uuid.parse("00000000-0000-0000-0000-000000000003")
+    private val otherTable = Uuid.parse("00000000-0000-0000-0000-000000000004")
     private val start = MouseModeMatchStart()
 
     @Test
     fun `a match that starts from the waiting room is pending`() {
-        start.update(waiting = true, matchId = null)
+        start.update(tableId = table, waiting = true, matchId = null)
         assertNull(start.pending)
 
-        start.update(waiting = false, matchId = first)
+        start.update(tableId = table, waiting = false, matchId = first)
 
         assertEquals(first, start.pending)
     }
 
     @Test
     fun `a match that starts after a moment without any table is pending`() {
-        start.update(waiting = true, matchId = null)
-        start.update(waiting = false, matchId = null)
-        start.update(waiting = false, matchId = first)
+        start.update(tableId = table, waiting = true, matchId = null)
+        start.update(tableId = null, waiting = false, matchId = null)
+        start.update(tableId = table, waiting = false, matchId = first)
 
         assertEquals(first, start.pending)
     }
 
     @Test
     fun `a match that is already running after joining is not pending`() {
-        start.update(waiting = false, matchId = null)
-        start.update(waiting = false, matchId = first)
+        start.update(tableId = null, waiting = false, matchId = null)
+        start.update(tableId = table, waiting = false, matchId = first)
 
         assertNull(start.pending)
     }
 
     @Test
     fun `joining again during the match does not make it pending`() {
-        start.update(waiting = true, matchId = null)
-        start.update(waiting = false, matchId = first)
+        start.update(tableId = table, waiting = true, matchId = null)
+        start.update(tableId = table, waiting = false, matchId = first)
         start.reset()
 
-        start.update(waiting = false, matchId = first)
+        start.update(tableId = table, waiting = false, matchId = first)
 
         assertNull(start.pending)
     }
 
     @Test
     fun `a handled match does not become pending again`() {
-        start.update(waiting = true, matchId = null)
-        start.update(waiting = false, matchId = first)
+        start.update(tableId = table, waiting = true, matchId = null)
+        start.update(tableId = table, waiting = false, matchId = first)
         start.handled()
 
-        start.update(waiting = false, matchId = null)
-        start.update(waiting = false, matchId = first)
+        start.update(tableId = null, waiting = false, matchId = null)
+        start.update(tableId = table, waiting = false, matchId = first)
 
         assertNull(start.pending)
     }
 
     @Test
     fun `a match stays pending until it is handled`() {
-        start.update(waiting = true, matchId = null)
-        repeat(3) { start.update(waiting = false, matchId = first) }
+        start.update(tableId = table, waiting = true, matchId = null)
+        repeat(3) { start.update(tableId = table, waiting = false, matchId = first) }
 
         assertEquals(first, start.pending)
     }
 
     @Test
     fun `the next match is pending even after joining during the previous one`() {
-        start.update(waiting = false, matchId = first)
+        start.update(tableId = table, waiting = false, matchId = first)
 
-        start.update(waiting = false, matchId = second)
+        start.update(tableId = table, waiting = false, matchId = second)
 
         assertEquals(second, start.pending)
+    }
+
+    @Test
+    fun `a match already running at another table is not pending`() {
+        start.update(tableId = table, waiting = true, matchId = null)
+        start.update(tableId = otherTable, waiting = false, matchId = first)
+        assertNull(start.pending)
+
+        start.update(tableId = table, waiting = false, matchId = second)
+        assertNull(start.pending)
     }
 }

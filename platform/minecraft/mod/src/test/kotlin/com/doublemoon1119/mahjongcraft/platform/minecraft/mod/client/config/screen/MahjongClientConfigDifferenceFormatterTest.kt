@@ -74,6 +74,7 @@ class MahjongClientConfigDifferenceFormatterTest {
                 quickPass = MouseModeQuickInput.RIGHT_CLICK,
                 quickDiscardDrawn = MouseModeQuickInput.DOUBLE_CLICK_BLANK,
                 wallEnabled = false,
+                laidHandsEnabled = true,
                 handAnalysisEnabled = false,
                 keyHintEnabled = false,
             ),
@@ -84,7 +85,7 @@ class MahjongClientConfigDifferenceFormatterTest {
             ((change.args.firstOrNull() as? Component)?.contents as? TranslatableContents)?.key?.substringAfterLast('.')
         }
 
-        assertEquals(listOf("auto_enter", "zoom", "pitch", "hand_tilt", "discard_style", "quick_pass", "quick_discard", "wall", "hand_analysis"), names)
+        assertEquals(listOf("auto_enter", "zoom", "pitch", "hand_tilt", "discard_style", "quick_pass", "quick_discard", "wall", "laid_hands", "hand_analysis"), names)
     }
 
     /** 遠端本局草稿差異能顯示已登記名稱與未知 ID 回退名稱。 */

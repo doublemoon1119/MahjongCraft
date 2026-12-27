@@ -29,6 +29,17 @@ fun TileDisplayTransform.tilted(degrees: Float): TileDisplayTransform {
 }
 
 /**
+ * 讓牌在原地翻轉到牌面朝上平放。
+ *
+ * @param weight 翻轉多少，0 為不變，1 為完全平放。
+ * @return 翻轉後的姿態，位置不變。
+ */
+fun TileDisplayTransform.laidFaceUp(weight: Double): TileDisplayTransform = copy(
+    poseDegrees = (poseDegrees + (FLAT_DEGREES - poseDegrees) * weight).toFloat(),
+    lean = lean.copy(degrees = (lean.degrees * (1 - weight)).toFloat()),
+)
+
+/**
  * 讓傾斜的旋轉軸跟著牌面往後傾斜。
  *
  * @param yawDegrees 牌的朝向。
@@ -79,6 +90,24 @@ fun TileDisplayTransform.raisedAlongFace(degrees: Double, distance: Double): Til
             x = position.x + sin(yaw) * backward,
             y = position.y + cos(tilt) * distance,
             z = position.z - cos(yaw) * backward,
+        ),
+    )
+}
+
+/**
+ * 往牌面朝著的方向移動，從同一排的牌之間移出來。
+ *
+ * @param distance 移動的距離。
+ * @return 移動後的位置，姿態不變。
+ */
+fun TileDisplayTransform.pulledOut(distance: Double): TileDisplayTransform {
+    val tilt = poseDegrees * PI / 180
+    val yaw = yawDegrees * PI / 180
+    return copy(
+        position = DiceAnimationVector(
+            x = position.x - sin(yaw) * cos(tilt) * distance,
+            y = position.y + sin(tilt) * distance,
+            z = position.z + cos(yaw) * cos(tilt) * distance,
         ),
     )
 }

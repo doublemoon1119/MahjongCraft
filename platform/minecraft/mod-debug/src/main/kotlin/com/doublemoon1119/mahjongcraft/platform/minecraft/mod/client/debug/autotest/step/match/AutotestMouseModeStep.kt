@@ -40,6 +40,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.waitForAction
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.waitUntilTableIdle
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.vanilla.scrollScreen
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.handorder.ClientAutoSortHandPreferenceService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.MouseModeHook
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModeInfoRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModeWall
@@ -74,6 +75,7 @@ import kotlin.uuid.toKotlinUuid
  * - 設定為自動進入時，第一局還在擲骰與發牌就進入，發完牌手牌移到鏡頭前面。
  * - 按鍵進入後鏡頭移到牌桌上方。滾輪可以放大，開啟聊天後回到滑鼠模式，按 Esc 離開後鏡頭回到玩家。
  * - 游標指著的手牌就是選到的牌，點一下就打出那一張。
+ * - 拖曳手牌只改變順序，不會打出。自動整理手牌隨之關閉，重新開啟後恢復原本的順序。
  * - 設定為點兩下打出時，點一下只升起那張牌。設定以右鍵打出剛摸的牌時，點在資訊框上沒有作用，點在空白處才打出。
  * - 可以碰的時候響一次提示音，畫面上有碰的按鈕，點下去就碰。
  * - 被傳送走時自動離開。
@@ -226,6 +228,9 @@ internal object AutotestMouseModeStep : AutotestStep {
         if (!check("The cursor is on the tile", pointed, "$point ${(client.hitResult as? EntityHitResult)?.entity}")) return
         screenshot("pointing")
         if (!check("Clicks are accepted", waitUntil(MOUSE_MODE_TICKS) { mouseMode.acceptsClicks(client) })) return
+        checkArranging(tableId, chosen.id, point)
+        AutotestCursor.placeAt(client, point.first, point.second)
+        waitUntil(MOUSE_MODE_TICKS) { (client.hitResult as? EntityHitResult)?.entity === entity }
         val screen = checkNotNull(client.screen)
         screen.mouseClicked(point.first.toDouble(), point.second.toDouble(), GLFW.GLFW_MOUSE_BUTTON_LEFT)
         waitTicks(NOTHING_HAPPENS_TICKS)
@@ -238,6 +243,53 @@ internal object AutotestMouseModeStep : AutotestStep {
         check("Clicking the tile discards it", discarded)
         AutotestCursor.release()
         leaveMouseMode()
+    }
+
+    /**
+     * 把一張手牌往右拖過幾張牌，確認只改變順序、不會打出，並關閉自動整理手牌。重新開啟後恢復原本的順序。
+     *
+     * @param tableId 牌桌。
+     * @param tileId 要拖曳的牌。
+     * @param point 牌在畫面上的位置。
+     */
+    private suspend fun AutotestContext.checkArranging(tableId: Uuid, tileId: Uuid, point: Pair<Int, Int>) {
+        val handSort = GlobalContext.get().get<ClientAutoSortHandPreferenceService>()
+        val arrangement = GlobalContext.get().get<ClientHandTileLayoutController>().rearrangement
+        val sorted = handSort.current()
+        handSort.set(true)
+        waitTicks(MOUSE_MODE_TICKS)
+        val before = arrangement.arranged
+        val hand = ownPlayer(tableId)?.hand
+        val target = before.getOrNull(before.indexOf(tileId) + DRAGGED_COLUMNS)?.let { currentMatchTiles(client, tableId)[it] }?.let { screenPoint(shownCenter(it)) }
+        if (!check("The place to drag to is on the screen", target != null) || target == null) return
+
+        val screen = checkNotNull(client.screen)
+        screen.mouseClicked(point.first.toDouble(), point.second.toDouble(), GLFW.GLFW_MOUSE_BUTTON_LEFT)
+        listOf(target, point).forEach { screen.mouseMoved(it.first.toDouble(), it.second.toDouble()) }
+        screen.mouseReleased(point.first.toDouble(), point.second.toDouble(), GLFW.GLFW_MOUSE_BUTTON_LEFT)
+        waitTicks(NOTHING_HAPPENS_TICKS)
+        check("Dragging a tile back to its place does nothing", ownPlayer(tableId)?.hand == hand && arrangement.arranged == before && handSort.current())
+
+        screen.mouseClicked(point.first.toDouble(), point.second.toDouble(), GLFW.GLFW_MOUSE_BUTTON_LEFT)
+        AutotestCursor.placeAt(client, target.first, target.second)
+        screen.mouseMoved((point.first + target.first) / 2.0, target.second.toDouble())
+        // 拖曳中按到別的按鍵不會中斷拖曳，之後繼續跟著滑鼠。
+        screen.mouseClicked(target.first.toDouble(), target.second.toDouble(), GLFW.GLFW_MOUSE_BUTTON_RIGHT)
+        screen.mouseReleased(target.first.toDouble(), target.second.toDouble(), GLFW.GLFW_MOUSE_BUTTON_RIGHT)
+        screen.mouseMoved(target.first.toDouble(), target.second.toDouble())
+        waitTicks(POINTING_TICKS)
+        check("The dragged tile moves past the others", arrangement.isDragging && arrangement.arranged.indexOf(tileId) == before.indexOf(tileId) + DRAGGED_COLUMNS)
+        screenshot("arranging")
+        screen.mouseReleased(target.first.toDouble(), target.second.toDouble(), GLFW.GLFW_MOUSE_BUTTON_LEFT)
+        waitTicks(NOTHING_HAPPENS_TICKS)
+        check("Dragging a tile does not discard it", ownPlayer(tableId)?.hand == hand)
+        check("The new order stays", arrangement.arranged == before.toMutableList().apply { add(before.indexOf(tileId) + DRAGGED_COLUMNS, removeAt(before.indexOf(tileId))) })
+        check("Auto sort is turned off", !handSort.current())
+        screenshot("arranged")
+        handSort.set(true)
+        check("Turning auto sort on restores the order", waitUntil(MOUSE_MODE_TICKS) { arrangement.arranged == before })
+        handSort.set(sorted)
+        waitTicks(POINTING_TICKS)
     }
 
     /** 展開設定面板，改一個選項、捲動、收起，再從面板開啟完整的客戶端設定並返回。 */
@@ -610,6 +662,9 @@ internal object AutotestMouseModeStep : AutotestStep {
 
     /** 手牌的中間離要去的位置多近算停好。 */
     private const val HAND_SETTLED_DISTANCE = 0.02
+
+    /** 拖曳手牌時越過幾張牌。 */
+    private const val DRAGGED_COLUMNS = 4
 
     /** 傳送到多遠的地方。 */
     private const val TELEPORT_DISTANCE = 12.0

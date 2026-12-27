@@ -29,6 +29,9 @@ object MinecraftMouseModeKeys {
     /** 可以自摸，要先按跳過才能打牌。 */
     const val WIN_FIRST: String = "mahjongcraft.mouse_mode.win_first"
 
+    /** 拖曳手牌改變順序後，自動整理手牌已經關閉。 */
+    const val HAND_SORT_OFF: String = "mahjongcraft.mouse_mode.hand_sort_off"
+
     /** 選好牌之後送出的按鈕。 */
     const val CONFIRM_SELECTION: String = "mahjongcraft.mouse_mode.confirm_selection"
 

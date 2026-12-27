@@ -17,6 +17,7 @@ class MouseModeConfigRowsTest {
         assertEquals(CONFIG.copy(zoomPercent = 105), changed<ConfigRow.Number>(MinecraftClientConfigScreenKeys.MOUSE_MODE_ZOOM) { it.change(105) })
         assertEquals(CONFIG.copy(pitchDegrees = 50), changed<ConfigRow.Number>(MinecraftClientConfigScreenKeys.MOUSE_MODE_PITCH) { it.change(50) })
         assertEquals(CONFIG.copy(wallEnabled = false), changed<ConfigRow.Toggle>(MinecraftClientConfigScreenKeys.MOUSE_MODE_WALL) { it.toggle() })
+        assertEquals(CONFIG.copy(laidHandsEnabled = true), changed<ConfigRow.Toggle>(MinecraftClientConfigScreenKeys.MOUSE_MODE_LAID_HANDS) { it.toggle() })
         assertEquals(CONFIG.copy(handAnalysisEnabled = false), changed<ConfigRow.Toggle>(MinecraftClientConfigScreenKeys.MOUSE_MODE_HAND_ANALYSIS) { it.toggle() })
         assertEquals(
             expected = CONFIG.copy(discardStyle = MouseModeDiscardStyle.SINGLE_CLICK),

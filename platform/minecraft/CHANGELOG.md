@@ -37,8 +37,10 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
   hand tilt and the controls while you play, and lets you drag the information and buttons on the table to other places.
   The wall and the hand analysis can be hidden, and face-up indicator tiles in the wall are also listed in the top left
   corner. Press F1 to hide everything but the table.
+  Drag the tiles in your hand to put them in your own order. This turns auto sort off until you turn it on again.
   Click an empty area of a settlement to move on; once every player in the match has done so, the next page comes early.
-  It also shows nearby matches you are not playing in.
+  It also shows nearby matches you are not playing in. Drag with the right button to look at them from any angle, and
+  turn on Lay Other Hands Flat in the settings to read every hand at once if the room shows hands to spectators.
 - A sound plays when you have a choice to make, such as a call or a win. It can be turned off in the client
   settings and replaced by a resource pack.
 - Resource packs can replace the sounds of the settlement panels and the win showcases without changing the same sounds
@@ -134,7 +136,10 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
 - 滑鼠模式：對局中按 `'` 從上方看著牌桌，用游標操作。點一下手牌就會打出，手牌上方的按鈕可以鳴牌與胡牌。右上角的「設定」可以邊打邊
   調整鏡頭、手牌傾斜與操作方式，也可以直接在牌桌上拖動各項資訊與按鈕的位置。
   牌牆與手牌分析可以各自關閉，牌牆中翻開的指示牌也會列在左上角。按 F1 可以隱藏介面，只看牌桌。
-  結算時點空白處表示看完了，同一場的玩家都點過就提早換頁。也可以用來旁觀附近的對局。
+  按住手牌拖曳可以自己排順序，自動整理手牌會隨之關閉，重新開啟後恢復排序。
+  結算時點空白處表示看完了，同一場的玩家都點過就提早換頁。
+  也可以用來旁觀附近的對局。旁觀時按住右鍵拖曳可以從任何角度看，也可以在設定中開啟「攤開其他手牌」，在房間允許旁觀者
+  看手牌時同時看到各家的手牌。
 - 可以吃、碰、槓或胡牌等，需要自己選擇時播放提示音。可以在用戶端設定關閉，也可以用資源包替換。
 - 資源包可以單獨替換結算面板與大牌演出的音效，不影響遊戲中其他地方的同一個音效。
 - 內建可選用的「傳統牌面」資源包，只更換麻將牌的牌面，可以搭配任何主題使用。

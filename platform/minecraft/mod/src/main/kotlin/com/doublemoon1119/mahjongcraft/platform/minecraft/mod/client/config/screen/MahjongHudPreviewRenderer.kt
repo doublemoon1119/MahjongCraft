@@ -247,8 +247,9 @@ class MahjongHudPreviewRenderer(
      * @param assetKey 牌面資源鍵。
      * @param centerX 牌的水平位置。
      * @param tileTop 牌的垂直位置，提示顯示在上方。
+     * @return 提示的範圍。
      */
-    internal fun renderMouseModePopup(context: GuiGraphics, assetKey: String, centerX: Int, tileTop: Int) = mouseModePopups.renderPreview(context, assetKey, centerX, tileTop)
+    internal fun renderMouseModePopup(context: GuiGraphics, assetKey: String, centerX: Int, tileTop: Int): ScreenRectangle = mouseModePopups.renderPreview(context, assetKey, centerX, tileTop)
 
     /**
      * 範例情境的操作按鈕與倒數在對局中會放在哪裡。

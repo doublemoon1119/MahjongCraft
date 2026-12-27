@@ -384,6 +384,12 @@ object MinecraftClientConfigScreenKeys {
     /** 顯示牌牆的說明。 */
     const val MOUSE_MODE_WALL_DESCRIPTION: String = "mahjongcraft.client_config.mouse_mode.wall.description"
 
+    /** 旁觀時攤開其他手牌的欄位。 */
+    const val MOUSE_MODE_LAID_HANDS: String = "mahjongcraft.client_config.mouse_mode.laid_hands"
+
+    /** 旁觀時攤開其他手牌的說明。 */
+    const val MOUSE_MODE_LAID_HANDS_DESCRIPTION: String = "mahjongcraft.client_config.mouse_mode.laid_hands.description"
+
     /** 滑鼠模式手牌分析的欄位。 */
     const val MOUSE_MODE_HAND_ANALYSIS: String = "mahjongcraft.client_config.mouse_mode.hand_analysis"
 

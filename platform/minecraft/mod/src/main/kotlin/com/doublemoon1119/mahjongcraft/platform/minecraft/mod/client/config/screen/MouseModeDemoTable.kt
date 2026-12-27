@@ -13,9 +13,11 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scene
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scene.GuideSceneBlock
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scene.GuideSceneRegion
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scene.GuideSceneTableStatus
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scene.GuideSceneTileGlow
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scene.GuideScenes
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scene.GuideViewer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tile.ClientHandTileLayoutController
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTilePose
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mousemode.MouseModeSeat
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mousemode.MouseModeZoomLimit
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.status.TableStatusPages
@@ -30,11 +32,13 @@ import kotlin.math.min
 import kotlin.uuid.Uuid
 
 /**
- * HUD 位置編輯器中，滑鼠模式頁面背後的示範牌桌。
+ * 滑鼠模式的示範牌桌，用於 HUD 位置編輯器、主題預覽與「如何開始」。
  *
  * 鏡頭、手牌的大小與傾斜都和對局中的滑鼠模式使用相同的計算，因此看得出 HUD 在實際對局中會擋住什麼。
+ *
+ * @property round 牌桌上的局面，要與畫面上的按鈕對得上。
  */
-internal class MouseModeDemoTable {
+internal class MouseModeDemoTable(private val round: MouseModeDemoRound) {
     /**
      * 依一份設定看到的牌桌。
      *
@@ -128,13 +132,28 @@ internal class MouseModeDemoTable {
 
     /** 擺好牌、三位對手與中央面板的牌桌。各家的資訊由 HUD 顯示，不畫浮在桌上的面板。 */
     private fun createTable(): GuideScene {
-        val overview = GuideScenes.tableOverview(GuideScenes.EXAMPLE_HAND, GuideViewer.current())
+        val overview = GuideScenes.tableOverview(
+            handFaces = round.hand,
+            viewer = GuideViewer.current(),
+            rivers = round.rivers,
+            drawnTiles = MouseModeDemoRound.DRAWN_TILES,
+        )
+        val discard = overview.tiles.last { it.region == GuideSceneRegion.RIVER }
+        // 牌牆最後一墩的上層翻開。
+        val indicator = overview.tiles.filter { it.region == GuideSceneRegion.WALL }.let { wall -> wall.last { tile -> tile.y == wall.maxOf { it.y } } }
         val dealerSeat = overview.playerInfo?.players?.indexOfFirst { it.playerId == overview.playerInfo.dealerPlayerId } ?: 0
         val seats = overview.playerInfo?.players.orEmpty()
         val placement = MahjongTileTableLayout.tableStatusPlacement(0, 0, 0)
         val pages = TableStatusPages.of(overview.roundInfo?.lines.orEmpty(), hasObjects = false)
         return overview.copy(
             blocks = overview.blocks.filter { it.position.y >= 0 },
+            tiles = overview.tiles.map { tile ->
+                when {
+                    tile === discard -> tile.copy(glow = GuideSceneTileGlow.LATEST_DISCARD)
+                    tile === indicator -> tile.copy(assetKey = MouseModeDemoRound.INDICATOR, pose = MahjongTilePose.FACE_UP)
+                    else -> tile
+                }
+            },
             roundInfo = null,
             playerInfo = null,
             tableStatus = GuideSceneTableStatus(
@@ -146,7 +165,7 @@ internal class MouseModeDemoTable {
                     )
                 },
                 dealerSeat = dealerSeat,
-                turnSeat = dealerSeat,
+                turnSeat = MouseModeDemoRound.DISCARDING_SEAT,
                 page = pages.pageAt(0),
                 remainingCount = pages.remainingCount,
                 x = placement.x,

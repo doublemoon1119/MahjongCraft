@@ -468,6 +468,7 @@ class MahjongClientConfigStore private constructor(
             MouseModeField("quick-pass") { quoted(MouseModeQuickInput.serializer(), it.quickPass) },
             MouseModeField("quick-discard-drawn") { quoted(MouseModeQuickInput.serializer(), it.quickDiscardDrawn) },
             MouseModeField("wall-enabled") { it.wallEnabled.toString() },
+            MouseModeField("laid-hands-enabled") { it.laidHandsEnabled.toString() },
             MouseModeField("hand-analysis-enabled") { it.handAnalysisEnabled.toString() },
             MouseModeField("key-hint-enabled") { it.keyHintEnabled.toString() },
         )

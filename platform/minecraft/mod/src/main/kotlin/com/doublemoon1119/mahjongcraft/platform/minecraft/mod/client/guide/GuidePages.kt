@@ -115,6 +115,7 @@ internal object GuidePages {
     ) + declarationTileChoice(declarationTileChoiceExample) + listOf(
         heading(MinecraftGuideScreenKeys.PLAY_MOUSE_HEADING),
         GuideBlock.Paragraph(Component.translatable(MinecraftGuideScreenKeys.PLAY_MOUSE_TEXT, Component.keybind(MinecraftMouseModeKeys.TOGGLE_KEY).withStyle(ChatFormatting.YELLOW))),
+        GuideBlock.MouseMode(caption = text(MinecraftGuideScreenKeys.PLAY_MOUSE_EXAMPLE_CAPTION)),
         paragraph(MinecraftGuideScreenKeys.PLAY_MOUSE_SPECTATE),
         hint(MinecraftGuideScreenKeys.PLAY_MOUSE_HINT),
         heading(MinecraftGuideScreenKeys.PLAY_TIMER_HEADING),
