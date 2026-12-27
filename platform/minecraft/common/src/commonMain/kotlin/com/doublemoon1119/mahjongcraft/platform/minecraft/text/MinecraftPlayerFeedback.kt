@@ -3,6 +3,8 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.text
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.TileFaceView
 import com.doublemoon1119.mahjongcraft.logic.judgment.LegalActionValidator
+import com.doublemoon1119.mahjongcraft.platform.minecraft.room.RoomConfigInputProblem
+import com.doublemoon1119.mahjongcraft.platform.minecraft.room.RoomSettingDetails
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocation
 import kotlin.uuid.Uuid
 
@@ -333,4 +335,18 @@ sealed interface MinecraftPlayerFeedback {
      * @property token 輸入的文字。
      */
     data class ExcludedParticipantNotFound(val token: String) : MinecraftPlayerFeedback
+
+    /**
+     * 指令修改房間設定的輸入不能套用，設定保持不變。
+     *
+     * @property problem 不能套用的原因。
+     */
+    data class RoomConfigInputRejected(val problem: RoomConfigInputProblem) : MinecraftPlayerFeedback
+
+    /**
+     * 指令要求顯示的一個房間設定。
+     *
+     * @property setting 設定的說明、目前的值與可以輸入的值。
+     */
+    data class ShowRoomSetting(val setting: RoomSettingDetails) : MinecraftPlayerFeedback
 }

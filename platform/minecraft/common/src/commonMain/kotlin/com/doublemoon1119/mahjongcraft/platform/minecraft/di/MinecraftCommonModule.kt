@@ -32,6 +32,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.player.PublicPlayerInd
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.GameConfigPresentationRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.GameConfigPresentationRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.GameConfigPresentationResolver
+import com.doublemoon1119.mahjongcraft.platform.minecraft.room.RoomConfigChanger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.RoomMemberAppearanceSourceRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.RoomMemberAppearanceSourceRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.RuleModuleDisplayNameRegistry
@@ -102,6 +103,7 @@ val minecraftCommonModule = module {
 
     single<GameConfigPresentationRegistryImpl>() bind GameConfigPresentationRegistry::class
     single<GameConfigPresentationResolver>()
+    single<RoomConfigChanger>()
     single<RoomMemberAppearanceSourceRegistryImpl>() bind RoomMemberAppearanceSourceRegistry::class
 
     single<RuleModuleDisplayNameRegistryImpl>() bind RuleModuleDisplayNameRegistry::class

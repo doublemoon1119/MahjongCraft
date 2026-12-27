@@ -200,17 +200,6 @@ class RoomSettingsDraftTest {
         assertEquals(SpectatorHandVisibility.HIDDEN, draft.config?.flowConfig?.spectatorHandVisibility)
     }
 
-    /** 同一條一致性規則也套用在預設值上。 */
-    @Test
-    fun `normalizes a supplied config with the same rule`() {
-        val draft = RoomSettingsDraft()
-        val disabled = AUTHORITATIVE.copy(
-            flowConfig = AUTHORITATIVE.flowConfig.copy(spectatingPolicy = SpectatingPolicy.DISABLED),
-        )
-
-        assertEquals(SpectatorHandVisibility.HIDDEN, draft.normalized(disabled).flowConfig.spectatorHandVisibility)
-    }
-
     /** Reset 與規則切換清除既有的無效欄位標記。 */
     @Test
     fun `clears invalid marks when resetting`() {

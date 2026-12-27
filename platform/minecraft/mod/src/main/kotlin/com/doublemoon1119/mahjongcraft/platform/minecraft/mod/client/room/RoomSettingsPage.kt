@@ -35,6 +35,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.room.GameConfigPresent
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.GameConfigVariantResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.MinecraftRoomScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.RuleSelectorCandidates
+import com.doublemoon1119.mahjongcraft.platform.minecraft.room.resetRule
+import com.doublemoon1119.mahjongcraft.platform.minecraft.room.switchRule
 import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.RuleModuleDisplayNameRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftControlTooltipKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftMessageKeys
@@ -505,16 +507,7 @@ internal class RoomSettingsPage(
      * @param next 要切換到的規則。
      */
     private fun selectRule(config: GameConfig, next: GameConfigPresentationDefinition) {
-        draft.resetTo(
-            config = config.copy(
-                ruleConfig = next.defaultRuleConfig(),
-                flowConfig = configPresentations.defaultFlowConfig(
-                    ruleModuleId = next.ruleModuleId,
-                    ruleConfig = next.defaultRuleConfig(),
-                    current = config.flowConfig,
-                ),
-            ),
-        )
+        draft.resetTo(configPresentations.switchRule(next, config))
         selectedCategoryId = null
         fieldScroll.reset()
         host.requestRebuild()
@@ -771,17 +764,7 @@ internal class RoomSettingsPage(
      * @param current 目前顯示的設定，用來取得要保留的玩法。
      * @return 「重設為預設」採用的設定。
      */
-    private fun defaultConfig(definition: GameConfigPresentationDefinition, current: GameConfig): GameConfig {
-        val defaults = GameConfig(
-            ruleConfig = definition.defaultRuleConfig(),
-            flowConfig = configPresentations.defaultFlowConfig(
-                ruleModuleId = definition.ruleModuleId,
-                ruleConfig = definition.defaultRuleConfig(),
-            ),
-        )
-        val variantId = GameConfigVariantResolver.current(definition, current).id
-        return draft.normalized(config = GameConfigVariantResolver.apply(definition, defaults, variantId))
-    }
+    private fun defaultConfig(definition: GameConfigPresentationDefinition, current: GameConfig): GameConfig = configPresentations.resetRule(definition, current)
 
     /**
      * 更新草稿欄位並要求重建控制項。

@@ -16,11 +16,25 @@ buttons on the screens. Press `Tab` while typing to complete a command; the tool
 | `/mahjongcraft room ready` | Switches between ready and not ready. |
 | `/mahjongcraft room start` | Starts the match (host only). |
 | `/mahjongcraft room config` | Shows the settings of the room. |
+| `/mahjongcraft room config rule <rule>` | Changes the rule (host only). Thinking time and spectating stay as they are; the rest starts from the defaults of the new rule. |
+| `/mahjongcraft room config variant <variant>` | Changes the variant of the rule, such as `washizu` in riichi mahjong (host only). |
+| `/mahjongcraft room config set <setting>` | Explains a setting and lists its values. |
+| `/mahjongcraft room config set <setting> <value>` | Changes a setting (host only). |
+| `/mahjongcraft room config reset` | Resets the settings to the defaults of the rule and keeps the variant (host only). |
 | `/mahjongcraft room ai add [strategy]` | Adds an AI player (host only). |
 | `/mahjongcraft room ai strategy <player> <strategy>` | Changes how an AI player plays (host only). |
 | `/mahjongcraft room kick <player>` | Removes a player from the room (host only). A removed player cannot rejoin. |
 | `/mahjongcraft room allow <player>` | Lets a removed player rejoin (host only). They are not put back into the room. |
 | `/mahjongcraft room allow all` | Lets every removed player rejoin (host only). |
+
+The settings can only be changed before the match starts. The values depend on the setting:
+
+- `on` or `off`, such as `set allow_open_tanyao off`
+- a number, such as `set initial_score 30000`
+- one of the options, such as `set game_length east`
+- for settings with several choices, every option you want, separated by spaces
+
+`none` stands for no value or no option where a setting allows it.
 
 ## Playing
 

@@ -235,6 +235,7 @@ class MahjongTableRoomServiceInteractTest {
             networkRegistries = unused(),
             dataStatus = MahjongDataStatus(),
             presentations = unused(),
+            configChanger = allocate(),
             moduleRegistry = MahjongModuleRegistryImpl(),
             seatedParticipants = allocate(),
             allowParticipant = allocate(),

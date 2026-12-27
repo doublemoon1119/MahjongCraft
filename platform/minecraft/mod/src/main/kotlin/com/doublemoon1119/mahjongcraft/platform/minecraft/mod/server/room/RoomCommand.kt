@@ -6,7 +6,6 @@ import com.doublemoon1119.mahjongcraft.logic.registry.MahjongModuleRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.ai.AiStrategyDisplayNameRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.metadata.v0.MinecraftModMetadata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.LocatedMahjongTable
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.room.RoomConfigScreenCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.notification.resolveDisplayText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world.WorldCommands
@@ -30,7 +29,7 @@ import kotlin.uuid.toKotlinUuid
 
 /**
  * `/mahjongcraft room` 底下的房間與對局階段玩家指令：`join`、`leave`、`ready`、`start`、
- * `ai add`、`ai strategy`、`kick`、`config`。
+ * `ai add`、`ai strategy`、`kick`、`allow`。房間設定見 [RoomConfigCommand]。
  *
  * 用途：
  *
@@ -42,16 +41,9 @@ import kotlin.uuid.toKotlinUuid
  *
  * - [join]、[leave] 需要玩家明確指定目標桌子（[TableCoordinateArgument]），不會自動選最近的一張。
  * - Tab 補全只列出玩家目前可互動範圍內的桌子（[ReachableMahjongTableResolver]），與右鍵桌子能生效的範圍一致。
- * - [ready]、[start]、[addAi]、[changeAiStrategy]、[showConfig] 以玩家目前的房間歸屬解析目標房間，不需要指定桌子。
+ * - [ready]、[start]、[addAi]、[changeAiStrategy] 以玩家目前的房間歸屬解析目標房間，不需要指定桌子。
  * - [ready]、[start] 仍要求玩家實際在桌子的可互動範圍內，[start] 還會檢查所有房間成員，見
  *   `MahjongTableRoomService.isPlayerReachable`。
- *
- * 設定：
- *
- * - [showConfig] 不帶參數，只印出目前設定。
- * - 訊息裡的可互動文字點擊後，觸發用戶端指令 `/mahjongcraft_client room_config screen`（[RoomConfigScreenCommand]），開啟設定
- *   編輯畫面。
- * - 實際送出新設定走獨立的網路頻道，不經過這個伺服器指令。
  *
  * 引數：
  *
@@ -223,16 +215,6 @@ class RoomCommand(
     }
 
     /**
-     * 顯示玩家目前所在房間的完整遊戲設定，訊息本身可點擊開啟編輯畫面。
-     *
-     * @param source Brigadier 指令來源。
-     * @return 沒有玩家來源時為 0；其他情況為 1，結果以訊息或非同步方式回覆。
-     */
-    internal fun showConfig(source: CommandSourceStack): Int = withPlayer(source) { player ->
-        roomService.showConfig(player)
-    }
-
-    /**
      * 解析指令帶入的座標引數，找不到對應且可互動的桌子時回報原因並中止。
      *
      * @param context Brigadier 指令來源與桌子座標引數。
@@ -305,7 +287,7 @@ class RoomCommand(
             return builder.buildFuture()
         }
         return scope.suggestAsync(builder) {
-            val ruleConfig = memberCandidateResolver.roomRuleConfig(player.uuid.toKotlinUuid())
+            val ruleConfig = memberCandidateResolver.roomConfig(player.uuid.toKotlinUuid())?.ruleConfig
             suggest(
                 keys = if (ruleConfig == null) {
                     aiStrategyRegistry.getAllStrategyKeys()
@@ -428,7 +410,7 @@ class RoomCommand(
         private const val COMMAND_FAILURE: Int = 0
 
         /**
-         * 將 `/mahjongcraft room join|leave|ready|start|ai|kick|allow|config` 加入每次建立的指令分派器。
+         * 將 `/mahjongcraft room join|leave|ready|start|ai|kick|allow` 加入每次建立的指令分派器。
          *
          * @param events 提供指令登記時機的伺服器事件來源。
          * @param commands 以指令來源找出所屬存檔的查找。
@@ -507,8 +489,7 @@ class RoomCommand(
                                                 .suggests { context, builder -> commands.suggest(context.source, builder) { it.suggestExcluded(context, builder) } }
                                                 .executes { context -> commands.execute(context.source) { it.allow(context) } },
                                         ),
-                                )
-                                .then(literal("config").executes { context -> commands.execute(context.source) { it.showConfig(context.source) } }),
+                                ),
                         ),
                 )
             }

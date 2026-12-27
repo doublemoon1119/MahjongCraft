@@ -181,6 +181,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room.Mahjon
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room.MahjongTableRoomService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room.ReachableMahjongTableResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room.RoomCommand
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room.RoomConfigCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room.RoomMemberCandidateResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room.ServerSelectableRules
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room.TableOccupancyReplies
@@ -523,6 +524,7 @@ val modServerModule = module {
         scoped<MahjongLobbyInfoLifecycleService>()
         scoped<MahjongLobbyInfoPresenter>()
         scoped<RoomCommand>()
+        scoped<RoomConfigCommand>()
         scoped<ServerSelectableRules>()
         scoped<MahjongTableRoomService>()
         scoped<TableOccupancyReplies>()
