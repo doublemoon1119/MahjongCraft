@@ -421,8 +421,8 @@ internal class AutotestClientRunner(
         /** 用戶端自動測試的情境名稱，記在報告的執行身分。 */
         const val SCENARIO = "client-steps"
 
-        /** 用戶端自動測試的情境版本。步驟或固定開局的內容改變時遞增。 */
-        const val SCENARIO_VERSION = 2
+        /** 用戶端自動測試的情境版本。步驟或固定開局的內容改變時遞增，並同步改報告比對的 `AutotestClientComparison.SCENARIO_VERSION`。 */
+        const val SCENARIO_VERSION = 3
 
         /**
          * 以執行器的刻速租約執行 [block]，條件與計時見 [runWithTickLease]。原速的一輪或沒有開著的整合伺服器時直接執行。

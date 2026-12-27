@@ -57,7 +57,7 @@ class AutotestReplayNormalizerTest {
         return AutotestReplayTestDocuments.Encoded(encoded.matchId, JsonObject(encoded.document + ("payload" to CompactReplayDictionary.encode(changedContent))))
     }
 
-    /** 對局、牌桌與 AI 玩家識別碼不同，散放牌河種子不同（開局與經差異帶入的桌況都不同）時，內容與指紋相同。 */
+    /** 對局、牌桌與 AI 玩家識別碼（包括附加資料中的值與欄位名稱）不同，散放牌河種子不同（開局與經差異帶入的桌況都不同）時，內容與指紋相同。 */
     @Test
     fun `run specific values do not change the fingerprint`() {
         val (text, result) = normalize(AutotestReplayTestDocuments.encode())

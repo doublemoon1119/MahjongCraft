@@ -58,7 +58,7 @@ class AutotestClientComparisonTest {
                 "revision" to revision,
                 "worktree" to "clean",
                 "scenario" to "client-steps",
-                "scenarioVersion" to 1,
+                "scenarioVersion" to AutotestClientComparison.SCENARIO_VERSION,
                 "phase" to "client",
                 "tickMode" to mode,
                 "handoffId" to null,
@@ -269,7 +269,7 @@ class AutotestClientComparisonTest {
     @Test
     fun `an identity mismatch fails`() {
         assertFails("requested tick mode", compare { a, _ -> a.first.identity["tickMode"] = "accelerated" })
-        assertFails("not client-steps version 1", compare { a, _ -> a.first.identity["scenarioVersion"] = 2 })
+        assertFails("not client-steps version ${AutotestClientComparison.SCENARIO_VERSION}", compare { a, _ -> a.first.identity["scenarioVersion"] = AutotestClientComparison.SCENARIO_VERSION + 1 })
         assertFails("expected clean", compare { _, b -> b.first.identity["worktree"] = "dirty" })
         assertFails("has a handoff", compare { _, b -> b.first.identity["handoffId"] = "handoff" })
         assertFails("not a full commit hash", compare { a, _ -> a.first.identity["revision"] = "abc" })

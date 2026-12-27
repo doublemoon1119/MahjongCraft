@@ -475,22 +475,23 @@ class AutotestComparisonTest {
         assertFails("missing from the report folder", result)
     }
 
-    /** 專案的情境定義推出第 1 版的預期：8 場終局（含離線中止的那一場）、10 個 AI 區段、3 個窗口與 7 份牌譜，各在固定的步驟與終局。 */
+    /** 專案的情境定義推出第 2 版的預期：10 場終局（含離線中止的那一場）、13 個 AI 區段、3 個窗口與 9 份牌譜，各在固定的步驟與終局。 */
     @Test
-    fun `the bundled definition yields the expected version 1 inventory`() {
+    fun `the bundled definition yields the expected version 2 inventory`() {
         val start = definition.inventory(AutotestScenarioDefinition.PHASE_START)
         val resume = definition.inventory(AutotestScenarioDefinition.PHASE_RESUME)
         val riichi = "mahjongcraft:riichi"
         val taiwan = "mahjongcraft:taiwan"
         val three = "mahjongcraft:riichi_three_player"
-        val rules = listOf(riichi, taiwan, three)
+        val hongKong = "mahjongcraft:hongkong"
+        val rules = listOf(riichi, taiwan, three, hongKong)
         assertEquals(rules.associate { (it to 0) to "first-match" }, start.outcomes)
         assertEquals(rules.associate { (it to 1) to "finish" } + ((three to 2) to "inactive-end") + ((riichi to 2) to "offline-timeout"), resume.outcomes)
         assertEquals(rules.flatMap { listOf(((it to 0) to "whole") to "first-match", ((it to 1) to "before-restart") to "start-shutdown") }.toMap(), start.aiSegments)
         assertEquals(rules.associate { ((it to 1) to "after-restart") to "finish" } + (((three to 2) to "whole") to "inactive-end"), resume.aiSegments)
         assertEquals(mapOf("first-match" to rules.map { it to 0 }.toSet()), start.windows)
         assertEquals(mapOf("finish" to rules.map { it to 1 }.toSet(), "inactive-end" to setOf(three to 2)), resume.windows)
-        assertEquals(mapOf((riichi to 0) to "first-match", (taiwan to 0) to "first-match"), start.replays)
+        assertEquals(mapOf((riichi to 0) to "first-match", (taiwan to 0) to "first-match", (hongKong to 0) to "first-match"), start.replays)
         assertEquals(mapOf((three to 0) to "stop-flush") + rules.associate { (it to 1) to "finish" } + ((three to 2) to "inactive-end"), resume.replays)
         assertEquals(rules.associate { (it to 0) to ("COMPLETED" to null) }, start.ends)
         val ends = rules.associate { (it to 1) to ("COMPLETED" to null) } +

@@ -407,7 +407,7 @@ Each kind of run in detail:
 - Every match of the test uses a fixed seed and the beginner AI strategy, whose decisions depend only on the
   match, so every run and every target plays the same matches and takes the same time. A change to a rule, the
   AI or how tiles are dealt makes the same seed play a different match; when the test becomes long after such
-  a change, pick another seed number in `AutotestServerTable`.
+  a change, pick another seed number in `server-matches.json`.
 - `-PmahjongcraftAutotest=<step>[,<step>...]` limits the server test to the listed steps, as it does for the
   client test. Without it every step runs.
 - The root `autotestServer`, `autotestClient` and `autotest` tasks copy every report, and the files each game

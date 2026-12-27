@@ -22,7 +22,8 @@ import kotlin.uuid.Uuid
  * 會因執行而不同、又不代表牌局行為的部分如下處理，其他內容原樣保留：
  * - 對局、場地識別碼與開局時刻：不放進結果。
  * - 交易時刻：解碼後的交易本來就沒有時刻。
- * - AI 玩家的識別碼：每次開局隨機產生，換成 `AI#座位`；固定身分的玩家保留原識別碼。
+ * - AI 玩家的識別碼：每次開局隨機產生，換成 `AI#座位`；固定身分的玩家保留原識別碼。規則自己的附加資料也可能記下玩家識別碼
+ *   （例如香港麻將的 `playerId`），所以牌譜中任何位置的 AI 識別碼，不論是值還是欄位名稱，都一律替換。
  * - 桌況附註中的散放牌河位置表種子：由每次建立牌桌時隨機產生的牌桌識別碼算出，只影響牌河擺放，從每份桌況與
  *   每個中間段落去掉；附註因此變空時，與沒有附註一樣記為 null。
  *
@@ -33,7 +34,7 @@ import kotlin.uuid.Uuid
  */
 internal object AutotestReplayNormalizer {
     /** 整理規則的版本。規則改變時加一，舊版本的指紋不再拿來比較。 */
-    const val VERSION: Int = 3
+    const val VERSION: Int = 4
 
     /** 桌況中的呈現附註欄位。 */
     private const val PRESENTATION_NOTES = "presentationNotes"
@@ -63,7 +64,10 @@ internal object AutotestReplayNormalizer {
      */
     fun write(document: JsonObject, matchId: Uuid, out: Appendable, maximumChars: Long, limits: ReplayReadLimits = ReplayReadLimits()): Result {
         val header = CompactReplayCodec.decodeHeader(document, matchId, limits)
-        val sink = Sink(out, maximumChars)
+        val aiSeatNames = header.players.withIndex()
+            .filter { (_, player) -> player.aiStrategyKey != null }
+            .associate { (seat, player) -> player.id.toString() to aiSeatName(seat) }
+        val sink = Sink(out, maximumChars, aiSeatNames)
         val types = header.tileTypes
         sink.append("{\"flow\":")
         sink.canonical(header.flow)
@@ -128,11 +132,19 @@ internal object AutotestReplayNormalizer {
         header.players.forEachIndexed { seat, player ->
             addJsonObject {
                 put("seat", seat)
-                put("id", if (player.aiStrategyKey != null) "AI#$seat" else player.id.toString())
+                put("id", if (player.aiStrategyKey != null) aiSeatName(seat) else player.id.toString())
                 put("ai", player.aiStrategyKey)
             }
         }
     }
+
+    /**
+     * AI 玩家的座位代號。
+     *
+     * @param seat 初始座位。
+     * @return 代號。
+     */
+    private fun aiSeatName(seat: Int): String = "AI#$seat"
 
     /**
      * 寫出一筆交易整理後的 JSON，欄位依名稱排序。
@@ -174,8 +186,9 @@ internal object AutotestReplayNormalizer {
      *
      * @property out 寫出的目的地。
      * @property maximumChars 允許寫出的字元數上限。
+     * @property replacements 要替換的字串，以原本的內容索引。
      */
-    private class Sink(private val out: Appendable, private val maximumChars: Long) {
+    private class Sink(private val out: Appendable, private val maximumChars: Long, private val replacements: Map<String, String>) {
         /** 已寫出內容的雜湊計算。 */
         private val digest = MessageDigest.getInstance("SHA-256")
 
@@ -195,7 +208,8 @@ internal object AutotestReplayNormalizer {
         }
 
         /**
-         * 把內容序列化成物件欄位依名稱排序、陣列保持順序的不排版 JSON，邊序列化邊寫出。
+         * 把內容序列化成物件欄位依名稱排序、陣列保持順序的不排版 JSON，邊序列化邊寫出。整個字串符合 [replacements] 的值與
+         * 欄位名稱先替換，欄位以替換後的名稱排序。
          *
          * @param element 要寫出的內容。
          */
@@ -203,7 +217,7 @@ internal object AutotestReplayNormalizer {
             when (element) {
                 is JsonObject -> {
                     append("{")
-                    element.entries.sortedBy { it.key }.forEachIndexed { index, (key, value) ->
+                    element.entries.map { (key, value) -> (replacements[key] ?: key) to value }.sortedBy { it.first }.forEachIndexed { index, (key, value) ->
                         if (index > 0) append(",")
                         append(JsonPrimitive(key).toString())
                         append(":")
@@ -219,7 +233,7 @@ internal object AutotestReplayNormalizer {
                     }
                     append("]")
                 }
-                is JsonPrimitive -> append(element.toString())
+                is JsonPrimitive -> append((replacements[element.content]?.takeIf { element.isString }?.let(::JsonPrimitive) ?: element).toString())
             }
         }
 

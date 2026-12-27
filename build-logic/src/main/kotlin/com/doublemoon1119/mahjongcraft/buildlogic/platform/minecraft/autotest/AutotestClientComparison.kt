@@ -376,8 +376,8 @@ internal class AutotestClientComparison(
         /** 用戶端報告的情境名稱。 */
         const val SCENARIO: String = "client-steps"
 
-        /** 用戶端報告的情境版本。 */
-        const val SCENARIO_VERSION: Long = 1L
+        /** 用戶端報告的情境版本，與寫出報告的 `AutotestClientRunner.SCENARIO_VERSION` 相同。 */
+        const val SCENARIO_VERSION: Long = 3L
 
         /** 用戶端報告的段落名稱。 */
         const val PHASE: String = "client"

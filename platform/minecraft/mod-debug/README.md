@@ -138,12 +138,14 @@ starts on a dedicated server that the `autotestServer` task launched. A dedicate
 bot players join through the vanilla join path on an in-memory connection: they are online like real players,
 every packet sent to them is dropped, and they answer keep-alive checks so the server does not disconnect
 them. Each bot places a table, opens a room, switches it to its rule and fills it with AI players through the
-same room service the room screen uses. The first run plays one match with automatic controls, then starts a
-second match with every table's bot in the dealer's seat, so that it is the first to decide, and records every
-table's progress, including each player's score, once all bots' decision times are counting down. No table
-moves on after that until shutdown. The second run compares the loaded state with that record before the bots
-rejoin and finish. Both runs check how long the server takes to stop and that MahjongCraft logged no errors.
-The report and its retention are shared with the client test in `debug/autotest`.
+same room service the room screen uses. The tables and their rules are listed in `server-matches.json`; a new
+rule's whole match belongs there, and the client test covers only the rule's own screens and actions. The
+first run plays one match with automatic controls, then starts a second match with every table's bot in the
+dealer's seat, so that it is the first to decide, and records every table's progress, including each player's
+score, once all bots' decision times are counting down. No table moves on after that until shutdown. The
+second run compares the loaded state with that record before the bots rejoin and finish. Both runs check how
+long the server takes to stop and that MahjongCraft logged no errors. The report and its retention are shared
+with the client test in `debug/autotest`.
 
 ## Showcase screenshots
 

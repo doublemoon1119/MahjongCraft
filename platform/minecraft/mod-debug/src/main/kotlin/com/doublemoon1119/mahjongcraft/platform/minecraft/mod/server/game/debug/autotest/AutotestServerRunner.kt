@@ -109,7 +109,7 @@ import kotlin.uuid.Uuid
  *
  * 第一段：
  *
- * - 機器人玩家照玩家的流程擺三張牌桌（日麻、台麻、三人麻將），開房並補上 AI。
+ * - 機器人玩家照玩家的流程擺情境定義的牌桌（日麻、台麻、三人麻將、香港麻將），開房並補上 AI。
  * - 第一場開自動操作打完，並確認封存進牌譜。
  * - 由等待室或對局管理的物件指派給不存在的牌桌時，在第一個遊戲刻移除自己；擁有者還在時保留。第一場打完後的等待室與第二場
  *   進行中的對局各檢查一次。
@@ -489,6 +489,7 @@ internal class AutotestServerRunner(private val koin: Koin) {
             outputDirectory = folder,
             record = restart.getOrThrow(),
             resumed = report.steps.any { it.id == AutotestServerScenario.shutdownStep(PHASE_RESUME) },
+            expectedTables = tables.size,
         )
     }
 
@@ -973,7 +974,7 @@ internal class AutotestServerRunner(private val koin: Koin) {
         }
     }
 
-    /** 三張牌桌同時開局，機器人開自動操作，等三場都打完並封存進牌譜。 */
+    /** 各張牌桌同時開局，機器人開自動操作，等每一場都打完並封存進牌譜。 */
     private suspend fun AutotestServerContext.playFirstMatch() {
         val aiBefore = aiDecisions.read()
         val games = startMatches(matchIndex = 0) ?: return
@@ -1298,7 +1299,7 @@ internal class AutotestServerRunner(private val koin: Koin) {
      */
     private fun lobbyInfo(server: MinecraftServer, table: AutotestServerTable, tableId: Uuid): Entity = MahjongLobbyInfoEntity(type = ModEntities.mahjongLobbyInfo, world = server.overworld()).apply { assignToTable(tableId, table.position) }
 
-    /** 三張牌桌再開一場，等各桌機器人的決策時間都開始倒數。 */
+    /** 每張牌桌再開一場，等各桌機器人的決策時間都開始倒數。 */
     private suspend fun AutotestServerContext.startSecondMatch() {
         // 機器人都坐莊家位置，各桌第一個要做決定的就是它；牌局停在等機器人決定，記錄後到關機前不會再前進。
         // 其他家坐莊時，可能在機器人輪到之前就讓這一場結束（例如九種九牌），或在記錄之後才做動作（例如拔北）。
@@ -1311,7 +1312,7 @@ internal class AutotestServerRunner(private val koin: Koin) {
     }
 
     /**
-     * 旁觀的機器人到場後，三位房主離線：各桌應暫停且局況顯示暫停提示。房主重新加入後各桌應從暫停前的剩餘時間繼續。
+     * 旁觀的機器人到場後，所有房主離線：各桌應暫停且局況顯示暫停提示。房主重新加入後各桌應從暫停前的剩餘時間繼續。
      *
      * @param server 目前伺服器。
      */
@@ -1640,7 +1641,7 @@ internal class AutotestServerRunner(private val koin: Koin) {
         )
     }
 
-    /** 機器人重新開自動操作，等三場都打完並封存進牌譜。 */
+    /** 機器人重新開自動操作，等每一場都打完並封存進牌譜。 */
     private suspend fun AutotestServerContext.finishMatches() {
         val games = tables.associate { table -> table.rule to table.tableId?.let { world().gameRepository.getGame(it) } }
         if (!check("Every match is still in progress", games.values.all { it != null })) return
@@ -1814,14 +1815,14 @@ internal class AutotestServerRunner(private val koin: Koin) {
     }
 
     /**
-     * 三張牌桌由機器人照玩家流程開局，等牌局都開始。
+     * 每張牌桌由機器人照玩家流程開局，等牌局都開始。
      *
      * @param matchIndex 各桌的第幾場對局，從 0 起算，決定這一場使用的固定種子。
      * @param botsAsDealers 為 true 時各桌的機器人坐莊家位置，其他人照房間順序。為 false 時全部照種子排座。
      * @return 各規則的牌局。有牌桌沒有開局時為 null。
      */
     private suspend fun AutotestServerContext.startMatches(matchIndex: Int, botsAsDealers: Boolean = false): Map<String, Game>? {
-        // 各桌先全部排入開局再等，三桌的開局同時進行。
+        // 各桌先全部排入開局再等，所有桌的開局同時進行。
         val starts = mutableListOf<Triple<AutotestServerTable, Uuid, Job?>>()
         for (table in tables) {
             val bot = bots.getValue(table.botName)
@@ -1843,7 +1844,7 @@ internal class AutotestServerRunner(private val koin: Koin) {
     }
 
     /**
-     * 等各桌這一場打完回到房間，並封存進牌譜，再記下各場牌譜的指紋。
+     * 等各桌這一場打完回到房間，確認房間留下的是這一場的結果，並封存進牌譜，再記下各場牌譜的指紋。
      *
      * @param games 各規則開局時的牌局。
      * @param matchIndex 各桌的第幾場對局，從 0 起算。
@@ -1853,6 +1854,9 @@ internal class AutotestServerRunner(private val koin: Koin) {
         for (table in tables) {
             val game = games.getValue(table.rule)
             if (!awaitReturn("The ${table.rule} match finishes and returns to the room", game)) continue
+            // 中止的對局不會在房間留下結果，所以結果屬於這一場才算正常打完。
+            val result = world().roomRepository.getRoom(checkNotNull(table.tableId))?.lastMatchResult
+            check("The ${table.rule} room keeps the result of the match", result?.matchId == game.matchId, "result of ${result?.matchId}")
             if (table.rule == heldForStopFlush) {
                 // 回到房間的事件與回房在同一次寫入提交；留下的交易不會寫出，所以它一直在待寫事件中，直到被留住。
                 // 留住要靠這次的寫入 session 繼續寫入；session 結束後不會再有背景寫入。
