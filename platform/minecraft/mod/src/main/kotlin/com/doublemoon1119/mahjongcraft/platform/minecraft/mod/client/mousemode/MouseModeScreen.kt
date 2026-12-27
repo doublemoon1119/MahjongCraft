@@ -514,6 +514,7 @@ internal class MouseModeScreen(
     }
 
     override fun removed() {
+        controller.keepZoom()
         endPointerDrags()
         minecraft?.options?.keyPlayerList?.isDown = false
     }

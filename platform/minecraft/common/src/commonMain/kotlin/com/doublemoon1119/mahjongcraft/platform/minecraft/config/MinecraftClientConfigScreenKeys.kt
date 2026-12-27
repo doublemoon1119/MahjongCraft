@@ -41,6 +41,12 @@ object MinecraftClientConfigScreenKeys {
     /** 外觀與提示類別。 */
     const val CATEGORY_VISUAL_FEEDBACK: String = "mahjongcraft.client_config.category.visual_feedback"
 
+    /** 指令列出設定時，平常的 HUD 位置分類。 */
+    const val SECTION_HUD_POSITIONS: String = "mahjongcraft.client_config.section.hud_positions"
+
+    /** 指令列出設定時，滑鼠模式的 HUD 位置分類。 */
+    const val SECTION_MOUSE_MODE_HUD_POSITIONS: String = "mahjongcraft.client_config.section.mouse_mode_hud_positions"
+
     /** 開啟客戶端設定的快捷鍵。 */
     const val OPEN_CLIENT_CONFIG_KEY: String = "key.mahjongcraft.open_client_config"
 

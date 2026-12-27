@@ -286,11 +286,14 @@ class MouseModeController(
     /** 按鍵按下後還沒放開。按住不放時系統會重複送出按鍵，這段期間不再切換。 */
     private var holdingKey = false
 
-    /** 目前的放大倍率。進入時取自個人設定，離開時存回去。 */
+    /** 目前的放大倍率。進入時取自個人設定，滾輪停下後存回去。 */
     private var zoom = TableCameraView.DEFAULT_ZOOM
 
     /** [zoom] 上一次取自或存回個人設定時的百分比。不同時表示在別的畫面改過。 */
     private var savedZoomPercent = 0
+
+    /** 滾輪停下後還要幾個 tick 才保存遠近，0 表示沒有等待保存的調整。 */
+    private var zoomSaveTicks = 0
 
     /** 本人的對局是不是剛開始，決定何時自動進入或提示按鍵。 */
     private val matchStart = MouseModeMatchStart()
@@ -427,7 +430,7 @@ class MouseModeController(
         if (holdingKey) return
         holdingKey = true
         if (session == null) {
-            enter(client)
+            enter(client).messageKey?.let { client.player?.displayClientMessage(Component.translatable(it), true) }
         } else {
             leave()
             if (client.screen is MouseModeScreen) client.setScreen(null)
@@ -481,7 +484,7 @@ class MouseModeController(
     }
 
     /**
-     * 以滾輪放大或縮小。
+     * 以滾輪放大或縮小，停下 [ZOOM_SAVE_TICKS] 後保存。
      *
      * @param amount 捲動量，往上為正、放大。
      */
@@ -491,6 +494,7 @@ class MouseModeController(
         // 已經放到最大時維持玩家想要的倍率，換成較窄的手牌時才會跟著放大。
         if (amount > 0 && shown >= maximum) return
         zoom = (shown * ZOOM_STEP.pow(amount)).coerceIn(TableCameraView.ZOOM_RANGE.start, maximum)
+        zoomSaveTicks = ZOOM_SAVE_TICKS
     }
 
     /**
@@ -530,6 +534,19 @@ class MouseModeController(
         zoom = zoomOf(config)
     }
 
+    /**
+     * 保存滾輪調整的遠近，沒有等待保存的調整時不寫檔。
+     *
+     * 開啟聊天或設定畫面前先保存，在那裡看到與修改的才是目前的遠近。
+     */
+    internal fun keepZoom() {
+        if (zoomSaveTicks == 0) return
+        zoomSaveTicks = 0
+        followSavedZoom()
+        saveConfig { it.copy(zoomPercent = wantedZoomPercent) }
+        savedZoomPercent = config.zoomPercent
+    }
+
     /** 設定中的遠近換算成放大倍率。 */
     private fun zoomOf(config: MouseModeConfig): Double = (config.zoomPercent / PERCENT).coerceIn(TableCameraView.ZOOM_RANGE)
 
@@ -538,7 +555,11 @@ class MouseModeController(
      *
      * @param screen 滑鼠模式的畫面。
      */
-    internal fun openAllSettings(screen: Screen) = settingsOpener.openFrom(screen)
+    internal fun openAllSettings(screen: Screen) {
+        // 設定畫面建立時就讀取設定，不能等到這個畫面移除才保存。
+        keepZoom()
+        settingsOpener.openFrom(screen)
+    }
 
     /** 前進到這一幀，結算期間把牌桌調暗。接下來沒有結算面板時才恢復。 */
     private fun advanceBackdrop() {
@@ -899,6 +920,11 @@ class MouseModeController(
             return
         }
         followSavedZoom()
+        if (zoomSaveTicks == 1) {
+            keepZoom()
+        } else if (zoomSaveTicks > 1) {
+            zoomSaveTicks--
+        }
         val player = client.player
         if (player == null) {
             endSession()
@@ -949,17 +975,20 @@ class MouseModeController(
     }
 
     /**
-     * 進入滑鼠模式。不能進入時說明原因。
+     * 進入滑鼠模式。不在滑鼠模式中才能呼叫。
+     *
+     * 從聊天欄執行指令時，聊天畫面隨後會關閉目前的畫面，由下一個 tick 重新開啟滑鼠模式的畫面。
      *
      * @param client 用戶端。
+     * @return 是否已經進入，或不能進入的原因。
      */
-    private fun enter(client: Minecraft) {
-        val player = client.player ?: return
+    internal fun enter(client: Minecraft): MouseModeEntry {
+        val player = client.player ?: return MouseModeEntry.PLAYER_UNAVAILABLE
         val spectating = runningTable(player) == null
         val seat = if (spectating) findSpectatedSeat(client, player) else findSeat(client, player)
         val condition = seat?.let { conditionOf(client, player, it, spectating, extraReach = 0.0) }
-        when {
-            condition != null && !condition.alive -> Unit
+        return when {
+            condition != null && !condition.alive -> MouseModeEntry.PLAYER_UNAVAILABLE
 
             condition?.inReach == true -> {
                 session = Session(seat, condition, spectating, settlementClicks)
@@ -981,15 +1010,12 @@ class MouseModeController(
                 aimCamera(client, player, started, updateStage(client, started))
                 decisions.restorePanel()
                 showScreen(client)
+                MouseModeEntry.ENTERED
             }
 
-            else -> {
-                val message = when {
-                    spectating -> MinecraftMouseModeKeys.NO_MATCH
-                    else -> MinecraftMouseModeKeys.TOO_FAR
-                }
-                player.displayClientMessage(Component.translatable(message), true)
-            }
+            spectating -> MouseModeEntry.NO_MATCH
+
+            else -> MouseModeEntry.TOO_FAR
         }
     }
 
@@ -1042,6 +1068,7 @@ class MouseModeController(
     /** 結束滑鼠模式並保存滾輪調整的遠近。 */
     private fun endSession() {
         if (session == null) return
+        keepZoom()
         session = null
         laidHands = null
         projectedHands = null
@@ -1049,8 +1076,6 @@ class MouseModeController(
         cancelArranging()
         raisedTiles.select(emptySet(), clock.now())
         blankClicks.reset()
-        followSavedZoom()
-        saveConfig { it.copy(zoomPercent = wantedZoomPercent) }
     }
 
     /**
@@ -1487,6 +1512,9 @@ class MouseModeController(
 
         /** 滾輪轉一格的放大倍率。 */
         const val ZOOM_STEP: Double = 1.08
+
+        /** 滾輪停下多久才保存遠近，連續捲動時不會每一格都寫檔。 */
+        const val ZOOM_SAVE_TICKS: Int = 10
 
         /** 對局結束後等終局結算出現的 tick 數，沒有出現就離開。 */
         const val FINISHED_GRACE_TICKS: Int = 40

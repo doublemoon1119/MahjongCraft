@@ -56,8 +56,10 @@ Tiles are written as in `5m`. When you hold several copies of a tile, the others
 | Command | What it does |
 | --- | --- |
 | `/mahjongcraft_client config screen` | Opens the client settings. |
-| `/mahjongcraft_client config show` | Shows the client settings in the chat. |
+| `/mahjongcraft_client config show` | Lists the client settings in the chat. Hover over a category to see its values. |
 | `/mahjongcraft_client config reload` | Reads the client settings file again. |
+| `/mahjongcraft_client config set <setting>` | Shows a client setting and the values it accepts. |
+| `/mahjongcraft_client config set <setting> <value>` | Changes a client setting, such as `set mouse_mode_zoom 90` or `set choice_sound off`. |
 | `/mahjongcraft_client room_config screen` | Opens the settings of the room you are in. |
 | `/mahjongcraft_client theme screen` | Opens the theme screen. |
 | `/mahjongcraft_client theme set <theme>` | Changes the theme. |
@@ -66,10 +68,13 @@ Tiles are written as in `5m`. When you hold several copies of a tile, the others
 | `/mahjongcraft_client label on\|off\|toggle` | Shows or hides the labels in the corner of the tiles. |
 | `/mahjongcraft_client hand_sort on\|off\|toggle` | Turns automatic hand sorting on or off. |
 | `/mahjongcraft_client automatic_control <control> on\|off\|toggle` | Switches one of the automatic actions, such as declaring wins. |
+| `/mahjongcraft_client mouse_mode on\|off\|toggle` | Enters or leaves Mouse Mode, like its key. |
 | `/mahjongcraft_client guide screen` | Opens the guide. |
 | `/mahjongcraft_client handbook screen` | Opens the handbook. |
 | `/mahjongcraft_client catalogue screen` | Opens the rule catalogue. |
 | `/mahjongcraft_client history screen` | Opens the match history. |
+
+The positions of the HUD panels cannot be changed with `config set`. Drag them in the HUD layout editor instead.
 
 ## Server administration
 

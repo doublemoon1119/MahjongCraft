@@ -577,6 +577,9 @@ object MinecraftMessageKeys {
     /** 用戶端指令要設定的狀態與目前相同。帶設定名稱與狀態。 */
     const val CLIENT_SETTING_UNCHANGED = "mahjongcraft.message.client_setting_unchanged"
 
+    /** 沒有指令指定的用戶端設定。帶輸入的文字。 */
+    const val CLIENT_SETTING_UNKNOWN = "mahjongcraft.message.client_setting_unknown"
+
     /** 已換成指定的主題。帶主題名稱。 */
     const val THEME_CHANGED = "mahjongcraft.message.theme_changed"
 
@@ -631,7 +634,7 @@ object MinecraftMessageKeys {
     /** 房間設定目前不能修改。帶設定名稱與原因。 */
     const val ROOM_CONFIG_SETTING_UNAVAILABLE = "mahjongcraft.message.room_config_setting_unavailable"
 
-    /** 房間設定可以輸入的值。帶值的清單。 */
+    /** 房間或用戶端設定可以輸入的值。帶值的清單。 */
     const val ROOM_CONFIG_SETTING_VALUES = "mahjongcraft.message.room_config_setting_values"
 
     /** 指令指定的規則不存在。帶輸入的文字。 */
@@ -643,7 +646,7 @@ object MinecraftMessageKeys {
     /** 目前規則沒有指令指定的玩法。帶輸入的文字。 */
     const val ROOM_CONFIG_UNKNOWN_VARIANT = "mahjongcraft.message.room_config_unknown_variant"
 
-    /** 房間設定不接受輸入的值。帶設定名稱、輸入的文字與可以輸入的值。 */
+    /** 房間或用戶端設定不接受輸入的值。帶設定名稱、輸入的文字與可以輸入的值。 */
     const val ROOM_CONFIG_VALUE_NOT_ACCEPTED = "mahjongcraft.message.room_config_value_not_accepted"
 
     /** 手牌查詢中目前規則選擇的標題。帶步驟名稱。 */
@@ -869,6 +872,7 @@ object MinecraftMessageKeys {
         AUTOMATIC_CONTROL_STATE_ON,
         AUTOMATIC_CONTROL_STATE_OFF,
         CLIENT_SETTING_UNCHANGED,
+        CLIENT_SETTING_UNKNOWN,
         THEME_CHANGED,
         THEME_UNCHANGED,
         THEME_BUSY,

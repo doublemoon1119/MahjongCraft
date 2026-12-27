@@ -169,21 +169,35 @@ fun serverConfigSections(config: MinecraftServerConfig): List<ConfigPresentation
 )
 
 /**
- * 建立單則換行條列的 server 設定訊息，各分類具有獨立懸停內容。
+ * 建立列出 server 設定的訊息。
  *
  * @param displayPath 設定檔路徑。
  * @param config 目前生效的伺服器設定。
+ * @return 每個分類一行、內容放在懸停文字中的訊息。
+ */
+fun serverConfigShowMessage(displayPath: String, config: MinecraftServerConfig): MutableComponent = sectionedConfigShowMessage(
+    configName = Component.translatable(MinecraftConfigCommandKeys.SERVER_CONFIG),
+    displayPath = displayPath,
+    sections = serverConfigSections(config),
+)
+
+/**
+ * 建立單則換行條列的設定訊息，各分類具有獨立懸停內容。
+ *
+ * @param configName 設定檔的顯示名稱。
+ * @param displayPath 設定檔路徑。
+ * @param sections 依顯示順序排列的分類。
  * @return 僅首行帶有 mod 前綴的完整訊息。
  */
-fun serverConfigShowMessage(displayPath: String, config: MinecraftServerConfig): MutableComponent = prefixedConfigMessage(
+fun sectionedConfigShowMessage(configName: Component, displayPath: String, sections: List<ConfigPresentationSection>): MutableComponent = prefixedConfigMessage(
     message = Component.translatable(
         MinecraftConfigCommandKeys.CURRENT,
-        Component.translatable(MinecraftConfigCommandKeys.SERVER_CONFIG),
+        configName,
         bracketedInteractiveLabel(Component.translatable(MinecraftConfigCommandKeys.FILE_LOCATION), Component.literal(displayPath)),
     ),
     color = ChatFormatting.AQUA,
 ).also { message ->
-    serverConfigSections(config).forEach { section ->
+    sections.forEach { section ->
         message.append(Component.literal("\n  • ").withStyle(ChatFormatting.GRAY))
             .append(section.name.copy().withStyle(ChatFormatting.GRAY))
             .append(" ")
@@ -235,40 +249,6 @@ fun configSaveFailureMessage(settingName: Component, details: String): MutableCo
     ),
     color = ChatFormatting.RED,
 )
-
-/**
- * 建立 server／client config show 的本地化單行訊息。
- *
- * @param configName 設定項或設定檔的顯示名稱。
- * @param displayPath 設定檔路徑。
- * @param entries 顯示於 hover 的設定欄位。
- * @return 帶欄位 hover 的單行訊息。
- */
-fun configShowMessage(configName: Component, displayPath: String, entries: List<ConfigPresentationEntry>): MutableComponent = prefixedConfigMessage(
-    message = Component.translatable(
-        MinecraftConfigCommandKeys.CURRENT,
-        configName,
-        bracketedInteractiveLabel(
-            label = Component.translatable(MinecraftConfigCommandKeys.DETAILS),
-            hoverText = configShowHoverText(displayPath, entries),
-        ),
-    ),
-    color = ChatFormatting.AQUA,
-)
-
-/**
- * 建立設定指令的本地化 hover 內容。
- *
- * @param displayPath 設定檔路徑。
- * @param entries hover 中按順序呈現的欄位。
- * @return 包含路徑與設定欄位的 hover 文字。
- */
-fun configShowHoverText(displayPath: String, entries: List<ConfigPresentationEntry>): MutableComponent = Component
-    .translatable(MinecraftConfigCommandKeys.PATH, displayPath)
-    .withStyle(ChatFormatting.DARK_GRAY)
-    .also { hover ->
-        hover.append(presentationEntryLines(entries))
-    }
 
 /**
  * 將本地化欄位和值排成共用的懸停詳情列表。

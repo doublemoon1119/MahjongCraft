@@ -1,15 +1,12 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftConfigCommandKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.CLIENT_COMMAND_ROOT
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.command.ClientCommandFeedback
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongClientConfigStore
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.clientConfigEntries
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.setting.clientConfigShowMessage
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientCommand
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.configShowMessage
 import com.mojang.brigadier.builder.LiteralArgumentBuilder
 import com.mojang.brigadier.builder.LiteralArgumentBuilder.literal
-import net.minecraft.network.chat.Component
 
 /**
  * 客戶端的 debug 指令 `/mahjongcraft_client debug hovered_text client_config`：以正式設定訊息建構器顯示客戶端設定，
@@ -37,14 +34,7 @@ class DebugClientCommand(private val configStore: () -> MahjongClientConfigStore
      * @return Brigadier 成功值。
      */
     private fun previewClientConfig(): Int {
-        val store = configStore()
-        ClientCommandFeedback.send(
-            message = configShowMessage(
-                configName = Component.translatable(MinecraftConfigCommandKeys.CLIENT_CONFIG),
-                displayPath = store.displayPath,
-                entries = clientConfigEntries(store.current),
-            ),
-        )
+        ClientCommandFeedback.send(clientConfigShowMessage(configStore()))
         return COMMAND_SUCCESS
     }
 
