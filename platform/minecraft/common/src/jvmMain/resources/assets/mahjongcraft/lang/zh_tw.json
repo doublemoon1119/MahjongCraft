@@ -284,7 +284,7 @@
   "mahjongcraft.guide_screen.play.mouse.heading": "用滑鼠操作",
   "mahjongcraft.guide_screen.play.mouse.hint": "右上角的「設定」可以調整鏡頭、手牌傾斜與打牌方式\n裡面的「編輯畫面配置」可以直接在牌桌上拖動各項資訊與按鈕\n按 F1 可以隱藏畫面上的資訊與按鈕，再按一次恢復",
   "mahjongcraft.guide_screen.play.mouse.spectate": "旁觀別人的對局時也能用，會看準星對著的牌桌，沒有對著時看最近的一桌\n點各家的資訊或按 ← → 可以換方向看，按住右鍵拖曳可以從任何角度看",
-  "mahjongcraft.guide_screen.play.mouse.text": "按 %s 進入滑鼠模式，再按一次或按 Esc 離開，不必看向牌桌\n點一下手牌就會打出，按住拖曳可以自己排順序\n滾輪可以調整遠近，Ctrl + 滾輪可以調整俯視角度",
+  "mahjongcraft.guide_screen.play.mouse.text": "按 %s 進入滑鼠模式，再按一次或按 Esc 離開，不必看向牌桌\n點一下手牌就會打出，按住拖曳可以自己排順序\n滾輪可以調整遠近，Ctrl + 滾輪可以調整俯視角度\n按住牌桌的空白處，可以看各家比自己多或少幾分",
   "mahjongcraft.guide_screen.play.settings.button": "開啟客戶端設定",
   "mahjongcraft.guide_screen.play.settings.heading": "調整設定",
   "mahjongcraft.guide_screen.play.settings.hint": "也可以從麻將手冊進入，或在控制設定裡為「開啟客戶端設定」綁定按鍵",

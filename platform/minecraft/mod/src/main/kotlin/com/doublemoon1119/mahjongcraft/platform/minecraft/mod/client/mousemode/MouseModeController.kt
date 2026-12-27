@@ -34,6 +34,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.cele
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientMahjongStateStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.table.status.TableStatusPageController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tile.ClientHandTileLayoutController
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tile.calledHandTiles
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.time.RealTimeClientMonotonicClock
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.entityInteractionReach
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.TablePresentationEntity
@@ -59,10 +60,12 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mousemode.MouseModeSea
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mousemode.MouseModeStage
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mousemode.MouseModeStageTracker
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mousemode.MouseModeZoomLimit
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mousemode.RaisedTile
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mousemode.RaisedTiles
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mousemode.SpectatedTablePicker
 import com.doublemoon1119.mahjongcraft.platform.minecraft.seating.MahjongSeatingTableLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftMessageKeys
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.MinecraftTileAssetRegistry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.toAssetKey
 import com.mojang.blaze3d.platform.InputConstants
 import net.minecraft.ChatFormatting
 import net.minecraft.client.Camera
@@ -112,6 +115,7 @@ import kotlin.uuid.toKotlinUuid
  * @property positions 各個 HUD 的位置。
  * @property layoutExamples 編輯畫面配置時的範例內容。
  * @property handSort 自動整理手牌的設定。拖曳手牌改變順序後關閉。
+ * @property tileAssetRegistry 牌面素材的登記，用來找出吃、碰、槓會用到的手牌。
  * @property clock 判斷誤點、連點與選中的牌升起多少的時鐘。
  */
 class MouseModeController(
@@ -130,6 +134,7 @@ class MouseModeController(
     private val positions: MouseModeHudPositions,
     private val layoutExamples: MouseModeLayoutExamples,
     private val handSort: ClientAutoSortHandPreferenceService,
+    private val tileAssetRegistry: MinecraftTileAssetRegistry,
     private val clock: RealTimeClientMonotonicClock,
 ) {
     /**
@@ -237,7 +242,10 @@ class MouseModeController(
     private val matchStart = MouseModeMatchStart()
 
     /** 點兩下打出時，第一下選中的牌。 */
-    private val raisedTile = RaisedTile()
+    private val raisedTiles = RaisedTiles()
+
+    /** 游標指著吃、碰、槓的按鈕時，會用到而浮起的手牌。 */
+    private val calledTiles = RaisedTiles()
 
     /** 選中牌時所屬的決策。換了決策就放下。 */
     private var raisedDecision: String? = null
@@ -343,7 +351,7 @@ class MouseModeController(
         handLayout.ownHandOffset = camera::handOffset
         handLayout.watchedHand = { watchedHand }
         handLayout.laidHands = { laidHands }
-        handLayout.ownRaisedTiles = { raisedTile.heights(clock.now()) }
+        handLayout.ownRaisedTiles = ::raisedHeights
         events.onClientTickEnd(::tick)
         events.onClientDisconnect {
             endSession()
@@ -560,12 +568,16 @@ class MouseModeController(
     }
 
     /**
-     * 按住的是不是自己可以拖曳的立牌。剛輪到自己、點擊還不算數時也可以拖曳。
+     * 剛輪到自己、點擊還不算數時按下左鍵。這時只能拖曳自己的立牌，或在空白處按住看分差。
      *
      * @param client 用戶端。
-     * @return 按住的東西。不是可以拖曳的立牌時為 null。
+     * @return 按住的東西。按著別的東西或旁觀時為 null。
      */
-    internal fun pressHandTile(client: Minecraft): MouseModePress? = pointedEntity(client)?.takeIf { arrangeableTile(it) != null }?.let(::pressAt)
+    internal fun pressBeforeClicks(client: Minecraft): MouseModePress? {
+        if (isSpectating) return null
+        val entity = pointedEntity(client)
+        return if (entity == null) pressAt(null)?.takeIf { it.isBlank } else entity.takeIf { arrangeableTile(it) != null }?.let(::pressAt)
+    }
 
     /**
      * 一張牌是不是現在可以拖曳的立牌。剛摸到的牌不能拖曳。
@@ -603,7 +615,7 @@ class MouseModeController(
         val tileId = arrangeableTile(client, press) ?: return false
         val column = handColumnAt(client, mouseX) ?: return false
         if (!handLayout.rearrangement.grab(tileId, column)) return false
-        raisedTile.select(null, clock.now())
+        raisedTiles.select(emptySet(), clock.now())
         blankClicks.reset()
         return true
     }
@@ -680,7 +692,7 @@ class MouseModeController(
             return
         }
         val now = clock.now()
-        raisedTile.select(null, now)
+        raisedTiles.select(emptySet(), now)
         if (blankClicks.click(now)) quickSelect(MouseModeQuickInput.DOUBLE_CLICK_BLANK)
     }
 
@@ -694,6 +706,39 @@ class MouseModeController(
         if (pressAt(pointedEntity(client)) == press) quickSelect(MouseModeQuickInput.RIGHT_CLICK)
     }
 
+    /** 升起的手牌這一刻的高度：點兩下打出時選中的牌，以及吃、碰、槓會用到的牌。 */
+    private fun raisedHeights(): Map<Uuid, Float> {
+        val now = clock.now()
+        calledTiles.select(pointedCallTiles(Minecraft.getInstance()), now)
+        val called = calledTiles.heights(now)
+        return raisedTiles.heights(now).toMutableMap().apply { called.forEach { (id, height) -> merge(id, height, ::maxOf) } }
+    }
+
+    /**
+     * 游標指著吃、碰、槓的按鈕時，會用到自己手上的哪些牌。
+     *
+     * @param client 用戶端。
+     * @return 會用到的手牌。沒有指著這些按鈕時為空集合。
+     */
+    private fun pointedCallTiles(client: Minecraft): Set<Uuid> {
+        val current = session ?: return emptySet()
+        val action = (client.screen as? MouseModeScreen)?.pointedAction ?: return emptySet()
+        val playerId = client.player?.uuid?.toKotlinUuid() ?: return emptySet()
+        val hand = stateStore.gameSnapshot(current.seat.tableId)?.players?.firstOrNull { it.id == playerId }?.hand ?: return emptySet()
+        val faces = (hand.standingTiles + listOfNotNull(hand.lastDrawn)).distinctBy { it.id }.mapNotNull { tile ->
+            tile.face?.let { tile.id to it.toAssetKey(tileAssetRegistry) }
+        }
+        return calledHandTiles(action, faces)
+    }
+
+    /**
+     * 是否正按住空白處，讓各家的資訊顯示與自己的分差。
+     *
+     * @param client 用戶端。
+     * @return 正在顯示分差時為 true。
+     */
+    fun comparesScores(client: Minecraft): Boolean = (client.screen as? MouseModeScreen)?.comparesScores == true
+
     /**
      * 點擊一張牌。設定為點兩下打出時，第一下只選中會打出的牌。
      *
@@ -703,11 +748,11 @@ class MouseModeController(
     private fun clickTile(client: Minecraft, tile: MahjongTileEntity) {
         val now = clock.now()
         val tileId = stateStore.snapshotTileId(tile)
-        if (config.discardStyle == MouseModeDiscardStyle.DOUBLE_CLICK && tileId != raisedTile.tileId && decisions.submitsOnClick(tile)) {
-            raisedTile.select(tileId, now)
+        if (config.discardStyle == MouseModeDiscardStyle.DOUBLE_CLICK && tileId !in raisedTiles.tileIds && decisions.submitsOnClick(tile)) {
+            raisedTiles.select(setOfNotNull(tileId), now)
             return
         }
-        raisedTile.select(null, now)
+        raisedTiles.select(emptySet(), now)
         when (decisions.clickTile(tile)) {
             TableTileClick.IGNORED -> Unit
             // 打出後等伺服器回應，這段時間連點不會再送出一次。
@@ -737,7 +782,7 @@ class MouseModeController(
         if (session?.spectating != false) return
         val sent = decisions.quickSelect(passes = config.quickPass == input, discardsDrawn = config.quickDiscardDrawn == input)
         if (!sent) return
-        raisedTile.select(null, clock.now())
+        raisedTiles.select(emptySet(), clock.now())
         clickGuard.restart(clock.now())
     }
 
@@ -837,7 +882,7 @@ class MouseModeController(
         aimCamera(client, player, current, stage)
         if (decisions.decisionKey != raisedDecision) {
             raisedDecision = decisions.decisionKey
-            raisedTile.select(null, clock.now())
+            raisedTiles.select(emptySet(), clock.now())
             blankClicks.reset()
         }
         updateClickGuard(client)
@@ -943,7 +988,7 @@ class MouseModeController(
         laidHands = null
         notice.clear()
         cancelArranging()
-        raisedTile.select(null, clock.now())
+        raisedTiles.select(emptySet(), clock.now())
         blankClicks.reset()
         followSavedZoom()
         saveConfig { it.copy(zoomPercent = wantedZoomPercent) }

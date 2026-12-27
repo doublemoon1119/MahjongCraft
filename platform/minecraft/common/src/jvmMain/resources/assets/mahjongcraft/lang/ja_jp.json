@@ -284,7 +284,7 @@
   "mahjongcraft.guide_screen.play.mouse.heading": "マウスで操作する",
   "mahjongcraft.guide_screen.play.mouse.hint": "右上の「設定」で、カメラ、手牌の傾き、打牌の操作を変えられます\n設定の中の「画面配置を編集」で、情報やボタンを卓上でドラッグして動かせます\nF1 で画面上の情報とボタンを隠し、もう一度押すと元に戻ります",
   "mahjongcraft.guide_screen.play.mouse.spectate": "ほかの人の対局の観戦にも使えます　照準の先の卓、なければ一番近い卓を表示します\n各プレイヤーの情報をクリックするか ← → で見る向きを変え、右ドラッグで好きな角度から見られます",
-  "mahjongcraft.guide_screen.play.mouse.text": "%s を押すとマウスモードに入り、もう一度押すか Esc で終了します　卓を見ていなくても使えます\n手牌をクリックすると捨て、ドラッグすると好きな順に並べ替えられます\nホイールで拡大と縮小、Ctrl + ホイールで見下ろす角度を変えられます",
+  "mahjongcraft.guide_screen.play.mouse.text": "%s を押すとマウスモードに入り、もう一度押すか Esc で終了します　卓を見ていなくても使えます\n手牌をクリックすると捨て、ドラッグすると好きな順に並べ替えられます\nホイールで拡大と縮小、Ctrl + ホイールで見下ろす角度を変えられます\n卓の何もない所を押し続けると、各家と自分の点差が見られます",
   "mahjongcraft.guide_screen.play.settings.button": "クライアント設定を開く",
   "mahjongcraft.guide_screen.play.settings.heading": "設定を変える",
   "mahjongcraft.guide_screen.play.settings.hint": "麻雀手帳から開くことも、操作設定で「クライアント設定を開く」にキーを割り当てることもできます",

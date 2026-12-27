@@ -50,6 +50,7 @@ import kotlin.uuid.toKotlinUuid
  * - 各家資訊的方向與從鏡頭看過去的相同。玩家可以在 HUD 位置編輯器調整每一個的位置，預設讓開各家的外觀。
  * - 與已經放好的資訊重疊時往下讓開。
  * - 輪到的那一家外面圍一圈亮黃色的框。
+ * - 玩家在空白處按住左鍵時，其他各家的分數改為與自己的分差。
  * - 牌牆中翻開的牌排在本局資訊的文字下方，牌牆藏起來時也看得到。
  * - 胡大牌演出與結算期間漸漸淡出，之後再淡入。進入與離開時跟著鏡頭淡入淡出。
  * - 不受面板顯示設定影響，因為在這個鏡頭下看不到牌桌上方的面板。
@@ -407,6 +408,7 @@ class MouseModeInfoRenderer(
         if (seat.seatIndex !in players.indices) return
         val sides = MahjongTableSeatLayout.forPlayerCount(players.size)
         val boxes = players.map { box(it, entity) }
+        val ownScore = players[seat.seatIndex].score.takeIf { (Minecraft.getInstance().screen as? MouseModeScreen)?.comparesScores == true }
         val width = boxes.maxOf(::widthOf).coerceIn(MINIMUM_WIDTH, MAXIMUM_WIDTH)
         val occupied = listOfNotNull(roundArea, automaticArea(context.guiWidth(), context.guiHeight())).toMutableList()
         boxes.forEach { box ->
@@ -415,7 +417,7 @@ class MouseModeInfoRenderer(
             occupied += area
             boxAreas[box.player.seatIndex] = area
             sideAreas[side.element] = area
-            drawBox(context, box, area, hasTurn = box.player.seatIndex == turnSeat, drawsIcons = drawsIcons)
+            drawBox(context, box, area, hasTurn = box.player.seatIndex == turnSeat, drawsIcons = drawsIcons, comparedScore = ownScore.takeIf { box.player.seatIndex != seat.seatIndex })
         }
     }
 
@@ -429,11 +431,10 @@ class MouseModeInfoRenderer(
     private fun box(player: MahjongPlayerInfoEntry, entity: MahjongPlayerInfoEntity): Box {
         val changes = entity.scoreChanges.shownChangesFor(player.seatIndex, entity.level().gameTime).map { (reasonId, delta) ->
             val (label, color) = indicatorTexts.resolve(PublicPlayerIndicator(reasonId))
-            val amount = if (delta > 0) "+$delta" else "−${-delta.toLong()}"
             Row(
                 label = label,
                 color = OPAQUE or WorldPanelBreakdownStyle.dim(color and RGB),
-                amount = Component.literal(amount) to if (delta > 0) GAIN_COLOR else LOSS_COLOR,
+                amount = signedScore(delta.toLong()),
             )
         }
         val indicators = player.indicators.map { indicator ->
@@ -454,6 +455,7 @@ class MouseModeInfoRenderer(
      * @param area 資訊框的範圍。
      * @param hasTurn 是否輪到這一家。
      * @param drawsIcons 是否畫物品圖示。
+     * @param comparedScore 要比較的自己的分數，這時畫出這一家比自己多或少幾分。null 時畫這一家的分數。
      */
     private fun drawBox(
         context: GuiGraphics,
@@ -461,6 +463,7 @@ class MouseModeInfoRenderer(
         area: ScreenRectangle,
         hasTurn: Boolean,
         drawsIcons: Boolean,
+        comparedScore: Int? = null,
     ) {
         val left = area.left()
         val right = area.right()
@@ -488,12 +491,25 @@ class MouseModeInfoRenderer(
         context.drawString(font, wind, textRight, top, WIND_COLOR)
         val name = WorldPanelRenderer.fitText(font, box.name, textRight - COLUMN_GAP - textLeft)
         context.drawString(font, name, textLeft, top, TEXT_COLOR)
-        context.drawString(font, box.player.score.toString(), textLeft, top + ROW_HEIGHT, TEXT_COLOR)
+        val (score, scoreColor) = comparedScore?.let { signedScore(scoreDifference(box.player.score, ownScore = it)) } ?: (Component.literal(box.player.score.toString()) to TEXT_COLOR)
+        context.drawString(font, score, textLeft, top + ROW_HEIGHT, scoreColor)
         var rowTop = top + HEADER_HEIGHT
         box.rows.forEach { row ->
             drawRow(context, row, left + PADDING, rowTop, right - PADDING, drawsIcons)
             rowTop += heightOf(row)
         }
+    }
+
+    /**
+     * 帶正負號的分數與顏色。
+     *
+     * @param amount 增減或相差的分數。
+     * @return 文字與 ARGB 顏色。
+     */
+    private fun signedScore(amount: Long): Pair<Component, Int> = Component.literal(signedScoreText(amount)) to when {
+        amount > 0 -> GAIN_COLOR
+        amount < 0 -> LOSS_COLOR
+        else -> TEXT_COLOR
     }
 
     /**

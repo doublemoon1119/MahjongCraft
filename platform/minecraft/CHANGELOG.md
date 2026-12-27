@@ -41,6 +41,8 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
   The wall and the hand analysis can be hidden, and face-up indicator tiles in the wall are also listed in the top left
   corner. In riichi mahjong, those still to be revealed show their backs. Press F1 to hide everything but the table.
   Drag the tiles in your hand to put them in your own order. This turns auto sort off until you turn it on again.
+  Point at a call button to raise the tiles of your hand it uses, and hold the left button on an empty area to see how
+  far each player is ahead of or behind you.
   Click an empty area of a settlement to move on; once every player in the match has done so, the next page comes early.
   It also shows nearby matches you are not playing in. Drag with the right button to look at them from any angle, and
   turn on Lay Other Hands Flat in the settings to read every hand at once if the room shows hands to spectators.
@@ -142,6 +144,7 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
   調整鏡頭、手牌傾斜與操作方式，也可以直接在牌桌上拖動各項資訊與按鈕的位置。
   牌牆與手牌分析可以各自關閉，牌牆中翻開的指示牌也會列在左上角，日麻還沒翻開的以牌背顯示。按 F1 可以隱藏介面，只看牌桌。
   按住手牌拖曳可以自己排順序，自動整理手牌會隨之關閉，重新開啟後恢復排序。
+  指著吃、碰、槓的按鈕時，會用到的手牌稍微浮起，按住空白處可以看各家比自己多或少幾分。
   結算時點空白處表示看完了，同一場的玩家都點過就提早換頁。
   也可以用來旁觀附近的對局。旁觀時按住右鍵拖曳可以從任何角度看，也可以在設定中開啟「攤開其他手牌」，在房間允許旁觀者
   看手牌時同時看到各家的手牌。

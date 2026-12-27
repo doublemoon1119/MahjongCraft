@@ -51,6 +51,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.Mahjo
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongTableStatusEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTileEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mousemode.MinecraftMouseModeKeys
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.MinecraftTileAssetRegistry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.toAssetKey
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RiichiWallProgress
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleConfig
 import kotlinx.coroutines.NonCancellable
@@ -79,7 +81,8 @@ import kotlin.uuid.toKotlinUuid
  * - 游標指著的手牌就是選到的牌，點一下就打出那一張。
  * - 拖曳手牌只改變順序，不會打出。自動整理手牌隨之關閉，重新開啟後恢復原本的順序。
  * - 設定為點兩下打出時，點一下只升起那張牌。設定以右鍵打出剛摸的牌時，點在資訊框上沒有作用，點在空白處才打出。
- * - 可以碰的時候響一次提示音，畫面上有碰的按鈕，點下去就碰。
+ * - 在空白處按住左鍵時顯示分差，放開後恢復，也不算點擊。
+ * - 可以碰的時候響一次提示音，畫面上有碰的按鈕。指著按鈕時會用到的手牌浮起，點下去就碰。
  * - 被傳送走時自動離開。
  */
 internal object AutotestMouseModeStep : AutotestStep {
@@ -232,6 +235,9 @@ internal object AutotestMouseModeStep : AutotestStep {
         if (!check("The cursor is on the tile", pointed, "$point ${(client.hitResult as? EntityHitResult)?.entity}")) return
         screenshot("pointing")
         if (!check("Clicks are accepted", waitUntil(MOUSE_MODE_TICKS) { mouseMode.acceptsClicks(client) })) return
+        checkComparing(tableId)
+        AutotestCursor.placeAt(client, point.first, point.second)
+        waitUntil(MOUSE_MODE_TICKS) { (client.hitResult as? EntityHitResult)?.entity === entity }
         checkArranging(tableId, chosen.id, point)
         AutotestCursor.placeAt(client, point.first, point.second)
         waitUntil(MOUSE_MODE_TICKS) { (client.hitResult as? EntityHitResult)?.entity === entity }
@@ -247,6 +253,34 @@ internal object AutotestMouseModeStep : AutotestStep {
         check("Clicking the tile discards it", discarded)
         AutotestCursor.release()
         leaveMouseMode()
+    }
+
+    /**
+     * 在空白處按住左鍵看分差，放開後恢復。設定為雙擊空白處打出剛摸的牌時，看完放開後馬上再點一下，也不會打出。
+     *
+     * @param tableId 牌桌。
+     */
+    private suspend fun AutotestContext.checkComparing(tableId: Uuid) {
+        val config = configStore.current
+        configStore.save(config.copy(mouseMode = config.mouseMode.copy(quickDiscardDrawn = MouseModeQuickInput.DOUBLE_CLICK_BLANK)))
+        val hand = ownPlayer(tableId)?.hand
+        val x = client.window.guiScaledWidth * BLANK_X
+        val y = client.window.guiScaledHeight * BLANK_Y
+        AutotestCursor.placeAt(client, x.roundToInt(), y.roundToInt())
+        waitTicks(POINTING_TICKS)
+        val screen = checkNotNull(client.screen)
+        screen.mouseClicked(x, y, GLFW.GLFW_MOUSE_BUTTON_LEFT)
+        check("A press does not change the scores at once", !mouseMode.comparesScores(client))
+        check("Holding an empty area compares the scores", waitUntil(MOUSE_MODE_TICKS) { mouseMode.comparesScores(client) })
+        screenshot("comparing")
+        screen.mouseReleased(x, y, GLFW.GLFW_MOUSE_BUTTON_LEFT)
+        check("Releasing shows the scores again", !mouseMode.comparesScores(client))
+        // 緊接著點一下。前面的放開如果也算點擊，就會合成連點兩下。
+        screen.mouseClicked(x, y, GLFW.GLFW_MOUSE_BUTTON_LEFT)
+        screen.mouseReleased(x, y, GLFW.GLFW_MOUSE_BUTTON_LEFT)
+        waitTicks(NOTHING_HAPPENS_TICKS)
+        check("Comparing the scores is not a double click", ownPlayer(tableId)?.hand == hand)
+        configStore.save(config)
     }
 
     /**
@@ -514,12 +548,16 @@ internal object AutotestMouseModeStep : AutotestStep {
             if (!check("Clicks are accepted for the pon", waitUntil(MOUSE_MODE_TICKS) { mouseMode.acceptsClicks(client) })) return
             val before = ownPlayer(tableId)?.hand?.melds?.size
             checkHiddenInterface(center) { ownPlayer(tableId)?.hand?.melds?.size == before }
+            val resting = handHeights(tableId)
             AutotestCursor.placeAt(client, center.first, center.second)
+            val called = pon.action.previewTileAssetKeys.drop(1)
+            check("Pointing at pon raises the two tiles it uses", waitUntil(MOUSE_MODE_TICKS) { raisedTiles(tableId, resting) == called }, "${raisedTiles(tableId, resting)} instead of $called")
             waitTicks(POINTING_TICKS)
             screenshot("pon-hover")
+            AutotestCursor.placeAt(client, 1, 1)
+            check("Leaving the button lowers them", waitUntil(MOUSE_MODE_TICKS) { raisedTiles(tableId, resting).isEmpty() })
             AutotestMouse.click(client, center.first, center.second)
-            val called = waitUntil { ownPlayer(tableId)?.hand?.melds?.size == before?.plus(1) }
-            check("Clicking pon calls it", called)
+            check("Clicking pon calls it", waitUntil { ownPlayer(tableId)?.hand?.melds?.size == before?.plus(1) })
             check("The mode goes on after the call", inMouseMode())
             AutotestCursor.release()
             waitUntilTableIdle()
@@ -529,6 +567,27 @@ internal object AutotestMouseModeStep : AutotestStep {
             pon.timeoutHold.close()
             decisionTimeoutHolds -= pon.timeoutHold
         }
+    }
+
+    /** 自己的每一張立牌在畫面上顯示的高度，以牌的識別碼為鍵。 */
+    private suspend fun AutotestContext.handHeights(tableId: Uuid): Map<Uuid, Double> {
+        val tiles = currentMatchTiles(client, tableId)
+        return ownPlayer(tableId)?.hand?.standingTiles.orEmpty().mapNotNull { tile -> tiles[tile.id]?.let { tile.id to shownCenter(it).y } }.toMap()
+    }
+
+    /**
+     * 顯示得比原本高的立牌。
+     *
+     * @param tableId 牌桌。
+     * @param resting 原本的高度，見 [handHeights]。
+     * @return 牌面素材鍵。
+     */
+    private suspend fun AutotestContext.raisedTiles(tableId: Uuid, resting: Map<Uuid, Double>): List<String> {
+        val heights = handHeights(tableId)
+        val assets = GlobalContext.get().get<MinecraftTileAssetRegistry>()
+        return ownPlayer(tableId)?.hand?.standingTiles.orEmpty()
+            .filter { tile -> heights.getValue(tile.id) > resting.getValue(tile.id) + RAISED_HEIGHT }
+            .map { it.tile.toAssetKey(assets) }
     }
 
     /**
@@ -639,6 +698,15 @@ internal object AutotestMouseModeStep : AutotestStep {
 
     /** 上家打出的牌可以碰的情境。 */
     private const val PON_SCENARIO = "mahjongcraft:riichi/debug/before_pao_pon"
+
+    /** 高度相差多少才算升起，單位是方塊。 */
+    private const val RAISED_HEIGHT = 0.001
+
+    /** 牌桌外空白處的水平位置，佔畫面寬度的比例。 */
+    private const val BLANK_X = 0.3
+
+    /** 牌桌外空白處的垂直位置，佔畫面高度的比例。 */
+    private const val BLANK_Y = 0.02
 
     /** 編輯畫面配置時拖動多遠，單位是 GUI 像素。 */
     private const val DRAG_DISTANCE = 60.0

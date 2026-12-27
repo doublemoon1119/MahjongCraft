@@ -9,4 +9,7 @@ import kotlin.uuid.Uuid
  * @property tileEntityId 指著的牌的實體識別碼。指著空白處時為 null。
  * @property decisionKey 按下時的決策。期間換了決策，放開時就不再打出或選取。
  */
-internal data class MouseModePress(val settlement: Boolean, val tileEntityId: Uuid?, val decisionKey: String?)
+internal data class MouseModePress(val settlement: Boolean, val tileEntityId: Uuid?, val decisionKey: String?) {
+    /** 是否按在牌桌的空白處。 */
+    val isBlank: Boolean get() = !settlement && tileEntityId == null
+}

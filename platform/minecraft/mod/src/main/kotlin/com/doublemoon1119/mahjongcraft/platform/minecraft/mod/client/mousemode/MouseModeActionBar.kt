@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.v0.BuiltInGameActionIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.background.InterfaceBackground
+import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionActionDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionPromptDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.background.DARK_PLATE_COLOR
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.background.fillBackground
@@ -217,6 +218,20 @@ internal class MouseModeActionBar(
      * @return 按鈕，停用的也算。沒有按鈕時為 null。
      */
     fun buttonAt(mouseX: Double, mouseY: Double): Button? = current?.all.orEmpty().lastOrNull { it.contains(mouseX, mouseY) }
+
+    /**
+     * 一個位置上的按鈕是哪一個動作。
+     *
+     * @param mouseX 滑鼠的水平位置。
+     * @param mouseY 滑鼠的垂直位置。
+     * @return 按下就會送出的動作。沒有按鈕、按鈕停用或還要選牌時為 null。
+     */
+    fun actionAt(mouseX: Double, mouseY: Double): PlayerDecisionActionDto? {
+        val shown = current ?: return null
+        val index = shown.buttons.indexOf(buttonAt(mouseX, mouseY)?.takeIf { it.active })
+        val token = (shown.entries.getOrNull(index)?.intent as? DecisionEntryIntent.SubmitAction)?.token ?: return null
+        return shown.prompt?.actions?.firstOrNull { it.token == token }
+    }
 
     /** 確認選牌的按鈕中心，供自動測試把游標放在上面。沒有在選好幾張牌時為 null。 */
     val confirmButtonCenter: Pair<Int, Int>?

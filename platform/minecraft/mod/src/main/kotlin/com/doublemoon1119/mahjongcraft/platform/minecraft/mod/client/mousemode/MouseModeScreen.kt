@@ -1,9 +1,13 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionActionDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.hud.MouseModeHudElement
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.PlayerDecisionHudController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.MahjongScreen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.TableOperationScreen
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.guiCursorX
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.guiCursorY
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.text.measuringTimeNow
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mousemode.MinecraftMouseModeKeys
 import com.mojang.blaze3d.platform.InputConstants
 import net.minecraft.client.KeyMapping
@@ -15,6 +19,8 @@ import net.minecraft.client.gui.navigation.ScreenRectangle
 import net.minecraft.network.chat.Component
 import org.lwjgl.glfw.GLFW
 import kotlin.math.abs
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * 滑鼠模式期間開著的透明畫面，讓游標可以自由移動。
@@ -23,6 +29,8 @@ import kotlin.math.abs
  * - 聊天、指令與玩家列表的按鍵照常使用。聊天畫面關閉後由 [MouseModeController] 重新開啟這個畫面。
  * - 編輯畫面配置時點擊都不會傳到牌桌。
  * - 有動作可以選擇時在手牌右上方顯示按鈕。設定按鈕可以展開設定面板。其餘的點擊都交給牌桌。
+ * - 在牌桌的空白處按住左鍵時，各家的資訊改為顯示與自己的分差。
+ * - 指著吃、碰、槓的按鈕時，會用到的手牌稍微浮起。
  * - 牌與操作按鈕在放開滑鼠時才作用，按住後移到別處放開就是取消。
  *
  * @property controller 滑鼠模式。
@@ -85,13 +93,15 @@ internal class MouseModeScreen(
          * @property target 指著的東西。
          * @property mouseX 按下時滑鼠的水平位置。
          * @property mouseY 按下時滑鼠的垂直位置。
-         * @property clickable 放開時是否算點擊。為 false 時只能拖曳。
+         * @property pressedAt 按下的時間。
+         * @property clickable 放開時是否算點擊。為 false 時只能拖曳，或在空白處按住看分差。
          */
         data class OnTable(
             override val button: Int,
             val target: MouseModePress,
             val mouseX: Double,
             val mouseY: Double,
+            val pressedAt: Duration,
             val clickable: Boolean = true,
         ) : HeldPress
 
@@ -116,6 +126,12 @@ internal class MouseModeScreen(
 
     /** 目前按住的東西。沒有時為 null。 */
     private var held: HeldPress? = null
+
+    /** 是否在空白處按住左鍵，要把各家的分數改成與自己的分差。按得夠久才算，點擊時數字不會閃動。 */
+    val comparesScores: Boolean get() = (held as? HeldPress.OnTable)?.let(::comparesScores) == true
+
+    /** 按住的是不是空白處，而且已經按得夠久。 */
+    private fun comparesScores(press: HeldPress.OnTable): Boolean = press.button == GLFW.GLFW_MOUSE_BUTTON_LEFT && press.target.isBlank && measuringTimeNow() - press.pressedAt >= COMPARING_DELAY
 
     /** 視窗失去焦點時不再處理按住的東西，回來後放開也不會打出牌。 */
     private fun releaseWithoutFocus() {
@@ -240,6 +256,15 @@ internal class MouseModeScreen(
     private fun pointsAtSettings(mouseX: Double, mouseY: Double): Boolean = !hidesInterface && settings.contains(mouseX, mouseY)
 
     override fun pointsAtTable(mouseX: Double, mouseY: Double): Boolean = !editor.isActive && (hidesInterface || !settings.contains(mouseX, mouseY) && !actions.contains(mouseX, mouseY) && !info.covers(mouseX, mouseY))
+
+    /** 游標指著哪一個動作的按鈕。沒有時為 null。 */
+    val pointedAction: PlayerDecisionActionDto?
+        get() {
+            val client = minecraft ?: return null
+            // 切到別的視窗後游標已經不在按鈕上。
+            if (!client.isWindowActive || editor.isActive || hidesInterface || controller.isSpectating || pointsAtSettings(client.guiCursorX, client.guiCursorY)) return null
+            return actions.actionAt(client.guiCursorX, client.guiCursorY)
+        }
 
     override val showsHandAnalysis: Boolean get() = !editor.isActive && controller.settings.handAnalysisEnabled
 
@@ -368,13 +393,13 @@ internal class MouseModeScreen(
             return
         }
         if (!controller.acceptsClicks(client)) {
-            val target = if (left && pointsAtTable(mouseX, mouseY)) controller.pressHandTile(client) else null
-            held = target?.let { HeldPress.OnTable(button = button, target = it, mouseX = mouseX, mouseY = mouseY, clickable = false) }
+            val target = if (left && pointsAtTable(mouseX, mouseY)) controller.pressBeforeClicks(client) else null
+            held = target?.let { HeldPress.OnTable(button = button, target = it, mouseX = mouseX, mouseY = mouseY, pressedAt = measuringTimeNow(), clickable = false) }
             return
         }
         if (pointsAtTable(mouseX, mouseY)) {
             val target = if (left) controller.pressTable(client) else controller.pressSecondary(client)
-            held = target?.let { HeldPress.OnTable(button = button, target = it, mouseX = mouseX, mouseY = mouseY) }
+            held = target?.let { HeldPress.OnTable(button = button, target = it, mouseX = mouseX, mouseY = mouseY, pressedAt = measuringTimeNow()) }
         } else if (left) {
             controller.interruptBlankClicks()
             held = action?.let { HeldPress.OnAction(button = button, widget = it) }
@@ -402,6 +427,11 @@ internal class MouseModeScreen(
             is HeldPress.Orbiting -> Unit
 
             is HeldPress.OnTable -> {
+                // 看完分差放開時不算點了空白處。
+                if (comparesScores(press)) {
+                    controller.interruptBlankClicks()
+                    return
+                }
                 // 結算面板上點不同的地方有不同的作用，拖動之後不算點擊。
                 val dragged = abs(mouseX - press.mouseX) > SETTLEMENT_CLICK_TOLERANCE || abs(mouseY - press.mouseY) > SETTLEMENT_CLICK_TOLERANCE
                 if (!press.clickable || !pointsAtTable(mouseX, mouseY) || press.target.settlement && dragged) return
@@ -502,6 +532,9 @@ internal class MouseModeScreen(
 
         /** 沒有移動手牌時，以畫面高度的這個比例當作手牌的上界。 */
         const val DEFAULT_HAND_TOP: Double = 0.75
+
+        /** 在空白處按住多久後顯示分差。 */
+        val COMPARING_DELAY: Duration = 200.milliseconds
 
         /** 按住手牌後橫向移動超過多遠才算拖曳。 */
         const val ARRANGING_TOLERANCE: Double = 4.0
