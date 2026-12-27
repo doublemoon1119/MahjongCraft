@@ -8,14 +8,12 @@ import com.doublemoon1119.mahjongcraft.format.protocol.conversion.platform.Netwo
 import com.doublemoon1119.mahjongcraft.format.protocol.conversion.platform.NetworkJson
 import com.doublemoon1119.mahjongcraft.platform.minecraft.action.GameActionVocabularyRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.v0.BuiltInGameActionIds
-import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftConfigCommandKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.config.ServerConfigManager
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.support.DebugPreviewDefaults
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world.WorldCommands
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.buildMatchResultChatText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.buildRoundResultChatText
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.configShowMessage
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.serverConfigEntries
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.serverConfigShowMessage
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.WinSettlementTextKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftMessageKeys
@@ -177,13 +175,7 @@ class DebugTextCommand(
      */
     private fun previewServerConfigHoveredText(source: CommandSourceStack): Int {
         source.sendSuccess(
-            {
-                configShowMessage(
-                    configName = Component.translatable(MinecraftConfigCommandKeys.SERVER_CONFIG),
-                    displayPath = serverConfigManager.displayPath,
-                    entries = serverConfigEntries(serverConfigManager.current),
-                )
-            },
+            { serverConfigShowMessage(displayPath = serverConfigManager.displayPath, config = serverConfigManager.current) },
             false,
         )
         return COMMAND_SUCCESS

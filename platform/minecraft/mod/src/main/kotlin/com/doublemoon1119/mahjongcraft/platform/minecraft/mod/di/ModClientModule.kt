@@ -55,6 +55,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.scr
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.screen.HistoryScreenController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ShadowPassProbe
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModeCamera
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModeCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModeController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModeDicePopupRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModeHudPositions
@@ -164,6 +165,7 @@ val modClientModule = module {
     single<MouseModePointer>()
     single<MouseModeWall>()
     single<MouseModeController>()
+    single<MouseModeCommand>()
     single<SettlementContinueClicks>()
 
     single<ClientDecisionPromptStore>()

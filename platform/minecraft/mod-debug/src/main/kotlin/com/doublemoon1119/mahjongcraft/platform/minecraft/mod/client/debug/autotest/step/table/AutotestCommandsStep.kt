@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.auto
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RoomParticipantIdentity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftClientConfigScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongClientConfigStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestContext
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestRuntime
@@ -10,16 +11,22 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.arguments
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.hasKey
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.AutotestTable
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.MOUSE_MODE_TICKS
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.awaitMatchReturn
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.endMatchAt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.ensureGameRunning
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.holdLocalTurn
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.inMouseMode
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.leaveMouseMode
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.mouseMode
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mousemode.MinecraftMouseModeKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftMessageKeys
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiScoreConfig
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanRuleConfig
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
+import net.minecraft.client.gui.screens.ChatScreen
 import org.koin.core.context.GlobalContext
 import kotlin.uuid.Uuid
 
@@ -30,6 +37,8 @@ import kotlin.uuid.Uuid
  * - 房主以 `room config` 換玩法、修改設定並重設；不接受的值與目前不能修改的設定不會套用，聊天寫出原因。
  * - 對局進行中，`table list` 列出這張牌桌的座標，補全也列得出來；`table abort` 中止這一場，玩家回到房間，聊天註明由管理員中止。
  * - 主題與 HUD 位置編輯器的指令直接開啟對應的畫面；標籤開關的 `on` 與 `off` 設成指定狀態，重複設定時說明沒有改變。
+ * - `config show` 列出每個分類；`config set` 修改、說明一項用戶端設定，不接受的值不會套用。
+ * - 沒有對局時 `mouse_mode on` 在聊天說明原因；對局中從聊天畫面執行時進入滑鼠模式，`off` 離開。
  */
 internal object AutotestCommandsStep : AutotestStep {
     override val id: String = "commands"
@@ -55,11 +64,16 @@ internal object AutotestCommandsStep : AutotestStep {
         }
         context.openScreens()
         context.switchTileLabels()
+        context.changeClientConfig()
+        context.refuseMouseMode()
         if (!context.check("A game is ready for the administration commands", context.ensureGameRunning())) return
         // 測試世界平常關閉指令回饋，這裡要檢查管理指令印在聊天中的回覆。
         if (!context.runCheckedCommand("gamerule sendCommandFeedback true")) return
         try {
-            context.holdLocalTurn()?.use { context.listAndAbort(tableId) }
+            context.holdLocalTurn()?.use {
+                context.switchMouseMode()
+                context.listAndAbort(tableId)
+            }
         } finally {
             withContext(NonCancellable) { context.runCommand("gamerule sendCommandFeedback false") }
         }
@@ -188,6 +202,81 @@ internal object AutotestCommandsStep : AutotestStep {
         } finally {
             store.save(original)
         }
+    }
+
+    /** 列出、修改與說明用戶端設定。之後還原設定。 */
+    private suspend fun AutotestContext.changeClientConfig() {
+        val store = GlobalContext.get().get<MahjongClientConfigStore>()
+        val original = store.current
+        try {
+            AutotestRuntime.clearChat()
+            runClientCommand("mahjongcraft_client config show")
+            check("The client settings are listed with the mouse mode", waitForMessage(MinecraftClientConfigScreenKeys.CATEGORY_MOUSE_MODE))
+
+            store.save(original.copy(mouseMode = original.mouseMode.copy(zoomPercent = 100)))
+            runClientCommand("mahjongcraft_client config set mouse_mode_zoom 90")
+            check("A client setting is changed", store.current.mouseMode.zoomPercent == 90, store.current.mouseMode.toString())
+            check("The chat shows the change", waitForMessage(MinecraftClientConfigScreenKeys.CONFIG_VALUE_CHANGE))
+            runClientCommand("mahjongcraft_client config set mouse_mode_zoom 500")
+            check("A value out of range is explained", waitForMessage(MinecraftMessageKeys.ROOM_CONFIG_VALUE_NOT_ACCEPTED))
+            check("A value out of range changes nothing", store.current.mouseMode.zoomPercent == 90, store.current.mouseMode.toString())
+            runClientCommand("mahjongcraft_client config set mouse_mode_zoom")
+            check("A client setting without a value is described", waitForMessage(MinecraftMessageKeys.ROOM_CONFIG_SETTING_VALUES))
+            runClientCommand("mahjongcraft_client config set no_such_setting on")
+            check("An unknown client setting is explained", waitForMessage(MinecraftMessageKeys.CLIENT_SETTING_UNKNOWN))
+        } finally {
+            store.save(original)
+        }
+    }
+
+    /** 沒有對局時不能進入滑鼠模式，原因寫在聊天中。 */
+    private suspend fun AutotestContext.refuseMouseMode() {
+        AutotestRuntime.clearChat()
+        runClientCommand("mahjongcraft_client mouse_mode on")
+        check("The chat says why mouse mode is not available", waitForMessage(MinecraftMouseModeKeys.NO_MATCH))
+        check("Mouse mode stays off without a match", !mouseMode.isActive)
+    }
+
+    /** 從聊天畫面執行指令進入滑鼠模式，再以指令離開。 */
+    private suspend fun AutotestContext.switchMouseMode() {
+        val store = GlobalContext.get().get<MahjongClientConfigStore>()
+        val original = store.current
+        try {
+            store.save(original.copy(mouseMode = original.mouseMode.copy(zoomPercent = 100)))
+            runFromChatScreen("mahjongcraft_client mouse_mode on")
+            check("The command enters mouse mode", waitUntil(MOUSE_MODE_TICKS) { inMouseMode() }, client.screen?.javaClass?.name)
+            AutotestRuntime.clearChat()
+            runFromChatScreen("mahjongcraft_client mouse_mode on")
+            check("Entering twice says nothing changed", waitForMessage(MinecraftMessageKeys.CLIENT_SETTING_UNCHANGED))
+            // 畫面在聊天關閉後的下一個 tick 才回來，滾輪只在這個畫面中有作用。
+            check("Mouse mode is shown before zooming", waitUntil(MOUSE_MODE_TICKS) { inMouseMode() }, client.screen?.javaClass?.name)
+            mouseMode.zoomBy(-1.0)
+            check("The scrolled zoom is saved once the wheel stops", waitUntil(MOUSE_MODE_TICKS) { store.current.mouseMode.zoomPercent < 100 }, store.current.mouseMode.toString())
+            // 還沒保存就開啟聊天時先保存，之後設定的遠近不會被滾輪的值蓋掉。
+            val settled = store.current.mouseMode.zoomPercent
+            mouseMode.zoomBy(-1.0)
+            client.setScreen(ChatScreen(""))
+            check("Opening the chat keeps the scrolled zoom", store.current.mouseMode.zoomPercent < settled, store.current.mouseMode.toString())
+            runFromChatScreen("mahjongcraft_client config set mouse_mode_zoom 100")
+            check("Mouse mode returns after the chat", waitUntil(MOUSE_MODE_TICKS) { inMouseMode() }, client.screen?.javaClass?.name)
+            runFromChatScreen("mahjongcraft_client mouse_mode off")
+            check("The command leaves mouse mode", waitUntil(MOUSE_MODE_TICKS) { !mouseMode.isActive && client.screen == null }, client.screen?.javaClass?.name)
+            check("The zoom set by the command is kept", store.current.mouseMode.zoomPercent == 100, store.current.mouseMode.toString())
+        } finally {
+            withContext(NonCancellable) { leaveMouseMode() }
+            store.save(original)
+        }
+    }
+
+    /**
+     * 開著聊天畫面執行指令，之後與原版送出聊天時一樣關閉目前的畫面。
+     *
+     * @param command 不含開頭斜線的指令。
+     */
+    private fun AutotestContext.runFromChatScreen(command: String) {
+        client.setScreen(ChatScreen(""))
+        runClientCommand(command)
+        client.setScreen(null)
     }
 
     /**

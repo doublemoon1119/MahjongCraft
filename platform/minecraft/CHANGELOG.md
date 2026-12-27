@@ -63,6 +63,8 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
   abort one, also from the console and for tables that are not loaded.
 - `/mahjongcraft_client theme` and `/mahjongcraft_client hud_layout` change the theme and open the theme screen and the
   HUD layout editor. The `label` and `hand_sort` commands accept `on` and `off` besides `toggle`.
+- `/mahjongcraft_client config set` changes a client setting without opening the settings screen, and
+  `/mahjongcraft_client mouse_mode` enters or leaves Mouse Mode.
 - [Commands](https://github.com/doublemoon1119/MahjongCraft/blob/main/platform/minecraft/commands.md) lists every command.
 - Riichi mahjong: Liability Payment can be turned off in the room settings, for four and three players.
 
@@ -93,6 +95,7 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
 
 ### Fixed
 
+- `/mahjongcraft_client config show` now lists every client setting, grouped by category.
 - Tiles in the getting started guide and in replays now show their corner labels and the text of flower tiles.
 - Sichuan mahjong: robbing a kan no longer aborts the match when the round goes on. When two or more players rob
   the kan at the first win of a round, the robbed player deals next.
@@ -162,6 +165,8 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
   牌桌所在的區塊不必載入。
 - `/mahjongcraft_client theme` 與 `/mahjongcraft_client hud_layout` 可以更換主題、開啟主題畫面與 HUD 位置編輯器。
   `label` 與 `hand_sort` 指令除了 `toggle`，也能用 `on` 與 `off`。
+- `/mahjongcraft_client config set` 可以直接修改用戶端設定，不必開啟設定畫面；`/mahjongcraft_client mouse_mode`
+  可以進入或離開滑鼠模式。
 - [指令說明](https://github.com/doublemoon1119/MahjongCraft/blob/main/platform/minecraft/commands.md)（英文）列出所有指令。
 - 日本麻將：四人與三人的房間設定都可以關閉包牌。
 
@@ -185,6 +190,7 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
 
 ### 修正
 
+- `/mahjongcraft_client config show` 現在會依分類列出所有用戶端設定。
 - 「如何開始」與回放場景裡的麻將牌，現在會顯示角落標示與花牌文字。
 - 四川麻將：搶槓和牌後本局繼續時，對局不再中止。一局的第一次和牌就有兩人以上搶槓時，下一局由被搶的玩家坐莊。
 - 日本麻將：混老頭不再另外加計混全帶么九；只有雀頭是字牌時也算混全帶么九。

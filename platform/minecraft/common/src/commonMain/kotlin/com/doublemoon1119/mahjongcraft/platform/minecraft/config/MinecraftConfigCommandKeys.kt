@@ -68,9 +68,6 @@ object MinecraftConfigCommandKeys {
     /** 可懸停查看內容的詳情標籤。 */
     const val DETAILS: String = "mahjongcraft.config.command.details"
 
-    /** 設定檔位置，帶路徑參數。 */
-    const val PATH: String = "mahjongcraft.config.command.path"
-
     /** 歷史狀態的單行訊息，帶可懸停的詳情標籤。 */
     const val HISTORY_STATUS: String = "mahjongcraft.history.command.status"
 
