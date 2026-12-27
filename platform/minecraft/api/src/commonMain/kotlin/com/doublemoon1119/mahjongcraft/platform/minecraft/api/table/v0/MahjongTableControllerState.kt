@@ -14,7 +14,8 @@ import kotlin.uuid.Uuid
  *   已完成本局的玩家播放演出時，其他仍在本局中的玩家能照常行動。
  * - [concurrentPresentationUntilGameTime] 是不擋遊戲流程、與其他演出同時播放的呈現的最晚結束時間，例如玩家一選好就把牌放到
  *   面前。它不列入整桌忙碌判定，但之後排定的整桌呈現等它結束才開始。這條時間軸不存檔：重新載入後桌上的動畫已不存在。
- * - 時間軸各自只會延長，因此同一條上的多筆演出依序播放。換成另一場對局時由 [beginMatch] 清除。
+ * - 時間軸各自只會延長，因此同一條上的多筆演出依序播放。桌上的演出略過一段時由 [bringPresentationsForward] 一起提早，
+ *   換成另一場對局時由 [beginMatch] 清除。
  * - 查詢時直接與世界時間比較，不需要每 tick 更新。
  * - 桌子 ID 或任一條時間軸改變時呼叫 [busyObserver]。
  *
@@ -155,6 +156,26 @@ class MahjongTableControllerState(
         if (presentationBusyUntilGameTime <= currentGameTime && continuingWinPresentationBusyUntilGameTime <= currentGameTime) return
         presentationBusyUntilGameTime = minOf(presentationBusyUntilGameTime, currentGameTime)
         continuingWinPresentationBusyUntilGameTime = minOf(continuingWinPresentationBusyUntilGameTime, currentGameTime)
+        markDirty()
+        busyObserver?.invoke()
+    }
+
+    /**
+     * 桌上的演出略過一段時，把還沒到的時間軸一起提早 [ticks]，最早提早到 [currentGameTime]。已過時的時間軸不變。
+     *
+     * @param currentGameTime 目前的絕對遊戲時間。
+     * @param ticks 提早多少 tick，大於 0。
+     */
+    @MahjongCraftPlatformApi
+    @JvmSynthetic
+    fun bringPresentationsForward(currentGameTime: Long, ticks: Long) {
+        require(ticks > 0L) { "Presentations can only be brought forward" }
+
+        fun forward(until: Long): Long = if (until <= currentGameTime) until else maxOf(currentGameTime, until - ticks)
+        concurrentPresentationUntilGameTime = forward(concurrentPresentationUntilGameTime)
+        if (presentationBusyUntilGameTime <= currentGameTime && continuingWinPresentationBusyUntilGameTime <= currentGameTime) return
+        presentationBusyUntilGameTime = forward(presentationBusyUntilGameTime)
+        continuingWinPresentationBusyUntilGameTime = forward(continuingWinPresentationBusyUntilGameTime)
         markDirty()
         busyObserver?.invoke()
     }

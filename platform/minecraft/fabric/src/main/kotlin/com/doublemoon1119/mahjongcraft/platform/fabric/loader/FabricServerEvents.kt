@@ -15,6 +15,7 @@ import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents
 import net.minecraft.commands.CommandSourceStack
 import net.minecraft.core.BlockPos
 import net.minecraft.server.MinecraftServer
+import net.minecraft.server.TickTask
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.server.level.ServerPlayer
 import net.minecraft.world.InteractionHand
@@ -55,8 +56,15 @@ object FabricServerEvents : ServerEvents {
         ServerPlayConnectionEvents.JOIN.register { handler, _, _ -> listener(handler.player) }
     }
 
+    /**
+     * 連線中斷時，Fabric 的 `DISCONNECT` 可能在網路執行緒觸發，所以排給伺服器主執行緒處理。已經在主執行緒時直接處理。
+     *
+     * 不使用 `MinecraftServer.execute`：伺服器開始關閉後，它會直接在呼叫的執行緒執行。
+     */
     override fun onPlayerDisconnect(listener: (ServerPlayer) -> Unit) {
-        ServerPlayConnectionEvents.DISCONNECT.register { handler, _ -> listener(handler.player) }
+        ServerPlayConnectionEvents.DISCONNECT.register { handler, server ->
+            if (server.isSameThread) listener(handler.player) else server.tell(TickTask(server.tickCount) { listener(handler.player) })
+        }
     }
 
     override fun onChunkLoad(listener: (ServerLevel, LevelChunk) -> Unit) {

@@ -61,8 +61,9 @@ internal data class HistoryReplayHandRevealMotion(
             }
             is HandReveal.WinningTile -> {
                 val winningTile = reveal.winningTile
-                if (winningTile in present) steps[winningTile] = HandRevealSteps.laydown(startPose(winningTile), startTick, playSound = true)
-                startTick + MahjongTileMotionTimings.WIN_LAYDOWN_DURATION_TICKS
+                val laydownStart = startTick + MahjongTileMotionTimings.WIN_WINNING_TILE_LAYDOWN_DELAY_TICKS
+                if (winningTile in present) steps[winningTile] = HandRevealSteps.laydown(startPose(winningTile), laydownStart, playSound = true)
+                laydownStart + MahjongTileMotionTimings.WIN_LAYDOWN_DURATION_TICKS
             }
             HandReveal.DrawRevealed -> {
                 val soundIndex = HandRevealSteps.groupSoundIndex(present.map(::startPose))

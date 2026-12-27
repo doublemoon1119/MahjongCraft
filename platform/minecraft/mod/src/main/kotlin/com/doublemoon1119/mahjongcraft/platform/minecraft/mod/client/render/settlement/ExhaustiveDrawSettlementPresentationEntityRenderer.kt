@@ -8,13 +8,12 @@ import com.doublemoon1119.mahjongcraft.logic.module.PublicPlayerIndicator
 import com.doublemoon1119.mahjongcraft.logic.table.RoundConclusion
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.BuiltInExhaustiveDrawReasonTranslationKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MinecraftTileSetAppearanceDefinition
-import com.doublemoon1119.mahjongcraft.platform.minecraft.background.InterfaceBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongClientConfigStore
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.MouseModeHook
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.player.ClientPlayerDisplayNameResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PlayerPortraitRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PublicPlayerIndicatorTextResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile.MahjongTileFaceRenderer
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel.UprightPanelFacing
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel.WorldPanelDeferral
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel.WorldPanelRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientTileAppearanceResolver
@@ -32,10 +31,12 @@ import net.minecraft.ChatFormatting
 import net.minecraft.client.gui.Font
 import net.minecraft.client.renderer.LightTexture
 import net.minecraft.client.renderer.MultiBufferSource
+import net.minecraft.client.renderer.culling.Frustum
 import net.minecraft.client.renderer.entity.EntityRenderer
 import net.minecraft.client.renderer.entity.EntityRendererProvider
 import net.minecraft.network.chat.Component
 import net.minecraft.resources.ResourceLocation
+import net.minecraft.util.Mth
 import net.minecraft.world.inventory.InventoryMenu
 import java.util.WeakHashMap
 import kotlin.uuid.Uuid as KotlinUuid
@@ -51,6 +52,7 @@ import kotlin.uuid.Uuid as KotlinUuid
  * @property configStore 控制流局結算呈現可見性的客戶端設定。
  * @property tileAppearanceResolver 依桌子目前公開規則解析牌組外觀。
  * @property indicatorTexts 規則自訂的玩家結算狀態與收付原因的文字與顏色。
+ * @property continueClicks 處理點擊空白處換頁。
  */
 class ExhaustiveDrawSettlementPresentationEntityRenderer(
     context: EntityRendererProvider.Context,
@@ -61,6 +63,7 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
     private val configStore: MahjongClientConfigStore,
     private val tileAppearanceResolver: ClientTileAppearanceResolver,
     private val indicatorTexts: PublicPlayerIndicatorTextResolver,
+    private val continueClicks: SettlementContinueClicks,
 ) : EntityRenderer<ExhaustiveDrawSettlementPresentationEntity>(context) {
     private val logger = mahjongCraftLogger(ExhaustiveDrawSettlementPresentationEntityRenderer::class)
 
@@ -73,6 +76,10 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
     /** 目前這次 [render] 呼叫所屬的桌子 ID，[resolvePlayerName] 解析名稱時查詢用。每次 render 開頭重設。 */
     private var currentTableId: KotlinUuid? = null
 
+    /** 面板固定在畫面上時，不管牌桌是否在畫面中都要繪製。 */
+    override fun shouldRender(entity: ExhaustiveDrawSettlementPresentationEntity, frustum: Frustum, x: Double, y: Double, z: Double): Boolean = SettlementPanelPlacement.followsScreen(entity.managedTableId) ||
+        super.shouldRender(entity, frustum, x, y, z)
+
     override fun render(
         entity: ExhaustiveDrawSettlementPresentationEntity,
         yaw: Float,
@@ -81,8 +88,9 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
         vertexConsumers: MultiBufferSource,
         light: Int,
     ) {
-        if (!entity.displayConfirmed) return
-        if (!configStore.current.presentationVisibility.drawSettlementEnabled) return
+        if (!entity.displayConfirmed || SettlementPanelPlacement.hiddenWithInterface(entity.managedTableId)) return
+        // 滑鼠模式中結算面板是畫面的一部分，一律顯示。
+        if (!configStore.current.presentationVisibility.drawSettlementEnabled && !SettlementPanelPlacement.followsScreen(entity.managedTableId)) return
         currentTableId = entity.managedTableId
         val appearance = tileAppearanceResolver.resolve(entity.managedTableId)
         super.render(entity, yaw, tickDelta, matrices, vertexConsumers, light)
@@ -90,7 +98,7 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
         val duration = (entity.endGameTime - entity.startGameTime).toDouble()
         if (elapsed !in 0.0..duration) return
         val hasInformationPhase = entity.hasInformationPhase
-        val informationAlpha = if (hasInformationPhase) WorldPanelRenderer.phaseAlpha(elapsed, 30.0, 40.0, INFORMATION_FADE_OUT_START, 100.0) else 0f
+        val informationAlpha = if (hasInformationPhase) WorldPanelRenderer.phaseAlpha(elapsed, ExhaustiveDrawSettlementPresentationEntity.INFORMATION_FADE_IN_TICK.toDouble(), 40.0, INFORMATION_FADE_OUT_START, 100.0) else 0f
         // 有收付明細時，排行榜多留時間讓每位有明細的玩家輪流展開。
         val turnOrder = ExhaustiveDrawSettlementPresentationEntity.breakdownTurnOrder(entity.players)
         val extraTicks = SettlementBreakdownTiming.extraTicks(turnOrder.map { it.second }).toDouble()
@@ -101,7 +109,9 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
         }
         val settledTick = ExhaustiveDrawSettlementPresentationEntity.rankingSettledSoundTick(hasInformationPhase).toDouble()
         val panelAlpha = maxOf(informationAlpha, rankingAlpha)
-        if (panelAlpha <= 0f) return
+        // 換頁的瞬間兩頁都看不見，點擊仍要照常處理。
+        val betweenPages = hasInformationPhase && elapsed in INFORMATION_FADE_OUT_START..RANKING_FADE_IN_END
+        if (panelAlpha <= 0f && !betweenPages) return
         val scoreAnimationStart = if (hasInformationPhase) 130.0 else 70.0
         val scoreProgress = ((elapsed - scoreAnimationStart) / 40.0).coerceIn(0.0, 1.0)
         val rankingPresentation = ScoreRankingPresentation(entity.players.map { player -> player.toScoreRankingPlayer() })
@@ -118,52 +128,84 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
             )
         }
         val informationPlayers = informationPlayers(entity.players)
-        val informationLayout = measureInformationLayout(informationPlayers)
+        val continueOffered = continueClicks.isOffered(entity.managedTableId)
+        val informationLayout = measureInformationLayout(informationPlayers, continueOffered)
         // 排名列下方的明細區一次顯示一位玩家，排行頁的大小整段不變。聽牌頁與排行頁的背景各照自己的內容決定大小，
         // 換頁的淡出淡入期間平順過渡；會碰到桌面時整個面板墊高。
         val maxLineCount = turnOrder.maxOfOrNull { it.second } ?: 0
-        val rankingLayout = measureLayout(entity.reasonId, entity.players, maxLineCount)
+        // 固定在畫面上時兩頁一樣寬，換頁時左右邊緣不動。
+        val screenShare = SettlementPanelPlacement.screenShareOf(entity.managedTableId)
+        val rankingLayout = measureLayout(
+            reasonId = entity.reasonId,
+            players = entity.players,
+            maxLineCount = maxLineCount,
+            continueOffered = continueOffered,
+            minPanelHalfWidth = if (hasInformationPhase) informationLayout.panelHalfWidth * screenShare else 0f,
+            screenShare = screenShare,
+        )
         val rankingShare = if (hasInformationPhase) {
             val linear = ((elapsed - INFORMATION_FADE_OUT_START) / (RANKING_FADE_IN_END - INFORMATION_FADE_OUT_START)).coerceIn(0.0, 1.0).toFloat()
             linear * linear * (3f - 2f * linear)
         } else {
             1f
         }
-        val sharedPanelHalfWidth = informationLayout.panelHalfWidth + (rankingLayout.panelHalfWidth - informationLayout.panelHalfWidth) * rankingShare
+        val sharedPanelHalfWidth = Mth.lerp(
+            if (hasInformationPhase) screenShare else 0f,
+            Mth.lerp(rankingShare, informationLayout.panelHalfWidth, rankingLayout.panelHalfWidth),
+            maxOf(informationLayout.panelHalfWidth, rankingLayout.panelHalfWidth),
+        )
         val sharedPanelBottom = informationLayout.panelBottom + (rankingLayout.panelBottom - informationLayout.panelBottom) * rankingShare
         val raise = SettlementPanelLift.raise(sharedPanelBottom, ExhaustiveDrawSettlementPresentationEntity.STAGE_HEIGHT_ABOVE_TABLE + PANEL_ORIGIN_HEIGHT, TEXT_SCALE)
         val areaTop = FIRST_ROW_Y + entity.players.size * ROW_HEIGHT + SettlementPaymentBreakdown.AREA_GAP
         val focus = breakdownFocuses.getOrPut(entity) { SettlementBreakdownFocus() }
-        val lookPoint = SettlementPanelGaze.pointOnPanel(entityRenderDispatcher.camera, entity.getPosition(tickDelta).add(0.0, PANEL_ORIGIN_HEIGHT, 0.0), TEXT_SCALE)
-            ?.let { (x, y) -> x to y + raise }
+        val position = entity.getPosition(tickDelta)
+        val placement = SettlementPanelPlacement.of(
+            dispatcher = entityRenderDispatcher,
+            worldOrigin = position.add(0.0, PANEL_ORIGIN_HEIGHT, 0.0),
+            worldScale = TEXT_SCALE,
+            tableId = entity.managedTableId,
+            bounds = SettlementPanelPlacement.Bounds(halfWidth = sharedPanelHalfWidth, top = PANEL_TOP - raise, bottom = sharedPanelBottom - raise),
+        )
+        val aim = SettlementPanelGaze.aim(camera = entityRenderDispatcher.camera, tableId = entity.managedTableId, placement = placement, raise = raise)
+        val lookPoint = aim.look
         val inspecting = SettlementPanelGaze.inspecting()
         val gazePoint = lookPoint.takeIf { inspecting }
-        val hintVisible = maxLineCount > 0 && !inspecting && SettlementPanelGaze.within(lookPoint, sharedPanelHalfWidth, PANEL_TOP, sharedPanelBottom)
-        val gazed = SettlementPanelGaze.rowAt(
-            point = gazePoint,
-            panelHalfWidth = sharedPanelHalfWidth,
-            rows = animatedRows.map { row ->
-                val top = FIRST_ROW_Y + rowTop(row, animatedRows) - ROW_HIT_TOP_MARGIN
-                Triple(row.player.playerId, top, top + ROW_HEIGHT)
-            },
-        )
+        val rowAreas = animatedRows.map { row ->
+            val top = FIRST_ROW_Y + rowTop(row, animatedRows) - ROW_HIT_TOP_MARGIN
+            Triple(row.player.playerId, top, top + ROW_HEIGHT)
+        }
+        // 聽牌頁還沒有排行可以點，只有一位玩家有明細時也沒有別人可以查看，這時點在哪裡都算空白處。
+        val selectable = rankingAlpha > 0f && SettlementInspectHint.isOffered(turnOrder.map { it.second })
+        val clickedRow = SettlementPanelGaze.rowAt(aim.clicked, sharedPanelHalfWidth, rowAreas).takeIf { selectable }
+        focus.click(count = aim.clickCount, target = clickedRow, turnOrder = turnOrder)
+        val prompt = continueClicks.update(entity, elapsed, onPlayer = turnOrder.any { it.first == clickedRow && it.second > 0 })
+        val inspectable = selectable &&
+            !inspecting &&
+            focus.pinned == null &&
+            SettlementPanelGaze.within(lookPoint, sharedPanelHalfWidth, PANEL_TOP, sharedPanelBottom)
+        val gazed = SettlementPanelGaze.rowAt(point = gazePoint, panelHalfWidth = sharedPanelHalfWidth, rows = rowAreas)
+        // 名稱太長被截短時，游標移上去顯示全文，期間停在同一位玩家。
+        val cutLabel = focus.shownAt(elapsed)?.takeIf { rankingAlpha > 0f }?.let { shown ->
+            val reasons = entity.players.firstOrNull { it.playerId == shown }?.paymentReasons.orEmpty()
+            SettlementPaymentBreakdown.hoveredCutLabel(textRenderer, SettlementPaymentBreakdown.lines(reasons, indicatorTexts), rankingLayout.breakdown, lookPoint, areaTop)
+        }
+        cutLabel?.let(MouseModeHook::showTooltip)
         val levels = focus.update(
             elapsed = elapsed,
             settledTick = settledTick,
             turnOrder = turnOrder,
             gazed = gazed,
-            holding = SettlementPanelGaze.within(gazePoint, sharedPanelHalfWidth, areaTop - SettlementPaymentBreakdown.AREA_GAP / 2f, rankingLayout.panelBottom),
+            holding = cutLabel != null || SettlementPanelGaze.within(gazePoint, sharedPanelHalfWidth, areaTop - SettlementPaymentBreakdown.AREA_GAP / 2f, rankingLayout.panelBottom),
         )
 
         WorldPanelDeferral.draw(matrices, vertexConsumers) { panelMatrices, panelConsumers ->
             // 面板在世界畫完後才畫，期間其他實體可能已改過目前的桌子，畫之前重新指定。
             currentTableId = entity.managedTableId
+            if (panelAlpha <= 0f) return@draw
             panelMatrices.pushPose()
-            panelMatrices.translate(0.0, PANEL_ORIGIN_HEIGHT, 0.0)
-            panelMatrices.mulPose(UprightPanelFacing.rotation(entityRenderDispatcher, entity.getPosition(tickDelta).add(0.0, PANEL_ORIGIN_HEIGHT, 0.0)))
-            panelMatrices.scale(-TEXT_SCALE, -TEXT_SCALE, TEXT_SCALE)
+            placement.apply(panelMatrices, position)
             panelMatrices.translate(0f, -raise, 0f)
-            renderPanel(sharedPanelHalfWidth, sharedPanelBottom, panelAlpha, panelMatrices, panelConsumers)
+            renderPanel(sharedPanelHalfWidth, sharedPanelBottom, panelAlpha, placement.screenShare, panelMatrices, panelConsumers)
             renderTitle(entity, panelAlpha, panelMatrices, panelConsumers)
             informationPlayers.forEachIndexed { index, player ->
                 val rowProgress = informationRowRevealProgress(elapsed, index)
@@ -224,7 +266,7 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
                 if (areaAlpha > 0f && player != null) drawBreakdownArea(player, rankingLayout, areaTop, areaAlpha, panelMatrices, panelConsumers)
             }
             focus.indicator?.let { SettlementRankingHighlightRenderer.renderIndicator(it, rankingLayout.deltaRightX, areaTop, rankingAlpha, panelMatrices, panelConsumers) }
-            if (hintVisible) SettlementInspectHint.render(textRenderer, sharedPanelHalfWidth, sharedPanelBottom, rankingAlpha, panelMatrices, panelConsumers)
+            SettlementInspectHint.render(textRenderer, SettlementInspectHint.text(selectable, inspectable, prompt), sharedPanelHalfWidth, sharedPanelBottom, panelAlpha, panelMatrices, panelConsumers)
             panelMatrices.popPose()
         }
     }
@@ -235,6 +277,7 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
      * @param panelHalfWidth 面板半寬。
      * @param panelBottom 面板下界。
      * @param alpha 背景透明度基準。
+     * @param screenShare 面板固定在畫面上的程度。
      * @param matrices 目前繪製矩陣。
      * @param vertexConsumers 頂點消費者。
      */
@@ -242,20 +285,21 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
         panelHalfWidth: Float,
         panelBottom: Float,
         alpha: Float,
+        screenShare: Float,
         matrices: PoseStack,
         vertexConsumers: MultiBufferSource,
     ) {
-        WorldPanelRenderer.drawPanel(
-            background = InterfaceBackground.SETTLEMENT,
+        SettlementPanelBackground.draw(
             left = -panelHalfWidth,
             top = PANEL_TOP,
             right = panelHalfWidth,
             bottom = panelBottom,
-            color = WorldPanelRenderer.withAlpha(0x000000, alpha * PANEL_ALPHA),
+            worldArgb = WorldPanelRenderer.withAlpha(0x000000, PANEL_ALPHA),
+            alpha = alpha,
+            screenShare = screenShare,
             z = PANEL_Z,
             matrices = matrices,
             consumers = vertexConsumers,
-            opacity = alpha,
         )
     }
 
@@ -610,9 +654,10 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
      * 建立集中式公開資訊欄位，最多十三張等待牌仍維持單列且不壓縮玩家名稱。
      *
      * @param players 要呈現公開資訊的玩家。
+     * @param continueOffered 底部留位置放換頁提示。
      * @return 公開資訊面板尺寸及欄位位置。
      */
-    private fun measureInformationLayout(players: List<ExhaustiveDrawSettlementPlayerSnapshot>): InformationLayout {
+    private fun measureInformationLayout(players: List<ExhaustiveDrawSettlementPlayerSnapshot>, continueOffered: Boolean): InformationLayout {
         val maximumWaitingTileCount = players.maxOfOrNull { it.waitingTileAssetKeys.size } ?: 0
         val waitingTilesWidth = maximumWaitingTileCount * WAIT_TILE_WIDTH +
             (maximumWaitingTileCount - 1).coerceAtLeast(0) * WAIT_TILE_GAP
@@ -627,7 +672,7 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
         cursor += INFORMATION_STATUS_WIDTH + SECTION_GAP
         val waitingTilesLeftX = cursor
         val rowCount = players.size.coerceAtLeast(1)
-        val panelBottom = FIRST_ROW_Y + rowCount * INFORMATION_ROW_HEIGHT + PANEL_BOTTOM_PADDING
+        val panelBottom = FIRST_ROW_Y + rowCount * INFORMATION_ROW_HEIGHT + (if (continueOffered) SettlementInspectHint.bandHeight() else 0f) + PANEL_BOTTOM_PADDING
         return InformationLayout(totalWidth / 2f, panelBottom, faceLeftX, nameLeftX, statusLeftX, waitingTilesLeftX)
     }
 
@@ -637,9 +682,12 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
      * @param reasonId 流局原因的完整識別碼。
      * @param players 本局所有玩家的保存結算資料。
      * @param maxLineCount 明細最多的玩家的行數。
+     * @param continueOffered 底部留位置放換頁提示。
+     * @param minPanelHalfWidth 面板半寬至少多少。
+     * @param screenShare 面板固定在畫面上的程度，0 到 1。
      * @return 排名面板欄位及尺寸。
      */
-    private fun measureLayout(reasonId: String, players: List<ExhaustiveDrawSettlementPlayerSnapshot>, maxLineCount: Int): TableLayout {
+    private fun measureLayout(reasonId: String, players: List<ExhaustiveDrawSettlementPlayerSnapshot>, maxLineCount: Int, continueOffered: Boolean, minPanelHalfWidth: Float, screenShare: Float): TableLayout {
         val (scoreWidth, plainDeltaWidth) = SettlementRankingLayout.scoreColumnWidths(players.map { it.previousScore to it.currentScore }, textRenderer::width)
         val deltaWidth = SettlementPaymentBreakdown.deltaColumnWidth(plainDeltaWidth)
         val statusWidth = SettlementRankingLayout.contentColumnWidth(
@@ -655,6 +703,7 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
                 statusWidth = statusWidth,
             ),
             panelPadding = PANEL_PADDING,
+            minPanelHalfWidth = minPanelHalfWidth,
         )
         val nameLeftX = columns[SettlementRankingColumnId.NAME].left
         // 收付原因在明細區逐項條列，不佔用排名列的寬度；明細區從名次欄的左界開始，不對齊排名列的頭像欄。
@@ -667,8 +716,9 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
             deltaRightX = columns[SettlementRankingColumnId.DELTA].right,
             panelHalfWidth = columns.panelHalfWidth,
             panelPadding = PANEL_PADDING,
+            screenShare = screenShare,
         )
-        val hintHeight = if (maxLineCount > 0) SettlementInspectHint.bandHeight() else 0f
+        val hintHeight = if (continueOffered || SettlementInspectHint.isOffered(players.map { it.paymentReasons.size })) SettlementInspectHint.bandHeight() else 0f
         val panelBottom = FIRST_ROW_Y + (players.size * ROW_HEIGHT).coerceAtLeast(ROW_HEIGHT) + SettlementPaymentBreakdown.areaHeight(maxLineCount) + hintHeight + PANEL_BOTTOM_PADDING
         return TableLayout(
             panelHalfWidth = breakdown.panelHalfWidth,
@@ -792,7 +842,7 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
 
     private companion object {
         /** 聽牌頁開始淡出的時間點（tick），背景大小從這裡開始往排行頁過渡。 */
-        const val INFORMATION_FADE_OUT_START: Double = 92.0
+        const val INFORMATION_FADE_OUT_START: Double = ExhaustiveDrawSettlementPresentationEntity.INFORMATION_FADE_OUT_TICK.toDouble()
 
         /** 排行頁完成淡入的時間點（tick），背景大小在這裡過渡完成。 */
         const val RANKING_FADE_IN_END: Double = 110.0

@@ -34,6 +34,9 @@ internal object C2SRateLimits {
     /** 自動操作重新同步請求 JSON 的 UTF-8 位元組上限，容納請求識別碼與兩個 UUID。 */
     const val AUTOMATIC_CONTROL_RESYNC_BYTES: Int = 512
 
+    /** 結算面板一頁看完的 JSON 的 UTF-8 位元組上限，容納一個 UUID 與頁數。 */
+    const val SETTLEMENT_PAGE_CONFIRMATION_BYTES: Int = 256
+
     /** 不帶內容或只帶單一布林值的信號 JSON 的 UTF-8 位元組上限。 */
     const val SIGNAL_BYTES: Int = 64
 }

@@ -1,9 +1,11 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game
 
+import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.parseCanonicalUuidOrNull
 import com.doublemoon1119.mahjongcraft.flow.client.game.ClientDecisionTimerStateStore
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PlayerDecisionPhase
 import com.doublemoon1119.mahjongcraft.format.protocol.conversion.platform.NetworkJson
 import com.doublemoon1119.mahjongcraft.format.protocol.model.toDomain
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.v0.BuiltInGameActionIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.background.InterfaceBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.DecisionTileOrientationDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.ManagedTileClickDto
@@ -17,6 +19,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.automatic.A
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.background.fillBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongClientConfigStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.hud.MahjongHudPreviewScreen
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.TableOperationScreen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.network.sendToServer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.player.ClientPlayerDisplayNameResolver
@@ -32,12 +35,15 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.Mahjon
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTileSelectionConfirmEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.ManagedTileClientClicks
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.MahjongChannels
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.ModSounds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftHudKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftMessageKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.MinecraftTileAssetRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.toAssetKey
+import net.minecraft.client.KeyMapping
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.GuiGraphics
+import net.minecraft.client.resources.sounds.SimpleSoundInstance
 import net.minecraft.network.chat.Component
 import net.minecraft.world.InteractionResult
 import net.minecraft.world.entity.Entity
@@ -86,11 +92,21 @@ class PlayerDecisionHudController(
      */
     fun resolveTriggerPlayerName(playerId: String): String = playerNames.decisionTrigger(Minecraft.getInstance().player?.uuid?.toKotlinUuid(), playerId)
 
+    /**
+     * 獨立的操作畫面開著時按下按鍵或滑鼠按鈕，讓其他操作方式先處理。
+     *
+     * 參數判斷按下的是不是指定的按鍵。已處理時回傳 true。
+     */
+    var onScreenInput: ((KeyMapping) -> Boolean) -> Boolean = { false }
+
     /** 玩家以 Esc 暫時收起的 decision key。 */
     private var dismissedDecisionKey: String? = null
 
     /** 最近已自動開啟過的 decision key。 */
     private var openedDecisionKey: String? = null
+
+    /** 最近播放過提示音的 decision key。 */
+    private var announcedDecisionKey: String? = null
 
     /** 以實體手牌選牌時的本機狀態。 */
     private val tileSelection = DecisionTileSelectionState()
@@ -146,16 +162,124 @@ class PlayerDecisionHudController(
         val prompt = promptStore.prompt ?: return
         if (!prompt.isInteractive || client.screen != null || submissionTracker.isPending()) return
         dismissedDecisionKey = null
-        client.setScreen(PlayerDecisionScreen(prompt, timerStore.state?.phase?.isReaction == true, this))
+        client.setScreen(PlayerDecisionScreen(prompt, isReacting, this))
     }
 
     /**
-     * 操作介面被 Esc 收起時保留提示，改顯示等待提醒。
+     * 收起指定決策的操作面板，同一個決策不再自動打開。以 Esc 收起時保留提示，改顯示等待提醒。
      *
      * @param decisionKey 被收起的決策識別碼。
      */
     fun dismiss(decisionKey: String) {
         dismissedDecisionKey = decisionKey
+        openedDecisionKey = decisionKey
+        val client = Minecraft.getInstance()
+        if (client.screen is PlayerDecisionScreen) client.setScreen(null)
+    }
+
+    /** 重新顯示以 Esc 收起的操作面板。已開始選牌或跳過時維持收起。 */
+    fun restorePanel() {
+        val prompt = promptStore.prompt ?: return
+        if (isPhysicalSelectionActive(prompt)) return
+        dismissedDecisionKey = null
+        openedDecisionKey = null
+    }
+
+    /** 目前應該顯示在操作面板中的提示。沒有可以選擇的動作或已收起時為 null。 */
+    internal fun shownPanelPrompt(): PlayerDecisionPromptDto? = promptStore.prompt?.takeIf { it.isInteractive && it.decisionKey != dismissedDecisionKey }
+
+    /** 是否正在等本人回應別人的動作。 */
+    internal val isReacting: Boolean
+        get() = timerStore.state?.phase?.isReaction == true
+
+    /** 目前決策的識別碼。沒有在等本人決定時為 null。 */
+    val decisionKey: String?
+        get() = promptStore.prompt?.decisionKey
+
+    /**
+     * 以左鍵點擊牌桌上的牌：正在選牌時切換選取，輪到自己時直接打出。
+     *
+     * 可以自摸時要先按跳過，避免誤點而錯過。其他動作不必先跳過。
+     *
+     * @param tile 被點的牌。
+     * @return 處理的結果。
+     */
+    internal fun clickTile(tile: MahjongTileEntity): TableTileClick {
+        if (stateStore.snapshotTileId(tile) == null) return TableTileClick.IGNORED
+        if (submissionTracker.isPending() || toggleTile(tile)) return TableTileClick.HANDLED
+        val prompt = promptStore.prompt ?: return TableTileClick.IGNORED
+        val inHand = isOwnHandTile(tile)
+        return when {
+            !inHand || isReacting || prompt.ruleDecision != null -> TableTileClick.IGNORED
+            prompt.offersSelfDrawWin() && !tileSelection.allowsDirectDiscard(prompt.decisionKey) -> TableTileClick.WIN_FIRST
+            else -> {
+                sendManagedTileClick(tile)
+                TableTileClick.HANDLED
+            }
+        }
+    }
+
+    /**
+     * 點這張牌是否會立刻打出或送出選擇，用來決定要不要先點一下選中。
+     *
+     * @param tile 牌桌上的牌。
+     * @return 會立刻送出時為 true。點了沒有作用，或還要再選其他牌時為 false。
+     */
+    internal fun submitsOnClick(tile: MahjongTileEntity): Boolean {
+        val prompt = promptStore.prompt ?: return false
+        if (submissionTracker.isPending() || stateStore.snapshotTileId(tile) == null) return false
+        val progress = currentTileSelectionProgress()
+        return when {
+            progress != null -> progress.validRange.last == 1 && promptStore.promptTileId(tile) in promptStore.selectableTileIds.orEmpty()
+            !isOwnHandTile(tile) || isReacting || prompt.ruleDecision != null -> false
+            promptStore.promptTileId(tile) in promptStore.undiscardableTileIds -> false
+            else -> !prompt.offersSelfDrawWin() || tileSelection.allowsDirectDiscard(prompt.decisionKey)
+        }
+    }
+
+    /**
+     * 不點牌也不點按鈕，直接跳過或打出剛摸到的牌。可以和牌、正在選牌或規則另有選擇時沒有作用。
+     *
+     * @param passes 回應別人的動作時是否跳過。
+     * @param discardsDrawn 輪到自己時是否打出剛摸到的牌。
+     * @return 已送出時為 true。
+     */
+    internal fun quickSelect(passes: Boolean, discardsDrawn: Boolean): Boolean {
+        val prompt = promptStore.prompt ?: return false
+        if (submissionTracker.isPending() || prompt.ruleDecision != null || prompt.offersWin() || currentTileSelectionProgress() != null) return false
+        if (isReacting) {
+            val pass = prompt.actions.firstOrNull { it.actionId == BuiltInGameActionIds.PASS }
+            if (!passes || pass == null) return false
+            submit(prompt, PlayerDecisionSelectionKindDto.ACTION, pass.token)
+            return true
+        }
+        val tile = if (discardsDrawn) drawnTile() else null
+        if (tile == null || promptStore.promptTileId(tile) in promptStore.undiscardableTileIds) return false
+        sendManagedTileClick(tile)
+        return true
+    }
+
+    /** 本人剛摸到的牌。沒有時為 null。 */
+    private fun drawnTile(): MahjongTileEntity? {
+        val client = Minecraft.getInstance()
+        val playerId = client.player?.uuid?.toKotlinUuid() ?: return null
+        val tableId = promptStore.gameId ?: return null
+        val drawnId = stateStore.gameSnapshot(tableId)?.players?.firstOrNull { it.id == playerId }?.hand?.lastDrawn?.id ?: return null
+        return client.level?.entitiesForRendering()?.filterIsInstance<MahjongTileEntity>()
+            ?.firstOrNull { it.managedTableId == tableId && stateStore.snapshotTileId(it) == drawnId }
+    }
+
+    /**
+     * 牌是否在本人的手牌中。
+     *
+     * @param tile 要確認的牌。
+     * @return 在本人手牌中時為 true。
+     */
+    private fun isOwnHandTile(tile: MahjongTileEntity): Boolean {
+        val playerId = Minecraft.getInstance().player?.uuid?.toKotlinUuid() ?: return false
+        val tileId = stateStore.snapshotTileId(tile) ?: return false
+        val hand = tile.managedTableId?.let(stateStore::gameSnapshot)?.players?.firstOrNull { it.id == playerId }?.hand ?: return false
+        return hand.lastDrawn?.id == tileId || hand.standingTiles.any { it.id == tileId }
     }
 
     /**
@@ -206,8 +330,7 @@ class PlayerDecisionHudController(
     fun beginActionTileSelection(prompt: PlayerDecisionPromptDto, action: PlayerDecisionActionDto) {
         val request = tileSelection.beginAction(action)
         promptStore.beginTileSelection(prompt.decisionKey, action.token)
-        dismissedDecisionKey = prompt.decisionKey
-        Minecraft.getInstance().setScreen(null)
+        dismiss(prompt.decisionKey)
         if (request != null) sendBeginTileSelection(prompt, request)
     }
 
@@ -218,8 +341,7 @@ class PlayerDecisionHudController(
      */
     fun beginDirectDiscard(prompt: PlayerDecisionPromptDto) {
         tileSelection.beginDirectDiscard(prompt.decisionKey)
-        dismissedDecisionKey = prompt.decisionKey
-        Minecraft.getInstance().setScreen(null)
+        dismiss(prompt.decisionKey)
     }
 
     /** 只有已明確選擇普通出牌時，右鍵才可傳到實體牌——選牌情境由 [toggleTile] 先行攔截。 */
@@ -236,8 +358,7 @@ class PlayerDecisionHudController(
      */
     fun beginRuleDecisionTileSelection(prompt: PlayerDecisionPromptDto) {
         val request = tileSelection.beginRuleDecision(prompt)
-        dismissedDecisionKey = prompt.decisionKey
-        Minecraft.getInstance().setScreen(null)
+        dismiss(prompt.decisionKey)
         if (request != null) sendBeginTileSelection(prompt, request)
     }
 
@@ -300,6 +421,21 @@ class PlayerDecisionHudController(
         // 別場或較早決策留下的面板不送出，也不讓它的點擊落到其他處理。
         if (entity.managedMatchId?.toString() != prompt.matchId || entity.decisionKey != prompt.decisionKey) return true
         return applyOutcome(prompt, tileSelection.confirm(prompt, promptStore.isTileSelectionActive()), panelMatchId = entity.managedMatchId)
+    }
+
+    /** 是否正在選好幾張牌，選完還要再確認才送出。 */
+    internal val awaitsTileConfirmation: Boolean
+        get() = (currentTileSelectionProgress()?.validRange?.last ?: 1) > 1
+
+    /** 送出目前選好的牌，與右鍵自己的確認面板相同。張數不對或正在等伺服器回應時沒有作用。 */
+    internal fun confirmTileSelection() {
+        val prompt = promptStore.prompt ?: return
+        if (submissionTracker.isPending()) return
+        applyOutcome(
+            prompt = prompt,
+            outcome = tileSelection.confirm(prompt, promptStore.isTileSelectionActive()),
+            panelMatchId = prompt.matchId?.let(::parseCanonicalUuidOrNull),
+        )
     }
 
     /**
@@ -396,7 +532,6 @@ class PlayerDecisionHudController(
             json = json,
             value = PlayerDecisionSelectionDto(gameId.toString(), prompt.decisionKey, kind, token, tileIds, submissionId, panelMatchId?.toString()),
         )
-        (Minecraft.getInstance().screen as? PlayerDecisionScreen)?.refreshSubmissionState()
     }
 
     /**
@@ -405,9 +540,7 @@ class PlayerDecisionHudController(
      * @param result 伺服器回傳的提交結果。
      */
     fun handleSubmissionResult(result: PlayerDecisionSubmissionResultDto) {
-        if (submissionTracker.acknowledge(result) == AcknowledgementEffect.UNLOCKED) {
-            (Minecraft.getInstance().screen as? PlayerDecisionScreen)?.refreshSubmissionState()
-        }
+        submissionTracker.acknowledge(result)
     }
 
     /** 世界離線或開始新的同步輪次時，清除提交鎖、選牌資料與提示畫面的開關記錄，並關閉決策畫面。 */
@@ -444,6 +577,7 @@ class PlayerDecisionHudController(
             clearLocalDecisionState()
             return
         }
+        announceChoice(client, prompt)
         val pendingForOtherDecision = submissionTracker.isPending() && !submissionTracker.isPending(prompt.decisionKey)
         submissionTracker.applyAuthoritativeDecision(prompt.decisionKey, promptStore.updateSequence)
         if (pendingForOtherDecision) clearLocalDecisionState()
@@ -458,7 +592,20 @@ class PlayerDecisionHudController(
         if (!prompt.isInteractive || client.screen != null || prompt.decisionKey == openedDecisionKey) return
         openedDecisionKey = prompt.decisionKey
         dismissedDecisionKey = null
-        client.setScreen(PlayerDecisionScreen(prompt, timerStore.state?.phase?.isReaction == true, this))
+        client.setScreen(PlayerDecisionScreen(prompt, isReacting, this))
+    }
+
+    /**
+     * 出現可以選擇的動作時播放提示音，同一個決策只播放一次。只是輪到自己出牌時沒有可以選擇的動作，不播放。
+     *
+     * @param client 目前客戶端。
+     * @param prompt 目前的決策提示。
+     */
+    private fun announceChoice(client: Minecraft, prompt: PlayerDecisionPromptDto) {
+        if (!prompt.isInteractive || prompt.decisionKey == announcedDecisionKey) return
+        announcedDecisionKey = prompt.decisionKey
+        if (!configStore.current.presentationVisibility.choiceSoundEnabled) return
+        client.soundManager.play(SimpleSoundInstance.forUI(ModSounds.choiceOffered, 1f, CHOICE_SOUND_VOLUME))
     }
 
     /**
@@ -473,7 +620,6 @@ class PlayerDecisionHudController(
             TimeoutEffect.UNLOCKED -> MinecraftMessageKeys.DECISION_CONFIRMATION_RETRY
         }
         client.player?.displayClientMessage(Component.translatable(messageKey), true)
-        (client.screen as? PlayerDecisionScreen)?.refreshSubmissionState()
     }
 
     /** 清除只屬於上一個 decision 的本機互動狀態。 */
@@ -510,11 +656,12 @@ class PlayerDecisionHudController(
         if (client.options.hideGui) return
         if (client.screen is MahjongHudPreviewScreen) return
         automaticControlStatusHudRenderer.render(context)
-        if (client.screen !is PlayerDecisionScreen) {
-            renderCompactDecisionHud(context)
-        }
-        if (client.screen == null) {
-            renderHandAnalysis(context, promptStore.prompt, client.hitResult)
+        val tableScreen = client.screen as? TableOperationScreen
+        val operatingTable = tableScreen != null
+        // 以游標操作牌桌的畫面自己顯示按鈕與倒數。
+        if (client.screen !is PlayerDecisionScreen && !operatingTable) renderCompactDecisionHud(context)
+        if (client.screen == null || operatingTable) {
+            if (tableScreen?.showsHandAnalysis ?: configStore.current.presentationVisibility.discardAnalysisEnabled) renderHandAnalysis(context, promptStore.prompt, client.hitResult)
             discardSourceHudRenderer.render(context)
         }
     }
@@ -529,14 +676,7 @@ class PlayerDecisionHudController(
         if (!configStore.current.presentationVisibility.compactPromptEnabled) return
         if (client.options.hideGui) return
         val timerParts = currentTimerParts() ?: return
-        val prompt = promptStore.prompt
-        val content = compactDecisionHudContent(
-            prompt = prompt,
-            dismissedDecisionKey = dismissedDecisionKey,
-            isPhysicalSelectionActive = prompt != null && isPhysicalSelectionActive(prompt),
-            tileSelectionProgress = currentTileSelectionProgress(),
-            tileSelectionDescription = prompt?.let(::activeActionDescription),
-        )
+        val content = compactContent()
         val hudLayout = configStore.current.hudLayout
         renderCompactHud(
             context = context,
@@ -544,6 +684,18 @@ class PlayerDecisionHudController(
             timerParts = timerParts,
             ratioX = hudLayout.compactPromptX,
             ratioY = hudLayout.compactPromptY,
+        )
+    }
+
+    /** 一般倒數上方現在要顯示的提示。 */
+    internal fun compactContent(): CompactDecisionHudContent {
+        val prompt = promptStore.prompt
+        return compactDecisionHudContent(
+            prompt = prompt,
+            dismissedDecisionKey = dismissedDecisionKey,
+            isPhysicalSelectionActive = prompt != null && isPhysicalSelectionActive(prompt),
+            tileSelectionProgress = currentTileSelectionProgress(),
+            tileSelectionDescription = prompt?.let(::activeActionDescription),
         )
     }
 
@@ -700,12 +852,18 @@ class PlayerDecisionHudController(
         decisionTimerWidth(Minecraft.getInstance().font, parts, scale)
     }
 
-    /** 目前倒數的文字片段。沒有有效計時時為 null，兩段時間都已用完時為空清單。 */
-    private fun currentTimerParts(): List<DecisionTimerPart>? {
+    /**
+     * 目前倒數的文字片段。
+     *
+     * @param warnsAtEnd 剩下的時間全部加起來不多時，是否整段變成紅色。
+     * @return 文字片段。沒有有效計時時為 null，兩段時間都已用完時為空清單。
+     */
+    internal fun currentTimerParts(warnsAtEnd: Boolean = false): List<DecisionTimerPart>? {
         val reading = timerDisplay.reading() ?: return null
         return decisionTimerParts(
             base = reading.baseRemaining,
             reserve = reading.reserveRemaining,
+            warnsAtEnd = warnsAtEnd,
         )
     }
 
@@ -717,7 +875,6 @@ class PlayerDecisionHudController(
      * @param hit 準星命中結果，沒有時為 null。
      */
     private fun renderHandAnalysis(context: GuiGraphics, prompt: PlayerDecisionPromptDto?, hit: HitResult?) {
-        if (!configStore.current.presentationVisibility.discardAnalysisEnabled) return
         val pointedTile = (hit as? EntityHitResult)?.entity as? MahjongTileEntity
         val client = Minecraft.getInstance()
         val playerId = client.player?.uuid?.toKotlinUuid()
@@ -734,7 +891,10 @@ class PlayerDecisionHudController(
             is HandAnalysisSelection.Current -> handAnalysisContent(decisionTexts, selection.analysis)
         }
         if (content.cells.isEmpty()) return
-        renderAnalysisPanel(context, content, configStore.current.hudLayout.discardAnalysisY)
+        val layout = analysisLayout(context.guiWidth(), context.guiHeight(), content, configStore.current.hudLayout.discardAnalysisY)
+        // 以游標操作牌桌的畫面自己決定位置，不擋住手牌與按鈕。
+        val area = (client.screen as? TableOperationScreen)?.analysisArea(layout.panelWidth, layout.panelHeight)
+        renderAnalysisPanel(context, content, if (area == null) layout else layout.copy(fixedLeft = area.left(), fixedTop = area.top()))
     }
 
     /**
@@ -779,11 +939,10 @@ class PlayerDecisionHudController(
      *
      * @param context 繪製環境。
      * @param content 手牌分析內容。
-     * @param ratioY 垂直位置比例。
+     * @param layout 由 [analysisLayout] 依相同內容計算的版位。
      */
-    internal fun renderAnalysisPanel(context: GuiGraphics, content: DiscardAnalysisContent, ratioY: Double) {
+    internal fun renderAnalysisPanel(context: GuiGraphics, content: DiscardAnalysisContent, layout: DiscardAnalysisLayout) {
         val renderer = Minecraft.getInstance().font
-        val layout = analysisLayout(context.guiWidth(), context.guiHeight(), content, ratioY)
         context.fillBackground(
             background = InterfaceBackground.HUD_ANALYSIS,
             left = layout.panelLeft,
@@ -817,6 +976,9 @@ class PlayerDecisionHudController(
 
     /** 提供 HUD 橋接入口與共用繪製常數。 */
     companion object {
+        /** 出現可以選擇的動作時，提示音的音量。 */
+        private const val CHOICE_SOUND_VOLUME: Float = 0.3f
+
         /** 由客戶端初始化後提供給版本限定 mixin 的唯一 controller。 */
         @Volatile
         private var activeController: PlayerDecisionHudController? = null

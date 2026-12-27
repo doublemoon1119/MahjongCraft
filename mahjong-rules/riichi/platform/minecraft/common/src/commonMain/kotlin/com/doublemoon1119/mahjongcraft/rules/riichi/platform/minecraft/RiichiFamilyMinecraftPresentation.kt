@@ -28,6 +28,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MinecraftR
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiDiscardReadinessAnalyzer
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.action.RiichiGameAction
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RIICHI_STICK_POINTS
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RiichiWallProgress
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.riichiPotPoints
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiExhaustiveDrawReason
 import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.text.RiichiTranslationKeys
@@ -216,6 +217,9 @@ internal object RiichiRoundInfoLines : RoundInfoLineProvider {
         stickPotLine(tableState),
         wallRemainingLine(tableState),
     )
+
+    /** 寶牌指示牌。裏寶牌在和牌時才公開，不計算在內。 */
+    override fun maximumFaceUpWallTiles(tableState: TableState): Int = RiichiWallProgress.MAX_DORA_INDICATOR_COUNT
 
     /**
      * 累積供託的立直棒數量行。

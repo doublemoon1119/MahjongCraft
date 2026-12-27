@@ -3,11 +3,13 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config
 import com.akuleshov7.ktoml.Toml
 import com.akuleshov7.ktoml.TomlInputConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.metadata.v0.MinecraftModMetadata
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.hud.MouseModeHudLayoutConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.screen.ClientConfigCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.LoaderPlatform
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.config.ServerConfigCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.config.ServerConfigManager
+import kotlinx.serialization.KSerializer
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import java.nio.charset.StandardCharsets
@@ -167,8 +169,20 @@ class MahjongClientConfigStore private constructor(
                     )
                 }
                 .let { content ->
+                    MOUSE_MODE_HUD_FIELDS.fold(content) { result, field ->
+                        updateDouble(result, field.key, MOUSE_MODE_HUD_SECTION, field.line, field.read(config.hudLayout.mouseMode))
+                    }
+                }
+                .let { content ->
                     VISIBILITY_FIELDS.fold(content) { result, field ->
                         updateBoolean(result, field.key, PRESENTATION_VISIBILITY_SECTION, field.line, field.read(config.presentationVisibility))
+                    }
+                }
+                .let { content ->
+                    MOUSE_MODE_FIELDS.fold(content) { result, field ->
+                        checkNotNull(replaceFieldInSection(result, MOUSE_MODE_SECTION, field.line) { it.groupValues[1] + field.read(config.mouseMode) + it.groupValues[2] }) {
+                            missingFieldMessage(field.key, MOUSE_MODE_SECTION)
+                        }
                     }
                 }
             check(toml.decodeFromString<MahjongClientConfigState>(updated) == config) {
@@ -368,6 +382,44 @@ class MahjongClientConfigStore private constructor(
         /** HUD 位置欄位所在的段落。 */
         private const val HUD_LAYOUT_SECTION = "hud-layout"
 
+        /** 滑鼠模式 HUD 位置欄位所在的段落。 */
+        private const val MOUSE_MODE_HUD_SECTION = "hud-layout.mouse-mode"
+
+        /**
+         * 一個滑鼠模式 HUD 位置欄位的保存描述。
+         *
+         * @property key TOML 欄位鍵。
+         * @property read 從位置設定讀取欄位值的函式。
+         */
+        private data class MouseModeHudField(val key: String, val read: (MouseModeHudLayoutConfig) -> Double) {
+            /** 欄位所在行的比對式。 */
+            val line: Regex = doubleLine(key)
+        }
+
+        /** 所有滑鼠模式 HUD 位置欄位。 */
+        private val MOUSE_MODE_HUD_FIELDS: List<MouseModeHudField> = listOf(
+            MouseModeHudField("round-info-x", MouseModeHudLayoutConfig::roundInfoX),
+            MouseModeHudField("round-info-y", MouseModeHudLayoutConfig::roundInfoY),
+            MouseModeHudField("automatic-control-x", MouseModeHudLayoutConfig::automaticControlX),
+            MouseModeHudField("automatic-control-y", MouseModeHudLayoutConfig::automaticControlY),
+            MouseModeHudField("player-across-x", MouseModeHudLayoutConfig::playerAcrossX),
+            MouseModeHudField("player-across-y", MouseModeHudLayoutConfig::playerAcrossY),
+            MouseModeHudField("player-left-x", MouseModeHudLayoutConfig::playerLeftX),
+            MouseModeHudField("player-left-y", MouseModeHudLayoutConfig::playerLeftY),
+            MouseModeHudField("player-right-x", MouseModeHudLayoutConfig::playerRightX),
+            MouseModeHudField("player-right-y", MouseModeHudLayoutConfig::playerRightY),
+            MouseModeHudField("player-self-x", MouseModeHudLayoutConfig::playerSelfX),
+            MouseModeHudField("player-self-y", MouseModeHudLayoutConfig::playerSelfY),
+            MouseModeHudField("actions-x", MouseModeHudLayoutConfig::actionsX),
+            MouseModeHudField("actions-y", MouseModeHudLayoutConfig::actionsY),
+            MouseModeHudField("countdown-x", MouseModeHudLayoutConfig::countdownX),
+            MouseModeHudField("countdown-y", MouseModeHudLayoutConfig::countdownY),
+            MouseModeHudField("hand-analysis-x", MouseModeHudLayoutConfig::handAnalysisX),
+            MouseModeHudField("hand-analysis-y", MouseModeHudLayoutConfig::handAnalysisY),
+            MouseModeHudField("settings-button-x", MouseModeHudLayoutConfig::settingsButtonX),
+            MouseModeHudField("settings-button-y", MouseModeHudLayoutConfig::settingsButtonY),
+        )
+
         /** 所有可選呈現欄位。 */
         private val VISIBILITY_FIELDS: List<VisibilityField> = listOf(
             visibilityField("round-info-enabled", MahjongPresentationVisibilityConfig::roundInfoEnabled),
@@ -389,7 +441,48 @@ class MahjongClientConfigStore private constructor(
                 key = AUTOMATIC_CONTROL_STATUS_ENABLED_KEY,
                 read = MahjongPresentationVisibilityConfig::automaticControlStatusEnabled,
             ),
+            visibilityField("choice-sound-enabled", MahjongPresentationVisibilityConfig::choiceSoundEnabled),
         )
+
+        /**
+         * 一個滑鼠模式欄位的保存描述。
+         *
+         * @property key TOML 欄位鍵。
+         * @property read 從滑鼠模式設定讀取欄位，寫成 TOML 值的函式。
+         */
+        private data class MouseModeField(val key: String, val read: (MouseModeConfig) -> String) {
+            /** 欄位所在行的比對式。 */
+            val line: Regex = valueLine(key)
+        }
+
+        /** 滑鼠模式欄位所在的段落。 */
+        private const val MOUSE_MODE_SECTION = "mouse-mode"
+
+        /** 所有滑鼠模式欄位。 */
+        private val MOUSE_MODE_FIELDS: List<MouseModeField> = listOf(
+            MouseModeField("auto-enter-enabled") { it.autoEnterEnabled.toString() },
+            MouseModeField("zoom-percent") { it.zoomPercent.toString() },
+            MouseModeField("pitch-degrees") { it.pitchDegrees.toString() },
+            MouseModeField("hand-tilt") { quoted(MouseModeHandTilt.serializer(), it.handTilt) },
+            MouseModeField("discard-style") { quoted(MouseModeDiscardStyle.serializer(), it.discardStyle) },
+            MouseModeField("quick-pass") { quoted(MouseModeQuickInput.serializer(), it.quickPass) },
+            MouseModeField("quick-discard-drawn") { quoted(MouseModeQuickInput.serializer(), it.quickDiscardDrawn) },
+            MouseModeField("wall-enabled") { it.wallEnabled.toString() },
+            MouseModeField("laid-hands-enabled") { it.laidHandsEnabled.toString() },
+            MouseModeField("tile-projection-enabled") { it.tileProjectionEnabled.toString() },
+            MouseModeField("hand-analysis-enabled") { it.handAnalysisEnabled.toString() },
+            MouseModeField("key-hint-enabled") { it.keyHintEnabled.toString() },
+        )
+
+        /**
+         * 將選項寫成帶引號的 TOML 文字，名稱與讀取時相同。
+         *
+         * @param T 選項的型別。
+         * @param serializer 選項的序列化器。
+         * @param value 選項。
+         * @return 帶引號的名稱。
+         */
+        private fun <T : Enum<T>> quoted(serializer: KSerializer<T>, value: T): String = "\"${serializer.descriptor.getElementName(value.ordinal)}\""
 
         /** 保存時必須存在的所有受控欄位與所在段落，缺少時從內附範本補上。 */
         private val CONTROLLED_FIELDS: List<ControlledClientConfigField> = buildList {
@@ -404,6 +497,8 @@ class MahjongClientConfigStore private constructor(
                 AUTOMATIC_CONTROL_STATUS_X_KEY,
                 AUTOMATIC_CONTROL_STATUS_Y_KEY,
             ).forEach { add(ControlledClientConfigField(it, HUD_LAYOUT_SECTION)) }
+            MOUSE_MODE_HUD_FIELDS.forEach { add(ControlledClientConfigField(it.key, MOUSE_MODE_HUD_SECTION)) }
+            MOUSE_MODE_FIELDS.forEach { add(ControlledClientConfigField(it.key, MOUSE_MODE_SECTION)) }
         }
 
         /**
@@ -416,15 +511,15 @@ class MahjongClientConfigStore private constructor(
         private fun visibilityField(
             key: String,
             read: (MahjongPresentationVisibilityConfig) -> Boolean,
-        ): VisibilityField = VisibilityField(key, booleanLine(key), read)
+        ): VisibilityField = VisibilityField(key, valueLine(key), read)
 
         /**
-         * 建立保留行尾註解與空白的 Boolean 欄位比對式。
+         * 建立保留行尾註解與空白的欄位比對式，用於開關、整數與沒有空白的文字。
          *
          * @param key TOML 欄位鍵。
          * @return 擷取欄位前段與行尾內容的比對式。
          */
-        private fun booleanLine(key: String): Regex = Regex(
+        private fun valueLine(key: String): Regex = Regex(
             pattern = """(?m)^(\s*$key\s*=\s*)\S+(\s*(?:#.*)?)$""",
         )
 

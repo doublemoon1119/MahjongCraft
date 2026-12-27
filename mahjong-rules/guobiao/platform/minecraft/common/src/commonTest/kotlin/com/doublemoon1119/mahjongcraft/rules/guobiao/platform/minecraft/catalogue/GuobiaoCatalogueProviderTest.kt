@@ -31,16 +31,18 @@ import kotlin.test.assertTrue
 
 /** 驗證國標麻將圖鑑涵蓋全部番種，且牌例符合正式的計番結果。 */
 class GuobiaoCatalogueProviderTest {
-    /** 圖鑑先列基本玩法，再依番數由高到低分頁，每個番種恰有一筆條目，放在自己番數的分頁。 */
+    /** 圖鑑先列基本玩法，再依番數由低到高分頁，每個番種恰有一筆條目，放在自己番數的分頁。 */
     @Test
     fun `every fan has one entry on the page of its value`() {
         val catalogue = catalogue()
-        val pages = GuobiaoFanType.entries.map { it.fan }.distinct().sortedDescending()
+        val pages = GuobiaoFanType.entries.map { it.fan }.distinct().sorted()
 
         assertEquals(
             expected = listOf(BuiltInRuleCatalogueCategoryIds.BASICS) + pages.map { "mahjongcraft:guobiao/catalogue/category/fan_$it" },
             actual = catalogue.categories.map { it.id },
         )
+        // 全部條目一起顯示時的順序與分頁相同。
+        assertEquals(catalogue.categories.map { it.id }, catalogue.entries.map { it.categoryId }.distinct())
         assertEquals(GuobiaoCatalogueBasic.entries.size + GuobiaoFanType.entries.size, catalogue.entries.size)
         GuobiaoFanType.entries.forEach { type ->
             val entry = catalogue.entries.single { it.nameTranslationKey == GuobiaoFanTranslationKeys.keyFor(type) }

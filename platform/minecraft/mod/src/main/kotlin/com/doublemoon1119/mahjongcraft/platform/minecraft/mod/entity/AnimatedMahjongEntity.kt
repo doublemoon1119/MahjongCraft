@@ -107,6 +107,20 @@ abstract class AnimatedMahjongEntity<C>(
     }
 
     /**
+     * 桌上的演出略過一段時，把佇列還沒到的時間提早 [ticks]，見 [AnimationQueueDriver.broughtForward]。只能在 server 端使用。
+     *
+     * @param ticks 提早多少 tick。
+     */
+    fun bringQueueForward(ticks: Long) {
+        check(!level().isClientSide) { "Animation steps must be brought forward by the server" }
+        if (queue.isEmpty()) return
+        val forwarded = AnimationQueueDriver.broughtForward(queue, level().gameTime, ticks)
+        queue.clear()
+        queue.addAll(forwarded)
+        onAnimationQueueChanged()
+    }
+
+    /**
      * 從佇列移除尚未播放的 [step] 這個步驟物件本身，不移除內容相同的其他步驟，也不動其他步驟。只能在 server 端呼叫。
      *
      * @param step 先前排入的步驟物件。

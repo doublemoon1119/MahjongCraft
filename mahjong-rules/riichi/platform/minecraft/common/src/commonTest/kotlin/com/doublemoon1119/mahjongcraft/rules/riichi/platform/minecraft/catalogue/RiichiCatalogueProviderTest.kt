@@ -84,6 +84,24 @@ class RiichiCatalogueProviderTest {
         assertEquals(null, washizu.entries.single { it.nameTranslationKey == RiichiCatalogueBasic.Washizu.nameKey }.unavailableReasonTranslationKey)
     }
 
+    /** 不採用包牌時「包牌」條目留在原位並標示原因，四人與三人相同。 */
+    @Test
+    fun `liability basics entry is unavailable when liability is turned off`() {
+        val enabled = listOf(
+            checkNotNull(RiichiCatalogueProvider().catalogue(RiichiRuleConfig())),
+            checkNotNull(threePlayerProvider().catalogue(ThreePlayerRiichiRuleConfig())),
+        )
+        val disabled = listOf(
+            checkNotNull(RiichiCatalogueProvider().catalogue(RiichiRuleConfig(paoLiability = false))),
+            checkNotNull(threePlayerProvider().catalogue(ThreePlayerRiichiRuleConfig(paoLiability = false))),
+        )
+
+        enabled.forEach { catalogue -> assertEquals(null, catalogue.entries.single { it.nameTranslationKey == RiichiCatalogueBasic.Pao.nameKey }.unavailableReasonTranslationKey) }
+        disabled.forEach { catalogue ->
+            assertEquals(RiichiCatalogueBasicsKeys.PAO_UNAVAILABLE, catalogue.entries.single { it.nameTranslationKey == RiichiCatalogueBasic.Pao.nameKey }.unavailableReasonTranslationKey)
+        }
+    }
+
     /** 目錄的分類與條目都是日麻專屬 ID，放在日麻的路徑底下。 */
     @Test
     fun `catalogue ids live under the riichi path`() {

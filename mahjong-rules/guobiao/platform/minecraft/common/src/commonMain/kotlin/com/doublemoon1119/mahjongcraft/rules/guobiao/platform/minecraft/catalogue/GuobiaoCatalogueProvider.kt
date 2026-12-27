@@ -15,7 +15,7 @@ import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.fan.GuobiaoFanType
 import com.doublemoon1119.mahjongcraft.rules.guobiao.platform.minecraft.text.GuobiaoFanTranslationKeys
 import com.doublemoon1119.mahjongcraft.rules.guobiao.platform.minecraft.text.GuobiaoGameConfigTranslationKeys
 
-/** 國標麻將基本玩法與番種的圖鑑來源。番種依番數分頁，由高到低排列。 */
+/** 國標麻將基本玩法與番種的圖鑑來源。番種依番數分頁，由低到高排列。 */
 class GuobiaoCatalogueProvider : RuleCatalogueProvider {
     override val ruleModuleId: String = GuobiaoRuleModuleIds.GUOBIAO
 
@@ -26,7 +26,7 @@ class GuobiaoCatalogueProvider : RuleCatalogueProvider {
         return RuleCatalogue(
             categories = listOf(RuleCatalogueCategory(BuiltInRuleCatalogueCategoryIds.BASICS, RuleCatalogueEntryKeys.CATEGORY_BASICS)) +
                 GuobiaoCatalogueKeys.FAN_VALUES.map { (fan, nameKey) -> RuleCatalogueCategory(fanCategoryId(fan), nameKey) },
-            entries = guobiaoCatalogueBasicsEntries(config) + GuobiaoFanType.entries.map { type -> type.toCatalogueEntry(config) },
+            entries = guobiaoCatalogueBasicsEntries(config) + GuobiaoFanType.entries.sortedBy { it.fan }.map { type -> type.toCatalogueEntry(config) },
         )
     }
 }

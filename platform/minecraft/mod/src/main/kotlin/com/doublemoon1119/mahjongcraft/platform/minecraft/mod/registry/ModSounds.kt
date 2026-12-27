@@ -1,9 +1,12 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.MahjongAnimationSounds
+import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.DecisionSounds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ModRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.RegisteredEntry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.resourceId
+import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.SettlementSounds
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.celebration.WinShowcaseSounds
 import com.doublemoon1119.mahjongcraft.rules.guobiao.platform.minecraft.GuobiaoGameActionVoiceSoundIds
 import com.doublemoon1119.mahjongcraft.rules.hongkong.platform.minecraft.HongKongGameActionVoiceSoundIds
 import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.RiichiGameActionVoiceSoundIds
@@ -25,6 +28,13 @@ object ModSounds {
 
     /** 登記完成後可讀取 [rulerPlace] 的項目。 */
     private lateinit var rulerPlaceEntry: RegisteredEntry<SoundEvent>
+
+    /** 登記完成後可讀取 [choiceOffered] 的項目。 */
+    private lateinit var choiceOfferedEntry: RegisteredEntry<SoundEvent>
+
+    /** 出現可以選擇的動作時的提示音。 */
+    val choiceOffered: SoundEvent
+        get() = choiceOfferedEntry.get()
 
     /** 自由放置麻將牌時播放的落桌聲音。 */
     val tileDiscardLand: SoundEvent
@@ -59,6 +69,10 @@ object ModSounds {
         scoringStickPlaceEntry = registrar.registerSound(MahjongAnimationSounds.SCORING_STICK_PLACE)
         rulerPlaceEntry = registrar.registerSound(MahjongAnimationSounds.RULER_PLACE)
         registrar.registerSound(MahjongAnimationSounds.WIN_LIGHTNING, fixedRange = LIGHTNING_RANGE)
+        registrar.registerSound(MahjongAnimationSounds.TRIDENT_HIT_GROUND)
+        SettlementSounds.ALL.forEach { registrar.registerSound(it) }
+        WinShowcaseSounds.ALL.forEach { registrar.registerSound(it) }
+        choiceOfferedEntry = registrar.registerSound(DecisionSounds.CHOICE_OFFERED)
         RiichiGameActionVoiceSoundIds.ALL.forEach { registrar.registerSound(it) }
         TaiwanGameActionVoiceSoundIds.ALL.forEach { registrar.registerSound(it) }
         SichuanGameActionVoiceSoundIds.ALL.forEach { registrar.registerSound(it) }

@@ -22,6 +22,7 @@ import com.doublemoon1119.mahjongcraft.logic.config.validate
  * @property multiRonPolicy 一炮多響時的結算方式，預設雙響、三響皆為多家和。
  * @property transparentTiles 是否使用透明牌，預設為 false。
  * @property buildsWall 是否砌牌牆，預設為 true。
+ * @property paoLiability 是否採用大三元、大四喜的包牌，預設為 true。
  * @property revealsClosedKanTiles 暗槓身份是否公開，恆為 true。
  * @property usesThreePlayerTiles 是否使用三人牌組，固定為 false。
  * @property rinshanTileCount 嶺上牌張數，固定為 4。
@@ -39,6 +40,7 @@ data class RiichiRuleConfig(
     ),
     override val transparentTiles: Boolean = false,
     override val buildsWall: Boolean = true,
+    override val paoLiability: Boolean = true,
 ) : RiichiFamilyRuleConfig {
     override val initialHandSize: Int = 13
     override val reservedTileCount: Int = 14

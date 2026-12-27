@@ -284,7 +284,6 @@ class TableStatusPanelRenderer(
                 y = -WorldPanelRenderer.VISIBLE_TEXT_HEIGHT / 2f,
                 color = color,
                 z = 0f,
-                light = LightTexture.FULL_BRIGHT,
                 matrices = matrices,
                 consumers = consumers,
             )

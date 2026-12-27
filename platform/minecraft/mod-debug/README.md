@@ -72,6 +72,14 @@ to the main mod: the extension registration, the command tree and the developmen
 service graph, so the version's mod debug module does not compile it. Each loader debug module compiles it
 with its own tests and supplies that graph.
 
+## Watching a match alone
+
+`/mahjongcraft debug room watch` starts a match that one player can watch, including the settlement. Host a room
+at a table first and choose its rule and settings, then run the command: the caller leaves the room, a bot player
+named `WatchedPlayer` opens it again with the same settings, fills it with AI players and plays with automatic
+controls. The bot leaves the server when the match ends. After reopening a save in the middle of such a match, run
+the command again to continue it.
+
 ## Automated tests
 
 `client/debug/autotest` holds the automated client test that development runs start with

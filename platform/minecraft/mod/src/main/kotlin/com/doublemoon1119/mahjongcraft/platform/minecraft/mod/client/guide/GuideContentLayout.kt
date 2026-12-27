@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide
 
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionPromptDto
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.screen.MouseModeDemoRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scene.GuideScene
 import net.minecraft.network.chat.Component
 import kotlin.math.roundToInt
@@ -168,6 +169,21 @@ internal sealed interface GuideElement {
      */
     data class DecisionPanel(
         val prompt: PlayerDecisionPromptDto,
+        val x: Int,
+        override val y: Int,
+        val width: Int,
+        override val height: Int,
+    ) : GuideElement
+
+    /**
+     * 滑鼠模式的示意畫面。
+     *
+     * @property x 左界。
+     * @property y 上界。
+     * @property width 寬度。
+     * @property height 高度。
+     */
+    data class MouseModeView(
         val x: Int,
         override val y: Int,
         val width: Int,
@@ -484,6 +500,7 @@ internal data class GuideContentLayout(val elements: List<GuideElement>, val hei
                 elements += GuideElement.DecisionPanel(prompt = block.prompt, x = left, y = top, width = width, height = height)
                 top + height
             }
+            is GuideBlock.MouseMode -> mouseMode(block = block, left = left, top = top, width = width)
         }
 
         /**
@@ -578,6 +595,30 @@ internal data class GuideContentLayout(val elements: List<GuideElement>, val hei
                 y = label(text = caption, left = left, top = y, width = width, style = GuideTextStyle.HINT, centered = true)
             }
             return y
+        }
+
+        /**
+         * 排滑鼠模式的示意畫面與下方置中的說明。連同說明放不進可見高度時依比例縮小並置中。
+         *
+         * @param block 示意畫面區塊。
+         * @param left 左界。
+         * @param top 上界。
+         * @param width 可用寬度。
+         * @return 說明下界。
+         */
+        private fun mouseMode(
+            block: GuideBlock.MouseMode,
+            left: Int,
+            top: Int,
+            width: Int,
+        ): Int {
+            val captionHeight = measurer.lineCount(text = block.caption, width = width) * LINE_HEIGHT
+            val height = (width / MouseModeDemoRenderer.ASPECT).roundToInt()
+                .coerceAtMost(viewportHeight - captionHeight)
+                .coerceAtLeast(MINIMUM_SCENE_HEIGHT)
+            val shownWidth = (height * MouseModeDemoRenderer.ASPECT).roundToInt().coerceAtMost(width)
+            elements += GuideElement.MouseModeView(x = left + (width - shownWidth) / 2, y = top, width = shownWidth, height = height)
+            return label(text = block.caption, left = left, top = top + height, width = width, style = GuideTextStyle.HINT, centered = true)
         }
 
         /**

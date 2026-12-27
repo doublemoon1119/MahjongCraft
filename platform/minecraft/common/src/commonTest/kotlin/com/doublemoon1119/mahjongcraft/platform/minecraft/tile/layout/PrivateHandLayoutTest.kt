@@ -636,6 +636,28 @@ class PrivateHandLayoutTest {
         assertEquals(transform(1.0), standing.getValue(secondId))
     }
 
+    /** 摸到的牌併入手牌後仍在最右邊時貼著桌面平移，不會抬起來。 */
+    @Test
+    fun `a drawn tile that stays at the right end slides without lifting`() {
+        val layout = PrivateHandLayout(MahjongTileSize.BASE)
+        val drawn = Uuid.random()
+        val inputs = transforms(firstId to transform(0.0), secondId to transform(1.0), drawn to transform(3.0))
+        layout.update(time = 0.0, standingOrder = listOf(firstId, secondId), drawnId = drawn, inputs = inputs, releaseHand = false)
+
+        val merged = transforms(firstId to transform(0.0), secondId to transform(1.0), drawn to transform(2.0))
+        val heights = (0..40).map { quarter ->
+            layout.update(
+                time = 1.0 + quarter / 4.0,
+                standingOrder = listOf(firstId, secondId, drawn),
+                drawnId = null,
+                inputs = merged,
+                releaseHand = false,
+            ).getValue(drawn).position.y
+        }
+
+        assertEquals(setOf(transform(0.0).position.y), heights.toSet())
+    }
+
     /** 理牌尚未完成時收到新終點，會從目前位置重新銜接而非跳回舊起點。 */
     @Test
     fun `new target during reorder resumes from current position`() {

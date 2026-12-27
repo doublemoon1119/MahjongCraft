@@ -20,18 +20,38 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
 - Guobiao mahjong (Mahjong Competition Rules) for four players, with all 82 fans, optional flower tiles that
   can be replaced automatically or by choice, its own handbook pages, voiced calls and achievements.
 - Hong Kong mahjong for four players, with 31 fans, a minimum of 3 fan to win and a limit of 10. Flower tiles, the
-  minimum fan, several winners on one tile, liability and dealer repeats can be changed in the room settings. It has
-  its own handbook pages, voiced calls and achievements.
+  minimum fan, who pays for a discard, how fast points grow with the fan, several winners on one tile, liability and
+  dealer repeats can be changed in the room settings. It has its own handbook pages, voiced calls and achievements.
 - A panel in the middle of the table shows every player's wind and score, the dealer, whose turn it is and the current
   round. Right-click it to switch between this text and the tiles or items lying there. Replays show it too, and it can
   be turned off in the client settings.
 - Extension API `RoundInfoLineProvider.buildTableLines`: shorter text for that panel. By default it shows the same lines
   as the round info.
+- Extension API `RoundInfoLineProvider.maximumFaceUpWallTiles`: how many tiles of the wall a round can reveal at most,
+  such as dora indicators. Mouse Mode shows those still to be revealed face down. The default of 0 lists only the
+  revealed ones.
 - Extension API `MahjongTables.interact` with the hit position, so that a custom table of the same height
   supports clicking the panel.
 - Resource packs can replace the buttons and the background of screens, HUD panels and the panels shown at the table.
 - Change the theme of the mod from the client settings, with a preview of screens, blocks, items, entities and scenes
   before applying it. The built-in Wooden Theme has wood and green felt screens and wooden tile backs.
+- Mouse Mode: press `'` during a match to look down at the table and play with the cursor. Click a tile to discard it and
+  use the buttons above the hand for calls and wins. The Settings button in the top right corner changes the camera, the
+  hand tilt and the controls while you play, and lets you drag the information and buttons on the table to other places.
+  The wall and the hand analysis can be hidden, and face-up indicator tiles in the wall are also listed in the top left
+  corner. In riichi mahjong, those still to be revealed show their backs. Press F1 to hide everything but the table.
+  Drag the tiles in your hand to put them in your own order. This turns auto sort off until you turn it on again.
+  Point at a call button to raise the tiles of your hand it uses, and hold the left button on an empty area to see how
+  far each player is ahead of or behind you.
+  The faces of transparent tiles in other hands are also shown on the table in front of them, which can be turned off.
+  Click an empty area of a settlement to move on; once every online player in the match has done so, the next page comes early.
+  It also shows nearby matches you are not playing in. Drag with the right button to look at them from any angle;
+  anyone in the way of the table turns translucent. Turn on Lay Other Hands Flat in the settings to read every hand at
+  once if the room shows hands to spectators.
+- A sound plays when you have a choice to make, such as a call or a win. It can be turned off in the client
+  settings and replaced by a resource pack.
+- Resource packs can replace the sounds of the settlement panels and the win showcases without changing the same sounds
+  in the rest of the game.
 - An optional built-in resource pack, Traditional Tile Faces, changes only the faces of the tiles and works with any
   theme.
 - `/mahjongcraft game decide` answers the choices a rule asks for, such as the void suit, the tiles to exchange or a win
@@ -44,6 +64,7 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
 - `/mahjongcraft_client theme` and `/mahjongcraft_client hud_layout` change the theme and open the theme screen and the
   HUD layout editor. The `label` and `hand_sort` commands accept `on` and `off` besides `toggle`.
 - [Commands](https://github.com/doublemoon1119/MahjongCraft/blob/main/platform/minecraft/commands.md) lists every command.
+- Riichi mahjong: Liability Payment can be turned off in the room settings, for four and three players.
 
 ### Changed
 
@@ -66,6 +87,9 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
 - Sichuan mahjong: exchanged tiles now circle the centre of the table inside the wall, and fly to and from the hand in
   full view.
 - Sichuan mahjong: blood flow no longer plays the big hand showcase, which would reveal a hand that is still in play.
+- Sichuan mahjong: in blood battle and blood flow, the hand analysis is no longer shown for the rest of the round after
+  you win.
+- A drawn tile that is sorted to the right end of your hand now slides into place instead of lifting over nothing.
 
 ### Fixed
 
@@ -89,6 +113,8 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
 - When the table is laid out again after loading a save, a hand that was already laid open for a win keeps its order.
 - An action or choice is no longer refused as if the table were busy at the moment a tile animation that should not
   hold up play ends, for example while other players lay down their exchange tiles.
+- The score ranking no longer suggests looking at a player for details when only one player has any. The line between the
+  ranking and the details no longer disappears behind the background.
 - Client settings are now saved even when another program has the settings file open for a moment. On Windows this
   could make saving fail.
 - The HUD layout editor now shows why applying a layout failed, also after choosing to apply when leaving. A saved
@@ -105,14 +131,28 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
 ### 新增
 
 - 四人國標麻將，包含全部 82 個番種、可選的花牌（可設定為自動補花或由玩家決定），以及專屬的規則手冊、動作語音與成就。
-- 四人香港麻將，包含 31 個番種，3 番起糊、10 番封頂。花牌、起糊番數、一炮多響、包牌與連莊都可以在房間設定調整，並有專屬的規則手冊、動作語音與成就。
+- 四人香港麻將，包含 31 個番種，3 番起糊、10 番封頂。花牌、起糊番數、出銃付法、番數倍率、一炮多響、包牌與連莊
+  都可以在房間設定調整，並有專屬的規則手冊、動作語音與成就。
 - 桌子中央新增局況面板，顯示各家的風位與分數、莊家、輪到誰，以及目前的局數。對面板按右鍵，可以在文字與放在桌子中央的牌或物件之間切換。
   牌譜回放也會顯示，並可在用戶端設定關閉。
 - 擴充 API `RoundInfoLineProvider.buildTableLines`：提供這個面板用的較短文字，預設與本局資訊相同。
+- 擴充 API `RoundInfoLineProvider.maximumFaceUpWallTiles`：一局中牌牆最多會翻開幾張牌，例如寶牌指示牌。滑鼠模式會以牌背
+  顯示還沒翻開的牌。預設為 0，只列出已經翻開的牌。
 - 擴充 API `MahjongTables.interact` 可傳入點擊位置，讓桌面高度相同的自訂桌子也能點擊面板。
 - 資源包可以替換介面的按鈕，以及介面、HUD 與牌桌上各種面板的背景。
 - 可以在用戶端設定更換模組的主題，套用前能先預覽介面、方塊、物品、實體和場景。內建「木質主題」，包含木紋與綠絨布介面，
   以及木紋牌背。
+- 滑鼠模式：對局中按 `'` 從上方看著牌桌，用游標操作。點一下手牌就會打出，手牌上方的按鈕可以鳴牌與胡牌。右上角的「設定」可以邊打邊
+  調整鏡頭、手牌傾斜與操作方式，也可以直接在牌桌上拖動各項資訊與按鈕的位置。
+  牌牆與手牌分析可以各自關閉，牌牆中翻開的指示牌也會列在左上角，日麻還沒翻開的以牌背顯示。按 F1 可以隱藏介面，只看牌桌。
+  按住手牌拖曳可以自己排順序，自動整理手牌會隨之關閉，重新開啟後恢復排序。
+  指著吃、碰、槓的按鈕時，會用到的手牌稍微浮起，按住空白處可以看各家比自己多或少幾分。
+  別家手上的透明牌，牌面也會顯示在手牌前方的桌面上，可以在設定中關閉。
+  結算時點空白處表示看完了，同一場在線上的玩家都點過就提早換頁。
+  也可以用來旁觀附近的對局。旁觀時按住右鍵拖曳可以從任何角度看，擋住牌桌的人會變成半透明。
+  也可以在設定中開啟「攤開其他手牌」，在房間允許旁觀者看手牌時同時看到各家的手牌。
+- 可以吃、碰、槓或胡牌等，需要自己選擇時播放提示音。可以在用戶端設定關閉，也可以用資源包替換。
+- 資源包可以單獨替換結算面板與大牌演出的音效，不影響遊戲中其他地方的同一個音效。
 - 內建可選用的「傳統牌面」資源包，只更換麻將牌的牌面，可以搭配任何主題使用。
 - `/mahjongcraft game decide` 可以回答規則要求的選擇，例如定缺、換三張要交出的牌或花牌胡牌；`/mahjongcraft game hand`
   會列出目前的選擇。
@@ -123,6 +163,7 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
 - `/mahjongcraft_client theme` 與 `/mahjongcraft_client hud_layout` 可以更換主題、開啟主題畫面與 HUD 位置編輯器。
   `label` 與 `hand_sort` 指令除了 `toggle`，也能用 `on` 與 `off`。
 - [指令說明](https://github.com/doublemoon1119/MahjongCraft/blob/main/platform/minecraft/commands.md)（英文）列出所有指令。
+- 日本麻將：四人與三人的房間設定都可以關閉包牌。
 
 ### 變更
 
@@ -139,6 +180,8 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
 - 搶槓時，被搶的牌在和牌特效播放期間留在槓的副露，不再先收回手牌。
 - 四川麻將：換三張的牌改成在牌牆內側繞著桌子中央移動，進出手牌時也看得到整段飛行。
 - 四川麻將：血流成河不再播放大牌演出，以免洩露贏家還在用的手牌。
+- 四川麻將：血戰到底與血流成河中，自己和牌後到這一局結束前不再顯示手牌分析。
+- 摸到的牌理牌後仍在自己手牌最右邊時，改成直接平移，不再抬起來。
 
 ### 修正
 
@@ -157,6 +200,7 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
 - 自己調整過順序的手牌攤開後，自己與其他人看到的順序會一致。
 - 讀取存檔後需要重新擺放牌桌時，和牌時攤開過的手牌會維持原本的順序。
 - 不該擋住遊戲的牌動畫（例如其他玩家放下換三張的牌）結束的瞬間，動作或選擇不會再被當成牌桌忙碌而拒絕。
+- 分數排行只有一位玩家有明細時，不再提示可以查看其他玩家的明細。排行與明細之間的分隔線也不再被背景蓋住。
 - 其他程式短暫開著設定檔時，仍能保存客戶端設定。先前在 Windows 上可能因此保存失敗。
 - HUD 編輯畫面會顯示套用失敗的實際原因，離開時選擇套用也一樣。自動理牌偏好無法同步至伺服器時，已保存的配置不再算成未保存，放棄的配置也不會在之後被存下來。
 

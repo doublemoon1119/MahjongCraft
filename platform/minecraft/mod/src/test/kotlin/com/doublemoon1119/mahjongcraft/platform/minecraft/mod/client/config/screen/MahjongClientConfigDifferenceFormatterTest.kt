@@ -7,6 +7,10 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.automatic.AutomaticCon
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.automatic.AutomaticControlDisplayResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.automatic.ClientAutomaticControlDraftState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongClientConfigState
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MouseModeConfig
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MouseModeDiscardStyle
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MouseModeHandTilt
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MouseModeQuickInput
 import net.minecraft.network.chat.Component
 import net.minecraft.network.chat.contents.TranslatableContents
 import kotlin.test.Test
@@ -54,6 +58,35 @@ class MahjongClientConfigDifferenceFormatterTest {
         val name = assertIs<TranslatableContents>(assertIs<Component>(change.args[0]).contents)
 
         assertEquals("mahjongcraft.hud_layout.automatic_control_status", name.key)
+    }
+
+    /** 滑鼠模式的每一項設定改變時都列出來。不列在畫面上的按鍵提示與離開過的場次不算。 */
+    @Test
+    fun `mouse mode changes list every setting on the screen`() {
+        val from = MahjongClientConfigState()
+        val to = from.copy(
+            mouseMode = MouseModeConfig(
+                autoEnterEnabled = true,
+                zoomPercent = 120,
+                pitchDegrees = 50,
+                handTilt = MouseModeHandTilt.UPRIGHT,
+                discardStyle = MouseModeDiscardStyle.DOUBLE_CLICK,
+                quickPass = MouseModeQuickInput.RIGHT_CLICK,
+                quickDiscardDrawn = MouseModeQuickInput.DOUBLE_CLICK_BLANK,
+                wallEnabled = false,
+                laidHandsEnabled = true,
+                tileProjectionEnabled = false,
+                handAnalysisEnabled = false,
+                keyHintEnabled = false,
+            ),
+        )
+
+        val names = clientConfigDifferenceText(from, to).siblings.mapNotNull { sibling ->
+            val change = sibling.contents as? TranslatableContents ?: return@mapNotNull null
+            ((change.args.firstOrNull() as? Component)?.contents as? TranslatableContents)?.key?.substringAfterLast('.')
+        }
+
+        assertEquals(listOf("auto_enter", "zoom", "pitch", "hand_tilt", "discard_style", "quick_pass", "quick_discard", "wall", "laid_hands", "tile_projection", "hand_analysis"), names)
     }
 
     /** 遠端本局草稿差異能顯示已登記名稱與未知 ID 回退名稱。 */

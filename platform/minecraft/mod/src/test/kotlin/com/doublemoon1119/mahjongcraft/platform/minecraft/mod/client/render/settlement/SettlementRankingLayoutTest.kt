@@ -39,6 +39,29 @@ class SettlementRankingLayoutTest {
         assertEquals(156.5f, layout[DELTA].right)
     }
 
+    /** 指定的面板比內容寬時，多出的寬度平均加在不同組欄位之間，欄寬與同組間距不變。 */
+    @Test
+    fun `spreads extra width between the sections`() {
+        val columns = SettlementRankingLayout.standardColumns(faceSize = 10f, scoreWidth = 48f, deltaWidth = 56f)
+        val layout = SettlementRankingLayout.arrange(columns = columns, panelPadding = 12f, minPanelHalfWidth = 159f)
+
+        assertEquals(159f, layout.panelHalfWidth)
+        assertEquals(SettlementRankingColumnSpan(left = -147f, width = 12f), layout[RANK])
+        assertEquals(SettlementRankingColumnSpan(left = -111f, width = 96f), layout[NAME])
+        assertEquals(SettlementRankingColumnSpan(left = 14f, width = 48f), layout[SCORE])
+        assertEquals(SettlementRankingColumnSpan(left = 91f, width = 56f), layout[DELTA])
+    }
+
+    /** 內容已經比指定的寬度寬時，版面不變。 */
+    @Test
+    fun `keeps the content width when it is already wide enough`() {
+        val columns = SettlementRankingLayout.standardColumns(faceSize = 10f, scoreWidth = 48f, deltaWidth = 56f)
+        val layout = SettlementRankingLayout.arrange(columns = columns, panelPadding = 12f, minPanelHalfWidth = 100f)
+
+        assertEquals(139f, layout.panelHalfWidth)
+        assertEquals(14f, layout[SCORE].left)
+    }
+
     /** 第一欄與最後一欄到面板邊緣都剛好是留白寬度，面板左右對稱。 */
     @Test
     fun `leaves the panel padding on both sides`() {

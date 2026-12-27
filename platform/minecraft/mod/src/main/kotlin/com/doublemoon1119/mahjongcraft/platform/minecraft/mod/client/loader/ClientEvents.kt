@@ -111,6 +111,13 @@ interface ClientEvents {
     fun onHudRenderBeforeChat(listener: (GuiGraphics) -> Unit)
 
     /**
+     * 條件成立期間不畫原版的準星、快捷欄、生命、飢餓、經驗與座騎的狀態。聊天欄、玩家列表與其他模組的介面照常顯示。
+     *
+     * @param condition 每一幀詢問，要隱藏時回傳 true。
+     */
+    fun hidePlayerHudWhile(condition: () -> Boolean)
+
+    /**
      * 任何畫面收到滑鼠按下、交給畫面處理之前。
      *
      * @param listener 收到畫面、滑鼠的 GUI 座標與按鍵。回傳 true 表示已處理，畫面不再收到這次按下。

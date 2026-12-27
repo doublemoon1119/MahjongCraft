@@ -22,6 +22,7 @@ import kotlinx.serialization.Serializable
  * @property discardPopupEnabled 是否顯示捨牌落地後的短暫牌面提示。
  * @property meldPopupEnabled 是否顯示鳴牌落地後的短暫牌組提示。
  * @property automaticControlStatusEnabled 是否顯示目前已啟用的自動操作狀態 HUD。
+ * @property choiceSoundEnabled 出現可以選擇的動作時是否播放提示音。
  */
 @Serializable
 data class MahjongPresentationVisibilityConfig(
@@ -41,4 +42,5 @@ data class MahjongPresentationVisibilityConfig(
     @SerialName("discard-popup-enabled") val discardPopupEnabled: Boolean = true,
     @SerialName("meld-popup-enabled") val meldPopupEnabled: Boolean = true,
     @SerialName("automatic-control-status-enabled") val automaticControlStatusEnabled: Boolean = true,
+    @SerialName("choice-sound-enabled") val choiceSoundEnabled: Boolean = true,
 )

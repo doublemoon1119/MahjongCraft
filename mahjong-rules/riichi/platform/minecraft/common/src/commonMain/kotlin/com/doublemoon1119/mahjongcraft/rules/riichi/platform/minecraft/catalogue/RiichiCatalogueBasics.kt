@@ -30,8 +30,10 @@ internal fun riichiCatalogueBasicsEntries(config: RiichiFamilyRuleConfig): List<
                 categoryId = BuiltInRuleCatalogueCategoryIds.BASICS,
                 nameTranslationKey = basic.nameKey,
                 descriptionTranslationKey = basic.threePlayerDescriptionKey?.takeIf { threePlayer } ?: basic.descriptionKey,
-                unavailableReasonTranslationKey = RiichiCatalogueBasicsKeys.WASHIZU_UNAVAILABLE.takeIf {
-                    basic == RiichiCatalogueBasic.Washizu && !(config.transparentTiles && !config.buildsWall)
+                unavailableReasonTranslationKey = when (basic) {
+                    RiichiCatalogueBasic.Washizu -> RiichiCatalogueBasicsKeys.WASHIZU_UNAVAILABLE.takeUnless { config.transparentTiles && !config.buildsWall }
+                    RiichiCatalogueBasic.Pao -> RiichiCatalogueBasicsKeys.PAO_UNAVAILABLE.takeUnless { config.paoLiability }
+                    else -> null
                 },
                 examples = riichiBasicExamples(basic, threePlayer),
                 adjustableSettingNameKeys = riichiBasicSettings(basic, threePlayer),
@@ -163,6 +165,9 @@ internal object RiichiCatalogueBasicsKeys {
     /** 不是鷲巢麻將時的不適用原因。 */
     const val WASHIZU_UNAVAILABLE: String = "mahjongcraft.riichi.rule_catalogue.basics.washizu.unavailable"
 
+    /** 這場對局沒有採用包牌時的不適用原因。 */
+    const val PAO_UNAVAILABLE: String = "mahjongcraft.riichi.rule_catalogue.basics.pao.unavailable"
+
     /** 範例小標題：四組加一對。 */
     const val EXAMPLE_STANDARD: String = "mahjongcraft.riichi.rule_catalogue.basics.example.standard"
 
@@ -258,6 +263,7 @@ private fun riichiBasicSettings(basic: RiichiCatalogueBasic, threePlayer: Boolea
         RiichiGameConfigTranslationKeys.DOUBLE_RON_RESOLUTION,
         RiichiGameConfigTranslationKeys.TRIPLE_RON_RESOLUTION.takeUnless { threePlayer },
     )
+    RiichiCatalogueBasic.Pao -> listOf(RiichiGameConfigTranslationKeys.PAO_LIABILITY)
     else -> emptyList()
 }
 

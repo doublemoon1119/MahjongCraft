@@ -33,8 +33,26 @@ class ClientConfigFormatSampleTest {
         val config = MahjongClientConfigState(
             tileLabelsEnabled = true,
             autoSortHandEnabled = false,
-            hudLayout = defaults.hudLayout.copy(decisionPanelY = 0.5, automaticControlStatusX = 0.1),
+            hudLayout = defaults.hudLayout.copy(
+                decisionPanelY = 0.5,
+                automaticControlStatusX = 0.1,
+                mouseMode = defaults.hudLayout.mouseMode.copy(actionsX = 0.9),
+            ),
             presentationVisibility = defaults.presentationVisibility.copy(roundInfoEnabled = false, tableStatusEnabled = false, meldPopupEnabled = false),
+            mouseMode = MouseModeConfig(
+                autoEnterEnabled = true,
+                zoomPercent = 120,
+                pitchDegrees = 50,
+                handTilt = MouseModeHandTilt.TILTED_30,
+                discardStyle = MouseModeDiscardStyle.DOUBLE_CLICK,
+                quickPass = MouseModeQuickInput.RIGHT_CLICK,
+                quickDiscardDrawn = MouseModeQuickInput.DOUBLE_CLICK_BLANK,
+                wallEnabled = false,
+                laidHandsEnabled = true,
+                tileProjectionEnabled = false,
+                handAnalysisEnabled = false,
+                keyHintEnabled = false,
+            ),
         )
         withStore { store, path ->
             assertIs<MahjongClientConfigUpdateResult.Success>(store.load())

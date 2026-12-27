@@ -664,6 +664,10 @@ class WorldRuntimeLifecycle(
         packets.on(MahjongChannels.decisionSelection) { _, player, selection -> services.gameActionService.select(player, selection) }
         // 右鍵受牌局管理的牌，例如自己回合直接點手牌捨牌。
         packets.on(MahjongChannels.managedTileClick) { _, player, click -> services.gameActionService.clickManagedTile(player, click) }
+        // 滑鼠模式中點擊結算面板空白處；麻將停用時直接略過、不提示玩家。
+        packets.on(MahjongChannels.settlementPageConfirmation) { _, player, confirmation ->
+            if (services.dataStatus.isMahjongAvailable) services.settlementPageAdvancer.confirm(player, confirmation)
+        }
         // 客戶端加入世界後主動送出的快照補送請求；麻將停用時直接略過、不提示玩家。
         packets.on(MahjongChannels.requestSnapshot) { _, player, _ ->
             if (services.dataStatus.isMahjongAvailable) services.playerConnections.onSnapshotRequested(services.replyGate.replyTo(player))

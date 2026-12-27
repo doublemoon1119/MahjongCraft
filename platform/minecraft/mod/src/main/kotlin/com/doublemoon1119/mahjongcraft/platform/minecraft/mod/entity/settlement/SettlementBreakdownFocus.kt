@@ -6,6 +6,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.settlement
  * 有明細的玩家像輪播一樣輪流顯示，每位輪到 [SettlementBreakdownTiming.turnTicks] 的播放時間，最後一位之後回到第一位：
  * - 玩家蹲下看著有明細的一行時跳到那一行，播放時間從 0 開始。
  * - 玩家蹲下看著某一行或看著明細區時暫停，播放時間停住不走。
+ * - 滑鼠模式中點一位玩家就停在那一位，再點一次或點其他地方才繼續輪流。
  * - 視線離開後從停住的地方繼續，播完換下一位。
  * - 面板不在畫面上時沒有被畫出來，玩家也不可能看著它；兩次畫面之間隔超過 [OFF_SCREEN_GAP_TICKS] 時，
  *   這段時間照常播放，不因為離開畫面前的暫停而停住。
@@ -39,9 +40,33 @@ class SettlementBreakdownFocus<K : Any> {
     /** 上一次更新時是否暫停。 */
     private var paused = false
 
+    /** 上一次看到的點擊次數。不在滑鼠模式中時為 null。 */
+    private var seenClicks: Int? = null
+
+    /** 點擊後停住的玩家。沒有停住時為 null。 */
+    var pinned: K? = null
+        private set
+
     /** 這一刻的指示器。輪流還沒開始或只有一位玩家有明細時為 null。 */
     var indicator: SettlementBreakdownIndicator? = null
         private set
+
+    /**
+     * 處理滑鼠模式中的點擊：停在點到的玩家，再點同一位或點其他地方時取消。每次畫面在 [update] 之前呼叫。
+     *
+     * @param count 點過結算面板幾次，和上一次不同才算點了一次。不在滑鼠模式中時為 null，不停住任何人。
+     * @param target 游標所在那一行的玩家。沒有時為 null。
+     * @param turnOrder 依輪流順序排列的玩家與明細行數。沒有明細的玩家視同其他地方。
+     */
+    fun click(count: Int?, target: K?, turnOrder: List<Pair<K, Int>>) {
+        val seen = seenClicks
+        seenClicks = count
+        if (count == null) {
+            pinned = null
+        } else if (seen != null && seen != count) {
+            pinned = target?.takeIf { key -> key != pinned && turnOrder.any { it.first == key && it.second > 0 } }
+        }
+    }
 
     /**
      * 依輪播與玩家的視線決定這一刻展開誰，並回傳每位玩家的展開程度。
@@ -75,7 +100,7 @@ class SettlementBreakdownFocus<K : Any> {
             if (!paused || gap > OFF_SCREEN_GAP_TICKS) played += gap
         }
         lastElapsed = elapsed
-        val gazedPlayer = gazed?.takeIf { key -> players.any { it.first == key } }
+        val gazedPlayer = (pinned ?: gazed)?.takeIf { key -> players.any { it.first == key } }
         if (gazedPlayer != null && gazedPlayer != current) {
             focus(elapsed, gazedPlayer)
             played = 0.0
@@ -116,6 +141,14 @@ class SettlementBreakdownFocus<K : Any> {
         currentStart = targetLevel
         changedAt = elapsed
     }
+
+    /**
+     * 目前看得到明細的玩家。換人途中是比較清楚的那一位。
+     *
+     * @param elapsed 面板時間軸上目前的 tick。
+     * @return 玩家。沒有展開任何人時為 null。
+     */
+    fun shownAt(elapsed: Double): K? = levels(elapsed).entries.firstOrNull { it.value > 0.5f }?.key
 
     /**
      * 每位玩家目前的展開程度。

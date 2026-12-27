@@ -11,6 +11,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.progression.DebugProgressionCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.progression.DebugRoundCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.room.DebugRoomCommand
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.room.DebugRoomWatchCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.scenario.DebugGameScenarioRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.scenario.DebugScenarioCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.stress.DebugStressCommand
@@ -39,7 +40,7 @@ import net.minecraft.commands.Commands.literal
  * - `decision_hud`、`rule decision`：[DebugDecisionCommand]
  * - `match_progression`：[DebugProgressionCommand]
  * - `round`：[DebugRoundCommand]
- * - `room`：[DebugRoomCommand]
+ * - `room`：[DebugRoomCommand]、[DebugRoomWatchCommand]
  * - `history`：[DebugHistoryCommand]
  * - `stress`：[DebugStressCommand]
  * - `seated_participant`：[DebugSeatedParticipantCommand]
@@ -111,7 +112,7 @@ class DebugCommand internal constructor(
                 .then(presentation.buildWinShowcaseOverrideCommand())
                 .then(DebugDecisionCommand.buildRuleDecisionCommand(commands { it.decision }))
                 .then(DebugRoundCommand.buildRoundCommand(commands { it.round }))
-                .then(DebugRoomCommand.build(commands { it.room }))
+                .then(DebugRoomCommand.build(commands { it.room }).then(DebugRoomWatchCommand.build(commands { it.roomWatch })))
                 .then(DebugHistoryCommand.build(commands { it.history }))
                 .then(DebugStressCommand.build(commands { it.stress }))
                 .then(DebugSeatedParticipantCommand.build(commands { it.seatedParticipant })),

@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.flow.server.game.policy
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.HandReadinessSnapshot
+import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.registry.MahjongModuleRegistry
 import com.doublemoon1119.mahjongcraft.logic.table.TableStateSnapshot
 import com.doublemoon1119.mahjongcraft.logic.table.visibleTilesOutsideDrawPool
@@ -18,7 +19,7 @@ class HandReadinessVisibilityPolicy(
     private val visibilityPolicy: GameVisibilityPolicy,
 ) {
     /**
-     * 取得參與者本人的手牌分析。本局已結算、整場已結束、未參與對局、規則未提供分析器或分析結果不存在時回傳 null。
+     * 取得參與者本人的手牌分析。本局已結算、整場已結束、本局已經和牌、未參與對局、規則未提供分析器或分析結果不存在時回傳 null。
      *
      * @param game 欲分析的權威遊戲。
      * @param observerId 欲查詢的玩家識別碼。
@@ -41,6 +42,8 @@ class HandReadinessVisibilityPolicy(
         // 本局結算期間與整場結束後（終局時本局結算已清除）都不提供分析。
         if (game.roundCompletion != null || game.isMatchOver) return null
         val player = game.tableState.players.firstOrNull { it.id == observerId } ?: return null
+        // 和牌後本局仍繼續的規則中，已經和牌的玩家不再需要分析。
+        if (observerId in game.tableState.finishedPlayerIds || player.actionHistory.any { it == GameAction.Tsumo || it is GameAction.Ron }) return null
         val module = moduleRegistry.getModule(game.tableState.config)
         val analyzer = module.createDiscardReadinessAnalyzer() ?: return null
         val analysis = analyzer.analyzeCurrentHand(

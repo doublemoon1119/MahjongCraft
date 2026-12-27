@@ -25,6 +25,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.scre
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.screen.HudLayoutCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.screen.MahjongClientConfigScreenController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.screen.MahjongHudPreviewRenderer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.screen.MouseModeLayoutExampleRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.screen.ThemeCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.development.ClientResultObservers
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.DecisionTextResolver
@@ -53,6 +54,16 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.que
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.screen.HistoryScreenCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.screen.HistoryScreenController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ShadowPassProbe
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModeCamera
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModeController
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModeDicePopupRenderer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModeHudPositions
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModeInfoRenderer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModeLayoutExamples
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModePointer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModePopupRenderer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModeSettingsOpener
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModeWall
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.objectinfo.ClientObjectInfo
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.objectinfo.ClientObjectInfoText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.player.ClientPlayerDisplayNameResolver
@@ -64,7 +75,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.pane
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.RoundInfoPanelRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.TableStatusPanelPass
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.TableStatusPanelRenderer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.settlement.SettlementContinueClicks
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile.MahjongTileFaceRenderer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile.TileFaceProjectionPass
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.room.RoomConfigScreenCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientDecisionPromptStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientMahjongStateStore
@@ -95,6 +108,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.LoaderPlatf
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import org.koin.dsl.bind
+import org.koin.dsl.binds
 import org.koin.dsl.module
 import org.koin.plugin.module.dsl.single
 
@@ -132,7 +146,7 @@ val modClientModule = module {
     single<ClientConfigCommand>()
     single<HudLayoutCommand>()
     single<ThemeCommand>()
-    single<MahjongClientConfigScreenController>() bind AutomaticControlSettingsOpener::class
+    single<MahjongClientConfigScreenController>() binds arrayOf(AutomaticControlSettingsOpener::class, MouseModeSettingsOpener::class)
     single<HandbookScreenCommand>()
     single<MahjongHandbookScreenController>()
     single<GuideScreenCommand>()
@@ -140,6 +154,17 @@ val modClientModule = module {
     single { MahjongClientConfigStore(get<LoaderPlatform>()) }
     single { ReportedClientVersion(get<LoaderPlatform>().modVersion) }
     single<MahjongHudPreviewRenderer>()
+
+    single<MouseModeCamera>()
+    single<MouseModeHudPositions>()
+    single<MouseModeInfoRenderer>()
+    single<MouseModeLayoutExampleRenderer>() bind MouseModeLayoutExamples::class
+    single<MouseModePopupRenderer>()
+    single<MouseModeDicePopupRenderer>()
+    single<MouseModePointer>()
+    single<MouseModeWall>()
+    single<MouseModeController>()
+    single<SettlementContinueClicks>()
 
     single<ClientDecisionPromptStore>()
     single<DecisionTextResolver>()
@@ -184,6 +209,7 @@ val modClientModule = module {
     single<RoundInfoPanelRenderer>()
     single<TableStatusPanelRenderer>()
     single<TableStatusPanelPass>()
+    single<TileFaceProjectionPass>()
     single<TableStatusPageController>()
     single<PlayerInfoPanelRenderer>()
     single<GuideSceneRendererFactory>()

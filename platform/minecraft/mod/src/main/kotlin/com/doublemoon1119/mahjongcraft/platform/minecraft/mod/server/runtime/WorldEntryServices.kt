@@ -32,6 +32,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.busy.
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.busy.TablePresentationBusyTracker
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.opening.OpeningControls
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.queue.MinecraftTablePresentationQueue
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.settlement.SettlementPageAdvancer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.action.InGameCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.action.MahjongTableGameActionService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.decision.AutomaticControlUpdateService
@@ -148,6 +149,7 @@ import com.doublemoon1119.mahjongcraft.storage.history.sqlite.HistoryOutboxWrite
  * @property historyRetention 牌譜保留政策的協調。
  * @property roomService 牌桌房間操作。
  * @property gameActionService 對局操作。
+ * @property settlementPageAdvancer 真人玩家都看完結算的一頁時提早換頁。
  * @property setHandSortPreference 手牌自動整理偏好的設定。
  * @property automaticControlUpdates 自動操作的更新。
  * @property automaticControlResync 自動操作重新同步請求的回覆。
@@ -226,6 +228,7 @@ class WorldEntryServices internal constructor(
     val historyRetention: HistoryRetentionCoordinator,
     val roomService: MahjongTableRoomService,
     val gameActionService: MahjongTableGameActionService,
+    val settlementPageAdvancer: SettlementPageAdvancer,
     val setHandSortPreference: SetHandSortPreferenceUseCase,
     val automaticControlUpdates: AutomaticControlUpdateService,
     val automaticControlResync: AutomaticControlResyncReplySender,

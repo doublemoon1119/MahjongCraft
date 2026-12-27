@@ -33,6 +33,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.Wor
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntimeTestSupport
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.entry.WorldAdmission
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.get
+import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.SettlementPageConfirmationDto
 import com.doublemoon1119.mahjongcraft.rules.testing.bundledNetworkJson
 import io.netty.buffer.Unpooled
 import kotlinx.serialization.KSerializer
@@ -262,6 +263,11 @@ class WorldPacketRoutesTest {
                     tileId = Uuid.random().toString(),
                     decisionKey = "decision",
                 ),
+            ),
+            Sample(
+                channel = MahjongChannels.settlementPageConfirmation,
+                serializer = SettlementPageConfirmationDto.serializer(),
+                value = SettlementPageConfirmationDto(panelId = Uuid.random().toString(), page = 1),
             ),
             Sample(channel = MahjongChannels.requestSnapshot, serializer = Unit.serializer(), value = Unit),
             Sample(channel = MahjongChannels.restoreAutoSortHand, serializer = Boolean.serializer(), value = true),

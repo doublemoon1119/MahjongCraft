@@ -113,6 +113,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.queue
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.restore.TablePropRestoration
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.settlement.ObserverResultPublication
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.settlement.ResultRetentionListener
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.settlement.SettlementPageAdvancer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.settlement.SettlementPanelPresentations
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.settlement.WinPresentationSequence
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.state.MatchSettlementReplay
@@ -421,6 +422,7 @@ val modServerModule = module {
         scoped<WinSettlementPresentationScheduler>()
         scoped<WinPresentationSequence>()
         scoped<SettlementPanelPresentations>() bind MatchSettlementReplay::class
+        scoped<SettlementPageAdvancer>()
         scoped<GameActionCandidateResolver>()
         scoped<MahjongAutoDrawService>()
         scoped<MahjongTableGameActionService>()

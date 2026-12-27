@@ -24,7 +24,7 @@ private const val BEFORE_FADE_OUT_TICKS = 20L
 private const val AFTER_REVEAL_TICKS = 20L
 
 /** 排行落定之後等名次動畫停下、收付明細展開完的刻數。 */
-private const val AFTER_RANKING_SETTLED_TICKS = SettlementBreakdownTiming.EXPAND_DELAY_TICKS + SettlementBreakdownTiming.EXPAND_TICKS + 10L
+internal const val AFTER_RANKING_SETTLED_TICKS = SettlementBreakdownTiming.EXPAND_DELAY_TICKS + SettlementBreakdownTiming.EXPAND_TICKS + 10L
 
 /**
  * 依序停在和牌結算每位贏家的詳情與分數排行完整顯示的時刻，各截兩張牌桌的圖。
@@ -120,7 +120,7 @@ internal fun winSettlement(server: MinecraftServer, tableId: Uuid): WinSettlemen
  * @param tableId 牌桌。
  * @return 結算實體。沒有時為 null。
  */
-private fun drawSettlement(server: MinecraftServer, tableId: Uuid): ExhaustiveDrawSettlementPresentationEntity? = confirmedOn<ExhaustiveDrawSettlementPresentationEntity>(server, tableId)
+internal fun drawSettlement(server: MinecraftServer, tableId: Uuid): ExhaustiveDrawSettlementPresentationEntity? = confirmedOn<ExhaustiveDrawSettlementPresentationEntity>(server, tableId)
 
 /**
  * 牌桌上指定種類、已確認顯示的演出實體。
@@ -130,6 +130,6 @@ private fun drawSettlement(server: MinecraftServer, tableId: Uuid): ExhaustiveDr
  * @param tableId 牌桌。
  * @return 演出實體。沒有時為 null。
  */
-private inline fun <reified T : TablePresentationEntity> confirmedOn(server: MinecraftServer, tableId: Uuid): T? = server.overworld().allEntities
+internal inline fun <reified T : TablePresentationEntity> confirmedOn(server: MinecraftServer, tableId: Uuid): T? = server.overworld().allEntities
     .filterIsInstance<T>()
     .firstOrNull { entity -> entity.managedTableId == tableId && entity.displayConfirmed }

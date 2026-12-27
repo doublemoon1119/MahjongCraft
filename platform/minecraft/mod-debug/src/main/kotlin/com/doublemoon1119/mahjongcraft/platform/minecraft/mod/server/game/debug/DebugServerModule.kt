@@ -26,6 +26,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.result.DebugResultMarkers
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.result.MinecraftResultMarkerEnvironment
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.room.DebugRoomCommand
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.room.DebugRoomWatchCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.scenario.DebugGameScenarioLoader
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.scenario.DebugGameScenarioPresentationSynchronizer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.scenario.DebugGameScenarioPresenter
@@ -105,6 +106,7 @@ val debugServerModule: Module = module {
         scoped<DebugRoundCommand>()
         scoped<ForceEndRoundUseCase>()
         scoped<DebugRoomCommand>()
+        scoped<DebugRoomWatchCommand>()
         scoped<DebugGameScenarioLoader>()
         scoped<DebugScenarioRecovery>()
         scoped<DebugGameScenarioPresentationPublisher>()

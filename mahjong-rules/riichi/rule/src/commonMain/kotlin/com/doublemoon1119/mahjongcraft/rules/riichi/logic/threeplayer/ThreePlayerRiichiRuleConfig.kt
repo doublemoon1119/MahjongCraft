@@ -21,6 +21,7 @@ import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiScoreConf
  * @property multiRonPolicy 一炮多響時的結算方式。三人對局最多兩家宣告榮和，預設兩家都和。
  * @property transparentTiles 是否使用透明牌，預設為 false。
  * @property buildsWall 是否砌牌牆，預設為 true。
+ * @property paoLiability 是否採用大三元、大四喜的包牌，預設為 true。
  */
 data class ThreePlayerRiichiRuleConfig(
     override val redDoraCount: Int = THREE_PLAYER_RED_DORA_COUNT,
@@ -35,6 +36,7 @@ data class ThreePlayerRiichiRuleConfig(
     ),
     override val transparentTiles: Boolean = false,
     override val buildsWall: Boolean = true,
+    override val paoLiability: Boolean = true,
 ) : RiichiFamilyRuleConfig {
     override val initialHandSize: Int = 13
 

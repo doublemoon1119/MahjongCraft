@@ -6,6 +6,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ManagedTabl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.SyncedDataDefiner
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.TablePresentationEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.isValidTileScale
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.celebration.WinShowcaseSounds
 import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.nbt.CompoundTag
 import net.minecraft.network.syncher.EntityDataAccessor
@@ -135,13 +136,13 @@ class WinCelebrationShowcaseEntity(
         val tntPlaceSoundId = BuiltInRegistries.SOUND_EVENT.getKey(Blocks.TNT.defaultBlockState().soundType.placeSound).toString()
         val cues = buildList {
             wings.indices.forEach { index ->
-                add(soundStep(startGameTime, WinCelebrationCinematicTimeline.FIREWORK_LAUNCH_TICK, FIREWORK_SOUND_ID, 0.75f, 0.96f + index * 0.05f))
+                add(soundStep(startGameTime, WinCelebrationCinematicTimeline.FIREWORK_LAUNCH_TICK, WinShowcaseSounds.FIREWORK_LAUNCH, 0.75f, 0.96f + index * 0.05f))
             }
             add(soundStep(startGameTime, WinCelebrationCinematicTimeline.TNT_PLACEMENT_SOUND_TICK, tntPlaceSoundId, 0.8f, 1.0f))
-            add(soundStep(startGameTime, WinCelebrationCinematicTimeline.IGNITION_SOUND_TICK, IGNITION_SOUND_ID, 0.8f, 1.0f))
-            add(soundStep(startGameTime, WinCelebrationCinematicTimeline.IGNITION_SOUND_TICK, TNT_PRIMED_SOUND_ID, 0.75f, 1.08f))
-            add(soundStep(startGameTime, WinCelebrationCinematicTimeline.EXPLOSION_SOUND_TICK, EXPLOSION_SOUND_ID, 0.95f, 0.82f))
-            add(soundStep(startGameTime, WinCelebrationCinematicTimeline.TITLE_REVEAL_SOUND_TICK, TITLE_SOUND_ID, 0.35f, 0.9f))
+            add(soundStep(startGameTime, WinCelebrationCinematicTimeline.IGNITION_SOUND_TICK, WinShowcaseSounds.IGNITION, 0.8f, 1.0f))
+            add(soundStep(startGameTime, WinCelebrationCinematicTimeline.IGNITION_SOUND_TICK, WinShowcaseSounds.FUSE, 0.75f, 1.08f))
+            add(soundStep(startGameTime, WinCelebrationCinematicTimeline.EXPLOSION_SOUND_TICK, WinShowcaseSounds.EXPLOSION, 0.95f, 0.82f))
+            add(soundStep(startGameTime, WinCelebrationCinematicTimeline.TITLE_REVEAL_SOUND_TICK, WinShowcaseSounds.TITLE_REVEAL, 0.35f, 0.9f))
             extraSounds.forEach { sound ->
                 add(soundStep(startGameTime, SHOWCASE_CONTENT_START_TICK + sound.tickOffset, sound.soundId, sound.volume, sound.pitch))
             }
@@ -280,21 +281,6 @@ class WinCelebrationShowcaseEntity(
 
         /** 音效 cue 到期時間相對預定播放時間的寬限 tick 數。 */
         private const val SOUND_GRACE_TICKS = 1L
-
-        /** 煙火發射音效事件 ID。 */
-        private const val FIREWORK_SOUND_ID = "minecraft:entity.firework_rocket.launch"
-
-        /** 點火音效事件 ID。 */
-        private const val IGNITION_SOUND_ID = "minecraft:item.flintandsteel.use"
-
-        /** TNT 引燃音效事件 ID。 */
-        private const val TNT_PRIMED_SOUND_ID = "minecraft:entity.tnt.primed"
-
-        /** 爆炸音效事件 ID。 */
-        private const val EXPLOSION_SOUND_ID = "minecraft:entity.generic.explode"
-
-        /** 標題揭示音效事件 ID。 */
-        private const val TITLE_SOUND_ID = "minecraft:ui.toast.challenge_complete"
 
         /** 同步管理此舞台的麻將桌 UUID。 */
         private val TABLE_ID: EntityDataAccessor<String> = SynchedEntityData.defineId(WinCelebrationShowcaseEntity::class.java, EntityDataSerializers.STRING)

@@ -33,6 +33,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.progression.DebugRoundCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.result.DebugResultMarkers
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.room.DebugRoomCommand
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.room.DebugRoomWatchCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.scenario.DebugScenarioCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.stress.DebugStressCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.stress.StressTestController
@@ -60,6 +61,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.table.prop.TablePropPr
  * @property progression 終局推進預覽子指令的處理。
  * @property round 換局推進子指令的處理。
  * @property room 指定座位開局子指令的處理。
+ * @property roomWatch 由機器人代打、讓呼叫者旁觀的子指令的處理。
  * @property history 隔離歷史生成子指令的處理。
  * @property stress 壓力測試子指令的處理。
  * @property seatedParticipant 已入座外部角色驗證情境的處理。
@@ -104,6 +106,7 @@ internal class DebugWorldServices(
     val progression: DebugProgressionCommand,
     val round: DebugRoundCommand,
     val room: DebugRoomCommand,
+    val roomWatch: DebugRoomWatchCommand,
     val history: DebugHistoryCommand,
     val stress: DebugStressCommand,
     val seatedParticipant: DebugSeatedParticipantCommand,

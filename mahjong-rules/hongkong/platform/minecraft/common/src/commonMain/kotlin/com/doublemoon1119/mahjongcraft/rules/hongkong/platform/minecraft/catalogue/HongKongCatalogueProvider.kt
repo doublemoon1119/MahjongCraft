@@ -15,7 +15,7 @@ import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.fan.HongKongFanType
 import com.doublemoon1119.mahjongcraft.rules.hongkong.platform.minecraft.text.HongKongFanTranslationKeys
 import com.doublemoon1119.mahjongcraft.rules.hongkong.platform.minecraft.text.HongKongGameConfigTranslationKeys
 
-/** 香港麻將基本玩法與番種的圖鑑來源。番種依番數分頁，由高到低排列。 */
+/** 香港麻將基本玩法與番種的圖鑑來源。番種依番數分頁，由低到高排列。 */
 class HongKongCatalogueProvider : RuleCatalogueProvider {
     override val ruleModuleId: String = HongKongRuleModuleIds.HONG_KONG
 
@@ -26,7 +26,7 @@ class HongKongCatalogueProvider : RuleCatalogueProvider {
         return RuleCatalogue(
             categories = listOf(RuleCatalogueCategory(BuiltInRuleCatalogueCategoryIds.BASICS, RuleCatalogueEntryKeys.CATEGORY_BASICS)) +
                 HongKongCatalogueKeys.FAN_VALUES.map { (fan, nameKey) -> RuleCatalogueCategory(fanCategoryId(fan), nameKey) },
-            entries = hongKongCatalogueBasicsEntries(config) + HongKongFanType.entries.map { type -> type.toCatalogueEntry(config) },
+            entries = hongKongCatalogueBasicsEntries(config) + HongKongFanType.entries.sortedBy { it.fan }.map { type -> type.toCatalogueEntry(config) },
         )
     }
 }

@@ -161,6 +161,45 @@ object MinecraftGuideScreenKeys {
     /** 宣告卡片上的牌的說明。 */
     const val PLAY_DECLARE_HINT: String = "mahjongcraft.guide_screen.play.declare.hint"
 
+    /** 「用滑鼠操作」標題。 */
+    const val PLAY_MOUSE_HEADING: String = "mahjongcraft.guide_screen.play.mouse.heading"
+
+    /** 進入、離開滑鼠模式與打牌的說明。參數：開關滑鼠模式的按鍵。 */
+    const val PLAY_MOUSE_TEXT: String = "mahjongcraft.guide_screen.play.mouse.text"
+
+    /** 以滑鼠模式旁觀的說明。 */
+    const val PLAY_MOUSE_SPECTATE: String = "mahjongcraft.guide_screen.play.mouse.spectate"
+
+    /** 滑鼠模式中可以胡牌時的操作，以及在哪裡調整設定。 */
+    const val PLAY_MOUSE_HINT: String = "mahjongcraft.guide_screen.play.mouse.hint"
+
+    /** 示意畫面下方的說明。 */
+    const val PLAY_MOUSE_EXAMPLE_CAPTION: String = "mahjongcraft.guide_screen.play.mouse.example.caption"
+
+    /** 示意畫面中手牌的說明。 */
+    const val PLAY_MOUSE_EXAMPLE_HAND: String = "mahjongcraft.guide_screen.play.mouse.example.hand"
+
+    /** 示意畫面中操作按鈕的說明。 */
+    const val PLAY_MOUSE_EXAMPLE_ACTIONS: String = "mahjongcraft.guide_screen.play.mouse.example.actions"
+
+    /** 示意畫面中倒數的說明。 */
+    const val PLAY_MOUSE_EXAMPLE_COUNTDOWN: String = "mahjongcraft.guide_screen.play.mouse.example.countdown"
+
+    /** 示意畫面中設定按鈕的說明。 */
+    const val PLAY_MOUSE_EXAMPLE_SETTINGS: String = "mahjongcraft.guide_screen.play.mouse.example.settings"
+
+    /** 示意畫面中本局資訊的說明。 */
+    const val PLAY_MOUSE_EXAMPLE_ROUND: String = "mahjongcraft.guide_screen.play.mouse.example.round"
+
+    /** 示意畫面中一家的資訊的說明。 */
+    const val PLAY_MOUSE_EXAMPLE_PLAYER: String = "mahjongcraft.guide_screen.play.mouse.example.player"
+
+    /** 示意畫面中剛打出的牌的說明。 */
+    const val PLAY_MOUSE_EXAMPLE_DISCARD: String = "mahjongcraft.guide_screen.play.mouse.example.discard"
+
+    /** 示意畫面中桌面中央局況面板的說明。 */
+    const val PLAY_MOUSE_EXAMPLE_TABLE_STATUS: String = "mahjongcraft.guide_screen.play.mouse.example.table_status"
+
     /** 「倒數計時」標題。 */
     const val PLAY_TIMER_HEADING: String = "mahjongcraft.guide_screen.play.timer.heading"
 

@@ -10,6 +10,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scene
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.handorder.ClientAutoSortHandPreferenceService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.screen.HistoryScreenController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientEvents
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModeSettingsOpener
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.theme.ThemeSwitcher
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.MinecraftTileAssetRegistry
 import com.mojang.blaze3d.platform.InputConstants
@@ -42,9 +43,11 @@ class MahjongClientConfigScreenController(
     private val themeSwitcher: ThemeSwitcher,
     private val sceneRenderers: GuideSceneRendererFactory,
     private val tileAssets: MinecraftTileAssetRegistry,
-) : AutomaticControlSettingsOpener {
+) : AutomaticControlSettingsOpener,
+    MouseModeSettingsOpener {
     /** 開啟 Client Config Screen 的按鍵綁定，預設不綁定。分號預設開啟麻將手冊。 */
-    private lateinit var openKeyBinding: KeyMapping
+    override lateinit var openKey: KeyMapping
+        private set
 
     /** 開啟對局歷史的快捷鍵。 */
     private lateinit var historyKeyBinding: KeyMapping
@@ -66,7 +69,7 @@ class MahjongClientConfigScreenController(
     fun register(events: ClientEvents) {
         if (registered) return
         registered = true
-        openKeyBinding = events.registerKeyMapping(
+        openKey = events.registerKeyMapping(
             mapping = KeyMapping(
                 MinecraftClientConfigScreenKeys.OPEN_KEY,
                 InputConstants.Type.KEYSYM,
@@ -98,7 +101,7 @@ class MahjongClientConfigScreenController(
      *
      * @param returnScreen 開啟設定畫面的畫面。
      */
-    fun openFrom(returnScreen: Screen) {
+    override fun openFrom(returnScreen: Screen) {
         open(Minecraft.getInstance(), returnScreen)
     }
 
@@ -126,7 +129,7 @@ class MahjongClientConfigScreenController(
             requestedTarget = null
             open(client, target)
         }
-        while (openKeyBinding.consumeClick()) {
+        while (openKey.consumeClick()) {
             if (client.screen == null) {
                 open(client, null)
             }

@@ -1,7 +1,11 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.MahjongAnimationSounds
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.MatchSettlementPresentationTemplate
+import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.DecisionSounds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.testsupport.mergedJsonResource
+import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.SettlementSounds
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.celebration.WinShowcaseSounds
 import com.doublemoon1119.mahjongcraft.rules.guobiao.platform.minecraft.GuobiaoGameActionVoiceSoundIds
 import com.doublemoon1119.mahjongcraft.rules.hongkong.platform.minecraft.HongKongGameActionVoiceSoundIds
 import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.RiichiGameActionVoiceSoundIds
@@ -20,7 +24,7 @@ class ModSoundResourceTest {
     @Test
     fun `custom sound events reference one existing ogg resource`() {
         val soundsJson = mergedJsonResource("assets/mahjongcraft/sounds.json")
-        assertEquals(expectedSounds.keys.map { it.substringAfter(':') }.toSet(), soundsJson.keys)
+        assertEquals((expectedSounds.keys + expectedReferences.keys).map { it.substringAfter(':') }.toSet(), soundsJson.keys)
 
         expectedSounds.forEach { (soundId, resourcePath) ->
             val eventPath = soundId.substringAfter(':')
@@ -33,6 +37,28 @@ class ModSoundResourceTest {
         }
 
         expectedSounds.values.toSet().forEach(::assertMonoFortyEightKilohertzVorbis)
+    }
+
+    /** 使用原版聲音的事件只引用原版事件的名稱，模組不附帶原版的檔案。 */
+    @Test
+    fun `sound events that reuse a vanilla sound only refer to it`() {
+        val soundsJson = mergedJsonResource("assets/mahjongcraft/sounds.json")
+
+        expectedReferences.forEach { (soundId, vanillaId) ->
+            val event = checkNotNull(soundsJson[soundId.substringAfter(':')]) { "Missing sound event: $soundId" }.jsonObject
+            val sound = event.getValue("sounds").jsonArray.single().jsonObject
+            assertEquals(vanillaId, sound.getValue("name").jsonPrimitive.content)
+            assertEquals("event", sound.getValue("type").jsonPrimitive.content)
+        }
+    }
+
+    /** 終局面板模板的預設聲音就是模組登記的聲音。 */
+    @Test
+    fun `match settlement templates use the registered sounds by default`() {
+        val template = MatchSettlementPresentationTemplate(key = "mahjongcraft:test", titleTranslationKey = "test")
+
+        assertEquals(SettlementSounds.MATCH_ROW_REVEAL, template.rowSoundId)
+        assertEquals(SettlementSounds.MATCH_CHAMPION_REVEAL, template.championSoundId)
     }
 
     /**
@@ -105,6 +131,21 @@ class ModSoundResourceTest {
         HongKongGameActionVoiceSoundIds.TSUMO to "mahjongcraft:voice/hongkong/tsumo",
         HongKongGameActionVoiceSoundIds.FLOWER to "mahjongcraft:voice/hongkong/flower",
         MahjongAnimationSounds.WIN_LIGHTNING to "mahjongcraft:win/lightning",
+    )
+
+    /** 使用原版聲音的事件與它引用的原版事件。 */
+    private val expectedReferences: Map<String, String> = mapOf(
+        DecisionSounds.CHOICE_OFFERED to "minecraft:entity.arrow.hit_player",
+        SettlementSounds.DETAIL_REVEAL to "minecraft:entity.experience_orb.pickup",
+        SettlementSounds.RANKING_SETTLED to "minecraft:entity.player.levelup",
+        SettlementSounds.MATCH_ROW_REVEAL to "minecraft:entity.experience_orb.pickup",
+        SettlementSounds.MATCH_CHAMPION_REVEAL to "minecraft:ui.toast.challenge_complete",
+        WinShowcaseSounds.FIREWORK_LAUNCH to "minecraft:entity.firework_rocket.launch",
+        WinShowcaseSounds.IGNITION to "minecraft:item.flintandsteel.use",
+        WinShowcaseSounds.FUSE to "minecraft:entity.tnt.primed",
+        WinShowcaseSounds.EXPLOSION to "minecraft:entity.generic.explode",
+        WinShowcaseSounds.TITLE_REVEAL to "minecraft:ui.toast.challenge_complete",
+        MahjongAnimationSounds.TRIDENT_HIT_GROUND to "minecraft:item.trident.hit_ground",
     )
 
     /** Vorbis 檔案格式驗證使用的常數。 */

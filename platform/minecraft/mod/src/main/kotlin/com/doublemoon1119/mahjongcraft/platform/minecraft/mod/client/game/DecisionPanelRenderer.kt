@@ -68,7 +68,7 @@ internal fun decisionPanelContent(
  * @param resolvePlayerName 提示未附名稱時使用的玩家名稱查詢。
  * @return 觸發動作說明。沒有可描述的觸發牌或玩家方位時為 null。
  */
-private fun decisionTriggerText(
+internal fun decisionTriggerText(
     prompt: PlayerDecisionPromptDto,
     texts: DecisionTextResolver,
     resolvePlayerName: (String) -> String,

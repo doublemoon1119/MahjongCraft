@@ -25,6 +25,7 @@ fun RiichiRuleConfig.toPersistenceDto(): RiichiRuleConfigPersistenceDto = Riichi
     multiRonPolicy = multiRonPolicy.toPersistenceDto(),
     transparentTiles = transparentTiles,
     buildsWall = buildsWall,
+    paoLiability = paoLiability,
 )
 
 /**
@@ -42,6 +43,7 @@ fun RiichiRuleConfigPersistenceDto.toDomain(): RiichiRuleConfig = RiichiRuleConf
     multiRonPolicy = multiRonPolicy.toDomain(),
     transparentTiles = transparentTiles,
     buildsWall = buildsWall,
+    paoLiability = paoLiability,
 )
 
 /**
@@ -62,6 +64,7 @@ fun ThreePlayerRiichiRuleConfig.toPersistenceDto(): ThreePlayerRiichiRuleConfigP
     multiRonPolicy = multiRonPolicy.toPersistenceDto(),
     transparentTiles = transparentTiles,
     buildsWall = buildsWall,
+    paoLiability = paoLiability,
 )
 
 /**
@@ -79,6 +82,7 @@ fun ThreePlayerRiichiRuleConfigPersistenceDto.toDomain(): ThreePlayerRiichiRuleC
     multiRonPolicy = multiRonPolicy.toDomain(),
     transparentTiles = transparentTiles,
     buildsWall = buildsWall,
+    paoLiability = paoLiability,
 )
 
 /** 將日麻對局長度轉為持久化 DTO。 */

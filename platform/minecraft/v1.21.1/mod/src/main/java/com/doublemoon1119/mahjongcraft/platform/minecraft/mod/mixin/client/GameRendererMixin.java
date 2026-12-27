@@ -1,18 +1,23 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.mixin.client;
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.WorldRenderFinishedHook;
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.MouseModeHook;
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tile.ClientHandTileLayoutBridge;
+import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.client.Camera;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
+import org.joml.Matrix4f;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /** 讓本地手牌的 render 位移也參與原版視線選取。 */
 @Mixin(GameRenderer.class)
@@ -40,10 +45,11 @@ public abstract class GameRendererMixin {
         WorldRenderFinishedHook.fire();
     }
 
-    /** 原版完成選取後，以本人實際看到的牌張位置修正命中。 */
+    /** 原版完成選取後，以本人實際看到的牌張位置修正命中。滑鼠模式中改為游標指著的東西。 */
     @Inject(method = "pick", at = @At("TAIL"))
     private void mahjongcraft$adjustHandTileTarget(float tickDelta, CallbackInfo callbackInfo) {
-        HitResult adjusted = ClientHandTileLayoutBridge.adjustTarget(
+        HitResult pointed = MouseModeHook.pick(minecraft);
+        HitResult adjusted = pointed != null ? pointed : ClientHandTileLayoutBridge.adjustTarget(
             minecraft,
             minecraft.hitResult,
             tickDelta
@@ -52,5 +58,23 @@ public abstract class GameRendererMixin {
             minecraft.hitResult = adjusted;
             minecraft.crosshairPickEntity = adjusted instanceof EntityHitResult entityHit ? entityHit.getEntity() : null;
         }
+    }
+
+    /** 滑鼠模式的鏡頭使用自己的視野角度。手上物品的視野不受影響。 */
+    @Inject(method = "getFov", at = @At("RETURN"), cancellable = true)
+    private void mahjongcraft$useMouseModeFov(Camera camera, float tickDelta, boolean useFovSetting, CallbackInfoReturnable<Double> callbackInfo) {
+        if (useFovSetting) callbackInfo.setReturnValue(MouseModeHook.fov(callbackInfo.getReturnValueD()));
+    }
+
+    /** 鏡頭不在玩家的視角時，不隨玩家走路或受傷搖晃，游標才會對準畫面上看到的牌。 */
+    @Inject(method = {"bobHurt", "bobView"}, at = @At("HEAD"), cancellable = true)
+    private void mahjongcraft$keepMouseModeCameraSteady(PoseStack matrices, float tickDelta, CallbackInfo callbackInfo) {
+        if (MouseModeHook.isAway()) callbackInfo.cancel();
+    }
+
+    /** 鏡頭不在玩家的視角時，不畫玩家拿在手上的東西。 */
+    @Inject(method = "renderItemInHand", at = @At("HEAD"), cancellable = true)
+    private void mahjongcraft$hideItemInHand(Camera camera, float tickDelta, Matrix4f projection, CallbackInfo callbackInfo) {
+        if (MouseModeHook.isAway()) callbackInfo.cancel();
     }
 }

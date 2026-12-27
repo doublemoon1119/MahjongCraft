@@ -161,4 +161,13 @@ internal enum class MahjongPresentationToggle(
         read = { it.automaticControlStatusEnabled },
         update = { config, enabled -> config.copy(automaticControlStatusEnabled = enabled) },
     ),
+
+    /** 選項提示音。 */
+    ChoiceSound(
+        nameKey = MinecraftClientConfigScreenKeys.PRESENTATION_CHOICE_SOUND,
+        descriptionKey = MinecraftClientConfigScreenKeys.PRESENTATION_CHOICE_SOUND_DESCRIPTION,
+        section = MahjongPresentationToggleSection.VISUAL_FEEDBACK,
+        read = { it.choiceSoundEnabled },
+        update = { config, enabled -> config.copy(choiceSoundEnabled = enabled) },
+    ),
 }

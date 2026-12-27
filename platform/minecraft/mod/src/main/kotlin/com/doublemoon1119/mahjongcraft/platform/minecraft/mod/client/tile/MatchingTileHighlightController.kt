@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tile
 
 import com.doublemoon1119.mahjongcraft.logic.registry.MahjongModuleRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongClientConfigStore
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.TableOperationScreen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientMahjongStateStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.framePartialTick
@@ -33,9 +34,13 @@ class MatchingTileHighlightController(
     private fun tick(client: Minecraft) {
         val tiles = client.level?.entitiesForRendering()?.filterIsInstance<MahjongTileEntity>()?.toList().orEmpty()
         tiles.forEach(MahjongTileEntity::clearMatchingHighlight)
-        if (!configStore.current.presentationVisibility.matchingTileHighlightEnabled) return
         val target = (client.hitResult as? EntityHitResult)?.entity as? MahjongTileEntity ?: return
         if (!target.canParticipate()) return
+        if (!configStore.current.presentationVisibility.matchingTileHighlightEnabled) {
+            // 沒有準星可以對齊時，仍要看得出游標指著哪一張。
+            if (client.screen is TableOperationScreen) target.setMatchingHighlight(targetColor(target.level().gameTime + client.framePartialTick.toDouble()))
+            return
+        }
         val tableId = target.managedTableId ?: return
         val targetTile = stateStore.findManagedTileSnapshot(target)?.tile ?: return
         val snapshot = stateStore.gameSnapshot(tableId) ?: return

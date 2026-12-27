@@ -53,6 +53,12 @@ object RiichiGameConfigTranslationKeys {
     /** 古役欄位說明。 */
     const val USE_LOCAL_YAKU_DESCRIPTION: String = "mahjongcraft.riichi.room.config.field.use_local_yaku.description"
 
+    /** 包牌的欄位名稱。 */
+    const val PAO_LIABILITY: String = "mahjongcraft.riichi.room.config.field.pao_liability"
+
+    /** 包牌的欄位說明。 */
+    const val PAO_LIABILITY_DESCRIPTION: String = "mahjongcraft.riichi.room.config.field.pao_liability.description"
+
     /** 起胡限制欄位名稱。 */
     const val MINIMUM_WIN_CONSTRAINT: String = "mahjongcraft.riichi.room.config.field.minimum_win_constraint"
 

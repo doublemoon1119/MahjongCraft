@@ -1,17 +1,17 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.settlement
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.DiceAnimationVector
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel.UprightPanelFacing
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.MouseModeHook
 import net.minecraft.client.Camera
 import net.minecraft.client.Minecraft
 import net.minecraft.world.phys.Vec3
 import kotlin.math.abs
-import kotlin.math.sqrt
+import kotlin.uuid.Uuid
 
 /**
  * 找出準星落在結算面板上哪一點，用來決定玩家正看著排名的哪一行。只有本機玩家蹲下時才算在看，見 [inspecting]。
  *
- * 面板直立、水平轉向鏡頭的位置，見 [UprightPanelFacing]；這裡求準星射線與面板平面的交點。
+ * 面板的位置與朝向見 [SettlementPanelPlacement]；這裡求準星射線與面板平面的交點。
  */
 object SettlementPanelGaze {
     /** 超過這個距離的面板不看視線，避免遠處的人誤觸展開。 */
@@ -20,41 +20,30 @@ object SettlementPanelGaze {
     /** 準星方向與面板平面接近平行時不算看著，交點會在很遠的地方。 */
     private const val MIN_FACING = 1.0e-3
 
-    /** 鏡頭與面板的水平距離小於這個值時，看不出面板朝向，不算看著。 */
-    private const val MIN_HORIZONTAL_DISTANCE = 1.0e-3
-
-    /** 世界的正上方。 */
-    private val WORLD_UP = DiceAnimationVector(0.0, 1.0, 0.0)
-
     /**
      * 本機玩家是否正蹲下仔細看。面板很大，只是轉頭經過不算在看，免得明細區停住或跳到掃過的那一行。
      *
-     * @return 本機玩家按著蹲下時為 true。
+     * @return 本機玩家按著蹲下時為 true。滑鼠模式中改為點擊玩家，見 [aim]。
      */
     fun inspecting(): Boolean = Minecraft.getInstance().player?.isShiftKeyDown == true
 
     /**
-     * 準星在面板上的位置，以面板的文字座標表示：x 往右、y 往下，原點在面板原點。
+     * 玩家看著與點擊面板上的哪裡。滑鼠模式中鏡頭不動，改看游標指著哪裡。
      *
      * @param camera 目前的鏡頭。
-     * @param panelOrigin 面板原點的世界座標。
-     * @param scale 面板一個文字座標單位的世界長度。
-     * @return 準星在面板上的位置。面板在鏡頭後方或太遠時為 null。
+     * @param tableId 面板所屬的牌桌。
+     * @param placement 面板的位置。
+     * @param raise 面板內容往上移多少，以文字座標表示。
+     * @return 看著與點擊的位置。
      */
-    fun pointOnPanel(camera: Camera, panelOrigin: Vec3, scale: Float): Pair<Float, Float>? {
-        val offset = panelOrigin.subtract(camera.position)
-        val horizontalLength = sqrt(offset.x * offset.x + offset.z * offset.z)
-        if (horizontalLength < MIN_HORIZONTAL_DISTANCE) return null
-        // 面板正面朝向鏡頭的水平方向；看著面板的人，左手邊是這個方向與正上方的外積。
-        val toCamera = DiceAnimationVector(-offset.x / horizontalLength, 0.0, -offset.z / horizontalLength)
-        return pointOnPanel(
-            offset = DiceAnimationVector(offset.x, offset.y, offset.z),
-            look = camera.lookVector.let { DiceAnimationVector(it.x().toDouble(), it.y().toDouble(), it.z().toDouble()) },
-            up = WORLD_UP,
-            left = DiceAnimationVector(-toCamera.z, 0.0, toCamera.x),
-            scale = scale,
-            normal = toCamera,
-        )
+    internal fun aim(camera: Camera, tableId: Uuid?, placement: SettlementPanelPlacement, raise: Float): SettlementPanelAim {
+        val click = tableId?.let(MouseModeHook::settlementClick)
+        val look = MouseModeHook.cursorDirection() ?: camera.lookVector.let { Vec3(it.x().toDouble(), it.y().toDouble(), it.z().toDouble()) }
+        return SettlementPanelAim(
+            look = placement.pointOnPanel(camera.position, look),
+            clicked = click?.direction?.let { placement.pointOnPanel(camera.position, it) },
+            clickCount = click?.count,
+        ).raised(raise)
     }
 
     /**

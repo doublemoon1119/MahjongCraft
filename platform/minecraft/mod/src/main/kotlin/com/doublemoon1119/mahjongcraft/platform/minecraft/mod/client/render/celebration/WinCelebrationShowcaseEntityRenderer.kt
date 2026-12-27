@@ -61,6 +61,7 @@ import com.mojang.math.Axis
 import net.minecraft.client.gui.Font
 import net.minecraft.client.model.geom.ModelLayers
 import net.minecraft.client.model.geom.ModelPart
+import net.minecraft.client.renderer.LightTexture
 import net.minecraft.client.renderer.MultiBufferSource
 import net.minecraft.client.renderer.RenderType
 import net.minecraft.client.renderer.block.BlockRenderDispatcher
@@ -153,7 +154,7 @@ class WinCelebrationShowcaseEntityRenderer(
         }
         renderWinningTile(entity, formation, cardLayouts, elapsed, fadeStart, billboardRotation, matrices, vertexConsumers, light, appearance)
         if (elapsed >= TITLE_REVEAL_START_TICK) {
-            renderShowcaseCenter(entity, formation, elapsed, fadeStart, duration, billboardRotation, matrices, vertexConsumers, light)
+            renderShowcaseCenter(entity, formation, elapsed, fadeStart, duration, billboardRotation, matrices, vertexConsumers)
         }
     }
 
@@ -686,7 +687,6 @@ class WinCelebrationShowcaseEntityRenderer(
      * @param billboardRotation 面板朝向觀看者的旋轉。
      * @param matrices 目前的模型矩陣。
      * @param consumers 提供光場及圖片頂點緩衝。
-     * @param light 世界光照值。
      */
     private fun renderShowcaseCenter(
         entity: WinCelebrationShowcaseEntity,
@@ -697,7 +697,6 @@ class WinCelebrationShowcaseEntityRenderer(
         billboardRotation: Quaternionf,
         matrices: PoseStack,
         consumers: MultiBufferSource,
-        light: Int,
     ) {
         val definition = entity.wings.firstNotNullOfOrNull { showcaseRegistry.find(it.cueKey) }
         val fade = when {
@@ -736,7 +735,6 @@ class WinCelebrationShowcaseEntityRenderer(
                 billboardRotation = billboardRotation,
                 matrices = matrices,
                 consumers = consumers,
-                light = light,
             )
         }
     }
@@ -793,7 +791,6 @@ class WinCelebrationShowcaseEntityRenderer(
      * @param billboardRotation 面板朝向觀看者的旋轉。
      * @param matrices 目前的模型矩陣。
      * @param consumers 提供文字頂點緩衝。
-     * @param light 世界光照值。
      */
     private fun renderTitleText(
         definition: WinCelebrationShowcaseDefinition,
@@ -803,7 +800,6 @@ class WinCelebrationShowcaseEntityRenderer(
         billboardRotation: Quaternionf,
         matrices: PoseStack,
         consumers: MultiBufferSource,
-        light: Int,
     ) {
         if (elapsed < TITLE_TEXT_START_TICK) return
         val reveal = smoothStep(((elapsed - TITLE_TEXT_START_TICK) / TITLE_TEXT_FADE_TICKS).coerceIn(0.0, 1.0))
@@ -824,7 +820,7 @@ class WinCelebrationShowcaseEntityRenderer(
             consumers,
             Font.DisplayMode.NORMAL,
             0,
-            light,
+            LightTexture.FULL_BRIGHT,
         )
         matrices.popPose()
     }

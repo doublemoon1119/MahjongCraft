@@ -1,10 +1,10 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.replay
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.figure.FigureOpacity
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
-import kotlin.time.Duration.Companion.milliseconds
 
 /** 驗證回放場景的顯示設定與人物不透明度。 */
 class HistoryReplayVisibilityTest {
@@ -52,8 +52,8 @@ class HistoryReplayVisibilityTest {
         val seatYaw = 90f
         val behind = seatYaw - 180f
         val auto = HistoryReplayVisibilityOption.AUTO
-        assertEquals(HistoryReplayFigureOpacity.TRANSLUCENT, HistoryReplayFigureOpacity.target(auto, viewed = false, seatYaw = seatYaw, cameraYaw = behind))
-        assertEquals(HistoryReplayFigureOpacity.TRANSLUCENT, HistoryReplayFigureOpacity.target(auto, viewed = false, seatYaw = seatYaw, cameraYaw = behind + 45f))
+        assertEquals(FigureOpacity.TRANSLUCENT, HistoryReplayFigureOpacity.target(auto, viewed = false, seatYaw = seatYaw, cameraYaw = behind))
+        assertEquals(FigureOpacity.TRANSLUCENT, HistoryReplayFigureOpacity.target(auto, viewed = false, seatYaw = seatYaw, cameraYaw = behind + 45f))
         assertEquals(1f, HistoryReplayFigureOpacity.target(auto, viewed = false, seatYaw = seatYaw, cameraYaw = behind + 90f))
         assertEquals(1f, HistoryReplayFigureOpacity.target(auto, viewed = false, seatYaw = seatYaw, cameraYaw = seatYaw))
         assertEquals(0f, HistoryReplayFigureOpacity.target(HistoryReplayVisibilityOption.SHOWN, viewed = true, seatYaw = seatYaw, cameraYaw = behind))
@@ -63,16 +63,7 @@ class HistoryReplayVisibilityTest {
     @Test
     fun `fixed choices ignore the camera`() {
         assertEquals(1f, HistoryReplayFigureOpacity.target(HistoryReplayVisibilityOption.SHOWN, viewed = false, seatYaw = 0f, cameraYaw = -180f))
-        assertEquals(HistoryReplayFigureOpacity.TRANSLUCENT, HistoryReplayFigureOpacity.target(HistoryReplayVisibilityOption.TRANSLUCENT, viewed = false, seatYaw = 0f, cameraYaw = 0f))
+        assertEquals(FigureOpacity.TRANSLUCENT, HistoryReplayFigureOpacity.target(HistoryReplayVisibilityOption.TRANSLUCENT, viewed = false, seatYaw = 0f, cameraYaw = 0f))
         assertEquals(0f, HistoryReplayFigureOpacity.target(HistoryReplayVisibilityOption.HIDDEN, viewed = false, seatYaw = 0f, cameraYaw = 0f))
-    }
-
-    /** 淡入淡出以固定速度前進，不越過目標。 */
-    @Test
-    fun `fading moves at a fixed rate`() {
-        val half = HistoryReplayFigureOpacity.FADE / 2
-        assertEquals(0.5f, HistoryReplayFigureOpacity.approach(current = 1f, target = 0f, elapsed = half), 0.0001f)
-        assertEquals(0.5f, HistoryReplayFigureOpacity.approach(current = 0f, target = 1f, elapsed = half), 0.0001f)
-        assertEquals(0.3f, HistoryReplayFigureOpacity.approach(current = 0.4f, target = 0.3f, elapsed = 500.milliseconds))
     }
 }

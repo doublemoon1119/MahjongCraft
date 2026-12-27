@@ -1,9 +1,12 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tile
 
 import com.doublemoon1119.mahjongcraft.logic.registry.MahjongModuleRegistry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.v0.BuiltInGameActionIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableTileLayoutProfile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongClientConfigStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientEvents
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.MouseModeHook
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientDecisionPromptStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientMahjongStateStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTileEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.TableTileLayoutProfileRegistry
@@ -11,7 +14,7 @@ import net.minecraft.client.Minecraft
 
 /**
  * 逐 client tick 讓每桌最後打出、仍留在牌河的那張牌外框發光。規則的 [TableTileLayoutProfile.highlightsLatestDiscard]
- * 與玩家的顯示設定都開著才顯示，牌還沒落到牌河或還在移動時不亮。
+ * 與玩家的顯示設定都開著才顯示，滑鼠模式中可以鳴牌或胡牌時一律顯示，牌還沒落到牌河或還在移動時不亮。
  */
 class LatestDiscardHighlightController(
     private val stateStore: ClientMahjongStateStore,
@@ -19,6 +22,7 @@ class LatestDiscardHighlightController(
     private val layoutProfiles: TableTileLayoutProfileRegistry,
     private val configStore: MahjongClientConfigStore,
     private val settlement: ClientDiscardSettlementTracker,
+    private val promptStore: ClientDecisionPromptStore,
 ) {
     /**
      * 註冊 client tick 更新。
@@ -37,12 +41,15 @@ class LatestDiscardHighlightController(
     private fun tick(client: Minecraft) {
         val tiles = client.level?.entitiesForRendering()?.filterIsInstance<MahjongTileEntity>()?.toList().orEmpty()
         tiles.forEach(MahjongTileEntity::clearLatestDiscardHighlight)
-        if (!configStore.current.presentationVisibility.latestDiscardHighlightEnabled) return
+        val enabled = configStore.current.presentationVisibility.latestDiscardHighlightEnabled
+        // 滑鼠模式的操作按鈕不說明是誰打出了什麼，可以鳴牌或胡牌時一律標出那張牌。
+        val offered = promptStore.prompt?.takeIf { it.triggerPlayerId != null && it.triggerActionId == BuiltInGameActionIds.DISCARD } != null
+        if (!enabled && !offered) return
         val latestDiscards = stateStore.gameTableIds().mapNotNull { tableId ->
             val snapshot = stateStore.gameSnapshot(tableId) ?: return@mapNotNull null
             val tileId = snapshot.latestDiscardTileId ?: return@mapNotNull null
             val profile = layoutProfiles.profileFor(moduleRegistry.getModule(snapshot.config).id)
-            (tableId to tileId).takeIf { profile.highlightsLatestDiscard }
+            (tableId to tileId).takeIf { (enabled && profile.highlightsLatestDiscard) || (offered && MouseModeHook.cameraView(tableId) != null) }
         }.toSet()
         if (latestDiscards.isEmpty()) return
         tiles.asSequence()

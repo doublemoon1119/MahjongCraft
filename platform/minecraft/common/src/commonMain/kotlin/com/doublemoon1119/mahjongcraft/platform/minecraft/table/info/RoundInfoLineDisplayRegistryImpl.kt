@@ -73,26 +73,29 @@ class RoundInfoLineDisplayRegistryImpl(
 
     override fun findMessage(id: String): RoundInfoMessageDefinition? = messages[id]
 
-    override fun buildLines(ruleModuleId: String, tableState: TableState): List<RoundInfoLine> = build(ruleModuleId) { it.buildLines(tableState) }
+    override fun buildLines(ruleModuleId: String, tableState: TableState): List<RoundInfoLine> = call(ruleModuleId, emptyList()) { it.buildLines(tableState) }
 
-    override fun buildTableLines(ruleModuleId: String, tableState: TableState): List<RoundInfoLine> = build(ruleModuleId) { it.buildTableLines(tableState) }
+    override fun buildTableLines(ruleModuleId: String, tableState: TableState): List<RoundInfoLine> = call(ruleModuleId, emptyList()) { it.buildTableLines(tableState) }
+
+    override fun maximumFaceUpWallTiles(ruleModuleId: String, tableState: TableState): Int = call(ruleModuleId, 0) { it.maximumFaceUpWallTiles(tableState) }.coerceAtLeast(0)
 
     /**
      * 隔離失敗並呼叫規則的 provider。
      *
      * @param ruleModuleId 規則模組 ID。
-     * @param lines 向 provider 取得文字行。
-     * @return 文字行。未註冊或失敗時為空清單。
+     * @param fallback 未註冊或失敗時的結果。
+     * @param read 向 provider 取得結果。
+     * @return provider 的結果。未註冊或失敗時為 [fallback]。
      */
-    private fun build(ruleModuleId: String, lines: (RoundInfoLineProvider) -> List<RoundInfoLine>): List<RoundInfoLine> {
-        val provider = providers[ruleModuleId] ?: return emptyList()
+    private fun <T> call(ruleModuleId: String, fallback: T, read: (RoundInfoLineProvider) -> T): T {
+        val provider = providers[ruleModuleId] ?: return fallback
         return isolatedExtensionCall(
             failurePolicy = failurePolicy,
             failureReporter = failureReporter,
             extensionPoint = "round info line provider",
             registrationId = ruleModuleId,
-            fallback = { emptyList() },
-        ) { lines(provider) }
+            fallback = { fallback },
+        ) { read(provider) }
     }
 
     override fun freeze() {

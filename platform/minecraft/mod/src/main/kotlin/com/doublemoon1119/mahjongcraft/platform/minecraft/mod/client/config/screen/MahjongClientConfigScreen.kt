@@ -3,8 +3,6 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.scr
 import com.doublemoon1119.mahjongcraft.flow.client.automatic.ClientAutomaticControlResultKind
 import com.doublemoon1119.mahjongcraft.flow.client.automatic.ClientAutomaticControlSubmitResult
 import com.doublemoon1119.mahjongcraft.flow.client.automatic.ClientAutomaticControlUpdateCoordinator
-import com.doublemoon1119.mahjongcraft.logic.module.BuiltInAutomaticControlIds
-import com.doublemoon1119.mahjongcraft.platform.minecraft.automatic.BuiltInMinecraftAutomaticControlIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftClientConfigScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.automatic.AutomaticControlDisplayResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.automatic.ClientAutomaticControlDraftSession
@@ -12,7 +10,11 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.Mahj
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongClientConfigStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongPresentationToggle
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongPresentationToggleSection
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MouseModeConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.hud.MahjongHudLayoutConfig
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.row.ConfigRow
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.row.ConfigRowControls
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.row.MouseModeConfigRows
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.ControlTooltip
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.FormScreenLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.MahjongScreen
@@ -310,29 +312,9 @@ class MahjongClientConfigScreen internal constructor(
                             it.tooltip = Tooltip.create(ControlTooltip.description(row.description))
                         },
                 )
-                is ConfigRow.Toggle -> {
-                    val enabled = row.enabled()
-                    val toggleActive = active && !row.locked
-                    addRenderableWidget(
-                        RestartableMarqueeButtonWidget.builder(booleanText(enabled)) { row.toggle() }
-                            .pressesOnSecondaryClick()
-                            .dimensions(layout.controlLeft, y, layout.controlWidth, FormScreenLayout.BUTTON_HEIGHT)
-                            .build()
-                            .also {
-                                it.active = toggleActive
-                                it.tooltip = Tooltip.create(
-                                    ControlTooltip.options(
-                                        description = row.description,
-                                        options = listOf(
-                                            ControlTooltip.Option(label = booleanText(true), current = enabled),
-                                            ControlTooltip.Option(label = booleanText(false), current = !enabled),
-                                        ),
-                                        hints = if (toggleActive) ControlTooltip.toggleHints() else emptyList(),
-                                    ),
-                                )
-                            },
-                    )
-                }
+                is ConfigRow.Toggle, is ConfigRow.Choice, is ConfigRow.Number ->
+                    ConfigRowControls.create(row = row, x = layout.controlLeft, y = y, width = layout.controlWidth, height = FormScreenLayout.BUTTON_HEIGHT, active = active)
+                        .forEach(::addRenderableWidget)
             }
         }
     }
@@ -359,7 +341,7 @@ class MahjongClientConfigScreen internal constructor(
                 .build(),
         )
         resetButton = button(SettingsFooterButtons.RESET, MinecraftClientConfigScreenKeys.RESET_DEFAULTS) {
-            draft = MahjongClientConfigState()
+            draft = defaults()
             automaticDraft.reset()
             saveFailed = false
             rebuild()
@@ -462,7 +444,7 @@ class MahjongClientConfigScreen internal constructor(
     /** 依目前草稿、預設值與 revision 更新底部按鈕狀態。 */
     private fun refreshButtons() {
         val remote = automaticDraft.state()
-        resetButton?.active = !draftStale && !remote.pending && (draft != MahjongClientConfigState() || remote.enabledControlIds.isNotEmpty())
+        resetButton?.active = !draftStale && !remote.pending && (draft != defaults() || remote.enabledControlIds.isNotEmpty())
         applyButton?.active = !draftStale && !remote.pending && (hasChanges() || preferenceService.hasPendingSync)
         undoButton?.active = !remote.pending && (draftStale || hasChanges() || remote.stale)
         doneButton?.active = !remote.pending
@@ -485,6 +467,11 @@ class MahjongClientConfigScreen internal constructor(
         saveFailed = false
         rebuild()
     }
+
+    /** 預設的設定。滑鼠模式的按鍵提示與離開過的場次不列在畫面上，維持目前的狀態。 */
+    private fun defaults(): MahjongClientConfigState = MahjongClientConfigState(
+        mouseMode = MouseModeConfig(keyHintEnabled = draft.mouseMode.keyHintEnabled),
+    )
 
     /** 兩份草稿中任一份尚未套用。 */
     private fun hasChanges(): Boolean = draft != baseline || automaticDraft.state().dirty
@@ -519,7 +506,7 @@ class MahjongClientConfigScreen internal constructor(
                     mouseY = mouseY,
                     color = ScreenRendering.MUTED_TEXT_COLOR,
                 )
-                is ConfigRow.Toggle -> ScreenRendering.label(
+                is ConfigRow.Toggle, is ConfigRow.Choice, is ConfigRow.Number -> ScreenRendering.label(
                     context = context,
                     textRenderer = font,
                     label = row.name,
@@ -528,6 +515,15 @@ class MahjongClientConfigScreen internal constructor(
                     maximumWidth = layout.labelWidth,
                     mouseX = mouseX,
                     mouseY = mouseY,
+                )
+            }
+            if (row is ConfigRow.Number) {
+                context.drawCenteredString(
+                    font,
+                    row.text(row.value),
+                    layout.integerTextX + layout.integerTextWidth / 2,
+                    layout.fieldControlY(rowTop) + (FormScreenLayout.BUTTON_HEIGHT - FormScreenLayout.VISIBLE_TEXT_HEIGHT) / 2,
+                    ScreenRendering.TEXT_COLOR,
                 )
             }
             hovered?.let { hoveredLabel = it }
@@ -600,6 +596,7 @@ class MahjongClientConfigScreen internal constructor(
         ) + presentationRows(MahjongPresentationToggleSection.HUD)
 
         Category.GAME_PANELS -> presentationRows(MahjongPresentationToggleSection.GAME_PANELS)
+        Category.MOUSE_MODE -> mouseModeRows()
         Category.VISUAL_FEEDBACK -> listOf(
             ConfigRow.Action(
                 name = Component.translatable(MinecraftThemeScreenKeys.OPEN),
@@ -622,7 +619,9 @@ class MahjongClientConfigScreen internal constructor(
                 parent = this,
                 initialLayout = currentDraft().hudLayout,
                 automaticControlLabels = automaticControlPreviewLabels(),
+                mouseMode = currentDraft().mouseMode,
                 previewRenderer = hudPreviewRenderer,
+                sceneRenderers = sceneRenderers,
             ),
         )
     }
@@ -666,17 +665,20 @@ class MahjongClientConfigScreen internal constructor(
         },
     )
 
+    /** 滑鼠模式的設定列，與滑鼠模式中的設定面板共用同一份選項。 */
+    private fun mouseModeRows(): List<ConfigRow> = MouseModeConfigRows.rows(draft.mouseMode) { updated ->
+        draft = draft.copy(mouseMode = updated)
+        saveFailed = false
+        rebuild()
+    } + ConfigRow.Information(Component.translatable(MinecraftClientConfigScreenKeys.MOUSE_MODE_PANELS_NOTE))
+
     /**
      * 供 HUD 位置編輯器量測自動操作狀態預覽的項目名稱。本局有權威快照時用實際支援的項目，
      * 不在對局中則改用內建項目當樣本，讓玩家在任何時候都能先安排位置。
      */
     private fun automaticControlPreviewLabels(): List<Component> {
         val baseline = automaticDraft.state().baseline?.takeIf { it.supportedControlIds.isNotEmpty() }
-        val ruleModuleId = baseline?.ruleModuleId
-        val supported = baseline?.supportedControlIds ?: AUTOMATIC_CONTROL_PREVIEW_SAMPLE_IDS
-        val sortId = BuiltInMinecraftAutomaticControlIds.AUTO_SORT_HAND
-        return listOf(displayResolver.resolve(ruleModuleId, sortId).label) +
-            displayResolver.resolveAll(ruleModuleId, supported - sortId).map { it.label }
+        return AutomaticControlPreviewLabels.of(displayResolver, baseline?.ruleModuleId, baseline?.supportedControlIds)
     }
 
     /** 依權威支援集合建立本局控制列，不憑規則名稱猜測可用功能。 */
@@ -725,16 +727,6 @@ class MahjongClientConfigScreen internal constructor(
             )
         }
 
-    /**
-     * 將 Boolean 轉換成本地化的開關狀態。
-     *
-     * @param value 是否啟用。
-     * @return 啟用或停用的本地化文字。
-     */
-    private fun booleanText(value: Boolean): Component = Component.translatable(
-        if (value) MinecraftClientConfigScreenKeys.ENABLED else MinecraftClientConfigScreenKeys.DISABLED,
-    )
-
     /** 在目前輸入事件完成後安全重建 widgets，避免舊 widget 被重新設為 focus。 */
     private fun rebuild() {
         rebuildRequested = true
@@ -781,68 +773,11 @@ class MahjongClientConfigScreen internal constructor(
         /** 主題與世界視覺提示。 */
         VISUAL_FEEDBACK(MinecraftClientConfigScreenKeys.CATEGORY_VISUAL_FEEDBACK),
 
+        /** 滑鼠模式的鏡頭與操作方式。 */
+        MOUSE_MODE(MinecraftClientConfigScreenKeys.CATEGORY_MOUSE_MODE),
+
         /** 永久理牌偏好與本局自動操作。 */
         AUTOMATIC(MinecraftClientConfigScreenKeys.CATEGORY_AUTOMATIC),
-    }
-
-    /** 分類中的一列。 */
-    private sealed interface ConfigRow {
-        /** 這一列顯示的名稱或說明文字。 */
-        val name: Component
-
-        /** 本局權威狀態過期時是否不可操作。 */
-        val remote: Boolean
-            get() = false
-
-        /**
-         * 有開啟與關閉兩種狀態的設定。
-         *
-         * @property name 欄位名稱。
-         * @property description 欄位說明。沒有說明時為 null。
-         * @property enabled 讀取目前草稿中的開關狀態。
-         * @property toggle 切換開關並更新草稿。
-         * @property remote 本局權威狀態過期時是否不可操作。
-         * @property locked 是否被規則強制打開而不可操作，例如和牌後只能打剛摸的牌時的自動摸切。
-         */
-        data class Toggle(
-            override val name: Component,
-            val description: Component?,
-            val enabled: () -> Boolean,
-            val toggle: () -> Unit,
-            override val remote: Boolean = false,
-            val locked: Boolean = false,
-        ) : ConfigRow
-
-        /**
-         * 沒有對應值的動作，佔滿整列的一顆按鈕。
-         *
-         * @property name 按鈕文字。
-         * @property description 按鈕說明。
-         * @property activate 按下按鈕時執行的動作。
-         */
-        data class Action(
-            override val name: Component,
-            val description: Component,
-            val activate: () -> Unit,
-        ) : ConfigRow
-
-        /**
-         * 沒有控制項的說明列。
-         *
-         * @property name 說明文字。
-         */
-        data class Information(
-            override val name: Component,
-        ) : ConfigRow
-    }
-
-    private companion object {
-        /** 不在對局中時，用來量測自動操作狀態預覽的內建項目樣本。 */
-        val AUTOMATIC_CONTROL_PREVIEW_SAMPLE_IDS = setOf(
-            BuiltInAutomaticControlIds.AUTO_WIN,
-            BuiltInAutomaticControlIds.DECLINE_CALLS,
-            BuiltInAutomaticControlIds.AUTO_TSUMOGIRI,
-        )
     }
 }
 

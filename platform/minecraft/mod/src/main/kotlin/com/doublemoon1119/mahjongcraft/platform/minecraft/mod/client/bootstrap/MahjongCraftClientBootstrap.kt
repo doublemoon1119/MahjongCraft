@@ -52,6 +52,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.item.toMode
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.model.MahjongTileModelLoadingPlugin
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModeController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.network.registerClientReceiver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.network.registerConnectionReceiver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.network.sendToServer
@@ -71,6 +72,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.pane
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.TableStatusPanelPass
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.settlement.ExhaustiveDrawSettlementPresentationEntityRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.settlement.MatchSettlementPresentationEntityRenderer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.settlement.SettlementBackdropRenderer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.settlement.SettlementContinueClicks
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.settlement.WinSettlementPresentationEntityRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.table.DiceRollPresentationEntityRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.table.MahjongBotEntityRenderer
@@ -85,6 +88,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile.MahjongTileItemRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile.MahjongTileSelectionConfirmEntityRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile.TablePropTileEntityRenderer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile.TileFaceProjectionPass
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel.WorldPanelDeferral
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.room.RoomConfigScreenCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.room.RoomScreen
@@ -194,6 +198,7 @@ class MahjongCraftClientBootstrap(
         koin.get<MahjongHandbookScreenController>().register(events)
         koin.get<HandbookScreenCommand>().register(events)
         koin.get<GuideScreenController>().register(events)
+        koin.get<MouseModeController>().register(events)
         koin.get<GuideScreenCommand>().register(events)
         // 點桌子中央的牌算是點面板，要比選牌的操作先處理。
         koin.get<TableStatusPageController>().register(events)
@@ -253,7 +258,9 @@ class MahjongCraftClientBootstrap(
         koin.get<TableSpaceObstructionRenderer>().registerEvents(events)
         InterfaceBackgroundImages.register(events)
         WorldPanelDeferral.register(events)
+        SettlementBackdropRenderer.register(events)
         koin.get<TableStatusPanelPass>().register(events)
+        koin.get<TileFaceProjectionPass>().register(events)
         val handTileLayoutController = koin.get<ClientHandTileLayoutController>()
         ClientHandTileLayoutBridge.activate(handTileLayoutController)
         val automaticControlUpdateCoordinator = koin.get<ClientAutomaticControlUpdateCoordinator>()
@@ -459,14 +466,15 @@ class MahjongCraftClientBootstrap(
         registrar.registerEntityRenderer(ModEntities.winCelebrationShowcase) { context ->
             WinCelebrationShowcaseEntityRenderer(context, showcaseRegistry, tileFaceRenderer, tileAppearanceResolver)
         }
+        val continueClicks = koin.get<SettlementContinueClicks>()
         registrar.registerEntityRenderer(ModEntities.exhaustiveDrawSettlementPresentation) { context ->
-            ExhaustiveDrawSettlementPresentationEntityRenderer(context, exhaustiveDrawReasonDisplayNames, portraitRenderer, tileFaceRenderer, playerNames, clientConfigStore, tileAppearanceResolver, indicatorTextResolver)
+            ExhaustiveDrawSettlementPresentationEntityRenderer(context, exhaustiveDrawReasonDisplayNames, portraitRenderer, tileFaceRenderer, playerNames, clientConfigStore, tileAppearanceResolver, indicatorTextResolver, continueClicks)
         }
         registrar.registerEntityRenderer(ModEntities.winSettlementPresentation) { context ->
-            WinSettlementPresentationEntityRenderer(context, winSettlementTemplates, portraitRenderer, tileFaceRenderer, playerNames, clientConfigStore, indicatorTextResolver, tileAppearanceResolver, tileAssetRegistry)
+            WinSettlementPresentationEntityRenderer(context, winSettlementTemplates, portraitRenderer, tileFaceRenderer, playerNames, clientConfigStore, indicatorTextResolver, tileAppearanceResolver, tileAssetRegistry, continueClicks)
         }
         registrar.registerEntityRenderer(ModEntities.matchSettlementPresentation) { context ->
-            MatchSettlementPresentationEntityRenderer(context, matchSettlementTemplates, portraitRenderer, playerNames, clientConfigStore)
+            MatchSettlementPresentationEntityRenderer(context, matchSettlementTemplates, portraitRenderer, playerNames, clientConfigStore, continueClicks)
         }
         registrar.registerEntityRenderer(ModEntities.tablePropTile) { context ->
             TablePropTileEntityRenderer(context, tileFaceRenderer)

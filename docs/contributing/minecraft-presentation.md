@@ -149,6 +149,9 @@ rules come from collisions that only showed up in game, so check them even when 
 - If a client receives a message ID that is not registered, it displays the full ID and logs one warning for
   that ID. An argument it cannot understand is preserved in its position as `?`, with one warning. A malformed
   JSON document still decodes to an empty list.
+- Override `maximumFaceUpWallTiles` when the rule reveals tiles of the wall during a round, such as dora indicators in
+  riichi mahjong. Mouse mode lists the revealed tiles in the top left corner and fills up to this number with tile
+  backs. The default of 0 lists only the revealed tiles.
 - See the [pairing example registration](../../example/platform/minecraft/common/src/commonMain/kotlin/com/doublemoon1119/mahjongcraft/example/minecraft/presentation/ExamplePairingRoundInfo.kt),
   the [Minecraft mod parameter builder test](../../platform/minecraft/mod/src/test/kotlin/com/doublemoon1119/mahjongcraft/platform/minecraft/mod/text/RoundInfoLineTextBuilderTest.kt)
   and the [example provider test](../../example/platform/minecraft/common/src/commonTest/kotlin/com/doublemoon1119/mahjongcraft/example/minecraft/presentation/ExamplePairingPresentationTest.kt).
@@ -185,6 +188,11 @@ rules come from collisions that only showed up in game, so check them even when 
   nearly clear `BuiltInMinecraftTileAppearances.TRANSPARENT` body, whose `translucent = true` makes
   tiles draw without back-face culling so the pattern shows from behind. A face with no transparent
   entry keeps its normal look.
+- In Mouse Mode, people who block the view of the table from a turned camera are drawn translucent through
+  `FadedEntityRendering`. They wait until the rest of the world is drawn, like the world panels, so what is behind
+  them shows through. Models from other mods may not support this and are hidden instead.
+- In Mouse Mode, `TileFaceProjectionPass` also shows the faces of the transparent tiles in other hands flat on the
+  table in front of them. It draws before every entity, like the table status panel.
 - Flat views of a face, such as the decision panel, history, the rule catalogue and settlement
   panels, use `MinecraftTileResources.previewTextureId`, which defaults to the face texture. Give a
   face that needs a different flat look its own preview texture instead of drawing over it in each
@@ -673,7 +681,8 @@ like vanilla. The built-in Wooden theme provides all of them.
 - `screen`: the whole backdrop behind every screen of the mod, instead of the vanilla one. It may be translucent. The
   HUD layout editor does not use it, because the player needs to see the game there.
 - `button`, `button_hover`, `button_disabled`: every button on the mod's screens, including the border. Without its own
-  image, a hovered button is a lighter `button` and a disabled one a darker `button`.
+  image, a hovered button is a lighter `button` and a disabled one a darker `button`. They also replace the
+  dark action buttons in mouse mode.
 - `selector`, `selector_hover`, `selector_disabled`: the buttons that open a selector list, including the border. Without
   `selector`, they look like the other buttons.
 - `card`, `card_hover`: cards and clickable rows on screens and on the decision panel.
@@ -686,6 +695,7 @@ like vanilla. The built-in Wooden theme provides all of them.
   Pixels with less than 10% opacity are not drawn.
 - `world_player_info`, `world_round_info`, `world_room_info`, `world_dice`, `world_tile_popup`, `world_confirm`: the
   panels at the table for players, the round, a waiting room, dice results, tile popups and confirming chosen tiles.
+  `world_player_info` is also behind the countdown in mouse mode.
 - `settlement`: every settlement panel. In a win settlement it replaces the outermost container's background, whatever
   colour the template gives it.
 

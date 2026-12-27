@@ -24,17 +24,20 @@ internal data class DecisionTimerPart(
  *
  * @param base 基本時間的剩餘時間。
  * @param reserve 保留時間的剩餘時間。
+ * @param warnsAtEnd 剩下的時間全部加起來不多時，是否整段變成紅色。
  * @return 依顯示順序排列的文字與顏色。
  */
-internal fun decisionTimerParts(base: Duration, reserve: Duration): List<DecisionTimerPart> {
+internal fun decisionTimerParts(base: Duration, reserve: Duration, warnsAtEnd: Boolean = false): List<DecisionTimerPart> {
     val baseSeconds = base.displayedSeconds()
     val reserveSeconds = reserve.displayedSeconds()
     val consumingReserve = baseSeconds <= 0 && reserveSeconds > 0
+    val ending = warnsAtEnd && base + reserve <= RESERVE_CRITICAL_TIME
     return buildList {
-        if (baseSeconds > 0) add(DecisionTimerPart(baseSeconds.toString(), BASE_COLOR))
-        if (baseSeconds > 0 && reserveSeconds > 0) add(DecisionTimerPart(" + ", SEPARATOR_COLOR))
+        if (baseSeconds > 0) add(DecisionTimerPart(baseSeconds.toString(), if (ending) RESERVE_CRITICAL_COLOR else BASE_COLOR))
+        if (baseSeconds > 0 && reserveSeconds > 0) add(DecisionTimerPart(" + ", if (ending) RESERVE_CRITICAL_COLOR else SEPARATOR_COLOR))
         if (reserveSeconds > 0) {
             val reserveColor = when {
+                ending -> RESERVE_CRITICAL_COLOR
                 !consumingReserve -> RESERVE_COLOR
                 reserve <= RESERVE_CRITICAL_TIME -> RESERVE_CRITICAL_COLOR
                 else -> RESERVE_CONSUMING_COLOR
@@ -77,12 +80,25 @@ internal fun GuiGraphics.drawDecisionTimer(
     val width = parts.sumOf { renderer.width(it.text) }
     pose().pushPose()
     pose().scale(scale, scale, 1f)
-    var x = centerX / scale - width / 2f
-    parts.forEach { part ->
-        drawString(renderer, part.text, x.toInt(), (y / scale).toInt(), part.color)
-        x += renderer.width(part.text)
-    }
+    drawDecisionTimerParts(renderer, parts, x = (centerX / scale - width / 2f).toInt(), y = (y / scale).toInt(), shadow = true)
     pose().popPose()
+}
+
+/**
+ * 由左至右畫出倒數的每一段文字。
+ *
+ * @param renderer 文字繪製器。
+ * @param parts 依顯示順序排列的倒數文字與顏色。
+ * @param x 第一段文字的左界。
+ * @param y 文字的上緣座標。
+ * @param shadow 是否畫出文字陰影。
+ */
+internal fun GuiGraphics.drawDecisionTimerParts(renderer: Font, parts: List<DecisionTimerPart>, x: Int, y: Int, shadow: Boolean) {
+    var left = x
+    parts.forEach { part ->
+        drawString(renderer, part.text, left, y, part.color, shadow)
+        left += renderer.width(part.text)
+    }
 }
 
 /** 基本時間的文字顏色。 */

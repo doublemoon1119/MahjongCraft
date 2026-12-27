@@ -16,6 +16,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.TileDisplay
 import com.mojang.blaze3d.platform.InputConstants
 import net.minecraft.client.KeyMapping
 import net.minecraft.client.Minecraft
+import net.minecraft.client.gui.navigation.ScreenRectangle
 import net.minecraft.client.gui.screens.Screen
 
 /**
@@ -92,6 +93,14 @@ class GuideScreenController internal constructor(
      */
     @MahjongCraftPlatformApi
     fun automationSceneYaw(): Float? = (Minecraft.getInstance().screen as? GuideScreen)?.totalSceneYaw
+
+    /**
+     * 自動測試用：把攻略目前頁籤的滑鼠模式示意畫面捲進內容區。
+     *
+     * @return 示意畫面在畫面上的範圍。不在攻略畫面或目前頁籤沒有時為 null。
+     */
+    @MahjongCraftPlatformApi
+    fun automationRevealMouseMode(): ScreenRectangle? = (Minecraft.getInstance().screen as? GuideScreen)?.revealMouseMode()
 
     /** 從指令開啟畫面。延到下一個 client tick，避免指令執行後關閉聊天畫面時一併關掉此畫面。 */
     fun openFromCommand() {

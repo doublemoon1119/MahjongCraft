@@ -51,7 +51,7 @@ internal object PixelIcons {
     }
 
     /**
-     * 繪製只有圖示的按鈕上使用的圖示。
+     * 繪製按鈕上使用的圖示。
      *
      * @param context 畫面繪製情境。
      * @param icon 要繪製的圖示。

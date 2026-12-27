@@ -28,6 +28,7 @@ internal object WorldPacketRoutes {
         MahjongChannels.roomAction,
         MahjongChannels.decisionSelection,
         MahjongChannels.managedTileClick,
+        MahjongChannels.settlementPageConfirmation,
         MahjongChannels.requestSnapshot,
         MahjongChannels.restoreAutoSortHand,
         MahjongChannels.setAutoSortHand,

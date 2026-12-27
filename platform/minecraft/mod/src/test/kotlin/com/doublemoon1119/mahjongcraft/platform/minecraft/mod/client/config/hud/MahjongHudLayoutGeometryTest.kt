@@ -24,6 +24,14 @@ class MahjongHudLayoutGeometryTest {
         assertEquals(1.0, hudRatio(300, 320, 80))
     }
 
+    /** 視窗窄到元素不能移動時保留原本的比例，視窗變寬後仍在原位。 */
+    @Test
+    fun `an element without room to move keeps its ratio`() {
+        assertEquals(0.49, draggedHudRatio(40, screenSize = 240, elementSize = 240, previous = 0.49))
+        assertEquals(0.49, draggedHudRatio(40, screenSize = 200, elementSize = 240, previous = 0.49))
+        assertEquals(0.5, draggedHudRatio(119, screenSize = 320, elementSize = 80, previous = 0.49))
+    }
+
     /** 比例與座標往返只允許整數像素造成的微小誤差。 */
     @Test
     fun `ratio round trip remains stable within one pixel`() {

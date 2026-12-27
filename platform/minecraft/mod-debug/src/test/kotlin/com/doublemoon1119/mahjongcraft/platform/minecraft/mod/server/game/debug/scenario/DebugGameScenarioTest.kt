@@ -715,6 +715,7 @@ class DebugGameScenarioTest {
             "mahjongcraft:riichi/debug/noten_declaration_exhaustive_draw",
             "mahjongcraft:riichi/debug/showcase_midgame",
             "mahjongcraft:riichi/debug/showcase_tsumo",
+            "mahjongcraft:riichi/debug/showcase_tsumo_repeat",
             "mahjongcraft:riichi/debug/wall_opening",
             "mahjongcraft:riichi/debug/washizu_opening",
             "mahjongcraft:riichi/debug/washizu_tiles",

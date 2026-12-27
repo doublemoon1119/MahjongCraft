@@ -56,6 +56,9 @@ object MinecraftThemeScreenKeys {
     /** 預覽對局中提示的一頁。 */
     const val PREVIEW_HUD: String = "mahjongcraft.theme.screen.preview.interface.hud"
 
+    /** 預覽滑鼠模式的一頁。 */
+    const val PREVIEW_MOUSE_MODE: String = "mahjongcraft.theme.screen.preview.interface.mouse_mode"
+
     /** 預覽分類：方塊。 */
     const val PREVIEW_BLOCKS: String = "mahjongcraft.theme.screen.preview.blocks"
 

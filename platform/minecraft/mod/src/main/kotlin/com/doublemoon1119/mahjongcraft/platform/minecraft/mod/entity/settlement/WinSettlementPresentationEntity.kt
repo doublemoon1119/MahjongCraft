@@ -7,6 +7,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.HiddenDebug
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ManagedTableNbt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.SyncedDataDefiner
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.TablePresentationEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.SettlementSounds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.WinSettlementPresentationTemplateRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.WinSettlementRevealTimeline
 import net.minecraft.nbt.CompoundTag
@@ -27,15 +28,16 @@ class WinSettlementPresentationEntity(
     type: EntityType<out WinSettlementPresentationEntity>,
     world: Level,
 ) : TablePresentationEntity(type, world),
-    HiddenDebugHitboxEntity {
+    HiddenDebugHitboxEntity,
+    PagedSettlementPanel {
     /** 所屬麻將桌。資料未設定或損壞時為 `null`。 */
     override val managedTableId: Uuid? get() = entityData[TABLE_ID].takeIf(String::isNotBlank)?.let { parseCanonicalUuidOrNull(it) }
 
     /** 舞台開始的絕對遊戲時間。 */
-    val startGameTime: Long get() = entityData[START_GAME_TIME]
+    override val startGameTime: Long get() = entityData[START_GAME_TIME]
 
     /** 舞台結束的絕對遊戲時間。 */
-    val endGameTime: Long get() = entityData[END_GAME_TIME]
+    override val endGameTime: Long get() = entityData[END_GAME_TIME]
 
     /** 本次結算的結果識別碼。 */
     val outcomeId: String get() = entityData[OUTCOME_ID]
@@ -141,13 +143,31 @@ class WinSettlementPresentationEntity(
         entityData.set(END_GAME_TIME, maxOf(gameTime, startGameTime + 1))
     }
 
+    override fun pages(): List<SettlementPage> {
+        if (isCompact) return emptyList()
+        val details = winners.mapIndexed { index, winner ->
+            val start = winnerStartTick(index)
+            SettlementPage(index = index, startTick = start, fadeOutTick = start + winnerDurationTicks(winner) - TRANSITION_TICKS)
+        }
+        if (rankings.isEmpty()) return details
+        val start = rankingStartTick()
+        return details + SettlementPage(index = details.size, startTick = start, fadeOutTick = start + rankingTicks())
+    }
+
+    override fun bringForward(ticks: Long) {
+        check(!level().isClientSide) { "Settlement panels must be brought forward by the server" }
+        entityData.set(START_GAME_TIME, startGameTime - ticks)
+        entityData.set(END_GAME_TIME, endGameTime - ticks)
+        bringQueueForward(ticks)
+    }
+
     /**
      * 取得含 partial tick 的相對演出時間。
      *
      * @param tickDelta 本 tick 的部分經過時間。
      * @return 從舞台開始起算、包含部分 tick 的相對時間。
      */
-    fun elapsedTicks(tickDelta: Float): Double = level().gameTime + tickDelta.toDouble() - startGameTime
+    override fun elapsedTicks(tickDelta: Float): Double = level().gameTime + tickDelta.toDouble() - startGameTime
 
     /**
      * 排行榜上要播名次落定效果的列，見 [SettlementRankSettling]。
@@ -227,7 +247,7 @@ class WinSettlementPresentationEntity(
      */
     private fun compactSoundCue(): WinSettlementSoundCueSnapshot = WinSettlementSoundCueSnapshot(
         eventTick = 0L,
-        soundId = DETAIL_SOUND_ID,
+        soundId = SettlementSounds.DETAIL_REVEAL,
         volume = SettlementPresentationSoundSpec.ROW_VOLUME,
         pitch = SettlementPresentationSoundSpec.ROW_BASE_PITCH,
     )
@@ -255,7 +275,7 @@ class WinSettlementPresentationEntity(
                 add(
                     element = WinSettlementSoundCueSnapshot(
                         eventTick = eventTick,
-                        soundId = DETAIL_SOUND_ID,
+                        soundId = SettlementSounds.DETAIL_REVEAL,
                         volume = SettlementPresentationSoundSpec.DETAIL_VOLUME,
                         pitch = (
                             SettlementPresentationSoundSpec.DETAIL_BASE_PITCH +
@@ -269,7 +289,7 @@ class WinSettlementPresentationEntity(
                 add(
                     element = WinSettlementSoundCueSnapshot(
                         eventTick = scoreTick + noteIndex * SettlementPresentationSoundSpec.TOTAL_SCORE_MELODY_INTERVAL_TICKS,
-                        soundId = DETAIL_SOUND_ID,
+                        soundId = SettlementSounds.DETAIL_REVEAL,
                         volume = SettlementPresentationSoundSpec.TOTAL_SCORE_VOLUME,
                         pitch = pitch,
                     ),
@@ -289,7 +309,7 @@ class WinSettlementPresentationEntity(
             add(
                 element = WinSettlementSoundCueSnapshot(
                     eventTick = rankingStart + RANKING_ROW_START_TICKS + rowIndex * RANKING_ROW_STAGGER_TICKS,
-                    soundId = DETAIL_SOUND_ID,
+                    soundId = SettlementSounds.DETAIL_REVEAL,
                     volume = SettlementPresentationSoundSpec.ROW_VOLUME,
                     pitch = SettlementPresentationSoundSpec.ROW_BASE_PITCH +
                         rowIndex * SettlementPresentationSoundSpec.ROW_PITCH_STEP,
@@ -300,7 +320,7 @@ class WinSettlementPresentationEntity(
             add(
                 element = WinSettlementSoundCueSnapshot(
                     eventTick = rankingSettledTick(),
-                    soundId = RANKING_SETTLED_SOUND_ID,
+                    soundId = SettlementSounds.RANKING_SETTLED,
                     volume = SettlementPresentationSoundSpec.RANKING_SETTLED_VOLUME,
                     pitch = SettlementPresentationSoundSpec.RANKING_SETTLED_PITCH,
                 ),
@@ -490,12 +510,6 @@ class WinSettlementPresentationEntity(
 
         /** 詳情欄位使用牌列呈現時的型別識別碼。 */
         const val DETAIL_TILES = "L"
-
-        /** 詳情與排行揭示使用的音效事件 ID。 */
-        private const val DETAIL_SOUND_ID = "minecraft:entity.experience_orb.pickup"
-
-        /** 排名改變時的落定音效事件 ID。 */
-        private const val RANKING_SETTLED_SOUND_ID = "minecraft:entity.player.levelup"
 
         /** 詳情欄位使用逐項條目呈現時的型別識別碼。 */
         const val DETAIL_ENTRIES = "E"

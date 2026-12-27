@@ -6,6 +6,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.hud.HudPreviewScenario
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.catalogue.RuleCatalogueScreenController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.screen.MahjongClientConfigScreenController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestContext
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestCursor
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.SCREEN_SETTLE_TICKS
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.pressButton
@@ -84,6 +85,9 @@ internal object AutotestScreensStep : AutotestStep {
         waitTicks(SCREEN_SETTLE_TICKS)
         screenshot("hud-layout-editor")
         if (!hudLayoutScenarios()) return
+        if (!check("The page of the HUD layout editor is switched", pressButton(MinecraftClientConfigScreenKeys.HUD_LAYOUT_PAGE_STANDARD))) return
+        waitTicks(SCREEN_SETTLE_TICKS)
+        screenshot("hud-layout-editor-mouse-mode")
         checkNotNull(client.screen).onClose()
         if (!check("The HUD layout editor returns to the config screen", waitForScreen("MahjongClientConfigScreen"))) return
         if (!check("A setting is changed", pressButton(MinecraftClientConfigScreenKeys.ENABLED))) return
@@ -101,7 +105,7 @@ internal object AutotestScreensStep : AutotestStep {
      * 先點選有可轉動場景的「準備」頁籤，不受上次停在哪一頁影響。重建直接呼叫畫面的初始化，和切換語言時的重建相同，
      * 不經過改變視窗大小的入口。
      *
-     * 最後截下「對局」頁籤的牌桌場景。
+     * 最後截下「對局」頁籤的牌桌場景與滑鼠模式的示意畫面。
      *
      * @return 全部檢查通過時為 true。
      */
@@ -130,6 +134,20 @@ internal object AutotestScreensStep : AutotestStep {
         if (!check("The guide shows the table in play", guide.automationRevealRotatableScene() != null)) return false
         waitTicks(SCREEN_SETTLE_TICKS)
         screenshot("guide-table")
+        val area = guide.automationRevealMouseMode()
+        if (!check("The guide shows mouse mode", area != null) || area == null) return false
+        waitTicks(SCREEN_SETTLE_TICKS)
+        screenshot("guide-mouse-mode")
+        AutotestCursor.placeAt(client, area.left() + area.width() / 2, area.top() + area.height() * 4 / 5)
+        waitTicks(SCREEN_SETTLE_TICKS)
+        screenshot("guide-mouse-mode-hand")
+        AutotestCursor.placeAt(client, area.left() + area.width() / 2, area.top() + area.height() * 2 / 5)
+        waitTicks(SCREEN_SETTLE_TICKS)
+        screenshot("guide-mouse-mode-table-status")
+        AutotestCursor.placeAt(client, area.right() - area.width() / 14, area.top() + area.height() / 24)
+        waitTicks(SCREEN_SETTLE_TICKS)
+        screenshot("guide-mouse-mode-settings")
+        AutotestCursor.release()
         screen.onClose()
         return check("The guide closes after the scene drag check", waitUntil { client.screen == null }, "screen ${client.screen?.javaClass?.simpleName}")
     }

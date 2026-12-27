@@ -40,6 +40,19 @@ class GuideContentLayoutTest {
         assertEquals(labels[2].y + LINE, layout.height)
     }
 
+    /** 滑鼠模式的示意畫面維持遊戲畫面的比例，放不進可見高度時縮小並置中。 */
+    @Test
+    fun `the mouse mode example keeps the screen ratio`() {
+        val block = GuideBlock.MouseMode(caption = Component.literal("note"))
+        val wide = measure(block).elements.filterIsInstance<GuideElement.MouseModeView>().single()
+        val layout = GuideContentLayout.measure(blocks = listOf(block), width = 320, measurer = measurer, hasRecipes = true, viewportHeight = 90 + LINE)
+        val short = layout.elements.filterIsInstance<GuideElement.MouseModeView>().single()
+
+        assertEquals(0, wide.x)
+        assertEquals(GuideElement.MouseModeView(x = 80, y = 0, width = 160, height = 90), short)
+        assertEquals(90 + LINE, layout.height)
+    }
+
     /** 長文字依可用寬度換行。 */
     @Test
     fun `paragraphs wrap to the content width`() {

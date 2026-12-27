@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.table.info
 import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.Wind
+import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.TileWall
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.BuiltInRoundInfoLineKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.RoundInfoArgument
@@ -91,6 +92,31 @@ class RoundInfoLineDisplayRegistryTest {
         assertEquals(listOf(RoundInfoLine("example:custom", listOf(RoundInfoArgument.Number(state.comboCount)))), registry.buildLines("example:rule", state))
         assertEquals(registry.buildLines("example:rule", state), registry.buildTableLines("example:rule", state))
         assertEquals(emptyList(), registry.buildLines("example:missing", state))
+    }
+
+    /** 日麻最多翻開五張指示牌。沒有覆寫或沒有註冊的規則不預留，負數視為 0。 */
+    @Test
+    fun `only rules that reveal wall tiles reserve room for them`() {
+        val state = FakeRiichiTableStateFactory.create()
+        val registry = RoundInfoLineDisplayRegistryImpl(ExtensionFailurePolicy.Default, ExtensionCallFailureReporter.NONE).apply {
+            RiichiMinecraftMahjongExtension.registerRoundInfoPresentations(this)
+            register(RoundInfoLineProviderDefinition("example:rule", RoundInfoLineProvider { emptyList() }))
+            register(
+                definition = RoundInfoLineProviderDefinition(
+                    ruleModuleId = "example:negative",
+                    provider = object : RoundInfoLineProvider {
+                        override fun buildLines(tableState: TableState): List<RoundInfoLine> = emptyList()
+
+                        override fun maximumFaceUpWallTiles(tableState: TableState): Int = -1
+                    },
+                ),
+            )
+        }
+
+        assertEquals(5, registry.maximumFaceUpWallTiles(RiichiRuleModuleIds.RIICHI, state))
+        assertEquals(0, registry.maximumFaceUpWallTiles("example:rule", state))
+        assertEquals(0, registry.maximumFaceUpWallTiles("example:negative", state))
+        assertEquals(0, registry.maximumFaceUpWallTiles("example:missing", state))
     }
 
     /** 驗證 registry 凍結後禁止第三方延遲修改。 */

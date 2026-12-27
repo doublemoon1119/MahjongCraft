@@ -95,6 +95,7 @@ class EntityMahjongRoundInfoPresenter(
      */
     private fun MahjongRoundInfoEntity.applyPresentation(presentation: MahjongRoundInfoPresentation) {
         lines = presentation.lines
+        maximumFaceUpWallTiles = presentation.maximumFaceUpWallTiles
     }
 
     /**

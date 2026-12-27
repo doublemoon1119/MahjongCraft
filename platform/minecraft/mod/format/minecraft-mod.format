@@ -95,6 +95,7 @@ entity.table.MahjongPlayerInfoEntity.NBT_DEALER = DealerPlayerId
 entity.table.MahjongPlayerInfoEntity.NBT_FACING = TableFacing
 entity.table.MahjongPlayerInfoEntity.NBT_PLAYERS = Players
 entity.table.MahjongRoundInfoEntity.NBT_KEY_LINES = Lines
+entity.table.MahjongRoundInfoEntity.NBT_KEY_MAXIMUM_FACE_UP_WALL_TILES = MaximumFaceUpWallTiles
 entity.table.MahjongRulerEntity.NBT_KEY_COLOR = Color
 entity.table.MahjongRulerEntity.NBT_KEY_POSTURE = Posture
 entity.table.MahjongScoringStickDenominationNbt.NBT_KEY_DENOMINATION = Denomination
@@ -223,6 +224,7 @@ mahjongcraft:room_action C2SChannel to server room_action max 16384 bytes
 mahjongcraft:round_result S2CChannel to client com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.RoundResultPayloadDto
 mahjongcraft:round_result_identity S2CRoundResultIdentityChannel to client binary frame
 mahjongcraft:set_auto_sort_hand C2SChannel to server kotlin.Boolean max 64 bytes
+mahjongcraft:settlement_page_confirmation C2SChannel to server com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.SettlementPageConfirmationDto max 256 bytes
 mahjongcraft:table_occupancy S2CChannel to client com.doublemoon1119.mahjongcraft.platform.minecraft.room.TableOccupancyPayloadDto
 mahjongcraft:table_space_obstruction S2CChannel to client com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableSpaceObstructionPayloadDto
 
@@ -299,7 +301,8 @@ entity.table.MahjongPlayerInfoEntity #11 MANAGED_TABLE_ID: STRING
 entity.table.MahjongPlayerInfoEntity #12 SCORE_CHANGES: STRING
 entity.table.MahjongRoundInfoEntity #8 LINES: STRING
 entity.table.MahjongRoundInfoEntity #9 OFFLINE_PAUSED: BOOLEAN
-entity.table.MahjongRoundInfoEntity #10 MANAGED_TABLE_ID: STRING
+entity.table.MahjongRoundInfoEntity #10 MAXIMUM_FACE_UP_WALL_TILES: INT
+entity.table.MahjongRoundInfoEntity #11 MANAGED_TABLE_ID: STRING
 entity.table.MahjongRulerEntity #8 COLOR: STRING
 entity.table.MahjongRulerEntity #9 POSTURE: STRING
 entity.table.MahjongScoringStickEntity #8 DENOMINATION: STRING

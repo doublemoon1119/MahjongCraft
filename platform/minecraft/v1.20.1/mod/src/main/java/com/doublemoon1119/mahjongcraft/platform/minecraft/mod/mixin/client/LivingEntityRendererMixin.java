@@ -24,7 +24,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  * 改變場景生物與房間卡片上人物的畫法，其他時候維持原版行為。
  *
  * <ul>
- *   <li>{@link SceneEntityTranslucency} 生效期間，不在世界中的場景生物以指定不透明度畫出。</li>
+ *   <li>{@link SceneEntityTranslucency} 生效期間，生物以指定不透明度畫出，頭上不畫名字。</li>
  *   <li>{@link PreviewStandingPose} 生效期間，房間卡片上的人物頭上不畫名字。</li>
  * </ul>
  */
@@ -34,10 +34,10 @@ public abstract class LivingEntityRendererMixin {
     private static final String RENDER =
         "render(Lnet/minecraft/world/entity/LivingEntity;FFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V";
 
-    /** 房間卡片上的人物頭上不畫名字。原版先看計分板隊伍的設定，所以在判斷之前就攔下。 */
+    /** 房間卡片上的人物與半透明的人物頭上不畫名字。原版先看計分板隊伍的設定，所以在判斷之前就攔下。 */
     @Inject(method = "shouldShowName(Lnet/minecraft/world/entity/LivingEntity;)Z", at = @At("HEAD"), cancellable = true)
     private void mahjongcraft$previewWithoutName(LivingEntity entity, CallbackInfoReturnable<Boolean> callback) {
-        if (PreviewStandingPose.isActive(entity)) callback.setReturnValue(false);
+        if (PreviewStandingPose.isActive(entity) || SceneEntityTranslucency.isActive()) callback.setReturnValue(false);
     }
 
     /** 生效時走原版畫看得見的隱形生物的半透明分支。 */

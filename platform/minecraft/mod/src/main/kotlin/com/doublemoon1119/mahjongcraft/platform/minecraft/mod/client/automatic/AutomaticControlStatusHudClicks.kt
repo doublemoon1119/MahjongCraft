@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.automatic
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftClientConfigScreenKeys
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.TableOperationScreen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.CommandSuggestionListState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.mixin.client.ChatScreenAccessor
@@ -16,7 +17,7 @@ import org.lwjgl.glfw.GLFW
 import kotlin.math.floor
 
 /**
- * 聊天畫面開著時，讓自動操作狀態 HUD 的每一列可以點擊。
+ * 聊天畫面開著或以游標操作牌桌時，讓自動操作狀態 HUD 的每一列可以點擊。
  *
  * - 點一列：反轉那個自動操作。送出請求與成功時不發聊天訊息，失敗時在聊天欄說明原因，見 [AutomaticControlCommand.toggle]。
  * - 點剩餘項數摘要：打開設定畫面的自動操作分類。
@@ -60,7 +61,7 @@ class AutomaticControlStatusHudClicks(
     }
 
     /**
-     * 處理聊天畫面的滑鼠按下。
+     * 處理畫面的滑鼠按下。
      *
      * @param screen 收到按下的畫面。
      * @param mouseX 滑鼠的 GUI X 座標。
@@ -79,7 +80,7 @@ class AutomaticControlStatusHudClicks(
     }
 
     /**
-     * 在聊天畫面最上層亮起滑鼠指著的列，並顯示點下去會做什麼。
+     * 在畫面最上層亮起滑鼠指著的列，並顯示點下去會做什麼。
      *
      * @param screen 剛畫完的畫面。
      * @param context 本幀繪製環境。
@@ -102,15 +103,19 @@ class AutomaticControlStatusHudClicks(
     }
 
     /**
-     * 找出聊天畫面中滑鼠指到、而且歸 HUD 處理的一列。
+     * 找出滑鼠指到、而且歸 HUD 處理的一列。
      *
      * @param screen 目前的畫面。
      * @param mouseX 滑鼠的 GUI X 座標。
      * @param mouseY 滑鼠的 GUI Y 座標。
-     * @return 指到的列。不是聊天畫面、HUD 沒有顯示、沒有指到或該位置歸聊天欄時為 null。
+     * @return 指到的列。不是上述畫面、HUD 沒有顯示、沒有指到或該位置歸聊天欄時為 null。
      */
     private fun target(screen: Screen, mouseX: Double, mouseY: Double): Target? {
-        if (screen !is ChatScreen || chatOwns(screen, mouseX, mouseY)) return null
+        if (screen is ChatScreen) {
+            if (chatOwns(screen, mouseX, mouseY)) return null
+        } else if (screen !is TableOperationScreen) {
+            return null
+        }
         val panel = renderer.currentPanel(screen.width, screen.height) ?: return null
         val placement = panel.layout.placementAt(mouseX, mouseY) ?: return null
         return Target(layout = panel.layout, placement = placement, row = placement.rowIndex?.let(panel.rows::get))

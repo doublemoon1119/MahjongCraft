@@ -44,6 +44,7 @@ class NetworkFormatTest {
                     multiRonPolicy = multiRonPolicy,
                     transparentTiles = true,
                     buildsWall = false,
+                    paoLiability = false,
                 ),
                 ThreePlayerRiichiRuleConfig(),
                 ThreePlayerRiichiRuleConfig(
@@ -56,6 +57,7 @@ class NetworkFormatTest {
                     multiRonPolicy = multiRonPolicy,
                     transparentTiles = true,
                     buildsWall = false,
+                    paoLiability = false,
                 ),
             )
             assertScoreConfigs(RiichiScoreConfig(), scoreConfig)

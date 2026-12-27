@@ -38,6 +38,8 @@ import com.doublemoon1119.mahjongcraft.rules.riichi.logic.layout.RiichiWallLayou
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.opening.RiichiWallOpeningPolicy
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.scoring.RiichiHandValueCalculator
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.scoring.RiichiHandValueContextCalculator
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.threeplayer.ThreePlayerRiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.threeplayer.ThreePlayerRiichiRuleModule
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.tile.RiichiTileInterpretationPolicy
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.wall.RiichiWallFactory
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.RiichiYakuType
@@ -299,6 +301,19 @@ class RiichiRuleModuleTest {
         val result = module.beforeDiscardClaimed(player, MeldType.Pon, calledTile, RelativeDirection.Left)
 
         assertEquals(RiichiPaoLiability(RiichiPaoYaku.Daisangen, RelativeDirection.Left), result.values[RiichiPlayerComponents.PAO_LIABILITY])
+    }
+
+    /** 規則設定不採用包牌時，讓人碰到第三組三元牌也不記錄包牌責任，四人與三人相同。 */
+    @Test
+    fun `liability is not recorded when it is turned off`() {
+        val player = FakeMahjongPlayerFactory.create(hand = twoDragonMeldsHand(whiteCount = 2), components = riichiDeclarationComponents())
+        val calledTile = FakeIdentifiedTileFactory.create(Tile.Honor.White)
+        val modules = listOf(
+            RiichiRuleModule(id = "mahjongcraft:riichi", config = RiichiRuleConfig(paoLiability = false)),
+            ThreePlayerRiichiRuleModule(id = "mahjongcraft:riichi_three_player", config = ThreePlayerRiichiRuleConfig(paoLiability = false)),
+        )
+
+        modules.forEach { assertNull(it.beforeDiscardClaimed(player, MeldType.Pon, calledTile, RelativeDirection.Left).values[RiichiPlayerComponents.PAO_LIABILITY]) }
     }
 
     /**

@@ -14,6 +14,7 @@ import kotlin.uuid.Uuid
  * @property lines 要顯示的完整內容，由 Minecraft 規則呈現 provider 依當下狀態建立，依序顯示——這個
  * entity 是「找到既有的就地更新」模式，呼叫端每次都要重新算好完整內容一起
  * 傳入，不能只在部分呼叫點帶上，否則沒帶的呼叫會把之前顯示的內容覆蓋回空清單。
+ * @property maximumFaceUpWallTiles 牌牆中最多會翻開幾張牌，包含已經翻開的。規則不翻牌時為 0。
  */
 data class MahjongRoundInfoPresentation(
     val tableId: Uuid,
@@ -21,4 +22,5 @@ data class MahjongRoundInfoPresentation(
     val tableLocation: TableLocation,
     val tableFacing: MahjongTableFacing,
     val lines: List<RoundInfoLine>,
+    val maximumFaceUpWallTiles: Int,
 )

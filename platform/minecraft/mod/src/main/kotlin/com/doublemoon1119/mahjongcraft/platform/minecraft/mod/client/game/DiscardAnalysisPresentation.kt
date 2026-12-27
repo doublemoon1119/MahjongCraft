@@ -171,7 +171,7 @@ private fun readinessAnalysisContent(
 /**
  * 捨牌分析面板的版面幾何。
  *
- * 面板水平置中，垂直位置由玩家在 HUD 編輯器調整的比例決定。欄寬依實際文字寬度動態計算，避免不同語系下的
+ * 沒有指定位置時水平置中，垂直位置由玩家在 HUD 編輯器調整的比例決定。欄寬依實際文字寬度動態計算，避免不同語系下的
  * 剩餘張數與和牌資格文字互相碰撞，因此 [widestCellContentWidth] 由呼叫端量測後傳入。
  *
  * @property screenWidth 目前 GUI scaled 畫面寬度。
@@ -182,6 +182,8 @@ private fun readinessAnalysisContent(
  * @property widestStatusTextWidth 狀態列最寬文字的像素寬度。
  * @property hasAvailabilityRow 格子內是否要保留和牌資格那一行。
  * @property ratioY 玩家設定的垂直位置比例。
+ * @property fixedLeft 指定的左界。null 時水平置中。
+ * @property fixedTop 指定的上界。null 時依 [ratioY]。
  */
 internal data class DiscardAnalysisLayout(
     val screenWidth: Int,
@@ -192,6 +194,8 @@ internal data class DiscardAnalysisLayout(
     val widestStatusTextWidth: Int,
     val hasAvailabilityRow: Boolean,
     val ratioY: Double,
+    val fixedLeft: Int? = null,
+    val fixedTop: Int? = null,
 ) {
     /** 每列格數。 */
     val columns: Int
@@ -227,11 +231,11 @@ internal data class DiscardAnalysisLayout(
 
     /** 面板左界。 */
     val panelLeft: Int
-        get() = (screenWidth - panelWidth) / 2
+        get() = fixedLeft ?: ((screenWidth - panelWidth) / 2)
 
     /** 面板上界。 */
     val panelTop: Int
-        get() = hudCoordinate(ratioY, screenHeight, panelHeight)
+        get() = fixedTop ?: hudCoordinate(ratioY, screenHeight, panelHeight)
 
     /** 面板水平中心，狀態列與每格的文字都以此或以格中心置中。 */
     val panelCenterX: Int

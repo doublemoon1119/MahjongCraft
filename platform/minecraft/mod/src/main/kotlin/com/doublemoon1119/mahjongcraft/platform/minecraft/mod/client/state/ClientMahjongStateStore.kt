@@ -5,6 +5,7 @@ import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.parseCanonicalUuidO
 import com.doublemoon1119.mahjongcraft.flow.client.observer.ClientGameView
 import com.doublemoon1119.mahjongcraft.flow.client.observer.ClientObserverStateStore
 import com.doublemoon1119.mahjongcraft.flow.client.observer.ClientVenueContent
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.SpectatingPolicy
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.HandReadinessSnapshot
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.platform.RoomSnapshot
 import com.doublemoon1119.mahjongcraft.format.protocol.config.toDomain
@@ -101,6 +102,14 @@ class ClientMahjongStateStore(
             gameConfig = game?.config,
         )
     }
+
+    /**
+     * 桌子是否有正在進行、開放旁觀的對局。
+     *
+     * @param tableId 桌子 UUID。
+     * @return 可以旁觀時為 true。沒有對局或不開放旁觀時為 false。
+     */
+    fun allowsSpectating(tableId: Uuid): Boolean = observer.game(tableId)?.config?.flowConfig?.spectatingPolicy == SpectatingPolicy.ENABLED
 
     /**
      * 查詢伺服器開放、房間畫面可以選的規則，來自最近一次開啟這張桌子的回覆。

@@ -4,21 +4,21 @@ import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.fan.GuobiaoFanType
 
 /** 國標麻將圖鑑的分頁名稱、說明、牌例與不適用原因的翻譯鍵。 */
 internal object GuobiaoCatalogueKeys {
-    /** 每種番數的名稱，依番數由高到低排列，用作分頁名稱與條目標籤。 */
+    /** 每種番數的名稱，依番數由低到高排列，用作分頁名稱與條目標籤。 */
     val FAN_VALUES: Map<Int, String> = mapOf(
-        88 to "mahjongcraft.guobiao.rule_catalogue.fan_value.88",
-        64 to "mahjongcraft.guobiao.rule_catalogue.fan_value.64",
-        48 to "mahjongcraft.guobiao.rule_catalogue.fan_value.48",
-        32 to "mahjongcraft.guobiao.rule_catalogue.fan_value.32",
-        24 to "mahjongcraft.guobiao.rule_catalogue.fan_value.24",
-        16 to "mahjongcraft.guobiao.rule_catalogue.fan_value.16",
-        12 to "mahjongcraft.guobiao.rule_catalogue.fan_value.12",
-        8 to "mahjongcraft.guobiao.rule_catalogue.fan_value.8",
-        6 to "mahjongcraft.guobiao.rule_catalogue.fan_value.6",
-        5 to "mahjongcraft.guobiao.rule_catalogue.fan_value.5",
-        4 to "mahjongcraft.guobiao.rule_catalogue.fan_value.4",
-        2 to "mahjongcraft.guobiao.rule_catalogue.fan_value.2",
         1 to "mahjongcraft.guobiao.rule_catalogue.fan_value.1",
+        2 to "mahjongcraft.guobiao.rule_catalogue.fan_value.2",
+        4 to "mahjongcraft.guobiao.rule_catalogue.fan_value.4",
+        5 to "mahjongcraft.guobiao.rule_catalogue.fan_value.5",
+        6 to "mahjongcraft.guobiao.rule_catalogue.fan_value.6",
+        8 to "mahjongcraft.guobiao.rule_catalogue.fan_value.8",
+        12 to "mahjongcraft.guobiao.rule_catalogue.fan_value.12",
+        16 to "mahjongcraft.guobiao.rule_catalogue.fan_value.16",
+        24 to "mahjongcraft.guobiao.rule_catalogue.fan_value.24",
+        32 to "mahjongcraft.guobiao.rule_catalogue.fan_value.32",
+        48 to "mahjongcraft.guobiao.rule_catalogue.fan_value.48",
+        64 to "mahjongcraft.guobiao.rule_catalogue.fan_value.64",
+        88 to "mahjongcraft.guobiao.rule_catalogue.fan_value.88",
     )
 
     /** 這場對局沒有使用花牌。 */

@@ -6,7 +6,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.automatic.C
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongClientConfigState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongPresentationToggle
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongPresentationVisibilityConfig
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MouseModeConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.hud.MahjongHudLayoutConfig
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.row.MouseModeConfigTexts
 import net.minecraft.ChatFormatting
 import net.minecraft.network.chat.Component
 import net.minecraft.network.chat.MutableComponent
@@ -37,6 +39,7 @@ fun clientConfigDifferenceText(from: MahjongClientConfigState, to: MahjongClient
     }
     result.appendPresentationVisibilityChanges(from.presentationVisibility, to.presentationVisibility)
     result.appendHudLayoutChanges(from.hudLayout, to.hudLayout)
+    result.appendMouseModeChanges(from.mouseMode, to.mouseMode)
     return result
 }
 
@@ -130,6 +133,44 @@ private fun MutableComponent.appendHudLayoutChanges(from: MahjongHudLayoutConfig
             ).withStyle(ChatFormatting.GRAY),
         )
     }
+    HudElement.entries.forEach { element ->
+        val mouseElement = element.mouseModeElement ?: return@forEach
+        val (fromX, fromY) = from.mouseMode.positionOf(mouseElement)
+        val (toX, toY) = to.mouseMode.positionOf(mouseElement)
+        if (fromX == toX && fromY == toY) return@forEach
+        append("\n").append(
+            Component.translatable(
+                MinecraftClientConfigScreenKeys.HUD_LAYOUT_XY_CHANGE,
+                Component.translatable(
+                    MinecraftClientConfigScreenKeys.HUD_LAYOUT_MOUSE_MODE_ELEMENT,
+                    Component.translatable(element.translationKey),
+                ),
+                percent(fromX),
+                percent(fromY),
+                percent(toX),
+                percent(toY),
+            ).withStyle(ChatFormatting.GRAY),
+        )
+    }
+}
+
+/** 附加滑鼠模式設定的差異。 */
+private fun MutableComponent.appendMouseModeChanges(from: MouseModeConfig, to: MouseModeConfig) {
+    /** 值不同時附加一項差異。 */
+    fun <T> append(nameKey: String, read: (MouseModeConfig) -> T, text: (T) -> Component) {
+        if (read(from) != read(to)) appendValueChange(nameKey = nameKey, from = text(read(from)), to = text(read(to)))
+    }
+    append(MinecraftClientConfigScreenKeys.MOUSE_MODE_AUTO_ENTER, MouseModeConfig::autoEnterEnabled, ::booleanText)
+    append(MinecraftClientConfigScreenKeys.MOUSE_MODE_ZOOM, MouseModeConfig::zoomPercent, MouseModeConfigTexts::zoom)
+    append(MinecraftClientConfigScreenKeys.MOUSE_MODE_PITCH, MouseModeConfig::pitchDegrees, MouseModeConfigTexts::degrees)
+    append(MinecraftClientConfigScreenKeys.MOUSE_MODE_HAND_TILT, MouseModeConfig::handTilt, MouseModeConfigTexts::handTilt)
+    append(MinecraftClientConfigScreenKeys.MOUSE_MODE_DISCARD_STYLE, MouseModeConfig::discardStyle, MouseModeConfigTexts::discardStyle)
+    append(MinecraftClientConfigScreenKeys.MOUSE_MODE_QUICK_PASS, MouseModeConfig::quickPass, MouseModeConfigTexts::quickInput)
+    append(MinecraftClientConfigScreenKeys.MOUSE_MODE_QUICK_DISCARD, MouseModeConfig::quickDiscardDrawn, MouseModeConfigTexts::quickInput)
+    append(MinecraftClientConfigScreenKeys.MOUSE_MODE_WALL, MouseModeConfig::wallEnabled, ::booleanText)
+    append(MinecraftClientConfigScreenKeys.MOUSE_MODE_LAID_HANDS, MouseModeConfig::laidHandsEnabled, ::booleanText)
+    append(MinecraftClientConfigScreenKeys.MOUSE_MODE_TILE_PROJECTION, MouseModeConfig::tileProjectionEnabled, ::booleanText)
+    append(MinecraftClientConfigScreenKeys.MOUSE_MODE_HAND_ANALYSIS, MouseModeConfig::handAnalysisEnabled, ::booleanText)
 }
 
 /** 附加一般設定值差異。 */

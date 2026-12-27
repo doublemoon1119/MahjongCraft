@@ -53,6 +53,11 @@ class MahjongRoundInfoEntity(
         get() = RoundInfoLineCodec.decode(entityData[LINES])
         set(value) = entityData.set(LINES, RoundInfoLineCodec.encode(value))
 
+    /** 牌牆中最多會翻開幾張牌，包含已經翻開的。滑鼠模式以牌背補上還沒翻開的張數。規則不翻牌時為 0。 */
+    var maximumFaceUpWallTiles: Int
+        get() = entityData[MAXIMUM_FACE_UP_WALL_TILES]
+        set(value) = entityData.set(MAXIMUM_FACE_UP_WALL_TILES, value)
+
     /**
      * 所屬對局是否因所有真人都離線而暫停。client 端 renderer 依此在面板最後加上一行暫停提示。
      *
@@ -187,6 +192,7 @@ class MahjongRoundInfoEntity(
         data.define(LINES, "")
         data.define(MANAGED_TABLE_ID, "")
         data.define(OFFLINE_PAUSED, false)
+        data.define(MAXIMUM_FACE_UP_WALL_TILES, 0)
     }
 
     /**
@@ -196,6 +202,7 @@ class MahjongRoundInfoEntity(
      */
     override fun readAdditionalSaveData(nbt: CompoundTag) {
         entityData.set(LINES, nbt.getString(NBT_KEY_LINES))
+        maximumFaceUpWallTiles = nbt.getInt(NBT_KEY_MAXIMUM_FACE_UP_WALL_TILES)
         managedTableId = ManagedTableNbt.read(nbt)
         managedMatchId = ManagedMatchNbt.read(nbt)
         hiddenUntilGameTime = TableOverlayVisibilityNbt.read(nbt)
@@ -210,6 +217,7 @@ class MahjongRoundInfoEntity(
      */
     override fun addAdditionalSaveData(nbt: CompoundTag) {
         nbt.putString(NBT_KEY_LINES, entityData[LINES])
+        nbt.putInt(NBT_KEY_MAXIMUM_FACE_UP_WALL_TILES, maximumFaceUpWallTiles)
         ManagedTableNbt.write(nbt, managedTableId)
         ManagedMatchNbt.write(nbt, managedMatchId)
         TableOverlayVisibilityNbt.write(nbt, hiddenUntilGameTime)
@@ -231,6 +239,9 @@ class MahjongRoundInfoEntity(
         /** 局況顯示行內容的世界存檔 key。 */
         private const val NBT_KEY_LINES = "Lines"
 
+        /** 牌牆中最多會翻開幾張牌的世界存檔 key。 */
+        private const val NBT_KEY_MAXIMUM_FACE_UP_WALL_TILES = "MaximumFaceUpWallTiles"
+
         /** 同步要顯示的完整內容，編碼格式見 [lines]。 */
         private val LINES: EntityDataAccessor<String> =
             SynchedEntityData.defineId(MahjongRoundInfoEntity::class.java, EntityDataSerializers.STRING)
@@ -238,6 +249,10 @@ class MahjongRoundInfoEntity(
         /** 同步離線暫停狀態，見 [offlinePaused]。 */
         private val OFFLINE_PAUSED: EntityDataAccessor<Boolean> =
             SynchedEntityData.defineId(MahjongRoundInfoEntity::class.java, EntityDataSerializers.BOOLEAN)
+
+        /** 同步牌牆中最多會翻開幾張牌，見 [maximumFaceUpWallTiles]。 */
+        private val MAXIMUM_FACE_UP_WALL_TILES: EntityDataAccessor<Int> =
+            SynchedEntityData.defineId(MahjongRoundInfoEntity::class.java, EntityDataSerializers.INT)
 
         /** 同步所屬麻將桌 UUID。空字串表示尚未指派。 */
         private val MANAGED_TABLE_ID: EntityDataAccessor<String> =

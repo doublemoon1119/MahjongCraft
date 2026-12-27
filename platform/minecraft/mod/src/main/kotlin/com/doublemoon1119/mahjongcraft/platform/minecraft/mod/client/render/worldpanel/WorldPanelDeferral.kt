@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.wor
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.ShaderShadowPass
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.withIdentityModelView
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.withModelView
 import com.mojang.blaze3d.systems.RenderSystem
 import com.mojang.blaze3d.vertex.PoseStack
 import net.minecraft.client.Minecraft
@@ -45,10 +46,7 @@ internal object WorldPanelDeferral {
         if (ShaderShadowPass.active()) return
         val entry = matrices.last()
         val (position, normal) = cameraSpaceTransform(RenderSystem.getModelViewMatrix(), entry.pose(), entry.normal())
-        val distanceSquared = position.m30().toDouble().let { it * it } +
-            position.m31().toDouble().let { it * it } +
-            position.m32().toDouble().let { it * it }
-        val queued = queue.submit(distanceSquared) {
+        val queued = queue.submit(distanceSquared(position)) {
             val stack = PoseStack()
             stack.last().pose().set(position)
             stack.last().normal().set(normal)
@@ -57,6 +55,58 @@ internal object WorldPanelDeferral {
             immediate.endBatch()
         }
         if (!queued) panel(matrices, consumers)
+    }
+
+    /**
+     * 畫一個半透明的人物：世界繪製期間記下目前的座標轉換，等世界畫完再畫，人物後方較晚畫的實體才不會被擋掉。其他時候立刻畫。
+     *
+     * 與面板不同，畫的時候還原當時的模型檢視矩陣，明暗才會與不透明時相同。光影的陰影那一輪不畫。
+     *
+     * @param matrices 人物位置的座標轉換。
+     * @param consumers 立刻畫時使用的繪製緩衝來源。
+     * @param figure 以指定的座標轉換與繪製緩衝畫出人物。
+     */
+    fun drawFigure(matrices: PoseStack, consumers: MultiBufferSource, figure: (PoseStack, MultiBufferSource) -> Unit) {
+        if (ShaderShadowPass.active()) return
+        val modelView = Matrix4f(RenderSystem.getModelViewMatrix())
+        val stack = PoseStack()
+        stack.last().pose().set(matrices.last().pose())
+        stack.last().normal().set(matrices.last().normal())
+        val (position, _) = cameraSpaceTransform(modelView, matrices.last().pose(), matrices.last().normal())
+        val queued = queue.submit(distanceSquared(position)) {
+            withModelView(modelView) {
+                val immediate = Minecraft.getInstance().renderBuffers().bufferSource()
+                figure(stack, immediate)
+                immediate.endBatch()
+            }
+        }
+        if (!queued) figure(matrices, consumers)
+    }
+
+    /**
+     * 一個位置離鏡頭距離的平方。
+     *
+     * @param position 以鏡頭為原點的座標轉換。
+     * @return 距離的平方。
+     */
+    private fun distanceSquared(position: Matrix4f): Double = position.m30().toDouble().let { it * it } +
+        position.m31().toDouble().let { it * it } +
+        position.m32().toDouble().let { it * it }
+
+    /**
+     * 等世界畫完再畫一個固定在鏡頭前面的面板。座標的原點在鏡頭，X 往右、Y 往上、Z 往鏡頭後方。
+     *
+     * 只能在世界繪製開始之後、畫完之前呼叫，其他時候不畫。
+     *
+     * @param distance 面板算是離鏡頭多遠，決定與其他面板的先後。
+     * @param panel 以指定的座標轉換與繪製緩衝畫出整個面板。
+     */
+    fun drawBeforeCamera(distance: Double, panel: (PoseStack, MultiBufferSource) -> Unit) {
+        queue.submit(distance * distance) {
+            val immediate = Minecraft.getInstance().renderBuffers().bufferSource()
+            panel(PoseStack(), immediate)
+            immediate.endBatch()
+        }
     }
 
     /**

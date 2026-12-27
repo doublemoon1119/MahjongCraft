@@ -313,4 +313,22 @@ class AnimationQueueDriverTest {
         assertTrue(shortDone.remainingQueue.isEmpty())
         assertTrue(longDone.remainingQueue.isEmpty())
     }
+
+    /** 略過一段時，等待提早但不早於現在，略過的聲音不播放，之後的聲音與等待提早同樣的時間。 */
+    @Test
+    fun `bringing a queue forward drops skipped sounds and keeps the order`() {
+        fun sound(at: Long) = AnimationStep.PlaySound(soundId = "mahjongcraft:cue", volume = 1f, pitch = 1f, playAtGameTime = at, expiresAtGameTime = at + 2L)
+        val face = AnimationStep.Custom("face_up")
+
+        val result = AnimationQueueDriver.broughtForward(
+            queue = listOf(sound(110L), sound(130L), sound(160L), AnimationStep.WaitUntil(90L), AnimationStep.WaitUntil(120L), face, AnimationStep.WaitUntil(150L)),
+            currentGameTime = 100L,
+            ticks = 30L,
+        )
+
+        assertEquals(
+            expected = listOf(sound(100L), sound(130L), AnimationStep.WaitUntil(90L), AnimationStep.WaitUntil(100L), face, AnimationStep.WaitUntil(120L)),
+            actual = result,
+        )
+    }
 }

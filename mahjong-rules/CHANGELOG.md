@@ -15,6 +15,8 @@ Changes to the MahjongCraft built-in rules. The rules for versions and for this 
   bundle it yet; it is available by registering `GuobiaoMahjongExtension`.
 - Hong Kong mahjong, with its match flow, save and network formats and opponent model, available by registering
   `HongKongMahjongExtension`.
+- Riichi: `paoLiability` in the four-player and three-player settings turns the liability for Daisangen and Daisuushii
+  off. It is on by default, also for settings saved without it.
 
 ### Changed
 

@@ -26,17 +26,18 @@ class MatchSettlementPresentationEntity(
     type: EntityType<out MatchSettlementPresentationEntity>,
     world: Level,
 ) : TablePresentationEntity(type, world),
-    HiddenDebugHitboxEntity {
+    HiddenDebugHitboxEntity,
+    PagedSettlementPanel {
 
     /** 所屬麻將桌。 */
     override val managedTableId: Uuid?
         get() = entityData[TABLE_ID].takeIf(String::isNotBlank)?.let { parseCanonicalUuidOrNull(it) }
 
     /** 舞台開始的絕對遊戲時間。 */
-    val startGameTime: Long get() = entityData[START_GAME_TIME]
+    override val startGameTime: Long get() = entityData[START_GAME_TIME]
 
     /** 舞台結束的絕對遊戲時間。 */
-    val endGameTime: Long get() = entityData[END_GAME_TIME]
+    override val endGameTime: Long get() = entityData[END_GAME_TIME]
 
     /** 使用的宣告式模板 key。 */
     val templateKey: String get() = entityData[TEMPLATE_KEY]
@@ -98,13 +99,22 @@ class MatchSettlementPresentationEntity(
         )
     }
 
+    override fun pages(): List<SettlementPage> = listOf(SettlementPage(index = 0, startTick = PANEL_FADE_IN_START_TICK, fadeOutTick = endGameTime - startGameTime - FADE_OUT_TICKS))
+
+    override fun bringForward(ticks: Long) {
+        check(!level().isClientSide) { "Settlement panels must be brought forward by the server" }
+        entityData.set(START_GAME_TIME, startGameTime - ticks)
+        entityData.set(END_GAME_TIME, endGameTime - ticks)
+        bringQueueForward(ticks)
+    }
+
     /**
      * 取得含 tick delta 的相對演出時間。
      *
      * @param tickDelta 本 tick 的部分經過時間。
      * @return 相對舞台開始時間經過的 tick。
      */
-    fun elapsedTicks(tickDelta: Float): Double = level().gameTime + tickDelta.toDouble() - startGameTime
+    override fun elapsedTicks(tickDelta: Float): Double = level().gameTime + tickDelta.toDouble() - startGameTime
 
     /**
      * 依模板順序取得逐列揭曉的玩家。

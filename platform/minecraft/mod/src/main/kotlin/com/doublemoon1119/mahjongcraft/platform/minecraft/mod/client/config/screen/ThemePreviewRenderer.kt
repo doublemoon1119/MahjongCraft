@@ -17,6 +17,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scene
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.MinecraftTileAssetRegistry
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.GuiGraphics
+import net.minecraft.client.gui.navigation.ScreenRectangle
 import net.minecraft.network.chat.Component
 import kotlin.math.floor
 
@@ -46,6 +47,9 @@ internal class ThemePreviewRenderer(
 
     /** 操作面板的範例，省略上方的觸發牌，讓面板在預覽框中大一點。 */
     private val scenario = HudPreviewScenario.CALL.let { it.copy(prompt = it.prompt.copy(triggerTileAssetKey = null)) }
+
+    /** 滑鼠模式的範例。 */
+    private val mouseMode = MouseModeDemoRenderer(hud, MouseModeDemoRenderer.Contents.THEME)
 
     /**
      * HUD 範例中出現的牌面。
@@ -122,6 +126,15 @@ internal class ThemePreviewRenderer(
             return
         }
         screenBackground.draw(context, layout.previewLeft, layout.previewTop, layout.previewWidth, layout.previewHeight)
+        if (sample == InterfacePreviewSample.MOUSE_MODE) {
+            context.flush()
+            models.draw {
+                val left = layout.previewLeft + ThemeScreenLayout.PAGE_ARROW_WIDTH
+                mouseMode.render(context, scenes, ScreenRectangle(left, layout.previewTop, layout.previewWidth - ThemeScreenLayout.PAGE_ARROW_WIDTH * 2, height))
+                context.flush()
+            }
+            return
+        }
         when (page) {
             is ThemePreviewPage.Interface -> fit(context, layout, height, MENU_WIDTH, MENU_HEIGHT) { renderMenus(context) }
             is ThemePreviewPage.Scene -> {

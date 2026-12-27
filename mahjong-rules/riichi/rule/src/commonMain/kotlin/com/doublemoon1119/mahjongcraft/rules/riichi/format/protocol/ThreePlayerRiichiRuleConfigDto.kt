@@ -24,6 +24,7 @@ import kotlinx.serialization.Serializable
  * @property revealsClosedKanTiles 暗槓時是否揭示牌面。
  * @property transparentTiles 是否使用透明牌。
  * @property buildsWall 是否砌牌牆。
+ * @property paoLiability 是否採用包牌。
  */
 @Serializable
 @SerialName("mahjongcraft:riichi_three_player/rule_config")
@@ -42,4 +43,5 @@ data class ThreePlayerRiichiRuleConfigDto(
     val revealsClosedKanTiles: Boolean,
     val transparentTiles: Boolean,
     val buildsWall: Boolean,
+    val paoLiability: Boolean,
 ) : MahjongRuleConfigDto

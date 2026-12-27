@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.flow.server.game.policy
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
+import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.Wind
 import com.doublemoon1119.mahjongcraft.logic.registry.platform.MahjongModuleRegistryImpl
@@ -109,6 +110,24 @@ class HandReadinessVisibilityPolicyTest {
         )
 
         assertNull(policy.snapshotFor(game, player.id))
+    }
+
+    /** 本局在和牌後繼續時，已經和牌的玩家不再取得分析，不論之後是否還繼續摸打。 */
+    @Test
+    fun `a player who has won gets no more analysis`() {
+        val player = FakeMahjongPlayerFactory.create(hand = FakeHandFactory.create(tiles = tenpaiTiles))
+        val other = FakeMahjongPlayerFactory.create(initialSeat = Wind.SOUTH)
+        val table = FakeRiichiTableStateFactory.create(players = listOf(player), config = RiichiRuleConfig())
+        val flowConfig = GameConfig(RiichiRuleConfig()).flowConfig
+        val finished = Game(tableState = table.copy(players = listOf(other, player), finishedPlayerIds = setOf(player.id)), flowConfig = flowConfig, hostId = player.id)
+        val stillPlaying = Game(
+            tableState = table.copy(players = listOf(player.recordAction(GameAction.Tsumo).recordAction(GameAction.Draw))),
+            flowConfig = flowConfig,
+            hostId = player.id,
+        )
+
+        assertNull(policy.snapshotFor(finished, player.id))
+        assertNull(policy.snapshotFor(stillPlaying, player.id))
     }
 
     /** 整場結束後本局結算已清除，仍不提供聽牌分析，終局排名期間不顯示聽牌 HUD。 */

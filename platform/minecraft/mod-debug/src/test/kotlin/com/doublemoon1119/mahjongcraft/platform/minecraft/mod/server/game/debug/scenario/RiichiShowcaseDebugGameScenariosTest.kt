@@ -20,10 +20,10 @@ class RiichiShowcaseDebugGameScenariosTest {
     /** 檢查情境結果是否符合對局約束。 */
     private val scenarioValidator = DebugGameScenarioValidator(scenarioModuleRegistry)
 
-    /** 兩個情境都登記在 registry 中，且在各種赤寶牌張數下都通過權威驗證。 */
+    /** 每個情境都登記在 registry 中，且在各種赤寶牌張數下都通過權威驗證。 */
     @Test
     fun `showcase scenarios are registered and valid`() {
-        listOf(MIDGAME_ID, TSUMO_ID).forEach { id ->
+        listOf(MIDGAME_ID, TSUMO_ID, REPEAT_TSUMO_ID).forEach { id ->
             RED_DORA_COUNTS.forEach { redDoraCount ->
                 val context = createRiichiScenarioContext(config = RiichiRuleConfig(redDoraCount = redDoraCount))
                 val result = assertNotNull(registry.get(id), id).build(context)
@@ -68,7 +68,7 @@ class RiichiShowcaseDebugGameScenariosTest {
     @Test
     fun `no river has a four and a six of characters next to each other`() {
         val pair = setOf<Tile>(Tile.Numeric(Tile.Suit.Character, 4), Tile.Numeric(Tile.Suit.Character, 6))
-        listOf(MIDGAME_ID, TSUMO_ID).forEach { id ->
+        listOf(MIDGAME_ID, TSUMO_ID, REPEAT_TSUMO_ID).forEach { id ->
             build(id).players.forEach { player ->
                 val river = player.discardPile.entries.map { it.tile.tile }
                 assertFalse(river.zipWithNext().any { (a, b) -> setOf(a, b) == pair }, "$id: $river")
@@ -78,11 +78,19 @@ class RiichiShowcaseDebugGameScenariosTest {
 
     /** 和牌情境剛摸到二條，可以自摸。 */
     @Test
-    fun `the tsumo hand can win on the drawn tile`() {
-        val state = build(TSUMO_ID)
+    fun `the tsumo hands can win on the drawn tile`() {
+        listOf(TSUMO_ID, REPEAT_TSUMO_ID).forEach { id ->
+            val state = build(id)
 
-        assertEquals(TWO_BAMBOO, state.currentPlayer.hand.lastDrawn?.tile)
-        assertTrue(GameAction.Tsumo in state.currentOwnTurnActions())
+            assertEquals(TWO_BAMBOO, state.currentPlayer.hand.lastDrawn?.tile, id)
+            assertTrue(GameAction.Tsumo in state.currentOwnTurnActions(), id)
+        }
+    }
+
+    /** 只有一本場的和牌情境有本場數。 */
+    @Test
+    fun `only the repeat hand has a repeat counter`() {
+        assertEquals(listOf(0, 0, 1), listOf(MIDGAME_ID, TSUMO_ID, REPEAT_TSUMO_ID).map { build(it).comboCount })
     }
 
     /**
@@ -100,6 +108,9 @@ class RiichiShowcaseDebugGameScenariosTest {
 
         /** 和牌演出使用的情境。 */
         const val TSUMO_ID: String = "mahjongcraft:riichi/debug/showcase_tsumo"
+
+        /** 一本場的和牌情境。 */
+        const val REPEAT_TSUMO_ID: String = "mahjongcraft:riichi/debug/showcase_tsumo_repeat"
 
         /** 四人日麻房間設定可選的赤寶牌張數。 */
         val RED_DORA_COUNTS: List<Int> = listOf(0, 3, 4)

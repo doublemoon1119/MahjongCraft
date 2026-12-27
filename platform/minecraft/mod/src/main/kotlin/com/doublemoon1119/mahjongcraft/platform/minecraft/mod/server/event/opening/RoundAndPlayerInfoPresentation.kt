@@ -54,6 +54,7 @@ class RoundAndPlayerInfoPresentation(
                 tableLocation = resolved.location,
                 tableFacing = resolved.facing,
                 lines = lines,
+                maximumFaceUpWallTiles = roundInfoLineDisplayRegistry.maximumFaceUpWallTiles(ruleModuleId, tableState),
             ),
         )
         presentTableStatus(gameId, game, resolved, tableState)

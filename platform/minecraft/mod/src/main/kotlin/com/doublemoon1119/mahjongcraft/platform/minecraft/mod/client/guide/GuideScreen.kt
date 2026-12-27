@@ -6,6 +6,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisio
 import com.doublemoon1119.mahjongcraft.platform.minecraft.guide.MinecraftGuideScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.background.fillBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.screen.MahjongHudPreviewRenderer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.screen.MouseModeDemoRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.fitClientText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.CardBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.MahjongScreen
@@ -29,6 +30,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.toAssetKey
 import net.minecraft.ChatFormatting
 import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.components.Tooltip
+import net.minecraft.client.gui.navigation.ScreenRectangle
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen
 import net.minecraft.locale.Language
@@ -81,6 +83,9 @@ internal class GuideScreen(
 
     /** 畫示意場景。畫面移除時釋放。 */
     private val sceneRenderer = sceneRenderers.create()
+
+    /** 畫滑鼠模式的示意畫面。 */
+    private val mouseModeDemo = MouseModeDemoRenderer(hudPreview, MouseModeDemoRenderer.Contents.GUIDE)
 
     /** 各場景被拖曳轉動的水平角度，以場景在 [GuideContentLayout.elements] 中的位置為鍵。 */
     private val yawOffsets = mutableMapOf<Int, Float>()
@@ -216,6 +221,17 @@ internal class GuideScreen(
         return button
     }
 
+    /**
+     * 把目前頁籤的滑鼠模式示意畫面捲進內容區，讓自動測試檢查它的說明。
+     *
+     * @return 示意畫面在畫面上的範圍。目前頁籤沒有時為 null。
+     */
+    fun revealMouseMode(): ScreenRectangle? {
+        val view = content.elements.filterIsInstance<GuideElement.MouseModeView>().firstOrNull() ?: return null
+        scroll.scrollBy(amount = (scroll.offset - view.y) / PixelScrollState.SCROLL_STEP, layout = layout, contentHeight = content.height)
+        return ScreenRectangle(layout.contentLeft + view.x, layout.contentTop - scroll.offset.toInt() + view.y, view.width, view.height)
+    }
+
     /** 各場景被拖曳轉動的角度總和，讓自動測試確認場景拖曳的效果。 */
     val totalSceneYaw: Float get() = yawOffsets.values.sum()
 
@@ -286,6 +302,13 @@ internal class GuideScreen(
                 mouseX,
                 mouseY,
             )
+            is ContentTooltip.MouseMode -> context.renderTooltip(
+                font,
+                font.split(Component.translatable(mouseModeDescription(tooltip.hover.part)), tooltipWidth()),
+                GuideTooltipPlacement(anchorTop = tooltip.hover.area.top(), anchorBottom = tooltip.hover.area.bottom()),
+                mouseX,
+                mouseY,
+            )
             is ContentTooltip.Item -> context.renderComponentTooltip(font, tooltip.lines, mouseX, mouseY)
             null -> Unit
         }
@@ -352,6 +375,13 @@ internal class GuideScreen(
                 }
                 is GuideElement.Recipe -> renderRecipe(context, element.layout, originX, originY, pointerX, pointerY)?.let { tooltip = ContentTooltip.Item(it) }
                 is GuideElement.DecisionPanel -> hudPreview.renderDecisionPanelAt(context, element.prompt, originX + element.x, top, element.width)
+                is GuideElement.MouseModeView -> mouseModeDemo.render(
+                    context = context,
+                    scenes = sceneRenderer,
+                    area = ScreenRectangle(originX + element.x, top, element.width, element.height),
+                    mouseX = if (draggingScene == null) pointerX else OUTSIDE,
+                    mouseY = if (draggingScene == null) pointerY else OUTSIDE,
+                )?.let { tooltip = ContentTooltip.MouseMode(it) }
                 is GuideElement.ActionButton -> Unit
             }
         }
@@ -496,10 +526,29 @@ internal class GuideScreen(
      * @return 提示的各行。
      */
     private fun sceneTooltipLines(region: GuideSceneRegion): List<FormattedCharSequence> {
-        val maximumWidth = (width * GuideTooltipPlacement.MAXIMUM_WIDTH_RATIO).toInt().coerceAtLeast(MINIMUM_TOOLTIP_WIDTH)
         val lines = listOf(Component.translatable(region.nameKey)) +
             Component.translatable(region.descriptionKey).string.split('\n').map { Component.literal(it).withStyle(ChatFormatting.GRAY) }
-        return lines.flatMap { line -> font.split(line, maximumWidth) }
+        return lines.flatMap { line -> font.split(line, tooltipWidth()) }
+    }
+
+    /** 示意畫面的提示每行最寬多少。 */
+    private fun tooltipWidth(): Int = (width * GuideTooltipPlacement.MAXIMUM_WIDTH_RATIO).toInt().coerceAtLeast(MINIMUM_TOOLTIP_WIDTH)
+
+    /**
+     * 滑鼠模式示意畫面中一個部分的說明。
+     *
+     * @param part 哪個部分。
+     * @return 說明的翻譯鍵。
+     */
+    private fun mouseModeDescription(part: MouseModeDemoRenderer.Part): String = when (part) {
+        MouseModeDemoRenderer.Part.HAND -> MinecraftGuideScreenKeys.PLAY_MOUSE_EXAMPLE_HAND
+        MouseModeDemoRenderer.Part.ACTIONS -> MinecraftGuideScreenKeys.PLAY_MOUSE_EXAMPLE_ACTIONS
+        MouseModeDemoRenderer.Part.COUNTDOWN -> MinecraftGuideScreenKeys.PLAY_MOUSE_EXAMPLE_COUNTDOWN
+        MouseModeDemoRenderer.Part.SETTINGS -> MinecraftGuideScreenKeys.PLAY_MOUSE_EXAMPLE_SETTINGS
+        MouseModeDemoRenderer.Part.ROUND_INFO -> MinecraftGuideScreenKeys.PLAY_MOUSE_EXAMPLE_ROUND
+        MouseModeDemoRenderer.Part.PLAYER -> MinecraftGuideScreenKeys.PLAY_MOUSE_EXAMPLE_PLAYER
+        MouseModeDemoRenderer.Part.DISCARD -> MinecraftGuideScreenKeys.PLAY_MOUSE_EXAMPLE_DISCARD
+        MouseModeDemoRenderer.Part.TABLE_STATUS -> MinecraftGuideScreenKeys.PLAY_MOUSE_EXAMPLE_TABLE_STATUS
     }
 
     override fun mouseWheelScrolled(mouseX: Double, mouseY: Double, amount: Double): Boolean {
@@ -576,6 +625,13 @@ internal class GuideScreen(
          * @property hover 指著的東西與它在畫面上的範圍。
          */
         data class Scene(val hover: GuideSceneHover) : ContentTooltip
+
+        /**
+         * 滑鼠模式示意畫面中指著的部分，提示框避開它的範圍。
+         *
+         * @property hover 指著的部分與它在畫面上的範圍。
+         */
+        data class MouseMode(val hover: MouseModeDemoRenderer.Hover) : ContentTooltip
 
         /**
          * 配方中指著的物品，使用原版物品提示。

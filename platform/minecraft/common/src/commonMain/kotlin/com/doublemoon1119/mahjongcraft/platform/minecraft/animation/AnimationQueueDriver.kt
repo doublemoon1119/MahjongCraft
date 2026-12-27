@@ -69,6 +69,31 @@ object AnimationQueueDriver {
     }
 
     /**
+     * 把 [queue] 還沒到的時間都提早 [ticks]，演出略過中間一段時使用。
+     *
+     * - 等待最早提早到 [currentGameTime]，之後的動作照原本的順序接續。
+     * - 落在略過那一段裡的聲音不播放，避免略過的聲音同時響起。
+     *
+     * @param C 實體專屬自訂步驟的資料型別。
+     * @param queue 目前待執行的步驟。
+     * @param currentGameTime 目前的絕對遊戲時間。
+     * @param ticks 提早多少 tick。
+     * @return 提早後的新佇列。
+     */
+    fun <C> broughtForward(queue: List<AnimationStep<C>>, currentGameTime: Long, ticks: Long): List<AnimationStep<C>> = queue.mapNotNull { step ->
+        when {
+            step is AnimationStep.WaitUntil && step.gameTime > currentGameTime -> step.copy(gameTime = maxOf(currentGameTime, step.gameTime - ticks))
+
+            step is AnimationStep.PlaySound && step.playAtGameTime > currentGameTime ->
+                step
+                    .copy(playAtGameTime = step.playAtGameTime - ticks, expiresAtGameTime = step.expiresAtGameTime - ticks)
+                    .takeIf { it.playAtGameTime >= currentGameTime }
+
+            else -> step
+        }
+    }
+
+    /**
      * 依 [currentGameTime] 推進 [queue]：到期的 [AnimationStep.PlaySound] 不受結構型 step 阻擋，其他瞬間
      * step（[AnimationStep.Teleport]／[AnimationStep.SetInvisible]／[AnimationStep.Custom]）連續處理到下一個
      * 計時 step 為止。計時 step（[AnimationStep.WaitUntil]／[AnimationStep.PlayMotion]）未到期就停在原地，
