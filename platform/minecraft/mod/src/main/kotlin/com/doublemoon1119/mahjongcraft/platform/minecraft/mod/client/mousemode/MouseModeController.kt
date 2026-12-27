@@ -14,6 +14,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.camera.TableCameraOrbi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.camera.TableCameraView
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftClientConfigScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.DiceAnimationVector
+import com.doublemoon1119.mahjongcraft.platform.minecraft.figure.FigureFades
+import com.doublemoon1119.mahjongcraft.platform.minecraft.figure.FigureOpacity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongClientConfigStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MouseModeConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MouseModeDiscardStyle
@@ -62,6 +64,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mousemode.MouseModeSta
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mousemode.MouseModeZoomLimit
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mousemode.RaisedTiles
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mousemode.SpectatedTablePicker
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mousemode.TableSightline
 import com.doublemoon1119.mahjongcraft.platform.minecraft.seating.MahjongSeatingTableLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftMessageKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.MinecraftTileAssetRegistry
@@ -74,8 +77,11 @@ import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.navigation.ScreenRectangle
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.client.player.LocalPlayer
+import net.minecraft.client.renderer.entity.LivingEntityRenderer
 import net.minecraft.core.BlockPos
+import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.network.chat.Component
+import net.minecraft.resources.ResourceLocation
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.LivingEntity
 import net.minecraft.world.level.ClipContext
@@ -209,12 +215,54 @@ class MouseModeController(
 
             entity is MahjongTileEntity -> camera.progress >= HIDING_PROGRESS && wall.hides(entity)
 
-            entity !is LivingEntity && entity !is MahjongBotEntity -> false
+            else -> opacity(entity) <= 0f
+        }
 
-            // 移動到一半才藏起來，離開玩家的視角之前看得到的人不會突然消失。
-            else -> camera.progress >= HIDING_PROGRESS && viewedSeat?.blocksView(entity.x, entity.z) == true
+        override fun opacity(entity: Entity): Float {
+            if (!camera.isAway) figureFades.clear()
+            if (!camera.isAway || entity !is LivingEntity && entity !is MahjongBotEntity || entity.isInvisible) return 1f
+            val target = figureOpacity(entity)
+            return if (fades(entity)) {
+                figureFades.opacityOf(entity.id, target, clock.now())
+            } else if (target < 1f) {
+                0f
+            } else {
+                1f
+            }
         }
     }
+
+    /**
+     * 一個人應有的不透明度。
+     *
+     * - 移動到一半才開始變淡，離開玩家的視角之前看得到的人不會消失。
+     * - 正對著一家時，坐在鏡頭這一側的人不畫，才不會與放大的手牌重疊。
+     * - 自己轉動鏡頭時，真的擋住牌桌的人畫成半透明。
+     *
+     * @param entity 人。
+     * @return 0 到 1 之間的不透明度，0 表示不畫。
+     */
+    private fun figureOpacity(entity: Entity): Float {
+        val seat = viewedSeat?.takeIf { camera.progress >= HIDING_PROGRESS } ?: return 1f
+        if (!turned) return if (seat.blocksView(entity.x, entity.z)) 0f else 1f
+        val eye = camera.current?.pose ?: return 1f
+        val box = entity.boundingBox
+        val blocks = TableSightline(centerX = seat.centerX, tabletopY = seat.tabletopY, centerZ = seat.centerZ).isBlockedBy(
+            eye = DiceAnimationVector(eye.x, eye.y, eye.z),
+            body = TableSightline.Body(x = entity.x, z = entity.z, halfWidth = box.xsize / 2, bottomY = box.minY, topY = box.maxY),
+        )
+        return if (blocks) FigureOpacity.TRANSLUCENT else 1f
+    }
+
+    /**
+     * 是否能畫成半透明：機器人與原版的生物。其他模組的模型不一定支援，改為直接不畫。
+     *
+     * @param entity 人。
+     * @return 能畫成半透明時為 true。
+     */
+    private fun fades(entity: Entity): Boolean = entity is MahjongBotEntity ||
+        BuiltInRegistries.ENTITY_TYPE.getKey(entity.type).namespace == ResourceLocation.DEFAULT_NAMESPACE &&
+        Minecraft.getInstance().entityRenderDispatcher.getRenderer(entity) is LivingEntityRenderer<*, *>
 
     /** 這一幀世界中的面板要在游標旁顯示的文字。沒有時為 null。 */
     private var tooltip: Component? = null
@@ -228,6 +276,12 @@ class MouseModeController(
 
     /** 鏡頭最近看著的牌桌與座位。離開後鏡頭移回去的期間仍是同一個。 */
     private var viewedSeat: MouseModeSeat? = null
+
+    /** 鏡頭是否正停在自己轉動到的角度，而不是正對著一家。 */
+    private var turned = false
+
+    /** 擋住牌桌的人的淡入淡出。 */
+    private val figureFades = FigureFades()
 
     /** 按鍵按下後還沒放開。按住不放時系統會重複送出按鍵，這段期間不再切換。 */
     private var holdingKey = false
@@ -1199,8 +1253,8 @@ class MouseModeController(
         val orbit = current.orbit?.takeIf { stage != MouseModeStage.SHOWCASE }
         val shot = if (orbit == null) shotOf(client, player, current.seat, stage) else orbitShot(client, player, current.seat, orbit)
         camera.target = shot
-        // 轉動鏡頭後，擋在鏡頭前面的人要依現在的方向判斷。
         viewedSeat = if (orbit == null) current.seat else current.seat.copy(yaw = orbit.yawDegrees)
+        turned = orbit != null
         val playsRound = stage == MouseModeStage.TABLE && playsRound(client, current.seat.tableId)
         val handOwner = if (current.spectating) followWatchedHand(current.seat, enlarged = current.orbit == null) else player.uuid.toKotlinUuid()
         camera.handTarget = if (handOwner != null && playsRound) handCloseUp(client, handOwner, current.seat, shot) else null

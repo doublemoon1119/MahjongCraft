@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.table
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.SceneEntityTranslucency
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongBotEntity
 import com.mojang.blaze3d.vertex.PoseStack
 import net.minecraft.client.renderer.MultiBufferSource
@@ -41,8 +42,10 @@ class MahjongBotEntityRenderer(
             seated = entity.isPassenger,
             swingProgress = entity.swingProgress(tickDelta),
             idleTime = (entity.tickCount + tickDelta).toDouble() * IDLE_SPEED + phase,
+            alpha = SceneEntityTranslucency.alpha(1f),
         )
-        super.render(entity, yaw, tickDelta, matrices, vertexConsumers, light)
+        // 只剩頭上的名字，半透明時不畫。
+        if (!SceneEntityTranslucency.isActive()) super.render(entity, yaw, tickDelta, matrices, vertexConsumers, light)
     }
 
     /** 牌體模型從方塊材質圖集選取自己的公開材質。 */

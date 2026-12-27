@@ -141,8 +141,8 @@ class ClientHandTileLayoutController(
     /** 本人升起的手牌與高度，0 為原位，1 為完全升起，每幀讀取一次。只改變本人看到的樣子。 */
     var ownRaisedTiles: () -> Map<Uuid, Float> = { emptyMap() }
 
-    /** 本幀升起的牌離原位多高，以牌實體 UUID 為鍵。 */
-    private var raisedHeights: Map<Uuid, Double> = emptyMap()
+    /** 本幀升起的牌離原位多遠，以牌實體 UUID 為鍵。 */
+    private var raisedOffsets: Map<Uuid, DiceAnimationVector> = emptyMap()
 
     /** 本人每張立牌最後一次在手牌中的位置，鳴出的牌從這裡離開。 */
     private val handPositions = mutableMapOf<Uuid, DiceAnimationVector>()
@@ -250,7 +250,7 @@ class ClientHandTileLayoutController(
             }
         }
         slots.keys.retainAll(active)
-        raisedHeights = emptyMap()
+        raisedOffsets = emptyMap()
         layHands(tilesByTable, next, time)
         projectedFaces = projectFaces(tilesByTable, next, time)
         posedHand(nextSeatedFrame, time)?.let { posed -> poseHand(posed, tilesByTable[posed.tableId].orEmpty(), next) }
@@ -429,7 +429,7 @@ class ClientHandTileLayoutController(
     }
 
     /**
-     * 讓本人或正在旁觀的那一家立著的手牌往後傾斜並整排移動，本人選中的牌升起。
+     * 讓本人或正在旁觀的那一家立著的手牌往後傾斜並整排移動，本人選中的牌沿著牌面升起，與旁邊的牌保持在同一個平面。
      *
      * 攤開、打出或鳴出的牌從當下的樣子漸漸回到共享呈現。摸到的牌出現時已經在手牌旁邊的位置上方，短短地落下。
      * 理牌與落下時沿著往後傾斜的牌面移動，不會往鏡頭靠近。
@@ -449,7 +449,7 @@ class ClientHandTileLayoutController(
             clearPose()
             return
         }
-        val heights = mutableMapOf<Uuid, Double>()
+        val offsets = mutableMapOf<Uuid, DiceAnimationVector>()
         val handIds = (hand.standingTiles.map { it.id } + listOfNotNull(hand.lastDrawn?.id)).toSet()
         val ownLayout = slots[SlotKey(posed.tableId, posed.matchId, posed.player.id)]?.layout
         val standingIds = tilesById.filter { (tileId, tile) ->
@@ -486,10 +486,14 @@ class ClientHandTileLayoutController(
                 it.copy(position = position)
             }
             val height = raised[tileId]?.let { it * tile.tileSize.height * RAISED_RATIO }
-            if (height != null) heights[id] = height
-            transforms[id] = if (height == null) tilted else tilted.copy(position = tilted.position.copy(y = tilted.position.y + height))
+            val lifted = if (height == null) tilted else tilted.raisedAlongFace(tilted.poseDegrees.toDouble(), height)
+            if (height != null) {
+                val (from, to) = tilted.position to lifted.position
+                offsets[id] = DiceAnimationVector(to.x - from.x, to.y - from.y, to.z - from.z)
+            }
+            transforms[id] = lifted
         }
-        raisedHeights = heights
+        raisedOffsets = offsets
     }
 
     /**
@@ -804,12 +808,12 @@ class ClientHandTileLayoutController(
      */
     fun hitPoint(entity: MahjongTileEntity, start: Vec3, end: Vec3): Vec3? {
         val transform = display(entity) ?: return entity.boundingBox.clip(start, end).orElse(null)
-        val height = raisedHeights[entity.uuid.toKotlinUuid()] ?: 0.0
-        return listOf(0.0, height).distinct().mapNotNull { offset ->
+        val raised = raisedOffsets[entity.uuid.toKotlinUuid()]
+        return listOfNotNull(DiceAnimationVector.ZERO, raised).mapNotNull { offset ->
             transform.hitProgress(
                 size = entity.tileSize,
-                start = DiceAnimationVector(start.x, start.y + offset, start.z),
-                end = DiceAnimationVector(end.x, end.y + offset, end.z),
+                start = DiceAnimationVector(start.x + offset.x, start.y + offset.y, start.z + offset.z),
+                end = DiceAnimationVector(end.x + offset.x, end.y + offset.y, end.z + offset.z),
             )
         }.minOrNull()?.let { start.lerp(end, it) }
     }
@@ -903,7 +907,7 @@ class ClientHandTileLayoutController(
         slots.values.forEach { it.layout.clear() }
         slots.clear()
         frame = emptyMap()
-        raisedHeights = emptyMap()
+        raisedOffsets = emptyMap()
         posedPlayer = null
         clearPose()
         laidMembership.clear()
@@ -946,8 +950,8 @@ class ClientHandTileLayoutController(
     )
 
     private companion object {
-        /** 選中的牌完全升起時，離原位多少個牌高。 */
-        const val RAISED_RATIO: Double = 0.25
+        /** 選中的牌完全升起時，沿著牌面離原位多少個牌高。 */
+        const val RAISED_RATIO: Double = 0.3
 
         /** 摸到的牌落下時，離手牌的高度是桌上共用高度的幾倍，約為 0.8 個牌高。 */
         const val LANDING_HEIGHT_RATIO: Double = 0.3

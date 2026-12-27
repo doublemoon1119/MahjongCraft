@@ -13,6 +13,7 @@ import com.doublemoon1119.mahjongcraft.logic.table.TilePose
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableFacing
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableSeatLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterSnapshot
+import com.doublemoon1119.mahjongcraft.platform.minecraft.figure.FigureOpacity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.HandReveal
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.HistoryReplayArrangement
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.HistoryReplayCallVoice
@@ -353,7 +354,7 @@ internal class HistoryReplayTableScene(
             seatYaw = seatYaw,
             cameraYaw = cameraYaw(),
         )
-        val alpha = figureAlpha[initialSeat]?.let { HistoryReplayFigureOpacity.approach(it, target, frameElapsed) } ?: target
+        val alpha = figureAlpha[initialSeat]?.let { FigureOpacity.approach(it, target, frameElapsed) } ?: target
         figureAlpha[initialSeat] = alpha
         return alpha
     }

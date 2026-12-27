@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.step.match
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.camera.TableCameraOrbit
+import com.doublemoon1119.mahjongcraft.platform.minecraft.figure.FigureOpacity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongClientConfigStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestContext
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestCursor
@@ -25,6 +26,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.Mous
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModeInfoRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientMahjongStateStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tile.ClientHandTileLayoutController
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongBotEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongTableStatusEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.autotest.AutotestBotPlayer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.autotest.AutotestServerTable
@@ -32,7 +34,9 @@ import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleModul
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import net.minecraft.core.BlockPos
+import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.player.Player
+import net.minecraft.world.phys.Vec3
 import org.koin.core.context.GlobalContext
 import org.lwjgl.glfw.GLFW
 import kotlin.uuid.Uuid
@@ -42,7 +46,7 @@ import kotlin.uuid.Uuid
  *
  * - 方向鍵與點資訊框都可以換到另一家的方向。
  * - 只能看，點牌桌不會離開。看得到牌面時，正在看的那一家的手牌移到鏡頭前面，換方向後換成另一家的。
- * - 開啟設定後，其他人的手牌攤開平放。按住右鍵拖曳可以轉動鏡頭，按方向鍵後回到正對著一家。
+ * - 開啟設定後，其他人的手牌攤開平放。按住右鍵拖曳可以轉動鏡頭，擋住牌桌的人變成半透明，按方向鍵後回到正對著一家。
  * - 對局結束後自動離開。
  */
 internal object AutotestMouseModeSpectateStep : AutotestStep {
@@ -86,7 +90,7 @@ internal object AutotestMouseModeSpectateStep : AutotestStep {
         check("The mode only watches", mouseMode.isSpectating)
         check("The watched hand moves to the camera", waitUntil(MOUSE_MODE_CAMERA_TICKS) { mouseModeCamera.handTarget != null && mouseModeCameraSettled() })
         val others = client.level?.entitiesForRendering()?.toList().orEmpty().filter { it is Player && it !== client.player }
-        check("The watched player does not block the camera", others.isNotEmpty() && others.all(MouseModeHook::hides), "${others.map { it.position() }}")
+        check("The watched player does not block the camera", others.isNotEmpty() && waitUntil(MOUSE_MODE_CAMERA_TICKS) { others.all(MouseModeHook::hides) }, "${others.map { it.position() }}")
         screenshot("watching")
 
         val first = mouseModeCamera.target
@@ -99,7 +103,7 @@ internal object AutotestMouseModeSpectateStep : AutotestStep {
         check("Holding the arrow key turns only once", mouseModeCamera.target == turned)
         checkNotNull(client.screen).keyReleased(GLFW.GLFW_KEY_RIGHT, 0, 0)
         check("The camera settles at the next seat", waitUntil(MOUSE_MODE_CAMERA_TICKS) { mouseModeCamera.handTarget != null && mouseModeCameraSettled() })
-        check("The player on the side is shown", others.none(MouseModeHook::hides))
+        check("The player on the side is shown", waitUntil(MOUSE_MODE_CAMERA_TICKS) { others.all { MouseModeHook.opacity(it) == 1f } })
         screenshot("next-seat")
 
         checkLaidHands(tableId)
@@ -157,14 +161,34 @@ internal object AutotestMouseModeSpectateStep : AutotestStep {
         drag(right = TURN_PIXELS, down = -LOW_PIXELS)
         check("Turning the camera puts the hand back on the table", waitUntil(MOUSE_MODE_CAMERA_TICKS) { mouseModeCamera.handTarget == null && mouseModeCamera.handProgress <= 0.0 && mouseModeCameraSettled() })
         check("The camera looks almost level", mouseModeCamera.target?.pose?.pitch == TableCameraOrbit.PITCH_RANGE.start, "${mouseModeCamera.target?.pose}")
+        val low = { figures().map(MouseModeHook::opacity).toSet() }
+        check("Only the people in front of the low camera turn translucent", waitUntil(MOUSE_MODE_CAMERA_TICKS) { low() == setOf(FigureOpacity.TRANSLUCENT, 1f) }, "${low()}")
         screenshot("turned-low")
+        val player = figures().filterIsInstance<Player>().single()
+        val faded = (0 until SEAT_COUNT).any {
+            drag(right = QUARTER_PIXELS, down = 0.0)
+            waitUntil(MOUSE_MODE_CAMERA_TICKS) { mouseModeCameraSettled() }
+            waitTicks(FADE_TICKS)
+            MouseModeHook.opacity(player) == FigureOpacity.TRANSLUCENT
+        }
+        check("A player in front of the camera turns translucent", faded)
+        screenshot("turned-low-player")
         drag(right = 0.0, down = LOW_PIXELS * 2)
         check("The camera looks almost straight down", waitUntil(MOUSE_MODE_CAMERA_TICKS) { mouseModeCamera.target?.pose?.pitch == TableCameraOrbit.PITCH_RANGE.endInclusive && mouseModeCameraSettled() })
+        check("Nobody blocks the high camera", waitUntil(MOUSE_MODE_CAMERA_TICKS) { figures().all { MouseModeHook.opacity(it) == 1f } })
         screenshot("turned-high")
+        drag(right = 0.0, down = -MIDDLE_PIXELS)
+        check("The camera settles in the middle", waitUntil(MOUSE_MODE_CAMERA_TICKS) { mouseModeCameraSettled() })
+        waitTicks(MOUSE_MODE_TICKS)
+        screenshot("turned-middle")
         checkNotNull(client.screen).keyPressed(GLFW.GLFW_KEY_LEFT, 0, 0)
         checkNotNull(client.screen).keyReleased(GLFW.GLFW_KEY_LEFT, 0, 0)
         check("The arrow key returns to the front of a seat", waitUntil(MOUSE_MODE_CAMERA_TICKS) { mouseModeCamera.handTarget != null && mouseModeCameraSettled() })
     }
+
+    /** 坐在牌桌旁的玩家與機器人，不含本機玩家。 */
+    private fun AutotestContext.figures(): List<Entity> = client.level?.entitiesForRendering()?.toList().orEmpty()
+        .filter { (it is Player || it is MahjongBotEntity) && it !== client.player && it.distanceToSqr(Vec3.atCenterOf(TABLE_POSITION)) < SEATED_DISTANCE * SEATED_DISTANCE }
 
     /**
      * 按住右鍵從畫面中央拖曳。
@@ -221,6 +245,18 @@ internal object AutotestMouseModeSpectateStep : AutotestStep {
 
     /** 轉到接近平視時往上拖曳的距離，超過能轉到的範圍。 */
     private const val LOW_PIXELS = 200.0
+
+    /** 從最高的角度轉回大約 45 度時往上拖曳的距離。 */
+    private const val MIDDLE_PIXELS = 80.0
+
+    /** 鏡頭停好後多久，人物一定已經變淡或恢復。 */
+    private const val FADE_TICKS = 20
+
+    /** 繞牌桌轉大約四分之一圈時往旁邊拖曳的距離。 */
+    private const val QUARTER_PIXELS = 180.0
+
+    /** 坐著的人離牌桌多近。 */
+    private const val SEATED_DISTANCE = 3.0
 
     /** 平放的牌的翻轉角。 */
     private const val FLAT_DEGREES = 90.0f

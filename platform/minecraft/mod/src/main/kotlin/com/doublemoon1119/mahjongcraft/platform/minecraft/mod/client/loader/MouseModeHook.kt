@@ -98,4 +98,13 @@ object MouseModeHook {
      */
     @JvmStatic
     fun hides(entity: Entity): Boolean = view?.hides(entity) == true
+
+    /**
+     * 站在鏡頭與牌桌之間的人要畫得多淡。
+     *
+     * @param entity 要畫的實體。
+     * @return 0 到 1 之間的不透明度，1 表示照原版繪製。
+     */
+    @JvmStatic
+    fun opacity(entity: Entity): Float = view?.opacity(entity) ?: 1f
 }
