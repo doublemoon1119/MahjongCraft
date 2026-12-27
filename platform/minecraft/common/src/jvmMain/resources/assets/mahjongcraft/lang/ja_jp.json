@@ -123,6 +123,8 @@
   "mahjongcraft.client_config.mouse_mode.quick_discard.description": "自分の番に、この操作でツモった牌を捨てます\n和了できるときは働きません",
   "mahjongcraft.client_config.mouse_mode.quick_pass": "クイックパス",
   "mahjongcraft.client_config.mouse_mode.quick_pass.description": "チー、ポン、カンができるとき、この操作でパスします\n和了できるときは働きません",
+  "mahjongcraft.client_config.mouse_mode.tile_projection": "透明牌の牌面を卓に表示",
+  "mahjongcraft.client_config.mouse_mode.tile_projection.description": "ほかの人の手牌の前の卓上に、透明牌の牌面を表示します　観戦中は、倒した手牌を除く全員分を表示します\n自分の画面だけに影響します\n牌山で隠れるときは「牌山」をオフにしてください",
   "mahjongcraft.client_config.mouse_mode.wall": "牌山",
   "mahjongcraft.client_config.mouse_mode.wall.description": "オフにすると、配牌が終わった後は牌山を表示しません\n自分の画面だけに影響します\nめくられた表示牌は左上に表示されます",
   "mahjongcraft.client_config.mouse_mode.zoom": "ズーム",

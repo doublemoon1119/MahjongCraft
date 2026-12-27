@@ -266,7 +266,10 @@ class MouseModeController(
     internal val notice = MouseModeNotice(clock)
 
     /** 旁觀時要攤開平放的手牌。沒有時為 null。 */
-    private var laidHands: ClientHandTileLayoutController.LaidHands? = null
+    private var laidHands: ClientHandTileLayoutController.TableHands? = null
+
+    /** 要把透明牌的牌面投影到桌面上的手牌。沒有時為 null。 */
+    private var projectedHands: ClientHandTileLayoutController.ProjectedHands? = null
 
     /** 滑鼠模式的個人設定。 */
     private val config: MouseModeConfig get() = configStore.current.mouseMode
@@ -351,6 +354,7 @@ class MouseModeController(
         handLayout.ownHandOffset = camera::handOffset
         handLayout.watchedHand = { watchedHand }
         handLayout.laidHands = { laidHands }
+        handLayout.projectedHands = { projectedHands }
         handLayout.ownRaisedTiles = ::raisedHeights
         events.onClientTickEnd(::tick)
         events.onClientDisconnect {
@@ -986,6 +990,7 @@ class MouseModeController(
         if (session == null) return
         session = null
         laidHands = null
+        projectedHands = null
         notice.clear()
         cancelArranging()
         raisedTiles.select(emptySet(), clock.now())
@@ -1200,6 +1205,24 @@ class MouseModeController(
         val handOwner = if (current.spectating) followWatchedHand(current.seat, enlarged = current.orbit == null) else player.uuid.toKotlinUuid()
         camera.handTarget = if (handOwner != null && playsRound) handCloseUp(client, handOwner, current.seat, shot) else null
         laidHands = if (current.spectating && config.laidHandsEnabled && playsRound) laidHands(current) else null
+        projectedHands = if (config.tileProjectionEnabled && playsRound) projectedHands(player, current) else null
+    }
+
+    /**
+     * 要把透明牌的牌面投影到桌面上的手牌：自己以外的每一家，旁觀時為每一家。
+     *
+     * @param player 本機玩家。
+     * @param current 進行中的滑鼠模式。
+     * @return 要投影的手牌。
+     */
+    private fun projectedHands(player: LocalPlayer, current: Session): ClientHandTileLayoutController.ProjectedHands {
+        val ownId = player.uuid.toKotlinUuid().takeUnless { current.spectating }
+        val players = stateStore.gameSnapshot(current.seat.tableId)?.players.orEmpty()
+        return ClientHandTileLayoutController.ProjectedHands(
+            tableId = current.seat.tableId,
+            playerIds = players.map { it.id }.filterTo(mutableSetOf()) { it != ownId },
+            tabletopY = current.seat.tabletopY,
+        )
     }
 
     /**
@@ -1208,11 +1231,11 @@ class MouseModeController(
      * @param current 進行中的旁觀。
      * @return 要攤開的手牌。
      */
-    private fun laidHands(current: Session): ClientHandTileLayoutController.LaidHands {
+    private fun laidHands(current: Session): ClientHandTileLayoutController.TableHands {
         val players = stateStore.gameSnapshot(current.seat.tableId)?.players.orEmpty()
         val watched = players.getOrNull(current.seat.seatIndex)?.id.takeIf { current.orbit == null }
         val returning = watchedHand?.second.takeIf { camera.handProgress > 0.0 }
-        return ClientHandTileLayoutController.LaidHands(
+        return ClientHandTileLayoutController.TableHands(
             tableId = current.seat.tableId,
             playerIds = players.filter { it.showsHand() && it.id != watched && it.id != returning }.mapTo(mutableSetOf()) { it.id },
         )

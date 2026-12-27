@@ -96,6 +96,8 @@ quick-discard-drawn = "double-click-blank"
 wall-enabled = false
 # While watching a match in mouse mode, lay the hands of the other players flat and face up.
 laid-hands-enabled = true
+# Show the faces of the transparent tiles in other hands on the table in front of them. All hands while watching.
+tile-projection-enabled = false
 # Show hand analysis in mouse mode. First person uses "discard-analysis-enabled" instead.
 hand-analysis-enabled = false
 # Show the key for mouse mode when a match starts. Turned off once you have used mouse mode.

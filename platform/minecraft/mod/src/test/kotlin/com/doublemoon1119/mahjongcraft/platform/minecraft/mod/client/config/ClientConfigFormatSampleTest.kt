@@ -49,6 +49,7 @@ class ClientConfigFormatSampleTest {
                 quickDiscardDrawn = MouseModeQuickInput.DOUBLE_CLICK_BLANK,
                 wallEnabled = false,
                 laidHandsEnabled = true,
+                tileProjectionEnabled = false,
                 handAnalysisEnabled = false,
                 keyHintEnabled = false,
             ),

@@ -85,6 +85,12 @@ internal object MouseModeConfigRows {
             toggle = { change(config.copy(laidHandsEnabled = !config.laidHandsEnabled)) },
         ),
         ConfigRow.Toggle(
+            name = Component.translatable(MinecraftClientConfigScreenKeys.MOUSE_MODE_TILE_PROJECTION),
+            description = Component.translatable(MinecraftClientConfigScreenKeys.MOUSE_MODE_TILE_PROJECTION_DESCRIPTION),
+            enabled = { config.tileProjectionEnabled },
+            toggle = { change(config.copy(tileProjectionEnabled = !config.tileProjectionEnabled)) },
+        ),
+        ConfigRow.Toggle(
             name = Component.translatable(MinecraftClientConfigScreenKeys.MOUSE_MODE_HAND_ANALYSIS),
             description = Component.translatable(MinecraftClientConfigScreenKeys.MOUSE_MODE_HAND_ANALYSIS_DESCRIPTION),
             enabled = { config.handAnalysisEnabled },

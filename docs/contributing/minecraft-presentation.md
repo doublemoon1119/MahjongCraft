@@ -188,6 +188,8 @@ rules come from collisions that only showed up in game, so check them even when 
   nearly clear `BuiltInMinecraftTileAppearances.TRANSPARENT` body, whose `translucent = true` makes
   tiles draw without back-face culling so the pattern shows from behind. A face with no transparent
   entry keeps its normal look.
+- In Mouse Mode, `TileFaceProjectionPass` also shows the faces of the transparent tiles in other hands flat on the
+  table in front of them. It draws before every entity, like the table status panel.
 - Flat views of a face, such as the decision panel, history, the rule catalogue and settlement
   panels, use `MinecraftTileResources.previewTextureId`, which defaults to the face texture. Give a
   face that needs a different flat look its own preview texture instead of drawing over it in each

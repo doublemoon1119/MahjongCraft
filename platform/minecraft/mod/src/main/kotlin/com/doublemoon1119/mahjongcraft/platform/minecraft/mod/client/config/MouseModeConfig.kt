@@ -15,6 +15,7 @@ import kotlinx.serialization.Serializable
  * @property quickDiscardDrawn 打出剛摸到的牌的快速操作。
  * @property wallEnabled 發完牌之後是否繼續顯示牌牆。
  * @property laidHandsEnabled 旁觀時是否把其他人的手牌攤開平放。
+ * @property tileProjectionEnabled 是否把別家手上透明牌的牌面投影到桌面上。旁觀時包含每一家。
  * @property handAnalysisEnabled 是否顯示手牌分析，與第一人稱的設定分開。
  * @property keyHintEnabled 對局開始時是否提示開啟滑鼠模式的按鍵。用過一次滑鼠模式後關閉，不列在設定畫面。
  * @throws IllegalArgumentException 倍率或角度超出可以使用的範圍時。
@@ -30,6 +31,7 @@ data class MouseModeConfig(
     @SerialName("quick-discard-drawn") val quickDiscardDrawn: MouseModeQuickInput = MouseModeQuickInput.OFF,
     @SerialName("wall-enabled") val wallEnabled: Boolean = true,
     @SerialName("laid-hands-enabled") val laidHandsEnabled: Boolean = false,
+    @SerialName("tile-projection-enabled") val tileProjectionEnabled: Boolean = true,
     @SerialName("hand-analysis-enabled") val handAnalysisEnabled: Boolean = true,
     @SerialName("key-hint-enabled") val keyHintEnabled: Boolean = true,
 ) {

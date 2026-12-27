@@ -123,6 +123,8 @@
   "mahjongcraft.client_config.mouse_mode.quick_discard.description": "Discard the tile you just drew with this action on your turn.\nIt does nothing while you can win.",
   "mahjongcraft.client_config.mouse_mode.quick_pass": "Quick Pass",
   "mahjongcraft.client_config.mouse_mode.quick_pass.description": "Pass on a chi, pon or kan with this action.\nIt does nothing while you can win.",
+  "mahjongcraft.client_config.mouse_mode.tile_projection": "Transparent Tiles on the Table",
+  "mahjongcraft.client_config.mouse_mode.tile_projection.description": "Shows the faces of transparent tiles on the table in front of the other hands, or of every hand while watching. Hands lying flat are left out. Only your own view changes.\nIf the wall covers them, turn off Wall.",
   "mahjongcraft.client_config.mouse_mode.wall": "Wall",
   "mahjongcraft.client_config.mouse_mode.wall.description": "Turn this off to hide the wall once the tiles are dealt. Only your own view changes.\nFace-up indicator tiles are shown in the top left corner.",
   "mahjongcraft.client_config.mouse_mode.zoom": "Zoom",

@@ -123,6 +123,8 @@
   "mahjongcraft.client_config.mouse_mode.quick_discard.description": "輪到自己時，用這個操作打出剛摸到的牌\n可以胡牌時沒有作用",
   "mahjongcraft.client_config.mouse_mode.quick_pass": "快速跳過",
   "mahjongcraft.client_config.mouse_mode.quick_pass.description": "可以吃、碰、槓時，用這個操作跳過\n可以胡牌時沒有作用",
+  "mahjongcraft.client_config.mouse_mode.tile_projection": "投影透明牌",
+  "mahjongcraft.client_config.mouse_mode.tile_projection.description": "在別家手牌前方的桌面上顯示透明牌的牌面，旁觀時顯示每一家的，攤開的手牌除外，只影響自己的畫面\n被牌牆擋住時，可以把「牌牆」關閉",
   "mahjongcraft.client_config.mouse_mode.wall": "牌牆",
   "mahjongcraft.client_config.mouse_mode.wall.description": "關閉後，發完牌就不再顯示牌牆，只有自己看不到\n翻開的指示牌會顯示在左上角",
   "mahjongcraft.client_config.mouse_mode.zoom": "遠近",

@@ -3,12 +3,14 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tile
 import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.parseCanonicalUuid
 import com.doublemoon1119.mahjongcraft.logic.MahjongCraftPlatformApi
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
+import com.doublemoon1119.mahjongcraft.logic.base.TileFaceView
 import com.doublemoon1119.mahjongcraft.logic.config.MahjongRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.registry.MahjongModuleRegistry
 import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayerSnapshot
 import com.doublemoon1119.mahjongcraft.logic.table.MatchRoundPosition
 import com.doublemoon1119.mahjongcraft.logic.table.TableStateSnapshot
 import com.doublemoon1119.mahjongcraft.logic.table.TilePose
+import com.doublemoon1119.mahjongcraft.logic.tile.component.platform.BuiltInTileComponentViews
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MahjongTileSize
 import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.DiceAnimationVector
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientMahjongStateStore
@@ -34,9 +36,11 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.TileGroupM
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.TileMotionAnimationSpec
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.remainingRowSlide
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.TileDisplayTransform
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.TileFaceProjection
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.hitProgress
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.laidFaceUp
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.liftedAlongFace
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.projectedFace
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.pulledOut
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.raisedAlongFace
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.tilted
@@ -109,7 +113,14 @@ class ClientHandTileLayoutController(
     var watchedHand: () -> Pair<Uuid, Uuid>? = { null }
 
     /** 旁觀時要攤開平放的手牌。沒有時為 null，每幀讀取一次。只改變本人看到的樣子。 */
-    var laidHands: () -> LaidHands? = { null }
+    var laidHands: () -> TableHands? = { null }
+
+    /** 要把透明牌的牌面投影到桌面上的手牌。沒有時為 null，每幀讀取一次。 */
+    var projectedHands: () -> ProjectedHands? = { null }
+
+    /** 本幀投影到桌面上的牌面。 */
+    var projectedFaces: List<ProjectedFace> = emptyList()
+        private set
 
     /** 攤開平放的牌，以牌實體 UUID 為鍵。放倒與立起時逐漸轉動。 */
     private val laidMembership = TileGroupMembership()
@@ -241,6 +252,7 @@ class ClientHandTileLayoutController(
         slots.keys.retainAll(active)
         raisedHeights = emptyMap()
         layHands(tilesByTable, next, time)
+        projectedFaces = projectFaces(tilesByTable, next, time)
         posedHand(nextSeatedFrame, time)?.let { posed -> poseHand(posed, tilesByTable[posed.tableId].orEmpty(), next) }
         ownRow = null
         nextSeatedFrame?.let { seated -> moveRearrangedTiles(seated, tilesByTable[seated.tableId].orEmpty(), next) }
@@ -249,12 +261,12 @@ class ClientHandTileLayoutController(
     }
 
     /**
-     * 旁觀時攤開平放的手牌。
+     * 一張牌桌上幾家的手牌。
      *
      * @property tableId 牌桌。
-     * @property playerIds 手牌要攤開的玩家。
+     * @property playerIds 手牌的主人。
      */
-    data class LaidHands(val tableId: Uuid, val playerIds: Set<Uuid>)
+    data class TableHands(val tableId: Uuid, val playerIds: Set<Uuid>)
 
     /**
      * 讓 [laidHands] 的立牌在原地翻成牌面朝上，方向與和牌時攤開的手牌相同。
@@ -289,6 +301,59 @@ class ClientHandTileLayoutController(
                 if (weight == 0.0) return@tile
                 val shown = transforms[id] ?: tile.takeIf { !it.isInvisible }?.displayInput()?.sample(time) ?: return@tile
                 transforms[id] = shown.laidFaceUp(weight)
+            }
+        }
+    }
+
+    /**
+     * 要把透明牌的牌面投影到桌面上的手牌。
+     *
+     * @property tableId 牌桌。
+     * @property playerIds 手牌的主人。
+     * @property tabletopY 桌面的高度。
+     */
+    data class ProjectedHands(val tableId: Uuid, val playerIds: Set<Uuid>, val tabletopY: Double)
+
+    /**
+     * 投影到桌面上的一張牌面。
+     *
+     * @property tableId 所在的牌桌，決定牌組外觀。
+     * @property tileId 牌的識別碼。
+     * @property face 牌面。
+     * @property size 牌的大小。
+     * @property projection 投影的位置與濃淡。
+     */
+    data class ProjectedFace(val tableId: Uuid, val tileId: Uuid, val face: TileFaceView, val size: MahjongTileSize, val projection: TileFaceProjection)
+
+    /**
+     * 計算 [projectedHands] 中每張透明牌投影在桌面上的牌面。位置跟著手牌在桌上的樣子，不受手牌移到鏡頭前面影響。攤開平放的手牌已經看得到牌面，不投影。
+     *
+     * @param tilesByTable 各桌的牌。
+     * @param transforms 本幀的顯示位置。
+     * @param time 世界時間，包含部分 tick。
+     * @return 看得到的投影。
+     */
+    private fun projectFaces(tilesByTable: Map<Uuid?, List<MahjongTileEntity>>, transforms: Map<Uuid, TileDisplayTransform>, time: Double): List<ProjectedFace> {
+        val hands = projectedHands() ?: return emptyList()
+        val players = stateStore.gameSnapshot(hands.tableId)?.players?.filter { it.id in hands.playerIds }.orEmpty()
+        val tilesById = tilesByTable[hands.tableId].orEmpty()
+            .filter { it.tilePose == MahjongTilePose.STANDING }
+            .mapNotNull { tile -> stateStore.snapshotTileId(tile)?.let { it to tile } }
+            .toMap()
+        return players.flatMap { player ->
+            val hand = (player.hand.standingTiles + listOfNotNull(player.hand.lastDrawn)).distinctBy { it.id }
+            hand.mapNotNull { identified ->
+                val face = identified.face?.takeIf { it.views[BuiltInTileComponentViews.TRANSPARENT] != null } ?: return@mapNotNull null
+                val tile = tilesById[identified.id]?.takeIf { !it.isInvisible } ?: return@mapNotNull null
+                val shown = transforms[tile.uuid.toKotlinUuid()] ?: tile.displayInput().sample(time)
+                val projection = shown.projectedFace(size = tile.tileSize, tableY = hands.tabletopY)
+                ProjectedFace(
+                    tableId = hands.tableId,
+                    tileId = identified.id,
+                    face = face,
+                    size = tile.tileSize,
+                    projection = projection,
+                ).takeIf { projection.opacity > 0.0f }
             }
         }
     }
@@ -842,6 +907,7 @@ class ClientHandTileLayoutController(
         posedPlayer = null
         clearPose()
         laidMembership.clear()
+        projectedFaces = emptyList()
         rearrangement.clear()
         rearrangedAt = null
         ownRow = null
