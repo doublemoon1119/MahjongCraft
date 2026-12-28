@@ -5,9 +5,9 @@ import com.doublemoon1119.mahjongcraft.logic.module.WinSettlementResult
 import com.doublemoon1119.mahjongcraft.logic.table.PlayerDraw
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.TileReplacementRounds
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanPlayerTileAreaIds
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tai.TaiwanTaiType
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tile.TaiwanTileTypes
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tile.flowers
 import kotlin.uuid.Uuid
 
 /**
@@ -206,7 +206,7 @@ object TaiwanFlowerFlow {
 
         /** 補完牌後本人湊齊八張花就暫停。 */
         override fun pauseAfterReplacement(tableState: TableState, playerId: Uuid): FlowerPause? {
-            val flower = tableState.players.first { it.id == playerId }.tileAreas[TaiwanPlayerTileAreaIds.FLOWERS]?.tiles?.lastOrNull() ?: return null
+            val flower = tableState.players.first { it.id == playerId }.flowers.lastOrNull() ?: return null
             return TaiwanSpecialFlowerWin.findOpportunity(tableState, playerId, flower)
                 ?.takeIf { it.taiResult.type == TaiwanTaiType.EightFlowers }
                 ?.let { FlowerPause(it, playerId, flower) }

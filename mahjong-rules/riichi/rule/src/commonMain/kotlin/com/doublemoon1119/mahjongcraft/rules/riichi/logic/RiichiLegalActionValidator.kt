@@ -15,8 +15,6 @@ import com.doublemoon1119.mahjongcraft.logic.judgment.ShantenResult
 import com.doublemoon1119.mahjongcraft.logic.judgment.TileSelectionRequirement
 import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
-import com.doublemoon1119.mahjongcraft.logic.util.isHonor
-import com.doublemoon1119.mahjongcraft.logic.util.isTerminal
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.action.RIICHI_GAME_ACTION
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.action.RIICHI_PULL_NORTH_GAME_ACTION
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.action.RiichiClosedKanStructure
@@ -34,6 +32,8 @@ import com.doublemoon1119.mahjongcraft.rules.riichi.logic.scoring.RiichiHandValu
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.scoring.RiichiQualifyingHan
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.scoring.qualifyingHan
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.tile.RiichiTileComponents
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.tile.group.isKan
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.tile.group.isTerminalOrHonor
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.wall.RiichiSupplementalDrawPolicy
 
 /**
@@ -107,7 +107,7 @@ class RiichiLegalActionValidator(
         // 由呼叫端在下一次捨牌/立直前檢查 resolveSuukanNagare 決定是否流局。
         val totalKanCount = tableState.players.sumOf { p ->
             p.hand.exposedMelds.count {
-                it.type == MeldType.OpenKan || it.type == MeldType.AddedKan || it.type == MeldType.ClosedKan
+                it.isKan
             }
         }
         val canDeclareAnotherKan = totalKanCount < MAX_KAN_COUNT
@@ -217,7 +217,7 @@ class RiichiLegalActionValidator(
             // 5. 檢查是否可以宣告和局 (九種九牌)
             if (tableState.isRiichiFirstGoAround(player)) {
                 val isKyuushuKyuuhai = handWithIncoming.standingTiles
-                    .filter { it.tile.isTerminal || it.tile.isHonor } // 過濾么九牌
+                    .filter { it.tile.isTerminalOrHonor } // 過濾么九牌
                     .map { it.tile }
                     .toSet().size >= 9
                 if (isKyuushuKyuuhai) {

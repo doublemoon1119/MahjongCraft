@@ -195,6 +195,18 @@ class SichuanLegalActionValidator(private val config: SichuanRuleConfig) : Legal
         ?.toSet()
         .orEmpty()
 
+    /**
+     * 列出玩家手牌聽的牌，不論番數。手上或副露還有定缺花色的牌時沒有聽牌。
+     *
+     * @param player 手牌的主人，用來讀取定缺花色。
+     * @param hand 不含和牌張的手牌。
+     * @return 聽的牌。沒有聽牌時為空集合。
+     */
+    internal fun waits(player: MahjongPlayer, hand: Hand = player.hand): Set<Tile> {
+        val voidSuit = player.components[SichuanPlayerComponents.VOID_SUIT]
+        return if (hand.allTiles.any { isVoid(it.tile, voidSuit) }) emptySet() else waits(hand)
+    }
+
     /** 判斷這張牌是否屬於定缺的花色。 */
     private fun isVoid(tile: Tile, voidSuit: Tile.Suit?): Boolean = voidSuit != null && (tile as? Tile.Numeric)?.suit == voidSuit
 }

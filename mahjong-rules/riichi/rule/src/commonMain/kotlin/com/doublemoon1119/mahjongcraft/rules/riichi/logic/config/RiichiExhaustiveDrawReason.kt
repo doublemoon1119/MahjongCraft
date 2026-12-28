@@ -6,9 +6,8 @@ import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.config.MultiRonPolicy
 import com.doublemoon1119.mahjongcraft.logic.config.RonResolution
 import com.doublemoon1119.mahjongcraft.logic.table.PendingRobbingReaction
-import com.doublemoon1119.mahjongcraft.logic.util.isHonor
-import com.doublemoon1119.mahjongcraft.logic.util.isTerminal
 import com.doublemoon1119.mahjongcraft.metadata.MahjongCraftMetadata
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.tile.group.isTerminalOrHonor
 
 /**
  * 立直麻將和局原因。
@@ -29,7 +28,7 @@ sealed class RiichiExhaustiveDrawReason : ExhaustiveDrawReason {
         override val id: String = MahjongCraftMetadata.id("riichi/exhaustive_draw/kyuushu_kyuuhai")
 
         /** 預覽手牌中觸發九種九牌資格的全部么九牌。 */
-        override fun previewTiles(hand: Hand): List<Tile> = hand.tiles.map { it.tile }.filter { it.isTerminal || it.isHonor }
+        override fun previewTiles(hand: Hand): List<Tile> = hand.tiles.map { it.tile }.filter { it.isTerminalOrHonor }
     }
 
     /**

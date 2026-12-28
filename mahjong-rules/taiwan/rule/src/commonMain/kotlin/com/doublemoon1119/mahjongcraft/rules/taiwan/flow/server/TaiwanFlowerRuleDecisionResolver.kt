@@ -30,7 +30,6 @@ import com.doublemoon1119.mahjongcraft.rules.taiwan.flow.TaiwanWinSettlementIds
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.component.TaiwanPendingFlowerFollowUp
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.component.TaiwanTableComponents
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanExhaustiveDrawReason
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanPlayerTileAreaIds
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanRuleModuleIds
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.flower.TAIWAN_REVEAL_FLOWER_ACTION
@@ -39,6 +38,7 @@ import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.flower.TaiwanFlowerRul
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.flower.TaiwanSpecialFlowerWin
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tai.TaiwanTaiType
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tile.TaiwanTileTypes
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tile.flowers
 import kotlin.uuid.Uuid
 
 /** 台灣麻將局前補花與特殊花胡的可恢復規則選擇流程。 */
@@ -97,10 +97,7 @@ object TaiwanFlowerRuleDecisionResolver : RuleDecisionResolver {
                     "Taiwan draw follow-up is missing its pending flower"
                 }
                 val flower = tableState.players
-                    .first { it.id == pending.playerId }
-                    .tileAreas[TaiwanPlayerTileAreaIds.FLOWERS]
-                    ?.tiles
-                    ?.singleOrNull { it.id == pending.tileId }
+                    .first { it.id == pending.playerId }.flowers.singleOrNull { it.id == pending.tileId }
                     ?: error("Taiwan draw follow-up flower is missing")
                 TaiwanFlowerFlow.processRevealed(tableState, pending.playerId, flower)
             }
@@ -228,10 +225,7 @@ object TaiwanFlowerRuleDecisionResolver : RuleDecisionResolver {
         val pending = requireNotNull(tableState.components[TaiwanTableComponents.PENDING_FLOWER_FOLLOW_UP]) {
             "Taiwan special flower win is missing its pending flower"
         }
-        val flower = tableState.players.first { it.id == pending.playerId }
-            .tileAreas[TaiwanPlayerTileAreaIds.FLOWERS]
-            ?.tiles
-            ?.singleOrNull { it.id == pending.tileId }
+        val flower = tableState.players.first { it.id == pending.playerId }.flowers.singleOrNull { it.id == pending.tileId }
             ?: error("Taiwan pending flower is missing")
         val opportunity = requireNotNull(TaiwanSpecialFlowerWin.findOpportunity(tableState, pending.playerId, flower)) {
             "Taiwan pending flower no longer forms a special flower win"
@@ -270,7 +264,7 @@ object TaiwanFlowerRuleDecisionResolver : RuleDecisionResolver {
      */
     private fun flowerWinStep(pending: TaiwanFlowerFlow.Pending, index: Int): RuleDecisionStep {
         val winnerId = pending.opportunity.winnerId
-        val winnerFlowers = pending.tableState.players.first { it.id == winnerId }.tileAreas[TaiwanPlayerTileAreaIds.FLOWERS]?.tiles.orEmpty()
+        val winnerFlowers = pending.tableState.players.first { it.id == winnerId }.flowers
         val flowers = winnerFlowers.filterNot { it.id == pending.revealedFlower.id } + pending.revealedFlower
         val winOption = if (pending.opportunity.payerId == null) PublicGameActionIds.TSUMO else PublicGameActionIds.RON
         return RuleDecisionStep(

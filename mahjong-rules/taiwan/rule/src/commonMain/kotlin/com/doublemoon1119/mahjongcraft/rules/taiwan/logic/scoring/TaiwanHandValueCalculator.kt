@@ -17,6 +17,7 @@ import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tai.standard.calculate
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tai.standard.calculateTaiwanAllTriplets
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tai.standard.calculateTaiwanConcealedTriplets
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tai.standard.calculateTaiwanFlush
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tile.STANDARD_TILE_KINDS
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tile.TaiwanTileTypes
 
 /**
@@ -42,7 +43,7 @@ class TaiwanHandValueCalculator(private val config: TaiwanRuleConfig) : HandValu
         )
         if (decompositions.isEmpty()) return invalid
         val owned = (context.hand.allTiles.map { it.tile } + context.winningTile).groupingBy { it }.eachCount()
-        val waits = standardTiles.filter { tile ->
+        val waits = STANDARD_TILE_KINDS.filter { tile ->
             (owned[tile] ?: 0) - (if (tile == context.winningTile) 1 else 0) < 4 &&
                 StandardHandDecomposer.decompose(
                     handTiles = tiles,
@@ -162,8 +163,4 @@ class TaiwanHandValueCalculator(private val config: TaiwanRuleConfig) : HandValu
         }
         return results.sortedBy { it.type.ordinal }
     }
-
-    /** 固定的結構牌面集合，不受牌山剩餘張數或其他玩家暗牌影響。 */
-    private val standardTiles: List<Tile> = Tile.Suit.entries.flatMap { suit -> (1..9).map { Tile.Numeric(suit, it) } } +
-        listOf(Tile.Honor.East, Tile.Honor.South, Tile.Honor.West, Tile.Honor.North, Tile.Honor.Red, Tile.Honor.Green, Tile.Honor.White)
 }

@@ -3,12 +3,12 @@ package com.doublemoon1119.mahjongcraft.rules.taiwan.logic.flower
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
 import com.doublemoon1119.mahjongcraft.logic.module.WinSettlementResult
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanPlayerTileAreaIds
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.scoring.TaiwanPaymentCalculator
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tai.TaiwanTaiResult
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tai.flower.calculateTaiwanEightFlowers
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tai.flower.calculateTaiwanSevenFlowers
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tile.flowers
 import kotlin.uuid.Uuid
 
 /** 台灣麻將獨立花胡的資格與付款計算。 */
@@ -44,7 +44,7 @@ object TaiwanSpecialFlowerWin {
         revealedFlower: IdentifiedTile,
     ): Opportunity? {
         val revealer = tableState.players.firstOrNull { it.id == revealingPlayerId } ?: return null
-        val revealerFlowers = flowersOf(revealer.id, tableState)
+        val revealerFlowers = revealer.flowers
         if (revealedFlower.id !in revealerFlowers.map { it.id }) return null
         if (revealerFlowers.size == 8) {
             return Opportunity(
@@ -55,7 +55,7 @@ object TaiwanSpecialFlowerWin {
             )
         }
         tableState.players.firstOrNull { player ->
-            player.id != revealer.id && flowersOf(player.id, tableState).size == 7
+            player.id != revealer.id && player.flowers.size == 7
         }?.let { winner ->
             return Opportunity(
                 taiResult = calculateTaiwanSevenFlowers(),
@@ -66,13 +66,13 @@ object TaiwanSpecialFlowerWin {
         }
         if (revealerFlowers.size != 7) return null
         val payer = tableState.players.firstOrNull { player ->
-            player.id != revealer.id && flowersOf(player.id, tableState).size == 1
+            player.id != revealer.id && player.flowers.size == 1
         } ?: return null
         return Opportunity(
             taiResult = calculateTaiwanSevenFlowers(),
             winnerId = revealer.id,
             payerId = payer.id,
-            claimedFlower = flowersOf(payer.id, tableState).single(),
+            claimedFlower = payer.flowers.single(),
         )
     }
 
@@ -96,11 +96,4 @@ object TaiwanSpecialFlowerWin {
             discarderId = opportunity.payerId,
         )
     }
-
-    /** 取得玩家已公開的花牌。 */
-    private fun flowersOf(playerId: Uuid, tableState: TableState): List<IdentifiedTile> = tableState.players
-        .first { it.id == playerId }
-        .tileAreas[TaiwanPlayerTileAreaIds.FLOWERS]
-        ?.tiles
-        .orEmpty()
 }

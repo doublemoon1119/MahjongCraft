@@ -61,6 +61,7 @@ import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.scoring.TaiwanHandValu
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.scoring.TaiwanHandValueResult
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.scoring.TaiwanPaymentCalculator
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tile.TaiwanTileTypes
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tile.isKan
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.wall.TaiwanWallFactory
 import kotlin.uuid.Uuid
 
@@ -396,7 +397,7 @@ class TaiwanRuleModule(
     fun resolveFourKans(tableState: TableState): ExhaustiveDrawReason? {
         val totalKans = tableState.players.sumOf { player ->
             player.hand.exposedMelds.count { meld ->
-                meld.type == MeldType.OpenKan || meld.type == MeldType.AddedKan || meld.type == MeldType.ClosedKan
+                meld.isKan
             }
         }
         return TaiwanExhaustiveDrawReason.FourKans.takeIf { totalKans >= 4 }

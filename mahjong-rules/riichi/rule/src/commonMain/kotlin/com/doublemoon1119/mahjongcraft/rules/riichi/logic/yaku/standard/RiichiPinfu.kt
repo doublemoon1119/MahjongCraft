@@ -5,6 +5,7 @@ import com.doublemoon1119.mahjongcraft.logic.base.Wind
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.structure.RiichiCompletionType
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.structure.RiichiHandStructure
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.structure.RiichiMentsu
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.tile.group.tile
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.RiichiYakuResult
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.RiichiYakuType
 
@@ -72,29 +73,13 @@ private fun isYakuhai(
     roundWind: Wind,
     seatWind: Wind,
 ): Boolean {
-    // 場風牌
-    val roundWindTile = when (roundWind) {
-        Wind.EAST -> Tile.Honor.East
-        Wind.SOUTH -> Tile.Honor.South
-        Wind.WEST -> Tile.Honor.West
-        Wind.NORTH -> Tile.Honor.North
-    }
-
-    // 自風牌
-    val seatWindTile = when (seatWind) {
-        Wind.EAST -> Tile.Honor.East
-        Wind.SOUTH -> Tile.Honor.South
-        Wind.WEST -> Tile.Honor.West
-        Wind.NORTH -> Tile.Honor.North
-    }
-
     // 役牌
     val yakuTiles = setOf(
         Tile.Honor.White,
         Tile.Honor.Green,
         Tile.Honor.Red,
-        roundWindTile,
-        seatWindTile,
+        roundWind.tile,
+        seatWind.tile,
     )
     return tile in yakuTiles
 }

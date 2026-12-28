@@ -1,6 +1,5 @@
 package com.doublemoon1119.mahjongcraft.rules.taiwan.logic.layout
 
-import com.doublemoon1119.mahjongcraft.logic.base.MeldType
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.layout.InitialPhysicalWallLayoutContext
 import com.doublemoon1119.mahjongcraft.logic.table.layout.ReservedWallInitialShape
@@ -13,8 +12,9 @@ import com.doublemoon1119.mahjongcraft.logic.table.layout.policy.PhysicalWallLay
 import com.doublemoon1119.mahjongcraft.logic.table.layout.policy.PhysicalWallLayoutTransitionDecision
 import com.doublemoon1119.mahjongcraft.logic.table.layout.policy.ReplenishingReservedWallPhysicalLayoutPolicy
 import com.doublemoon1119.mahjongcraft.metadata.MahjongCraftMetadata
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanPlayerTileAreaIds
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tile.flowers
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tile.isKan
 
 /**
  * 台灣麻將的保留區分界與補花、槓後補牌布局。
@@ -79,11 +79,7 @@ class TaiwanPhysicalWallLayoutPolicy(
 
         /** 已公開花牌與已完成槓子的合計數，即已從保留區補牌的次數。 */
         internal fun completedSupplementalDrawCount(state: TableState): Int = state.players.sumOf { player ->
-            val flowerCount = player.tileAreas[TaiwanPlayerTileAreaIds.FLOWERS]?.tiles?.size ?: 0
-            val kanCount = player.hand.melds.count { meld ->
-                meld.type == MeldType.OpenKan || meld.type == MeldType.AddedKan || meld.type == MeldType.ClosedKan
-            }
-            flowerCount + kanCount
+            player.flowers.size + player.hand.melds.count { it.isKan }
         }
 
         /** 初始保留區張數或形狀不符合台麻契約。 */

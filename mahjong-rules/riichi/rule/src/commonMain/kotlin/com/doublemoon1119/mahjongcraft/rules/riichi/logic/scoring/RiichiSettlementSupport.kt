@@ -1,19 +1,19 @@
 package com.doublemoon1119.mahjongcraft.rules.riichi.logic.scoring
 
 import com.doublemoon1119.mahjongcraft.logic.base.ExhaustiveDrawReason
-import com.doublemoon1119.mahjongcraft.logic.base.MeldType
 import com.doublemoon1119.mahjongcraft.logic.judgment.ShantenResult
 import com.doublemoon1119.mahjongcraft.logic.module.BuiltInPaymentReasonIds
 import com.doublemoon1119.mahjongcraft.logic.module.ExhaustiveDrawSettlementResult
 import com.doublemoon1119.mahjongcraft.logic.module.WinResolutionResult
 import com.doublemoon1119.mahjongcraft.logic.module.WinSettlementResult
+import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
 import com.doublemoon1119.mahjongcraft.logic.table.RevealedHandSettlement
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
-import com.doublemoon1119.mahjongcraft.logic.util.isHonor
-import com.doublemoon1119.mahjongcraft.logic.util.isTerminal
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiExhaustiveDrawReason
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.declaration.RiichiShantenCalculator
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.declaration.riichiDeclaration
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.tile.group.isKan
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.tile.group.isTerminalOrHonor
 import kotlin.uuid.Uuid
 
 /**
@@ -113,17 +113,19 @@ internal fun riichiRonResolution(
  * @param tableState 提供玩家及莊家身分的桌況。
  * @param winnerId 自摸玩家識別碼。
  * @param pointResult 待換算的點數結果。
+ * @param players 除了自摸玩家以外都要付款的玩家。
  * @return 一般自摸的付款對照。包牌與榮和結果為空。
  */
 private fun riichiTsumoPayments(
     tableState: TableState,
     winnerId: Uuid,
     pointResult: RiichiPointResult,
+    players: List<MahjongPlayer> = tableState.players,
 ): Map<Uuid, Int> = when (pointResult) {
-    is RiichiPointResult.DealerTsumo -> tableState.players.filter { it.id != winnerId }.associate { it.id to pointResult.paymentPerNonDealer }
+    is RiichiPointResult.DealerTsumo -> players.filter { it.id != winnerId }.associate { it.id to pointResult.paymentPerNonDealer }
     is RiichiPointResult.NonDealerTsumo -> {
         val dealerId = tableState.dealerPlayerId
-        tableState.players.filter { it.id != winnerId }
+        players.filter { it.id != winnerId }
             .associate { it.id to if (it.id == dealerId) pointResult.dealerPayment else pointResult.otherNonDealerPayment }
     }
     is RiichiPointResult.Ron, is RiichiPointResult.PaoTsumo, is RiichiPointResult.PaoRon -> emptyMap()
@@ -209,7 +211,7 @@ internal fun riichiNagashiMangan(tableState: TableState): RiichiNagashiManganRes
     val achieverIds = tableState.activePlayers
         .filter { player ->
             player.discardPile.entries.isNotEmpty() &&
-                player.discardPile.entries.all { entry -> !entry.isTaken && (entry.tile.tile.isTerminal || entry.tile.tile.isHonor) }
+                player.discardPile.entries.all { entry -> !entry.isTaken && entry.tile.tile.isTerminalOrHonor }
         }
         .mapTo(linkedSetOf()) { it.id }
     if (achieverIds.isEmpty()) return null
@@ -217,17 +219,7 @@ internal fun riichiNagashiMangan(tableState: TableState): RiichiNagashiManganRes
     val deltas = tableState.players.associate { it.id to 0 }.toMutableMap()
     achieverIds.forEach { achieverId ->
         val pointResult = RiichiPointCalculator.calculateNonYakumanPoint(han = 5, fu = 0, isDealer = tableState.isDealer(achieverId), isTsumo = true)
-        val payments: Map<Uuid, Int> = when (pointResult) {
-            is RiichiPointResult.DealerTsumo ->
-                tableState.activePlayers.filter { it.id != achieverId }.associate { it.id to pointResult.paymentPerNonDealer }
-            is RiichiPointResult.NonDealerTsumo -> {
-                val dealerId = tableState.dealerPlayerId
-                tableState.activePlayers.filter { it.id != achieverId }
-                    .associate { it.id to if (it.id == dealerId) pointResult.dealerPayment else pointResult.otherNonDealerPayment }
-            }
-            // calculateNonYakumanPoint(isTsumo = true) 理論上只會回傳上述兩種結果，僅作防呆。
-            is RiichiPointResult.Ron, is RiichiPointResult.PaoTsumo, is RiichiPointResult.PaoRon -> emptyMap()
-        }
+        val payments = riichiTsumoPayments(tableState, achieverId, pointResult, players = tableState.activePlayers)
         deltas[achieverId] = (deltas[achieverId] ?: 0) + payments.values.sum()
         payments.forEach { (payerId, amount) -> deltas[payerId] = (deltas[payerId] ?: 0) - amount }
     }
@@ -260,7 +252,7 @@ internal fun riichiAbortiveDrawRevealedHands(
  */
 internal fun riichiSuukanNagare(tableState: TableState): ExhaustiveDrawReason? {
     val kanCountsByPlayer = tableState.players.map { player ->
-        player.hand.exposedMelds.count { it.type == MeldType.OpenKan || it.type == MeldType.AddedKan || it.type == MeldType.ClosedKan }
+        player.hand.exposedMelds.count { it.isKan }
     }
     val totalKans = kanCountsByPlayer.sum()
     if (totalKans < 4) return null

@@ -14,8 +14,9 @@ import com.doublemoon1119.mahjongcraft.logic.judgment.HandValueResult
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.rules.taiwan.flow.TaiwanSpecialFlowerWinDetail
 import com.doublemoon1119.mahjongcraft.rules.taiwan.flow.TaiwanWinSettlementIds
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanPlayerTileAreaIds
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.scoring.TaiwanHandValueResult
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.scoring.TaiwanPaymentCalculator
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tile.flowers
 import kotlin.uuid.Uuid
 
 /**
@@ -34,7 +35,7 @@ object TaiwanWinSettlementDetailResolver : WinSettlementDetailResolver {
     ): List<WinSettlementDetailField> {
         val taiwanValue = handValue as? TaiwanHandValueResult
         val handEntries = taiwanValue?.taiResults.orEmpty().map { result -> TaiwanWinSettlementIds.taiEntry(result.type, result.tai) }
-        return listOfNotNull(flowersField(flowersOf(state, winnerId), publicFace)) +
+        return listOfNotNull(flowersField(state.players.first { it.id == winnerId }.flowers, publicFace)) +
             taiFields(state, winnerId, responsiblePlayerId, handEntries, taiwanValue?.totalTai ?: 0)
     }
 
@@ -46,9 +47,9 @@ object TaiwanWinSettlementDetailResolver : WinSettlementDetailResolver {
         val detail = outcome.extensionDetail as? TaiwanSpecialFlowerWinDetail ?: return null
         val winnerId = outcome.beneficiaryPlayerIds.single()
         // 七搶一被搶的花仍在被搶玩家的花牌區，從整桌的花牌中找出。
-        val winningFlower = state.players.flatMap { player -> flowersOf(state, player.id) }.single { it.id == detail.winningFlowerId }
+        val winningFlower = state.players.flatMap { it.flowers }.single { it.id == detail.winningFlowerId }
         return listOfNotNull(
-            flowersField(flowersOf(state, winnerId).filterNot { it.id == detail.winningFlowerId }, publicFace),
+            flowersField(state.players.first { it.id == winnerId }.flowers.filterNot { it.id == detail.winningFlowerId }, publicFace),
             WinSettlementDetailField(
                 id = TaiwanWinSettlementIds.WINNING_FLOWER_FIELD,
                 value = WinSettlementDetailValue.TileFaces(listOf(publicFace(winningFlower.toValue()))),
@@ -75,7 +76,7 @@ object TaiwanWinSettlementDetailResolver : WinSettlementDetailResolver {
     ): List<WinSettlementDetailField> {
         val dealerId = state.dealerPlayerId
         val streak = state.comboCount
-        val dealerTai = 1 + 2 * streak
+        val dealerTai = TaiwanPaymentCalculator.dealerTai(streak).toInt()
         val dealerPaysAlone = winnerId != dealerId && responsiblePlayerId == null
         val dealerApplies = winnerId == dealerId || responsiblePlayerId == dealerId || dealerPaysAlone
         val dealerEntry = if (dealerApplies) {
@@ -127,17 +128,4 @@ object TaiwanWinSettlementDetailResolver : WinSettlementDetailResolver {
             value = WinSettlementDetailValue.TileFaces(it.map { flower -> publicFace(flower.toValue()) }),
         )
     }
-
-    /**
-     * 玩家公開的花牌。
-     *
-     * @param state 權威桌況。
-     * @param playerId 玩家。
-     * @return 依公開順序排列的花牌。
-     */
-    private fun flowersOf(state: TableState, playerId: Uuid): List<IdentifiedTile> = state.players
-        .first { it.id == playerId }
-        .tileAreas[TaiwanPlayerTileAreaIds.FLOWERS]
-        ?.tiles
-        .orEmpty()
 }

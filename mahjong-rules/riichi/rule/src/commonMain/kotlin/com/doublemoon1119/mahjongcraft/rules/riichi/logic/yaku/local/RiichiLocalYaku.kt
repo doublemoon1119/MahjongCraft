@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.local
 import com.doublemoon1119.mahjongcraft.logic.base.Hand
 import com.doublemoon1119.mahjongcraft.logic.base.MeldType
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
+import com.doublemoon1119.mahjongcraft.logic.judgment.HonorSet
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.structure.RiichiHandStructure
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.structure.RiichiMentsu
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.RiichiYakuResult
@@ -25,12 +26,6 @@ private const val WHEEL_HIGHEST = 8
 
 /** 十二落抬需要的副露數量。 */
 private const val SHIIARU_RAOTAI_MELDS = 4
-
-/** 風牌。 */
-private val WINDS: Set<Tile> = setOf(Tile.Honor.East, Tile.Honor.South, Tile.Honor.West, Tile.Honor.North)
-
-/** 三元牌。 */
-private val DRAGONS: Set<Tile> = setOf(Tile.Honor.Red, Tile.Honor.Green, Tile.Honor.White)
 
 /**
  * 十二落抬 (Shiiaru Raotai)：四組面子全部以吃、碰、明槓或加槓副露，剩下一張單騎和牌。有暗槓時不成立。
@@ -56,7 +51,7 @@ fun calculateRiichiUumenChii(hand: Hand, winningTile: Tile): RiichiYakuResult? {
     val tiles = hand.allTiles.map { it.tile } + winningTile
     val suits = tiles.mapNotNullTo(mutableSetOf()) { (it as? Tile.Numeric)?.suit }
     if (suits.size != Tile.Suit.entries.size) return null
-    if (tiles.none { it in WINDS } || tiles.none { it in DRAGONS }) return null
+    if (tiles.none { it in HonorSet.WINDS.tiles } || tiles.none { it in HonorSet.DRAGONS.tiles }) return null
     return RiichiYakuResult.han(RiichiYakuType.UumenChii, TWO_HAN)
 }
 
@@ -136,6 +131,6 @@ fun calculateRiichiWheelYakuman(
 fun calculateRiichiDaichisei(handStructure: RiichiHandStructure): RiichiYakuResult? {
     val chiitoitsu = handStructure as? RiichiHandStructure.Chiitoitsu ?: return null
     val pairs = chiitoitsu.pairs.map { it.tile }
-    if (pairs.toSet() != WINDS + DRAGONS) return null
+    if (pairs.toSet() != HonorSet.WINDS.tiles + HonorSet.DRAGONS.tiles) return null
     return RiichiYakuResult.doubleYakuman(RiichiYakuType.Daichisei)
 }

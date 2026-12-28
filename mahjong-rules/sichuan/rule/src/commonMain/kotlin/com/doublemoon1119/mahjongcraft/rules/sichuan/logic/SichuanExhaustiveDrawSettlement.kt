@@ -39,7 +39,7 @@ internal class SichuanExhaustiveDrawSettlement(private val config: SichuanRuleCo
     fun settle(tableState: TableState): ExhaustiveDrawSettlementResult {
         val active = tableState.activePlayers
         val flowerPigIds = if (config.voidSuit && config.flowerPigCheck) active.filter(::isFlowerPig).map { it.id }.toSet() else emptySet()
-        val waitsByPlayerId = active.filter { it.id !in flowerPigIds }.associate { it.id to waits(it) }.filterValues { it.isNotEmpty() }
+        val waitsByPlayerId = active.filter { it.id !in flowerPigIds }.associate { it.id to if (config.voidSuit) validator.waits(it) else validator.waits(it.hand) }.filterValues { it.isNotEmpty() }
         val bestFanByPlayerId = waitsByPlayerId.mapValues { (playerId, waits) ->
             val player = active.first { it.id == playerId }
             waits.maxOf { SichuanWinEvaluation(config).evaluateWait(tableState, player, IdentifiedTile(id = Uuid.NIL, tile = it)) }
@@ -84,18 +84,6 @@ internal class SichuanExhaustiveDrawSettlement(private val config: SichuanRuleCo
                 playerReasons.map { (reasonId, amount) -> SettlementPaymentReason(reasonId, amount.toInt()) }
             },
         )
-    }
-
-    /**
-     * 玩家目前等待的牌。啟用定缺時，手上或副露還有定缺花色的牌就沒有等待牌。
-     *
-     * @param player 玩家。
-     * @return 等待的牌。
-     */
-    private fun waits(player: MahjongPlayer): Set<Tile> {
-        val voidSuit = player.components[SichuanPlayerComponents.VOID_SUIT]
-        if (config.voidSuit && voidSuit != null && player.hand.allTiles.any { (it.tile as? Tile.Numeric)?.suit == voidSuit }) return emptySet()
-        return validator.waits(player.hand)
     }
 
     /**

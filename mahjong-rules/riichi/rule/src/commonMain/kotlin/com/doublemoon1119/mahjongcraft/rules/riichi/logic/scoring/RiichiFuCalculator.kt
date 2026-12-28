@@ -4,10 +4,11 @@ import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.Wind
 import com.doublemoon1119.mahjongcraft.logic.judgment.HandValueContext
 import com.doublemoon1119.mahjongcraft.logic.util.isHonor
-import com.doublemoon1119.mahjongcraft.logic.util.isTerminal
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.structure.RiichiCompletionType
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.structure.RiichiHandStructure
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.structure.RiichiMentsu
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.tile.group.isTerminalOrHonor
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.tile.group.tile
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.standard.calculateRiichiPinfu
 
 /**
@@ -158,14 +159,9 @@ object RiichiFuCalculator {
         )
 
         // 客風牌
-        val kazeTiles = mapOf(
-            Wind.EAST to Tile.Honor.East,
-            Wind.SOUTH to Tile.Honor.South,
-            Wind.WEST to Tile.Honor.West,
-            Wind.NORTH to Tile.Honor.North,
-        ).filterKeys { wind ->
+        val kazeTiles = Wind.entries.filter { wind ->
             wind != context.roundWind && wind != context.seatWind // 不屬於場風牌和自風牌，視為客風牌
-        }.values.toList()
+        }.map { it.tile }
 
         // 副露的符數
         val fuuroFu = structure.fuuro.sumOf { fuuro ->
@@ -173,7 +169,7 @@ object RiichiFuCalculator {
             val tile = mentsu.tiles.first()
 
             // 是否為么九牌
-            val isTerminalOrHonor = tile.isTerminal || tile.isHonor
+            val isTerminalOrHonor = tile.isTerminalOrHonor
 
             // 是否為三元牌
             val isDragon = tile in dragonTiles
@@ -218,7 +214,7 @@ object RiichiFuCalculator {
             val tile = mentsu.tiles.first()
 
             // 是否為么九牌
-            val isTerminalOrHonor = tile.isTerminal || tile.isHonor
+            val isTerminalOrHonor = tile.isTerminalOrHonor
 
             // 是否為三元牌
             val isDragon = tile in dragonTiles

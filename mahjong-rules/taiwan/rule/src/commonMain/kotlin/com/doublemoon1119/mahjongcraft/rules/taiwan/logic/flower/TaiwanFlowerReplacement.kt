@@ -10,6 +10,7 @@ import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanPlayerTil
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.layout.TaiwanPhysicalWallLayoutPolicy
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tile.TaiwanTileTypes
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tile.flowers
 import kotlin.uuid.Uuid
 
 /** 台灣麻將公開花牌與從保留區補牌的純狀態操作。 */
@@ -45,7 +46,7 @@ object TaiwanFlowerReplacement {
         if (flower !in player.hand.standingTiles) return null
         val remainingTiles = player.hand.tiles.filterNot { it.id == flower.id }
         val remainingDrawn = player.hand.lastDrawn?.takeUnless { it.id == flower.id }
-        val flowers = player.tileAreas[TaiwanPlayerTileAreaIds.FLOWERS]?.tiles.orEmpty() + flower
+        val flowers = player.flowers + flower
         val updated = player.copy(
             hand = player.hand.copy(tiles = remainingTiles, lastDrawn = remainingDrawn),
             tileAreas = player.tileAreas.withArea(TaiwanPlayerTileAreaIds.FLOWERS, flowers),
