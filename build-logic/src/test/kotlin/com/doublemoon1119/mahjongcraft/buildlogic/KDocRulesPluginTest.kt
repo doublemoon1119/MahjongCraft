@@ -173,8 +173,16 @@ class KDocRulesPluginTest {
 
             dependencyResolutionManagement {
                 repositories {
-                    flatDir {
-                        dirs(file(System.getProperty("mahjongcraft.detektRulesJar")).parentFile)
+                    // 規則 JAR 只有本機的檔案，沒有描述檔。不限定來源時 Gradle 會向其他套件庫查詢描述檔，對方拒絕回應就解析失敗。
+                    exclusiveContent {
+                        forRepository {
+                            flatDir {
+                                dirs(file(System.getProperty("mahjongcraft.detektRulesJar")).parentFile)
+                            }
+                        }
+                        filter {
+                            includeModule("com.doublemoon1119.mahjongcraft.buildlogic", "mahjongcraft-detekt-rules")
+                        }
                     }
                     mavenCentral()
                 }
