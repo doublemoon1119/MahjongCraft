@@ -416,7 +416,7 @@ internal class AutotestContext(
      * 等到 [poll] 回報等到或不可能等到，沒有時限，見 [awaitWaitOutcome]。
      *
      * - 用戶端離開 [captured] 的世界、連線換掉，或整合伺服器換掉或停止時，以失敗結束。
-     * - 兩次檢查之間暫停 50 毫秒。這只是檢查已保留資料的頻率，檢查幾次不影響結果。
+     * - 兩次檢查之間以 [autotestPollPause] 暫停。這只是檢查已保留資料的頻率，檢查幾次不影響結果。
      * - 等待期間登記在這一段的等待紀錄。
      *
      * @param operation 在等什麼，寫進等待紀錄與失敗原因。

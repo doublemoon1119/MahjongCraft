@@ -137,8 +137,12 @@ internal suspend fun <T> nestedDeferredOutcome(operation: String, start: Deferre
     is AutotestWaitOutcome.Failed -> started
 }
 
-/** 兩次檢查之間的實際時間，約一個遊戲刻。只決定檢查的頻率，不決定結果。 */
-internal val AUTOTEST_POLL_INTERVAL = 50.milliseconds
+/**
+ * 兩次檢查之間的實際時間。只決定檢查的頻率，不決定結果。
+ *
+ * 比原版的一刻（50 毫秒）短：加速的一刻只有幾毫秒，間隔較長時每次等待都要多花將近一個間隔，大量截圖的步驟會明顯變慢。
+ */
+internal val AUTOTEST_POLL_INTERVAL = 10.milliseconds
 
 /**
  * 兩次檢查之間的暫停，見 [AUTOTEST_POLL_INTERVAL]。

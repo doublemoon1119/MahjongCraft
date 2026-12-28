@@ -5,6 +5,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.tickrate.AutotestClientTickLease
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.tickrate.AutotestClientTickRate
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.tickrate.TickEndProgress
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.tickrate.WorldTimeProgress
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.vanilla.liveClientTimer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestWaitOutcome
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestWaitResult
@@ -15,6 +16,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.tic
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.tickrate.TickLeaseResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.tickrate.TickLeaseState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.tickrate.integratedTickRateControl
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.DebugIntegratedServerAccess
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
@@ -178,23 +180,23 @@ internal suspend fun AutotestContext.releaseTickLease(lease: AutotestClientTickL
  * - 用戶端 hook 已改指向別的租約（只有指向的租約收得到換算）；
  * - 用戶端暫停中（暫停時不換算遊戲時間；要觀察時先恢復）；
  * - 換算 hook 之外的獨立觀察顯示遊戲已推進而沒有換算：結束後已有 [RESTORE_FRAMES] 個推進遊戲時間的幀，或用戶端世界的遊戲時間
- *   已前進 [RESTORE_FRAMES] 刻。
+ *   已分 [RESTORE_FRAMES] 次往前，見 [WorldTimeProgress]。
  *
  * @param lease 已釋放的租約。
  * @return 觀察到時為 null；否則是原因。
  */
 internal suspend fun AutotestContext.awaitClientRestored(lease: AutotestClientTickLease): String? {
-    val startTime = client.level?.gameTime
+    val worldTime = WorldTimeProgress()
     val restored = awaitWithLifetime("the client to convert with the vanilla interval", lifetime = { null }) {
-        val advanced = startTime?.let { start -> client.level?.gameTime?.let { it - start } } ?: 0L
+        val advances = worldTime.observe(client.level?.gameTime)
         when {
             lease.conversionsAfterClose > 0 -> AutotestWaitOutcome.Ready(null)
             !lease.checkIdentity() -> AutotestWaitOutcome.Ready("The lease's world, connection or server changed")
             AutotestClientTickRate.lease !== lease -> AutotestWaitOutcome.Ready("Another lease replaced the observed lease")
             !lease.serverAlive() -> AutotestWaitOutcome.Ready("The lease's integrated server stopped")
             client.isPaused -> AutotestWaitOutcome.Ready("The client is paused and does not convert game time")
-            lease.runningFramesAfterClose >= RESTORE_FRAMES || advanced >= RESTORE_FRAMES -> AutotestWaitOutcome.Ready(
-                value = "No vanilla conversion after ${lease.runningFramesAfterClose} running frame(s) and $advanced world tick(s): the conversion hook did not fire",
+            lease.runningFramesAfterClose >= RESTORE_FRAMES || advances >= RESTORE_FRAMES -> AutotestWaitOutcome.Ready(
+                value = "No vanilla conversion after ${lease.runningFramesAfterClose} running frame(s) and $advances world time advance(s): the conversion hook did not fire",
             )
             else -> AutotestWaitOutcome.Pending("No live conversion since the lease closed")
         }
@@ -206,8 +208,30 @@ internal suspend fun AutotestContext.awaitClientRestored(lease: AutotestClientTi
     }
 }
 
-/** 等用戶端回到原速時，判定換算 hook 沒有觸發所需的推進幀數或世界刻數。 */
+/** 等用戶端回到原速時，判定換算 hook 沒有觸發所需的推進幀數或世界時間往前的次數。 */
 private const val RESTORE_FRAMES = 3L
+
+/** @return 整合伺服器目前是否暫停。 */
+internal suspend fun AutotestContext.integratedServerPaused(): Boolean = onServer { (it as? DebugIntegratedServerAccess)?.`mahjongcraft$paused`() == true }
+
+/**
+ * 等整合伺服器離開暫停。
+ *
+ * 會暫停遊戲的畫面關掉之後，用戶端到下一幀、伺服器到下一刻才更新自己的暫停狀態，這之前取得租約會被拒。仍開著會暫停遊戲的畫面時
+ * 不會離開暫停，立即結束等待。
+ *
+ * @return 等到時為 null；否則是原因。
+ */
+internal suspend fun AutotestContext.awaitServerUnpaused(): String? {
+    val waited = awaitOutcome("the integrated server to leave the pause") {
+        when {
+            client.screen?.isPauseScreen == true -> AutotestWaitOutcome.Failed("A pausing screen is open: ${client.screen?.javaClass?.simpleName}")
+            client.isPaused || integratedServerPaused() -> AutotestWaitOutcome.Pending("Paused")
+            else -> AutotestWaitOutcome.Ready(Unit)
+        }
+    }
+    return (waited as? AutotestWaitResult.Failed)?.reason
+}
 
 /** 失敗的取得。 */
 private fun failedAcquisition(reason: String) = AutotestTickLeaseAcquisition(lease = null, failure = reason, result = null)

@@ -1041,7 +1041,7 @@ internal class AutotestServerRunner(private val koin: Koin) {
      * @param games 要等待的牌桌與它們進行中的牌局；任一桌推進中時以原速執行。
      * @param label 檢查名稱中的步驟說明，例如 `first match`。
      * @param windowId 所在的觀察窗口，回到原速的確認記在它底下。
-     * @param observe 每次檢查是否回房前呼叫，供步驟記錄診斷資料。檢查以約 50 毫秒的實際時間輪詢，加速時兩次之間可能跨過許多刻。
+     * @param observe 每次檢查是否回房前呼叫，供步驟記錄診斷資料。兩次檢查之間隔著固定的實際時間，加速時可能跨過不只一刻。
      * @return 加速有開始、至少有一個刻間隔以加速刻速排程、沒有提早結束、各桌在時限內回到房間，而且確認改回原速時為 `true`；
      *   否則已記下失敗的檢查，呼叫端不再等待封存。
      */

@@ -8,11 +8,14 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestWorld
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.acquireTickLease
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.awaitClientRestored
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.awaitServerUnpaused
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.awaitTickLeaseQuota
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.integratedServerPaused
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.releaseTickLease
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.tickLeaseInterference
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.tickrate.AutotestClientTickLease
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.tickrate.AutotestClientTickRate
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.tickrate.WorldTimeProgress
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.vanilla.probeRequestedTicks
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestWaitOutcome
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestWaitResult
@@ -27,7 +30,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.tic
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.tickrate.currentTickIntervalNanos
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.tickrate.serverTickRateInterferences
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.tickrate.writeTickIntervalExternally
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.DebugIntegratedServerAccess
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
@@ -70,7 +72,7 @@ internal object AutotestAccelerationStep : AutotestStep {
     /** 拋棄式世界的存檔名稱。 */
     private const val DISPOSABLE_LEVEL_ID = "mahjongcraft-autotest-acceleration"
 
-    /** 以獨立的推進判定某個 hook 沒有觸發時等的幀數或世界刻數。 */
+    /** 以獨立的推進判定某個 hook 沒有觸發時，等世界時間往前的次數。 */
     private const val PROGRESS_FRAMES = 3L
 
     /** 每個 hook 在正常的租約中都要觸發。 */
@@ -261,7 +263,7 @@ internal object AutotestAccelerationStep : AutotestStep {
 
     /**
      * 等柵欄擋下一次換算。下列情況結束等待並回傳原因：租約已不是擁有中（例如暫停或區網開放讓它失效）、身分改變、或用戶端世界的遊戲
-     * 時間已前進 [PROGRESS_FRAMES] 刻而沒有擋下（換算 hook 沒有觸發）。
+     * 時間已分 [PROGRESS_FRAMES] 次往前而沒有擋下（換算 hook 沒有觸發），見 [WorldTimeProgress]。
      *
      * @param context 自動測試的環境。
      * @param lease 裝著柵欄的租約。
@@ -269,15 +271,15 @@ internal object AutotestAccelerationStep : AutotestStep {
      */
     private suspend fun awaitBarrierBlock(context: AutotestContext, lease: AutotestClientTickLease): String? {
         val client = context.client
-        val start = client.level?.gameTime
+        val worldTime = WorldTimeProgress()
         val blocked = context.awaitWithLifetime("the barrier to block a conversion", lifetime = { null }) {
-            val advanced = start?.let { begin -> client.level?.gameTime?.let { it - begin } } ?: 0L
+            val advances = worldTime.observe(client.level?.gameTime)
             when {
                 lease.liveBlocked > 0 -> AutotestWaitOutcome.Ready(null)
                 !lease.checkIdentity() || lease.owner.state() !is TickLeaseState.Owned -> AutotestWaitOutcome.Ready(
                     value = "The lease left ownership before a blocked conversion: ${tickLeaseInterference(lease) ?: lease.owner.state()}",
                 )
-                advanced >= PROGRESS_FRAMES -> AutotestWaitOutcome.Ready("No blocked conversion after $advanced world tick(s): the conversion hook did not fire")
+                advances >= PROGRESS_FRAMES -> AutotestWaitOutcome.Ready("No blocked conversion after $advances world time advance(s): the conversion hook did not fire")
                 else -> AutotestWaitOutcome.Pending("No blocked conversion yet")
             }
         }
@@ -410,7 +412,7 @@ internal object AutotestAccelerationStep : AutotestStep {
             val (lease, release) = leased(context, "Lease paused while owned") {
                 client.pauseGame(false)
                 // 伺服器在同一次刻處理中設定暫停旗標並走暫停分支，所以看到旗標時暫停的 hook 已經執行過。
-                paused = context.waitUntil { serverPaused(context) }
+                paused = context.waitUntil { context.integratedServerPaused() }
                 recorded = tickLeaseInterference(it)
                 before = context.onServer { server -> server.overworld().gameTime }
             } ?: return
@@ -422,11 +424,17 @@ internal object AutotestAccelerationStep : AutotestStep {
             if (!usable(context)) return
             baselineRestored(context, "after the pause")
             client.setScreen(null)
-            context.check("The server resumes after the pause", context.waitUntil { !serverPaused(context) })
+            resumed(context)
             clientRestored(context, lease, "the paused lease")
         } finally {
             if (client.screen != null) client.setScreen(null)
         }
+    }
+
+    /** 等暫停結束並記錄。用戶端也離開暫停之後才結束，之後可以觀察它回到原速。 */
+    private suspend fun resumed(context: AutotestContext) {
+        val failure = context.awaitServerUnpaused()
+        context.check("The game resumes after the pause", failure == null, failure)
     }
 
     /** 恢復之後的租約：暫停沒有留下會影響下一個租約的狀態。 */
@@ -443,13 +451,13 @@ internal object AutotestAccelerationStep : AutotestStep {
         var unexpected: AutotestClientTickLease? = null
         try {
             client.pauseGame(false)
-            if (!context.check("The integrated server pauses", context.waitUntil { serverPaused(context) })) return
+            if (!context.check("The integrated server pauses", context.waitUntil { context.integratedServerPaused() })) return
             unexpected = refused(context, "A paused server refuses the lease without writing")
             if (usable(context)) baselineRestored(context, "after the refused lease")
         } finally {
             client.setScreen(null)
         }
-        context.check("The server resumes after the pause", context.waitUntil { !serverPaused(context) })
+        resumed(context)
         // 暫停中不換算遊戲時間：意外取得的租約在恢復之後才觀察回到原速。
         if (usable(context)) unexpected?.let { clientRestored(context, it, "the unexpected lease") }
     }
@@ -717,9 +725,6 @@ internal object AutotestAccelerationStep : AutotestStep {
         val interval = context.onServer { currentTickIntervalNanos(it) }
         return context.check("The server tick interval is the baseline $moment", interval == baselineTickIntervalNanos, "$interval ns")
     }
-
-    /** @return 整合伺服器目前是否暫停。 */
-    private suspend fun serverPaused(context: AutotestContext): Boolean = context.onServer { (it as? DebugIntegratedServerAccess)?.`mahjongcraft$paused`() == true }
 
     /**
      * 存檔並離開目前的世界，等整合伺服器確實結束。
