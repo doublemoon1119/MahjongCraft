@@ -7,6 +7,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.DecisionTileO
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongClientConfigStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.model.MahjongTileModelLoadingPlugin
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.ExhaustiveDrawSettlementTileFaceRenderType
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel.WorldPanelRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.addVertex
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.finishVertex
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.setColor
@@ -345,8 +346,8 @@ class MahjongTileFaceRenderer(
             Component.literal(label.text).visualOrderText,
             x,
             y,
-            withAlpha(label.color.toArgb(), alpha),
-            withAlpha(LABEL_OUTLINE_COLOR, alpha),
+            WorldPanelRenderer.withAlpha(label.color.toArgb(), alpha),
+            WorldPanelRenderer.withAlpha(LABEL_OUTLINE_COLOR, alpha),
             matrix,
             consumers,
             light,
@@ -418,15 +419,6 @@ class MahjongTileFaceRenderer(
         val LABEL_SCALE_PER_HEIGHT: Float = MODEL_LABEL_SCALE / MahjongTileEntity.TILE_HEIGHT
     }
 }
-
-/**
- * 將既有 ARGB 套用面板淡入透明度。
- *
- * @param color 原始 ARGB 顏色。
- * @param alpha 要套用的透明度。
- * @return alpha 由參數取代後的 ARGB 顏色。
- */
-private fun withAlpha(color: Int, alpha: Float): Int = ((alpha.coerceIn(0f, 1f) * 255).roundToInt() shl 24) or (color and 0x00FFFFFF)
 
 /**
  * 將共用標籤顏色轉成 GUI ARGB。

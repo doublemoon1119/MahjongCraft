@@ -15,6 +15,7 @@ import com.doublemoon1119.mahjongcraft.logic.table.WinnerHandPose
 import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.AnimationStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.WinPresentationCleanupPlan
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableSeatLayout
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.toBlockPos
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.WinCelebrationRequestAdjusters
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.WinPresentationProbes
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
@@ -47,7 +48,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.toTileGrou
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.MahjongTileMotionTimings
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.ArrangedTile
 import kotlinx.coroutines.CancellationException
-import net.minecraft.core.BlockPos
 import kotlin.uuid.Uuid
 
 /**
@@ -258,7 +258,7 @@ class WinPresentationSequence(
                     matchId = matchId,
                     tiles = TileEntityLookup.ofMatch(resolved.world, matchId),
                     presentationKey = presentationKey,
-                    controllerPos = BlockPos(resolved.location.x, resolved.location.y, resolved.location.z),
+                    controllerPos = resolved.location.toBlockPos(),
                     stagePlacement = MahjongTileTableLayout.showcaseStagePlacement(
                         controllerX = resolved.location.x,
                         controllerY = resolved.location.y,
@@ -281,7 +281,7 @@ class WinPresentationSequence(
                 world = resolved.world,
                 tableId = gameId,
                 matchId = matchId,
-                controllerPos = BlockPos(resolved.location.x, resolved.location.y, resolved.location.z),
+                controllerPos = resolved.location.toBlockPos(),
                 gameTime = showcaseEnd ?: effectEndGameTime,
             )
             return showcaseEnd ?: effectEndGameTime
@@ -325,7 +325,7 @@ class WinPresentationSequence(
             tableId = gameId,
             matchId = matchId,
             presentationKey = presentationKey,
-            controllerPos = BlockPos(resolved.location.x, resolved.location.y, resolved.location.z),
+            controllerPos = resolved.location.toBlockPos(),
             placement = MahjongTileTableLayout.showcaseStagePlacement(resolved.location.x, resolved.location.y, resolved.location.z),
             earliestStartGameTime = earliestStartGameTime,
             request = request,

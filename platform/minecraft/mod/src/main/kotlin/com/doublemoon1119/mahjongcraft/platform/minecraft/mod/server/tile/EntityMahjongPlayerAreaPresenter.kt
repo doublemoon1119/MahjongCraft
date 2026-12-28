@@ -5,6 +5,7 @@ import com.doublemoon1119.mahjongcraft.logic.table.TilePose
 import com.doublemoon1119.mahjongcraft.logic.table.TilePoseState
 import com.doublemoon1119.mahjongcraft.logic.table.setup.platform.GameInitializer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.MahjongTableLookup
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.toBlockPos
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.InitialDealProbes
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.WinPresentationProbes
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTileEntity

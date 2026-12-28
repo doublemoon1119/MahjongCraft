@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.overlay
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.MahjongTableLookup
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.toBlockPos
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ManagedEntityOwnership
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongRoundInfoEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.entity.ModEntities
@@ -119,11 +120,4 @@ class EntityMahjongRoundInfoPresenter(
         ),
     ) { display -> display.managedTableId == tableId }
         .let { displays -> ManagedEntityOwnership.scopeToMatch(world, displays, tableId, matchId, MahjongRoundInfoEntity::managedMatchId) }
-
-    /**
-     * 將版本無關 table location 轉回 Minecraft 方塊座標。
-     *
-     * @return 對應的 Minecraft 方塊位置。
-     */
-    private fun TableLocation.toBlockPos(): BlockPos = BlockPos(x, y, z)
 }

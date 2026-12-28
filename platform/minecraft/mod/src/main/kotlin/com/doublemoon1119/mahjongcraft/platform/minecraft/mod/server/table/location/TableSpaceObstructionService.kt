@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.loca
 
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.format.protocol.conversion.platform.NetworkJson
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.toBlockPos
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.MahjongChannels
@@ -14,7 +15,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableSpace
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableSpaceObstructionDelivery
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableSpaceObstructionPayloadDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableSpaceObstructionSync
-import net.minecraft.core.BlockPos
 import net.minecraft.server.MinecraftServer
 import kotlin.uuid.Uuid
 import kotlin.uuid.toJavaUuid
@@ -114,7 +114,7 @@ class TableSpaceObstructionService internal constructor(
                 deliver(server, sync.planClear(tableId))
                 return@forEach
             }
-            val cells = scanner.obstructedCells(world, BlockPos(location.x, location.y, location.z))
+            val cells = scanner.obstructedCells(world, location.toBlockPos())
             if (cells == null) {
                 deliver(server, sync.planReplaced(tableId, entry))
                 return@forEach

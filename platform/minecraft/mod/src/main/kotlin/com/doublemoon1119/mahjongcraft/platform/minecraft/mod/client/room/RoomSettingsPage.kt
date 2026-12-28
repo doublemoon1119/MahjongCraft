@@ -30,6 +30,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.network.sen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientMahjongStateStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientTableOccupancyKind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.MahjongChannels
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.nameText
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.optionText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.GameConfigPresentationRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.GameConfigPresentationResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.GameConfigVariantResolver
@@ -417,7 +419,7 @@ internal class RoomSettingsPage(
         ).mapNotNull(configPresentations::find)
         val ruleOptions = candidates.map { candidate ->
             DropdownOption(
-                label = ruleName(candidate.ruleModuleId),
+                label = ruleNames.nameText(candidate.ruleModuleId),
                 description = Component.translatable(candidate.descriptionTranslationKey),
                 unavailableReason = when {
                     !candidate.selectable -> candidate.unavailableReasonTranslationKey?.let(Component::translatable)
@@ -428,7 +430,7 @@ internal class RoomSettingsPage(
         }
         val ruleIndex = candidates.indexOfFirst { it.ruleModuleId == moduleId }.takeIf { it >= 0 }
         lateinit var ruleSelector: RestartableMarqueeButtonWidget
-        ruleSelector = RestartableMarqueeButtonWidget.builder(ruleName(moduleId)) {
+        ruleSelector = RestartableMarqueeButtonWidget.builder(ruleNames.nameText(moduleId)) {
             dropdown.toggle(key = RULE_SELECTOR_KEY, anchor = ruleSelector, options = ruleOptions, selectedIndex = ruleIndex) { index ->
                 selectRule(config, candidates[index])
             }
@@ -598,7 +600,7 @@ internal class RoomSettingsPage(
             is GameConfigEditorSpec.SingleChoice -> {
                 val option = (value as GameConfigPresentationValue.ChoiceValue).optionId
                 host.addWidget(
-                    widget = RestartableMarqueeButtonWidget.builder(optionText(option, editor)) {
+                    widget = RestartableMarqueeButtonWidget.builder(editor.optionText(option)) {
                         val index = CycleButtonInput.nextIndex(
                             currentIndex = editor.optionIds.indexOf(option),
                             size = editor.optionIds.size,
@@ -911,7 +913,7 @@ internal class RoomSettingsPage(
                     description = description,
                     options = editor.optionIds.map { optionId ->
                         ControlTooltip.Option(
-                            label = optionText(optionId, editor),
+                            label = editor.optionText(optionId),
                             current = optionId == current,
                             unavailableReason = lockReason.takeUnless { optionId == current },
                         )
@@ -924,7 +926,7 @@ internal class RoomSettingsPage(
                 val selected = (field.read(config) as GameConfigPresentationValue.MultiChoiceValue).optionIds
                 ControlTooltip.options(
                     description = description,
-                    options = editor.optionIds.map { ControlTooltip.Option(label = optionText(it, editor), current = it in selected) },
+                    options = editor.optionIds.map { ControlTooltip.Option(label = editor.optionText(it), current = it in selected) },
                     hints = if (editable) ControlTooltip.chooseHints() else emptyList(),
                     title = Component.translatable(
                         MinecraftControlTooltipKeys.OPTIONS_SELECTED,
@@ -974,7 +976,7 @@ internal class RoomSettingsPage(
     private fun playerLimitExceededText(config: GameConfig, roomPlayerCount: Int): Component = Component.translatable(
         MinecraftRoomScreenKeys.PLAYER_LIMIT_EXCEEDED,
         roomPlayerCount,
-        ruleName(configResolver.resolve(config).ruleModuleId),
+        ruleNames.nameText(configResolver.resolve(config).ruleModuleId),
         config.ruleConfig.maxPlayers,
     )
 
@@ -1032,29 +1034,12 @@ internal class RoomSettingsPage(
     private fun variantLabel(): Component = Component.translatable(MinecraftRoomScreenKeys.VARIANT_SELECTOR)
 
     /**
-     * 取得規則名稱，未登記時顯示原始識別碼。
-     *
-     * @param moduleId 規則模組識別碼。
-     * @return 本地化名稱或識別碼。
-     */
-    private fun ruleName(moduleId: String): Component = ruleNames.find(moduleId)?.let(Component::translatable) ?: Component.literal(moduleId)
-
-    /**
      * 取得布林值的本地化文字。
      *
      * @param enabled 是否啟用。
      * @return 對應開啟或關閉的文字。
      */
     private fun booleanText(enabled: Boolean): Component = Component.translatable(if (enabled) MinecraftRoomScreenKeys.TRUE else MinecraftRoomScreenKeys.FALSE)
-
-    /**
-     * 取得設定選項的本地化文字。
-     *
-     * @param optionId 選項識別碼。
-     * @param editor 單選或多選欄位編輯器描述。
-     * @return 已登記的本地化文字。未登記翻譯鍵時顯示完整選項 ID。
-     */
-    private fun optionText(optionId: String, editor: GameConfigEditorSpec.ChoiceEditor): Component = editor.translationKeyFor(optionId)?.let(Component::translatable) ?: Component.literal(optionId)
 
     private companion object {
         /** 規則選擇器展開清單的識別值。 */

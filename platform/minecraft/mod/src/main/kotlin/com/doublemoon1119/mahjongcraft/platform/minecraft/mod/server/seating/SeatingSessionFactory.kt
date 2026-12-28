@@ -3,12 +3,12 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating
 import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableSeatLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.MahjongTableLookup
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.toBlockPos
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.worldOf
 import com.doublemoon1119.mahjongcraft.platform.minecraft.seating.MahjongSeatingTableLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.seating.SeatAssignmentCoordinator
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocationRegistry
-import net.minecraft.core.BlockPos
 import net.minecraft.server.MinecraftServer
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.world.entity.Entity
@@ -60,7 +60,7 @@ class SeatingSessionFactory internal constructor(
         val location = tableLocationRegistry.get(tableId)?.location ?: return null
         val world = server.worldOf(location) ?: return null
         check(world.server.isSameThread) { "Automatic seating must run on the server thread" }
-        val controllerPos = BlockPos(location.x, location.y, location.z)
+        val controllerPos = location.toBlockPos()
         if (!world.chunkSource.hasChunk(controllerPos.x shr 4, controllerPos.z shr 4)) return null
         val tableFacing = MahjongTableLookup.find(world, controllerPos, tableId)?.facing ?: return null
         val requests = MahjongSeatingTableLayout.seatRequests(

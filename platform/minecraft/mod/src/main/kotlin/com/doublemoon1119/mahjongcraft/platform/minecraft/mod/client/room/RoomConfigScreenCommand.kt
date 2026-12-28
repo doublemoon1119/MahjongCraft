@@ -20,6 +20,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.room.invita
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientMahjongStateStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.table.ClientTableSpaceObstructionStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.time.PauseAwareClientMonotonicClock
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.command.COMMAND_SUCCESS
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.notification.PlayerFeedbackPublisher
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.GameConfigPresentationRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.GameConfigPresentationResolver
@@ -168,8 +169,5 @@ class RoomConfigScreenCommand(
 
         /** 開啟畫面的子指令，跟 [ClientConfigCommand] 的 `screen` 子節點用途一致。 */
         const val SCREEN_SUBCOMMAND: String = "screen"
-
-        /** Brigadier 成功回傳值。 */
-        const val COMMAND_SUCCESS: Int = 1
     }
 }

@@ -9,6 +9,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TileFaceRa
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PlayerInfoStyle
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PublicPlayerIndicatorIconResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PublicPlayerIndicatorTextResolver
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.windText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tableprop.ClientTablePropPreviewRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.player.PublicPlayerIndicatorDisplayRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.info.MahjongPlayerInfoEntry
@@ -101,7 +102,7 @@ class RoomMemberPresentationTest {
     @Test
     fun `maps every seat wind to its own key`() {
         val keys = Wind.entries.map { wind ->
-            assertIs<TranslatableContents>(RoomMemberPresentation.windText(wind).contents).key
+            assertIs<TranslatableContents>(windText(wind).contents).key
         }
 
         assertEquals(keys.toSet().size, keys.size, "Expected every seat wind to use its own translation key.")

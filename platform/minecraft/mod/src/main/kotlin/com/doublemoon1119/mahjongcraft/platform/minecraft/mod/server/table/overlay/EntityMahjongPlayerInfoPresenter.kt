@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.over
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableFacing
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.MahjongTableLookup
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.toBlockPos
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ManagedEntityOwnership
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongPlayerInfoEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.entity.ModEntities
@@ -112,11 +113,4 @@ class EntityMahjongPlayerInfoPresenter(private val server: MinecraftServer, priv
         AABB(pos).inflate(TableOverlayEntitySearch.HORIZONTAL_RADIUS, TableOverlayEntitySearch.VERTICAL_RADIUS, TableOverlayEntitySearch.HORIZONTAL_RADIUS),
     ) { it.managedTableId == tableId }
         .let { displays -> ManagedEntityOwnership.scopeToMatch(world, displays, tableId, matchId, MahjongPlayerInfoEntity::managedMatchId) }
-
-    /**
-     * 將版本無關桌子位置轉為 Minecraft 方塊位置。
-     *
-     * @return 對應的 Minecraft 方塊座標。
-     */
-    private fun TableLocation.toBlockPos() = BlockPos(x, y, z)
 }

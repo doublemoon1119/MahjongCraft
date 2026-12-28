@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.adop
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.format.persistence.state.TableStateSnapshotPersistenceCodec
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableFacing
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.toBlockPos
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ActiveTablePresentations
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTileEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.ManagedTileEntityIds
@@ -72,7 +73,7 @@ class TableAdoption(
         if (record.entry.location != entry.location || record.entry.revision != entry.revision) return giveUp(tableId, "the table moved")
         if (record.facing != facing) return giveUp(tableId, "the table turned from ${record.facing} to $facing")
         val members = record.cohort.associateWith { world.getEntity(it.toJavaUuid()) }
-        val areaLoaded = TableAdoptionCapture.entitiesLoaded(world, BlockPos(entry.location.x, entry.location.y, entry.location.z))
+        val areaLoaded = TableAdoptionCapture.entitiesLoaded(world, entry.location.toBlockPos())
         if (!areaLoaded || members.values.any { it == null }) {
             val since = waitingSince.getOrPut(tableId) { server.tickCount }
             if (server.tickCount - since < WAIT_LIMIT_TICKS) return TableAdoptionStep.Wait

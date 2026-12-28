@@ -5,6 +5,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.TableProp
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.tableprop.v0.MatchOwnedTableProp
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.tableprop.v0.TablePropKind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.MahjongTableLookup
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.toBlockPos
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ManagedEntityOwnership
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.EntitySpawnGateway
@@ -310,13 +311,6 @@ class EntityTablePropPresenter(
             }.map { entity -> ManagedProp(kind, entity) }
         }
     }
-
-    /**
-     * 將版本無關 table location 轉回 Minecraft 方塊座標。
-     *
-     * @return 對應的 Minecraft 方塊位置。
-     */
-    private fun TableLocation.toBlockPos(): BlockPos = BlockPos(x, y, z)
 
     /**
      * 桌上一個既有的規則桌面物件與負責它的種類。

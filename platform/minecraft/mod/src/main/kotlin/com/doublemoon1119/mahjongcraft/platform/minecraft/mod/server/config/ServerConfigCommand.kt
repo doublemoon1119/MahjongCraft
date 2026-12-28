@@ -5,6 +5,8 @@ import com.doublemoon1119.mahjongcraft.flow.common.concurrency.CoroutineDispatch
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.metadata.v0.MinecraftModMetadata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftConfigCommandKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfigUpdateResult
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.command.ADMIN_PERMISSION_LEVEL
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.command.COMMAND_SUCCESS
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.MahjongTileCollisionService
@@ -120,12 +122,6 @@ class ServerConfigCommand(
 
     /** 程序層的指令樹登記、指令權限與 Brigadier 回傳值。 */
     companion object {
-        /** Minecraft operator level 2。 */
-        private const val REQUIRED_PERMISSION_LEVEL: Int = 2
-
-        /** Brigadier 成功回傳值。 */
-        private const val COMMAND_SUCCESS: Int = 1
-
         /**
          * 將 `/mahjongcraft config reload|show` 加入每次建立的指令分派器。
          *
@@ -142,7 +138,7 @@ class ServerConfigCommand(
                     literal(MinecraftModMetadata.MOD_ID)
                         .then(
                             literal("config")
-                                .requires { source -> source.hasPermission(REQUIRED_PERMISSION_LEVEL) }
+                                .requires { source -> source.hasPermission(ADMIN_PERMISSION_LEVEL) }
                                 .then(
                                     literal("reload").executes { context ->
                                         commands.execute(context.source) { it.reload(context.source) }

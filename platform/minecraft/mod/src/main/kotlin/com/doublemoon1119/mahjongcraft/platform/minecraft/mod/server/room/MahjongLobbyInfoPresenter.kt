@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.logic.registry.MahjongModuleRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.MahjongTableLookup
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.toBlockPos
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongLobbyInfoEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.entity.ModEntities
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.EntitySpawnGateway
@@ -42,7 +43,7 @@ class MahjongLobbyInfoPresenter(
     fun present(tableId: Uuid, config: GameConfig, playerCount: Int): Boolean {
         val location = locations.get(tableId)?.location ?: return false
         val world = server.worldOf(location) ?: return false
-        val controllerPos = BlockPos(location.x, location.y, location.z)
+        val controllerPos = location.toBlockPos()
         MahjongTableLookup.find(world, controllerPos, tableId) ?: return false
         val placement = MahjongTileTableLayout.roundInfoDisplayPlacement(controllerPos.x, controllerPos.y, controllerPos.z)
         val existingEntities = findAll(world, tableId, controllerPos)
@@ -67,7 +68,7 @@ class MahjongLobbyInfoPresenter(
     fun clear(tableId: Uuid): Int {
         val location = locations.get(tableId)?.location ?: return 0
         val world = server.worldOf(location) ?: return 0
-        return clearIn(world, tableId, BlockPos(location.x, location.y, location.z))
+        return clearIn(world, tableId, location.toBlockPos())
     }
 
     /** 見 [TableWorldEntityClearer.findIn]。 */

@@ -6,6 +6,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.metadata.v0.Minecr
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.RuleDecisionDisplayNameRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.command.suggestMatching
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.command.suggestMatchingText
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.command.withPlayer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.decision.GameActionCandidateResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.decision.HandTileCandidate
@@ -29,7 +30,6 @@ import kotlinx.coroutines.launch
 import net.minecraft.commands.CommandSourceStack
 import net.minecraft.commands.Commands.argument
 import net.minecraft.commands.Commands.literal
-import net.minecraft.server.level.ServerPlayer
 import java.util.concurrent.CompletableFuture
 import kotlin.uuid.toKotlinUuid
 
@@ -126,19 +126,6 @@ class InGameCommand(
      */
     internal fun decide(context: CommandContext<CommandSourceStack>): Int = withPlayer(context.source) { player ->
         gameActionService.decide(player, parseTokens(context, DECISION_ARGUMENT))
-    }
-
-    /**
-     * 解析執行指令的玩家，非玩家（例如主控台）執行時直接以指令失敗回應。
-     *
-     * @param source 指令呼叫來源。
-     * @param action 以來源玩家執行的動作。
-     * @return Brigadier 命令結果碼。
-     */
-    private fun withPlayer(source: CommandSourceStack, action: (ServerPlayer) -> Unit): Int {
-        val player = source.player ?: return COMMAND_FAILURE
-        action(player)
-        return COMMAND_SUCCESS
     }
 
     /**
@@ -297,12 +284,6 @@ class InGameCommand(
 
         /** 規則選擇的回答引數名稱（`decide` 使用）。 */
         private const val DECISION_ARGUMENT: String = "answer"
-
-        /** Brigadier 成功回傳值。 */
-        private const val COMMAND_SUCCESS: Int = 1
-
-        /** Brigadier 失敗回傳值。 */
-        private const val COMMAND_FAILURE: Int = 0
 
         /**
          * 將 greedy string 引數拆成不含空白的 token。

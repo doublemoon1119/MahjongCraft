@@ -1,10 +1,10 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.cleanup
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.MahjongTableLookup
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.toBlockPos
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.presentation.TablePresentationCleaner
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocation
-import net.minecraft.core.BlockPos
 import net.minecraft.core.registries.Registries
 import net.minecraft.resources.ResourceKey
 import net.minecraft.resources.ResourceLocation
@@ -37,7 +37,7 @@ class WorldLocatedTablePresentationClearer(
             logger.warn("Could not clear the presentation of table {}: world is unavailable", tableId)
             return
         }
-        val controllerPos = BlockPos(location.x, location.y, location.z)
+        val controllerPos = location.toBlockPos()
         val table = MahjongTableLookup.find(world, controllerPos)
         if (table != null && table.tableId != tableId) {
             logger.debug("Skipped clearing the presentation of table {}: the controller belongs to another table", tableId)

@@ -13,6 +13,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTa
 import com.doublemoon1119.mahjongcraft.platform.minecraft.background.InterfaceBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.catalogue.RuleCatalogueBrowseContext
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterClientStateStore
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.isNearTable
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.toBlockPos
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.background.fillBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.catalogue.RuleCatalogueScreenController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.character.GuiEntityModelRenderer
@@ -66,7 +68,6 @@ import net.minecraft.client.gui.narration.NarratableEntry
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipPositioner
 import net.minecraft.client.player.RemotePlayer
-import net.minecraft.core.BlockPos
 import net.minecraft.network.chat.Component
 import net.minecraft.util.FormattedCharSequence
 import net.minecraft.world.entity.LivingEntity
@@ -694,12 +695,10 @@ class RoomScreen(
     internal fun isTableStillAvailable(): Boolean {
         if (!hasCurrentAccess()) return false
         val table = stateStore.tableOccupancy(tableId) ?: return false
-        val (expectedDimension, x, y, z) = table.location
         val player = minecraft?.player ?: return false
         val world = minecraft?.level ?: return false
-        if (world.dimension().location().toString() != expectedDimension) return false
-        if (player.distanceToSqr(x + 0.5, y + 0.5, z + 0.5) > 64.0) return false
-        return world.getBlockEntity(BlockPos(x, y, z)) is MahjongTableController
+        if (!player.isNearTable(table.location)) return false
+        return world.getBlockEntity(table.location.toBlockPos()) is MahjongTableController
     }
 
     /**
@@ -1074,8 +1073,7 @@ class RoomScreen(
      * @return 已知名稱。載入中或無法解析時為 null。
      */
     private fun resolveLocalPlayerName(playerId: Uuid): String? {
-        val name = minecraft?.connection?.getPlayerInfo(playerId.toJavaUuid())?.profile?.name
-            ?: profileResolver.resolvedProfile(playerId)?.name
+        val name = profileResolver.knownProfile(playerId)?.name
         if (name == null) profileResolver.requestResolve(playerId)
         return name
     }

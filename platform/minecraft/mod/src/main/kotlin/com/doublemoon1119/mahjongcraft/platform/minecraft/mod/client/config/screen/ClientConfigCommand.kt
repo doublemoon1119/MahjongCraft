@@ -16,6 +16,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.handorder.C
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tile.TileLabelCommand
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.command.COMMAND_FAILURE
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.command.COMMAND_SUCCESS
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.command.suggestMatching
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.config.ServerConfigCommand
@@ -277,11 +279,5 @@ class ClientConfigCommand(
 
         /** 設定值引數名稱。 */
         const val VALUE_ARGUMENT: String = "value"
-
-        /** Brigadier 成功回傳值。 */
-        const val COMMAND_SUCCESS: Int = 1
-
-        /** Brigadier 失敗回傳值。 */
-        const val COMMAND_FAILURE: Int = 0
     }
 }

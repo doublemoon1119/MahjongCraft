@@ -13,6 +13,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.player.Serv
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.bracketedInteractiveLabel
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.displayText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.gameConfigPresentationText
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.nameText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.roomSettingValuesText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.toDisplayText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.MinecraftRoomScreenKeys
@@ -318,7 +319,7 @@ class PlayerFeedbackPublisher(
     private fun roomInvitationMessage(feedback: MinecraftPlayerFeedback.RoomInvitationReceived): MutableComponent = Component.translatable(
         MinecraftMessageKeys.ROOM_INVITATION_RECEIVED,
         feedback.hostName,
-        ruleNames.find(feedback.ruleModuleId)?.let(Component::translatable) ?: Component.literal(feedback.ruleModuleId),
+        ruleNames.nameText(feedback.ruleModuleId),
         positionText(feedback.tableLocation, withDimension = feedback.inOtherDimension),
     ).append(" ").append(
         bracketedInteractiveLabel(
@@ -437,7 +438,7 @@ class PlayerFeedbackPublisher(
         MinecraftMessageKeys.AI_STRATEGY_REPLACED,
         feedback.aiNameTranslationKey?.let(Component::translatable) ?: Component.literal(feedback.aiName),
         aiStrategyDisplayNames.resolveDisplayText(feedback.oldStrategyKey).copy().withStyle(ChatFormatting.RED),
-        ruleNames.find(feedback.ruleModuleId)?.let(Component::translatable) ?: Component.literal(feedback.ruleModuleId),
+        ruleNames.nameText(feedback.ruleModuleId),
         aiStrategyDisplayNames.resolveDisplayText(feedback.newStrategyKey).copy().withStyle(ChatFormatting.GREEN),
     )
 
@@ -643,7 +644,7 @@ class PlayerFeedbackPublisher(
         is RoomConfigInputProblem.TooManyPlayers -> Component.translatable(
             MinecraftRoomScreenKeys.PLAYER_LIMIT_EXCEEDED,
             problem.playerCount,
-            ruleNames.find(problem.ruleModuleId)?.let(Component::translatable) ?: Component.literal(problem.ruleModuleId),
+            ruleNames.nameText(problem.ruleModuleId),
             problem.maxPlayers,
         )
     }

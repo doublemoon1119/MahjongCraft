@@ -1,11 +1,11 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.delivery
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.toBlockPos
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.TrackingPlayers
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.worldOf
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocationEntry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocationRegistry
-import net.minecraft.core.BlockPos
 import kotlin.uuid.Uuid
 import kotlin.uuid.toKotlinUuid
 
@@ -27,7 +27,7 @@ internal class ServerTableStateDeliveryEnvironment(
         val server = serverHolder.current() ?: return emptySet()
         check(server.isSameThread) { "Table observer capture must run on the server thread" }
         val world = server.worldOf(entry.location) ?: return emptySet()
-        return TrackingPlayers.of(world, BlockPos(entry.location.x, entry.location.y, entry.location.z))
+        return TrackingPlayers.of(world, entry.location.toBlockPos())
             .mapTo(mutableSetOf()) { it.uuid.toKotlinUuid() }
     }
 }

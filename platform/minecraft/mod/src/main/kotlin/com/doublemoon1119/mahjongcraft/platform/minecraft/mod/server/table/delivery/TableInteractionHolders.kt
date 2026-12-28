@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.delivery
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.isNearTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.connection.MinecraftObserverConnection
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.connection.ObserverConnectionRegistry
@@ -12,7 +13,7 @@ import kotlin.uuid.Uuid
  * 記錄在以下任一條件不成立時失效：
  *
  * - 記錄的連線仍是玩家目前的連線，且仍接受封包；
- * - 玩家與桌子的控制點在同一個維度，距離不超過 [MAX_DISTANCE_SQUARED] 的平方根；
+ * - 玩家與桌子的控制點在同一個維度，距離夠近，見 [isNearTable]；
  * - 記錄的桌子來源仍是目前的來源（一般查詢）；移除通知只比對被移除的同一個來源。
  *
  * 只在伺服器主執行緒使用。
@@ -111,14 +112,6 @@ class TableInteractionHolders(
         val server = serverHolder.current() ?: return false
         if (connections.current(holder.connection.observerId) !== holder.connection) return false
         val player = holder.connection.currentPlayer(server) ?: return false
-        val location = holder.ticket.entry.location
-        if (player.serverLevel().dimension().location().toString() != location.dimensionId) return false
-        return player.distanceToSqr(location.x + 0.5, location.y + 0.5, location.z + 0.5) <= MAX_DISTANCE_SQUARED
-    }
-
-    /** [MAX_DISTANCE_SQUARED] 所在的伴生物件。 */
-    companion object {
-        /** 可操作距離的平方，與房間畫面保持開啟的距離相同。 */
-        const val MAX_DISTANCE_SQUARED: Double = 64.0
+        return player.isNearTable(holder.ticket.entry.location)
     }
 }

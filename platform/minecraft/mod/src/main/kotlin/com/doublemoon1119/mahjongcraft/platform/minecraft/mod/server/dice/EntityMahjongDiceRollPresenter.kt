@@ -6,6 +6,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.MahjongDiceRollPr
 import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.MahjongDiceRollPresenter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.MahjongDiceTableLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.MahjongTableLookup
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.toBlockPos
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ManagedEntityOwnership
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.DiceRollPresentationEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongDiceEntity
@@ -206,9 +207,6 @@ class EntityMahjongDiceRollPresenter(
         DiceRollPresentationEntity::class.java,
         AABB(controllerPos).inflate(DICE_SEARCH_HORIZONTAL, DICE_SEARCH_VERTICAL, DICE_SEARCH_HORIZONTAL),
     ) { stage -> stage.managedTableId == tableId }
-
-    /** @return 桌子位置對應的 Minecraft 方塊座標，不含維度資訊。 */
-    private fun TableLocation.toBlockPos(): BlockPos = BlockPos(x, y, z)
 
     /** 正式骰子建立與查詢使用的固定參數。 */
     private companion object {

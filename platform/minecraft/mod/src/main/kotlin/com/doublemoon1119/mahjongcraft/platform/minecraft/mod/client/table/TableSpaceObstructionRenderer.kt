@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.table
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.dimensionId
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientEvents
 import net.minecraft.client.Minecraft
 import net.minecraft.client.renderer.LevelRenderer
@@ -22,7 +23,7 @@ class TableSpaceObstructionRenderer(
     fun registerEvents(events: ClientEvents) {
         events.onWorldRenderBeforeDebug { matrices, consumers, cameraState ->
             val world = Minecraft.getInstance().level ?: return@onWorldRenderBeforeDebug
-            val cells = store.cellsIn(world.dimension().location().toString())
+            val cells = store.cellsIn(world.dimensionId)
             if (cells.isEmpty()) return@onWorldRenderBeforeDebug
             val camera = cameraState.position
             val lines = consumers.getBuffer(RenderType.lines())

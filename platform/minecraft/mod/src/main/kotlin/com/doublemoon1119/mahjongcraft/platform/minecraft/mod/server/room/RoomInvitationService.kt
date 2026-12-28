@@ -13,6 +13,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.room.usecase.LeaveRoomUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.session.ServerSessionAuthority
 import com.doublemoon1119.mahjongcraft.logic.registry.MahjongModuleRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfigState
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.TABLE_REACH_DISTANCE
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.invitation.RoomInvitation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.invitation.RoomInvitationObstacle
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.invitation.RoomInvitationObstaclesDto
@@ -293,6 +294,6 @@ class RoomInvitationService internal constructor(
     /** 加入房間的距離限制。 */
     companion object {
         /** 從房間畫面或以邀請加入時，玩家到牌桌的最大距離，以格為單位。 */
-        internal const val MAX_JOIN_DISTANCE: Double = 8.0
+        internal const val MAX_JOIN_DISTANCE: Double = TABLE_REACH_DISTANCE
     }
 }

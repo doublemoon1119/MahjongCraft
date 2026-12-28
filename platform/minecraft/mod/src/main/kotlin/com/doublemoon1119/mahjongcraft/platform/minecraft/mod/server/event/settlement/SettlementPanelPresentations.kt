@@ -6,6 +6,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.MatchSettlementPresentationRequest
 import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicy
 import com.doublemoon1119.mahjongcraft.logic.registry.MahjongModuleRegistry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.toBlockPos
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.TableEndListeners
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.WinPresentationProbes
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ActiveTablePresentations
@@ -23,7 +24,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.deliv
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.settlement.exhaustiveDrawSettlementStageInputs
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.MinecraftTileAssetRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileTableLayout
-import net.minecraft.core.BlockPos
 import kotlin.uuid.Uuid
 
 /**
@@ -150,7 +150,7 @@ class SettlementPanelPresentations(
             matchId = matchId,
             tiles = TileEntityLookup.ofMatch(resolved.world, matchId),
             presentationKey = presentationKey,
-            controllerPos = BlockPos(resolved.location.x, resolved.location.y, resolved.location.z),
+            controllerPos = resolved.location.toBlockPos(),
             tableFacing = resolved.facing,
             tileLayout = arranger.tileLayoutFor(tableState),
             placement = MahjongTileTableLayout.showcaseStagePlacement(
@@ -259,7 +259,7 @@ class SettlementPanelPresentations(
                     tableId = gameId,
                     matchId = matchId,
                     presentationKey = presentationKey,
-                    controllerPos = BlockPos(resolved.location.x, resolved.location.y, resolved.location.z),
+                    controllerPos = resolved.location.toBlockPos(),
                     placement = MahjongTileTableLayout.showcaseStagePlacement(resolved.location.x, resolved.location.y, resolved.location.z),
                     earliestStartGameTime = resolved.tableState.presentationBusyUntilGameTime,
                     request = request,

@@ -4,6 +4,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.logic.registry.MahjongModuleRegistry
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableSeatLayout
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.toBlockPos
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.context.PresentationMatchLookup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.context.TableContextResolver
@@ -20,7 +21,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.table.prop.TablePropPr
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.prop.TablePropPresenter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocationRegistry
 import kotlinx.coroutines.CancellationException
-import net.minecraft.core.BlockPos
 import net.minecraft.server.MinecraftServer
 import kotlin.uuid.Uuid
 
@@ -243,7 +243,7 @@ class TablePropRestoration(
     private fun unavailableOutcome(server: MinecraftServer, gameId: Uuid): TablePropRestoreOutcome? {
         val location = tableLocationRegistry.get(gameId)?.location ?: return TablePropRestoreOutcome.Settled
         val world = server.worldOf(location) ?: return TablePropRestoreOutcome.WaitingForArea
-        return TablePropRestoreOutcome.WaitingForArea.takeUnless { TablePropSearchArea.entitiesLoaded(world, BlockPos(location.x, location.y, location.z)) }
+        return TablePropRestoreOutcome.WaitingForArea.takeUnless { TablePropSearchArea.entitiesLoaded(world, location.toBlockPos()) }
     }
 
     /**

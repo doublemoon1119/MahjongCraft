@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.distanceToTableSqr
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.VehicleSeatEnvironment
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.worldOf
@@ -31,8 +32,7 @@ internal class ServerRoomInvitationWorld(
 
     override fun distance(playerId: Uuid, location: TableLocation): Double? {
         val player = serverHolder.findPlayer(playerId) ?: return null
-        if (player.serverLevel().dimension().location().toString() != location.dimensionId) return null
-        return sqrt(player.distanceToSqr(location.x + BLOCK_CENTER, location.y + BLOCK_CENTER, location.z + BLOCK_CENTER))
+        return player.distanceToTableSqr(location)?.let(::sqrt)
     }
 
     override fun findArrival(playerId: Uuid, location: TableLocation): RoomInvitationArrival? {
@@ -64,9 +64,6 @@ internal class ServerRoomInvitationWorld(
     }
 
     private companion object {
-        /** 方塊中心相對方塊座標的偏移。 */
-        const val BLOCK_CENTER: Double = 0.5
-
         /** 往腳底下方多深找踩著的方塊。 */
         const val FLOOR_DEPTH: Double = 0.1
     }

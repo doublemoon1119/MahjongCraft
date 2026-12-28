@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.CoroutineDispatchers
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.platform.Room
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.dimensionId
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.concurrency.SessionBackgroundScope
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.DimensionChunkKey
@@ -40,7 +41,7 @@ class MahjongLobbyInfoLifecycleService(
     fun registerEvents(events: ServerEvents) {
         events.onChunkLoad { world, chunk ->
             val key = DimensionChunkKey(
-                dimensionId = world.dimension().location().toString(),
+                dimensionId = world.dimensionId,
                 chunkX = chunk.pos.x,
                 chunkZ = chunk.pos.z,
             )

@@ -16,6 +16,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftClient
 import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.DiceAnimationVector
 import com.doublemoon1119.mahjongcraft.platform.minecraft.figure.FigureFades
 import com.doublemoon1119.mahjongcraft.platform.minecraft.figure.FigureOpacity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.dimensionId
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongClientConfigStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MouseModeConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MouseModeDiscardStyle
@@ -1213,7 +1214,7 @@ class MouseModeController(
         }
         return MouseModePlayerCondition(
             alive = !player.isDeadOrDying,
-            dimensionId = player.level().dimension().location().toString(),
+            dimensionId = player.level().dimensionId,
             x = player.x,
             y = player.y,
             z = player.z,

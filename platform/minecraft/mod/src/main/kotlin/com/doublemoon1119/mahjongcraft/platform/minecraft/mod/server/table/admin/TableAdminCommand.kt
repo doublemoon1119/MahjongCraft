@@ -5,6 +5,9 @@ import com.doublemoon1119.mahjongcraft.flow.common.concurrency.CoroutineDispatch
 import com.doublemoon1119.mahjongcraft.flow.server.game.abort.AbortGameUseCase
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.event.v0.MinecraftMatchAbortReasonIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.metadata.v0.MinecraftModMetadata
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.command.ADMIN_PERMISSION_LEVEL
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.command.COMMAND_FAILURE
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.command.COMMAND_SUCCESS
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.command.suggestMatching
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence.MahjongDataStatus
@@ -132,17 +135,8 @@ class TableAdminCommand(
 
     /** 程序層的指令樹登記與指令常數。 */
     companion object {
-        /** 管理指令所需的 Minecraft 管理員等級。 */
-        private const val REQUIRED_PERMISSION_LEVEL: Int = 2
-
         /** 牌桌引數名稱。 */
         private const val TABLE_ARGUMENT: String = "table"
-
-        /** Brigadier 成功回傳值。 */
-        private const val COMMAND_SUCCESS: Int = 1
-
-        /** Brigadier 失敗回傳值。 */
-        private const val COMMAND_FAILURE: Int = 0
 
         /**
          * 將 `/mahjongcraft table list|abort` 加入每次建立的指令分派器。
@@ -156,7 +150,7 @@ class TableAdminCommand(
                     literal(MinecraftModMetadata.MOD_ID)
                         .then(
                             literal("table")
-                                .requires { source -> source.hasPermission(REQUIRED_PERMISSION_LEVEL) }
+                                .requires { source -> source.hasPermission(ADMIN_PERMISSION_LEVEL) }
                                 .then(literal("list").executes { context -> commands.execute(context.source) { it.list(context.source) } })
                                 .then(
                                     literal("abort")

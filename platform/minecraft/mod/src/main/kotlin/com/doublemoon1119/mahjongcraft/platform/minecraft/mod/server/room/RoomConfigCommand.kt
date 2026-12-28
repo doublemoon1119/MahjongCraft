@@ -8,10 +8,13 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.v0.GameConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.room.RoomConfigScreenCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.command.suggestMatching
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.command.suggestMatchingText
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.command.withPlayer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world.WorldCommands
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world.suggestAsync
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.gameConfigPresentationText
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.nameText
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.optionText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.roomSettingValuesText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.MinecraftRoomScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.RoomConfigChange
@@ -31,7 +34,6 @@ import net.minecraft.commands.CommandSourceStack
 import net.minecraft.commands.Commands.argument
 import net.minecraft.commands.Commands.literal
 import net.minecraft.network.chat.Component
-import net.minecraft.server.level.ServerPlayer
 import java.util.concurrent.CompletableFuture
 import kotlin.uuid.toKotlinUuid
 
@@ -112,7 +114,7 @@ class RoomConfigCommand(
     internal fun suggestRules(builder: SuggestionsBuilder): CompletableFuture<Suggestions> {
         val openRules = selectableRules.current()
         changer.ruleTokens().filterValues(openRules::isOpen).forEach { (token, ruleModuleId) ->
-            builder.suggestMatchingText(token, ruleNames.find(ruleModuleId)?.let(Component::translatable) ?: Component.literal(ruleModuleId))
+            builder.suggestMatchingText(token, ruleNames.nameText(ruleModuleId))
         }
         return builder.buildFuture()
     }
@@ -189,7 +191,7 @@ class RoomConfigCommand(
             is GameConfigEditorSpec.ChoiceEditor ->
                 setting.optionIdsByToken
                     .filterKeys { it !in completed }
-                    .mapValues { (_, optionId) -> editor.translationKeyFor(optionId)?.let(Component::translatable) ?: Component.literal(optionId) }
+                    .mapValues { (_, optionId) -> editor.optionText(optionId) }
         }
         return none + values
     }
@@ -211,19 +213,6 @@ class RoomConfigCommand(
         return scope.suggestAsync(builder) { memberCandidateResolver.roomConfig(player.uuid.toKotlinUuid())?.let(suggest) ?: builder.build() }
     }
 
-    /**
-     * 解析執行指令的玩家，非玩家（例如主控台）執行時直接以指令失敗回應。
-     *
-     * @param source Brigadier 指令來源。
-     * @param action 解析到玩家時要執行的操作。
-     * @return 沒有玩家來源時為 0；其他情況為 1。
-     */
-    private fun withPlayer(source: CommandSourceStack, action: (ServerPlayer) -> Unit): Int {
-        val player = source.player ?: return COMMAND_FAILURE
-        action(player)
-        return COMMAND_SUCCESS
-    }
-
     /** 程序層的指令樹登記與指令常數。 */
     companion object {
         /** 規則引數名稱。 */
@@ -237,12 +226,6 @@ class RoomConfigCommand(
 
         /** 設定值引數名稱，佔用指令剩下的全部文字。 */
         private const val VALUE_ARGUMENT: String = "value"
-
-        /** Brigadier 成功回傳值。 */
-        private const val COMMAND_SUCCESS: Int = 1
-
-        /** Brigadier 失敗回傳值。 */
-        private const val COMMAND_FAILURE: Int = 0
 
         /** 分隔多個設定值的空白。 */
         private val VALUE_SEPARATOR = Regex("\\s+")

@@ -1,10 +1,10 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.context
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.MahjongTableLookup
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.toBlockPos
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.worldOf
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocationRegistry
-import net.minecraft.core.BlockPos
 import net.minecraft.server.MinecraftServer
 import kotlin.uuid.Uuid
 
@@ -38,7 +38,7 @@ class TableContextResolver(
             logger.warn("Skipped a table presentation for game {} because the world of the table at {} is unavailable (step: {})", gameId, location, methodName)
             return null
         }
-        val controllerPos = BlockPos(location.x, location.y, location.z)
+        val controllerPos = location.toBlockPos()
         val table = MahjongTableLookup.find(world, controllerPos, gameId)
         if (table == null) {
             logger.warn("Skipped a table presentation for game {} because the table at {} is missing or belongs to another game (step: {})", gameId, controllerPos, methodName)

@@ -1,6 +1,8 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.cleanup
 
 import com.doublemoon1119.mahjongcraft.logic.MahjongCraftPlatformApi
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.dimensionId
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.toBlockPos
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.toTableLocation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.TableWorldEntityClearer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocation
@@ -69,8 +71,8 @@ class TableWorldEntities(private val clearers: List<TableWorldEntityClearer>) {
      */
     internal fun findStaleCopyEntities(world: ServerLevel, tableId: Uuid, removedPos: BlockPos, current: TableLocation): List<Entity> {
         val candidates = clearers.flatMap { it.findIn(world, tableId, removedPos) }.distinct()
-        if (current.dimensionId != world.dimension().location().toString()) return candidates
-        val currentPos = BlockPos(current.x, current.y, current.z)
+        if (current.dimensionId != world.dimensionId) return candidates
+        val currentPos = current.toBlockPos()
         val kept = clearers.flatMapTo(HashSet()) { it.findIn(world, tableId, currentPos) }
         return candidates.filterNot(kept::contains)
     }

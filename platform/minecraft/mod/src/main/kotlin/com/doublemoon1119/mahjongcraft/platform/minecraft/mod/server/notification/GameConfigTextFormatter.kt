@@ -7,6 +7,7 @@ import com.doublemoon1119.mahjongcraft.format.protocol.conversion.platform.Netwo
 import com.doublemoon1119.mahjongcraft.format.protocol.conversion.platform.NetworkJson
 import com.doublemoon1119.mahjongcraft.logic.registry.MahjongModuleRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.gameConfigPresentationText
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.nameText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.GameConfigPresentationRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.GameConfigPresentationResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.GameConfigVariantResolver
@@ -57,7 +58,7 @@ class GameConfigTextFormatter(
         val newModuleId = modules.getModule(new.ruleConfig).id
         if (oldModuleId != newModuleId) {
             return@runCatching Component.empty()
-                .append(ruleName(oldModuleId)).append(Component.literal(" → ")).append(ruleName(newModuleId))
+                .append(ruleNames.nameText(oldModuleId)).append(Component.literal(" → ")).append(ruleNames.nameText(newModuleId))
         }
         val definition = presentations.find(newModuleId, new.ruleConfig) ?: return@runCatching full(new)
         val oldDefinition = presentations.find(oldModuleId, old.ruleConfig) ?: return@runCatching full(new)
@@ -98,7 +99,7 @@ class GameConfigTextFormatter(
     private fun full(config: GameConfig): MutableComponent {
         val resolved = resolver.resolve(config)
         val moduleId = resolved.ruleModuleId
-        val result = Component.empty().append(ruleName(moduleId))
+        val result = Component.empty().append(ruleNames.nameText(moduleId))
         val definition = resolved.definition ?: return result.append("\n").append(Component.literal(moduleId))
         resolved.variant?.takeIf { definition.variants.isNotEmpty() }?.let { variant ->
             result.append("\n").append(Component.translatable(MinecraftRoomScreenKeys.VARIANT_SELECTOR)).append(Component.literal(": "))
@@ -119,14 +120,6 @@ class GameConfigTextFormatter(
         }
         return result
     }
-
-    /**
-     * 解析規則模組顯示名稱，缺少翻譯時退回模組 ID。
-     *
-     * @param moduleId 規則模組 ID。
-     * @return 可本地化的名稱文字。
-     */
-    private fun ruleName(moduleId: String): Component = ruleNames.find(moduleId)?.let(Component::translatable) ?: Component.literal(moduleId)
 
     /**
      * 將設定 JSON 解碼為領域設定。

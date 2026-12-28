@@ -40,6 +40,8 @@ import com.doublemoon1119.mahjongcraft.logic.config.MahjongRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.registry.MahjongModuleRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterParticipantCapture
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.LocatedMahjongTable
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.isNearTable
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.toBlockPos
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.character.SeatedParticipantService
@@ -64,7 +66,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
-import net.minecraft.core.BlockPos
 import net.minecraft.server.level.ServerPlayer
 import kotlin.uuid.Uuid
 import kotlin.uuid.toKotlinUuid
@@ -297,8 +298,7 @@ class MahjongTableRoomService internal constructor(
      */
     private fun isTableReachable(tableId: Uuid, player: ServerPlayer): Boolean {
         val location = tableLocationRegistry.get(tableId)?.location ?: return false
-        if (player.serverLevel().dimension().location().toString() != location.dimensionId) return false
-        return player.distanceToSqr(location.x + 0.5, location.y + 0.5, location.z + 0.5) <= MAX_ROOM_SCREEN_DISTANCE_SQUARED
+        return player.isNearTable(location)
     }
 
     /**
@@ -682,7 +682,7 @@ class MahjongTableRoomService internal constructor(
     private fun isTableSpaceObstructed(tableId: Uuid): Boolean {
         val location = tableLocationRegistry.get(tableId)?.location ?: return false
         val world = serverHolder.current()?.worldOf(location) ?: return false
-        val cells = TableSpaceObstructionScanner.obstructedCells(world, BlockPos(location.x, location.y, location.z))
+        val cells = TableSpaceObstructionScanner.obstructedCells(world, location.toBlockPos())
         return !cells.isNullOrEmpty()
     }
 
@@ -699,7 +699,7 @@ class MahjongTableRoomService internal constructor(
      */
     private fun isPlayerReachable(player: ServerPlayer, tableId: Uuid): Boolean {
         val location = tableLocationRegistry.get(tableId)?.location ?: return false
-        return reachableTableResolver.resolve(player, BlockPos(location.x, location.y, location.z)) != null
+        return reachableTableResolver.resolve(player, location.toBlockPos()) != null
     }
 
     /**
@@ -987,10 +987,6 @@ class MahjongTableRoomService internal constructor(
      */
     private fun publishRoomError(playerId: Uuid, error: RoomError) {
         feedbackPublisher.publish(playerId, MinecraftRoomFeedbackResolver.joinError(error))
-    }
-
-    private companion object {
-        const val MAX_ROOM_SCREEN_DISTANCE_SQUARED: Double = RoomInvitationService.MAX_JOIN_DISTANCE * RoomInvitationService.MAX_JOIN_DISTANCE
     }
 }
 

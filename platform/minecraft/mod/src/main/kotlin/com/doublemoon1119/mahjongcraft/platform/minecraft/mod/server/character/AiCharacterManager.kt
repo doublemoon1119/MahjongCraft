@@ -17,6 +17,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterS
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterSnapshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.character.v0.AiCharacterContext
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.character.v0.AiCharacterDiscardAction
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.dimensionId
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongBotEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.ManagedTileEntityIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvents
@@ -108,7 +109,7 @@ class AiCharacterManager internal constructor(
             bindings.coordinator.keys().forEach { key ->
                 val actor = bindings.coordinator.find(key) ?: return@forEach
                 val location = tableLocations.get(key.tableId)?.location
-                val tableInChunk = location?.dimensionId == world.dimension().location().toString() &&
+                val tableInChunk = location?.dimensionId == world.dimensionId &&
                     location.x shr CHUNK_SHIFT == chunk.pos.x &&
                     location.z shr CHUNK_SHIFT == chunk.pos.z
                 if (actor.entity.level() === world && (actor.entity.chunkPosition() == chunk.pos || tableInChunk)) bindings.coordinator.remove(key)

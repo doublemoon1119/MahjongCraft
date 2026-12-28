@@ -9,6 +9,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.command.ON_
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.command.TOGGLE_LITERAL
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientEvents
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.command.COMMAND_FAILURE
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.command.COMMAND_SUCCESS
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.command.suggestMatching
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.configSaveFailureMessage
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftMessageKeys
@@ -294,11 +296,5 @@ class AutomaticControlCommand(
 
         /** 控制 ID argument 名稱。 */
         const val CONTROL_ID_ARGUMENT = "control_id"
-
-        /** Brigadier 成功回傳值。 */
-        const val COMMAND_SUCCESS = 1
-
-        /** Brigadier 失敗回傳值。 */
-        const val COMMAND_FAILURE = 0
     }
 }

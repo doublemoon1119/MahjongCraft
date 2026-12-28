@@ -6,6 +6,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.command.cli
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.command.thenOnOffToggle
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientEvents
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.command.COMMAND_FAILURE
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.command.COMMAND_SUCCESS
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mousemode.MinecraftMouseModeKeys
 import com.mojang.brigadier.builder.LiteralArgumentBuilder
 import com.mojang.brigadier.builder.LiteralArgumentBuilder.literal
@@ -59,11 +61,5 @@ class MouseModeCommand(
     private companion object {
         /** `mouse_mode` 子指令節點。 */
         const val MOUSE_MODE_SUBCOMMAND: String = "mouse_mode"
-
-        /** Brigadier 成功回傳值。 */
-        const val COMMAND_SUCCESS: Int = 1
-
-        /** Brigadier 失敗回傳值。 */
-        const val COMMAND_FAILURE: Int = 0
     }
 }

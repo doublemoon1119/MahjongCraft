@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.tile
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.toBlockPos
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ManagedEntityOwnership
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTileEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.TableWorldEntityClearer
@@ -77,10 +78,3 @@ internal object ManagedTableTiles : TableWorldEntityClearer {
     /** 控制方塊周圍查詢正式管理中麻將牌的垂直半徑。 */
     private const val TILE_SEARCH_VERTICAL: Double = 2.0
 }
-
-/**
- * 將版本無關 table location 轉回 Minecraft 方塊座標。
- *
- * @return 對應的 Minecraft 方塊座標。
- */
-internal fun TableLocation.toBlockPos(): BlockPos = BlockPos(x, y, z)

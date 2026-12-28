@@ -5,6 +5,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableControllerState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.findComplete
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.MahjongTableLookup
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.toBlockPos
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.settlement.MatchSettlementPresentationEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
@@ -23,7 +24,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.sourc
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.worldOf
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocationEntry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocationRegistry
-import net.minecraft.core.BlockPos
 import net.minecraft.server.MinecraftServer
 import kotlin.coroutines.Continuation
 import kotlin.coroutines.EmptyCoroutineContext
@@ -187,7 +187,7 @@ class TableSourceService(
         val entry = pending.entry
         if (sources.get(entry.tableId) != pending || locations.get(entry.tableId) !== entry) return false
         val world = server.worldOf(entry.location) ?: return false
-        val pos = BlockPos(entry.location.x, entry.location.y, entry.location.z)
+        val pos = entry.location.toBlockPos()
         val table = MahjongTableLookup.findComplete(world, pos, entry.tableId) ?: return false
         val saved = when (val step = adoption.prepare(server, world, entry, table.facing)) {
             TableAdoptionStep.Wait -> return false
@@ -253,7 +253,7 @@ class TableSourceService(
      */
     private fun clearAt(server: MinecraftServer, entry: TableLocationEntry) {
         val world = server.worldOf(entry.location) ?: return
-        worldEntities.clear(world, entry.tableId, BlockPos(entry.location.x, entry.location.y, entry.location.z))
+        worldEntities.clear(world, entry.tableId, entry.location.toBlockPos())
     }
 
     /**

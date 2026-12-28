@@ -9,6 +9,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.metadata.v0.Minecr
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.LocatedMahjongTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.command.suggestMatching
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.command.suggestMatchingText
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.command.withPlayer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.notification.resolveDisplayText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence.MahjongDataStatus
@@ -277,18 +278,6 @@ class RoomCommand(
     }
 
     /**
-     * 解析執行指令的玩家，非玩家（例如主控台）執行時直接以指令失敗回應。
-     *
-     * @param source Brigadier 指令來源。
-     * @param action 解析到玩家時要執行的操作。
-     */
-    private fun withPlayer(source: CommandSourceStack, action: (ServerPlayer) -> Unit): Int {
-        val player = source.player ?: return COMMAND_FAILURE
-        action(player)
-        return COMMAND_SUCCESS
-    }
-
-    /**
      * 列出執行指令玩家目前可互動範圍內所有桌子的座標，作為 `<table>` 引數的 Tab 補全建議。
      *
      * @param context Brigadier 指令來源。
@@ -445,12 +434,6 @@ class RoomCommand(
 
         /** 邀請識別碼引數名稱。 */
         private const val INVITATION_ARGUMENT: String = "invitation"
-
-        /** Brigadier 成功回傳值。 */
-        private const val COMMAND_SUCCESS: Int = 1
-
-        /** Brigadier 失敗回傳值。 */
-        private const val COMMAND_FAILURE: Int = 0
 
         /**
          * 將 `/mahjongcraft room join|leave|ready|start|ai|kick|allow|invite|accept` 加入每次建立的指令分派器。
