@@ -65,6 +65,12 @@ object MinecraftClientConfigScreenKeys {
     /** 牌面輔助標籤欄位。 */
     const val TILE_LABELS: String = "mahjongcraft.client_config.tile_labels"
 
+    /** 接收房間邀請的設定名稱。 */
+    const val ACCEPT_ROOM_INVITATIONS: String = "mahjongcraft.client_config.accept_room_invitations"
+
+    /** 接收房間邀請的設定說明。 */
+    const val ACCEPT_ROOM_INVITATIONS_DESCRIPTION: String = "mahjongcraft.client_config.accept_room_invitations.description"
+
     /** 牌面輔助標籤說明。 */
     const val TILE_LABELS_DESCRIPTION: String = "mahjongcraft.client_config.tile_labels.description"
 

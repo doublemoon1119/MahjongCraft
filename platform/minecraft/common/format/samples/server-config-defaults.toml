@@ -1,6 +1,9 @@
 [rules]
     selectable = [ ]
 
+[room-invitation]
+    teleport-to-table = false
+
 [player-disconnection]
     policy = "leave_immediately"
     timeout-seconds = 30

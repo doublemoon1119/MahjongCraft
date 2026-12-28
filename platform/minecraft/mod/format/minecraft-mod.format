@@ -186,6 +186,7 @@ server.persistence.MahjongTableLocationsSavedData.NBT_KEY_Z = Z
 /Version: INT
 
 ## channels
+mahjongcraft:accept_room_invitations C2SChannel to server kotlin.Boolean max 64 bytes
 mahjongcraft:ai_character_history S2CChannel to client com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterHistoryPayload max 524288 bytes
 mahjongcraft:ai_character_snapshot S2CChannel to client com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterSyncPayload max 524288 bytes
 mahjongcraft:ai_character_target S2CChannel to client com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterTargetPayload max 128 bytes
@@ -221,6 +222,8 @@ mahjongcraft:request_snapshot C2SChannel to server kotlin.Unit max 64 bytes
 mahjongcraft:restore_auto_sort_hand C2SChannel to server kotlin.Boolean max 64 bytes
 mahjongcraft:result_names S2CResultChannel to client com.doublemoon1119.mahjongcraft.platform.minecraft.participant.ResultNamesPayload max 524288 bytes
 mahjongcraft:room_action C2SChannel to server room_action max 16384 bytes
+mahjongcraft:room_invitation_obstacles S2CChannel to client com.doublemoon1119.mahjongcraft.platform.minecraft.room.invitation.RoomInvitationObstaclesDto
+mahjongcraft:room_invitation_request C2SChannel to server com.doublemoon1119.mahjongcraft.platform.minecraft.room.invitation.RoomInvitationRequestDto max 256 bytes
 mahjongcraft:round_result S2CChannel to client com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.RoundResultPayloadDto
 mahjongcraft:round_result_identity S2CRoundResultIdentityChannel to client binary frame
 mahjongcraft:set_auto_sort_hand C2SChannel to server kotlin.Boolean max 64 bytes

@@ -37,6 +37,9 @@ internal object C2SRateLimits {
     /** 結算面板一頁看完的 JSON 的 UTF-8 位元組上限，容納一個 UUID 與頁數。 */
     const val SETTLEMENT_PAGE_CONFIRMATION_BYTES: Int = 256
 
+    /** 房間邀請要求 JSON 的 UTF-8 位元組上限，容納兩個 UUID。 */
+    const val ROOM_INVITATION_REQUEST_BYTES: Int = 256
+
     /** 不帶內容或只帶單一布林值的信號 JSON 的 UTF-8 位元組上限。 */
     const val SIGNAL_BYTES: Int = 64
 }

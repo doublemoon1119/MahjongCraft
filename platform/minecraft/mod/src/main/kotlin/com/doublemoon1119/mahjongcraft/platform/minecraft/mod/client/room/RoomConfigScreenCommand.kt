@@ -16,6 +16,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.pane
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PublicPlayerIndicatorIconResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PublicPlayerIndicatorTextResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile.MahjongTileFaceRenderer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.room.invitation.ClientRoomInvitationStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientMahjongStateStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.table.ClientTableSpaceObstructionStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.time.PauseAwareClientMonotonicClock
@@ -70,6 +71,7 @@ import kotlin.uuid.toKotlinUuid
  * @property ruleCatalogue 從房間設定開啟規則一覽的控制器。
  * @property tableSpaceObstructions 等待開局桌子被擋住的擺牌格。
  * @property tableLayoutFit 依房間選項排出的牌桌放不放得下所有的牌。
+ * @property invitations 伺服器回覆的、目前不能邀請的玩家。
  */
 class RoomConfigScreenCommand(
     private val stateStore: ClientMahjongStateStore,
@@ -92,6 +94,7 @@ class RoomConfigScreenCommand(
     private val ruleCatalogue: RuleCatalogueScreenController,
     private val tableSpaceObstructions: ClientTableSpaceObstructionStore,
     private val tableLayoutFit: TableLayoutFitChecker,
+    private val invitations: ClientRoomInvitationStore,
 ) : ClientCommand {
     /** 已收到開啟指令，等待下一次客戶端週期處理。 */
     private var pendingOpen = false
@@ -153,6 +156,7 @@ class RoomConfigScreenCommand(
                 ruleCatalogue = ruleCatalogue,
                 tableSpaceObstructions = tableSpaceObstructions,
                 tableLayoutFit = tableLayoutFit,
+                invitations = invitations,
                 openSettings = true,
             ),
         )

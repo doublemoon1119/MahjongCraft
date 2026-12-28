@@ -660,6 +660,18 @@ class WorldRuntimeLifecycle(
         val json = koin.get<NetworkJson>()
         // RoomScreen 的受控操作交給桌級房間服務執行。
         packets.on(MahjongChannels.roomAction) { _, player, action -> services.roomService.handleRoomAction(player, action) }
+        // 房主邀請玩家與查詢不能邀請的玩家；身分與房間由邀請服務以目前的狀態核對。
+        packets.on(MahjongChannels.roomInvitationRequest) { _, player, request ->
+            if (!services.dataStatus.rejectIfUnavailable(player)) {
+                val reply = services.replyGate.replyTo(player)
+                services.coroutineScope.launch {
+                    services.roomInvitations.handle(reply.playerId, request)?.let { obstacles ->
+                        reply.send { current -> MahjongChannels.roomInvitationObstacles.sendTo(current, json, obstacles) }
+                    }
+                }
+            }
+        }
+        packets.on(MahjongChannels.acceptRoomInvitations) { _, player, accepts -> services.roomInvitations.setAcceptsInvitations(player.uuid.toKotlinUuid(), accepts) }
         // 操作 HUD 的候選選擇，實際合法性仍由伺服器目前 prompt 與正式流程驗證。
         packets.on(MahjongChannels.decisionSelection) { _, player, selection -> services.gameActionService.select(player, selection) }
         // 右鍵受牌局管理的牌，例如自己回合直接點手牌捨牌。
@@ -745,6 +757,7 @@ class WorldRuntimeLifecycle(
         worldEvents.onPlayerDisconnect { player ->
             if (services.dataStatus.isMahjongAvailable && player.hasNoOtherLiveConnection()) {
                 services.playerConnections.onDisconnected(player.uuid.toKotlinUuid())
+                services.roomInvitations.onDisconnected(player.uuid.toKotlinUuid())
             }
         }
     }

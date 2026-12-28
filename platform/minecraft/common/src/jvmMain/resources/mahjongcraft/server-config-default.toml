@@ -17,6 +17,15 @@
 # Example: selectable = ["mahjongcraft:riichi", "mahjongcraft:taiwan"]
 selectable = []
 
+[room-invitation]
+
+# Controls whether accepting a room invitation teleports a player who is too far from the table.
+# For example, when a host invites a friend who is mining far away:
+# - false: The friend is told where the table is, and joins by accepting again after walking there.
+# - true: The friend joins and appears at a safe spot next to the table, even from another dimension.
+# Players are only teleported when they accept an invitation, and are not sent back after leaving the room.
+teleport-to-table = false
+
 [player-disconnection]
 
 # Controls what happens to a player's seat after disconnecting from a game that has not started.

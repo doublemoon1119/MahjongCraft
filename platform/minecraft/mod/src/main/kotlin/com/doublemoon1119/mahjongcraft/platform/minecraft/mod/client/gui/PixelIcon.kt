@@ -83,6 +83,13 @@ internal enum class PixelIcon(
         ),
     ),
 
+    /** 加入：大型加號，用於整張卡片的中央。 */
+    PLUS(
+        width = 20,
+        height = 20,
+        rows = List(8) { listOf(8 to 4) } + List(4) { listOf(0 to 20) } + List(8) { listOf(8 to 4) },
+    ),
+
     /** 查看詳細內容：放大鏡。 */
     MAGNIFIER(
         width = 9,

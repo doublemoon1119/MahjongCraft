@@ -1,10 +1,12 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match
 
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.platform.Room
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestContext
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestWorldServices
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.autotest.AutotestServerTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.autotest.AutotestServerTable.Companion.playerId
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleModuleIds
 import net.minecraft.server.level.ServerPlayer
 import org.koin.core.context.GlobalContext
 import kotlin.uuid.Uuid
@@ -69,3 +71,23 @@ internal suspend fun AutotestContext.startBotMatch(table: AutotestServerTable, b
  * @return 房間。還沒開房時為 null。
  */
 internal suspend fun botRoom(tableId: Uuid): Room? = AutotestWorldServices.services().roomRepository.getRoom(tableId)
+
+/**
+ * 本機玩家在 [AutotestTable] 的牌桌重新開房、補滿 AI 並套用原本的設定，之後的步驟才能繼續使用這張牌桌。已經有房間時不做事。
+ *
+ * @param tableId 牌桌識別碼。
+ * @param config 原本的設定。
+ */
+internal suspend fun AutotestContext.restorePlayerRoom(tableId: Uuid, config: GameConfig) {
+    if (botRoom(tableId) != null) return
+    // 站在牌桌旁才能開房。
+    val position = AutotestTable.POSITION
+    if (!teleport(x = position.x + 0.5, y = position.y.toDouble(), z = position.z + ROOM_OPENING_DISTANCE, yaw = -180f, pitch = 30f)) return
+    val playerId = checkNotNull(client.player).uuid
+    val player = onServer { server -> checkNotNull(server.playerList.getPlayer(playerId)) }
+    val table = AutotestServerTable(rule = RiichiRuleModuleIds.RIICHI, botName = player.scoreboardName, position = position, seedNumbers = emptyList())
+    if (openBotRoom(table, player, tableId)) applyRoomSettings(tableId, config, "The room of the player is restored")
+}
+
+/** 開房時本機玩家站在牌桌南方多遠。 */
+private const val ROOM_OPENING_DISTANCE = 3.5

@@ -20,6 +20,10 @@ tile-labels-enabled = false
 # shared entities positioned by the server, so sorting them has to happen there.
 auto-sort-hand-enabled = true
 
+# Receive chat messages that invite you to a mahjong room. When disabled, hosts see that you are
+# not accepting invitations. This preference is also sent to the server, which sends the messages.
+room-invitations-enabled = true
+
 # Optional HUD panels and world-space information. The decision menu is intentionally always
 # available because it is required to submit game actions.
 [presentation-visibility]

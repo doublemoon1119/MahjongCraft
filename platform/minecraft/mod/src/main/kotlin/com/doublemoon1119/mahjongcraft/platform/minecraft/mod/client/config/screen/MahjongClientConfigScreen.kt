@@ -609,6 +609,12 @@ class MahjongClientConfigScreen internal constructor(
                 read = { it.tileLabelsEnabled },
                 update = { config, enabled -> config.copy(tileLabelsEnabled = enabled) },
             ),
+            localToggle(
+                nameKey = MinecraftClientConfigScreenKeys.ACCEPT_ROOM_INVITATIONS,
+                descriptionKey = MinecraftClientConfigScreenKeys.ACCEPT_ROOM_INVITATIONS_DESCRIPTION,
+                read = { it.roomInvitationsEnabled },
+                update = { config, enabled -> config.copy(roomInvitationsEnabled = enabled) },
+            ),
         ) + presentationRows(MahjongPresentationToggleSection.VISUAL_FEEDBACK)
     }
 

@@ -33,6 +33,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.Wor
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntimeTestSupport
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.entry.WorldAdmission
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.get
+import com.doublemoon1119.mahjongcraft.platform.minecraft.room.invitation.RoomInvitationRequestDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.SettlementPageConfirmationDto
 import com.doublemoon1119.mahjongcraft.rules.testing.bundledNetworkJson
 import io.netty.buffer.Unpooled
@@ -240,6 +241,12 @@ class WorldPacketRoutesTest {
                 serializer = RoomActionDto.serializer(),
                 value = RoomActionDto.AddAi(venueId = Uuid.random().toString(), strategyKey = "example:ai"),
             ),
+            Sample(
+                channel = MahjongChannels.roomInvitationRequest,
+                serializer = RoomInvitationRequestDto.serializer(),
+                value = RoomInvitationRequestDto(tableId = Uuid.random().toString(), invitedPlayerId = Uuid.random().toString()),
+            ),
+            Sample(channel = MahjongChannels.acceptRoomInvitations, serializer = Boolean.serializer(), value = false),
             Sample(
                 channel = MahjongChannels.decisionSelection,
                 serializer = PlayerDecisionSelectionDto.serializer(),

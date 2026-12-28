@@ -23,7 +23,8 @@ buttons on the screens. Press `Tab` while typing to complete a command; the tool
 | `/mahjongcraft room config reset` | Resets the settings to the defaults of the rule and keeps the variant (host only). |
 | `/mahjongcraft room ai add [strategy]` | Adds an AI player (host only). |
 | `/mahjongcraft room ai strategy <player> <strategy>` | Changes how an AI player plays (host only). |
-| `/mahjongcraft room kick <player>` | Removes a player from the room (host only). A removed player cannot rejoin. |
+| `/mahjongcraft room invite <player>` | Invites an online player to the room (host only). They get a chat message with a button to join. |
+| `/mahjongcraft room kick <player>` | Removes a player from the room (host only). A removed player cannot rejoin until the host allows or invites them. |
 | `/mahjongcraft room allow <player>` | Lets a removed player rejoin (host only). They are not put back into the room. |
 | `/mahjongcraft room allow all` | Lets every removed player rejoin (host only). |
 

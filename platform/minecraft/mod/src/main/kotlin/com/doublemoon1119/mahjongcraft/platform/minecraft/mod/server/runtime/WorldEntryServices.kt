@@ -56,6 +56,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room.Mahjon
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room.MahjongTableRoomService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room.RoomCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room.RoomConfigCommand
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room.RoomInvitationService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room.ServerSelectableRules
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.MahjongStoolSeatService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.SeatingSessionFactory
@@ -148,6 +149,7 @@ import com.doublemoon1119.mahjongcraft.storage.history.sqlite.HistoryOutboxWrite
  * @property historyQueries 牌譜查詢。
  * @property historyRetention 牌譜保留政策的協調。
  * @property roomService 牌桌房間操作。
+ * @property roomInvitations 房間邀請。
  * @property gameActionService 對局操作。
  * @property settlementPageAdvancer 真人玩家都看完結算的一頁時提早換頁。
  * @property setHandSortPreference 手牌自動整理偏好的設定。
@@ -227,6 +229,7 @@ class WorldEntryServices internal constructor(
     val historyQueries: HistoryQueryService,
     val historyRetention: HistoryRetentionCoordinator,
     val roomService: MahjongTableRoomService,
+    val roomInvitations: RoomInvitationService,
     val gameActionService: MahjongTableGameActionService,
     val settlementPageAdvancer: SettlementPageAdvancer,
     val setHandSortPreference: SetHandSortPreferenceUseCase,

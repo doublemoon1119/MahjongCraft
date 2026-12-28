@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room
 
 import com.doublemoon1119.mahjongcraft.ai.MahjongAiStrategyRegistry
+import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.parseCanonicalUuidOrNull
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.AppCoroutineScope
 import com.doublemoon1119.mahjongcraft.logic.registry.MahjongModuleRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.ai.AiStrategyDisplayNameRegistry
@@ -8,6 +9,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.metadata.v0.Minecr
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.LocatedMahjongTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.notification.resolveDisplayText
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence.MahjongDataStatus
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world.WorldCommands
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world.suggestAsync
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftMessageKeys
@@ -21,6 +23,7 @@ import kotlinx.coroutines.launch
 import net.minecraft.commands.CommandSourceStack
 import net.minecraft.commands.Commands.argument
 import net.minecraft.commands.Commands.literal
+import net.minecraft.commands.arguments.EntityArgument
 import net.minecraft.network.chat.Component
 import net.minecraft.server.level.ServerPlayer
 import java.util.concurrent.CompletableFuture
@@ -29,7 +32,7 @@ import kotlin.uuid.toKotlinUuid
 
 /**
  * `/mahjongcraft room` 底下的房間與對局階段玩家指令：`join`、`leave`、`ready`、`start`、
- * `ai add`、`ai strategy`、`kick`、`allow`。房間設定見 [RoomConfigCommand]。
+ * `ai add`、`ai strategy`、`kick`、`allow`、`invite`、`accept`。房間設定見 [RoomConfigCommand]。
  *
  * 用途：
  *
@@ -44,6 +47,11 @@ import kotlin.uuid.toKotlinUuid
  * - [ready]、[start]、[addAi]、[changeAiStrategy] 以玩家目前的房間歸屬解析目標房間，不需要指定桌子。
  * - [ready]、[start] 仍要求玩家實際在桌子的可互動範圍內，[start] 還會檢查所有房間成員，見
  *   `MahjongTableRoomService.isPlayerReachable`。
+ *
+ * 邀請：
+ *
+ * - [invite] 與房間畫面空位上的加號相同。
+ * - [accept] 由聊天欄邀請訊息的按鈕執行，邀請的識別碼只有收到邀請的玩家能使用。
  *
  * 引數：
  *
@@ -62,6 +70,8 @@ import kotlin.uuid.toKotlinUuid
  * @property aiStrategyDisplayNames 將 AI 策略 key 解析成可翻譯的顯示名稱，供 AI 候選項目與策略候選
  *   項目的 tooltip 使用。
  * @property roomService 實際執行房間／對局動作的既有服務。
+ * @property roomInvitations 發出與接受房間邀請。
+ * @property dataStatus 麻將資料無法讀取時拒絕邀請的操作並提示玩家。
  * @property feedbackPublisher 找不到指定桌子或候選目標時的回饋。
  * @property scope 橋接 suggestion provider 內部 suspend 查詢與 Brigadier 同步 API 的協程 scope。
  */
@@ -72,6 +82,8 @@ class RoomCommand(
     private val moduleRegistry: MahjongModuleRegistry,
     private val aiStrategyDisplayNames: AiStrategyDisplayNameRegistry,
     private val roomService: MahjongTableRoomService,
+    private val roomInvitations: RoomInvitationService,
+    private val dataStatus: MahjongDataStatus,
     private val feedbackPublisher: MinecraftPlayerFeedbackPublisher,
     private val scope: AppCoroutineScope,
 ) {
@@ -191,6 +203,35 @@ class RoomCommand(
                     action(player, excluded.candidates)
                 }
             }
+        }
+    }
+
+    /**
+     * 房主邀請一位線上玩家加入目前所在房間。
+     *
+     * @param source Brigadier 指令來源。
+     * @param target 要邀請的玩家。
+     * @return 沒有玩家來源時為 0；其他情況為 1，結果以訊息回覆。
+     */
+    internal fun invite(source: CommandSourceStack, target: ServerPlayer): Int = withPlayer(source) { player ->
+        if (dataStatus.rejectIfUnavailable(player)) return@withPlayer
+        scope.launch { roomInvitations.invite(player.uuid.toKotlinUuid(), target.uuid.toKotlinUuid()) }
+    }
+
+    /**
+     * 以收到的邀請加入房間。識別碼格式不對時與失效的邀請相同。
+     *
+     * @param context Brigadier 的指令來源與邀請識別碼。
+     * @return 沒有玩家來源時為 0；其他情況為 1，結果以訊息回覆。
+     */
+    internal fun accept(context: CommandContext<CommandSourceStack>): Int = withPlayer(context.source) { player ->
+        if (dataStatus.rejectIfUnavailable(player)) return@withPlayer
+        val playerId = player.uuid.toKotlinUuid()
+        val invitationId = parseCanonicalUuidOrNull(StringArgumentType.getString(context, INVITATION_ARGUMENT))
+        if (invitationId == null) {
+            feedbackPublisher.publish(playerId, MinecraftPlayerFeedback.RoomInvitationExpired)
+        } else {
+            scope.launch { roomInvitations.accept(playerId, invitationId) }
         }
     }
 
@@ -403,6 +444,9 @@ class RoomCommand(
         /** 踢除或更換策略目標引數名稱。 */
         private const val TARGET_ARGUMENT: String = "target"
 
+        /** 邀請識別碼引數名稱。 */
+        private const val INVITATION_ARGUMENT: String = "invitation"
+
         /** Brigadier 成功回傳值。 */
         private const val COMMAND_SUCCESS: Int = 1
 
@@ -410,7 +454,7 @@ class RoomCommand(
         private const val COMMAND_FAILURE: Int = 0
 
         /**
-         * 將 `/mahjongcraft room join|leave|ready|start|ai|kick|allow` 加入每次建立的指令分派器。
+         * 將 `/mahjongcraft room join|leave|ready|start|ai|kick|allow|invite|accept` 加入每次建立的指令分派器。
          *
          * @param events 提供指令登記時機的伺服器事件來源。
          * @param commands 以指令來源找出所屬存檔的查找。
@@ -476,6 +520,23 @@ class RoomCommand(
                                             argument(TARGET_ARGUMENT, StringArgumentType.string())
                                                 .suggests { context, builder -> commands.suggest(context.source, builder) { it.suggestAllTargets(context, builder) } }
                                                 .executes { context -> commands.execute(context.source) { it.kick(context) } },
+                                        ),
+                                )
+                                .then(
+                                    literal("invite")
+                                        .then(
+                                            argument(TARGET_ARGUMENT, EntityArgument.player())
+                                                .executes { context ->
+                                                    val target = EntityArgument.getPlayer(context, TARGET_ARGUMENT)
+                                                    commands.execute(context.source) { it.invite(context.source, target) }
+                                                },
+                                        ),
+                                )
+                                .then(
+                                    literal("accept")
+                                        .then(
+                                            argument(INVITATION_ARGUMENT, StringArgumentType.word())
+                                                .executes { context -> commands.execute(context.source) { it.accept(context) } },
                                         ),
                                 )
                                 .then(

@@ -310,6 +310,14 @@ class MinecraftServerConfigTomlCodecTest {
         assertTrue(failure.message.orEmpty().contains("allowed values"))
     }
 
+    /** 接受邀請時的傳送預設關閉，開啟後可以寫出並讀回。 */
+    @Test
+    fun `teleporting invited players is off by default and round trips`() {
+        assertEquals(false, codec.decode("[room-invitation]").roomInvitationTeleportEnabled)
+        val config = MinecraftServerConfig(roomInvitationTeleportEnabled = true)
+        assertEquals(config, codec.decode(codec.encode(config)))
+    }
+
     /** 伺服器設定檔不用日期時間型別，理由見 [tomlDateTimeTypes]。 */
     @Test
     fun `server config uses no date time types`() {

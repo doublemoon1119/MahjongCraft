@@ -1,6 +1,9 @@
 [rules]
     selectable = [ "mahjongcraft:taiwan", "mahjongcraft:riichi" ]
 
+[room-invitation]
+    teleport-to-table = true
+
 [player-disconnection]
     policy = "leave_after_timeout"
     timeout-seconds = 45

@@ -119,6 +119,45 @@ object MinecraftMessageKeys {
     /** 遊戲人數已滿，無法再新增 AI 玩家。 */
     const val GAME_FULL = "mahjongcraft.message.game_full"
 
+    /** 收到房間邀請，帶房主名稱、規則名稱與牌桌位置參數。 */
+    const val ROOM_INVITATION_RECEIVED = "mahjongcraft.message.room_invitation_received"
+
+    /** 邀請訊息的加入按鈕。 */
+    const val ROOM_INVITATION_JOIN = "mahjongcraft.message.room_invitation_join"
+
+    /** 伺服器允許傳送時，邀請訊息的加入按鈕。 */
+    const val ROOM_INVITATION_TELEPORT_AND_JOIN = "mahjongcraft.message.room_invitation_teleport_and_join"
+
+    /** 加入按鈕的懸停說明。 */
+    const val ROOM_INVITATION_JOIN_HINT = "mahjongcraft.message.room_invitation_join_hint"
+
+    /** 已送出邀請，帶玩家名稱參數（房主視角）。 */
+    const val ROOM_INVITATION_SENT = "mahjongcraft.message.room_invitation_sent"
+
+    /** 沒有送出邀請，帶玩家名稱與原因參數（房主視角）。 */
+    const val ROOM_INVITATION_REFUSED = "mahjongcraft.message.room_invitation_refused"
+
+    /** 要邀請的玩家不在線上（房主視角）。 */
+    const val ROOM_INVITATION_PLAYER_OFFLINE = "mahjongcraft.message.room_invitation_player_offline"
+
+    /** 房間已滿，不能邀請或加入。 */
+    const val ROOM_INVITATION_ROOM_FULL = "mahjongcraft.message.room_invitation_room_full"
+
+    /** 邀請已失效。 */
+    const val ROOM_INVITATION_EXPIRED = "mahjongcraft.message.room_invitation_expired"
+
+    /** 邀請的房間已經解散。 */
+    const val ROOM_INVITATION_ROOM_GONE = "mahjongcraft.message.room_invitation_room_gone"
+
+    /** 離牌桌太遠，帶牌桌位置與距離（格）參數。 */
+    const val ROOM_INVITATION_TOO_FAR = "mahjongcraft.message.room_invitation_too_far"
+
+    /** 牌桌在另一個維度，帶牌桌位置參數。 */
+    const val ROOM_INVITATION_OTHER_DIMENSION = "mahjongcraft.message.room_invitation_other_dimension"
+
+    /** 牌桌旁沒有可以安全站立的位置，不能傳送。 */
+    const val ROOM_INVITATION_NO_SAFE_PLACE = "mahjongcraft.message.room_invitation_no_safe_place"
+
     /** 已將指定玩家移出遊戲（房主視角）。 */
     const val PLAYER_KICKED = "mahjongcraft.message.player_kicked"
 
@@ -745,6 +784,19 @@ object MinecraftMessageKeys {
         AI_ADDED,
         ADD_AI_FAILED,
         GAME_FULL,
+        ROOM_INVITATION_RECEIVED,
+        ROOM_INVITATION_JOIN,
+        ROOM_INVITATION_TELEPORT_AND_JOIN,
+        ROOM_INVITATION_JOIN_HINT,
+        ROOM_INVITATION_SENT,
+        ROOM_INVITATION_REFUSED,
+        ROOM_INVITATION_PLAYER_OFFLINE,
+        ROOM_INVITATION_ROOM_FULL,
+        ROOM_INVITATION_EXPIRED,
+        ROOM_INVITATION_ROOM_GONE,
+        ROOM_INVITATION_TOO_FAR,
+        ROOM_INVITATION_OTHER_DIMENSION,
+        ROOM_INVITATION_NO_SAFE_PLACE,
         PLAYER_KICKED,
         KICKED_FROM_GAME,
         CANNOT_KICK_SELF,

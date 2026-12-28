@@ -56,6 +56,15 @@ fun serverConfigSections(config: MinecraftServerConfig): List<ConfigPresentation
         ),
     ),
     ConfigPresentationSection(
+        name = Component.translatable(MinecraftConfigCommandKeys.SERVER_CONFIG_SECTION_ROOM_INVITATION),
+        entries = listOf(
+            element = ConfigPresentationEntry(
+                name = Component.translatable(MinecraftConfigCommandKeys.ROOM_INVITATION_TELEPORT),
+                displayedValue = clientBooleanText(config.roomInvitationTeleportEnabled),
+            ),
+        ),
+    ),
+    ConfigPresentationSection(
         name = Component.translatable(MinecraftConfigCommandKeys.SERVER_CONFIG_SECTION_PLAYER_DISCONNECTION),
         entries = listOf(
             ConfigPresentationEntry(

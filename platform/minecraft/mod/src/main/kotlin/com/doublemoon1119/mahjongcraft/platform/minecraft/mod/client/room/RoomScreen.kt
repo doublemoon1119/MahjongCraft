@@ -39,6 +39,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.pane
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PublicPlayerIndicatorTextResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile.MahjongTileFaceRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile.TileFaceRangeSeparator
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.room.invitation.ClientRoomInvitationStore
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.room.invitation.InvitablePlayer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientMahjongStateStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientTableOccupancyKind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.table.ClientTableSpaceObstructionStore
@@ -49,6 +51,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.room.GameConfigPresent
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.GameConfigPresentationResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.MinecraftRoomScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.RoomMemberAppearanceSourceRegistry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.room.invitation.RoomInvitationRequestDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.RuleModuleDisplayNameRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.info.MahjongPlayerInfoEntry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.TableLayoutFitChecker
@@ -97,6 +100,7 @@ import kotlin.uuid.toKotlinUuid
  * @property ruleCatalogue 開啟規則一覽的控制器。
  * @property tableSpaceObstructions 等待開局桌子被擋住的擺牌格。
  * @property tableLayoutFit 依房間選項排出的牌桌放不放得下所有的牌，放不下時開始按鈕不能按。
+ * @property invitations 伺服器回覆的、目前不能邀請的玩家。
  * @param openSettings 是否直接進入設定頁。
  */
 class RoomScreen(
@@ -121,6 +125,7 @@ class RoomScreen(
     private val ruleCatalogue: RuleCatalogueScreenController,
     private val tableSpaceObstructions: ClientTableSpaceObstructionStore,
     private val tableLayoutFit: TableLayoutFitChecker,
+    private val invitations: ClientRoomInvitationStore,
     openSettings: Boolean = false,
 ) : MahjongScreen(Component.translatable(MinecraftRoomScreenKeys.TITLE)) {
     /** 外觀解析與呈現降級的診斷記錄。 */
@@ -332,9 +337,10 @@ class RoomScreen(
      * @param room 當前房間快照。
      */
     private fun addMemberCardWidgets(tableIdText: String, room: RoomSnapshot) {
-        val grid = memberGrid(room.playerIds.size)
+        val grid = memberGrid(seatCardCount(room))
         memberScroll.clamp(grid.scrollbar.maximumScroll)
         val visibleRows = grid.visibleGridRows
+        addVacantSeatButtons(room, grid)
         val strategyKeys = aiStrategies.getStrategyKeysFor(configResolver.resolve(room.gameConfig).ruleModuleId).toList()
         room.playerIds.forEachIndexed { index, targetId ->
             if (targetId == room.hostId) return@forEachIndexed
@@ -364,6 +370,56 @@ class RoomScreen(
                 },
             )
         }
+    }
+
+    /**
+     * 等待室要畫的卡片數。房主看到規則人數上限的全部座位，空位可以邀請玩家；其他人只看到成員。
+     *
+     * @param room 目前房間快照。
+     * @return 卡片數。
+     */
+    private fun seatCardCount(room: RoomSnapshot): Int = if (room.isHost) maxOf(room.playerIds.size, room.gameConfig.ruleConfig.maxPlayers) else room.playerIds.size
+
+    /**
+     * 房主看到的每個空位是一張按鈕卡片，開啟選擇玩家的畫面。
+     *
+     * @param room 目前房間快照。
+     * @param grid 目前的卡片版面。
+     */
+    private fun addVacantSeatButtons(room: RoomSnapshot, grid: RoomMemberGridLayout) {
+        (room.playerIds.size until seatCardCount(room)).forEach { index ->
+            val row = index / grid.columns
+            if (row !in grid.visibleGridRows) return@forEach
+            addRenderableWidget(
+                VacantSeatButton(
+                    x = grid.cardLeft(index) + 2,
+                    y = grid.cardTop(row),
+                    width = grid.cardWidth - RoomMemberGridLayout.CARD_RIGHT_INSET - 2,
+                    height = grid.cardHeight,
+                    labelTop = grid.nameTop(grid.statusTop(row)),
+                    message = Component.translatable(MinecraftRoomScreenKeys.INVITE),
+                    onPress = { openInviteScreen() },
+                ),
+            )
+        }
+    }
+
+    /** 開啟選擇線上玩家的畫面。 */
+    private fun openInviteScreen() {
+        invitations.clear()
+        minecraft?.setScreen(
+            RoomInviteScreen(
+                parent = this,
+                readRoom = { stateStore.roomSnapshot(tableId) },
+                onlinePlayers = { minecraft?.connection?.listedOnlinePlayers.orEmpty().map { InvitablePlayer(it.profile.id.toKotlinUuid(), it.profile.name) } },
+                selfId = minecraft?.player?.uuid?.toKotlinUuid(),
+                face = { context, id, x, y, size -> portraitRenderer.renderExcludedGui(tableId, id, false, context, x, y, size) },
+                obstacles = { invitations.obstaclesAt(tableId) },
+                replies = invitations::invitationReplies,
+                request = { id -> MahjongChannels.roomInvitationRequest.sendToServer(json, RoomInvitationRequestDto(tableId.toString(), id?.toString())) },
+                clock = clock,
+            ),
+        )
     }
 
     /**
@@ -674,6 +730,7 @@ class RoomScreen(
                     playerIds = room.playerIds,
                     aiIds = room.aiPlayerIds.toSet(),
                     memberStatus = MemberStatus.Waiting(room.readyPlayerIds.toSet(), room.hostId),
+                    seatCards = seatCardCount(room),
                     mouseX = mouseX,
                     mouseY = mouseY,
                 )
@@ -819,6 +876,7 @@ class RoomScreen(
      * @param playerIds 依顯示順序排列的成員識別碼。
      * @param aiIds 由 AI 操控的成員識別碼。
      * @param memberStatus 要顯示的房主與準備狀態。
+     * @param seatCards 版面的卡片數，超過成員數的是空位，由 [VacantSeatButton] 繪製。
      * @param mouseX 游標水平座標，用於模型預覽朝向。
      * @param mouseY 游標垂直座標，用於模型預覽朝向。
      */
@@ -827,10 +885,11 @@ class RoomScreen(
         playerIds: List<Uuid>,
         aiIds: Set<Uuid>,
         memberStatus: MemberStatus,
+        seatCards: Int,
         mouseX: Int,
         mouseY: Int,
     ) {
-        val grid = memberGrid(playerIds.size)
+        val grid = memberGrid(seatCards)
         memberScroll.clamp(grid.scrollbar.maximumScroll)
         val visibleRows = grid.visibleGridRows
         playerIds.forEachIndexed { index, playerId ->
@@ -1039,7 +1098,7 @@ class RoomScreen(
      * [memberScroll] 捲動機制，不在這兩種狀態時為 null。
      */
     private fun currentMemberGrid(): RoomMemberGridLayout? = when (stateStore.tableOccupancy(tableId)?.kind) {
-        ClientTableOccupancyKind.ROOM -> stateStore.roomSnapshot(tableId)?.let { memberGrid(it.playerIds.size) }
+        ClientTableOccupancyKind.ROOM -> stateStore.roomSnapshot(tableId)?.let { memberGrid(seatCardCount(it)) }
         ClientTableOccupancyKind.GAME -> playingGrid()
         else -> null
     }

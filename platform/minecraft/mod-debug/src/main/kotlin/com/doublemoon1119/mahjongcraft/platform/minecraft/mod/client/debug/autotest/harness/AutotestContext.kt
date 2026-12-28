@@ -361,6 +361,20 @@ internal class AutotestContext(
     }
 
     /**
+     * 等本機玩家換到另一個維度的過程結束，並把結果記為一項檢查。與 [waitUntil] 相同，但用戶端的世界在等待期間可以換掉。
+     *
+     * @param name 檢查的名稱。
+     * @param condition 每次檢查的條件。
+     * @return 條件成立時為 true。整合伺服器停止或超過刻數上限時失敗。
+     */
+    suspend fun waitAcrossDimensions(name: String, condition: suspend () -> Boolean): Boolean {
+        val server = checkNotNull(client.singleplayerServer) { "No integrated server for $name" }
+        val limit = AutotestTickLimit(maxTicks = DEFAULT_WAIT_TICKS, serverTicks = { server.tickCount.toLong() }, clientTicks = { AutotestClientTicks.completed })
+        val result = awaitWithLifetime<Unit>(operation = callSite(), lifetime = { if (server.isRunning) null else "The integrated server stopped" }) { limit.poll(condition) }
+        return check(name, passed = result is AutotestWaitResult.Ready, detail = (result as? AutotestWaitResult.Failed)?.reason)
+    }
+
+    /**
      * 等本機玩家進入世界，畫面與載入都結束，沒有時限，並把結果記為一項檢查。
      *
      * 原版放棄進入時以失敗結束：
@@ -561,14 +575,15 @@ internal class AutotestContext(
      * @param name 截圖名稱，會加上步驟識別碼作為檔名。
      * @param expectedScreen 預期畫在最上面的畫面；為 null 時不看。
      * @param keepToasts 是否保留右上角的提示，用於確認提示本身。
+     * @param keepChat 是否保留聊天訊息，用於確認訊息本身。
      * @return 擷取到那一幀、已排入寫出時為 true。寫出的結果在步驟結束時確認，見 [finishScreenshotWrites]。
      */
-    suspend fun screenshot(name: String, expectedScreen: Screen? = null, keepToasts: Boolean = false): Boolean {
+    suspend fun screenshot(name: String, expectedScreen: Screen? = null, keepToasts: Boolean = false, keepChat: Boolean = false): Boolean {
         val anchors = waitAnchors()
         val removed = if (anchors.world == null) emptySet() else removeStrayEntities()
         if (!sameSession(name, anchors)) return false
         // 聊天訊息與右上角的提示會遮住畫面，截圖前清掉。
-        client.gui.chat.clearMessages(false)
+        if (!keepChat) client.gui.chat.clearMessages(false)
         if (!keepToasts) client.toasts.clear()
         if (!timedPhase(SETTLE_PHASE) { settle(name, anchors) }) return false
         val screen = expectedScreen?.let(ScreenExpectation::Exactly) ?: ScreenExpectation.Unspecified
