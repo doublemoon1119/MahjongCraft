@@ -70,8 +70,9 @@ internal class AutotestEarlyTableLoads {
      * @property outputDirectory 本輪報告所在的資料夾。
      * @property record 第一段記下的狀態。沒有時為 null。
      * @property resumed 報告是否已經有第二段的結果。
+     * @property expectedTables 情境定義的打牌用牌桌數量，第一段應該全部記下。
      */
-    class Run(val outputDirectory: Path, val record: AutotestServerRestartRecord?, val resumed: Boolean)
+    class Run(val outputDirectory: Path, val record: AutotestServerRestartRecord?, val resumed: Boolean, val expectedTables: Int)
 
     /**
      * 確認世界與本輪報告相符，再刪除牌桌位置索引。不相符或讀不到報告時不刪除，記下原因由 [verify] 判定失敗，不讓伺服器啟動失敗。
@@ -90,7 +91,7 @@ internal class AutotestEarlyTableLoads {
             check(!run.resumed) { "The report in ${run.outputDirectory} already has resume results, so the world is not this run's" }
             val record = checkNotNull(run.record) { "The report in ${run.outputDirectory} has no restart record" }
             val tables = record.tables.associateBy { Uuid.parse(it.tableId) }
-            check(tables.size == EXPECTED_TABLES) { "The restart record lists ${tables.size} tables, expected $EXPECTED_TABLES" }
+            check(tables.size == run.expectedTables) { "The restart record lists ${tables.size} tables, expected ${run.expectedTables}" }
             val file = indexFile(server)
             check(Files.exists(file)) { "The table location index $file does not exist" }
             val data = readCompressedNbtFile(file).getCompound(SAVED_DATA_KEY)
@@ -182,9 +183,6 @@ internal class AutotestEarlyTableLoads {
     private companion object {
         /** 持久化資料檔中放資料本身的鍵。 */
         const val SAVED_DATA_KEY = "data"
-
-        /** 伺服器自動測試擺放的牌桌數量。 */
-        const val EXPECTED_TABLES = 3
 
         /** 開服前排入的牌桌由雙緩衝佇列在第二次 tick 結束時登記。 */
         const val TICKS_TO_REGISTER = 2

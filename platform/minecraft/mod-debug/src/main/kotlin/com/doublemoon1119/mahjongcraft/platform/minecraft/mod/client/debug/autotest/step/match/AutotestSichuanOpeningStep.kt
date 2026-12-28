@@ -13,6 +13,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.RuleDecisionP
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestContext
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestRuntime
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStep
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStepIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestWorldServices
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.arguments
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.hasKey
@@ -57,6 +58,8 @@ import kotlin.uuid.toKotlinUuid
  */
 internal object AutotestSichuanOpeningStep : AutotestStep {
     override val id: String = "sichuan-opening"
+
+    override val requires: Set<String> = setOf(AutotestStepIds.TABLE)
 
     override suspend fun run(context: AutotestContext) {
         if (!context.check("A game is ready before the Sichuan opening scenario", context.ensureGameRunning())) return

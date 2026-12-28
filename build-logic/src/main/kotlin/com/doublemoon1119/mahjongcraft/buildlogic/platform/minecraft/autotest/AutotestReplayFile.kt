@@ -19,7 +19,7 @@ import java.nio.file.Path
 import java.security.MessageDigest
 
 /**
- * 讀取並驗證自動測試寫進報告資料夾的整理後牌譜檔（正規化第 1 版）。
+ * 讀取並驗證自動測試寫進報告資料夾的整理後牌譜檔（整理格式 [NORMALIZATION] 版）。
  *
  * 能保證的範圍：
  * - 檔案的位元組完整：雜湊與交易數由這裡讀進的位元組重算，與報告記錄的值比較。
@@ -32,7 +32,7 @@ import java.security.MessageDigest
  */
 internal object AutotestReplayFile {
     /** 支援的整理格式版本。 */
-    const val NORMALIZATION: Long = 3L
+    const val NORMALIZATION: Long = 4L
 
     /** 寫出端允許的字元數（UTF-16 字元）上限。 */
     const val MAX_CHARS: Long = 32L * 1024 * 1024

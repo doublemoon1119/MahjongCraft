@@ -28,6 +28,7 @@ internal fun autotestReportMarkdown(report: AutotestReport): String = buildStrin
         )
     }
     report.client?.let { client -> appendLine("- Client evidence: play ${if (client.play != null) "present" else "none"}") }
+    report.shard?.let { shard -> appendLine("- Shard: ${shard.index} of ${shard.count}, preparations: ${shard.preparationStepIds.joinToString()}") }
     report.notes.forEach { appendLine("- Note: $it") }
     appendLine()
     report.steps.forEach { step -> appendLine("- ${step.status.label()} `${step.id}` (${step.durationMillis} ms)") }

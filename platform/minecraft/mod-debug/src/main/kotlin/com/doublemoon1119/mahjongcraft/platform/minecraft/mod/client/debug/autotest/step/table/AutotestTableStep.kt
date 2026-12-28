@@ -12,6 +12,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestCursor
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestRuntime
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStep
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStepIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestWorldServices
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.SCREEN_SETTLE_TICKS
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.pressButton
@@ -68,7 +69,7 @@ import kotlin.uuid.Uuid
  * - 本機玩家不開自動操作，牌局停在等玩家操作，讓之後的步驟在同一局中進行。
  */
 internal object AutotestTableStep : AutotestStep {
-    override val id: String = "table"
+    override val id: String = AutotestStepIds.TABLE
 
     override suspend fun run(context: AutotestContext) {
         val client = context.client

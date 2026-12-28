@@ -72,11 +72,14 @@ internal object AutotestReplayTestDocuments {
             HistoryOutboxEvent(matchId, state.id, 1, 4, 4, 300, null, HistoryFact.MatchCompleted("test:complete", state.players.associate { it.id to it.score }, emptyMap())),
             HistoryOutboxEvent(matchId, state.id, 1, 5, 5, 400, null, HistoryFact.ReturnedToRoom),
         )
-        // 種子隨行動玩家變化，開局、中間段落與經差異帶入的桌況都帶有不同的種子。
+        // 種子隨行動玩家變化，開局、中間段落與經差異帶入的桌況都帶有不同的種子。AI 識別碼同時當成值與欄位名稱，和規則的附加資料一樣。
         val notes = ReplayPresentationNotes { table ->
             JsonObject(
                 content = buildMap {
                     put("wallReach", JsonArray(listOf(JsonPrimitive(otherNote))))
+                    val aiId = table.players.first { it.id != HUMAN }.id.toString()
+                    put("rulePlayer", JsonPrimitive(aiId))
+                    put("byPlayer", JsonObject(mapOf(aiId to JsonPrimitive(true), HUMAN.toString() to JsonPrimitive(false))))
                     scatterSeed?.let { put("scatterSeed", JsonPrimitive(it + table.currentPlayerIndex)) }
                 },
             )

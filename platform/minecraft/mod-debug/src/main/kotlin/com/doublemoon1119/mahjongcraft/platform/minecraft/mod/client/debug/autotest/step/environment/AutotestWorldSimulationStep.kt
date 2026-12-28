@@ -8,6 +8,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.decision.ActivePlayerDec
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.v0.BuiltInGameActionIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestContext
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStep
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStepIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStepTickLease
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestWorldServices
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.AutotestTable
@@ -44,6 +45,8 @@ internal object AutotestWorldSimulationStep : AutotestStep {
     override val id: String = "world-simulation"
 
     override val tickLease: AutotestStepTickLease = AutotestStepTickLease.NONE
+
+    override val requires: Set<String> = setOf(AutotestStepIds.TABLE)
 
     override suspend fun run(context: AutotestContext) {
         if (context.onServer { server -> server.commands.dispatcher.root.getChild(TICK_COMMAND) } == null) {

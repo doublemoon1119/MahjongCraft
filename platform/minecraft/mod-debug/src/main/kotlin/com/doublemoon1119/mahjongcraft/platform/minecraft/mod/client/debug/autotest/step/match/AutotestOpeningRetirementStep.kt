@@ -5,6 +5,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.DiceAnimationVect
 import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.DiceRollAnimationSpec
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestContext
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStep
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStepIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestWorldServices
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.WorldPace
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.advanceHeldWorldTo
@@ -62,6 +63,8 @@ import kotlin.uuid.toKotlinUuid
  */
 internal object AutotestOpeningRetirementStep : AutotestStep {
     override val id: String = "opening-retirement"
+
+    override val requires: Set<String> = setOf(AutotestStepIds.TABLE)
 
     override suspend fun run(context: AutotestContext) {
         val tableId = AutotestTable.tableId

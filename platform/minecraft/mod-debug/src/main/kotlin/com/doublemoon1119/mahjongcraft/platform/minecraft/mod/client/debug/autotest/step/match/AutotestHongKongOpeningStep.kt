@@ -11,6 +11,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.RuleDecisionP
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestContext
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestRuntime
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStep
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStepIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestWorldServices
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.observeWhen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.AutotestTable
@@ -19,7 +20,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.awaitShowcaseTick
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.currentPrompt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.dispatchAsLocalPlayer
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.enableAutomaticPlay
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.endMatchAt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.ensureGameRunning
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.handScreenshot
@@ -48,17 +48,18 @@ import kotlin.uuid.Uuid
 import kotlin.uuid.toKotlinUuid
 
 /**
- * 在香港麻將驗收開局補花、例牌、花糊，再完整打完一場。
+ * 在香港麻將驗收開局補花、例牌與花糊。整場對局由伺服器自動測試打完。
  *
  * - 先中止牌桌上的對局，記下房間原本的設定，再開新的一局載入場景。
  * - 例牌：本人當莊家、起手兩張花，補花後自摸大四喜。檢查補花語音、例牌展示與食糊結算，並截圖。
  * - 花糊：本人起手七張花，在詢問時選擇食糊，檢查結算與回到房間。
- * - 最後從正式開局起由自動操作打完一場一局戰。
- * - 前一段有檢查失敗時不做後面的段落。
+ * - 例牌有檢查失敗時不做花糊。
  * - 步驟結束時（包括提早結束）中止對局，再把房間改回原本的設定。
  */
-internal object AutotestHongKongMatchStep : AutotestStep {
-    override val id: String = "hongkong-match"
+internal object AutotestHongKongOpeningStep : AutotestStep {
+    override val id: String = "hongkong-opening"
+
+    override val requires: Set<String> = setOf(AutotestStepIds.TABLE)
 
     override suspend fun run(context: AutotestContext) {
         val tableId = AutotestTable.tableId
@@ -73,8 +74,6 @@ internal object AutotestHongKongMatchStep : AutotestStep {
             context.winAfterOpeningFlowers(tableId)
             if (context.checks.any { !it.passed }) return
             context.winWithFlowers(tableId, original)
-            if (context.checks.any { !it.passed }) return
-            context.playWholeMatch(tableId, original)
         } finally {
             withContext(NonCancellable) { context.restoreRoom(tableId, original) }
         }
@@ -171,21 +170,6 @@ internal object AutotestHongKongMatchStep : AutotestStep {
     }
 
     /**
-     * 從正式開局起讓本人自動摸切，打完一場一局戰並回到房間。
-     *
-     * @param tableId 牌桌。
-     * @param original 房間原本的設定。
-     */
-    private suspend fun AutotestContext.playWholeMatch(tableId: Uuid, original: GameConfig) {
-        if (!applyRoomSettings(tableId, original.copy(ruleConfig = HongKongRuleConfig()), "The room plays a one-hand Hong Kong match")) return
-        if (!check("A Hong Kong match is ready at the table", ensureGameRunning())) return
-        val game = AutotestWorldServices.services().gameRepository.getGame(tableId)
-        if (!check("The match uses the Hong Kong rules", game?.tableState?.config is HongKongRuleConfig) || game == null) return
-        if (!enableAutomaticPlay(tableId)) return
-        checkMatchFinished("The Hong Kong match is played to its end", tableId, game.matchId)
-    }
-
-    /**
      * 檢查花糊的結算：不攤手牌，前六張花和最後亮出的一張分開列出。
      *
      * @param tableId 牌桌。
@@ -268,7 +252,7 @@ internal object AutotestHongKongMatchStep : AutotestStep {
      * @param original 房間原本的設定。
      */
     private suspend fun AutotestContext.restoreRoom(tableId: Uuid, original: GameConfig) {
-        val inRoom = endMatchAt(tableId, reasonId = ABORT_REASON_ID, diagnostic = "Autotest ends the Hong Kong match step")
+        val inRoom = endMatchAt(tableId, reasonId = ABORT_REASON_ID, diagnostic = "Autotest ends the Hong Kong opening step")
         if (!check("The table is a room at the end of the step", inRoom)) return
         if (AutotestWorldServices.services().roomRepository.getRoom(tableId)?.gameConfig != original) {
             applyRoomSettings(tableId, original, "The room uses its original settings")
@@ -276,7 +260,7 @@ internal object AutotestHongKongMatchStep : AutotestStep {
     }
 
     /** 步驟中止對局時的原因。 */
-    private const val ABORT_REASON_ID = "mahjongcraft:autotest_hongkong_match"
+    private const val ABORT_REASON_ID = "mahjongcraft:autotest_hongkong_opening"
 
     /** 莊家補花後可以自摸大四喜的場景。 */
     private const val SCENARIO_ID = "mahjongcraft:hongkong/debug/opening_limit_hand"

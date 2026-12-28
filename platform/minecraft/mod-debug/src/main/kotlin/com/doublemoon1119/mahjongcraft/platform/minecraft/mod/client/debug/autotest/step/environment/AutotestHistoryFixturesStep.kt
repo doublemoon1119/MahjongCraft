@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.auto
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestContext
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStep
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStepIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStepTickLease
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.AutotestHistoryFixtureGeneration
 
@@ -12,7 +13,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
  * - 只開始，不檢查產生的內容。
  */
 internal object AutotestHistoryFixturesStep : AutotestStep {
-    override val id: String = "history-fixtures"
+    override val id: String = AutotestStepIds.HISTORY_FIXTURES
 
     override val tickLease: AutotestStepTickLease = AutotestStepTickLease.NONE
 

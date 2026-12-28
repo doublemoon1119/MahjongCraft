@@ -43,6 +43,7 @@ internal suspend fun <T : Any> AutotestContext.withMatchAcceleration(server: Min
 /**
  * 持有刻速租約執行 [block]：閘門打開時以 [ACCELERATED_MATCH_INTERVAL_NANOS] 前進，關著時回到基準間隔。
  *
+ * - 取得之前先等伺服器離開暫停，見 [awaitServerUnpaused]。
  * - [awaitFastTick] 時兩邊各完成一個加速刻之後才執行 [block]；否則租約一發布就執行，閘門一直關著時整段以基準間隔進行。
  * - [block] 結束之後（包括失敗、例外或取消）釋放，並確認伺服器改回、沒有干擾；無法確認時停止之後所有步驟。之後確認用戶端回到原版換算。
  * - 登記過世代的擁有者在最後一定檢查（包括取得失敗、例外或取消）：仍有改回責任或停止路徑沒能改回時記為失敗並停止之後所有步驟；
@@ -60,6 +61,8 @@ internal suspend fun <T : Any> AutotestContext.withTickLease(
     awaitFastTick: Boolean,
     block: suspend () -> T?,
 ): Pair<T, AutotestPlayLease>? {
+    val paused = awaitServerUnpaused()
+    if (!check("The server is not paused before the tick lease", paused == null, paused)) return null
     var owner: AutotestTickRateOwner? = null
     try {
         var lease: AutotestClientTickLease? = null

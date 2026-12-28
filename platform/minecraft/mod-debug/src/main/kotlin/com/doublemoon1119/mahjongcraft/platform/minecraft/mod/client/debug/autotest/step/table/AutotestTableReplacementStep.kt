@@ -917,13 +917,15 @@ internal object AutotestTableReplacementStep : AutotestStep {
         MARKER_CLEAR,
     }
 
-    /** 記錄的頻道。 */
-    private val RECORDED_CHANNELS = setOf(
-        MahjongChannels.observerView.channelId,
-        MahjongChannels.aiCharacterSnapshot.channelId,
-        MahjongChannels.tableOccupancy.channelId,
-        MahjongChannels.tableSpaceObstruction.channelId,
-    )
+    /** 記錄的頻道。用到時才讀取，沒有網路傳輸時也能載入這個步驟。 */
+    private val RECORDED_CHANNELS by lazy {
+        setOf(
+            MahjongChannels.observerView.channelId,
+            MahjongChannels.aiCharacterSnapshot.channelId,
+            MahjongChannels.tableOccupancy.channelId,
+            MahjongChannels.tableSpaceObstruction.channelId,
+        )
+    }
 
     /** 這個步驟的麻將桌位置，離其他步驟的桌子夠遠。 */
     private val TABLE: BlockPos = BlockPos(14, -60, 6)

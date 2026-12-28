@@ -8,6 +8,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.Aut
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestReport
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestReportIdentity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestReportRetention
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestReportShard
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestRunEvidence
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestSelection
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestSoundRecord
@@ -52,11 +53,16 @@ import kotlin.time.Duration
  *
  * @property selection 要執行的步驟。
  * @property steps 全部步驟，依執行順序。第一個步驟建立並進入測試世界，一律執行。
+ * @property shard 只執行其中一份時的分法。執行全部選到的步驟時為 null。
  */
 internal class AutotestClientRunner(
     private val selection: AutotestSelection,
     private val steps: List<AutotestStep>,
+    private val shard: AutotestShard? = AutotestShard.current,
 ) {
+    /** 分份執行時這一份的步驟，見 [shardPart]。沒有分份時為 null。 */
+    private val part: Set<String>? = shard?.let(::shardPart)
+
     /** 記錄自動測試進度的 logger。 */
     private val logger = mahjongCraftLogger(AutotestClientRunner::class)
 
@@ -148,11 +154,12 @@ internal class AutotestClientRunner(
         if (pruned.isNotEmpty()) logger.info("Autotest kept the latest {} reports and removed {} older ones", keep, pruned.size)
         Runtime.getRuntime().addShutdownHook(Thread({ writeReport(aborted = true) }, "MahjongCraft autotest report"))
         logger.info("Autotest started; report folder {}", outputDirectory)
+        if (shard != null) logger.info("Autotest runs shard {}/{}: {}", shard.index, shard.count, part)
         CoroutineScope(SupervisorJob() + (client as Executor).asCoroutineDispatcher()).launch {
             unknownSelection()?.let(::record)
             var abortReason: String? = null
             steps.forEachIndexed { index, step ->
-                val selected = index == 0 || selection.includes(step.id)
+                val selected = index == 0 || (part?.contains(step.id) ?: selection.includes(step.id))
                 when {
                     !selected -> record(skipped(step.id))
                     abortReason != null -> record(notRunAfterAbort(step.id, abortReason))
@@ -163,6 +170,20 @@ internal class AutotestClientRunner(
             logger.info("Autotest finished; closing the game")
             client.stop()
         }
+    }
+
+    /**
+     * 選到的步驟中這一份要執行的步驟。
+     *
+     * - 選到的步驟需要的步驟沒有選到時也一起分配。
+     * - 第一個步驟每一份都執行，所以不參加分配。
+     *
+     * @param shard 分法。
+     * @return 這一份的步驟的識別碼。
+     */
+    private fun shardPart(shard: AutotestShard): Set<String> {
+        val candidates = steps.drop(1).map { AutotestShard.Step(it.id, it.requires, AutotestStepDurations.seconds(it.id, tickMode())) }
+        return shard.select(AutotestShard.withRequired(candidates, selection::includes)).toSet() + steps.first().id
     }
 
     /**
@@ -378,6 +399,9 @@ internal class AutotestClientRunner(
             },
             evidence = null,
             client = AutotestClientEvidence(schema = AutotestClientEvidence.SCHEMA, play = playEvidence),
+            shard = shard?.let {
+                AutotestReportShard(index = it.index, count = it.count, preparationStepIds = (listOf(steps.first().id) + steps.flatMap(AutotestStep::requires)).distinct())
+            },
             startedAt = startedAt.toString(),
             durationMillis = startMark.elapsedNow().inWholeMilliseconds,
             status = status,
@@ -421,8 +445,8 @@ internal class AutotestClientRunner(
         /** 用戶端自動測試的情境名稱，記在報告的執行身分。 */
         const val SCENARIO = "client-steps"
 
-        /** 用戶端自動測試的情境版本。步驟或固定開局的內容改變時遞增。 */
-        const val SCENARIO_VERSION = 2
+        /** 用戶端自動測試的情境版本。步驟或固定開局的內容改變時遞增，並同步改報告比對的 `AutotestClientComparison.SCENARIO_VERSION`。 */
+        const val SCENARIO_VERSION = 3
 
         /**
          * 以執行器的刻速租約執行 [block]，條件與計時見 [runWithTickLease]。原速的一輪或沒有開著的整合伺服器時直接執行。
@@ -430,14 +454,15 @@ internal class AutotestClientRunner(
          *
          * @param server 整合伺服器。沒有時為 null。
          * @param block 要執行的工作。
+         * @return [block] 執行完，而且刻速已確認回到原速時為 true。為 false 時失敗已記錄，呼叫端不應接著存檔或離開世界。
          */
-        internal suspend fun AutotestContext.withStepTickLease(server: MinecraftServer?, block: suspend () -> Unit) {
+        internal suspend fun AutotestContext.withStepTickLease(server: MinecraftServer?, block: suspend () -> Unit): Boolean {
             if (tickMode() != AutotestTickMode.ACCELERATED || server == null) {
                 block()
-                return
+                return true
             }
             val world = AutotestWorldServices.services(server)
-            AutotestWorldServices.debug(server).aiDecisionTimeouts.overrideAll(Duration.INFINITE).use {
+            return AutotestWorldServices.debug(server).aiDecisionTimeouts.overrideAll(Duration.INFINITE).use {
                 // 每個條件成立的刻結束次數，依序為自動推進、在線倒數；在伺服器執行緒寫入。
                 val closedBy = AtomicLongArray(GATE_CONDITIONS.size)
                 val gateClosed = {
@@ -450,6 +475,7 @@ internal class AutotestClientRunner(
                     timings += AutotestTiming(TICK_LEASE_TIMING, mapOf("serverCompleted" to lease.serverCompleted, "clientCompleted" to lease.clientCompleted))
                 }
                 timings += AutotestTiming(GATE_TIMING, GATE_CONDITIONS.mapIndexed { index, name -> name to closedBy.get(index) }.toMap())
+                ran != null
             }
         }
 

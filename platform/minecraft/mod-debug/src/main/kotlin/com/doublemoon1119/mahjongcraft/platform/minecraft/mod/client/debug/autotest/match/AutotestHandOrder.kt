@@ -69,6 +69,7 @@ internal suspend fun AutotestContext.checkHandOrderAtRest(
  * - 那一幀的排列在那一幀的世界時間沒有待生效的項目。
  * - 那一幀快照中本人的立牌與摸牌，和伺服器對局中本人的立牌與摸牌相同，快照已是最新。
  * - 伺服器這張桌子的排列紀錄屬於那一幀的場次，而且用戶端已收到這份紀錄中本人的每一個項目；伺服器沒有這份紀錄時，排列只能取自快照。
+ * - 讀完收到的項目時，目前的快照手牌與排列都仍和那一幀相同，也沒有待生效的項目。那一幀之後才收到的資料會改變其中一項，等下一幀再比對。
  *
  * @param tableId 本人所坐的桌子。
  * @param frame 畫出牌位的那一幀依據的資料。
@@ -87,6 +88,10 @@ private suspend fun AutotestContext.handOrderMismatchSettled(tableId: Uuid, fram
     if (serverHand != clientHand) return null
     val received = logId?.let { GlobalContext.get().get<ClientHandTileLayoutController>().handOrderNextSequence(tableId, it) }
     if (logId != null && (received == null || serverEnd == null || received < serverEnd)) return null
+    val currentHand = GlobalContext.get().get<ClientMahjongStateStore>().gameSnapshot(tableId)?.players?.firstOrNull { it.id == playerId }?.hand
+    if (currentHand != frame.player.hand) return null
+    val current = handOrderSample(tableId)
+    if (current == null || current.order != frame.sample.order || !isSettledAt(current, worldTime().toDouble())) return null
     return "The hand order still differs from the up-to-date snapshot after every server entry arrived " +
         "(log $logId, server entries end at $serverEnd, client received up to $received): " +
         "order ${frame.sample.order}, snapshot standing ${clientHand.first} drawn ${clientHand.second}"

@@ -315,6 +315,9 @@ Common commands, each followed by what it runs. The sections below explain each 
 
 - Options that combine with any of the above:
   - `-PmahjongcraftAutotestParallel=<count>`: how many games run at once.
+  - `-PmahjongcraftAutotestShard=<number>/<count>`: only one part of the client test, for running it on several
+    machines, such as `1/2` on one and `2/2` on the other. See
+    [Splitting the Client Test](#splitting-the-client-test).
   - `-PmahjongcraftAutotestKeep=<count>`: how many reports to keep.
   - `-PmahjongcraftAutotestServerPort=<port>`: the first server port.
 
@@ -362,6 +365,24 @@ Each kind of run in detail:
 - The steps and the input and sound handling live in the
   [shared Minecraft mod debug tools](../../platform/minecraft/mod-debug/README.md).
 
+### Splitting the Client Test
+
+- `-PmahjongcraftAutotestShard=<number>/<count>` divides the client steps into that many parts and runs one of
+  them. Any count works. Without it every selected step runs in one game.
+- Every part works out the same division on its own, so the machines do not need to talk to each other. Start all of
+  them from the same commit with the same options: normal and accelerated runs divide the steps differently. The steps
+  that take longest are placed first, each in the part that ends up shortest, and a part keeps the normal order of
+  its steps.
+- A step names the steps it cannot do without in `requires`, such as `table`. They run in the same part before it,
+  so a preparation can run in several parts. Every other step runs in exactly one.
+- The report lists every step, with the ones left to other parts as skipped, and names the part and the
+  preparations that several parts may run.
+- For a new step:
+  - List in `requires` every step whose result it uses. Prefer a step that prepares its own situation: a step that
+    is not listed may not have run in the same game.
+  - When it takes more than about ten seconds, add its time to `AutotestStepDurations`. A step without a time still
+    runs, but the parts may take unequal time.
+
 ### Automated Server Test
 
 - The dedicated server has its own automated test. It needs no switch:
@@ -407,7 +428,7 @@ Each kind of run in detail:
 - Every match of the test uses a fixed seed and the beginner AI strategy, whose decisions depend only on the
   match, so every run and every target plays the same matches and takes the same time. A change to a rule, the
   AI or how tiles are dealt makes the same seed play a different match; when the test becomes long after such
-  a change, pick another seed number in `AutotestServerTable`.
+  a change, pick another seed number in `server-matches.json`.
 - `-PmahjongcraftAutotest=<step>[,<step>...]` limits the server test to the listed steps, as it does for the
   client test. Without it every step runs.
 - The root `autotestServer`, `autotestClient` and `autotest` tasks copy every report, and the files each game
@@ -626,14 +647,15 @@ all platforms (see [Build](build.md#continuous-integration)). On top of them it 
 - **A CI run accepts the Minecraft EULA on the runner**, on behalf of the owner of the repository the
   workflow runs in, including a fork, because the server and world upgrade tests write `eula=true` into their
   run directories.
-- `.github/workflows/ci-minecraft-client.yml`, named `CI (Minecraft client)`, runs each target's client test in
-  its own job, separate from the verification so a slow or unstable client test does not change its result.
+- `.github/workflows/ci-minecraft-client.yml`, named `CI (Minecraft client)`, runs each target's client test
+  apart from the verification, so a slow or unstable client test does not change its result. `CLIENT_SHARDS` at the
+  top of the workflow sets how many jobs [share the steps](#splitting-the-client-test) of a target, on every branch.
   It runs on every push and pull request and can be started by hand. The runner has no display and no GPU,
   so the job installs Xvfb and Mesa, sets `LIBGL_ALWAYS_SOFTWARE=1` so OpenGL is drawn in software, and runs
   the test inside a 1920×1080 virtual display:
 
   ```shell
-  xvfb-run --auto-servernum --server-args="-screen 0 1920x1080x24" ./gradlew autotestClient --stacktrace "-PmahjongcraftAutotest=true" "-PmahjongcraftExample=<true|false>" "-PmahjongcraftTarget=<target>"
+  xvfb-run --auto-servernum --server-args="-screen 0 1920x1080x24" ./gradlew autotestClient --stacktrace "-PmahjongcraftAutotest=true" "-PmahjongcraftAutotestShard=<number>/<count>" "-PmahjongcraftExample=<true|false>" "-PmahjongcraftTarget=<target>"
   ```
 
   The default branch runs it at normal speed. Other branches and pull requests add
@@ -641,5 +663,8 @@ all platforms (see [Build](build.md#continuous-integration)). On top of them it 
   appears after a merge.
 
   It uploads `build/reports/autotest-client/`, with the summary, the client's report, screenshots and logs, as
-  `client-autotest-<target>`, or the files from the client's own `run/autotest-client/` as
-  `client-autotest-raw-<target>` when the build stopped before the summary.
+  `client-autotest-<target>-<number>`, or the files from the client's own `run/autotest-client/` as
+  `client-autotest-raw-<target>-<number>` when the build stopped before the summary.
+
+  The `Every client step ran` job then merges the reports of each target. It fails when a step ran in no job, or
+  ran in several without being a preparation for other steps.

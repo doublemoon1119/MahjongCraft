@@ -17,6 +17,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestClientRunner.Companion.withStepTickLease
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestContext
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStep
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStepIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStepTickLease
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestWorld
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestWorldServices
@@ -94,6 +95,8 @@ internal object AutotestWinPresentationStep : AutotestStep {
 
     override val id: String = "win-presentations"
 
+    override val requires: Set<String> = setOf(AutotestStepIds.TABLE)
+
     override suspend fun run(context: AutotestContext) {
         val tableId = AutotestTable.tableId
         if (!context.check("The table is set up", tableId != null)) return
@@ -104,7 +107,7 @@ internal object AutotestWinPresentationStep : AutotestStep {
         // 存檔離開再進入的案例會換掉整合伺服器，不能在刻速租約下執行；其他案例在租約下執行。
         val (reloading, leased) = WIN_CASES.partition { it.reloadsWorld }
         var passed = true
-        context.withStepTickLease(context.client.singleplayerServer) {
+        val restored = context.withStepTickLease(context.client.singleplayerServer) {
             for (case in leased) {
                 if (!context.runCase(tableId, case, checkNotNull(original))) {
                     passed = false
@@ -112,7 +115,7 @@ internal object AutotestWinPresentationStep : AutotestStep {
                 }
             }
         }
-        if (!passed) return
+        if (!passed || !restored) return
         for (case in reloading) {
             if (!context.runCase(tableId, case, checkNotNull(original))) return
         }

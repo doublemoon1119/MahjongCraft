@@ -91,6 +91,7 @@ class AutotestReportIdentityTest {
             ),
             evidence = null,
             client = null,
+            shard = null,
             startedAt = "2026-12-12T23:22",
             durationMillis = 10,
             status = AutotestStatus.ABORTED,
