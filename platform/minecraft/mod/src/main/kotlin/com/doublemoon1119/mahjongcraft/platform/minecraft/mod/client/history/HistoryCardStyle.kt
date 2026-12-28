@@ -4,6 +4,9 @@ import net.minecraft.network.chat.Component
 
 /** 牌譜卡片共用的尺寸與配色。 */
 internal object HistoryCardStyle {
+    /** 列表、摘要與事件畫面每格滾輪移動的像素。 */
+    const val SCROLL_STEP: Int = 18
+
     /** 文字列高度。 */
     const val LINE_HEIGHT = 11
 

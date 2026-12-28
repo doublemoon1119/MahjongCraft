@@ -1,8 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.FormScreenLayout
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.scroll.ScrollbarLayout
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.scroll.VerticalScrollbar
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.scroll.PixelScrollViewport
 
 /**
  * 牌譜摘要與其他一頁捲動內容畫面的版面：標題下方的捲動內容區與底部四格。
@@ -14,8 +13,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.scroll.
  */
 internal data class HistorySummaryLayout(
     val frame: HistoryPageFrame,
-    val contentTop: Int,
-) {
+    override val contentTop: Int,
+) : PixelScrollViewport {
     /** 捲動內容下界。 */
     val contentBottom: Int = (frame.footerTop - HistoryPageFrame.FOOTER_GAP).coerceAtLeast(contentTop)
 
@@ -29,7 +28,7 @@ internal data class HistorySummaryLayout(
     val right: Int get() = frame.contentRight
 
     /** 內容可視高度。 */
-    val viewportHeight: Int get() = (contentBottom - contentTop).coerceAtLeast(1)
+    override val contentHeight: Int get() = contentBottom - contentTop
 
     /**
      * 判斷游標是否位於內容區內的一列，排除裁切區與捲軸。
@@ -67,54 +66,6 @@ internal data class HistorySummaryLayout(
      * @return 位於命中範圍內時為 true。
      */
     fun isOverScrollbar(mouseX: Double, mouseY: Double): Boolean = frame.isOverScrollbar(mouseX = mouseX, mouseY = mouseY, top = contentTop, bottom = contentBottom)
-
-    /**
-     * 依內容高度建立像素捲軸。
-     *
-     * @param contentHeight 捲動內容總高度。
-     * @param scrollOffset 目前捲動偏移。
-     * @return 捲軸幾何。
-     */
-    fun scrollbar(contentHeight: Int, scrollOffset: Double): ScrollbarLayout = ScrollbarLayout(
-        trackTop = contentTop,
-        trackBottom = contentBottom,
-        itemCount = contentHeight.coerceAtLeast(0),
-        visibleItemCount = viewportHeight,
-        scrollIndex = clampScroll(scrollOffset, contentHeight).toInt(),
-        minimumThumbHeight = VerticalScrollbar.MINIMUM_THUMB_HEIGHT.coerceAtMost(viewportHeight),
-    )
-
-    /**
-     * 保留滑塊內抓取位置，補償繪製時整數像素取整造成的偏移。
-     *
-     * @param contentHeight 內容總高度。
-     * @param scrollOffset 目前捲動偏移。
-     * @param mouseY 按下時的游標垂直座標。
-     * @return 滑塊內的連續座標偏移。點擊軌道空白處時使用滑塊中央。
-     */
-    fun grabOffset(contentHeight: Int, scrollOffset: Double, mouseY: Double): Double {
-        val bar = scrollbar(contentHeight, scrollOffset)
-        if (bar.maximumScroll == 0 || mouseY < bar.thumbTop || mouseY >= bar.thumbTop + bar.thumbHeight) return bar.grabOffset(mouseY)
-        val continuousTop = bar.trackTop + (bar.trackHeight - bar.thumbHeight) * clampScroll(scrollOffset, contentHeight) / bar.maximumScroll
-        return mouseY - continuousTop
-    }
-
-    /**
-     * 限制內容捲動偏移。
-     *
-     * @param offset 欲套用的偏移。
-     * @param contentHeight 內容總高度。
-     * @return 合法偏移。
-     */
-    fun clampScroll(offset: Double, contentHeight: Int): Double = offset.coerceIn(0.0, maximumScroll(contentHeight).toDouble())
-
-    /**
-     * 計算內容可捲動的最大偏移。
-     *
-     * @param contentHeight 內容總高度。
-     * @return 最大偏移。
-     */
-    fun maximumScroll(contentHeight: Int): Int = (contentHeight - viewportHeight).coerceAtLeast(0)
 
     /**
      * 取得底部按鈕列中一格的範圍。

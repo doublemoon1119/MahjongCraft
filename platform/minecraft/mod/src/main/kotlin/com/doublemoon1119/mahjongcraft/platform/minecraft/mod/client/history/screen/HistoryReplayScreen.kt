@@ -1,7 +1,5 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.screen
 
-import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryParticipantSummaryDto
-import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryReplayIdentityDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRoundStateDto
 import com.doublemoon1119.mahjongcraft.format.protocol.model.WindDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.v0.GameActionReplayMarker
@@ -105,10 +103,10 @@ internal class HistoryReplayScreen(
     private val latestState = HistoryReplayLatestState()
 
     /** 牌桌場景：視角、手牌選擇與牌的動畫。 */
-    private val tableScene = HistoryReplayTableScene(session, tableDisplays, ::actorText)
+    private val tableScene = HistoryReplayTableScene(session, tableDisplays)
 
     /** 交易列表與交易說明。 */
-    private val transactionList = HistoryReplayTransactionList(session, ::actorText)
+    private val transactionList = HistoryReplayTransactionList(session)
 
     /** 停在胡牌或流局那一步時疊在場景上的結算卡片。 */
     private val settlementCard by lazy {
@@ -125,8 +123,8 @@ internal class HistoryReplayScreen(
             outcomeRows = HistoryOutcomeCardRows(session.eventPresenter, session.settlementTemplates, session.setAsideDisplays),
             rowRenderer = HistoryCardRowRenderer(session, font, session.tileFaces, session.tileAssets, tileGroups),
             eventPresenter = session.eventPresenter,
-            actorText = { seat -> session.controller.state.value.replay?.state?.identity?.let { actorText(it, seat) } ?: Component.translatable(MinecraftHistoryScreenKeys.ROUND_SEAT, seat + 1) },
-            participant = { seat -> session.controller.state.value.replay?.state?.identity?.let { participant(it, seat) } },
+            actorText = { seat -> session.controller.state.value.replay?.state?.identity?.let { session.seatName(it, seat) } ?: Component.translatable(MinecraftHistoryScreenKeys.ROUND_SEAT, seat + 1) },
+            participant = { seat -> session.controller.state.value.replay?.state?.identity?.let { session.participantAt(it, seat) } },
         )
     }
 
@@ -734,20 +732,6 @@ internal class HistoryReplayScreen(
     }
 
     /**
-     * 取得玩家名稱或從 1 開始的座位名稱。
-     *
-     * @param identity 初始玩家身分。
-     * @param seat 初始座位。
-     * @return 玩家名稱。
-     */
-    private fun actorText(identity: HistoryReplayIdentityDto, seat: Int): Component {
-        val summary = session.controller.state.value.summary?.detail?.summary
-        val id = identity.players.firstOrNull { it.initialSeatIndex == seat }?.playerId
-        val participant = id?.let { playerId -> summary?.participants?.firstOrNull { it.playerId.equals(playerId, ignoreCase = true) } }
-        return participant?.let { session.participants.name(it, summary?.participants.orEmpty(), summary?.matchId) } ?: Component.translatable(MinecraftHistoryScreenKeys.ROUND_SEAT, seat + 1)
-    }
-
-    /**
      * 視角選擇器顯示的文字。
      *
      * @param state 目前牌面。還沒取得時為 null。
@@ -756,7 +740,7 @@ internal class HistoryReplayScreen(
      */
     private fun viewText(state: HistoryRoundStateDto?, seat: Int?): Component {
         val player = state?.players?.firstOrNull { it.initialSeatIndex == seat } ?: return Component.translatable(MinecraftHistoryScreenKeys.REPLAY_VIEW_FREE)
-        return Component.translatable(MinecraftHistoryScreenKeys.REPLAY_VIEW_SEAT, windText(player.seatWind), actorText(state.identity, player.initialSeatIndex))
+        return Component.translatable(MinecraftHistoryScreenKeys.REPLAY_VIEW_SEAT, windText(player.seatWind), session.seatName(state.identity, player.initialSeatIndex))
     }
 
     /**
@@ -1017,18 +1001,6 @@ internal class HistoryReplayScreen(
      * @return 按鈕寬度。
      */
     private fun settlementButtonWidth(button: RestartableMarqueeButtonWidget, available: Int): Int = RestartableMarqueeButtonWidget.buttonWidth(font.width(button.message)).coerceAtLeast(SETTLEMENT_BUTTON_WIDTH).coerceAtMost(available.coerceAtLeast(1))
-
-    /**
-     * 依 replay 身分對應摘要玩家，供結算卡片畫頭像。
-     *
-     * @param identity 初始玩家身分。
-     * @param seat 初始座位。
-     * @return 對應的參與者。沒有時為 null。
-     */
-    private fun participant(identity: HistoryReplayIdentityDto, seat: Int): HistoryParticipantSummaryDto? {
-        val id = identity.players.firstOrNull { it.initialSeatIndex == seat }?.playerId ?: return null
-        return session.controller.state.value.summary?.detail?.summary?.participants?.firstOrNull { it.playerId.equals(id, ignoreCase = true) }
-    }
 
     /**
      * 調整放大倍數。回到原本大小時平移歸零，並讓平移不超出放大後多出來的範圍。

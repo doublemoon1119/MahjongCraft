@@ -1,7 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.scroll.ScrollbarLayout
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.scroll.VerticalScrollbar
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.scroll.PixelScrollViewport
 
 /**
  * 單局事件與局面畫面的版面：標題下方的固定區、捲動的卡片區與底部四格。
@@ -13,8 +12,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.scroll.
  */
 internal data class HistoryRoundEventsLayout(
     val frame: HistoryPageFrame,
-    val contentTop: Int,
-) {
+    override val contentTop: Int,
+) : PixelScrollViewport {
     /** 捲動內容下界。 */
     val contentBottom: Int = (frame.footerTop - HistoryPageFrame.FOOTER_GAP).coerceAtLeast(contentTop)
 
@@ -31,40 +30,7 @@ internal data class HistoryRoundEventsLayout(
     val contentWidth: Int get() = frame.contentWidth
 
     /** 可視內容高度。 */
-    val viewportHeight: Int get() = (contentBottom - contentTop).coerceAtLeast(1)
-
-    /**
-     * 將捲動位置限制在有效範圍。
-     *
-     * @param offset 欲套用的捲動位置。
-     * @param contentHeight 內容總高度。
-     * @return 限制後的位置。
-     */
-    fun clampScroll(offset: Double, contentHeight: Int): Double = offset.coerceIn(0.0, maximumScroll(contentHeight).toDouble())
-
-    /**
-     * 計算內容最大捲動位置。
-     *
-     * @param contentHeight 內容總高度。
-     * @return 最大捲動位置。
-     */
-    fun maximumScroll(contentHeight: Int): Int = (contentHeight - viewportHeight).coerceAtLeast(0)
-
-    /**
-     * 建立捲軸幾何。
-     *
-     * @param contentHeight 內容總高度。
-     * @param offset 目前捲動位置。
-     * @return 捲軸幾何。
-     */
-    fun scrollbar(contentHeight: Int, offset: Double): ScrollbarLayout = ScrollbarLayout(
-        trackTop = contentTop,
-        trackBottom = contentBottom,
-        itemCount = contentHeight.coerceAtLeast(0),
-        visibleItemCount = viewportHeight,
-        scrollIndex = clampScroll(offset, contentHeight).toInt(),
-        minimumThumbHeight = VerticalScrollbar.MINIMUM_THUMB_HEIGHT.coerceAtMost(viewportHeight),
-    )
+    override val contentHeight: Int get() = contentBottom - contentTop
 
     /** 捲軸範圍。 */
     fun scrollbarBounds(): HistoryScreenLayout.Bounds = frame.scrollbarBounds(top = contentTop, bottom = contentBottom)
@@ -120,21 +86,6 @@ internal data class HistoryRoundEventsLayout(
      * @return 這一格的範圍。
      */
     fun footerSlot(index: Int): HistoryScreenLayout.Bounds = frame.footerSlot(index)
-
-    /**
-     * 保留捲軸滑塊內的抓取位置。
-     *
-     * @param contentHeight 內容總高度。
-     * @param offset 目前捲動位置。
-     * @param mouseY 游標垂直位置。
-     * @return 滑塊內的相對位置。
-     */
-    fun grabOffset(contentHeight: Int, offset: Double, mouseY: Double): Double {
-        val bar = scrollbar(contentHeight, offset)
-        if (bar.maximumScroll == 0 || mouseY < bar.thumbTop || mouseY >= bar.thumbTop + bar.thumbHeight) return bar.grabOffset(mouseY)
-        val top = bar.trackTop + (bar.trackHeight - bar.thumbHeight) * clampScroll(offset, contentHeight) / bar.maximumScroll
-        return mouseY - top
-    }
 
     /** 版面測量與共用尺寸。 */
     companion object {

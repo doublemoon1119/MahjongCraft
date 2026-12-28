@@ -16,6 +16,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.PixelIc
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.PixelIcons
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.RestartableMarqueeButtonWidget
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.ScreenRendering
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.scroll.PixelScrollState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.scroll.VerticalScrollbar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryBrowseFailure
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryBrowseRoundState
@@ -49,17 +50,11 @@ internal class HistoryRoundStateScreen(
     /** 固定區、內容及捲軸幾何。 */
     private var layout = HistoryRoundEventsLayout.measure(width = 0, height = 0, contentTop = 0)
 
-    /** 目前捲動位置。 */
-    private var scroll = 0.0
+    /** 內容的捲動與捲軸拖曳狀態。 */
+    private val scrolling = PixelScrollState()
 
     /** 已顯示的位置，避免切換時沿用不同交易的捲動。 */
     private var displayedPosition: HistoryRoundPositionDto? = null
-
-    /** 是否拖曳捲軸。 */
-    private var dragging = false
-
-    /** 滑塊抓取偏移。 */
-    private var grabOffset = 0.0
 
     /** 牌牆是否展開。 */
     private var wallExpanded = false
@@ -91,7 +86,7 @@ internal class HistoryRoundStateScreen(
     /** 建立固定控制項，恢復同一狀態的捲動位置。 */
     override fun init() {
         layout = HistoryRoundEventsLayout.measure(width = width, height = height, contentTop = FormScreenLayout.TITLE_BOTTOM)
-        scroll = currentRound()?.stateScrollOffset ?: 0.0
+        scrolling.restore(currentRound()?.stateScrollOffset ?: 0.0)
         displayedPosition = currentRound()?.confirmedPosition
         queryButtons.clear()
         sortButtons.clear()
@@ -133,7 +128,7 @@ internal class HistoryRoundStateScreen(
                 currentRound()?.state?.let { session.toggleHandSorting(it, seat) }
             }.dimensions(0, 0, 1, HistoryCardStyle.MINI_BUTTON_SIZE).build().also {
                 it.visible = false
-                it.clickClip = { x, y -> layout.containsCard(x, y, layout.contentTop, layout.viewportHeight) }
+                it.clickClip = { x, y -> layout.containsCard(x, y, layout.contentTop, layout.contentHeight) }
             },
         )
     }
@@ -196,16 +191,15 @@ internal class HistoryRoundStateScreen(
         if (state != null) {
             if (displayedPosition != state.position) {
                 displayedPosition = state.position
-                scroll = round.stateScrollOffset
-                dragging = false
+                scrolling.restore(round.stateScrollOffset)
             }
-            scroll = layout.clampScroll(scroll, contentHeight)
-            session.controller.rememberRoundPosition(scroll)
+            scrolling.clamp(layout = layout, contentHeight = contentHeight)
+            session.controller.rememberRoundPosition(scrolling.offset)
         }
         var tooltip: List<Component>? = null
         var hoveredTile: Int? = null
         sortButtons.values.forEach { it.visible = false }
-        val pointerInside = !dragging && mouseX >= layout.left && mouseX < layout.right && mouseY >= layout.contentTop && mouseY < layout.contentBottom
+        val pointerInside = !scrolling.isDragging && mouseX >= layout.left && mouseX < layout.right && mouseY >= layout.contentTop && mouseY < layout.contentBottom
         val pointerX = if (pointerInside) mouseX else OFFSCREEN_POINTER
         val pointerY = if (pointerInside) mouseY else OFFSCREEN_POINTER
         context.enableScissor(layout.left, layout.contentTop, layout.right, layout.contentBottom)
@@ -228,10 +222,10 @@ internal class HistoryRoundStateScreen(
                 retryButton.active = session.controller.canRetry()
             }
         } else {
-            var y = layout.contentTop + 4 - scroll.toInt()
+            var y = layout.contentTop + 4 - scrolling.offset.toInt()
             rows.forEach { row ->
                 if (y + row.height >= layout.contentTop && y < layout.contentBottom) {
-                    val hover = !dragging && layout.containsCard(mouseX.toDouble(), mouseY.toDouble(), y, row.height)
+                    val hover = !scrolling.isDragging && layout.containsCard(mouseX.toDouble(), mouseY.toDouble(), y, row.height)
                     when (row) {
                         is Row.Line -> {
                             row.participant?.let { session.participants.render(it, context, layout.left + 8, FormScreenLayout.iconTopCenteredOnText(y, FACE_SIZE), FACE_SIZE, matchId = session.controller.state.value.summary?.detail?.summary?.matchId) }
@@ -271,7 +265,7 @@ internal class HistoryRoundStateScreen(
                             }
                             var nestedY = y + 8
                             row.rows.forEach { nested ->
-                                val nestedHover = !dragging && layout.containsCard(mouseX.toDouble(), mouseY.toDouble(), nestedY, nested.height)
+                                val nestedHover = !scrolling.isDragging && layout.containsCard(mouseX.toDouble(), mouseY.toDouble(), nestedY, nested.height)
                                 when (nested) {
                                     is Row.Line -> {
                                         nested.participant?.let { session.participants.render(it, context, layout.left + 16, FormScreenLayout.iconTopCenteredOnText(nestedY, FACE_SIZE), FACE_SIZE, matchId = session.controller.state.value.summary?.detail?.summary?.matchId) }
@@ -331,7 +325,7 @@ internal class HistoryRoundStateScreen(
                                     }
                                     context.drawString(font, sectionLabel, layout.left + 16, nestedY, HistoryCardStyle.MUTED_COLOR)
                                     nestedY += HistoryCardStyle.LINE_HEIGHT
-                                    val nestedHover = !dragging && layout.containsCard(mouseX.toDouble(), mouseY.toDouble(), nestedY, nested.height)
+                                    val nestedHover = !scrolling.isDragging && layout.containsCard(mouseX.toDouble(), mouseY.toDouble(), nestedY, nested.height)
                                     val hit = renderGroup(context, nested, state, layout.left + 16, nestedY + 4, mouseX, mouseY)
                                     if (nestedHover) hit?.let { hoveredTile = it.tile }
                                     if (nestedHover) tooltip = hit?.tooltip?.plus(nested.hint?.let(::listOf).orEmpty())
@@ -348,7 +342,7 @@ internal class HistoryRoundStateScreen(
         context.disableScissor()
         // 兩端可能分屬先後畫出的牌組，強調色層沿用上一個畫面的指向結果。
         linkedTile = hoveredTile
-        val bar = layout.scrollbar(contentHeight, scroll)
+        val bar = layout.scrollbar(contentHeight, scrolling.offset)
         if (state != null && bar.maximumScroll > 0) {
             VerticalScrollbar.render(context, layout.scrollbarBounds().x, bar)
         }
@@ -366,7 +360,7 @@ internal class HistoryRoundStateScreen(
             secondary = HistoryPaging.totalText(round?.transactionCount),
         )
         renderWidgets(context, mouseX, mouseY, delta)
-        if (!dragging) tooltip?.let { context.renderComponentTooltip(font, it, mouseX, mouseY) }
+        if (!scrolling.isDragging) tooltip?.let { context.renderComponentTooltip(font, it, mouseX, mouseY) }
     }
 
     /**
@@ -452,7 +446,7 @@ internal class HistoryRoundStateScreen(
 
         val heading = Component.translatable(
             MinecraftHistoryScreenKeys.ROUND_SCORE,
-            name(state, player.initialSeatIndex).copy().withStyle { it.withColor(HistoryCardStyle.TEXT_COLOR) },
+            session.seatName(state.identity, player.initialSeatIndex).copy().withStyle { it.withColor(HistoryCardStyle.TEXT_COLOR) },
             Component.literal(player.score.toString()).withStyle { it.withColor(HistoryCardStyle.ACCENT_COLOR) },
         )
         state.outcome?.scoreChangesBySeat?.get(player.initialSeatIndex)?.let { change ->
@@ -460,7 +454,7 @@ internal class HistoryRoundStateScreen(
         }
         if (player.initialSeatIndex == state.currentPlayerSeat) heading.append(Component.literal("  •  ").withStyle { it.withColor(HistoryCardStyle.MUTED_COLOR) }).append(Component.translatable(MinecraftHistoryScreenKeys.STATE_CURRENT).withStyle { it.withColor(CURRENT_COLOR) })
         if (player.initialSeatIndex == state.dealerSeat) heading.append(Component.literal("  •  ").withStyle { it.withColor(HistoryCardStyle.MUTED_COLOR) }).append(Component.translatable(MinecraftHistoryScreenKeys.STATE_DEALER).withStyle { it.withColor(DEALER_COLOR) })
-        line(heading, HistoryCardStyle.TEXT_COLOR, participant(state, player.initialSeatIndex))
+        line(heading, HistoryCardStyle.TEXT_COLOR, session.participantAt(state.identity, player.initialSeatIndex))
         add(Row.Space(5))
         val canSortHand = session.canSortHand(state)
         val handSorted = canSortHand && session.isHandSorted(state, player.initialSeatIndex)
@@ -500,7 +494,7 @@ internal class HistoryRoundStateScreen(
         group(HistoryRoundStatePresenter.cardHand(state, player, orderedTiles, maxWidth))
         HistoryRoundStatePresenter.exposedTiles(state, player, maxWidth)?.let { exposed ->
             line(exposed.heading(session.setAsideDisplays::findAreaName), HistoryCardStyle.MUTED_COLOR)
-            add(Row.Group(exposed.layout, notes = exposed.notes { seat -> name(state, seat) }))
+            add(Row.Group(exposed.layout, notes = exposed.notes { seat -> session.seatName(state.identity, seat) }))
         }
         state.outcome?.winnerDetails?.firstOrNull { it.seatIndex == player.initialSeatIndex }?.let { winner ->
             line(Component.translatable(MinecraftHistoryScreenKeys.ROUND_WIN_DETAILS), HistoryCardStyle.ACCENT_COLOR)
@@ -524,41 +518,18 @@ internal class HistoryRoundStateScreen(
         } else {
             val takenBySeat = HistoryRoundStatePresenter.takenBySeat(state)
             val taken = player.discards.filter { it.isTaken }.associate { discard ->
-                discard.tile to Component.translatable(MinecraftHistoryScreenKeys.STATE_TAKEN_BY, name(state, takenBySeat.getValue(discard.tile)))
+                discard.tile to Component.translatable(MinecraftHistoryScreenKeys.STATE_TAKEN_BY, session.seatName(state.identity, takenBySeat.getValue(discard.tile)))
             }
             add(Row.Group(river, taken = taken, markers = player.discards.associate { it.tile to it.markers }))
         }
         return@buildList
     }
 
-    /**
-     * 以歷史身分取得玩家摘要。
-     *
-     * @param state 歷史桌況。
-     * @param seat 初始座位。
-     * @return 對應玩家摘要，或 null。
-     */
-    private fun participant(state: HistoryRoundStateDto, seat: Int): HistoryParticipantSummaryDto? {
-        val id = state.identity.players.firstOrNull { it.initialSeatIndex == seat }?.playerId ?: return null
-        return session.controller.state.value.summary?.detail?.summary?.participants?.firstOrNull { it.playerId.equals(id, ignoreCase = true) }
-    }
-
-    /**
-     * 使用共用名稱來源與具名座位 fallback。
-     *
-     * @param state 歷史桌況。
-     * @param seat 初始座位。
-     * @return 玩家名稱。
-     */
-    private fun name(state: HistoryRoundStateDto, seat: Int): Component = participant(state, seat)?.let {
-        session.participants.name(it, session.controller.state.value.summary?.detail?.summary?.participants.orEmpty(), session.controller.state.value.summary?.detail?.summary?.matchId)
-    } ?: Component.translatable(MinecraftHistoryScreenKeys.ROUND_SEAT, seat + 1)
-
     /** 目前選取的局。 */
     private fun currentRound(): HistoryBrowseRoundState? = session.controller.state.value.let { it.selectedRoundNumber?.let(it.rounds::get) }
 
     /** 已成功桌況的內容高度。 */
-    private fun readyHeight(): Int = currentRound()?.takeIf { it.stateStatus == HistoryBrowseStatus.Ready }?.state?.let { rows(it).sumOf(Row::height) + 8 } ?: layout.viewportHeight
+    private fun readyHeight(): Int = currentRound()?.takeIf { it.stateStatus == HistoryBrowseStatus.Ready }?.state?.let { rows(it).sumOf(Row::height) + 8 } ?: layout.contentHeight
 
     /**
      * 內容區滾輪輸入，端點限制避免抖動。
@@ -570,8 +541,8 @@ internal class HistoryRoundStateScreen(
      */
     override fun mouseWheelScrolled(mouseX: Double, mouseY: Double, amount: Double): Boolean {
         if (mouseY < layout.contentTop || mouseY >= layout.contentBottom) return super.mouseWheelScrolled(mouseX, mouseY, amount)
-        scroll = layout.clampScroll(scroll - amount * SCROLL_STEP, readyHeight())
-        session.controller.rememberRoundPosition(scroll)
+        scrolling.scrollBy(amount = amount, layout = layout, contentHeight = readyHeight())
+        session.controller.rememberRoundPosition(scrolling.offset)
         return true
     }
 
@@ -584,10 +555,12 @@ internal class HistoryRoundStateScreen(
      * @return 是否處理。
      */
     override fun mouseClicked(mouseX: Double, mouseY: Double, button: Int): Boolean {
-        if (button == 0 && currentRound()?.stateStatus == HistoryBrowseStatus.Ready && layout.maximumScroll(readyHeight()) > 0 && layout.isOverScrollbar(mouseX, mouseY)) {
-            dragging = true
-            grabOffset = layout.grabOffset(readyHeight(), scroll, mouseY)
-            updateDrag(mouseY)
+        if (button == 0 &&
+            currentRound()?.stateStatus == HistoryBrowseStatus.Ready &&
+            layout.isOverScrollbar(mouseX, mouseY) &&
+            scrolling.press(mouseY = mouseY, layout = layout, contentHeight = readyHeight())
+        ) {
+            session.controller.rememberRoundPosition(scrolling.offset)
             return true
         }
         if (button == 0 && currentRound()?.stateStatus == HistoryBrowseStatus.Ready) {
@@ -595,7 +568,7 @@ internal class HistoryRoundStateScreen(
             val insideContent = mouseX >= layout.left && mouseX < layout.right && mouseY >= layout.contentTop && mouseY < layout.contentBottom
             if (insideContent && sortButtons.values.any { it.visible && it.mouseClicked(mouseX, mouseY, button) }) return true
             if (state != null) {
-                var y = layout.contentTop + 4 - scroll.toInt()
+                var y = layout.contentTop + 4 - scrolling.offset.toInt()
                 rows(state).forEach { row ->
                     when (row) {
                         is Row.WallSection -> if (layout.containsCard(mouseX, mouseY, y, row.headerHeight + 8)) {
@@ -617,8 +590,8 @@ internal class HistoryRoundStateScreen(
      * @param mouseY 游標垂直座標。
      */
     private fun updateDrag(mouseY: Double) {
-        scroll = layout.scrollbar(readyHeight(), scroll).scrollIndexFor(mouseY, grabOffset).toDouble()
-        session.controller.rememberRoundPosition(scroll)
+        scrolling.drag(mouseY = mouseY, layout = layout, contentHeight = readyHeight())
+        session.controller.rememberRoundPosition(scrolling.offset)
     }
 
     /**
@@ -631,7 +604,7 @@ internal class HistoryRoundStateScreen(
      * @param deltaY 垂直位移。
      * @return 是否處理。
      */
-    override fun mouseDragged(mouseX: Double, mouseY: Double, button: Int, deltaX: Double, deltaY: Double): Boolean = if (dragging && button == 0) {
+    override fun mouseDragged(mouseX: Double, mouseY: Double, button: Int, deltaX: Double, deltaY: Double): Boolean = if (scrolling.isDragging && button == 0) {
         updateDrag(mouseY)
         true
     } else {
@@ -648,7 +621,7 @@ internal class HistoryRoundStateScreen(
     }
 
     /** 目前的捲動量，讓自動測試確認捲軸拖曳的效果。 */
-    val scrollOffset: Double get() = scroll
+    val scrollOffset: Double get() = scrolling.offset
 
     /**
      * 捲軸可以拖曳時滑塊中心的位置，讓自動測試以真實的滑鼠事件操作捲軸。
@@ -657,14 +630,14 @@ internal class HistoryRoundStateScreen(
      */
     fun scrollbarThumbPoint(): Pair<Double, Double>? {
         if (currentRound()?.stateStatus != HistoryBrowseStatus.Ready || layout.maximumScroll(readyHeight()) <= 0) return null
-        val bar = layout.scrollbar(readyHeight(), scroll)
+        val bar = layout.scrollbar(readyHeight(), scrolling.offset)
         val bounds = layout.scrollbarBounds()
         return bounds.x + bounds.width / 2.0 to bar.thumbTop + bar.thumbHeight / 2.0
     }
 
     /** 結束內容的捲軸拖曳。 */
     override fun endPointerDrags() {
-        dragging = false
+        scrolling.release()
     }
 
     /**
@@ -676,8 +649,7 @@ internal class HistoryRoundStateScreen(
      * @return 是否處理。
      */
     override fun mouseReleased(mouseX: Double, mouseY: Double, button: Int): Boolean {
-        val handled = dragging && button == 0
-        dragging = false
+        val handled = scrolling.release() && button == 0
         return handled || super.mouseReleased(mouseX, mouseY, button)
     }
 
@@ -808,9 +780,6 @@ internal class HistoryRoundStateScreen(
 
         /** 卡片內文字按鈕左右的留白。 */
         const val MINI_BUTTON_PADDING = 6
-
-        /** 滾輪步幅。 */
-        const val SCROLL_STEP = 24
 
         /** 目前回合玩家標記的柔和綠色。 */
         const val CURRENT_COLOR = 0x9bd49b

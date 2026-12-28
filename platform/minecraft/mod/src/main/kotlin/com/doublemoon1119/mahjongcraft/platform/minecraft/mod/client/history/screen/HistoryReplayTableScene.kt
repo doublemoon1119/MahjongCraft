@@ -1,7 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.screen
 
 import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.parseCanonicalUuidOrNull
-import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryReplayIdentityDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryReplayTransactionDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRoundEventsDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRoundPositionDto
@@ -75,12 +74,10 @@ import kotlin.uuid.toJavaUuid
  *
  * @property session 共用查詢、導航及呈現來源。
  * @property tableDisplays 依牌譜記下的資料畫出的本局資訊、玩家資訊與桌上物件。
- * @property actorText 依初始玩家身分與初始座位取得玩家名稱。
  */
 internal class HistoryReplayTableScene(
     private val session: HistoryBrowseSession,
     private val tableDisplays: HistoryReplayTableDisplays,
-    private val actorText: (HistoryReplayIdentityDto, Int) -> Component,
 ) {
     /** 記錄擺不出牌桌的原因。 */
     private val logger = mahjongCraftLogger(HistoryReplayTableScene::class)
@@ -351,7 +348,7 @@ internal class HistoryReplayTableScene(
         if (viewSeat != null) return status
         return status.copy(
             roundInfo = tableDisplays.roundInfo(state),
-            playerInfo = tableDisplays.playerInfo(state) { seat -> actorText(state.identity, seat) },
+            playerInfo = tableDisplays.playerInfo(state) { seat -> session.seatName(state.identity, seat) },
         )
     }
 
@@ -369,7 +366,7 @@ internal class HistoryReplayTableScene(
         val arranged = drawnArrangement
         val moving = animation?.movingTiles.orEmpty()
         val faceUp = (state.wallTiles + state.reservedTiles).filter { it !in moving && arranged[it]?.pose == TilePose.FACE_UP }
-        return tableDisplays.seatPanels(state, viewed, faceUp.mapNotNull { assetKey(state, it) }) { seat -> actorText(state.identity, seat) }
+        return tableDisplays.seatPanels(state, viewed, faceUp.mapNotNull { assetKey(state, it) }) { seat -> session.seatName(state.identity, seat) }
     }
 
     /**

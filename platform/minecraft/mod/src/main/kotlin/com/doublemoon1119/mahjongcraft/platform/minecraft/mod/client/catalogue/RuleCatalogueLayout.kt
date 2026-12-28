@@ -110,14 +110,6 @@ internal data class RuleCatalogueScreenLayout(
     /** 內容區高度。 */
     override val contentHeight: Int get() = contentBounds.height
 
-    /**
-     * 內容可捲動的最大像素偏移。
-     *
-     * @param contentHeight 內容總高度，單位為像素。
-     * @return 內容未超出可見範圍時為 0。
-     */
-    fun maximumScroll(contentHeight: Int): Int = (contentHeight - contentBounds.height).coerceAtLeast(0)
-
     /** 畫面幾何的建立入口與共用尺寸。 */
     internal companion object {
         /** 元件之間的間距。 */
