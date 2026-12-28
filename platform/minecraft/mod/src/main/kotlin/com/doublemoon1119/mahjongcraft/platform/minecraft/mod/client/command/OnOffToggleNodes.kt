@@ -4,13 +4,13 @@ import com.mojang.brigadier.builder.LiteralArgumentBuilder
 import com.mojang.brigadier.builder.LiteralArgumentBuilder.literal
 
 /** 開啟開關的子節點。 */
-private const val ON_LITERAL: String = "on"
+internal const val ON_LITERAL: String = "on"
 
 /** 關閉開關的子節點。 */
-private const val OFF_LITERAL: String = "off"
+internal const val OFF_LITERAL: String = "off"
 
 /** 切換成相反狀態的子節點。 */
-private const val TOGGLE_LITERAL: String = "toggle"
+internal const val TOGGLE_LITERAL: String = "toggle"
 
 /**
  * 替一個本機開關加上 `on`、`off` 與 `toggle` 三個子節點。

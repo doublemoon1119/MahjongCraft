@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.room
 
 import com.doublemoon1119.mahjongcraft.logic.base.Wind
 import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayerSnapshot
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PlayerInfoStyle
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PublicPlayerIndicatorIconResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PublicPlayerIndicatorTextResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.player.aiPlayerDisplayName
@@ -34,8 +35,8 @@ internal class RoomMemberPresentation(
      */
     fun infoRows(player: MahjongPlayerInfoEntry, dealerPlayerId: Uuid?): List<RoomMemberInfoRow> = buildList {
         val wind = windText(player.seatWind)
-        add(RoomMemberInfoRow(if (player.playerId == dealerPlayerId) Component.empty().append(wind).append(DEALER_MARKER) else wind, WIND_COLOR))
-        add(RoomMemberInfoRow(Component.literal(formatRoomInteger(player.score)), SCORE_COLOR))
+        add(RoomMemberInfoRow(if (player.playerId == dealerPlayerId) Component.empty().append(wind).append(DEALER_MARKER) else wind, PlayerInfoStyle.WIND_COLOR))
+        add(RoomMemberInfoRow(Component.literal(formatRoomInteger(player.score)), PlayerInfoStyle.SCORE_COLOR))
         player.indicators.forEach { indicator ->
             val (text, color) = indicatorTextResolver.resolve(indicator)
             add(RoomMemberInfoRow(text, color, indicatorIconResolver.resolve(indicator), indicatorIconResolver.resolveTileRange(indicator)))
@@ -59,13 +60,7 @@ internal class RoomMemberPresentation(
         )
 
         /** 莊家自風後方的標記。 */
-        const val DEALER_MARKER: String = "  ●"
-
-        /** 自風列的顏色。 */
-        const val WIND_COLOR: Int = 0xFFFFD45A.toInt()
-
-        /** 分數列的顏色。 */
-        const val SCORE_COLOR: Int = 0xFFF3F3F3.toInt()
+        const val DEALER_MARKER: String = "  ${PlayerInfoStyle.DEALER_MARK}"
     }
 }
 

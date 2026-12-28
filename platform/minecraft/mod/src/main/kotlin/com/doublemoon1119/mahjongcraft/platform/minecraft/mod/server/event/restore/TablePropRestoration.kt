@@ -14,6 +14,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.state
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.prop.TablePropRefreshQueue
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.prop.TablePropRefreshRequest
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.prop.TablePropSearchArea
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.worldOf
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.prop.TablePropPresentation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.prop.TablePropPresentationResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.prop.TablePropPresenter
@@ -241,7 +242,7 @@ class TablePropRestoration(
      */
     private fun unavailableOutcome(server: MinecraftServer, gameId: Uuid): TablePropRestoreOutcome? {
         val location = tableLocationRegistry.get(gameId)?.location ?: return TablePropRestoreOutcome.Settled
-        val world = tableContexts.resolveWorld(server, location) ?: return TablePropRestoreOutcome.WaitingForArea
+        val world = server.worldOf(location) ?: return TablePropRestoreOutcome.WaitingForArea
         return TablePropRestoreOutcome.WaitingForArea.takeUnless { TablePropSearchArea.entitiesLoaded(world, BlockPos(location.x, location.y, location.z)) }
     }
 

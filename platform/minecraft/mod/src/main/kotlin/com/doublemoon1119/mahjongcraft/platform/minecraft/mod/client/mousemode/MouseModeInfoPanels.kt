@@ -6,6 +6,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TileFaceRa
 import com.doublemoon1119.mahjongcraft.platform.minecraft.background.InterfaceBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.background.fillBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.hud.MouseModeHudElement
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PlayerInfoStyle
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PlayerPortraitRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PublicPlayerIndicatorIconResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PublicPlayerIndicatorTextResolver
@@ -274,13 +275,13 @@ class MouseModeInfoPanels(
         val textLeft = left + PADDING + PORTRAIT_SIZE + PADDING
         var textRight = right - PADDING
         if (box.isDealer) {
-            textRight -= font.width(DEALER_MARK)
-            context.drawString(font, DEALER_MARK, textRight, top, DEALER_COLOR)
+            textRight -= font.width(PlayerInfoStyle.DEALER_MARK)
+            context.drawString(font, PlayerInfoStyle.DEALER_MARK, textRight, top, PlayerInfoStyle.DEALER_COLOR)
             textRight -= COLUMN_GAP
         }
         val wind = windText(box.player.seatWind)
         textRight -= font.width(wind)
-        context.drawString(font, wind, textRight, top, WIND_COLOR)
+        context.drawString(font, wind, textRight, top, PlayerInfoStyle.WIND_COLOR)
         val name = WorldPanelRenderer.fitText(font, box.name, textRight - COLUMN_GAP - textLeft)
         context.drawString(font, name, textLeft, top, TEXT_COLOR)
         val (score, scoreColor) = comparedScore?.let { signedScore(scoreDifference(box.player.score, ownScore = it)) } ?: (Component.literal(box.player.score.toString()) to TEXT_COLOR)
@@ -393,7 +394,7 @@ class MouseModeInfoPanels(
      * @return 寬度。
      */
     private fun widthOf(box: Box): Int {
-        val dealer = if (box.isDealer) font.width(DEALER_MARK) + COLUMN_GAP else 0
+        val dealer = if (box.isDealer) font.width(PlayerInfoStyle.DEALER_MARK) + COLUMN_GAP else 0
         val name = PORTRAIT_SIZE + PADDING + font.width(box.name) + COLUMN_GAP + font.width(windText(box.player.seatWind)) + dealer
         return PADDING * 2 + max(name, box.rows.maxOfOrNull(::widthOf) ?: 0)
     }
@@ -485,20 +486,11 @@ class MouseModeInfoPanels(
         /** 外框與資訊框之間深色線的粗細。 */
         const val TURN_FRAME_GAP: Int = 1
 
-        /** 莊家的標記。 */
-        const val DEALER_MARK: String = "●"
-
         /** 框的背景。 */
         const val BACKGROUND: Int = 0xA8101722.toInt()
 
         /** 名稱、分數與本局資訊的文字顏色。 */
         const val TEXT_COLOR: Int = 0xFFFFFFFF.toInt()
-
-        /** 座風的文字顏色。 */
-        const val WIND_COLOR: Int = 0xFFFFD45A.toInt()
-
-        /** 莊家標記的顏色。 */
-        const val DEALER_COLOR: Int = 0xFFFF9D45.toInt()
 
         /** 輪到的那一家外框的顏色。 */
         const val TURN_COLOR: Int = 0xFFFFEB3B.toInt()

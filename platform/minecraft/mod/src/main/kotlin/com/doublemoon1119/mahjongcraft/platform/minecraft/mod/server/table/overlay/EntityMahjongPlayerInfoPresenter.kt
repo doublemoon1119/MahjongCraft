@@ -7,15 +7,13 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.Mahjo
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.entity.ModEntities
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.EntitySpawnGateway
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.TableWorldEntityClearer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.worldOf
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.info.MahjongPlayerInfoPresentation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.info.MahjongPlayerInfoPresentationResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.info.MahjongPlayerInfoPresenter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.info.MahjongPlayerScoreChange
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocation
 import net.minecraft.core.BlockPos
-import net.minecraft.core.registries.Registries
-import net.minecraft.resources.ResourceKey
-import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.MinecraftServer
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.world.entity.Entity
@@ -36,7 +34,7 @@ class EntityMahjongPlayerInfoPresenter(private val server: MinecraftServer, priv
         tableLocation: TableLocation,
         tableFacing: MahjongTableFacing,
     ): MahjongPlayerInfoPresentationResult {
-        val world = resolveWorld(tableLocation) ?: return MahjongPlayerInfoPresentationResult.TABLE_NOT_FOUND
+        val world = server.worldOf(tableLocation) ?: return MahjongPlayerInfoPresentationResult.TABLE_NOT_FOUND
         val controllerPos = tableLocation.toBlockPos()
         val table = MahjongTableLookup.find(world, controllerPos, presentation.tableId)
             ?.takeIf { it.facing == tableFacing }
@@ -55,22 +53,22 @@ class EntityMahjongPlayerInfoPresenter(private val server: MinecraftServer, priv
     }
 
     override fun hideUntil(tableId: Uuid, matchId: Uuid, tableLocation: TableLocation, gameTime: Long) {
-        val world = resolveWorld(tableLocation) ?: return
+        val world = server.worldOf(tableLocation) ?: return
         find(world, tableId, matchId, tableLocation.toBlockPos())?.hideUntil(gameTime)
     }
 
     override fun showScoreChanges(tableId: Uuid, matchId: Uuid, tableLocation: TableLocation, changes: List<MahjongPlayerScoreChange>) {
         if (changes.isEmpty()) return
-        val world = resolveWorld(tableLocation) ?: return
+        val world = server.worldOf(tableLocation) ?: return
         val entity = find(world, tableId, matchId, tableLocation.toBlockPos()) ?: return
         entity.scoreChanges = entity.scoreChanges.filter { it.endGameTime > world.gameTime } + changes
     }
 
-    override fun clear(tableId: Uuid, matchId: Uuid, tableLocation: TableLocation): Int = resolveWorld(tableLocation)?.let { world ->
+    override fun clear(tableId: Uuid, matchId: Uuid, tableLocation: TableLocation): Int = server.worldOf(tableLocation)?.let { world ->
         findAll(world, tableId, matchId, tableLocation.toBlockPos()).onEach(MahjongPlayerInfoEntity::discard).size
     } ?: 0
 
-    override fun clearTable(tableId: Uuid, tableLocation: TableLocation): Int = resolveWorld(tableLocation)?.let { clearIn(it, tableId, tableLocation.toBlockPos()) } ?: 0
+    override fun clearTable(tableId: Uuid, tableLocation: TableLocation): Int = server.worldOf(tableLocation)?.let { clearIn(it, tableId, tableLocation.toBlockPos()) } ?: 0
 
     /** 見 [TableWorldEntityClearer.findIn]。 */
     override fun findIn(world: ServerLevel, tableId: Uuid, controllerPos: BlockPos): List<Entity> = findAll(world, tableId, matchId = null, pos = controllerPos)
@@ -87,17 +85,6 @@ class EntityMahjongPlayerInfoPresenter(private val server: MinecraftServer, priv
         val displays = findAll(world, tableId, matchId = null, pos = controllerPos)
         displays.forEach(MahjongPlayerInfoEntity::discard)
         return displays.size
-    }
-
-    /**
-     * 依桌子位置的維度 ID 找出已載入的伺服器世界。
-     *
-     * @param location 桌子位置。
-     * @return 對應世界。無法解析或尚未載入時為 null。
-     */
-    private fun resolveWorld(location: TableLocation): ServerLevel? {
-        val identifier = ResourceLocation.tryParse(location.dimensionId) ?: return null
-        return server.getLevel(ResourceKey.create(Registries.DIMENSION, identifier))
     }
 
     /**

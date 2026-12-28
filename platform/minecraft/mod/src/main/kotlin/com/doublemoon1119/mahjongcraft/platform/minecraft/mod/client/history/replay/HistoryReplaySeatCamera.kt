@@ -9,12 +9,12 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.camera.TableCameraOrbi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.camera.TableCameraView
 import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.DiceAnimationVector
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MouseModeConfig
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModeZoom
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tile.ClientHandTileLayoutController.HandSize
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mousemode.MouseModeSeat
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mousemode.MouseModeZoomLimit
 import kotlin.math.abs
 import kotlin.math.min
-import kotlin.math.pow
 import kotlin.time.Duration
 
 /**
@@ -27,7 +27,7 @@ import kotlin.time.Duration
  */
 internal class HistoryReplaySeatCamera(private val settings: () -> MouseModeConfig) {
     /** 想要的放大倍率，顯示時不超過手牌不會沉到桌面下的最大倍率。 */
-    private var zoom = settings().zoomPercent / PERCENT
+    private var zoom = MouseModeZoom.of(settings())
 
     /** 正對著一家時往下看的角度。 */
     private var pitch = settings().pitchDegrees.toDouble()
@@ -92,11 +92,7 @@ internal class HistoryReplaySeatCamera(private val settings: () -> MouseModeConf
      * @param amount 捲動量，往上為正、放大。
      */
     fun zoomBy(amount: Double) {
-        val maximum = limit?.second ?: TableCameraView.ZOOM_RANGE.endInclusive
-        val shown = min(zoom, maximum)
-        // 已經放到最大時維持想要的倍率，換成較窄的手牌時才會跟著放大。
-        if (amount > 0 && shown >= maximum) return
-        zoom = (shown * ZOOM_STEP.pow(amount)).coerceIn(TableCameraView.ZOOM_RANGE.start, maximum)
+        zoom = MouseModeZoom.scrolled(zoom = zoom, amount = amount, maximum = limit?.second ?: TableCameraView.ZOOM_RANGE.endInclusive) ?: return
     }
 
     /**
@@ -245,12 +241,6 @@ internal class HistoryReplaySeatCamera(private val settings: () -> MouseModeConf
     private data class LimitKey(val aspect: Double, val pitch: Double, val tilt: Double, val handSize: HandSize)
 
     private companion object {
-        /** 百分比換算成倍率。 */
-        const val PERCENT: Double = 100.0
-
-        /** 滾輪一格放大的倍數，與滑鼠模式相同。 */
-        const val ZOOM_STEP: Double = 1.08
-
         /** 與停下的鏡頭相差不到這個距離時看不出差別。 */
         const val SETTLED_DISTANCE: Double = 1e-3
     }

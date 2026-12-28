@@ -4,6 +4,9 @@ import com.doublemoon1119.mahjongcraft.flow.client.automatic.ClientAutomaticCont
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftClientConfigScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.CLIENT_COMMAND_ROOT
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.command.ClientCommandFeedback
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.command.OFF_LITERAL
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.command.ON_LITERAL
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.command.TOGGLE_LITERAL
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.configSaveFailureMessage
@@ -290,15 +293,6 @@ class AutomaticControlCommand(
 
         /** 控制 ID argument 名稱。 */
         const val CONTROL_ID_ARGUMENT = "control_id"
-
-        /** 明確開啟 literal。 */
-        const val ON_LITERAL = "on"
-
-        /** 明確關閉 literal。 */
-        const val OFF_LITERAL = "off"
-
-        /** 反轉狀態 literal。 */
-        const val TOGGLE_LITERAL = "toggle"
 
         /** Brigadier 成功回傳值。 */
         const val COMMAND_SUCCESS = 1

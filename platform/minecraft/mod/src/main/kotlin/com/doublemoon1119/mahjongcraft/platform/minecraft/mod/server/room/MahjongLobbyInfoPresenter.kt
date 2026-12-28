@@ -7,13 +7,10 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.Mahjo
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.entity.ModEntities
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.EntitySpawnGateway
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.TableWorldEntityClearer
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocation
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.worldOf
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocationRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileTableLayout
 import net.minecraft.core.BlockPos
-import net.minecraft.core.registries.Registries
-import net.minecraft.resources.ResourceKey
-import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.MinecraftServer
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.world.entity.Entity
@@ -44,7 +41,7 @@ class MahjongLobbyInfoPresenter(
      */
     fun present(tableId: Uuid, config: GameConfig, playerCount: Int): Boolean {
         val location = locations.get(tableId)?.location ?: return false
-        val world = resolveWorld(location) ?: return false
+        val world = server.worldOf(location) ?: return false
         val controllerPos = BlockPos(location.x, location.y, location.z)
         MahjongTableLookup.find(world, controllerPos, tableId) ?: return false
         val placement = MahjongTileTableLayout.roundInfoDisplayPlacement(controllerPos.x, controllerPos.y, controllerPos.z)
@@ -69,7 +66,7 @@ class MahjongLobbyInfoPresenter(
      */
     fun clear(tableId: Uuid): Int {
         val location = locations.get(tableId)?.location ?: return 0
-        val world = resolveWorld(location) ?: return 0
+        val world = server.worldOf(location) ?: return 0
         return clearIn(world, tableId, BlockPos(location.x, location.y, location.z))
     }
 
@@ -96,16 +93,5 @@ class MahjongLobbyInfoPresenter(
      */
     private fun findAll(world: ServerLevel, tableId: Uuid, controllerPos: BlockPos): List<MahjongLobbyInfoEntity> = world.getEntitiesOfClass(MahjongLobbyInfoEntity::class.java, AABB(controllerPos).inflate(4.0)) {
         it.managedTableId == tableId
-    }
-
-    /**
-     * 依位置中的維度 ID 解析這個世界的伺服器上的世界。
-     *
-     * @param location 桌子所在位置。
-     * @return 對應的伺服器世界。維度 ID 無效或世界未載入時為 null。
-     */
-    private fun resolveWorld(location: TableLocation): ServerLevel? {
-        val identifier = ResourceLocation.tryParse(location.dimensionId) ?: return null
-        return server.getLevel(ResourceKey.create(Registries.DIMENSION, identifier))
     }
 }

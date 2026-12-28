@@ -4,14 +4,11 @@ import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailu
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableSeatLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.MahjongTableLookup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.worldOf
 import com.doublemoon1119.mahjongcraft.platform.minecraft.seating.MahjongSeatingTableLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.seating.SeatAssignmentCoordinator
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocationRegistry
 import net.minecraft.core.BlockPos
-import net.minecraft.core.registries.Registries
-import net.minecraft.resources.ResourceKey
-import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.MinecraftServer
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.world.entity.Entity
@@ -61,7 +58,7 @@ class SeatingSessionFactory internal constructor(
      */
     private fun prepareLayout(tableId: Uuid, layout: MahjongTableSeatLayout): SeatingSession? {
         val location = tableLocationRegistry.get(tableId)?.location ?: return null
-        val world = resolveWorld(location) ?: return null
+        val world = server.worldOf(location) ?: return null
         check(world.server.isSameThread) { "Automatic seating must run on the server thread" }
         val controllerPos = BlockPos(location.x, location.y, location.z)
         if (!world.chunkSource.hasChunk(controllerPos.x shr 4, controllerPos.z shr 4)) return null
@@ -99,17 +96,5 @@ class SeatingSessionFactory internal constructor(
             location = location,
             facing = tableFacing,
         )
-    }
-
-    /**
-     * 由版本無關 dimension ID 取得這個世界的伺服器上的世界。
-     *
-     * @param location 含 dimension ID 的桌子位置。
-     * @return 對應的已載入伺服器世界。無法解析時為 null。
-     */
-    private fun resolveWorld(location: TableLocation): ServerLevel? {
-        val identifier = ResourceLocation.tryParse(location.dimensionId) ?: return null
-        val worldKey = ResourceKey.create(Registries.DIMENSION, identifier)
-        return server.getLevel(worldKey)
     }
 }

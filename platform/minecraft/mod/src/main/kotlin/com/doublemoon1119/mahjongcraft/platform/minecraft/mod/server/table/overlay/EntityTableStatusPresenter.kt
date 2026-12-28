@@ -6,14 +6,12 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.Mahjo
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.entity.ModEntities
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.EntitySpawnGateway
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.TableWorldEntityClearer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.worldOf
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.status.TableStatusPresentation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.status.TableStatusPresenter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileTableLayout
 import net.minecraft.core.BlockPos
-import net.minecraft.core.registries.Registries
-import net.minecraft.resources.ResourceKey
-import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.MinecraftServer
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.world.entity.Entity
@@ -32,7 +30,7 @@ class EntityTableStatusPresenter(
 ) : TableStatusPresenter,
     TableWorldEntityClearer {
     override fun present(presentation: TableStatusPresentation): Boolean {
-        val world = resolveWorld(presentation.tableLocation) ?: return false
+        val world = server.worldOf(presentation.tableLocation) ?: return false
         val controllerPos = presentation.tableLocation.toBlockPos()
         val table = MahjongTableLookup.find(world, controllerPos, presentation.tableId)
             ?: return false
@@ -62,7 +60,7 @@ class EntityTableStatusPresenter(
         return true
     }
 
-    override fun clear(tableId: Uuid, matchId: Uuid, tableLocation: TableLocation): Int = resolveWorld(tableLocation)?.let { world ->
+    override fun clear(tableId: Uuid, matchId: Uuid, tableLocation: TableLocation): Int = server.worldOf(tableLocation)?.let { world ->
         findManagedDisplays(world, tableId, matchId, tableLocation.toBlockPos()).onEach(MahjongTableStatusEntity::discard).size
     } ?: 0
 
@@ -81,18 +79,6 @@ class EntityTableStatusPresenter(
         val displays = findManagedDisplays(world, tableId, matchId = null, controllerPos = controllerPos)
         displays.forEach(MahjongTableStatusEntity::discard)
         return displays.size
-    }
-
-    /**
-     * 由版本無關 dimension ID 取得這個世界的伺服器上的世界。
-     *
-     * @param location 桌子位置。
-     * @return 對應的已載入伺服器世界。無法解析時為 null。
-     */
-    private fun resolveWorld(location: TableLocation): ServerLevel? {
-        val identifier = ResourceLocation.tryParse(location.dimensionId) ?: return null
-        val worldKey = ResourceKey.create(Registries.DIMENSION, identifier)
-        return server.getLevel(worldKey)
     }
 
     /**

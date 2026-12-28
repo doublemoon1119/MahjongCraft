@@ -16,6 +16,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCra
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.entity.ModEntities
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.EntitySpawnGateway
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.TableWorldEntityClearer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.worldOf
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileTableLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileWallProjectionContext
@@ -40,18 +41,15 @@ import kotlin.uuid.Uuid
 /**
  * 使用 Minecraft entity 呈現並替換指定麻將桌的正式牌牆。
  *
- * @param server 這個世界的伺服器，以它解析桌子所在的世界。
+ * @property server 這個世界的伺服器，以它解析桌子所在的世界。
  * @property spawnGateway 將新牌 entity 加入指定伺服器世界。
  */
 class EntityMahjongTileWallPresenter(
-    server: MinecraftServer,
+    private val server: MinecraftServer,
     private val spawnGateway: EntitySpawnGateway,
 ) : MahjongTileWallPresenter,
     TableWorldEntityClearer {
     private val logger = mahjongCraftLogger(EntityMahjongTileWallPresenter::class)
-
-    /** 這張桌子在世界中的正式管理中麻將牌。 */
-    private val tiles = ManagedTableTiles(server)
 
     /**
      * 替換流程：
@@ -77,7 +75,7 @@ class EntityMahjongTileWallPresenter(
      * @return 桌子有效且替換成功時為 `PRESENTED`，否則回報桌子或生成錯誤。
      */
     override fun present(presentation: MahjongTileWallPresentation): MahjongTileWallPresentationResult {
-        val world = tiles.world(presentation.tableLocation) ?: return MahjongTileWallPresentationResult.TABLE_NOT_FOUND
+        val world = server.worldOf(presentation.tableLocation) ?: return MahjongTileWallPresentationResult.TABLE_NOT_FOUND
         val controllerPos = presentation.tableLocation.toBlockPos()
         val table = MahjongTableLookup.find(world, controllerPos, presentation.tableId)
             ?: return MahjongTileWallPresentationResult.TABLE_NOT_FOUND
@@ -89,7 +87,7 @@ class EntityMahjongTileWallPresenter(
         require(presentation.assemblyStructure.isEmpty() || MahjongTileTableLayout.wallSideCount(presentation.assemblyStructure.values) == presentation.sideLayout.sideCount) {
             "Wall structure and side arrangement must contain the same sides"
         }
-        val oldTiles = tiles.find(world, presentation.tableId, presentation.matchId, controllerPos)
+        val oldTiles = ManagedTableTiles.find(world, presentation.tableId, presentation.matchId, controllerPos)
         val restoresFinalStateImmediately = !presentation.animateOpening
         require(presentation.assemblyStructure.keys == presentation.finalLayout.placements.keys) {
             "Assembly structure and final layout must contain the same tiles"
@@ -143,7 +141,7 @@ class EntityMahjongTileWallPresenter(
         presentation: MahjongTileWallOpeningPresentation,
     ): MahjongTileWallPresentationResult {
         val request = presentation.wallPresentation
-        val world = tiles.world(request.tableLocation) ?: return MahjongTileWallPresentationResult.TABLE_NOT_FOUND
+        val world = server.worldOf(request.tableLocation) ?: return MahjongTileWallPresentationResult.TABLE_NOT_FOUND
         val controllerPos = request.tableLocation.toBlockPos()
         val table = MahjongTableLookup.find(world, controllerPos, request.tableId)
             ?: return MahjongTileWallPresentationResult.TABLE_NOT_FOUND
@@ -159,7 +157,7 @@ class EntityMahjongTileWallPresenter(
             ?: return MahjongTileWallPresentationResult.INVALID_PATH
         val requiredIds = plan.phases.flatMapTo(mutableSetOf()) { phase -> phase.motions.map { it.tileId } } +
             request.revealedTileIds
-        val tilesById = tiles.find(world, request.tableId, request.matchId, controllerPos)
+        val tilesById = ManagedTableTiles.find(world, request.tableId, request.matchId, controllerPos)
             .associateByLogicalTileId()
         if (!tilesById.keys.containsAll(requiredIds)) return MahjongTileWallPresentationResult.TILE_NOT_FOUND
 
@@ -209,7 +207,7 @@ class EntityMahjongTileWallPresenter(
     override fun presentTransition(
         presentation: MahjongTileWallTransitionPresentation,
     ): MahjongTileWallTransitionResult {
-        val world = tiles.world(presentation.tableLocation) ?: return MahjongTileWallTransitionResult.TABLE_NOT_FOUND
+        val world = server.worldOf(presentation.tableLocation) ?: return MahjongTileWallTransitionResult.TABLE_NOT_FOUND
         val controllerPos = presentation.tableLocation.toBlockPos()
         val table = MahjongTableLookup.find(world, controllerPos, presentation.tableId)
             ?: return MahjongTileWallTransitionResult.TABLE_NOT_FOUND
@@ -221,7 +219,7 @@ class EntityMahjongTileWallPresenter(
         val plan = (decision as? TileWallTransitionMotionDecision.Completed)?.plan
             ?: return MahjongTileWallTransitionResult.INVALID_PATH
         val tileIds = presentation.phases.flatMapTo(mutableSetOf()) { phase -> phase.moves.map { it.tileId } }
-        val tilesById = tiles.find(world, presentation.tableId, presentation.matchId, controllerPos)
+        val tilesById = ManagedTableTiles.find(world, presentation.tableId, presentation.matchId, controllerPos)
             .associateByLogicalTileId()
         if (!tilesById.keys.containsAll(tileIds)) return MahjongTileWallTransitionResult.TILE_NOT_FOUND
 
@@ -253,7 +251,7 @@ class EntityMahjongTileWallPresenter(
         layout: TileWallPhysicalLayout,
         revealedTileIds: Set<Uuid>,
     ): MahjongTileWallPresentationResult {
-        val world = tiles.world(tableLocation) ?: return MahjongTileWallPresentationResult.TABLE_NOT_FOUND
+        val world = server.worldOf(tableLocation) ?: return MahjongTileWallPresentationResult.TABLE_NOT_FOUND
         val controllerPos = tableLocation.toBlockPos()
         val table = MahjongTableLookup.find(world, controllerPos, tableId)
             ?: return MahjongTileWallPresentationResult.TABLE_NOT_FOUND
@@ -261,7 +259,7 @@ class EntityMahjongTileWallPresenter(
             return MahjongTileWallPresentationResult.TABLE_NOT_FOUND
         }
 
-        val tilesById = tiles.find(world, tableId, matchId, controllerPos)
+        val tilesById = ManagedTableTiles.find(world, tableId, matchId, controllerPos)
             .associateByLogicalTileId()
         if (!tilesById.keys.containsAll(layout.placements.keys)) {
             return MahjongTileWallPresentationResult.TILE_NOT_FOUND
@@ -385,9 +383,9 @@ class EntityMahjongTileWallPresenter(
      * @return 桌子有效時回報呈現結果。世界未載入時回報 `TABLE_NOT_FOUND`。
      */
     override fun revealReservedWallTiles(tableId: Uuid, matchId: Uuid, tableLocation: TableLocation, revealedTileIds: Set<Uuid>): MahjongTileWallPresentationResult {
-        val world = tiles.world(tableLocation) ?: return MahjongTileWallPresentationResult.TABLE_NOT_FOUND
+        val world = server.worldOf(tableLocation) ?: return MahjongTileWallPresentationResult.TABLE_NOT_FOUND
         val controllerPos = tableLocation.toBlockPos()
-        val managedTiles = tiles.find(world, tableId, matchId, controllerPos)
+        val managedTiles = ManagedTableTiles.find(world, tableId, matchId, controllerPos)
             .associateByLogicalTileId()
             .filterKeys { tileId -> tileId in revealedTileIds }
         managedTiles.values.forEachIndexed { index, tile ->
@@ -413,16 +411,16 @@ class EntityMahjongTileWallPresenter(
      * @param tableLocation 桌子 controller 的版本無關位置。
      * @return 實際移除的牌 entity 數。世界未載入時為 0。
      */
-    override fun clear(tableId: Uuid, matchId: Uuid, tableLocation: TableLocation): Int = tiles.clear(tableId, matchId, tableLocation)
+    override fun clear(tableId: Uuid, matchId: Uuid, tableLocation: TableLocation): Int = ManagedTableTiles.clear(server, tableId, matchId, tableLocation)
 
     /** 見 [ManagedTableTiles.clearTable]。 */
-    override fun clearTable(tableId: Uuid, tableLocation: TableLocation): Int = tiles.clearTable(tableId, tableLocation)
+    override fun clearTable(tableId: Uuid, tableLocation: TableLocation): Int = ManagedTableTiles.clearTable(server, tableId, tableLocation)
 
     /** 見 [TableWorldEntityClearer.findIn]。 */
-    override fun findIn(world: ServerLevel, tableId: Uuid, controllerPos: BlockPos): List<Entity> = tiles.findIn(world, tableId, controllerPos)
+    override fun findIn(world: ServerLevel, tableId: Uuid, controllerPos: BlockPos): List<Entity> = ManagedTableTiles.findIn(world, tableId, controllerPos)
 
     /** 見 [TableWorldEntityClearer.clearIn]。 */
-    override fun clearIn(world: ServerLevel, tableId: Uuid, controllerPos: BlockPos): Int = tiles.clearIn(world, tableId, controllerPos)
+    override fun clearIn(world: ServerLevel, tableId: Uuid, controllerPos: BlockPos): Int = ManagedTableTiles.clearIn(world, tableId, controllerPos)
 
     /** 正式牌牆建立與查詢使用的固定參數。 */
     private companion object {

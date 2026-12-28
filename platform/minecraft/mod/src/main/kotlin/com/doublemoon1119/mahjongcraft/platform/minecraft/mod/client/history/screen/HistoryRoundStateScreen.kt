@@ -20,6 +20,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.scroll.
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryBrowseFailure
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryBrowseRoundState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryBrowseStatus
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryCardStyle
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryPageFrame
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryPaging
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryRoundEventsLayout
@@ -130,7 +131,7 @@ internal class HistoryRoundStateScreen(
         addWidget(
             RestartableMarqueeButtonWidget.builder(Component.empty()) {
                 currentRound()?.state?.let { session.toggleHandSorting(it, seat) }
-            }.dimensions(0, 0, 1, MINI_BUTTON_SIZE).build().also {
+            }.dimensions(0, 0, 1, HistoryCardStyle.MINI_BUTTON_SIZE).build().also {
                 it.visible = false
                 it.clickClip = { x, y -> layout.containsCard(x, y, layout.contentTop, layout.viewportHeight) }
             },
@@ -211,15 +212,15 @@ internal class HistoryRoundStateScreen(
         if (state == null) {
             val message = if (status is HistoryBrowseStatus.Failed) Component.translatable(status.reason.translationKey) else Component.translatable(MinecraftHistoryScreenKeys.LOADING)
             val lines = font.split(message, (layout.contentWidth - 16).coerceAtLeast(1)).take(
-                n = ((layout.contentBottom - layout.contentTop - 32) / LINE_HEIGHT).coerceAtLeast(1),
+                n = ((layout.contentBottom - layout.contentTop - 32) / HistoryCardStyle.LINE_HEIGHT).coerceAtLeast(1),
             )
             lines.forEachIndexed { index, line ->
-                context.drawString(font, line, layout.left + 8, layout.contentTop + 8 + index * LINE_HEIGHT, TEXT_COLOR)
+                context.drawString(font, line, layout.left + 8, layout.contentTop + 8 + index * HistoryCardStyle.LINE_HEIGHT, HistoryCardStyle.TEXT_COLOR)
             }
             if (status is HistoryBrowseStatus.Failed) {
                 val retryWidth = 80.coerceAtMost((layout.contentWidth - 16).coerceAtLeast(1))
                 val retryX = layout.right - retryWidth
-                val retryY = layout.contentTop + 8 + lines.size * LINE_HEIGHT + 4
+                val retryY = layout.contentTop + 8 + lines.size * HistoryCardStyle.LINE_HEIGHT + 4
                 retryButton.x = retryX
                 retryButton.y = retryY
                 retryButton.width = retryWidth
@@ -280,7 +281,7 @@ internal class HistoryRoundStateScreen(
                                     is Row.HandHeading -> {
                                         val textX = layout.left + nested.inset
                                         val textY = nestedY + (nested.height - FormScreenLayout.VISIBLE_TEXT_HEIGHT) / 2
-                                        nested.label?.let { context.drawString(font, it, textX, textY, MUTED_COLOR) }
+                                        nested.label?.let { context.drawString(font, it, textX, textY, HistoryCardStyle.MUTED_COLOR) }
                                         val button = sortButton(nested.seat)
                                         button.message = nested.action
                                         button.width = nested.buttonWidth
@@ -312,12 +313,12 @@ internal class HistoryRoundStateScreen(
                             )
                             val label = Component.translatable(MinecraftHistoryScreenKeys.STATE_WALL_SECTION, row.wallCount, row.reservedCount)
                             if (row.expanded) {
-                                PixelIcons.arrow(context = context, x = layout.left + 8, y = y + 6, pointsUp = false, color = ACCENT_COLOR)
+                                PixelIcons.arrow(context = context, x = layout.left + 8, y = y + 6, pointsUp = false, color = HistoryCardStyle.ACCENT_COLOR)
                             } else {
-                                PixelIcons.icon(context = context, icon = PixelIcon.OPEN_RIGHT, x = layout.left + 9, y = y + 4, color = ACCENT_COLOR)
+                                PixelIcons.icon(context = context, icon = PixelIcon.OPEN_RIGHT, x = layout.left + 9, y = y + 4, color = HistoryCardStyle.ACCENT_COLOR)
                             }
                             font.split(label, (layout.contentWidth - 40).coerceAtLeast(1)).forEachIndexed { index, line ->
-                                context.drawString(font, line, layout.left + 22, y + 4 + index * LINE_HEIGHT, ACCENT_COLOR)
+                                context.drawString(font, line, layout.left + 22, y + 4 + index * HistoryCardStyle.LINE_HEIGHT, HistoryCardStyle.ACCENT_COLOR)
                             }
                             if (hover) tooltip = listOf(Component.translatable(if (row.expanded) MinecraftHistoryScreenKeys.STATE_WALL_COLLAPSE_TOOLTIP else MinecraftHistoryScreenKeys.STATE_WALL_EXPAND_TOOLTIP))
                             if (row.expanded) {
@@ -328,8 +329,8 @@ internal class HistoryRoundStateScreen(
                                     } else {
                                         Component.translatable(MinecraftHistoryScreenKeys.STATE_RESERVED, row.reservedCount)
                                     }
-                                    context.drawString(font, sectionLabel, layout.left + 16, nestedY, MUTED_COLOR)
-                                    nestedY += LINE_HEIGHT
+                                    context.drawString(font, sectionLabel, layout.left + 16, nestedY, HistoryCardStyle.MUTED_COLOR)
+                                    nestedY += HistoryCardStyle.LINE_HEIGHT
                                     val nestedHover = !dragging && layout.containsCard(mouseX.toDouble(), mouseY.toDouble(), nestedY, nested.height)
                                     val hit = renderGroup(context, nested, state, layout.left + 16, nestedY + 4, mouseX, mouseY)
                                     if (nestedHover) hit?.let { hoveredTile = it.tile }
@@ -406,7 +407,7 @@ internal class HistoryRoundStateScreen(
             emptyList()
         }
         val wallLabel = Component.translatable(MinecraftHistoryScreenKeys.STATE_WALL_SECTION, state.wallTiles.size, state.reservedTiles.size)
-        val wallHeaderHeight = font.split(wallLabel, (layout.contentWidth - 40).coerceAtLeast(1)).size * LINE_HEIGHT
+        val wallHeaderHeight = font.split(wallLabel, (layout.contentWidth - 40).coerceAtLeast(1)).size * HistoryCardStyle.LINE_HEIGHT
         add(Row.WallSection(wallExpanded, state.wallTiles.size, state.reservedTiles.size, wallGroups, wallHeaderHeight))
     }
 
@@ -429,7 +430,7 @@ internal class HistoryRoundStateScreen(
          */
         fun line(
             text: Component,
-            color: Int = TEXT_COLOR,
+            color: Int = HistoryCardStyle.TEXT_COLOR,
             portrait: HistoryParticipantSummaryDto? = null,
             fullText: Component = text,
         ) {
@@ -446,20 +447,20 @@ internal class HistoryRoundStateScreen(
          * @param hint 牌組額外提示。
          */
         fun group(group: HistoryTileGroupLayout, hint: Component? = null) {
-            if (group.placements.isEmpty()) line(Component.translatable(MinecraftHistoryScreenKeys.STATE_EMPTY), MUTED_COLOR) else add(Row.Group(group, hint))
+            if (group.placements.isEmpty()) line(Component.translatable(MinecraftHistoryScreenKeys.STATE_EMPTY), HistoryCardStyle.MUTED_COLOR) else add(Row.Group(group, hint))
         }
 
         val heading = Component.translatable(
             MinecraftHistoryScreenKeys.ROUND_SCORE,
-            name(state, player.initialSeatIndex).copy().withStyle { it.withColor(TEXT_COLOR) },
-            Component.literal(player.score.toString()).withStyle { it.withColor(ACCENT_COLOR) },
+            name(state, player.initialSeatIndex).copy().withStyle { it.withColor(HistoryCardStyle.TEXT_COLOR) },
+            Component.literal(player.score.toString()).withStyle { it.withColor(HistoryCardStyle.ACCENT_COLOR) },
         )
         state.outcome?.scoreChangesBySeat?.get(player.initialSeatIndex)?.let { change ->
             heading.append(" (").append(events.scoreChangeText(change)).append(")")
         }
-        if (player.initialSeatIndex == state.currentPlayerSeat) heading.append(Component.literal("  •  ").withStyle { it.withColor(MUTED_COLOR) }).append(Component.translatable(MinecraftHistoryScreenKeys.STATE_CURRENT).withStyle { it.withColor(CURRENT_COLOR) })
-        if (player.initialSeatIndex == state.dealerSeat) heading.append(Component.literal("  •  ").withStyle { it.withColor(MUTED_COLOR) }).append(Component.translatable(MinecraftHistoryScreenKeys.STATE_DEALER).withStyle { it.withColor(DEALER_COLOR) })
-        line(heading, TEXT_COLOR, participant(state, player.initialSeatIndex))
+        if (player.initialSeatIndex == state.currentPlayerSeat) heading.append(Component.literal("  •  ").withStyle { it.withColor(HistoryCardStyle.MUTED_COLOR) }).append(Component.translatable(MinecraftHistoryScreenKeys.STATE_CURRENT).withStyle { it.withColor(CURRENT_COLOR) })
+        if (player.initialSeatIndex == state.dealerSeat) heading.append(Component.literal("  •  ").withStyle { it.withColor(HistoryCardStyle.MUTED_COLOR) }).append(Component.translatable(MinecraftHistoryScreenKeys.STATE_DEALER).withStyle { it.withColor(DEALER_COLOR) })
+        line(heading, HistoryCardStyle.TEXT_COLOR, participant(state, player.initialSeatIndex))
         add(Row.Space(5))
         val canSortHand = session.canSortHand(state)
         val handSorted = canSortHand && session.isHandSorted(state, player.initialSeatIndex)
@@ -472,7 +473,7 @@ internal class HistoryRoundStateScreen(
         val preferredWidth = font.width(currentMode) + MINI_BUTTON_PADDING * 2
         val labelWidth = font.width(handHeading) + 4
         val inline = labelWidth + preferredWidth <= availableWidth
-        if (!inline) line(handHeading, MUTED_COLOR)
+        if (!inline) line(handHeading, HistoryCardStyle.MUTED_COLOR)
         val modes = listOf(MinecraftHistoryScreenKeys.STATE_SORT_MODE_ORIGINAL, MinecraftHistoryScreenKeys.STATE_SORT_MODE_SORTED).map { Component.translatable(it) }
         add(
             element = Row.HandHeading(
@@ -498,23 +499,23 @@ internal class HistoryRoundStateScreen(
         val orderedTiles = session.sortedHandTiles(state, player)
         group(HistoryRoundStatePresenter.cardHand(state, player, orderedTiles, maxWidth))
         HistoryRoundStatePresenter.exposedTiles(state, player, maxWidth)?.let { exposed ->
-            line(exposed.heading(session.setAsideDisplays::findAreaName), MUTED_COLOR)
+            line(exposed.heading(session.setAsideDisplays::findAreaName), HistoryCardStyle.MUTED_COLOR)
             add(Row.Group(exposed.layout, notes = exposed.notes { seat -> name(state, seat) }))
         }
         state.outcome?.winnerDetails?.firstOrNull { it.seatIndex == player.initialSeatIndex }?.let { winner ->
-            line(Component.translatable(MinecraftHistoryScreenKeys.ROUND_WIN_DETAILS), ACCENT_COLOR)
+            line(Component.translatable(MinecraftHistoryScreenKeys.ROUND_WIN_DETAILS), HistoryCardStyle.ACCENT_COLOR)
             if (HistoryRoundStatePresenter.winningHand(state, winner, maxWidth) == null) {
-                line(Component.translatable(MinecraftHistoryScreenKeys.STATE_WINNING_HAND_UNAVAILABLE), MUTED_COLOR)
+                line(Component.translatable(MinecraftHistoryScreenKeys.STATE_WINNING_HAND_UNAVAILABLE), HistoryCardStyle.MUTED_COLOR)
             }
             // 牌面欄位只列桌上公開的牌，這一頁的玩家卡片與牌山區已經畫出它們，因此只列文字欄位。
             winner.detailFields.filterNot { it.value is HistoryWinDetailValueDto.TileFaces }.forEach { field ->
-                events.detailLabel(session.controller.state.value.summary?.detail?.summary?.ruleId, field.id, session.settlementTemplates)?.let { line(it, MUTED_COLOR) }
+                events.detailLabel(session.controller.state.value.summary?.detail?.summary?.ruleId, field.id, session.settlementTemplates)?.let { line(it, HistoryCardStyle.MUTED_COLOR) }
                 events.detailText(field.id, field.value, session.settlementTemplates).forEach { line(it) }
             }
         }
         line(
             text = Component.translatable(MinecraftHistoryScreenKeys.STATE_DISCARDS_COUNT, player.discards.size),
-            color = MUTED_COLOR,
+            color = HistoryCardStyle.MUTED_COLOR,
             fullText = Component.translatable(MinecraftHistoryScreenKeys.STATE_DISCARDS_COUNT_TOOLTIP, player.discards.size),
         )
         val river = HistoryRoundStatePresenter.discards(player, maxWidth, session.discardMarkers)
@@ -702,7 +703,7 @@ internal class HistoryRoundStateScreen(
             val participant: HistoryParticipantSummaryDto?,
         ) : Row {
             /** 固定文字列高。 */
-            override val height: Int = LINE_HEIGHT
+            override val height: Int = HistoryCardStyle.LINE_HEIGHT
         }
 
         /**
@@ -763,7 +764,7 @@ internal class HistoryRoundStateScreen(
             val actionEnabled: Boolean,
         ) : Row {
             /** 容得下切換按鈕的列高。 */
-            override val height: Int = MINI_BUTTON_SIZE + 2
+            override val height: Int = HistoryCardStyle.MINI_BUTTON_SIZE + 2
         }
 
         /**
@@ -783,7 +784,7 @@ internal class HistoryRoundStateScreen(
             val headerHeight: Int,
         ) : Row {
             /** 標頭及展開後牌面所需高度。 */
-            override val height: Int = headerHeight + 12 + if (expanded) groups.sumOf { it.height + LINE_HEIGHT } else 0
+            override val height: Int = headerHeight + 12 + if (expanded) groups.sumOf { it.height + HistoryCardStyle.LINE_HEIGHT } else 0
         }
 
         /**
@@ -805,26 +806,11 @@ internal class HistoryRoundStateScreen(
         /** 游標不在內容區時交給卡片內按鈕的座標。 */
         const val OFFSCREEN_POINTER = -1
 
-        /** 卡片內小按鈕的高度。 */
-        const val MINI_BUTTON_SIZE = 16
-
         /** 卡片內文字按鈕左右的留白。 */
         const val MINI_BUTTON_PADDING = 6
 
-        /** 文字列高。 */
-        const val LINE_HEIGHT = 11
-
         /** 滾輪步幅。 */
         const val SCROLL_STEP = 24
-
-        /** 一般文字。 */
-        const val TEXT_COLOR = 0xffffff
-
-        /** 次要文字。 */
-        const val MUTED_COLOR = 0xaaaaaa
-
-        /** 強調文字。 */
-        const val ACCENT_COLOR = 0x8ed5df
 
         /** 目前回合玩家標記的柔和綠色。 */
         const val CURRENT_COLOR = 0x9bd49b

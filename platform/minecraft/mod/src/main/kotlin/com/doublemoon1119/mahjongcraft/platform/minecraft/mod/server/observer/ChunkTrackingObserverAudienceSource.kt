@@ -6,12 +6,10 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolde
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.TrackingPlayers
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.connection.ObserverConnectionRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.delivery.TableInteractionHolders
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.worldOf
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocationRegistry
 import net.minecraft.core.BlockPos
-import net.minecraft.core.registries.Registries
-import net.minecraft.resources.ResourceKey
-import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.MinecraftServer
 import net.minecraft.server.level.ServerPlayer
 import kotlin.uuid.Uuid
@@ -58,8 +56,7 @@ class ChunkTrackingObserverAudienceSource(
 
     /** 正在接收位置所在區塊的玩家。維度不存在時為空。 */
     private fun trackingPlayers(server: MinecraftServer, location: TableLocation): List<ServerPlayer> {
-        val dimension = ResourceLocation.tryParse(location.dimensionId) ?: return emptyList()
-        val world = server.getLevel(ResourceKey.create(Registries.DIMENSION, dimension)) ?: return emptyList()
+        val world = server.worldOf(location) ?: return emptyList()
         return TrackingPlayers.of(world, BlockPos(location.x, location.y, location.z))
     }
 }

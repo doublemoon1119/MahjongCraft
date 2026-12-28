@@ -515,7 +515,6 @@ val modServerModule = module {
                 matchLookup = get(),
                 presentedTables = get(),
                 presentations = get(),
-                contextResolver = get(),
                 tableStateCodec = get(),
                 propRestoreDebts = get(),
             )

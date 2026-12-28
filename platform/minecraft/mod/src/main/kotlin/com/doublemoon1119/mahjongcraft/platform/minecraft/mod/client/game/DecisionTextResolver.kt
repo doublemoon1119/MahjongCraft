@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.action.GameActionVocabularyRegistry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.v0.BuiltInGameActionIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TileFaceRange
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.DecisionStatusDisplayNameRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionPromptDto
@@ -49,7 +50,7 @@ class DecisionTextResolver(
      * @param ruleModuleId 決策所屬規則。null 時使用中立用語。
      * @return 已登記的本地化名稱。
      */
-    fun skipLabel(ruleModuleId: String?): Component = actionLabel(ruleModuleId, PASS_ACTION_ID)
+    fun skipLabel(ruleModuleId: String?): Component = actionLabel(ruleModuleId, BuiltInGameActionIds.PASS)
 
     /**
      * 取得操作卡提示框與選牌提示使用的動作說明。

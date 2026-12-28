@@ -9,7 +9,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.settlement.
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.context.PresentationMatchLookup
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.context.TableContextResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.opening.OpeningControls
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.ownership.OutstandingVenueWork
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.state.MatchSettlementReplay
@@ -21,6 +20,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.clean
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.prop.TablePropRefreshQueue
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.source.state.TableSource
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.source.state.TableSourceRegistry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.worldOf
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocationEntry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocationRegistry
 import net.minecraft.core.BlockPos
@@ -58,7 +58,6 @@ import kotlin.uuid.Uuid
  * @property worldEntities 清除桌子在世界中的實體。
  * @property matchLookup 讀取場地目前的對局。
  * @property snapshotPresenter 以目前狀態擺出整個桌面。
- * @property contextResolver 解析桌子所在的世界。
  * @property availabilityService 依場地可用狀態暫停或恢復決策計時。
  * @property tablePropRefreshQueue 重建完成後重新整理桌面物件。
  * @property cleanupQueue 與桌子的權威清理依序執行計時的暫停與調整。
@@ -75,7 +74,6 @@ class TableSourceService(
     private val worldEntities: TableWorldEntities,
     private val matchLookup: PresentationMatchLookup,
     private val snapshotPresenter: TableSnapshotPresenter,
-    private val contextResolver: TableContextResolver,
     private val availabilityService: GameDecisionAvailabilityService,
     private val tablePropRefreshQueue: TablePropRefreshQueue,
     private val cleanupQueue: TableCleanupQueue,
@@ -188,7 +186,7 @@ class TableSourceService(
     private fun rebuildHolding(server: MinecraftServer, pending: TableSource.Pending): Boolean {
         val entry = pending.entry
         if (sources.get(entry.tableId) != pending || locations.get(entry.tableId) !== entry) return false
-        val world = contextResolver.resolveWorld(server, entry.location) ?: return false
+        val world = server.worldOf(entry.location) ?: return false
         val pos = BlockPos(entry.location.x, entry.location.y, entry.location.z)
         val table = MahjongTableLookup.findComplete(world, pos, entry.tableId) ?: return false
         val saved = when (val step = adoption.prepare(server, world, entry, table.facing)) {
@@ -254,7 +252,7 @@ class TableSourceService(
      * @param entry 舊的位置項目。
      */
     private fun clearAt(server: MinecraftServer, entry: TableLocationEntry) {
-        val world = contextResolver.resolveWorld(server, entry.location) ?: return
+        val world = server.worldOf(entry.location) ?: return
         worldEntities.clear(world, entry.tableId, BlockPos(entry.location.x, entry.location.y, entry.location.z))
     }
 

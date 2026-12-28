@@ -6,6 +6,7 @@ import com.doublemoon1119.mahjongcraft.logic.table.toSnapshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.player.v0.PublicPlayerIndicatorDisplay
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.player.v0.PublicPlayerIndicatorDisplayDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TileFaceRange
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PlayerInfoStyle
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PublicPlayerIndicatorIconResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PublicPlayerIndicatorTextResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tableprop.ClientTablePropPreviewRegistry
@@ -39,7 +40,7 @@ class RoomMemberPresentationTest {
     fun `starts the rows with the seat wind`() {
         val rows = presentation.infoRows(entry(seatWind = Wind.SOUTH), dealerPlayerId = OTHER_PLAYER_ID)
 
-        assertEquals(RoomMemberPresentation.WIND_COLOR, rows.first().color)
+        assertEquals(PlayerInfoStyle.WIND_COLOR, rows.first().color)
         val content = assertIs<TranslatableContents>(rows.first().text.contents)
         assertEquals(MinecraftMessageKeys.TILE_HONOR_SOUTH, content.key)
     }
@@ -58,7 +59,7 @@ class RoomMemberPresentationTest {
         val rows = presentation.infoRows(entry(score = 25000), dealerPlayerId = null)
 
         assertEquals("25,000", rows[1].text.string)
-        assertEquals(RoomMemberPresentation.SCORE_COLOR, rows[1].color)
+        assertEquals(PlayerInfoStyle.SCORE_COLOR, rows[1].color)
     }
 
     /** 負分同樣套用千分位格式。 */

@@ -2,14 +2,10 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.cont
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.MahjongTableLookup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocation
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.worldOf
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocationRegistry
 import net.minecraft.core.BlockPos
-import net.minecraft.core.registries.Registries
-import net.minecraft.resources.ResourceKey
-import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.MinecraftServer
-import net.minecraft.server.level.ServerLevel
 import kotlin.uuid.Uuid
 
 /**
@@ -37,7 +33,7 @@ class TableContextResolver(
             logger.warn("Skipped a table presentation for game {} because the table location is not recorded (step: {})", gameId, methodName)
             return null
         }
-        val world = resolveWorld(server, location)
+        val world = server.worldOf(location)
         if (world == null) {
             logger.warn("Skipped a table presentation for game {} because the world of the table at {} is unavailable (step: {})", gameId, location, methodName)
             return null
@@ -49,18 +45,5 @@ class TableContextResolver(
             return null
         }
         return ResolvedTableContext(world, location, table.facing, table.state)
-    }
-
-    /**
-     * 由維度識別碼查詢伺服器的世界。
-     *
-     * @param server 呼叫端擷取的伺服器。
-     * @param location 提供維度識別碼的桌子位置。
-     * @return 對應世界。識別碼無效或世界未載入時為 null。
-     */
-    fun resolveWorld(server: MinecraftServer, location: TableLocation): ServerLevel? {
-        val identifier = ResourceLocation.tryParse(location.dimensionId) ?: return null
-        val worldKey = ResourceKey.create(Registries.DIMENSION, identifier)
-        return server.getLevel(worldKey)
     }
 }

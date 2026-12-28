@@ -168,21 +168,21 @@ class PlayerInfoPanelRenderer(
         val nameX = left + PANEL_PADDING + PORTRAIT_SIZE + PORTRAIT_GAP
         val nameY = WorldPanelRenderer.textTopCenteredOn(top + PORTRAIT_SIZE / 2f)
         val suffixWidth = textRenderer.width(windText(player.seatWind)).toFloat() +
-            if (isDealer) textRenderer.width(DEALER_MARK) + COLUMN_GAP else 0f
+            if (isDealer) textRenderer.width(PlayerInfoStyle.DEALER_MARK) + COLUMN_GAP else 0f
         val displayName = names.getValue(player.playerId)
         val fitted = WorldPanelRenderer.fitText(textRenderer, displayName, (left + width - PANEL_PADDING - nameX - suffixWidth).toInt())
         WorldPanelRenderer.drawText(textRenderer, Component.literal(fitted), nameX, nameY, NAME_COLOR, TEXT_Z, matrices, consumers)
         var right = left + width - PANEL_PADDING
         if (isDealer) {
-            WorldPanelRenderer.drawText(textRenderer, Component.literal(DEALER_MARK), right - textRenderer.width(DEALER_MARK), nameY, DEALER_COLOR, TEXT_Z, matrices, consumers)
-            right -= textRenderer.width(DEALER_MARK) + COLUMN_GAP
+            WorldPanelRenderer.drawText(textRenderer, Component.literal(PlayerInfoStyle.DEALER_MARK), right - textRenderer.width(PlayerInfoStyle.DEALER_MARK), nameY, PlayerInfoStyle.DEALER_COLOR, TEXT_Z, matrices, consumers)
+            right -= textRenderer.width(PlayerInfoStyle.DEALER_MARK) + COLUMN_GAP
         }
         val wind = windText(player.seatWind)
-        WorldPanelRenderer.drawText(textRenderer, wind, right - textRenderer.width(wind), nameY, WIND_COLOR, TEXT_Z, matrices, consumers)
+        WorldPanelRenderer.drawText(textRenderer, wind, right - textRenderer.width(wind), nameY, PlayerInfoStyle.WIND_COLOR, TEXT_Z, matrices, consumers)
         val scoreY = top + FIRST_ROW_HEIGHT
         val score = Component.literal(player.score.toString())
         val scoreX = left + (width - textRenderer.width(score)) / 2f
-        WorldPanelRenderer.drawText(textRenderer, score, scoreX, scoreY, SCORE_COLOR, TEXT_Z, matrices, consumers)
+        WorldPanelRenderer.drawText(textRenderer, score, scoreX, scoreY, PlayerInfoStyle.SCORE_COLOR, TEXT_Z, matrices, consumers)
         var rowY = scoreY + SCORE_ROW_HEIGHT
         val changeColumns = scoreChangeColumns(shownChanges)
         val changeLeft = left + (width - changeColumns.width) / 2f
@@ -346,7 +346,7 @@ class PlayerInfoPanelRenderer(
             val displayName = names.getValue(player.playerId)
             val header = PANEL_PADDING * 2 + PORTRAIT_SIZE + PORTRAIT_GAP +
                 textRenderer.width(displayName.take(MAX_NAME_CHARACTERS)) + COLUMN_GAP + textRenderer.width(windText(player.seatWind)) +
-                if (player.playerId == dealerPlayerId) textRenderer.width(DEALER_MARK) + COLUMN_GAP else 0f
+                if (player.playerId == dealerPlayerId) textRenderer.width(PlayerInfoStyle.DEALER_MARK) + COLUMN_GAP else 0f
             val score = PANEL_PADDING * 2 + max(textRenderer.width(player.score.toString()).toFloat(), scoreChangeColumns(shownChanges[player.seatIndex].orEmpty()).width)
             val indicator = player.indicators.maxOfOrNull {
                 PANEL_PADDING * 2 + indicatorRow(it).width()
@@ -422,16 +422,12 @@ class PlayerInfoPanelRenderer(
         const val MAX_NAME_CHARACTERS = 16
         const val BACKGROUND = 0xB01A2232.toInt()
         const val NAME_COLOR = 0xFFFFFFFF.toInt()
-        const val WIND_COLOR = 0xFFFFD45A.toInt()
-        const val DEALER_COLOR = 0xFFFF9D45.toInt()
-        const val SCORE_COLOR = 0xFFF3F3F3.toInt()
         const val SCORE_GAIN_COLOR = 0xFF7DDA8B.toInt()
         const val SCORE_LOSS_COLOR = 0xFFF07A7A.toInt()
         const val SCORE_CHANGE_ROW_HEIGHT = 10f
         const val SCORE_CHANGE_AMOUNT_GAP = 20f
         const val OPAQUE = 0xFF000000.toInt()
         val SCORE_CHANGE_BULLET: Component = Component.literal(WorldPanelBreakdownStyle.BULLET)
-        const val DEALER_MARK = "●"
     }
 }
 

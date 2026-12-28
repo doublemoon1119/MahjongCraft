@@ -12,6 +12,7 @@ import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.fan.HongKongFanResul
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.fan.HongKongFanType
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.shape.HongKongHandGroup
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.shape.HongKongWinningShape
+import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.tile.HongKongTileFaces
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.tile.HongKongTileTypes
 
 /**
@@ -96,7 +97,7 @@ class HongKongHandValueCalculator(
             )
         }
         val tiles = standingTiles + context.winningTile
-        val isThirteenOrphans = exposedGroups.isEmpty() && tiles.size == ORPHANS.size + 1 && tiles.toSet() == ORPHANS
+        val isThirteenOrphans = exposedGroups.isEmpty() && tiles.size == HongKongTileFaces.ORPHANS.size + 1 && tiles.toSet() == HongKongTileFaces.ORPHANS
         return if (isThirteenOrphans) grouped + HongKongWinningShape.ThirteenOrphans else grouped
     }
 
@@ -115,7 +116,7 @@ class HongKongHandValueCalculator(
             if (triplets.isEmpty()) add(HongKongFanType.AllSequences)
             if (triplets.size == GROUP_COUNT) {
                 add(HongKongFanType.AllTriplets)
-                if ((triplets + shape.pair).all(ORPHANS::contains)) add(HongKongFanType.MixedTerminals)
+                if ((triplets + shape.pair).all(HongKongTileFaces.ORPHANS::contains)) add(HongKongFanType.MixedTerminals)
                 val hasOnlyConcealedTriplets = context.hand.melds.isEmpty() && (context.isTsumo || shape.completesPair)
                 if (hasOnlyConcealedTriplets) add(HongKongFanType.FourConcealedTriplets)
             }
@@ -132,14 +133,14 @@ class HongKongHandValueCalculator(
      * @return 成立的番種。
      */
     private fun honorFans(context: HongKongHandValueContext, triplets: List<Tile>, pair: Tile): List<HongKongFanType> = buildList {
-        when (triplets.count(WINDS::contains)) {
-            WINDS.size -> add(HongKongFanType.BigFourWinds)
-            WINDS.size - 1 -> if (pair in WINDS) add(HongKongFanType.SmallFourWinds)
+        when (triplets.count(HongKongTileFaces.WINDS::contains)) {
+            HongKongTileFaces.WINDS.size -> add(HongKongFanType.BigFourWinds)
+            HongKongTileFaces.WINDS.size - 1 -> if (pair in HongKongTileFaces.WINDS) add(HongKongFanType.SmallFourWinds)
         }
-        val dragonCount = triplets.count(DRAGONS::contains)
+        val dragonCount = triplets.count(HongKongTileFaces.DRAGONS::contains)
         when (dragonCount) {
-            DRAGONS.size -> add(HongKongFanType.BigThreeDragons)
-            DRAGONS.size - 1 -> if (pair in DRAGONS) add(HongKongFanType.SmallThreeDragons)
+            HongKongTileFaces.DRAGONS.size -> add(HongKongFanType.BigThreeDragons)
+            HongKongTileFaces.DRAGONS.size - 1 -> if (pair in HongKongTileFaces.DRAGONS) add(HongKongFanType.SmallThreeDragons)
         }
         repeat(dragonCount) { add(HongKongFanType.DragonTriplet) }
         if (windTile(context.roundWind) in triplets) add(HongKongFanType.PrevailingWind)
@@ -178,7 +179,7 @@ class HongKongHandValueCalculator(
         val suitCount = numbers.map { it.suit }.toSet().size
         if (suitCount == 0) add(HongKongFanType.AllHonors)
         if (suitCount == 1) add(if (hasHonors) HongKongFanType.HalfFlush else HongKongFanType.FullFlush)
-        if (!hasHonors && numbers.all(ORPHANS::contains)) add(HongKongFanType.AllTerminals)
+        if (!hasHonors && numbers.all(HongKongTileFaces.ORPHANS::contains)) add(HongKongFanType.AllTerminals)
     }
 
     /**
@@ -300,7 +301,7 @@ class HongKongHandValueCalculator(
      * @param wind 圈風或門風。
      * @return 風牌。
      */
-    private fun windTile(wind: Wind): Tile = WINDS[wind.ordinal]
+    private fun windTile(wind: Wind): Tile = HongKongTileFaces.WINDS[wind.ordinal]
 
     /** 是否為槓。 */
     private val Meld.isKong: Boolean get() = type == MeldType.OpenKan || type == MeldType.AddedKan || type == MeldType.ClosedKan
@@ -323,14 +324,5 @@ class HongKongHandValueCalculator(
 
         /** 九子連環固定的十三張牌點數。 */
         val NINE_GATES_VALUES: List<Int> = listOf(1, 1, 1, 2, 3, 4, 5, 6, 7, 8, 9, 9, 9)
-
-        /** 依東、南、西、北排列的風牌。 */
-        val WINDS: List<Tile> = listOf(Tile.Honor.East, Tile.Honor.South, Tile.Honor.West, Tile.Honor.North)
-
-        /** 中、發、白。 */
-        val DRAGONS: List<Tile> = listOf(Tile.Honor.Red, Tile.Honor.Green, Tile.Honor.White)
-
-        /** 十三種一、九與字牌。 */
-        val ORPHANS: Set<Tile> = Tile.Suit.entries.flatMap { listOf(Tile.Numeric(it, 1), Tile.Numeric(it, 9)) }.toSet() + WINDS + DRAGONS
     }
 }

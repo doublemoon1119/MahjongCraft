@@ -215,12 +215,6 @@ class MatchSettlementPresentationEntity(
         /** 面板結束淡出的時長。 */
         const val FADE_OUT_TICKS = 20L
 
-        /** 玩家欄位間使用的內部編碼分隔字元。 */
-        private const val FIELD_SEPARATOR = '\u001f'
-
-        /** 玩家列之間使用的內部編碼分隔字元。 */
-        private const val ROW_SEPARATOR = '\u001e'
-
         /** 排定揭曉音效後仍接受播放的 tick 寬限。 */
         private const val EVENT_GRACE_TICKS = 2L
 
@@ -295,9 +289,9 @@ class MatchSettlementPresentationEntity(
          * @param players 要編碼的玩家快照。
          * @return 以列與欄位分隔符連接的玩家資料。
          */
-        private fun encodePlayers(players: List<MatchSettlementPlayerSnapshot>): String = players.joinToString(ROW_SEPARATOR.toString()) { player ->
+        private fun encodePlayers(players: List<MatchSettlementPlayerSnapshot>): String = players.joinToString(SettlementTextFormat.ROW_SEPARATOR.toString()) { player ->
             listOf(player.playerId, player.seatIndex, if (player.isAi) 1 else 0, player.initialSeatIndex, player.finalScore, player.finalRank)
-                .joinToString(FIELD_SEPARATOR.toString())
+                .joinToString(SettlementTextFormat.FIELD_SEPARATOR.toString())
         }
 
         /**
@@ -306,8 +300,8 @@ class MatchSettlementPresentationEntity(
          * @param encoded 玩家快照的編碼字串。
          * @return 可解析的玩家快照。欄位數錯誤或座位索引、分數、順位無效的列會略過。
          */
-        private fun decodePlayers(encoded: String): List<MatchSettlementPlayerSnapshot> = encoded.split(ROW_SEPARATOR).mapNotNull { row ->
-            val fields = row.split(FIELD_SEPARATOR)
+        private fun decodePlayers(encoded: String): List<MatchSettlementPlayerSnapshot> = encoded.split(SettlementTextFormat.ROW_SEPARATOR).mapNotNull { row ->
+            val fields = row.split(SettlementTextFormat.FIELD_SEPARATOR)
             if (fields.size != 6) return@mapNotNull null
             MatchSettlementPlayerSnapshot(
                 playerId = fields[0],

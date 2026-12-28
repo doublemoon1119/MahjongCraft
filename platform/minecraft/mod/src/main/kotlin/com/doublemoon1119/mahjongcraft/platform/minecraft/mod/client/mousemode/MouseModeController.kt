@@ -92,7 +92,6 @@ import net.minecraft.world.phys.Vec3
 import org.lwjgl.glfw.GLFW
 import kotlin.math.floor
 import kotlin.math.min
-import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlin.time.Duration
 import kotlin.uuid.Uuid
@@ -338,7 +337,7 @@ class MouseModeController(
     private val zoomPercent: Int get() = min(wantedZoomPercent, maximumZoomPercent)
 
     /** 玩家想要的遠近換算成的百分比，存回個人設定時使用。 */
-    private val wantedZoomPercent: Int get() = (zoom * PERCENT).roundToInt().coerceIn(MouseModeConfig.ZOOM_PERCENT_RANGE)
+    private val wantedZoomPercent: Int get() = (zoom * MouseModeZoom.PERCENT).roundToInt().coerceIn(MouseModeConfig.ZOOM_PERCENT_RANGE)
 
     /** 最多能放大到的倍率，以及計算時的條件。條件不變時沿用。 */
     private var zoomLimit: Pair<ZoomLimitSource, Double>? = null
@@ -361,7 +360,7 @@ class MouseModeController(
         }
 
     /** 目前的畫面與手牌最多能放大到的百分比。 */
-    internal val maximumZoomPercent: Int get() = floor(maximumZoom * PERCENT + PERCENT_TOLERANCE).toInt()
+    internal val maximumZoomPercent: Int get() = floor(maximumZoom * MouseModeZoom.PERCENT + PERCENT_TOLERANCE).toInt()
 
     /** 滾輪還沒轉滿一度的角度調整。 */
     private var pendingPitch = 0.0
@@ -489,11 +488,7 @@ class MouseModeController(
      * @param amount 捲動量，往上為正、放大。
      */
     fun zoomBy(amount: Double) {
-        val maximum = maximumZoom
-        val shown = min(zoom, maximum)
-        // 已經放到最大時維持玩家想要的倍率，換成較窄的手牌時才會跟著放大。
-        if (amount > 0 && shown >= maximum) return
-        zoom = (shown * ZOOM_STEP.pow(amount)).coerceIn(TableCameraView.ZOOM_RANGE.start, maximum)
+        zoom = MouseModeZoom.scrolled(zoom = zoom, amount = amount, maximum = maximumZoom) ?: return
         zoomSaveTicks = ZOOM_SAVE_TICKS
     }
 
@@ -522,7 +517,7 @@ class MouseModeController(
      * @param updated 改好的設定。
      */
     internal fun changeSettings(updated: MouseModeConfig) {
-        if (updated.zoomPercent != zoomPercent) zoom = zoomOf(updated)
+        if (updated.zoomPercent != zoomPercent) zoom = MouseModeZoom.of(updated)
         saveConfig { updated.copy(zoomPercent = wantedZoomPercent) }
         savedZoomPercent = config.zoomPercent
     }
@@ -531,7 +526,7 @@ class MouseModeController(
     private fun followSavedZoom() {
         if (config.zoomPercent == savedZoomPercent) return
         savedZoomPercent = config.zoomPercent
-        zoom = zoomOf(config)
+        zoom = MouseModeZoom.of(config)
     }
 
     /**
@@ -546,9 +541,6 @@ class MouseModeController(
         saveConfig { it.copy(zoomPercent = wantedZoomPercent) }
         savedZoomPercent = config.zoomPercent
     }
-
-    /** 設定中的遠近換算成放大倍率。 */
-    private fun zoomOf(config: MouseModeConfig): Double = (config.zoomPercent / PERCENT).coerceIn(TableCameraView.ZOOM_RANGE)
 
     /**
      * 開啟完整的客戶端設定，關閉後回到滑鼠模式。
@@ -992,7 +984,7 @@ class MouseModeController(
 
             condition?.inReach == true -> {
                 session = Session(seat, condition, spectating, settlementClicks)
-                zoom = zoomOf(config)
+                zoom = MouseModeZoom.of(config)
                 savedZoomPercent = config.zoomPercent
                 if (spectating) {
                     notice.show(Component.translatable(MinecraftMouseModeKeys.SPECTATE_HINT))
@@ -1498,9 +1490,6 @@ class MouseModeController(
         /** 鏡頭離開玩家的視角多少之後，藏起擋在前面的人。 */
         const val HIDING_PROGRESS: Double = 0.5
 
-        /** 百分比換算成倍率。 */
-        const val PERCENT: Double = 100.0
-
         /** 換算成整數百分比時容許的浮點誤差。 */
         const val PERCENT_TOLERANCE: Double = 1e-6
 
@@ -1509,9 +1498,6 @@ class MouseModeController(
 
         /** 從桌面往下半格，落在桌子的控制方塊內。 */
         const val HALF_BLOCK: Double = 0.5
-
-        /** 滾輪轉一格的放大倍率。 */
-        const val ZOOM_STEP: Double = 1.08
 
         /** 滾輪停下多久才保存遠近，連續捲動時不會每一格都寫檔。 */
         const val ZOOM_SAVE_TICKS: Int = 10

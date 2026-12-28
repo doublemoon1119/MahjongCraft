@@ -8,18 +8,14 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.MahjongCha
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.connection.MinecraftObserverConnection
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.connection.ObserverConnectionRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.delivery.TableStateDelivery
-import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocation
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.worldOf
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocationRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableSpaceCellDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableSpaceObstructionDelivery
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableSpaceObstructionPayloadDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableSpaceObstructionSync
 import net.minecraft.core.BlockPos
-import net.minecraft.core.registries.Registries
-import net.minecraft.resources.ResourceKey
-import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.MinecraftServer
-import net.minecraft.server.level.ServerLevel
 import kotlin.uuid.Uuid
 import kotlin.uuid.toJavaUuid
 
@@ -113,7 +109,7 @@ class TableSpaceObstructionService internal constructor(
             if (frozen(tableId)) return@forEach
             val entry = locations.get(tableId)
             val location = entry?.location
-            val world = location?.let { resolveWorld(server, it) }
+            val world = location?.let { server.worldOf(it) }
             if (entry == null || location == null || world == null) {
                 deliver(server, sync.planClear(tableId))
                 return@forEach
@@ -172,18 +168,6 @@ class TableSpaceObstructionService internal constructor(
         }
         val ticket = delivery.ticketFor(marker.source) ?: return false
         return delivery.sendRecorded(ticket, marker.recipient) { MahjongChannels.tableSpaceObstruction.sendTo(player, json, marker.payload) }
-    }
-
-    /**
-     * 依桌子位置查詢世界。
-     *
-     * @param server 目前的伺服器。
-     * @param location 桌子位置。
-     * @return 桌子所在世界。維度不存在時為 null。
-     */
-    private fun resolveWorld(server: MinecraftServer, location: TableLocation): ServerLevel? {
-        val id = ResourceLocation.tryParse(location.dimensionId) ?: return null
-        return server.getLevel(ResourceKey.create(Registries.DIMENSION, id))
     }
 
     /** 檢查頻率。 */
