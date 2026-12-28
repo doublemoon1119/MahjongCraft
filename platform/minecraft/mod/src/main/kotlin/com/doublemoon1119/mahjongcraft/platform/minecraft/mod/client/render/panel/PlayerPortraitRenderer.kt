@@ -32,7 +32,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.isKnownTile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.tileTextureResourceId
 import com.mojang.blaze3d.systems.RenderSystem
 import com.mojang.blaze3d.vertex.PoseStack
-import kotlinx.coroutines.CancellationException
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.renderer.LightTexture
@@ -148,7 +147,7 @@ class PlayerPortraitRenderer internal constructor(
 
     /**
      * 將宣告式頭像來源繪製於世界空間的正方形 slot。牌面保持 3:4 比例並水平置中。
-     * 一般來源失敗時使用內建頭像。取消例外與致命錯誤直接外傳。
+     * 來源失敗時使用內建頭像，包含來源丟出的取消例外。致命錯誤直接外傳。
      *
      * @param playerId 頭像所屬玩家 ID。
      * @param isAi 玩家是否為 AI，影響內建 fallback。
@@ -176,7 +175,7 @@ class PlayerPortraitRenderer internal constructor(
 
     /**
      * 將同一 portrait source 繪製於 GUI。提供者失敗時使用內建來源。
-     * 取消例外與致命錯誤直接外傳，不繼續繪製內建頭像。
+     * 致命錯誤直接外傳，不繼續繪製內建頭像。
      *
      * @param playerId 玩家識別碼。
      * @param isAi 是否為 AI。
@@ -466,7 +465,7 @@ class PlayerPortraitRenderer internal constructor(
 /**
  * 執行可使用內建外觀降級的呈現操作。
  *
- * 外觀提供者或繪製操作的一般例外會以失敗結果回傳。協程取消與致命錯誤則維持原樣向外傳遞。
+ * 外觀提供者或繪製操作的例外會以失敗結果回傳。操作同步執行，它丟出的取消例外也算失敗。致命錯誤則維持原樣向外傳遞。
  *
  * @param T 操作的回傳型別。
  * @param operation 要執行的外觀解析或繪製操作。
@@ -474,8 +473,6 @@ class PlayerPortraitRenderer internal constructor(
  */
 internal inline fun <T> runPresentationAttempt(operation: () -> T): Result<T> = try {
     Result.success(operation())
-} catch (cancelled: CancellationException) {
-    throw cancelled
 } catch (cause: Exception) {
     Result.failure(cause)
 }
@@ -485,7 +482,7 @@ internal inline fun <T> runPresentationAttempt(operation: () -> T): Result<T> = 
  *
  * - 解析失敗時繪製內建來源，但不會再嘗試第二次。
  * - 已解析的第三方來源繪製失敗時，再繪製一次內建來源。
- * - 兩個失敗回呼只接收一般例外。取消與致命錯誤由呈現邊界直接向外傳遞。
+ * - 兩個失敗回呼只接收例外。致命錯誤由呈現邊界直接向外傳遞。
  *
  * @param T 繪製操作的回傳型別。
  * @param resolved 外觀來源解析結果。

@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tableprop
 
 import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
+import com.doublemoon1119.mahjongcraft.flow.common.error.platform.isIsolatableInSynchronousCall
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.TablePropKindDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.TablePropTarget
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.character.CharacterPreviewCache
@@ -10,7 +11,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCra
 import net.minecraft.ReportedException
 import net.minecraft.client.multiplayer.ClientLevel
 import net.minecraft.world.entity.Entity
-import kotlin.coroutines.cancellation.CancellationException
 
 /**
  * 客戶端場景中畫出的桌上物件，例如牌譜回放當時桌上的點棒。工廠只在有界的 tick 工作中執行。
@@ -123,7 +123,7 @@ internal class ClientTablePropPreviews(
             block()
         } catch (cause: Throwable) {
             val root = (cause as? ReportedException)?.cause ?: cause
-            if (root is CancellationException || !failures.isIsolatable(root)) throw root
+            if (!failures.isIsolatableInSynchronousCall(root)) throw root
             val signature = "${cause::class.qualifiedName}:${cause.message}"
             if (reported.put(key.kind, signature) != signature) logger.warn("Table prop preview failed kind={}", key.kind, cause)
             postpone(key)

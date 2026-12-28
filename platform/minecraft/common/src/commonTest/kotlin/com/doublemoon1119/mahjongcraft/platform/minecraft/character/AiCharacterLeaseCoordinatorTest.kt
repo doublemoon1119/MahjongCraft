@@ -8,7 +8,7 @@ import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
+import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
@@ -163,24 +163,25 @@ class AiCharacterLeaseCoordinatorTest {
         assertEquals("release failed", failures.single().message)
     }
 
-    /** 取消不能被吞掉，但自有代理的清理仍須完成。 */
+    /** 提供者丟出的取消例外算是失敗：回報後不接管，自有代理仍會清理。 */
     @Test
-    fun `cancellation propagates after owned cleanup`() {
+    fun `a cancellation thrown while preparing is reported after owned cleanup`() {
         val lease = FakeLease(onPrepare = { throw CancellationException("cancelled") })
-        assertFailsWith<CancellationException> { coordinator.ensure(key(), { lease }) { true } }
+        assertNull(coordinator.ensure(key(), { lease }) { true })
         assertEquals(1, lease.releases)
         assertEquals(1, lease.discards)
-        assertTrue(failures.isEmpty())
+        assertIs<CancellationException>(failures.single())
     }
 
     /** 解除全部代理時，一個取消不會阻止其他角色清理。 */
     @Test
-    fun `stopping releases every character before propagating cancellation`() {
+    fun `stopping releases every character when one release throws a cancellation`() {
         val first = FakeLease(onRelease = { throw CancellationException("cancelled") })
         val second = FakeLease()
         coordinator.ensure(key(), { first }) { true }
         coordinator.ensure(key(), { second }) { true }
-        assertFailsWith<CancellationException> { coordinator.stopSession() }
+        coordinator.stopSession()
+        assertIs<CancellationException>(failures.single())
         assertEquals(1, first.discards)
         assertEquals(1, second.discards)
         assertTrue(coordinator.keys().isEmpty())

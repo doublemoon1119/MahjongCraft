@@ -467,7 +467,8 @@ The usual F3+B setting may apply to these previews, consistently with player pre
 Keep the caller's GUI model-view transform intact; reset the origin only for offscreen capture
 using its own projection. Restore graphics and dispatcher settings even when an external renderer
 fails. Isolatable failures
-fall back with bounded retries; cancellation and fatal errors propagate.
+fall back with bounded retries, and fatal errors propagate. These calls are synchronous, so a cancellation
+exception thrown by an extension is isolated like its other failures.
 
 Small portraits may still use a captured model image when an explicit FACE is unavailable. These
 images have their own bounded 64-entry, 128-by-128 cache; a portrait request does not turn a room model

@@ -105,13 +105,13 @@ class RoomMemberAppearanceResolverTest {
         assertEquals("registry", failure.providerId)
     }
 
-    /** 取消解析時不應被外觀 fallback 吞掉。 */
+    /** 來源丟出的取消例外與一般失敗一樣改用預設外觀並警告。 */
     @Test
-    fun `propagates cancellation from the registry`() {
+    fun `a cancellation thrown by the registry falls back`() {
         val resolver = RoomMemberAppearanceResolver(
             sources = object : FakeRegistry() {
                 /**
-                 * 模擬外觀來源解析被取消。
+                 * 模擬外觀來源丟出取消例外。
                  *
                  * @param context 成員外觀解析脈絡。
                  * @return 不會回傳。此案例固定拋出取消例外。
@@ -120,9 +120,7 @@ class RoomMemberAppearanceResolverTest {
             },
         )
 
-        assertFailsWith<CancellationException> {
-            resolver.resolve(PLAYER_ID, isAi = false)
-        }
+        assertIs<RoomMemberAppearanceResolver.Warning.ProviderFailed>(resolver.resolve(PLAYER_ID, isAi = false).warning)
     }
 
     /** 致命錯誤不應被外觀 fallback 轉成一般警告。 */

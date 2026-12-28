@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.character
 
 import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
+import com.doublemoon1119.mahjongcraft.flow.common.error.platform.isIsolatableInSynchronousCall
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.character.v0.AiCharacterDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.player.v0.PlayerPortraitSource
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterSnapshot
@@ -14,7 +15,6 @@ import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.multiplayer.ClientLevel
 import net.minecraft.world.entity.Entity
-import kotlin.coroutines.cancellation.CancellationException
 import kotlin.uuid.Uuid
 import kotlin.uuid.toJavaUuid
 
@@ -85,7 +85,7 @@ internal class ClientAiCharacterPreviews(
                     }
                 } catch (cause: Throwable) {
                     val root = (cause as? ReportedException)?.cause ?: cause
-                    if (root is CancellationException || !failures.isIsolatable(root)) throw root
+                    if (!failures.isIsolatableInSynchronousCall(root)) throw root
                     val id = character.preview?.capabilityId ?: character.id
                     val signature = "${cause::class.qualifiedName}:${cause.message}"
                     if (reported.put(id, signature) != signature) logger.warn("Character preview failed capabilityId={}", id, cause)
@@ -203,7 +203,7 @@ internal class ClientAiCharacterPreviews(
             block()
         } catch (cause: Throwable) {
             val root = (cause as? ReportedException)?.cause ?: cause
-            if (root is CancellationException || !failures.isIsolatable(root)) throw root
+            if (!failures.isIsolatableInSynchronousCall(root)) throw root
             val id = character?.preview?.capabilityId ?: character?.id ?: "loaded_entity"
             val signature = "${cause::class.qualifiedName}:${cause.message}"
             if (reported.put(id, signature) != signature) logger.warn("Character model preview failed capabilityId={}", id, cause)

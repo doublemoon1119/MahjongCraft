@@ -19,7 +19,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.table.prop.updateTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.CenterReservation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftMessageKeys
-import kotlinx.coroutines.CancellationException
 import net.minecraft.ChatFormatting
 import net.minecraft.core.BlockPos
 import net.minecraft.network.chat.Component
@@ -175,10 +174,6 @@ class EntityTablePropPresenter(
             recordCenterEntities(presentation, targets, findManagedProps(world, presentation.tableId, presentation.matchId, controllerPos))
             table.blockEntity.setChanged()
             return TablePropPresentationResult.PRESENTED
-        } catch (cancelled: CancellationException) {
-            existing.forEach { it.entity.discard() }
-            spawned.forEach(Entity::discard)
-            throw cancelled
         } catch (failure: Exception) {
             logger.warn("Table prop presentation failed for table {}", presentation.tableId, failure)
             return fail(presentation, world, existing, spawned, failure.message ?: failure.javaClass.simpleName)

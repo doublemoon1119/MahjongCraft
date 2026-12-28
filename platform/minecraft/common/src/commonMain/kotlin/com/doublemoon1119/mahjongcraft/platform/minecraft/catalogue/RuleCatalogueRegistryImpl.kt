@@ -1,11 +1,11 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.catalogue
 
 import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
+import com.doublemoon1119.mahjongcraft.flow.common.error.platform.isIsolatableInSynchronousCall
 import com.doublemoon1119.mahjongcraft.logic.config.MahjongRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.id.NamespacedId
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.v0.RuleCatalogueProvider
 import com.doublemoon1119.mahjongcraft.platform.minecraft.compatibility.RemoveIn
-import kotlin.coroutines.cancellation.CancellationException
 
 /**
  * [RuleCatalogueRegistry] 的記憶體實作。來源丟出的失敗回報為 [RuleCatalogueResolution.ProviderFailed]，不冒充空目錄。
@@ -43,7 +43,7 @@ class RuleCatalogueRegistryImpl(
         return try {
             resolve(provider, config)
         } catch (cause: Throwable) {
-            if (cause is CancellationException || !failurePolicy.isIsolatable(cause)) throw cause
+            if (!failurePolicy.isIsolatableInSynchronousCall(cause)) throw cause
             RuleCatalogueResolution.ProviderFailed(cause)
         }
     }

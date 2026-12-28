@@ -988,7 +988,7 @@ class ServerThreadGamePresentationPublisher(
             val state = game.tableState
             val movesWonTile = (game.pendingTransition as? PendingGameTransition.AwaitContinuationPresentation)?.wonTile != null
             val progress = WinPresentationProgress()
-            // 調整器在收尾範圍內呼叫：它同步丟出取消例外時，仍以原始請求收尾再往外丟。
+            // 調整器在收尾範圍內呼叫：它丟出無法隔離的錯誤時，仍以原始請求收尾再往外丟。
             var effectiveRequest = request
             var pausesContinuingRound = false
             var completedNormally = false

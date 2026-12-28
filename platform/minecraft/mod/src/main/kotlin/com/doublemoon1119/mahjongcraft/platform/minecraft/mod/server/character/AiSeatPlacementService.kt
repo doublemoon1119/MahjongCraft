@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.character
 
 import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
+import com.doublemoon1119.mahjongcraft.flow.common.error.platform.isIsolatableInSynchronousCall
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterBindingKey
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.seating.v0.SeatPlacementContext
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.BlockUseInterception
@@ -162,7 +163,7 @@ internal class AiSeatPlacementService(
             }
             return InteractionResult.FAIL
         } catch (cause: Throwable) {
-            if (!failurePolicy.isIsolatable(cause)) throw cause
+            if (!failurePolicy.isIsolatableInSynchronousCall(cause)) throw cause
             logger.warn(
                 "AI seat placement failed providerId={} tableId={} matchId={} playerId={}",
                 providerId,

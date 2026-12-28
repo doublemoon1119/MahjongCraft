@@ -1,11 +1,12 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.player
 
 import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
+import com.doublemoon1119.mahjongcraft.flow.common.error.platform.isIsolatableInSynchronousCall
 import com.doublemoon1119.mahjongcraft.logic.id.NamespacedId
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.player.v0.PlayerPortraitSourceContext
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.player.v0.PlayerPortraitSourceDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.player.v0.PlayerPortraitSourceProvider
-import kotlin.coroutines.cancellation.CancellationException
+
 /**
  * [PlayerPortraitSourceRegistry] 的記憶體實作。priority 較高者先執行，同分依 ID 排序。
  *
@@ -55,10 +56,8 @@ class PlayerPortraitSourceRegistryImpl(
         candidates.forEach { entry ->
             val source = try {
                 entry.provider.resolve(context)
-            } catch (cancelled: CancellationException) {
-                throw cancelled
             } catch (cause: Throwable) {
-                if (!failurePolicy.isIsolatable(cause)) throw cause
+                if (!failurePolicy.isIsolatableInSynchronousCall(cause)) throw cause
                 throw PlayerPortraitSourceProviderException(entry.providerId, cause)
             }
             source?.let {

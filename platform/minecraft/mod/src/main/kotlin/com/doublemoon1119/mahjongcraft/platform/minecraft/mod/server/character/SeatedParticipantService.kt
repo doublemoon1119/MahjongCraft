@@ -7,6 +7,7 @@ import com.doublemoon1119.mahjongcraft.ai.MahjongAiStrategyRegistry
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.AppCoroutineScope
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.CoroutineDispatchers
 import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
+import com.doublemoon1119.mahjongcraft.flow.common.error.platform.isIsolatableInSynchronousCall
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RoomParticipantIdentity
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.platform.Room
@@ -658,7 +659,7 @@ internal class SeatedParticipantService(
                 }
                 return ParticipantCheck.Eligible(description)
             } catch (cause: Throwable) {
-                if (cause is CancellationException || !failurePolicy.isIsolatable(cause)) throw cause
+                if (!failurePolicy.isIsolatableInSynchronousCall(cause)) throw cause
                 val signature = "${cause::class.qualifiedName}:${cause.message}"
                 if (reported.put(definition.id, signature) != signature) logger.warn("Room participant callback failed providerId={} entityId={}", definition.id, entity.uuid, cause)
                 return ParticipantCheck.Unavailable

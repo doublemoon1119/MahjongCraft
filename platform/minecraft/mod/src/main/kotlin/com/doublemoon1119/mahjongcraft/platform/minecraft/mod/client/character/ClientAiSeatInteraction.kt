@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.character
 
 import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.parseCanonicalUuidOrNull
 import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
+import com.doublemoon1119.mahjongcraft.flow.common.error.platform.isIsolatableInSynchronousCall
 import com.doublemoon1119.mahjongcraft.format.protocol.conversion.platform.NetworkJson
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.network.registerClientReceiver
@@ -56,7 +57,7 @@ internal object ClientAiSeatInteraction {
                 try {
                     if (definition.provider.supports(stack.copy())) return@onClientUseEntity InteractionResult.SUCCESS
                 } catch (cause: Throwable) {
-                    if (!failures.isIsolatable(cause)) throw cause
+                    if (!failures.isIsolatableInSynchronousCall(cause)) throw cause
                     logger.warn("Seat item matching failed providerId={}", definition.id, cause)
                     return@onClientUseEntity InteractionResult.FAIL
                 }

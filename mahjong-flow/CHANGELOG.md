@@ -35,6 +35,8 @@ Changes to the MahjongCraft flow library: rooms, matches and their services. The
 
 - When a win on a declared tile, such as robbing a kan, does not end the round, that tile now moves from the
   declarer's hand to their discards. The match used to be aborted at the declarer's next decision.
+- A cancellation thrown by a `WinCelebrationCueResolver` is reported as a failure of that resolver, and that winner has no
+  celebration cues. It used to interrupt the presentation of a win that was already committed.
 
 ## 0.4.1 - 2026-12-24
 
