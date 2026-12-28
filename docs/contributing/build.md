@@ -175,20 +175,24 @@ there, by hand in the Central Portal.
 
 ### Making a release
 
-1. Prepare the release commit: remove `-SNAPSHOT` from the versions to release, and rename `## Unreleased` in their
+1. Review the public API that is new since the last release of each version line to release. Compare its reference
+   signatures with that release's tag, for example `git diff flow/v0.4.1 -- "mahjong-flow/*.api"`. For every added
+   declaration, check that extensions need it and that no other public declaration already covers it. Remove or change
+   what does not hold up now: after the release that is a breaking change.
+2. Prepare the release commit: remove `-SNAPSHOT` from the versions to release, and rename `## Unreleased` in their
    changelogs to the version and date, with a new empty `## Unreleased` above it (see
    [Changelogs](versioning.md#changelogs)). Run `updateTutorialVersions` to show the released versions in the
    [extension tutorial](../tutorial/README.md); it is also the way to update the tutorial after changing a dependency.
-2. Every CI workflow must pass on that commit on `main`, in its first attempt with no job skipped. When jobs were
+3. Every CI workflow must pass on that commit on `main`, in its first attempt with no job skipped. When jobs were
    repeated, or skipped because only Markdown changed, start the workflows by hand first. `CI (Minecraft normal speed)`
    never starts on its own: start it on `main` with every target and test. Also run it a few days before the release, so
    there is time to fix what it finds. The workflow `Release` checks all of this and stops otherwise.
-3. Start `Release` by hand on `main`. The summary of the job `Compare and join` lists the files for players, what each
+4. Start `Release` by hand on `main`. The summary of the job `Compare and join` lists the files for players, what each
    contains and the release notes. Approve `Sign`, and then `Upload for validation`.
-4. Compare the validated deployment in the Central Portal with the run's summary, which names the deployment, the hash of
+5. Compare the validated deployment in the Central Portal with the run's summary, which names the deployment, the hash of
    the ZIP and every library. Publish or drop it there.
-5. After publishing, approve `Tag`. It waits until Maven Central has published the files and then creates the signed tags.
-6. When the release has files for players, `GitHub Release` then waits together with one job for each store that the
+6. After publishing, approve `Tag`. It waits until Maven Central has published the files and then creates the signed tags.
+7. When the release has files for players, `GitHub Release` then waits together with one job for each store that the
    product names in its `stores.json`. One approval starts them all.
 
 The run stays open while it waits for an approval, for up to 30 days, and no other release starts meanwhile. When a

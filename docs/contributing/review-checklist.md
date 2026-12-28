@@ -114,6 +114,7 @@ Examples of failures:
 - Can a third-party rule do this through public API, without copying internal code?
 - Does the design hold for real variants beyond the bundled rules, such as other player counts, dealer
   rotation, claim priority, bonus tiles, tile exchanges and dice openings?
+- Is this information or behaviour already available through another public declaration, also in another module?
 - Does a capability exist only because a bundled rule needed it, or is it described in rule-neutral terms?
 - Is there a known practice the extension point still cannot express, and is that gap recorded?
 
@@ -123,6 +124,8 @@ Examples of failures:
   persistence module can provide.
 - An opening contract that supports a single roll by the dealer only, so rules that roll more than once
   cannot be expressed.
+- A provider that states how many wall tiles a rule reveals at most, although the rule module already does. A rule that
+  fills in only one of them gets room for the tiles on the table but no tile backs in the round info.
 
 ## Testability
 
