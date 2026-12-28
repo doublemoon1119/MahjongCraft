@@ -110,6 +110,8 @@ jobs:
         run: kotlin .github/scripts/hang-limit-test.main.kts
       - name: Check the automated test evidence collector
         run: kotlin .github/scripts/autotest-collect-test.main.kts
+      - name: Check the client step check
+        run: kotlin .github/scripts/client-steps-test.main.kts
       - name: Check the workflow result check
         run: kotlin .github/scripts/ci-result-test.main.kts
       - name: Check the signing and upload of the libraries
