@@ -165,9 +165,15 @@ fun track(handle: ProcessHandle): Tracked {
     return Tracked(handle.pid(), startOf(handle), command.take(500), daemon = "GradleDaemon" in command)
 }
 
-/** The live handle of a tracked process, or null when the PID is gone or now belongs to another process. */
-fun live(process: Tracked): ProcessHandle? = ProcessHandle.of(process.pid).orElse(null)
-    ?.takeIf { it.isAlive && startOf(it) == process.start && !isZombie(process.pid) }
+/**
+ * The live handle of a tracked process, or null when the PID is gone or now belongs to another process. A zombie counts
+ * as gone, but its /proc entry can vanish at any moment, and an unreadable state does not count as a zombie. The state
+ * is therefore read first: a process that vanishes before or after that is no longer alive in the check that follows.
+ */
+fun live(process: Tracked): ProcessHandle? {
+    if (isZombie(process.pid)) return null
+    return ProcessHandle.of(process.pid).orElse(null)?.takeIf { it.isAlive && startOf(it) == process.start }
+}
 
 fun procState(pid: Long): String? = if (!isLinux) {
     null
@@ -356,8 +362,8 @@ fun terminate(options: Options, command: Process, record: MutableMap<String, Any
     // The killed processes and the command share one confirmation deadline.
     val confirmEnd = TimeSource.Monotonic.markNow() + killConfirmLimit
     waitUntil(killConfirmLimit) { all.none { live(it) != null } }
-    val notGone = all.filter { live(it) != null }.map { it.pid }
-    if (notGone.isNotEmpty()) errors += "processes $notGone were still there after they were killed"
+    val notGone = all.filter { live(it) != null }.map { "${it.pid} (state ${procState(it.pid) ?: "unknown"}, ${it.command})" }
+    if (notGone.isNotEmpty()) errors += "processes were still there after they were killed: ${notGone.joinToString()}"
     val commandWait = (-confirmEnd.elapsedNow()).coerceAtLeast(Duration.ZERO)
     if (!command.waitFor(commandWait.inWholeMilliseconds, TimeUnit.MILLISECONDS)) errors += "the command did not exit after it was killed"
     record["killedAfterGrace"] = survivors
