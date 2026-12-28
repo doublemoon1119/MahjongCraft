@@ -91,6 +91,7 @@ class FakeServer {
             // The last answer for a path is given again and again.
             val prepared = answers["${exchange.requestMethod} $path"] ?: answers[path]
             val (code, text) = prepared?.let { if (it.size > 1) it.removeFirst() else it.first() } ?: (404 to "no answer for $path")
+            if (code == 302) exchange.responseHeaders["Location"] = listOf(text)
             val bytes = text.encodeToByteArray()
             exchange.sendResponseHeaders(code, if (code == 204) -1 else bytes.size.toLong())
             exchange.responseBody.use { if (code != 204) it.write(bytes) }
@@ -98,7 +99,7 @@ class FakeServer {
         server.start()
     }
 
-    /** Sets the answers for a path, or for `<method> <path>`. */
+    /** Sets the answers for a path, or for `<method> <path>`. The text of a 302 is the address it leads to. */
     fun answer(path: String, vararg texts: Pair<Int, String>) = answers.set(path, ArrayDeque(texts.toList()))
 
     fun stop() = server.stop(0)

@@ -112,11 +112,11 @@ fun requestTo(address: String): HttpRequest.Builder = HttpRequest.newBuilder(URI
  * Sends a request. A GET is repeated while the service is busy, answers with a server error or cannot be reached: up to six
  * attempts, which wait about a minute in all. Every other request is sent once, because it may have taken effect.
  */
-fun send(request: HttpRequest): HttpResponse<String> {
+fun send(request: HttpRequest, client: HttpClient = http): HttpResponse<String> {
     var pause = Duration.ofSeconds(2)
     repeat(if (request.method() == "GET") 5 else 0) {
         val problem = try {
-            val answer = http.send(request, HttpResponse.BodyHandlers.ofString())
+            val answer = client.send(request, HttpResponse.BodyHandlers.ofString())
             if (answer.statusCode() != 429 && answer.statusCode() < 500) return answer
             answer.statusCode().toString()
         } catch (failure: IOException) {
@@ -126,7 +126,7 @@ fun send(request: HttpRequest): HttpResponse<String> {
         Thread.sleep(pause.toMillis())
         pause = pause.multipliedBy(2)
     }
-    return http.send(request, HttpResponse.BodyHandlers.ofString())
+    return client.send(request, HttpResponse.BodyHandlers.ofString())
 }
 
 /** Calls the GitHub API and returns the JSON value it answers with, or null when the answer is empty. */

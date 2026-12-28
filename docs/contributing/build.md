@@ -372,6 +372,11 @@ MAHJONGCRAFT_REPLAY_MEASUREMENT_BATCHES=5 ./gradlew -PmahjongcraftTarget=core \
     own, the next run finds none of the large ones left. Check the total under the repository's Actions
     caches before letting another job save.
 
+    `CI cache cleanup` deletes the caches that newer ones have replaced once the workflows of a push to the
+    default branch have finished, and does nothing while another workflow runs. It reads the caches in use from
+    the logs of the jobs whose names start with `Verify (`, so give that name to a job that saves the cache and
+    list its workflow in `ci-cache-cleanup.yml`. Start it by hand to see the list without deleting anything.
+
     Maven Central rate-limits busy CI runners (HTTP 429), and GitHub-hosted runners share their
     addresses with other jobs, so CI downloads from Google's mirror of Maven Central first:
     - The init script `maven-central-mirror.init.gradle.kts` is copied into the Gradle user home's `init.d`. In
