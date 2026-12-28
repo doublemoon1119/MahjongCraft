@@ -809,6 +809,34 @@ class HistoryArchiveServiceTest {
         assertTrue(fixture.service.blockedMatchIds.isEmpty(), "Identical pending content is not a conflict.")
     }
 
+    /** 一次對帳找到多個問題時，只在結束時公布最後的錯誤摘要。對帳途中讀到的仍是前一次的結果，不是還沒判定完的問題。 */
+    @Test
+    fun `reconciliation publishes only its final error`() = runTest {
+        val fixture = openArchive("mahjongcraft-history-final-error-")
+        val event = fixture.matchEvents().first()
+        fixture.database.appendPendingBatch(listOf(fixture.record(event)))
+        val errorsWhileReconciling = mutableListOf<String?>()
+        lateinit var service: HistoryArchiveService
+        service = fixture.newService(
+            pendingEvents = PendingHistoryEvents(),
+            log = object : HistoryLog {
+                override fun isEnabled(source: String, level: HistoryLogLevel): Boolean = true
+
+                override fun log(source: String, level: HistoryLogLevel, message: String, cause: Throwable?) {
+                    errorsWhileReconciling += service.lastArchiveError
+                }
+            },
+        )
+
+        service.reconcile(
+            database = fixture.database,
+            recording = HistoryRecordingState(pendingEvents = listOf(event.copy(occurredAtEpochMillis = 999))),
+        )
+
+        assertEquals(listOf<String?>(null, null), errorsWhileReconciling, "The orphan and the conflict are logged before the result is published.")
+        assertEquals("History event identity conflicts with SQLite content", service.lastArchiveError)
+    }
+
     /** 當掉前已寫進資料庫、尚未確認的事件留在待寫佇列時，序號都小於權威存檔的下一個序號，不是孤兒。 */
     @Test
     fun `written but unacknowledged events are not orphans`() = runTest {
@@ -868,19 +896,21 @@ class HistoryArchiveServiceTest {
          * @param pendingEvents 新服務讀取待寫事件的方式。
          * @param replayQueryBytes 查詢時讀取牌譜的位元組上限。
          * @param replayReadLimits 查詢時讀取牌譜的資源上限。
+         * @param log 接收新服務的記錄。
          * @return 新的對帳服務。
          */
         fun newService(
             pendingEvents: PendingHistoryEvents,
             replayQueryBytes: Int = HISTORY_REPLAY_QUERY_BYTES,
             replayReadLimits: ReplayReadLimits = ReplayReadLimits(),
+            log: HistoryLog = SilentHistoryLog,
         ): HistoryArchiveService = HistoryArchiveService(
             mapper = mapper,
             registries = registries,
             moduleRegistry = MahjongModuleRegistryImpl().also(::registerBundledRuleModules),
             venueDimension = { null },
             presentationNotes = ReplayPresentationNotes.NONE,
-            log = SilentHistoryLog,
+            log = log,
             appearanceFor = appearance,
             replayReadLimits = replayReadLimits,
             replayQueryBytes = replayQueryBytes,
