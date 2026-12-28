@@ -8,7 +8,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStepTickLease
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestWorld
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.SCREEN_SETTLE_TICKS
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.pressButton
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.selectPacks
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.usesKey
@@ -16,7 +15,11 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.theme.ResourcePackSelection
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.theme.ThemeSwitcher
 import com.doublemoon1119.mahjongcraft.platform.minecraft.theme.MinecraftThemeScreenKeys
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import net.minecraft.client.gui.components.AbstractWidget
 import org.koin.core.context.GlobalContext
@@ -156,9 +159,9 @@ internal object AutotestThemePreviewStep : AutotestStep {
         val original = store.current
         try {
             store.save(original.copy(tileLabelsEnabled = false))
-            val hidden = capturePreview("labels-off") ?: return false
+            val hidden = capturePreview("labels-off")?.let { readPreviews(listOf(it)) }?.single() ?: return false
             store.save(original.copy(tileLabelsEnabled = true))
-            val shown = capturePreview("labels-on") ?: return false
+            val shown = capturePreview("labels-on")?.let { readPreviews(listOf(it)) }?.single() ?: return false
             check("The tile set shows labels only when the player wants them", difference(hidden, shown) > MINIMUM_LABEL_CHANGE)
         } finally {
             store.save(original)
@@ -180,49 +183,63 @@ internal object AutotestThemePreviewStep : AutotestStep {
     }
 
     /**
-     * 截下每一頁的預覽框。
+     * 截下每一頁的預覽框。全部截完才一起讀回，寫檔與讀檔不擋住下一頁。
      *
      * @param look 目前預覽的外觀，用於截圖名稱。
      * @param category 只截這個分類。省略時截全部分類。
      * @return 每一頁的預覽框。無法截圖時為 null，已記為一項檢查。
      */
     private suspend fun AutotestContext.capturePages(look: String, category: String? = null): Map<Page, BufferedImage>? {
-        val pictures = mutableMapOf<Page, BufferedImage>()
+        val shots = mutableMapOf<Page, PreviewShot>()
         PAGES.filter { category == null || it.category == category }.groupBy(Page::category).forEach { (key, pages) ->
             if (!check("The category $key is pressed", pressButton(key))) return null
-            settle()
             pages.forEach { page ->
-                pictures[page] = capturePreview("$look-${page.name}") ?: return null
+                shots[page] = capturePreview("$look-${page.name}") ?: return null
                 if (!check("The next page is pressed", pressButton(MinecraftThemeScreenKeys.NEXT_PAGE))) return null
             }
         }
-        return pictures
+        val pictures = readPreviews(shots.values.toList()) ?: return null
+        return shots.keys.zip(pictures).toMap()
     }
 
     /**
-     * 截下目前這一頁，取出兩個換頁箭頭之間的範圍。
+     * 截下目前這一頁，記下兩個換頁箭頭的位置。截圖本身會先等畫面穩定。
      *
      * @param name 截圖名稱。
-     * @return 預覽框的內容。無法截圖時為 null，已記為一項檢查。
+     * @return 還沒讀回的截圖。無法截圖時為 null，已記為一項檢查。
      */
-    private suspend fun AutotestContext.capturePreview(name: String): BufferedImage? {
-        settle()
-        val image = if (screenshot(name)) finishedScreenshot(name)?.let { ImageIO.read(it.toFile()) } else null
+    private suspend fun AutotestContext.capturePreview(name: String): PreviewShot? {
+        val captured = screenshot(name)
         val previous = arrow(MinecraftThemeScreenKeys.PREVIOUS_PAGE)
         val next = arrow(MinecraftThemeScreenKeys.NEXT_PAGE)
-        if (!check("The preview $name can be read back", image != null && previous != null && next != null)) return null
-        checkNotNull(image)
+        if (!check("The preview $name is captured between its page arrows", captured && previous != null && next != null)) return null
         checkNotNull(previous)
         checkNotNull(next)
-        val scale = image.width / client.window.guiScaledWidth.toDouble()
-        val left = ((previous.x + previous.width) * scale).toInt()
-        val halfHeight = (previous.height * scale * VISIBLE_ARROW_HEIGHTS / 2).toInt()
-        val centre = ((previous.y + previous.height / 2) * scale).toInt()
-        return image.getSubimage(left, centre - halfHeight, (next.x * scale).toInt() - left, halfHeight * 2)
+        return PreviewShot(
+            name = name,
+            left = previous.x + previous.width,
+            right = next.x,
+            centre = previous.y + previous.height / 2,
+            arrowHeight = previous.height,
+            screenWidth = client.window.guiScaledWidth,
+        )
     }
 
-    /** 等畫面穩定。主選單沒有世界，改以用戶端的刻數計算。 */
-    private suspend fun AutotestContext.settle() = if (client.level == null) waitClientTicks(SCREEN_SETTLE_TICKS) else waitTicks(SCREEN_SETTLE_TICKS)
+    /**
+     * 等截圖寫完後同時讀回，各取出預覽框的範圍。
+     *
+     * @param shots 要讀回的截圖。
+     * @return 依 [shots] 順序的預覽框內容。有任何一張讀不回來時為 null，已記為一項檢查。
+     */
+    private suspend fun AutotestContext.readPreviews(shots: List<PreviewShot>): List<BufferedImage>? {
+        val files = shots.map { it to finishedScreenshot(it.name) }
+        val pictures = coroutineScope {
+            files.map { (shot, file) -> async(Dispatchers.IO) { file?.let { ImageIO.read(it.toFile()) }?.let(shot::crop) } }.awaitAll()
+        }
+        val unread = shots.zip(pictures).filter { (_, picture) -> picture == null }.map { (shot, _) -> shot.name }
+        if (!check("The previews can be read back", unread.isEmpty(), unread.toString())) return null
+        return pictures.filterNotNull()
+    }
 
     /**
      * 目前畫面的換頁箭頭。
@@ -248,6 +265,31 @@ internal object AutotestThemePreviewStep : AutotestStep {
             }
         }
         return different.toDouble() / (first.width * first.height)
+    }
+
+    /**
+     * 一張還沒讀回的預覽截圖，位置以介面座標表示。
+     *
+     * @property name 截圖名稱。
+     * @property left 預覽框的左緣。
+     * @property right 預覽框的右緣。
+     * @property centre 換頁箭頭的垂直中心。
+     * @property arrowHeight 換頁箭頭的高度。
+     * @property screenWidth 截圖時的介面寬度。
+     */
+    private data class PreviewShot(val name: String, val left: Int, val right: Int, val centre: Int, val arrowHeight: Int, val screenWidth: Int) {
+        /**
+         * 取出兩個換頁箭頭之間的範圍。
+         *
+         * @param image 整張截圖。
+         * @return 預覽框的內容。
+         */
+        fun crop(image: BufferedImage): BufferedImage {
+            val scale = image.width / screenWidth.toDouble()
+            val x = (left * scale).toInt()
+            val halfHeight = (arrowHeight * scale * VISIBLE_ARROW_HEIGHTS / 2).toInt()
+            return image.getSubimage(x, (centre * scale).toInt() - halfHeight, (right * scale).toInt() - x, halfHeight * 2)
+        }
     }
 
     /**
