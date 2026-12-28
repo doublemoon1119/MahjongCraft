@@ -24,6 +24,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       code: ${{ steps.changes.outputs.code }}
+      ci-scripts: ${{ steps.changes.outputs.ci-scripts }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -88,40 +89,55 @@ jobs:
           path: build-logic/**/build/reports/
           retention-days: 7
 
-  # Runs the self-test of hang-limit.main.kts, the hang limit of the verify step and the automated tests, on this
-  # runner image: a command's exit status passes through, an exit seen at the deadline counts as the limit, a stuck
-  # JVM is dumped and stopped, and a fake Gradle daemon that keeps launching processes is frozen and stopped. It also runs
-  # the self-test of autotest-collect.main.kts, which reads the evidence of an incomplete automated test run, and of
-  # ci-result.main.kts, which decides a workflow's result job, of the scripts that release the libraries, the tags and
-  # the files for players, and of cache-cleanup.main.kts, which deletes replaced caches.
-  hang-limit:
-    name: Hang limit
+  # Runs the self-tests of the CI scripts on this runner image: the hang limit of the verify step and the automated tests,
+  # the collector of an incomplete automated test run's evidence, the check that every client step ran, the decision of a
+  # workflow's result job, the scripts that release the libraries, the tags and the files for players, and the cleanup
+  # of replaced caches. They test the files under .github/ only, so a branch or pull request that changes none of them
+  # skips this job.
+  ci-scripts:
+    name: CI scripts
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: needs.changes.outputs.code == 'true' && needs.changes.outputs.ci-scripts == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      LOGS: build/ci-script-tests
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "25"
-      - name: Check the hang limit
-        run: kotlinr .github/scripts/hang-limit-test.main.kts
-      - name: Check the automated test evidence collector
-        run: kotlinr .github/scripts/autotest-collect-test.main.kts
-      - name: Check the client step check
-        run: kotlinr .github/scripts/client-steps-test.main.kts
-      - name: Check the workflow result check
-        run: kotlinr .github/scripts/ci-result-test.main.kts
-      - name: Check the signing and upload of the libraries
-        run: kotlinr .github/scripts/library-bundle-test.main.kts
-      - name: Check the tags of a release
-        run: kotlinr .github/scripts/release-tags-test.main.kts
-      - name: Check the release of the files for players
-        run: kotlinr .github/scripts/player-release-test.main.kts
-      - name: Check the cleanup of the caches
-        run: kotlinr .github/scripts/cache-cleanup-test.main.kts
+      # Three at a time leave the hang limit test, whose waits for processes are bounded, enough of the four processors.
+      # The longest ones come first.
+      - name: Run the self-tests
+        run: |
+          mkdir -p "$LOGS"
+          run_test() {
+            SECONDS=0
+            if kotlinr ".github/scripts/$1-test.main.kts" > "$LOGS/$1.log" 2>&1; then
+              echo "ok   $1 (${SECONDS} s)"
+            else
+              echo "::error::The self-test $1 failed; its output is in the next step"
+              return 1
+            fi
+          }
+          export -f run_test
+          printf '%s\n' \
+            library-bundle player-release hang-limit cache-cleanup ci-result client-steps release-tags autotest-collect |
+            xargs -P 3 -I{} bash -c 'run_test "$1"' _ {}
+      # The hang limit test prints the errors it provokes, which are not errors of this job.
+      - name: Show their output
+        if: always()
+        run: |
+          for log in "$LOGS"/*.log; do
+            echo "::group::$(basename "$log" .log)"
+            echo "::stop-commands::self-test-output"
+            cat "$log"
+            echo
+            echo "::self-test-output::"
+            echo "::endgroup::"
+          done
 
   # Writes the release plan the way a release does, with the targets of every release train, so a plan that cannot be made
   # shows up before a release.
@@ -213,7 +229,7 @@ jobs:
   # the targets are and whether the change skipped them.
   result:
     name: CI (core) result
-    needs: [changes, repository, build-logic, hang-limit, release-plan, targets, verify, wasm-tests]
+    needs: [changes, repository, build-logic, ci-scripts, release-plan, targets, verify, wasm-tests]
     if: always()
     runs-on: ubuntu-latest
     steps:

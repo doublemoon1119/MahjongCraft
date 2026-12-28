@@ -7,17 +7,22 @@ outputs:
   code:
     description: '"true" to run the full CI, "false" when only Markdown outside src/ was modified or added.'
     value: ${{ steps.detect.outputs.code }}
+  ci-scripts:
+    description: '"true" to run the self-tests of the CI scripts, "false" when a branch or pull request changes nothing under .github/.'
+    value: ${{ steps.detect.outputs.ci-scripts }}
 
 runs:
   using: composite
   steps:
-    # The rules live in detect-changes.sh; its own test runs first, so a broken rule fails the job instead of
-    # skipping CI.
+    # The rules live in detect-changes.sh and detect-ci-changes.sh; their own test runs first, so a broken rule fails the
+    # job instead of skipping CI.
     - name: Test the change rules
       shell: bash
       run: bash "${GITHUB_ACTION_PATH}/test-detect-changes.sh"
     # A manual run always runs everything. A push compares with the commit the branch pointed to before it; a pull
-    # request compares from where it branched off its base.
+    # request compares from where it branched off its base. The self-tests of the CI scripts always run on the default
+    # branch, where they also notice a new runner image. A push to another branch compares .github/ with the default
+    # branch, so a later push cannot hide that an earlier one broke a script.
     - id: detect
       name: Compare the changed files
       shell: bash
@@ -26,11 +31,23 @@ runs:
         PUSH_BEFORE: ${{ github.event.before }}
         PULL_BASE: ${{ github.event.pull_request.base.sha }}
         PULL_HEAD: ${{ github.event.pull_request.head.sha }}
+        DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
       run: |
+        ci_scripts=true
         case "$EVENT" in
-          push) code="$(bash "${GITHUB_ACTION_PATH}/detect-changes.sh" "$PUSH_BEFORE" "$GITHUB_SHA")" ;;
-          pull_request) code="$(bash "${GITHUB_ACTION_PATH}/detect-changes.sh" "$PULL_BASE" "$PULL_HEAD" three-dot)" ;;
+          push)
+            code="$(bash "${GITHUB_ACTION_PATH}/detect-changes.sh" "$PUSH_BEFORE" "$GITHUB_SHA")"
+            if [ "$GITHUB_REF" != "refs/heads/$DEFAULT_BRANCH" ]; then
+              ci_scripts="$(bash "${GITHUB_ACTION_PATH}/detect-ci-changes.sh" "origin/$DEFAULT_BRANCH" "$GITHUB_SHA")"
+            fi
+            ;;
+          pull_request)
+            code="$(bash "${GITHUB_ACTION_PATH}/detect-changes.sh" "$PULL_BASE" "$PULL_HEAD" three-dot)"
+            ci_scripts="$(bash "${GITHUB_ACTION_PATH}/detect-ci-changes.sh" "$PULL_BASE" "$PULL_HEAD")"
+            ;;
           *) code=true ;;
         esac
         echo "Full CI needed: $code"
+        echo "Self-tests of the CI scripts needed: $ci_scripts"
         echo "code=$code" >> "$GITHUB_OUTPUT"
+        echo "ci-scripts=$ci_scripts" >> "$GITHUB_OUTPUT"

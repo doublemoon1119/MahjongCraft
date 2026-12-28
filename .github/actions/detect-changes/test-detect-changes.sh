@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# Tests detect-changes.sh against a throwaway git repository. Exits with a non-zero code when a case fails.
+# Tests detect-changes.sh and detect-ci-changes.sh against a throwaway git repository. Exits with a non-zero code when a case fails.
 set -eu
 
 script="$(cd "$(dirname "$0")" && pwd)/detect-changes.sh"
+ci_script="$(dirname "$script")/detect-ci-changes.sh"
 repository="$(mktemp -d)"
 trap 'rm -rf "$repository"' EXIT
 cd "$repository"
@@ -85,6 +86,39 @@ git commit --quiet --all --message "main code"
 main="$(git rev-parse HEAD)"
 actual="$("$script" "$main" "$feature" three-dot)"
 [ "$actual" = false ] && echo "ok   a pull request with only Markdown skips" || { echo "FAIL a pull request with only Markdown: got $actual"; failures=$((failures + 1)); }
+
+# Compares the answer of detect-ci-changes.sh for two commits.
+check_ci() {
+  local name="$1" expected="$2" actual
+  actual="$("$ci_script" "$3" "$4")"
+  if [ "$actual" = "$expected" ]; then
+    echo "ok   $name"
+  else
+    echo "FAIL $name: expected $expected, got $actual"
+    failures=$((failures + 1))
+  fi
+}
+
+mkdir -p .github/scripts module/.github
+echo "script" > .github/scripts/script.kts
+git add --all
+git commit --quiet --message "main script"
+main="$(git rev-parse HEAD)"
+check_ci "a change under .github runs the script tests" true "$base" "$main"
+check_ci "changes under .github on the base branch afterwards do not count" false "$main" "$feature"
+check_ci "the same commit skips the script tests" false "$main" "$main"
+
+echo "changed" >> module/Main.kt
+echo "other" > module/.github/file
+git add --all
+git commit --quiet --message "code"
+check_ci "code alone skips the script tests" false "$main" "$(git rev-parse HEAD)"
+
+git mv .github/scripts/script.kts module/script.kts
+git commit --quiet --message "moved script"
+check_ci "a file moved out of .github runs the script tests" true "$main" "$(git rev-parse HEAD)"
+check_ci "a missing base runs the script tests" true "origin/missing" "$main"
+check_ci "an empty base runs the script tests" true "" "$main"
 
 if [ "$failures" -gt 0 ]; then
   echo "$failures case(s) failed"

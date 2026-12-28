@@ -416,6 +416,10 @@ MAHJONGCRAFT_REPLAY_MEASUREMENT_BATCHES=5 ./gradlew -PmahjongcraftTarget=core \
     likely to break a link. The checks read files only, so the job installs no target JDK.
   - `Build logic` runs `./gradlew -p build-logic build`, which builds and tests the included build and its
     detekt rules. The root build only compiles them. A change to Markdown alone skips it.
+  - `CI scripts` runs the self-tests of the scripts in `.github/scripts/`, several at a time; add a new self-test to
+    the list in that job. They test nothing outside `.github/`, so a branch or pull request that does not differ from
+    the default branch there skips them. On the default branch they always run, which also shows when a new runner
+    image breaks a script.
 - Each target is verified in its own job. CI sets the `CI` environment variable, so modules that start Koin
   recheck their whole dependency graph on every build, as `-PmahjongcraftKoinStrictSafety=true` does locally.
 - The `core` target runs the core modules' tests in every environment they support, so its verification grows with
