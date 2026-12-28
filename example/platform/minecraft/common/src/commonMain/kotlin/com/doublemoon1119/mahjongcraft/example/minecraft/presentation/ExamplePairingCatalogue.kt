@@ -24,6 +24,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.v0.RuleC
 fun examplePairingCatalogue(): RuleCatalogueProvider = object : RuleCatalogueProvider {
     override val ruleModuleId: String = ExamplePairingIds.RULE_MODULE
 
+    @Suppress("OVERRIDE_DEPRECATION")
     override fun defaultRuleConfig(): MahjongRuleConfig = ExamplePairingRuleConfig()
 
     override fun catalogue(config: MahjongRuleConfig): RuleCatalogue? = if (config is ExamplePairingRuleConfig) {

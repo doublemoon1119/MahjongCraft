@@ -130,6 +130,7 @@ private class TestProvider : RuleCatalogueProvider {
     override val ruleModuleId: String = RULE_ID
 
     /** 建立一般說明配置。 */
+    @Suppress("OVERRIDE_DEPRECATION")
     override fun defaultRuleConfig(): MahjongRuleConfig = TaiwanRuleConfig()
 
     /** 不匹配配置回傳 null，避免預設配置冒充實際配置。 */
@@ -145,6 +146,7 @@ private class FailingProvider(private val fail: () -> Nothing) : RuleCataloguePr
     override val ruleModuleId: String = RULE_ID
 
     /** 建立一般說明配置。 */
+    @Suppress("OVERRIDE_DEPRECATION")
     override fun defaultRuleConfig(): MahjongRuleConfig = TaiwanRuleConfig()
 
     /** 一律失敗。 */

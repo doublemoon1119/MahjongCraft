@@ -16,8 +16,11 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
   the earliest. Lower `wallYaw` or `wallInset`.
 - Extension API settings that never had any effect, since 0.4.1: `MatchSettlementPresentationTemplate.scoreRgb`,
   `PresentationContainerStyle.dividerArgb` and `dividerWidth`, and `GameConfigEditorSpec.IntegerInput.unitTranslationKey`.
-  There is no replacement: stop setting them. They will be removed in 0.5.0 at the earliest, and no sooner than three
-  months after the release of 0.4.1.
+  There is no replacement: stop setting them. They will be removed in 0.5.0 at the earliest.
+- Extension API `RuleCatalogueProvider.defaultRuleConfig()`, since 0.4.1. Keep implementing it in 0.4.x with the same
+  settings as `GameConfigPresentationDefinition.defaultRuleConfig`, which will replace it. Delete the implementation once
+  it is removed, in 0.5.0 at the earliest. Kotlin warns about the implementation until then; suppress
+  `OVERRIDE_DEPRECATION` there.
 
 ### Added
 
@@ -146,7 +149,10 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
   這些配置仍可使用，但會記錄警告。最早從 0.5.0 起拒絕登記。請調低 `wallYaw` 或 `wallInset`。
 - 擴充 API 中一直沒有作用的設定，從 0.4.1 起棄用：`MatchSettlementPresentationTemplate.scoreRgb`、
   `PresentationContainerStyle.dividerArgb` 與 `dividerWidth`，以及 `GameConfigEditorSpec.IntegerInput.unitTranslationKey`。
-  沒有替代的設定，不再填寫即可。最早在 0.5.0 移除，而且至少在 0.4.1 發布滿三個月之後。
+  沒有替代的設定，不再填寫即可。最早在 0.5.0 移除。
+- 擴充 API `RuleCatalogueProvider.defaultRuleConfig()`，從 0.4.1 起棄用。0.4.x 仍要實作，並填入與
+  `GameConfigPresentationDefinition.defaultRuleConfig` 相同的設定，之後會由後者取代。最早在 0.5.0 移除，屆時再刪掉實作。
+  在那之前 Kotlin 會對實作發出警告，請在該處抑制 `OVERRIDE_DEPRECATION`。
 
 ### 新增
 

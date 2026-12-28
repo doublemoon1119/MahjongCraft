@@ -139,7 +139,7 @@ class RiichiCatalogueProviderTest {
         )
         assertNull(provider.catalogue(RiichiRuleConfig()))
         assertNull(RiichiCatalogueProvider().catalogue(ThreePlayerRiichiRuleConfig()))
-        val catalogue = checkNotNull(provider.catalogue(provider.defaultRuleConfig()))
+        val catalogue = checkNotNull(provider.catalogue(ThreePlayerRiichiRuleConfig()))
 
         assertEquals(4, catalogue.entries.count { it.categoryId == RiichiCatalogueCategory.Bonus.id })
         assertTrue(catalogue.entries.any { it.id == RiichiCatalogueYaku.NukiDora.id })

@@ -21,6 +21,7 @@ class SichuanCatalogueProvider : RuleCatalogueProvider {
     override val ruleModuleId: String = SichuanRuleModuleIds.SICHUAN
 
     /** 建立一般說明使用的四川麻將預設設定。 */
+    @Suppress("OVERRIDE_DEPRECATION")
     override fun defaultRuleConfig(): MahjongRuleConfig = SichuanRuleConfig()
 
     /**

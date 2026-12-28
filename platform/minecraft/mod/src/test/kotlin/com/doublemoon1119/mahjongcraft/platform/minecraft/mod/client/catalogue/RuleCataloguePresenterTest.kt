@@ -395,6 +395,7 @@ class RuleCataloguePresenterTest {
         private val catalogue: RuleCatalogue,
     ) : RuleCatalogueProvider {
         /** 回傳台灣規則的預設設定。 */
+        @Suppress("OVERRIDE_DEPRECATION")
         override fun defaultRuleConfig(): MahjongRuleConfig = TaiwanRuleConfig()
 
         /** 回傳 fixture 保存的固定目錄，不依設定改變。 */

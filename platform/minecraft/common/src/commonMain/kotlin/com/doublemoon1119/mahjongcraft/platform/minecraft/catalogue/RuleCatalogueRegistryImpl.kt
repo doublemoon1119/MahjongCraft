@@ -72,6 +72,7 @@ class RuleCatalogueRegistryImpl(
      * @return 來源提供的預設設定。
      */
     @RemoveIn("0.5.0", "Use GameConfigPresentationDefinition.defaultRuleConfig and remove RuleCatalogueProvider.defaultRuleConfig.")
+    @Suppress("DEPRECATION")
     private fun generalConfig(provider: RuleCatalogueProvider): MahjongRuleConfig = provider.defaultRuleConfig()
 
     /** 結束註冊階段。 */
