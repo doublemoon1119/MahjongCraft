@@ -1,0 +1,67 @@
+# Runs the automated server test of the given Minecraft targets, one job per target, at normal speed or with the game time
+# sped up. Other workflows call it, so both speeds run the same steps.
+# It does not build or verify the targets. The reports are uploaded as server-autotest-<target>, or as
+# server-autotest-accelerated-<target> when the time is sped up, so one run can hold both.
+name: Minecraft server test
+
+on:
+  workflow_call:
+    inputs:
+      targets:
+        description: The targets to test, as the matrix of the list-targets action.
+        type: string
+        required: true
+      accelerate:
+        description: Whether to speed up the game time.
+        type: boolean
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  server:
+    name: Server test (${{ matrix.target }})
+    runs-on: ubuntu-latest
+    # Backstop for a step that cannot be stopped from inside the job.
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(inputs.targets) }}
+    env:
+      AUTOTEST_RUN_ID: ${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.target }}-${{ inputs.accelerate && 'accelerated' || 'normal' }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-target
+        with:
+          java-toolchains: ${{ toJSON(matrix.javaToolchains) }}
+      # Starts the target's dedicated server, plays matches at its tables, stops the server in the middle of a
+      # match, starts it again on the same world and finishes the matches.
+      # The test writes eula=true into its own run directory on the runner: running this workflow accepts the
+      # Minecraft EULA (https://aka.ms/MinecraftEULA) on behalf of the owner of the repository it runs in.
+      # The supervisor stops a run that reaches 30 minutes after dumping every JVM's threads; the step limit leaves
+      # time for compiling the script, the dumps and the shutdown. The runner belongs to this job, so every JVM on it
+      # counts as part of the run, including the Gradle daemon the wrapper connects to.
+      - name: Automated server test
+        id: server-autotest
+        timeout-minutes: 40
+        run: >-
+          mkdir -p build/reports/gc &&
+          kotlin .github/scripts/hang-limit.main.kts --limit-minutes 30 --jvm-scope all --evidence build/autotest/supervisor
+          --run-dir build/autotest/run --run-id "${AUTOTEST_RUN_ID}" --
+          ./gradlew autotestServer --stacktrace
+          "-PmahjongcraftAutotestRunId=${AUTOTEST_RUN_ID}"
+          "-PmahjongcraftAutotestAccelerate=${{ inputs.accelerate }}"
+          "-PmahjongcraftTarget=${{ matrix.target }}"
+          "-Porg.gradle.java.installations.fromEnv=${JAVA_TOOLCHAIN_VARIABLES}"
+          "-Porg.gradle.java.installations.auto-download=false"
+          "-Pkotlin.compiler.execution.strategy=in-process"
+          "--system-prop=org.gradle.jvmargs=-Xmx5g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8 -Xlog:gc:file=${GITHUB_WORKSPACE}/build/reports/gc/server-autotest.log:uptime"
+      - name: Upload automated server test evidence
+        if: always() && steps.server-autotest.outcome != 'skipped'
+        uses: ./.github/actions/server-autotest-evidence
+        with:
+          run-id: ${{ env.AUTOTEST_RUN_ID }}
+          target: ${{ matrix.target }}
+          test-outcome: ${{ steps.server-autotest.outcome }}
+          artifact: ${{ inputs.accelerate && 'server-autotest-accelerated' || 'server-autotest' }}

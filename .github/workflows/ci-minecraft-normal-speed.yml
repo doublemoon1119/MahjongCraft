@@ -1,0 +1,204 @@
+# Runs the automated tests of the Minecraft targets at normal speed. Pushes and pull requests test with the game time sped
+# up, so a problem that only shows at normal speed, such as one in an animation or a countdown, appears only here.
+#
+# - It is started by hand, on any branch that contains this file, with the button "Run workflow" on the Actions page.
+# - Before a release it must pass on the released commit on main with every target and test, which the release workflow
+#   checks. A run of one target or one kind of test does not count, and does not hide an earlier complete run.
+# - The server test also runs sped up, so both speeds of the same commit are compared.
+name: CI (Minecraft normal speed)
+run-name: "Normal speed (target: ${{ inputs.target }}, tests: ${{ inputs.tests }})"
+
+on:
+  workflow_dispatch:
+    inputs:
+      # CI (Minecraft) fails when these options are not "all" and exactly the targets of the catalog.
+      target:
+        description: The target to test
+        type: choice
+        default: all
+        options:
+          - all
+          - minecraft-v1.20.1-fabric
+          - minecraft-v1.20.1-forge
+          - minecraft-v1.21.1-fabric
+          - minecraft-v1.21.1-neoforge
+      tests:
+        description: The tests to run
+        type: choice
+        default: all
+        options:
+          - all
+          - server
+          - client
+
+# Only a run with the same choices replaces another one, so testing one target does not stop a complete run.
+concurrency:
+  group: ci-minecraft-normal-speed-${{ github.ref }}-${{ inputs.target }}-${{ inputs.tests }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  targets:
+    name: List targets
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.select.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: targets
+        uses: ./.github/actions/list-targets
+        with:
+          release-train: minecraft-mod
+      - name: Keep the chosen target
+        id: select
+        env:
+          MATRIX: ${{ steps.targets.outputs.matrix }}
+          TARGET: ${{ inputs.target }}
+        run: |
+          matrix=$(jq -ce --arg target "$TARGET" '{include: [.include[] | select($target == "all" or .target == $target)]} | select(.include != [])' <<< "$MATRIX") || {
+            echo "::error::$TARGET is not a target of this commit"
+            exit 1
+          }
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+
+  server:
+    name: Normal speed
+    needs: targets
+    if: inputs.tests != 'client'
+    uses: ./.github/workflows/minecraft-server-test.yml
+    with:
+      targets: ${{ needs.targets.outputs.matrix }}
+      accelerate: false
+
+  accelerated:
+    name: Accelerated
+    needs: targets
+    if: inputs.tests != 'client'
+    uses: ./.github/workflows/minecraft-server-test.yml
+    with:
+      targets: ${{ needs.targets.outputs.matrix }}
+      accelerate: true
+
+  # Compares each target's normal run with its accelerated run: the same matches must end the same way with the same
+  # replays, and every tested target must play the same matches as the others. Runs no game.
+  compare:
+    name: Compare normal and accelerated runs
+    needs: [targets, server, accelerated]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "25"
+      - uses: ./.github/actions/setup-gradle
+      # Each target's two report artifacts go into their own group folder, <mode>-<target>; the comparison checks that
+      # the summary in a group belongs to that target and is used for that mode only. When failed jobs are rerun, the
+      # artifacts of the jobs that passed come from the earlier attempt.
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: server-autotest-minecraft-*
+          path: build/compare-download/normal
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: server-autotest-accelerated-minecraft-*
+          path: build/compare-download/accelerated
+      # Reads the run IDs from the one summary in each group, in the order of the target list.
+      - name: Arrange the reports
+        env:
+          MATRIX: ${{ needs.targets.outputs.matrix }}
+        run: |
+          set -euo pipefail
+          root=build/reports/autotest-server
+          mkdir -p "${root}"
+          runs_normal=""
+          runs_accelerated=""
+          # Assignments keep a failing command's exit status, so set -e stops here instead of looping over nothing.
+          target_list=$(echo "${MATRIX}" | jq -er '.include[].target')
+          for target in ${target_list}; do
+            for mode in normal accelerated; do
+              prefix=server-autotest
+              if [ "${mode}" = accelerated ]; then prefix=server-autotest-accelerated; fi
+              download="build/compare-download/${mode}/${prefix}-${target}"
+              if [ ! -d "${download}" ]; then
+                echo "::error::The artifact ${prefix}-${target} was not downloaded"
+                exit 1
+              fi
+              group="${root}/${mode}-${target}"
+              mv "${download}" "${group}"
+              found=$(find "${group}" -mindepth 2 -maxdepth 2 -name summary.json)
+              mapfile -t summaries <<< "${found}"
+              if [ -z "${found}" ]; then summaries=(); fi
+              if [ "${#summaries[@]}" -ne 1 ]; then
+                echo "::error::${prefix}-${target} holds ${#summaries[@]} summaries; expected exactly one"
+                exit 1
+              fi
+              run_id=$(jq -er '.runId' "${summaries[0]}")
+              if [ "${mode}" = normal ]; then
+                runs_normal="${runs_normal:+${runs_normal},}${run_id}"
+              else
+                runs_accelerated="${runs_accelerated:+${runs_accelerated},}${run_id}"
+              fi
+            done
+          done
+          # Artifacts of targets no longer in the list would be left behind here.
+          leftover=$(find build/compare-download -mindepth 2 -maxdepth 2 | wc -l)
+          if [ "${leftover}" -ne 0 ]; then
+            echo "::error::Downloaded report artifacts that match no target: $(find build/compare-download -mindepth 2 -maxdepth 2)"
+            exit 1
+          fi
+          echo "TESTED_TARGETS=${target_list//$'\n'/,}" >> "$GITHUB_ENV"
+          echo "RUNS_NORMAL=${runs_normal}" >> "$GITHUB_ENV"
+          echo "RUNS_ACCELERATED=${runs_accelerated}" >> "$GITHUB_ENV"
+      - name: Compare the runs
+        run: >-
+          ./gradlew compareAutotestServerRuns --stacktrace
+          -PmahjongcraftTarget=core
+          "-PmahjongcraftCompareA=${RUNS_NORMAL}"
+          "-PmahjongcraftCompareB=${RUNS_ACCELERATED}"
+          -PmahjongcraftCompareModes=normal,accelerated
+          "-PmahjongcraftCompareTargets=${TESTED_TARGETS}"
+          "-PmahjongcraftCompareRevision=${GITHUB_SHA}"
+      # A rerun that fails before the comparison writes anything leaves the earlier attempt's comparison in place.
+      - name: Upload the comparison
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: server-autotest-compare
+          path: build/reports/autotest-compare/
+          if-no-files-found: ignore
+          retention-days: 7
+          overwrite: true
+
+  client:
+    name: Normal speed
+    needs: targets
+    if: inputs.tests != 'server'
+    uses: ./.github/workflows/minecraft-client-test.yml
+    with:
+      targets: ${{ needs.targets.outputs.matrix }}
+      accelerate: false
+
+  # Always runs. Its name tells a complete run from a partial one: library-bundle.main.kts, which checks the runs before a
+  # release, leaves out runs whose result job is named "<workflow name> partial result".
+  result:
+    name: CI (Minecraft normal speed) ${{ inputs.target == 'all' && inputs.tests == 'all' && 'result' || 'partial result' }}
+    needs: [targets, server, accelerated, compare, client]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      # Only the tests that were not chosen may be skipped.
+      - name: Check the jobs
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+          TESTS: ${{ inputs.tests }}
+        run: |
+          echo "$RESULTS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          echo "$RESULTS" | jq -e --arg tests "$TESTS" '
+            ({all: [], server: ["client"], client: ["server", "accelerated", "compare"]}[$tests]) as $left_out
+            | to_entries
+            | all(.value.result == "success" or (.value.result == "skipped" and (.key | IN($left_out[]))))
+          ' > /dev/null

@@ -10,6 +10,8 @@
 // Usage: kotlin library-bundle.main.kts <command> --name value ...
 //
 // require-ci  Fails unless every given workflow passed on the commit on main in its first attempt without skipping a job.
+//             The newest run of a workflow counts. Finished runs that chose only some of the tests are left out: their
+//             result job is named "<workflow name> partial result".
 //             --repository <owner/name> --commit <SHA> --workflows <file,file>; GITHUB_TOKEN
 // select      Leaves the version lines that already have their tag out of the release plan of writeReleasePlan, and lists
 //             the jobs for the rest. Fails when nothing is left, or when a line without its tag is on Maven Central.
@@ -152,16 +154,21 @@ fun checkBundle(options: Map<String, String>) {
 
 fun requireCi(options: Map<String, String>) {
     val commit = options.required("commit")
+
+    // GitHub does not promise that the jobs of a repeated attempt include those that were not repeated. The jobs are read
+    // from the first attempt by its number, in case the run is repeated in this moment.
+    fun firstJobs(run: Map<*, *>) = github(options, "actions/runs/${run["id"]}/attempts/1/jobs?per_page=100") as Map<*, *>
     val problems = options.required("workflows").split(",").mapNotNull { workflow ->
         val runs = objects((github(options, "actions/workflows/$workflow/runs?head_sha=$commit&branch=main&per_page=100") as Map<*, *>)["workflow_runs"])
-        val run = runs.filter { it["head_sha"] == commit && it["head_branch"] == "main" && it["event"] in setOf("push", "workflow_dispatch") }
-            .maxByOrNull { it["run_number"] as Long } ?: return@mapNotNull "$workflow has not run on $commit on main"
+        val (run, answer) = runs.asSequence()
+            .filter { it["head_sha"] == commit && it["head_branch"] == "main" && it["event"] in setOf("push", "workflow_dispatch") }
+            .sortedByDescending { it["run_number"] as Long }
+            .map { run -> run to if (run["status"] == "completed") firstJobs(run) else null }
+            .firstOrNull { (run, answer) -> answer == null || objects(answer["jobs"]).none { it["name"] == "${run["name"]} partial result" } }
+            ?: return@mapNotNull "$workflow has not run completely on $commit on main"
         val address = run["html_url"]
-        if (run["status"] != "completed" || run["conclusion"] != "success") return@mapNotNull "$workflow: ${run["status"]}, ${run["conclusion"]} ($address)"
-        // GitHub does not promise that the jobs of a repeated attempt include those that were not repeated. The jobs are read
-        // from the first attempt by its number, in case the run is repeated in this moment.
+        if (answer == null || run["conclusion"] != "success") return@mapNotNull "$workflow: ${run["status"]}, ${run["conclusion"]} ($address)"
         if (run["run_attempt"] != 1L) return@mapNotNull "$workflow was repeated. Start the workflow by hand on main to run every job in one attempt ($address)"
-        val answer = github(options, "actions/runs/${run["id"]}/attempts/1/jobs?per_page=100") as Map<*, *>
         val jobs = objects(answer["jobs"])
         val unfinished = jobs.filter { it["conclusion"] != "success" }.map { "${it["name"]}: ${it["conclusion"]}" }
         when {

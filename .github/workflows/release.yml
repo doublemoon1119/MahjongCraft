@@ -26,7 +26,8 @@ env:
   SIGNING_KEY_FINGERPRINT: 9AE613EAF2113006012306266E4571D2BEEBDB74
 
 jobs:
-  # Every CI workflow must have passed on this commit without skipping a job.
+  # Every CI workflow must have passed on this commit without skipping a job, also the one started by hand that tests
+  # Minecraft at normal speed.
   ci:
     name: Require CI
     if: github.repository == 'doublemoon1119/MahjongCraft' && github.ref == 'refs/heads/main'
@@ -43,7 +44,7 @@ jobs:
         run: >-
           kotlin .github/scripts/library-bundle.main.kts require-ci
           --repository "${GITHUB_REPOSITORY}" --commit "${GITHUB_SHA}"
-          --workflows ci-core.yml,ci-minecraft.yml,ci-minecraft-client.yml
+          --workflows ci-core.yml,ci-minecraft.yml,ci-minecraft-client.yml,ci-minecraft-normal-speed.yml
 
   # Decides what this run releases: every version line that is no longer in development and has no tag yet. Every target
   # loads in one Gradle run that compiles nothing.

@@ -624,19 +624,16 @@ all platforms (see [Build](build.md#continuous-integration)). On top of them it 
 - The Gradle cache the verification saves on the default branch includes the Minecraft files Fabric Loom and
   ModDevGradle prepared.
 - The target's [automated server test](#automated-server-test) runs with the game time sped up in a job of its own,
-  `Accelerated server test`, on every branch. On the default branch it also runs at normal speed, in a separate step
-  after the verification passes, and a `Compare normal and accelerated runs` job checks that both runs ended the same
-  matches the same way with the same replays. A difference between the two speeds therefore shows up only after a
-  merge. The step at normal speed is:
+  `Server test`, on every branch:
 
   ```shell
-  ./gradlew autotestServer --stacktrace "-PmahjongcraftTarget=<target>"
+  ./gradlew autotestServer --stacktrace "-PmahjongcraftAutotestAccelerate=true" "-PmahjongcraftTarget=<target>"
   ```
 
-  The step uploads `build/reports/autotest-server/`, which holds the summary, each server's report and its
+  The job uploads `build/reports/autotest-server/`, which holds the summary, each server's report and its
   logs, whether the test passed or not. The build writes that folder last, so when the step timed out or the
   build stopped before the summary, the workflow uploads the reports and logs from each server's own
-  `run/autotest-server/` instead, as a separate `server-autotest-raw-<target>` upload.
+  `run/autotest-server/` instead, as a separate `server-autotest-accelerated-raw-<target>` upload.
 - A `Duplicate code` job, beside the per-target jobs, runs `verifyDuplicateCode` once with every Minecraft
   target and their examples selected, so duplicates across versions and loaders show up. It installs every
   target's JDKs but compiles nothing, and uploads `build/reports/duplicate-code/` as `duplicate-code-report`
@@ -649,18 +646,14 @@ all platforms (see [Build](build.md#continuous-integration)). On top of them it 
   run directories.
 - `.github/workflows/ci-minecraft-client.yml`, named `CI (Minecraft client)`, runs each target's client test
   apart from the verification, so a slow or unstable client test does not change its result. `CLIENT_SHARDS` at the
-  top of the workflow sets how many jobs [share the steps](#splitting-the-client-test) of a target, on every branch.
+  top of `minecraft-client-test.yml` sets how many jobs [share the steps](#splitting-the-client-test) of a target.
   It runs on every push and pull request and can be started by hand. The runner has no display and no GPU,
   so the job installs Xvfb and Mesa, sets `LIBGL_ALWAYS_SOFTWARE=1` so OpenGL is drawn in software, and runs
   the test inside a 1920×1080 virtual display:
 
   ```shell
-  xvfb-run --auto-servernum --server-args="-screen 0 1920x1080x24" ./gradlew autotestClient --stacktrace "-PmahjongcraftAutotest=true" "-PmahjongcraftAutotestShard=<number>/<count>" "-PmahjongcraftExample=<true|false>" "-PmahjongcraftTarget=<target>"
+  xvfb-run --auto-servernum --server-args="-screen 0 1920x1080x24" ./gradlew autotestClient --stacktrace "-PmahjongcraftAutotest=true" "-PmahjongcraftAutotestAccelerate=true" "-PmahjongcraftAutotestShard=<number>/<count>" "-PmahjongcraftExample=<true|false>" "-PmahjongcraftTarget=<target>"
   ```
-
-  The default branch runs it at normal speed. Other branches and pull requests add
-  `-PmahjongcraftAutotestAccelerate=true`, which finishes sooner, so a problem that only shows at normal speed
-  appears after a merge.
 
   It uploads `build/reports/autotest-client/`, with the summary, the client's report, screenshots and logs, as
   `client-autotest-<target>-<number>`, or the files from the client's own `run/autotest-client/` as
@@ -668,3 +661,26 @@ all platforms (see [Build](build.md#continuous-integration)). On top of them it 
 
   The `Every client step ran` job then merges the reports of each target. It fails when a step ran in no job, or
   ran in several without being a preparation for other steps.
+
+### Tests at Normal Speed
+
+Every push and pull request runs the server and client tests with the game time sped up, on every branch, because that
+finishes sooner. A problem that only shows at normal speed, such as one in an animation or a countdown, does not appear
+there. `.github/workflows/ci-minecraft-normal-speed.yml`, named `CI (Minecraft normal speed)`, looks for those.
+
+- It only runs when started by hand: on the repository's Actions page choose the workflow, press `Run workflow`, and
+  choose the branch, one target or all of them, and the server tests, the client tests or both. The button appears once
+  the workflow is on the default branch, and the chosen branch must contain the workflow as well.
+- Run it after a larger change to animations, countdowns, the mouse mode or rendering, and a few days before a release.
+- It must pass with every target and test on the commit to release, on `main`, in its first attempt. The workflow
+  `Release` checks that (see [Making a release](build.md#making-a-release)). A run with fewer targets or tests ends
+  with a job named `partial result`; it does not count, and does not hide an earlier complete run of the same commit.
+- With the server tests it runs them at both speeds, and the job `Compare normal and accelerated runs` checks that both
+  ended the same matches the same way with the same replays.
+- A complete run starts about as many jobs as GitHub runs at once, so start it when no other CI run is waiting.
+- Both speeds use the same jobs: `minecraft-server-test.yml` and `minecraft-client-test.yml` hold the steps, and the
+  workflows call them with or without `accelerate`.
+- GitHub cannot read the list of targets from the catalog. After adding or removing a target, change the choices of
+  `target` in the workflow; the job `List targets` of `CI (Minecraft)` fails until they match.
+
+To run a test at normal speed on your own computer, leave out `-PmahjongcraftAutotestAccelerate=true`.
