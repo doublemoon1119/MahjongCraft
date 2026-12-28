@@ -1,0 +1,170 @@
+# Runs the automated client test of the given Minecraft targets, at normal speed or with the game time sped up. Other
+# workflows call it, so both speeds run the same steps. The steps of a target are split over several jobs (CLIENT_SHARDS),
+# and a later job checks that together they ran every step.
+name: Minecraft client test
+
+on:
+  workflow_call:
+    inputs:
+      targets:
+        description: The targets to test, as the matrix of the list-targets action.
+        type: string
+        required: true
+      accelerate:
+        description: Whether to speed up the game time.
+        type: boolean
+        required: true
+
+permissions:
+  contents: read
+
+env:
+  # How many jobs share the steps of one target. This is the only place to change it; 1 runs every step in one job.
+  CLIENT_SHARDS: 2
+
+jobs:
+  shards:
+    name: Split the targets
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.shards.outputs.matrix }}
+    steps:
+      # Repeats every target once per shard.
+      - name: Split each target into shards
+        id: shards
+        env:
+          TARGETS: ${{ inputs.targets }}
+        run: |
+          matrix=$(jq -ce --argjson count "$CLIENT_SHARDS" '{include: [.include[] as $target | range(1; $count + 1) | $target + {shard: .}]}' <<< "$TARGETS")
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+
+  client:
+    name: Client test (${{ matrix.target }}, ${{ matrix.shard }})
+    needs: shards
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.shards.outputs.matrix) }}
+    env:
+      # Names this job's automated test run; the summary, the phase records and the collector all carry it.
+      AUTOTEST_RUN_ID: ${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.target }}-${{ matrix.shard }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-target
+        with:
+          java-toolchains: ${{ toJSON(matrix.javaToolchains) }}
+      # The runner has no display and no GPU. Xvfb provides a virtual display, and Mesa draws OpenGL in software
+      # (llvmpipe), which covers the OpenGL 3.2 that Minecraft needs.
+      - name: Install a virtual display and software OpenGL
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends xvfb libgl1-mesa-dri libglx-mesa0
+      # Opens a flat world in the development client, goes through each step of the test and closes the game.
+      # A target with an example mod runs the example's client, which also loads the mod.
+      # The supervisor stops a run that reaches 75 minutes after dumping every JVM's threads; the step limit
+      # leaves time for compiling the script, the dumps and the shutdown. The runner belongs to this job, so every
+      # JVM on it counts as part of the run, including the Gradle daemon the wrapper connects to.
+      - name: Automated client test
+        id: client-autotest
+        timeout-minutes: 85
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        run: >-
+          mkdir -p build/reports/gc &&
+          kotlin .github/scripts/hang-limit.main.kts --limit-minutes 75 --jvm-scope all --evidence build/autotest/supervisor
+          --run-dir build/autotest/run --run-id "${AUTOTEST_RUN_ID}" --
+          xvfb-run --auto-servernum --server-args="-screen 0 1920x1080x24"
+          ./gradlew autotestClient --stacktrace
+          "-PmahjongcraftAutotestRunId=${AUTOTEST_RUN_ID}"
+          "-PmahjongcraftAutotest=true"
+          "-PmahjongcraftAutotestShard=${{ matrix.shard }}/${CLIENT_SHARDS}"
+          "-PmahjongcraftAutotestAccelerate=${{ inputs.accelerate }}"
+          "-PmahjongcraftExample=${{ matrix.examples }}"
+          "-PmahjongcraftTarget=${{ matrix.target }}"
+          "-Porg.gradle.java.installations.fromEnv=${JAVA_TOOLCHAIN_VARIABLES}"
+          "-Porg.gradle.java.installations.auto-download=false"
+          "-Pkotlin.compiler.execution.strategy=in-process"
+          "--system-prop=org.gradle.jvmargs=-Xmx5g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8 -Xlog:gc:file=${GITHUB_WORKSPACE}/build/reports/gc/client-autotest.log:uptime"
+      # Writes outcome.md for every run, and incomplete.md with the phase records, report folders, game logs and
+      # thread dumps when the run did not end with a complete summary.
+      - name: Collect automated client test evidence
+        id: client-collect
+        if: always() && steps.client-autotest.outcome != 'skipped'
+        run: kotlin .github/scripts/autotest-collect.main.kts --run-id "${AUTOTEST_RUN_ID}" --summary-root build/reports/autotest-client
+      # The build collects the summary, the client's report with its screenshots and its logs into this folder.
+      - name: Upload automated client test reports
+        if: always() && steps.client-autotest.outcome != 'skipped'
+        uses: actions/upload-artifact@v7
+        with:
+          name: client-autotest-${{ matrix.target }}-${{ matrix.shard }}
+          path: build/reports/autotest-client/
+          if-no-files-found: ignore
+          retention-days: 7
+      # The report alone, without screenshots and logs, for the job that checks the steps of every shard.
+      - name: Upload the client's step list
+        uses: actions/upload-artifact@v7
+        with:
+          name: client-steps-${{ matrix.target }}-${{ matrix.shard }}
+          path: build/reports/autotest-client/*/*/report.json
+          if-no-files-found: error
+          overwrite: true
+          # As long as failed jobs can be rerun, so the reports of the shards that passed are still there.
+          retention-days: 30
+      # Gradle's garbage collections during the test, uploaded whatever the outcome to show the memory headroom.
+      # A missing log means Gradle did not get the JVM arguments above, so it fails the job.
+      - name: Upload client test garbage collection log
+        if: always() && steps.client-autotest.outcome != 'skipped'
+        uses: actions/upload-artifact@v7
+        with:
+          name: gc-client-autotest-${{ matrix.target }}-${{ matrix.shard }}
+          path: build/reports/gc/client-autotest.log
+          if-no-files-found: error
+          retention-days: 7
+      # The run records, the supervisor's record and dumps, and the collector's output.
+      - name: Upload automated client test evidence
+        if: always() && steps.client-autotest.outcome != 'skipped'
+        uses: actions/upload-artifact@v7
+        with:
+          name: client-autotest-evidence-${{ matrix.target }}-${{ matrix.shard }}
+          path: build/autotest/
+          if-no-files-found: ignore
+          retention-days: 7
+      # When the run did not end with a complete summary or the collector failed, the client's run directory
+      # is uploaded as it is, which also covers a hang before the game wrote any phase record.
+      - name: Upload uncollected automated client test files
+        if: >-
+          always() && steps.client-autotest.outcome != 'skipped'
+          && (steps.client-collect.outcome != 'success' || hashFiles('build/autotest/collected/incomplete.md') != '')
+        uses: actions/upload-artifact@v7
+        with:
+          name: client-autotest-raw-${{ matrix.target }}-${{ matrix.shard }}
+          path: |
+            platform/minecraft/*/*/run/autotest-client/logs/
+            platform/minecraft/*/*/run/autotest-client/autotest/
+            platform/minecraft/*/*/run/autotest-client/crash-reports/
+            example/platform/minecraft/*/*/run/autotest-client/logs/
+            example/platform/minecraft/*/*/run/autotest-client/autotest/
+            example/platform/minecraft/*/*/run/autotest-client/crash-reports/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # Merges the step lists of the shards: a step that no shard ran, or that ran twice without being a preparation for
+  # other steps, fails.
+  steps:
+    name: Every client step ran
+    needs: client
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "25"
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: client-steps-*
+          path: build/client-steps
+      - name: Check the steps of every target
+        env:
+          TARGETS: ${{ inputs.targets }}
+        run: kotlin .github/scripts/client-steps.main.kts --reports build/client-steps --shards "$CLIENT_SHARDS"

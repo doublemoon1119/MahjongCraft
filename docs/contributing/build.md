@@ -180,7 +180,9 @@ there, by hand in the Central Portal.
    [Changelogs](versioning.md#changelogs)). Run `updateTutorialVersions` to show the released versions in the
    [extension tutorial](../tutorial/README.md); it is also the way to update the tutorial after changing a dependency.
 2. Every CI workflow must pass on that commit on `main`, in its first attempt with no job skipped. When jobs were
-   repeated, or skipped because only Markdown changed, start the workflows by hand first.
+   repeated, or skipped because only Markdown changed, start the workflows by hand first. `CI (Minecraft normal speed)`
+   never starts on its own: start it on `main` with every target and test. Also run it a few days before the release, so
+   there is time to fix what it finds. The workflow `Release` checks all of this and stops otherwise.
 3. Start `Release` by hand on `main`. The summary of the job `Compare and join` lists the files for players, what each
    contains and the release notes. Approve `Sign`, and then `Upload for validation`.
 4. Compare the validated deployment in the Central Portal with the run's summary, which names the deployment, the hash of
@@ -330,13 +332,14 @@ MAHJONGCRAFT_REPLAY_MEASUREMENT_BATCHES=5 ./gradlew -PmahjongcraftTarget=core \
   platform, pass that platform's build properties and add steps only that platform needs. A platform can add
   further workflows for checks kept apart from the verification, such as `ci-minecraft-client.yml`. A
   platform's workflow verifies the targets of one release train. A new target of an existing train is
-  verified without editing any workflow; a new train, on a new or an existing platform, needs its own
+  verified without editing these workflows; a new train, on a new or an existing platform, needs its own
   workflow, or no CI run verifies it.
-- Every CI workflow runs on every push and pull request, whatever the branch, and can be started manually.
-  Branches that predate a workflow do not contain it, so pushing them does not run it. A newer push to the
-  same branch or pull request cancels that workflow's run in progress.
-- Every CI workflow starts with a `Detect changes` job and ends with a `<workflow name> result` job, such as
-  `CI (core) result`:
+- `ci-minecraft-normal-speed.yml` only runs when started manually, and lists the targets it offers (see
+  [Tests at Normal Speed](minecraft-build.md#tests-at-normal-speed)). Every other CI workflow runs on every push and
+  pull request, whatever the branch, and can be started manually. Branches that predate a workflow do not contain it, so
+  pushing them does not run it. A newer push to the same branch or pull request cancels that workflow's run in progress.
+- Every workflow that runs on pushes starts with a `Detect changes` job and ends with a `<workflow name> result` job,
+  such as `CI (core) result`:
   - `Detect changes` compares a push with the commit the branch pointed to before it, and a pull request with
     where it branched off its base. When every changed file is Markdown outside any `src/` folder and
     `docs/tutorial/`, and was modified or added, the workflow skips every other job except the repository
