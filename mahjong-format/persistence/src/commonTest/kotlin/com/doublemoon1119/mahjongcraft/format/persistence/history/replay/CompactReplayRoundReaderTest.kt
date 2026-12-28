@@ -452,7 +452,7 @@ class CompactReplayRoundReaderTest {
         assertFailsWith<NoSuchElementException> { facts(JsonObject(mapOf(ReplaySourceKeys.TYPE to JsonPrimitive(HistoryActionTypeKeys.EXTENSION)))) }
     }
 
-    /** 牌河項目保留牌、鳴走與公開標記。省略的欄位代表未鳴走與沒有標記。 */
+    /** 牌河項目保留牌、鳴走、公開標記與是否摸切。省略的欄位代表未鳴走與沒有標記。 */
     @Test
     fun `state mapping reads rule neutral discards`() {
         val state = HistoryReplayProjectionMapper.mapState(
@@ -475,12 +475,13 @@ class CompactReplayRoundReaderTest {
             budget = ReplayReadBudget(ReplayReadLimits()) {},
             componentViews = ComponentViewPersistenceRegistry(),
             poses = emptyMap(),
+            drawnDiscards = setOf(2),
         )
 
         assertEquals(
             expected = listOf(
-                HistoryReplayDiscard(HistoryTileReference(1), false, emptySet()),
-                HistoryReplayDiscard(HistoryTileReference(2), true, setOf("test:declared")),
+                HistoryReplayDiscard(HistoryTileReference(1), isTaken = false, markers = emptySet(), isDiscardedFromDraw = false),
+                HistoryReplayDiscard(HistoryTileReference(2), isTaken = true, markers = setOf("test:declared"), isDiscardedFromDraw = true),
             ),
             actual = state.players.single().discards,
         )

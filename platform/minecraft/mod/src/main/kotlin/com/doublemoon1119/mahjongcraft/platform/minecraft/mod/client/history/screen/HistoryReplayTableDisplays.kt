@@ -12,6 +12,10 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scene
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scene.GuideSceneRenderGuard
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scene.GuideSceneRoundInfo
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scene.GuideSceneTableStatus
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.replay.dealerIndex
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.replay.playerIndexOf
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.replay.turnIndex
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModeWall
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tableprop.ClientTablePropPreviews
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.info.MahjongPlayerInfoEntry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.status.TableStatusPages
@@ -104,13 +108,13 @@ internal class HistoryReplayTableDisplays(private val session: HistoryBrowseSess
     }
 
     /**
-     * 桌子中央上方的本局資訊。
+     * 自由視角中桌子中央上方的本局資訊。
      *
      * @param state 牌面。
      * @return 本局資訊。設定為不畫或牌譜沒有記下內容時為 null。
      */
     fun roundInfo(state: HistoryRoundStateDto): GuideSceneRoundInfo? {
-        if (!session.replayVisibility.roundInfo) return null
+        if (!session.replayVisibility.freePanels.roundInfo) return null
         val lines = notes(state)?.roundInfo?.takeIf { it.isNotEmpty() } ?: return null
         val placement = MahjongTileTableLayout.roundInfoDisplayPlacement(0, 0, 0)
         return GuideSceneRoundInfo(lines = lines, x = placement.x, y = placement.y, z = placement.z)
@@ -130,14 +134,13 @@ internal class HistoryReplayTableDisplays(private val session: HistoryBrowseSess
         val notes = notes(state)
         val hasTiles = arranged.values.any { it.row.group == TableTileArrangement.CENTER_ROW_GROUP }
         val pages = TableStatusPages.of(notes?.tableInfo.orEmpty(), hasObjects = hasTiles || showsCenterProp(state, arranged))
-        val waiting = state.hasPendingReaction || state.hasPendingRobbingReaction || state.outcome != null
         val placement = MahjongTileTableLayout.tableStatusPlacement(0, 0, 0)
         return GuideSceneTableStatus(
-            seats = state.players.mapIndexed { index, player ->
-                TableStatusSeat(seatWind = player.seatWind.toDomain(), score = player.score, isFinished = index in state.finishedPlayerSeats)
+            seats = state.players.map { player ->
+                TableStatusSeat(seatWind = player.seatWind.toDomain(), score = player.score, isFinished = player.initialSeatIndex in state.finishedPlayerSeats)
             },
-            dealerSeat = state.dealerSeat,
-            turnSeat = state.currentPlayerSeat.takeUnless { waiting },
+            dealerSeat = state.dealerIndex ?: NO_SEAT,
+            turnSeat = state.turnIndex,
             page = pages.pageAt(0),
             remainingCount = pages.remainingCount ?: state.wallTiles.size,
             x = placement.x,
@@ -147,21 +150,60 @@ internal class HistoryReplayTableDisplays(private val session: HistoryBrowseSess
     }
 
     /**
-     * 各家後上方的玩家資訊：分數與風位取自這一步的牌面，公開標記取自牌譜記下的資料。只畫設定為顯示的座位。
+     * 自由視角中各家後上方的玩家資訊：分數與風位取自這一步的牌面，公開標記取自牌譜記下的資料。只畫設定為顯示的座位。
      *
      * @param state 牌面。
-     * @param hiddenSeat 一律不畫面板的座位，例如鏡頭所在的座位。沒有時為 null。
      * @param name 依初始座位取得玩家名稱。
      * @return 玩家資訊。沒有要畫的座位時為 null。
      */
-    fun playerInfo(state: HistoryRoundStateDto, hiddenSeat: Int?, name: (Int) -> Component): GuideScenePlayerInfo? {
-        val shownSeats = state.players.indices.filter { index ->
-            index != hiddenSeat && session.replayVisibility.playerInfo(state.players[index].initialSeatIndex)
-        }.toSet()
+    fun playerInfo(state: HistoryRoundStateDto, name: (Int) -> Component): GuideScenePlayerInfo? {
+        val shownSeats = state.players.indices.filter { session.replayVisibility.freePanels.playerInfo(state.players[it].initialSeatIndex) }.toSet()
         if (shownSeats.isEmpty()) return null
+        val players = playerEntries(state, name)
+        return GuideScenePlayerInfo(
+            players = players,
+            dealerPlayerId = state.dealerIndex?.let(players::get)?.playerId,
+            shownSeats = shownSeats,
+            x = TABLE_CENTER,
+            y = 0.0,
+            z = TABLE_CENTER,
+        )
+    }
+
+    /**
+     * 某一家的視角中固定在畫面上的資訊。內容與滑鼠模式旁觀時相同，牌牆中還沒翻開的牌以牌背表示。
+     *
+     * @param state 牌面。
+     * @param viewedSeat 觀看的玩家初始座位。
+     * @param faceUpWallTiles 牌牆中翻開的牌的牌面資源鍵。
+     * @param name 依初始座位取得玩家名稱。
+     * @return 資訊。找不到觀看的玩家時為 null。
+     */
+    fun seatPanels(state: HistoryRoundStateDto, viewedSeat: Int, faceUpWallTiles: List<String>, name: (Int) -> Component): HistoryReplaySeatPanels.Content? {
+        val ownSeat = state.playerIndexOf(viewedSeat) ?: return null
+        val visibility = session.replayVisibility.seatPanels
+        return HistoryReplaySeatPanels.Content(
+            lines = notes(state)?.roundInfo.orEmpty().takeIf { visibility.roundInfo }.orEmpty(),
+            wallTiles = MouseModeWall.withFaceDown(faceUpWallTiles, session.ruleModule(state)?.maxFaceUpWallTileCount() ?: 0),
+            players = playerEntries(state, name),
+            shownSeats = state.players.indices.filter { visibility.playerInfo(state.players[it].initialSeatIndex) }.toSet(),
+            ownSeat = ownSeat,
+            dealerSeat = state.dealerIndex ?: NO_SEAT,
+            turnSeat = state.turnIndex,
+        )
+    }
+
+    /**
+     * 各家的公開資訊，依座位順序。
+     *
+     * @param state 牌面。
+     * @param name 依初始座位取得玩家名稱。
+     * @return 公開資訊。
+     */
+    private fun playerEntries(state: HistoryRoundStateDto, name: (Int) -> Component): List<MahjongPlayerInfoEntry> {
         val summary = session.controller.state.value.summary?.detail?.summary
         val indicators = notes(state)?.playerIndicators.orEmpty()
-        val players = state.players.mapIndexed { index, player ->
+        return state.players.mapIndexed { index, player ->
             val playerId = state.identity.players.firstOrNull { it.initialSeatIndex == player.initialSeatIndex }?.playerId
             val participant = playerId?.let { id -> summary?.participants?.firstOrNull { it.playerId.equals(id, ignoreCase = true) } }
             MahjongPlayerInfoEntry(
@@ -174,14 +216,6 @@ internal class HistoryReplayTableDisplays(private val session: HistoryBrowseSess
                 indicators = indicators[index].orEmpty(),
             )
         }
-        return GuideScenePlayerInfo(
-            players = players,
-            dealerPlayerId = players.getOrNull(state.dealerSeat)?.playerId,
-            shownSeats = shownSeats,
-            x = TABLE_CENTER,
-            y = 0.0,
-            z = TABLE_CENTER,
-        )
     }
 
     /**
@@ -203,5 +237,8 @@ internal class HistoryReplayTableDisplays(private val session: HistoryBrowseSess
     private companion object {
         /** 桌子基準方塊中心的水平座標。 */
         const val TABLE_CENTER = 0.5
+
+        /** 沒有對應的一家時使用的座位 index。 */
+        const val NO_SEAT = -1
     }
 }

@@ -23,9 +23,6 @@ interface RoundInfoLineDisplayRegistry : RoundInfoLineDisplayRegistrar {
     /** 依規則模組建立桌面局況面板中央的文字行。未註冊時回傳空清單。 */
     fun buildTableLines(ruleModuleId: String, tableState: TableState): List<RoundInfoLine>
 
-    /** 依規則模組取得牌牆中最多會翻開幾張牌。未註冊時為 0。 */
-    fun maximumFaceUpWallTiles(ruleModuleId: String, tableState: TableState): Int
-
     /** 凍結 registry，禁止後續登記。 */
     fun freeze()
 }

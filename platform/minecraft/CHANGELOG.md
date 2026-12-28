@@ -27,9 +27,6 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
   be turned off in the client settings.
 - Extension API `RoundInfoLineProvider.buildTableLines`: shorter text for that panel. By default it shows the same lines
   as the round info.
-- Extension API `RoundInfoLineProvider.maximumFaceUpWallTiles`: how many tiles of the wall a round can reveal at most,
-  such as dora indicators. Mouse Mode shows those still to be revealed face down. The default of 0 lists only the
-  revealed ones.
 - Extension API `MahjongTables.interact` with the hit position, so that a custom table of the same height
   supports clicking the panel.
 - Resource packs can replace the buttons and the background of screens, HUD panels and the panels shown at the table.
@@ -73,6 +70,8 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
   `/mahjongcraft_client mouse_mode` enters or leaves Mouse Mode.
 - [Commands](https://github.com/doublemoon1119/MahjongCraft/blob/main/platform/minecraft/commands.md) lists every command.
 - Riichi mahjong: Liability Payment can be turned off in the room settings, for four and three players.
+- Replays: tiles discarded right after being drawn look darker in the discards. This can be turned off in the
+  visibility settings of the replay. It also works for matches saved earlier.
 
 ### Changed
 
@@ -97,6 +96,11 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
 - Sichuan mahjong: blood flow no longer plays the big hand showcase, which would reveal a hand that is still in play.
 - Sichuan mahjong: in blood battle and blood flow, the hand analysis is no longer shown for the rest of the round after
   you win.
+- Replays: watching from a player's seat now looks and works like spectating in Mouse Mode. The table fills the view and
+  that player's hand is shown large in front of you. The round info and every player's info are shown on the screen, and
+  can be hidden in the visibility settings. Drag with the right mouse button to turn the camera, scroll to zoom,
+  and hold Ctrl while scrolling to change the angle. Choose the seat again to straighten the view, or click another
+  player's info panel to watch from there. The free view is unchanged.
 - A drawn tile that is sorted to the right end of your hand now slides into place instead of lifting over nothing.
 
 ### Fixed
@@ -145,8 +149,6 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
 - 桌子中央新增局況面板，顯示各家的風位與分數、莊家、輪到誰，以及目前的局數。對面板按右鍵，可以在文字與放在桌子中央的牌或物件之間切換。
   牌譜回放也會顯示，並可在用戶端設定關閉。
 - 擴充 API `RoundInfoLineProvider.buildTableLines`：提供這個面板用的較短文字，預設與本局資訊相同。
-- 擴充 API `RoundInfoLineProvider.maximumFaceUpWallTiles`：一局中牌牆最多會翻開幾張牌，例如寶牌指示牌。滑鼠模式會以牌背
-  顯示還沒翻開的牌。預設為 0，只列出已經翻開的牌。
 - 擴充 API `MahjongTables.interact` 可傳入點擊位置，讓桌面高度相同的自訂桌子也能點擊面板。
 - 資源包可以替換介面的按鈕，以及介面、HUD 與牌桌上各種面板的背景。
 - 可以在用戶端設定更換模組的主題，套用前能先預覽介面、方塊、物品、實體和場景。內建「木質主題」，包含木紋與綠絨布介面，
@@ -179,6 +181,7 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
   可以進入或離開滑鼠模式。
 - [指令說明](https://github.com/doublemoon1119/MahjongCraft/blob/main/platform/minecraft/commands.md)（英文）列出所有指令。
 - 日本麻將：四人與三人的房間設定都可以關閉包牌。
+- 牌譜回放：摸進後直接打出的牌在牌河中會變暗，以前保存的牌譜也適用。可以在回放的可見性設定關閉。
 
 ### 變更
 
@@ -197,6 +200,10 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
 - 四川麻將：血流成河不再播放大牌演出，以免洩露贏家還在用的手牌。
 - 四川麻將：血戰到底與血流成河中，自己和牌後到這一局結束前不再顯示手牌分析。
 - 摸到的牌理牌後仍在自己手牌最右邊時，改成直接平移，不再抬起來。
+- 牌譜回放：從某一家的視角觀看時，畫面與操作改成和滑鼠模式的旁觀相同。牌桌填滿畫面，那一家的手牌放大顯示在前方。
+  本局資訊與各家資訊固定在畫面上，可以在可見性設定隱藏。
+  按住右鍵拖曳可以轉動鏡頭，滾輪可以拉近拉遠，按住 Ctrl 滾動可以改變俯視的角度。再選一次那一家就會轉正，
+  點另一家的玩家資訊面板可以改看那一家。自由視角維持不變。
 
 ### 修正
 

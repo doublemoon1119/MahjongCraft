@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableFacing
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MahjongTileSize
 import com.doublemoon1119.mahjongcraft.platform.minecraft.camera.CameraShot
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.ColorScalingVertexConsumer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.SceneEntityTranslucency
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.celebration.WinCelebrationEffectGeometry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PlayerInfoPanelContent
@@ -183,19 +184,22 @@ internal class GuideSceneRenderer(
     }
 
     /**
-     * 以對局中的鏡頭看著場景，畫滿整個畫面或指定的範圍。鏡頭有遠近感，與遊戲世界中看到的相同，不提示滑鼠指著的東西。
+     * 以對局中的鏡頭看著場景，畫滿整個畫面或指定的範圍。鏡頭有遠近感，與遊戲世界中看到的相同。
      *
      * @param context GUI 繪製上下文。
      * @param scene 要繪製的場景。場景自己的視角不使用。
      * @param shot 鏡頭在場景座標中的位置、方向與視野。
      * @param area 畫在畫面的哪個範圍，超出範圍的部分不會裁掉。預設為整個畫面。
+     * @param pointer 滑鼠的水平與垂直位置，用來更新 [hoveredTileKey]。不需要時為 null。
      */
     fun render(
         context: GuiGraphics,
         scene: GuideScene,
         shot: CameraShot,
         area: ScreenRectangle = ScreenRectangle(0, 0, context.guiWidth(), context.guiHeight()),
+        pointer: Pair<Int, Int>? = null,
     ) {
+        hoveredTileKey = pointer?.let { (mouseX, mouseY) -> tileAt(scene, shot, area, mouseX.toDouble(), mouseY.toDouble())?.first }
         val client = Minecraft.getInstance()
         val rotation = rotation(shot.pose.pitch.toFloat(), shot.pose.yaw.toFloat() + HALF_TURN_DEGREES)
         val projection = Matrix4f(RenderSystem.getProjectionMatrix())
@@ -238,6 +242,44 @@ internal class GuideSceneRenderer(
             Lighting.setupFor3DItems()
             RenderSystem.clear(GL11.GL_DEPTH_BUFFER_BIT, Minecraft.ON_OSX)
         }
+    }
+
+    /**
+     * 透過對局中的鏡頭看到、在畫面上的一點、離鏡頭最近且有 [GuideSceneTile.key] 的牌。
+     *
+     * @param scene 場景。
+     * @param shot 鏡頭。
+     * @param area 場景畫在畫面的哪個範圍。
+     * @param x 水平位置。
+     * @param y 垂直位置。
+     * @return 牌的識別值與它在畫面上的範圍。那裡沒有這樣的牌時為 null。
+     */
+    private fun tileAt(scene: GuideScene, shot: CameraShot, area: ScreenRectangle, x: Double, y: Double): Pair<Int, ProjectedBox>? = scene.tiles
+        .mapNotNull { tile -> tile.key?.let { key -> projectBox(shot, area, tileModelMatrix(Matrix4f(), tile), tileModelMin(), tileModelMax())?.let { key to it } } }
+        .filter { (_, box) -> box.contains(x, y) }
+        .maxByOrNull { (_, box) -> box.depth }
+
+    /**
+     * 計算長方體八個角透過對局中的鏡頭看到的外接矩形與深度。
+     *
+     * @param shot 鏡頭。
+     * @param area 場景畫在畫面的哪個範圍。
+     * @param matrix 長方體座標換算成場景座標的矩陣。
+     * @param min 長方體的最小角。
+     * @param max 長方體的最大角。
+     * @return 畫面上的外接矩形，深度越大越靠近鏡頭。有一部分在鏡頭後方時為 null。
+     */
+    private fun projectBox(shot: CameraShot, area: ScreenRectangle, matrix: Matrix4f, min: Vector3f, max: Vector3f): ProjectedBox? {
+        val aspect = area.width().toDouble() / area.height().coerceAtLeast(1)
+        val points = listOf(min.x, max.x).flatMap { x -> listOf(min.y, max.y).flatMap { y -> listOf(min.z, max.z).map { z -> matrix.transformPosition(Vector3f(x, y, z)) } } }
+        val positions = points.map { shot.screenPosition(it.x.toDouble(), it.y.toDouble(), it.z.toDouble(), aspect) ?: return null }
+        return ProjectedBox(
+            minX = (area.left() + (positions.minOf { it.first } + 1) / 2 * area.width()).toFloat(),
+            minY = (area.top() + (1 - positions.maxOf { it.second }) / 2 * area.height()).toFloat(),
+            maxX = (area.left() + (positions.maxOf { it.first } + 1) / 2 * area.width()).toFloat(),
+            maxY = (area.top() + (1 - positions.minOf { it.second }) / 2 * area.height()).toFloat(),
+            depth = -points.map { shot.depthOf(it.x.toDouble(), it.y.toDouble(), it.z.toDouble()) }.average().toFloat(),
+        )
     }
 
     /**
@@ -356,7 +398,7 @@ internal class GuideSceneRenderer(
             }
         }
         return candidates
-            .filter { (_, box) -> mouseX >= box.minX && mouseX <= box.maxX && mouseY >= box.minY && mouseY <= box.maxY }
+            .filter { (_, box) -> box.contains(mouseX.toDouble(), mouseY.toDouble()) }
             .maxByOrNull { (_, box) -> box.depth }
             ?.let { (region, box) ->
                 GuideSceneHover(
@@ -380,7 +422,7 @@ internal class GuideSceneRenderer(
      */
     private fun hoveredTile(scene: GuideScene, sceneToScreen: Matrix4f, mouseX: Int, mouseY: Int): Int? = scene.tiles
         .mapNotNull { tile -> tile.key?.let { key -> key to projectBox(tileModelMatrix(sceneToScreen, tile), tileModelMin(), tileModelMax()) } }
-        .filter { (_, box) -> mouseX >= box.minX && mouseX <= box.maxX && mouseY >= box.minY && mouseY <= box.maxY }
+        .filter { (_, box) -> box.contains(mouseX.toDouble(), mouseY.toDouble()) }
         .maxByOrNull { (_, box) -> box.depth }
         ?.first
 
@@ -590,19 +632,16 @@ internal class GuideSceneRenderer(
         matrices.mulPose(Axis.YP.rotationDegrees(-tile.yaw + HALF_TURN_DEGREES))
         val poseDegrees = tile.poseDegrees ?: tile.pose.rotationDegrees
         matrices.mulPose(Axis.XP.rotationDegrees(poseDegrees))
-        val (offsetX, offsetY, offsetZ) = if (tile.poseDegrees != null) {
-            MahjongTileEntityRenderer.displayPoseOriginOffset(poseDegrees)
-        } else {
-            MahjongTileEntityRenderer.poseOriginOffset(poseDegrees)
-        }
+        val (offsetX, offsetY, offsetZ) = poseOffset(tile)
         matrices.translate(offsetX, offsetY, offsetZ)
+        val tileConsumers = if (tile.dimmed) MultiBufferSource { ColorScalingVertexConsumer(delegate = consumers.getBuffer(it), brightness = DIMMED_BRIGHTNESS) } else consumers
         val assetKey = tile.assetKey
         if (assetKey == null) {
             MahjongTileItemRenderer.renderUnknownWithAppearance(
                 appearanceId = BuiltInMinecraftTileAppearances.DEFAULT.id,
                 mode = ItemDisplayContext.HEAD,
                 matrices = matrices,
-                vertexConsumers = consumers,
+                vertexConsumers = tileConsumers,
                 light = FULL_LIGHT,
                 overlay = OverlayTexture.NO_OVERLAY,
             )
@@ -612,14 +651,24 @@ internal class GuideSceneRenderer(
                 assetKey = assetKey,
                 mode = ItemDisplayContext.HEAD,
                 matrices = matrices,
-                vertexConsumers = consumers,
+                vertexConsumers = tileConsumers,
                 light = FULL_LIGHT,
                 overlay = OverlayTexture.NO_OVERLAY,
             )
-            tileFaces.renderModelLabels(assetKey, matrices, consumers, FULL_LIGHT)
+            tileFaces.renderModelLabels(assetKey, matrices, tileConsumers, FULL_LIGHT)
         }
         matrices.popPose()
     }
+
+    /**
+     * 讓牌繞牌底翻轉所需的補償位移，在翻轉之後套用。
+     *
+     * @param tile 場景中的牌。
+     * @return 補償位移。
+     */
+    private fun poseOffset(tile: GuideSceneTile): Triple<Double, Double, Double> = tile.poseDegrees
+        ?.let(MahjongTileEntityRenderer::displayPoseOriginOffset)
+        ?: MahjongTileEntityRenderer.poseOriginOffset(tile.pose.rotationDegrees)
 
     /**
      * 為牌畫上貼著輪廓的外框：先畫一個比牌大一圈的單色長方體，再把牌畫回上面，只留下周圍一圈。
@@ -668,12 +717,12 @@ internal class GuideSceneRenderer(
      * @return 以牌的幾何中心為原點的矩陣。
      */
     private fun tileModelMatrix(sceneMatrix: Matrix4f, tile: GuideSceneTile): Matrix4f {
-        val (offsetX, offsetY, offsetZ) = MahjongTileEntityRenderer.poseOriginOffset(tile.pose.rotationDegrees)
+        val (offsetX, offsetY, offsetZ) = poseOffset(tile)
         return Matrix4f(sceneMatrix)
             .translate(tile.x.toFloat(), tile.y.toFloat(), tile.z.toFloat())
             .scale(tile.scale.toFloat())
             .rotateY(Math.toRadians((-tile.yaw + HALF_TURN_DEGREES).toDouble()).toFloat())
-            .rotateX(Math.toRadians(tile.pose.rotationDegrees.toDouble()).toFloat())
+            .rotateX(Math.toRadians((tile.poseDegrees ?: tile.pose.rotationDegrees).toDouble()).toFloat())
             .translate(offsetX.toFloat(), offsetY.toFloat(), offsetZ.toFloat())
     }
 
@@ -1023,7 +1072,16 @@ internal class GuideSceneRenderer(
      * @property maxY 下界。
      * @property depth 深度，越大越靠近鏡頭。
      */
-    private data class ProjectedBox(val minX: Float, val minY: Float, val maxX: Float, val maxY: Float, val depth: Float)
+    private data class ProjectedBox(val minX: Float, val minY: Float, val maxX: Float, val maxY: Float, val depth: Float) {
+        /**
+         * 指定位置是否在矩形內。
+         *
+         * @param x 水平位置。
+         * @param y 垂直位置。
+         * @return 在矩形內時為 true。
+         */
+        fun contains(x: Double, y: Double): Boolean = x >= minX && x <= maxX && y >= minY && y <= maxY
+    }
 
     /**
      * 畫面上的矩形範圍。
@@ -1060,6 +1118,9 @@ internal class GuideSceneRenderer(
 
         /** 最亮的方塊與天空光照。 */
         const val FULL_LIGHT: Int = LightTexture.FULL_BRIGHT
+
+        /** 調暗的牌相對原本的亮度。 */
+        const val DIMMED_BRIGHTNESS: Float = 0.7f
 
         /** 繪製實體前放置的高度，遠離鏡頭，名牌不會出現。 */
         const val DETACHED_Y: Double = -10_000.0

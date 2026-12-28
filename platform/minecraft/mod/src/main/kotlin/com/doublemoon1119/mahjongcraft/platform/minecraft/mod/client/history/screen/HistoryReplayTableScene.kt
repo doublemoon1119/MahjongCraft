@@ -10,8 +10,10 @@ import com.doublemoon1119.mahjongcraft.format.protocol.message.stepFrameStates
 import com.doublemoon1119.mahjongcraft.format.protocol.model.toDomain
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
 import com.doublemoon1119.mahjongcraft.logic.table.TilePose
+import com.doublemoon1119.mahjongcraft.logic.tile.component.TileRegion
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableFacing
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableSeatLayout
+import com.doublemoon1119.mahjongcraft.platform.minecraft.camera.CameraShot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterSnapshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.figure.FigureOpacity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.HandReveal
@@ -29,7 +31,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scene
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scene.GuideSceneFigure
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scene.GuideSceneRenderGuard
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scene.GuideSceneTileGlow
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scene.GuideSceneView
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryBrowseReplayState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.isDisplayableHistoryFace
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.replay.HistoryReplayAnimation
@@ -38,13 +39,18 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.rep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.replay.HistoryReplayPlayerEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.replay.HistoryReplayScene
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.replay.HistoryReplaySceneNotice
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.replay.HistoryReplaySeatCamera
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.replay.HistoryReplaySeatHand
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.replay.HistoryReplaySeatViewState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.replay.HistoryReplaySound
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.replay.HistoryReplaySoundCategory
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.replay.HistoryReplayStepSequence
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.toHistoryAssetKey
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tile.ClientHandTileLayoutController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongStoolSeatGeometry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.ModBlocks
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mousemode.MouseModeSeat
 import com.doublemoon1119.mahjongcraft.platform.minecraft.seating.MahjongSeatingTableLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.ArrangedTile
 import com.mojang.authlib.GameProfile
@@ -84,6 +90,32 @@ internal class HistoryReplayTableScene(
 
     /** 視角：觀看的玩家初始座位。自由視角為 null。 */
     var viewSeat: Int? = null
+        private set
+
+    /** 選某一家的視角時使用的鏡頭。 */
+    private val seatCamera = HistoryReplaySeatCamera { session.clientConfig.current.mouseMode }
+
+    /** 選某一家的視角時的手牌。 */
+    private val seatHand = HistoryReplaySeatHand()
+
+    /** 正對著的那一家的初始座位，不畫那一家的人物與玩家資訊。自由視角或自己轉動過鏡頭時為 null。 */
+    val facedSeat: Int? get() = viewSeat.takeIf { seatCamera.orbit == null }
+
+    /** 這一幀看著牌桌的鏡頭。自由視角時為 null。 */
+    val seatShot: CameraShot? get() = seatCamera.shot
+
+    /** 某一家的視角目前的狀態。自由視角或還沒有畫出來時為 null。 */
+    val seatView: HistoryReplaySeatViewState?
+        get() = seatCamera.shot?.let { shot ->
+            HistoryReplaySeatViewState(
+                turned = seatCamera.orbit != null,
+                yawDegrees = shot.pose.yaw,
+                pitchDegrees = shot.pose.pitch,
+                distance = shot.focusDistance,
+                handProgress = seatHand.progress,
+                settled = seatCamera.settled && seatHand.settled,
+            )
+        }
 
     /** 手牌是否面朝上攤開。否則和對局中一樣立著。切換時停止正在播放的牌動畫。 */
     var handsOpen = false
@@ -135,6 +167,49 @@ internal class HistoryReplayTableScene(
     private var voicedStep: Pair<Int, Int>? = null
 
     /**
+     * 改變視角。選同一家時，轉動過的鏡頭回到正對著那一家。
+     *
+     * @param seat 觀看的玩家初始座位。自由視角為 null。
+     */
+    fun view(seat: Int?) {
+        // 自由視角直接以攤開的姿態擺牌，某一家的視角則在原位攤平，兩種擺法不能在同一段動畫中交換。
+        if (handsOpen && (seat == null) != (viewSeat == null)) animation = null
+        viewSeat = seat
+        if (seat == null) leaveSeatView() else seatCamera.straighten()
+    }
+
+    /**
+     * 在某一家的視角拖曳轉動鏡頭。自由視角時沒有作用。
+     *
+     * @param right 往右拖曳的 GUI 像素。
+     * @param down 往下拖曳的 GUI 像素。
+     */
+    fun turnBy(right: Double, down: Double) {
+        val yaw = session.controller.state.value.replay?.state?.let(::viewedSeatYaw) ?: return
+        seatCamera.turnBy(seatYaw = yaw.toDouble(), right = right, down = down)
+    }
+
+    /**
+     * 在某一家的視角放大或縮小。
+     *
+     * @param amount 捲動量，往上為正、放大。
+     */
+    fun zoomBy(amount: Double) = seatCamera.zoomBy(amount)
+
+    /**
+     * 在某一家的視角改變往下看的角度。
+     *
+     * @param amount 捲動量，往上為正、從更高的地方往下看。
+     */
+    fun tiltBy(amount: Double) = seatCamera.tiltBy(amount)
+
+    /** 離開某一家的視角，下一次選一家時從頭開始。 */
+    private fun leaveSeatView() {
+        seatCamera.leave()
+        seatHand.leave()
+    }
+
+    /**
      * 記下接下來的換步是自動播放或按下一步，到達時播放宣告語音。其他換步方式不播放。
      *
      * @param roundNumber 局序號。
@@ -169,15 +244,20 @@ internal class HistoryReplayTableScene(
         return Component.translatable(key)
     }
 
+    /** 最近一次 [build] 擺出的牌桌。還沒擺過時為空。 */
+    private var drawnArrangement: Map<Int, ArrangedTile> = emptyMap()
+
     /**
      * 依目前牌面、視角與手牌選擇建立場景。牌在動畫中時每一幀依動畫重畫，否則條件相同時沿用上次的結果。
      *
      * @param state 目前牌面。
      * @param hoveredTile 滑鼠指著的牌的局內牌索引。沒有指著牌，或拖曳場景、清單展開時為 null。
+     * @param aspect 場景範圍的寬度除以高度。
      * @return 場景。規則設定還沒讀到或牌譜缺少擺牌資料時為 null。
      */
-    fun build(state: HistoryRoundStateDto, hoveredTile: Int?): GuideScene? {
+    fun build(state: HistoryRoundStateDto, hoveredTile: Int?, aspect: Double): GuideScene? {
         val arranged = arrangement(state) ?: return null
+        drawnArrangement = arranged
         drawnStep = shownStep
         val (figures, players) = seatedPlayers(state)
         val entities = players + tableDisplays.tableProps(state, arranged)
@@ -188,13 +268,15 @@ internal class HistoryReplayTableScene(
             val built = HistoryReplayScene.build(state.players.size, running.placements(), running.samples(), figures, entities, effects, tileScale) { index ->
                 assetKey(faces, index)
             }
-            return withGlows(withPanels(withView(built, state), state, arranged), state, arranged, hoveredTile)
+            val viewed = withSeatView(built, state, faces, running.arrangement, aspect)
+            return withGlows(withDrawnDiscards(withPanels(viewed, state, arranged), state), state, arranged, hoveredTile)
         }
-        val key = SceneKey(state = state, arranged = arranged, viewSeat = viewSeat, figures = figures, entities = entities)
+        val key = SceneKey(state = state, arranged = arranged, figures = figures, entities = entities)
         val built = sceneCache?.takeIf { it.first == key }?.second
-            ?: withView(HistoryReplayScene.build(state.players.size, arranged, emptyMap(), figures, entities, emptyList(), tileScale) { index -> assetKey(state, index) }, state)
+            ?: HistoryReplayScene.build(state.players.size, arranged, emptyMap(), figures, entities, emptyList(), tileScale) { index -> assetKey(state, index) }
         sceneCache = key to built
-        return withGlows(withPanels(built, state, arranged), state, arranged, hoveredTile)
+        val viewed = withSeatView(built, state, state, arranged, aspect)
+        return withGlows(withDrawnDiscards(withPanels(viewed, state, arranged), state), state, arranged, hoveredTile)
     }
 
     /**
@@ -244,7 +326,20 @@ internal class HistoryReplayTableScene(
     }
 
     /**
-     * 加上本局資訊、桌面局況面板與玩家資訊。選某一家視角時不畫那一家的玩家資訊，免得擋住視線。
+     * 把牌河中摸切的牌調暗。可見性設定關掉時不變。動畫播放中正在移動的牌落地後才變暗。
+     *
+     * @param scene 場景。
+     * @param state 目前牌面。
+     * @return 調暗後的場景。
+     */
+    private fun withDrawnDiscards(scene: GuideScene, state: HistoryRoundStateDto): GuideScene {
+        if (!session.replayVisibility.drawnDiscards) return scene
+        val dimmed = HistoryReplayHighlights.drawnDiscards(state.players.flatMap { it.discards }) - animation?.pendingTiles.orEmpty()
+        return if (dimmed.isEmpty()) scene else scene.copy(tiles = scene.tiles.map { if (it.key in dimmed) it.copy(dimmed = true) else it })
+    }
+
+    /**
+     * 加上桌面局況面板。自由視角另外加上浮在牌桌上方的本局資訊與玩家資訊，某一家的視角改由 [seatPanels] 固定在畫面上。
      *
      * @param scene 場景。
      * @param state 目前牌面。
@@ -252,13 +347,29 @@ internal class HistoryReplayTableScene(
      * @return 加上面板的場景。
      */
     private fun withPanels(scene: GuideScene, state: HistoryRoundStateDto, arranged: Map<Int, ArrangedTile>): GuideScene {
-        val hiddenSeat = state.players.indexOfFirst { it.initialSeatIndex == viewSeat }.takeIf { it >= 0 }
-        return scene.copy(
-            // 選某一家的視角時正對那一家，否則從側邊的座位只看得到面板的側面。
-            roundInfo = tableDisplays.roundInfo(state)?.copy(yaw = if (viewSeat == null) 0f else scene.view.yawDegrees),
-            tableStatus = tableDisplays.tableStatus(state, arranged),
-            playerInfo = tableDisplays.playerInfo(state, hiddenSeat) { seat -> actorText(state.identity, seat) },
+        val status = scene.copy(tableStatus = tableDisplays.tableStatus(state, arranged))
+        if (viewSeat != null) return status
+        return status.copy(
+            roundInfo = tableDisplays.roundInfo(state),
+            playerInfo = tableDisplays.playerInfo(state) { seat -> actorText(state.identity, seat) },
         )
+    }
+
+    /** 某一家的視角中移到鏡頭前面的手牌在畫面上的範圍，固定在畫面上的資訊讓開它。手牌在桌上時為 null。 */
+    val handArea: HistoryReplaySeatCamera.HandArea? get() = seatCamera.handArea.takeIf { facedSeat != null }
+
+    /**
+     * 某一家的視角中固定在畫面上的資訊。正在翻開的牌落定後才列出。先呼叫 [build] 擺出這一幀的牌桌。
+     *
+     * @param state 目前牌面。
+     * @return 資訊。自由視角時為 null。
+     */
+    fun seatPanels(state: HistoryRoundStateDto): HistoryReplaySeatPanels.Content? {
+        val viewed = viewSeat ?: return null
+        val arranged = drawnArrangement
+        val moving = animation?.movingTiles.orEmpty()
+        val faceUp = (state.wallTiles + state.reservedTiles).filter { it !in moving && arranged[it]?.pose == TilePose.FACE_UP }
+        return tableDisplays.seatPanels(state, viewed, faceUp.mapNotNull { assetKey(state, it) }) { seat -> actorText(state.identity, seat) }
     }
 
     /**
@@ -350,7 +461,7 @@ internal class HistoryReplayTableScene(
     private fun figureAlpha(initialSeat: Int, seatYaw: Float): Float {
         val target = HistoryReplayFigureOpacity.target(
             visibility = session.replayVisibility.figure(initialSeat),
-            viewed = initialSeat == viewSeat,
+            viewed = initialSeat == facedSeat,
             seatYaw = seatYaw,
             cameraYaw = cameraYaw(),
         )
@@ -360,22 +471,32 @@ internal class HistoryReplayTableScene(
     }
 
     /**
-     * 場景鏡頭目前的水平角度：選某一家視角時是那一家座位朝向轉半圈，自由視角是預設角度加上拖曳轉動的角度。
+     * 場景鏡頭目前的水平角度：正對某一家時是那一家座位朝向轉半圈，轉動過鏡頭時依轉到的方向，自由視角是預設角度加上
+     * 拖曳轉動的角度。
      *
      * @return 水平角度。
      */
     private fun cameraYaw(): Float {
-        val state = session.controller.state.value.replay?.state ?: return HistoryReplayScene.VIEW_YAW + yawOffset
-        val index = state.players.indexOfFirst { it.initialSeatIndex == viewSeat }
-        if (index < 0) return HistoryReplayScene.VIEW_YAW + yawOffset
-        val seats = MahjongSeatingTableLayout.seatPlacements(
+        val free = HistoryReplayScene.VIEW_YAW + yawOffset
+        val seatYaw = session.controller.state.value.replay?.state?.let(::viewedSeatYaw) ?: return free
+        return (seatCamera.orbit?.yawDegrees?.toFloat() ?: seatYaw) - HALF_TURN
+    }
+
+    /**
+     * 正在看的那一家面向桌子中心的角度。
+     *
+     * @param state 牌面。
+     * @return 角度。自由視角，或牌面中沒有這一家時為 null。
+     */
+    private fun viewedSeatYaw(state: HistoryRoundStateDto): Float? {
+        val index = state.players.indexOfFirst { it.initialSeatIndex == viewSeat }.takeIf { it >= 0 } ?: return null
+        return MahjongSeatingTableLayout.seatPlacements(
             layout = MahjongTableSeatLayout.forPlayerCount(state.players.size),
             controllerX = 0,
             controllerY = 0,
             controllerZ = 0,
             tableFacing = MahjongTableFacing.NORTH,
-        )
-        return seats.getOrNull(index)?.yaw?.minus(HALF_TURN) ?: (HistoryReplayScene.VIEW_YAW + yawOffset)
+        ).getOrNull(index)?.yaw
     }
 
     /**
@@ -402,7 +523,8 @@ internal class HistoryReplayTableScene(
     private fun assetKey(state: HistoryRoundStateDto, index: Int): String? = state.tileCatalog.getOrNull(index)?.toHistoryAssetKey(session.tileAssets, session.networkRegistries)
 
     /**
-     * 擺出整桌的牌：手牌依規則排好，依目前的手牌選擇立著或攤開，攤牌的玩家照對局中倒下或蓋下。最近兩份牌面的結果留著，
+     * 擺出整桌的牌：手牌依規則排好，依目前的手牌選擇立著或攤開，攤牌的玩家照對局中倒下或蓋下。某一家的視角一律立著，
+     * 要攤開的手牌由 [HistoryReplaySeatHand] 在原位攤平。最近兩份牌面的結果留著，
      * 動畫的前後兩步不必重算。
      *
      * @param state 牌面。
@@ -410,7 +532,7 @@ internal class HistoryReplayTableScene(
      */
     private fun arrangement(state: HistoryRoundStateDto): Map<Int, ArrangedTile>? {
         val module = session.ruleModule(state) ?: return null
-        val key = ArrangementKey(state = state, module = module, handsOpen = handsOpen, eventPages = session.controller.state.value.replay?.eventPages)
+        val key = ArrangementKey(state = state, module = module, handsOpen = handsOpen && viewSeat == null, eventPages = session.controller.state.value.replay?.eventPages)
         if (key in arrangements) return arrangements[key]
         val built = arrange(state, module, unsortedAfter = null)
         arrangements[key] = built
@@ -442,7 +564,7 @@ internal class HistoryReplayTableScene(
                 module = module,
                 tileLayout = session.tileLayoutProfiles.profileFor(module.id),
                 passingAreaIds = session.tileLayoutProfiles.passingAreaIdsFor(module.id),
-                openHands = handsOpen,
+                openHands = handsOpen && viewSeat == null,
                 sidewaysMarker = { session.discardMarkers.find(it)?.sideways == true },
                 handPoses = handPoses,
                 unsortedTiles = unsortedAfter?.let { (previous, sortedSeats) -> HistoryReplayArrangement.unsortedAfter(previous, sorted, notes, sortedSeats) }.orEmpty(),
@@ -451,25 +573,65 @@ internal class HistoryReplayTableScene(
     }
 
     /**
-     * 套用視角：選某一家時鏡頭在那個座位後方朝桌子中央看。
+     * 套用某一家的視角：鏡頭與手牌和滑鼠模式旁觀時相同，只改變看到的樣子，牌在桌上的位置不變。自由視角時不變。
      *
      * @param scene 場景。
      * @param state 目前牌面。
+     * @param faces 這一刻的牌面。動畫中為目前這一段結束時的牌面。
+     * @param arranged 這一刻的擺放。動畫中為目前這一段結束時的擺放。
+     * @param aspect 場景範圍的寬度除以高度。
      * @return 套用視角後的場景。
      */
-    private fun withView(scene: GuideScene, state: HistoryRoundStateDto): GuideScene {
-        val seatIndex = state.players.indexOfFirst { it.initialSeatIndex == viewSeat }
-        if (seatIndex < 0) return scene
-        val seats = MahjongSeatingTableLayout.seatPlacements(
-            layout = MahjongTableSeatLayout.forPlayerCount(state.players.size),
-            controllerX = 0,
-            controllerY = 0,
-            controllerZ = 0,
-            tableFacing = MahjongTableFacing.NORTH,
+    private fun withSeatView(
+        scene: GuideScene,
+        state: HistoryRoundStateDto,
+        faces: HistoryRoundStateDto,
+        arranged: Map<Int, ArrangedTile>,
+        aspect: Double,
+    ): GuideScene {
+        val viewed = viewSeat
+        val yaw = viewedSeatYaw(state)
+        val tabletopY = arranged.values.minOfOrNull { it.placement.y }
+        val module = session.ruleModule(state)
+        if (viewed == null || yaw == null || tabletopY == null || module == null) return scene
+        val tileSize = session.tileLayoutProfiles.profileFor(module.id).tileSize
+        val seat = MouseModeSeat(
+            tableId = Uuid.NIL,
+            seatIndex = viewed,
+            centerX = TABLE_CENTER,
+            tabletopY = tabletopY,
+            centerZ = TABLE_CENTER,
+            yaw = yaw.toDouble(),
         )
-        val seatYaw = seats.getOrNull(seatIndex)?.yaw ?: return scene
-        // 鏡頭在座位後方朝桌子中央看：座位面向桌子的朝向轉半圈，就是讓這個座位落在畫面下方的場景角度。
-        return scene.copy(view = GuideSceneView(yawDegrees = seatYaw - HALF_TURN, pitchDegrees = SEAT_VIEW_PITCH), rotatable = false)
+        val own = arranged.values.filter { it.row.ownerId == HistoryReplayArrangement.playerId(viewed) }
+        val handSize = ClientHandTileLayoutController.HandSize.of(
+            standing = own.count { it.row.region == TileRegion.HAND },
+            melds = faces.players.firstOrNull { it.initialSeatIndex == viewed }?.melds?.size ?: 0,
+            size = tileSize,
+        )
+        seatCamera.advance(seat = seat, aspect = aspect, handSize = handSize, elapsed = frameElapsed)
+        val laidTiles = own.filter { it.pose != TilePose.UPRIGHT && (it.row.region == TileRegion.MELD || it.row.region == TileRegion.SET_ASIDE) }.map {
+            HistoryReplaySeatCamera.TileBox(x = it.placement.x, y = it.placement.y, z = it.placement.z, halfWidth = tileSize.height / 2, height = tileSize.depth)
+        }
+        val frame = HistoryReplaySeatHand.Frame(
+            arranged = arranged,
+            tileSize = tileSize,
+            closeUpSeat = viewed.takeIf { seatCamera.orbit == null },
+            handsLaid = handsOpen,
+            tilt = session.clientConfig.current.mouseMode.handTilt.degrees.toFloat(),
+            elapsed = frameElapsed,
+            ticks = frameElapsed.toDouble(DurationUnit.SECONDS) * TICKS_PER_SECOND * playback.speed.multiplier,
+        )
+        val tiles = seatHand.apply(scene.tiles, frame) { row ->
+            seatCamera.handOffset(
+                seat = seat,
+                aspect = aspect,
+                handSize = handSize,
+                shift = seat.handShift(row.map { it.placement.x to it.placement.z }) ?: 0.0,
+                laidTiles = laidTiles,
+            )
+        }
+        return if (tiles === scene.tiles) scene else scene.copy(tiles = tiles)
     }
 
     /**
@@ -496,6 +658,7 @@ internal class HistoryReplayTableScene(
         if (shown != shownStep) {
             val forward = shownStep?.first == replay.roundNumber && replay.step == (shownStep?.second ?: 0) + 1
             animation = previous?.takeIf { forward }?.let { startAnimation(replay.roundNumber, replay.step, it, state) }
+            if (animation == null) seatHand.jump()
             shownStep = shown
             shownState = state
         }
@@ -647,14 +810,12 @@ internal class HistoryReplayTableScene(
      *
      * @property state 牌面。
      * @property arranged 擺好的牌桌。
-     * @property viewSeat 觀看的玩家初始座位。自由視角為 null。
      * @property figures 內建機器人外觀的角色。
      * @property entities 以原版繪製器畫出的模型。
      */
     private data class SceneKey(
         val state: HistoryRoundStateDto,
         val arranged: Map<Int, ArrangedTile>,
-        val viewSeat: Int?,
         val figures: List<GuideSceneFigure>,
         val entities: List<GuideSceneEntity>,
     )
@@ -722,7 +883,7 @@ internal class HistoryReplayTableScene(
         /** 半圈的角度。 */
         const val HALF_TURN = 180f
 
-        /** 某一家視角的俯視角度。 */
-        const val SEAT_VIEW_PITCH = 45f
+        /** 桌子中心的水平座標，controller 位於原點方塊。 */
+        const val TABLE_CENTER = 0.5
     }
 }

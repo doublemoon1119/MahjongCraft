@@ -8,30 +8,44 @@ import kotlin.test.assertTrue
 
 /** 驗證回放場景的顯示設定與人物不透明度。 */
 class HistoryReplayVisibilityTest {
-    /** 預設人物自動、面板隱藏、桌上物件與胡牌特效顯示。改過後恢復預設值。 */
+    /** 預設人物自動，自由視角的面板隱藏、某一家的視角的面板顯示，桌上物件、摸切標示與胡牌特效顯示。改過後恢復預設值。 */
     @Test
     fun `defaults and reset`() {
         val visibility = HistoryReplayVisibility()
         assertTrue(visibility.isDefault)
         assertEquals(HistoryReplayVisibilityOption.AUTO, visibility.figure(2))
-        assertFalse(visibility.playerInfo(2))
-        assertFalse(visibility.roundInfo)
+        assertFalse(visibility.freePanels.playerInfo(2))
+        assertFalse(visibility.freePanels.roundInfo)
+        assertTrue(visibility.seatPanels.playerInfo(2))
+        assertTrue(visibility.seatPanels.roundInfo)
         assertTrue(visibility.tableProps)
+        assertTrue(visibility.drawnDiscards)
         assertTrue(visibility.winEffect)
 
         visibility.setFigure(2, HistoryReplayVisibilityOption.HIDDEN)
-        visibility.setPlayerInfo(1, true)
-        visibility.roundInfo = true
+        visibility.freePanels.setPlayerInfo(1, true)
+        visibility.freePanels.roundInfo = true
         visibility.tableProps = false
         visibility.winEffect = false
         assertFalse(visibility.isDefault)
         assertEquals(HistoryReplayVisibilityOption.HIDDEN, visibility.figure(2))
-        assertTrue(visibility.playerInfo(1))
+        assertTrue(visibility.freePanels.playerInfo(1))
 
         visibility.reset()
         assertTrue(visibility.isDefault)
         assertTrue(visibility.winEffect)
         assertEquals(HistoryReplayVisibilityOption.AUTO, visibility.figure(2))
+    }
+
+    /** 關掉摸切標示就不是預設值，恢復預設值後重新打開。 */
+    @Test
+    fun `drawn discard marks can be turned off and reset`() {
+        val visibility = HistoryReplayVisibility()
+        visibility.drawnDiscards = false
+        assertFalse(visibility.isDefault)
+        visibility.reset()
+        assertTrue(visibility.drawnDiscards)
+        assertTrue(visibility.isDefault)
     }
 
     /** 改回預設值的項目不算改過。 */
@@ -40,9 +54,28 @@ class HistoryReplayVisibilityTest {
         val visibility = HistoryReplayVisibility()
         visibility.setFigure(0, HistoryReplayVisibilityOption.SHOWN)
         visibility.setFigure(0, HistoryReplayVisibilityOption.AUTO)
-        visibility.setPlayerInfo(0, true)
-        visibility.setPlayerInfo(0, false)
+        visibility.freePanels.setPlayerInfo(0, true)
+        visibility.freePanels.setPlayerInfo(0, false)
         assertTrue(visibility.isDefault)
+    }
+
+    /** 在一種視角隱藏或顯示面板，不影響另一種視角。 */
+    @Test
+    fun `panels of the two views are set separately`() {
+        val visibility = HistoryReplayVisibility()
+        visibility.seatPanels.setPlayerInfo(1, false)
+        visibility.seatPanels.roundInfo = false
+        assertTrue(visibility.freePanels.isDefault)
+        assertFalse(visibility.seatPanels.playerInfo(1))
+        assertTrue(visibility.seatPanels.playerInfo(0))
+        assertFalse(visibility.isDefault)
+
+        visibility.freePanels.setPlayerInfo(1, true)
+        assertFalse(visibility.seatPanels.playerInfo(1))
+
+        visibility.reset()
+        assertTrue(visibility.isDefault)
+        assertTrue(visibility.seatPanels.playerInfo(1))
     }
 
     /** 自動時只有鏡頭那一側的座位半透明。視角所在的那一家一律不畫。 */

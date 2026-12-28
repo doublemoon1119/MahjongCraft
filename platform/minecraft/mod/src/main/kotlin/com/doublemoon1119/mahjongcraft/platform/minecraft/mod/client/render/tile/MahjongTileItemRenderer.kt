@@ -7,7 +7,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.Clie
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ItemStackRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.model.FixedMahjongTileModelPreparedData
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.model.MahjongTileModelLoadingPlugin
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.AlphaVertexConsumer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.ColorScalingVertexConsumer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.addVertex
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.finishVertex
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.setColor
@@ -323,7 +323,7 @@ object MahjongTileItemRenderer : ItemStackRenderer {
      * @return 頂點緩衝。
      */
     private fun tileBuffer(vertexConsumers: MultiBufferSource, texture: ResourceLocation, translucent: Boolean, alpha: Float): VertexConsumer = when {
-        alpha < 1f -> AlphaVertexConsumer(vertexConsumers.getBuffer(RenderType.itemEntityTranslucentCull(texture)), alpha)
+        alpha < 1f -> ColorScalingVertexConsumer(delegate = vertexConsumers.getBuffer(RenderType.itemEntityTranslucentCull(texture)), opacity = alpha)
         translucent -> vertexConsumers.getBuffer(RenderType.entityTranslucent(texture))
         else -> vertexConsumers.getBuffer(RenderType.entityCutout(texture))
     }

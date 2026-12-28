@@ -385,6 +385,7 @@ class CompactReplayRoundReader(
         budget = budget,
         componentViews = componentViews,
         poses = cursor.presentations.mapValues { it.value.pose },
+        drawnDiscards = cursor.drawnDiscards,
     ).copy(outcome = cursor.outcome).let { cursor.declared?.applyTo(it) ?: it }
 
     /**
@@ -653,7 +654,11 @@ class CompactReplayRoundReader(
         // 開局交易的呈現已在建立游標時套用。
         if (!(index == 0 && opening)) applyPresentations(facts, source, cursor, budget)
         expanded(ReplayFormatKeys.PATCH)?.takeUnless { it == JsonNull }?.let {
-            cursor.projection = FlatPatchCodec.applyBounded(cursor.projection, it as? JsonArray ?: error("Replay patch must be an array"), source.paths, budget)
+            val before = cursor.projection
+            cursor.projection = FlatPatchCodec.applyBounded(before, it as? JsonArray ?: error("Replay patch must be an array"), source.paths, budget)
+            // 搶槓等宣告被和走後本局繼續時，那張牌也會移進牌河，但不是打出的牌。
+            val moved = facts.any { fact -> (fact[ReplaySourceKeys.TYPE] as? JsonPrimitive)?.content == HistoryFactTypeKeys.WIN_CONTINUATION_RESOLVED }
+            if (!moved) cursor.drawnDiscards += HistoryReplayProjectionMapper.drawnDiscards(before, cursor.projection, budget)
         }
         budget.transactionRebuilt()
         return Transaction(facts, actors, opening)
@@ -809,6 +814,7 @@ class CompactReplayRoundReader(
      * @property winnerSeats 已遇到的胡牌結算交易的贏家座位，依胡牌順序排列。
      * @property exhaustiveDrawSettlement 流局動作交易前後的分數快照。
      * @property declared 等待搶和或被搶和的宣告擺出的樣子。沒有時為 null。
+     * @property drawnDiscards 截至目前交易，摸進後直接打出的牌索引。
      */
     private data class Cursor(
         var projection: JsonElement,
@@ -820,6 +826,7 @@ class CompactReplayRoundReader(
         var winnerSeats: List<Int> = emptyList(),
         var exhaustiveDrawSettlement: ScoreSnapshot? = null,
         var declared: HistoryDeclaredTiles? = null,
+        var drawnDiscards: Set<Int> = emptySet(),
     )
 
     /**

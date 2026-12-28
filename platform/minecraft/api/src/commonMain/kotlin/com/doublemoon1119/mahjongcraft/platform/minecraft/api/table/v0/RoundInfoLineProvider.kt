@@ -23,17 +23,4 @@ fun interface RoundInfoLineProvider {
      * @return 依顯示順序排列的文字行。
      */
     fun buildTableLines(tableState: TableState): List<RoundInfoLine> = buildLines(tableState)
-
-    /**
-     * 這一局牌牆中最多會翻開幾張牌，例如日麻的寶牌指示牌最多五張。
-     *
-     * 滑鼠模式左上角列出牌牆中翻開的牌，還沒翻開的以牌背補到這個張數。沒有覆寫時為 0，只列出已經翻開的牌。
-     *
-     * - 結果會傳給看得到牌桌的所有玩家，只能依規則設定與公開的局況決定，不能依還沒公開的牌改變。
-     * - 牌背最多補到 16 張。已經翻開的牌一律列出。
-     *
-     * @param tableState 目前的權威桌況。
-     * @return 張數，包含已經翻開的牌。
-     */
-    fun maximumFaceUpWallTiles(tableState: TableState): Int = 0
 }

@@ -13,6 +13,8 @@ Changes to the MahjongCraft format library: stored and network formats. The rule
 
 - The saved wait for a continuing win keeps the won tile that still has to move in front of the winner (`wonTile`). The
   field is optional: earlier saves stay readable.
+- Network format: each discard of a replayed round says whether it was discarded right after being drawn
+  (`isDiscardedFromDraw`). It is worked out while reading, so saved replays are unchanged.
 
 ### Changed
 

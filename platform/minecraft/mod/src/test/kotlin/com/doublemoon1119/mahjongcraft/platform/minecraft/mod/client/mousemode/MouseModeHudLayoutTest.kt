@@ -31,6 +31,19 @@ class MouseModeHudLayoutTest {
         assertEquals(120, topBeside(ScreenRectangle(0, 100, 80, 160)))
     }
 
+    /** 可以往上讓開時，下方放不下就移到上方，上方也放不下時留在原位。 */
+    @Test
+    fun `boxes may move above what is already there`() {
+        val config = MouseModeHudLayoutConfig(playerLeftX = 0.0, playerLeftY = 0.5)
+
+        /** 已經有這個範圍時，左邊那一家的上界。 */
+        fun topBeside(occupied: ScreenRectangle) = layout(config).place(MouseModeHudElement.PLAYER_LEFT, 100, 30, listOf(occupied), movesUp = true).top()
+
+        assertEquals(144, topBeside(ScreenRectangle(0, 0, 80, 140)))
+        assertEquals(66, topBeside(ScreenRectangle(0, 100, 80, 160)))
+        assertEquals(120, topBeside(ScreenRectangle(0, 20, 80, 240)))
+    }
+
     /** 按鈕由右往左排，跳過在最右邊，全部在手牌上方。 */
     @Test
     fun `buttons line up from the right with skip at the end`() {

@@ -7,6 +7,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStepIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.AutotestHistoryFixtureGeneration
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.vanilla.scrollScreen
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.replay.HistoryReplaySeatViewState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.screen.HistoryScreenAutomation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.screen.HistoryScreenAutomationPage
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.screen.HistoryScreenAutomationSnapshot
@@ -244,6 +246,7 @@ internal object AutotestReplayStep : AutotestStep {
                 if (!check("The replay plays the tile moves of ${target.name}", sounds > 0, "$sounds sounds")) return false
             }
             shot("$name-${target.name.replace(' ', '-')}")
+            if (target.seatView != null && !checkSeatView("$name-${target.name.replace(' ', '-')}", target.seatView)) return false
             if (target.voice != null && !checkCallVoice(target.name, step, target.voice)) return false
             if (target.settlementCard && !shootSettlementCard("$name-${target.name.replace(' ', '-')}-card")) return false
             if (target.roundContinues) {
@@ -266,10 +269,7 @@ internal object AutotestReplayStep : AutotestStep {
         if (!check("The replay shows its game panels", automation().automationShowReplayPanels(shown = true))) return false
         shot("$name-panels")
         if (checkDrags) {
-            // 側邊座位的視角與桌子的正面垂直，面板要轉向那一家才看得到內容。
-            if (!check("The replay is viewed from a side seat", automation().automationViewReplaySeat(seat = 1))) return false
-            shot("$name-seat-view")
-            if (!check("The replay returns to the free view", automation().automationViewReplaySeat(seat = null))) return false
+            if (!checkPlayerPanels(name)) return false
         }
         if (!check("The replay restores its game panels", automation().automationShowReplayPanels(shown = false))) return false
         if (!openPage("round $round events after the replay", HistoryScreenAutomationPage.ROUND_EVENTS) { it.automationBackToRound() }) return false
@@ -282,6 +282,75 @@ internal object AutotestReplayStep : AutotestStep {
         }
         return true
     }
+
+    /**
+     * 檢查某一家的視角：手牌移到鏡頭前面，右鍵拖曳轉動鏡頭後回到桌上，再選一次那一家時轉正，滾輪改變
+     * 遠近。結束時回到自由視角。
+     *
+     * @param name 截圖名稱的開頭。
+     * @param seat 觀看的玩家初始座位。
+     * @return 全部檢查通過時為 true。
+     */
+    private suspend fun AutotestContext.checkSeatView(name: String, seat: Int): Boolean {
+        if (!check("The replay is viewed from seat $seat", automation().automationViewReplaySeat(seat = seat))) return false
+        if (!checkReplay("The hand of seat $seat comes to the camera", awaitSeatView { !it.turned && it.handProgress > 0.0 })) return false
+        shot("$name-seat-view")
+        val straight = automation().automationReplaySeatView() ?: return check("The seat view is drawn", false)
+        val screen = client.screen ?: return check("The replay screen is open", false)
+        val (x, y) = automation().automationReplayScene() ?: return check("The seat view can be turned", false)
+        screen.mouseClicked(x, y, GLFW.GLFW_MOUSE_BUTTON_RIGHT)
+        screen.mouseDragged(x + SCENE_DRAG_PIXELS, y, GLFW.GLFW_MOUSE_BUTTON_RIGHT, SCENE_DRAG_PIXELS, 0.0)
+        screen.mouseReleased(x + SCENE_DRAG_PIXELS, y, GLFW.GLFW_MOUSE_BUTTON_RIGHT)
+        if (!checkReplay("Dragging turns the camera and returns the hand to the table", awaitSeatView { it.turned && it.handProgress == 0.0 && it.yawDegrees != straight.yawDegrees })) return false
+        shot("$name-seat-view-turned")
+        if (!check("The replay is viewed from seat $seat again", automation().automationViewReplaySeat(seat = seat))) return false
+        if (!checkReplay("Choosing the seat again straightens the camera", awaitSeatView { !it.turned && it.handProgress > 0.0 })) return false
+        scrollScreen(screen, x, y, -SCENE_ZOOM_NOTCHES)
+        if (!checkReplay("The wheel moves the camera away", awaitSeatView { it.distance > straight.distance + SCENE_ZOOM_DISTANCE })) return false
+        scrollScreen(screen, x, y, SCENE_ZOOM_NOTCHES)
+        if (!checkReplay("The wheel moves the camera back", awaitSeatView { it.distance < straight.distance + SCENE_ZOOM_DISTANCE })) return false
+        if (!check("The visibility settings open from seat $seat", automation().automationOpenReplayVisibility())) return false
+        shot("$name-seat-visibility")
+        client.screen?.onClose()
+        if (!checkReplay("The replay returns to seat $seat from its visibility settings", awaitSeatView { !it.turned && it.handProgress > 0.0 })) return false
+        return check("The replay returns to the free view after seat $seat", automation().automationViewReplaySeat(seat = null) && automation().automationReplaySeatView() == null)
+    }
+
+    /**
+     * 檢查某一家的視角中的玩家資訊面板：從側邊座位看得到本局資訊，點另一家的面板時改看那一家。結束時回到自由視角。
+     *
+     * @param name 截圖名稱的開頭。
+     * @return 全部檢查通過時為 true。
+     */
+    private suspend fun AutotestContext.checkPlayerPanels(name: String): Boolean {
+        // 側邊座位的視角與桌子的正面垂直，面板要轉向鏡頭才看得到內容。
+        if (!check("The replay is viewed from a side seat", automation().automationViewReplaySeat(seat = 1))) return false
+        if (!checkReplay("The side seat view settles", awaitSeatView { !it.turned })) return false
+        shot("$name-seat-view")
+        val screen = client.screen ?: return check("The replay screen is open", false)
+        // 全螢幕的範圍較寬，鏡頭可以更靠近牌桌，離開後回到原本的距離。
+        val windowed = automation().automationReplaySeatView()?.distance ?: return check("The side seat view is drawn", false)
+        screen.keyPressed(GLFW.GLFW_KEY_F, 0, 0)
+        if (!checkReplay("The camera moves closer in full screen", awaitSeatView { it.distance < windowed - SCENE_ZOOM_DISTANCE })) return false
+        shot("$name-seat-view-fullscreen")
+        screen.keyPressed(GLFW.GLFW_KEY_F, 0, 0)
+        if (!checkReplay("The camera moves back after full screen", awaitSeatView { it.distance > windowed - SCENE_ZOOM_DISTANCE })) return false
+        val (seat, point) = listOf(3, 2, 0).firstNotNullOfOrNull { seat -> automation().automationReplayPlayerPanelPoint(seat)?.let { seat to it } }
+            ?: return check("Another player's panel is on the screen", false)
+        screen.mouseClicked(point.first, point.second, GLFW.GLFW_MOUSE_BUTTON_LEFT)
+        screen.mouseReleased(point.first, point.second, GLFW.GLFW_MOUSE_BUTTON_LEFT)
+        val viewed = automation().automationReplayViewedSeat()
+        if (!check("Clicking a player's panel changes the seat", viewed == seat, "seat $viewed, expected $seat")) return false
+        return check("The replay returns to the free view", automation().automationViewReplaySeat(seat = null))
+    }
+
+    /**
+     * 等到某一家的視角中鏡頭與手牌都停下，而且 [ready] 成立，沒有時限。回放已不可能就緒時以失敗結束，見 [awaitReplay]。
+     *
+     * @param ready 目前的狀態是否就是要等的。
+     * @return 等到時為就緒，否則為失敗原因。
+     */
+    private suspend fun AutotestContext.awaitSeatView(ready: (HistoryReplaySeatViewState) -> Boolean): AutotestWaitResult<Unit> = awaitReplay { automation().automationReplaySeatView()?.let { it.settled && ready(it) } == true }
 
     /**
      * 檢查一步的宣告語音：預設不播放；開啟後按下一步到這一步時播放一次，直接跳到這一步時不播放，從前一步跳也一樣。
@@ -550,6 +619,7 @@ internal object AutotestReplayStep : AutotestStep {
      * @property framed 這一步的交易在對局中是否分成幾段呈現，回放要帶著這些段落依序播放，例如槓後補牌。
      * @property settlementCard 是否打開結算卡片，每一頁各截一張。
      * @property roundContinues 這一步之後本局還會繼續，結算卡片還不能打開。
+     * @property seatView 另外從這個初始座位的視角截一張圖。不需要時為 null。
      * @property voice 往後播到這一步時應該播放一次的宣告語音。不檢查時為 null。
      * @property matches 找出這一步的條件。
      */
@@ -558,6 +628,7 @@ internal object AutotestReplayStep : AutotestStep {
         val framed: Boolean = false,
         val settlementCard: Boolean = false,
         val roundContinues: Boolean = false,
+        val seatView: Int? = null,
         val voice: String? = null,
         val matches: (HistoryReplayFactDto) -> Boolean,
     )
@@ -565,7 +636,7 @@ internal object AutotestReplayStep : AutotestStep {
     /** 碰、立直與一發自摸那一局要看的步驟。 */
     private val PON_RIICHI_TARGETS = listOf(
         ReplayTarget("pon") { it is HistoryReplayFactDto.KnownAction && it.actionType.contains("pon", ignoreCase = true) },
-        ReplayTarget("riichi", voice = RiichiGameActionVoiceSoundIds.RIICHI) { it is HistoryReplayFactDto.KnownAction && it.extensionTypeId.orEmpty().contains("riichi") },
+        ReplayTarget("riichi", seatView = 1, voice = RiichiGameActionVoiceSoundIds.RIICHI) { it is HistoryReplayFactDto.KnownAction && it.extensionTypeId.orEmpty().contains("riichi") },
         ReplayTarget("tsumo") { it is HistoryReplayFactDto.KnownAction && it.actionType == "tsumo" },
         ReplayTarget("settlement") { it.typeKey == ROUND_COMPLETED },
     )
@@ -703,6 +774,12 @@ internal object AutotestReplayStep : AutotestStep {
 
     /** 檢查場景轉動時往右拖曳的距離。 */
     private const val SCENE_DRAG_PIXELS = 60.0
+
+    /** 某一家的視角中滾輪縮小的格數。 */
+    private const val SCENE_ZOOM_NOTCHES = 3.0
+
+    /** 滾輪縮小後鏡頭至少要多遠離的距離。 */
+    private const val SCENE_ZOOM_DISTANCE = 0.1
 
     /** 檢查捲軸拖曳時往下拖曳的距離。 */
     private const val SCROLLBAR_DRAG_PIXELS = 30.0

@@ -671,7 +671,7 @@ class HistoryRoundResponseValidatorTest {
             handTiles = emptyList(),
             melds = listOf(HistoryReplayMeldDto(MeldTypeDto.Pon, listOf(0, 1, 2), 0, RelativeDirectionDto.Left, emptySet(), emptySet())),
             lastDrawn = null,
-            discards = listOf(HistoryReplayDiscardDto(0, true, emptySet())),
+            discards = listOf(HistoryReplayDiscardDto(0, isTaken = true, markers = emptySet(), isDiscardedFromDraw = false)),
             score = 25000,
             seatWind = WindDto.EAST,
             tileAreas = emptyList(),

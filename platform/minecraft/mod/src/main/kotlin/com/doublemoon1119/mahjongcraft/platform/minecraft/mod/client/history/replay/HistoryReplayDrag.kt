@@ -5,7 +5,10 @@ internal enum class HistoryReplayDrag {
     /** 自由視角下左鍵轉動場景。 */
     SCENE,
 
-    /** 放大後右鍵平移場景。 */
+    /** 某一家的視角下右鍵轉動鏡頭。 */
+    TURN,
+
+    /** 自由視角放大後右鍵平移場景。 */
     PAN,
 
     /** 拖曳進度條換步。 */

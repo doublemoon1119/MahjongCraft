@@ -32,6 +32,7 @@ class HistoryReplayStepSequenceTest {
 
         assertEquals(segments.sumOf { it.durationTicks }, sequence.durationTicks)
         assertEquals(setOf(0, 1), sequence.movingTiles)
+        assertEquals(setOf(0, 1), sequence.pendingTiles)
         val firstSounds = sequence.advance(segments[0].durationTicks / 2)
         val duringFirst = sequence.samples()
         assertNotEquals(RIVER, duringFirst.getValue(0).placement)
@@ -40,15 +41,35 @@ class HistoryReplayStepSequenceTest {
         val duringSecond = sequence.samples()
         // 第一張已經停在整步結束時的位置，照最後的擺放畫，不另外給樣子。
         assertFalse(0 in duringSecond)
+        assertEquals(setOf(1), sequence.pendingTiles)
         assertNotEquals(OTHER, duringSecond.getValue(1).placement)
         assertNotEquals(NEXT_RIVER, duringSecond.getValue(1).placement)
         assertFalse(sequence.finished)
         val lastSounds = sequence.advance(sequence.durationTicks)
 
         assertTrue(sequence.finished)
+        assertEquals(emptySet(), sequence.pendingTiles)
         assertTrue(firstSounds.isEmpty())
         assertEquals(listOf(MahjongAnimationSounds.TILE_DISCARD_LAND), landingSounds.map { it.soundId })
         assertEquals(listOf(MahjongAnimationSounds.TILE_DISCARD_LAND), lastSounds.map { it.soundId })
+    }
+
+    /** 目前的擺放是這一段結束時的樣子：打出的牌在這一段一開始就算在牌河，下一段才摸進的牌還在牌牆。 */
+    @Test
+    fun `the arrangement follows the current segment`() {
+        val first = tile(index = 0, region = TileRegion.HAND, placement = HAND, pose = TilePose.UPRIGHT)
+        val landed = tile(index = 0, region = TileRegion.DISCARD, placement = RIVER, pose = TilePose.FACE_UP)
+        val drawn = tile(index = 1, region = TileRegion.DRAWN, placement = OTHER, pose = TilePose.UPRIGHT)
+        val inWall = tile(index = 1, region = TileRegion.WALL, placement = NEXT_RIVER, pose = TilePose.FACE_DOWN)
+        val segments = listOf(
+            segment(mapOf(0 to first, 1 to inWall), mapOf(0 to landed, 1 to inWall)),
+            segment(mapOf(0 to landed, 1 to inWall), mapOf(0 to landed, 1 to drawn)),
+        )
+        val sequence = HistoryReplayStepSequence(roundNumber = 1, toStep = 2, segments = segments)
+
+        assertEquals(mapOf(0 to landed, 1 to inWall), sequence.arrangement)
+        sequence.advance(segments[0].durationTicks + segments[1].durationTicks / 2)
+        assertEquals(mapOf(0 to landed, 1 to drawn), sequence.arrangement)
     }
 
     /** 後面一段才上桌的牌，在前面的段落播放時不畫。 */
@@ -193,8 +214,11 @@ class HistoryReplayStepSequenceTest {
         pose = pose,
     )
 
-    /** 測試共用的位置。 */
+    /** 測試共用的座位與位置。 */
     private companion object {
+        /** 測試玩家的初始座位。 */
+        const val SEAT = 0
+
         /** 手牌中的位置。 */
         val HAND = MahjongTileWallPlacement(0.2, 1.0, 1.4, 0.0f)
 
@@ -208,6 +232,6 @@ class HistoryReplayStepSequenceTest {
         val NEXT_RIVER = MahjongTileWallPlacement(0.6, 1.0, 0.8, 0.0f)
 
         /** 牌列的主人。 */
-        val PLAYER: Uuid = HistoryReplayArrangement.playerId(0)
+        val PLAYER: Uuid = HistoryReplayArrangement.playerId(SEAT)
     }
 }

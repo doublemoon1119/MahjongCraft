@@ -22,10 +22,13 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.His
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.query.ClientHistoryRequestGate
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.query.HistoryArchiveStatusTransport
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.query.HistoryQueryTransport
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.replay.HistoryReplaySeatViewState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.replay.HistoryReplaySoundCategory
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientEvents
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModeInfoPanels
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.player.ClientPlayerProfileResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PublicPlayerIndicatorTextResolver
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.RoundInfoPanelRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile.MahjongTileFaceRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tableprop.ClientTablePropPreviews
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.SittingHeightRegistry
@@ -59,6 +62,8 @@ import kotlin.uuid.Uuid
  * @property settlementTemplates 結算明細欄位的規則專屬標題來源。
  * @property tileFaces 共用 GUI 牌面 renderer。
  * @property sceneRenderers 建立牌桌場景的繪製器。
+ * @property roundInfoPanel 本局資訊的文字來源。
+ * @property infoPanels 回放中某一家的視角固定在畫面上的資訊的繪製器。
  * @property tileAssets 牌種與 Minecraft 素材的映射來源。
  * @param ruleDecisionNames 規則選擇選項的顯示名稱來源。
  * @property setAsideDisplays 移出牌區標題與換牌用語來源。
@@ -92,6 +97,8 @@ class HistoryScreenController internal constructor(
     private val settlementTemplates: WinSettlementPresentationTemplateRegistry,
     private val tileFaces: MahjongTileFaceRenderer,
     private val sceneRenderers: GuideSceneRendererFactory,
+    private val roundInfoPanel: RoundInfoPanelRenderer,
+    private val infoPanels: MouseModeInfoPanels,
     private val tileAssets: MinecraftTileAssetRegistry,
     ruleDecisionNames: RuleDecisionDisplayNameRegistry,
     private val setAsideDisplays: HistoryTileSetAsideDisplayRegistry,
@@ -206,6 +213,8 @@ class HistoryScreenController internal constructor(
             settlementTemplates = settlementTemplates,
             tileFaces = tileFaces,
             sceneRenderers = sceneRenderers,
+            roundInfoPanel = roundInfoPanel,
+            infoPanels = infoPanels,
             tileAssets = tileAssets,
             tileDisplayNames = tileDisplayNames,
             ruleCatalogue = ruleCatalogue,
@@ -311,8 +320,10 @@ class HistoryScreenController internal constructor(
         val session = active ?: return false
         if (Minecraft.getInstance().screen !is HistoryReplayScreen) return false
         val players = session.controller.state.value.replay?.state?.players ?: return false
-        session.replayVisibility.roundInfo = shown
-        players.forEach { player -> session.replayVisibility.setPlayerInfo(player.initialSeatIndex, shown) }
+        listOf(session.replayVisibility.freePanels, session.replayVisibility.seatPanels).forEach { panels ->
+            panels.roundInfo = shown
+            players.forEach { player -> panels.setPlayerInfo(player.initialSeatIndex, shown) }
+        }
         return true
     }
 
@@ -321,6 +332,12 @@ class HistoryScreenController internal constructor(
         replay.viewSeat(seat)
         return true
     }
+
+    override fun automationReplaySeatView(): HistoryReplaySeatViewState? = (Minecraft.getInstance().screen as? HistoryReplayScreen)?.seatView
+
+    override fun automationReplayViewedSeat(): Int? = (Minecraft.getInstance().screen as? HistoryReplayScreen)?.viewedSeat
+
+    override fun automationReplayPlayerPanelPoint(seat: Int): Pair<Double, Double>? = (Minecraft.getInstance().screen as? HistoryReplayScreen)?.playerPanelPoint(seat)
 
     override fun automationReplayProgressPoint(step: Int): Pair<Double, Double>? = (Minecraft.getInstance().screen as? HistoryReplayScreen)?.progressPoint(step)
 

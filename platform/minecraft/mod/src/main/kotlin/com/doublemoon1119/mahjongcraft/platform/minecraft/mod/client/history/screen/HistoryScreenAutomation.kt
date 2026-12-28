@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.screen
 
 import com.doublemoon1119.mahjongcraft.logic.MahjongCraftPlatformApi
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.replay.HistoryReplaySeatViewState
 
 /**
  * 供開發工具操作牌譜畫面的入口。
@@ -146,6 +147,28 @@ interface HistoryScreenAutomation {
     fun automationViewReplaySeat(seat: Int?): Boolean
 
     /**
+     * 回放選某一家的視角時，鏡頭與手牌這一刻的狀態。
+     *
+     * @return 狀態。不在回放畫面、自由視角或還沒有畫出來時為 null。
+     */
+    fun automationReplaySeatView(): HistoryReplaySeatViewState?
+
+    /**
+     * 回放目前的視角。
+     *
+     * @return 觀看的玩家初始座位。不在回放畫面或自由視角時為 null。
+     */
+    fun automationReplayViewedSeat(): Int?
+
+    /**
+     * 回放選某一家的視角時，一家玩家資訊面板的中心在畫面的哪裡。
+     *
+     * @param seat 那一家的初始座位。
+     * @return 水平與垂直座標。沒有畫出面板，或面板不在場景範圍內時為 null。
+     */
+    fun automationReplayPlayerPanelPoint(seat: Int): Pair<Double, Double>?
+
+    /**
      * 回放畫面目前版面中，進度條上代表指定步數的位置。
      *
      * @param step 步數。
@@ -154,9 +177,9 @@ interface HistoryScreenAutomation {
     fun automationReplayProgressPoint(step: Int): Pair<Double, Double>?
 
     /**
-     * 回放畫面可以按住轉動場景的位置與目前的轉動角度。
+     * 回放畫面可以按住轉動場景的位置與自由視角目前的轉動角度。自由視角按左鍵轉動，某一家的視角按右鍵轉動。
      *
-     * @return 位置的水平、垂直座標與角度。不在回放畫面、不是自由視角或場景中央被蓋住時為 null。
+     * @return 位置的水平、垂直座標與角度。不在回放畫面或場景中央被蓋住時為 null。
      */
     fun automationReplayScene(): Triple<Double, Double, Float>?
 

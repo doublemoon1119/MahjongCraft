@@ -19,6 +19,7 @@ Changes to the MahjongCraft flow library: rooms, matches and their services. The
   drawn slot into the standing tiles, and turns `TileReplacementRounds` steps into table steps and history rounds.
 - `PaymentReasonOutcomeDetail`: an `ExtensionRoundOutcomeDetail` that also implements it names why players pay for a
   special win, such as a liability payment. The settlement and the match record list those payments under that reason.
+- `HistoryReplayDiscard.isDiscardedFromDraw`: whether a discard of a replayed round was made right after drawing the tile.
 
 ### Changed
 
