@@ -45,6 +45,7 @@ val OrphanedTablePolicy.configValue: String
  * @property missingAiPlayerPolicy 找不到參與遊戲的 AI 玩家時，中止或繼續對局。
  * @property selectableRuleModuleIds 可以開新房間、選用與開局的規則模組 ID。空清單代表全部開放；不認識的 ID 只記警告。
  *   進行中的對局不受影響。
+ * @property roomInvitationTeleportEnabled 離牌桌太遠的玩家接受房間邀請時，是否傳送到牌桌旁。
  */
 data class MinecraftServerConfig(
     val disconnectedPlayerPolicy: DisconnectedPlayerPolicy = DisconnectedPlayerPolicy.LEAVE_IMMEDIATELY,
@@ -57,6 +58,7 @@ data class MinecraftServerConfig(
     val history: MinecraftHistoryConfig = MinecraftHistoryConfig(),
     val missingAiPlayerPolicy: MissingAiPlayerPolicy = MissingAiPlayerPolicy.ABORT_MATCH,
     val selectableRuleModuleIds: List<String> = emptyList(),
+    val roomInvitationTeleportEnabled: Boolean = false,
 ) {
     /** Server config 數值邊界與預設值。 */
     companion object {

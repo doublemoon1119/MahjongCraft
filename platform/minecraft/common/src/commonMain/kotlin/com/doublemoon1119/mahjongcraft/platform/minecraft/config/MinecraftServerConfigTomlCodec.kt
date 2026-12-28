@@ -60,6 +60,7 @@ class MinecraftServerConfigTomlCodec {
  * TOML 根節點，只負責穩定的設定檔結構。
  *
  * @property rules 開放哪些規則的設定。
+ * @property roomInvitation 房間邀請設定。
  * @property playerDisconnection 尚未開始的遊戲之玩家斷線設定。
  * @property inactivePlayers 所有真人都只有逾時代打時結束對局的設定。
  * @property offlinePlayers 所有真人都離線時暫停對局的設定。
@@ -71,6 +72,8 @@ class MinecraftServerConfigTomlCodec {
 @Serializable
 private data class MinecraftServerConfigTomlDto(
     val rules: RulesTomlDto = RulesTomlDto(),
+    @SerialName("room-invitation")
+    val roomInvitation: RoomInvitationTomlDto = RoomInvitationTomlDto(),
     @SerialName("player-disconnection")
     val playerDisconnection: PlayerDisconnectionTomlDto = PlayerDisconnectionTomlDto(),
     @SerialName("inactive-players")
@@ -139,6 +142,7 @@ private data class MinecraftServerConfigTomlDto(
         mahjongTilePhysicalCollisionEnabled = mahjongTile.physicalCollisionEnabled,
         history = history.toConfig(),
         selectableRuleModuleIds = rules.selectable,
+        roomInvitationTeleportEnabled = roomInvitation.teleportToTable,
     )
 
     /** 建立反映目前 runtime config 的完整 TOML DTO。 */
@@ -151,6 +155,7 @@ private data class MinecraftServerConfigTomlDto(
          */
         fun fromConfig(config: MinecraftServerConfig): MinecraftServerConfigTomlDto = MinecraftServerConfigTomlDto(
             rules = RulesTomlDto(selectable = config.selectableRuleModuleIds),
+            roomInvitation = RoomInvitationTomlDto(teleportToTable = config.roomInvitationTeleportEnabled),
             playerDisconnection = PlayerDisconnectionTomlDto(
                 policy = config.disconnectedPlayerPolicy.configValue,
                 timeoutSeconds = config.disconnectedPlayerTimeout.inWholeSeconds,
@@ -178,6 +183,17 @@ private data class MinecraftServerConfigTomlDto(
 @Serializable
 private data class RulesTomlDto(
     val selectable: List<String> = emptyList(),
+)
+
+/**
+ * 房間邀請 TOML 欄位。
+ *
+ * @property teleportToTable 離牌桌太遠的玩家接受邀請時，是否傳送到牌桌旁。
+ */
+@Serializable
+private data class RoomInvitationTomlDto(
+    @SerialName("teleport-to-table")
+    val teleportToTable: Boolean = false,
 )
 
 /**

@@ -70,6 +70,34 @@ object MinecraftRoomScreenKeys {
     const val LEAVE = "mahjongcraft.room.screen.leave"
     const val DISBAND = "mahjongcraft.room.screen.disband"
     const val ADD_AI = "mahjongcraft.room.screen.add_ai"
+
+    /** 房主在空位卡片上看到的文字，以及選擇玩家的畫面標題。 */
+    const val INVITE = "mahjongcraft.room.screen.invite"
+
+    /** 選擇玩家的搜尋提示。 */
+    const val INVITE_SEARCH = "mahjongcraft.room.screen.invite.search"
+
+    /** 沒有其他線上玩家。 */
+    const val INVITE_EMPTY = "mahjongcraft.room.screen.invite.empty"
+
+    /** 搜尋沒有符合的玩家。 */
+    const val INVITE_NO_RESULTS = "mahjongcraft.room.screen.invite.no_results"
+
+    /** 邀請一位玩家的按鈕。 */
+    const val INVITE_SEND = "mahjongcraft.room.screen.invite.send"
+
+    /** 不能邀請：已在這個房間裡。 */
+    const val INVITE_IN_THIS_ROOM = "mahjongcraft.room.screen.invite.in_this_room"
+
+    /** 不能邀請：在另一張麻將桌上。 */
+    const val INVITE_AT_ANOTHER_TABLE = "mahjongcraft.room.screen.invite.at_another_table"
+
+    /** 不能邀請：對方不接收邀請。 */
+    const val INVITE_DECLINES = "mahjongcraft.room.screen.invite.declines"
+
+    /** 不能邀請：剛邀請過。 */
+    const val INVITE_RECENTLY = "mahjongcraft.room.screen.invite.recently"
+
     const val KICK = "mahjongcraft.room.screen.kick"
     const val APPLY = "mahjongcraft.room.screen.apply"
     const val CLOSE = "mahjongcraft.room.screen.close"

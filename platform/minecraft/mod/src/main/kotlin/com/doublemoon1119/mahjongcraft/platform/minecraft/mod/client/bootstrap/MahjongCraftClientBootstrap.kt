@@ -93,6 +93,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel.WorldPanelDeferral
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.room.RoomConfigScreenCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.room.RoomScreen
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.room.invitation.ClientRoomInvitationPreferenceSync
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.room.invitation.ClientRoomInvitationStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.room.isShowingRoom
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.room.isShowingRoomForTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientDecisionPromptStore
@@ -369,6 +371,7 @@ class MahjongCraftClientBootstrap(
                         ruleCatalogue = ruleCatalogueController,
                         tableSpaceObstructions = tableSpaceObstructions,
                         tableLayoutFit = koin.get(),
+                        invitations = koin.get(),
                     ),
                 )
             }
@@ -497,14 +500,24 @@ class MahjongCraftClientBootstrap(
         }
         MahjongChannels.decisionPreview.registerClientReceiver(json, decisions::receivePreview)
         MahjongChannels.decisionSubmissionResult.registerClientReceiver(json, decisionHudController::handleSubmissionResult)
+        val roomInvitations = koin.get<ClientRoomInvitationStore>()
+        MahjongChannels.roomInvitationObstacles.registerClientReceiver(json, roomInvitations::receive)
+        val invitationPreference = ClientRoomInvitationPreferenceSync(
+            accepts = { clientConfigStore.current.roomInvitationsEnabled },
+            send = { accepts -> MahjongChannels.acceptRoomInvitations.sendToServer(json, accepts) },
+        )
         events.onClientJoin {
             sessionLifecycle.beginSession()
             MahjongChannels.requestSnapshot.sendToServer(json, Unit)
             // 伺服器端的自動整理手牌偏好純記憶體、不撐過伺服器重啟（見 HandSortPreferenceStore KDoc），
             // 每次加入世界都重送一次 client 本地記得的偏好，確保重啟後不需要玩家手動再切一次。
             autoSortHandPreferenceService.restoreToServer()
+            invitationPreference.begin()
         }
+        events.onClientTickEnd { invitationPreference.tick() }
         events.onClientDisconnect {
+            invitationPreference.end()
+            roomInvitations.clear()
             sessionLifecycle.endSession()
         }
     }

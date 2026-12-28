@@ -189,6 +189,26 @@ class PlayerFeedbackPublisher(
                 player.displayClientMessage(Component.translatable(MinecraftMessageKeys.ADD_AI_FAILED), true)
             MinecraftPlayerFeedback.GameFull ->
                 player.displayClientMessage(Component.translatable(MinecraftMessageKeys.GAME_FULL), true)
+            is MinecraftPlayerFeedback.RoomInvitationReceived ->
+                player.sendSystemMessage(roomInvitationMessage(feedback))
+            is MinecraftPlayerFeedback.RoomInvitationSent ->
+                player.sendSystemMessage(Component.translatable(MinecraftMessageKeys.ROOM_INVITATION_SENT, feedback.playerName))
+            is MinecraftPlayerFeedback.RoomInvitationRefused -> player.displayClientMessage(
+                Component.translatable(MinecraftMessageKeys.ROOM_INVITATION_REFUSED, feedback.playerName, Component.translatable(feedback.obstacle.translationKey)),
+                true,
+            )
+            MinecraftPlayerFeedback.RoomInvitationPlayerOffline ->
+                player.displayClientMessage(Component.translatable(MinecraftMessageKeys.ROOM_INVITATION_PLAYER_OFFLINE), true)
+            MinecraftPlayerFeedback.RoomInvitationRoomFull ->
+                player.displayClientMessage(Component.translatable(MinecraftMessageKeys.ROOM_INVITATION_ROOM_FULL), true)
+            MinecraftPlayerFeedback.RoomInvitationExpired ->
+                player.displayClientMessage(Component.translatable(MinecraftMessageKeys.ROOM_INVITATION_EXPIRED), true)
+            MinecraftPlayerFeedback.RoomInvitationRoomGone ->
+                player.displayClientMessage(Component.translatable(MinecraftMessageKeys.ROOM_INVITATION_ROOM_GONE), true)
+            is MinecraftPlayerFeedback.RoomInvitationTooFar ->
+                player.sendSystemMessage(roomInvitationTooFarMessage(feedback))
+            MinecraftPlayerFeedback.RoomInvitationNoSafePlace ->
+                player.displayClientMessage(Component.translatable(MinecraftMessageKeys.ROOM_INVITATION_NO_SAFE_PLACE), true)
             MinecraftPlayerFeedback.PlayerKicked ->
                 player.sendSystemMessage(Component.translatable(MinecraftMessageKeys.PLAYER_KICKED))
             MinecraftPlayerFeedback.KickedFromGame ->
@@ -287,6 +307,55 @@ class PlayerFeedbackPublisher(
         }
         return message.append(Component.literal(" "))
             .append(bracketedInteractiveLabel(Component.translatable(MinecraftMessageKeys.GAME_CREATED_LOCATION_LABEL), hoverText))
+    }
+
+    /**
+     * 建立收到房間邀請的訊息，句尾是可以點擊的加入按鈕。牌桌在另一個維度時連同維度 ID 一起顯示。
+     *
+     * @param feedback 邀請的內容。
+     * @return 房主、規則、牌桌位置與加入按鈕。
+     */
+    private fun roomInvitationMessage(feedback: MinecraftPlayerFeedback.RoomInvitationReceived): MutableComponent = Component.translatable(
+        MinecraftMessageKeys.ROOM_INVITATION_RECEIVED,
+        feedback.hostName,
+        ruleNames.find(feedback.ruleModuleId)?.let(Component::translatable) ?: Component.literal(feedback.ruleModuleId),
+        positionText(feedback.tableLocation, withDimension = feedback.inOtherDimension),
+    ).append(" ").append(
+        bracketedInteractiveLabel(
+            label = Component.translatable(
+                if (feedback.teleports) MinecraftMessageKeys.ROOM_INVITATION_TELEPORT_AND_JOIN else MinecraftMessageKeys.ROOM_INVITATION_JOIN,
+            ),
+            hoverText = Component.translatable(MinecraftMessageKeys.ROOM_INVITATION_JOIN_HINT),
+            clickEvent = ClickEvent(ClickEvent.Action.RUN_COMMAND, "$ACCEPT_INVITATION_COMMAND ${feedback.invitationId}"),
+            color = ChatFormatting.GREEN,
+        ),
+    )
+
+    /**
+     * 建立離牌桌太遠而沒有加入的訊息。
+     *
+     * @param feedback 牌桌位置與距離。
+     * @return 同一個維度時帶距離；另一個維度時帶維度 ID。
+     */
+    private fun roomInvitationTooFarMessage(feedback: MinecraftPlayerFeedback.RoomInvitationTooFar): MutableComponent {
+        val distance = feedback.distance
+        return if (distance == null) {
+            Component.translatable(MinecraftMessageKeys.ROOM_INVITATION_OTHER_DIMENSION, positionText(feedback.tableLocation, withDimension = true))
+        } else {
+            Component.translatable(MinecraftMessageKeys.ROOM_INVITATION_TOO_FAR, positionText(feedback.tableLocation, withDimension = false), distance)
+        }
+    }
+
+    /**
+     * 牌桌位置的文字。
+     *
+     * @param location 牌桌位置。
+     * @param withDimension 是否在座標後面加上維度 ID。
+     * @return 例如 `12, 64, -3` 或 `12, 64, -3 (minecraft:the_nether)`。
+     */
+    private fun positionText(location: TableLocation, withDimension: Boolean): String {
+        val coordinates = "${location.x}, ${location.y}, ${location.z}"
+        return if (withDimension) "$coordinates (${location.dimensionId})" else coordinates
     }
 
     /**
@@ -637,6 +706,9 @@ class PlayerFeedbackPublisher(
 
         /** 確認規則選擇的指令。 */
         const val CONFIRM_DECISION_COMMAND: String = "$DECIDE_COMMAND ${RuleDecisionQuestion.Confirmation.TOKEN}"
+
+        /** 以邀請加入房間的指令，後面接邀請的識別碼。 */
+        const val ACCEPT_INVITATION_COMMAND: String = "/mahjongcraft room accept"
 
         /** 開啟房間規則設定編輯畫面的 client-only 指令。點擊這個訊息或玩家自己手動輸入都能觸發，見 [RoomConfigScreenCommand] 的類別 KDoc。 */
         const val OPEN_ROOM_CONFIG_SCREEN_COMMAND: String = "/mahjongcraft_client room_config screen"

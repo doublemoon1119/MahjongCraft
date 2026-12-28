@@ -37,6 +37,13 @@ fun clientConfigDifferenceText(from: MahjongClientConfigState, to: MahjongClient
             to = booleanText(to.tileLabelsEnabled),
         )
     }
+    if (from.roomInvitationsEnabled != to.roomInvitationsEnabled) {
+        result.appendValueChange(
+            nameKey = MinecraftClientConfigScreenKeys.ACCEPT_ROOM_INVITATIONS,
+            from = booleanText(from.roomInvitationsEnabled),
+            to = booleanText(to.roomInvitationsEnabled),
+        )
+    }
     result.appendPresentationVisibilityChanges(from.presentationVisibility, to.presentationVisibility)
     result.appendHudLayoutChanges(from.hudLayout, to.hudLayout)
     result.appendMouseModeChanges(from.mouseMode, to.mouseMode)

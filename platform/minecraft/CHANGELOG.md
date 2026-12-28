@@ -57,6 +57,12 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
 - `/mahjongcraft game decide` answers the choices a rule asks for, such as the void suit, the tiles to exchange or a win
   with flower tiles. `/mahjongcraft game hand` lists the current choice.
 - `/mahjongcraft room allow` lets the host allow removed players to rejoin the room.
+- Room invitations: the host can click any vacant seat of the room screen to invite one of the online players. The
+  invited player gets a chat message with a button to join, valid for 2 minutes.
+  `/mahjongcraft room invite` does the same. Inviting a removed player also lets them rejoin. Players can stop receiving
+  invitations in the client settings.
+- Server setting `teleport-to-table`: accepting an invitation from far away moves the player beside the table. It is off
+  by default, so players walk to the table and join there.
 - `/mahjongcraft room config` can now change the rule, the variant and every setting of the room, and reset them, without
   opening the settings screen.
 - `/mahjongcraft table list` and `/mahjongcraft table abort` let server administrators list the running matches and
@@ -160,6 +166,10 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
 - `/mahjongcraft game decide` 可以回答規則要求的選擇，例如定缺、換三張要交出的牌或花牌胡牌；`/mahjongcraft game hand`
   會列出目前的選擇。
 - `/mahjongcraft room allow` 讓房主允許被移出的玩家重新加入房間。
+- 房間邀請：房主可以點擊房間畫面的空位，邀請線上玩家。被邀請的玩家會在聊天欄收到訊息，
+  2 分鐘內點擊按鈕就能加入。`/mahjongcraft room invite` 的效果相同。邀請被移出的玩家時，也會允許對方重新加入。
+  不想收到邀請時可以在用戶端設定關閉。
+- 伺服器設定 `teleport-to-table`：在遠處接受邀請時，把玩家移到牌桌旁。預設關閉，玩家要走到桌邊加入。
 - `/mahjongcraft room config` 現在可以更換規則與玩法、修改房間的每一項設定並重設為預設值，不必開啟設定畫面。
 - `/mahjongcraft table list` 與 `/mahjongcraft table abort` 讓伺服器管理員列出進行中的對局並中止其中一場，主控台也能使用，
   牌桌所在的區塊不必載入。

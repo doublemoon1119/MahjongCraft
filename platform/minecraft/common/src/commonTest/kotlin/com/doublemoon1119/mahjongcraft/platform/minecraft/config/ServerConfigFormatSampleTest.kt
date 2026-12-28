@@ -53,6 +53,7 @@ class ServerConfigFormatSampleTest {
                 ),
                 missingAiPlayerPolicy = MissingAiPlayerPolicy.CONTINUE_MATCH,
                 selectableRuleModuleIds = listOf("mahjongcraft:taiwan", "mahjongcraft:riichi"),
+                roomInvitationTeleportEnabled = true,
             ),
         )
     }

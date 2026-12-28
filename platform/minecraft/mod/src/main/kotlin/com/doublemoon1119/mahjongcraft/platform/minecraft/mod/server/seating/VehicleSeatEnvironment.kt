@@ -101,49 +101,6 @@ internal class VehicleSeatEnvironment : SeatEnvironment<ServerLevel, Entity, Veh
     }
 
     /**
-     * 檢查已載入區域內的腳下支撐、方塊與實體，不把玩家傳入堵塞位置。
-     *
-     * @param world 目標世界。
-     * @param rider 乘坐者。
-     * @param x 目標 X。
-     * @param y 腳底高度。
-     * @param z 目標 Z。
-     * @return 可安全站立時為 true。
-     */
-    private fun safeStanding(
-        world: ServerLevel,
-        rider: Entity,
-        x: Double,
-        y: Double,
-        z: Double,
-    ): Boolean {
-        val halfWidth = rider.bbWidth / 2.0
-        val body = AABB(x - halfWidth, y, z - halfWidth, x + halfWidth, y + rider.bbHeight, z + halfWidth)
-        val minimum = BlockPos.containing(body.minX - CHUNK_MARGIN, y - SUPPORT_DEPTH, body.minZ - CHUNK_MARGIN)
-        val maximum = BlockPos.containing(body.maxX + CHUNK_MARGIN, body.maxY, body.maxZ + CHUNK_MARGIN)
-        if (minimum.y < world.minBuildHeight || maximum.y >= world.maxBuildHeight || !world.worldBorder.isWithinBounds(body)) return false
-        for (chunkX in (minimum.x shr 4)..(maximum.x shr 4)) {
-            for (chunkZ in (minimum.z shr 4)..(maximum.z shr 4)) {
-                if (!world.chunkSource.hasChunk(chunkX, chunkZ)) return false
-            }
-        }
-        if (world.getBlockCollisions(rider, body).iterator().hasNext()) return false
-        if (world.getEntities(rider, body) {
-                SeatCollisionPolicy.blocks(
-                    removed = it.isRemoved,
-                    spectator = it.isSpectator,
-                    physical = it is LivingEntity || it.canBeCollidedWith(),
-                ) &&
-                    !SeatCollisionScope.ignores(rider, it)
-            }.isNotEmpty()
-        ) {
-            return false
-        }
-        if (!world.getFluidState(BlockPos.containing(x, y, z)).isEmpty) return false
-        return world.getBlockCollisions(rider, body.move(0.0, -SUPPORT_DEPTH, 0.0)).iterator().hasNext()
-    }
-
-    /**
      * 執行已驗證的移動。非玩家實體只支援同世界，跨世界代理交由其生命週期處理。
      *
      * @param world 目標世界。
@@ -174,15 +131,58 @@ internal class VehicleSeatEnvironment : SeatEnvironment<ServerLevel, Entity, Veh
         return true
     }
 
-    /** 安全檢查的小量與容許誤差。 */
-    private companion object {
+    /** 站立位置的安全檢查，以及它的小量與容許誤差。 */
+    companion object {
+        /**
+         * 檢查已載入區域內的腳下支撐、方塊與實體，不把玩家傳入堵塞位置。
+         *
+         * @param world 目標世界。
+         * @param rider 乘坐者。
+         * @param x 目標 X。
+         * @param y 腳底高度。
+         * @param z 目標 Z。
+         * @return 可安全站立時為 true。
+         */
+        fun safeStanding(
+            world: ServerLevel,
+            rider: Entity,
+            x: Double,
+            y: Double,
+            z: Double,
+        ): Boolean {
+            val halfWidth = rider.bbWidth / 2.0
+            val body = AABB(x - halfWidth, y, z - halfWidth, x + halfWidth, y + rider.bbHeight, z + halfWidth)
+            val minimum = BlockPos.containing(body.minX - CHUNK_MARGIN, y - SUPPORT_DEPTH, body.minZ - CHUNK_MARGIN)
+            val maximum = BlockPos.containing(body.maxX + CHUNK_MARGIN, body.maxY, body.maxZ + CHUNK_MARGIN)
+            if (minimum.y < world.minBuildHeight || maximum.y >= world.maxBuildHeight || !world.worldBorder.isWithinBounds(body)) return false
+            for (chunkX in (minimum.x shr 4)..(maximum.x shr 4)) {
+                for (chunkZ in (minimum.z shr 4)..(maximum.z shr 4)) {
+                    if (!world.chunkSource.hasChunk(chunkX, chunkZ)) return false
+                }
+            }
+            if (world.getBlockCollisions(rider, body).iterator().hasNext()) return false
+            if (world.getEntities(rider, body) {
+                    SeatCollisionPolicy.blocks(
+                        removed = it.isRemoved,
+                        spectator = it.isSpectator,
+                        physical = it is LivingEntity || it.canBeCollidedWith(),
+                    ) &&
+                        !SeatCollisionScope.ignores(rider, it)
+                }.isNotEmpty()
+            ) {
+                return false
+            }
+            if (!world.getFluidState(BlockPos.containing(x, y, z)).isEmpty) return false
+            return world.getBlockCollisions(rider, body.move(0.0, -SUPPORT_DEPTH, 0.0)).iterator().hasNext()
+        }
+
         /** 腳底支撐查詢深度。 */
-        const val SUPPORT_DEPTH = 0.05
+        private const val SUPPORT_DEPTH = 0.05
 
         /** 碰撞查詢可能讀取相鄰方塊，先確認其區塊載入。 */
-        const val CHUNK_MARGIN = 1.0
+        private const val CHUNK_MARGIN = 1.0
 
         /** 成功定位的平方距離誤差。 */
-        const val POSITION_EPSILON = 0.0001
+        private const val POSITION_EPSILON = 0.0001
     }
 }

@@ -43,6 +43,14 @@ internal object ClientConfigSettings {
         )
         add(
             element = toggle(
+                section = ClientConfigSection.VISUAL_FEEDBACK,
+                nameKey = MinecraftClientConfigScreenKeys.ACCEPT_ROOM_INVITATIONS,
+                read = MahjongClientConfigState::roomInvitationsEnabled,
+                update = { config, enabled -> config.copy(roomInvitationsEnabled = enabled) },
+            ),
+        )
+        add(
+            element = toggle(
                 section = ClientConfigSection.AUTOMATIC,
                 nameKey = MinecraftClientConfigScreenKeys.AUTO_SORT_HAND,
                 read = MahjongClientConfigState::autoSortHandEnabled,

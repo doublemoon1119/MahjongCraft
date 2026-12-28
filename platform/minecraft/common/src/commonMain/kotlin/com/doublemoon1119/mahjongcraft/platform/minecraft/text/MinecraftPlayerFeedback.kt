@@ -5,6 +5,7 @@ import com.doublemoon1119.mahjongcraft.logic.base.TileFaceView
 import com.doublemoon1119.mahjongcraft.logic.judgment.LegalActionValidator
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.RoomConfigInputProblem
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.RoomSettingDetails
+import com.doublemoon1119.mahjongcraft.platform.minecraft.room.invitation.RoomInvitationObstacle
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocation
 import kotlin.uuid.Uuid
 
@@ -162,6 +163,63 @@ sealed interface MinecraftPlayerFeedback {
 
     /** 遊戲人數已滿，無法再新增 AI 玩家。 */
     data object GameFull : MinecraftPlayerFeedback
+
+    /**
+     * 收到房主的房間邀請。
+     *
+     * @property invitationId 邀請的識別碼，加入按鈕使用。
+     * @property hostName 房主的名稱。
+     * @property ruleModuleId 房間的規則。
+     * @property tableLocation 牌桌位置。
+     * @property inOtherDimension 牌桌是否在收件玩家目前維度以外的維度。
+     * @property teleports 離牌桌太遠時，加入是否會傳送到牌桌旁。
+     */
+    data class RoomInvitationReceived(
+        val invitationId: Uuid,
+        val hostName: String,
+        val ruleModuleId: String,
+        val tableLocation: TableLocation,
+        val inOtherDimension: Boolean,
+        val teleports: Boolean,
+    ) : MinecraftPlayerFeedback
+
+    /**
+     * 已送出房間邀請（房主視角）。
+     *
+     * @property playerName 被邀請玩家的名稱。
+     */
+    data class RoomInvitationSent(val playerName: String) : MinecraftPlayerFeedback
+
+    /**
+     * 目前不能邀請這位玩家，沒有送出（房主視角）。
+     *
+     * @property playerName 玩家名稱。
+     * @property obstacle 不能邀請的原因。
+     */
+    data class RoomInvitationRefused(val playerName: String, val obstacle: RoomInvitationObstacle) : MinecraftPlayerFeedback
+
+    /** 要邀請的玩家不在線上（房主視角）。 */
+    data object RoomInvitationPlayerOffline : MinecraftPlayerFeedback
+
+    /** 房間已滿，不能邀請或以邀請加入。 */
+    data object RoomInvitationRoomFull : MinecraftPlayerFeedback
+
+    /** 邀請已過期、用過或不存在。 */
+    data object RoomInvitationExpired : MinecraftPlayerFeedback
+
+    /** 邀請的房間已經解散。 */
+    data object RoomInvitationRoomGone : MinecraftPlayerFeedback
+
+    /**
+     * 離牌桌太遠，沒有加入。邀請仍然有效。
+     *
+     * @property tableLocation 牌桌位置。
+     * @property distance 到牌桌的距離，以格為單位。牌桌在另一個維度時為 null。
+     */
+    data class RoomInvitationTooFar(val tableLocation: TableLocation, val distance: Int?) : MinecraftPlayerFeedback
+
+    /** 牌桌旁沒有可以安全站立的位置，沒有加入也沒有傳送。 */
+    data object RoomInvitationNoSafePlace : MinecraftPlayerFeedback
 
     /** 已將指定玩家移出遊戲（房主視角）。 */
     data object PlayerKicked : MinecraftPlayerFeedback

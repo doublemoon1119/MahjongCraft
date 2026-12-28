@@ -33,6 +33,7 @@ class ClientConfigFormatSampleTest {
         val config = MahjongClientConfigState(
             tileLabelsEnabled = true,
             autoSortHandEnabled = false,
+            roomInvitationsEnabled = false,
             hudLayout = defaults.hudLayout.copy(
                 decisionPanelY = 0.5,
                 automaticControlStatusX = 0.1,

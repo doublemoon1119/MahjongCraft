@@ -414,6 +414,7 @@ CLASS com.doublemoon1119.mahjongcraft.platform.minecraft.config.MahjongTileTomlD
   physical-collision-enabled: kotlin.Boolean (optional)
 CLASS com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfigTomlDto
   rules: com.doublemoon1119.mahjongcraft.platform.minecraft.config.RulesTomlDto (optional)
+  room-invitation: com.doublemoon1119.mahjongcraft.platform.minecraft.config.RoomInvitationTomlDto (optional)
   player-disconnection: com.doublemoon1119.mahjongcraft.platform.minecraft.config.PlayerDisconnectionTomlDto (optional)
   inactive-players: com.doublemoon1119.mahjongcraft.platform.minecraft.config.InactivePlayersTomlDto (optional)
   offline-players: com.doublemoon1119.mahjongcraft.platform.minecraft.config.OfflinePlayersTomlDto (optional)
@@ -426,6 +427,8 @@ CLASS com.doublemoon1119.mahjongcraft.platform.minecraft.config.OfflinePlayersTo
 CLASS com.doublemoon1119.mahjongcraft.platform.minecraft.config.PlayerDisconnectionTomlDto
   policy: kotlin.String (optional)
   timeout-seconds: kotlin.Long (optional)
+CLASS com.doublemoon1119.mahjongcraft.platform.minecraft.config.RoomInvitationTomlDto
+  teleport-to-table: kotlin.Boolean (optional)
 CLASS com.doublemoon1119.mahjongcraft.platform.minecraft.config.RulesTomlDto
   selectable: List<kotlin.String> (optional)
 CLASS com.doublemoon1119.mahjongcraft.platform.minecraft.config.SqliteHistoryTomlDto

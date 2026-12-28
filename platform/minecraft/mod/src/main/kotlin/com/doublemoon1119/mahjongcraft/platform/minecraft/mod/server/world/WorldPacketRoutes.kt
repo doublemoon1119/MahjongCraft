@@ -26,6 +26,8 @@ internal object WorldPacketRoutes {
     /** 伺服器會處理的全部客戶端→伺服器頻道。 */
     val serverChannels: List<C2SChannel<*>> = listOf(
         MahjongChannels.roomAction,
+        MahjongChannels.roomInvitationRequest,
+        MahjongChannels.acceptRoomInvitations,
         MahjongChannels.decisionSelection,
         MahjongChannels.managedTileClick,
         MahjongChannels.settlementPageConfirmation,

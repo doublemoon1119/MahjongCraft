@@ -90,7 +90,7 @@ class WorldCommandLookupTest {
         assertEquals(listOf("mahjongcraft"), dispatcher.root.children.map { it.name })
         assertEquals(setOf("config", "history", "room", "game", "table"), dispatcher.root.getChild("mahjongcraft").children.map { it.name }.toSet())
         assertEquals(
-            expected = setOf("join", "leave", "ready", "start", "ai", "kick", "allow", "config"),
+            expected = setOf("join", "leave", "ready", "start", "ai", "kick", "invite", "accept", "allow", "config"),
             actual = dispatcher.root.getChild("mahjongcraft").getChild("room").children.map { it.name }.toSet(),
         )
     }

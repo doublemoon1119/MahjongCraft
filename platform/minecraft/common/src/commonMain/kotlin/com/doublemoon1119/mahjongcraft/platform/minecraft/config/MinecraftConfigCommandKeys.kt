@@ -17,6 +17,12 @@ object MinecraftConfigCommandKeys {
     /** 開放的規則沒有設定、全部開放時顯示的值。 */
     const val RULES_SELECTABLE_ALL: String = "mahjongcraft.server_config.rules_selectable.all"
 
+    /** 房間邀請設定區段的顯示名稱。 */
+    const val SERVER_CONFIG_SECTION_ROOM_INVITATION: String = "mahjongcraft.config.section.room_invitation"
+
+    /** 接受邀請時傳送到牌桌旁的欄位。 */
+    const val ROOM_INVITATION_TELEPORT: String = "mahjongcraft.server_config.room_invitation_teleport"
+
     /** 斷線玩家設定區段的顯示名稱。 */
     const val SERVER_CONFIG_SECTION_PLAYER_DISCONNECTION: String = "mahjongcraft.config.section.player_disconnection"
 

@@ -31,6 +31,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.history.HistoryQuerySe
 import com.doublemoon1119.mahjongcraft.platform.minecraft.participant.ResultNamesPayload
 import com.doublemoon1119.mahjongcraft.platform.minecraft.player.PlayerIdentityPayload
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.TableOccupancyPayloadDto
+import com.doublemoon1119.mahjongcraft.platform.minecraft.room.invitation.RoomInvitationObstaclesDto
+import com.doublemoon1119.mahjongcraft.platform.minecraft.room.invitation.RoomInvitationRequestDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.MatchResultPayloadDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.RoundResultPayloadDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.SettlementPageConfirmationDto
@@ -156,6 +158,25 @@ object MahjongChannels {
         serializer = RoomActionDto.serializer(),
         rateLimit = C2SRateLimits.roomAction,
         maxPayloadBytes = C2SRateLimits.ROOM_ACTION_BYTES,
+    )
+
+    /** 房主在選擇玩家的畫面發出邀請，或查詢目前哪些玩家不能邀請。 */
+    val roomInvitationRequest = C2SChannel(
+        id = "room_invitation_request",
+        serializer = RoomInvitationRequestDto.serializer(),
+        rateLimit = C2SRateLimits.roomAction,
+        maxPayloadBytes = C2SRateLimits.ROOM_INVITATION_REQUEST_BYTES,
+    )
+
+    /** 回覆 [roomInvitationRequest]：房主目前不能邀請的玩家與原因。 */
+    val roomInvitationObstacles = S2CChannel("room_invitation_obstacles", RoomInvitationObstaclesDto.serializer())
+
+    /** 玩家是否接收房間邀請，加入世界與修改設定時送出。 */
+    val acceptRoomInvitations = C2SChannel(
+        id = "accept_room_invitations",
+        serializer = Boolean.serializer(),
+        rateLimit = C2SRateLimits.preferenceUpdate,
+        maxPayloadBytes = C2SRateLimits.SIGNAL_BYTES,
     )
 
     /**

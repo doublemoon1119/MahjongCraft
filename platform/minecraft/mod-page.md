@@ -19,7 +19,7 @@
 ## Getting started
 
 1. Craft and place a mahjong table (3 × 2 × 3 blocks).
-2. Right-click it, press **Join**, and press **Add AI** or let friends join.
+2. Right-click it, press **Join**, then click a vacant seat to invite friends or press **Add AI**.
 3. Choose the rules, press **Ready**, and the host presses **Start**.
 
 ## Requirements

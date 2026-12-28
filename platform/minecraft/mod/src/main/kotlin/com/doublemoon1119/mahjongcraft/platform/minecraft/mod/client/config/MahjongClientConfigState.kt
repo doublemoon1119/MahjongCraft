@@ -11,6 +11,7 @@ import kotlinx.serialization.Serializable
  *
  * @property tileLabelsEnabled 是否在牌面角落顯示數字／字母輔助標籤，方便辨識牌面。
  * @property autoSortHandEnabled 自動整理手牌的永久偏好。另須同步至伺服器，由伺服器調整手牌實體位置。
+ * @property roomInvitationsEnabled 是否接收房主的房間邀請。另須同步至伺服器，由伺服器決定是否送出邀請。
  * @property hudLayout 內建遊戲 HUD 的本機位置設定。
  * @property presentationVisibility 可由玩家個別關閉的 HUD、遊戲面板與短暫視覺回饋。
  * @property mouseMode 滑鼠模式的個人設定。
@@ -22,6 +23,9 @@ data class MahjongClientConfigState(
 
     @SerialName("auto-sort-hand-enabled")
     val autoSortHandEnabled: Boolean = true,
+
+    @SerialName("room-invitations-enabled")
+    val roomInvitationsEnabled: Boolean = true,
 
     @SerialName("hud-layout")
     val hudLayout: MahjongHudLayoutConfig = MahjongHudLayoutConfig(),

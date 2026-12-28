@@ -183,7 +183,10 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room.Mahjon
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room.ReachableMahjongTableResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room.RoomCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room.RoomConfigCommand
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room.RoomInvitationService
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room.RoomInvitationWorld
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room.RoomMemberCandidateResolver
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room.ServerRoomInvitationWorld
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room.ServerSelectableRules
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room.TableOccupancyReplies
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldEntryServices
@@ -247,6 +250,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world.OpenW
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world.WorldOpenCheck
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world.WorldReplyGate
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world.WorldScopeSource
+import com.doublemoon1119.mahjongcraft.platform.minecraft.room.invitation.RoomInvitationPreferences
+import com.doublemoon1119.mahjongcraft.platform.minecraft.room.invitation.RoomInvitations
 import com.doublemoon1119.mahjongcraft.platform.minecraft.seating.MahjongSeatingPresenter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.MahjongTileSelectionConfirmPresenter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.info.MahjongPlayerInfoPresenter
@@ -529,6 +534,10 @@ val modServerModule = module {
         scoped<RoomConfigCommand>()
         scoped<ServerSelectableRules>()
         scoped<MahjongTableRoomService>()
+        scoped<RoomInvitations>()
+        scoped<RoomInvitationPreferences>()
+        scoped<ServerRoomInvitationWorld>() bind RoomInvitationWorld::class
+        scoped<RoomInvitationService>()
         scoped<TableOccupancyReplies>()
         scoped<ReachableMahjongTableResolver>()
         scoped<RoomMemberCandidateResolver>()

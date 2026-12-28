@@ -146,6 +146,7 @@ class MahjongClientConfigStore private constructor(
             val updated = restoreMissingFields(Files.readString(path, StandardCharsets.UTF_8))
                 .let { updateBoolean(it, TILE_LABELS_ENABLED_KEY, section = null, TILE_LABELS_ENABLED_LINE, config.tileLabelsEnabled) }
                 .let { updateBoolean(it, AUTO_SORT_HAND_ENABLED_KEY, section = null, AUTO_SORT_HAND_ENABLED_LINE, config.autoSortHandEnabled) }
+                .let { updateBoolean(it, ROOM_INVITATIONS_ENABLED_KEY, section = null, ROOM_INVITATIONS_ENABLED_LINE, config.roomInvitationsEnabled) }
                 .let { updateDouble(it, DECISION_PANEL_Y_KEY, HUD_LAYOUT_SECTION, DECISION_PANEL_Y_LINE, config.hudLayout.decisionPanelY) }
                 .let { updateDouble(it, COMPACT_PROMPT_X_KEY, HUD_LAYOUT_SECTION, COMPACT_PROMPT_X_LINE, config.hudLayout.compactPromptX) }
                 .let { updateDouble(it, COMPACT_PROMPT_Y_KEY, HUD_LAYOUT_SECTION, COMPACT_PROMPT_Y_LINE, config.hudLayout.compactPromptY) }
@@ -324,6 +325,14 @@ class MahjongClientConfigStore private constructor(
             pattern = """(?m)^(\s*$AUTO_SORT_HAND_ENABLED_KEY\s*=\s*)\S+(\s*(?:#.*)?)$""",
         )
 
+        /** [MahjongClientConfigState.roomInvitationsEnabled] 對應的 TOML 欄位鍵，跟其 `@SerialName` 保持一致。 */
+        const val ROOM_INVITATIONS_ENABLED_KEY: String = "room-invitations-enabled"
+
+        /** 比對檔案中 [ROOM_INVITATIONS_ENABLED_KEY] 那一行。 */
+        val ROOM_INVITATIONS_ENABLED_LINE = Regex(
+            pattern = """(?m)^(\s*$ROOM_INVITATIONS_ENABLED_KEY\s*=\s*)\S+(\s*(?:#.*)?)$""",
+        )
+
         /** 自動操作狀態 HUD 開關的 TOML 欄位鍵。 */
         const val AUTOMATIC_CONTROL_STATUS_ENABLED_KEY: String = "automatic-control-status-enabled"
 
@@ -488,6 +497,7 @@ class MahjongClientConfigStore private constructor(
         private val CONTROLLED_FIELDS: List<ControlledClientConfigField> = buildList {
             add(ControlledClientConfigField(TILE_LABELS_ENABLED_KEY, section = null))
             add(ControlledClientConfigField(AUTO_SORT_HAND_ENABLED_KEY, section = null))
+            add(ControlledClientConfigField(ROOM_INVITATIONS_ENABLED_KEY, section = null))
             VISIBILITY_FIELDS.forEach { add(ControlledClientConfigField(it.key, PRESENTATION_VISIBILITY_SECTION)) }
             listOf(
                 DECISION_PANEL_Y_KEY,

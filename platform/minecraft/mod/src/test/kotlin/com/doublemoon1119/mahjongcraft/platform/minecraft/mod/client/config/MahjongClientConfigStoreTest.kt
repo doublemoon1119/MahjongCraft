@@ -57,6 +57,7 @@ class MahjongClientConfigStoreTest {
         val requested = MahjongClientConfigState(
             tileLabelsEnabled = true,
             autoSortHandEnabled = false,
+            roomInvitationsEnabled = false,
             hudLayout = MahjongHudLayoutConfig(
                 decisionPanelY = 0.25,
                 compactPromptX = 0.75,
@@ -76,6 +77,7 @@ class MahjongClientConfigStoreTest {
         assertTrue(content.contains("# User note"))
         assertTrue(content.contains("tile-labels-enabled   =   true # Inline note"))
         assertTrue(content.contains("auto-sort-hand-enabled = false"))
+        assertTrue(content.contains("room-invitations-enabled = false"))
         assertTrue(content.contains("decision-panel-y = 0.25"))
         assertTrue(content.contains("compact-prompt-x = 0.75"))
         assertTrue(content.contains("round-info-enabled = false"))
@@ -107,18 +109,19 @@ class MahjongClientConfigStoreTest {
     fun `save adds a missing field with its comment and keeps the rest`() = withTemporaryConfig { store, path ->
         assertIs<MahjongClientConfigUpdateResult.Success>(store.load())
         val template = Files.readString(path)
-        val autoSortBlock = template.substring(
-            startIndex = template.indexOf("# Automatically keep your own hand tiles sorted"),
-            endIndex = template.indexOf("auto-sort-hand-enabled = true") + "auto-sort-hand-enabled = true\n\n".length,
+        val lastFieldBlock = template.substring(
+            startIndex = template.indexOf("# Receive chat messages that invite you"),
+            endIndex = template.indexOf("room-invitations-enabled = true") + "room-invitations-enabled = true\n\n".length,
         )
-        val missing = template.replace(autoSortBlock, "").replace("tile-labels-enabled = false", "tile-labels-enabled = false # Player note")
+        val missing = template.replace(lastFieldBlock, "").replace("tile-labels-enabled = false", "tile-labels-enabled = false # Player note")
         Files.writeString(path, missing)
 
         assertIs<MahjongClientConfigUpdateResult.Success>(store.save(store.current.copy(tileLabelsEnabled = true)))
 
         assertEquals(
             expected = missing
-                .replace("tile-labels-enabled = false # Player note", "tile-labels-enabled = true # Player note\n\n" + autoSortBlock.trimEnd()),
+                .replace("tile-labels-enabled = false # Player note", "tile-labels-enabled = true # Player note")
+                .replace("auto-sort-hand-enabled = true", "auto-sort-hand-enabled = true\n\n" + lastFieldBlock.trimEnd()),
             actual = Files.readString(path),
         )
         assertEquals(store.current, assertIs<MahjongClientConfigUpdateResult.Success>(store.load()).config)

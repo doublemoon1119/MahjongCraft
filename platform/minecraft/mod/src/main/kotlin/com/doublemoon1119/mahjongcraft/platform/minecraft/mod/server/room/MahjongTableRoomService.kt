@@ -993,7 +993,7 @@ class MahjongTableRoomService internal constructor(
     }
 
     private companion object {
-        const val MAX_ROOM_SCREEN_DISTANCE_SQUARED: Double = 64.0
+        const val MAX_ROOM_SCREEN_DISTANCE_SQUARED: Double = RoomInvitationService.MAX_JOIN_DISTANCE * RoomInvitationService.MAX_JOIN_DISTANCE
     }
 }
 

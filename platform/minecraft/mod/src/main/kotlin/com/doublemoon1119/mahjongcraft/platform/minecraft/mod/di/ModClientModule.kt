@@ -80,6 +80,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.sett
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile.MahjongTileFaceRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile.TileFaceProjectionPass
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.room.RoomConfigScreenCommand
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.room.invitation.ClientRoomInvitationStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientDecisionPromptStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientMahjongStateStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientTileAppearanceResolver
@@ -138,6 +139,7 @@ val modClientModule = module {
     single<ClientAutoSortHandPreferencePacketSender>() bind ClientAutoSortHandPreferenceSender::class
     single<ClientAutomaticControlRequestPacketSender>() bind ClientAutomaticControlRequestSender::class
 
+    single<ClientRoomInvitationStore>()
     single<RuleCatalogueScreenCommand>()
     single<RuleCatalogueScreenController>()
 
