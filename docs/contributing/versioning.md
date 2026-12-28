@@ -101,13 +101,15 @@ Subsystems live in versioned packages such as `api.tile.v0` (see
   not changed or removed, except by the removal rule below.
 - A redesign adds `vN+1` beside `vN`, which is a compatible addition, and marks `vN` `@Deprecated` at warning
   level. `ERROR` or `HIDDEN` would break source compatibility.
-- Removing `vN` is a breaking change: while at `0.x` only with a minor version raise, from `1.0` only with a
-  major one, and at least three months after the deprecation start date. That date is the release date of the
-  first platform distribution release that ships both the deprecated and the replacement API; a library beta
-  does not start it.
-- Record each deprecation in the changelog: the deprecated symbols, the replacement, the release and date the
-  deprecation started, and the earliest removal date. Extensions that treat warnings as errors still have to
-  migrate or suppress the warning.
+- Removing a released declaration or a whole `vN` is a breaking change. It is deprecated first:
+  - While at `0.x`, at least one release, not a beta, has to ship it as deprecated. The next minor version may remove
+    it, however short the time between them.
+  - From `1.0`, only a major version may remove it, at least three months after the deprecation start date. That date
+    is the release date of the first platform distribution release that ships both the deprecated and the replacement
+    API; a library beta does not start it.
+- Record each deprecation in the changelog: the deprecated symbols, the replacement or what to do when there is none,
+  the release the deprecation started in, and the earliest version that may remove it. From `1.0`, also give both dates.
+  Extensions that treat warnings as errors still have to migrate or suppress the warning.
 
 ## Temporary Compatibility Code
 
@@ -125,8 +127,9 @@ that version and, in English, what to do then:
   included. Then it fails until the code is removed. The removal is a breaking change in the changelog.
 - To keep the code longer, change the version of the mark, the warning and the changelog together.
 - `@RemoveIn` is a reminder for MahjongCraft itself. A deprecated public API is marked `@Deprecated` for extension
-  authors, and may carry both. The check does not know the three months of the
-  [removal rule](#versioned-api-packages); check them by hand.
+  authors, and may carry both. The check does not know the
+  [removal rule](#versioned-api-packages); check by hand that the deprecation was released, and from `1.0` that the
+  three months have passed.
 - The annotation is in the Minecraft `common` module. Move it when another version line needs it.
 
 ## Stored Data and Network
