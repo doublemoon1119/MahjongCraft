@@ -4,6 +4,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailu
 import com.doublemoon1119.mahjongcraft.logic.config.MahjongRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.id.NamespacedId
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.v0.RuleCatalogueProvider
+import com.doublemoon1119.mahjongcraft.platform.minecraft.compatibility.RemoveIn
 import kotlin.coroutines.cancellation.CancellationException
 
 /**
@@ -59,10 +60,19 @@ class RuleCatalogueRegistryImpl(
             val catalogue = provider.catalogue(config) ?: return RuleCatalogueResolution.UnsupportedConfig
             return RuleCatalogueResolution.Available(catalogue, usesDefaultConfig = false)
         }
-        val catalogue = provider.catalogue(provider.defaultRuleConfig()) ?: return RuleCatalogueResolution.UnsupportedConfig
+        val catalogue = provider.catalogue(generalConfig(provider)) ?: return RuleCatalogueResolution.UnsupportedConfig
         val general = catalogue.copy(entries = catalogue.entries.map { it.copy(unavailableReasonTranslationKey = null) })
         return RuleCatalogueResolution.Available(general, usesDefaultConfig = true)
     }
+
+    /**
+     * 一般說明使用的規則設定。
+     *
+     * @param provider 規則的目錄來源。
+     * @return 來源提供的預設設定。
+     */
+    @RemoveIn("0.5.0", "Use GameConfigPresentationDefinition.defaultRuleConfig and remove RuleCatalogueProvider.defaultRuleConfig.")
+    private fun generalConfig(provider: RuleCatalogueProvider): MahjongRuleConfig = provider.defaultRuleConfig()
 
     /** 結束註冊階段。 */
     override fun freeze() {

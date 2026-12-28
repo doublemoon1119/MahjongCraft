@@ -6,6 +6,7 @@ import com.doublemoon1119.mahjongcraft.logic.table.layout.InitialPhysicalWallLay
 import com.doublemoon1119.mahjongcraft.logic.table.layout.ReservedWallInitialShape
 import com.doublemoon1119.mahjongcraft.logic.table.layout.ReservedWallTrackScope
 import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallPlacement
+import com.doublemoon1119.mahjongcraft.logic.table.layout.WallRingLayoutSupport
 import com.doublemoon1119.mahjongcraft.logic.table.layout.policy.InitialPhysicalWallLayoutDecision
 import com.doublemoon1119.mahjongcraft.logic.table.layout.policy.PhysicalWallLayoutPolicy
 import com.doublemoon1119.mahjongcraft.logic.table.layout.policy.PhysicalWallLayoutTransitionContext
@@ -33,8 +34,8 @@ class TaiwanPhysicalWallLayoutPolicy(
         maximumSupplementalDrawCount = if (config.useFlowerTiles) MAX_FLOWER_AND_KAN_DRAWS else MAX_KAN_DRAWS,
         initialShape = ReservedWallInitialShape.STACKED,
         trackScope = ReservedWallTrackScope.CIRCULAR,
-        sideCount = SIDE_COUNT,
-        stacksPerSide = if (config.useFlowerTiles) STACKS_PER_SIDE_WITH_FLOWERS else STACKS_PER_SIDE_WITHOUT_FLOWERS,
+        sideCount = WallRingLayoutSupport.FOUR_SIDE_COUNT,
+        stacksPerSide = TaiwanWallLayout.stacksPerSide(config),
         reservedWallGapStacks = RESERVED_WALL_GAP_STACKS,
         completedDrawCount = Companion::completedSupplementalDrawCount,
         invalidStateReasonId = INVALID_STATE_REASON_ID,
@@ -66,15 +67,6 @@ class TaiwanPhysicalWallLayoutPolicy(
     companion object {
         /** 一副牌最多八張花牌。 */
         private const val MAX_FLOWER_DRAWS = 8
-
-        /** 台灣麻將的牌牆面數。 */
-        private const val SIDE_COUNT = 4
-
-        /** 不使用花牌時每面的墩數。 */
-        private const val STACKS_PER_SIDE_WITHOUT_FLOWERS = 17
-
-        /** 使用花牌時每面的墩數。 */
-        private const val STACKS_PER_SIDE_WITH_FLOWERS = 18
 
         /** 四槓流局前最多完成的槓後補牌數。 */
         private const val MAX_KAN_DRAWS = 4

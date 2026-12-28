@@ -30,7 +30,7 @@ class TaiwanWallLayout(private val config: TaiwanRuleConfig) : TileWallLayout {
         quarterTurns = listOf(0, 3, 2, 1),
     )
 
-    override fun sideStackCounts(): List<Int> = List(WallRingLayoutSupport.FOUR_SIDE_COUNT) { stacksPerSide }
+    override fun sideStackCounts(): List<Int> = List(WallRingLayoutSupport.FOUR_SIDE_COUNT) { stacksPerSide(config) }
 
     override fun resolve(shuffledTiles: List<IdentifiedTile>, opening: WallOpening): TileWallLayoutResult = WallRingLayoutSupport.resolve(
         shuffledTiles = shuffledTiles,
@@ -39,17 +39,23 @@ class TaiwanWallLayout(private val config: TaiwanRuleConfig) : TileWallLayout {
         reservedWallStacks = config.reservedTileCount / TILES_PER_STACK,
     )
 
-    /** 每面牌牆的墩數。 */
-    private val stacksPerSide: Int get() = if (config.useFlowerTiles) STACKS_WITH_FLOWERS else STACKS_WITHOUT_FLOWERS
-
-    private companion object {
+    /** 牌牆尺寸。 */
+    companion object {
         /** 每墩的層數，用於將牌數換算成墩數。 */
-        const val TILES_PER_STACK = 2
+        private const val TILES_PER_STACK = 2
 
         /** 不含花牌（136 張）時每面牌牆的墩數。 */
-        const val STACKS_WITHOUT_FLOWERS = 17
+        private const val STACKS_WITHOUT_FLOWERS = 17
 
         /** 含八張花牌（144 張）時每面牌牆的墩數。 */
-        const val STACKS_WITH_FLOWERS = 18
+        private const val STACKS_WITH_FLOWERS = 18
+
+        /**
+         * 每面牌牆的墩數。
+         *
+         * @param config 決定是否使用花牌的台灣麻將設定。
+         * @return 使用花牌時為 18，不使用時為 17。
+         */
+        internal fun stacksPerSide(config: TaiwanRuleConfig): Int = if (config.useFlowerTiles) STACKS_WITH_FLOWERS else STACKS_WITHOUT_FLOWERS
     }
 }

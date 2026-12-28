@@ -37,8 +37,9 @@ class RiichiWallLayout(private val config: RiichiRuleConfig) : TileWallLayout {
         reservedWallStacks = config.reservedTileCount / 2,
     )
 
-    private companion object {
+    /** 牌牆尺寸。 */
+    companion object {
         /** 四人日麻固定 136 張，每面牌牆的墩數。 */
-        const val STACKS_PER_SIDE = 17
+        internal const val STACKS_PER_SIDE = 17
     }
 }

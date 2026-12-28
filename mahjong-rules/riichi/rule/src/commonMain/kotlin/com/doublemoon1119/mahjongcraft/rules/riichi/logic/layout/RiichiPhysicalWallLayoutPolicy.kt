@@ -5,6 +5,7 @@ import com.doublemoon1119.mahjongcraft.logic.table.layout.InitialPhysicalWallLay
 import com.doublemoon1119.mahjongcraft.logic.table.layout.ReservedWallInitialShape
 import com.doublemoon1119.mahjongcraft.logic.table.layout.ReservedWallTrackScope
 import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallPlacement
+import com.doublemoon1119.mahjongcraft.logic.table.layout.WallRingLayoutSupport
 import com.doublemoon1119.mahjongcraft.logic.table.layout.policy.InitialPhysicalWallLayoutDecision
 import com.doublemoon1119.mahjongcraft.logic.table.layout.policy.PhysicalWallLayoutPolicy
 import com.doublemoon1119.mahjongcraft.logic.table.layout.policy.PhysicalWallLayoutTransitionContext
@@ -21,13 +22,13 @@ import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RiichiWallPr
  * 與補牌進度。
  *
  * @param rinshanTileCount 規則設定的嶺上牌張數，必須是不小於 2 的偶數。
- * @param sideCount 牌牆面數。
- * @param stacksPerSide 每面牌牆的墩數。
+ * @param sideCount 牌牆面數。預設為四人日麻的四面。
+ * @param stacksPerSide 每面牌牆的墩數。預設為四人日麻的墩數。
  */
 class RiichiPhysicalWallLayoutPolicy(
     rinshanTileCount: Int,
-    sideCount: Int = FOUR_PLAYER_SIDE_COUNT,
-    stacksPerSide: Int = FOUR_PLAYER_STACKS_PER_SIDE,
+    sideCount: Int = WallRingLayoutSupport.FOUR_SIDE_COUNT,
+    stacksPerSide: Int = RiichiWallLayout.STACKS_PER_SIDE,
 ) : PhysicalWallLayoutPolicy {
     init {
         require(rinshanTileCount >= MIN_RINSHAN_TILE_COUNT && rinshanTileCount % 2 == 0) {
@@ -71,12 +72,6 @@ class RiichiPhysicalWallLayoutPolicy(
 
         /** 缺少日麻牌牆進度時使用的無效值。 */
         private const val INVALID_DRAW_COUNT = -1
-
-        /** 四人日麻的牌牆面數。 */
-        private const val FOUR_PLAYER_SIDE_COUNT = 4
-
-        /** 四人日麻每面的墩數。 */
-        private const val FOUR_PLAYER_STACKS_PER_SIDE = 17
 
         /** 日麻既有王牌分界的位移墩數。 */
         private const val RESERVED_WALL_GAP_STACKS = 1.5
