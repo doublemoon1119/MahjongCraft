@@ -206,4 +206,4 @@ jobs:
       - name: Check the jobs
         env:
           RESULTS: ${{ toJSON(needs) }}
-        run: kotlin .github/scripts/ci-result.main.kts --gate changes
+        run: kotlinr .github/scripts/ci-result.main.kts --gate changes

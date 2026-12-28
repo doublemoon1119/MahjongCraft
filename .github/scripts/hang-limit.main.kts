@@ -1,11 +1,11 @@
-#!/usr/bin/env kotlin
+#!/usr/bin/env kotlinr
 @file:Import("json-support.main.kts")
 
 // Runs a command under a hang limit and keeps the evidence of a hang.
 //
-// Usage: kotlin hang-limit.main.kts --limit-minutes <n> --evidence <folder> [options] -- <command> [arguments...]
+// Usage: kotlinr hang-limit.main.kts --limit-minutes <n> --evidence <folder> [options] -- <command> [arguments...]
 //
-// The `kotlin` command takes every argument that starts with -D or -J as an option of its own JVM, wherever it
+// The `kotlinr` command takes every argument that starts with -D or -J as an option of its own JVM, wherever it
 // stands, so such an argument never reaches the command. Pass a Gradle system property as
 // --system-prop=<name>=<value> instead.
 //
@@ -23,7 +23,7 @@
 //   hangs or cannot start.
 // - --grace-seconds <n>: the time stopped processes get after SIGTERM, 120 by default; a test shortens it.
 //
-// Before the command starts, the `kotlin` command compiles this script, which takes some seconds; the limit counts
+// Before the command starts, the `kotlinr` command compiles this script, which takes some seconds; the limit counts
 // from the start of the command, so a CI step limit leaves room for that, for the evidence and for the stopping.
 //
 // The command's exit is polled. An exit observed before the deadline keeps the command's exit status and the

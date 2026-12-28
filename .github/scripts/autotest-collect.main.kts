@@ -1,9 +1,9 @@
-#!/usr/bin/env kotlin
+#!/usr/bin/env kotlinr
 @file:Import("json-support.main.kts")
 
 // Collects what an automated-test run left behind, whatever state it ended in.
 //
-// Usage: kotlin autotest-collect.main.kts --run-id <id> --summary-root <folder> [--run-dir <folder>]
+// Usage: kotlinr autotest-collect.main.kts --run-id <id> --summary-root <folder> [--run-dir <folder>]
 //        [--supervisor <folder>] [--out <folder>]
 //
 // Reads the supervisor record, the summary of the given run ID, the run manifest, the phase records and each phase's

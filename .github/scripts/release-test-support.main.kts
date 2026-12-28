@@ -1,6 +1,6 @@
 // What the self-tests of the release scripts share, imported with @file:Import("release-test-support.main.kts"): running
 // commands, a key made for the test, and a server on this machine that answers in place of the real ones. The scripts run
-// with the `kotlin` command, or with the one named by the KOTLIN environment variable.
+// with the `kotlinr` command, or with the one named by the KOTLIN environment variable.
 
 import com.sun.net.httpserver.HttpServer
 import java.io.File
@@ -67,7 +67,7 @@ fun makeKey(password: String): Triple<String, String, File> {
 }
 
 /** Runs a script with the Kotlin command. */
-fun runScript(script: String, vararg arguments: String, environment: Map<String, String> = emptyMap()): Outcome = run(listOf(System.getenv("KOTLIN") ?: "kotlin", script, *arguments), environment)
+fun runScript(script: String, vararg arguments: String, environment: Map<String, String> = emptyMap()): Outcome = run(listOf(System.getenv("KOTLIN") ?: "kotlinr", script, *arguments), environment)
 
 /**
  * A server that gives prepared answers.

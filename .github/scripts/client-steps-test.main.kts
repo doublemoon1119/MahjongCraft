@@ -1,6 +1,6 @@
-#!/usr/bin/env kotlin
+#!/usr/bin/env kotlinr
 
-// Self-test of client-steps.main.kts. Needs JAVA_HOME; runs the script with the `kotlin` command, or with the one named
+// Self-test of client-steps.main.kts. Needs JAVA_HOME; runs the script with the `kotlinr` command, or with the one named
 // by the KOTLIN environment variable. Each case writes the reports of the shards and checks the exit code and output.
 
 import java.io.File
@@ -8,7 +8,7 @@ import java.nio.file.Files
 import kotlin.system.exitProcess
 
 val script = File(__FILE__.parentFile, "client-steps.main.kts").absolutePath
-val kotlinCommand = System.getenv("KOTLIN") ?: "kotlin"
+val kotlinCommand = System.getenv("KOTLIN") ?: "kotlinr"
 
 /** Variables the Kotlin launcher leaves behind on Windows; a nested launcher would read them as its own. */
 val launcherVariables = setOf("KOTLIN_OPTS", "JAVA_OPTS", "_KOTLIN_RUNNER")

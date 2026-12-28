@@ -1,7 +1,7 @@
-#!/usr/bin/env kotlin
+#!/usr/bin/env kotlinr
 @file:Import("release-test-support.main.kts")
 
-// Self-test of library-bundle.main.kts. Needs JAVA_HOME and gpg; runs the script with the `kotlin` command, or with the
+// Self-test of library-bundle.main.kts. Needs JAVA_HOME and gpg; runs the script with the `kotlinr` command, or with the
 // one named by the KOTLIN environment variable. It signs with a key made for the test, and a server on this machine
 // answers in place of GitHub and Maven Central.
 

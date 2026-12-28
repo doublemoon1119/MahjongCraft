@@ -1,7 +1,7 @@
-#!/usr/bin/env kotlin
+#!/usr/bin/env kotlinr
 @file:Import("json-support.main.kts")
 
-// Self-test of hang-limit.main.kts. Needs JAVA_HOME; runs the supervisor with the `kotlin` command, or with the one
+// Self-test of hang-limit.main.kts. Needs JAVA_HOME; runs the supervisor with the `kotlinr` command, or with the one
 // named by the KOTLIN environment variable.
 //
 // Every case waits on explicit conditions, never on elapsed time: a stuck JVM writes a ready file and then never
@@ -18,7 +18,7 @@ import kotlin.time.Duration.Companion.minutes
 import kotlin.time.TimeSource
 
 val supervisor = File(__FILE__.parentFile, "hang-limit.main.kts").absolutePath
-val kotlinCommand = System.getenv("KOTLIN") ?: "kotlin"
+val kotlinCommand = System.getenv("KOTLIN") ?: "kotlinr"
 val java = File(System.getenv("JAVA_HOME"), if (File("/proc/self").isDirectory) "bin/java" else "bin/java.exe").path
 val isLinux = File("/proc/self/stat").isFile
 
@@ -51,7 +51,7 @@ fun supervise(
     arguments += listOf("--grace-seconds", "5")
     runDir?.let { arguments += listOf("--run-dir", it.path) }
     val builder = ProcessBuilder(arguments + "--" + command).inheritIO()
-    // kotlin.bat on Windows leaves its own arguments in KOTLIN_OPTS, so a nested `kotlin` would run this test again.
+    // kotlin.bat on Windows leaves its own arguments in KOTLIN_OPTS, so a nested `kotlinr` would run this test again.
     builder.environment().keys.removeAll(launcherVariables)
     return builder.start()
 }

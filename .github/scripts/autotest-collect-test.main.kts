@@ -1,6 +1,6 @@
-#!/usr/bin/env kotlin
+#!/usr/bin/env kotlinr
 
-// Self-test of autotest-collect.main.kts. Needs JAVA_HOME; runs the collector with the `kotlin` command, or with the
+// Self-test of autotest-collect.main.kts. Needs JAVA_HOME; runs the collector with the `kotlinr` command, or with the
 // one named by the KOTLIN environment variable.
 //
 // One run of the collector reads a run without a summary, so it writes incomplete.md, over phase folders that hold
@@ -12,7 +12,7 @@ import java.nio.file.Files
 import kotlin.system.exitProcess
 
 val collector = File(__FILE__.parentFile, "autotest-collect.main.kts").absolutePath
-val kotlinCommand = System.getenv("KOTLIN") ?: "kotlin"
+val kotlinCommand = System.getenv("KOTLIN") ?: "kotlinr"
 
 /** Variables the Kotlin launcher leaves behind on Windows; a nested launcher would read them as its own. */
 val launcherVariables = setOf("KOTLIN_OPTS", "JAVA_OPTS", "_KOTLIN_RUNNER")

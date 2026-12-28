@@ -1,4 +1,4 @@
-#!/usr/bin/env kotlin
+#!/usr/bin/env kotlinr
 @file:Import("json-support.main.kts", "release-support.main.kts")
 
 // Turns the unsigned library files Gradle prepared into a bundle for Maven Central. Signing happens here and not in
@@ -7,7 +7,7 @@
 // The manifest is the files.sha256 that prepareLibraryBundle writes: one line `<SHA-256>  <path>` for each unsigned file.
 // Its own SHA-256 identifies the approved files; every later step takes it and refuses anything else.
 //
-// Usage: kotlin library-bundle.main.kts <command> --name value ...
+// Usage: kotlinr library-bundle.main.kts <command> --name value ...
 //
 // require-ci  Fails unless every given workflow passed on the commit on main in its first attempt without skipping a job.
 //             The newest run of a workflow counts. Finished runs that chose only some of the tests are left out: their

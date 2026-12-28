@@ -1,10 +1,10 @@
-#!/usr/bin/env kotlin
+#!/usr/bin/env kotlinr
 @file:Import("json-support.main.kts")
 
 // Decides a workflow's result job from the jobs it needs, read as JSON from the RESULTS environment variable
 // (`toJSON(needs)`). A required check can then name this one job whatever the change skipped.
 //
-// Usage: kotlin ci-result.main.kts --gate <job>
+// Usage: kotlinr ci-result.main.kts --gate <job>
 //
 // - The gate job decides whether the change needs verification and must succeed. Its `code` output must be "true" when
 //   it does and "false" when it does not; a missing or other value fails, so a lost output cannot skip verification.

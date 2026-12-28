@@ -1,9 +1,9 @@
-#!/usr/bin/env kotlin
+#!/usr/bin/env kotlinr
 @file:Import("json-support.main.kts")
 
 // Checks that the shards of the automated client test together ran every step of every target.
 //
-// Usage: kotlin client-steps.main.kts --reports <folder> --shards <count>
+// Usage: kotlinr client-steps.main.kts --reports <folder> --shards <count>
 //
 // - The TARGETS environment variable holds the target matrix as JSON: {"include": [{"target": ...}]}.
 // - The report of a shard is the only report.json somewhere under <folder>/client-steps-<target>-<shard>/.

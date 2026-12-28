@@ -1,13 +1,13 @@
-#!/usr/bin/env kotlin
+#!/usr/bin/env kotlinr
 
-// Self-test of ci-result.main.kts. Needs JAVA_HOME; runs the script with the `kotlin` command, or with the one named
+// Self-test of ci-result.main.kts. Needs JAVA_HOME; runs the script with the `kotlinr` command, or with the one named
 // by the KOTLIN environment variable. Each case passes a sample `needs` context and checks the exit code.
 
 import java.io.File
 import kotlin.system.exitProcess
 
 val script = File(__FILE__.parentFile, "ci-result.main.kts").absolutePath
-val kotlinCommand = System.getenv("KOTLIN") ?: "kotlin"
+val kotlinCommand = System.getenv("KOTLIN") ?: "kotlinr"
 
 /** Variables the Kotlin launcher leaves behind on Windows; a nested launcher would read them as its own. */
 val launcherVariables = setOf("KOTLIN_OPTS", "JAVA_OPTS", "_KOTLIN_RUNNER")
