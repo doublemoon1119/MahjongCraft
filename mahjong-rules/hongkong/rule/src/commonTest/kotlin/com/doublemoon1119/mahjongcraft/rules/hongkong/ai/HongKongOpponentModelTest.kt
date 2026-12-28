@@ -1,7 +1,9 @@
 package com.doublemoon1119.mahjongcraft.rules.hongkong.ai
 
+import com.doublemoon1119.mahjongcraft.ai.api.extension.v0.OpponentModel
 import com.doublemoon1119.mahjongcraft.ai.api.extension.v0.ReadingDepth
 import com.doublemoon1119.mahjongcraft.ai.api.extension.v0.RuleDecisionAiContext
+import com.doublemoon1119.mahjongcraft.ai.expectation.OpponentModelRegistry
 import com.doublemoon1119.mahjongcraft.flow.common.game.event.PublicGameActionIds
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionInputSpec
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionSubmission
@@ -11,6 +13,7 @@ import com.doublemoon1119.mahjongcraft.logic.base.Wind
 import com.doublemoon1119.mahjongcraft.logic.module.PositionView
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.toSnapshot
+import com.doublemoon1119.mahjongcraft.rules.hongkong.extension.HongKongMahjongExtension
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.HongKongRuleModule
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.HongKongTestTables.flower
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.HongKongTestTables.hand
@@ -50,6 +53,27 @@ class HongKongOpponentModelTest {
         assertTrue(danger(flush, "5p") < danger(quiet, "5p"))
         assertTrue(danger(flush, "5m") > danger(flush, "5p"))
         assertTrue(value(flush) > value(quiet))
+    }
+
+    /** 進階深度的染手只算一次：捨牌還少時由規則自己的模型依副露判斷，滿五張後由共用的讀牌判斷。打點一律包含染手。 */
+    @Test
+    fun `the advanced model reads a flush once at every stage`() {
+        val config = HongKongRuleConfig()
+        val advanced = HongKongOpponentModel(config, ReadingDepth.ADVANCED)
+        val registered = OpponentModelRegistry()
+            .apply { HongKongMahjongExtension.registerOpponentModels(this) }
+            .create(HongKongRuleModule(HongKongRuleModuleIds.HONG_KONG, config), ReadingDepth.ADVANCED)
+        val melds = hand("", listOf("chi 123m", "pon 777m"))
+        val early = table(player(Wind.SOUTH, melds, discards = tiles("ESWN")))
+        val late = table(player(Wind.SOUTH, melds, discards = tiles("ESWNE")))
+
+        fun danger(model: OpponentModel, state: TableState, face: String): Double = model.discardDanger(view(state), state.players[1].id, tile(face).tile)
+
+        listOf("5m", "5p").forEach { face -> assertEquals(danger(model, early, face), danger(registered, early, face), TOLERANCE) }
+        assertEquals(danger(advanced, late, "5m") * SHARED_FLUSH_SUIT_FACTOR, danger(registered, late, "5m"), TOLERANCE)
+        assertEquals(danger(advanced, late, "5p") * SHARED_OFF_SUIT_FACTOR, danger(registered, late, "5p"), TOLERANCE)
+        assertTrue(danger(advanced, late, "5m") < danger(model, late, "5m"))
+        assertEquals(value(late), advanced.baselineWinValue(view(late), late.players[1].id))
     }
 
     /** 對手已有三副副露，或已有兩副三元牌時，會讓自己包牌的牌較危險。不採用包牌時沒有差別。 */
@@ -167,4 +191,15 @@ class HongKongOpponentModelTest {
 
     /** 東家看得到的局面。 */
     private fun view(state: TableState): PositionView = state.players[0].id.let { PositionView(state.toSnapshot(setOf(it)), it) }
+
+    private companion object {
+        /** 共用的讀牌對手在收的花色的倍率。 */
+        const val SHARED_FLUSH_SUIT_FACTOR = 1.5
+
+        /** 共用的讀牌對手不收的花色的倍率。 */
+        const val SHARED_OFF_SUIT_FACTOR = 0.3
+
+        /** 浮點數比較的容許誤差。 */
+        const val TOLERANCE = 1e-9
+    }
 }

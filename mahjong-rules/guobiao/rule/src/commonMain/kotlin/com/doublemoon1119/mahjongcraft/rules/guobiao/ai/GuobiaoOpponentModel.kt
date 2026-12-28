@@ -20,7 +20,7 @@ import kotlin.uuid.Uuid
  * 國標麻將的對手模型，只使用公開資訊。
  *
  * - 捨牌危險度：依聽牌型估計（[WaitShapeDanger]）。國標麻將沒有振聽，對手自己打過的牌仍可能讓他和牌，因此不排除任何牌。
- *   對手的副露看得出正在做清一色或混一色時，其他花色較安全。
+ *   對手的副露看得出正在做清一色或混一色時，其他花色較安全。進階深度在捨牌夠多後由共用的讀牌判斷，不重複計算。
  * - 對手威脅：依副露數與捨牌數估計聽牌可能性。
  * - 打點：以起和番數加上看得到的花牌與刻子估計，並依副露看出的牌型提高。
  *
@@ -47,7 +47,10 @@ class GuobiaoOpponentModel(
         tile: Tile,
     ): Double {
         val danger = waitShapeDanger.estimate(view, tile, unwinnableTiles = emptySet())
-        val suit = visibleSuit(view.player(opponentId)) ?: return danger
+        val opponent = view.player(opponentId)
+        // 進階深度在捨牌夠多後由共用的讀牌判斷染手。
+        if (readingDepth == ReadingDepth.ADVANCED && opponent.discardPile.entries.size >= SHARED_FLUSH_READING_DISCARDS) return danger
+        val suit = visibleSuit(opponent) ?: return danger
         val fits = tile is Tile.Honor || tile is Tile.Numeric && tile.suit == suit
         return if (fits) (danger * FLUSH_TILE_FACTOR).coerceAtMost(1.0) else danger * OTHER_SUIT_FACTOR
     }
@@ -109,6 +112,9 @@ class GuobiaoOpponentModel(
 
         /** 和牌時平均超過起和番數的番數。 */
         const val EXTRA_FAN = 4
+
+        /** 共用的讀牌開始依牌河判斷染手所需的捨牌數。捨牌更少時由這個模型只依副露判斷。 */
+        const val SHARED_FLUSH_READING_DISCARDS = 5
 
         /** 看得出收集同一種花色所需的副露數。 */
         const val FLUSH_MELD_COUNT = 2
