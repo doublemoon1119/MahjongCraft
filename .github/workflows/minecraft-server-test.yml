@@ -47,7 +47,7 @@ jobs:
         timeout-minutes: 40
         run: >-
           mkdir -p build/reports/gc &&
-          kotlin .github/scripts/hang-limit.main.kts --limit-minutes 30 --jvm-scope all --evidence build/autotest/supervisor
+          kotlinr .github/scripts/hang-limit.main.kts --limit-minutes 30 --jvm-scope all --evidence build/autotest/supervisor
           --run-dir build/autotest/run --run-id "${AUTOTEST_RUN_ID}" --
           ./gradlew autotestServer --stacktrace
           "-PmahjongcraftAutotestRunId=${AUTOTEST_RUN_ID}"

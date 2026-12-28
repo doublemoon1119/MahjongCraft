@@ -1,6 +1,6 @@
 // What the self-tests of the release scripts share, imported with @file:Import("release-test-support.main.kts"): running
 // commands, a key made for the test, and a server on this machine that answers in place of the real ones. The scripts run
-// with the `kotlin` command, or with the one named by the KOTLIN environment variable.
+// with the `kotlinr` command, or with the one named by the KOTLIN environment variable.
 
 import com.sun.net.httpserver.HttpServer
 import java.io.File
@@ -67,7 +67,7 @@ fun makeKey(password: String): Triple<String, String, File> {
 }
 
 /** Runs a script with the Kotlin command. */
-fun runScript(script: String, vararg arguments: String, environment: Map<String, String> = emptyMap()): Outcome = run(listOf(System.getenv("KOTLIN") ?: "kotlin", script, *arguments), environment)
+fun runScript(script: String, vararg arguments: String, environment: Map<String, String> = emptyMap()): Outcome = run(listOf(System.getenv("KOTLIN") ?: "kotlinr", script, *arguments), environment)
 
 /**
  * A server that gives prepared answers.
@@ -91,6 +91,7 @@ class FakeServer {
             // The last answer for a path is given again and again.
             val prepared = answers["${exchange.requestMethod} $path"] ?: answers[path]
             val (code, text) = prepared?.let { if (it.size > 1) it.removeFirst() else it.first() } ?: (404 to "no answer for $path")
+            if (code == 302) exchange.responseHeaders["Location"] = listOf(text)
             val bytes = text.encodeToByteArray()
             exchange.sendResponseHeaders(code, if (code == 204) -1 else bytes.size.toLong())
             exchange.responseBody.use { if (code != 204) it.write(bytes) }
@@ -98,7 +99,7 @@ class FakeServer {
         server.start()
     }
 
-    /** Sets the answers for a path, or for `<method> <path>`. */
+    /** Sets the answers for a path, or for `<method> <path>`. The text of a 302 is the address it leads to. */
     fun answer(path: String, vararg texts: Pair<Int, String>) = answers.set(path, ArrayDeque(texts.toList()))
 
     fun stop() = server.stop(0)

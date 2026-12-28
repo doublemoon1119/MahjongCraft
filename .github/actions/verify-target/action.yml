@@ -29,7 +29,7 @@ runs:
       run: |
         read -r -a extra_arguments <<< "${GRADLE_ARGUMENTS}"
         mkdir -p build/reports/gc
-        kotlin "${GITHUB_WORKSPACE}/.github/scripts/hang-limit.main.kts" --limit-minutes 60 --jvm-scope all --evidence build/reports/hang -- \
+        kotlinr "${GITHUB_WORKSPACE}/.github/scripts/hang-limit.main.kts" --limit-minutes 60 --jvm-scope all --evidence build/reports/hang -- \
           ./gradlew verifyTargetModules collectCiArtifacts :koverXmlReport :koverHtmlReport --continue --stacktrace --no-daemon \
           "-PmahjongcraftTarget=${TARGET}" \
           "-PmahjongcraftCoverage=target" \

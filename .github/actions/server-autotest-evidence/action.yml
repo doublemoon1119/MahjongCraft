@@ -37,7 +37,7 @@ runs:
       shell: bash
       env:
         RUN_ID: ${{ inputs.run-id }}
-      run: kotlin .github/scripts/autotest-collect.main.kts --run-id "${RUN_ID}" --summary-root build/reports/autotest-server
+      run: kotlinr .github/scripts/autotest-collect.main.kts --run-id "${RUN_ID}" --summary-root build/reports/autotest-server
     # The comparison job reads the run ID from the one summary in the report artifact, so the artifact must not hold
     # another run's summary. After a passed test it must hold exactly this run's summary; after a failed one whatever
     # exists is still uploaded for diagnosis, but never a second summary.

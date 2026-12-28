@@ -1,4 +1,4 @@
-#!/usr/bin/env kotlin
+#!/usr/bin/env kotlinr
 @file:Import("json-support.main.kts", "release-support.main.kts")
 
 // Publishes the files players install to GitHub Releases, and to the stores their product names: Modrinth and CurseForge.
@@ -6,7 +6,7 @@
 // The list players.sha256 that stage writes names every file with its hash. Its own SHA-256 identifies the approved files;
 // every later step takes it and refuses anything else.
 //
-// Usage: kotlin player-release.main.kts <command> --name value ...
+// Usage: kotlinr player-release.main.kts <command> --name value ...
 //
 // stage       Compares two builds of the files of every target that ships to players, checks the version inside each file,
 //             and writes them next to the release notes: the changelog section of the released version, followed by the

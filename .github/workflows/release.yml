@@ -42,7 +42,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: >-
-          kotlin .github/scripts/library-bundle.main.kts require-ci
+          kotlinr .github/scripts/library-bundle.main.kts require-ci
           --repository "${GITHUB_REPOSITORY}" --commit "${GITHUB_SHA}"
           --workflows ci-core.yml,ci-minecraft.yml,ci-minecraft-client.yml,ci-minecraft-normal-speed.yml
 
@@ -65,7 +65,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: >-
-          kotlin .github/scripts/library-bundle.main.kts select
+          kotlinr .github/scripts/library-bundle.main.kts select
           --plan build/release/plan.json
           --targets build/ci/target-matrix.json
           --repository "${GITHUB_REPOSITORY}"
@@ -147,7 +147,7 @@ jobs:
       - id: merge
         name: Compare the two builds and join the files of all targets
         run: >-
-          kotlin .github/scripts/library-bundle.main.kts merge
+          kotlinr .github/scripts/library-bundle.main.kts merge
           --plan "${RUNNER_TEMP}/release-plan/plan.json"
           --first "${RUNNER_TEMP}/unsigned/first"
           --second "${RUNNER_TEMP}/unsigned/second"
@@ -163,7 +163,7 @@ jobs:
         name: Compare the files for players and write the release notes
         if: needs.plan.outputs.players == 'true'
         run: >-
-          kotlin .github/scripts/player-release.main.kts stage
+          kotlinr .github/scripts/player-release.main.kts stage
           --plan "${RUNNER_TEMP}/release-plan/plan.json"
           --first "${RUNNER_TEMP}/unsigned/first"
           --second "${RUNNER_TEMP}/unsigned/second"
@@ -244,7 +244,7 @@ jobs:
           SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
           MANIFEST_DIGEST: ${{ needs.combine.outputs.manifest-digest }}
         run: >-
-          kotlin .github/scripts/library-bundle.main.kts sign
+          kotlinr .github/scripts/library-bundle.main.kts sign
           --files "${RUNNER_TEMP}/bundle/files"
           --manifest "${RUNNER_TEMP}/bundle/files.sha256"
           --manifest-digest "${MANIFEST_DIGEST}"
@@ -284,7 +284,7 @@ jobs:
           ZIP_DIGEST: ${{ needs.sign.outputs.zip-digest }}
           MANIFEST_DIGEST: ${{ needs.combine.outputs.manifest-digest }}
         run: >-
-          kotlin .github/scripts/library-bundle.main.kts check
+          kotlinr .github/scripts/library-bundle.main.kts check
           --zip "${RUNNER_TEMP}/signed/mahjongcraft-libraries.zip"
           --zip-digest "${ZIP_DIGEST}"
           --manifest "${RUNNER_TEMP}/bundle/files.sha256"
@@ -316,7 +316,7 @@ jobs:
           MAVEN_CENTRAL_PASSWORD: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
           ZIP_DIGEST: ${{ needs.sign.outputs.zip-digest }}
         run: >-
-          kotlin .github/scripts/library-bundle.main.kts upload
+          kotlinr .github/scripts/library-bundle.main.kts upload
           --zip "${RUNNER_TEMP}/signed/mahjongcraft-libraries.zip"
           --zip-digest "${ZIP_DIGEST}"
           --name "mahjongcraft-${GITHUB_SHA::9}-${GITHUB_RUN_ID}"
@@ -334,7 +334,7 @@ jobs:
           MAVEN_CENTRAL_USERNAME: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
           MAVEN_CENTRAL_PASSWORD: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
         run: >-
-          kotlin .github/scripts/library-bundle.main.kts await
+          kotlinr .github/scripts/library-bundle.main.kts await
           --deployment "${RUNNER_TEMP}/deployment/deployment.json"
           --state VALIDATED
 
@@ -358,7 +358,7 @@ jobs:
           MAVEN_CENTRAL_USERNAME: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
           MAVEN_CENTRAL_PASSWORD: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
         run: >-
-          kotlin .github/scripts/library-bundle.main.kts await
+          kotlinr .github/scripts/library-bundle.main.kts await
           --deployment "${RUNNER_TEMP}/deployment/deployment.json"
           --state PUBLISHED
           --limit-minutes 90
@@ -371,7 +371,7 @@ jobs:
           SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
           SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
         run: >-
-          kotlin .github/scripts/release-tags.main.kts create
+          kotlinr .github/scripts/release-tags.main.kts create
           --plan "${RUNNER_TEMP}/release-plan/plan.json"
           --commit "${GITHUB_SHA}"
           --remote origin
@@ -399,7 +399,7 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           PLAYERS_DIGEST: ${{ needs.combine.outputs.players-digest }}
         run: >-
-          kotlin .github/scripts/player-release.main.kts github
+          kotlinr .github/scripts/player-release.main.kts github
           --files "${RUNNER_TEMP}/players"
           --digest "${PLAYERS_DIGEST}"
           --repository "${GITHUB_REPOSITORY}"
@@ -422,7 +422,7 @@ jobs:
           MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
           PLAYERS_DIGEST: ${{ needs.combine.outputs.players-digest }}
         run: >-
-          kotlin .github/scripts/player-release.main.kts modrinth
+          kotlinr .github/scripts/player-release.main.kts modrinth
           --files "${RUNNER_TEMP}/players"
           --digest "${PLAYERS_DIGEST}"
 
@@ -456,7 +456,7 @@ jobs:
               --name "$(sort -V <<< "$records" | tail -n 1)"
           fi
       - name: Write down that the upload begins
-        run: kotlin .github/scripts/player-release.main.kts begin-curseforge --record "${RUNNER_TEMP}/curseforge/files.json"
+        run: kotlinr .github/scripts/player-release.main.kts begin-curseforge --record "${RUNNER_TEMP}/curseforge/files.json"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: curseforge-${{ github.run_attempt }}-begin
@@ -468,7 +468,7 @@ jobs:
           CURSEFORGE_TOKEN: ${{ secrets.CURSEFORGE_TOKEN }}
           PLAYERS_DIGEST: ${{ needs.combine.outputs.players-digest }}
         run: >-
-          kotlin .github/scripts/player-release.main.kts curseforge
+          kotlinr .github/scripts/player-release.main.kts curseforge
           --files "${RUNNER_TEMP}/players"
           --digest "${PLAYERS_DIGEST}"
           --record "${RUNNER_TEMP}/curseforge/files.json"

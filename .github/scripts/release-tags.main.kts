@@ -1,4 +1,4 @@
-#!/usr/bin/env kotlin
+#!/usr/bin/env kotlinr
 @file:Import("json-support.main.kts", "release-support.main.kts")
 
 // Creates the signed Git tags of a release, once Maven Central has published its files.
@@ -7,7 +7,7 @@
 // - All missing tags are pushed together, so either all of them exist or none.
 // - The tags are signed with the key that signs the files on Maven Central. The tagger is the user that key names.
 //
-// Usage, in a checkout of the released commit: kotlin release-tags.main.kts create --name value ...
+// Usage, in a checkout of the released commit: kotlinr release-tags.main.kts create --name value ...
 //             --plan <file> --commit <SHA> --remote <name or address> --fingerprint <key>
 //             SIGNING_KEY, SIGNING_KEY_PASSWORD
 

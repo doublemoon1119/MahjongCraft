@@ -1,0 +1,48 @@
+# Deletes the Gradle caches of the default branch that newer ones have replaced, once the workflows of a push to it have
+# finished. GitHub starts it when one of them ends; while another workflow still runs, on any branch, it deletes nothing, and the
+# last one of the push starts it again. Started by hand, it lists the replaced caches and deletes them only when asked to.
+name: CI cache cleanup
+
+on:
+  workflow_run:
+    workflows: [CI (core), CI (Minecraft), CI (Minecraft client)]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      delete:
+        description: Delete the replaced caches instead of only listing them.
+        type: boolean
+        default: false
+
+concurrency:
+  group: ci-cache-cleanup
+  cancel-in-progress: false
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  clean:
+    name: Clean up caches
+    # A pull request from a fork may come from a branch named like the default one; it saves no caches here.
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.event != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "25"
+      - name: Delete the replaced caches
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          DELETE: ${{ github.event_name == 'workflow_run' || inputs.delete }}
+        run: >-
+          kotlinr .github/scripts/cache-cleanup.main.kts clean
+          --repository "${GITHUB_REPOSITORY}" --branch "${DEFAULT_BRANCH}"
+          --workflows ci-core.yml,ci-minecraft.yml --job-prefix "Verify ("
+          --own-workflow ci-cache-cleanup.yml --delete "${DELETE}"

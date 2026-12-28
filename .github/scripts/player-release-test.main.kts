@@ -1,4 +1,4 @@
-#!/usr/bin/env kotlin
+#!/usr/bin/env kotlinr
 @file:Import("release-test-support.main.kts")
 
 // Self-test of player-release.main.kts with small JARs and a server on this machine in place of GitHub, Modrinth and

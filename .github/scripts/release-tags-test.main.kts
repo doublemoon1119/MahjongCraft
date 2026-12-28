@@ -1,4 +1,4 @@
-#!/usr/bin/env kotlin
+#!/usr/bin/env kotlinr
 @file:Import("release-test-support.main.kts")
 
 // Self-test of release-tags.main.kts, with a throwaway key and a Git repository in a temporary folder as the remote.
