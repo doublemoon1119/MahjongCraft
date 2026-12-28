@@ -46,7 +46,6 @@ class WinSettlementPresentationTemplateRegistryTest {
         assertEquals(0, style.borderArgb)
         assertEquals(0f, style.borderWidth)
         assertEquals(0f, style.padding)
-        assertEquals(0f, style.dividerWidth)
     }
 
     /** 內建通用模板不包含日麻專屬的寶牌、翻數或符數欄位。 */

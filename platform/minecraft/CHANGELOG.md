@@ -14,6 +14,10 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
 - Extension API `TableTileLayoutProfile`: profiles with scattered discards whose tilted or inset wall leaves room only
   at the centre of the table, since 0.4.1. They still work and log a warning. Registration will reject them in 0.5.0 at
   the earliest. Lower `wallYaw` or `wallInset`.
+- Extension API settings that never had any effect, since 0.4.1: `MatchSettlementPresentationTemplate.scoreRgb`,
+  `PresentationContainerStyle.dividerArgb` and `dividerWidth`, and `GameConfigEditorSpec.IntegerInput.unitTranslationKey`.
+  There is no replacement: stop setting them. They will be removed in 0.5.0 at the earliest, and no sooner than three
+  months after the release of 0.4.1.
 
 ### Added
 
@@ -140,6 +144,9 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
 
 - 擴充 API `TableTileLayoutProfile`：散放的牌河因為牌牆斜擺或內縮，只剩桌子中央放得下牌的配置，從 0.4.1 起棄用。
   這些配置仍可使用，但會記錄警告。最早從 0.5.0 起拒絕登記。請調低 `wallYaw` 或 `wallInset`。
+- 擴充 API 中一直沒有作用的設定，從 0.4.1 起棄用：`MatchSettlementPresentationTemplate.scoreRgb`、
+  `PresentationContainerStyle.dividerArgb` 與 `dividerWidth`，以及 `GameConfigEditorSpec.IntegerInput.unitTranslationKey`。
+  沒有替代的設定，不再填寫即可。最早在 0.5.0 移除，而且至少在 0.4.1 發布滿三個月之後。
 
 ### 新增
 

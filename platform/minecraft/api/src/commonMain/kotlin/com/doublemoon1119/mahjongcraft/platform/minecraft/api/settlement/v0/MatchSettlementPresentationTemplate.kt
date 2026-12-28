@@ -12,7 +12,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.metadata.v0.Minecr
  * @property titleRgb 標題 RGB。
  * @property rankRgb 一般名次 RGB。
  * @property championRgb 第一名 RGB。
- * @property scoreRgb 最終點數 RGB。
+ * @property scoreRgb 沒有作用，終局面板不顯示點數。
  * @property revealOrder 逐名揭曉順序。
  * @property rowRevealIntervalTicks 兩列揭曉起點的間隔。
  * @property readingTicks 全部揭曉後的閱讀時間。
@@ -26,6 +26,7 @@ data class MatchSettlementPresentationTemplate(
     val titleRgb: Int = 0xFFD37A,
     val rankRgb: Int = 0xFFD86A,
     val championRgb: Int = 0xFFD65A,
+    @Deprecated("Has no effect: the match settlement panel shows no scores.")
     val scoreRgb: Int = 0xFFF3C4,
     val revealOrder: MatchSettlementRevealOrder = MatchSettlementRevealOrder.LAST_TO_FIRST,
     val rowRevealIntervalTicks: Int = 12,
