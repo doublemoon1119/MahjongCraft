@@ -176,13 +176,7 @@ class CompactReplayRoundReader(
         for (index in 0 until transactionIndex) {
             yield()
             val (_, facts) = advanceWithFacts(source, round, cursor, index, budget)
-            facts.mapNotNull { fact ->
-                when (fact) {
-                    is HistoryReplayFact.Completion -> fact.outcome.takeUnless { fact.typeKey in NON_ROUND_OUTCOME_TYPES }
-                    is HistoryReplayFact.RuleEffect -> fact.outcome
-                    else -> null
-                }
-            }.lastOrNull()?.let { cursor.outcome = it }
+            updateOutcome(cursor, facts)
         }
         stepFrames(source, round, cursor, transactionIndex, budget)
     }
@@ -306,16 +300,26 @@ class CompactReplayRoundReader(
             val (_, facts) = advanceWithFacts(source, round, cursor, index, budget)
             updateDeclared(source, round, shown, cursor, index, facts, budget)
             val walked = budget.usage()
-            facts.mapNotNull { fact ->
-                when (fact) {
-                    is HistoryReplayFact.Completion -> fact.outcome.takeUnless { fact.typeKey in NON_ROUND_OUTCOME_TYPES }
-                    is HistoryReplayFact.RuleEffect -> fact.outcome
-                    else -> null
-                }
-            }.lastOrNull()?.let { cursor.outcome = it }
+            updateOutcome(cursor, facts)
             if (index >= first) visit(snapshot(cursor, source, round.number, HistoryRoundPosition.AfterTransaction(index), budget).copy(stepFrames = frames))
             cost?.add(walked = walked - framed, shown = framed - before + (budget.usage() - walked))
         }
+    }
+
+    /**
+     * 套用一筆交易後，更新本局的結算結果。這筆交易沒有帶結算結果時保留原本的結果。
+     *
+     * @param cursor 已套用這筆交易的游標。
+     * @param facts 這筆交易的事實。
+     */
+    private fun updateOutcome(cursor: Cursor, facts: List<HistoryReplayFact>) {
+        facts.mapNotNull { fact ->
+            when (fact) {
+                is HistoryReplayFact.Completion -> fact.outcome.takeUnless { fact.typeKey in NON_ROUND_OUTCOME_TYPES }
+                is HistoryReplayFact.RuleEffect -> fact.outcome
+                else -> null
+            }
+        }.lastOrNull()?.let { cursor.outcome = it }
     }
 
     /**

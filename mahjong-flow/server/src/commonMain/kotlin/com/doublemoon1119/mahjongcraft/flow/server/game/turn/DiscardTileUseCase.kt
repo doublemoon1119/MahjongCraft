@@ -108,11 +108,7 @@ class DiscardTileUseCase(
                         }
 
                         val discardedTile = discardResult.tile
-                        val organizedHand = if (handSortPreferenceStore.isEnabled(playerId)) {
-                            discardResult.hand.organize(module.tileOrder)
-                        } else {
-                            discardResult.hand
-                        }
+                        val organizedHand = handSortPreferenceStore.arrange(playerId, discardResult.hand, module.tileOrder)
 
                         // 摸牌後原本可以自摸卻選擇捨牌，視為放棄和牌，後果交給規則決定。
                         val playerAfterDeclineCheck = if (lastDrawn != null) {

@@ -26,7 +26,6 @@ import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
 import com.doublemoon1119.mahjongcraft.logic.registry.ComponentRegistry
 import com.doublemoon1119.mahjongcraft.logic.registry.MahjongModuleRegistry
 import com.doublemoon1119.mahjongcraft.logic.table.DrawSource
-import com.doublemoon1119.mahjongcraft.logic.table.SupplementalDrawReasonIds
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import kotlin.uuid.Uuid
 
@@ -119,11 +118,7 @@ class DeclareTileSetAsideUseCase(
             )
 
             is TileSetAsideResolver.Resolution.Rejected -> {
-                val error = if (resolution.reasonId == SupplementalDrawReasonIds.WALL_EXHAUSTED) {
-                    GameError.WallExhausted(gameId, basis)
-                } else {
-                    GameError.UnsupportedAction(gameId, playerId, resolution.reasonId)
-                }
+                val error = supplementalDrawError(gameId, playerId, resolution.reasonId, basis)
                 state to Outcome.Error(error)
             }
 

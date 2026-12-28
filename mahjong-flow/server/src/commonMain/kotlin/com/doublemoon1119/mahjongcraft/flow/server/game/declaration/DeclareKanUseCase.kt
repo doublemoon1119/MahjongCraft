@@ -30,7 +30,6 @@ import com.doublemoon1119.mahjongcraft.logic.registry.ComponentRegistry
 import com.doublemoon1119.mahjongcraft.logic.registry.MahjongModuleRegistry
 import com.doublemoon1119.mahjongcraft.logic.table.DrawSource
 import com.doublemoon1119.mahjongcraft.logic.table.PendingRobbingReaction
-import com.doublemoon1119.mahjongcraft.logic.table.SupplementalDrawReasonIds
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
 import kotlin.uuid.Uuid
@@ -168,11 +167,7 @@ class DeclareKanUseCase(
 
                     val applied = SelfDeclarationApplier.apply(state, playerId, kanAction, declaredTile, module, componentRegistry = componentRegistry, ids = ids)
                     if (applied is SelfDeclarationApplier.Result.Rejected) {
-                        val error = if (applied.reasonId == SupplementalDrawReasonIds.WALL_EXHAUSTED) {
-                            GameError.WallExhausted(gameId, checkNotNull(basis))
-                        } else {
-                            GameError.UnsupportedAction(gameId, playerId, applied.reasonId)
-                        }
+                        val error = supplementalDrawError(gameId, playerId, applied.reasonId, basis)
                         return@updateTableStateWithBasis state to Outcome.Error(error)
                     }
                     applied as SelfDeclarationApplier.Result.Applied

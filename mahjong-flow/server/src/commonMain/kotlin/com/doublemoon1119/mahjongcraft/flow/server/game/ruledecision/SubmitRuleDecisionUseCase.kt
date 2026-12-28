@@ -6,13 +6,10 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionInputSpec
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionSubmission
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTimeSource
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementPresentationRequest
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.accepts
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.GameAbortReasonIds
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
-import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.RuleContractViolationException
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.RuleDecisionResolution
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.RuleDecisionWin
 import com.doublemoon1119.mahjongcraft.flow.server.game.preference.HandSortPreferenceStore
@@ -93,16 +90,7 @@ class SubmitRuleDecisionUseCase(
                     outcome = Outcome.Error(GameError.InvalidRuleDecisionSubmission(gameId, playerId)),
                     historyDrafts = emptyList(),
                 )
-            val usesIndependentTime = ruleDecision.step.timeSource == RuleDecisionTimeSource.RULE_DECISION_TIME
-            if (
-                usesIndependentTime &&
-                (resolverRegistry.findDefaultConfig(module.id, game.tableState.config) == null || game.flowConfig.ruleDecision == null)
-            ) {
-                throw RuleContractViolationException(
-                    reasonId = GameAbortReasonIds.RULE_EXECUTION_FAILED,
-                    diagnostic = "Rule decision requires a time configuration for player input",
-                )
-            }
+            RuleDecisionWindows.requireTimeConfiguration(game, ruleDecision.step, module, resolverRegistry)
             if (!resolver.accepts(game.tableState, ruleDecision, playerId, submission, module)) {
                 return@updateGameConcluding game to RuleDecisionSubmissionUpdate(
                     outcome = Outcome.Error(GameError.InvalidRuleDecisionSubmission(gameId, playerId)),

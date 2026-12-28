@@ -3,10 +3,8 @@ package com.doublemoon1119.mahjongcraft.flow.server.game.presentation
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ExhaustiveDrawHandDisclosure
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ExhaustiveDrawSettlementPlayerPresentation
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ExhaustiveDrawSettlementPresentationRequest
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.ScoreRankingPlayer
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementPresentationRequest
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.concludedDrawOutcome
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.roundRanksByPlayer
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.BuiltInExhaustiveDrawSettlementStatusIds
 import com.doublemoon1119.mahjongcraft.logic.base.platform.PublicHandOrder
 import com.doublemoon1119.mahjongcraft.logic.base.toValue
@@ -68,8 +66,7 @@ object ExhaustiveDrawSettlementPresentationRequestFactory {
         statusIdsByPlayerId: Map<Uuid, String> = emptyMap(),
         paymentReasonsByPlayerId: Map<Uuid, List<SettlementPaymentReason>> = emptyMap(),
     ): ExhaustiveDrawSettlementPresentationRequest {
-        val previousRanks = roundRanksByPlayer(previousState, module)
-        val currentRanks = roundRanksByPlayer(currentState, module)
+        val rankings = scoreRankingPlayers(previousState, currentState, module, aiPlayerIds)
         val revealedByPlayer = revealedHands.associateBy { it.playerId }
         val revealingPlayerIds = revealedHandPlayerIds(currentState, revealedHands)
 
@@ -78,7 +75,6 @@ object ExhaustiveDrawSettlementPresentationRequestFactory {
             afterWins = currentState.concludedDrawOutcome()?.classification == RoundCompletionClassification.WALL_EXHAUSTED_AFTER_WINS,
             earlierWinSettlements = earlierWinSettlements,
             players = currentState.players.mapIndexed { seatIndex, player ->
-                val previousPlayer = previousState.players.first { it.id == player.id }
                 val reveal = revealedByPlayer[player.id]
                 val revealedTileIds = player.hand.allTiles
                     .map { it.id }
@@ -95,15 +91,7 @@ object ExhaustiveDrawSettlementPresentationRequestFactory {
                     else -> ExhaustiveDrawHandDisclosure.PROOF
                 }
                 ExhaustiveDrawSettlementPlayerPresentation(
-                    ranking = ScoreRankingPlayer(
-                        playerId = player.id,
-                        seatIndex = seatIndex,
-                        isAi = player.id in aiPlayerIds,
-                        previousScore = previousPlayer.score,
-                        currentScore = player.score,
-                        previousRank = previousRanks.getValue(player.id),
-                        currentRank = currentRanks.getValue(player.id),
-                    ),
+                    ranking = rankings[seatIndex],
                     seatWind = player.seatWind,
                     // 只取立牌：副露是公開資訊，蓋起來既不合規則，也會摧毀既有的牌面、橫置方向與
                     // 加槓疊牌版面（這個欄位的契約本來就寫明不含副露）。

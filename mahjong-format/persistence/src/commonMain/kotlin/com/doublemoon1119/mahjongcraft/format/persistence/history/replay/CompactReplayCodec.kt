@@ -19,6 +19,7 @@ import com.doublemoon1119.mahjongcraft.format.persistence.game.toPersistenceDto
 import com.doublemoon1119.mahjongcraft.format.persistence.history.HistoryOutboxEventPersistenceDto
 import com.doublemoon1119.mahjongcraft.format.persistence.history.HistoryRecordingPersistenceMapper
 import com.doublemoon1119.mahjongcraft.format.persistence.registry.PersistenceRegistries
+import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
 import com.doublemoon1119.mahjongcraft.logic.table.DiscardPile
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import kotlinx.serialization.json.JsonArray
@@ -639,6 +640,21 @@ object CompactReplayCodec {
     }
 
     /**
+     * 依固定順序列出桌況裡牌牆、保留牌與每位玩家手牌、牌河的牌。
+     *
+     * @param state 權威桌況。
+     * @return 牌的清單。
+     */
+    private fun wallAndPlayerTiles(state: TableState): List<IdentifiedTile> = buildList {
+        addAll(state.tileWall.getAllTiles())
+        addAll(state.reservedWallTiles)
+        state.players.forEach { player ->
+            addAll(player.hand.allTiles)
+            player.discardPile.entries.mapTo(this) { entry -> entry.tile }
+        }
+    }
+
+    /**
      * 將桌況建成局內牌與玩家索引。
      *
      * @param state 開局時的權威桌況。
@@ -651,14 +667,7 @@ object CompactReplayCodec {
         types: MutableMap<String, JsonElement>,
         compactPayloadTypeKeys: Set<String>,
     ): RoundIndex {
-        val tiles = buildList {
-            addAll(state.tileWall.getAllTiles())
-            addAll(state.reservedWallTiles)
-            state.players.forEach { player ->
-                addAll(player.hand.allTiles)
-                player.discardPile.entries.mapTo(this) { entry -> entry.tile }
-            }
-        }
+        val tiles = wallAndPlayerTiles(state)
         val tileIds = tiles.map { it.id.toString() }
         require(tileIds.size == tileIds.distinct().size) { "Replay opening contains duplicate tile identifiers" }
         val encoded = tiles.associate { it.id.toString() to persistenceJson.encodeToJsonElement(it.tile.toPersistenceDto()) }
@@ -682,14 +691,7 @@ object CompactReplayCodec {
      * @return 本次交易新宣告牌的牌種索引。
      */
     private fun declareNewTiles(state: TableState, index: RoundIndex, types: MutableMap<String, JsonElement>): List<Int> {
-        val visible = buildList {
-            addAll(state.tileWall.getAllTiles())
-            addAll(state.reservedWallTiles)
-            state.players.forEach { player ->
-                addAll(player.hand.allTiles)
-                player.discardPile.entries.mapTo(this) { entry -> entry.tile }
-            }
-        }
+        val visible = wallAndPlayerTiles(state)
         val result = mutableListOf<Int>()
         visible.forEach { identified ->
             val id = identified.id.toString()

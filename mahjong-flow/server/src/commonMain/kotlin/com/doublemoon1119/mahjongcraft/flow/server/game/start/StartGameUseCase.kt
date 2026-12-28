@@ -393,7 +393,7 @@ class StartGameUseCase(
         if (dealt.tableState.players.none { handSortPreferenceStore.isEnabled(it.id) }) return dealt
         val tileOrder = moduleRegistry.getModule(dealt.tableState.config).tileOrder
         val organizedPlayers = dealt.tableState.players.map { player ->
-            if (handSortPreferenceStore.isEnabled(player.id)) player.copy(hand = player.hand.organize(tileOrder)) else player
+            player.copy(hand = handSortPreferenceStore.arrange(player.id, player.hand, tileOrder))
         }
         return dealt.copy(tableState = dealt.tableState.copy(players = organizedPlayers))
     }

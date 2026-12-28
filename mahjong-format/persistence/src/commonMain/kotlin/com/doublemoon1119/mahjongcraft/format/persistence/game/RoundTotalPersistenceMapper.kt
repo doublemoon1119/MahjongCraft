@@ -3,7 +3,6 @@ package com.doublemoon1119.mahjongcraft.format.persistence.game
 import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.parseCanonicalUuid
 import com.doublemoon1119.mahjongcraft.logic.table.RoundTotal
 import com.doublemoon1119.mahjongcraft.logic.table.RoundTotalPlayer
-import com.doublemoon1119.mahjongcraft.logic.table.SettlementPaymentReason
 
 /**
  * 將整局合計轉成 persistence DTO。
@@ -16,7 +15,7 @@ fun RoundTotal.toPersistenceDto(): RoundTotalPersistenceDto = RoundTotalPersiste
             playerId = player.playerId.toString(),
             previousScore = player.previousScore,
             currentScore = player.currentScore,
-            lines = player.lines.map { SettlementPaymentReasonPersistenceDto(it.reasonId, it.amount) },
+            lines = player.lines.map { it.toPersistenceDto() },
         )
     },
 )
@@ -32,7 +31,7 @@ fun RoundTotalPersistenceDto.toDomain(): RoundTotal = RoundTotal(
             playerId = parseCanonicalUuid(player.playerId),
             previousScore = player.previousScore,
             currentScore = player.currentScore,
-            lines = player.lines.map { SettlementPaymentReason(it.reasonId, it.amount) },
+            lines = player.lines.map { it.toDomain() },
         )
     },
 )

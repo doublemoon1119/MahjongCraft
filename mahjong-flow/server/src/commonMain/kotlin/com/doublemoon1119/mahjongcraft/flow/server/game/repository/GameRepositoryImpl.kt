@@ -79,13 +79,8 @@ class GameRepositoryImpl(
      */
     private suspend fun setTableStateWithin(state: TableState, proof: VenueWriteProof) {
         store.updateVersioned { current, versions ->
-            checkCommandLatch()
             val input = versions.versioned(current, state.id)
-            checkVenueScopes(input)
-            expectedGameScopeFor(state.id)?.checkBeforeWrite(input)
-            val guard = commandWriteGuardFor(state.id)
-            guard?.checkBeforeWrite(input.game)
-            checkPresentationIdle(state.id, input.game)
+            val guard = checkBeforeWrite(state.id, input)
             val completed = ruleStep(input) {
                 validateComponents(state)
                 val replaced = current.games[state.id]?.let { RoundConclusionRegistration.replaceTableState(it, state) } ?: Game(state, GameFlowConfig())
@@ -116,13 +111,26 @@ class GameRepositoryImpl(
      */
     private suspend fun removeTableStateWithin(gameId: Uuid, proof: VenueWriteProof) {
         store.updateVersioned { state, versions ->
-            checkCommandLatch()
-            checkVenueScopes(versions.versioned(state, gameId))
-            expectedGameScopeFor(gameId)?.checkBeforeWrite(versions.versioned(state, gameId))
-            commandWriteGuardFor(gameId)?.checkBeforeWrite(state.games[gameId])
-            checkPresentationIdle(gameId, state.games[gameId])
+            checkBeforeWrite(gameId, versions.versioned(state, gameId))
             AuthoritativeStateUpdate(state.copy(games = state.games - gameId), Unit, writeProof = proof)
         }
+    }
+
+    /**
+     * 在交易內依序確認這筆寫入仍可進行。任一項不成立時丟出對應的例外，不寫入。
+     *
+     * @param gameId 要寫入的場地。
+     * @param input 交易讀到的對局與版本。
+     * @return 限制這筆寫入的命令守門。沒有時為 null。
+     */
+    private suspend fun checkBeforeWrite(gameId: Uuid, input: VersionedGame): CommandWriteGuard? {
+        checkCommandLatch()
+        checkVenueScopes(input)
+        expectedGameScopeFor(gameId)?.checkBeforeWrite(input)
+        val guard = commandWriteGuardFor(gameId)
+        guard?.checkBeforeWrite(input.game)
+        checkPresentationIdle(gameId, input.game)
+        return guard
     }
 
     /**
@@ -221,14 +229,9 @@ class GameRepositoryImpl(
         block: suspend (Game?) -> Pair<Game?, T>,
         onAdopted: (RoundConclusionCredential) -> () -> Unit,
     ): T = store.updateVersioned { state, versions ->
-        checkCommandLatch()
         val input = versions.versioned(state, gameId)
         val previous = input.game
-        checkVenueScopes(input)
-        expectedGameScopeFor(gameId)?.checkBeforeWrite(input)
-        val guard = commandWriteGuardFor(gameId)
-        guard?.checkBeforeWrite(previous)
-        checkPresentationIdle(gameId, previous)
+        val guard = checkBeforeWrite(gameId, input)
         // 守門之後才是規則：候選計算、本局收尾登記與組件驗證的失敗附上交易讀到的對局與版本。
         val (computed, adoption) = ruleStep(input) {
             val (proposed, result) = block(previous)

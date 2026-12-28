@@ -2,11 +2,9 @@ package com.doublemoon1119.mahjongcraft.flow.server.game.presentation
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PaymentReasonOutcomeDetail
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ResolvedRoundOutcome
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.ScoreRankingPlayer
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ScoreRankingPresentation
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementPresentationRequest
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementWinnerPresentation
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.internal.roundRanksByPlayer
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.toPresentation
 import com.doublemoon1119.mahjongcraft.logic.base.Hand
 import com.doublemoon1119.mahjongcraft.logic.base.toValue
@@ -41,8 +39,6 @@ object WinSettlementPresentationRequestFactory {
         revealsWinnerHands: Boolean,
     ): WinSettlementPresentationRequest {
         val currentState = outcome.settledTableState
-        val previousRanks = roundRanksByPlayer(previousState, module)
-        val currentRanks = roundRanksByPlayer(currentState, module)
         val resolvedFields = detailResolverRegistry.resolveSpecialOutcome(module.id, currentState, outcome)
         val detailFields = resolvedFields.orEmpty()
         return WinSettlementPresentationRequest(
@@ -67,18 +63,7 @@ object WinSettlementPresentationRequestFactory {
             paymentReasonsByPlayerId = (outcome.extensionDetail as? PaymentReasonOutcomeDetail)?.paymentReasonIdsByPlayerId.orEmpty()
                 .mapValues { (payerId, reasonId) -> listOf(SettlementPaymentReason(reasonId, outcome.scoreDeltas.getValue(payerId))) },
             ranking = ScoreRankingPresentation(
-                players = currentState.players.mapIndexed { seatIndex, player ->
-                    val previous = previousState.players.first { it.id == player.id }
-                    ScoreRankingPlayer(
-                        playerId = player.id,
-                        seatIndex = seatIndex,
-                        isAi = player.id in aiPlayerIds,
-                        previousScore = previous.score,
-                        currentScore = player.score,
-                        previousRank = previousRanks.getValue(player.id),
-                        currentRank = currentRanks.getValue(player.id),
-                    )
-                },
+                players = scoreRankingPlayers(previousState, currentState, module, aiPlayerIds),
             ),
         )
     }
@@ -114,8 +99,6 @@ object WinSettlementPresentationRequestFactory {
         extraPaymentReasons: Map<Uuid, List<SettlementPaymentReason>>,
         detailResolverRegistry: WinSettlementDetailResolverRegistry,
     ): WinSettlementPresentationRequest {
-        val previousRanks = roundRanksByPlayer(previousState, module)
-        val currentRanks = roundRanksByPlayer(currentState, module)
         val resolvedFields = resolutions.mapValues { (winnerId, resolution) ->
             detailResolverRegistry.resolve(module.id, currentState, winnerId, responsiblePlayerId, resolution.handValueResult)
         }
@@ -138,18 +121,7 @@ object WinSettlementPresentationRequestFactory {
                 )
             },
             ranking = ScoreRankingPresentation(
-                players = currentState.players.mapIndexed { seatIndex, player ->
-                    val previous = previousState.players.first { it.id == player.id }
-                    ScoreRankingPlayer(
-                        playerId = player.id,
-                        seatIndex = seatIndex,
-                        isAi = player.id in aiPlayerIds,
-                        previousScore = previous.score,
-                        currentScore = player.score,
-                        previousRank = previousRanks.getValue(player.id),
-                        currentRank = currentRanks.getValue(player.id),
-                    )
-                },
+                players = scoreRankingPlayers(previousState, currentState, module, aiPlayerIds),
             ),
             paymentReasonsByPlayerId = itemizePayments(currentState, module, responsiblePlayerId, resolutions, extraPaymentReasons),
             detailsUnavailable = resolvedFields.values.any { it == null },

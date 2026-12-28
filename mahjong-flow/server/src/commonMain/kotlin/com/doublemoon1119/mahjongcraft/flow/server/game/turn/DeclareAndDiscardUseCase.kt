@@ -99,11 +99,7 @@ class DeclareAndDiscardUseCase(
             }
             val discard = player.hand.discardById(tileId)
                 ?: return@invocation state to Outcome.Error(GameError.IllegalAction(playerId, gameId, GameAction.Discard(tileId)))
-            val organized = if (handSortPreferenceStore.isEnabled(playerId)) {
-                discard.copy(hand = discard.hand.organize(module.tileOrder))
-            } else {
-                discard
-            }
+            val organized = discard.copy(hand = handSortPreferenceStore.arrange(playerId, discard.hand, module.tileOrder))
             // 宣告附帶的捨牌與一般捨牌相同：先讓規則處理放棄自摸與打牌後的狀態，再套用宣告效果。
             val lastDrawn = player.hand.lastDrawn
             val declinedChecked = if (lastDrawn != null && ownTurnActions.any { it is GameAction.Tsumo }) {

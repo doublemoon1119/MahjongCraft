@@ -291,11 +291,7 @@ class AdvanceRoundUseCase(
                                     seatIndex to player.hand.tiles.map { tile -> tile.id }
                                 }
                                 val organizedPlayers = dealtState.players.map { player ->
-                                    if (handSortPreferenceStore.isEnabled(player.id)) {
-                                        player.copy(hand = player.hand.organize(module.tileOrder))
-                                    } else {
-                                        player
-                                    }
+                                    player.copy(hand = handSortPreferenceStore.arrange(player.id, player.hand, module.tileOrder))
                                 }
                                 val newState = dealtState.copy(players = organizedPlayers)
                                 val advanceOutcome = AdvanceRoundOutcome(

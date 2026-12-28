@@ -35,9 +35,6 @@ import com.doublemoon1119.mahjongcraft.format.persistence.game.TileFaceViewPersi
 import com.doublemoon1119.mahjongcraft.format.persistence.game.TurnPhaseSerialNames
 import com.doublemoon1119.mahjongcraft.format.persistence.game.toDomain
 import com.doublemoon1119.mahjongcraft.format.persistence.history.WinRoundDirectivePersistenceDto
-import com.doublemoon1119.mahjongcraft.logic.base.MeldType
-import com.doublemoon1119.mahjongcraft.logic.base.MeldTypeId
-import com.doublemoon1119.mahjongcraft.logic.base.RelativeDirection
 import com.doublemoon1119.mahjongcraft.logic.base.Wind
 import com.doublemoon1119.mahjongcraft.logic.id.NamespacedId
 import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionClassification
@@ -428,14 +425,7 @@ internal object HistoryReplayProjectionMapper {
      */
     private fun meld(value: JsonObject, context: HistoryReplayProjectionContext): HistoryReplayMeld {
         context.charge()
-        val type = when (val saved = persistenceJson.decodeFromJsonElement(MeldTypePersistenceDto.serializer(), value.getValue(ReplaySourceKeys.TYPE))) {
-            MeldTypePersistenceDto.Chi -> MeldType.Chi
-            MeldTypePersistenceDto.Pon -> MeldType.Pon
-            MeldTypePersistenceDto.OpenKan -> MeldType.OpenKan
-            MeldTypePersistenceDto.ClosedKan -> MeldType.ClosedKan
-            MeldTypePersistenceDto.AddedKan -> MeldType.AddedKan
-            is MeldTypePersistenceDto.Extension -> MeldType.Extension(MeldTypeId.parse(saved.typeId))
-        }
+        val type = persistenceJson.decodeFromJsonElement(MeldTypePersistenceDto.serializer(), value.getValue(ReplaySourceKeys.TYPE)).toDomain()
         val tiles = refs(value.getValue(ReplaySourceKeys.MELD_TILES), context)
         val source = value.getValue(ReplaySourceKeys.SOURCE_TILE).takeUnless { it == JsonNull }?.let { ref(it, context) }
         val savedFaceDown = refs(value.getValue(ReplaySourceKeys.FACE_DOWN_TILE_IDS), context).toSet()
@@ -445,12 +435,7 @@ internal object HistoryReplayProjectionMapper {
         val publiclyRevealed = refs(value.getValue(ReplaySourceKeys.PUBLICLY_REVEALED_TILE_IDS), context).toSet()
         require(publiclyRevealed.all { it in tiles }) { "Replay meld publicly revealed tile must belong to the meld" }
         require(source == null || source in tiles) { "Replay meld source must belong to the meld" }
-        val direction = when (RelativeDirectionPersistenceDto.valueOf(string(value.getValue(ReplaySourceKeys.SOURCE_DIRECTION)))) {
-            RelativeDirectionPersistenceDto.LEFT -> RelativeDirection.Left
-            RelativeDirectionPersistenceDto.ACROSS -> RelativeDirection.Across
-            RelativeDirectionPersistenceDto.RIGHT -> RelativeDirection.Right
-            RelativeDirectionPersistenceDto.SELF -> RelativeDirection.Self
-        }
+        val direction = RelativeDirectionPersistenceDto.valueOf(string(value.getValue(ReplaySourceKeys.SOURCE_DIRECTION))).toDomain()
         return HistoryReplayMeld(type, tiles, source, direction, faceDown, publiclyRevealed)
     }
 

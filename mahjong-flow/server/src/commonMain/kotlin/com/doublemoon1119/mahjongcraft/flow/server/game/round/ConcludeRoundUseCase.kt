@@ -224,7 +224,7 @@ class ConcludeRoundUseCase(
     private fun discardClaimedTile(state: TableState, winBasis: ConcludedWinBasis, module: MahjongRuleModule<*>): TableState {
         val source = state.players.firstOrNull { it.id == winBasis.reactionSourcePlayerId } ?: return state
         val removed = source.hand.discardById(winBasis.winningTileId) ?: return state
-        val hand = if (handSortPreferenceStore.isEnabled(source.id)) removed.hand.organize(module.tileOrder) else removed.hand
+        val hand = handSortPreferenceStore.arrange(source.id, removed.hand, module.tileOrder)
         val updated = source.copy(hand = hand, discardPile = source.discardPile.discardTile(removed.tile))
         return RuleComponentChecker(componentRegistry, module.id).initializeCreatedRecords(
             before = state,

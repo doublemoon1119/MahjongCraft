@@ -243,7 +243,7 @@ internal object RuleDecisionWindows {
      * @param resolverRegistry 規則提供的選擇流程。
      * @throws RuleContractViolationException 缺少時間設定時。
      */
-    private fun requireTimeConfiguration(
+    fun requireTimeConfiguration(
         game: Game,
         step: RuleDecisionStep,
         module: MahjongRuleModule<*>,

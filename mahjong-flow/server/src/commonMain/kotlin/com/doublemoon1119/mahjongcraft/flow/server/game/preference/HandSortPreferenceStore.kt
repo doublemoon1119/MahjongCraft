@@ -1,6 +1,8 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.preference
 
 import com.doublemoon1119.mahjongcraft.flow.common.concurrent.internal.concurrentMutableMap
+import com.doublemoon1119.mahjongcraft.logic.base.Hand
+import com.doublemoon1119.mahjongcraft.logic.base.TileOrder
 import kotlin.uuid.Uuid
 
 /**
@@ -21,6 +23,16 @@ class HandSortPreferenceStore {
      * @return 已啟用時為 `true`，否則為 `false`。
      */
     fun isEnabled(playerId: Uuid): Boolean = preferences[playerId] ?: false
+
+    /**
+     * 依 [playerId] 的偏好整理手牌。
+     *
+     * @param playerId 手牌的主人。
+     * @param hand 要整理的手牌。
+     * @param tileOrder 規則的牌序。
+     * @return 已啟用自動整理時為整理後的手牌，否則為原本的手牌。
+     */
+    internal fun arrange(playerId: Uuid, hand: Hand, tileOrder: TileOrder): Hand = if (isEnabled(playerId)) hand.organize(tileOrder) else hand
 
     /**
      * 設定 [playerId] 的自動整理手牌偏好。
