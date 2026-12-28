@@ -734,7 +734,8 @@ internal class AutotestContext(
      * 截圖前等 [SCREENSHOT_SETTLE_TICKS] 個用戶端世界刻讓狀態送達；等待依附 [anchors]，換了世界、連線或伺服器，或伺服器停止時
      * 記為一項失敗的檢查。開始時沒有世界（主選單）則等同樣多的用戶端刻。
      *
-     * 用戶端世界凍結或遊戲暫停時不等：世界時間不前進，觀察暫停已等用戶端處理到凍結通知（見 [holdWorld]）。
+     * 用戶端世界凍結或遊戲暫停時不等：世界時間不前進，觀察暫停已等用戶端處理到凍結通知（見 [holdWorld]）。會暫停遊戲的畫面打開後，
+     * 用戶端到下一幀才暫停，所以等待途中暫停時也立刻結束。
      *
      * @param name 截圖名稱。
      * @param anchors 開始截圖時的世界、連線與伺服器。
@@ -747,11 +748,11 @@ internal class AutotestContext(
         }
         val level = client.level ?: return check("Screenshot $name is captured", passed = false, detail = "No world")
         // 凍結中世界時間不前進；觀察暫停已等用戶端處理到凍結通知，之前的狀態都已送達。
-        // 遊戲暫停時世界時間同樣不前進，要拍的是暫停遊戲的那個畫面。
-        if (clientWorldFrozen(level) || client.isPaused) return true
+        if (clientWorldFrozen(level)) return true
         val end = level.gameTime + SCREENSHOT_SETTLE_TICKS
         val settled = awaitOutcome("the settling ticks before screenshot $name", anchors) {
-            if (level.gameTime >= end) AutotestWaitOutcome.Ready(Unit) else AutotestWaitOutcome.Pending("World time ${level.gameTime} of $end")
+            // 遊戲暫停時世界時間同樣不前進，要拍的是暫停遊戲的那個畫面。
+            if (client.isPaused || level.gameTime >= end) AutotestWaitOutcome.Ready(Unit) else AutotestWaitOutcome.Pending("World time ${level.gameTime} of $end")
         }
         return settled is AutotestWaitResult.Ready || check("Screenshot $name is captured", passed = false, detail = (settled as AutotestWaitResult.Failed).reason)
     }
