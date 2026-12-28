@@ -13,6 +13,11 @@ Changes to the MahjongCraft storage library. The rules for versions and for this
 
 - Uses the logic library 0.4.1.
 
+### Fixed
+
+- The history status no longer briefly shows an error that is still being checked while the background work compares the
+  database with the save.
+
 ## 0.4.1 - 2026-12-24
 
 ### Breaking changes

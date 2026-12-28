@@ -260,6 +260,8 @@ internal class HistoryArchiveService(
      *
      * 序號與重疊判定只讀主鍵或重疊的那幾筆。
      *
+     * 找到的問題在對帳結束時才公布到 [lastArchiveError]，有多個時只公布最後一個。背景對帳期間查詢狀態的一方不會讀到還沒判定完的問題。
+     *
      * @param database 目前連線的資料庫。
      * @param recording 權威狀態中的歷史記錄狀態。
      * @return 對帳後資料庫中各場的最早缺口。
@@ -279,10 +281,11 @@ internal class HistoryArchiveService(
         val blocked = mutableSetOf<String>()
         val orphans = mutableSetOf<String>()
         val eventProblems = mutableSetOf<Pair<String, Long>>()
+        var archiveError: String? = null
         candidates.forEach { matchId ->
             val summary = summaries[matchId]
             val staged = outbox[matchId].orEmpty()
-            if (summary != null) validatePayloads(database, matchId, summary, gaps, blocked)
+            if (summary != null) validatePayloads(database, matchId, summary, gaps, blocked)?.let { archiveError = it }
             val persistedSequences = when {
                 summary == null -> emptyList()
                 summary.contiguousFromStart -> null
@@ -291,7 +294,7 @@ internal class HistoryArchiveService(
             val nextSequence = nextSequences[matchId] ?: 1L
             val forgottenAfterEnding = matchId !in nextSequences && matchId in ended
             if (summary != null && summary.last >= nextSequence && !forgottenAfterEnding) {
-                lastArchiveError = "History database contains events beyond the authoritative save"
+                archiveError = "History database contains events beyond the authoritative save"
                 orphans += matchId
                 if (matchId !in warnedOrphanMatchIds) {
                     logger.warn("History database has events beyond the authoritative sequence for match $matchId")
@@ -317,7 +320,7 @@ internal class HistoryArchiveService(
                 val firstReport = problem !in reportedEventProblems
                 when (comparison) {
                     is StagedHistoryEventComparison.EncodingFailed -> {
-                        lastArchiveError = "History event could not be encoded for comparison with SQLite content"
+                        archiveError = "History event could not be encoded for comparison with SQLite content"
                         if (firstReport) {
                             logger.error(
                                 message = "History event could not be encoded for comparison with SQLite content for match $matchId at sequence ${event.sequence}",
@@ -326,13 +329,13 @@ internal class HistoryArchiveService(
                         }
                     }
                     is StagedHistoryEventComparison.StoredUnreadable -> {
-                        lastArchiveError = "History event in SQLite could not be read for comparison"
+                        archiveError = "History event in SQLite could not be read for comparison"
                         if (firstReport) {
                             logger.error("History event in SQLite could not be read for comparison for match $matchId at sequence ${event.sequence}", comparison.error)
                         }
                     }
                     StagedHistoryEventComparison.Conflicts -> {
-                        lastArchiveError = "History event identity conflicts with SQLite content"
+                        archiveError = "History event identity conflicts with SQLite content"
                         if (firstReport) {
                             logger.error("History event identity conflicts with SQLite content for match $matchId at sequence ${event.sequence}")
                         }
@@ -345,6 +348,7 @@ internal class HistoryArchiveService(
         blockedMatchIds = blocked
         warnedOrphanMatchIds = orphans
         reportedEventProblems = eventProblems
+        archiveError?.let { lastArchiveError = it }
         return database.readGaps()
     }
 
@@ -359,6 +363,7 @@ internal class HistoryArchiveService(
      * @param summary 該場待寫序號摘要。
      * @param gaps 收集每場最早缺口的可變索引。
      * @param blocked 收集不可安全繼續寫入的場次。
+     * @return 最後一筆無法讀取的事件的安全摘要。全部可讀取時為 null。
      */
     private suspend fun validatePayloads(
         database: SqliteHistoryStore,
@@ -366,11 +371,12 @@ internal class HistoryArchiveService(
         summary: PendingSequenceSummary,
         gaps: MutableMap<String, Long>,
         blocked: MutableSet<String>,
-    ) {
+    ): String? {
         val validated = validatedThrough[matchId] ?: 0L
-        if (summary.last <= validated) return
+        if (summary.last <= validated) return null
         var contiguousThrough = validated
         var failed = false
+        var archiveError: String? = null
         database.readPendingAfter(matchId, validated).forEach { record ->
             try {
                 pendingEvents.decode(record, mapper)
@@ -379,19 +385,20 @@ internal class HistoryArchiveService(
                 failed = true
                 blocked += matchId
                 if (pendingEvents.isVersionUnreadable(error)) {
-                    lastArchiveError = "History event uses a version this MahjongCraft cannot read"
+                    archiveError = "History event uses a version this MahjongCraft cannot read"
                     logger.error(
                         message = "History event for match $matchId at sequence ${record.sequence} uses a version this MahjongCraft cannot read; the match is kept and not recorded",
                         cause = error,
                     )
                 } else {
                     gaps[matchId] = minOf(gaps[matchId] ?: record.sequence, record.sequence)
-                    lastArchiveError = "History event payload validation failed"
+                    archiveError = "History event payload validation failed"
                     logger.error("History event payload validation failed for match $matchId at sequence ${record.sequence}", error)
                 }
             }
         }
         if (failed) validatedThrough.remove(matchId) else validatedThrough[matchId] = contiguousThrough
+        return archiveError
     }
 
     /**
