@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.rules.sichuan.logic.opening
 
 import com.doublemoon1119.mahjongcraft.logic.base.DiceRollResult
 import com.doublemoon1119.mahjongcraft.logic.table.layout.WallOpening
+import com.doublemoon1119.mahjongcraft.logic.table.layout.WallRingLayoutSupport
 import com.doublemoon1119.mahjongcraft.logic.table.opening.WallOpeningPolicy
 
 /**
@@ -15,11 +16,8 @@ object SichuanWallOpeningPolicy : WallOpeningPolicy {
     override fun resolve(diceRoll: DiceRollResult): WallOpening {
         require(diceRoll.values.size == diceCount) { "Sichuan wall opening requires exactly $diceCount dice" }
         return WallOpening(
-            wallSideOffsetFromDealer = (diceRoll.total - 1) % SIDE_COUNT,
+            wallSideOffsetFromDealer = WallRingLayoutSupport.sideCountedFromDealer(diceRoll.total),
             stacksFromRight = diceRoll.total,
         )
     }
-
-    /** 牌牆面數。 */
-    private const val SIDE_COUNT: Int = 4
 }

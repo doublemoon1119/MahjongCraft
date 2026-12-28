@@ -8,21 +8,21 @@ import kotlin.test.assertFailsWith
 
 /** 驗證四人日本麻將的雙骰牌牆開門公式。 */
 class RiichiWallOpeningPolicyTest {
-    /** 驗證雙骰全部可能總和會依莊家起算的逆時針方向環繞四面牌牆。 */
+    /** 驗證雙骰全部可能總和都從莊家逆時針數。面序號是順時針編號，下家面前是 3、上家面前是 1。 */
     @Test
-    fun `dice totals select wall side counter clockwise from dealer`() {
+    fun `dice totals count the players counter clockwise from the dealer`() {
         val expectedSideOffsets = mapOf(
-            2 to 1,
+            2 to 3,
             3 to 2,
-            4 to 3,
+            4 to 1,
             5 to 0,
-            6 to 1,
+            6 to 3,
             7 to 2,
-            8 to 3,
+            8 to 1,
             9 to 0,
-            10 to 1,
+            10 to 3,
             11 to 2,
-            12 to 3,
+            12 to 1,
         )
 
         expectedSideOffsets.forEach { (total, expectedSideOffset) ->
@@ -33,11 +33,11 @@ class RiichiWallOpeningPolicyTest {
         }
     }
 
-    /** 驗證規則範例中的八點會落在莊家逆時針第三面並從右側數八墩。 */
+    /** 驗證規則範例中的八點會落在上家面前的牌牆，並從右側數八墩。 */
     @Test
     fun `dice total eight resolves the documented opening`() {
         assertEquals(
-            expected = WallOpening(wallSideOffsetFromDealer = 3, stacksFromRight = 8),
+            expected = WallOpening(wallSideOffsetFromDealer = 1, stacksFromRight = 8),
             actual = RiichiWallOpeningPolicy.resolve(DiceRollResult.of(listOf(3, 5))),
         )
     }

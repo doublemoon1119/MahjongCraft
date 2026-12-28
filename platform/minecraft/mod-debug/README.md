@@ -109,7 +109,7 @@ Steps that need fixed situations create them instead of waiting for them by chan
 - `/mahjongcraft debug room start <seat> [seed]` starts the room's match through the normal start flow with
   the host at the given seat, so a new match always moves the player to a different seat. A seed word fixes
   the match's randomness, such as the dice, the wall and the hands: the same seed, rule settings and seats
-  open the same match every time. With the default three-player Riichi settings, the seed `cross-gap-8`
+  open the same match every time. With the default three-player Riichi settings, the seed `cross-gap-1`
   opens a first round whose wall opening moves tiles between the two walls on either side of the empty seat,
   from any seat; `DebugRoomSeedTest` checks it.
 - `/mahjongcraft debug history fixture <id>` records a fixed match from the common debug tools'

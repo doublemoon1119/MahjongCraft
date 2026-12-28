@@ -133,14 +133,14 @@ class ThreePlayerRiichiRuleModuleTest {
         assertEquals(108, result.structure.values.toSet().size)
     }
 
-    /** 驗證雙骰總和從莊家起逆時針在三面牌牆之間數：總和減一除以三的餘數。 */
+    /** 驗證雙骰總和從莊家起逆時針在三面牌牆之間數。面序號是順時針編號，下家面前是 2。 */
     @Test
     fun `test dice totals cycle through three wall sides`() {
         (2..12).forEach { total ->
             val first = (total - 1).coerceAtMost(6)
             val opening = module.createWallOpeningPolicy().resolve(DiceRollResult.of(listOf(first, total - first)))
 
-            assertEquals((total - 1) % 3, opening.wallSideOffsetFromDealer, "Unexpected wall side for total $total")
+            assertEquals((1 - total).mod(3), opening.wallSideOffsetFromDealer, "Unexpected wall side for total $total")
             assertEquals(total, opening.stacksFromRight)
         }
     }

@@ -4,7 +4,6 @@ import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
 import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallLayout
 import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallLayoutResult
 import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallSideArrangement
-import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallSideReference
 import com.doublemoon1119.mahjongcraft.logic.table.layout.WallOpening
 import com.doublemoon1119.mahjongcraft.logic.table.layout.WallRingLayoutSupport
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanRuleConfig
@@ -25,10 +24,7 @@ import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.opening.TaiwanWallOpen
  */
 class TaiwanWallLayout(private val config: TaiwanRuleConfig) : TileWallLayout {
     /** 依序取得莊家面前、左側、對側與右側的四面牌牆位置。 */
-    override fun sideArrangement(dealerSeatIndex: Int): TileWallSideArrangement = TileWallSideArrangement(
-        reference = TileWallSideReference.DEALER,
-        quarterTurns = listOf(0, 3, 2, 1),
-    )
+    override fun sideArrangement(dealerSeatIndex: Int): TileWallSideArrangement = WallRingLayoutSupport.FOUR_SIDE_ARRANGEMENT
 
     override fun sideStackCounts(): List<Int> = List(WallRingLayoutSupport.FOUR_SIDE_COUNT) { stacksPerSide(config) }
 

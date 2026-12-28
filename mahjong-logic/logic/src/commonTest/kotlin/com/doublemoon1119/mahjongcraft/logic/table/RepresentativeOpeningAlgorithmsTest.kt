@@ -42,7 +42,7 @@ class RepresentativeOpeningAlgorithmsTest {
 
             assertEquals(1, table.openingDiceRolls.size)
             assertEquals(total, table.openingDiceRolls.single().dice.total)
-            assertEquals((total - 1) % 4, table.wallOpening?.wallSideOffsetFromDealer)
+            assertEquals((1 - total).mod(4), table.wallOpening?.wallSideOffsetFromDealer)
             assertEquals(total, table.wallOpening?.stacksFromRight)
         }
     }

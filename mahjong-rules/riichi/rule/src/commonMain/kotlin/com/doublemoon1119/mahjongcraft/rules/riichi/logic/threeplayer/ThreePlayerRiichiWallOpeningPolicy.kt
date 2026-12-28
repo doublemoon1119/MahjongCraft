@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.rules.riichi.logic.threeplayer
 
 import com.doublemoon1119.mahjongcraft.logic.base.DiceRollResult
 import com.doublemoon1119.mahjongcraft.logic.table.layout.WallOpening
+import com.doublemoon1119.mahjongcraft.logic.table.layout.WallRingLayoutSupport
 import com.doublemoon1119.mahjongcraft.logic.table.opening.WallOpeningPolicy
 
 /**
@@ -25,7 +26,10 @@ object ThreePlayerRiichiWallOpeningPolicy : WallOpeningPolicy {
             "Three-player riichi wall opening requires exactly $diceCount dice"
         }
         return WallOpening(
-            wallSideOffsetFromDealer = (diceRoll.total - 1) % ThreePlayerRiichiWallLayout.SIDE_COUNT,
+            wallSideOffsetFromDealer = WallRingLayoutSupport.sideCountedFromDealer(
+                count = diceRoll.total,
+                sideCount = ThreePlayerRiichiWallLayout.SIDE_COUNT,
+            ),
             stacksFromRight = diceRoll.total,
         )
     }

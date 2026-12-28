@@ -8,26 +8,26 @@ import kotlin.test.assertFailsWith
 
 /** 驗證四人台灣麻將的三骰牌牆開門公式。 */
 class TaiwanWallOpeningPolicyTest {
-    /** 驗證三骰全部可能總和會依莊家起算的逆時針方向環繞四面牌牆。 */
+    /** 驗證三骰全部可能總和都從莊家逆時針數。面序號是順時針編號，下家面前是 3、上家面前是 1。 */
     @Test
-    fun `dice totals select wall side counter clockwise from dealer`() {
+    fun `dice totals count the players counter clockwise from the dealer`() {
         val expectedSideOffsets = mapOf(
             3 to 2,
-            4 to 3,
+            4 to 1,
             5 to 0,
-            6 to 1,
+            6 to 3,
             7 to 2,
-            8 to 3,
+            8 to 1,
             9 to 0,
-            10 to 1,
+            10 to 3,
             11 to 2,
-            12 to 3,
+            12 to 1,
             13 to 0,
-            14 to 1,
+            14 to 3,
             15 to 2,
-            16 to 3,
+            16 to 1,
             17 to 0,
-            18 to 1,
+            18 to 3,
         )
 
         expectedSideOffsets.forEach { (total, expectedSideOffset) ->
@@ -38,7 +38,7 @@ class TaiwanWallOpeningPolicyTest {
         }
     }
 
-    /** 驗證規則範例中的十一點會落在莊家逆時針第二面（對家）並從右側數十一墩。 */
+    /** 驗證規則範例中的十一點會落在對家面前的牌牆並從右側數十一墩。 */
     @Test
     fun `dice total eleven resolves the documented opening`() {
         assertEquals(

@@ -4202,7 +4202,11 @@ final object com.doublemoon1119.mahjongcraft.logic.table.layout/WallRingLayoutSu
     final const val FOUR_SIDE_COUNT // com.doublemoon1119.mahjongcraft.logic.table.layout/WallRingLayoutSupport.FOUR_SIDE_COUNT|{}FOUR_SIDE_COUNT[0]
         final fun <get-FOUR_SIDE_COUNT>(): kotlin/Int // com.doublemoon1119.mahjongcraft.logic.table.layout/WallRingLayoutSupport.FOUR_SIDE_COUNT.<get-FOUR_SIDE_COUNT>|<get-FOUR_SIDE_COUNT>(){}[0]
 
+    final val FOUR_SIDE_ARRANGEMENT // com.doublemoon1119.mahjongcraft.logic.table.layout/WallRingLayoutSupport.FOUR_SIDE_ARRANGEMENT|{}FOUR_SIDE_ARRANGEMENT[0]
+        final fun <get-FOUR_SIDE_ARRANGEMENT>(): com.doublemoon1119.mahjongcraft.logic.table.layout/TileWallSideArrangement // com.doublemoon1119.mahjongcraft.logic.table.layout/WallRingLayoutSupport.FOUR_SIDE_ARRANGEMENT.<get-FOUR_SIDE_ARRANGEMENT>|<get-FOUR_SIDE_ARRANGEMENT>(){}[0]
+
     final fun resolve(kotlin.collections/List<com.doublemoon1119.mahjongcraft.logic.base/IdentifiedTile>, com.doublemoon1119.mahjongcraft.logic.table.layout/WallOpening, kotlin.collections/List<kotlin/Int>, kotlin/Int): com.doublemoon1119.mahjongcraft.logic.table.layout/TileWallLayoutResult // com.doublemoon1119.mahjongcraft.logic.table.layout/WallRingLayoutSupport.resolve|resolve(kotlin.collections.List<com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile>;com.doublemoon1119.mahjongcraft.logic.table.layout.WallOpening;kotlin.collections.List<kotlin.Int>;kotlin.Int){}[0]
+    final fun sideCountedFromDealer(kotlin/Int, kotlin/Int = ...): kotlin/Int // com.doublemoon1119.mahjongcraft.logic.table.layout/WallRingLayoutSupport.sideCountedFromDealer|sideCountedFromDealer(kotlin.Int;kotlin.Int){}[0]
 }
 
 final object com.doublemoon1119.mahjongcraft.logic.table/BuiltInComponentOwners { // com.doublemoon1119.mahjongcraft.logic.table/BuiltInComponentOwners|null[0]

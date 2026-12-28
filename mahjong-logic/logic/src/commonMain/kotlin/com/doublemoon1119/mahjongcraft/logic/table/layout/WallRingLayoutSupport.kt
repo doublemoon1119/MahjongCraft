@@ -3,11 +3,14 @@ package com.doublemoon1119.mahjongcraft.logic.table.layout
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
 
 /**
- * 內建規則共用的環狀牌牆排列邏輯：牌牆由莊家面起逆時針排成數面，各面墩數由規則決定，可以不同。
+ * 內建規則共用的環狀牌牆排列邏輯：牌牆由莊家面起順時針排成數面，各面墩數由規則決定，可以不同。
+ *
+ * - [TileWallPosition.side] 是從莊家面起順時針數的牌牆面序號，也就是數墩與摸牌前進的方向：四面時依序是莊家、上家、對家、下家面前。
+ * - 骰子點數是從莊家往下家的方向（逆時針）數，與面序號的方向相反，用 [sideCountedFromDealer] 換算。
  *
  * 採用環狀牌牆的規則（例如日本麻將四人與三人、台灣麻將）的 [TileWallLayout] 實作可重用同一段墩位運算，
  * 各規則只需提供自己每面的墩數與保留區墩數，例如每面 17 墩，或 108 張排成 14、13、14、13 墩。它是選用的輔助，不是 [TileWallLayout] 本身的契約，因為並非
- * 所有規則都採用這種牌牆形狀。[TileWallPosition.side] 是從莊家面起逆時針數的牌牆面序號。
+ * 所有規則都採用這種牌牆形狀。
  */
 object WallRingLayoutSupport {
     /** 四人麻將的牌牆面數。 */
@@ -15,6 +18,28 @@ object WallRingLayoutSupport {
 
     /** 每墩的層數。 */
     private const val LAYERS_PER_STACK = 2
+
+    /** 四面牌牆相對莊家的擺放，依面序號是莊家面前、左側、對側與右側，換莊時跟著莊家轉。 */
+    val FOUR_SIDE_ARRANGEMENT: TileWallSideArrangement = TileWallSideArrangement(
+        reference = TileWallSideReference.DEALER,
+        quarterTurns = listOf(0, 3, 2, 1),
+    )
+
+    /**
+     * 以莊家為一，往下家的方向（逆時針）數到 [count] 時的牌牆面序號。適用於每位玩家面前各有一面牌牆的規則。
+     *
+     * 例如四面時數到 2 是下家面前的牌牆，面序號為 3。
+     *
+     * @param count 要數的數目，通常是骰子總點數。數完一圈後繼續數。
+     * @param sideCount 牌牆面數。
+     * @return 可用於 [WallOpening.wallSideOffsetFromDealer] 的面序號。
+     * @throws IllegalArgumentException [count] 或 [sideCount] 不是正數時拋出。
+     */
+    fun sideCountedFromDealer(count: Int, sideCount: Int = FOUR_SIDE_COUNT): Int {
+        require(count > 0) { "The count must be positive: $count" }
+        require(sideCount > 0) { "The side count must be positive: $sideCount" }
+        return (1 - count).mod(sideCount)
+    }
 
     /**
      * 依 [sideStackCounts] 與 [reservedWallStacks] 排列牌牆。

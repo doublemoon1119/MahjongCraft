@@ -47,10 +47,10 @@ class HongKongWallTest {
         assertEquals(TileWallPosition(side = 3, stack = 0, layer = 1), firstDraw(WallOpening(wallSideOffsetFromDealer = 2, stacksFromRight = 18)))
     }
 
-    /** 三顆骰子的總點數從莊家逆時針數到開門的牌牆，再從右端數相同墩數。下家的牌牆在莊家右側。 */
+    /** 三顆骰子的總點數從莊家逆時針數到開門的牌牆，再從右端數相同墩數。面序號是順時針編號，下家面前是 3。 */
     @Test
     fun `three dice pick the wall and the stacks`() {
-        val offsets = mapOf(3 to 2, 4 to 3, 5 to 0, 6 to 1, 17 to 0, 18 to 1)
+        val offsets = mapOf(3 to 2, 4 to 1, 5 to 0, 6 to 3, 17 to 0, 18 to 3)
 
         offsets.forEach { (total, offset) ->
             val first = (total - 2).coerceAtMost(6)
@@ -61,7 +61,7 @@ class HongKongWallTest {
         assertFailsWith<IllegalArgumentException> { HongKongWallOpeningPolicy(stacksPerSide = 18).resolve(DiceRollResult.of(listOf(1, 2))) }
     }
 
-    /** 不論有沒有花牌，每一種點數都能開門。不使用花牌時，18 點接著數左邊那一面。 */
+    /** 不論有沒有花牌，每一種點數都能開門。不使用花牌時，18 點數到下家，再接著數下家左邊，也就是莊家面前的第一墩。 */
     @Test
     fun `every roll opens the wall of the configured size`() {
         listOf(true, false).forEach { useFlowerTiles ->
@@ -74,7 +74,7 @@ class HongKongWallTest {
             }
         }
         val opening = HongKongWallOpeningPolicy(stacksPerSide = 17).resolve(DiceRollResult.of(listOf(6, 6, 6)))
-        assertEquals(WallOpening(wallSideOffsetFromDealer = 2, stacksFromRight = 1), opening)
+        assertEquals(WallOpening(wallSideOffsetFromDealer = 0, stacksFromRight = 1), opening)
     }
 
     /** 補牌從最後一墩開始，每墩先取上層。花牌與槓都算一次補牌。 */
