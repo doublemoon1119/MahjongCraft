@@ -5,6 +5,7 @@ import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.v0.BuiltInGameActionIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestContext
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStep
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStepIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestWorldServices
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.AutotestTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.ensureGameRunning
@@ -30,6 +31,8 @@ import kotlin.uuid.toKotlinUuid
  */
 internal object AutotestClosedKanWinStep : AutotestStep {
     override val id: String = "closed-kan-win"
+
+    override val requires: Set<String> = setOf(AutotestStepIds.TABLE)
 
     override suspend fun run(context: AutotestContext) {
         if (!context.check("A game is ready before the closed kan win scenario", context.ensureGameRunning())) return

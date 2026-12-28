@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.auto
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestContext
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStep
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStepIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestWorldServices
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.AutotestTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.checkHandOrderAtRest
@@ -18,6 +19,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.
  */
 internal object AutotestScenarioStressStep : AutotestStep {
     override val id: String = "scenario-stress"
+
+    override val requires: Set<String> = setOf(AutotestStepIds.TABLE)
 
     override suspend fun run(context: AutotestContext) {
         if (!context.check("A game is ready before the scenario stress replay", context.ensureGameRunning())) return

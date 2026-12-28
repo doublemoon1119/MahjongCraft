@@ -8,6 +8,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.Aut
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestReport
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestReportIdentity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestReportRetention
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestReportShard
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestRunEvidence
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestSelection
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestSoundRecord
@@ -52,11 +53,16 @@ import kotlin.time.Duration
  *
  * @property selection 要執行的步驟。
  * @property steps 全部步驟，依執行順序。第一個步驟建立並進入測試世界，一律執行。
+ * @property shard 只執行其中一份時的分法。執行全部選到的步驟時為 null。
  */
 internal class AutotestClientRunner(
     private val selection: AutotestSelection,
     private val steps: List<AutotestStep>,
+    private val shard: AutotestShard? = AutotestShard.current,
 ) {
+    /** 分份執行時這一份的步驟，見 [shardPart]。沒有分份時為 null。 */
+    private val part: Set<String>? = shard?.let(::shardPart)
+
     /** 記錄自動測試進度的 logger。 */
     private val logger = mahjongCraftLogger(AutotestClientRunner::class)
 
@@ -148,11 +154,12 @@ internal class AutotestClientRunner(
         if (pruned.isNotEmpty()) logger.info("Autotest kept the latest {} reports and removed {} older ones", keep, pruned.size)
         Runtime.getRuntime().addShutdownHook(Thread({ writeReport(aborted = true) }, "MahjongCraft autotest report"))
         logger.info("Autotest started; report folder {}", outputDirectory)
+        if (shard != null) logger.info("Autotest runs shard {}/{}: {}", shard.index, shard.count, part)
         CoroutineScope(SupervisorJob() + (client as Executor).asCoroutineDispatcher()).launch {
             unknownSelection()?.let(::record)
             var abortReason: String? = null
             steps.forEachIndexed { index, step ->
-                val selected = index == 0 || selection.includes(step.id)
+                val selected = index == 0 || (part?.contains(step.id) ?: selection.includes(step.id))
                 when {
                     !selected -> record(skipped(step.id))
                     abortReason != null -> record(notRunAfterAbort(step.id, abortReason))
@@ -163,6 +170,20 @@ internal class AutotestClientRunner(
             logger.info("Autotest finished; closing the game")
             client.stop()
         }
+    }
+
+    /**
+     * 選到的步驟中這一份要執行的步驟。
+     *
+     * - 選到的步驟需要的步驟沒有選到時也一起分配。
+     * - 第一個步驟每一份都執行，所以不參加分配。
+     *
+     * @param shard 分法。
+     * @return 這一份的步驟的識別碼。
+     */
+    private fun shardPart(shard: AutotestShard): Set<String> {
+        val candidates = steps.drop(1).map { AutotestShard.Step(it.id, it.requires, AutotestStepDurations.seconds(it.id, tickMode())) }
+        return shard.select(AutotestShard.withRequired(candidates, selection::includes)).toSet() + steps.first().id
     }
 
     /**
@@ -378,6 +399,9 @@ internal class AutotestClientRunner(
             },
             evidence = null,
             client = AutotestClientEvidence(schema = AutotestClientEvidence.SCHEMA, play = playEvidence),
+            shard = shard?.let {
+                AutotestReportShard(index = it.index, count = it.count, preparationStepIds = (listOf(steps.first().id) + steps.flatMap(AutotestStep::requires)).distinct())
+            },
             startedAt = startedAt.toString(),
             durationMillis = startMark.elapsedNow().inWholeMilliseconds,
             status = status,

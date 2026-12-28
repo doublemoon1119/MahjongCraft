@@ -145,6 +145,7 @@ internal fun isAutotestEnabled(value: String?): Boolean {
  * - 另外傳入這一輪清單的路徑（[AutotestRun.MANIFEST_PROPERTY]），遊戲在執行時從清單讀出這一輪的識別碼。
  * - `mahjongcraftAutotestKeep` 指定保留最近幾次的報告，沒有指定時由 debug 模組使用預設值。
  * - `mahjongcraftAutotestAccelerate` 為 `true` 時，用戶端報告記錄這一輪是加速的一輪。沒有指定時為原速。
+ * - `mahjongcraftAutotestShard` 為 `第幾份/總份數`（例如 `1/2`）時，用戶端只執行分給這一份的步驟。沒有指定時執行全部步驟。
  * - `mahjongcraftAutotestPlayEntry` 與 `mahjongcraftAutotestPlayFault` 選擇 `play` 步驟的情境，見 [AUTOTEST_PLAY_OPTIONS]；
  *   沒有指定時由 debug 模組使用預設情境。
  * - 另外傳入 [modProjects] 合併後的語系檔與聲音清單所在的資料夾（[AUTOTEST_MERGED_RESOURCES_PROPERTY]），遊戲據此檢查
@@ -154,7 +155,7 @@ internal fun isAutotestEnabled(value: String?): Boolean {
  * @param modProjects 這次開發執行載入的 MahjongCraft 本體 mod 模組。範例模組的執行要指定它載入的本體。
  * @return 系統屬性名稱與值。
  * @throws GradleException `mahjongcraftAutotestKeep` 不是正整數、`mahjongcraftAutotestAccelerate` 不是 true／false，
- *   或 `play` 步驟的情境不是可用的值時拋出。
+ *   `mahjongcraftAutotestShard` 不是可用的分法，或 `play` 步驟的情境不是可用的值時拋出。
  */
 fun Project.autotestSystemProperties(modProjects: List<Project> = listOf(this)): Map<String, String> {
     val selection = providers.gradleProperty("mahjongcraftAutotest").orNull?.takeIf(::isAutotestEnabled) ?: return emptyMap()
@@ -165,8 +166,23 @@ fun Project.autotestSystemProperties(modProjects: List<Project> = listOf(this)):
         }
     }
     val mergedResources = modProjects.joinToString(File.pathSeparator) { it.mergedMinecraftJsonResourcesDirectory().absolutePath }
-    return autotestProperties(selection) + listOfNotNull(("mahjongcraft.autotest.accelerate" to "true").takeIf { autotestAccelerate() }) + play +
+    val shard = providers.gradleProperty("mahjongcraftAutotestShard").orNull?.let { value ->
+        if (!isAutotestShard(value)) throw GradleException("mahjongcraftAutotestShard must look like 1/2, with the first number between 1 and the second: $value")
+        "mahjongcraft.autotest.shard" to value
+    }
+    return autotestProperties(selection) + listOfNotNull(("mahjongcraft.autotest.accelerate" to "true").takeIf { autotestAccelerate() }, shard) + play +
         (AUTOTEST_MERGED_RESOURCES_PROPERTY to mergedResources)
+}
+
+/**
+ * `mahjongcraftAutotestShard` 的值是否是可用的分法：`第幾份/總份數`，兩者都是整數，第幾份從 1 到總份數。
+ *
+ * @param value Gradle 屬性的值。
+ * @return 可用時為 true。
+ */
+internal fun isAutotestShard(value: String): Boolean {
+    val numbers = value.split('/').map { it.toIntOrNull() ?: return false }
+    return numbers.size == 2 && numbers[0] in 1..numbers[1]
 }
 
 /** 傳給遊戲的系統屬性：合併後的語系檔與聲音清單所在的資料夾，以路徑分隔字元隔開。 */

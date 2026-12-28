@@ -35,6 +35,7 @@ class AutotestClientEvidenceTest {
         identity = null,
         evidence = null,
         client = client,
+        shard = null,
         startedAt = "2026-12-13T10:00",
         durationMillis = 10,
         status = AutotestStatus.PASSED,

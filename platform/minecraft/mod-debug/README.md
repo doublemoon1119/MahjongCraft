@@ -87,7 +87,9 @@ the command again to continue it.
 [Minecraft Build](../../../docs/contributing/minecraft-build.md#automated-test-runs)). Each
 step implements `AutotestStep` and is listed in `autotestClientSteps`; the first step creates and enters the test
 world and always runs. A step records checks and screenshots through `AutotestContext`; an exception or a failed
-check fails the step without stopping the steps after it.
+check fails the step without stopping the steps after it. A step that uses what another step left behind, such as
+the shared table, lists that step in `requires`; otherwise the two may run on different machines (see
+[Splitting the Client Test](../../../docs/contributing/minecraft-build.md#splitting-the-client-test)).
 
 Automated tests run in a fixed environment and act only on explicit conditions:
 

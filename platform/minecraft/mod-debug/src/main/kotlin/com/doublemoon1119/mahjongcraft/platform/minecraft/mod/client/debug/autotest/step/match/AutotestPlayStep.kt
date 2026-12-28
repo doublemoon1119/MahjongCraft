@@ -7,6 +7,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.command.AdoptedHumanComm
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestContext
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestHumanCommands
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStep
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStepIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStepTickLease
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestWorldServices
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.withMatchAcceleration
@@ -62,6 +63,8 @@ internal object AutotestPlayStep : AutotestStep {
     override val id: String = "play"
 
     override val tickLease: AutotestStepTickLease = AutotestStepTickLease.SELF
+
+    override val requires: Set<String> = setOf(AutotestStepIds.TABLE)
 
     /** 這一步固定的種子字詞。 */
     internal const val SEED_WORD = "play-1"

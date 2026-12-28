@@ -21,4 +21,11 @@ class AutotestSwitchTest {
             assertTrue(isAutotestEnabled(value), "value '$value'")
         }
     }
+
+    /** 第幾份必須在總份數之內，格式不對的值不接受。 */
+    @Test
+    fun `a shard needs an index within its count`() {
+        listOf("1/1", "1/2", "2/2", "3/6").forEach { value -> assertTrue(isAutotestShard(value), "value '$value'") }
+        listOf("", "1", "0/2", "3/2", "1/0", "a/2", "1/2/3", "-1/2").forEach { value -> assertFalse(isAutotestShard(value), "value '$value'") }
+    }
 }

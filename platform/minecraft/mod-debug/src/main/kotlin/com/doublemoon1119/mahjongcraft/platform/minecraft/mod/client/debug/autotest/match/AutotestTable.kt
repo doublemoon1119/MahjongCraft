@@ -136,6 +136,12 @@ internal suspend fun AutotestContext.handScreenshot(name: String): Boolean {
     return screenshotFrom(name, player.getEyePosition(1.0f), yaw = player.yRot, pitch = HAND_PITCH)
 }
 
+/** 本機玩家離牌桌中心多遠以內算站在桌邊，在伺服器接受開局的距離之內。 */
+private const val BESIDE_TABLE_DISTANCE: Double = 5.0
+
+/** 傳送到桌邊時站在牌桌北方多遠。 */
+private const val STANDING_DISTANCE: Double = 3.0
+
 /** 看手牌的鏡頭俯角，坐著時手牌整排都在畫面下半部。 */
 private const val HAND_PITCH = 55f
 
@@ -317,6 +323,7 @@ private suspend fun AutotestContext.prepareGame(
  *
  * - 排入開局被拒、開局的工作被取消或失敗、開局完成後牌桌不是要求的那一場（被拒、被換掉或已中止）都記錄失敗。
  * - 等待都依附 [captured]，世界、連線或伺服器換掉時失敗。
+ * - 要求之前先讓本機玩家站到桌邊，見 [standBesideTable]。
  *
  * @param tableId 牌桌識別碼。
  * @param room 讀到的房間，開局以它為準。
@@ -330,6 +337,7 @@ private suspend fun AutotestContext.startRequestedMatch(
     captured: AutotestWaitAnchors,
     restart: (suspend (tableId: Uuid, room: Room) -> RequestedStart?)?,
 ): Game? {
+    if (!standBesideTable()) return null
     val requested = (if (restart != null) restart(tableId, room) else requestNextMatchAtAnotherSeat(room, captured)) ?: return null
     val job = when (val queued = awaitDeferred("the match start request", requested.start, captured)) {
         is AutotestWaitResult.Failed -> return null.also { check("The match start is queued", passed = false, detail = queued.reason) }
@@ -408,6 +416,17 @@ private suspend fun AutotestContext.checkedWait(name: String, result: WithinMatc
     WithinMatch.ENDED -> PreparedGame.Ended(matchId)
     WithinMatch.INTERRUPTED -> PreparedGame.Failed.also { check(name, passed = false, detail = detail()) }
     WithinMatch.READY, WithinMatch.REPLACED -> PreparedGame.Failed
+}
+
+/**
+ * 本機玩家離牌桌太遠時傳送到桌邊。伺服器只接受在牌桌附近的玩家開局，之前的步驟可能把玩家留在別處，例如別人的牌桌旁。
+ *
+ * @return 已在桌邊或傳送成功時為 true。失敗時已記錄。
+ */
+private suspend fun AutotestContext.standBesideTable(): Boolean {
+    val table = Vec3.atBottomCenterOf(AutotestTable.POSITION)
+    if (checkNotNull(client.player).position().distanceTo(table) <= BESIDE_TABLE_DISTANCE) return true
+    return teleport(x = table.x, y = table.y, z = table.z - STANDING_DISTANCE, yaw = 0f, pitch = 30f)
 }
 
 /**

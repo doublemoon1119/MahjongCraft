@@ -2183,6 +2183,7 @@ internal class AutotestServerRunner(private val koin: Koin) {
             ),
             evidence = matchEvidence(),
             client = null,
+            shard = null,
             startedAt = startedAt,
             durationMillis = startMark.elapsedNow().inWholeMilliseconds,
             status = status,

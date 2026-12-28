@@ -5,6 +5,7 @@ import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryReplayTran
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestContext
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestRuntime
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStep
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStepIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.AutotestHistoryFixtureGeneration
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.screen.HistoryScreenAutomation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.screen.HistoryScreenAutomationPage
@@ -34,6 +35,8 @@ import org.lwjgl.glfw.GLFW
  */
 internal object AutotestReplayStep : AutotestStep {
     override val id: String = "replay"
+
+    override val requires: Set<String> = setOf(AutotestStepIds.HISTORY_FIXTURES)
 
     /** 這一次執行的分段計時。開始執行前為 null。 */
     private var phases: AutotestPhaseTimer? = null

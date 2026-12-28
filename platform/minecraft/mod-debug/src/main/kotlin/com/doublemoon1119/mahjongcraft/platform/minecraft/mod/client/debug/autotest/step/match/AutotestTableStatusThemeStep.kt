@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.auto
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestContext
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStep
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStepIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStepTickLease
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.selectPacks
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.ensureGameRunning
@@ -15,6 +16,8 @@ import org.koin.core.context.GlobalContext
 /** 桌面中央的局況面板在預設外觀與木質主題下的截圖，中央沒有牌，直接顯示文字。 */
 internal object AutotestTableStatusThemeStep : AutotestStep {
     override val id: String = "table-status-theme"
+
+    override val requires: Set<String> = setOf(AutotestStepIds.TABLE)
 
     /** 重新載入資源時遊戲會暫停，不能在加速中進行。 */
     override val tickLease: AutotestStepTickLease = AutotestStepTickLease.NONE

@@ -11,6 +11,7 @@ import kotlinx.serialization.Serializable
  *   其他為 null。
  * @property evidence 這一段自己產生的每場證據，供比對兩輪執行。只有伺服器自動測試的報告有，其他為 null。
  * @property client 用戶端自動測試自己產生的證據，供比對兩輪執行。只有用戶端自動測試的報告有，其他為 null。
+ * @property shard 分成幾份執行時，這份報告是第幾份。沒有分份時為 null。
  * @property startedAt 開始時間，ISO 8601 格式。
  * @property durationMillis 總耗時（毫秒）。
  * @property status 整體結果：任何步驟失敗或中止時不是通過。
@@ -24,6 +25,7 @@ internal data class AutotestReport(
     val identity: AutotestReportIdentity?,
     val evidence: AutotestReportEvidence?,
     val client: AutotestClientEvidence?,
+    val shard: AutotestReportShard?,
     val startedAt: String,
     val durationMillis: Long,
     val status: AutotestStatus,
