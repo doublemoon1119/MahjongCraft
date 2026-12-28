@@ -5,6 +5,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.concurrency.CoroutineDispatch
 import com.doublemoon1119.mahjongcraft.flow.server.game.abort.AbortGameUseCase
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.event.v0.MinecraftMatchAbortReasonIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.metadata.v0.MinecraftModMetadata
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.command.suggestMatching
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence.MahjongDataStatus
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world.WorldCommands
@@ -94,8 +95,8 @@ class TableAdminCommand(
      */
     internal fun suggestTables(builder: SuggestionsBuilder): CompletableFuture<Suggestions> = scope.suggestAsync(builder) {
         withContext(dispatchers.main) {
-            runningTables.list().filter { it.token.startsWith(builder.remaining, ignoreCase = true) }.forEach { table ->
-                builder.suggest(table.token, Component.empty().append(descriptions.ruleAndRound(table.game)).append(" · ").append(descriptions.players(table.game)))
+            runningTables.list().forEach { table ->
+                builder.suggestMatching(table.token, Component.empty().append(descriptions.ruleAndRound(table.game)).append(" · ").append(descriptions.players(table.game)))
             }
             builder.build()
         }

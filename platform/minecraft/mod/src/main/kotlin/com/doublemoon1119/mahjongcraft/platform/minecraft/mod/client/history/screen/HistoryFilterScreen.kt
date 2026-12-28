@@ -5,6 +5,7 @@ import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryIntegrityF
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryOutcomeFilterDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryQueryFiltersDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.MinecraftHistoryScreenKeys
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.fitClientText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.ControlTooltip
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.CycleButtonInput
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.DropdownOption
@@ -20,7 +21,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.His
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryBrowseFilterInput
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryBrowseFilterResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryBrowseFilterValidation
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryScreenText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.coversAllMatches
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.inputDescriptionKey
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.inputExampleKey
@@ -484,7 +484,7 @@ internal class HistoryFilterScreen(
             if (visibleIndex !in 0 until layout.visibleFieldCount) return@forEachIndexed
             val rowTop = layout.fieldRowTop(visibleIndex)
             layout.fieldStripe(visibleIndex).renderIfStriped(context, index)
-            val label = HistoryScreenText.trim(Component.translatable(rowLabelKey(row)).string, layout.labelWidth, font::width)
+            val label = fitClientText(Component.translatable(rowLabelKey(row)).string, layout.labelWidth, font::width)
             context.drawString(font, Component.literal(label), layout.contentLeft, layout.fieldLabelY(rowTop), if (rowHasError(row)) ERROR_COLOR else LABEL_COLOR)
             val widgets = rowWidgets[row].orEmpty()
             if (widgets.size == 2) {

@@ -1,9 +1,11 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.settlement
 
 import com.doublemoon1119.mahjongcraft.logic.module.PublicPlayerIndicator
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.fitClientText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PublicPlayerIndicatorTextResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel.WorldPanelBreakdownStyle
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel.WorldPanelRenderer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.signedScoreText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.settlement.SettlementBreakdownFocus
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.settlement.SettlementPaymentReasonSnapshot
 import com.mojang.blaze3d.vertex.PoseStack
@@ -147,7 +149,7 @@ internal object SettlementPaymentBreakdown {
     ): Columns = arrange(
         labelLeftX = nameLeftX + font.width(BULLET),
         labelWidth = lines.maxOfOrNull { font.width(it.label) }?.toFloat() ?: 0f,
-        amountWidth = lines.maxOfOrNull { font.width(SettlementRankingLayout.formatDelta(it.amount)) }?.toFloat() ?: 0f,
+        amountWidth = lines.maxOfOrNull { font.width(signedScoreText(it.amount.toLong())) }?.toFloat() ?: 0f,
         deltaRightX = deltaRightX,
         panelHalfWidth = panelHalfWidth,
         panelPadding = panelPadding,
@@ -225,7 +227,7 @@ internal object SettlementPaymentBreakdown {
         if (!columns.cuts(font.width(line.label).toFloat())) return line.label
         val suffix = if (line.count > 1) countSuffix(line.count) else ""
         val name = line.label.string.removeSuffix(suffix)
-        return Component.literal(WorldPanelRenderer.fitText(font, name, columns.labelMaxWidth.toInt() - font.width(suffix)) + suffix)
+        return Component.literal(fitClientText(name, columns.labelMaxWidth.toInt() - font.width(suffix), font::width) + suffix)
     }
 
     /** 合併多筆時接在原因名稱後面的筆數。 */
@@ -261,7 +263,7 @@ internal object SettlementPaymentBreakdown {
         matrices.pushPose()
         matrices.translate(rightX, -(DELTA_SCALE - 1f) * WorldPanelRenderer.VISIBLE_TEXT_HEIGHT / 2f, 0f)
         matrices.scale(DELTA_SCALE, DELTA_SCALE, 1f)
-        val text = Component.literal(SettlementRankingLayout.formatDelta(delta)).withStyle(ChatFormatting.BOLD)
+        val text = Component.literal(signedScoreText(delta)).withStyle(ChatFormatting.BOLD)
         drawRight(font, text, 0f, 0f, WorldPanelRenderer.withAlpha(deltaColor(delta.sign), alpha), matrices, consumers)
         matrices.popPose()
     }
@@ -293,7 +295,7 @@ internal object SettlementPaymentBreakdown {
             drawLeft(font, BULLET, nameLeftX, y, color, matrices, consumers)
             val label = fittedLabel(font, line, columns)
             drawLeft(font, label, columns.labelLeftX, y, color, matrices, consumers)
-            val amount = Component.literal(SettlementRankingLayout.formatDelta(line.amount))
+            val amount = Component.literal(signedScoreText(line.amount.toLong()))
             val amountLeftX = columns.amountRightX - font.width(amount)
             val leaderWidth = amountLeftX - columns.labelLeftX - font.width(label) - WorldPanelBreakdownStyle.LEADER_GAP * 2
             val leader = Component.literal(WorldPanelBreakdownStyle.leader(font = font, width = leaderWidth))

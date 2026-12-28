@@ -115,6 +115,9 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
 - Riichi, Taiwanese and Sichuan mahjong: the wall is now opened in front of the right player. The dice total is counted
   counter-clockwise from the dealer, so for example 2 opens the wall of the player on the dealer's right. It was counted
   the other way round.
+- The commands for discarding, special actions, calls, the table to join, automatic controls, and for removing or changing
+  computer players now only suggest what matches the text you typed.
+- Texts that do not fit are cut with the same mark everywhere, and score changes always use the same minus sign.
 - `/mahjongcraft_client config show` now lists every client setting, grouped by category.
 - Tiles in the getting started guide and in replays now show their corner labels and the text of flower tiles.
 - Sichuan mahjong: robbing a kan no longer aborts the match when the round goes on. When two or more players rob
@@ -225,6 +228,8 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
 
 - 日本、台灣與四川麻將：開門的牌牆現在是正確玩家面前的那一面。骰子總點數從莊家逆時針數，例如 2 點開下家（莊家右手邊）的牌牆，
   先前數成相反的方向。
+- 打牌、特殊動作、選牌、加入牌桌、自動操作，以及移出或更換電腦玩家的指令，補全時只列出符合已輸入文字的項目。
+- 放不下的文字在各個畫面都用相同的省略號，分數增減也都用相同的減號。
 - `/mahjongcraft_client config show` 現在會依分類列出所有用戶端設定。
 - 「如何開始」與回放場景裡的麻將牌，現在會顯示角落標示與花牌文字。
 - 四川麻將：搶槓和牌後本局繼續時，對局不再中止。一局的第一次和牌就有兩人以上搶槓時，下一局由被搶的玩家坐莊。

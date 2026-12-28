@@ -8,6 +8,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.v0.GameConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.v0.GameConfigPresentationValue
 import com.doublemoon1119.mahjongcraft.platform.minecraft.catalogue.RuleCatalogueBrowseContext
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.MinecraftHistoryScreenKeys
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.fitClientText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.ControlTooltip
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.FormScreenLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.MahjongScreen
@@ -354,14 +355,14 @@ internal class HistoryRuleSettingsScreen(
         val ruleName = HistoryScreenText.rule(ruleId, session.ruleNames)
         val variant = resolved?.takeIf { it.definition?.variants?.isNotEmpty() == true }?.variant
         val name = variant?.let { ruleName.copy().append(VARIANT_SEPARATOR).append(Component.translatable(it.nameTranslationKey)) } ?: ruleName
-        val nameText = HistoryScreenText.trim(name.string, layout.contentWidth, font::width)
+        val nameText = fitClientText(name.string, layout.contentWidth, font::width)
         context.drawString(font, Component.literal(nameText), layout.contentLeft, layout.headerTop, RULE_NAME_COLOR)
         val idLeft = layout.contentLeft + font.width(nameText) + ID_GAP
         if (ruleId != null && ruleId != name.string && idLeft < layout.contentRight) {
-            val idText = HistoryScreenText.trim(ruleId, layout.contentRight - idLeft, font::width)
+            val idText = fitClientText(ruleId, layout.contentRight - idLeft, font::width)
             context.drawString(font, Component.literal(idText), idLeft, layout.headerTop, SECONDARY_COLOR)
         }
-        val note = HistoryScreenText.trim(Component.translatable(MinecraftHistoryScreenKeys.RULE_SETTINGS_READ_ONLY).string, layout.contentWidth, font::width)
+        val note = fitClientText(Component.translatable(MinecraftHistoryScreenKeys.RULE_SETTINGS_READ_ONLY).string, layout.contentWidth, font::width)
         context.drawString(font, Component.literal(note), layout.contentLeft, layout.headerTop + HEADER_LINE_HEIGHT, NOTE_COLOR)
     }
 
@@ -397,11 +398,11 @@ internal class HistoryRuleSettingsScreen(
             val rowTop = layout.fieldRowTop(visibleIndex)
             val stripe = layout.fieldStripe(visibleIndex)
             stripe.renderIfStriped(context, index)
-            val label = HistoryScreenText.trim(Component.translatable(field.nameTranslationKey).string, layout.labelWidth, font::width)
+            val label = fitClientText(Component.translatable(field.nameTranslationKey).string, layout.labelWidth, font::width)
             context.drawString(font, Component.literal(label), layout.contentLeft, layout.fieldLabelY(rowTop), LABEL_COLOR)
             val value = presentation.valuesByFieldId[field.id]
             val valueText = value?.let { gameConfigPresentationText(it, field.editor) } ?: Component.translatable(MinecraftHistoryScreenKeys.RULE_SETTINGS_UNAVAILABLE)
-            val shown = HistoryScreenText.trim(valueText.string, layout.controlWidth, font::width)
+            val shown = fitClientText(valueText.string, layout.controlWidth, font::width)
             val valueY = layout.fieldControlY(rowTop) + (FormScreenLayout.BUTTON_HEIGHT - FormScreenLayout.VISIBLE_TEXT_HEIGHT) / 2
             context.drawString(font, Component.literal(shown), layout.contentRight - font.width(shown), valueY, VALUE_COLOR)
             if (mouseX >= layout.contentLeft && mouseX < layout.contentRight && mouseY >= stripe.top && mouseY < stripe.bottom) {

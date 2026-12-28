@@ -9,6 +9,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.command.ON_
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.command.TOGGLE_LITERAL
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientEvents
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.command.suggestMatching
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.configSaveFailureMessage
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftMessageKeys
 import com.mojang.brigadier.builder.LiteralArgumentBuilder
@@ -176,7 +177,7 @@ class AutomaticControlCommand(
         builder: SuggestionsBuilder,
     ): CompletableFuture<Suggestions> {
         displayResolver.resolveAll(commandService.ruleModuleId(), commandService.availableControlIds()).forEach { display ->
-            builder.suggest(display.controlId, display.label)
+            builder.suggestMatching(display.controlId, display.label)
         }
         return builder.buildFuture()
     }

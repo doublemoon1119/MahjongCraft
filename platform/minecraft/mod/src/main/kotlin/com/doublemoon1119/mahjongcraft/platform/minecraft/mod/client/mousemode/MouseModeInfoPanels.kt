@@ -6,6 +6,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TileFaceRa
 import com.doublemoon1119.mahjongcraft.platform.minecraft.background.InterfaceBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.background.fillBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.hud.MouseModeHudElement
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.fitClientText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PlayerInfoStyle
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PlayerPortraitRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PublicPlayerIndicatorIconResolver
@@ -13,7 +14,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.pane
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.windText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile.MahjongTileFaceRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile.TileFaceRangeSeparator
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel.WorldPanelRenderer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.signedScoreText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.info.MahjongPlayerInfoEntry
 import com.mojang.blaze3d.systems.RenderSystem
 import net.minecraft.client.Minecraft
@@ -282,7 +283,7 @@ class MouseModeInfoPanels(
         val wind = windText(box.player.seatWind)
         textRight -= font.width(wind)
         context.drawString(font, wind, textRight, top, PlayerInfoStyle.WIND_COLOR)
-        val name = WorldPanelRenderer.fitText(font, box.name, textRight - COLUMN_GAP - textLeft)
+        val name = fitClientText(box.name, textRight - COLUMN_GAP - textLeft, font::width)
         context.drawString(font, name, textLeft, top, TEXT_COLOR)
         val (score, scoreColor) = comparedScore?.let { signedScore(scoreDifference(box.player.score, ownScore = it)) } ?: (Component.literal(box.player.score.toString()) to TEXT_COLOR)
         context.drawString(font, score, textLeft, top + ROW_HEIGHT, scoreColor)

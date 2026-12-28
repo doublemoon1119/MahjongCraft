@@ -35,6 +35,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.history.HistoryTileSet
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.MinecraftHistoryScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PublicPlayerIndicatorTextResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.settlement.SettlementPaymentBreakdown
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.signedScoreText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.ExhaustiveDrawReasonDisplayNameRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.RoundOutcomeDisplayNameRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.WinSettlementPresentationTemplateRegistry
@@ -437,13 +438,7 @@ internal class HistoryRoundEventPresenter(
      * @param change 分數差。
      * @return 可附加於玩家分數列的差額文字。
      */
-    fun scoreChangeText(change: Long): Component = Component.literal(
-        when {
-            change > 0 -> "+$change"
-            change < 0 -> "−${-change}"
-            else -> "±0"
-        },
-    ).withStyle { it.withColor(scoreChangeColor(change.sign)) }
+    fun scoreChangeText(change: Long): Component = Component.literal(signedScoreText(change)).withStyle { it.withColor(scoreChangeColor(change.sign)) }
 
     /**
      * 解析已保存的玩家結算身分。流局原因有登記結算身分用語時（例如日麻一般荒牌流局的聽牌與未聽）使用該用語，

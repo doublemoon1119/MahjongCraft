@@ -9,6 +9,7 @@ import com.doublemoon1119.mahjongcraft.format.protocol.model.TileFaceViewDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.background.InterfaceBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.MinecraftHistoryScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.background.fillBackground
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.fitClientText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.ControlTooltip
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.FormScreenLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.MahjongScreen
@@ -514,7 +515,7 @@ internal class HistoryRoundEventsScreen(
                             val replay = replayButton(row.index)
                             replay.x = button.x - CARD_BUTTON_GAP - replay.width
                             replay.y = button.y
-                            val text = HistoryScreenText.trim(row.text.string, (replay.x - CARD_PADDING - layout.left - CARD_PADDING).coerceAtLeast(1), font::width)
+                            val text = fitClientText(row.text.string, (replay.x - CARD_PADDING - layout.left - CARD_PADDING).coerceAtLeast(1), font::width)
                             context.drawString(font, Component.literal(text), layout.left + CARD_PADDING, y + (row.height - FormScreenLayout.VISIBLE_TEXT_HEIGHT) / 2, HistoryCardStyle.ACCENT_COLOR)
                             renderCardButton(context, replay, canReplay, pointerX, pointerY, delta)
                             renderCardButton(context, button, canQuery, pointerX, pointerY, delta)

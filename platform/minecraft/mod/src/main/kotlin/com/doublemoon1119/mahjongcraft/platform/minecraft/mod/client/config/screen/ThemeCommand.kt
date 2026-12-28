@@ -5,6 +5,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.command.Cli
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.theme.ThemeSwitcher
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.command.suggestMatching
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftMessageKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.theme.MinecraftThemeScreenKeys
 import com.mojang.brigadier.arguments.StringArgumentType
@@ -123,9 +124,7 @@ class ThemeCommand(
      * @return 主題候選。
      */
     private fun suggestThemes(builder: SuggestionsBuilder): CompletableFuture<Suggestions> {
-        switcher.availableThemes()
-            .filter { it.id.startsWith(builder.remaining, ignoreCase = true) }
-            .forEach { builder.suggest(it.id, it.title) }
+        switcher.availableThemes().forEach { builder.suggestMatching(it.id, it.title) }
         return builder.buildFuture()
     }
 

@@ -157,20 +157,6 @@ object WorldPanelRenderer {
     fun iconTopCenteredOnText(textTop: Float, iconHeight: Float, scale: Float = 1f): Float = textTop + VISIBLE_TEXT_HEIGHT * scale / 2f - iconHeight / 2f
 
     /**
-     * 依實際字型像素寬度截斷並補 `...`。寬度連省略號都容納不了時仍保留省略號。
-     *
-     * @param renderer 測量文字寬度的繪製器。
-     * @param value 原始文字。
-     * @param maxWidth 可用的像素寬度。
-     * @return 原文或截斷後附省略號的文字。
-     */
-    fun fitText(renderer: Font, value: String, maxWidth: Int): String {
-        if (renderer.width(value) <= maxWidth) return value
-        val suffix = "..."
-        return renderer.plainSubstrByWidth(value, (maxWidth - renderer.width(suffix)).coerceAtLeast(0)) + suffix
-    }
-
-    /**
      * 將 RGB 顏色與指定透明度組成 ARGB 顏色，取代輸入原有的透明度。
      *
      * @param rgb 使用低 24 位元的 RGB 顏色。

@@ -4,6 +4,8 @@ import com.doublemoon1119.mahjongcraft.flow.common.concurrency.AppCoroutineScope
 import com.doublemoon1119.mahjongcraft.platform.minecraft.action.GameActionVocabularyRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.metadata.v0.MinecraftModMetadata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.RuleDecisionDisplayNameRegistry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.command.suggestMatching
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.command.suggestMatchingText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.decision.GameActionCandidateResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.decision.HandTileCandidate
@@ -27,7 +29,6 @@ import kotlinx.coroutines.launch
 import net.minecraft.commands.CommandSourceStack
 import net.minecraft.commands.Commands.argument
 import net.minecraft.commands.Commands.literal
-import net.minecraft.network.chat.Component
 import net.minecraft.server.level.ServerPlayer
 import java.util.concurrent.CompletableFuture
 import kotlin.uuid.toKotlinUuid
@@ -154,9 +155,9 @@ class InGameCommand(
         val player = context.source.player ?: return builder.buildFuture()
         return scope.suggestAsync(builder) {
             candidateResolver.listHandTileCandidates(player.uuid.toKotlinUuid()).forEach { candidate ->
-                builder.suggest(
-                    StringArgumentType.escapeIfRequired(candidate.token),
-                    candidate.tile.toDisplayText(tileDisplayNameRegistry, tileAssetRegistry, tileEmojiRegistry),
+                builder.suggestMatchingText(
+                    text = candidate.token,
+                    tooltip = candidate.tile.toDisplayText(tileDisplayNameRegistry, tileAssetRegistry, tileEmojiRegistry),
                 )
             }
             builder.build()
@@ -178,9 +179,9 @@ class InGameCommand(
         return scope.suggestAsync(builder) {
             val resolved = candidateResolver.resolveActionCandidates(player.uuid.toKotlinUuid())
             resolved?.actions.orEmpty().forEach { candidate ->
-                builder.suggest(
-                    StringArgumentType.escapeIfRequired(candidate.token),
-                    candidate.action.toDisplayText(
+                builder.suggestMatchingText(
+                    text = candidate.token,
+                    tooltip = candidate.action.toDisplayText(
                         referenceTile = candidate.referenceTile,
                         ruleModuleId = resolved?.ruleModuleId,
                         actionVocabularyRegistry = actionVocabularyRegistry,
@@ -238,16 +239,11 @@ class InGameCommand(
             val currentTokenBuilder = currentTokenBuilder(builder)
             val open = candidateResolver.resolveRuleDecision(player.uuid.toKotlinUuid())
             if (open != null) {
-                fun suggest(token: String, tooltip: Component) {
-                    if (token.startsWith(currentTokenBuilder.remaining, ignoreCase = true)) currentTokenBuilder.suggest(token, tooltip)
-                }
                 if (completedTokens.isEmpty()) {
-                    if (open.acceptsConfirm) suggest(RuleDecisionQuestion.Confirmation.TOKEN, ruleDecisionDisplayNames.displayText(open.stepId))
-                    open.options.forEach { suggest(it.token, ruleDecisionDisplayNames.displayText(it.optionId)) }
+                    if (open.acceptsConfirm) currentTokenBuilder.suggestMatching(RuleDecisionQuestion.Confirmation.TOKEN, ruleDecisionDisplayNames.displayText(open.stepId))
+                    open.options.forEach { currentTokenBuilder.suggestMatching(it.token, ruleDecisionDisplayNames.displayText(it.optionId)) }
                 }
-                open.nextTiles(completedTokens)
-                    .filter { it.token.startsWith(currentTokenBuilder.remaining, ignoreCase = true) }
-                    .forEach { currentTokenBuilder.suggestTile(it) }
+                open.nextTiles(completedTokens).forEach { currentTokenBuilder.suggestTile(it) }
             }
             currentTokenBuilder.build()
         }
@@ -279,9 +275,9 @@ class InGameCommand(
      * @param candidate 要加入建議清單的手牌候選。
      */
     private fun SuggestionsBuilder.suggestTile(candidate: HandTileCandidate) {
-        suggest(
-            candidate.token,
-            candidate.tile.toDisplayText(tileDisplayNameRegistry, tileAssetRegistry, tileEmojiRegistry),
+        suggestMatching(
+            token = candidate.token,
+            tooltip = candidate.tile.toDisplayText(tileDisplayNameRegistry, tileAssetRegistry, tileEmojiRegistry),
         )
     }
 

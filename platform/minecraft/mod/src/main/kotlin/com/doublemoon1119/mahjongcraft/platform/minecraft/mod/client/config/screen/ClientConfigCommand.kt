@@ -16,6 +16,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.handorder.C
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tile.TileLabelCommand
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.command.suggestMatching
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.config.ServerConfigCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.configReloadFailureMessage
@@ -233,7 +234,7 @@ class ClientConfigCommand(
     private fun suggestSettings(builder: SuggestionsBuilder): CompletableFuture<Suggestions> {
         ClientConfigSettings.ALL.forEach { setting ->
             val id = setting.input?.id ?: return@forEach
-            if (id.startsWith(builder.remaining, ignoreCase = true)) builder.suggest(id, setting.name.copy().append(": ").append(setting.text(configStore.current)))
+            builder.suggestMatching(id, setting.name.copy().append(": ").append(setting.text(configStore.current)))
         }
         return builder.buildFuture()
     }
@@ -251,7 +252,7 @@ class ClientConfigCommand(
             is ClientConfigSettingInput.Number -> mapOf(input.read(configStore.current).toString() to valuesText(setting, input))
             is ClientConfigSettingInput.Choice -> input.options.mapValues { (_, select) -> setting.text(select(configStore.current)) }
         }
-        values.filterKeys { it.startsWith(builder.remaining, ignoreCase = true) }.forEach { (token, tooltip) -> builder.suggest(token, tooltip) }
+        values.forEach { (token, tooltip) -> builder.suggestMatching(token, tooltip) }
         return builder.buildFuture()
     }
 

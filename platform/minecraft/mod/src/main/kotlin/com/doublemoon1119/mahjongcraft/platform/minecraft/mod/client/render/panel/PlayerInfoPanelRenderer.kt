@@ -6,12 +6,14 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTa
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TileFaceRange
 import com.doublemoon1119.mahjongcraft.platform.minecraft.background.InterfaceBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongClientConfigStore
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.fitClientText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.player.ClientPlayerDisplayNameResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.player.playerInfoDisplayName
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile.MahjongTileFaceRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile.TileFaceRangeSeparator
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel.WorldPanelBreakdownStyle
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel.WorldPanelRenderer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.signedScoreText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.info.MahjongPlayerInfoEntry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.info.shownChangesFor
 import com.mojang.blaze3d.vertex.PoseStack
@@ -170,7 +172,7 @@ class PlayerInfoPanelRenderer(
         val suffixWidth = textRenderer.width(windText(player.seatWind)).toFloat() +
             if (isDealer) textRenderer.width(PlayerInfoStyle.DEALER_MARK) + COLUMN_GAP else 0f
         val displayName = names.getValue(player.playerId)
-        val fitted = WorldPanelRenderer.fitText(textRenderer, displayName, (left + width - PANEL_PADDING - nameX - suffixWidth).toInt())
+        val fitted = fitClientText(displayName, (left + width - PANEL_PADDING - nameX - suffixWidth).toInt(), textRenderer::width)
         WorldPanelRenderer.drawText(textRenderer, Component.literal(fitted), nameX, nameY, NAME_COLOR, TEXT_Z, matrices, consumers)
         var right = left + width - PANEL_PADDING
         if (isDealer) {
@@ -442,7 +444,7 @@ private data class ScoreChangeLine(
     val delta: Int,
 ) {
     /** 增減文字，例如「+1000」「−1000」。 */
-    fun amountText(): Component = Component.literal(if (delta > 0) "+$delta" else "−${-delta.toLong()}")
+    fun amountText(): Component = Component.literal(signedScoreText(delta.toLong()))
 }
 
 /**

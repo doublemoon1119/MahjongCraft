@@ -8,6 +8,7 @@ import com.doublemoon1119.mahjongcraft.format.protocol.message.HistorySortFieldD
 import com.doublemoon1119.mahjongcraft.platform.minecraft.background.InterfaceBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.MinecraftHistoryScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.background.fillBackground
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.fitClientText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.ControlTooltip
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.CycleButtonInput
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.DropdownOption
@@ -525,7 +526,7 @@ internal class HistoryListScreen(
                     context.drawString(font, Component.literal(result?.finalRank?.toString() ?: "—"), rankX, rowY + 1, 0xcccccc)
                     session.participants.render(participant, context, faceX, FormScreenLayout.iconTopCenteredOnText(rowY + 1, FACE_SIZE), FACE_SIZE, matchId = entry.matchId)
                     val nameWidth = (scoreRight - scoreWidth - 12 - nameX).coerceAtLeast(1)
-                    val name = HistoryScreenText.trim(session.participants.name(participant, entry.participants, entry.matchId).string, nameWidth, font::width)
+                    val name = fitClientText(session.participants.name(participant, entry.participants, entry.matchId).string, nameWidth, font::width)
                     context.drawString(font, Component.literal(name), nameX, rowY + 1, if (participant.playerId == ownId) 0x8ed5df else 0xffffff)
                     val score = result?.finalScore?.toString() ?: "—"
                     context.drawString(font, Component.literal(score), scoreRight - font.width(score), rowY + 1, 0xdddddd)

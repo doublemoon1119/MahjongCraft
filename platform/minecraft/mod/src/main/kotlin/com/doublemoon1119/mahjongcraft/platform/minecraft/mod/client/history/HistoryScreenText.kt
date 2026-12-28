@@ -101,19 +101,4 @@ internal object HistoryScreenText {
         val ranks = summary.results.associate { it.playerId to it.finalRank }
         return summary.participants.sortedWith(compareBy<HistoryParticipantSummaryDto> { ranks[it.playerId] ?: Int.MAX_VALUE }.thenBy { it.seatIndex })
     }
-
-    /**
-     * 將可能過長的文字裁切為指定像素寬度。
-     *
-     * @param text 原始文字。
-     * @param maxWidth 最大像素寬度。
-     * @param width 文字寬度測量函式。
-     * @return 符合寬度的文字。
-     */
-    fun trim(text: String, maxWidth: Int, width: (String) -> Int): String {
-        if (maxWidth <= 0 || width(text) <= maxWidth) return text
-        var value = text
-        while (value.isNotEmpty() && width("$value…") > maxWidth) value = value.dropLast(1)
-        return if (value.isEmpty()) "…" else "$value…"
-    }
 }

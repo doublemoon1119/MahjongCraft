@@ -6,6 +6,7 @@ import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryParticipan
 import com.doublemoon1119.mahjongcraft.platform.minecraft.background.InterfaceBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.MinecraftHistoryScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.background.fillBackground
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.fitClientText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.ControlTooltip
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.FormScreenLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.MahjongScreen
@@ -312,7 +313,7 @@ internal class HistorySummaryScreen(
         context.drawString(font, row.key, layout.left + ROW_INSET, textY, KEY_COLOR)
         val valueLeft = layout.left + ROW_INSET + keyWidth
         val valueRight = layout.right - ROW_INSET - (actionButton(row.action)?.let { it.width + BUTTON_GAP } ?: 0)
-        val shown = HistoryScreenText.trim(row.value.string, (valueRight - valueLeft).coerceAtLeast(1), font::width)
+        val shown = fitClientText(row.value.string, (valueRight - valueLeft).coerceAtLeast(1), font::width)
         context.drawString(font, Component.literal(shown), valueLeft, textY, VALUE_COLOR)
         if (!hovered) return null
         return when {
@@ -357,7 +358,7 @@ internal class HistorySummaryScreen(
         session.participants.render(row.participant, context, faceX, FormScreenLayout.iconTopCenteredOnText(textY, FACE_SIZE), FACE_SIZE, matchId = detail()?.summary?.matchId)
         val scoreRight = layout.right - ROW_INSET
         val nameWidth = (scoreRight - font.width(row.score) - COLUMN_GAP - nameX).coerceAtLeast(1)
-        val name = HistoryScreenText.trim(row.name.string, nameWidth, font::width)
+        val name = fitClientText(row.name.string, nameWidth, font::width)
         context.drawString(font, Component.literal(name), nameX, textY, row.nameColor)
         context.drawString(font, row.score, scoreRight - font.width(row.score), textY, VALUE_COLOR)
         return if (hovered && name != row.name.string && mouseX >= nameX && mouseX < nameX + nameWidth) listOf(row.name) else null
@@ -386,7 +387,7 @@ internal class HistorySummaryScreen(
         context.drawString(font, row.label, layout.left + ROW_INSET, textY, VALUE_COLOR)
         val timesLeft = layout.left + ROW_INSET + roundLabelWidth
         val arrowX = layout.right - ROW_INSET - PixelIcon.OPEN_RIGHT.width
-        val times = HistoryScreenText.trim(row.times.string, (arrowX - COLUMN_GAP - timesLeft).coerceAtLeast(1), font::width)
+        val times = fitClientText(row.times.string, (arrowX - COLUMN_GAP - timesLeft).coerceAtLeast(1), font::width)
         context.drawString(font, Component.literal(times), timesLeft, textY, NOTE_COLOR)
         PixelIcons.icon(context, PixelIcon.OPEN_RIGHT, arrowX, top + (bottom - top - PixelIcon.OPEN_RIGHT.height) / 2, VALUE_COLOR)
     }
