@@ -1,10 +1,13 @@
 package com.doublemoon1119.mahjongcraft.flow.common.game.model
 
+import com.doublemoon1119.mahjongcraft.logic.compatibility.RemoveIn
+
 /**
  * 規則選擇視窗開啟的時間點，同時決定選完後牌局從哪裡接續。
  *
  * 這些是 Flow 可以暫停再接續的固定位置，不代表選擇的種類。同一個時間點可以有不同規則的各種選擇。
  */
+@RemoveIn("0.5.0", "Replace the enum so that new timings are no breaking change, and add one before the next player draws for the opening flower win of Hong Kong mahjong.")
 enum class RuleDecisionTiming {
     /** 發牌後、一般摸打前。選完後開始一般摸打。 */
     ROUND_START,

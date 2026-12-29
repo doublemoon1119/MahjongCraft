@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.v0
 
+import com.doublemoon1119.mahjongcraft.logic.compatibility.RemoveIn
 import com.doublemoon1119.mahjongcraft.logic.id.NamespacedId
 
 /** 設定欄位可使用的受控編輯器種類。 */
@@ -57,6 +58,7 @@ sealed interface GameConfigEditorSpec {
         val step: Int = 1,
         val multipleOf: Int = 1,
         val nullable: Boolean = false,
+        @RemoveIn("0.5.0", "Remove it; it has no effect.")
         @Deprecated("Has no effect: the room settings show no units.")
         val unitTranslationKey: String? = null,
     ) : GameConfigEditorSpec {

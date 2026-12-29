@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0
 
+import com.doublemoon1119.mahjongcraft.logic.compatibility.RemoveIn
 import com.doublemoon1119.mahjongcraft.logic.id.NamespacedId
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.metadata.v0.MinecraftResourceIds
 
@@ -26,6 +27,7 @@ data class MatchSettlementPresentationTemplate(
     val titleRgb: Int = 0xFFD37A,
     val rankRgb: Int = 0xFFD86A,
     val championRgb: Int = 0xFFD65A,
+    @RemoveIn("0.5.0", "Remove it; it has no effect.")
     @Deprecated("Has no effect: the match settlement panel shows no scores.")
     val scoreRgb: Int = 0xFFF3C4,
     val revealOrder: MatchSettlementRevealOrder = MatchSettlementRevealOrder.LAST_TO_FIRST,

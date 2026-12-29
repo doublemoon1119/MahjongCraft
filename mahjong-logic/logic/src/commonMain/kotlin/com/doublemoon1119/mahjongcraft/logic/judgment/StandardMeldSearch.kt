@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.logic.judgment
 
 import com.doublemoon1119.mahjongcraft.logic.base.StandardTiles
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
+import com.doublemoon1119.mahjongcraft.logic.compatibility.RemoveIn
 import kotlin.math.min
 
 /**
@@ -82,6 +83,7 @@ class StandardMeldSearch(private val targetMelds: Int) {
      * @return 尚未扣除雀頭的向聽數。
      * @throws IllegalArgumentException 若 [initialMelds] 為負數。
      */
+    @RemoveIn("0.5.0", "Remove it; callers use standardShanten, and the tests use shantenWithoutPair.")
     @Deprecated("Only a step of standardShanten. Use standardShanten for the shanten of a hand.")
     fun meldShanten(counts: IntArray, initialMelds: Int): Int = shantenWithoutPair(counts, initialMelds)
 
