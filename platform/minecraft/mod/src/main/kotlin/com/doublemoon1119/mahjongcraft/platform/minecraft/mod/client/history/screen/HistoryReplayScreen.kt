@@ -598,6 +598,9 @@ internal class HistoryReplayScreen(
     /** 上一幀畫出的牌，讓自動測試確認牌牆與投影的設定。還沒有畫出來時為 null。 */
     val drawnTiles: HistoryReplayDrawnTiles? get() = tableScene.drawnTiles
 
+    /** 目前這一步列出聽的牌的座位 index，讓自動測試確認內容。 */
+    val waitingSeats: Set<Int> get() = session.controller.state.value.replay?.state?.let(tableDisplays::readiness)?.keys.orEmpty()
+
     /** 某一家的視角目前的狀態，讓自動測試確認鏡頭與手牌。自由視角時為 null。 */
     val seatView: HistoryReplaySeatViewState? get() = tableScene.seatView
 

@@ -1,4 +1,4 @@
-package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode
+package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game
 
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.judgment.WaitingTileAvailability
@@ -7,7 +7,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 /** 驗證聽的牌依和牌資格分組。 */
-class MouseModeWaitRowsTest {
+class HandReadinessRowsTest {
     /** 沒有限制的牌排在最前面，同一種限制的牌排在一起。 */
     @Test
     fun `waits without a limit come first`() {
@@ -15,7 +15,7 @@ class MouseModeWaitRowsTest {
         val free = waiting(4, WaitingTileAvailabilityIds.WIN_AVAILABLE)
         val alsoLimited = waiting(7, "example:no_yaku")
 
-        val groups = MouseModeWaitRows.groupWaits(listOf(limited, free, alsoLimited))
+        val groups = HandReadinessRows.groupWaits(listOf(limited, free, alsoLimited))
 
         assertEquals(
             expected = listOf(

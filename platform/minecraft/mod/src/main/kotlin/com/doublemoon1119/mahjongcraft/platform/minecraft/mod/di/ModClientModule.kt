@@ -30,6 +30,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.scre
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.development.ClientResultObservers
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.DecisionTextResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.DecisionTimerDisplay
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.HandReadinessRows
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.PlayerDecisionHudController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.GuideScreenCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.GuideScreenController
@@ -65,7 +66,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.M
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModePointer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModePopupRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModeSettingsOpener
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModeWaitRows
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModeWall
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.objectinfo.ClientObjectInfo
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.objectinfo.ClientObjectInfoText
@@ -163,7 +163,7 @@ val modClientModule = module {
 
     single<MouseModeCamera>()
     single<MouseModeHudPositions>()
-    single<MouseModeWaitRows>()
+    single<HandReadinessRows>()
     single<MouseModeDealInTiles>()
     single<MouseModeInfoPanels>()
     single<MouseModeInfoRenderer>()

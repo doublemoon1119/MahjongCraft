@@ -66,6 +66,24 @@ class HistoryReplayVisibilityTest {
         assertTrue(visibility.isDefault)
     }
 
+    /** 聽的牌與放銃牌預設顯示，各自關掉互不影響，恢復預設值後重新打開。 */
+    @Test
+    fun `waits and deal-in tiles are switched separately and reset`() {
+        val visibility = HistoryReplayVisibility()
+        assertTrue(visibility.waits)
+        assertTrue(visibility.dealInTiles)
+        visibility.waits = false
+        assertFalse(visibility.isDefault)
+        assertTrue(visibility.dealInTiles)
+        visibility.reset()
+        assertTrue(visibility.waits)
+        visibility.dealInTiles = false
+        assertFalse(visibility.isDefault)
+        visibility.reset()
+        assertTrue(visibility.dealInTiles)
+        assertTrue(visibility.isDefault)
+    }
+
     /** 改回預設值的項目不算改過。 */
     @Test
     fun `setting a default value counts as default`() {

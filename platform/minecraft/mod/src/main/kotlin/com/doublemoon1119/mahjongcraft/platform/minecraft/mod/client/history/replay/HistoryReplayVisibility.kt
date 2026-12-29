@@ -31,6 +31,12 @@ internal class HistoryReplayVisibility {
     /** 是否把牌河中摸切的牌調暗。 */
     var drawnDiscards: Boolean = DEFAULT_DRAWN_DISCARDS
 
+    /** 是否在玩家資訊中列出聽的牌，包含振聽等狀態。 */
+    var waits: Boolean = DEFAULT_WAITS
+
+    /** 是否把會放銃的手牌染紅。 */
+    var dealInTiles: Boolean = DEFAULT_DEAL_IN_TILES
+
     /** 是否播放胡牌特效。不播放時它的聲音也不播放。 */
     var winEffect: Boolean = DEFAULT_WIN_EFFECT
 
@@ -44,6 +50,8 @@ internal class HistoryReplayVisibility {
             wall == DEFAULT_WALL &&
             tileProjection == DEFAULT_TILE_PROJECTION &&
             drawnDiscards == DEFAULT_DRAWN_DISCARDS &&
+            waits == DEFAULT_WAITS &&
+            dealInTiles == DEFAULT_DEAL_IN_TILES &&
             winEffect == DEFAULT_WIN_EFFECT
 
     /**
@@ -74,6 +82,8 @@ internal class HistoryReplayVisibility {
         wall = DEFAULT_WALL
         tileProjection = DEFAULT_TILE_PROJECTION
         drawnDiscards = DEFAULT_DRAWN_DISCARDS
+        waits = DEFAULT_WAITS
+        dealInTiles = DEFAULT_DEAL_IN_TILES
         winEffect = DEFAULT_WIN_EFFECT
     }
 
@@ -96,6 +106,12 @@ internal class HistoryReplayVisibility {
 
         /** 摸切的牌預設調暗。 */
         const val DEFAULT_DRAWN_DISCARDS: Boolean = true
+
+        /** 聽的牌預設列出。 */
+        const val DEFAULT_WAITS: Boolean = true
+
+        /** 會放銃的手牌預設染紅。 */
+        const val DEFAULT_DEAL_IN_TILES: Boolean = true
 
         /** 胡牌特效預設播放。 */
         const val DEFAULT_WIN_EFFECT: Boolean = true

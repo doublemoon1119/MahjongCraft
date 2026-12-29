@@ -111,6 +111,22 @@ internal class HistoryReplayVisibilityScreen(
                 show = { visibility.drawnDiscards = it },
             ),
         )
+        add(
+            element = shownOrHidden(
+                label = Component.translatable(MinecraftHistoryScreenKeys.REPLAY_VISIBILITY_WAITS),
+                descriptionKey = MinecraftHistoryScreenKeys.REPLAY_VISIBILITY_WAITS_DESCRIPTION,
+                shown = { visibility.waits },
+                show = { visibility.waits = it },
+            ),
+        )
+        add(
+            element = shownOrHidden(
+                label = Component.translatable(MinecraftHistoryScreenKeys.REPLAY_VISIBILITY_DEAL_IN_TILES),
+                descriptionKey = MinecraftHistoryScreenKeys.REPLAY_VISIBILITY_DEAL_IN_TILES_DESCRIPTION,
+                shown = { visibility.dealInTiles },
+                show = { visibility.dealInTiles = it },
+            ),
+        )
         add(heading(MinecraftHistoryScreenKeys.REPLAY_VISIBILITY_EFFECTS))
         add(
             element = shownOrHidden(

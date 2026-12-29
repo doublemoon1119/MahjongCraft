@@ -882,6 +882,18 @@ object MinecraftHistoryScreenKeys {
     /** 投影透明牌可見性的說明。 */
     const val REPLAY_VISIBILITY_TILE_PROJECTION_DESCRIPTION = "mahjongcraft.history_screen.replay.visibility.tile_projection.description"
 
+    /** 聽的牌的可見性。 */
+    const val REPLAY_VISIBILITY_WAITS = "mahjongcraft.history_screen.replay.visibility.waits"
+
+    /** 聽的牌可見性的說明。 */
+    const val REPLAY_VISIBILITY_WAITS_DESCRIPTION = "mahjongcraft.history_screen.replay.visibility.waits.description"
+
+    /** 會放銃的牌的可見性。 */
+    const val REPLAY_VISIBILITY_DEAL_IN_TILES = "mahjongcraft.history_screen.replay.visibility.deal_in_tiles"
+
+    /** 會放銃的牌可見性的說明。 */
+    const val REPLAY_VISIBILITY_DEAL_IN_TILES_DESCRIPTION = "mahjongcraft.history_screen.replay.visibility.deal_in_tiles.description"
+
     /** 可見性畫面「摸切標示」列的名稱。 */
     const val REPLAY_VISIBILITY_DRAWN_DISCARDS = "mahjongcraft.history_screen.replay.visibility.drawn_discards"
 

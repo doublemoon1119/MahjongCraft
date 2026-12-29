@@ -18,6 +18,8 @@ Changes to the MahjongCraft format library: stored and network formats. The rule
   (`isDiscardedFromDraw`). It is worked out while reading, so saved replays are unchanged.
 - Network format: the view of a match has an optional `spectatorHandAnalysis` with the waits of each player and the tiles
   that would deal in, sent only to spectators who can see every hand.
+- The source of a replay's presentation notes can refer to single tiles: `ReplayPresentationNotes.notesFor` has a version
+  that also receives the index of each tile in the round.
 
 ### Changed
 

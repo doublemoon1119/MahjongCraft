@@ -575,7 +575,7 @@ internal class GuideSceneRenderer(
             matrices.popPose()
         }
         scene.playerInfo?.let { info ->
-            val content = PlayerInfoPanelContent(players = info.players, dealerPlayerId = info.dealerPlayerId, tableFacing = MahjongTableFacing.NORTH)
+            val content = PlayerInfoPanelContent(players = info.players, dealerPlayerId = info.dealerPlayerId, tableFacing = MahjongTableFacing.NORTH, readiness = info.readiness)
             matrices.pushPose()
             matrices.translate(info.x, info.y, info.z)
             playerInfoPanel.render(content = content, matrices = matrices, consumers = consumers) { it in info.shownSeats }
@@ -671,6 +671,7 @@ internal class GuideSceneRenderer(
         val (offsetX, offsetY, offsetZ) = poseOffset(tile)
         matrices.translate(offsetX, offsetY, offsetZ)
         val tileConsumers = if (tile.dimmed) MultiBufferSource { ColorScalingVertexConsumer(delegate = consumers.getBuffer(it), brightness = DIMMED_BRIGHTNESS) } else consumers
+        val overlay = if (tile.reddened) REDDENED_OVERLAY else OverlayTexture.NO_OVERLAY
         val assetKey = tile.assetKey
         if (assetKey == null) {
             MahjongTileItemRenderer.renderUnknownWithAppearance(
@@ -679,7 +680,7 @@ internal class GuideSceneRenderer(
                 matrices = matrices,
                 vertexConsumers = tileConsumers,
                 light = FULL_LIGHT,
-                overlay = OverlayTexture.NO_OVERLAY,
+                overlay = overlay,
             )
         } else {
             MahjongTileItemRenderer.renderWithAppearance(
@@ -689,7 +690,7 @@ internal class GuideSceneRenderer(
                 matrices = matrices,
                 vertexConsumers = tileConsumers,
                 light = FULL_LIGHT,
-                overlay = OverlayTexture.NO_OVERLAY,
+                overlay = overlay,
             )
             tileFaces.renderModelLabels(assetKey, matrices, tileConsumers, FULL_LIGHT)
         }
@@ -1155,6 +1156,9 @@ internal class GuideSceneRenderer(
 
         /** 調暗的牌相對原本的亮度。 */
         const val DIMMED_BRIGHTNESS: Float = 0.7f
+
+        /** 染紅的牌的覆蓋色，與對局中旁觀時標示的牌相同。 */
+        val REDDENED_OVERLAY: Int = OverlayTexture.pack(0, OverlayTexture.RED_OVERLAY_V)
 
         /** 繪製實體前放置的高度，遠離鏡頭，名牌不會出現。 */
         const val DETACHED_Y: Double = -10_000.0

@@ -249,6 +249,7 @@ internal object AutotestReplayStep : AutotestStep {
             shot("$name-${target.name.replace(' ', '-')}")
             if (target.seatView != null && !checkSeatView("$name-${target.name.replace(' ', '-')}", target.seatView)) return false
             if (target.tileSeat != null && !checkTileVisibility("$name-${target.name.replace(' ', '-')}", target.tileSeat)) return false
+            if (target.handAnalysis && !checkHandAnalysis("$name-${target.name.replace(' ', '-')}", step)) return false
             if (target.voice != null && !checkCallVoice(target.name, step, target.voice)) return false
             if (target.settlementCard && !shootSettlementCard("$name-${target.name.replace(' ', '-')}-card")) return false
             if (target.roundContinues) {
@@ -345,6 +346,45 @@ internal object AutotestReplayStep : AutotestStep {
         client.screen?.onClose()
         if (!checkReplay("The replay returns from its tile visibility settings", awaitReplay { true })) return false
         return check("The replay restores its tiles", automation().automationShowReplayTiles(wall = true, projection = true) && automation().automationViewReplaySeat(seat = null))
+    }
+
+    /**
+     * 檢查和牌之前的回放列出聽的牌、把會放銃的手牌染紅，而且可以各自關掉。結束時恢復設定，停在檢查的步驟。
+     *
+     * @param name 截圖名稱的開頭。
+     * @param winStep 放銃和牌的步數。
+     * @return 全部檢查通過時為 true。
+     */
+    private suspend fun AutotestContext.checkHandAnalysis(name: String, winStep: Int): Boolean {
+        /** 等到畫出的牌符合條件，沒有符合時檢查失敗。 */
+        suspend fun drawn(what: String, ready: (HistoryReplayDrawnTiles) -> Boolean): Boolean = checkReplay(what, awaitReplay { automation().automationReplayDrawnTiles()?.let(ready) == true })
+        // 放銃的牌打出之後就不在手上，往前找到它還在手上的那一步。
+        var found = false
+        for (step in winStep - 1 downTo maxOf(0, winStep - DEAL_IN_SEARCH_STEPS)) {
+            if (!check("The replay accepts a move to step $step", automation().automationReplayTo(step), describe())) return false
+            if (!checkReplay("The replay settles at step $step", awaitReplay { it.replaySettledStep == step && it.replayStep == step })) return false
+            found = automation().automationReplayDrawnTiles()?.let { it.dealInTiles > 0 } == true
+            if (found) break
+        }
+        if (!check("The replay marks the tile that deals in before the win", found, "win at step $winStep")) return false
+        if (!check("The replay lists the waits of a player before the win", automation().automationReplayWaitingSeats().isNotEmpty())) return false
+        if (!check("The replay shows its floating panels", automation().automationShowReplayPanels(shown = true))) return false
+        shot("$name-waits")
+        val seat = automation().automationReplayWaitingSeats().first()
+        if (!check("The replay is viewed from a waiting seat", automation().automationViewReplaySeat(seat = seat))) return false
+        if (!checkReplay("The waiting seat view settles", awaitSeatView { !it.turned })) return false
+        shot("$name-waits-seat-view")
+        if (!check("The replay hides the waits", automation().automationShowReplayHandAnalysis(waits = false, dealInTiles = true) && automation().automationReplayWaitingSeats().isEmpty())) return false
+        if (!drawn("The deal-in marks stay without the waits") { it.dealInTiles > 0 }) return false
+        if (!check("The replay hides the deal-in marks", automation().automationShowReplayHandAnalysis(waits = true, dealInTiles = false))) return false
+        if (!drawn("No tile is marked") { it.dealInTiles == 0 }) return false
+        if (!check("The waits stay without the deal-in marks", automation().automationReplayWaitingSeats().isNotEmpty())) return false
+        return check(
+            name = "The replay restores its hand analysis",
+            passed = automation().automationShowReplayHandAnalysis(waits = true, dealInTiles = true) &&
+                automation().automationShowReplayPanels(shown = false) &&
+                automation().automationViewReplaySeat(seat = null),
+        )
     }
 
     /**
@@ -652,6 +692,7 @@ internal object AutotestReplayStep : AutotestStep {
      * @property roundContinues 這一步之後本局還會繼續，結算卡片還不能打開。
      * @property seatView 另外從這個初始座位的視角截一張圖。不需要時為 null。
      * @property tileSeat 檢查牌牆與透明牌投影的設定，並從這個初始座位的視角截圖。不需要時為 null。
+     * @property handAnalysis 檢查這一步之前各家聽的牌與會放銃的牌。
      * @property voice 往後播到這一步時應該播放一次的宣告語音。不檢查時為 null。
      * @property matches 找出這一步的條件。
      */
@@ -662,6 +703,7 @@ internal object AutotestReplayStep : AutotestStep {
         val roundContinues: Boolean = false,
         val seatView: Int? = null,
         val tileSeat: Int? = null,
+        val handAnalysis: Boolean = false,
         val voice: String? = null,
         val matches: (HistoryReplayFactDto) -> Boolean,
     )
@@ -677,9 +719,12 @@ internal object AutotestReplayStep : AutotestStep {
     /** 榮和那一局要看的步驟。 */
     private val RON_TARGETS = listOf(
         ReplayTarget("ron discard", tileSeat = 1) { it is HistoryReplayFactDto.KnownAction && it.actionType == "discard" },
-        ReplayTarget("ron") { it.typeKey == WIN_SETTLED },
+        ReplayTarget("ron", handAnalysis = true) { it.typeKey == WIN_SETTLED },
         ReplayTarget("settlement") { it.typeKey == ROUND_COMPLETED },
     )
+
+    /** 從和牌往前找放銃的牌還在手上的步驟時，最多往前幾步。 */
+    private const val DEAL_IN_SEARCH_STEPS = 4
 
     /** 流局那一局要看的步驟。 */
     private val DRAW_TARGETS = listOf(ReplayTarget("exhaustive draw") { it.typeKey == ROUND_COMPLETED })

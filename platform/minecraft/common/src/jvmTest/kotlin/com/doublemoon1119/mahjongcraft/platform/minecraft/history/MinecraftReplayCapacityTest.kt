@@ -5,7 +5,6 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
 import com.doublemoon1119.mahjongcraft.format.persistence.history.HistoryRecordingPersistenceMapper
 import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.CompactReplayCodec
 import com.doublemoon1119.mahjongcraft.format.protocol.conversion.platform.DefaultNetworkDtoRegistries
-import com.doublemoon1119.mahjongcraft.logic.registry.ComponentRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.registry.platform.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.failure.ExtensionCallFailureReporter
@@ -13,6 +12,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.table.info.RoundInfoLi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.prop.TablePropDescriberRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.TableTileLayoutProfileRegistryImpl
 import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.RiichiMinecraftMahjongExtension
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiComponentRegistryForTests
 import com.doublemoon1119.mahjongcraft.rules.testing.bundledPersistenceRegistries
 import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledNetworkDtos
 import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledRuleModules
@@ -51,8 +51,10 @@ class MinecraftReplayCapacityTest {
         tileLayoutProfiles = TableTileLayoutProfileRegistryImpl().apply { RiichiMinecraftMahjongExtension.registerTableTileLayoutProfiles(this) },
         tablePropDescribers = tablePropDescribers,
         roundInfoLines = roundInfoLines,
-        componentRegistry = ComponentRegistryImpl(),
+        componentRegistry = riichiComponentRegistryForTests(),
         networkRegistries = networkRegistries,
+        failurePolicy = ExtensionFailurePolicy.Default,
+        failureReporter = { _, _, cause -> throw AssertionError("The hand analysis failed", cause) },
     )
 
     /** 附上呈現附註後，每場固定對局的正式牌譜都在 JSON 與 gzip 上限內。 */

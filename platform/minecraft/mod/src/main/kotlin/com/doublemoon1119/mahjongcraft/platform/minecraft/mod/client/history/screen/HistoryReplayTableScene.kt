@@ -285,7 +285,7 @@ internal class HistoryReplayTableScene(
     }
 
     /**
-     * 依可見性設定藏起牌牆、投影透明牌，並套用某一家的視角。
+     * 依可見性設定藏起牌牆、染紅會放銃的手牌、投影透明牌，並套用某一家的視角。
      *
      * @param scene 場景。
      * @param state 目前牌面。
@@ -303,7 +303,9 @@ internal class HistoryReplayTableScene(
     ): GuideScene {
         val visibility = session.replayVisibility
         val faceDownWall = HistoryReplayTableTiles.hiddenWall(arranged)
-        val shown = if (visibility.wall) scene else scene.copy(tiles = scene.tiles.filter { it.key !in faceDownWall })
+        val dealIn = tableDisplays.dealInTiles(state) - animation?.pendingTiles.orEmpty()
+        val marked = if (dealIn.isEmpty()) scene else scene.copy(tiles = scene.tiles.map { if (it.key in dealIn) it.copy(reddened = true) else it })
+        val shown = if (visibility.wall) marked else marked.copy(tiles = marked.tiles.filter { it.key !in faceDownWall })
         val viewed = withSeatView(shown, state, faces, arranged, aspect)
         val tileSize = session.ruleModule(state)?.let { session.tileLayoutProfiles.profileFor(it.id).tileSize }
         val projections = if (!visibility.tileProjection || tileSize == null) {
@@ -324,6 +326,7 @@ internal class HistoryReplayTableScene(
                 placed.pose == TilePose.FACE_UP && (placed.row.region == TileRegion.WALL || placed.row.region == TileRegion.RESERVED)
             },
             projectedTiles = projections.size,
+            dealInTiles = shown.tiles.count { it.reddened },
         )
         return if (projections.isEmpty()) viewed else viewed.copy(tileProjections = projections)
     }

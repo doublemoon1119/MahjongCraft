@@ -9,6 +9,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.RoundInfo
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.automatic.AutomaticControlStatusHudRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongClientConfigStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.hud.MouseModeHudElement
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.HandReadinessRows
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.player.ClientPlayerDisplayNameResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.player.playerInfoDisplayName
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PlayerInfoPanelRenderer
@@ -73,7 +74,7 @@ class MouseModeInfoRenderer(
     private val wall: MouseModeWall,
     private val appearances: ClientTileAppearanceResolver,
     private val stateStore: ClientMahjongStateStore,
-    private val waitRows: MouseModeWaitRows,
+    private val waitRows: HandReadinessRows,
     private val configStore: MahjongClientConfigStore,
     private val clock: RealTimeClientMonotonicClock,
 ) {
@@ -344,7 +345,7 @@ class MouseModeInfoRenderer(
             name = name,
             isDealer = entity.dealerPlayerId == player.playerId,
             firstRows = changes,
-            lastRows = entity.managedTableId?.let { waitsOf(it, player.playerId) }?.let(waitRows::rows).orEmpty(),
+            readiness = entity.managedTableId?.let { waitsOf(it, player.playerId) }?.let(waitRows::rows).orEmpty(),
         )
     }
 

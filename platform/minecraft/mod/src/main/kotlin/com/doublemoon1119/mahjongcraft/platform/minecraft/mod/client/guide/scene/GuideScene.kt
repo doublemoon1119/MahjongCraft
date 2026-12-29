@@ -4,6 +4,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.RoundInfo
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MahjongTileSize
 import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.DiceAnimationVector
 import com.doublemoon1119.mahjongcraft.platform.minecraft.guide.MinecraftGuideScreenKeys
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.HandReadinessRow
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTilePose
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.info.MahjongPlayerInfoEntry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.status.TableStatusPages
@@ -162,6 +163,7 @@ internal fun interface GuideSceneRenderGuard {
  * @property key 呼叫端用來辨認滑鼠指著哪一張牌的識別值，例如局內牌索引。不需要辨認時為 null。
  * @property scale 牌相對標準大小的縮放倍率，例如牌譜回放中依規則縮小的牌。以牌底中心為基準縮放。
  * @property dimmed 是否調暗，例如牌譜回放中摸切的牌。
+ * @property reddened 是否染上紅色，例如牌譜回放中會放銃的手牌。
  */
 internal data class GuideSceneTile(
     val assetKey: String?,
@@ -177,6 +179,7 @@ internal data class GuideSceneTile(
     val key: Int? = null,
     val scale: Double = 1.0,
     val dimmed: Boolean = false,
+    val reddened: Boolean = false,
 ) {
     /** 牌目前的位置與姿態。 */
     fun transform(): TileDisplayTransform = TileDisplayTransform(
@@ -294,6 +297,7 @@ internal data class GuideSceneTableStatus(
  * @property x 桌子中心的 X 座標。
  * @property y 桌子底部的 Y 座標。
  * @property z 桌子中心的 Z 座標。
+ * @property readiness 各座位關於聽的牌的各列。不顯示時為空。
  */
 internal data class GuideScenePlayerInfo(
     val players: List<MahjongPlayerInfoEntry>,
@@ -302,6 +306,7 @@ internal data class GuideScenePlayerInfo(
     val x: Double,
     val y: Double,
     val z: Double,
+    val readiness: Map<Int, List<HandReadinessRow>> = emptyMap(),
 )
 
 /** 對局中麻將牌外框發光的種類。 */
