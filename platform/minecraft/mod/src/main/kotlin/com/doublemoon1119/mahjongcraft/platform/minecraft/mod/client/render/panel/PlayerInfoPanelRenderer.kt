@@ -108,6 +108,7 @@ class PlayerInfoPanelRenderer(
             dealerPlayerId = content.dealerPlayerId,
             names = names,
             shownChanges = shownChanges,
+            readiness = content.readiness,
         )
         players.filter { shownSeat(it.seatIndex) }.forEach { player ->
             val shownChange = shownChanges[player.seatIndex].orEmpty()
@@ -127,6 +128,7 @@ class PlayerInfoPanelRenderer(
                 matrices = matrices,
                 consumers = consumers,
                 names = names,
+                readiness = content.readiness[player.seatIndex].orEmpty(),
             )
             matrices.popPose()
         }
@@ -142,6 +144,7 @@ class PlayerInfoPanelRenderer(
      * @param matrices 目前的模型矩陣。
      * @param consumers 提供面板與文字頂點緩衝。
      * @param names 同一次繪製已解析的本地名稱。
+     * @param readiness 關於聽的牌的各列。
      */
     private fun renderFace(
         player: MahjongPlayerInfoEntry,
@@ -151,9 +154,11 @@ class PlayerInfoPanelRenderer(
         matrices: PoseStack,
         consumers: MultiBufferSource,
         names: Map<Uuid, String>,
+        readiness: List<HandReadinessRow>,
     ) {
         val indicators = player.indicators.map(::indicatorRow)
-        val height = PANEL_PADDING * 2 + FIRST_ROW_HEIGHT + SCORE_ROW_HEIGHT + shownChanges.size * SCORE_CHANGE_ROW_HEIGHT + indicators.sumOf { it.height().toDouble() }.toFloat()
+        val height = PANEL_PADDING * 2 + FIRST_ROW_HEIGHT + SCORE_ROW_HEIGHT + shownChanges.size * SCORE_CHANGE_ROW_HEIGHT + indicators.sumOf { it.height().toDouble() }.toFloat() +
+            readiness.sumOf { heightOf(it).toDouble() }.toFloat()
         val left = -width / 2f
         WorldPanelRenderer.drawPanel(
             background = InterfaceBackground.WORLD_PLAYER_INFO,
@@ -244,6 +249,54 @@ class PlayerInfoPanelRenderer(
             }
             rowY += row.height()
         }
+        readiness.forEach { row ->
+            renderReadiness(row, left + (width - widthOf(row)) / 2f, rowY, matrices, consumers)
+            rowY += heightOf(row)
+        }
+    }
+
+    /**
+     * 畫一列關於聽的牌的內容，剩餘張數在各張牌的下方置中。
+     *
+     * @param row 這一列。
+     * @param left 左緣。
+     * @param top 上緣。
+     * @param matrices 目前的模型矩陣。
+     * @param consumers 頂點緩衝。
+     */
+    private fun renderReadiness(row: HandReadinessRow, left: Float, top: Float, matrices: PoseStack, consumers: MultiBufferSource) {
+        when (row) {
+            is HandReadinessRow.Status -> WorldPanelRenderer.drawText(textRenderer, row.text, left, top, row.color, TEXT_Z, matrices, consumers)
+            is HandReadinessRow.Waits -> row.tiles.forEachIndexed { index, wait ->
+                val centerX = left + index * (RANGE_TILE_WIDTH + WAIT_GAP) + RANGE_TILE_WIDTH / 2f
+                tileFaces.renderWorldPanel(
+                    assetKey = wait.assetKey, centerX = centerX, centerY = top + PORTRAIT_SIZE / 2f, width = RANGE_TILE_WIDTH, height = PORTRAIT_SIZE,
+                    alpha = 1f, z = TEXT_Z, matrices = matrices, consumers = consumers,
+                )
+                wait.count?.let { count ->
+                    val textLeft = centerX - textRenderer.width(count) / 2f
+                    WorldPanelRenderer.drawText(textRenderer, Component.literal(count), textLeft, top + PORTRAIT_SIZE + RANGE_ROW_PADDING, wait.color, TEXT_Z, matrices, consumers)
+                }
+            }
+        }
+    }
+
+    /**
+     * @param row 關於聽的牌的一列。
+     * @return 這一列的寬度。
+     */
+    private fun widthOf(row: HandReadinessRow): Float = when (row) {
+        is HandReadinessRow.Status -> textRenderer.width(row.text).toFloat()
+        is HandReadinessRow.Waits -> row.tiles.size * (RANGE_TILE_WIDTH + WAIT_GAP) - WAIT_GAP
+    }
+
+    /**
+     * @param row 關於聽的牌的一列。
+     * @return 這一列的高度。
+     */
+    private fun heightOf(row: HandReadinessRow): Float = when (row) {
+        is HandReadinessRow.Status -> INDICATOR_ROW_HEIGHT
+        is HandReadinessRow.Waits -> PORTRAIT_SIZE + RANGE_ROW_PADDING + if (row.hasCounts) INDICATOR_ROW_HEIGHT else 0f
     }
 
     /**
@@ -336,6 +389,7 @@ class PlayerInfoPanelRenderer(
      * @param dealerPlayerId 莊家玩家 ID。若與某位玩家相符，量測時預留莊家標記空間。
      * @param names 同一次繪製已解析的本地名稱。
      * @param shownChanges 各座位正在顯示的分數增減。顯示期間一併預留寬度。
+     * @param readiness 各座位關於聽的牌的各列。
      * @return 介於最小與最大寬度之間的共用面板寬度。
      */
     private fun measureSharedWidth(
@@ -343,6 +397,7 @@ class PlayerInfoPanelRenderer(
         dealerPlayerId: Uuid?,
         names: Map<Uuid, String>,
         shownChanges: Map<Int, List<ScoreChangeLine>>,
+        readiness: Map<Int, List<HandReadinessRow>>,
     ): Float {
         var width = MIN_PANEL_WIDTH
         players.forEach { player ->
@@ -354,7 +409,8 @@ class PlayerInfoPanelRenderer(
             val indicator = player.indicators.maxOfOrNull {
                 PANEL_PADDING * 2 + indicatorRow(it).width()
             } ?: 0f
-            width = max(width, max(header, max(score, indicator)))
+            val hand = readiness[player.seatIndex].orEmpty().maxOfOrNull { PANEL_PADDING * 2 + widthOf(it) } ?: 0f
+            width = max(width, max(header, max(score, max(indicator, hand))))
         }
         return width.coerceAtMost(MAX_PANEL_WIDTH)
     }
@@ -404,6 +460,9 @@ class PlayerInfoPanelRenderer(
 
         /** 牌面範圍列在牌面上下多留的空間。 */
         const val RANGE_ROW_PADDING = 2f
+
+        /** 相鄰兩張聽的牌之間的距離。 */
+        const val WAIT_GAP = 5f
 
         /** 圖示比文字頂端略高一點，讓圖示中心對齊文字中央。 */
         const val ICON_TEXT_BASELINE_OFFSET = 0.5f

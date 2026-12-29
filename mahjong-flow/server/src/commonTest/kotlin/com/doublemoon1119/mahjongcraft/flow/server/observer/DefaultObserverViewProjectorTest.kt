@@ -3,9 +3,12 @@ package com.doublemoon1119.mahjongcraft.flow.server.observer
 import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionSnapshot
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.SpectatingPolicy
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.SpectatorHandVisibility
 import com.doublemoon1119.mahjongcraft.flow.common.observer.model.ObserverBase
 import com.doublemoon1119.mahjongcraft.flow.common.observer.model.ObserverView
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.platform.toSnapshot
+import com.doublemoon1119.mahjongcraft.flow.server.game.analysis.SpectatorHandAnalysisPolicy
 import com.doublemoon1119.mahjongcraft.flow.server.game.automation.automaticControlSnapshotFor
 import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicy
 import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicyImpl
@@ -99,6 +102,11 @@ class DefaultObserverViewProjectorTest {
         handReadinessVisibilityPolicy = HandReadinessVisibilityPolicy(
             moduleRegistry = analysisModules,
             visibilityPolicy = visibility,
+        ),
+        spectatorHandAnalysisPolicy = SpectatorHandAnalysisPolicy(
+            moduleRegistry = analysisModules,
+            visibilityPolicy = real,
+            componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
         ),
         moduleRegistry = analysisModules,
         failurePolicy = ExtensionFailurePolicy.Default,
@@ -211,6 +219,19 @@ class DefaultObserverViewProjectorTest {
         assertNull(base.ruleDecision)
         assertNull(base.handReadinessAnalysis)
         assertEquals(listOf(tableFailure), degraded)
+    }
+
+    /** 房間對旁觀者公開手牌時只有旁觀者取得各家的分析，桌況裁切失敗時不附上。 */
+    @Test
+    fun `only a spectator with a complete table gets the analysis of every hand`() {
+        val open = game.copy(flowConfig = game.flowConfig.copy(spectatingPolicy = SpectatingPolicy.ENABLED, spectatorHandVisibility = SpectatorHandVisibility.REVEALED))
+        fun analysisOf(observerId: Uuid, role: ObserverRole) = assertIs<ObserverBase.Game>(projector.project(open, revision, observerId, role).base).spectatorHandAnalysis
+
+        assertNotNull(analysisOf(Uuid.random(), ObserverRole.SPECTATOR))
+        assertNull(analysisOf(hostId, ObserverRole.SEATED))
+        assertNull(analysisOf(Uuid.random(), ObserverRole.PUBLIC))
+        tableFailure = IllegalStateException("table")
+        assertNull(analysisOf(Uuid.random(), ObserverRole.SPECTATOR))
     }
 
     @Test

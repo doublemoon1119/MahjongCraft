@@ -17,7 +17,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.registration.v
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.seating.v0.SittingHeightDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.extension.NativeMahjongExtension
 
-/** 登記女僕的角色、入座資格、世界角色能力、坐姿高度，以及可以坐在麻將桌旁的女僕坐墊。 */
+/** 登記女僕的角色、入座資格、世界角色能力、坐姿高度，以及可以坐在麻將桌旁的車萬女僕的椅子。 */
 internal class TouhouLittleMaidExtension :
     MahjongExtension,
     MinecraftMahjongExtension,

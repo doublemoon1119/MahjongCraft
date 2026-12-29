@@ -152,11 +152,7 @@ private fun readinessAnalysisContent(
             DiscardAnalysisCell(
                 tile = waiting.tile,
                 countText = Component.translatable(MinecraftHudKeys.REMAINING_TILES, waiting.remainingCount),
-                countColor = when (waiting.remainingCount) {
-                    0 -> 0xAA4444
-                    1 -> 0xFFD54F
-                    else -> 0xFFFFFF
-                },
+                countColor = remainingTileCountColor(waiting.remainingCount),
                 availabilityText = if (hasAvailabilityRow && waiting.winAvailability != WaitingTileAvailabilityIds.WIN_AVAILABLE) {
                     texts.statusText(ruleModuleId, waiting.winAvailability)
                 } else {
@@ -166,6 +162,18 @@ private fun readinessAnalysisContent(
         },
         hasAvailabilityRow = hasAvailabilityRow,
     )
+}
+
+/**
+ * 剩餘張數的顏色，張數越少越醒目。
+ *
+ * @param count 剩餘張數。
+ * @return RGB 顏色。
+ */
+internal fun remainingTileCountColor(count: Int): Int = when (count) {
+    0 -> 0xAA4444
+    1 -> 0xFFD54F
+    else -> 0xFFFFFF
 }
 
 /**

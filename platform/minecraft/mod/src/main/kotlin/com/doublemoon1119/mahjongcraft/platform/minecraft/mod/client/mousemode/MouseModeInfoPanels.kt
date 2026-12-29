@@ -8,6 +8,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.ScoreChange
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.background.fillBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.hud.MouseModeHudElement
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.fitClientText
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.HandReadinessRow
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PlayerInfoStyle
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PlayerPortraitRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PublicPlayerIndicatorIconResolver
@@ -53,6 +54,7 @@ class MouseModeInfoPanels(
      * @property icon 文字前面的物品圖示。沒有時為 null。
      * @property tiles 文字後面的牌面範圍。沒有時為 null。
      * @property amount 靠右的分數增減與顏色。沒有時為 null。
+     * @property waits 聽的牌。沒有時為 null。
      */
     internal class Row(
         val label: Component,
@@ -60,6 +62,7 @@ class MouseModeInfoPanels(
         val icon: ItemStack? = null,
         val tiles: TileFaceRange? = null,
         val amount: Pair<Component, Int>? = null,
+        val waits: HandReadinessRow.Waits? = null,
     )
 
     /**
@@ -99,14 +102,27 @@ class MouseModeInfoPanels(
      * @param name 顯示的名稱。
      * @param isDealer 是否為莊家。
      * @param firstRows 排在公開指示器前面的各列。
+     * @param readiness 排在公開指示器後面、關於聽的牌的各列。
      * @return 資訊框的內容。
      */
-    internal fun box(player: MahjongPlayerInfoEntry, name: String, isDealer: Boolean, firstRows: List<Row> = emptyList()): Box {
+    internal fun box(
+        player: MahjongPlayerInfoEntry,
+        name: String,
+        isDealer: Boolean,
+        firstRows: List<Row> = emptyList(),
+        readiness: List<HandReadinessRow> = emptyList(),
+    ): Box {
         val indicators = player.indicators.map { indicator ->
             val (label, color) = indicatorTexts.resolve(indicator)
             Row(label = label, color = color, icon = indicatorIcons.resolve(indicator), tiles = indicatorIcons.resolveTileRange(indicator))
         }
-        return Box(player = player, name = name, isDealer = isDealer, rows = firstRows + indicators)
+        val hand = readiness.map { row ->
+            when (row) {
+                is HandReadinessRow.Status -> Row(label = row.text, color = row.color)
+                is HandReadinessRow.Waits -> Row(label = Component.empty(), color = TEXT_COLOR, waits = row)
+            }
+        }
+        return Box(player = player, name = name, isDealer = isDealer, rows = firstRows + indicators + hand)
     }
 
     /**
@@ -336,6 +352,10 @@ class MouseModeInfoPanels(
      * @param drawsIcons 是否畫物品圖示。
      */
     private fun drawRow(context: GuiGraphics, row: Row, left: Int, top: Int, right: Int, drawsIcons: Boolean) {
+        row.waits?.let { waits ->
+            drawWaits(context, waits, left, top)
+            return
+        }
         val textTop = top + (heightOf(row) - ROW_HEIGHT) / 2
         var x = left
         row.icon?.let { icon ->
@@ -346,6 +366,25 @@ class MouseModeInfoPanels(
         x += font.width(row.label) + ICON_GAP
         row.tiles?.let { range -> drawTileRange(context, range, x, top) }
         row.amount?.let { (text, color) -> context.drawString(font, text, right - font.width(text), textTop, color) }
+    }
+
+    /**
+     * 畫一列聽的牌，剩餘張數在各張牌的下方置中。
+     *
+     * @param context 本次 GUI 繪製環境。
+     * @param waits 聽的牌，畫成一列。
+     * @param left 左界。
+     * @param top 上界。
+     */
+    private fun drawWaits(context: GuiGraphics, waits: HandReadinessRow.Waits, left: Int, top: Int) {
+        waits.tiles.forEachIndexed { index, wait ->
+            val x = left + index * (INDICATOR_WIDTH + WAIT_GAP)
+            tileFaces.renderGui(context = context, assetKey = wait.assetKey, x = x, y = top, width = INDICATOR_WIDTH, height = INDICATOR_HEIGHT)
+            wait.count?.let { count ->
+                RenderSystem.enableBlend()
+                context.drawString(font, count, x + (INDICATOR_WIDTH - font.width(count) + 1) / 2, top + INDICATOR_HEIGHT + ROW_SPACING, wait.color)
+            }
+        }
     }
 
     /**
@@ -408,6 +447,7 @@ class MouseModeInfoPanels(
      * @return 寬度。
      */
     private fun widthOf(row: Row): Int {
+        row.waits?.let { return it.tiles.size * (INDICATOR_WIDTH + WAIT_GAP) - WAIT_GAP }
         val icon = if (row.icon == null) 0 else ICON_SIZE + ICON_GAP
         val tiles = if (row.tiles == null) 0 else ICON_GAP * 3 + TILE_WIDTH * 2 + TileFaceRangeSeparator.WIDTH
         val amount = row.amount?.let { (text, _) -> COLUMN_GAP + font.width(text) } ?: 0
@@ -423,14 +463,21 @@ class MouseModeInfoPanels(
     private fun heightOf(box: Box): Int = PADDING * 2 + HEADER_HEIGHT - ROW_SPACING + box.rows.sumOf(::heightOf)
 
     /**
-     * 一列的高度。有牌面時容納牌面。
+     * 一列的高度。有牌面時容納牌面，聽的牌再加上下方已知的剩餘張數。
      *
      * @param row 這一列。
      * @return 高度。
      */
-    private fun heightOf(row: Row): Int = if (row.tiles == null) ROW_HEIGHT else TILE_HEIGHT + ROW_SPACING
+    private fun heightOf(row: Row): Int = when {
+        row.waits != null -> INDICATOR_HEIGHT + ROW_SPACING + if (row.waits.hasCounts) ROW_HEIGHT else 0
+        row.tiles != null -> TILE_HEIGHT + ROW_SPACING
+        else -> ROW_HEIGHT
+    }
 
     private companion object {
+        /** 相鄰兩張聽的牌之間的距離。 */
+        const val WAIT_GAP: Int = 5
+
         /** 框內四周的留白。 */
         const val PADDING: Int = 5
 

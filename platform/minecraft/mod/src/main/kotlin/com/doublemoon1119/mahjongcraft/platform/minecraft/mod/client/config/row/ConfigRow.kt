@@ -80,6 +80,15 @@ internal sealed interface ConfigRow {
     ) : ConfigRow
 
     /**
+     * 把底下的設定歸在一起的段落標題，沒有控制項。
+     *
+     * @property name 段落標題。
+     */
+    data class Heading(
+        override val name: Component,
+    ) : ConfigRow
+
+    /**
      * 沒有控制項的說明列。
      *
      * @property name 說明文字。

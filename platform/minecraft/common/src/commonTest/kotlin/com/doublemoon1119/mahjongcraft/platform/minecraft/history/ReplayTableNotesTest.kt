@@ -4,6 +4,9 @@ import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailu
 import com.doublemoon1119.mahjongcraft.format.protocol.conversion.platform.DefaultNetworkDtoRegistries
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.TileFaceView
+import com.doublemoon1119.mahjongcraft.logic.judgment.HandReadinessAnalysis
+import com.doublemoon1119.mahjongcraft.logic.judgment.WaitingTileAvailability
+import com.doublemoon1119.mahjongcraft.logic.judgment.WaitingTileAvailabilityIds
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleDefinition
 import com.doublemoon1119.mahjongcraft.logic.module.PublicPlayerIndicator
 import com.doublemoon1119.mahjongcraft.logic.module.PublicPlayerIndicatorValue
@@ -85,6 +88,19 @@ class ReplayTableNotesTest {
                 ),
             ),
             drawHandReveals = mapOf(0 to true, 1 to false),
+            handAnalysis = ReplayHandAnalysis(
+                readiness = mapOf(
+                    2 to HandReadinessAnalysis(
+                        waitingTiles = listOf(
+                            WaitingTileAvailability(Tile.Numeric(Tile.Suit.Dot, 5), remainingCount = 0, winAvailability = WaitingTileAvailabilityIds.WIN_AVAILABLE),
+                            WaitingTileAvailability(Tile.Honor.East, remainingCount = 3, winAvailability = "mahjongcraft:test/limited"),
+                        ),
+                        statusIndicatorId = "mahjongcraft:test/status",
+                    ),
+                    3 to HandReadinessAnalysis(waitingTiles = emptyList(), statusIndicatorId = null),
+                ),
+                dealInTiles = setOf(7, 30),
+            ),
         )
 
         val decoded = ReplayTableNotes.decode(assertNotNull(notes.encode(registries)).toString(), registries)
@@ -117,6 +133,8 @@ class ReplayTableNotesTest {
     @Test
     fun `empty notes are omitted`() {
         assertNull(ReplayTableNotes.EMPTY.encode(registries))
+        val nobodyWaits = ReplayTableNotes.EMPTY.copy(handAnalysis = ReplayHandAnalysis(readiness = emptyMap(), dealInTiles = emptySet()))
+        assertEquals(nobodyWaits, ReplayTableNotes.decode(assertNotNull(nobodyWaits.encode(registries)).toString(), registries))
         assertEquals(ReplayTableNotes.EMPTY, ReplayTableNotes.decode(null, registries))
     }
 
@@ -134,6 +152,20 @@ class ReplayTableNotesTest {
             """{"props":[["mahjongcraft:test/a","mahjongcraft:test/b",["v","x"],["s",0,"NOWHERE",0,0,0,0]]]}""",
             """{"props":[["mahjongcraft:test/a","mahjongcraft:test/b",["v","x"]]]}""",
         ).forEach { text -> assertNull(ReplayTableNotes.decode(text, registries), text) }
+    }
+
+    /** 讀不出各家聽的牌時，其他附註仍可使用。 */
+    @Test
+    fun `malformed hand analysis leaves the other notes`() {
+        listOf(
+            """{"scatterSeed":1,"hands":{"x":[]}}""",
+            """{"scatterSeed":1,"hands":{"d":[-1]}}""",
+            """{"scatterSeed":1,"hands":{"w":{"0":[]}}}""",
+            """{"scatterSeed":1,"hands":{"w":{"0":[null,["x",1]]}}}""",
+        ).forEach { text ->
+            val notes = assertNotNull(ReplayTableNotes.decode(text, registries), text)
+            assertEquals(ReplayTableNotes.EMPTY.copy(scatterPatternSeed = 1), notes, text)
+        }
     }
 
     /** 記錄的讓位範圍只包含目前沒有牌牆牌的格位，與規則回報的範圍合起來相同。散放牌河記下這一局的位置表種子。 */
@@ -192,7 +224,7 @@ class ReplayTableNotesTest {
      * @param profiles 桌面牌位配置登記。
      * @return 附註來源。
      */
-    private fun recorder(modules: MahjongModuleRegistryImpl, profiles: TableTileLayoutProfileRegistryImpl): ReplayTableNotesRecorder = ReplayTableNotesRecorder(modules, profiles, TablePropDescriberRegistryImpl(ExtensionFailurePolicy.Default, ExtensionCallFailureReporter.NONE), RoundInfoLineDisplayRegistryImpl(ExtensionFailurePolicy.Default, ExtensionCallFailureReporter.NONE), ComponentRegistryImpl(), registries)
+    private fun recorder(modules: MahjongModuleRegistryImpl, profiles: TableTileLayoutProfileRegistryImpl): ReplayTableNotesRecorder = ReplayTableNotesRecorder(modules, profiles, TablePropDescriberRegistryImpl(ExtensionFailurePolicy.Default, ExtensionCallFailureReporter.NONE), RoundInfoLineDisplayRegistryImpl(ExtensionFailurePolicy.Default, ExtensionCallFailureReporter.NONE), ComponentRegistryImpl(), registries, ExtensionFailurePolicy.Default, ExtensionCallFailureReporter.NONE)
 
     /** 測試用的規則模組 ID。 */
     private companion object {

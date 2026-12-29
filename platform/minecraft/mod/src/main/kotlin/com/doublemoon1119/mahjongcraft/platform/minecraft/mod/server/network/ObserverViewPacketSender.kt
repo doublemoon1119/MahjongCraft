@@ -187,6 +187,7 @@ class ObserverViewPacketSender(
                     aiPlayerIds = base.aiPlayerIds.map(Uuid::toString),
                     ruleDecision = base.ruleDecision?.toDto(),
                     handReadinessAnalysis = base.handReadinessAnalysis?.let { analysisDtoMapper.toDto(it.ruleModuleId, it.analysis) },
+                    spectatorHandAnalysis = base.spectatorHandAnalysis?.let(analysisDtoMapper::toDto),
                 )
             }
         }

@@ -66,6 +66,27 @@ class HistoryDatabaseFormatSampleTest {
         assertDatabaseSampleReadable(withFrames)
     }
 
+    /** 0.4.0 寫出的牌譜資料庫能開啟：封存的重播能完整解碼，待封存事件都能還原成事件。 */
+    @Test
+    fun `a history database written by 0_4_0 is readable`() = runBlocking<Unit> {
+        val copy = copyOf("samples/v0.4.0/history-database.sqlite")
+        withDatabase(copy) { store ->
+            assertTrue(frameCount(readReplayText(copy, store.readReplayIds().single())) > 0, "The replay lost its step frames")
+            assertPendingEventsReadable(store)
+        }
+    }
+
+    /** 0.4.0 寫出的重播能完整解碼，有與沒有交易中間畫面的兩份內容形狀相同。 */
+    @Test
+    fun `replays written by 0_4_0 are readable`() = runBlocking<Unit> {
+        val withFrames = readReplaySample("samples/v0.4.0/replay-with-frames.json.gz")
+        val withoutFrames = readReplaySample("samples/v0.4.0/replay-without-frames.json.gz")
+
+        assertTrue(frameCount(withFrames) > 0)
+        assertEquals(0, frameCount(withoutFrames))
+        assertEquals(shape(withFrames).map { it.size }, shape(withoutFrames).map { it.size })
+    }
+
     /**
      * 以重播寫入程式編碼一場對局。
      *
@@ -145,9 +166,38 @@ class HistoryDatabaseFormatSampleTest {
      * @param expected 目前寫出的重播 JSON。
      */
     private suspend fun assertReplaySampleReadable(path: String, expected: String) {
+        assertEquals(decode(expected), decode(readReplaySample(path)), "Sample $path reads differently from the current replay")
+    }
+
+    /**
+     * 讀出已提交的重播範例。
+     *
+     * @param path 範例位置。
+     * @return 重播 JSON。
+     */
+    private suspend fun readReplaySample(path: String): String {
         val read = HistoryReplayPayloadCodec.decompress(FormatContractFiles.read(path), HISTORY_REPLAY_QUERY_BYTES)
-        val text = checkNotNull(read as? HistoryReplayPayloadRead.Found) { "Sample $path is not readable: $read" }.payload
-        assertEquals(decode(expected), decode(text), "Sample $path reads differently from the current replay")
+        return checkNotNull(read as? HistoryReplayPayloadRead.Found) { "Sample $path is not readable: $read" }.payload
+    }
+
+    /**
+     * 複製已提交的資料庫範例，讓開啟資料庫不會改到範例。
+     *
+     * @param path 範例位置。
+     * @return 複製出的資料庫檔。
+     */
+    private fun copyOf(path: String): Path = createTempDirectory("mahjongcraft-history-sample-read-").resolve("history.sqlite").apply { writeBytes(FormatContractFiles.read(path)) }
+
+    /**
+     * 資料庫中有待封存事件，而且都能還原成事件。
+     *
+     * @param store 開啟的資料庫。
+     */
+    private suspend fun assertPendingEventsReadable(store: SqliteHistoryStore) {
+        val pending = store.readAllPending()
+        assertTrue(pending.isNotEmpty(), "The sample database must hold pending events")
+        val pendingEvents = PendingHistoryEvents()
+        pending.forEach { record -> pendingEvents.decode(record, mapper) }
     }
 
     /**
@@ -157,16 +207,12 @@ class HistoryDatabaseFormatSampleTest {
      * @param replay 目前寫出的封存對局重播 JSON。
      */
     private suspend fun assertDatabaseSampleReadable(replay: String) {
-        val copy = createTempDirectory("mahjongcraft-history-sample-read-").resolve("history.sqlite")
-        copy.writeBytes(FormatContractFiles.read(DATABASE))
+        val copy = copyOf(DATABASE)
         val description = FormatContractFiles.read(DATABASE_DESCRIPTION).decodeToString()
         withDatabase(copy) { store ->
             val replayId = store.readReplayIds().single()
             assertEquals(shape(replay), shape(readReplayText(copy, replayId)), "The sample database replay differs")
-            val pending = store.readAllPending()
-            assertTrue(pending.isNotEmpty(), "The sample database must hold pending events")
-            val pendingEvents = PendingHistoryEvents()
-            pending.forEach { record -> pendingEvents.decode(record, mapper) }
+            assertPendingEventsReadable(store)
         }
         assertEquals(description, FormatSampleText.fixUuids(describe(copy)), "The sample database does not match its description")
     }

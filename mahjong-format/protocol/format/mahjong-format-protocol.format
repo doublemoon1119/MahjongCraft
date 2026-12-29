@@ -183,6 +183,7 @@ CLASS game
   aiPlayerIds: List<kotlin.String>
   ruleDecision: rule_decision_snapshot?
   handReadinessAnalysis: hand_readiness_analysis?
+  spectatorHandAnalysis: spectator_hand_analysis?
 CLASS game_config
   ruleConfig: kotlinx.serialization.Polymorphic<MahjongRuleConfigDto>
   flowConfig: game_flow_config
@@ -610,6 +611,9 @@ CLASS single_choice
   previewTileIdsByOptionId: Map<kotlin.String, List<kotlin.String>>
   passOptionId: kotlin.String?
 OBJECT south
+CLASS spectator_hand_analysis
+  readiness: Map<kotlin.String, hand_readiness_analysis>
+  dealInTileIds: List<kotlin.String>
 CLASS start
   venueId: kotlin.String
 CLASS table_state_snapshot

@@ -148,7 +148,7 @@ internal abstract class HistoryReplaySettingsScreen(
             val heading = row is HistoryReplaySettingRow.Heading
             if (!heading) layout.fieldStripe(visibleIndex).renderIfStriped(context, index)
             val color = when {
-                heading -> HEADING_COLOR
+                heading -> ScreenRendering.SECTION_TEXT_COLOR
                 (row as? HistoryReplaySettingRow.Choice)?.lockedReason != null -> LOCKED_COLOR
                 else -> LABEL_COLOR
             }
@@ -217,9 +217,6 @@ internal abstract class HistoryReplaySettingsScreen(
 
         /** 目前視角文字的顏色。 */
         const val SUBTITLE_COLOR = 0xAAAAAA
-
-        /** 段落標題的顏色。 */
-        const val HEADING_COLOR = 0x8ED5DF
 
         /** 列名稱的顏色。 */
         const val LABEL_COLOR = 0xFFFFFF

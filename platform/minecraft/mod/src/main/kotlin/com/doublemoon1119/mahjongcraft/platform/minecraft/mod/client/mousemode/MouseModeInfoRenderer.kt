@@ -1,18 +1,22 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode
 
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.HandReadinessSnapshot
 import com.doublemoon1119.mahjongcraft.logic.base.Wind
 import com.doublemoon1119.mahjongcraft.logic.module.PublicPlayerIndicator
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.BuiltInRoundInfoLineKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.RoundInfoArgument
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.RoundInfoLine
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.automatic.AutomaticControlStatusHudRenderer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongClientConfigStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.hud.MouseModeHudElement
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.HandReadinessRows
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.player.ClientPlayerDisplayNameResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.player.playerInfoDisplayName
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PlayerInfoPanelRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PublicPlayerIndicatorTextResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.RoundInfoPanelRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel.WorldPanelBreakdownStyle
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientMahjongStateStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientTileAppearanceResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.time.RealTimeClientMonotonicClock
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.gameProfile
@@ -40,6 +44,7 @@ import kotlin.uuid.toKotlinUuid
  * - 玩家在空白處按住左鍵時，其他各家的分數改為與自己的分差。
  * - 牌牆中翻開的牌排在本局資訊的文字下方，牌牆藏起來時也看得到。
  * - 胡大牌演出與結算期間漸漸淡出，之後再淡入。進入與離開時跟著鏡頭淡入淡出。
+ * - 旁觀看得到各家手牌的對局時，列出各家聽的牌，可以在設定中關閉。
  * - 不受面板顯示設定影響，因為在這個鏡頭下看不到牌桌上方的面板。
  *
  * @property camera 滑鼠模式的鏡頭。
@@ -52,6 +57,9 @@ import kotlin.uuid.toKotlinUuid
  * @property positions 各個 HUD 的位置。
  * @property wall 找出牌牆中翻開的牌。
  * @property appearances 牌組外觀。
+ * @property stateStore 提供旁觀時各家聽的牌。
+ * @property waitRows 排出各家聽的牌。
+ * @property configStore 提供是否顯示聽的牌的設定。
  * @property clock 計算淡入淡出的時鐘。
  */
 class MouseModeInfoRenderer(
@@ -65,6 +73,9 @@ class MouseModeInfoRenderer(
     private val positions: MouseModeHudPositions,
     private val wall: MouseModeWall,
     private val appearances: ClientTileAppearanceResolver,
+    private val stateStore: ClientMahjongStateStore,
+    private val waitRows: HandReadinessRows,
+    private val configStore: MahjongClientConfigStore,
     private val clock: RealTimeClientMonotonicClock,
 ) {
     /** 正在顯示的牌桌與自己的座位。沒有顯示時為 null。 */
@@ -329,8 +340,25 @@ class MouseModeInfoRenderer(
         val name = playerInfoDisplayName(player) { id: Uuid ->
             displayNames.resolve(tableId = entity.managedTableId, playerId = id.toString(), isAiHint = true)
         }
-        return panels.box(player = player, name = name, isDealer = entity.dealerPlayerId == player.playerId, firstRows = changes)
+        return panels.box(
+            player = player,
+            name = name,
+            isDealer = entity.dealerPlayerId == player.playerId,
+            firstRows = changes,
+            readiness = entity.managedTableId?.let { waitsOf(it, player.playerId) }?.let(waitRows::rows).orEmpty(),
+        )
     }
+
+    /**
+     * 旁觀時一家聽的牌。
+     *
+     * @param tableId 牌桌識別碼。
+     * @param playerId 這一家的玩家。
+     * @return 手牌分析。沒有聽牌、不能看或關閉顯示時為 null。
+     */
+    fun waitsOf(tableId: Uuid, playerId: Uuid): HandReadinessSnapshot? = stateStore.spectatorHandAnalysis(tableId)
+        ?.takeIf { configStore.current.mouseMode.waitsEnabled }
+        ?.readiness?.get(playerId)
 
     private companion object {
         /** 範例的各家，自己在第一個。 */

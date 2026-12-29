@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history
 
 import com.doublemoon1119.mahjongcraft.format.protocol.api.extension.v0.NetworkDtoConverter
+import com.doublemoon1119.mahjongcraft.format.protocol.component.platform.TransparentTileViewDto
 import com.doublemoon1119.mahjongcraft.format.protocol.model.TileFaceViewDto
 import com.doublemoon1119.mahjongcraft.format.protocol.model.toDomain
 import com.doublemoon1119.mahjongcraft.logic.base.TileFaceView
@@ -44,3 +45,10 @@ internal fun TileFaceViewDto.toHistoryNameText(displayNames: TileDisplayNameRegi
  */
 internal fun TileFaceViewDto.isDisplayableHistoryFace(): Boolean = appearanceId?.let(NamespacedId::isValid) != false &&
     runCatching { tile.toDomain() }.isSuccess
+
+/**
+ * 牌譜回覆的牌面是否為透明牌。
+ *
+ * @return 帶有透明牌特徵時為 true。
+ */
+internal fun TileFaceViewDto.isTransparentHistoryFace(): Boolean = TransparentTileViewDto in views

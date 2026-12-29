@@ -33,6 +33,9 @@ internal class DiscardSteps(
     private val componentRegistry: ComponentRegistry,
     private val ids: IdSource,
 ) {
+    /** 把牌放到牌河並套用規則對捨牌的處理。 */
+    private val placement = DiscardPlacement(componentRegistry)
+
     /**
      * 把牌打到牌河，並套用規則對捨牌的處理。
      *
@@ -75,24 +78,7 @@ internal class DiscardSteps(
         } else {
             player
         }
-        val withDiscard = afterDecline
-            .copy(hand = remainingHand, discardPile = afterDecline.discardPile.discardTile(tile))
-            .recordAction(GameAction.Discard(tile.id))
-        val stateWithDiscard = ruleComponents.initializeCreatedRecords(
-            before = state,
-            after = state.copy(
-                players = state.players.map { if (it.id == player.id) withDiscard else it },
-                discardOrder = state.discardOrder + tile.id,
-            ),
-            source = "Discard",
-        )
-        val discardedPlayer = stateWithDiscard.players.first { it.id == player.id }
-        return ruleComponents.applyPlayerPatch(
-            tableState = stateWithDiscard,
-            player = discardedPlayer,
-            patch = module.onPlayerDiscarded(discardedPlayer),
-            source = "onPlayerDiscarded",
-        )
+        return placement.place(state = state, player = afterDecline, tile = tile, remainingHand = remainingHand, module = module)
     }
 
     /**

@@ -21,6 +21,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.catalogue.R
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.character.ClientAiCharacterPreviews
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.concurrency.ClientThreadCoroutineDispatcher
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongClientConfigStore
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.HandReadinessRows
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scene.GuideSceneRendererFactory
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryBrowsePage
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryBrowseStatus
@@ -75,6 +76,7 @@ import kotlin.time.Duration
  * @property sceneRenderers 建立牌桌場景的繪製器。
  * @property roundInfoPanel 本局資訊的文字來源。
  * @property infoPanels 某一家的視角固定在畫面上的資訊的繪製器。
+ * @property readinessRows 排出回放中各家聽的牌。
  * @property tileAssets 牌種與 Minecraft 素材的映射來源。
  * @property tileDisplayNames 牌面提示中牌名的查詢來源。
  * @property ruleCatalogue 從規則設定頁開啟規則一覽。
@@ -108,6 +110,7 @@ internal class HistoryBrowseSession(
     val sceneRenderers: GuideSceneRendererFactory,
     val roundInfoPanel: RoundInfoPanelRenderer,
     val infoPanels: MouseModeInfoPanels,
+    val readinessRows: HandReadinessRows,
     val tileAssets: MinecraftTileAssetRegistry,
     val tileDisplayNames: TileDisplayNameRegistry,
     private val ruleCatalogue: RuleCatalogueScreenController,

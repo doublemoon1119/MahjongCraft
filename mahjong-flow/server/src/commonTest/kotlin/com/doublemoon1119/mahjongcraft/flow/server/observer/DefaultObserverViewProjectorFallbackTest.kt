@@ -4,6 +4,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailu
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
 import com.doublemoon1119.mahjongcraft.flow.common.observer.model.ObserverBase
+import com.doublemoon1119.mahjongcraft.flow.server.game.analysis.SpectatorHandAnalysisPolicy
 import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicyImpl
 import com.doublemoon1119.mahjongcraft.flow.server.game.policy.HandReadinessVisibilityPolicy
 import com.doublemoon1119.mahjongcraft.logic.base.MeldType
@@ -181,6 +182,11 @@ class DefaultObserverViewProjectorFallbackTest {
         private val projector = DefaultObserverViewProjector(
             visibilityPolicy = policy,
             handReadinessVisibilityPolicy = HandReadinessVisibilityPolicy(moduleRegistry = registry, visibilityPolicy = policy),
+            spectatorHandAnalysisPolicy = SpectatorHandAnalysisPolicy(
+                moduleRegistry = registry,
+                visibilityPolicy = policy,
+                componentRegistry = componentRegistry,
+            ),
             moduleRegistry = registry,
             failurePolicy = ExtensionFailurePolicy.Default,
             failureListener = { _, _, failure -> degraded += failure },

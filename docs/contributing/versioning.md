@@ -80,6 +80,8 @@ CI checks these rules on every change:
   member of an interface only MahjongCraft implements or a new parent without abstract members, goes into
   `config/api-compatibility/accepted.txt` with a reason. The signature files cannot tell everything apart, such as an
   interface of the Minecraft API that became sealed; the lists above still need review.
+- `verifyReleasedSaves` fails when a sample save of a released version changed and the old one was not kept, see
+  [Saves from Released Versions](persistence.md#saves-from-released-versions).
 - `verifyPendingRemovals` fails when a version line reaches the version in which its compatibility code should be
   removed, see [Temporary Compatibility Code](#temporary-compatibility-code).
 - `verifyReleasedLibraries` builds the libraries that are still at a released version and compares them with the
@@ -88,8 +90,8 @@ CI checks these rules on every change:
 - `verifyPublishedLibraries` compiles the example extension of the last compatible release against that release and
   runs it, without compiling it again, with the current libraries.
 
-`verifyReleasePolicy` and `verifyPublishedLibraries` need the release tags; run `git fetch --tags` when one is
-missing. A line that is only bundled with the platform distributions, such as the built-in rules, has no tags and no
+`verifyReleasePolicy`, `verifyReleasedSaves` and `verifyPublishedLibraries` need the release tags; run
+`git fetch --tags` when one is missing. A line that is only bundled with the platform distributions, such as the built-in rules, has no tags and no
 reference signatures, so `verifyReleasePolicy` checks only its version and changelog.
 
 ## Versioned API Packages

@@ -4,6 +4,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.RoundInfo
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModeInfoPanels
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.covers
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.player.resolvedPlayerNameText
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.HandReadinessRow
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.RoundInfoPanelRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.info.MahjongPlayerInfoEntry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.BuiltInMinecraftTileAppearances
@@ -30,6 +31,7 @@ internal class HistoryReplaySeatPanels(
      * @property ownSeat 從哪個座位 index 看。
      * @property dealerSeat 莊家的座位 index。
      * @property turnSeat 輪到的座位 index。沒有輪到特定一家時為 null。
+     * @property readiness 各座位 index 關於聽的牌的各列。
      */
     data class Content(
         val lines: List<RoundInfoLine>,
@@ -39,6 +41,7 @@ internal class HistoryReplaySeatPanels(
         val ownSeat: Int,
         val dealerSeat: Int,
         val turnSeat: Int?,
+        val readiness: Map<Int, List<HandReadinessRow>>,
     )
 
     /** 最近一幀各家資訊的範圍，以座位 index 為鍵。 */
@@ -75,7 +78,12 @@ internal class HistoryReplaySeatPanels(
         playerAreas = panels.drawPlayers(
             context = context,
             boxes = content.players.filter { it.seatIndex in content.shownSeats }.map { player ->
-                panels.box(player = player, name = resolvedPlayerNameText(player.playerName).string, isDealer = player.seatIndex == content.dealerSeat)
+                panels.box(
+                    player = player,
+                    name = resolvedPlayerNameText(player.playerName).string,
+                    isDealer = player.seatIndex == content.dealerSeat,
+                    readiness = content.readiness[player.seatIndex].orEmpty(),
+                )
             },
             playerCount = content.players.size,
             ownSeat = content.ownSeat,

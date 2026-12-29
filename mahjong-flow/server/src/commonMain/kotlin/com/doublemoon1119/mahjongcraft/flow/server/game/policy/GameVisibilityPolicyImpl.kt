@@ -40,6 +40,24 @@ class GameVisibilityPolicyImpl(
     override fun publicSnapshotFor(game: Game): TableStateSnapshot = cut(game, observerId = null, canSpectate = false)
 
     /**
+     * 產生只含對局中一位玩家看得到的內容的快照，供只有桌況、沒有完整對局時使用。
+     *
+     * @param tableState 權威桌況，本局沒有尚未決定是否繼續的和牌。
+     * @param playerId 桌況中的玩家。
+     * @return 這位玩家可取得的快照。
+     */
+    fun playerSnapshotFor(tableState: TableState, playerId: Uuid): TableStateSnapshot {
+        val winnerIds = tableState.winnerPlayerIds()
+        return cut(
+            tableState = tableState,
+            winnerIds = winnerIds,
+            visibleHandPlayerIds = winnerIds + playerId,
+            reader = ComponentReadContext.Player(playerId),
+            tileReader = TileReadContext.Player(playerId, winnerIds),
+        )
+    }
+
+    /**
      * 依讀取者裁切對局。
      *
      * @param game 權威遊戲。
@@ -48,44 +66,66 @@ class GameVisibilityPolicyImpl(
      * @return 讀取者可取得的遊戲快照。
      */
     private fun cut(game: Game, observerId: Uuid?, canSpectate: Boolean): TableStateSnapshot {
-        val playerIds = game.tableState.players.mapTo(linkedSetOf()) { it.id }
-        val winnerIds = game.tableState.winnerPlayerIds(game.winContinuationPending())
-        val visibleHandPlayerIds = observerId?.let { visibleHandPlayerIds(game, it, canSpectate) }.orEmpty()
-        val module = moduleRegistry.getModule(game.tableState.config)
-        val snapshot = game.tableState.toSnapshot(visibleHandPlayerIds)
-        val authoritativePlayers = game.tableState.players.associateBy { it.id }
         val reader = when {
             observerId == null -> null
-            observerId in playerIds -> ComponentReadContext.Player(observerId)
+            game.tableState.players.any { it.id == observerId } -> ComponentReadContext.Player(observerId)
             canSpectate -> ComponentReadContext.Spectator(observerId)
             else -> null
         }
+        return cut(
+            tableState = game.tableState,
+            winnerIds = game.tableState.winnerPlayerIds(game.winContinuationPending()),
+            visibleHandPlayerIds = observerId?.let { visibleHandPlayerIds(game, it, canSpectate) }.orEmpty(),
+            reader = reader,
+            tileReader = if (reader != null && observerId != null) tileReadContext(game, observerId, canSpectate) else null,
+        )
+    }
+
+    /**
+     * 依已決定的讀取範圍裁切桌況。
+     *
+     * @param tableState 權威桌況。
+     * @param winnerIds 手牌公開的贏家。
+     * @param visibleHandPlayerIds 手牌可讀的玩家。
+     * @param reader 讀取桌況、玩家與副露組件的情境。只取得公開內容時為 null。
+     * @param tileReader 讀取牌面的情境。只取得公開內容時為 null。
+     * @return 裁切後的快照。
+     */
+    private fun cut(
+        tableState: TableState,
+        winnerIds: Set<Uuid>,
+        visibleHandPlayerIds: Set<Uuid>,
+        reader: ComponentReadContext?,
+        tileReader: TileReadContext?,
+    ): TableStateSnapshot {
+        val module = moduleRegistry.getModule(tableState.config)
+        val snapshot = tableState.toSnapshot(visibleHandPlayerIds)
+        val authoritativePlayers = tableState.players.associateBy { it.id }
         val tableViews = if (reader != null) {
             componentRegistry.project(
                 context = ComponentProjectionContext(
                     ruleModuleId = module.id,
-                    tableState = game.tableState,
+                    tableState = tableState,
                     ownerType = BuiltInComponentOwners.TABLE,
-                    owner = game.tableState,
+                    owner = tableState,
                     reader = reader,
                 ),
-                components = game.tableState.components,
+                components = tableState.components,
             )
         } else {
             ComponentViewSet.EMPTY
         }
-        val tiles = if (reader != null) resolveTiles(game.tableState) else emptyList()
+        val tiles = if (reader != null) resolveTiles(tableState) else emptyList()
         val byId = tiles.associateBy { it.area.tile.id }
-        val tileReader = if (reader != null && observerId != null) tileReadContext(game, observerId, canSpectate) else null
         fun projectTile(tile: IdentifiedTileSnapshot): IdentifiedTileSnapshot = tile.copy(
-            face = tileReader?.let { byId[tile.id]?.faceViewFor(it, module.id, game.tableState, componentRegistry) },
+            face = tileReader?.let { byId[tile.id]?.faceViewFor(it, module.id, tableState, componentRegistry) },
         )
         val projected = snapshot.mapTiles(::projectTile)
         return projected.copy(
             componentViews = tableViews,
             publicTileIds = tiles.filter { it.canRead(TileReadContext.Public(winnerIds)) }.mapTo(mutableSetOf()) { it.area.tile.id },
             tilePoseStates = tiles.filter {
-                it.pose != defaultTileRegionComponents(game.tableState, it.area)[BuiltInTileComponents.POSE]
+                it.pose != defaultTileRegionComponents(tableState, it.area)[BuiltInTileComponents.POSE]
             }.map { TilePoseState(it.area.tile.id, it.pose) }.sortedBy { it.tileId.toString() },
             players = projected.players.map { playerSnapshot ->
                 val player = checkNotNull(authoritativePlayers[playerSnapshot.id])
@@ -93,7 +133,7 @@ class GameVisibilityPolicyImpl(
                     componentRegistry.project(
                         context = ComponentProjectionContext(
                             ruleModuleId = module.id,
-                            tableState = game.tableState,
+                            tableState = tableState,
                             ownerType = BuiltInComponentOwners.PLAYER,
                             owner = player,
                             reader = reader,
@@ -112,7 +152,7 @@ class GameVisibilityPolicyImpl(
                                 componentRegistry.project(
                                     context = ComponentProjectionContext(
                                         ruleModuleId = module.id,
-                                        tableState = game.tableState,
+                                        tableState = tableState,
                                         ownerType = BuiltInComponentOwners.MELD,
                                         owner = meld,
                                         reader = reader,

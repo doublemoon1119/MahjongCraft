@@ -336,6 +336,33 @@ object MinecraftClientConfigScreenKeys {
     /** 恢復預設值按鈕的說明。 */
     const val RESET_DEFAULTS_DESCRIPTION: String = "mahjongcraft.client_config.reset_defaults.description"
 
+    /** 外觀設定段落的標題。 */
+    const val HEADING_APPEARANCE: String = "mahjongcraft.client_config.heading.appearance"
+
+    /** 滑鼠模式鏡頭段落的標題。 */
+    const val HEADING_CAMERA: String = "mahjongcraft.client_config.heading.camera"
+
+    /** 對局資訊段落的標題。 */
+    const val HEADING_MATCH_INFO: String = "mahjongcraft.client_config.heading.match_info"
+
+    /** 其他設定段落的標題。 */
+    const val HEADING_OTHER: String = "mahjongcraft.client_config.heading.other"
+
+    /** 只在遊玩時有作用的段落的標題。 */
+    const val HEADING_PLAYING: String = "mahjongcraft.client_config.heading.playing"
+
+    /** 結算段落的標題。 */
+    const val HEADING_SETTLEMENT: String = "mahjongcraft.client_config.heading.settlement"
+
+    /** 只在旁觀時有作用的段落的標題。 */
+    const val HEADING_SPECTATING: String = "mahjongcraft.client_config.heading.spectating"
+
+    /** 牌桌顯示段落的標題。 */
+    const val HEADING_TABLE_DISPLAY: String = "mahjongcraft.client_config.heading.table_display"
+
+    /** 牌的提示段落的標題。 */
+    const val HEADING_TILE_HINTS: String = "mahjongcraft.client_config.heading.tile_hints"
+
     /** 滑鼠模式類別。 */
     const val CATEGORY_MOUSE_MODE: String = "mahjongcraft.client_config.category.mouse_mode"
 
@@ -401,6 +428,18 @@ object MinecraftClientConfigScreenKeys {
 
     /** 旁觀時攤開其他手牌的說明。 */
     const val MOUSE_MODE_LAID_HANDS_DESCRIPTION: String = "mahjongcraft.client_config.mouse_mode.laid_hands.description"
+
+    /** 滑鼠模式旁觀時顯示各家聽的牌設定。 */
+    const val MOUSE_MODE_WAITS: String = "mahjongcraft.client_config.mouse_mode.waits"
+
+    /** 滑鼠模式旁觀時顯示各家聽的牌設定說明。 */
+    const val MOUSE_MODE_WAITS_DESCRIPTION: String = "mahjongcraft.client_config.mouse_mode.waits.description"
+
+    /** 滑鼠模式旁觀時標示放銃牌設定。 */
+    const val MOUSE_MODE_DEAL_IN_TILES: String = "mahjongcraft.client_config.mouse_mode.deal_in_tiles"
+
+    /** 滑鼠模式旁觀時標示放銃牌設定說明。 */
+    const val MOUSE_MODE_DEAL_IN_TILES_DESCRIPTION: String = "mahjongcraft.client_config.mouse_mode.deal_in_tiles.description"
 
     /** 投影透明牌的欄位。 */
     const val MOUSE_MODE_TILE_PROJECTION: String = "mahjongcraft.client_config.mouse_mode.tile_projection"

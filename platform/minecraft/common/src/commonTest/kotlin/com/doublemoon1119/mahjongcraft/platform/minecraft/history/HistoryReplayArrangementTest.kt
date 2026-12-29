@@ -94,7 +94,7 @@ class HistoryReplayArrangementTest {
             register(TableTileLayoutProfileDefinition(RULE_MODULE_ID, profile, passingAreaIds = passingAreaIds))
         }
         val networkRegistries = DefaultNetworkDtoRegistries().also(::registerBundledNetworkDtos)
-        val recorder = ReplayTableNotesRecorder(modules, profiles, TablePropDescriberRegistryImpl(ExtensionFailurePolicy.Default, ExtensionCallFailureReporter.NONE), RoundInfoLineDisplayRegistryImpl(ExtensionFailurePolicy.Default, ExtensionCallFailureReporter.NONE), ComponentRegistryImpl(), networkRegistries)
+        val recorder = ReplayTableNotesRecorder(modules, profiles, TablePropDescriberRegistryImpl(ExtensionFailurePolicy.Default, ExtensionCallFailureReporter.NONE), RoundInfoLineDisplayRegistryImpl(ExtensionFailurePolicy.Default, ExtensionCallFailureReporter.NONE), ComponentRegistryImpl(), networkRegistries, ExtensionFailurePolicy.Default, ExtensionCallFailureReporter.NONE)
         val table = GameInitializer.initialize(Uuid.random(), List(PLAYERS) { Uuid.random() }, module, randomness = testRoundRandomness()).tableState
         val discarder = table.currentPlayer
         val discarded = discarder.hand.tiles.first()

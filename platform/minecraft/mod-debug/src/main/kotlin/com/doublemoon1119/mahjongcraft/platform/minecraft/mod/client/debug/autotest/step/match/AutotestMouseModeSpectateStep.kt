@@ -1,8 +1,11 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.step.match
 
+import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.camera.TableCameraOrbit
+import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftClientConfigScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.figure.FigureOpacity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongClientConfigStore
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MouseModeDiscardStyle
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestContext
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestCursor
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestMouse
@@ -17,29 +20,36 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.enterMouseMode
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.inMouseMode
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.leaveMouseMode
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.loadBotScenario
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.mouseMode
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.mouseModeCamera
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.mouseModeCameraSettled
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.openBotRoom
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.startBotMatch
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.waitUntilIdle
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.MouseModeHook
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModeInfoRenderer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile.MouseModeDealInTiles
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientMahjongStateStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tile.ClientHandTileLayoutController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongBotEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongTableStatusEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTileEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.autotest.AutotestBotPlayer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.autotest.AutotestServerTable
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mousemode.MinecraftMouseModeKeys
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleModuleIds
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import net.minecraft.core.BlockPos
+import net.minecraft.network.chat.Component
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.player.Player
 import net.minecraft.world.phys.Vec3
 import org.koin.core.context.GlobalContext
 import org.lwjgl.glfw.GLFW
 import kotlin.uuid.Uuid
+import kotlin.uuid.toKotlinUuid
 
 /**
  * 滑鼠模式的旁觀：機器人在另一張牌桌對局，本機玩家沒有對局，站在旁邊以按鍵進入。
@@ -47,6 +57,7 @@ import kotlin.uuid.Uuid
  * - 方向鍵與點資訊框都可以換到另一家的方向。
  * - 只能看，點牌桌不會離開。看得到牌面時，正在看的那一家的手牌移到鏡頭前面，換方向後換成另一家的。
  * - 開啟設定後，其他人的手牌攤開平放。按住右鍵拖曳可以轉動鏡頭，擋住牌桌的人變成半透明，按方向鍵後回到正對著一家。
+ * - 各家的資訊列出聽的牌，會放銃的手牌染成紅色，都可以在設定中關閉。
  * - 對局結束後自動離開。
  */
 internal object AutotestMouseModeSpectateStep : AutotestStep {
@@ -69,7 +80,18 @@ internal object AutotestMouseModeSpectateStep : AutotestStep {
                 GlobalContext.get().get<ClientMahjongStateStore>().allowsSpectating(tableId) &&
                     context.client.level?.entitiesForRendering()?.any { it is MahjongTableStatusEntity && it.managedTableId == tableId } == true
             }
-            if (synced) context.watch(tableId)
+            if (!synced) return
+            if (!context.check("The opening presentation finishes", context.waitUntilIdle(tableId))) return
+            // 機器人聽一萬到九萬，兩家聽二、五、八萬，另一家聽一、四筒但是振聽。
+            if (!context.loadBotScenario(bot, SCENARIO_ID)) return
+            // 輪到機器人打牌。加速時思考時間很快用完，不暫停的話對局會在檢查完之前打完。
+            AutotestWorldServices.debug().decisionTimeoutHold.open(tableId).use {
+                if (!context.check("The scenario presentation finishes", context.waitUntilIdle(tableId))) return
+                // 載入情境會換成新的一場。
+                val scenarioMatchId = context.onServer { server -> AutotestWorldServices.services(server).authoritativeStore.state.value.games[tableId]?.matchId }
+                if (!context.check("The scenario match is at the table", scenarioMatchId != null) || scenarioMatchId == null) return
+                context.watch(tableId, scenarioMatchId, botId = bot.uuid.toKotlinUuid())
+            }
         } finally {
             withContext(NonCancellable) {
                 AutotestCursor.release()
@@ -84,14 +106,18 @@ internal object AutotestMouseModeSpectateStep : AutotestStep {
      * 進入旁觀、換方向，再等對局結束時自動離開。
      *
      * @param tableId 機器人的牌桌。
+     * @param matchId 正在旁觀的對局。
+     * @param botId 聽牌的機器人。
      */
-    private suspend fun AutotestContext.watch(tableId: Uuid) {
+    private suspend fun AutotestContext.watch(tableId: Uuid, matchId: Uuid, botId: Uuid) {
         if (!enterMouseMode("spectated table")) return
         check("The mode only watches", mouseMode.isSpectating)
         check("The watched hand moves to the camera", waitUntil(MOUSE_MODE_CAMERA_TICKS) { mouseModeCamera.handTarget != null && mouseModeCameraSettled() })
         val others = client.level?.entitiesForRendering()?.toList().orEmpty().filter { it is Player && it !== client.player }
         check("The watched player does not block the camera", others.isNotEmpty() && waitUntil(MOUSE_MODE_CAMERA_TICKS) { others.all(MouseModeHook::hides) }, "${others.map { it.position() }}")
+        checkWaits(tableId, matchId, botId)
         screenshot("watching")
+        checkSettingsList()
 
         val first = mouseModeCamera.target
         checkNotNull(client.screen).keyPressed(GLFW.GLFW_KEY_RIGHT, 0, 0)
@@ -104,6 +130,7 @@ internal object AutotestMouseModeSpectateStep : AutotestStep {
         checkNotNull(client.screen).keyReleased(GLFW.GLFW_KEY_RIGHT, 0, 0)
         check("The camera settles at the next seat", waitUntil(MOUSE_MODE_CAMERA_TICKS) { mouseModeCamera.handTarget != null && mouseModeCameraSettled() })
         check("The player on the side is shown", waitUntil(MOUSE_MODE_CAMERA_TICKS) { others.all { MouseModeHook.opacity(it) == 1f } })
+        check("The next seat keeps the waits and the marked tiles", shownWaits(tableId, botId) > 0 && markedTiles(tableId) > 0)
         screenshot("next-seat")
 
         checkLaidHands(tableId)
@@ -126,6 +153,80 @@ internal object AutotestMouseModeSpectateStep : AutotestStep {
         if (!endMatch(tableId)) return
         check("The end of the match leaves the mode", waitUntil { !mouseMode.isActive && client.screen == null })
         check("The camera returns to the player", waitUntil(MOUSE_MODE_CAMERA_TICKS) { !mouseModeCamera.isAway })
+    }
+
+    /**
+     * 只有聽牌的那一家列出聽的牌，別家手上的萬子都標示會放銃。關閉設定後兩者都不顯示。
+     *
+     * @param tableId 機器人的牌桌。
+     * @param matchId 正在旁觀的對局。
+     * @param botId 聽牌的機器人。
+     */
+    private suspend fun AutotestContext.checkWaits(tableId: Uuid, matchId: Uuid, botId: Uuid) {
+        val config = configStore.current
+        val store = GlobalContext.get().get<ClientMahjongStateStore>()
+        if (!awaitWhileMatchAt("The waits reach the spectator", tableId, matchId) { store.spectatorHandAnalysis(tableId)?.readiness?.size == SEAT_COUNT }) return
+        check("The waiting player lists every wait", shownWaits(tableId, botId) == WAIT_COUNT, "${shownWaits(tableId, botId)} waits")
+        // 振聽的那一家不能榮和，所以筒子都不危險。
+        val dangerous = store.gameSnapshot(tableId)?.players.orEmpty().flatMap { player ->
+            player.hand.standingTiles.filter { tile ->
+                val face = tile.face?.tile as? Tile.Numeric
+                face?.suit == Tile.Suit.Character && (player.id != botId || face.value in OPPONENT_WAITS)
+            }
+        }.mapTo(mutableSetOf()) { it.id }
+        val marked = store.spectatorHandAnalysis(tableId)?.dealInTileIds
+        check("Exactly the tiles that can be won on are marked", dangerous.isNotEmpty() && marked == dangerous, "expected $dangerous, marked $marked")
+        check("Every dangerous tile is drawn as marked", markedTiles(tableId) == dangerous.size, "${markedTiles(tableId)} of ${dangerous.size}")
+        try {
+            configStore.save(config.copy(mouseMode = config.mouseMode.copy(waitsEnabled = false, dealInTilesEnabled = false)))
+            check("Turning the settings off hides the waits and the marks", shownWaits(tableId, botId) == 0 && markedTiles(tableId) == 0)
+            waitTicks(MOUSE_MODE_TICKS)
+            screenshot("waits-off")
+        } finally {
+            configStore.save(config)
+        }
+    }
+
+    /** 一家的資訊中列出幾種聽的牌。 */
+    private fun shownWaits(tableId: Uuid, playerId: Uuid): Int = GlobalContext.get().get<MouseModeInfoRenderer>().waitsOf(tableId, playerId)?.analysis?.waitingTiles.orEmpty().size
+
+    /** 這張牌桌有幾張手牌染成紅色。 */
+    private fun AutotestContext.markedTiles(tableId: Uuid): Int {
+        val markers = GlobalContext.get().get<MouseModeDealInTiles>()
+        return client.level?.entitiesForRendering()?.count { it is MahjongTileEntity && it.managedTableId == tableId && markers.marks(it) } ?: 0
+    }
+
+    /** 旁觀時展開的設定清單列出攤開其他手牌的開關，不列出只用於遊玩的打牌方式。 */
+    private suspend fun AutotestContext.checkSettingsList() {
+        val config = configStore.current
+
+        /** 顯示這個文字的按鈕是否在畫面上。 */
+        fun shown(label: Component): Boolean = mouseMode.settingsButtonCenter(client, label.string) != null
+        val opener = mouseMode.settingsButtonCenter(client, Component.translatable(MinecraftMouseModeKeys.SETTINGS).string)
+        if (!check("The settings button is shown while watching", opener != null) || opener == null) return
+        // 只有攤開其他手牌是關閉的，畫面上的「關閉」就是它的開關。
+        val onlyLaidHandsOff = config.mouseMode.copy(
+            autoEnterEnabled = true,
+            wallEnabled = true,
+            tileProjectionEnabled = true,
+            handAnalysisEnabled = true,
+            laidHandsEnabled = false,
+            waitsEnabled = true,
+            dealInTilesEnabled = true,
+            discardStyle = MouseModeDiscardStyle.SINGLE_CLICK,
+        )
+        try {
+            configStore.save(config.copy(mouseMode = onlyLaidHandsOff))
+            AutotestMouse.click(client, opener.first, opener.second)
+            check("The settings list opens while watching", waitUntil(MOUSE_MODE_TICKS) { shown(Component.translatable(MinecraftMouseModeKeys.MORE_SETTINGS)) })
+            check("The settings list shows the options for watching", shown(Component.translatable(MinecraftClientConfigScreenKeys.DISABLED)))
+            check("The settings list leaves out the options for playing", !shown(Component.translatable(MinecraftClientConfigScreenKeys.MOUSE_MODE_DISCARD_STYLE_SINGLE)))
+            screenshot("settings")
+            checkNotNull(client.screen).keyPressed(GLFW.GLFW_KEY_ESCAPE, 0, 0)
+            check("Escape closes the settings list while watching", waitUntil(MOUSE_MODE_TICKS) { !shown(Component.translatable(MinecraftMouseModeKeys.MORE_SETTINGS)) } && inMouseMode())
+        } finally {
+            configStore.save(config)
+        }
     }
 
     /**
@@ -227,6 +328,15 @@ internal object AutotestMouseModeSpectateStep : AutotestStep {
 
     /** 步驟中止對局時的原因。 */
     private const val ABORT_REASON_ID = "mahjongcraft:autotest_mouse_mode_spectate"
+
+    /** 機器人聽九種牌、其他三家已經立直的情境。 */
+    private const val SCENARIO_ID = "mahjongcraft:riichi/debug/before_suucha_riichi"
+
+    /** 機器人聽幾種牌。 */
+    private const val WAIT_COUNT = 9
+
+    /** 其他家能榮和的萬子數字。 */
+    private val OPPONENT_WAITS = setOf(2, 5, 8)
 
     /** 機器人玩家的名稱。 */
     private const val BOT_NAME = "MahjongBot3"

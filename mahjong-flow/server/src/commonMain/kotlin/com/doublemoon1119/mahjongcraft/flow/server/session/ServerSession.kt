@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.flow.server.session
 
 import com.doublemoon1119.mahjongcraft.flow.server.game.abort.AbortGameUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.action.GameActionCommandMapper
+import com.doublemoon1119.mahjongcraft.flow.server.game.analysis.SpectatorHandAnalysisPolicy
 import com.doublemoon1119.mahjongcraft.flow.server.game.automation.AiDecisionExecutor
 import com.doublemoon1119.mahjongcraft.flow.server.game.automation.AiTurnDriver
 import com.doublemoon1119.mahjongcraft.flow.server.game.automation.AutomaticDecisionDriver
@@ -237,6 +238,15 @@ class ServerSession(
         HandReadinessVisibilityPolicy(
             moduleRegistry = ports.mahjongModuleRegistry,
             visibilityPolicy = gameVisibilityPolicy,
+        )
+    }
+
+    /** 向看得到各家手牌的旁觀者提供各家聽的牌與會放銃的牌。 */
+    private val spectatorHandAnalysisPolicy: SpectatorHandAnalysisPolicy by lazy {
+        SpectatorHandAnalysisPolicy(
+            moduleRegistry = ports.mahjongModuleRegistry,
+            visibilityPolicy = gameVisibilityPolicy,
+            componentRegistry = ports.componentRegistry,
         )
     }
 
@@ -594,6 +604,7 @@ class ServerSession(
         DefaultObserverViewProjector(
             visibilityPolicy = gameVisibilityPolicy,
             handReadinessVisibilityPolicy = handReadinessVisibilityPolicy,
+            spectatorHandAnalysisPolicy = spectatorHandAnalysisPolicy,
             moduleRegistry = ports.mahjongModuleRegistry,
             failurePolicy = ports.extensionFailurePolicy,
             failureListener = ports.observerViewProjectionFailureListener,

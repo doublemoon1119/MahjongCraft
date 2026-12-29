@@ -3,6 +3,8 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.integration.touho
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.character.v0.AiCharacterDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.character.v0.client.AiCharacterPreviewHandle
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.character.v0.client.AiCharacterPreviewProvider
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.character.v0.client.AiCharacterPreviewRegion
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.measureEntityModelHeight
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.integration.touhoulittlemaid.MaidCharacter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.integration.touhoulittlemaid.TouhouLittleMaidIntegration
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid
@@ -24,6 +26,14 @@ internal object MaidPreviewProvider : AiCharacterPreviewProvider {
      */
     private class MaidPreview(private val maid: EntityMaid) : AiCharacterPreviewHandle {
         override val entity: Entity get() = maid
+
+        /** 女僕的頭部。量不出模型的高度時，當作一般體型。 */
+        override val portraitRegion: AiCharacterPreviewRegion
+            get() = MaidPortrait.region(
+                canvasSize = maxOf(maid.bbHeight, maid.bbWidth),
+                eyeHeight = maid.eyeHeight,
+                modelHeight = TouhouLittleMaidIntegration.calls.call(null) { measureEntityModelHeight(entity = maid, halfWidth = MaidPortrait.HEAD_HALF_WIDTH) },
+            )
 
         override fun close() = maid.discard()
     }

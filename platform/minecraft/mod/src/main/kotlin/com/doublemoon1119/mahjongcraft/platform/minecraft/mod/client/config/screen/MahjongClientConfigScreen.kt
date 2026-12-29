@@ -15,6 +15,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.hud.
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.row.ConfigRow
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.row.ConfigRowControls
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.row.MouseModeConfigRows
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.row.MouseModeConfigSection
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.ControlTooltip
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.FormScreenLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.MahjongScreen
@@ -258,7 +259,7 @@ class MahjongClientConfigScreen internal constructor(
             val y = layout.fieldControlY(layout.fieldRowTop(index))
             val active = !draftStale && !automaticDraft.state().pending && (!row.remote || !automaticDraft.state().stale)
             when (row) {
-                is ConfigRow.Information -> Unit
+                is ConfigRow.Heading, is ConfigRow.Information -> Unit
                 is ConfigRow.Action -> addRenderableWidget(
                     RestartableMarqueeButtonWidget.builder(row.name) { row.activate() }
                         .dimensions(layout.contentLeft, y, layout.contentWidth, FormScreenLayout.BUTTON_HEIGHT)
@@ -448,9 +449,20 @@ class MahjongClientConfigScreen internal constructor(
         var hoveredLabel: Component? = null
         rows().drop(rowScroll.index).take(layout.visibleFieldCount).forEachIndexed { index, row ->
             val rowTop = layout.fieldRowTop(index)
-            layout.fieldStripe(index).renderIfStriped(context, rowScroll.index + index)
+            if (row !is ConfigRow.Heading) layout.fieldStripe(index).renderIfStriped(context, rowScroll.index + index)
             val hovered = when (row) {
                 is ConfigRow.Action -> null
+                is ConfigRow.Heading -> ScreenRendering.label(
+                    context = context,
+                    textRenderer = font,
+                    label = row.name,
+                    x = layout.contentLeft,
+                    y = layout.fieldLabelY(rowTop),
+                    maximumWidth = layout.contentWidth,
+                    mouseX = mouseX,
+                    mouseY = mouseY,
+                    color = ScreenRendering.SECTION_TEXT_COLOR,
+                )
                 is ConfigRow.Information -> ScreenRendering.label(
                     context = context,
                     textRenderer = font,
@@ -554,6 +566,7 @@ class MahjongClientConfigScreen internal constructor(
         Category.GAME_PANELS -> presentationRows(MahjongPresentationToggleSection.GAME_PANELS)
         Category.MOUSE_MODE -> mouseModeRows()
         Category.VISUAL_FEEDBACK -> listOf(
+            heading(MinecraftClientConfigScreenKeys.HEADING_APPEARANCE),
             ConfigRow.Action(
                 name = Component.translatable(MinecraftThemeScreenKeys.OPEN),
                 description = Component.translatable(MinecraftThemeScreenKeys.OPEN_DESCRIPTION),
@@ -565,14 +578,18 @@ class MahjongClientConfigScreen internal constructor(
                 read = { it.tileLabelsEnabled },
                 update = { config, enabled -> config.copy(tileLabelsEnabled = enabled) },
             ),
-            localToggle(
+        ) + presentationRows(MahjongPresentationToggleSection.VISUAL_FEEDBACK) + listOf(
+            element = localToggle(
                 nameKey = MinecraftClientConfigScreenKeys.ACCEPT_ROOM_INVITATIONS,
                 descriptionKey = MinecraftClientConfigScreenKeys.ACCEPT_ROOM_INVITATIONS_DESCRIPTION,
                 read = { it.roomInvitationsEnabled },
                 update = { config, enabled -> config.copy(roomInvitationsEnabled = enabled) },
             ),
-        ) + presentationRows(MahjongPresentationToggleSection.VISUAL_FEEDBACK)
+        )
     }
+
+    /** 建立標題為 [translationKey] 的段落標題。 */
+    private fun heading(translationKey: String): ConfigRow = ConfigRow.Heading(Component.translatable(translationKey))
 
     /** 開啟 HUD 位置編輯器，返回時回到這個畫面。這個畫面必須已經顯示。 */
     internal fun openHudLayoutEditor() {
@@ -627,12 +644,15 @@ class MahjongClientConfigScreen internal constructor(
         },
     )
 
-    /** 滑鼠模式的設定列，與滑鼠模式中的設定面板共用同一份選項。 */
-    private fun mouseModeRows(): List<ConfigRow> = MouseModeConfigRows.rows(draft.mouseMode) { updated ->
+    /** 滑鼠模式的設定列，與滑鼠模式中的設定面板共用同一份選項。牌桌顯示的說明放在那個段落的最後。 */
+    private fun mouseModeRows(): List<ConfigRow> = MouseModeConfigRows.sections(draft.mouseMode) { updated ->
         draft = draft.copy(mouseMode = updated)
         saveFailed = false
         rebuild()
-    } + ConfigRow.Information(Component.translatable(MinecraftClientConfigScreenKeys.MOUSE_MODE_PANELS_NOTE))
+    }.flatMap { (section, rows) ->
+        val note = ConfigRow.Information(Component.translatable(MinecraftClientConfigScreenKeys.MOUSE_MODE_PANELS_NOTE)).takeIf { section == MouseModeConfigSection.TABLE }
+        listOf(heading(section.translationKey)) + rows + listOfNotNull(note)
+    }
 
     /**
      * 供 HUD 位置編輯器量測自動操作狀態預覽的項目名稱。本局有權威快照時用實際支援的項目，
@@ -673,21 +693,23 @@ class MahjongClientConfigScreen internal constructor(
     }
 
     /**
-     * 依宣告順序建立某個分頁的顯示項目開關列。
+     * 依宣告順序建立某個分頁的顯示項目開關列，有分段時每個段落前面加上標題。
      *
      * @param section 要列出的分頁。
-     * @return 這個分頁每個顯示項目一列的開關列。
+     * @return 段落標題，以及這個分頁每個顯示項目一列的開關列。
      */
     private fun presentationRows(section: MahjongPresentationToggleSection): List<ConfigRow> = MahjongPresentationToggle.entries
         .filter { it.section == section }
-        .map { toggle ->
-            localToggle(
-                nameKey = toggle.nameKey,
-                descriptionKey = toggle.descriptionKey,
-                read = { toggle.read(it.presentationVisibility) },
-                update = { config, enabled -> config.copy(presentationVisibility = toggle.update(config.presentationVisibility, enabled)) },
-            )
-        }
+        .groupBy { it.group }
+        .flatMap { (group, toggles) -> listOfNotNull(group?.let { heading(it.translationKey) }) + toggles.map(::presentationRow) }
+
+    /** 建立顯示項目 [toggle] 的開關列。 */
+    private fun presentationRow(toggle: MahjongPresentationToggle): ConfigRow = localToggle(
+        nameKey = toggle.nameKey,
+        descriptionKey = toggle.descriptionKey,
+        read = { toggle.read(it.presentationVisibility) },
+        update = { config, enabled -> config.copy(presentationVisibility = toggle.update(config.presentationVisibility, enabled)) },
+    )
 
     /** 在目前輸入事件完成後安全重建 widgets，避免舊 widget 被重新設為 focus。 */
     private fun rebuild() {

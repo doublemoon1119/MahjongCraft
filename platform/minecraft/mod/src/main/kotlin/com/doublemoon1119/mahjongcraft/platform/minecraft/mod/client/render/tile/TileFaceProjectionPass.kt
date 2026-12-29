@@ -9,7 +9,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.wit
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.MinecraftTileAssetRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.toAssetKey
 import com.mojang.blaze3d.vertex.PoseStack
-import com.mojang.math.Axis
 import net.minecraft.client.Camera
 import org.joml.Matrix3f
 import org.joml.Matrix4f
@@ -65,18 +64,11 @@ class TileFaceProjectionPass(
                 val matrices = PoseStack()
                 matrices.last().pose().set(cameraRotation)
                 matrices.last().normal().set(Matrix3f(cameraRotation))
-                matrices.translate(center.x - eye.x, center.y + TABLE_LIFT - eye.y, center.z - eye.z)
-                // 轉成 X 往圖案右邊、Y 往圖案下緣、Z 往桌面下方。
-                matrices.mulPose(Axis.YP.rotationDegrees(-tile.projection.yawDegrees))
-                matrices.mulPose(Axis.XP.rotationDegrees(90f))
-                faces.renderWorldPanel(
+                matrices.translate(center.x - eye.x, center.y - eye.y, center.z - eye.z)
+                faces.renderTableProjection(
                     assetKey = tile.face.toAssetKey(tileAssetRegistry),
-                    centerX = 0f,
-                    centerY = 0f,
-                    width = tile.size.width.toFloat(),
-                    height = tile.size.height.toFloat(),
-                    alpha = tile.projection.opacity,
-                    z = 0f,
+                    projection = tile.projection,
+                    size = tile.size,
                     matrices = matrices,
                     consumers = buffers,
                     appearance = appearances.resolve(tile.tableId),
@@ -88,9 +80,6 @@ class TileFaceProjectionPass(
     }
 
     private companion object {
-        /** 圖案離桌面多高，避免與桌面重疊閃爍。 */
-        const val TABLE_LIFT = 0.003
-
         /** 繪製緩衝的起始容量。 */
         const val BUFFER_CAPACITY = 16 * 1024
     }

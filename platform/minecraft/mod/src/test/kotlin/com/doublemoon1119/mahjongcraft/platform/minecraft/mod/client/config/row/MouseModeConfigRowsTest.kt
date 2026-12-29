@@ -18,6 +18,8 @@ class MouseModeConfigRowsTest {
         assertEquals(CONFIG.copy(pitchDegrees = 50), changed<ConfigRow.Number>(MinecraftClientConfigScreenKeys.MOUSE_MODE_PITCH) { it.change(50) })
         assertEquals(CONFIG.copy(wallEnabled = false), changed<ConfigRow.Toggle>(MinecraftClientConfigScreenKeys.MOUSE_MODE_WALL) { it.toggle() })
         assertEquals(CONFIG.copy(laidHandsEnabled = true), changed<ConfigRow.Toggle>(MinecraftClientConfigScreenKeys.MOUSE_MODE_LAID_HANDS) { it.toggle() })
+        assertEquals(CONFIG.copy(waitsEnabled = false), changed<ConfigRow.Toggle>(MinecraftClientConfigScreenKeys.MOUSE_MODE_WAITS) { it.toggle() })
+        assertEquals(CONFIG.copy(dealInTilesEnabled = false), changed<ConfigRow.Toggle>(MinecraftClientConfigScreenKeys.MOUSE_MODE_DEAL_IN_TILES) { it.toggle() })
         assertEquals(CONFIG.copy(tileProjectionEnabled = false), changed<ConfigRow.Toggle>(MinecraftClientConfigScreenKeys.MOUSE_MODE_TILE_PROJECTION) { it.toggle() })
         assertEquals(CONFIG.copy(handAnalysisEnabled = false), changed<ConfigRow.Toggle>(MinecraftClientConfigScreenKeys.MOUSE_MODE_HAND_ANALYSIS) { it.toggle() })
         assertEquals(
@@ -28,6 +30,17 @@ class MouseModeConfigRowsTest {
             expected = CONFIG.copy(quickDiscardDrawn = MouseModeQuickInput.DOUBLE_CLICK_BLANK),
             actual = changed<ConfigRow.Choice>(MinecraftClientConfigScreenKeys.MOUSE_MODE_QUICK_DISCARD) { it.select(MouseModeQuickInput.DOUBLE_CLICK_BLANK.ordinal) },
         )
+    }
+
+    /** 遊玩與旁觀各自只列出用得到的段落，兩邊合起來沒有漏掉任何一個。 */
+    @Test
+    fun `playing and spectating list only the sections they use`() {
+        val playing = MouseModeConfigSection.entries.filter { it.appliesTo(spectating = false) }
+        val spectating = MouseModeConfigSection.entries.filter { it.appliesTo(spectating = true) }
+
+        assertEquals(listOf(MouseModeConfigSection.CAMERA, MouseModeConfigSection.TABLE, MouseModeConfigSection.PLAYING), playing)
+        assertEquals(listOf(MouseModeConfigSection.CAMERA, MouseModeConfigSection.TABLE, MouseModeConfigSection.SPECTATING), spectating)
+        assertEquals(MouseModeConfigSection.entries, MouseModeConfigRows.sections(CONFIG) {}.keys.toList())
     }
 
     /** 選項列顯示目前的選項。 */
@@ -54,7 +67,7 @@ class MouseModeConfigRowsTest {
     }
 
     /** 名稱使用這個翻譯鍵的列。 */
-    private fun rowOf(nameKey: String, change: (MouseModeConfig) -> Unit): ConfigRow = MouseModeConfigRows.rows(CONFIG, change = change).single { (it.name.contents as TranslatableContents).key == nameKey }
+    private fun rowOf(nameKey: String, change: (MouseModeConfig) -> Unit): ConfigRow = MouseModeConfigRows.sections(CONFIG, change = change).values.flatten().single { (it.name.contents as TranslatableContents).key == nameKey }
 
     private companion object {
         /** 與預設不同的設定，確認其他欄位保留下來。 */

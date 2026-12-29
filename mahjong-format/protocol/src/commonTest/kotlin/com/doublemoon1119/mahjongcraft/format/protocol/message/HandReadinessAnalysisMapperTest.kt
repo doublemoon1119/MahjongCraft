@@ -8,6 +8,7 @@ import com.doublemoon1119.mahjongcraft.logic.judgment.HandReadinessAnalysis
 import com.doublemoon1119.mahjongcraft.logic.judgment.WaitingTileAvailability
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.uuid.Uuid
 
 /** 手牌分析 DTO 轉回領域模型時，每個欄位都照原值保留。 */
 class HandReadinessAnalysisMapperTest {
@@ -35,5 +36,18 @@ class HandReadinessAnalysisMapperTest {
         )
         assertEquals(expected, dto.toDomain())
         assertEquals(null, dto.copy(statusIndicatorId = null).toDomain().analysis.statusIndicatorId)
+    }
+
+    /** 各家的分析依玩家轉換，會放銃的牌保留識別碼。 */
+    @Test
+    fun `spectator analysis maps players and tiles`() {
+        val playerId = Uuid.random()
+        val tileId = Uuid.random()
+        val analysis = HandReadinessAnalysisDto(ruleModuleId = "mahjongcraft:riichi", waitingTiles = emptyList(), statusIndicatorId = "example:ready")
+
+        val domain = SpectatorHandAnalysisDto(readiness = mapOf(playerId.toString() to analysis), dealInTileIds = listOf(tileId.toString())).toDomain()
+
+        assertEquals(mapOf(playerId to analysis.toDomain()), domain.readiness)
+        assertEquals(setOf(tileId), domain.dealInTileIds)
     }
 }

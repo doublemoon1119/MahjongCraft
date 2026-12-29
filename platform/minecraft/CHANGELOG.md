@@ -42,19 +42,12 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
 - Resource packs can replace the buttons and the background of screens, HUD panels and the panels shown at the table.
 - Change the theme of the mod from the client settings, with a preview of screens, blocks, items, entities and scenes
   before applying it. The built-in Wooden Theme has wood and green felt screens and wooden tile backs.
-- Mouse Mode: press `'` during a match to look down at the table and play with the cursor. Click a tile to discard it and
-  use the buttons above the hand for calls and wins. The Settings button in the top right corner changes the camera, the
-  hand tilt and the controls while you play, and lets you drag the information and buttons on the table to other places.
-  The wall and the hand analysis can be hidden, and face-up indicator tiles in the wall are also listed in the top left
-  corner. In riichi mahjong, those still to be revealed show their backs. Press F1 to hide everything but the table.
-  Drag the tiles in your hand to put them in your own order. This turns auto sort off until you turn it on again.
-  Point at a call button to raise the tiles of your hand it uses, and hold the left button on an empty area to see how
-  far each player is ahead of or behind you.
-  The faces of transparent tiles in other hands are also shown on the table in front of them, which can be turned off.
-  Click an empty area of a settlement to move on; once every online player in the match has done so, the next page comes early.
-  It also shows nearby matches you are not playing in. Drag with the right button to look at them from any angle;
-  anyone in the way of the table turns translucent. Turn on Lay Other Hands Flat in the settings to read every hand at
-  once if the room shows hands to spectators.
+- Mouse Mode: press `'` during a match to look down at the table and play with the cursor. Click a tile to discard it,
+  drag tiles to arrange your hand, and use the buttons above the hand for calls and wins. The Settings button in the
+  top right corner changes the camera and what is shown, and lets you move the information on the screen.
+- Mouse Mode also lets you watch nearby matches from any angle. If the room shows hands to spectators, you can lay every
+  hand flat, see what each player waits for, and see which tiles would deal in, marked in red. Players in the match never
+  receive this information.
 - A sound plays when you have a choice to make, such as a call or a win. It can be turned off in the client
   settings and replaced by a resource pack.
 - Resource packs can replace the sounds of the settlement panels and the win showcases without changing the same sounds
@@ -82,9 +75,20 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
 - Riichi mahjong: Liability Payment can be turned off in the room settings, for four and three players.
 - Replays: tiles discarded right after being drawn look darker in the discards. This can be turned off in the
   visibility settings of the replay. It also works for matches saved earlier.
+- Replays show what each player waits for, with how many are left and states such as furiten, and mark the tiles in hand
+  that would deal in in red. Each can be turned off in the visibility settings of the replay. Replays saved by 0.4.0 show
+  only the tiles each player waits for, and nothing for players who chose a void suit in Sichuan mahjong.
+- Replays: the faces of transparent tiles in standing hands are also shown on the table in front of them. These and the
+  wall can be hidden in the visibility settings of the replay. Face-up tiles in the wall stay on the table.
 
 ### Changed
 
+- By default the records of the last 3000 matches are kept with no age limit, instead of 100 matches for 90 days. The
+  limit of 256 MiB on disk stays. Existing config files keep their values, so older records are still removed there. To
+  use the new values, set `max-matches = 3000` and `retention-days = 0` under `[history]`, in
+  `config/mahjongcraft/server.toml` on a server or `serverconfig/mahjongcraft.toml` in the save of a single-player
+  world.
+- On Forge and NeoForge, the portrait of a maid from Touhou Little Maid shows her head instead of the whole body.
 - Discards in riichi and Sichuan mahjong now go to the corner on the player's right after three rows, in rows of three,
   and stack from the first discard once that corner is full. Placed discards no longer move when the wall runs out.
   Extension rules with discards in rows follow the same layout. When their tilted or inset wall leaves no room for the
@@ -112,6 +116,7 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
   and hold Ctrl while scrolling to change the angle. Choose the seat again to straighten the view, or click another
   player's info panel to watch from there. The free view is unchanged.
 - A drawn tile that is sorted to the right end of your hand now slides into place instead of lifting over nothing.
+- The Game Panels, Appearance & Feedback and Mouse Mode tabs of the client settings group their options under headings.
 
 ### Fixed
 
@@ -179,15 +184,10 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
 - 資源包可以替換介面的按鈕，以及介面、HUD 與牌桌上各種面板的背景。
 - 可以在用戶端設定更換模組的主題，套用前能先預覽介面、方塊、物品、實體和場景。內建「木質主題」，包含木紋與綠絨布介面，
   以及木紋牌背。
-- 滑鼠模式：對局中按 `'` 從上方看著牌桌，用游標操作。點一下手牌就會打出，手牌上方的按鈕可以鳴牌與胡牌。右上角的「設定」可以邊打邊
-  調整鏡頭、手牌傾斜與操作方式，也可以直接在牌桌上拖動各項資訊與按鈕的位置。
-  牌牆與手牌分析可以各自關閉，牌牆中翻開的指示牌也會列在左上角，日麻還沒翻開的以牌背顯示。按 F1 可以隱藏介面，只看牌桌。
-  按住手牌拖曳可以自己排順序，自動整理手牌會隨之關閉，重新開啟後恢復排序。
-  指著吃、碰、槓的按鈕時，會用到的手牌稍微浮起，按住空白處可以看各家比自己多或少幾分。
-  別家手上的透明牌，牌面也會顯示在手牌前方的桌面上，可以在設定中關閉。
-  結算時點空白處表示看完了，同一場在線上的玩家都點過就提早換頁。
-  也可以用來旁觀附近的對局。旁觀時按住右鍵拖曳可以從任何角度看，擋住牌桌的人會變成半透明。
-  也可以在設定中開啟「攤開其他手牌」，在房間允許旁觀者看手牌時同時看到各家的手牌。
+- 滑鼠模式：對局中按 `'` 從上方俯視牌桌，用游標打牌。點手牌打出，拖曳可以自己排列，吃碰槓與和牌使用手牌上方的按鈕。
+  右上角的「設定」可以調整鏡頭與顯示的內容，也可以移動畫面上的資訊。
+- 滑鼠模式也可以用來旁觀附近的對局，從任何角度觀看。房間允許旁觀者看手牌時，可以攤開各家的手牌、
+  看到各家聽哪些牌，會放銃的牌以紅色標示。對局中的玩家不會收到這些資訊。
 - 可以吃、碰、槓或胡牌等，需要自己選擇時播放提示音。可以在用戶端設定關閉，也可以用資源包替換。
 - 資源包可以單獨替換結算面板與大牌演出的音效，不影響遊戲中其他地方的同一個音效。
 - 內建可選用的「傳統牌面」資源包，只更換麻將牌的牌面，可以搭配任何主題使用。
@@ -208,9 +208,17 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
 - [指令說明](https://github.com/doublemoon1119/MahjongCraft/blob/main/platform/minecraft/commands.md)（英文）列出所有指令。
 - 日本麻將：四人與三人的房間設定都可以關閉包牌。
 - 牌譜回放：摸進後直接打出的牌在牌河中會變暗，以前保存的牌譜也適用。可以在回放的可見性設定關閉。
+- 牌譜回放：列出各家聽哪些牌、剩餘張數與振聽等狀態，手牌中會放銃的牌以紅色標示，可以在回放的可見性設定各自關閉。
+  0.4.0 的牌譜只列出各家聽的牌，川麻選了定缺的玩家不列出。
+- 牌譜回放：立著的手牌中，透明牌的牌面也會顯示在前方的桌面上。回放的可見性設定可以隱藏這些牌面與牌牆，
+  牌牆中翻開的牌仍留在桌上。
 
 ### 變更
 
+- 預設保留最近 3000 場牌譜，不限天數；原本是 100 場、90 天。磁碟用量上限維持 256 MiB。已有的設定檔維持原本的數值，舊牌譜仍會
+  照舊被清理。要改用新的預設值，請在 `[history]` 將 `max-matches` 改為 `3000`、`retention-days` 改為 `0`。伺服器的設定檔是
+  `config/mahjongcraft/server.toml`，單人世界的在存檔資料夾的 `serverconfig/mahjongcraft.toml`。
+- Forge 與 NeoForge：車萬女僕的女僕頭像改為只顯示頭部，不再是縮小的全身。
 - 日麻與四川麻將的牌河超過三排後，改放到玩家右手邊的角落，每排三張，角落放滿後從第一張的位置往上疊。
   牌牆摸完時，已經打出的牌不再移動位置。牌河整齊排列的擴充規則也採用這個擺法。牌牆斜擺或內縮得讓角落放不下時，
   放滿三排後直接往上疊。
@@ -230,6 +238,7 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
   本局資訊與各家資訊固定在畫面上，可以在可見性設定隱藏。
   按住右鍵拖曳可以轉動鏡頭，滾輪可以拉近拉遠，按住 Ctrl 滾動可以改變俯視的角度。再選一次那一家就會轉正，
   點另一家的玩家資訊面板可以改看那一家。自由視角維持不變。
+- 客戶端設定的遊戲面板、外觀與提示、滑鼠模式分頁，選項依用途分段並加上標題。
 
 ### 修正
 

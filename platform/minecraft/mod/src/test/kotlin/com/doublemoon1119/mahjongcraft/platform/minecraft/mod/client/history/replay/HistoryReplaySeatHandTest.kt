@@ -77,6 +77,19 @@ class HistoryReplaySeatHandTest {
         assertEquals(listOf<Float?>(90f, 90f), turned.map { it.poseDegrees })
     }
 
+    /** 移到鏡頭前面的手牌，桌上的樣子仍然立在原位。攤平的手牌在桌上也是攤平的。 */
+    @Test
+    fun `the look on the table ignores the camera`() {
+        val arranged = mapOf(0 to arranged(0, TileRegion.HAND, seat = 1), 1 to arranged(1, TileRegion.HAND, seat = 2))
+        val hand = HistoryReplaySeatHand()
+        hand.settle(arranged, frame(arranged, closeUpSeat = 1).copy(handsLaid = true))
+
+        val onTable = tiles(arranged).map(hand::onTable)
+
+        assertEquals(tiles(arranged)[0].transform(), onTable[0])
+        assertEquals(90f, onTable[1].poseDegrees)
+    }
+
     /** 直接換到另一步時，新的手牌馬上在鏡頭前面，已經不在手上的牌馬上在桌上。 */
     @Test
     fun `jumping to another step does not move tiles across`() {

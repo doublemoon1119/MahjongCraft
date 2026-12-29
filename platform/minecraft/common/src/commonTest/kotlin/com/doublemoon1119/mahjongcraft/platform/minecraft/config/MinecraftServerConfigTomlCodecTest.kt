@@ -182,7 +182,7 @@ class MinecraftServerConfigTomlCodecTest {
     fun `test history defaults use expected durations`() {
         val config = MinecraftHistoryConfig()
 
-        assertEquals(90.days, config.retention)
+        assertEquals(Duration.ZERO, config.retention)
         assertEquals(250.milliseconds, config.queryMinimumInterval)
         assertEquals(1_000.milliseconds, config.queryRejectionReplyInterval)
         assertEquals(256L * MinecraftSqliteHistoryConfig.BYTES_PER_MIB, config.sqlite.maxDiskBytes)

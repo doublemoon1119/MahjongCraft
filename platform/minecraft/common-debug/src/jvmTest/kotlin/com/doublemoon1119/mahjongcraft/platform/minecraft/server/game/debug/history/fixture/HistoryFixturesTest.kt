@@ -1,14 +1,11 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.history.fixture
 
-import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
-import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.HistoryOutboxEvent
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryRoundEvents
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryRoundPosition
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryRoundState
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionSubmission
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinRoundDirective
-import com.doublemoon1119.mahjongcraft.flow.server.game.history.generation.HeadlessHistoryMatchRunner
 import com.doublemoon1119.mahjongcraft.format.persistence.history.HistoryRecordingPersistenceMapper
 import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.CompactReplayCodec
 import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.CompactReplayRoundReader
@@ -23,9 +20,6 @@ import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiExhaustiv
 import com.doublemoon1119.mahjongcraft.rules.sichuan.flow.server.SichuanRuleDecisionResolver
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanSettlementIds
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.action.TaiwanGameAction
-import com.doublemoon1119.mahjongcraft.rules.testing.aiStrategyServices
-import com.doublemoon1119.mahjongcraft.rules.testing.bundledCoreExtensionRegistries
-import com.doublemoon1119.mahjongcraft.rules.testing.bundledHeadlessFlowRegistries
 import com.doublemoon1119.mahjongcraft.rules.testing.bundledPersistenceRegistries
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -97,7 +91,7 @@ class HistoryFixturesTest {
     fun `every fixture can be read back in full`() = runTest {
         val registries = bundledPersistenceRegistries()
         HistoryFixtures.ALL.forEach { fixture ->
-            val events = playEvents(fixture)
+            val events = playFixtureEvents(fixture)
             val document = CompactReplayCodec.encodeCompact(events, HistoryRecordingPersistenceMapper(registries), registries, ReplayPresentationNotes.NONE)
             val result = CompactReplayRoundReader(registries.componentViews).readAll(document, events.first().matchId)
             assertIs<ReplayReadResult.Success<Unit>>(result, "${fixture.id}: $result")
@@ -213,7 +207,7 @@ class HistoryFixturesTest {
      * @param fixture 測試牌譜。
      * @return 整場依序產生的事實。
      */
-    private suspend fun play(fixture: HistoryFixture): List<HistoryFact> = playEvents(fixture).map { it.fact }
+    private suspend fun play(fixture: HistoryFixture): List<HistoryFact> = playFixtureEvents(fixture).map { it.fact }
 
     /**
      * 打完整場、存成牌譜後讀回第一局，依打牌順序列出每張捨牌。
@@ -222,7 +216,7 @@ class HistoryFixturesTest {
      * @return 牌與是否為摸切。
      */
     private suspend fun firstRoundDiscards(fixture: HistoryFixture): List<Pair<String, Boolean>> {
-        val events = playEvents(fixture)
+        val events = playFixtureEvents(fixture)
         val matchId = events.first().matchId
         val registries = bundledPersistenceRegistries()
         val document = CompactReplayCodec.encodeCompact(events, HistoryRecordingPersistenceMapper(registries), registries, ReplayPresentationNotes.NONE)
@@ -231,29 +225,6 @@ class HistoryFixturesTest {
         val state = assertIs<ReplayReadResult.Success<HistoryRoundState>>(reader.readState(document, matchId, 1, HistoryRoundPosition.AfterTransaction(count - 1))).value
         val discards = state.players.flatMap { it.discards }.associateBy { it.tile }
         return state.discardOrder.map { state.tileCatalog.tiles[it.tileIndex].tile.toString() to discards.getValue(it).isDiscardedFromDraw }
-    }
-
-    /**
-     * 照腳本打完整場，確認腳本全部執行完。
-     *
-     * @param fixture 測試牌譜。
-     * @return 整場依序產生的歷史事件。
-     */
-    private suspend fun playEvents(fixture: HistoryFixture): List<HistoryOutboxEvent> {
-        val core = bundledCoreExtensionRegistries()
-        val runtime = HistoryFixtureRuntime.create(
-            fixture = fixture,
-            registries = bundledHeadlessFlowRegistries(core),
-            aiStrategyServices = core.aiStrategyServices(),
-            failurePolicy = ExtensionFailurePolicy.Default,
-        )
-        val events = mutableListOf<HistoryOutboxEvent>()
-        HeadlessHistoryMatchRunner(runtime).events().collect { progress ->
-            runtime.store.acknowledgeHistoryEvents(progress.events.mapTo(mutableSetOf()) { it.matchId to it.sequence })
-            events += progress.events
-        }
-        runtime.verify()
-        return events
     }
 
     /**

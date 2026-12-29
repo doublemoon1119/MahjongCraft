@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.re
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryPageFrame
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryScreenLayout
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -40,6 +41,17 @@ class HistoryReplayLayoutTest {
         assertTrue(layout.list.x > layout.viewSelector.right)
         assertTrue(layout.list.y >= layout.fullscreenToggle.bottom)
         assertTrue(layout.controls.bottom <= layout.footerTop)
+    }
+
+    /** 交易列放得下時延伸到捲軸的位置，與上方的按鈕對齊；需要捲動時留出捲軸。 */
+    @Test
+    fun `transaction rows use the scrollbar space only when nothing scrolls`() {
+        val layout = HistoryReplayLayout.measure(width = 480, height = 270, labelWidth = LABEL_WIDTH, speedSelectorWidth = SPEED_WIDTH)
+
+        val fitting = layout.listRows(contentHeight = layout.list.height)
+        assertEquals(layout.soundsButton.right, fitting.right)
+        assertEquals(layout.handSelector.right, fitting.right)
+        assertTrue(layout.listRows(contentHeight = layout.list.height + 1).right < layout.listScrollbarX)
     }
 
     /** 全螢幕：場景佔滿視窗，進度條與播放控制列都在底部的控制區內，全螢幕按鈕在場景右上角。 */

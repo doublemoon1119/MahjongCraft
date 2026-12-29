@@ -80,6 +80,17 @@ internal object AutotestScreensStep : AutotestStep {
     private suspend fun AutotestContext.configSubScreens() {
         GlobalContext.get().get<MahjongClientConfigScreenController>().openFromCommand()
         if (!check("The config screen opens again", waitForScreen("MahjongClientConfigScreen"))) return
+        listOf(
+            MinecraftClientConfigScreenKeys.CATEGORY_GAME_PANELS to "game-panels",
+            MinecraftClientConfigScreenKeys.CATEGORY_VISUAL_FEEDBACK to "visual-feedback",
+            MinecraftClientConfigScreenKeys.CATEGORY_MOUSE_MODE to "mouse-mode",
+        ).forEach { (category, name) ->
+            if (!check("The $name settings are opened", pressButton(category))) return
+            waitTicks(SCREEN_SETTLE_TICKS)
+            screenshot("config-$name")
+        }
+        if (!check("The HUD settings are opened", pressButton(MinecraftClientConfigScreenKeys.CATEGORY_HUD))) return
+        waitTicks(SCREEN_SETTLE_TICKS)
         if (!check("The HUD layout button is pressed", pressButton(MinecraftClientConfigScreenKeys.EDIT_HUD_LAYOUT))) return
         if (!check("The HUD layout editor opens", waitForScreen("MahjongHudLayoutEditorScreen"))) return
         waitTicks(SCREEN_SETTLE_TICKS)

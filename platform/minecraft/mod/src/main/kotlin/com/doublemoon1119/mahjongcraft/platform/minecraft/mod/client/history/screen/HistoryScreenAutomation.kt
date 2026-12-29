@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.screen
 
 import com.doublemoon1119.mahjongcraft.logic.MahjongCraftPlatformApi
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.replay.HistoryReplayDrawnTiles
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.replay.HistoryReplaySeatViewState
 
 /**
@@ -137,6 +138,38 @@ interface HistoryScreenAutomation {
      * @return 正在回放而已切換時為 true。
      */
     fun automationShowReplayPanels(shown: Boolean): Boolean
+
+    /**
+     * 改變回放是否顯示牌牆與投影透明牌。
+     *
+     * @param wall 是否顯示牌牆。
+     * @param projection 是否投影透明牌。
+     * @return 正在回放而已改變時為 true。
+     */
+    fun automationShowReplayTiles(wall: Boolean, projection: Boolean): Boolean
+
+    /**
+     * 改變回放是否列出聽的牌與標示會放銃的牌。
+     *
+     * @param waits 是否列出聽的牌。
+     * @param dealInTiles 是否標示會放銃的牌。
+     * @return 正在回放而已改變時為 true。
+     */
+    fun automationShowReplayHandAnalysis(waits: Boolean, dealInTiles: Boolean): Boolean
+
+    /**
+     * 回放目前這一步列出聽的牌的座位。
+     *
+     * @return 座位 index。不在回放畫面或沒有列出時為空。
+     */
+    fun automationReplayWaitingSeats(): Set<Int>
+
+    /**
+     * 回放場景上一幀畫出的牌。
+     *
+     * @return 牌的張數。不在回放畫面或還沒有畫出來時為 null。
+     */
+    fun automationReplayDrawnTiles(): HistoryReplayDrawnTiles?
 
     /**
      * 改變回放的視角。

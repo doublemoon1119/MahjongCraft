@@ -177,6 +177,8 @@ private fun MutableComponent.appendMouseModeChanges(from: MouseModeConfig, to: M
     append(MinecraftClientConfigScreenKeys.MOUSE_MODE_QUICK_DISCARD, MouseModeConfig::quickDiscardDrawn, MouseModeConfigTexts::quickInput)
     append(MinecraftClientConfigScreenKeys.MOUSE_MODE_WALL, MouseModeConfig::wallEnabled, ::clientBooleanText)
     append(MinecraftClientConfigScreenKeys.MOUSE_MODE_LAID_HANDS, MouseModeConfig::laidHandsEnabled, ::clientBooleanText)
+    append(MinecraftClientConfigScreenKeys.MOUSE_MODE_WAITS, MouseModeConfig::waitsEnabled, ::clientBooleanText)
+    append(MinecraftClientConfigScreenKeys.MOUSE_MODE_DEAL_IN_TILES, MouseModeConfig::dealInTilesEnabled, ::clientBooleanText)
     append(MinecraftClientConfigScreenKeys.MOUSE_MODE_TILE_PROJECTION, MouseModeConfig::tileProjectionEnabled, ::clientBooleanText)
     append(MinecraftClientConfigScreenKeys.MOUSE_MODE_HAND_ANALYSIS, MouseModeConfig::handAnalysisEnabled, ::clientBooleanText)
 }

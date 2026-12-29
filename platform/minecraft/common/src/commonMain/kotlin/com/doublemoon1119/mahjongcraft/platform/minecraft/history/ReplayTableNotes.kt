@@ -29,6 +29,7 @@ import kotlinx.serialization.json.booleanOrNull
  * @property tableProps 規則描述的桌上物件，例如點棒。
  * @property drawHandReveals 流局（包含途中流局）結束時各座位的手牌是否公開：公開的倒下、其他的蓋起來。本局先胡牌退場的座位與不是流局
  * 結束的桌況不列出。
+ * @property handAnalysis 各家聽的牌與會放銃的牌。本局已經結束時沒有內容。沒有記下時為 null，例如 0.4.0 保存的牌譜。
  */
 data class ReplayTableNotes(
     val extraWallReach: Set<TileWallPlacement>,
@@ -38,6 +39,7 @@ data class ReplayTableNotes(
     val playerIndicators: Map<Int, List<PublicPlayerIndicator>>,
     val tableProps: List<TablePropPlacement>,
     val drawHandReveals: Map<Int, Boolean>,
+    val handAnalysis: ReplayHandAnalysis?,
 ) {
     /**
      * 寫成牌譜保存的 JSON 物件。空的項目不寫。
@@ -55,6 +57,7 @@ data class ReplayTableNotes(
             if (indicators.isNotEmpty()) put(INDICATORS, ReplayPanelNotesFormat.encodeIndicators(indicators))
             if (tableProps.isNotEmpty()) put(TABLE_PROPS, JsonArray(tableProps.map { ReplayPanelNotesFormat.encodeProp(it, registries) }))
             if (drawHandReveals.isNotEmpty()) put(DRAW_HANDS, JsonObject(drawHandReveals.entries.associate { (seat, revealed) -> seat.toString() to JsonPrimitive(revealed) }))
+            handAnalysis?.let { put(HAND_ANALYSIS, ReplayHandAnalysisFormat.encode(it, registries)) }
         }
         return fields.takeIf { it.isNotEmpty() }?.let(::JsonObject)
     }
@@ -85,8 +88,11 @@ data class ReplayTableNotes(
         /** 流局手牌公開欄位。 */
         private const val DRAW_HANDS: String = "drawHands"
 
+        /** 各家聽的牌與會放銃的牌欄位。 */
+        private const val HAND_ANALYSIS: String = "hands"
+
         /** 所有欄位名稱。 */
-        private val FIELDS: Set<String> = setOf(WALL_REACH, SCATTER_SEED, ROUND_INFO, TABLE_INFO, INDICATORS, TABLE_PROPS, DRAW_HANDS)
+        private val FIELDS: Set<String> = setOf(WALL_REACH, SCATTER_SEED, ROUND_INFO, TABLE_INFO, INDICATORS, TABLE_PROPS, DRAW_HANDS, HAND_ANALYSIS)
 
         /** 沒有任何附註時的內容。 */
         val EMPTY: ReplayTableNotes = ReplayTableNotes(
@@ -97,10 +103,11 @@ data class ReplayTableNotes(
             playerIndicators = emptyMap(),
             tableProps = emptyList(),
             drawHandReveals = emptyMap(),
+            handAnalysis = null,
         )
 
         /**
-         * 讀取牌譜保存的附註原文。
+         * 讀取牌譜保存的附註原文。各家聽的牌與會放銃的牌不影響擺放，格式不符時只當作沒有記下。
          *
          * @param text 附註原文。沒有附註時為 null。
          * @param registries 讀取桌上物件中牌面所用的網路資料登記。
@@ -132,6 +139,7 @@ data class ReplayTableNotes(
                 }
                 else -> return null
             }
+            val handAnalysis = root[HAND_ANALYSIS]?.let { ReplayHandAnalysisFormat.decode(it, registries) }
             return ReplayTableNotes(
                 extraWallReach = reach,
                 scatterPatternSeed = seed,
@@ -140,6 +148,7 @@ data class ReplayTableNotes(
                 playerIndicators = indicators,
                 tableProps = props,
                 drawHandReveals = drawHands,
+                handAnalysis = handAnalysis,
             )
         }
 

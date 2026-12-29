@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.flow.client.observer
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.HandReadinessSnapshot
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.SpectatorHandAnalysis
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTileSnapshot
 import com.doublemoon1119.mahjongcraft.logic.table.TableStateSnapshot
 import kotlin.uuid.Uuid
@@ -15,6 +16,7 @@ import kotlin.uuid.Uuid
  * @property game 依觀看政策裁切過的對局快照。
  * @property aiPlayerIds 由 AI 操控的玩家，依收到的順序，不重複。
  * @property handReadiness 只向該局參與者本人公開的目前手牌分析。沒有時為 null。
+ * @property spectatorHandAnalysis 只向看得到各家手牌的旁觀者公開的各家聽牌與放銃牌。沒有時為 null。
  */
 data class ClientGameView(
     val matchId: Uuid,
@@ -23,6 +25,7 @@ data class ClientGameView(
     val game: TableStateSnapshot,
     val aiPlayerIds: List<Uuid>,
     val handReadiness: HandReadinessSnapshot?,
+    val spectatorHandAnalysis: SpectatorHandAnalysis?,
 ) {
     /**
      * 依牌 UUID 索引的快照中的牌：牌山、手牌、副露、牌河與移出的牌。

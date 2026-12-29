@@ -732,7 +732,7 @@ object CompactReplayCodec {
             layout = state.physicalWallLayout,
             wallTileIds = state.tileWall.getAllTiles().map { it.id } + state.reservedWallTiles.map { it.id },
         ) { tileId -> index.tileIds.getValue(tileId.toString()) }
-        val notes = presentationNotes.notesFor(state)
+        val notes = presentationNotes.notesFor(state) { tileId -> index.tileIds.getValue(tileId.toString()) }
         // 視窗身分只用於驗證即時提交，不屬於可回放的牌局內容。
         (gameplay[ReplaySourceKeys.TURN_PHASE] as? JsonObject)?.let { phase ->
             (phase[ReplaySourceKeys.TURN_PHASE_REACTION] as? JsonObject)?.let { reaction ->

@@ -13,18 +13,18 @@ import net.minecraft.world.entity.Entity
 import net.minecraft.world.phys.AABB
 
 /**
- * 把放在麻將桌席位上的女僕坐墊當成座位，玩家與女僕都能坐。坐墊必須面向桌子。
+ * 把放在麻將桌席位上的車萬女僕的椅子當成座位，玩家與女僕都能坐。椅子必須面向桌子。
  *
- * 整合停用後坐墊不能再坐，但仍占著席位，已經坐著的實體也照常算坐著。
+ * 整合停用後椅子不能再坐，但仍占著席位，已經坐著的實體也照常算坐著。
  */
 internal object MaidChairSeatProvider : SeatProvider<ServerLevel, Entity> {
-    /** 坐墊的實體類型。以類型尋找，整合停用後才不需要車萬女僕的類別。 */
+    /** 椅子的實體類型。以類型尋找，整合停用後才不需要車萬女僕的類別。 */
     private const val CHAIR_ID = "touhou_little_maid:chair"
 
-    /** 查詢坐墊的水平距離。實際的位置誤差由入座流程檢查。 */
+    /** 查詢椅子的水平距離。實際的位置誤差由入座流程檢查。 */
     private const val HORIZONTAL_RANGE = 0.5
 
-    /** 查詢坐墊的垂直距離。 */
+    /** 查詢椅子的垂直距離。 */
     private const val VERTICAL_RANGE = 1.0
 
     override fun resolve(world: ServerLevel, request: SeatRequest): List<SeatTarget<ServerLevel, Entity>> {
@@ -46,9 +46,9 @@ internal object MaidChairSeatProvider : SeatProvider<ServerLevel, Entity> {
 }
 
 /**
- * 一張女僕坐墊。
+ * 一張車萬女僕的椅子。
  *
- * @property chair 坐墊實體。
+ * @property chair 椅子實體。
  * @property emptyFeetY 沒有乘客時，坐下後腳底的世界座標 Y。整合停用後查不到，以席位的高度代替。
  */
 private class MaidChairSeatTarget(private val chair: Entity, private val emptyFeetY: Double) : SeatTarget<ServerLevel, Entity> {

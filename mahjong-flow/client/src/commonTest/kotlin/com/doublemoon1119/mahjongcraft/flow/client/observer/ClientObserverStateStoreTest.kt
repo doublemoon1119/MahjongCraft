@@ -182,6 +182,7 @@ class ClientObserverStateStoreTest {
             game = FakeTableStateFactory.create(id = venueId, players = players, config = config).toSnapshot(setOf(localPlayerId)),
             aiPlayerIds = emptyList(),
             handReadiness = null,
+            spectatorHandAnalysis = null,
         )
     }
 }

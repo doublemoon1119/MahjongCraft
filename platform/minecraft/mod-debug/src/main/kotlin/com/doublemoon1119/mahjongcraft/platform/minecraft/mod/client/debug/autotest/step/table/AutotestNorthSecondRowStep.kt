@@ -3,20 +3,18 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.auto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestContext
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestWorldServices
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.loadBotScenario
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.openBotRoom
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.overheadScreenshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.startBotMatch
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.waitUntilIdle
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.autotest.AutotestBotPlayer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.autotest.AutotestServerTable
-import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.DebugGameScenarioLoadResult
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleModuleIds
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import net.minecraft.core.BlockPos
-import net.minecraft.server.level.ServerPlayer
 import net.minecraft.world.phys.Vec3
-import kotlin.uuid.Uuid
 
 /**
  * 三人日麻莊家角落最擠時的擺放：一位機器人玩家在另一張三人日麻牌桌坐莊，載入四本場、四組明槓、四張北已拔出、
@@ -40,7 +38,7 @@ internal object AutotestNorthSecondRowStep : AutotestStep {
             if (!context.openBotRoom(table, bot, id)) return
             context.startBotMatch(table, bot, id, botSeat = MIDDLE_SEAT) ?: return
             if (!context.check("The opening presentation finishes", context.waitUntilIdle(id))) return
-            if (!loadScenario(context, bot)) return
+            if (!context.loadBotScenario(bot, SCENARIO_ID)) return
             if (!context.check("The scenario presentation finishes", context.waitUntilIdle(id))) return
 
             val standing = table.standingPosition
@@ -53,34 +51,6 @@ internal object AutotestNorthSecondRowStep : AutotestStep {
         } finally {
             withContext(NonCancellable) { context.onServer { AutotestBotPlayer.leave(bot) } }
         }
-    }
-
-    /**
-     * 替機器人載入情境，與機器人自己下載入指令相同。
-     *
-     * @param context 步驟環境。
-     * @param bot 坐莊的機器人玩家。
-     * @return 載入成功時為 true。失敗時已記錄。
-     */
-    @OptIn(ExperimentalCoroutinesApi::class)
-    private suspend fun loadScenario(context: AutotestContext, bot: ServerPlayer): Boolean {
-        val load = context.onServer { server -> AutotestWorldServices.debug(server).scenario.load(bot, SCENARIO_ID) }
-        // 載入工作完成（含失敗或取消）時一定會結束等待。
-        if (!context.check("The scenario load finishes", context.waitUntil { load.isCompleted })) return false
-        val result = runCatching { load.getCompleted() }
-        val loaded = result.getOrNull()
-        val detail = (loaded as? DebugGameScenarioLoadResult.Rejected)?.reason ?: result.exceptionOrNull()?.message
-        return context.check("The north second row scenario loads", loaded is DebugGameScenarioLoadResult.Success, detail)
-    }
-
-    /**
-     * 等到這張牌桌沒有在播演出。
-     *
-     * @param tableId 牌桌識別碼。
-     * @return 在時限內停下時為 true。
-     */
-    private suspend fun AutotestContext.waitUntilIdle(tableId: Uuid): Boolean = waitUntil {
-        !onServer { server -> AutotestWorldServices.services(server).presentationBusyTracker.isBusy(tableId) }
     }
 
     /** 北改排第二排的情境。 */

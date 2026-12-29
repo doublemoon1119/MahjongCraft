@@ -867,6 +867,33 @@ object MinecraftHistoryScreenKeys {
     /** 可見性畫面「特效」段落的標題。 */
     const val REPLAY_VISIBILITY_EFFECTS = "mahjongcraft.history_screen.replay.visibility.effects"
 
+    /** 可見性的「牌」段落標題。 */
+    const val REPLAY_VISIBILITY_TILES = "mahjongcraft.history_screen.replay.visibility.tiles"
+
+    /** 牌牆的可見性。 */
+    const val REPLAY_VISIBILITY_WALL = "mahjongcraft.history_screen.replay.visibility.wall"
+
+    /** 牌牆可見性的說明。 */
+    const val REPLAY_VISIBILITY_WALL_DESCRIPTION = "mahjongcraft.history_screen.replay.visibility.wall.description"
+
+    /** 投影透明牌的可見性。 */
+    const val REPLAY_VISIBILITY_TILE_PROJECTION = "mahjongcraft.history_screen.replay.visibility.tile_projection"
+
+    /** 投影透明牌可見性的說明。 */
+    const val REPLAY_VISIBILITY_TILE_PROJECTION_DESCRIPTION = "mahjongcraft.history_screen.replay.visibility.tile_projection.description"
+
+    /** 聽的牌的可見性。 */
+    const val REPLAY_VISIBILITY_WAITS = "mahjongcraft.history_screen.replay.visibility.waits"
+
+    /** 聽的牌可見性的說明。 */
+    const val REPLAY_VISIBILITY_WAITS_DESCRIPTION = "mahjongcraft.history_screen.replay.visibility.waits.description"
+
+    /** 會放銃的牌的可見性。 */
+    const val REPLAY_VISIBILITY_DEAL_IN_TILES = "mahjongcraft.history_screen.replay.visibility.deal_in_tiles"
+
+    /** 會放銃的牌可見性的說明。 */
+    const val REPLAY_VISIBILITY_DEAL_IN_TILES_DESCRIPTION = "mahjongcraft.history_screen.replay.visibility.deal_in_tiles.description"
+
     /** 可見性畫面「摸切標示」列的名稱。 */
     const val REPLAY_VISIBILITY_DRAWN_DISCARDS = "mahjongcraft.history_screen.replay.visibility.drawn_discards"
 

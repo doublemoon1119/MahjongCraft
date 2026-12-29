@@ -137,11 +137,11 @@ query-rejection-reply-interval-ms = 1000
 
 # Maximum ended matches to retain. A new completed match is saved before the oldest ended matches are removed.
 # 0 means unlimited matches. Active matches are protected and do not count toward this limit.
-max-matches = 100
+max-matches = 3000
 
 # Ended matches expire this many days after their end time in UTC, even when max-matches has not been reached.
 # 0 disables age-based cleanup. Interrupted records use the confirmed interruption time.
-retention-days = 90
+retention-days = 0
 
 # Settings that apply only while history is stored in an SQLite database.
 [history.sqlite]

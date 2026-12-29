@@ -14,6 +14,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.observer.service.ObserverVenu
 import com.doublemoon1119.mahjongcraft.flow.common.observer.service.ObserverViewSender
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.platform.Room
 import com.doublemoon1119.mahjongcraft.flow.common.time.MonotonicClock
+import com.doublemoon1119.mahjongcraft.flow.server.game.analysis.SpectatorHandAnalysisPolicy
 import com.doublemoon1119.mahjongcraft.flow.server.game.decision.ActiveDecisionTimer
 import com.doublemoon1119.mahjongcraft.flow.server.game.decision.DecisionTimerSampleSource
 import com.doublemoon1119.mahjongcraft.flow.server.game.decision.DecisionTimerSamples
@@ -252,6 +253,11 @@ internal fun defaultProjector(): DefaultObserverViewProjector {
     return DefaultObserverViewProjector(
         visibilityPolicy = visibility,
         handReadinessVisibilityPolicy = HandReadinessVisibilityPolicy(moduleRegistry = registry, visibilityPolicy = visibility),
+        spectatorHandAnalysisPolicy = SpectatorHandAnalysisPolicy(
+            moduleRegistry = registry,
+            visibilityPolicy = visibility,
+            componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
+        ),
         moduleRegistry = registry,
         failurePolicy = ExtensionFailurePolicy.Default,
         failureListener = { _, _, failure -> throw AssertionError("Unexpected degraded projection", failure) },

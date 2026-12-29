@@ -3,6 +3,8 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.his
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.generation.HeadlessHistoryScenario
 import com.doublemoon1119.mahjongcraft.logic.base.Wind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.history.scenario.HeadlessHistoryScenarios
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiGameLength
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanAfterWin
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanExchangeDirection
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanRuleConfig
@@ -41,14 +43,17 @@ object HistoryFixtures {
     )
 
     /**
-     * 日麻四人東風戰：
+     * 日麻四人東風戰，使用透明牌：
      *
      * - 第一局：東家第一巡打出九筒，西家以白的刻子單騎榮和。
      * - 第二局：四家都只打出剛摸到的牌，打到流局，莊家聽牌收取罰符。
      */
     val RIICHI_RON_THEN_EXHAUSTIVE_DRAW = HistoryFixture(
         id = "mahjongcraft:riichi/ron_then_exhaustive_draw",
-        scenario = HeadlessHistoryScenarios.RIICHI_EAST,
+        scenario = HeadlessHistoryScenario(
+            identifier = "mahjongcraft:riichi/history_scenario/east_transparent_tiles",
+            ruleConfig = RiichiRuleConfig(gameLength = RiichiGameLength.East, transparentTiles = true),
+        ),
         rounds = listOf(
             HistoryFixtureRound(
                 dice = listOf(2, 5),
@@ -73,6 +78,31 @@ object HistoryFixtures {
                     Wind.NORTH to "369m 147p 258s 4577z",
                 ),
                 draws = "1p 2p 3p 4p",
+            ),
+        ),
+    )
+
+    /** 鷲巢麻將的日麻四人東風戰，使用透明牌、不砌牌牆：第一局東家第一巡打出九筒，西家以白的刻子單騎榮和。 */
+    val RIICHI_WITHOUT_WALL_RON = HistoryFixture(
+        id = "mahjongcraft:riichi/without_wall_ron",
+        scenario = HeadlessHistoryScenario(
+            identifier = "mahjongcraft:riichi/history_scenario/east_without_wall",
+            ruleConfig = RiichiRuleConfig(gameLength = RiichiGameLength.East, transparentTiles = true, buildsWall = false, redDoraCount = 0),
+        ),
+        rounds = listOf(
+            element = HistoryFixtureRound(
+                dice = listOf(2, 5),
+                hands = mapOf(
+                    Wind.EAST to "9p 147m 147s 258p 123z",
+                    Wind.SOUTH to "258m 258s 369p 4671z",
+                    Wind.WEST to "555z 234m 345p 678s 9p",
+                    Wind.NORTH to "369m 369s 147p 2347z",
+                ),
+                draws = "6z",
+                steps = listOf(
+                    HistoryFixtureStep(Wind.EAST, HistoryFixtureAction.Discard(tile("9p"))),
+                    HistoryFixtureStep(Wind.WEST, HistoryFixtureAction.Ron),
+                ),
             ),
         ),
     )
@@ -366,6 +396,7 @@ object HistoryFixtures {
     val ALL: List<HistoryFixture> = listOf(
         RIICHI_PON_RIICHI_IPPATSU_TSUMO,
         RIICHI_RON_THEN_EXHAUSTIVE_DRAW,
+        RIICHI_WITHOUT_WALL_RON,
         RIICHI_CALLS_AND_KANS,
         RIICHI_DOUBLE_RON_PAO_KYUUSHU,
         THREE_PLAYER_RIICHI_PULL_NORTH_TSUMO,

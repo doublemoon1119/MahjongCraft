@@ -6,6 +6,7 @@ import com.doublemoon1119.mahjongcraft.format.protocol.model.toDomain
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.TablePropLocation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.TablePropTarget
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.HistoryReplayTableProps
+import com.doublemoon1119.mahjongcraft.platform.minecraft.history.HistoryReplayWaits
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.ReplayTableNotes
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scene.GuideSceneEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scene.GuideScenePlayerInfo
@@ -16,6 +17,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.rep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.replay.playerIndexOf
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.replay.turnIndex
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModeWall
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.HandReadinessRow
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tableprop.ClientTablePropPreviews
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.info.MahjongPlayerInfoEntry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.status.TableStatusPages
@@ -48,6 +50,38 @@ internal class HistoryReplayTableDisplays(private val session: HistoryBrowseSess
         notesCache = text to notes
         return notes
     }
+
+    /** 最近一次從牌面算出的聽牌。同一份牌面不重複計算。 */
+    private var waitsCache: Pair<HistoryRoundStateDto, Map<Int, List<HandReadinessRow>>>? = null
+
+    /**
+     * 這一步各家關於聽的牌的各列。沒有記下手牌分析的牌譜改由牌面算出，只有聽的牌。
+     *
+     * @param state 牌面。
+     * @return 依座位 index 的各列。設定為不畫或規則不提供手牌分析時為空。
+     */
+    fun readiness(state: HistoryRoundStateDto): Map<Int, List<HandReadinessRow>> {
+        if (!session.replayVisibility.waits) return emptyMap()
+        waitsCache?.takeIf { it.first === state }?.let { return it.second }
+        val module = session.ruleModule(state) ?: return emptyMap()
+        val notes = notes(state)
+        val recorded = notes?.handAnalysis
+        val rows = if (recorded != null) {
+            recorded.readiness.mapValues { (_, analysis) -> session.readinessRows.rows(module.id, analysis) }
+        } else {
+            HistoryReplayWaits.of(state = state, module = module, indicators = notes?.playerIndicators.orEmpty()).mapValues { (_, waits) -> session.readinessRows.rowsWithoutCounts(waits) }
+        }
+        waitsCache = state to rows
+        return rows
+    }
+
+    /**
+     * 這一步打出會讓別家和牌的手牌。
+     *
+     * @param state 牌面。
+     * @return 局內牌索引。設定為不標示或牌譜沒有記下時為空。
+     */
+    fun dealInTiles(state: HistoryRoundStateDto): Set<Int> = notes(state)?.handAnalysis?.dealInTiles?.takeIf { session.replayVisibility.dealInTiles }.orEmpty()
 
     /**
      * 這一步桌上的物件，位置與對局中相同。客戶端沒有登記的種類、還沒建立好的物件不畫。
@@ -167,6 +201,7 @@ internal class HistoryReplayTableDisplays(private val session: HistoryBrowseSess
             x = TABLE_CENTER,
             y = 0.0,
             z = TABLE_CENTER,
+            readiness = readiness(state),
         )
     }
 
@@ -190,6 +225,7 @@ internal class HistoryReplayTableDisplays(private val session: HistoryBrowseSess
             ownSeat = ownSeat,
             dealerSeat = state.dealerIndex ?: NO_SEAT,
             turnSeat = state.turnIndex,
+            readiness = readiness(state),
         )
     }
 

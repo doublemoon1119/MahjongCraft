@@ -20,10 +20,10 @@ internal object ConfigRowControls {
      * @param width 控制項寬度。
      * @param height 控制項高度。
      * @param active 這一列是否可以操作。
-     * @return 這一列的按鈕。佔滿整列的動作與說明列沒有這種控制項，為空清單。
+     * @return 這一列的按鈕。佔滿整列的動作、段落標題與說明列沒有這種控制項，為空清單。
      */
     fun create(row: ConfigRow, x: Int, y: Int, width: Int, height: Int, active: Boolean): List<RestartableMarqueeButtonWidget> = when (row) {
-        is ConfigRow.Action, is ConfigRow.Information -> emptyList()
+        is ConfigRow.Action, is ConfigRow.Heading, is ConfigRow.Information -> emptyList()
         is ConfigRow.Toggle -> listOf(toggle(row, x, y, width, height, active && !row.locked))
         is ConfigRow.Choice -> listOf(choice(row, x, y, width, height, active))
         is ConfigRow.Number -> steps(row, x, y, width, height, active)

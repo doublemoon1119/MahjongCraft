@@ -2,7 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.his
 
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.tile.RiichiTileValues
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.tile.RiichiTileComponents
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tile.TaiwanTileTypes
 
 /**
@@ -96,7 +96,7 @@ data class HistoryFixtureTile(val tile: Tile, val red: Boolean = false) {
          */
         private fun isRed(candidate: IdentifiedTile): Boolean {
             val tile = candidate.tile as? Tile.Numeric ?: return false
-            return tile.value == RED_VALUE && candidate.components == RiichiTileValues.redFive(tile.suit).components
+            return tile.value == RED_VALUE && candidate.components[RiichiTileComponents.RED_DORA] != null
         }
     }
 }

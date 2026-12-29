@@ -14,6 +14,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.catalogue.R
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.character.ClientAiCharacterPreviews
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.concurrency.ClientThreadCoroutineDispatcher
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongClientConfigStore
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.HandReadinessRows
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scene.GuideSceneRendererFactory
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryBrowsePage
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryBrowseStatus
@@ -22,6 +23,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.His
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.query.ClientHistoryRequestGate
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.query.HistoryArchiveStatusTransport
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.query.HistoryQueryTransport
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.replay.HistoryReplayDrawnTiles
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.replay.HistoryReplaySeatViewState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.replay.HistoryReplaySoundCategory
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientEvents
@@ -64,6 +66,7 @@ import kotlin.uuid.Uuid
  * @property sceneRenderers 建立牌桌場景的繪製器。
  * @property roundInfoPanel 本局資訊的文字來源。
  * @property infoPanels 回放中某一家的視角固定在畫面上的資訊的繪製器。
+ * @property readinessRows 排出回放中各家聽的牌。
  * @property tileAssets 牌種與 Minecraft 素材的映射來源。
  * @param ruleDecisionNames 規則選擇選項的顯示名稱來源。
  * @property setAsideDisplays 移出牌區標題與換牌用語來源。
@@ -99,6 +102,7 @@ class HistoryScreenController internal constructor(
     private val sceneRenderers: GuideSceneRendererFactory,
     private val roundInfoPanel: RoundInfoPanelRenderer,
     private val infoPanels: MouseModeInfoPanels,
+    private val readinessRows: HandReadinessRows,
     private val tileAssets: MinecraftTileAssetRegistry,
     ruleDecisionNames: RuleDecisionDisplayNameRegistry,
     private val setAsideDisplays: HistoryTileSetAsideDisplayRegistry,
@@ -215,6 +219,7 @@ class HistoryScreenController internal constructor(
             sceneRenderers = sceneRenderers,
             roundInfoPanel = roundInfoPanel,
             infoPanels = infoPanels,
+            readinessRows = readinessRows,
             tileAssets = tileAssets,
             tileDisplayNames = tileDisplayNames,
             ruleCatalogue = ruleCatalogue,
@@ -326,6 +331,26 @@ class HistoryScreenController internal constructor(
         }
         return true
     }
+
+    override fun automationShowReplayTiles(wall: Boolean, projection: Boolean): Boolean {
+        val session = active ?: return false
+        if (Minecraft.getInstance().screen !is HistoryReplayScreen) return false
+        session.replayVisibility.wall = wall
+        session.replayVisibility.tileProjection = projection
+        return true
+    }
+
+    override fun automationShowReplayHandAnalysis(waits: Boolean, dealInTiles: Boolean): Boolean {
+        val session = active ?: return false
+        if (Minecraft.getInstance().screen !is HistoryReplayScreen) return false
+        session.replayVisibility.waits = waits
+        session.replayVisibility.dealInTiles = dealInTiles
+        return true
+    }
+
+    override fun automationReplayWaitingSeats(): Set<Int> = (Minecraft.getInstance().screen as? HistoryReplayScreen)?.waitingSeats.orEmpty()
+
+    override fun automationReplayDrawnTiles(): HistoryReplayDrawnTiles? = (Minecraft.getInstance().screen as? HistoryReplayScreen)?.drawnTiles
 
     override fun automationViewReplaySeat(seat: Int?): Boolean {
         val replay = Minecraft.getInstance().screen as? HistoryReplayScreen ?: return false

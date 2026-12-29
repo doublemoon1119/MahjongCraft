@@ -57,7 +57,7 @@ import kotlin.uuid.Uuid
 /**
  * 車萬女僕自己找到麻將桌、坐下、打完一場。沒有安裝車萬女僕時沒有要檢查的事。
  *
- * - 牌桌留一個空位，並放一張女僕坐墊。女僕使用麻將工作模式，從旁邊走過來坐下並加入房間。
+ * - 牌桌留一個空位，並放一張車萬女僕的椅子。女僕使用麻將工作模式，從旁邊走過來坐下並加入房間。
  * - 換成別的工作模式時起身並離開房間。座位換成麻將凳、工作模式換回來時再加入。
  * - 對局中離開座位會走回來。整合在對局中出錯時，這一場照常打完，之後她離開房間。
  * - 與主人（本機玩家）打完一場一局戰，期間坐在分到的席位上，出牌時揮手，結束後好感度增加。
@@ -112,28 +112,28 @@ internal object AutotestMaidStep : AutotestStep {
         AutotestWorldServices.services(server).seatingSessionFactory.prepareTable(tableId)?.requests.orEmpty().map { it.seat }
     }
 
-    /** 在最後一席放女僕坐墊，其他席位沒有座位。 */
+    /** 在最後一席放車萬女僕的椅子，其他席位沒有座位。 */
     private suspend fun AutotestContext.placeChair(tableId: Uuid): Boolean {
         if (!teleport(x = 0.5, y = -60.0, z = 1.5, yaw = 0f, pitch = 35f)) return false
         val seat = seats(tableId).lastOrNull()
         return check("The table has seats", seat != null) && seat != null && summonChair(seat)
     }
 
-    /** 每一席的麻將凳都換成女僕坐墊。 */
+    /** 每一席的麻將凳都換成車萬女僕的椅子。 */
     private suspend fun AutotestContext.replaceStoolsWithChairs(tableId: Uuid, stools: List<BlockPos>): Boolean {
         onServer { server -> stools.forEach { server.overworld().setBlockAndUpdate(it, Blocks.AIR.defaultBlockState()) } }
         return seats(tableId).all { summonChair(it) }
     }
 
     /**
-     * 在席位上放一張女僕坐墊。
+     * 在席位上放一張車萬女僕的椅子。
      *
      * @param seat 席位。
      * @return 放好時為 true。
      */
     private suspend fun AutotestContext.summonChair(seat: SeatGeometry): Boolean = runCheckedCommand("summon $CHAIR ${seat.x} ${seat.y} ${seat.z} {Rotation:[${seat.yaw}f,0f],Tags:[$KEEP_ENTITY_TAG]}")
 
-    /** 移除女僕坐墊，每一席都放麻將凳，並把位置加入 [stools]。 */
+    /** 移除車萬女僕的椅子，每一席都放麻將凳，並把位置加入 [stools]。 */
     private suspend fun AutotestContext.replaceChairWithStools(tableId: Uuid, stools: MutableList<BlockPos>) {
         val seats = seats(tableId)
         onServer { server ->
@@ -318,7 +318,7 @@ internal object AutotestMaidStep : AutotestStep {
         val server = client.singleplayerServer
         val calls = OptionalModCalls.find(INTEGRATION)
         if (!check("The integration is running", server != null && calls?.isDisabled == false) || server == null || calls == null) return
-        // 坐墊由車萬女僕提供，換成坐墊才檢查得到停用後的坐墊。
+        // 椅子由車萬女僕提供，換成椅子才檢查得到停用後的椅子。
         if (!switchTask(IDLE_TASK) || !waitForMember(tableId, "The maid leaves before the seats change", joined = false)) return
         if (!replaceStoolsWithChairs(tableId, stools) || !switchTask(MAHJONG_TASK)) return
         if (!waitForMember(tableId, "The maid joins again on a maid seat", joined = true)) return
@@ -341,7 +341,7 @@ internal object AutotestMaidStep : AutotestStep {
     }
 
     /**
-     * 主人在女僕旁邊從別的座位起身，她仍要坐著。原版在起身後幾秒內不能再騎乘，因此接著開局也檢查得到玩家坐不坐得上坐墊。
+     * 主人在女僕旁邊從別的座位起身，她仍要坐著。原版在起身後幾秒內不能再騎乘，因此接著開局也檢查得到玩家坐不坐得上椅子。
      *
      * @return 女僕一直坐著時為 true。
      */
@@ -444,7 +444,7 @@ internal object AutotestMaidStep : AutotestStep {
     /** 女僕的實體類型。 */
     private const val MAID = "$MOD_ID:maid"
 
-    /** 女僕坐墊的實體類型。 */
+    /** 車萬女僕的椅子的實體類型。 */
     private const val CHAIR = "$MOD_ID:chair"
 
     /** 麻將工作模式。 */

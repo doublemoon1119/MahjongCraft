@@ -125,6 +125,18 @@ internal class HistoryReplaySeatHand {
     }
 
     /**
+     * 一張牌在桌上的樣子：包含攤平，不包含移到鏡頭前面。先呼叫 [apply] 前進到這一幀。
+     *
+     * @param tile 場景中的牌，位置與姿態是桌上的樣子。
+     * @return 套用攤平後的位置與姿態。
+     */
+    fun onTable(tile: GuideSceneTile): TileDisplayTransform {
+        val transform = tile.transform()
+        val id = tile.key?.let(HistoryReplayArrangement::tileId)?.takeIf { it in laid.tileIds } ?: return transform
+        return transform.laidFaceUp(laid.weightOf(id))
+    }
+
+    /**
      * 跟著整排手牌傾斜與移動的牌。手牌在桌上時沒有牌。
      *
      * @param own 那一家立著的牌，包含剛摸到的牌。
@@ -191,24 +203,6 @@ internal class HistoryReplaySeatHand {
         )
         return DiceAnimationVector(x = cos(yaw) * distance, y = 0.0, z = sin(yaw) * distance)
     }
-
-    /** 場景中的牌在桌上的位置與姿態。 */
-    private fun GuideSceneTile.transform(): TileDisplayTransform = TileDisplayTransform(
-        position = DiceAnimationVector(x, y, z),
-        yawDegrees = yaw,
-        poseDegrees = poseDegrees ?: pose.rotationDegrees,
-        lean = lean,
-    )
-
-    /** 換到指定的位置與姿態。 */
-    private fun GuideSceneTile.at(transform: TileDisplayTransform): GuideSceneTile = copy(
-        x = transform.position.x,
-        y = transform.position.y,
-        z = transform.position.z,
-        yaw = transform.yawDegrees,
-        poseDegrees = transform.poseDegrees,
-        lean = transform.lean,
-    )
 
     private companion object {
         /** 離開桌上超過這個程度時，看不出還沒有完全移到鏡頭前面。 */
