@@ -84,7 +84,22 @@ internal object AutotestSichuanOpeningStep : AutotestStep {
         if (!context.loadScenario(SCENARIO_ID, "The Sichuan opening scenario loads")) return
 
         val playerId = checkNotNull(context.client.player).uuid.toKotlinUuid()
-        val exchange = context.awaitStep(tableId, playerId, SichuanRuleDecisionResolver.EXCHANGE_STEP) ?: return
+        // 擋住逾時到再次載入為止，莊家打牌的倒數用完也不會在載入時代打。
+        val loaded = AutotestWorldServices.debug().decisionTimeoutHold.open(tableId).use { playOpening(context, tableId, playerId) && context.loadOpening() }
+        if (!loaded) return
+        context.letExchangeTimeOut(tableId, playerId)
+    }
+
+    /**
+     * 以玩家的方式完成換三張與定缺。呼叫端擋住逾時，選擇一定由本人送出。
+     *
+     * @param context 測試情境。
+     * @param tableId 牌桌。
+     * @param playerId 本人。
+     * @return 局首選擇完成時為 true。
+     */
+    private suspend fun playOpening(context: AutotestContext, tableId: Uuid, playerId: Uuid): Boolean {
+        val exchange = context.awaitStep(tableId, playerId, SichuanRuleDecisionResolver.EXCHANGE_STEP) ?: return false
         val handBefore = exchange.game.localHandIds(playerId)
         context.check("The local player is the dealer", exchange.game.tableState.dealerPlayerId == playerId)
         context.checkOthersLayDownBeforeTheLocalPlayer(tableId, playerId)
@@ -92,9 +107,9 @@ internal object AutotestSichuanOpeningStep : AutotestStep {
         context.handScreenshot("sichuan-exchange-hand")
         val logStart = context.handOrderLogEnd(tableId, playerId)
         context.checkHandListsExchange()
-        val given = context.clickExchange(tableId, playerId, exchange) ?: return
+        val given = context.clickExchange(tableId, playerId, exchange) ?: return false
 
-        val voidSuit = context.awaitStep(tableId, playerId, SichuanRuleDecisionResolver.VOID_SUIT_STEP) ?: return
+        val voidSuit = context.awaitStep(tableId, playerId, SichuanRuleDecisionResolver.VOID_SUIT_STEP) ?: return false
         val handAfter = voidSuit.game.localHandIds(playerId)
         context.checkReceivedTilesLandRightThenSort(tableId, playerId, logStart, received = handAfter - (handBefore - given))
         context.check(
@@ -108,11 +123,9 @@ internal object AutotestSichuanOpeningStep : AutotestStep {
         context.check("The received tiles are sorted into the hand right after the exchange", sorted?.sample?.order?.unsortedIds?.isEmpty() == true, sorted?.sample?.order.toString())
         context.tableScreenshots("sichuan-void-suit")
         context.handScreenshot("sichuan-void-suit-hand")
-        if (!context.finishOpening(tableId, playerId, voidSuit, byCommand = true)) return
+        if (!context.finishOpening(tableId, playerId, voidSuit, byCommand = true)) return false
         context.tableScreenshots("sichuan-void-suit-chosen")
-
-        if (!context.loadOpening()) return
-        context.letExchangeTimeOut(tableId, playerId)
+        return true
     }
 
     /**
@@ -223,7 +236,7 @@ internal object AutotestSichuanOpeningStep : AutotestStep {
     }
 
     /**
-     * 以 `game decide` 指令選與逾時預設不同的花色。操作期間擋住逾時，選擇一定由指令送出。
+     * 以 `game decide` 指令選與逾時預設不同的花色。
      *
      * @param tableId 牌桌。
      * @param playerId 本人。
@@ -231,33 +244,25 @@ internal object AutotestSichuanOpeningStep : AutotestStep {
      * @return 伺服器套用指令指定的花色時為 true。
      */
     private suspend fun AutotestContext.decideVoidSuitByCommand(tableId: Uuid, playerId: Uuid, open: OpenStep): Boolean {
-        val hold = AutotestWorldServices.debug().decisionTimeoutHold.open(tableId)
-        decisionTimeoutHolds += hold
-        try {
-            val prefix = "mahjongcraft game decide "
-            val suggested = commandSuggestions(prefix)
-            val optionId = (defaultSubmission(playerId, open) as RuleDecisionSubmission.Choice).optionId
-            val command = suggested.firstOrNull { !optionId.endsWith(it.removePrefix(prefix)) }
-            if (!check("The void suits are suggested", suggested.size == SUIT_COUNT && command != null, suggested.toString()) || command == null) return false
-            runCommand(command)
-            val repository = AutotestWorldServices.services().gameRepository
-            var chosen: Tile.Suit? = null
-            waitUntil {
-                chosen = repository.getGame(tableId)?.tableState?.players?.first { it.id == playerId }?.components?.get(SichuanPlayerComponents.VOID_SUIT)
-                chosen != null
-            }
-            val requested = command.removePrefix(prefix)
-            return check("The command sets the void suit", chosen?.let(SichuanPublicIndicatorIds::voidSuitOption)?.endsWith(requested) == true, "requested $requested, chosen $chosen")
-        } finally {
-            hold.close()
-            decisionTimeoutHolds -= hold
+        val prefix = "mahjongcraft game decide "
+        val suggested = commandSuggestions(prefix)
+        val optionId = (defaultSubmission(playerId, open) as RuleDecisionSubmission.Choice).optionId
+        val command = suggested.firstOrNull { !optionId.endsWith(it.removePrefix(prefix)) }
+        if (!check("The void suits are suggested", suggested.size == SUIT_COUNT && command != null, suggested.toString()) || command == null) return false
+        runCommand(command)
+        val repository = AutotestWorldServices.services().gameRepository
+        var chosen: Tile.Suit? = null
+        waitUntil {
+            chosen = repository.getGame(tableId)?.tableState?.players?.first { it.id == playerId }?.components?.get(SichuanPlayerComponents.VOID_SUIT)
+            chosen != null
         }
+        val requested = command.removePrefix(prefix)
+        return check("The command sets the void suit", chosen?.let(SichuanPublicIndicatorIds::voidSuitOption)?.endsWith(requested) == true, "requested $requested, chosen $chosen")
     }
 
     /**
      * 以玩家的方式換三張：開始選牌，右鍵一張牌之後別的花色不能再選，再右鍵同花色的兩張牌與確認面板。
      *
-     * - 操作期間擋住逾時，選擇一定由本人送出。
      * - 另一個花色的牌也右鍵一次，最後送出的三張仍然同花色，伺服器才會接受。
      *
      * @param tableId 牌桌。
@@ -266,41 +271,34 @@ internal object AutotestSichuanOpeningStep : AutotestStep {
      * @return 送出的三張牌。失敗時已記為檢查並回傳 null。
      */
     private suspend fun AutotestContext.clickExchange(tableId: Uuid, playerId: Uuid, open: OpenStep): Set<Uuid>? {
-        val hold = AutotestWorldServices.debug().decisionTimeoutHold.open(tableId)
-        decisionTimeoutHolds += hold
-        try {
-            val prompt = beginExchangeSelection(tableId, playerId) ?: return null
-            val standing = open.game.tableState.players.first { it.id == playerId }.hand.standingTiles
-            val bySuit = standing.groupBy(::suitOf)
-            val suit = bySuit.entries.firstOrNull { it.value.size >= SELECTION_COUNT }?.key
-            val otherSuit = standing.firstOrNull { suitOf(it) != suit }
-            if (!check("The local hand has three tiles of one suit and a tile of another", suit != null && otherSuit != null) || suit == null || otherSuit == null) return null
-            val chosen = bySuit.getValue(suit).take(SELECTION_COUNT).map(IdentifiedTile::id)
+        val prompt = beginExchangeSelection(tableId, playerId) ?: return null
+        val standing = open.game.tableState.players.first { it.id == playerId }.hand.standingTiles
+        val bySuit = standing.groupBy(::suitOf)
+        val suit = bySuit.entries.firstOrNull { it.value.size >= SELECTION_COUNT }?.key
+        val otherSuit = standing.firstOrNull { suitOf(it) != suit }
+        if (!check("The local hand has three tiles of one suit and a tile of another", suit != null && otherSuit != null) || suit == null || otherSuit == null) return null
+        val chosen = bySuit.getValue(suit).take(SELECTION_COUNT).map(IdentifiedTile::id)
 
-            if (!clickTile(tableId, chosen.first())) return null
-            val sameSuit = bySuit.getValue(suit).mapTo(mutableSetOf()) { it.id.toString() }
-            val narrowed = waitUntil { GlobalContext.get().get<ClientDecisionPromptStore>().selectableTileIds == sameSuit }
-            if (!check("After one tile only tiles of its suit stay selectable", narrowed, "selectable ${GlobalContext.get().get<ClientDecisionPromptStore>().selectableTileIds}")) return null
-            if (!clickTile(tableId, otherSuit.id)) return null
-            chosen.drop(1).forEach { if (!clickTile(tableId, it)) return null }
-            val controller = GlobalContext.get().get<PlayerDecisionHudController>()
-            if (!check("Three tiles of one suit can be confirmed", controller.currentTileSelectionConfirmable() == true)) return null
+        if (!clickTile(tableId, chosen.first())) return null
+        val sameSuit = bySuit.getValue(suit).mapTo(mutableSetOf()) { it.id.toString() }
+        val narrowed = waitUntil { GlobalContext.get().get<ClientDecisionPromptStore>().selectableTileIds == sameSuit }
+        if (!check("After one tile only tiles of its suit stay selectable", narrowed, "selectable ${GlobalContext.get().get<ClientDecisionPromptStore>().selectableTileIds}")) return null
+        if (!clickTile(tableId, otherSuit.id)) return null
+        chosen.drop(1).forEach { if (!clickTile(tableId, it)) return null }
+        val controller = GlobalContext.get().get<PlayerDecisionHudController>()
+        if (!check("Three tiles of one suit can be confirmed", controller.currentTileSelectionConfirmable() == true)) return null
 
-            val panel = confirmPanels(playerId, prompt.decisionKey).firstOrNull { it.isPrimary }
-            if (!check("The confirm panel is on the client", panel != null) || panel == null) return null
-            GlobalContext.get().get<PlayerDecisionHudController>().useEntity(panel)
-            val submitted = waitUntil {
-                AutotestWorldServices.services().gameRepository.getGame(tableId)?.pendingRuleDecision
-                    ?.let { it.id != open.decision.id || playerId in it.submissionsByPlayerId } != false
-            }
-            if (!check("Confirming submits the exchange", submitted)) return null
-            val cleared = waitUntil { confirmPanels(playerId, prompt.decisionKey).isEmpty() }
-            check("The confirm panel goes away after the exchange is submitted", cleared)
-            return chosen.toSet()
-        } finally {
-            hold.close()
-            decisionTimeoutHolds -= hold
+        val panel = confirmPanels(playerId, prompt.decisionKey).firstOrNull { it.isPrimary }
+        if (!check("The confirm panel is on the client", panel != null) || panel == null) return null
+        GlobalContext.get().get<PlayerDecisionHudController>().useEntity(panel)
+        val submitted = waitUntil {
+            AutotestWorldServices.services().gameRepository.getGame(tableId)?.pendingRuleDecision
+                ?.let { it.id != open.decision.id || playerId in it.submissionsByPlayerId } != false
         }
+        if (!check("Confirming submits the exchange", submitted)) return null
+        val cleared = waitUntil { confirmPanels(playerId, prompt.decisionKey).isEmpty() }
+        check("The confirm panel goes away after the exchange is submitted", cleared)
+        return chosen.toSet()
     }
 
     /**
@@ -312,9 +310,12 @@ internal object AutotestSichuanOpeningStep : AutotestStep {
     private suspend fun AutotestContext.letExchangeTimeOut(tableId: Uuid, playerId: Uuid) {
         val exchange = awaitStep(tableId, playerId, SichuanRuleDecisionResolver.EXCHANGE_STEP) ?: return
         val prompt = beginExchangeSelection(tableId, playerId) ?: return
-        val timedOut = waitUntil {
-            AutotestWorldServices.services().gameRepository.getGame(tableId)?.pendingRuleDecision
-                ?.let { it.id != exchange.decision.id || playerId in it.submissionsByPlayerId } != false
+        // 這裡要等的就是這一次換三張的倒數用完，倒數可以加速；接著的定缺照原速倒數。
+        val timedOut = AutotestWorldServices.debug().fastCountdown.open(tableId) { it.occasionId == exchange.decision.id }.use {
+            waitUntil {
+                AutotestWorldServices.services().gameRepository.getGame(tableId)?.pendingRuleDecision
+                    ?.let { it.id != exchange.decision.id || playerId in it.submissionsByPlayerId } != false
+            }
         }
         if (!check("The exchange times out and the server chooses for the local player", timedOut)) return
         val cleared = waitUntil { confirmPanels(playerId, prompt.decisionKey).isEmpty() }

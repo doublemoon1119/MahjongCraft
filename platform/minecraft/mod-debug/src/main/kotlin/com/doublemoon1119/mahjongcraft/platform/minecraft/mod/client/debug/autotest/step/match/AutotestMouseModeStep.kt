@@ -21,6 +21,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.awaitHold
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.releaseWorld
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.MOUSE_MODE_CAMERA_TICKS
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.MOUSE_MODE_PAUSE_TICKS
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.MOUSE_MODE_TICKS
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.applyRoomSettings
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.currentMatchTiles
@@ -98,9 +99,9 @@ internal object AutotestMouseModeStep : AutotestStep {
             if (!context.applyRoomSettings(tableId, settings, "The room plays riichi with a long time limit")) return
             if (!context.watchOpening()) return
             if (!context.loadOwnSeatScenario(DISCARD_SCENARIO)) return
-            context.awaitOwnTurn(tableId)?.use { context.playDiscard(tableId) }
+            context.onOwnTurn(tableId) { playDiscard(tableId) }
             if (!context.loadOwnSeatScenario(DISCARD_SCENARIO)) return
-            context.awaitOwnTurn(tableId)?.use { context.playQuickDiscard(tableId) }
+            context.onOwnTurn(tableId) { playQuickDiscard(tableId) }
             val sounds = AutotestRuntime.peekSounds().size
             if (!context.loadOwnSeatScenario(PON_SCENARIO)) return
             context.playPon(tableId, sounds)
@@ -177,17 +178,16 @@ internal object AutotestMouseModeStep : AutotestStep {
     private val configStore: MahjongClientConfigStore get() = GlobalContext.get().get()
 
     /**
-     * 等到本機收到輪到自己出牌的提示，並擋住逾時代打。計時不能停住，停住時伺服器不送出提示。
+     * 擋住逾時代打，等到本機收到輪到自己出牌的提示後執行 [block]。計時不能停住，停住時伺服器不送出提示。等不到時記錄失敗，不執行。
      *
      * @param tableId 牌桌。
-     * @return 持有，關掉時恢復逾時代打。等不到時已記錄失敗並回傳 null。
+     * @param block 輪到自己時要做的事。結束後恢復逾時代打。
      */
-    private suspend fun AutotestContext.awaitOwnTurn(tableId: Uuid): AutoCloseable? {
-        val hold = AutotestWorldServices.debug().decisionTimeoutHold.open(tableId)
-        val ready = waitUntil { currentPrompt?.decisionKey?.let { it == serverDecisionKey() } == true }
-        if (check("The local player is asked to discard", ready, offeredActions())) return hold
-        hold.close()
-        return null
+    private suspend fun AutotestContext.onOwnTurn(tableId: Uuid, block: suspend AutotestContext.() -> Unit) {
+        AutotestWorldServices.debug().decisionTimeoutHold.open(tableId).use {
+            val ready = waitUntil { currentPrompt?.decisionKey?.let { it == serverDecisionKey() } == true }
+            if (check("The local player is asked to discard", ready, offeredActions())) block()
+        }
     }
 
     /** 一張牌在畫面上顯示的中心。自己的手牌由本機排列，與伺服器上的位置不同。 */
@@ -202,7 +202,7 @@ internal object AutotestMouseModeStep : AutotestStep {
         scrollScreen(checkNotNull(client.screen), 0.0, 0.0, ZOOM_NOTCHES)
         check("The wheel moves the camera", waitUntil(MOUSE_MODE_TICKS) { mouseModeCamera.target != before })
         scrollScreen(checkNotNull(client.screen), 0.0, 0.0, -ZOOM_NOTCHES)
-        check("The camera returns to its distance", waitUntil(MOUSE_MODE_TICKS) { mouseModeCameraSettled() })
+        check("The camera returns to its distance", waitUntil(MOUSE_MODE_CAMERA_TICKS) { mouseModeCameraSettled() })
 
         checkNotNull(client.screen).keyPressed(GLFW.GLFW_KEY_T, 0, 0)
         check("The chat key opens the chat", waitUntil(MOUSE_MODE_TICKS) { client.screen is ChatScreen })
@@ -291,7 +291,7 @@ internal object AutotestMouseModeStep : AutotestStep {
         val arrangement = GlobalContext.get().get<ClientHandTileLayoutController>().rearrangement
         val sorted = handSort.current()
         handSort.set(true)
-        waitTicks(MOUSE_MODE_TICKS)
+        waitTicks(MOUSE_MODE_PAUSE_TICKS)
         val before = arrangement.arranged
         val hand = ownPlayer(tableId)?.hand
         val target = before.getOrNull(before.indexOf(tileId) + DRAGGED_COLUMNS)?.let { currentMatchTiles(client, tableId)[it] }?.let { screenPoint(shownCenter(it)) }
@@ -340,7 +340,7 @@ internal object AutotestMouseModeStep : AutotestStep {
         val before = mouseModeCamera.target
         if (!clickSetting("+", occurrence = PITCH_STEP_BUTTON)) return
         check("A change in the panel is saved at once", configStore.current.mouseMode.pitchDegrees == pitch + 1, "${configStore.current.mouseMode}")
-        check("The camera follows the change", waitUntil(MOUSE_MODE_TICKS) { mouseModeCamera.target != before && mouseModeCameraSettled() })
+        check("The camera follows the change", waitUntil(MOUSE_MODE_CAMERA_TICKS) { mouseModeCamera.target != before && mouseModeCameraSettled() })
         waitTicks(POINTING_TICKS)
         screenshot("settings-pointing")
         val changed = mouseModeCamera.target
@@ -654,7 +654,7 @@ internal object AutotestMouseModeStep : AutotestStep {
         val pitch = player.xRot
         try {
             teleport(home.x, home.y, home.z - TELEPORT_DISTANCE, yaw, pitch)
-            check("Being teleported leaves the mode", waitUntil(MOUSE_MODE_TICKS) { !mouseMode.isActive && !mouseModeCamera.isAway && client.screen == null })
+            check("Being teleported leaves the mode", waitUntil(MOUSE_MODE_CAMERA_TICKS) { !mouseMode.isActive && !mouseModeCamera.isAway && client.screen == null })
         } finally {
             withContext(NonCancellable) { teleport(home.x, home.y, home.z, yaw, pitch) }
         }
