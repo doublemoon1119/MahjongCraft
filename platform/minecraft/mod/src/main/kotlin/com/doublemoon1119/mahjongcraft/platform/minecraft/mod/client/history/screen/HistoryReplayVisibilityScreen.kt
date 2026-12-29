@@ -12,6 +12,7 @@ import net.minecraft.network.chat.Component
  * @property seats 各家的初始座位與名稱，依座位順序。
  * @property facedSeat 鏡頭正對的那一家的初始座位，不畫那一家的人物。自由視角或自己轉動過鏡頭時為 null。
  * @property seatView 是否為某一家的視角。本局資訊與玩家資訊的設定與自由視角分開。
+ * @property wall 這一局是否砌牌牆。沒有砌時不列出牌牆的設定。
  * @property transparentTiles 這一局是否使用透明牌。沒有使用時不列出投影透明牌的設定。
  * @property viewLabel 目前視角的名稱。
  */
@@ -19,6 +20,7 @@ internal data class HistoryReplayVisibilityContext(
     val seats: List<Seat>,
     val facedSeat: Int?,
     val seatView: Boolean,
+    val wall: Boolean,
     val transparentTiles: Boolean,
     val viewLabel: Component,
 ) {
@@ -85,14 +87,16 @@ internal class HistoryReplayVisibilityScreen(
             ),
         )
         add(heading(MinecraftHistoryScreenKeys.REPLAY_VISIBILITY_TILES))
-        add(
-            element = shownOrHidden(
-                label = Component.translatable(MinecraftHistoryScreenKeys.REPLAY_VISIBILITY_WALL),
-                descriptionKey = MinecraftHistoryScreenKeys.REPLAY_VISIBILITY_WALL_DESCRIPTION,
-                shown = { visibility.wall },
-                show = { visibility.wall = it },
-            ),
-        )
+        if (context.wall) {
+            add(
+                element = shownOrHidden(
+                    label = Component.translatable(MinecraftHistoryScreenKeys.REPLAY_VISIBILITY_WALL),
+                    descriptionKey = MinecraftHistoryScreenKeys.REPLAY_VISIBILITY_WALL_DESCRIPTION,
+                    shown = { visibility.wall },
+                    show = { visibility.wall = it },
+                ),
+            )
+        }
         if (context.transparentTiles) {
             add(
                 element = shownOrHidden(

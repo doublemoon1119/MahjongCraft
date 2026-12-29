@@ -224,6 +224,7 @@ internal class HistoryReplayTransactionList(
         }.mapIndexed { index, (identity, transaction) ->
             val fact = transaction.facts.firstOrNull { it.actorSeat != null } ?: transaction.facts.firstOrNull()
             val summary = fact?.let { found -> found.actorSeat?.let { session.seatName(identity, it).copy().append(" ").append(found.text) } ?: found.text }
+                ?: if (transaction.isOpening) Component.translatable(MinecraftHistoryScreenKeys.ROUND_OPENING) else null
             Row(
                 heading = Component.translatable(MinecraftHistoryScreenKeys.ROUND_TRANSACTION, transaction.index + 1, HistoryScreenText.timeOfDay(transaction.occurredAtEpochMillis)),
                 summary = summary,

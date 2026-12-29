@@ -645,6 +645,7 @@ internal class HistoryReplayScreen(
                 seats = seats,
                 facedSeat = tableScene.facedSeat,
                 seatView = tableScene.viewSeat != null,
+                wall = state.wallPlacements != null,
                 transparentTiles = state.tileCatalog.any { it.isTransparentHistoryFace() },
                 viewLabel = viewText(state, tableScene.viewSeat),
             ),

@@ -82,6 +82,31 @@ object HistoryFixtures {
         ),
     )
 
+    /** 鷲巢麻將的日麻四人東風戰，使用透明牌、不砌牌牆：第一局東家第一巡打出九筒，西家以白的刻子單騎榮和。 */
+    val RIICHI_WITHOUT_WALL_RON = HistoryFixture(
+        id = "mahjongcraft:riichi/without_wall_ron",
+        scenario = HeadlessHistoryScenario(
+            identifier = "mahjongcraft:riichi/history_scenario/east_without_wall",
+            ruleConfig = RiichiRuleConfig(gameLength = RiichiGameLength.East, transparentTiles = true, buildsWall = false, redDoraCount = 0),
+        ),
+        rounds = listOf(
+            element = HistoryFixtureRound(
+                dice = listOf(2, 5),
+                hands = mapOf(
+                    Wind.EAST to "9p 147m 147s 258p 123z",
+                    Wind.SOUTH to "258m 258s 369p 4671z",
+                    Wind.WEST to "555z 234m 345p 678s 9p",
+                    Wind.NORTH to "369m 369s 147p 2347z",
+                ),
+                draws = "6z",
+                steps = listOf(
+                    HistoryFixtureStep(Wind.EAST, HistoryFixtureAction.Discard(tile("9p"))),
+                    HistoryFixtureStep(Wind.WEST, HistoryFixtureAction.Ron),
+                ),
+            ),
+        ),
+    )
+
     /**
      * 日麻四人東風戰：同一局依序出現暗槓、碰、吃、加槓與明槓，最後明槓的人摸到嶺上牌自摸（嶺上開花）。
      *
@@ -371,6 +396,7 @@ object HistoryFixtures {
     val ALL: List<HistoryFixture> = listOf(
         RIICHI_PON_RIICHI_IPPATSU_TSUMO,
         RIICHI_RON_THEN_EXHAUSTIVE_DRAW,
+        RIICHI_WITHOUT_WALL_RON,
         RIICHI_CALLS_AND_KANS,
         RIICHI_DOUBLE_RON_PAO_KYUUSHU,
         THREE_PLAYER_RIICHI_PULL_NORTH_TSUMO,
