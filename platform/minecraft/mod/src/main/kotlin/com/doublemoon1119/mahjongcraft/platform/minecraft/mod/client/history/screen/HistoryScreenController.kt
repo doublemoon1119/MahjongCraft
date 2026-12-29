@@ -45,6 +45,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.MinecraftTi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.TileDisplayNameRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.TableTileLayoutProfileRegistry
 import net.minecraft.client.Minecraft
+import net.minecraft.client.gui.navigation.ScreenRectangle
 import net.minecraft.client.gui.screens.Screen
 import kotlin.uuid.Uuid
 
@@ -361,6 +362,8 @@ class HistoryScreenController internal constructor(
     override fun automationReplaySeatView(): HistoryReplaySeatViewState? = (Minecraft.getInstance().screen as? HistoryReplayScreen)?.seatView
 
     override fun automationReplayViewedSeat(): Int? = (Minecraft.getInstance().screen as? HistoryReplayScreen)?.viewedSeat
+
+    override fun automationReplaySeatPanelAreas(): List<ScreenRectangle> = (Minecraft.getInstance().screen as? HistoryReplayScreen)?.seatPanelAreas.orEmpty()
 
     override fun automationReplayPlayerPanelPoint(seat: Int): Pair<Double, Double>? = (Minecraft.getInstance().screen as? HistoryReplayScreen)?.playerPanelPoint(seat)
 

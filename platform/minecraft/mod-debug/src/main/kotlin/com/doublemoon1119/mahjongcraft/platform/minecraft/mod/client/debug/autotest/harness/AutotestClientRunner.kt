@@ -225,6 +225,8 @@ internal class AutotestClientRunner(
         options.tutorialStep = TutorialSteps.NONE
         client.tutorial.setStep(TutorialSteps.NONE)
         options.save()
+        // 從啟動器執行時視窗可能很小，各步驟的截圖與操作都以一般大小的視窗為準。
+        if (client.window.screenWidth < MINIMUM_WINDOW_WIDTH || client.window.screenHeight < MINIMUM_WINDOW_HEIGHT) client.window.setWindowed(WINDOW_WIDTH, WINDOW_HEIGHT)
         client.resizeDisplay()
     }
 
@@ -488,6 +490,18 @@ internal class AutotestClientRunner(
 
         /** 截圖時的視野角度。 */
         const val FOV = 70
+
+        /** 視窗的寬度小於這個值時放大。 */
+        const val MINIMUM_WINDOW_WIDTH = 1280
+
+        /** 視窗的高度小於這個值時放大。 */
+        const val MINIMUM_WINDOW_HEIGHT = 960
+
+        /** 放大後的視窗寬度。 */
+        const val WINDOW_WIDTH = 1920
+
+        /** 放大後的視窗高度。 */
+        const val WINDOW_HEIGHT = 1080
 
         /** 截圖時的介面縮放。 */
         const val GUI_SCALE = 2

@@ -7,6 +7,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tile.Client
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mousemode.MouseModeSeat
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -102,6 +103,20 @@ class HistoryReplaySeatCameraTest {
         assertTrue(area.right > -area.left, "$area")
         camera.settle()
         assertNull(camera.handArea)
+    }
+
+    /** 改看另一家之後，要等到決定那一家的鏡頭並停下，才算停下。 */
+    @Test
+    fun `straightening is not settled until the camera is decided again`() {
+        val camera = HistoryReplaySeatCamera { MouseModeConfig() }
+        camera.settle()
+        assertTrue(camera.settled)
+
+        camera.straighten()
+        assertFalse(camera.settled)
+
+        camera.settle()
+        assertTrue(camera.settled)
     }
 
     /** 前進到鏡頭停下。 */

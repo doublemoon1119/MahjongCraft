@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.sc
 import com.doublemoon1119.mahjongcraft.logic.MahjongCraftPlatformApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.replay.HistoryReplayDrawnTiles
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.replay.HistoryReplaySeatViewState
+import net.minecraft.client.gui.navigation.ScreenRectangle
 
 /**
  * 供開發工具操作牌譜畫面的入口。
@@ -200,6 +201,13 @@ interface HistoryScreenAutomation {
      * @return 水平與垂直座標。沒有畫出面板，或面板不在場景範圍內時為 null。
      */
     fun automationReplayPlayerPanelPoint(seat: Int): Pair<Double, Double>?
+
+    /**
+     * 某一家的視角中，上一幀畫出的本局資訊與各家資訊的範圍。
+     *
+     * @return 畫面上的範圍。沒有畫出時為空。
+     */
+    fun automationReplaySeatPanelAreas(): List<ScreenRectangle>
 
     /**
      * 回放畫面目前版面中，進度條上代表指定步數的位置。

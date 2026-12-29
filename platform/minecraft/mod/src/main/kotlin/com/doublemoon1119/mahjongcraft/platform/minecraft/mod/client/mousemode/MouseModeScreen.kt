@@ -272,6 +272,8 @@ internal class MouseModeScreen(
 
     override fun automaticControlArea(width: Int, height: Int): ScreenRectangle = info.automaticControlArea(this.width, this.height, width, height)
 
+    override val automaticControlScale: Float get() = MouseModePanelScale.current(width, height).factor
+
     override val automaticControlOpacity: Float
         get() = info.visibility.toFloat()
 

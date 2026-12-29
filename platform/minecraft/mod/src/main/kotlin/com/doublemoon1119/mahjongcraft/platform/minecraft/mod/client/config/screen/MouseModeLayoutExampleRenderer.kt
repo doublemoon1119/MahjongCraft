@@ -4,6 +4,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.v0.BuiltInG
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.automatic.AutomaticControlDisplayResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.hud.MouseModeHudElement
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModeLayoutExamples
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModePanelScale
 import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.navigation.ScreenRectangle
 
@@ -30,6 +31,7 @@ class MouseModeLayoutExampleRenderer(
             automaticControlLabels = AutomaticControlPreviewLabels.of(displays),
             screenWidth = screenWidth,
             screenHeight = screenHeight,
+            panelScale = MouseModePanelScale.current(screenWidth, screenHeight),
         )
         return (size?.width ?: 0) to (size?.height ?: 0)
     }
@@ -41,5 +43,6 @@ class MouseModeLayoutExampleRenderer(
         area = area,
         automaticControlLabels = AutomaticControlPreviewLabels.of(displays),
         opacity = 1f,
+        panelScale = MouseModePanelScale.current(context.guiWidth(), context.guiHeight()),
     )
 }

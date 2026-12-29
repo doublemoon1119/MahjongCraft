@@ -36,6 +36,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.M
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModeHandArea
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModeHudLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModeInfoRenderer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModePanelScale
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModePopupRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModeSettingsPanel
 import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.RuleModuleDisplayNameRegistry
@@ -109,6 +110,7 @@ class MahjongHudPreviewRenderer(
      * @param automaticControlLabels 自動操作狀態要列出的項目名稱。沒有項目時自動操作狀態沒有尺寸。
      * @param screenWidth 畫面寬度。
      * @param screenHeight 畫面高度。
+     * @param panelScale 滑鼠模式的本局資訊、各家資訊與自動操作清單的縮放。
      * @return HUD 的實際尺寸。自動操作狀態沒有項目時為 `null`。
      */
     internal fun size(
@@ -117,6 +119,7 @@ class MahjongHudPreviewRenderer(
         automaticControlLabels: List<Component>,
         screenWidth: Int,
         screenHeight: Int,
+        panelScale: MouseModePanelScale = MouseModePanelScale.FULL,
     ): MahjongHudPreviewSize? = when (element) {
         HudElement.DECISION -> decisionLayout(scenario.prompt, screenWidth, screenHeight, panelRatioY = 0.0).let { layout ->
             MahjongHudPreviewSize(width = layout.panelWidth, height = layout.groupHeight)
@@ -131,11 +134,13 @@ class MahjongHudPreviewRenderer(
             MahjongHudPreviewSize(width = layout.bounds.width, height = layout.bounds.height)
         }
         HudElement.MOUSE_HAND_ANALYSIS -> size(HudElement.ANALYSIS, scenario, automaticControlLabels, screenWidth, screenHeight)
-        HudElement.MOUSE_AUTOMATIC_CONTROL -> size(HudElement.AUTOMATIC_CONTROL, scenario, automaticControlLabels, screenWidth, screenHeight)
+        HudElement.MOUSE_AUTOMATIC_CONTROL -> automaticControlLayout(automaticControlLabels, screenWidth, screenHeight, panelScale.factor)?.let { layout ->
+            MahjongHudPreviewSize(width = layout.bounds.width, height = layout.bounds.height)
+        }
         HudElement.MOUSE_ACTIONS -> MahjongHudPreviewSize(width = MouseModeHudLayout.ACTIONS_WIDTH, height = MouseModeHudLayout.ACTION_HEIGHT)
         HudElement.MOUSE_COUNTDOWN -> MahjongHudPreviewSize(width = MouseModeHudLayout.COUNTDOWN_WIDTH, height = MouseModeHudLayout.COUNTDOWN_HEIGHT)
         HudElement.MOUSE_SETTINGS_BUTTON -> MouseModeSettingsPanel.buttonSize().let { (width, height) -> MahjongHudPreviewSize(width = width, height = height) }
-        else -> element.mouseModeElement?.let(mouseModeInfo::previewSize)?.let { (width, height) -> MahjongHudPreviewSize(width = width, height = height) }
+        else -> element.mouseModeElement?.let(mouseModeInfo::previewSize)?.let(panelScale::toScreen)?.let { (width, height) -> MahjongHudPreviewSize(width = width, height = height) }
     }
 
     /**
@@ -201,6 +206,7 @@ class MahjongHudPreviewRenderer(
      * @param automaticControlLabels 自動操作狀態要列出的項目名稱。
      * @param opacity 預覽的不透明度。
      * @param actions 操作按鈕的位置。null 時在 [area] 中靠右對齊排成一列。
+     * @param panelScale 本局資訊、各家資訊與自動操作清單的縮放，與 [size] 使用的相同。
      */
     internal fun renderMouseModeAt(
         context: GuiGraphics,
@@ -210,15 +216,22 @@ class MahjongHudPreviewRenderer(
         automaticControlLabels: List<Component>,
         opacity: Float,
         actions: MouseModeActionLayout? = null,
+        panelScale: MouseModePanelScale = MouseModePanelScale.FULL,
     ) {
         context.flush()
         RenderSystem.enableBlend()
         context.setColor(1f, 1f, 1f, opacity)
         when (element) {
-            MouseModeHudElement.AUTOMATIC_CONTROL -> automaticControlLayout(automaticControlLabels, context.guiWidth(), context.guiHeight())?.bounds?.let { origin ->
+            MouseModeHudElement.AUTOMATIC_CONTROL -> automaticControlLayout(automaticControlLabels, context.guiWidth(), context.guiHeight(), panelScale.factor)?.bounds?.let { origin ->
                 context.pose().pushPose()
                 context.pose().translate((area.left() - origin.left).toDouble(), (area.top() - origin.top).toDouble(), 0.0)
-                automaticControlHud.renderRows(context = context, rows = automaticControlRows(automaticControlLabels), ratioX = 0.0, ratioY = 0.0)
+                automaticControlHud.renderRows(
+                    context = context,
+                    rows = automaticControlRows(automaticControlLabels),
+                    ratioX = 0.0,
+                    ratioY = 0.0,
+                    maximumScale = panelScale.factor,
+                )
                 context.pose().popPose()
             }
 
@@ -233,7 +246,17 @@ class MahjongHudPreviewRenderer(
 
             MouseModeHudElement.SETTINGS_BUTTON -> MouseModeSettingsPanel.drawButton(context, area, opacity)
 
-            else -> mouseModeInfo.renderPreview(context, element, area)
+            else -> {
+                context.pose().pushPose()
+                context.pose().scale(panelScale.factor, panelScale.factor, 1f)
+                mouseModeInfo.renderPreview(
+                    context = context,
+                    element = element,
+                    area = panelScale.inside(area),
+                    screen = panelScale.inside(ScreenRectangle(0, 0, context.guiWidth(), context.guiHeight())),
+                )
+                context.pose().popPose()
+            }
         }
         context.flush()
         context.setColor(1f, 1f, 1f, 1f)
@@ -535,9 +558,10 @@ class MahjongHudPreviewRenderer(
      * @param labels 要呈現的項目名稱。
      * @param screenWidth 畫面寬度。
      * @param screenHeight 畫面高度。
+     * @param maximumScale 最多放到多大，1 為原本的大小。
      * @return 自動操作狀態版面。沒有項目時為 `null`。
      */
-    private fun automaticControlLayout(labels: List<Component>, screenWidth: Int, screenHeight: Int) = labels.takeIf { it.isNotEmpty() }?.let {
+    private fun automaticControlLayout(labels: List<Component>, screenWidth: Int, screenHeight: Int, maximumScale: Float = 1f) = labels.takeIf { it.isNotEmpty() }?.let {
         val renderer = Minecraft.getInstance().font
         automaticControlStatusHudLayout(
             rowWidths = AutomaticControlStatusHudText.rowWidths(renderer, labels),
@@ -546,6 +570,7 @@ class MahjongHudPreviewRenderer(
             screenHeight = screenHeight,
             ratioX = 0.0,
             ratioY = 0.0,
+            maximumScale = maximumScale,
             summaryWidth = { AutomaticControlStatusHudText.summaryWidth(renderer, it) },
         )
     }

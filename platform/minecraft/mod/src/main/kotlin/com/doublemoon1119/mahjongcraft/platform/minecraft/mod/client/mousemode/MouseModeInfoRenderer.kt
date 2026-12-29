@@ -88,7 +88,10 @@ class MouseModeInfoRenderer(
     /** 上一幀的時間。沒有顯示時為 null。 */
     private var lastFrame: Duration? = null
 
-    /** 最近一幀各家資訊框的範圍，以座位索引為鍵。 */
+    /** 最近一幀的縮放。 */
+    private var scale = MouseModePanelScale.FULL
+
+    /** 最近一幀各家資訊框縮放前的範圍，以座位索引為鍵。 */
     private val boxAreas = mutableMapOf<Int, ScreenRectangle>()
 
     /**
@@ -98,9 +101,9 @@ class MouseModeInfoRenderer(
      * @param mouseY 游標垂直座標。
      * @return 座位索引。不在資訊框上時為 null。
      */
-    fun seatAt(mouseX: Double, mouseY: Double): Int? = boxAreas.entries.firstOrNull { (_, area) -> area.covers(mouseX, mouseY) }?.key
+    fun seatAt(mouseX: Double, mouseY: Double): Int? = boxAreas.entries.firstOrNull { (_, area) -> scale.covers(area, mouseX, mouseY) }?.key
 
-    /** 最近一幀各家資訊框的範圍，以畫面上的方向為鍵。 */
+    /** 最近一幀各家資訊框縮放前的範圍，以畫面上的方向為鍵。 */
     private val sideAreas = mutableMapOf<MouseModeHudElement, ScreenRectangle>()
 
     /**
@@ -111,16 +114,16 @@ class MouseModeInfoRenderer(
      * @return 各個資訊的範圍，沒有顯示的不包含在內。
      */
     fun shownAreas(screenWidth: Int, screenHeight: Int): Map<MouseModeHudElement, ScreenRectangle> = buildMap {
-        roundArea?.let { put(MouseModeHudElement.ROUND_INFO, it) }
+        roundArea?.let { put(MouseModeHudElement.ROUND_INFO, scale.toScreen(it)) }
         automaticArea(screenWidth, screenHeight)?.let { put(MouseModeHudElement.AUTOMATIC_CONTROL, it) }
-        putAll(sideAreas)
+        putAll(sideAreas.mapValues { (_, area) -> scale.toScreen(area) })
     }
 
     /** 自動操作清單的範圍。沒有顯示時為 null。 */
     private fun automaticArea(screenWidth: Int, screenHeight: Int): ScreenRectangle? = automaticControls.currentPanel(screenWidth, screenHeight)?.layout?.bounds
         ?.let { ScreenRectangle(it.left, it.top, it.width, it.height) }
 
-    /** 最近一幀本局資訊的範圍。沒有顯示時為 null。 */
+    /** 最近一幀本局資訊縮放前的範圍。沒有顯示時為 null。 */
     private var roundArea: ScreenRectangle? = null
 
     /**
@@ -130,7 +133,7 @@ class MouseModeInfoRenderer(
      * @param mouseY 游標垂直座標。
      * @return 在資訊框上時為 true。
      */
-    fun covers(mouseX: Double, mouseY: Double): Boolean = roundArea?.covers(mouseX, mouseY) == true || seatAt(mouseX, mouseY) != null
+    fun covers(mouseX: Double, mouseY: Double): Boolean = roundArea?.let { scale.covers(it, mouseX, mouseY) } == true || seatAt(mouseX, mouseY) != null
 
     /**
      * 一家資訊框的中心，供自動測試把游標放在上面。
@@ -138,7 +141,7 @@ class MouseModeInfoRenderer(
      * @param seatIndex 座位索引。
      * @return 中心的 GUI 座標。沒有顯示時為 null。
      */
-    fun boxCenter(seatIndex: Int): Pair<Int, Int>? = boxAreas[seatIndex]?.let { (it.left() + it.right()) / 2 to (it.top() + it.bottom()) / 2 }
+    fun boxCenter(seatIndex: Int): Pair<Int, Int>? = boxAreas[seatIndex]?.let(scale::toScreen)?.let { (it.left() + it.right()) / 2 to (it.top() + it.bottom()) / 2 }
 
     /** 讓牌桌上方的面板在期間不畫。只能在用戶端初始化時呼叫一次。 */
     fun register() {
@@ -182,7 +185,10 @@ class MouseModeInfoRenderer(
         if (opacity < MINIMUM_OPACITY) return
         context.setColor(1f, 1f, 1f, opacity)
         RenderSystem.enableBlend()
-        val screen = ScreenRectangle(0, 0, context.guiWidth(), context.guiHeight())
+        scale = MouseModePanelScale.current(context.guiWidth(), context.guiHeight())
+        context.pose().pushPose()
+        context.pose().scale(scale.factor, scale.factor, 1f)
+        val screen = scale.inside(ScreenRectangle(0, 0, context.guiWidth(), context.guiHeight()))
         roundArea = round?.let {
             val tiles = wall.indicatorAssetKeys(Minecraft.getInstance(), shown.tableId, it.maximumFaceUpWallTiles)
             panels.drawRound(
@@ -193,6 +199,7 @@ class MouseModeInfoRenderer(
             )
         }
         if (players != null) drawPlayers(context, players, shown, screen, status?.turnSeat, drawsIcons = opacity >= ICON_OPACITY)
+        context.pose().popPose()
         context.setColor(1f, 1f, 1f, 1f)
     }
 
@@ -221,7 +228,7 @@ class MouseModeInfoRenderer(
         screenWidth = screenWidth,
         screenHeight = screenHeight,
         config = positions.current,
-    ).place(MouseModeHudElement.AUTOMATIC_CONTROL, width, height, listOfNotNull(roundArea))
+    ).place(MouseModeHudElement.AUTOMATIC_CONTROL, width, height, listOfNotNull(roundArea?.let(scale::toScreen)))
 
     /**
      * 版面編輯器中範例內容的大小。
@@ -240,15 +247,16 @@ class MouseModeInfoRenderer(
      * @param context 本次 GUI 繪製環境。
      * @param element 本局資訊或某一家的資訊。
      * @param area 範圍，大小與 [previewSize] 相同。
+     * @param screen 整個畫面的範圍，與 [area] 使用相同的座標。
      */
-    internal fun renderPreview(context: GuiGraphics, element: MouseModeHudElement, area: ScreenRectangle) {
+    internal fun renderPreview(context: GuiGraphics, element: MouseModeHudElement, area: ScreenRectangle, screen: ScreenRectangle) {
         if (element == MouseModeHudElement.ROUND_INFO) {
             panels.drawRoundAt(context, previewRound(), area, appearances.resolve(seat?.tableId))
             return
         }
         // 按鈕的範例是鳴左邊玩家打出的牌。
         val hasTurn = element == MouseModeHudElement.PLAYER_LEFT
-        panels.drawBox(context, previewBox(element), area, hasTurn = hasTurn, drawsIcons = true)
+        panels.drawBox(context = context, box = previewBox(element), area = area, hasTurn = hasTurn, drawsIcons = true, screen = screen)
     }
 
     /** 範例的本局資訊。 */
@@ -291,7 +299,7 @@ class MouseModeInfoRenderer(
      * @param context 本次 GUI 繪製環境。
      * @param entity 各家的公開資訊。
      * @param seat 牌桌與自己的座位。
-     * @param screen 整個畫面的範圍。
+     * @param screen 整個畫面縮放前的範圍。
      * @param turnSeat 輪到的座位。沒有時為 null。
      * @param drawsIcons 是否畫物品圖示。圖示不會變透明，淡出時先不畫。
      */
@@ -311,9 +319,11 @@ class MouseModeInfoRenderer(
             playerCount = players.size,
             ownSeat = seat.seatIndex,
             bounds = screen,
-            occupied = listOfNotNull(roundArea, automaticArea(screen.width(), screen.height())),
+            occupied = listOfNotNull(roundArea, automaticArea(context.guiWidth(), context.guiHeight())?.let(scale::around)),
             turnSeat = turnSeat,
             drawsIcons = drawsIcons,
+            movesUp = true,
+            screen = screen,
             ownScore = players[seat.seatIndex].score.takeIf { (Minecraft.getInstance().screen as? MouseModeScreen)?.comparesScores == true },
         ).forEach { drawn ->
             boxAreas[drawn.seatIndex] = drawn.area

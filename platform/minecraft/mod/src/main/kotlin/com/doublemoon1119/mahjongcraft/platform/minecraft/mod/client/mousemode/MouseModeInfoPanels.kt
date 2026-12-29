@@ -172,6 +172,8 @@ class MouseModeInfoPanels(
      * @param drawsIcons 是否畫物品圖示。
      * @param ownScore 要與各家比較的自己的分數。不比較時為 null。
      * @param movesUp 下方放不下時是否改為往上讓開。
+     * @param avoided 有空間時才讓開的東西。
+     * @param screen 整個畫面的範圍，輪到的那一家外面的框留在裡面。
      * @return 畫出的資訊框。
      */
     internal fun drawPlayers(
@@ -185,20 +187,34 @@ class MouseModeInfoPanels(
         drawsIcons: Boolean,
         ownScore: Int?,
         movesUp: Boolean = false,
+        avoided: List<ScreenRectangle> = emptyList(),
+        screen: ScreenRectangle,
     ): List<DrawnBox> {
         if (boxes.isEmpty()) return emptyList()
         val sides = MahjongTableSeatLayout.forPlayerCount(playerCount)
         val layout = layoutIn(bounds)
         val width = boxes.maxOf(::widthOf).coerceIn(MINIMUM_WIDTH, MAXIMUM_WIDTH)
-        val placed = occupied.mapTo(mutableListOf()) { it.movedBy(-bounds.left(), -bounds.top()) }
-        return boxes.map { box ->
+        val elements = boxes.map { MouseModeInfoSide.of(side = sides.sideOf(it.player.seatIndex), own = sides.sideOf(ownSeat)).element }
+        val areas = layout.placePlayers(
+            elements = elements.zip(boxes.map(::heightOf)),
+            width = width,
+            occupied = occupied.map { it.movedBy(-bounds.left(), -bounds.top()) },
+            movesUp = movesUp,
+            avoided = avoided.map { it.movedBy(-bounds.left(), -bounds.top()) },
+        )
+        return boxes.mapIndexed { index, box ->
             val seat = box.player.seatIndex
-            val side = MouseModeInfoSide.of(side = sides.sideOf(seat), own = sides.sideOf(ownSeat))
-            val local = layout.place(element = side.element, width = width, height = heightOf(box), occupied = placed, movesUp = movesUp)
-            placed += local
-            val area = local.movedBy(bounds.left(), bounds.top())
-            drawBox(context, box, area, hasTurn = seat == turnSeat, drawsIcons = drawsIcons, comparedScore = ownScore.takeIf { seat != ownSeat })
-            DrawnBox(seatIndex = seat, element = side.element, area = area)
+            val area = areas[index].movedBy(bounds.left(), bounds.top())
+            drawBox(
+                context = context,
+                box = box,
+                area = area,
+                hasTurn = seat == turnSeat,
+                drawsIcons = drawsIcons,
+                comparedScore = ownScore.takeIf { seat != ownSeat },
+                screen = screen,
+            )
+            DrawnBox(seatIndex = seat, element = elements[index], area = area)
         }
     }
 
@@ -267,6 +283,7 @@ class MouseModeInfoPanels(
      * @param hasTurn 是否輪到這一家。
      * @param drawsIcons 是否畫物品圖示。
      * @param comparedScore 要比較的自己的分數，這時畫出這一家比自己多或少幾分。null 時畫這一家的分數。
+     * @param screen 整個畫面的範圍，輪到的那一家外面的框留在裡面。
      */
     internal fun drawBox(
         context: GuiGraphics,
@@ -275,12 +292,13 @@ class MouseModeInfoPanels(
         hasTurn: Boolean,
         drawsIcons: Boolean,
         comparedScore: Int? = null,
+        screen: ScreenRectangle,
     ) {
         val left = area.left()
         val right = area.right()
         val bottom = area.bottom()
         context.fillBackground(InterfaceBackground.WORLD_PLAYER_INFO, left, area.top(), right, bottom, BACKGROUND)
-        if (hasTurn) drawTurnFrame(context, area)
+        if (hasTurn) drawTurnFrame(context, area, screen)
         val top = area.top() + PADDING
         portraits.renderGui(
             playerId = box.player.playerId,
@@ -328,13 +346,14 @@ class MouseModeInfoPanels(
      *
      * @param context 本次 GUI 繪製環境。
      * @param area 資訊框的範圍。靠著畫面邊緣時框留在畫面內。
+     * @param screen 整個畫面的範圍。
      */
-    private fun drawTurnFrame(context: GuiGraphics, area: ScreenRectangle) {
+    private fun drawTurnFrame(context: GuiGraphics, area: ScreenRectangle, screen: ScreenRectangle) {
         val reach = TURN_FRAME_WIDTH + TURN_FRAME_GAP
-        val left = (area.left() - reach).coerceAtLeast(0)
-        val top = (area.top() - reach).coerceAtLeast(0)
-        val width = (area.right() + reach).coerceAtMost(context.guiWidth()) - left
-        val height = (area.bottom() + reach).coerceAtMost(context.guiHeight()) - top
+        val left = (area.left() - reach).coerceAtLeast(screen.left())
+        val top = (area.top() - reach).coerceAtLeast(screen.top())
+        val width = (area.right() + reach).coerceAtMost(screen.right()) - left
+        val height = (area.bottom() + reach).coerceAtMost(screen.bottom()) - top
         repeat(reach) { inset ->
             val color = if (inset < TURN_FRAME_WIDTH) TURN_COLOR else TURN_GAP_COLOR
             context.renderOutline(left + inset, top + inset, width - inset * 2, height - inset * 2, color)

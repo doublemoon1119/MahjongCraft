@@ -511,7 +511,8 @@ internal class HistoryReplayScreen(
                     context = context,
                     content = it,
                     bounds = seatArea,
-                    occupied = listOfNotNull(ScreenRectangle(toggle.x, toggle.y, toggle.width, toggle.height), tableScene.handArea?.within(seatArea)),
+                    occupied = listOf(ScreenRectangle(toggle.x, toggle.y, toggle.width, toggle.height)),
+                    hand = tableScene.handArea?.within(seatArea),
                 )
             }
             context.disableScissor()
@@ -614,6 +615,9 @@ internal class HistoryReplayScreen(
         val index = session.controller.state.value.replay?.state?.players?.indexOfFirst { it.initialSeatIndex == seat } ?: return null
         return seatPanels.playerCenter(index)?.takeIf { (x, y) -> isOverScene(x, y) }
     }
+
+    /** 某一家的視角中，上一幀畫出的各個資訊面板在畫面上的範圍，讓自動測試確認彼此不重疊。 */
+    val seatPanelAreas: List<ScreenRectangle> get() = seatPanels.drawnAreas
 
     /** 目前視角：觀看的玩家初始座位。自由視角為 null。 */
     val viewedSeat: Int? get() = tableScene.viewSeat

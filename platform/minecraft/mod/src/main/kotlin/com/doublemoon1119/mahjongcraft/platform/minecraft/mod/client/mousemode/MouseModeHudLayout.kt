@@ -4,6 +4,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.hud.
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.hud.MouseModeHudLayoutConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.hud.hudCoordinate
 import net.minecraft.client.gui.navigation.ScreenRectangle
+import kotlin.math.abs
 
 /**
  * 滑鼠模式各個 HUD 在畫面上的位置，依玩家設定的比例計算。
@@ -28,8 +29,7 @@ internal class MouseModeHudLayout(
      * @return HUD 的範圍。
      */
     fun place(element: MouseModeHudElement, width: Int, height: Int, occupied: List<ScreenRectangle> = emptyList(), movesUp: Boolean = false): ScreenRectangle {
-        val (x, y) = config.positionOf(element)
-        val preferred = ScreenRectangle(hudCoordinate(x, screenWidth, width), hudCoordinate(y, screenHeight, height), width, height)
+        val preferred = preferredArea(element, width, height)
         var area = preferred
         occupied.sortedBy(ScreenRectangle::top).forEach { other ->
             if (area.overlaps(other)) area = ScreenRectangle(area.left(), other.bottom() + GAP, width, height)
@@ -40,6 +40,84 @@ internal class MouseModeHudLayout(
             if (raised.overlaps(other)) ScreenRectangle(raised.left(), other.top() - GAP - height, width, height) else raised
         }
         return if (above.top() >= 0) above else preferred
+    }
+
+    /**
+     * 各家資訊的範圍，彼此讓開，也讓開已經放好的東西。
+     *
+     * - 可以往上讓開時由下往上放，最下面的先佔住底部，上面的才不會夾在中間而放不下。
+     *   往旁邊讓開比較近時改為往旁邊讓開，例如右邊與對面的兩家在窄的畫面上相碰時。
+     * - 空間不足以同時讓開 [avoided] 時改為不讓開它們，優先讓各家的資訊彼此不重疊。
+     *
+     * @param elements 要放的各家，依序為使用的位置設定與高度。
+     * @param width 每一家相同的寬度。
+     * @param occupied 已經放好的東西。
+     * @param movesUp 下方放不下時是否改為往上讓開。
+     * @param avoided 有空間時才讓開的東西。
+     * @return 各家的範圍，順序與 [elements] 相同。
+     */
+    fun placePlayers(
+        elements: List<Pair<MouseModeHudElement, Int>>,
+        width: Int,
+        occupied: List<ScreenRectangle>,
+        movesUp: Boolean,
+        avoided: List<ScreenRectangle> = emptyList(),
+    ): List<ScreenRectangle> {
+        val order = if (movesUp) elements.indices.sortedByDescending { config.positionOf(elements[it].first).second } else elements.indices.toList()
+
+        fun placeAround(obstacles: List<ScreenRectangle>): List<ScreenRectangle> {
+            val placed = obstacles.toMutableList()
+            val areas = order.associateWith { index ->
+                val (element, height) = elements[index]
+                val vertical = place(element = element, width = width, height = height, occupied = placed.toList(), movesUp = movesUp)
+                (if (movesUp) nearer(vertical, sideways(element, width, height, placed), preferredArea(element, width, height), placed) else vertical).also { placed += it }
+            }
+            return elements.indices.map(areas::getValue)
+        }
+
+        val areas = placeAround(occupied + avoided)
+        if (avoided.isEmpty()) return areas
+        val fits = areas.withIndex().none { (index, area) -> (occupied + areas.drop(index + 1)).any { it.overlaps(area) } }
+        return if (fits) areas else placeAround(occupied)
+    }
+
+    /** 一個 HUD 沒有讓開別的東西時的範圍。 */
+    private fun preferredArea(element: MouseModeHudElement, width: Int, height: Int): ScreenRectangle {
+        val (x, y) = config.positionOf(element)
+        return ScreenRectangle(hudCoordinate(x, screenWidth, width), hudCoordinate(y, screenHeight, height), width, height)
+    }
+
+    /**
+     * 一個 HUD 往左或往右讓開已經放好的東西後的範圍，高度不變。
+     *
+     * @param element 要放的 HUD。
+     * @param width 寬度。
+     * @param height 高度。
+     * @param occupied 已經放好的東西。
+     * @return 離原本位置最近、在畫面內而且不與任何東西重疊的範圍。沒有這樣的位置時為 null。
+     */
+    private fun sideways(element: MouseModeHudElement, width: Int, height: Int, occupied: List<ScreenRectangle>): ScreenRectangle? {
+        val preferred = preferredArea(element, width, height)
+        return occupied.filter { it.overlaps(preferred) }
+            .flatMap { listOf(it.left() - GAP - width, it.right() + GAP) }
+            .map { ScreenRectangle(it, preferred.top(), width, height) }
+            .filter { area -> area.left() >= 0 && area.right() <= screenWidth && occupied.none { it.overlaps(area) } }
+            .minByOrNull { abs(it.left() - preferred.left()) }
+    }
+
+    /**
+     * 上下讓開與左右讓開中，不與別的東西重疊而且離原本位置較近的範圍。
+     *
+     * @param vertical 往上或往下讓開後的範圍，可能還是重疊。
+     * @param sideways 往左或往右讓開後的範圍。沒有時為 null。
+     * @param preferred 原本的位置。
+     * @param occupied 已經放好的東西。
+     * @return 選用的範圍。
+     */
+    private fun nearer(vertical: ScreenRectangle, sideways: ScreenRectangle?, preferred: ScreenRectangle, occupied: List<ScreenRectangle>): ScreenRectangle {
+        if (sideways == null || occupied.none { it.overlaps(preferred) }) return vertical
+        if (occupied.any { it.overlaps(vertical) }) return sideways
+        return if (abs(sideways.left() - preferred.left()) < abs(vertical.top() - preferred.top())) sideways else vertical
     }
 
     /**

@@ -6,11 +6,14 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftClient
 import com.doublemoon1119.mahjongcraft.platform.minecraft.figure.FigureOpacity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongClientConfigStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MouseModeDiscardStyle
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.hud.MouseModeHudElement
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestContext
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestCursor
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestMouse
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestWorldServices
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.areSeparate
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.withSmallInterface
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.AutotestTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.MOUSE_MODE_CAMERA_TICKS
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.MOUSE_MODE_TICKS
@@ -41,6 +44,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mousemode.MinecraftMou
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleModuleIds
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
+import net.minecraft.client.gui.navigation.ScreenRectangle
 import net.minecraft.core.BlockPos
 import net.minecraft.network.chat.Component
 import net.minecraft.world.entity.Entity
@@ -117,6 +121,7 @@ internal object AutotestMouseModeSpectateStep : AutotestStep {
         check("The watched player does not block the camera", others.isNotEmpty() && waitUntil(MOUSE_MODE_CAMERA_TICKS) { others.all(MouseModeHook::hides) }, "${others.map { it.position() }}")
         checkWaits(tableId, matchId, botId)
         screenshot("watching")
+        checkSmallPanels("watching")
         checkSettingsList()
 
         val first = mouseModeCamera.target
@@ -132,18 +137,17 @@ internal object AutotestMouseModeSpectateStep : AutotestStep {
         check("The player on the side is shown", waitUntil(MOUSE_MODE_CAMERA_TICKS) { others.all { MouseModeHook.opacity(it) == 1f } })
         check("The next seat keeps the waits and the marked tiles", shownWaits(tableId, botId) > 0 && markedTiles(tableId) > 0)
         screenshot("next-seat")
+        checkSmallPanels("next-seat")
 
         checkLaidHands(tableId)
         checkTurning()
 
         val second = mouseModeCamera.target
-        val info = GlobalContext.get().get<MouseModeInfoRenderer>()
-        val changed = (0 until SEAT_COUNT).any { seat ->
-            val box = info.boxCenter(seat) ?: return@any false
-            AutotestMouse.click(client, box.first, box.second)
-            waitUntil(MOUSE_MODE_TICKS) { mouseModeCamera.target != second }
-        }
-        check("Clicking a player looks from that seat", changed)
+        // 點正在看的那一家不會移動鏡頭，所以點右邊那一家。
+        val right = GlobalContext.get().get<MouseModeInfoRenderer>().shownAreas(client.window.guiScaledWidth, client.window.guiScaledHeight)[MouseModeHudElement.PLAYER_RIGHT]
+        if (!check("The player on the right is listed", right != null) || right == null) return
+        AutotestMouse.click(client, (right.left() + right.right()) / 2, (right.top() + right.bottom()) / 2)
+        check("Clicking a player looks from that seat", waitUntil(MOUSE_MODE_TICKS) { mouseModeCamera.target != second })
         check("The camera settles at the clicked seat", waitUntil(MOUSE_MODE_CAMERA_TICKS) { mouseModeCameraSettled() })
 
         AutotestMouse.click(client, client.window.guiScaledWidth / 2, client.window.guiScaledHeight / 2)
@@ -153,6 +157,24 @@ internal object AutotestMouseModeSpectateStep : AutotestStep {
         if (!endMatch(tableId)) return
         check("The end of the match leaves the mode", waitUntil { !mouseMode.isActive && client.screen == null })
         check("The camera returns to the player", waitUntil(MOUSE_MODE_CAMERA_TICKS) { !mouseModeCamera.isAway })
+    }
+
+    /**
+     * 可用的空間很小時，本局資訊與列出聽的牌的四家資訊都畫出來，彼此不重疊。
+     *
+     * @param name 截圖名稱的結尾。
+     */
+    private suspend fun AutotestContext.checkSmallPanels(name: String) {
+        /** 目前顯示的各個資訊的範圍。 */
+        fun shown(): List<ScreenRectangle> = GlobalContext.get().get<MouseModeInfoRenderer>().shownAreas(client.window.guiScaledWidth, client.window.guiScaledHeight).values.toList()
+        val full = shown()
+        val areas = withSmallInterface {
+            waitTicks(MOUSE_MODE_TICKS)
+            screenshot("small-$name")
+            shown()
+        }
+        check("The panels of the small $name view are smaller", areas.maxOfOrNull { it.width() }.let { it != null && it < full.maxOf(ScreenRectangle::width) }, "$areas, was $full")
+        check("The panels of the small $name view do not overlap", areas.size == SEAT_COUNT + 1 && areas.areSeparate(), "$areas")
     }
 
     /**
