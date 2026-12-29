@@ -83,6 +83,7 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
 
 ### Changed
 
+- On Forge and NeoForge, the portrait of a maid from Touhou Little Maid shows her head instead of the whole body.
 - Discards in riichi and Sichuan mahjong now go to the corner on the player's right after three rows, in rows of three,
   and stack from the first discard once that corner is full. Placed discards no longer move when the wall runs out.
   Extension rules with discards in rows follow the same layout. When their tilted or inset wall leaves no room for the
@@ -209,6 +210,7 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
 
 ### 變更
 
+- Forge 與 NeoForge：車萬女僕的女僕頭像改為只顯示頭部，不再是縮小的全身。
 - 日麻與四川麻將的牌河超過三排後，改放到玩家右手邊的角落，每排三張，角落放滿後從第一張的位置往上疊。
   牌牆摸完時，已經打出的牌不再移動位置。牌河整齊排列的擴充規則也採用這個擺法。牌牆斜擺或內縮得讓角落放不下時，
   放滿三排後直接往上疊。

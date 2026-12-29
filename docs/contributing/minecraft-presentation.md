@@ -473,7 +473,9 @@ exception thrown by an extension is isolated like its other failures.
 Small portraits may still use a captured model image when an explicit FACE is unavailable. These
 images have their own bounded 64-entry, 128-by-128 cache; a portrait request does not turn a room model
 card into a still image. A working explicit FACE needs no model capture. The factory may supply a
-normalized portrait region. Capture-only handles are closed immediately after the image is made.
+normalized portrait region of the model image; the capture then draws only that region at the full image size, so
+the portrait stays sharp. The maid of Touhou Little Maid measures its replaceable model first to find the head.
+Capture-only handles are closed immediately after the image is made.
 
 ### Historical appearance
 

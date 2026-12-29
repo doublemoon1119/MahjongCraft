@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.character
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.character.v0.AiCharacterDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.player.v0.PlayerPortraitSource
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.character.v0.client.AiCharacterPreviewHandle
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.character.v0.client.AiCharacterPreviewRegion
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.ModelViewMatrix
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.renderEntityLikeInventory
 import com.mojang.blaze3d.pipeline.TextureTarget
@@ -52,11 +53,13 @@ internal class NativeCharacterPreviewRenderer(private val registry: ClientAiChar
     }
 
     /**
-     * 擷取完整模型與可選頭像區域，所有暫態模型與繪製狀態在返回前釋放。
+     * 擷取模型的頭像，所有暫態模型與繪製狀態在返回前釋放。
+     *
+     * 提供者指定頭像範圍時，整張圖片只畫這個範圍，頭像的清晰度不受模型大小影響。沒有指定時畫整個模型。
      *
      * @param world 目前連線的客戶端世界。
      * @param character 當場已保存的公開描述。
-     * @return 共用一張圖片的完整與頭像來源。能力不可用時為 null。
+     * @return 頭像。能力不可用時為 null。
      */
     fun capture(world: ClientLevel, character: AiCharacterDefinition): CharacterPreviewImage? {
         val client = Minecraft.getInstance()
@@ -79,7 +82,6 @@ internal class NativeCharacterPreviewRenderer(private val registry: ClientAiChar
                         entity.yHeadRot = 180f
                         entity.yHeadRotO = 180f
                     }
-                    val region = handle.portraitRegion
                     var framebuffer: TextureTarget? = null
                     AutoCloseable { framebuffer?.destroyBuffers() }.use {
                         val target = TextureTarget(SIZE, SIZE, true, Minecraft.ON_OSX).also { framebuffer = it }
@@ -89,7 +91,7 @@ internal class NativeCharacterPreviewRenderer(private val registry: ClientAiChar
                         // 離屏圖片使用自己的投影與座標原點，不沿用 GUI 深度位移。
                         ModelViewMatrix.setIdentity()
                         ModelViewMatrix.apply()
-                        RenderSystem.setProjectionMatrix(Matrix4f().setOrtho(0f, SIZE.toFloat(), SIZE.toFloat(), 0f, -1000f, 1000f), VertexSorting.ORTHOGRAPHIC_Z)
+                        RenderSystem.setProjectionMatrix(portraitProjection(handle.portraitRegion), VertexSorting.ORTHOGRAPHIC_Z)
                         RenderSystem.setShaderColor(1f, 1f, 1f, 1f)
                         RenderSystem.disableScissor()
                         RenderSystem.enableDepthTest()
@@ -133,8 +135,7 @@ internal class NativeCharacterPreviewRenderer(private val registry: ClientAiChar
                             registered = id
                             texture = null
                             val captured = CharacterPreviewImage(
-                                full = PlayerPortraitSource.TextureRegion(id.toString(), 0f, 0f, 1f, 1f),
-                                portrait = PlayerPortraitSource.TextureRegion(id.toString(), region?.left ?: 0f, region?.top ?: 0f, region?.right ?: 1f, region?.bottom ?: 1f),
+                                portrait = PlayerPortraitSource.TextureRegion(id.toString(), 0f, 0f, 1f, 1f),
                                 dispose = { client.textureManager.release(id) },
                             )
                             completed = captured
@@ -154,9 +155,23 @@ internal class NativeCharacterPreviewRenderer(private val registry: ClientAiChar
         }
     }
 
-    /** 每份圖片的固定像素大小。 */
-    private companion object {
-        /** 完整模型與頭像共用一張圖片。 */
-        const val SIZE: Int = 128
+    companion object {
+        /** 頭像圖片的邊長，單位為像素。模型依這個大小的畫布擺放。 */
+        private const val SIZE: Int = 128
+
+        /**
+         * 把頭像範圍放大到整張圖片的投影。
+         *
+         * @param region 模型畫布上要當頭像的範圍。null 表示整張畫布。
+         * @return 投影矩陣。
+         */
+        internal fun portraitProjection(region: AiCharacterPreviewRegion?): Matrix4f = Matrix4f().setOrtho(
+            (region?.left ?: 0f) * SIZE,
+            (region?.right ?: 1f) * SIZE,
+            (region?.bottom ?: 1f) * SIZE,
+            (region?.top ?: 0f) * SIZE,
+            -1000f,
+            1000f,
+        )
     }
 }
