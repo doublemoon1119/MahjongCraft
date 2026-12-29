@@ -14,6 +14,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.usesKey
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.waitForScreen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.vanilla.scrollScreen
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.vanilla.setMenuBackgroundBlur
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.GuideScreenController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.handbook.MahjongHandbookScreenController
 import org.koin.core.context.GlobalContext
@@ -24,13 +25,24 @@ import org.lwjgl.glfw.GLFW
  *
  * - 截圖，往下捲動後再截一張，最後以 Esc 的方式關閉並確認回到遊戲畫面。
  * - 只檢查打開、捲動與關閉時沒有出錯，畫面內容由截圖確認。
+ * - 其他步驟關掉畫面背景的模糊，這個步驟打開，截圖與玩家預設看到的相同。
  * - 另外檢查攻略在按住場景轉動時重建（例如切換語言），舊的拖曳會結束。
  */
 internal object AutotestScreensStep : AutotestStep {
     override val id: String = "screens"
 
     override suspend fun run(context: AutotestContext) {
-        context.client.setScreen(null)
+        setMenuBackgroundBlur(context.client, enabled = true)
+        try {
+            context.tourScreens()
+        } finally {
+            setMenuBackgroundBlur(context.client, enabled = false)
+        }
+    }
+
+    /** 依序打開每個畫面並檢查。 */
+    private suspend fun AutotestContext.tourScreens() {
+        client.setScreen(null)
         val koin = GlobalContext.get()
         val screens = listOf(
             TourScreen("handbook", "HandbookScreen") { koin.get<MahjongHandbookScreenController>().openFromCommand() },
@@ -38,9 +50,9 @@ internal object AutotestScreensStep : AutotestStep {
             TourScreen("config", "MahjongClientConfigScreen") { koin.get<MahjongClientConfigScreenController>().openFromCommand() },
             TourScreen("rule-catalogue", "RuleCatalogueScreen") { koin.get<RuleCatalogueScreenController>().openGeneral() },
         )
-        screens.forEach { screen -> if (!context.tour(screen)) return }
-        if (!context.guideSceneDragEndsOnRebuild()) return
-        context.configSubScreens()
+        screens.forEach { screen -> if (!tour(screen)) return }
+        if (!guideSceneDragEndsOnRebuild()) return
+        configSubScreens()
     }
 
     /**
