@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.DiceAnimationVector
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.TileDisplayTransform
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.TileLean
 
 /**
@@ -20,4 +21,21 @@ data class TileMotionAnimationFrame(
     val progress: Double,
     val completed: Boolean,
     val lean: TileLean = TileLean.NONE,
-)
+) {
+    /**
+     * 套用在終點上，得到這一刻的位置與姿態。
+     *
+     * @param target 動畫的終點。
+     * @return 這一刻的位置與姿態。
+     */
+    fun appliedTo(target: TileDisplayTransform): TileDisplayTransform = TileDisplayTransform(
+        position = DiceAnimationVector(
+            x = target.position.x + offset.x,
+            y = target.position.y + offset.y,
+            z = target.position.z + offset.z,
+        ),
+        yawDegrees = target.yawDegrees + yawOffsetDegrees,
+        poseDegrees = poseRotationDegrees,
+        lean = lean,
+    )
+}

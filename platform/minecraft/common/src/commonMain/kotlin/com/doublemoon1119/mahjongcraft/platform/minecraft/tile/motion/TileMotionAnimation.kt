@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.MotionSlide
+import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.smoothStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.DiceAnimationVector
 import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.DiceRollAnimation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.path.RoundedCornerPath
@@ -150,17 +151,6 @@ class TileMotionAnimation(
         if (degrees == 0.0f) return TileLean.NONE
         // 繞「往上 × 前進方向」旋轉時，上端倒向前進方向；加 0.0 讓負零成為零。
         return TileLean(axisX = travelZ / length + 0.0, axisZ = -travelX / length + 0.0, degrees = degrees)
-    }
-
-    /**
-     * 0 到 1 之間先慢後快再慢的曲線。超出範圍時固定在兩端。
-     *
-     * @param value 輸入進度。
-     * @return 平滑後的進度。
-     */
-    private fun smoothStep(value: Double): Double {
-        val clamped = value.coerceIn(0.0, 1.0)
-        return clamped * clamped * (3.0 - 2.0 * clamped)
     }
 
     /** 各種路線的進度分界。 */

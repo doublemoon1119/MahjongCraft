@@ -24,16 +24,5 @@ data class TileDisplayMotion(
      * @param time 本幀世界時間，包含部分 tick。
      * @return 已套用一次動畫的位置與姿態。
      */
-    fun sample(target: TileDisplayTransform, time: Double): TileDisplayTransform {
-        val frame = TileMotionAnimation(spec).frame(time - startedAt, startOffset, startYawOffset)
-        return TileDisplayTransform(
-            position = DiceAnimationVector(
-                x = target.position.x + frame.offset.x,
-                y = target.position.y + frame.offset.y,
-                z = target.position.z + frame.offset.z,
-            ),
-            yawDegrees = target.yawDegrees + frame.yawOffsetDegrees,
-            poseDegrees = frame.poseRotationDegrees,
-        )
-    }
+    fun sample(target: TileDisplayTransform, time: Double): TileDisplayTransform = TileMotionAnimation(spec).frame(time - startedAt, startOffset, startYawOffset).appliedTo(target)
 }

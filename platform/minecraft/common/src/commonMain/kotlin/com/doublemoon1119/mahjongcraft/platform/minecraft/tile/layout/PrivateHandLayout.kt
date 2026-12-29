@@ -767,17 +767,7 @@ class PrivateHandLayout(private val tileSize: MahjongTileSize) {
                 z = from.position.z - to.position.z,
             )
             val yawDifference = shortestYawDeltaDegrees(to.yawDegrees, from.yawDegrees)
-            val motion = TileMotionAnimation(spec).frame(now - startedAt, offset, yawDifference)
-            return TileDisplayTransform(
-                position = DiceAnimationVector(
-                    x = to.position.x + motion.offset.x,
-                    y = to.position.y + motion.offset.y,
-                    z = to.position.z + motion.offset.z,
-                ),
-                yawDegrees = to.yawDegrees + motion.yawOffsetDegrees,
-                poseDegrees = motion.poseRotationDegrees,
-                lean = motion.lean,
-            )
+            return TileMotionAnimation(spec).frame(now - startedAt, offset, yawDifference).appliedTo(to)
         }
 
         companion object {

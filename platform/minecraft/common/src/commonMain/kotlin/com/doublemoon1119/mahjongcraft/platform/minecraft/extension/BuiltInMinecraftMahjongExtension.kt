@@ -14,10 +14,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.automatic.v0.Autom
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.automatic.v0.AutomaticControlDisplayDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.automatic.v0.BuiltInAutomaticControlDisplayOrders
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.automatic.v0.BuiltInAutomaticControlTranslationKeys
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.character.v0.AiCharacterFace
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.decision.v0.DecisionStatusDisplayNameDefaultDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.extension.v0.MinecraftMahjongExtension
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.player.v0.PlayerPortraitSource
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.player.v0.PlayerPortraitSourceDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.player.v0.PublicPlayerIndicatorDisplay
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.player.v0.PublicPlayerIndicatorDisplayDefinition
@@ -56,6 +54,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.blackTextO
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.redText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.automatic.BuiltInMinecraftAutomaticControlIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.BuiltInAiCharacters
+import com.doublemoon1119.mahjongcraft.platform.minecraft.character.portraitSource
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftClientConfigScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.MinecraftHistoryScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.BUILT_IN_MATCH_SETTLEMENT_TEMPLATE_KEY
@@ -102,13 +101,7 @@ object BuiltInMinecraftMahjongExtension : MinecraftMahjongExtension {
             definition = PlayerPortraitSourceDefinition(
                 providerId = BuiltInAiCharacters.PORTRAIT_SOURCE_ID,
                 priority = -100,
-                provider = { context ->
-                    when (val face = context.character?.face) {
-                        is AiCharacterFace.Tile -> PlayerPortraitSource.TileFace(face.assetKey)
-                        is AiCharacterFace.TextureRegion -> PlayerPortraitSource.TextureRegion(face.resourceId, face.u0, face.v0, face.u1, face.v1)
-                        null -> null
-                    }
-                },
+                provider = { context -> context.character?.face?.portraitSource },
             ),
         )
     }

@@ -265,6 +265,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.wall.MahjongTileW
 import com.doublemoon1119.mahjongcraft.storage.history.sqlite.HistoryOutboxWriter
 import com.doublemoon1119.mahjongcraft.storage.history.sqlite.Slf4jHistoryLog
 import net.minecraft.server.MinecraftServer
+import net.minecraft.server.level.ServerLevel
 import org.koin.core.scope.Scope
 import org.koin.dsl.bind
 import org.koin.dsl.binds
@@ -299,24 +300,19 @@ val modServerModule = module {
     single<WorldEventRouter>()
     // 程序常駐的座位 provider 只保存查找，每次解析時才以世界找出所屬存檔的乘坐服務。
     single<StoolSeatServiceLookup> {
-        val holder = get<WorldRuntimeHolder>()
-        StoolSeatServiceLookup { level -> holder.find(level.server, WorldEntryKind.BUSINESS)?.services?.stoolSeatService }
+        StoolSeatServiceLookup(get<WorldRuntimeHolder>().businessService { it.stoolSeatService })
     }
     single<ActiveTablePresentationsLookup> {
-        val holder = get<WorldRuntimeHolder>()
-        ActiveTablePresentationsLookup { level -> holder.find(level.server, WorldEntryKind.BUSINESS)?.services?.activeTablePresentations }
+        ActiveTablePresentationsLookup(get<WorldRuntimeHolder>().businessService { it.activeTablePresentations })
     }
     single<ActiveDiceRollsLookup> {
-        val holder = get<WorldRuntimeHolder>()
-        ActiveDiceRollsLookup { level -> holder.find(level.server, WorldEntryKind.BUSINESS)?.services?.activeDiceRolls }
+        ActiveDiceRollsLookup(get<WorldRuntimeHolder>().businessService { it.activeDiceRolls })
     }
     single<OfflineMatchPauseLookup> {
-        val holder = get<WorldRuntimeHolder>()
-        OfflineMatchPauseLookup { level -> holder.find(level.server, WorldEntryKind.BUSINESS)?.services?.offlineMatchPause }
+        OfflineMatchPauseLookup(get<WorldRuntimeHolder>().businessService { it.offlineMatchPause })
     }
     single<TableStatusSourceLookup> {
-        val holder = get<WorldRuntimeHolder>()
-        TableStatusSourceLookup { level -> holder.find(level.server, WorldEntryKind.BUSINESS)?.services?.tableStatusSource }
+        TableStatusSourceLookup(get<WorldRuntimeHolder>().businessService { it.tableStatusSource })
     }
     single<TableBusySourceRefresher> {
         val holder = get<WorldRuntimeHolder>()
@@ -606,3 +602,13 @@ private fun Scope.tableWorldEntityClearers(): List<TableWorldEntityClearer> = li
     get<EntityMahjongTileSelectionConfirmPresenter>(),
     get<TablePresentationCleaner>(),
 )
+
+/**
+ * 以伺服器世界找出所屬存檔的一項服務。查找本身不保存任何存檔的物件。
+ *
+ * @param select 從存檔的服務中取出需要的一項。
+ * @return 查找函式。沒有開啟中的存檔或不在可處理業務的階段時得到 null。
+ */
+private fun <T : Any> WorldRuntimeHolder.businessService(select: (WorldEntryServices) -> T?): (ServerLevel) -> T? = { level ->
+    find(level.server, WorldEntryKind.BUSINESS)?.services?.let(select)
+}

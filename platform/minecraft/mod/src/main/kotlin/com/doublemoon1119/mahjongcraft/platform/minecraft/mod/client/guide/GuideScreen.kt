@@ -13,7 +13,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.Mahjong
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.PixelIcon
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.RestartableMarqueeButtonWidget
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.ScreenRendering
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.TabWidget
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.ScrollingTabs
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.scroll.PixelScrollState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.scroll.VerticalScrollbar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.text.measuringTimeNow
@@ -28,6 +28,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.MinecraftTi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.TileDisplayNameRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.toAssetKey
 import net.minecraft.ChatFormatting
+import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.components.Tooltip
 import net.minecraft.client.gui.navigation.ScreenRectangle
@@ -74,6 +75,9 @@ internal class GuideScreen(
 
     /** 目前的畫面版面。 */
     private var layout = GuideScreenLayout.of(width = 1, height = 1)
+
+    /** 頁籤列。 */
+    private val tabs = ScrollingTabs { _, scroll -> layout.tabs.copy(scroll = scroll) }
 
     /** 目前頁籤排好的內容。 */
     private var content = GuideContentLayout(elements = emptyList(), height = 0)
@@ -139,24 +143,12 @@ internal class GuideScreen(
 
     /** 三個頁籤，選中的頁籤比其他頁籤高。 */
     private fun addTabs() {
-        val strip = layout.tabs
-        GuideTab.entries.forEachIndexed { index, entry ->
-            val selected = entry == tab
-            addRenderableWidget(
-                TabWidget(
-                    x = strip.tabX(index),
-                    y = strip.tabY(selected),
-                    width = strip.tabWidth,
-                    height = strip.tabHeight(selected),
-                    message = Component.translatable(entry.titleKey),
-                    selected = selected,
-                    clipLeft = strip.left,
-                    clipRight = strip.right,
-                    onFocus = {},
-                    onSelect = { selectTab(entry) },
-                ),
-            )
-        }
+        val entries = GuideTab.entries
+        tabs.create(
+            labels = entries.map { Component.translatable(it.titleKey) },
+            selectedIndex = entries.indexOf(tab),
+            onSelect = { selectTab(entries[it]) },
+        ).forEach(::addRenderableWidget)
     }
 
     /** 內容區裡的按鈕：開啟其他畫面的按鈕，以及合成配方的上一個與下一個。 */
@@ -551,7 +543,14 @@ internal class GuideScreen(
         MouseModeDemoRenderer.Part.TABLE_STATUS -> MinecraftGuideScreenKeys.PLAY_MOUSE_EXAMPLE_TABLE_STATUS
     }
 
+    /** 視窗大小改變後，頁籤列捲到選中的頁籤。 */
+    override fun resize(client: Minecraft, width: Int, height: Int) {
+        tabs.revealSelectedNext()
+        super.resize(client, width, height)
+    }
+
     override fun mouseWheelScrolled(mouseX: Double, mouseY: Double, amount: Double): Boolean {
+        if (tabs.mouseScrolled(GuideTab.entries.size, mouseX, mouseY, amount)) return true
         if (layout.inContent(mouseX, mouseY) || layout.onScrollbar(mouseX, mouseY)) {
             scroll.scrollBy(amount = amount, layout = layout, contentHeight = content.height)
             return true

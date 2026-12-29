@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.dice
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.smoothStep
 import kotlin.math.PI
 import kotlin.math.ceil
 import kotlin.math.sin
@@ -201,17 +202,6 @@ class DiceRollAnimation(
     private fun bounceHeight(progress: Double, start: Double, end: Double, height: Double): Double = sin(
         x = PI * ((progress - start) / (end - start)),
     ) * height
-
-    /**
-     * 讓最終旋轉收斂的速度在兩端平滑。
-     *
-     * @param progress 收斂進度。計算前會限制在 0 到 1。
-     * @return 平滑後的進度。
-     */
-    private fun smoothStep(progress: Double): Double {
-        val clamped = progress.coerceIn(0.0, 1.0)
-        return clamped * clamped * (3.0 - 2.0 * clamped)
-    }
 
     private companion object {
         /** 拋物線落地的標準化時間。 */

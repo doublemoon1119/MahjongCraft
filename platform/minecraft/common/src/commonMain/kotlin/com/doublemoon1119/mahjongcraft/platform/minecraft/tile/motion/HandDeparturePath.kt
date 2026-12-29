@@ -1,5 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.smoothStep
+
 /**
  * 手牌移到鏡頭前面時，自己鳴出的牌怎麼離開手牌。
  *
@@ -30,7 +32,7 @@ object HandDeparturePath {
      * @param ticks 離開手牌多久。
      * @return 0 為沒有升高，1 為升到最高。
      */
-    fun lift(ticks: Double): Double = eased(ticks / LIFT_TICKS) * (1 - eased((ticks - DROP_START_TICK) / (DURATION_TICKS - DROP_START_TICK)))
+    fun lift(ticks: Double): Double = smoothStep(ticks / LIFT_TICKS) * (1 - smoothStep((ticks - DROP_START_TICK) / (DURATION_TICKS - DROP_START_TICK)))
 
     /**
      * 離開手牌一段時間後，跟上共用的移動路徑多少。
@@ -38,8 +40,5 @@ object HandDeparturePath {
      * @param ticks 離開手牌多久。
      * @return 0 為留在原本的位置，1 為完全在共用的路徑上。
      */
-    fun travel(ticks: Double): Double = eased((ticks - TRAVEL_START_TICK) / (TRAVEL_END_TICK - TRAVEL_START_TICK))
-
-    /** 頭尾放慢的進度。 */
-    private fun eased(progress: Double): Double = progress.coerceIn(0.0, 1.0).let { it * it * (3 - 2 * it) }
+    fun travel(ticks: Double): Double = smoothStep((ticks - TRAVEL_START_TICK) / (TRAVEL_END_TICK - TRAVEL_START_TICK))
 }

@@ -61,14 +61,7 @@ class AiCharacterSnapshotSender internal constructor(
         val room = state.authoritative.rooms[tableId]
         if ((game ?: room) !== source) return false
         val playerIds = game?.tableState?.players?.mapTo(mutableSetOf()) { it.id } ?: room?.playerIds.orEmpty().toSet()
-        val capturedPlayers = if (metadata == null) {
-            emptyMap()
-        } else if (game != null) {
-            metadata.matchPlayers(game.matchId)
-        } else {
-            metadata.selectedPlayers(tableId).mapValues { (playerId, id) -> metadata.participant(playerId) ?: AiCharacterSnapshot(id, characters.find(id)) }
-        }
-        val players = capturedPlayers.filterKeys { it in playerIds }
+        val players = state.tableCharacters(tableId, characters).filterKeys { it in playerIds }
         val excluded = state.excludedAppearancesFor(tableId, player.uuid.toKotlinUuid())
         val identities = room?.admission?.memberIdentities ?: game?.roomAdmission?.memberIdentities.orEmpty()
         val references = players.keys.mapNotNull { member ->

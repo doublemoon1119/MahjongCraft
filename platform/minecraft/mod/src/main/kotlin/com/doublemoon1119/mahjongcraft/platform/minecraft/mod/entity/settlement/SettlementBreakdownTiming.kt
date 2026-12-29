@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.settlement
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.smoothStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.settlement.SettlementBreakdownTiming.TURN_BASE_TICKS
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.settlement.SettlementBreakdownTiming.TURN_LINE_TICKS
 
@@ -53,8 +54,5 @@ object SettlementBreakdownTiming {
      * @param sinceChange 這次展開或收起開始後經過的 tick。
      * @return 平滑後的進度。
      */
-    fun smoothProgress(sinceChange: Double): Float {
-        val progress = (sinceChange / EXPAND_TICKS.toDouble()).coerceIn(0.0, 1.0)
-        return (progress * progress * (3.0 - 2.0 * progress)).toFloat()
-    }
+    fun smoothProgress(sinceChange: Double): Float = smoothStep(sinceChange / EXPAND_TICKS.toDouble()).toFloat()
 }

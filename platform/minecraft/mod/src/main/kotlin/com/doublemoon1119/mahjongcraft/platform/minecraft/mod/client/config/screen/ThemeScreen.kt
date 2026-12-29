@@ -7,8 +7,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.PageArr
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.PixelIcon
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.RestartableMarqueeButtonWidget
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.ScreenRendering
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.ScrollingTabs
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.SettingsFooterButtons
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.TabWidget
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.UnsavedChangesConfirmationScreen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.text.MarqueeState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.text.MarqueeText
@@ -115,6 +115,9 @@ internal class ThemeScreen(
     /** 目前的畫面版面。 */
     private lateinit var layout: ThemeScreenLayout
 
+    /** 預覽分類的頁籤列。 */
+    private val tabs = ScrollingTabs { _, scroll -> layout.tabs.copy(scroll = scroll) }
+
     /** 所選主題的名稱。 */
     private var nameWidget: ThemeNameWidget? = null
 
@@ -181,27 +184,17 @@ internal class ThemeScreen(
 
     /** 建立預覽分類的頁籤。 */
     private fun addTabs() {
-        val strip = layout.tabs
-        ThemePreviewCategory.entries.forEachIndexed { index, entry ->
-            val selected = entry == category
-            addRenderableWidget(
-                TabWidget(
-                    x = strip.tabX(index),
-                    y = strip.tabY(selected),
-                    width = strip.tabWidth,
-                    height = strip.tabHeight(selected),
-                    message = Component.translatable(entry.translationKey),
-                    selected = selected,
-                    clipLeft = strip.left,
-                    clipRight = strip.right,
-                ) {
-                    category = entry
-                    pages = previewPages.of(entry)
-                    page = 0
-                    rebuildRequested = true
-                },
-            )
-        }
+        val categories = ThemePreviewCategory.entries
+        tabs.create(
+            labels = categories.map { Component.translatable(it.translationKey) },
+            selectedIndex = categories.indexOf(category),
+            onSelect = { index ->
+                category = categories[index]
+                pages = previewPages.of(category)
+                page = 0
+                rebuildRequested = true
+            },
+        ).forEach(::addRenderableWidget)
     }
 
     /** 建立預覽框內的換頁箭頭。只有一頁時不建立。 */
@@ -387,6 +380,15 @@ internal class ThemeScreen(
     private fun refreshPage() {
         pageState = previewModels.prepare(pages[page].content)
     }
+
+    /** 視窗大小改變後，頁籤列捲到選中的頁籤。 */
+    override fun resize(client: Minecraft, width: Int, height: Int) {
+        tabs.revealSelectedNext()
+        super.resize(client, width, height)
+    }
+
+    /** 滾輪在放不下的頁籤列上左右捲動。 */
+    override fun mouseWheelScrolled(mouseX: Double, mouseY: Double, amount: Double): Boolean = tabs.mouseScrolled(ThemePreviewCategory.entries.size, mouseX, mouseY, amount) || super.mouseWheelScrolled(mouseX, mouseY, amount)
 
     /** 在可以轉動的場景上按下左鍵時開始拖動。 */
     override fun mouseClicked(mouseX: Double, mouseY: Double, button: Int): Boolean {
