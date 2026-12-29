@@ -40,6 +40,14 @@ object SettlementBreakdownTiming {
     fun extraTicks(lineCounts: List<Int>): Long = lineCounts.sumOf(::turnTicks)
 
     /**
+     * 依明細輪流展開的順序（最後名次）排列的玩家與明細行數。
+     *
+     * @param players 排名面板上的玩家。
+     * @return 依最後名次排列的玩家識別碼與明細行數。
+     */
+    fun turnOrder(players: List<SettlementRankingSnapshot>): List<Pair<String, Int>> = players.sortedBy { it.currentRank }.map { it.playerId to it.paymentReasons.size }
+
+    /**
      * 從 0 到 1 的平滑展開進度。
      *
      * @param sinceChange 這次展開或收起開始後經過的 tick。

@@ -13,12 +13,12 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.settlement
  * @property paymentReasons 這次依原因逐筆列出的收付，依結算順序排列。
  */
 data class WinSettlementRankingSnapshot(
-    val playerId: String,
-    val seatIndex: Int,
-    val isAi: Boolean,
-    val previousScore: Int,
-    val currentScore: Int,
-    val previousRank: Int,
-    val currentRank: Int,
-    val paymentReasons: List<SettlementPaymentReasonSnapshot> = emptyList(),
-)
+    override val playerId: String,
+    override val seatIndex: Int,
+    override val isAi: Boolean,
+    override val previousScore: Int,
+    override val currentScore: Int,
+    override val previousRank: Int,
+    override val currentRank: Int,
+    override val paymentReasons: List<SettlementPaymentReasonSnapshot> = emptyList(),
+) : SettlementRankingSnapshot
