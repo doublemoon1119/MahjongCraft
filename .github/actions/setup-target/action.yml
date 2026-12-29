@@ -8,6 +8,9 @@ inputs:
   java-toolchains:
     description: 'The JDK versions the target declares, as a JSON array such as [17, 21]: matrix.javaToolchains.'
     required: true
+  target:
+    description: The build target whose Gradle cache to restore, or to save with save-cache. The newest cache of any target when empty.
+    default: ""
   gradle-java-version:
     description: The JDK Gradle itself runs on, the same version used for local development.
     default: "25"
@@ -44,3 +47,4 @@ runs:
     - uses: ./.github/actions/setup-gradle
       with:
         save-cache: ${{ inputs.save-cache }}
+        target: ${{ inputs.target }}

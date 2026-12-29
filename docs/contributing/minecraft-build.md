@@ -623,6 +623,9 @@ all platforms (see [Build](build.md#continuous-integration)). On top of them it 
   `mahjongcraft-fabric-1.20.1-0.4.0-SNAPSHOT+a0f6307.jar`. Local builds leave it out.
 - The Gradle cache the verification saves on the default branch includes the Minecraft files Fabric Loom and
   ModDevGradle prepared.
+- The jobs that run the game leave out the Koin dependency check, which the verification makes. On the default
+  branch the verification compiles the loader module and its debug module once more without the check and saves
+  the result. Those jobs reuse it while neither these modules nor what they compile against has changed.
 - The target's [automated server test](#automated-server-test) runs with the game time sped up in a job of its own,
   `Server test`, on every branch:
 

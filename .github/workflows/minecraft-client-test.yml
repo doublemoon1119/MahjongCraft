@@ -53,6 +53,7 @@ jobs:
       - uses: ./.github/actions/setup-target
         with:
           java-toolchains: ${{ toJSON(matrix.javaToolchains) }}
+          target: ${{ matrix.target }}
       # The runner has no display and no GPU. Xvfb provides a virtual display, and Mesa draws OpenGL in software
       # (llvmpipe), which covers the OpenGL 3.2 that Minecraft needs.
       - name: Install a virtual display and software OpenGL
@@ -64,6 +65,8 @@ jobs:
       # The supervisor stops a run that reaches 75 minutes after dumping every JVM's threads; the step limit
       # leaves time for compiling the script, the dumps and the shutdown. The runner belongs to this job, so every
       # JVM on it counts as part of the run, including the Gradle daemon the wrapper connects to.
+      # The verification of the target checks the Koin dependency graph. The check would compile the mod again here, so it is
+      # off. The build then reuses what the verification of the default branch compiled, unless the mod has changed since.
       - name: Automated client test
         id: client-autotest
         timeout-minutes: 85
@@ -81,6 +84,7 @@ jobs:
           "-PmahjongcraftAutotestAccelerate=${{ inputs.accelerate }}"
           "-PmahjongcraftExample=${{ matrix.examples }}"
           "-PmahjongcraftTarget=${{ matrix.target }}"
+          "-PmahjongcraftKoinStrictSafety=false"
           "-Porg.gradle.java.installations.fromEnv=${JAVA_TOOLCHAIN_VARIABLES}"
           "-Porg.gradle.java.installations.auto-download=false"
           "-Pkotlin.compiler.execution.strategy=in-process"

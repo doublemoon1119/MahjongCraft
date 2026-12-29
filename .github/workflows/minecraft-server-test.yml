@@ -35,6 +35,7 @@ jobs:
       - uses: ./.github/actions/setup-target
         with:
           java-toolchains: ${{ toJSON(matrix.javaToolchains) }}
+          target: ${{ matrix.target }}
       # Starts the target's dedicated server, plays matches at its tables, stops the server in the middle of a
       # match, starts it again on the same world and finishes the matches.
       # The test writes eula=true into its own run directory on the runner: running this workflow accepts the
@@ -42,6 +43,8 @@ jobs:
       # The supervisor stops a run that reaches 30 minutes after dumping every JVM's threads; the step limit leaves
       # time for compiling the script, the dumps and the shutdown. The runner belongs to this job, so every JVM on it
       # counts as part of the run, including the Gradle daemon the wrapper connects to.
+      # The verification of the target checks the Koin dependency graph. The check would compile the mod again here, so it is
+      # off. The build then reuses what the verification of the default branch compiled, unless the mod has changed since.
       - name: Automated server test
         id: server-autotest
         timeout-minutes: 40
@@ -53,6 +56,7 @@ jobs:
           "-PmahjongcraftAutotestRunId=${AUTOTEST_RUN_ID}"
           "-PmahjongcraftAutotestAccelerate=${{ inputs.accelerate }}"
           "-PmahjongcraftTarget=${{ matrix.target }}"
+          "-PmahjongcraftKoinStrictSafety=false"
           "-Porg.gradle.java.installations.fromEnv=${JAVA_TOOLCHAIN_VARIABLES}"
           "-Porg.gradle.java.installations.auto-download=false"
           "-Pkotlin.compiler.execution.strategy=in-process"
