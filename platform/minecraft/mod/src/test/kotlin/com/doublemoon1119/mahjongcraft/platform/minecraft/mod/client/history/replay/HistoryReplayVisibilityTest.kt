@@ -48,6 +48,24 @@ class HistoryReplayVisibilityTest {
         assertTrue(visibility.isDefault)
     }
 
+    /** 牌牆與投影透明牌預設顯示，各自關掉都不是預設值，恢復預設值後重新打開。 */
+    @Test
+    fun `the wall and the projection can be hidden and reset`() {
+        val visibility = HistoryReplayVisibility()
+        assertTrue(visibility.wall)
+        assertTrue(visibility.tileProjection)
+        visibility.wall = false
+        assertFalse(visibility.isDefault)
+        assertTrue(visibility.tileProjection)
+        visibility.reset()
+        assertTrue(visibility.wall)
+        visibility.tileProjection = false
+        assertFalse(visibility.isDefault)
+        visibility.reset()
+        assertTrue(visibility.tileProjection)
+        assertTrue(visibility.isDefault)
+    }
+
     /** 改回預設值的項目不算改過。 */
     @Test
     fun `setting a default value counts as default`() {

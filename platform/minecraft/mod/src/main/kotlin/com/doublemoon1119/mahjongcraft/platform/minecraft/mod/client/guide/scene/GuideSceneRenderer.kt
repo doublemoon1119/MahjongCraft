@@ -334,6 +334,12 @@ internal class GuideSceneRenderer(
                 client.blockRenderer.renderSingleBlock(block.state, matrices, consumers, FULL_LIGHT, OverlayTexture.NO_OVERLAY)
                 matrices.popPose()
             }
+            if (scene.tileProjections.isNotEmpty()) {
+                // 先把桌面畫進畫面，半透明的圖案才透得出桌面，之後畫的透明牌也才透得出圖案。
+                consumers.endBatch()
+                renderTileProjections(scene.tileProjections, context, consumers)
+                consumers.endBatch()
+            }
             renderFigures(scene.figures.filter { it.alpha >= 1f }, context, consumers)
             renderEntities(client, scene.entities.filter { it.alpha >= 1f }, context, consumers)
             val tiles = GuideSceneTileDrawOrder.split(scene.tiles, sceneToScreen, ::isTranslucent)
@@ -604,6 +610,30 @@ internal class GuideSceneRenderer(
                 matrices = matrices,
                 vertexConsumers = consumers,
                 light = FULL_LIGHT,
+            )
+            matrices.popPose()
+        }
+    }
+
+    /**
+     * 畫出平放在桌面上的牌面圖案。
+     *
+     * @param projections 要畫的圖案。
+     * @param context GUI 繪製上下文，矩陣已套用場景視角。
+     * @param consumers 頂點緩衝。
+     */
+    private fun renderTileProjections(projections: List<GuideSceneTileProjection>, context: GuiGraphics, consumers: MultiBufferSource) {
+        val matrices = context.pose()
+        projections.forEach { tile ->
+            val center = tile.projection.center
+            matrices.pushPose()
+            matrices.translate(center.x, center.y, center.z)
+            tileFaces.renderTableProjection(
+                assetKey = tile.assetKey,
+                projection = tile.projection,
+                size = tile.size,
+                matrices = matrices,
+                consumers = consumers,
             )
             matrices.popPose()
         }

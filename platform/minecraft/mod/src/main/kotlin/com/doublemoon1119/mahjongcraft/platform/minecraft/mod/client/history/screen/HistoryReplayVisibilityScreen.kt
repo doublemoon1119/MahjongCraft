@@ -12,12 +12,14 @@ import net.minecraft.network.chat.Component
  * @property seats 各家的初始座位與名稱，依座位順序。
  * @property facedSeat 鏡頭正對的那一家的初始座位，不畫那一家的人物。自由視角或自己轉動過鏡頭時為 null。
  * @property seatView 是否為某一家的視角。本局資訊與玩家資訊的設定與自由視角分開。
+ * @property transparentTiles 這一局是否使用透明牌。沒有使用時不列出投影透明牌的設定。
  * @property viewLabel 目前視角的名稱。
  */
 internal data class HistoryReplayVisibilityContext(
     val seats: List<Seat>,
     val facedSeat: Int?,
     val seatView: Boolean,
+    val transparentTiles: Boolean,
     val viewLabel: Component,
 ) {
     /**
@@ -30,7 +32,7 @@ internal data class HistoryReplayVisibilityContext(
 }
 
 /**
- * 牌譜回放的可見性子頁，分「人物」「遊戲面板」「桌上物件」「特效」四段。鏡頭正對的那一家的人物固定隱藏並停用。
+ * 牌譜回放的可見性子頁，分「人物」「遊戲面板」「桌上物件」「牌」「特效」五段。鏡頭正對的那一家的人物固定隱藏並停用。
  *
  * @param session 此畫面所屬的共用瀏覽 session。
  * @param replay 開啟此畫面的回放畫面，完成後回到它。
@@ -82,7 +84,25 @@ internal class HistoryReplayVisibilityScreen(
                 show = { visibility.tableProps = it },
             ),
         )
-        add(heading(MinecraftHistoryScreenKeys.REPLAY_VISIBILITY_EFFECTS))
+        add(heading(MinecraftHistoryScreenKeys.REPLAY_VISIBILITY_TILES))
+        add(
+            element = shownOrHidden(
+                label = Component.translatable(MinecraftHistoryScreenKeys.REPLAY_VISIBILITY_WALL),
+                descriptionKey = MinecraftHistoryScreenKeys.REPLAY_VISIBILITY_WALL_DESCRIPTION,
+                shown = { visibility.wall },
+                show = { visibility.wall = it },
+            ),
+        )
+        if (context.transparentTiles) {
+            add(
+                element = shownOrHidden(
+                    label = Component.translatable(MinecraftHistoryScreenKeys.REPLAY_VISIBILITY_TILE_PROJECTION),
+                    descriptionKey = MinecraftHistoryScreenKeys.REPLAY_VISIBILITY_TILE_PROJECTION_DESCRIPTION,
+                    shown = { visibility.tileProjection },
+                    show = { visibility.tileProjection = it },
+                ),
+            )
+        }
         add(
             element = shownOrHidden(
                 label = Component.translatable(MinecraftHistoryScreenKeys.REPLAY_VISIBILITY_DRAWN_DISCARDS),
@@ -91,6 +111,7 @@ internal class HistoryReplayVisibilityScreen(
                 show = { visibility.drawnDiscards = it },
             ),
         )
+        add(heading(MinecraftHistoryScreenKeys.REPLAY_VISIBILITY_EFFECTS))
         add(
             element = shownOrHidden(
                 label = Component.translatable(MinecraftHistoryScreenKeys.REPLAY_VISIBILITY_WIN_EFFECT),

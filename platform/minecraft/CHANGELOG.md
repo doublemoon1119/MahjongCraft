@@ -82,6 +82,8 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
 - Riichi mahjong: Liability Payment can be turned off in the room settings, for four and three players.
 - Replays: tiles discarded right after being drawn look darker in the discards. This can be turned off in the
   visibility settings of the replay. It also works for matches saved earlier.
+- Replays: the faces of transparent tiles in standing hands are also shown on the table in front of them. These and the
+  wall can be hidden in the visibility settings of the replay. Face-up tiles in the wall stay on the table.
 
 ### Changed
 
@@ -208,6 +210,8 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
 - [指令說明](https://github.com/doublemoon1119/MahjongCraft/blob/main/platform/minecraft/commands.md)（英文）列出所有指令。
 - 日本麻將：四人與三人的房間設定都可以關閉包牌。
 - 牌譜回放：摸進後直接打出的牌在牌河中會變暗，以前保存的牌譜也適用。可以在回放的可見性設定關閉。
+- 牌譜回放：立著的手牌中，透明牌的牌面也會顯示在前方的桌面上。回放的可見性設定可以隱藏這些牌面與牌牆，
+  牌牆中翻開的牌仍留在桌上。
 
 ### 變更
 

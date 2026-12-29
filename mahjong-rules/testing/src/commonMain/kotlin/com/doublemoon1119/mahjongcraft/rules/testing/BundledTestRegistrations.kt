@@ -15,6 +15,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.service.WinCelebrationCu
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.WinCelebrationCueResolverRegistryImpl
 import com.doublemoon1119.mahjongcraft.flow.server.headless.HeadlessFlowRegistries
 import com.doublemoon1119.mahjongcraft.format.persistence.component.registerBuiltInComponentPersistence
+import com.doublemoon1119.mahjongcraft.format.persistence.component.registerBuiltInComponentViewPersistence
 import com.doublemoon1119.mahjongcraft.format.persistence.game.registerBuiltInDiscardPilePersistence
 import com.doublemoon1119.mahjongcraft.format.persistence.registry.PersistenceRegistries
 import com.doublemoon1119.mahjongcraft.format.persistence.registry.emptyPersistenceRegistries
@@ -57,6 +58,7 @@ fun bundledNetworkJson(): NetworkJson = NetworkJson(DefaultNetworkDtoRegistries(
 fun bundledPersistenceRegistries(): PersistenceRegistries = emptyPersistenceRegistries().apply {
     registerBuiltInDiscardPilePersistence(discardPiles)
     registerBuiltInComponentPersistence(components)
+    registerBuiltInComponentViewPersistence(componentViews)
     bundledRuleExtensions.forEach { it.registerPersistenceDtos(this) }
 }
 

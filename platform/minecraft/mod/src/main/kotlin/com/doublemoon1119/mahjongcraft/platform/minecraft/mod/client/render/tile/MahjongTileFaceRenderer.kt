@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MahjongTileSize
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MinecraftTileSetAppearanceDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TileLabelColor
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TileLabelText
@@ -21,6 +22,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.MinecraftTi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.TileLabelRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.findFor
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.tilePreviewTexture
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.TileFaceProjection
 import com.mojang.blaze3d.systems.RenderSystem
 import com.mojang.blaze3d.vertex.PoseStack
 import com.mojang.math.Axis
@@ -132,6 +134,42 @@ class MahjongTileFaceRenderer(
         if (!clientConfigStore.current.tileLabelsEnabled && !label.forced) return
         label.topLeft?.let { renderWorldLabel(it, left, right, top, width, height, alpha, false, z, matrices, consumers) }
         label.topRight?.let { renderWorldLabel(it, left, right, top, width, height, alpha, true, z, matrices, consumers) }
+    }
+
+    /**
+     * 把牌面圖案平放在桌面上畫出，牌面大小與牌相同。
+     *
+     * @param assetKey 牌面資產 key。
+     * @param projection 圖案的朝向與濃淡，位置由 [matrices] 決定。
+     * @param size 牌的大小。
+     * @param matrices 原點已移到圖案中心的模型矩陣，X、Y、Z 與世界座標的方向相同。會保留呼叫後的旋轉。
+     * @param consumers 提供牌面與標籤頂點緩衝。
+     * @param appearance 公開規則指定的牌組外觀，不依隱藏牌種選擇。
+     */
+    internal fun renderTableProjection(
+        assetKey: String,
+        projection: TileFaceProjection,
+        size: MahjongTileSize,
+        matrices: PoseStack,
+        consumers: MultiBufferSource,
+        appearance: MinecraftTileSetAppearanceDefinition = BuiltInMinecraftTileAppearances.DEFAULT,
+    ) {
+        matrices.translate(0.0, PROJECTION_LIFT, 0.0)
+        // 轉成 X 往圖案右邊、Y 往圖案下緣、Z 往桌面下方。
+        matrices.mulPose(Axis.YP.rotationDegrees(-projection.yawDegrees))
+        matrices.mulPose(Axis.XP.rotationDegrees(90f))
+        renderWorldPanel(
+            assetKey = assetKey,
+            centerX = 0f,
+            centerY = 0f,
+            width = size.width.toFloat(),
+            height = size.height.toFloat(),
+            alpha = projection.opacity,
+            z = 0f,
+            matrices = matrices,
+            consumers = consumers,
+            appearance = appearance,
+        )
     }
 
     /**
@@ -400,6 +438,9 @@ class MahjongTileFaceRenderer(
     }
 
     private companion object {
+        /** 平放的圖案離桌面多高，避免與桌面重疊閃爍。 */
+        const val PROJECTION_LIFT = 0.003
+
         /** 將正規化 UV 換算為原版繪圖 API 的參考刻度。不限制實際貼圖解析度。 */
         const val UV_DRAW_SCALE = 1024
 

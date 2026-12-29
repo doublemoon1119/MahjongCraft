@@ -8,6 +8,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStepIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.AutotestHistoryFixtureGeneration
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.vanilla.scrollScreen
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.replay.HistoryReplayDrawnTiles
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.replay.HistoryReplaySeatViewState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.screen.HistoryScreenAutomation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.screen.HistoryScreenAutomationPage
@@ -247,6 +248,7 @@ internal object AutotestReplayStep : AutotestStep {
             }
             shot("$name-${target.name.replace(' ', '-')}")
             if (target.seatView != null && !checkSeatView("$name-${target.name.replace(' ', '-')}", target.seatView)) return false
+            if (target.tileSeat != null && !checkTileVisibility("$name-${target.name.replace(' ', '-')}", target.tileSeat)) return false
             if (target.voice != null && !checkCallVoice(target.name, step, target.voice)) return false
             if (target.settlementCard && !shootSettlementCard("$name-${target.name.replace(' ', '-')}-card")) return false
             if (target.roundContinues) {
@@ -314,6 +316,35 @@ internal object AutotestReplayStep : AutotestStep {
         client.screen?.onClose()
         if (!checkReplay("The replay returns to seat $seat from its visibility settings", awaitSeatView { !it.turned && it.handProgress > 0.0 })) return false
         return check("The replay returns to the free view after seat $seat", automation().automationViewReplaySeat(seat = null) && automation().automationReplaySeatView() == null)
+    }
+
+    /**
+     * 檢查牌牆與透明牌投影的設定：預設都顯示；隱藏牌牆後只留下翻開的牌，關掉投影後桌面上沒有圖案。攤開手牌時不投影。
+     * 結束時恢復預設值並回到自由視角。
+     *
+     * @param name 截圖名稱的開頭。
+     * @param seat 截圖時觀看的玩家初始座位。
+     * @return 全部檢查通過時為 true。
+     */
+    private suspend fun AutotestContext.checkTileVisibility(name: String, seat: Int): Boolean {
+        /** 等到畫出的牌符合條件，沒有符合時檢查失敗。 */
+        suspend fun drawn(what: String, ready: (HistoryReplayDrawnTiles) -> Boolean): Boolean = checkReplay(what, awaitReplay { automation().automationReplayDrawnTiles()?.let(ready) == true })
+        if (!drawn("The replay shows the wall and the transparent tiles") { it.faceDownWallTiles > 0 && it.faceUpWallTiles > 0 && it.projectedTiles > 0 }) return false
+        shot("$name-projection")
+        if (!check("The replay hides its wall", automation().automationShowReplayTiles(wall = false, projection = true))) return false
+        if (!drawn("Only the face-up tiles of the wall stay") { it.faceDownWallTiles == 0 && it.faceUpWallTiles > 0 && it.projectedTiles > 0 }) return false
+        shot("$name-hidden-wall")
+        if (!check("The replay is viewed from seat $seat without its wall", automation().automationViewReplaySeat(seat = seat))) return false
+        if (!checkReplay("The seat view without the wall settles", awaitSeatView { !it.turned && it.handProgress > 0.0 })) return false
+        if (!drawn("The seat view keeps the projection on the table") { it.faceDownWallTiles == 0 && it.projectedTiles > 0 }) return false
+        shot("$name-hidden-wall-seat-view")
+        if (!check("The replay turns its projection off", automation().automationShowReplayTiles(wall = false, projection = false))) return false
+        if (!drawn("No transparent tile is projected") { it.projectedTiles == 0 }) return false
+        if (!check("The visibility settings list the tiles", automation().automationOpenReplayVisibility())) return false
+        shot("$name-tile-visibility")
+        client.screen?.onClose()
+        if (!checkReplay("The replay returns from its tile visibility settings", awaitReplay { true })) return false
+        return check("The replay restores its tiles", automation().automationShowReplayTiles(wall = true, projection = true) && automation().automationViewReplaySeat(seat = null))
     }
 
     /**
@@ -620,6 +651,7 @@ internal object AutotestReplayStep : AutotestStep {
      * @property settlementCard 是否打開結算卡片，每一頁各截一張。
      * @property roundContinues 這一步之後本局還會繼續，結算卡片還不能打開。
      * @property seatView 另外從這個初始座位的視角截一張圖。不需要時為 null。
+     * @property tileSeat 檢查牌牆與透明牌投影的設定，並從這個初始座位的視角截圖。不需要時為 null。
      * @property voice 往後播到這一步時應該播放一次的宣告語音。不檢查時為 null。
      * @property matches 找出這一步的條件。
      */
@@ -629,6 +661,7 @@ internal object AutotestReplayStep : AutotestStep {
         val settlementCard: Boolean = false,
         val roundContinues: Boolean = false,
         val seatView: Int? = null,
+        val tileSeat: Int? = null,
         val voice: String? = null,
         val matches: (HistoryReplayFactDto) -> Boolean,
     )
@@ -643,6 +676,7 @@ internal object AutotestReplayStep : AutotestStep {
 
     /** 榮和那一局要看的步驟。 */
     private val RON_TARGETS = listOf(
+        ReplayTarget("ron discard", tileSeat = 1) { it is HistoryReplayFactDto.KnownAction && it.actionType == "discard" },
         ReplayTarget("ron") { it.typeKey == WIN_SETTLED },
         ReplayTarget("settlement") { it.typeKey == ROUND_COMPLETED },
     )

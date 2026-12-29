@@ -24,7 +24,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.His
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryPaging
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryScreenLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryTileGroupRenderer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.isTransparentHistoryFace
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.replay.HistoryReplayDrag
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.replay.HistoryReplayDrawnTiles
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.replay.HistoryReplayLatestState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.replay.HistoryReplayLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.replay.HistoryReplaySeatCamera
@@ -590,6 +592,9 @@ internal class HistoryReplayScreen(
      */
     fun viewSeat(seat: Int?) = tableScene.view(seat)
 
+    /** 上一幀畫出的牌，讓自動測試確認牌牆與投影的設定。還沒有畫出來時為 null。 */
+    val drawnTiles: HistoryReplayDrawnTiles? get() = tableScene.drawnTiles
+
     /** 某一家的視角目前的狀態，讓自動測試確認鏡頭與手牌。自由視角時為 null。 */
     val seatView: HistoryReplaySeatViewState? get() = tableScene.seatView
 
@@ -630,7 +635,13 @@ internal class HistoryReplayScreen(
         }
         session.openReplayVisibility(
             replay = this,
-            context = HistoryReplayVisibilityContext(seats = seats, facedSeat = tableScene.facedSeat, seatView = tableScene.viewSeat != null, viewLabel = viewText(state, tableScene.viewSeat)),
+            context = HistoryReplayVisibilityContext(
+                seats = seats,
+                facedSeat = tableScene.facedSeat,
+                seatView = tableScene.viewSeat != null,
+                transparentTiles = state.tileCatalog.any { it.isTransparentHistoryFace() },
+                viewLabel = viewText(state, tableScene.viewSeat),
+            ),
         )
     }
 

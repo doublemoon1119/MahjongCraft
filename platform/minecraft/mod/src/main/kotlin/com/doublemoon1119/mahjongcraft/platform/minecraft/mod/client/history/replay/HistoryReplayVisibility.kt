@@ -22,6 +22,12 @@ internal class HistoryReplayVisibility {
     /** 是否畫出桌上物件。 */
     var tableProps: Boolean = DEFAULT_TABLE_PROPS
 
+    /** 是否畫出牌牆。不畫時，牌牆中翻開的牌仍留在桌上。 */
+    var wall: Boolean = DEFAULT_WALL
+
+    /** 是否把立著的透明牌投影到桌面上。 */
+    var tileProjection: Boolean = DEFAULT_TILE_PROJECTION
+
     /** 是否把牌河中摸切的牌調暗。 */
     var drawnDiscards: Boolean = DEFAULT_DRAWN_DISCARDS
 
@@ -35,6 +41,8 @@ internal class HistoryReplayVisibility {
             seatPanels.isDefault &&
             tableStatus == DEFAULT_TABLE_STATUS &&
             tableProps == DEFAULT_TABLE_PROPS &&
+            wall == DEFAULT_WALL &&
+            tileProjection == DEFAULT_TILE_PROJECTION &&
             drawnDiscards == DEFAULT_DRAWN_DISCARDS &&
             winEffect == DEFAULT_WIN_EFFECT
 
@@ -63,6 +71,8 @@ internal class HistoryReplayVisibility {
         seatPanels.reset()
         tableStatus = DEFAULT_TABLE_STATUS
         tableProps = DEFAULT_TABLE_PROPS
+        wall = DEFAULT_WALL
+        tileProjection = DEFAULT_TILE_PROJECTION
         drawnDiscards = DEFAULT_DRAWN_DISCARDS
         winEffect = DEFAULT_WIN_EFFECT
     }
@@ -77,6 +87,12 @@ internal class HistoryReplayVisibility {
 
         /** 桌上物件預設畫出。 */
         const val DEFAULT_TABLE_PROPS: Boolean = true
+
+        /** 牌牆預設畫出。 */
+        const val DEFAULT_WALL: Boolean = true
+
+        /** 透明牌預設投影。 */
+        const val DEFAULT_TILE_PROJECTION: Boolean = true
 
         /** 摸切的牌預設調暗。 */
         const val DEFAULT_DRAWN_DISCARDS: Boolean = true

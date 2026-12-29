@@ -11,6 +11,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.BuiltInMine
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.MinecraftTileAssetRegistryImpl
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 /** 驗證牌譜回覆的牌面特徵能選出對應的平面素材。 */
 class HistoryTileFaceAssetsTest {
@@ -27,6 +29,8 @@ class HistoryTileFaceAssetsTest {
         val transparent = face.copy(views = listOf(TransparentTileViewDto))
 
         assertEquals("east", face.toHistoryAssetKey(registry = assets, registries = registries))
+        assertFalse(face.isTransparentHistoryFace())
+        assertTrue(transparent.isTransparentHistoryFace())
         assertEquals("transparent_east", transparent.toHistoryAssetKey(registry = assets, registries = registries))
         val duplicateViews = transparent.copy(views = transparent.views + transparent.views)
         assertEquals("east", duplicateViews.toHistoryAssetKey(registry = assets, registries = registries))

@@ -1,11 +1,15 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scene
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.RoundInfoLine
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MahjongTileSize
+import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.DiceAnimationVector
 import com.doublemoon1119.mahjongcraft.platform.minecraft.guide.MinecraftGuideScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTilePose
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.info.MahjongPlayerInfoEntry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.status.TableStatusPages
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.status.TableStatusSeat
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.TileDisplayTransform
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.TileFaceProjection
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.TileLean
 import net.minecraft.core.BlockPos
 import net.minecraft.world.entity.Entity
@@ -21,6 +25,7 @@ import kotlin.uuid.Uuid
  * @property figures 場景中的角色。
  * @property entities 場景中用原版繪製器畫出的生物，例如牌譜回放中的玩家與第三方角色。
  * @property tiles 場景中的麻將牌。
+ * @property tileProjections 平放在桌面上的牌面圖案，例如立著的透明牌投影在桌面上的牌面。
  * @property props 場景中的骰子、點棒與牌尺。
  * @property winEffects 場景中的胡牌特效。
  * @property view 觀看場景的斜上方視角。
@@ -37,6 +42,7 @@ internal data class GuideScene(
     val figures: List<GuideSceneFigure>,
     val entities: List<GuideSceneEntity> = emptyList(),
     val tiles: List<GuideSceneTile>,
+    val tileProjections: List<GuideSceneTileProjection> = emptyList(),
     val props: List<GuideSceneProp> = emptyList(),
     val winEffects: List<GuideSceneWinEffect> = emptyList(),
     val view: GuideSceneView,
@@ -171,7 +177,39 @@ internal data class GuideSceneTile(
     val key: Int? = null,
     val scale: Double = 1.0,
     val dimmed: Boolean = false,
-)
+) {
+    /** 牌目前的位置與姿態。 */
+    fun transform(): TileDisplayTransform = TileDisplayTransform(
+        position = DiceAnimationVector(x, y, z),
+        yawDegrees = yaw,
+        poseDegrees = poseDegrees ?: pose.rotationDegrees,
+        lean = lean,
+    )
+
+    /**
+     * 換到指定的位置與姿態。
+     *
+     * @param transform 新的位置與姿態。
+     * @return 換過位置的牌。
+     */
+    fun at(transform: TileDisplayTransform): GuideSceneTile = copy(
+        x = transform.position.x,
+        y = transform.position.y,
+        z = transform.position.z,
+        yaw = transform.yawDegrees,
+        poseDegrees = transform.poseDegrees,
+        lean = transform.lean,
+    )
+}
+
+/**
+ * 平放在桌面上的一個牌面圖案，畫法與滑鼠模式投影透明牌時相同。
+ *
+ * @property assetKey 牌面資源鍵。
+ * @property size 牌的大小，圖案與牌面一樣大。
+ * @property projection 圖案的位置與濃淡。
+ */
+internal data class GuideSceneTileProjection(val assetKey: String, val size: MahjongTileSize, val projection: TileFaceProjection)
 
 /**
  * 滑鼠指著時會說明的牌桌區塊。同一區塊的牌一起畫上外框。

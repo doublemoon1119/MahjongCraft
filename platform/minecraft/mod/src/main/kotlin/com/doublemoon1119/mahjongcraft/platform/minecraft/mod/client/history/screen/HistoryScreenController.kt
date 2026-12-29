@@ -22,6 +22,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.His
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.query.ClientHistoryRequestGate
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.query.HistoryArchiveStatusTransport
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.query.HistoryQueryTransport
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.replay.HistoryReplayDrawnTiles
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.replay.HistoryReplaySeatViewState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.replay.HistoryReplaySoundCategory
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientEvents
@@ -326,6 +327,16 @@ class HistoryScreenController internal constructor(
         }
         return true
     }
+
+    override fun automationShowReplayTiles(wall: Boolean, projection: Boolean): Boolean {
+        val session = active ?: return false
+        if (Minecraft.getInstance().screen !is HistoryReplayScreen) return false
+        session.replayVisibility.wall = wall
+        session.replayVisibility.tileProjection = projection
+        return true
+    }
+
+    override fun automationReplayDrawnTiles(): HistoryReplayDrawnTiles? = (Minecraft.getInstance().screen as? HistoryReplayScreen)?.drawnTiles
 
     override fun automationViewReplaySeat(seat: Int?): Boolean {
         val replay = Minecraft.getInstance().screen as? HistoryReplayScreen ?: return false

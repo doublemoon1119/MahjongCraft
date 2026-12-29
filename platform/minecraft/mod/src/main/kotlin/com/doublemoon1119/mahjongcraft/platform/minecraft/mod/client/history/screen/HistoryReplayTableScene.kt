@@ -32,7 +32,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scene
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scene.GuideSceneTileGlow
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryBrowseReplayState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.isDisplayableHistoryFace
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.isTransparentHistoryFace
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.replay.HistoryReplayAnimation
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.replay.HistoryReplayDrawnTiles
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.replay.HistoryReplayFigureOpacity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.replay.HistoryReplayHandRevealMotion
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.replay.HistoryReplayPlayerEntity
@@ -44,6 +46,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.rep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.replay.HistoryReplaySound
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.replay.HistoryReplaySoundCategory
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.replay.HistoryReplayStepSequence
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.replay.HistoryReplayTableTiles
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.toHistoryAssetKey
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tile.ClientHandTileLayoutController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongStoolSeatGeometry
@@ -114,6 +117,10 @@ internal class HistoryReplayTableScene(
                 settled = seatCamera.settled && seatHand.settled,
             )
         }
+
+    /** 上一幀畫出的牌。還沒有畫出來時為 null。 */
+    var drawnTiles: HistoryReplayDrawnTiles? = null
+        private set
 
     /** 手牌是否面朝上攤開。否則和對局中一樣立著。切換時停止正在播放的牌動畫。 */
     var handsOpen = false
@@ -266,15 +273,59 @@ internal class HistoryReplayTableScene(
             val built = HistoryReplayScene.build(state.players.size, running.placements(), running.samples(), figures, entities, effects, tileScale) { index ->
                 assetKey(faces, index)
             }
-            val viewed = withSeatView(built, state, faces, running.arrangement, aspect)
+            val viewed = withTableTiles(built, state, faces, running.arrangement, aspect)
             return withGlows(withDrawnDiscards(withPanels(viewed, state, arranged), state), state, arranged, hoveredTile)
         }
         val key = SceneKey(state = state, arranged = arranged, figures = figures, entities = entities)
         val built = sceneCache?.takeIf { it.first == key }?.second
             ?: HistoryReplayScene.build(state.players.size, arranged, emptyMap(), figures, entities, emptyList(), tileScale) { index -> assetKey(state, index) }
         sceneCache = key to built
-        val viewed = withSeatView(built, state, state, arranged, aspect)
+        val viewed = withTableTiles(built, state, state, arranged, aspect)
         return withGlows(withDrawnDiscards(withPanels(viewed, state, arranged), state), state, arranged, hoveredTile)
+    }
+
+    /**
+     * 依可見性設定藏起牌牆、投影透明牌，並套用某一家的視角。
+     *
+     * @param scene 場景。
+     * @param state 目前牌面。
+     * @param faces 這一刻的牌面。動畫中為目前這一段結束時的牌面。
+     * @param arranged 這一刻的擺放。動畫中為目前這一段結束時的擺放。
+     * @param aspect 場景範圍的寬度除以高度。
+     * @return 套用後的場景。
+     */
+    private fun withTableTiles(
+        scene: GuideScene,
+        state: HistoryRoundStateDto,
+        faces: HistoryRoundStateDto,
+        arranged: Map<Int, ArrangedTile>,
+        aspect: Double,
+    ): GuideScene {
+        val visibility = session.replayVisibility
+        val faceDownWall = HistoryReplayTableTiles.hiddenWall(arranged)
+        val shown = if (visibility.wall) scene else scene.copy(tiles = scene.tiles.filter { it.key !in faceDownWall })
+        val viewed = withSeatView(shown, state, faces, arranged, aspect)
+        val tileSize = session.ruleModule(state)?.let { session.tileLayoutProfiles.profileFor(it.id).tileSize }
+        val projections = if (!visibility.tileProjection || tileSize == null) {
+            emptyList()
+        } else {
+            HistoryReplayTableTiles.projections(
+                tiles = shown.tiles,
+                arranged = arranged,
+                tileSize = tileSize,
+                isTransparent = { faces.tileCatalog.getOrNull(it)?.isTransparentHistoryFace() == true },
+                onTable = { if (viewSeat == null) it.transform() else seatHand.onTable(it) },
+            )
+        }
+        drawnTiles = HistoryReplayDrawnTiles(
+            faceDownWallTiles = shown.tiles.count { it.key in faceDownWall },
+            faceUpWallTiles = shown.tiles.count { tile ->
+                val placed = arranged[tile.key] ?: return@count false
+                placed.pose == TilePose.FACE_UP && (placed.row.region == TileRegion.WALL || placed.row.region == TileRegion.RESERVED)
+            },
+            projectedTiles = projections.size,
+        )
+        return if (projections.isEmpty()) viewed else viewed.copy(tileProjections = projections)
     }
 
     /**
