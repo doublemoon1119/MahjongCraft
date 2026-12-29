@@ -1,14 +1,14 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tableprop
 
 import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
-import com.doublemoon1119.mahjongcraft.flow.common.error.platform.isIsolatableInSynchronousCall
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.TablePropKindDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.TablePropTarget
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.character.CharacterPreviewCache
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientEvents
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.preview.PreviewFailureLog
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.preview.PreviewRetries
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.LoaderPlatform
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
-import net.minecraft.ReportedException
 import net.minecraft.client.multiplayer.ClientLevel
 import net.minecraft.world.entity.Entity
 
@@ -16,25 +16,22 @@ import net.minecraft.world.entity.Entity
  * 客戶端場景中畫出的桌上物件，例如牌譜回放當時桌上的點棒。工廠只在有界的 tick 工作中執行。
  *
  * @property registry 客戶端自己的桌上物件預覽登記。
- * @property failures 擴充錯誤的隔離規則。
+ * @param failures 擴充錯誤的隔離規則。
  * @property platform 確認只在用戶端初始化的載入器資訊。
  */
 internal class ClientTablePropPreviews(
     private val registry: ClientTablePropPreviewRegistry,
-    private val failures: ExtensionFailurePolicy,
+    failures: ExtensionFailurePolicy,
     private val platform: LoaderPlatform,
 ) {
-    /** 擴充失敗診斷，不含牌局資訊。 */
-    private val logger = mahjongCraftLogger(ClientTablePropPreviews::class)
-
     /** 依物件身分與內容保存的實體，最多 [CAPACITY] 個。 */
     private val models = CharacterPreviewCache<TablePropTarget, PropModel>(CAPACITY)
 
-    /** 建立或繪製失敗的物件下次重試的 tick。 */
-    private val retryAt = linkedMapOf<TablePropTarget, Long>()
+    /** 建立或繪製失敗的物件何時重試。 */
+    private val retries = PreviewRetries<TablePropTarget> { ticks }
 
-    /** 一次連線內每種物件只回報一次相同錯誤。 */
-    private val reported = mutableMapOf<String, String>()
+    /** 每種物件連續發生的相同錯誤只回報一次，換世界後重新計算。 */
+    private val failureLog = PreviewFailureLog(failures, mahjongCraftLogger(ClientTablePropPreviews::class))
 
     /** 目前實體所屬世界。切換時清理全部實體。 */
     private var world: ClientLevel? = null
@@ -58,10 +55,8 @@ internal class ClientTablePropPreviews(
             ticks++
             val current = world ?: return@onClientTickEnd
             models.processOne { key ->
-                if (ticks < retryAt.getOrElse(key) { 0L }) return@processOne null
-                attempt(key) { registry.find(key.kind)?.provider?.create(current, key)?.let(::PropModel) }.also { model ->
-                    if (model == null) postpone(key) else retryAt.remove(key)
-                }
+                if (retries.isWaiting(key)) return@processOne null
+                attempt(key) { registry.find(key.kind)?.provider?.create(current, key)?.let(::PropModel) }.also { model -> retries.record(key, created = model != null) }
             }
         }
     }
@@ -77,7 +72,7 @@ internal class ClientTablePropPreviews(
     fun model(target: TablePropTarget): Entity? {
         if (world == null || registry.find(target.kind) == null) return null
         val key = key(target)
-        if (ticks < retryAt.getOrElse(key) { 0L }) return null
+        if (retries.isWaiting(key)) return null
         return models.request(key)?.entity
     }
 
@@ -96,8 +91,8 @@ internal class ClientTablePropPreviews(
         try {
             models.clear()
         } finally {
-            retryAt.clear()
-            reported.clear()
+            retries.clear()
+            failureLog.clear()
             world = null
         }
     }
@@ -118,27 +113,14 @@ internal class ClientTablePropPreviews(
      * @return 工作結果，失敗或等待重試時為 null。
      */
     private fun <T> attempt(key: TablePropTarget, block: () -> T?): T? {
-        if (ticks < retryAt.getOrElse(key) { 0L }) return null
+        if (retries.isWaiting(key)) return null
         return try {
             block()
         } catch (cause: Throwable) {
-            val root = (cause as? ReportedException)?.cause ?: cause
-            if (!failures.isIsolatableInSynchronousCall(root)) throw root
-            val signature = "${cause::class.qualifiedName}:${cause.message}"
-            if (reported.put(key.kind, signature) != signature) logger.warn("Table prop preview failed kind={}", key.kind, cause)
-            postpone(key)
+            failureLog.report(sourceId = key.kind, cause = cause, message = "Table prop preview failed kind={}")
+            retries.postpone(key)
             null
         }
-    }
-
-    /**
-     * 暫時失敗等兩秒後重試，並限制記錄數量。
-     *
-     * @param key 失敗的物件快取鍵。
-     */
-    private fun postpone(key: TablePropTarget) {
-        if (retryAt.size >= CAPACITY && key !in retryAt) retryAt.remove(retryAt.keys.first())
-        retryAt[key] = ticks + RETRY_TICKS
     }
 
     /**
@@ -153,12 +135,9 @@ internal class ClientTablePropPreviews(
         }
     }
 
-    /** 快取與重試的上限。 */
+    /** 快取的上限。 */
     private companion object {
         /** 同時保留的實體數。 */
         const val CAPACITY = 64
-
-        /** 失敗後等待重試的 tick 數。 */
-        const val RETRY_TICKS = 40L
     }
 }
