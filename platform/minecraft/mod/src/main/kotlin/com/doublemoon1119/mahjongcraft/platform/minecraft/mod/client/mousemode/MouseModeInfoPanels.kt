@@ -188,7 +188,7 @@ class MouseModeInfoPanels(
         ownScore: Int?,
         movesUp: Boolean = false,
         avoided: List<ScreenRectangle> = emptyList(),
-        screen: ScreenRectangle = ScreenRectangle(0, 0, context.guiWidth(), context.guiHeight()),
+        screen: ScreenRectangle,
     ): List<DrawnBox> {
         if (boxes.isEmpty()) return emptyList()
         val sides = MahjongTableSeatLayout.forPlayerCount(playerCount)
@@ -292,7 +292,7 @@ class MouseModeInfoPanels(
         hasTurn: Boolean,
         drawsIcons: Boolean,
         comparedScore: Int? = null,
-        screen: ScreenRectangle = ScreenRectangle(0, 0, context.guiWidth(), context.guiHeight()),
+        screen: ScreenRectangle,
     ) {
         val left = area.left()
         val right = area.right()

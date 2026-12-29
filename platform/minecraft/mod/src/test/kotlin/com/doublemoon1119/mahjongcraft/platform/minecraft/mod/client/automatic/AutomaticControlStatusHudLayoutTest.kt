@@ -83,4 +83,16 @@ class AutomaticControlStatusHudLayoutTest {
         assertEquals(null, found?.rowIndex)
         assertEquals(35, summary.width)
     }
+
+    /** 指定較小的倍率時整個清單一起縮小，點擊仍對得上各列。 */
+    @Test
+    fun `a smaller maximum scale shrinks the whole list`() {
+        val full = assertNotNull(automaticControlStatusHudLayout(listOf(45, 72, 60), 10, 640, 480, 0.0, 0.0, summaryWidth = { 0 }))
+        val half = assertNotNull(automaticControlStatusHudLayout(listOf(45, 72, 60), 10, 640, 480, 0.0, 0.0, maximumScale = 0.5f, summaryWidth = { 0 }))
+
+        assertEquals((full.bounds.width + 1) / 2, half.bounds.width)
+        assertEquals((full.bounds.height + 1) / 2, half.bounds.height)
+        val last = half.placements.last()
+        assertEquals(last, half.placementAt((last.x + 1) * 0.5, (last.y + 1) * 0.5))
+    }
 }

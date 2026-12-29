@@ -492,10 +492,10 @@ internal class AutotestClientRunner(
         const val FOV = 70
 
         /** 視窗的寬度小於這個值時放大。 */
-        const val MINIMUM_WINDOW_WIDTH = 1600
+        const val MINIMUM_WINDOW_WIDTH = 1280
 
         /** 視窗的高度小於這個值時放大。 */
-        const val MINIMUM_WINDOW_HEIGHT = 900
+        const val MINIMUM_WINDOW_HEIGHT = 960
 
         /** 放大後的視窗寬度。 */
         const val WINDOW_WIDTH = 1920

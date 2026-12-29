@@ -69,6 +69,7 @@ internal data class AutomaticControlStatusHudLayout(
  * @param ratioX 面板水平錨點比例。
  * @param ratioY 面板垂直錨點比例。
  * @param summaryWidth 依隱藏項目數量計算摘要列寬度的函式。
+ * @param maximumScale 最多放到多大，1 為原本的大小。
  * @return 面板佈局。沒有列或畫面尺寸無效時為 null。
  */
 internal fun automaticControlStatusHudLayout(
@@ -79,6 +80,7 @@ internal fun automaticControlStatusHudLayout(
     ratioX: Double,
     ratioY: Double,
     summaryWidth: (Int) -> Int,
+    maximumScale: Float = 1f,
 ): AutomaticControlStatusHudLayout? {
     if (rowWidths.isEmpty() || textHeight <= 0 || screenWidth <= 0 || screenHeight <= 0) return null
     val rowsPerColumn = ((screenHeight - 2 * SCREEN_MARGIN - 2 * PADDING - textHeight) / ROW_HEIGHT + 1).coerceAtLeast(1)
@@ -99,7 +101,7 @@ internal fun automaticControlStatusHudLayout(
     val rawWidth = 2 * PADDING + widths.sum() + (columns - 1) * COLUMN_GAP
     val rawHeight = 2 * PADDING + (minOf(usedCount, rowsPerColumn) - 1) * ROW_HEIGHT + textHeight
     val scale = minOf(
-        a = 1.0,
+        a = maximumScale.toDouble(),
         b = (screenWidth - 2 * SCREEN_MARGIN).coerceAtLeast(1).toDouble() / rawWidth,
         c = (screenHeight - 2 * SCREEN_MARGIN).coerceAtLeast(1).toDouble() / rawHeight,
     ).toFloat()

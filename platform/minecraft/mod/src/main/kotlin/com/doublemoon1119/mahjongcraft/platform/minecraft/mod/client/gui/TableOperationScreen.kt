@@ -36,6 +36,9 @@ interface TableOperationScreen {
      */
     fun automaticControlArea(width: Int, height: Int): ScreenRectangle? = null
 
+    /** 自動操作清單最多放到多大，1 為原本的大小。 */
+    val automaticControlScale: Float get() = 1f
+
     /** 自動操作清單的不透明度，0 時不顯示也不能點。演出與結算時畫面收起清單。 */
     val automaticControlOpacity: Float get() = 1f
 

@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.sc
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.RoundInfoLine
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModeInfoPanels
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModePanelScale
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.player.resolvedPlayerNameText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.HandReadinessRow
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.RoundInfoPanelRenderer
@@ -13,7 +14,7 @@ import net.minecraft.client.gui.navigation.ScreenRectangle
 /**
  * 牌譜回放選某一家的視角時，固定在畫面上的本局資訊與各家資訊。樣子與位置和滑鼠模式旁觀時相同。
  *
- * - 場景太小、放不下全部資訊時一起縮小，見 [HistoryReplaySeatPanelScale]。
+ * - 場景太小、放不下全部資訊時一起縮小，見 [MouseModePanelScale]。
  *
  * @property roundInfo 提供本局資訊的文字。
  * @property panels 畫出本局資訊與各家資訊。
@@ -46,7 +47,7 @@ internal class HistoryReplaySeatPanels(
     )
 
     /** 最近一幀的縮放。 */
-    private var scale = HistoryReplaySeatPanelScale.FULL
+    private var scale = MouseModePanelScale.FULL
 
     /** 最近一幀各家資訊縮放前的範圍，以座位 index 為鍵。 */
     private var playerAreas: Map<Int, ScreenRectangle> = emptyMap()
@@ -71,11 +72,10 @@ internal class HistoryReplaySeatPanels(
      * @param bounds 場景在畫面上的範圍。
      * @param occupied 場景上的按鈕等，資訊讓開它們。
      * @param hand 移到鏡頭前面的手牌的範圍，有空間時資訊讓開它。沒有移動手牌時為 null。
-     * @param guiScale 遊戲的介面大小，一個 GUI 單位佔幾個像素。
      */
-    fun render(context: GuiGraphics, content: Content, bounds: ScreenRectangle, occupied: List<ScreenRectangle>, hand: ScreenRectangle?, guiScale: Int) {
+    fun render(context: GuiGraphics, content: Content, bounds: ScreenRectangle, occupied: List<ScreenRectangle>, hand: ScreenRectangle?) {
         clear()
-        scale = HistoryReplaySeatPanelScale.of(width = bounds.width(), height = bounds.height(), guiScale = guiScale)
+        scale = MouseModePanelScale.current(width = bounds.width(), height = bounds.height())
         context.pose().pushPose()
         context.pose().scale(scale.factor, scale.factor, 1f)
         draw(

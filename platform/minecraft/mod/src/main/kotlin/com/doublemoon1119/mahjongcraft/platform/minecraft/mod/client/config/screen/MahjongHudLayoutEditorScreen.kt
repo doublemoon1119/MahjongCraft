@@ -23,6 +23,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.M
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModeHandArea
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModeHudAreas
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModeHudLayout
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModePanelScale
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.enclosing
 import net.minecraft.ChatFormatting
 import net.minecraft.client.Minecraft
@@ -612,6 +613,7 @@ class MahjongHudLayoutEditorScreen(
                 automaticControlLabels = automaticControlLabels,
                 screenWidth = width,
                 screenHeight = height,
+                panelScale = MouseModePanelScale.current(width, height),
             ) ?: return@forEach
             if (model.measuredSizes[element] != size) model = model.withMeasuredSize(element, size)
         }
@@ -720,6 +722,7 @@ class MahjongHudLayoutEditorScreen(
             automaticControlLabels = automaticControlLabels,
             opacity = 1f,
             actions = mouseModeActions,
+            panelScale = MouseModePanelScale.current(width, height),
         )
         val visible = model.visibleBounds(element, width, height)
         val pointed = model.dragging ?: model.hitTest(mouseX.toDouble(), mouseY.toDouble(), width, height)

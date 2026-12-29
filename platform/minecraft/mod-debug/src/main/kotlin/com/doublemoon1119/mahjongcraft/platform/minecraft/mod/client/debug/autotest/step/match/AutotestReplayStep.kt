@@ -6,6 +6,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestRuntime
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStepIds
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.areSeparate
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.withSmallInterface
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.AutotestHistoryFixtureGeneration
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.vanilla.scrollScreen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.replay.HistoryReplayDrawnTiles
@@ -429,30 +431,21 @@ internal object AutotestReplayStep : AutotestStep {
      * @param name 截圖名稱的開頭。
      * @return 全部檢查通過時為 true。
      */
-    private suspend fun AutotestContext.checkSmallScenePanels(name: String): Boolean {
-        val guiScale = client.options.guiScale().get()
-        try {
-            client.options.guiScale().set(minOf(client.window.width / SMALL_SCENE_WIDTH, client.window.height / SMALL_SCENE_HEIGHT).coerceAtLeast(1))
-            client.resizeDisplay()
-            for (seat in 0 until SEAT_COUNT) {
-                if (!check("The small replay is viewed from seat $seat", automation().automationViewReplaySeat(seat = seat))) return false
-                if (!checkReplay("The small seat view of seat $seat settles", awaitSeatView { !it.turned })) return false
-                shot("$name-small-seat-$seat")
-                val areas = automation().automationReplaySeatPanelAreas()
-                val separate = areas.indices.all { first -> areas.drop(first + 1).none { areas[first].intersection(it) != null } }
-                if (!check("The panels of the small seat view $seat do not overlap", areas.size == SEAT_COUNT + 1 && separate, "$areas")) return false
-                if (!check("The panels of the small seat view $seat are smaller", areas.drop(1).all { it.width() < FULL_PANEL_MINIMUM_WIDTH }, "$areas")) return false
-            }
-            val screen = client.screen ?: return check("The small replay screen is open", false)
-            val point = automation().automationReplayPlayerPanelPoint(0) ?: return check("The panel of seat 0 is on the small screen", false)
-            screen.mouseClicked(point.first, point.second, GLFW.GLFW_MOUSE_BUTTON_LEFT)
-            screen.mouseReleased(point.first, point.second, GLFW.GLFW_MOUSE_BUTTON_LEFT)
-            val viewed = automation().automationReplayViewedSeat()
-            return check("Clicking a small panel changes the seat", viewed == 0, "seat $viewed")
-        } finally {
-            client.options.guiScale().set(guiScale)
-            client.resizeDisplay()
+    private suspend fun AutotestContext.checkSmallScenePanels(name: String): Boolean = withSmallInterface {
+        for (seat in 0 until SEAT_COUNT) {
+            if (!check("The small replay is viewed from seat $seat", automation().automationViewReplaySeat(seat = seat))) return@withSmallInterface false
+            if (!checkReplay("The small seat view of seat $seat settles", awaitSeatView { !it.turned })) return@withSmallInterface false
+            shot("$name-small-seat-$seat")
+            val areas = automation().automationReplaySeatPanelAreas()
+            if (!check("The panels of the small seat view $seat do not overlap", areas.size == SEAT_COUNT + 1 && areas.areSeparate(), "$areas")) return@withSmallInterface false
+            if (!check("The panels of the small seat view $seat are smaller", areas.drop(1).all { it.width() < FULL_PANEL_MINIMUM_WIDTH }, "$areas")) return@withSmallInterface false
         }
+        val screen = client.screen ?: return@withSmallInterface check("The small replay screen is open", false)
+        val point = automation().automationReplayPlayerPanelPoint(0) ?: return@withSmallInterface check("The panel of seat 0 is on the small screen", false)
+        screen.mouseClicked(point.first, point.second, GLFW.GLFW_MOUSE_BUTTON_LEFT)
+        screen.mouseReleased(point.first, point.second, GLFW.GLFW_MOUSE_BUTTON_LEFT)
+        val viewed = automation().automationReplayViewedSeat()
+        check("Clicking a small panel changes the seat", viewed == 0, "seat $viewed")
     }
 
     /**
@@ -909,12 +902,6 @@ internal object AutotestReplayStep : AutotestStep {
 
     /** 某一家的視角中滾輪縮小的格數。 */
     private const val SCENE_ZOOM_NOTCHES = 3.0
-
-    /** 讓回放的場景變小時，整個畫面的寬度至少有幾個 GUI 單位。 */
-    private const val SMALL_SCENE_WIDTH = 480
-
-    /** 讓回放的場景變小時，整個畫面的高度至少有幾個 GUI 單位。 */
-    private const val SMALL_SCENE_HEIGHT = 270
 
     /** 沒有縮小時各家資訊的最小寬度。 */
     private const val FULL_PANEL_MINIMUM_WIDTH = 96

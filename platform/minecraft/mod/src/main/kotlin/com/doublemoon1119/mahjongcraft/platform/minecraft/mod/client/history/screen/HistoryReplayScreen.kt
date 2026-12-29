@@ -33,7 +33,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.rep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.replay.HistoryReplaySeatViewState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.replay.HistoryReplaySpeed
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.translationKey
-import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.components.Tooltip
 import net.minecraft.client.gui.navigation.ScreenRectangle
@@ -514,7 +513,6 @@ internal class HistoryReplayScreen(
                     bounds = seatArea,
                     occupied = listOf(ScreenRectangle(toggle.x, toggle.y, toggle.width, toggle.height)),
                     hand = tableScene.handArea?.within(seatArea),
-                    guiScale = Minecraft.getInstance().window.guiScale.toInt(),
                 )
             }
             context.disableScissor()

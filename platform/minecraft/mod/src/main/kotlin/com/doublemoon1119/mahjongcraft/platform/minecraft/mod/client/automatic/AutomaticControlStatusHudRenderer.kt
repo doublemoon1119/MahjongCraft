@@ -68,7 +68,14 @@ class AutomaticControlStatusHudRenderer(
         )
         if (rows.isEmpty()) return null
         val hudLayout = configStore.current.hudLayout
-        val layout = layout(rows, screenWidth, screenHeight, hudLayout.automaticControlStatusX, hudLayout.automaticControlStatusY) ?: return null
+        val layout = layout(
+            rows = rows,
+            screenWidth = screenWidth,
+            screenHeight = screenHeight,
+            ratioX = hudLayout.automaticControlStatusX,
+            ratioY = hudLayout.automaticControlStatusY,
+            maximumScale = (client.screen as? TableOperationScreen)?.automaticControlScale ?: 1f,
+        ) ?: return null
         val area = (client.screen as? TableOperationScreen)?.automaticControlArea(layout.bounds.width, layout.bounds.height)
             ?: return AutomaticControlStatusPanel(rows, layout)
         return AutomaticControlStatusPanel(rows, layout.copy(bounds = layout.bounds.copy(left = area.left(), top = area.top())))
@@ -81,14 +88,23 @@ class AutomaticControlStatusHudRenderer(
      * @param rows 依顯示順序排列的控制項狀態。
      * @param ratioX 水平位置比例。
      * @param ratioY 垂直位置比例。
+     * @param maximumScale 最多放到多大，1 為原本的大小。
      */
     internal fun renderRows(
         context: GuiGraphics,
         rows: List<AutomaticControlStatusRow>,
         ratioX: Double,
         ratioY: Double,
+        maximumScale: Float = 1f,
     ) {
-        val layout = layout(rows, context.guiWidth(), context.guiHeight(), ratioX, ratioY) ?: return
+        val layout = layout(
+            rows = rows,
+            screenWidth = context.guiWidth(),
+            screenHeight = context.guiHeight(),
+            ratioX = ratioX,
+            ratioY = ratioY,
+            maximumScale = maximumScale,
+        ) ?: return
         renderRows(context, rows, layout)
     }
 
@@ -100,6 +116,7 @@ class AutomaticControlStatusHudRenderer(
      * @param screenHeight GUI 畫面高度。
      * @param ratioX 水平位置比例。
      * @param ratioY 垂直位置比例。
+     * @param maximumScale 最多放到多大，1 為原本的大小。
      * @return 面板佈局。畫面尺寸無效時為 null。
      */
     private fun layout(
@@ -108,6 +125,7 @@ class AutomaticControlStatusHudRenderer(
         screenHeight: Int,
         ratioX: Double,
         ratioY: Double,
+        maximumScale: Float = 1f,
     ): AutomaticControlStatusHudLayout? {
         val renderer = Minecraft.getInstance().font
         return automaticControlStatusHudLayout(
@@ -117,6 +135,7 @@ class AutomaticControlStatusHudRenderer(
             screenHeight = screenHeight,
             ratioX = ratioX,
             ratioY = ratioY,
+            maximumScale = maximumScale,
             summaryWidth = { AutomaticControlStatusHudText.summaryWidth(renderer, it) },
         )
     }
