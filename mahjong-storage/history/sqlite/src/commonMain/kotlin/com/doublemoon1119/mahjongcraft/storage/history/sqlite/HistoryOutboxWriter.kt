@@ -1265,20 +1265,16 @@ class HistoryOutboxWriter(
         val storedTerminals = activeDatabase.readTerminals(terminals.map { it.matchId }.filter { it in archived })
         activeDatabase.recordTerminals(terminals = terminals.filter { it.matchId !in storedTerminals })
         val superseded = terminals.filter { storedTerminals[it.matchId]?.contains(it) == false }.mapTo(mutableSetOf()) { it.matchId }
-        val stopped = recording.decisionsByMatchId.filterValues {
-            it == HistoryRecordingDecision.STOPPED_CONFIG_DISABLED ||
-                it == HistoryRecordingDecision.STOPPED_STORAGE_UNAVAILABLE ||
-                it == HistoryRecordingDecision.STOPPED_TRANSFER_INTERRUPTED ||
-                it == HistoryRecordingDecision.STOPPED_EXTERNALLY_MODIFIED
-        }
-        val stops = stopped.mapKeys { it.key.toString() }.mapValues { (_, decision) ->
+        val stopReasons = recording.decisionsByMatchId.entries.mapNotNull { (id, decision) ->
             when (decision) {
                 HistoryRecordingDecision.STOPPED_CONFIG_DISABLED -> PARTIAL_CONFIG_DISABLED
+                HistoryRecordingDecision.STOPPED_STORAGE_UNAVAILABLE -> PARTIAL_STORAGE_UNAVAILABLE
                 HistoryRecordingDecision.STOPPED_TRANSFER_INTERRUPTED -> PARTIAL_TRANSFER_INTERRUPTED
                 HistoryRecordingDecision.STOPPED_EXTERNALLY_MODIFIED -> PARTIAL_EXTERNALLY_MODIFIED
-                else -> PARTIAL_STORAGE_UNAVAILABLE
-            }
-        }
+                else -> null
+            }?.let { id to it }
+        }.toMap()
+        val stops = stopReasons.mapKeys { it.key.toString() }
         superseded += stops.keys.filter { it in archived }
         val unsynchronized = stops.filter { (matchId, reason) -> matchId !in archived && synchronizedStops[matchId] != reason }
         if (unsynchronized.isNotEmpty()) {
@@ -1311,7 +1307,7 @@ class HistoryOutboxWriter(
         // 部分紀錄只從取樣的終點中找；沒有終點時不必查詢。
         val persistedPartial = if (recording.terminalByMatchId.isEmpty()) emptySet() else activeDatabase.readTerminalPartialIds()
         val partial = recording.terminalByMatchId.keys.filterTo(mutableSetOf()) { it.toString() in persistedPartial }
-        store.acknowledgeSynchronizedHistory(recording, decisionIds = completed + stopped.keys, metadataIds = completed + partial) { owns(sessionId, finalWrite) }
+        store.acknowledgeSynchronizedHistory(recording, decisionIds = completed + stopReasons.keys, metadataIds = completed + partial) { owns(sessionId, finalWrite) }
         // 只記下實際寫入資料庫的那份狀態。取樣之後才出現的變動，以及確認本身造成的變動，都會讓下一次寫入前重新同步。
         // 確認可能因失去修改權而被拒絕，這時不記下同步紀錄，接手的一方寫入時會重新確認。
         synchronizedRecording = recording.takeIf { owns(sessionId, finalWrite) }

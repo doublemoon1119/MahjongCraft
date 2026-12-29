@@ -4,6 +4,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTa
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MinecraftTileSetAppearanceDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TileFaceRange
 import com.doublemoon1119.mahjongcraft.platform.minecraft.background.InterfaceBackground
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.ScoreChangeColors
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.background.fillBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.hud.MouseModeHudElement
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.fitClientText
@@ -301,8 +302,8 @@ class MouseModeInfoPanels(
      * @return 文字與 ARGB 顏色。
      */
     internal fun signedScore(amount: Long): Pair<Component, Int> = Component.literal(signedScoreText(amount)) to when {
-        amount > 0 -> GAIN_COLOR
-        amount < 0 -> LOSS_COLOR
+        amount > 0 -> ScoreChangeColors.GAIN
+        amount < 0 -> ScoreChangeColors.LOSS
         else -> TEXT_COLOR
     }
 
@@ -498,11 +499,5 @@ class MouseModeInfoPanels(
 
         /** 外框與資訊框之間深色線的顏色。 */
         const val TURN_GAP_COLOR: Int = 0xFF14100A.toInt()
-
-        /** 分數增加的顏色。 */
-        const val GAIN_COLOR: Int = 0xFF7DDA8B.toInt()
-
-        /** 分數減少的顏色。 */
-        const val LOSS_COLOR: Int = 0xFFF07A7A.toInt()
     }
 }

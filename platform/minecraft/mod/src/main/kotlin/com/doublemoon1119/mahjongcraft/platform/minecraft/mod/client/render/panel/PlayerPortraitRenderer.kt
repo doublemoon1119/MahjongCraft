@@ -10,7 +10,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.character.C
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.character.RoomFigureArea
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.player.ClientPlayerProfileResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.player.modelPartShown
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.ExhaustiveDrawSettlementTileFaceRenderType
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.UnlitImageRenderType
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile.MahjongTileFaceRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.addVertex
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.defaultSkinTextures
@@ -422,7 +422,7 @@ class PlayerPortraitRenderer internal constructor(
         matrices: PoseStack,
         consumers: MultiBufferSource,
     ) {
-        val layer = if (usesEntityLayer) RenderType.entityTranslucent(texture) else ExhaustiveDrawSettlementTileFaceRenderType.get(texture)
+        val layer = if (usesEntityLayer) RenderType.entityTranslucent(texture) else UnlitImageRenderType.get(texture)
         val buffer = consumers.getBuffer(layer)
         val matrix = matrices.last().pose()
         val a = (alpha.coerceIn(0f, 1f) * 255).roundToInt()

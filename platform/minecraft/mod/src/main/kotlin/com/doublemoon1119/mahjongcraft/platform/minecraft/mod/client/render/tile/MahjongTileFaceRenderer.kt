@@ -6,7 +6,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TileLabelT
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.DecisionTileOrientationDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongClientConfigStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.model.MahjongTileModelLoadingPlugin
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.ExhaustiveDrawSettlementTileFaceRenderType
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.UnlitImageRenderType
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel.WorldPanelRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.addVertex
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.finishVertex
@@ -113,7 +113,7 @@ class MahjongTileFaceRenderer(
         appearance: MinecraftTileSetAppearanceDefinition = BuiltInMinecraftTileAppearances.DEFAULT,
     ) {
         val preview = resolvePreviewTexture(assetKey, appearance)
-        val buffer = consumers.getBuffer(ExhaustiveDrawSettlementTileFaceRenderType.get(resourceId(preview.resourceId)))
+        val buffer = consumers.getBuffer(UnlitImageRenderType.get(resourceId(preview.resourceId)))
         val matrix = matrices.last().pose()
         val left = centerX - width / 2f
         val right = centerX + width / 2f

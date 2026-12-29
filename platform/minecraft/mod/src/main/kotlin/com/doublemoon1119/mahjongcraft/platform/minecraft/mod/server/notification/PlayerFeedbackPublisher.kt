@@ -16,6 +16,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.gameConfigPre
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.nameText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.roomSettingValuesText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.toDisplayText
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.toggledMessage
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.MinecraftRoomScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.RoomConfigInputProblem
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.RoomSettingDetails
@@ -686,17 +687,12 @@ class PlayerFeedbackPublisher(
      * @param isReady 切換完成後是否已準備。
      * @return 顯示狀態變化的訊息。
      */
-    private fun readyToggledMessage(isReady: Boolean): MutableComponent {
-        val fromKey = if (isReady) MinecraftMessageKeys.READY_STATE_NOT_READY else MinecraftMessageKeys.READY_STATE_READY
-        val fromColor = if (isReady) ChatFormatting.RED else ChatFormatting.GREEN
-        val toKey = if (isReady) MinecraftMessageKeys.READY_STATE_READY else MinecraftMessageKeys.READY_STATE_NOT_READY
-        val toColor = if (isReady) ChatFormatting.GREEN else ChatFormatting.RED
-
-        return Component.translatable(MinecraftMessageKeys.READY_TOGGLE_PREFIX)
-            .append(Component.translatable(fromKey).withStyle(fromColor))
-            .append(Component.literal(" → "))
-            .append(Component.translatable(toKey).withStyle(toColor))
-    }
+    private fun readyToggledMessage(isReady: Boolean): MutableComponent = toggledMessage(
+        prefixKey = MinecraftMessageKeys.READY_TOGGLE_PREFIX,
+        enabled = isReady,
+        onKey = MinecraftMessageKeys.READY_STATE_READY,
+        offKey = MinecraftMessageKeys.READY_STATE_NOT_READY,
+    )
 
     private companion object {
         /** 主世界的 dimension registry identifier。hover 顯示位置時，這個維度不額外標示。 */

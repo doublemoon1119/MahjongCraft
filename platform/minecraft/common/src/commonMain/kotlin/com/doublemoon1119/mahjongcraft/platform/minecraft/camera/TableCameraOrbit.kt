@@ -1,7 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.camera
 
 import kotlin.math.abs
-import kotlin.math.floor
 
 /**
  * 不正對任何一家、繞著牌桌自由轉動的鏡頭。
@@ -36,10 +35,7 @@ data class TableCameraOrbit(val yawDegrees: Double, val pitchDegrees: Double) {
      * @param seatYaws 各家面向桌子中心的角度，依座位索引排列。
      * @return 座位索引。沒有座位時為 null。
      */
-    fun nearestSeat(seatYaws: List<Double>): Int? = seatYaws.indices.minByOrNull { index ->
-        val turn = seatYaws[index] - yawDegrees
-        abs(turn - FULL_TURN * floor(turn / FULL_TURN + 0.5))
-    }
+    fun nearestSeat(seatYaws: List<Double>): Int? = seatYaws.indices.minByOrNull { index -> abs(shortestTurn(seatYaws[index] - yawDegrees)) }
 
     /** 可以使用的範圍。 */
     companion object {
@@ -48,8 +44,5 @@ data class TableCameraOrbit(val yawDegrees: Double, val pitchDegrees: Double) {
 
         /** 拖曳一個 GUI 像素轉動的角度。 */
         private const val DEGREES_PER_PIXEL: Double = 0.5
-
-        /** 轉一圈的角度。 */
-        private const val FULL_TURN: Double = 360.0
     }
 }

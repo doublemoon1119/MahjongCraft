@@ -165,11 +165,7 @@ object WinSettlementPresentationRequestFactory {
         resolutions: Map<Uuid, WinResolutionResult>,
         extraPaymentReasons: Map<Uuid, List<SettlementPaymentReason>>,
     ): Map<Uuid, List<SettlementPaymentReason>> {
-        val winnersInPriority = responsiblePlayerId?.let { fromId ->
-            val fromSeat = state.players.indexOfFirst { it.id == fromId }
-            val seatCount = state.players.size
-            resolutions.keys.sortedBy { winnerId -> (state.players.indexOfFirst { it.id == winnerId } - fromSeat + seatCount) % seatCount }
-        } ?: resolutions.keys.toList()
+        val winnersInPriority = responsiblePlayerId?.takeIf { resolutions.isNotEmpty() }?.let { state.playersInTurnOrderFrom(it, resolutions.keys) } ?: resolutions.keys.toList()
         val reasonIds = module.settlementPaymentReasonIds
         val winReasonId = reasonIds.win
         val amounts = linkedMapOf<Uuid, LinkedHashMap<String, Long>>()

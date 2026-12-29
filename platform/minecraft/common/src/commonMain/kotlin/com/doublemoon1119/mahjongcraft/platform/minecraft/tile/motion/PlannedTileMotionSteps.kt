@@ -6,6 +6,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.AnimationSte
 import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.MahjongAnimationSounds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MahjongTileSize
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.path.animationSteps
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.shortestYawDeltaDegrees
 import kotlin.uuid.Uuid
 
 /**
@@ -166,7 +167,7 @@ object PlannedTileMotionSteps {
                     endPoseRotationDegrees = toPose.rotationDegrees,
                     liftCarryLower = arc || laneFlight,
                     leanDegrees = if (arc && toPose == TilePose.UPRIGHT) MahjongTileMotionTimings.ROW_ARC_LEAN_DEGREES else 0.0f,
-                    startYawOffsetDegrees = if (arc || laneFlight) yawDelta(origin.yaw, to.yaw) else 0.0f,
+                    startYawOffsetDegrees = if (arc || laneFlight) shortestYawDeltaDegrees(to.yaw, origin.yaw) else 0.0f,
                 ),
             )
         }
@@ -213,7 +214,7 @@ object PlannedTileMotionSteps {
                 endPoseRotationDegrees = pose,
                 liftCarryLower = true,
                 leanDegrees = if (toPose == TilePose.UPRIGHT) MahjongTileMotionTimings.ROW_ARC_LEAN_DEGREES else 0.0f,
-                startYawOffsetDegrees = yawDelta(origin.yaw, to.yaw),
+                startYawOffsetDegrees = shortestYawDeltaDegrees(to.yaw, origin.yaw),
             ),
             AnimationStep.WaitUntil(startGameTime + MahjongTileMotionTimings.rowCrossingLowerStartTick(topLayer)),
             AnimationStep.Teleport(to.x, to.y, to.z, to.yaw),
@@ -228,16 +229,6 @@ object PlannedTileMotionSteps {
             ),
         )
     }
-
-    /**
-     * 起點朝向相對終點朝向的最短角差，供動畫從起點朝向轉到終點朝向。
-     *
-     * @param from 起點朝向。
-     * @param to 終點朝向。
-     * @return -180 到 180 度之間的角差。
-     */
-    private fun yawDelta(from: Float, to: Float): Float = ((from - to) % FULL_TURN_DEGREES + FULL_TURN_DEGREES + HALF_TURN_DEGREES.toFloat()) %
-        FULL_TURN_DEGREES - HALF_TURN_DEGREES.toFloat()
 
     /**
      * 依動作與目的區域選擇落地聲，見 [PlannedTileMotionSteps]。同一排內的平移、弧線、翻面與直接擺放沒有聲音。
@@ -310,12 +301,6 @@ object PlannedTileMotionSteps {
 
     /** 牌落到副露區或移出區的音量。 */
     private const val MELD_LAND_VOLUME = 1.1f
-
-    /** 半圈的角度。 */
-    private const val HALF_TURN_DEGREES = 180.0
-
-    /** 一圈的角度。 */
-    private const val FULL_TURN_DEGREES = 360.0f
 }
 
 /**

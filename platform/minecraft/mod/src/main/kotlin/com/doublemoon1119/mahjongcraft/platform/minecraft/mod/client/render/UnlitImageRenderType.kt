@@ -7,26 +7,32 @@ import net.minecraft.client.renderer.RenderType
 import net.minecraft.resources.ResourceLocation
 import java.util.concurrent.ConcurrentHashMap
 
-/** 中央結算面板的牌面材質層。正常測試並寫入深度，與排行榜背景採相同的世界空間規則。 */
-internal object ExhaustiveDrawSettlementTileFaceRenderType {
+/**
+ * 世界中不受光照影響的半透明圖片，例如結算面板的牌面與和牌演出的標題。
+ *
+ * - 使用原版 position-color-texture-lightmap 著色器，與光影模組相容。這個著色器不讀取法線，圖片以全亮的頂點資料保持原色。
+ * - 測試並寫入深度，稍後繪製的雲層不會穿透圖片。
+ */
+internal object UnlitImageRenderType {
+    /** 依貼圖快取的繪製圖層。 */
     private val layers = ConcurrentHashMap<ResourceLocation, RenderType>()
 
     /**
-     * 取得指定牌面材質的 full-bright 半透明層。同一材質只建立一次。
+     * 取得指定貼圖的繪製圖層。同一張貼圖只建立一次。
      *
-     * @param texture 牌面貼圖識別碼。
-     * @return 對應貼圖的 render layer。
+     * @param texture 貼圖識別碼。
+     * @return 對應貼圖的繪製圖層。
      */
     fun get(texture: ResourceLocation): RenderType = layers.computeIfAbsent(texture, ::create)
 
     /**
-     * 建立單一貼圖的 render layer。
+     * 建立單一貼圖的繪製圖層。
      *
-     * @param texture 此層使用的牌面貼圖。
-     * @return 使用此貼圖設定的 render layer。
+     * @param texture 此層使用的貼圖。
+     * @return 使用此貼圖的繪製圖層。
      */
     private fun create(texture: ResourceLocation): RenderType = RenderType.create(
-        "mahjongcraft_exhaustive_draw_settlement_tile_face",
+        "mahjongcraft_unlit_image",
         DefaultVertexFormat.POSITION_COLOR_TEX_LIGHTMAP,
         VertexFormat.Mode.QUADS,
         BUFFER_SIZE,
@@ -43,5 +49,6 @@ internal object ExhaustiveDrawSettlementTileFaceRenderType {
             .createCompositeState(false),
     )
 
+    /** 頂點緩衝的初始容量。 */
     private const val BUFFER_SIZE = 256
 }

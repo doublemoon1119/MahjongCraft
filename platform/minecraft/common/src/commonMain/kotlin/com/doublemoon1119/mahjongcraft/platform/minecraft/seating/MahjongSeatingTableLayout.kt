@@ -7,6 +7,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTa
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableSeatLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableSide
 import com.doublemoon1119.mahjongcraft.platform.minecraft.seating.MahjongSeatingTableLayout.SEAT_DISTANCE
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.quarterTurns
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.rotateQuarterTurns
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileTableLayout
 import kotlin.math.atan2
 import kotlin.uuid.Uuid
@@ -121,12 +123,7 @@ object MahjongSeatingTableLayout {
      * @param side 目標桌面側邊。
      * @return 旋轉後的局部向量。
      */
-    private fun rotateForSide(vector: SeatVector, side: MahjongTableSide): SeatVector = when (side) {
-        MahjongTableSide.SOUTH -> vector
-        MahjongTableSide.WEST -> SeatVector(-vector.z, vector.x)
-        MahjongTableSide.NORTH -> SeatVector(-vector.x, -vector.z)
-        MahjongTableSide.EAST -> SeatVector(vector.z, -vector.x)
-    }
+    private fun rotateForSide(vector: SeatVector, side: MahjongTableSide): SeatVector = rotateQuarterTurns(vector.x, vector.z, side.quarterTurns) { x, z -> SeatVector(x, z) }
 
     /**
      * 將朝北擺放桌子的局部向量旋轉至指定世界朝向。
@@ -135,12 +132,7 @@ object MahjongSeatingTableLayout {
      * @param facing 桌子的世界朝向。
      * @return 旋轉後的世界向量。
      */
-    private fun rotateForFacing(vector: SeatVector, facing: MahjongTableFacing): SeatVector = when (facing) {
-        MahjongTableFacing.NORTH -> vector
-        MahjongTableFacing.EAST -> SeatVector(-vector.z, vector.x)
-        MahjongTableFacing.SOUTH -> SeatVector(-vector.x, -vector.z)
-        MahjongTableFacing.WEST -> SeatVector(vector.z, -vector.x)
-    }
+    private fun rotateForFacing(vector: SeatVector, facing: MahjongTableFacing): SeatVector = rotateQuarterTurns(vector.x, vector.z, facing.quarterTurns) { x, z -> SeatVector(x, z) }
 
     /** 讓玩家站在方塊正中央的置中偏移。 */
     private const val BLOCK_CENTER: Double = 0.5

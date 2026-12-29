@@ -10,12 +10,11 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.Clie
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.command.COMMAND_FAILURE
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.command.COMMAND_SUCCESS
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.notification.PlayerFeedbackPublisher
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.configSaveFailureMessage
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.toggledMessage
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftMessageKeys
 import com.mojang.brigadier.builder.LiteralArgumentBuilder
 import com.mojang.brigadier.builder.LiteralArgumentBuilder.literal
-import net.minecraft.ChatFormatting
 import net.minecraft.client.Minecraft
 import net.minecraft.network.chat.Component
 import net.minecraft.network.chat.MutableComponent
@@ -85,24 +84,16 @@ class HandSortCommand(
     }
 
     /**
-     * 組合切換訊息：前綴 + 切換前狀態 → 切換後狀態，「開啟」亮綠、「關閉」亮紅，
-     * 比照 [PlayerFeedbackPublisher] 的 `readyToggledMessage` 配色慣例。
+     * 組合切換訊息：前綴 + 切換前狀態 → 切換後狀態。
      *
      * @param enabled 切換後是否為開啟狀態。
      */
-    private fun handSortToggledMessage(enabled: Boolean): MutableComponent {
-        val fromKey =
-            if (enabled) MinecraftMessageKeys.HAND_SORT_STATE_OFF else MinecraftMessageKeys.HAND_SORT_STATE_ON
-        val fromColor = if (enabled) ChatFormatting.RED else ChatFormatting.GREEN
-        val toKey =
-            if (enabled) MinecraftMessageKeys.HAND_SORT_STATE_ON else MinecraftMessageKeys.HAND_SORT_STATE_OFF
-        val toColor = if (enabled) ChatFormatting.GREEN else ChatFormatting.RED
-
-        return Component.translatable(MinecraftMessageKeys.HAND_SORT_TOGGLE_PREFIX)
-            .append(Component.translatable(fromKey).withStyle(fromColor))
-            .append(Component.literal(" → "))
-            .append(Component.translatable(toKey).withStyle(toColor))
-    }
+    private fun handSortToggledMessage(enabled: Boolean): MutableComponent = toggledMessage(
+        prefixKey = MinecraftMessageKeys.HAND_SORT_TOGGLE_PREFIX,
+        enabled = enabled,
+        onKey = MinecraftMessageKeys.HAND_SORT_STATE_ON,
+        offKey = MinecraftMessageKeys.HAND_SORT_STATE_OFF,
+    )
 
     private companion object {
         /** `hand_sort` 子指令節點。 */

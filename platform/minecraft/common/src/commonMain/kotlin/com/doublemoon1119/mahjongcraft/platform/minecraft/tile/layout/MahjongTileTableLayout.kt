@@ -19,6 +19,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableWallS
 import com.doublemoon1119.mahjongcraft.platform.minecraft.compatibility.RemoveIn
 import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.MahjongDiceTableLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.seating.MahjongSeatingTableLayout
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.quarterTurnYaw
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.quarterTurns
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.rotateQuarterTurns
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileTableLayout.localDiscardVector
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileTableLayout.localHandVector
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileTableLayout.localWallVector
@@ -266,7 +269,7 @@ object MahjongTileTableLayout {
             x = controllerX + BLOCK_CENTER + worldOffset.x,
             y = controllerY + TABLETOP_HEIGHT + worldOffset.y,
             z = controllerZ + BLOCK_CENTER + worldOffset.z,
-            yaw = (physicalSide.yaw + wallYawOffset(tileLayout).toFloat() + yawForFacing(tableFacing)).mod(FULL_YAW_DEGREES),
+            yaw = (physicalSide.yaw + wallYawOffset(tileLayout).toFloat() + tableFacing.quarterTurnYaw).mod(FULL_YAW_DEGREES),
         )
     }
 
@@ -425,7 +428,7 @@ object MahjongTileTableLayout {
             x = controllerX + BLOCK_CENTER + worldOffset.x,
             y = controllerY + TABLETOP_HEIGHT + worldOffset.y,
             z = controllerZ + BLOCK_CENTER + worldOffset.z,
-            yaw = (physicalSide.yaw + yawForFacing(tableFacing)).mod(FULL_YAW_DEGREES),
+            yaw = (physicalSide.yaw + tableFacing.quarterTurnYaw).mod(FULL_YAW_DEGREES),
         )
     }
 
@@ -483,7 +486,7 @@ object MahjongTileTableLayout {
             x = controllerX + BLOCK_CENTER + worldOffset.x,
             y = controllerY + TABLETOP_HEIGHT + worldOffset.y,
             z = controllerZ + BLOCK_CENTER + worldOffset.z,
-            yaw = (physicalSide.yaw + yawForFacing(tableFacing)).mod(FULL_YAW_DEGREES),
+            yaw = (physicalSide.yaw + tableFacing.quarterTurnYaw).mod(FULL_YAW_DEGREES),
         )
     }
 
@@ -539,7 +542,7 @@ object MahjongTileTableLayout {
             val toward = rotateForSide(TileTableVector(0.0, 0.0, 1.0), seatLayout.sideOf(discard.seatIndex))
             ScatterRequest(discard.tileId, toward.x, toward.z, discard.isTaken)
         }
-        val baseYaw = yawForFacing(tableFacing)
+        val baseYaw = tableFacing.quarterTurnYaw
         return ScatteredDiscardLayout.assign(pattern, patternSeed, towards, tileLayout.tileSize).mapValues { (_, scatter) ->
             val worldOffset = rotateForFacing(TileTableVector(scatter.x, scatter.y, scatter.z), tableFacing)
             MahjongTileWallPlacement(
@@ -643,7 +646,7 @@ object MahjongTileTableLayout {
         val physicalSide = seatLayout.sideOf(seatIndex)
         val local = localDiscardVector(tileLayout, discardIndex, sidewaysMarkedDiscardIndex)
         val worldOffset = rotateForFacing(rotateForSide(local, physicalSide), tableFacing)
-        val baseYaw = (physicalSide.yaw + yawForFacing(tableFacing)).mod(FULL_YAW_DEGREES)
+        val baseYaw = (physicalSide.yaw + tableFacing.quarterTurnYaw).mod(FULL_YAW_DEGREES)
         return MahjongTileWallPlacement(
             x = controllerX + BLOCK_CENTER + worldOffset.x,
             y = controllerY + TABLETOP_HEIGHT + worldOffset.y,
@@ -695,7 +698,7 @@ object MahjongTileTableLayout {
             x = controllerX + BLOCK_CENTER + worldOffset.x,
             y = controllerY + TABLETOP_HEIGHT + worldOffset.y,
             z = controllerZ + BLOCK_CENTER + worldOffset.z,
-            yaw = (physicalSide.yaw + yawForFacing(tableFacing)).mod(FULL_YAW_DEGREES),
+            yaw = (physicalSide.yaw + tableFacing.quarterTurnYaw).mod(FULL_YAW_DEGREES),
         )
     }
 
@@ -833,7 +836,7 @@ object MahjongTileTableLayout {
         val physicalSide = seatLayout.sideOf(seatIndex)
         val local = localMeldVector(tileLayout.tileSize, alongOffsetFromCorner, isSidewaysTile, depthOffsetFromEdge)
         val worldOffset = rotateForFacing(rotateForSide(local, physicalSide), tableFacing)
-        val baseYaw = (physicalSide.yaw + yawForFacing(tableFacing)).mod(FULL_YAW_DEGREES)
+        val baseYaw = (physicalSide.yaw + tableFacing.quarterTurnYaw).mod(FULL_YAW_DEGREES)
         return MahjongTileWallPlacement(
             x = controllerX + BLOCK_CENTER + worldOffset.x,
             y = controllerY + TABLETOP_HEIGHT + worldOffset.y,
@@ -1186,7 +1189,7 @@ object MahjongTileTableLayout {
     ): MahjongTileWallPlacement {
         val physicalSide = seatLayout.sideOf(seatIndex)
         val worldOffset = rotateForFacing(rotateForSide(TileTableVector(x = x, y = y, z = z), physicalSide), tableFacing)
-        val baseYaw = (physicalSide.yaw + yawForFacing(tableFacing)).mod(FULL_YAW_DEGREES)
+        val baseYaw = (physicalSide.yaw + tableFacing.quarterTurnYaw).mod(FULL_YAW_DEGREES)
         return MahjongTileWallPlacement(
             x = controllerX + BLOCK_CENTER + worldOffset.x,
             y = controllerY + TABLETOP_HEIGHT + worldOffset.y,
@@ -1351,7 +1354,7 @@ object MahjongTileTableLayout {
             x = controllerX + BLOCK_CENTER + worldOffset.x,
             y = controllerY + TABLETOP_HEIGHT + worldOffset.y,
             z = controllerZ + BLOCK_CENTER + worldOffset.z,
-            yaw = (physicalSide.yaw + yawForFacing(tableFacing) + yawOffset).mod(FULL_YAW_DEGREES),
+            yaw = (physicalSide.yaw + tableFacing.quarterTurnYaw + yawOffset).mod(FULL_YAW_DEGREES),
         )
     }
 
@@ -1465,7 +1468,7 @@ object MahjongTileTableLayout {
             x = controllerX + BLOCK_CENTER + worldOffset.x,
             y = controllerY + TABLETOP_HEIGHT + worldOffset.y,
             z = controllerZ + BLOCK_CENTER + worldOffset.z,
-            yaw = (physicalSide.yaw + yawForFacing(tableFacing)).mod(FULL_YAW_DEGREES),
+            yaw = (physicalSide.yaw + tableFacing.quarterTurnYaw).mod(FULL_YAW_DEGREES),
         )
     }
 
@@ -1487,12 +1490,7 @@ object MahjongTileTableLayout {
      * @param side 目標桌面側邊。
      * @return 旋轉後的局部向量。
      */
-    private fun rotateForSide(vector: TileTableVector, side: MahjongTableSide): TileTableVector = when (side) {
-        MahjongTableSide.SOUTH -> vector
-        MahjongTableSide.WEST -> TileTableVector(-vector.z, vector.y, vector.x)
-        MahjongTableSide.NORTH -> TileTableVector(-vector.x, vector.y, -vector.z)
-        MahjongTableSide.EAST -> TileTableVector(vector.z, vector.y, -vector.x)
-    }
+    private fun rotateForSide(vector: TileTableVector, side: MahjongTableSide): TileTableVector = rotateQuarterTurns(vector.x, vector.z, side.quarterTurns) { x, z -> TileTableVector(x, vector.y, z) }
 
     /**
      * [rotateForSide] 的反向旋轉：把桌面座標轉回以指定側面為局部南側的座標。
@@ -1501,12 +1499,7 @@ object MahjongTileTableLayout {
      * @param side 作為局部南側的桌面側邊。
      * @return 該側面的局部向量。
      */
-    private fun rotateFromSide(vector: TileTableVector, side: MahjongTableSide): TileTableVector = when (side) {
-        MahjongTableSide.SOUTH -> vector
-        MahjongTableSide.WEST -> TileTableVector(vector.z, vector.y, -vector.x)
-        MahjongTableSide.NORTH -> TileTableVector(-vector.x, vector.y, -vector.z)
-        MahjongTableSide.EAST -> TileTableVector(-vector.z, vector.y, vector.x)
-    }
+    private fun rotateFromSide(vector: TileTableVector, side: MahjongTableSide): TileTableVector = rotateQuarterTurns(vector.x, vector.z, -side.quarterTurns) { x, z -> TileTableVector(x, vector.y, z) }
 
     /**
      * 將朝北擺放桌子的局部向量旋轉至指定世界朝向。
@@ -1515,12 +1508,7 @@ object MahjongTileTableLayout {
      * @param facing 桌子的世界朝向。
      * @return 旋轉後的世界向量。
      */
-    private fun rotateForFacing(vector: TileTableVector, facing: MahjongTableFacing): TileTableVector = when (facing) {
-        MahjongTableFacing.NORTH -> vector
-        MahjongTableFacing.EAST -> TileTableVector(-vector.z, vector.y, vector.x)
-        MahjongTableFacing.SOUTH -> TileTableVector(-vector.x, vector.y, -vector.z)
-        MahjongTableFacing.WEST -> TileTableVector(vector.z, vector.y, -vector.x)
-    }
+    private fun rotateForFacing(vector: TileTableVector, facing: MahjongTableFacing): TileTableVector = rotateQuarterTurns(vector.x, vector.z, facing.quarterTurns) { x, z -> TileTableVector(x, vector.y, z) }
 
     /**
      * 座位正面朝向：該座位的手牌與直立副露牌使用的 yaw。
@@ -1530,20 +1518,7 @@ object MahjongTileTableLayout {
      * @param seatIndex 座位 index。
      * @return 該座位面向桌子的 yaw。
      */
-    fun seatYaw(tableFacing: MahjongTableFacing, seatLayout: MahjongTableSeatLayout, seatIndex: Int): Float = (seatLayout.sideOf(seatIndex).yaw + yawForFacing(tableFacing)).mod(FULL_YAW_DEGREES)
-
-    /**
-     * 取得世界朝向對應的基準 yaw，旋轉方向與 [rotateForFacing] 的向量旋轉一致。
-     *
-     * @param facing 桌子的世界朝向。
-     * @return 世界朝向對應的基準 yaw。
-     */
-    private fun yawForFacing(facing: MahjongTableFacing): Float = when (facing) {
-        MahjongTableFacing.NORTH -> 0.0f
-        MahjongTableFacing.EAST -> 90.0f
-        MahjongTableFacing.SOUTH -> 180.0f
-        MahjongTableFacing.WEST -> 270.0f
-    }
+    fun seatYaw(tableFacing: MahjongTableFacing, seatLayout: MahjongTableSeatLayout, seatIndex: Int): Float = (seatLayout.sideOf(seatIndex).yaw + tableFacing.quarterTurnYaw).mod(FULL_YAW_DEGREES)
 
     /** 固定桌面幾何常數。 */
     private const val BLOCK_CENTER: Double = 0.5

@@ -5,6 +5,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTa
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableSide
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TileFaceRange
 import com.doublemoon1119.mahjongcraft.platform.minecraft.background.InterfaceBackground
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.ScoreChangeColors
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongClientConfigStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.fitClientText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.player.ClientPlayerDisplayNameResolver
@@ -114,7 +115,7 @@ class PlayerInfoPanelRenderer(
             matrices.pushPose()
             val offset = sideOffset(side)
             matrices.translate(offset.first, PANEL_HEIGHT, offset.second)
-            matrices.mulPose(Axis.YP.rotationDegrees(sideYaw(side)))
+            matrices.mulPose(Axis.YP.rotationDegrees(side.yaw))
             matrices.scale(-TEXT_SCALE, -TEXT_SCALE, TEXT_SCALE)
             // 兩面背對背，只畫觀看者那一側的一面，兩面不會互相透出或閃爍。
             if (!WorldPanelRenderer.facesViewer(matrices)) matrices.mulPose(Axis.YP.rotationDegrees(180f))
@@ -209,7 +210,7 @@ class PlayerInfoPanelRenderer(
                 matrices = matrices,
                 consumers = consumers,
             )
-            val amountColor = if (line.delta > 0) SCORE_GAIN_COLOR else SCORE_LOSS_COLOR
+            val amountColor = if (line.delta > 0) ScoreChangeColors.GAIN else ScoreChangeColors.LOSS
             WorldPanelRenderer.drawText(
                 renderer = textRenderer,
                 text = amount,
@@ -383,19 +384,6 @@ class PlayerInfoPanelRenderer(
         MahjongTableSide.WEST -> -PANEL_DISTANCE to 0.0
     }
 
-    /**
-     * 取得指定側別面板朝向觀看者的 yaw 角度。
-     *
-     * @param side 面板所屬桌面側別。
-     * @return 面板旋轉角度（度）。
-     */
-    private fun sideYaw(side: MahjongTableSide): Float = when (side) {
-        MahjongTableSide.NORTH -> 180f
-        MahjongTableSide.EAST -> -90f
-        MahjongTableSide.SOUTH -> 0f
-        MahjongTableSide.WEST -> 90f
-    }
-
     private companion object {
         const val TEXT_SCALE = 0.014f
         const val PANEL_HEIGHT = 2.7
@@ -424,8 +412,6 @@ class PlayerInfoPanelRenderer(
         const val MAX_NAME_CHARACTERS = 16
         const val BACKGROUND = 0xB01A2232.toInt()
         const val NAME_COLOR = 0xFFFFFFFF.toInt()
-        const val SCORE_GAIN_COLOR = 0xFF7DDA8B.toInt()
-        const val SCORE_LOSS_COLOR = 0xFFF07A7A.toInt()
         const val SCORE_CHANGE_ROW_HEIGHT = 10f
         const val SCORE_CHANGE_AMOUNT_GAP = 20f
         const val OPAQUE = 0xFF000000.toInt()
