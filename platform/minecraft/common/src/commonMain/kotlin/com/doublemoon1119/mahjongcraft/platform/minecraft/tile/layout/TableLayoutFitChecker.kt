@@ -1,8 +1,8 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout
 
+import com.doublemoon1119.mahjongcraft.logic.compatibility.RemoveIn
 import com.doublemoon1119.mahjongcraft.logic.config.MahjongRuleConfig
 import com.doublemoon1119.mahjongcraft.logic.registry.MahjongModuleRegistry
-import com.doublemoon1119.mahjongcraft.platform.minecraft.compatibility.RemoveIn
 
 /**
  * 開局前確認依房間選項排出的牌桌放得下所有的牌，見 [MahjongTileTableLayout.tableFitProblem]。

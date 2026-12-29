@@ -130,7 +130,7 @@ that version and, in English, what to do then:
   authors, and may carry both. The check does not know the
   [removal rule](#versioned-api-packages); check by hand that the deprecation was released, and from `1.0` that the
   three months have passed.
-- The annotation is in the Minecraft `common` module. Move it when another version line needs it.
+- The annotation is in `mahjong-logic`, so that every version line can use it. It is not part of the public API.
 
 ## Stored Data and Network
 
