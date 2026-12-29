@@ -11,3 +11,12 @@ import net.minecraft.client.Minecraft
  * @return 沒有等待建立的地形時為 true。
  */
 fun hasRenderedAllTerrain(client: Minecraft): Boolean = client.levelRenderer.hasRenderedAllChunks()
+
+/**
+ * 設定畫面背景後方的遊戲畫面要不要模糊。這個版本的原版沒有這個效果，不做事。
+ *
+ * @param client 目前客戶端。
+ * @param enabled 是否模糊。
+ */
+@Suppress("UNUSED_PARAMETER")
+fun setMenuBackgroundBlur(client: Minecraft, enabled: Boolean) = Unit

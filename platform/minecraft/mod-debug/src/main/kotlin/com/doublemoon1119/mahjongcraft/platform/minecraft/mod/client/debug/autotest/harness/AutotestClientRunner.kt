@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.vanilla.setMenuBackgroundBlur
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestCheck
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestClientEvidence
@@ -212,6 +213,7 @@ internal class AutotestClientRunner(
      * 固定影響截圖的畫面設定。
      *
      * - 固定視野、介面縮放，並關掉視角搖晃、雲與新手教學提示。
+     * - 關掉畫面背景的模糊：沒有顯示卡的機器每一幀都要花很多時間畫它。`screens` 步驟會打開，確認模糊時的畫面。
      * - 設定存在自動測試獨立的執行目錄，不影響平常的開發執行。
      *
      * @param client 目前客戶端。
@@ -222,6 +224,7 @@ internal class AutotestClientRunner(
         options.guiScale().set(GUI_SCALE)
         options.bobView().set(false)
         options.cloudStatus().set(CloudStatus.OFF)
+        setMenuBackgroundBlur(client, enabled = false)
         options.tutorialStep = TutorialSteps.NONE
         client.tutorial.setStep(TutorialSteps.NONE)
         options.save()
