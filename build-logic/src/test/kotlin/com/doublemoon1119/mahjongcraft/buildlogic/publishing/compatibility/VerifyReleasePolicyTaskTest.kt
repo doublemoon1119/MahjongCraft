@@ -136,14 +136,6 @@ class VerifyReleasePolicyTaskTest {
     private fun changelog(unreleased: String, released: String): String = listOf("Unreleased" to unreleased, "1.0.0 - 2027-01-15" to released)
         .joinToString("\n", prefix = "# Changelog\n\n") { (heading, entry) -> "## $heading\n\n### Breaking changes\n\n### Deprecated\n\n### Added\n\n$entry\n" }
 
-    /** 執行 Git，不受使用者的設定影響。 */
-    private fun git(root: File, vararg arguments: String) {
-        val command = listOf("git", "-c", "user.name=test", "-c", "user.email=test@example.com", "-c", "core.hooksPath=/dev/null") + arguments
-        val process = ProcessBuilder(command).directory(root).redirectErrorStream(true).start()
-        val output = process.inputStream.bufferedReader().readText()
-        check(process.waitFor() == 0) { "git ${arguments.joinToString(" ")} failed: $output" }
-    }
-
     /** 執行版本檢查。 */
     private fun run(root: File): GradleRunner = GradleRunner.create()
         .withProjectDir(root)

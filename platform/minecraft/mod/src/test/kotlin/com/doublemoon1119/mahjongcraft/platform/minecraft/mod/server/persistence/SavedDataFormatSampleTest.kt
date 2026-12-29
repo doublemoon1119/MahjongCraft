@@ -27,6 +27,7 @@ import java.io.DataOutputStream
 import java.util.UUID
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Clock
 import kotlin.time.Instant
@@ -81,6 +82,19 @@ class SavedDataFormatSampleTest {
         val restored = MahjongAuthoritativeSavedData.fromNbt(read(path), codec, testCharacterRegistry())
         assertTrue(restored.snapshot.historyRecordingState.pendingEvents.isNotEmpty(), "The sample must hold pending history events")
         assertEquals(FormatContractFiles.read(path).toList(), write(restored.writeData(CompoundTag())).toList(), "Sample $path changed after a read and write")
+    }
+
+    /** 0.4.0 寫出的牌局存檔能完整讀回：對局、AI 角色與待寫入的牌譜事件都在，再存一次也不會遺漏。 */
+    @Test
+    fun `an authoritative state written by 0_4_0 is readable`() {
+        val restored = MahjongAuthoritativeSavedData.fromNbt(read("samples/v0.4.0/authoritative-saved-data.nbt"), codec, testCharacterRegistry())
+
+        assertNull(restored.characterDataFailure)
+        assertEquals(1, restored.snapshot.games.size)
+        assertTrue(restored.snapshot.historyRecordingState.pendingEvents.isNotEmpty(), "The pending history events were not read")
+        val saved = restored.writeData(CompoundTag())
+        assertTrue(saved.contains(MahjongAuthoritativeSavedData.NBT_KEY_CHARACTERS), "The AI characters were not kept")
+        assertEquals(saved, MahjongAuthoritativeSavedData.fromNbt(saved, codec, testCharacterRegistry()).writeData(CompoundTag()))
     }
 
     /**

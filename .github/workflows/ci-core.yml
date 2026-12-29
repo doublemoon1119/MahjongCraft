@@ -33,8 +33,8 @@ jobs:
         uses: ./.github/actions/detect-changes
 
   # Checks the repository's documentation on every change, a change to Markdown alone included: links between
-  # Markdown files, the README every module needs, the format of the changelogs, and whether versions, changelogs and
-  # the recorded API follow the version rules. The checks read files and the tags of earlier releases only, so no
+  # Markdown files, the README every module needs, the format of the changelogs, whether versions, changelogs and
+  # the recorded API follow the version rules, and whether the sample saves of released versions are kept. The checks read files and the tags of earlier releases only, so no
   # target JDK is installed.
   repository:
     name: Repository checks
@@ -50,7 +50,7 @@ jobs:
       - uses: ./.github/actions/setup-gradle
       - name: Check links, READMEs, changelogs and versions
         run: >-
-          ./gradlew verifyMarkdownLinks verifyTutorialVersions verifyModuleReadmes verifyChangelogs verifyPendingRemovals verifyReleasePolicy --continue --stacktrace
+          ./gradlew verifyMarkdownLinks verifyTutorialVersions verifyModuleReadmes verifyChangelogs verifyPendingRemovals verifyReleasePolicy verifyReleasedSaves --continue --stacktrace
           "-PmahjongcraftTarget=core"
           "-Porg.gradle.java.installations.auto-download=false"
 

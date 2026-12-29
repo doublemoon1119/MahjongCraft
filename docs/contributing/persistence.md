@@ -112,6 +112,10 @@ Such a test works as follows:
   lost or duplicated, as `ReleasedSaveSimulationTest` does.
 - The test stays for as long as worlds from that version can be upgraded.
 
+CI runs `verifyReleasedSaves`, which looks for the sample saves and replays of every Minecraft mod release that can
+still be upgraded in the repository. When a current sample changes, it fails until the old one is kept, and prints the command that restores
+it from the release tag. It cannot see a change of the game flow alone, so the second case above still needs review.
+
 ## Minecraft Version Upgrades
 
 Players open worlds made with an older Minecraft version in a newer one, and MahjongCraft's data in them

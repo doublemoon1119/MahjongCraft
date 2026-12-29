@@ -26,6 +26,21 @@ import kotlin.uuid.Uuid
  * - 從讀回到整場結束，模擬器觀察到的每個桌況，牌都不能多、不能少，也不能同時在兩個地方。
  */
 class ReleasedSaveSimulationTest {
+    /** 0.4.0 三人日麻進行中的存檔能打完整場。 */
+    @Test
+    fun `a three player riichi match saved by 0_4_0 plays to its end`() = runTest {
+        playToEnd(readGame("samples/v0.4.0/authoritative-state-riichi-three-player.json"))
+    }
+
+    /** 0.4.0 開著牌譜記錄的存檔能打完整場，尚未交給牌譜資料庫的事件也都能讀回。 */
+    @Test
+    fun `a riichi match with pending history saved by 0_4_0 plays to its end`() = runTest {
+        val path = "samples/v0.4.0/authoritative-state-with-history.json"
+        assertTrue(readState(path).historyRecordingState.pendingEvents.isNotEmpty(), "The pending history events were not read")
+
+        playToEnd(readGame(path))
+    }
+
     /** 0.4.0 四川麻將進行中的一般存檔能打完整場。 */
     @Test
     fun `a Sichuan match saved by 0_4_0 plays to its end`() = runTest {
@@ -54,14 +69,19 @@ class ReleasedSaveSimulationTest {
      * @param path 存檔相對於格式檔資料夾的路徑。
      * @return 讀回的對局。
      */
-    private fun readGame(path: String): Game {
-        val codec = AuthoritativeStatePersistenceCodec(
-            registries = bundledPersistenceRegistries(),
-            componentValidator = bundledComponentValidator(),
-            skippedHistoryEventReporter = failOnSkippedHistoryEvent,
-        )
-        return codec.decode(FormatContractFiles.read(path).decodeToString()).games.values.single()
-    }
+    private fun readGame(path: String): Game = readState(path).games.values.single()
+
+    /**
+     * 讀回指定存檔的全部內容。
+     *
+     * @param path 存檔相對於格式檔資料夾的路徑。
+     * @return 房間、對局與牌譜記錄進度。
+     */
+    private fun readState(path: String) = AuthoritativeStatePersistenceCodec(
+        registries = bundledPersistenceRegistries(),
+        componentValidator = bundledComponentValidator(),
+        skippedHistoryEventReporter = failOnSkippedHistoryEvent,
+    ).decode(FormatContractFiles.read(path).decodeToString())
 
     /**
      * 從 [game] 打到整場結束，檢查沒有中止，而且觀察到的每個桌況的牌都完整。
