@@ -20,9 +20,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.screenButtons
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.usesKey
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.waitForScreen
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.AutotestTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.ensureGameRunning
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.handScreenshot
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.standNorthOfTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.tableScreenshots
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.network.sendToServer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.objectinfo.ClientObjectInfo
@@ -73,9 +73,9 @@ internal object AutotestTableStep : AutotestStep {
 
     override suspend fun run(context: AutotestContext) {
         val client = context.client
-        val position = AutotestTable.POSITION
+        val position = stepTable.position
         val player = checkNotNull(client.player)
-        if (!context.teleport(x = 0.5, y = -60.0, z = 3.5, yaw = 0f, pitch = 30f)) return
+        if (!context.standNorthOfTable(distance = 2.5, pitch = 30f)) return
         player.inventory.selected = 0
         if (!context.clearInventory()) return
         if (!context.runCheckedCommand("give @s $TABLE_ITEM")) return
@@ -91,7 +91,7 @@ internal object AutotestTableStep : AutotestStep {
         if (!context.check("Right-clicking the table right after placing it opens the room screen", openedAtOnce)) return
         client.setScreen(null)
         if (!context.clearInventory()) return
-        if (!context.teleport(x = 0.5, y = -60.0, z = 1.5, yaw = 0f, pitch = 35f)) return
+        if (!context.standNorthOfTable(distance = 4.5, pitch = 35f)) return
         context.screenshot("placed")
 
         client.gameMode?.useItemOn(player, InteractionHand.MAIN_HAND, BlockHitResult(Vec3.atCenterOf(position), Direction.UP, position, false))
@@ -100,7 +100,7 @@ internal object AutotestTableStep : AutotestStep {
         // 兩張房間截圖都綁定這個畫面物件：它被關掉或換掉時截圖失敗，不會拍到別的畫面。
         val roomScreen = client.screen as? RoomScreen ?: error("The room screen closed before its table ID was read")
         val tableId = roomScreen.tableId
-        AutotestTable.tableId = tableId
+        stepTable.tableId = tableId
         context.screenshot("room-vacant", expectedScreen = roomScreen)
 
         val koin = GlobalContext.get()

@@ -6,7 +6,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStepTickLease
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestWorld
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestWorldServices
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.AutotestTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.ensureGameRunning
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.holdLocalTurn
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestWaitOutcome
@@ -93,10 +92,10 @@ internal object AutotestStopTimeoutStep : AutotestStep {
         // 伺服器上這張桌子的對局不再有本機玩家時，用戶端不會再顯示入座。
         val playerId = checkNotNull(client.player).uuid.toKotlinUuid()
         val inGame = context.awaitOutcome("the client seated at the table again") {
-            val tableId = AutotestTable.tableId
+            val tableId = stepTable.tableId
             val game = tableId?.let { AutotestWorldServices.services().authoritativeStore.state.value.games[it] }
             when {
-                AutotestTable.isSeated(client) -> AutotestWaitOutcome.Ready(Unit)
+                stepTable.isSeated(client) -> AutotestWaitOutcome.Ready(Unit)
                 game == null || game.tableState.players.none { it.id == playerId } -> AutotestWaitOutcome.Failed("The server's game at the table no longer seats the local player: ${game?.matchId}")
                 else -> AutotestWaitOutcome.Pending("Not seated on the client yet")
             }

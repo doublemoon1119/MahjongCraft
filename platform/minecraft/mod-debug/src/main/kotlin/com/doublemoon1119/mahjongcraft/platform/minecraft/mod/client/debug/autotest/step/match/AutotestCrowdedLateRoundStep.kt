@@ -3,7 +3,6 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.auto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestContext
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStepIds
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.AutotestTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.ensureGameRunning
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.loadScenario
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.tableScreenshots
@@ -27,7 +26,7 @@ internal object AutotestCrowdedLateRoundStep : AutotestStep {
         if (!context.check("The crowded late round scenario presentation finishes", context.waitUntilTableIdle())) return
 
         context.tableScreenshots("crowded-late-round")
-        val center = Vec3.atBottomCenterOf(AutotestTable.POSITION)
+        val center = Vec3.atBottomCenterOf(stepTable.position)
         val player = checkNotNull(context.client.player).position()
         // 往本人那一側偏移，避開牌桌中央上方的局況顯示。
         val toward = Vec3(player.x - center.x, 0.0, player.z - center.z).normalize().scale(SEAT_SIDE_OFFSET)

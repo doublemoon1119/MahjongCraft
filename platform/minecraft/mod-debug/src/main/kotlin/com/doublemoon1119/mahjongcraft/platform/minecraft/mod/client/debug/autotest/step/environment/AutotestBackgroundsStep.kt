@@ -20,6 +20,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.usesKey
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.waitForScreen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.seatedScreenshot
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.standNorthOfTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.GuideScreenController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.TablePresentationEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.DiceRollPresentationEntity
@@ -101,7 +102,7 @@ internal object AutotestBackgroundsStep : AutotestStep {
         checkHudPreviews()
         client.setScreen(null)
 
-        if (!teleport(x = 0.5, y = -60.0, z = 1.5, yaw = 0f, pitch = 35f)) return
+        if (!standNorthOfTable(distance = 4.5, pitch = 35f)) return
         withStepTickLease(client.singleplayerServer) {
             for (preview in WORLD_PREVIEWS) if (!checkWorldPreview(preview)) break
         }

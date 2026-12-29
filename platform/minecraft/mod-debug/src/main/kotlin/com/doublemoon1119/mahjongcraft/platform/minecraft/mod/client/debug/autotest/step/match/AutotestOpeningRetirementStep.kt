@@ -16,7 +16,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.stepHeldWorldUntil
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.waitUntil
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.whileWorldHeld
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.AutotestTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.endMatchAt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.ensureGameRunning
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.presentation.AutotestDisplayConfirmations
@@ -54,7 +53,7 @@ import kotlin.uuid.toKotlinUuid
  * - 在新的一場進行中模擬重新載入：屬於這一場的骰子與點數面板經過存檔再載入，載入後是未確認的，見 [checkReloadedRolls]。
  * - 同一個實體停止追蹤再重新追蹤時也是未確認的，見 [checkRetrackedEntities]。
  * - 屬於新的一場的牌與點棒在那一場進行中保留，那一場結束後自己移除，見 [spawnMatchOwnedEntities]。
- * - 步驟結束時（包括檢查失敗而提早結束時）中止牌桌上的對局，讓共用牌桌回到房間。
+ * - 步驟結束時（包括檢查失敗而提早結束時）中止牌桌上的對局，讓這個步驟的牌桌回到房間。
  * - 有期限的檢查（開局擲骰、重新載入與重新追蹤）在觀察暫停中一刻一刻推進世界（見 [WorldPace.Held]）：每停一次用戶端都已
  *   處理那一刻之前送出的狀態，用掉的刻數每次都一樣，與加速、原速或機器快慢無關。其餘部分照常運行。
  * - 「客戶端從未顯示」以 [AutotestDisplayConfirmations] 判斷，不靠輪詢；讀取之前先過一次同步界線。整個步驟共用一份紀錄，
@@ -67,7 +66,7 @@ internal object AutotestOpeningRetirementStep : AutotestStep {
     override val requires: Set<String> = setOf(AutotestStepIds.TABLE)
 
     override suspend fun run(context: AutotestContext) {
-        val tableId = AutotestTable.tableId
+        val tableId = stepTable.tableId
         if (!context.check("The table is set up", tableId != null)) return
         checkNotNull(tableId)
         AutotestDisplayConfirmations.observe { confirmations -> context.run(tableId, confirmations) }
@@ -116,9 +115,9 @@ internal object AutotestOpeningRetirementStep : AutotestStep {
      * @return 加入世界的牌與點棒。檢查失敗時為 null。
      */
     private suspend fun AutotestContext.spawnMatchOwnedEntities(tableId: Uuid, matchId: Uuid): List<Entity>? {
-        val tableChunk = ChunkPos(AutotestTable.POSITION)
+        val tableChunk = ChunkPos(stepTable.position)
         val chunk = ChunkPos(tableChunk.x, tableChunk.z + 1)
-        val tableCenter = Vec3.atCenterOf(AutotestTable.POSITION)
+        val tableCenter = Vec3.atCenterOf(stepTable.position)
         val origin = Vec3(tableCenter.x + MATCH_OWNED_OFFSET, tableCenter.y + 1.0, chunk.minBlockZ + RETRACK_INSET)
         val entities = onServer { server ->
             val level = server.overworld()
@@ -443,7 +442,7 @@ internal object AutotestOpeningRetirementStep : AutotestStep {
         tableId: Uuid,
         matchId: Uuid,
         rollKey: Uuid,
-        position: Vec3 = Vec3.atCenterOf(AutotestTable.POSITION).add(0.0, 1.0, 0.0),
+        position: Vec3 = Vec3.atCenterOf(stepTable.position).add(0.0, 1.0, 0.0),
         startDelayTicks: Int = 0,
     ): MahjongDiceEntity = MahjongDiceEntity(type = ModEntities.mahjongDice, world = server.overworld()).apply {
         moveTo(position.x, position.y, position.z, 0f, 0f)
@@ -467,7 +466,7 @@ internal object AutotestOpeningRetirementStep : AutotestStep {
         tableId: Uuid,
         rollKey: Uuid,
         ending: Long,
-        position: Vec3 = Vec3.atCenterOf(AutotestTable.POSITION).add(0.0, DiceRollPresentationEntity.HEIGHT_ABOVE_TABLETOP, 0.0),
+        position: Vec3 = Vec3.atCenterOf(stepTable.position).add(0.0, DiceRollPresentationEntity.HEIGHT_ABOVE_TABLETOP, 0.0),
     ): DiceRollPresentationEntity {
         val level = server.overworld()
         val end = level.gameTime + ending
@@ -542,9 +541,9 @@ internal object AutotestOpeningRetirementStep : AutotestStep {
         val rolls = AutotestWorldServices.services().activeDiceRolls
         val staleKey = Uuid.random()
         val liveKey = Uuid.random()
-        val tableChunk = ChunkPos(AutotestTable.POSITION)
+        val tableChunk = ChunkPos(stepTable.position)
         val chunk = ChunkPos(tableChunk.x, tableChunk.z + 1)
-        val tableCenter = Vec3.atCenterOf(AutotestTable.POSITION)
+        val tableCenter = Vec3.atCenterOf(stepTable.position)
         val origin = Vec3(tableCenter.x, tableCenter.y + 1.0, chunk.minBlockZ + RETRACK_INSET)
         val ticking = onServer { server -> entitySectionManager(server.overworld()).canPositionTick(chunk) }
         if (!check("The re-track chunk is loaded and ticking", ticking)) return
@@ -651,7 +650,7 @@ internal object AutotestOpeningRetirementStep : AutotestStep {
      * @return 骰子。
      */
     private fun managedDice(server: MinecraftServer, tableId: Uuid): List<MahjongDiceEntity> = server.overworld()
-        .getEntitiesOfClass(MahjongDiceEntity::class.java, AABB(AutotestTable.POSITION).inflate(SEARCH_RADIUS)) { dice -> dice.managedTableId == tableId }
+        .getEntitiesOfClass(MahjongDiceEntity::class.java, AABB(stepTable.position).inflate(SEARCH_RADIUS)) { dice -> dice.managedTableId == tableId }
 
     /**
      * 桌旁屬於這張牌桌的點數面板。
@@ -661,7 +660,7 @@ internal object AutotestOpeningRetirementStep : AutotestStep {
      * @return 點數面板。
      */
     private fun managedStages(server: MinecraftServer, tableId: Uuid): List<DiceRollPresentationEntity> = server.overworld()
-        .getEntitiesOfClass(DiceRollPresentationEntity::class.java, AABB(AutotestTable.POSITION).inflate(SEARCH_RADIUS)) { stage -> stage.managedTableId == tableId }
+        .getEntitiesOfClass(DiceRollPresentationEntity::class.java, AABB(stepTable.position).inflate(SEARCH_RADIUS)) { stage -> stage.managedTableId == tableId }
 
     /**
      * 骰子出現時讀到的開局。

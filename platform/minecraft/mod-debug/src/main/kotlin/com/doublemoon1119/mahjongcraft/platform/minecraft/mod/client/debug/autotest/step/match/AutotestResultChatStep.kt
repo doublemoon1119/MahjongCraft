@@ -15,7 +15,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.hasKey
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.markerReceipt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.withMatchAcceleration
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.AutotestTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.awaitMatchReturn
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.awaitWhileMatchAt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.freeSharedTable
@@ -229,14 +228,14 @@ internal object AutotestResultChatStep : AutotestStep {
         if (!checkNoReprint(played.printed)) return null
         val serverLeft = onServer { server -> endedTilesOnServer(server, tableId, ended.matchId) }
         check("The server has no tiles of the ended match while the next match waits", serverLeft == 0, "left $serverLeft")
-        val clientLoaded = client.level != null && client.level?.isLoaded(AutotestTable.POSITION) == true
+        val clientLoaded = client.level != null && client.level?.isLoaded(stepTable.position) == true
         check("The client has the table loaded", clientLoaded)
         if (clientLoaded) {
             awaitWhileMatchAt("The client no longer shows the ended match's tiles", tableId, nextMatchId) { endedTilesOnClient(tableId, ended.matchId) == 0 }
         }
         val leftover = onServer { server ->
             val level = server.overworld()
-            val center = Vec3.atCenterOf(AutotestTable.POSITION)
+            val center = Vec3.atCenterOf(stepTable.position)
             ManagedTileEntityIds.create(ModEntities.mahjongTile, level, tableId, ended.matchId, Uuid.random(), TableTileLayoutProfile.STANDARD.tileScale).also { it.moveTo(center.x, center.y + 1.0, center.z, 0f, 0f) }.takeIf { level.addFreshEntity(it) }
         }
         if (!check("A leftover tile of the ended match is placed on the table", leftover != null)) return null
@@ -269,7 +268,7 @@ internal object AutotestResultChatStep : AutotestStep {
      * @param tableId 牌桌識別碼。
      * @return 呈現的場次。找不到這張牌桌時為 null。
      */
-    private fun presentedMatchId(server: MinecraftServer, tableId: Uuid): Uuid? = (server.overworld().getBlockEntity(AutotestTable.POSITION) as? MahjongTableController)?.mahjongTableState?.takeIf { it.tableId == tableId }?.presentedMatchId
+    private fun presentedMatchId(server: MinecraftServer, tableId: Uuid): Uuid? = (server.overworld().getBlockEntity(stepTable.position) as? MahjongTableController)?.mahjongTableState?.takeIf { it.tableId == tableId }?.presentedMatchId
 
     /**
      * 伺服器上桌旁屬於 [matchId] 這一場的牌數。
@@ -280,7 +279,7 @@ internal object AutotestResultChatStep : AutotestStep {
      * @return 牌數。
      */
     private fun endedTilesOnServer(server: MinecraftServer, tableId: Uuid, matchId: Uuid): Int = server.overworld()
-        .getEntitiesOfClass(MahjongTileEntity::class.java, AABB(AutotestTable.POSITION).inflate(TILE_SEARCH_RADIUS)) { tile ->
+        .getEntitiesOfClass(MahjongTileEntity::class.java, AABB(stepTable.position).inflate(TILE_SEARCH_RADIUS)) { tile ->
             !tile.isRemoved && tile.managedTableId == tableId && tile.managedMatchId == matchId
         }
         .size

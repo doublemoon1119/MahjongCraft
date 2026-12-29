@@ -13,7 +13,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestWorldServices
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.observeWhen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.AutotestDecision
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.AutotestTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.currentPrompt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.dispatchAsLocalPlayer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.endMatchAt
@@ -57,11 +56,11 @@ internal object AutotestSichuanContinuingWinStep : AutotestStep {
     override val requires: Set<String> = setOf(AutotestStepIds.TABLE)
 
     override suspend fun run(context: AutotestContext) {
-        val tableId = AutotestTable.tableId
+        val tableId = stepTable.tableId
         if (!context.check("The table is set up", tableId != null)) return
         checkNotNull(tableId)
         try {
-            watchTableTicks(tableId)
+            context.watchTableTicks(tableId)
             val battle = context.selfDraw(tableId, "blood battle", BLOOD_BATTLE_SCENARIO_ID) ?: return
             if (!context.checkLaidDownHandStaysPut(battle)) return
             if (!context.check("The blood battle match ends", context.endMatch(tableId))) return

@@ -14,7 +14,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestWorldServices
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.areSeparate
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.withSmallInterface
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.AutotestTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.MOUSE_MODE_CAMERA_TICKS
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.MOUSE_MODE_PAUSE_TICKS
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.MOUSE_MODE_TICKS
@@ -69,7 +68,7 @@ internal object AutotestMouseModeSpectateStep : AutotestStep {
     override val id: String = "mouse-mode-spectate"
 
     override suspend fun run(context: AutotestContext) {
-        val ownTable = AutotestTable.tableId
+        val ownTable = stepTable.tableId
         if (ownTable != null && !context.check("The player has no match before the step", context.endMatch(ownTable))) return
         val table = AutotestServerTable(rule = RiichiRuleModuleIds.RIICHI, botName = BOT_NAME, position = TABLE_POSITION, seedNumbers = listOf(1))
         val bot = context.onServer { server -> AutotestBotPlayer.join(server, BOT_NAME) }

@@ -5,7 +5,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStepIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestWorldServices
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.AutotestTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.checkHandOrderAtRest
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.checkTilePositions
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.currentMatchTiles
@@ -83,7 +82,7 @@ internal object AutotestHandOrderArrivalStep : AutotestStep {
     private suspend fun AutotestContext.entriesFirst() {
         val label = "entries before the game"
         if (!check("A game is ready ($label)", ensureGameRunning())) return
-        val tableId = checkNotNull(AutotestTable.tableId)
+        val tableId = checkNotNull(stepTable.tableId)
         val store = GlobalContext.get().get<ClientMahjongStateStore>()
         val controller = GlobalContext.get().get<ClientHandTileLayoutController>()
         val old = checkNotNull(store.opening(tableId))
@@ -111,7 +110,7 @@ internal object AutotestHandOrderArrivalStep : AutotestStep {
     private suspend fun AutotestContext.gameFirst() {
         val label = "game before the hand order"
         if (!check("A game is ready ($label)", ensureGameRunning())) return
-        val tableId = checkNotNull(AutotestTable.tableId)
+        val tableId = checkNotNull(stepTable.tableId)
         val store = GlobalContext.get().get<ClientMahjongStateStore>()
         val controller = GlobalContext.get().get<ClientHandTileLayoutController>()
         val old = checkNotNull(store.opening(tableId))
@@ -147,7 +146,7 @@ internal object AutotestHandOrderArrivalStep : AutotestStep {
     private suspend fun AutotestContext.resetFirst() {
         val label = "reset before the game and entries"
         if (!check("A game is ready ($label)", ensureGameRunning())) return
-        val tableId = checkNotNull(AutotestTable.tableId)
+        val tableId = checkNotNull(stepTable.tableId)
         val store = GlobalContext.get().get<ClientMahjongStateStore>()
         val controller = GlobalContext.get().get<ClientHandTileLayoutController>()
         val oldGeneration = checkNotNull(store.openingGeneration(tableId))
@@ -394,7 +393,7 @@ internal object AutotestHandOrderArrivalStep : AutotestStep {
      * @param id 牌的識別碼。
      * @return 牌的實體。不在用戶端世界時為 null。
      */
-    private fun AutotestContext.tileEntity(id: Uuid): MahjongTileEntity? = currentMatchTiles(client, checkNotNull(AutotestTable.tableId))[id]
+    private fun AutotestContext.tileEntity(id: Uuid): MahjongTileEntity? = currentMatchTiles(client, checkNotNull(stepTable.tableId))[id]
 
     /**
      * 載入包牌前碰的場景，換成新的一場。
@@ -529,7 +528,7 @@ internal object AutotestHandOrderArrivalStep : AutotestStep {
              */
             fun positionsOf(context: AutotestContext, sample: HandOrderSample): Map<Uuid, Vec3?> {
                 val controller = GlobalContext.get().get<ClientHandTileLayoutController>()
-                val tiles = currentMatchTiles(context.client, checkNotNull(AutotestTable.tableId))
+                val tiles = currentMatchTiles(context.client, checkNotNull(context.stepTable.tableId))
                 val ids = sample.order.standing.filterNotNull() + listOfNotNull(sample.order.drawnId)
                 return ids.associateWith { id -> tiles[id]?.let(controller::display)?.position?.let { Vec3(it.x, it.y, it.z) } }
             }

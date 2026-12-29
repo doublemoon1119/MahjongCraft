@@ -73,15 +73,15 @@ internal suspend fun AutotestContext.startBotMatch(table: AutotestServerTable, b
 internal suspend fun botRoom(tableId: Uuid): Room? = AutotestWorldServices.services().roomRepository.getRoom(tableId)
 
 /**
- * 本機玩家在 [AutotestTable] 的牌桌重新開房、補滿 AI 並套用原本的設定，之後的步驟才能繼續使用這張牌桌。已經有房間時不做事。
+ * 本機玩家在目前步驟的牌桌（[AutotestContext.stepTable]）旁重新開房、補滿 AI 並套用原本的設定，之後的步驟才能繼續使用這張牌桌。已經有房間時不做事。
  *
- * @param tableId 牌桌識別碼。
+ * @param tableId 目前步驟的牌桌識別碼。
  * @param config 原本的設定。
  */
 internal suspend fun AutotestContext.restorePlayerRoom(tableId: Uuid, config: GameConfig) {
     if (botRoom(tableId) != null) return
     // 站在牌桌旁才能開房。
-    val position = AutotestTable.POSITION
+    val position = stepTable.position
     if (!teleport(x = position.x + 0.5, y = position.y.toDouble(), z = position.z + ROOM_OPENING_DISTANCE, yaw = -180f, pitch = 30f)) return
     val playerId = checkNotNull(client.player).uuid
     val player = onServer { server -> checkNotNull(server.playerList.getPlayer(playerId)) }

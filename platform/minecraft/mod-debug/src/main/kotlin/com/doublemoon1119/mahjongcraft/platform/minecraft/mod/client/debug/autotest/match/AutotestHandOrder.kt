@@ -38,7 +38,7 @@ internal suspend fun AutotestContext.checkHandOrderAtRest(
     requireTimeline: Boolean,
     accept: (SeatedHandFrame) -> Boolean = { true },
 ): SeatedHandFrame? {
-    val tableId = AutotestTable.tableId ?: return null.also { check("A table is ready ($label)", passed = false) }
+    val tableId = stepTable.tableId ?: return null.also { check("A table is ready ($label)", passed = false) }
     if (!check("The table is idle ($label)", waitUntilTableIdle())) return null
     val settled = waitUntil { handOrderSample(tableId)?.let { isSettledAt(it, worldTime().toDouble()) } ?: true }
     if (!check("The hand order has no pending entry ($label)", settled, handOrderSample(tableId).toString())) return null
@@ -199,7 +199,7 @@ internal fun isSettledAt(sample: HandOrderSample, time: Double?): Boolean = time
 private fun HandOrderSample.tileIds(): List<Uuid> = order.standing.filterNotNull() + listOfNotNull(order.drawnId)
 
 /** 用戶端世界中的牌，依 UUID。 */
-private fun AutotestContext.tileEntities(): Map<Uuid, MahjongTileEntity> = currentMatchTiles(client, checkNotNull(AutotestTable.tableId))
+private fun AutotestContext.tileEntities(): Map<Uuid, MahjongTileEntity> = currentMatchTiles(client, checkNotNull(stepTable.tableId))
 
 /**
  * 客戶端載入的牌中，屬於 [tableId] 這張桌子目前那一場的牌。

@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.showcase
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestContext
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.ShowcaseMode
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestCheck
@@ -85,7 +86,7 @@ internal class ShowcaseClientRunner(private val mode: ShowcaseMode) {
         logger.info("Showcase started; output folder {}", outputDirectory)
         CoroutineScope(SupervisorJob() + (client as Executor).asCoroutineDispatcher()).launch {
             val pendingWaits = AutotestPendingWaits.inMemory(phase = STEP_ID, clock = DebugRealTimeClock.utc)
-            val context = AutotestContext(client, outputDirectory, STEP_ID, pendingWaits)
+            val context = AutotestContext(client, outputDirectory, STEP_ID, pendingWaits, AutotestTable.SHARED)
             val scene = ShowcaseScene(context).also { this@ShowcaseClientRunner.scene = it }
             val error = try {
                 scene.run()

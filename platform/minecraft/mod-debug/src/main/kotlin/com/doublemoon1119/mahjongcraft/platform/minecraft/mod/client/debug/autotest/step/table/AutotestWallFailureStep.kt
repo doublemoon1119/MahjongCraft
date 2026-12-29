@@ -6,7 +6,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStepIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestWorldServices
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.AutotestTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.applyRoomSettings
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.endRoundByCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.ensureGameRunning
@@ -177,7 +176,7 @@ internal object AutotestWallFailureStep : AutotestStep {
      * @return 牌的實體識別碼。
      */
     private fun managedTiles(server: MinecraftServer, tableId: Uuid): Set<UUID> = server.overworld()
-        .getEntitiesOfClass(MahjongTileEntity::class.java, AABB(AutotestTable.POSITION).inflate(TILE_SEARCH_RADIUS)) { tile -> tile.managedTableId == tableId }
+        .getEntitiesOfClass(MahjongTileEntity::class.java, AABB(stepTable.position).inflate(TILE_SEARCH_RADIUS)) { tile -> tile.managedTableId == tableId }
         .mapTo(mutableSetOf()) { tile -> tile.uuid }
 
     /**

@@ -11,7 +11,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.entity.Mahjo
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestContext
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestWorldServices
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.observeWhen
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.AutotestTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.RequestedStart
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.ensureGameRunning
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.fullyShownTick
@@ -129,7 +128,7 @@ internal class ShowcaseScene(private val context: AutotestContext) {
         shootSettlement(site)
         standIns.asReversed().forEach(Entity::discard)
         standIns.clear()
-        interfaceShots.shootGame(checkNotNull(AutotestTable.tableId), site)
+        interfaceShots.shootGame(checkNotNull(context.stepTable.tableId), site)
     }
 
     /**
@@ -460,7 +459,7 @@ internal class ShowcaseScene(private val context: AutotestContext) {
             return false
         }
         val tableId = (client.screen as? RoomScreen)?.tableId ?: error("The room screen closed before its table ID was read")
-        AutotestTable.tableId = tableId
+        context.stepTable.tableId = tableId
 
         val koin = GlobalContext.get()
         val json = koin.get<NetworkJson>()
@@ -786,7 +785,7 @@ internal class ShowcaseScene(private val context: AutotestContext) {
     private suspend fun shootSettlement(site: BlockPos) {
         ShowcasePresentations.show()
         if (!loadScenario(ShowcaseScenarios.WIN)) return
-        val tableId = checkNotNull(AutotestTable.tableId)
+        val tableId = checkNotNull(context.stepTable.tableId)
         val tsumo = context.waitForAction(BuiltInGameActionIds.TSUMO)
         if (!context.check("Tsumo is offered for the settlement", tsumo != null, context.offeredActions()) || tsumo == null) return
         val center = Vec3.atBottomCenterOf(site)

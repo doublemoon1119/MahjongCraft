@@ -6,7 +6,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.holdWorldWhen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.observationPauseAvailable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.releaseWorld
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.AutotestTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.ensureGameRunning
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.loadScenario
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.offeredActions
@@ -55,7 +54,7 @@ internal object AutotestScoreChangeStep : AutotestStep {
      */
     private fun MinecraftServer.showsScoreDecrease(): Boolean {
         val level = overworld()
-        return level.getEntitiesOfClass(MahjongPlayerInfoEntity::class.java, AABB(AutotestTable.POSITION).inflate(SEARCH_RADIUS))
+        return level.getEntitiesOfClass(MahjongPlayerInfoEntity::class.java, AABB(stepTable.position).inflate(SEARCH_RADIUS))
             .any { info -> info.scoreChanges.any { it.delta < 0 && it.isShownAt(level.gameTime) } }
     }
 

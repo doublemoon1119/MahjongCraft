@@ -13,7 +13,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.entitySectionManager
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.waitUntil
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.whileWorldHeld
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.AutotestTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.applyRoomSettings
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.awaitMatchReturn
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.awaitWhileMatchAt
@@ -67,7 +66,7 @@ import kotlin.uuid.Uuid
  * - 中止對局回到房間後，結束那一場的識別碼無效，見 [checkHeldWorkAfterClear]。
  * - 對局自然打完回到房間時，正式的回房清除收掉那一場，見 [checkNaturalReturnClear]。
  * - 不播放的檢查都在之後擺的對照聲音到達客戶端之後才判斷：伺服器依序送出聲音，對照到了表示之前的聲音若有播放也已到達。
- * - 步驟結束時（包括檢查失敗而提早結束時）中止牌桌上的對局，讓共用牌桌回到房間。
+ * - 步驟結束時（包括檢查失敗而提早結束時）中止牌桌上的對局，讓這個步驟的牌桌回到房間。
  */
 internal object AutotestTablePresentationStep : AutotestStep {
     override val id: String = "table-presentations"
@@ -75,7 +74,7 @@ internal object AutotestTablePresentationStep : AutotestStep {
     override val requires: Set<String> = setOf(AutotestStepIds.TABLE)
 
     override suspend fun run(context: AutotestContext) {
-        val tableId = AutotestTable.tableId
+        val tableId = stepTable.tableId
         if (!context.check("The table is set up", tableId != null)) return
         checkNotNull(tableId)
         try {
@@ -165,9 +164,9 @@ internal object AutotestTablePresentationStep : AutotestStep {
         val active = AutotestWorldServices.services().activeTablePresentations
         val staleTable = Uuid.random()
         val liveTable = Uuid.random()
-        val tableChunk = ChunkPos(AutotestTable.POSITION)
+        val tableChunk = ChunkPos(stepTable.position)
         val chunk = ChunkPos(tableChunk.x, tableChunk.z + 1)
-        val tableCenter = Vec3.atCenterOf(AutotestTable.POSITION)
+        val tableCenter = Vec3.atCenterOf(stepTable.position)
         val origin = Vec3(tableCenter.x, tableCenter.y + 1.0, chunk.minBlockZ + RETRACK_INSET)
         val ticking = onServer { server -> entitySectionManager(server.overworld()).canPositionTick(chunk) }
         if (!check("The re-track chunk is loaded and ticking", ticking)) return
@@ -228,9 +227,9 @@ internal object AutotestTablePresentationStep : AutotestStep {
     private suspend fun AutotestContext.checkUntickedPresentationRetired(pace: WorldPace.Held) {
         val active = AutotestWorldServices.services().activeTablePresentations
         val table = Uuid.random()
-        val tableChunk = ChunkPos(AutotestTable.POSITION)
+        val tableChunk = ChunkPos(stepTable.position)
         val chunk = ChunkPos(tableChunk.x, tableChunk.z + 1)
-        val tableCenter = Vec3.atCenterOf(AutotestTable.POSITION)
+        val tableCenter = Vec3.atCenterOf(stepTable.position)
         val origin = Vec3(tableCenter.x, tableCenter.y + 1.0, chunk.minBlockZ + RETRACK_INSET)
         val ticking = onServer { server -> entitySectionManager(server.overworld()).canPositionTick(chunk) }
         if (!check("The unticked chunk is loaded and ticking before the check", ticking)) return
@@ -294,9 +293,9 @@ internal object AutotestTablePresentationStep : AutotestStep {
     private suspend fun AutotestContext.checkMissingTable(tableId: Uuid, pace: WorldPace) {
         val services = AutotestWorldServices.services()
         val missingTableId = Uuid.random()
-        val tableChunk = ChunkPos(AutotestTable.POSITION)
+        val tableChunk = ChunkPos(stepTable.position)
         val chunk = ChunkPos(tableChunk.x + MISSING_TABLE_CHUNK_OFFSET, tableChunk.z)
-        val pos = BlockPos(chunk.middleBlockX, AutotestTable.POSITION.y, chunk.middleBlockZ)
+        val pos = BlockPos(chunk.middleBlockX, stepTable.position.y, chunk.middleBlockZ)
         val loadedBefore = onServer { server -> server.overworld().chunkSource.hasChunk(chunk.x, chunk.z) }
         if (!check("The missing-table chunk is not loaded yet", !loadedBefore)) return
         val (key, saved) = onServer { server ->
@@ -507,7 +506,7 @@ internal object AutotestTablePresentationStep : AutotestStep {
      * @return 和牌結算。
      */
     private fun winSettlements(server: MinecraftServer, tableId: Uuid): List<WinSettlementPresentationEntity> = server.overworld()
-        .getEntitiesOfClass(WinSettlementPresentationEntity::class.java, AABB(AutotestTable.POSITION).inflate(SEARCH_RADIUS)) { it.managedTableId == tableId }
+        .getEntitiesOfClass(WinSettlementPresentationEntity::class.java, AABB(stepTable.position).inflate(SEARCH_RADIUS)) { it.managedTableId == tableId }
 
     /**
      * 客戶端上這張牌桌的和牌結算。

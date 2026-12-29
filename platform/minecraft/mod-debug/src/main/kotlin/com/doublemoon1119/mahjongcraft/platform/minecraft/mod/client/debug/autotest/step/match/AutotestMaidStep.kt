@@ -14,13 +14,13 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.KEEP_ENTITY_TAG
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.SCREEN_SETTLE_TICKS
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.withMatchAcceleration
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.AutotestTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.applyRoomSettings
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.awaitMatchReturn
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.awaitWhileMatchAt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.endMatchAt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.holdLocalTurn
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.overheadScreenshot
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.standNorthOfTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.startAutomaticOneHandMatch
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.screen.HistoryScreenAutomation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.screen.HistoryScreenAutomationPage
@@ -75,7 +75,7 @@ internal object AutotestMaidStep : AutotestStep {
             context.check("Nothing to check without Touhou Little Maid", passed = true)
             return
         }
-        val tableId = AutotestTable.tableId
+        val tableId = stepTable.tableId
         if (!context.check("The table is set up", tableId != null) || tableId == null) return
         if (!context.check("The table is a room before the step", context.endMatchAt(tableId, reasonId = ABORT_REASON_ID, diagnostic = "Autotest frees the table for a maid"))) return
         val original = checkNotNull(AutotestWorldServices.services().roomRepository.getRoom(tableId)).gameConfig
@@ -114,7 +114,7 @@ internal object AutotestMaidStep : AutotestStep {
 
     /** 在最後一席放車萬女僕的椅子，其他席位沒有座位。 */
     private suspend fun AutotestContext.placeChair(tableId: Uuid): Boolean {
-        if (!teleport(x = 0.5, y = -60.0, z = 1.5, yaw = 0f, pitch = 35f)) return false
+        if (!standNorthOfTable(distance = 4.5, pitch = 35f)) return false
         val seat = seats(tableId).lastOrNull()
         return check("The table has seats", seat != null) && seat != null && summonChair(seat)
     }
@@ -182,7 +182,7 @@ internal object AutotestMaidStep : AutotestStep {
     private suspend fun AutotestContext.joinRoom(tableId: Uuid): Boolean {
         val owner = checkNotNull(client.player).uuid
         val ownerTag = listOf(owner.mostSignificantBits, owner.leastSignificantBits).flatMap { listOf((it shr Int.SIZE_BITS).toInt(), it.toInt()) }.joinToString(",")
-        val spawn = AutotestTable.POSITION.offset(SPAWN_DISTANCE, 0, 0)
+        val spawn = stepTable.position.offset(SPAWN_DISTANCE, 0, 0)
         val summoned = runCheckedCommand("summon $MAID ${spawn.x} ${spawn.y} ${spawn.z} {MaidTask:\"$MAHJONG_TASK\",MaidScheduleMode:\"ALL\",Owner:[I;$ownerTag],Tags:[$KEEP_ENTITY_TAG]}")
         if (!summoned || !waitForMember(tableId, "The maid walks to the table, sits down and joins the room", joined = true)) return false
         sideScreenshot("chair")
@@ -214,7 +214,7 @@ internal object AutotestMaidStep : AutotestStep {
                 original = original,
                 beforeAutomaticPlay = { game ->
                     if (awaitWhileMatchAt("The maid sits at her seat in the match", tableId, game.matchId) { onServer(::isAtOwnSeat) }) {
-                        overheadScreenshot("playing", Vec3.atBottomCenterOf(AutotestTable.POSITION))
+                        overheadScreenshot("playing", Vec3.atBottomCenterOf(stepTable.position))
                         returnFromEverySide()
                     }
                 },
@@ -278,7 +278,7 @@ internal object AutotestMaidStep : AutotestStep {
     private suspend fun AutotestContext.returnFromEverySide() {
         val hold = holdLocalTurn() ?: return
         try {
-            val center = Vec3.atBottomCenterOf(AutotestTable.POSITION)
+            val center = Vec3.atBottomCenterOf(stepTable.position)
             for (side in Direction.Plane.HORIZONTAL) {
                 val start = center.add(side.stepX * STEP_AWAY, 0.0, side.stepZ * STEP_AWAY)
                 onServer { running ->
@@ -300,7 +300,7 @@ internal object AutotestMaidStep : AutotestStep {
     private suspend fun AutotestContext.returnWithoutOwner() {
         val boat = onServer { running ->
             val maid = checkNotNull(maid(running))
-            val start = Vec3.atBottomCenterOf(AutotestTable.POSITION).add(0.0, 0.0, STEP_AWAY)
+            val start = Vec3.atBottomCenterOf(stepTable.position).add(0.0, 0.0, STEP_AWAY)
             val boat = Boat(running.overworld(), start.x, start.y, start.z + 1.0)
             running.overworld().addFreshEntity(boat)
             checkNotNull(running.playerList.getPlayer(checkNotNull(client.player).uuid)).startRiding(boat, true)
@@ -388,7 +388,7 @@ internal object AutotestMaidStep : AutotestStep {
 
     /** 打開房間畫面，拍女僕的模型預覽。 */
     private suspend fun AutotestContext.roomScreenshot(): Boolean {
-        val position = AutotestTable.POSITION
+        val position = stepTable.position
         client.gameMode?.useItemOn(checkNotNull(client.player), InteractionHand.MAIN_HAND, BlockHitResult(Vec3.atCenterOf(position), Direction.UP, position, false))
         if (!check("The room screen opens", waitUntil(maxTicks = UPDATE_TICKS) { client.screen is RoomScreen })) return false
         waitTicks(SCREEN_SETTLE_TICKS)

@@ -21,7 +21,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStepTickLease
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestWorld
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestWorldServices
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.AutotestTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.applyRoomSettings
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.endMatchAt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.ensureGameRunning
@@ -549,7 +548,7 @@ internal object AutotestWinPresentationStep : AutotestStep {
      */
     private fun presentationEntities(server: MinecraftServer, tableId: Uuid): List<TablePresentationEntity> = server.overworld().getEntitiesOfClass(
         TablePresentationEntity::class.java,
-        AABB(AutotestTable.POSITION).inflate(TablePresentationCleaner.SEARCH_RADIUS),
+        AABB(stepTable.position).inflate(TablePresentationCleaner.SEARCH_RADIUS),
     ) { !it.isRemoved && it.managedTableId == tableId }
 
     /**
@@ -559,7 +558,7 @@ internal object AutotestWinPresentationStep : AutotestStep {
      * @param tableId 牌桌。
      * @return 期限。找不到控制方塊時為 null。
      */
-    private fun busyUntil(server: MinecraftServer, tableId: Uuid): Long? = (server.overworld().getBlockEntity(AutotestTable.POSITION) as? MahjongTableController)?.mahjongTableState?.takeIf { it.tableId == tableId }?.presentationBusyUntilGameTime
+    private fun busyUntil(server: MinecraftServer, tableId: Uuid): Long? = (server.overworld().getBlockEntity(stepTable.position) as? MahjongTableController)?.mahjongTableState?.takeIf { it.tableId == tableId }?.presentationBusyUntilGameTime
 
     /**
      * 案例 2，略過：停住期間讓桌子的表演識別碼失效，放行後不呼叫調整器，也不生成慶祝與結算面板。

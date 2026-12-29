@@ -7,7 +7,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStepTickLease
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestWorld
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestWorldServices
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.AutotestTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.checkHandOrderAtRest
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.ensureGameRunning
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.holdLocalTurn
@@ -76,7 +75,7 @@ internal object AutotestSaveStep : AutotestStep {
         if (context.checkHandOrderAtRest("before saving", requireTimeline = true) == null) return null
         val before = modEntityCounts(client)
         context.tableScreenshots("before")
-        val tableId = checkNotNull(AutotestTable.tableId)
+        val tableId = checkNotNull(stepTable.tableId)
         val recorded = context.waitUntil {
             context.onServer { server -> AutotestWorldServices.services(server).tableAdoptionCapture.capture(server).any { it.entry.tableId == tableId && it.presented != null } }
         }
@@ -101,7 +100,7 @@ internal object AutotestSaveStep : AutotestStep {
         val context = this
         val (before, tableId, marked, preview, kept) = saved
         if (!context.waitToEnterWorld("Entered the world again", AutotestWorld.reenter(client))) return
-        val inGame = context.waitUntil { AutotestTable.isSeated(client) }
+        val inGame = context.waitUntil { stepTable.isSeated(client) }
         if (!context.check("Still seated at the table in a game", inGame)) return
         val ready = context.waitUntil { context.onServer { server -> AutotestWorldServices.services(server).tableSourceRegistry.get(tableId) is TableSource.Ready } }
         if (!context.check("The table is available again", ready)) return
@@ -149,7 +148,7 @@ internal object AutotestSaveStep : AutotestStep {
      * @return 牌。
      */
     private fun tiles(server: MinecraftServer, tableId: Uuid): List<MahjongTileEntity> = server.overworld()
-        .getEntitiesOfClass(MahjongTileEntity::class.java, AABB(AutotestTable.POSITION).inflate(TableAdoptionCapture.SEARCH_RADIUS)) { tile -> !tile.isRemoved && tile.managedTableId == tableId }
+        .getEntitiesOfClass(MahjongTileEntity::class.java, AABB(stepTable.position).inflate(TableAdoptionCapture.SEARCH_RADIUS)) { tile -> !tile.isRemoved && tile.managedTableId == tableId }
 
     /**
      * 世界中本 mod 各種實體的數量。

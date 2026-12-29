@@ -9,10 +9,10 @@ import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.metadata.v0.MinecraftModMetadata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.character.v0.MahjongRooms
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestContext
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestWorldServices
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.KEEP_ENTITY_TAG
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.PlayerDecisionHudController
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientMahjongStateStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestWaitAnchors
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestWaitOutcome
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestWaitResult
@@ -30,8 +30,6 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.withContext
-import net.minecraft.client.Minecraft
-import net.minecraft.core.BlockPos
 import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.server.MinecraftServer
 import net.minecraft.world.phys.Vec3
@@ -41,50 +39,6 @@ import kotlin.math.atan2
 import kotlin.math.hypot
 import kotlin.uuid.Uuid
 import kotlin.uuid.toKotlinUuid
-
-/** 自動測試中開局的牌桌位置，以及開局後記下的牌桌識別碼，供之後的步驟使用。 */
-internal object AutotestTable {
-    /** 牌桌的位置。 */
-    val POSITION: BlockPos = BlockPos(0, -60, 6)
-
-    /** 開局的牌桌識別碼，還沒開局時為 null。每次設定都清掉 [lastSeat]。 */
-    var tableId: Uuid? = null
-        set(value) {
-            field = value
-            lastSeat = null
-        }
-
-    /**
-     * 本機玩家在這張牌桌的起家座位（開場座位順序的位置），取自最近一次讀到、而且本機玩家在其中的對局。還沒讀到時為 null。
-     *
-     * - 回房後的房間名單是開局前的成員順序，不是座位順序，所以上一場的座位只能在對局還在時記下。
-     * - 對局的玩家名單換局時會重新排列，所以取玩家記錄的起家座位，不取名單中的位置。
-     */
-    var lastSeat: Int? = null
-        private set
-
-    /**
-     * 記下本機玩家在 [game] 中的起家座位。[game] 不在 [tableId] 或本機玩家不在其中時不變。
-     *
-     * @param game 伺服器上這張牌桌目前的對局。
-     * @param playerId 本機玩家。
-     */
-    fun rememberSeat(game: Game, playerId: Uuid) {
-        if (game.id != tableId) return
-        game.tableState.players.firstOrNull { it.id == playerId }?.let { lastSeat = it.initialSeatIndex }
-    }
-
-    /**
-     * 本機玩家是否坐在開局的牌桌對局中。
-     *
-     * @param client 目前客戶端。
-     * @return 坐在這張牌桌時為 true。
-     */
-    fun isSeated(client: Minecraft): Boolean {
-        val playerId = client.player?.uuid?.toKotlinUuid() ?: return false
-        return tableId != null && GlobalContext.get().get<ClientMahjongStateStore>().findTableWhereSeated(playerId) == tableId
-    }
-}
 
 /**
  * 截兩張牌桌的圖。
@@ -100,7 +54,7 @@ internal suspend fun AutotestContext.tableScreenshots(name: String) {
     client.setScreen(null)
     GlobalContext.get().get<PlayerDecisionHudController>().reopen()
     screenshot(name)
-    overheadScreenshot("$name-overhead", Vec3.atBottomCenterOf(AutotestTable.POSITION))
+    overheadScreenshot("$name-overhead", Vec3.atBottomCenterOf(stepTable.position))
 }
 
 /**
@@ -171,7 +125,7 @@ private const val OVERHEAD_PITCH = 52f
  * @return 在播演出，或還沒開局時為 true。
  */
 internal suspend fun AutotestContext.isTableBusy(): Boolean {
-    val tableId = AutotestTable.tableId ?: return true
+    val tableId = stepTable.tableId ?: return true
     return onServer { server -> AutotestWorldServices.services(server).presentationBusyTracker.isBusy(tableId) }
 }
 
@@ -195,7 +149,7 @@ internal suspend fun AutotestContext.waitUntilTableIdle(): Boolean = waitUntil {
  * @return 可以接受操作時為 true。
  */
 internal suspend fun AutotestContext.isGameReady(): Boolean {
-    val tableId = AutotestTable.tableId ?: return false
+    val tableId = stepTable.tableId ?: return false
     val (game, ready) = onServer { server ->
         val services = AutotestWorldServices.services(server)
         val game = services.authoritativeStore.state.value.games[tableId]
@@ -203,7 +157,7 @@ internal suspend fun AutotestContext.isGameReady(): Boolean {
         game to (ready && services.authoritativeStore.state.value.games[tableId] === game)
     }
     if (game == null) return false
-    client.player?.let { AutotestTable.rememberSeat(game, it.uuid.toKotlinUuid()) }
+    client.player?.let { stepTable.rememberSeat(game, it.uuid.toKotlinUuid()) }
     return ready
 }
 
@@ -227,7 +181,7 @@ internal suspend fun AutotestContext.ensureGameRunning(
     captured: AutotestWaitAnchors = waitAnchors(),
     restart: (suspend (tableId: Uuid, room: Room) -> RequestedStart?)? = null,
 ): Boolean {
-    val tableId = AutotestTable.tableId ?: return false
+    val tableId = stepTable.tableId ?: return false
     return when (TableHelperWaits.prepareTwice { returnedFrom -> prepareGame(tableId, restart, captured, returnedFrom) }) {
         PreparationResult.READY -> true
         PreparationResult.READY_AFTER_RETURN -> check("The next match stays open through its checks", passed = true)
@@ -293,7 +247,7 @@ private suspend fun AutotestContext.prepareGame(
         sample = { sampleVenue(it, tableId) },
         evaluate = { venue ->
             // 讀到對局就記下本機玩家的座位，換座位才不會沿用過時的座位，見 [AutotestTable.lastSeat]。
-            venue.game?.let { AutotestTable.rememberSeat(it, playerId) }
+            venue.game?.let { stepTable.rememberSeat(it, playerId) }
             if (returnedFrom == null) TableHelperWaits.gameOrRoom(venue) else TableHelperWaits.returnedRoom(venue, returnedFrom)
         },
     )
@@ -306,9 +260,9 @@ private suspend fun AutotestContext.prepareGame(
         else -> startRequestedMatch(tableId, room, captured, restart) ?: return PreparedGame.Failed
     }
     val matchId = game.matchId
-    AutotestTable.rememberSeat(game, playerId)
+    stepTable.rememberSeat(game, playerId)
     client.setScreen(null)
-    val seated = waitWithinMatch(tableId, matchId) { AutotestTable.isSeated(client) }
+    val seated = waitWithinMatch(tableId, matchId) { stepTable.isSeated(client) }
     if (seated != WithinMatch.READY) return checkedWait("The player is seated at the table", seated, matchId) { null }
     val atSeat = waitWithinMatch(tableId, matchId) { seatDistance(tableId)?.let { it <= SEAT_TOLERANCE } == true }
     if (atSeat != WithinMatch.READY) return checkedWait("The player is at their seat", atSeat, matchId) { "distance ${seatDistance(tableId)}" }
@@ -421,12 +375,24 @@ private suspend fun AutotestContext.checkedWait(name: String, result: WithinMatc
 }
 
 /**
+ * 本機玩家傳送到目前步驟的牌桌北方，面向牌桌。
+ *
+ * @param distance 從牌桌方塊的座標往北多遠。
+ * @param pitch 俯角。
+ * @return 傳送成功時為 true。失敗時已記錄。
+ */
+internal suspend fun AutotestContext.standNorthOfTable(distance: Double, pitch: Float): Boolean {
+    val position = stepTable.position
+    return teleport(x = position.x + 0.5, y = position.y.toDouble(), z = position.z - distance, yaw = 0f, pitch = pitch)
+}
+
+/**
  * 本機玩家離牌桌太遠時傳送到桌邊。伺服器只接受在牌桌附近的玩家開局，之前的步驟可能把玩家留在別處，例如別人的牌桌旁。
  *
  * @return 已在桌邊或傳送成功時為 true。失敗時已記錄。
  */
 private suspend fun AutotestContext.standBesideTable(): Boolean {
-    val table = Vec3.atBottomCenterOf(AutotestTable.POSITION)
+    val table = Vec3.atBottomCenterOf(stepTable.position)
     if (checkNotNull(client.player).position().distanceTo(table) <= BESIDE_TABLE_DISTANCE) return true
     return teleport(x = table.x, y = table.y, z = table.z - STANDING_DISTANCE, yaw = 0f, pitch = 30f)
 }
@@ -448,7 +414,7 @@ private fun AutotestContext.requestNextMatchAtAnotherSeat(room: Room, captured: 
     val members = room.playerIds
     if (!check("The player is a member of the room", playerId.toKotlinUuid() in members)) return null
     val server = captured.server as? MinecraftServer ?: return null.also { check("The match start is queued", passed = false, detail = "No integrated server") }
-    val seat = AutotestTable.lastSeat?.let { (it + 1) % members.size } ?: 0
+    val seat = stepTable.lastSeat?.let { (it + 1) % members.size } ?: 0
     val seatOrder = DebugRoomCommand.seatOrder(members, playerId.toKotlinUuid(), seat)
     val matchId = Uuid.random()
     val start = try {
@@ -473,7 +439,7 @@ private fun AutotestContext.requestNextMatchAtAnotherSeat(room: Room, captured: 
  * @return 輪到本機玩家動作時讀到的對局。等不到時已記錄失敗並回傳 null。
  */
 private suspend fun AutotestContext.awaitLocalTurn(sameRoundAs: Game? = null): Game? {
-    val tableId = AutotestTable.tableId ?: return null
+    val tableId = stepTable.tableId ?: return null
     val playerId = checkNotNull(client.player) { "No player to wait for" }.uuid.toKotlinUuid()
     var detail = "No game at the table"
     var reached = false
@@ -511,7 +477,7 @@ private suspend fun AutotestContext.awaitLocalTurn(sameRoundAs: Game? = null): G
  * @return 持有，關掉時計時恢復。等不到本機玩家這一輪時已記錄失敗並回傳 null。
  */
 internal suspend fun AutotestContext.holdLocalTurn(sameRoundAs: Game? = null): AutoCloseable? {
-    val tableId = AutotestTable.tableId ?: return null
+    val tableId = stepTable.tableId ?: return null
     val services = AutotestWorldServices.services()
     val debug = AutotestWorldServices.debug()
     var expectedMatch: Uuid? = null

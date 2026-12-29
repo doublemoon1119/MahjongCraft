@@ -6,7 +6,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStepIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestWorldServices
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.AutotestTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.applyRoomSettings
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.ensureGameRunning
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.freeSharedTable
@@ -94,7 +93,7 @@ internal object AutotestTableStatusStep : AutotestStep {
         shootTableStatus("objects")
 
         val tile = center.first()
-        val tabletop = Vec3.atBottomCenterOf(AutotestTable.POSITION).add(0.0, 1.0, 0.0)
+        val tabletop = Vec3.atBottomCenterOf(stepTable.position).add(0.0, 1.0, 0.0)
         val eye = checkNotNull(client.player).eyePosition
         val beside = tabletop.add(Vec3(eye.x - tabletop.x, 0.0, eye.z - tabletop.z).normalize().scale(BESIDE_TILE))
         rightClick("a center tile", tile.boundingBox.center) { (it as? EntityHitResult)?.entity === tile }
@@ -163,7 +162,7 @@ internal object AutotestTableStatusStep : AutotestStep {
  * @return 面板。用戶端還沒收到時為 null。
  */
 internal fun AutotestContext.tableStatus(tableId: Uuid): MahjongTableStatusEntity? = client.level
-    ?.getEntitiesOfClass(MahjongTableStatusEntity::class.java, AABB(AutotestTable.POSITION).inflate(1.0)) { it.managedTableId == tableId }
+    ?.getEntitiesOfClass(MahjongTableStatusEntity::class.java, AABB(stepTable.position).inflate(1.0)) { it.managedTableId == tableId }
     ?.firstOrNull()
 
 /**
@@ -173,7 +172,7 @@ internal fun AutotestContext.tableStatus(tableId: Uuid): MahjongTableStatusEntit
  */
 internal suspend fun AutotestContext.shootTableStatus(name: String) {
     val eye = checkNotNull(client.player).getEyePosition(1.0f)
-    val center = Vec3.atBottomCenterOf(AutotestTable.POSITION).add(0.0, 1.0, 0.0)
+    val center = Vec3.atBottomCenterOf(stepTable.position).add(0.0, 1.0, 0.0)
     val away = Vec3(eye.x - center.x, 0.0, eye.z - center.z).normalize()
     shootToward(name, eye, center)
     shootToward("$name-close", center.add(away.scale(CLOSE_DISTANCE)).add(0.0, CLOSE_HEIGHT, 0.0), center)
