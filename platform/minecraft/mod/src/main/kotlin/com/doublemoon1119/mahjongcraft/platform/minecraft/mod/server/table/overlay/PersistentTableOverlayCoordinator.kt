@@ -4,7 +4,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.Mahjo
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongRoundInfoEntity
 import net.minecraft.core.BlockPos
 import net.minecraft.server.level.ServerLevel
-import net.minecraft.world.phys.AABB
 import kotlin.uuid.Uuid
 
 /** 同時管理 Round Info 與 Player Info 的常駐桌級 overlay lease 與清除。隱藏與顯示只作用於請求所屬場次的 overlay。 */
@@ -65,18 +64,6 @@ class PersistentTableOverlayCoordinator {
     }
 
     /**
-     * 建立常駐 overlay 的鄰近 entity 搜尋範圍。
-     *
-     * @param pos 桌子 controller 方塊位置。
-     * @return 搜尋範圍。
-     */
-    private fun searchBox(pos: BlockPos) = AABB(pos).inflate(
-        TableOverlayEntitySearch.HORIZONTAL_RADIUS,
-        TableOverlayEntitySearch.VERTICAL_RADIUS,
-        TableOverlayEntitySearch.HORIZONTAL_RADIUS,
-    )
-
-    /**
      * 搜尋桌子附近由該桌管理的回合資訊 overlay。
      *
      * @param world 桌子所在的已載入伺服器世界。
@@ -85,9 +72,7 @@ class PersistentTableOverlayCoordinator {
      * @param pos 桌子 controller 方塊位置。
      * @return 搜尋範圍內由該桌（該場次）管理的回合資訊 entity。
      */
-    private fun findRoundInfo(world: ServerLevel, tableId: Uuid, matchId: Uuid?, pos: BlockPos) = world.getEntitiesOfClass(MahjongRoundInfoEntity::class.java, searchBox(pos)) {
-        it.managedTableId == tableId && (matchId == null || it.managedMatchId == matchId)
-    }
+    private fun findRoundInfo(world: ServerLevel, tableId: Uuid, matchId: Uuid?, pos: BlockPos): List<MahjongRoundInfoEntity> = TableOverlayEntitySearch.find(MahjongRoundInfoEntity::class.java, world, tableId, pos).filter { matchId == null || it.managedMatchId == matchId }
 
     /**
      * 搜尋桌子附近由該桌管理的玩家資訊 overlay。
@@ -98,7 +83,5 @@ class PersistentTableOverlayCoordinator {
      * @param pos 桌子 controller 方塊位置。
      * @return 搜尋範圍內由該桌（該場次）管理的玩家資訊 entity。
      */
-    private fun findPlayerInfo(world: ServerLevel, tableId: Uuid, matchId: Uuid?, pos: BlockPos) = world.getEntitiesOfClass(MahjongPlayerInfoEntity::class.java, searchBox(pos)) {
-        it.managedTableId == tableId && (matchId == null || it.managedMatchId == matchId)
-    }
+    private fun findPlayerInfo(world: ServerLevel, tableId: Uuid, matchId: Uuid?, pos: BlockPos): List<MahjongPlayerInfoEntity> = TableOverlayEntitySearch.find(MahjongPlayerInfoEntity::class.java, world, tableId, pos).filter { matchId == null || it.managedMatchId == matchId }
 }

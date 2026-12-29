@@ -38,11 +38,6 @@ mahjong-rules/*/platform/minecraft/common/src/commonMain/kotlin/**/catalogue/*Ca
 mahjong-rules/riichi/platform/minecraft/common/src/commonMain/kotlin/**/achievement/RiichiAchievementIds.kt
 mahjong-rules/riichi/rule/src/commonMain/kotlin/**/flow/RiichiWinCelebrationCueIds.kt
 
-# The tile wall and player area presenters each implement their own presenter interface and forward the same
-# clearing calls to the shared ManagedTableTiles.
-platform/minecraft/mod/src/main/kotlin/**/server/tile/EntityMahjongPlayerAreaPresenter.kt
-platform/minecraft/mod/src/main/kotlin/**/server/tile/EntityMahjongTileWallPresenter.kt
-
 # Declaring a kan and setting a tile aside write through the repository with the same history callback and
 # own-turn checks; the shared history lives in selfDeclarationHistoryDrafts, and the rule steps in between differ.
 mahjong-flow/server/src/commonMain/kotlin/**/game/declaration/DeclareKanUseCase.kt

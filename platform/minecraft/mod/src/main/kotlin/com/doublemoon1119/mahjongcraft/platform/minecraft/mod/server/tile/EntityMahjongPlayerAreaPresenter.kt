@@ -402,9 +402,6 @@ class EntityMahjongPlayerAreaPresenter(
     /** 見 [TableWorldEntityClearer.findIn]。 */
     override fun findIn(world: ServerLevel, tableId: Uuid, controllerPos: BlockPos): List<Entity> = ManagedTableTiles.findIn(world, tableId, controllerPos)
 
-    /** 見 [TableWorldEntityClearer.clearIn]。 */
-    override fun clearIn(world: ServerLevel, tableId: Uuid, controllerPos: BlockPos): Int = ManagedTableTiles.clearIn(world, tableId, controllerPos)
-
     /** 依逐張共同姿態轉成原生姿態。未指定的牌保持直立。 */
     private fun poseFor(tileId: Uuid, states: List<TilePoseState>): MahjongTilePose = (states.firstOrNull { it.tileId == tileId }?.pose ?: TilePose.UPRIGHT).entityPose
 }

@@ -159,22 +159,6 @@ class EntityMahjongDiceRollPresenter(
     override fun findIn(world: ServerLevel, tableId: Uuid, controllerPos: BlockPos): List<Entity> = findManagedDice(world, tableId, controllerPos) + findManagedStages(world, tableId, controllerPos)
 
     /**
-     * 以明確的世界與桌位清除這張桌子由這個 presenter 管理的實體。
-     *
-     * @param world 桌子所在的伺服器世界。
-     * @param tableId 桌子 UUID。
-     * @param controllerPos 桌子控制方塊位置。
-     * @return 移除的實體數量。
-     */
-    override fun clearIn(world: ServerLevel, tableId: Uuid, controllerPos: BlockPos): Int {
-        val dice = findManagedDice(world, tableId, controllerPos)
-        val stages = findManagedStages(world, tableId, controllerPos)
-        dice.forEach(MahjongDiceEntity::discard)
-        stages.forEach(DiceRollPresentationEntity::discard)
-        return dice.size + stages.size
-    }
-
-    /**
      * 查詢桌子附近且所屬桌子 UUID 相符的骰子，不掃描整個維度。
      *
      * @param world 要查詢的世界。

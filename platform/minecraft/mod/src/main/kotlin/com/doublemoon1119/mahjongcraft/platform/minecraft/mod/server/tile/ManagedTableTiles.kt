@@ -65,13 +65,6 @@ internal object ManagedTableTiles : TableWorldEntityClearer {
     /** 見 [TableWorldEntityClearer.findIn]。 */
     override fun findIn(world: ServerLevel, tableId: Uuid, controllerPos: BlockPos): List<Entity> = find(world, tableId, matchId = null, controllerPos = controllerPos)
 
-    /** 見 [TableWorldEntityClearer.clearIn]。 */
-    override fun clearIn(world: ServerLevel, tableId: Uuid, controllerPos: BlockPos): Int {
-        val tiles = find(world, tableId, matchId = null, controllerPos = controllerPos)
-        tiles.forEach(MahjongTileEntity::discard)
-        return tiles.size
-    }
-
     /** 控制方塊周圍查詢正式管理中麻將牌的水平半徑。 */
     private const val TILE_SEARCH_HORIZONTAL: Double = 2.0
 

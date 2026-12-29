@@ -420,9 +420,6 @@ class EntityMahjongTileWallPresenter(
     /** 見 [TableWorldEntityClearer.findIn]。 */
     override fun findIn(world: ServerLevel, tableId: Uuid, controllerPos: BlockPos): List<Entity> = ManagedTableTiles.findIn(world, tableId, controllerPos)
 
-    /** 見 [TableWorldEntityClearer.clearIn]。 */
-    override fun clearIn(world: ServerLevel, tableId: Uuid, controllerPos: BlockPos): Int = ManagedTableTiles.clearIn(world, tableId, controllerPos)
-
     /** 正式牌牆建立與查詢使用的固定參數。 */
     private companion object {
         /** 牌牆生成掉落動畫的半空起點高度，相對掉落終點的世界 Y 偏移。這是標準大小的牌使用的高度，其他大小依牌的高度等比換算。 */

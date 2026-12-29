@@ -2,7 +2,6 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.over
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.MahjongTableLookup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.toBlockPos
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ManagedEntityOwnership
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTileSelectionConfirmEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.entity.ModEntities
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.EntitySpawnGateway
@@ -17,7 +16,6 @@ import net.minecraft.core.BlockPos
 import net.minecraft.server.MinecraftServer
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.world.entity.Entity
-import net.minecraft.world.phys.AABB
 import kotlin.uuid.Uuid
 
 /**
@@ -101,21 +99,7 @@ class EntityMahjongTileSelectionConfirmPresenter(
     override fun clearTable(tableId: Uuid, tableLocation: TableLocation): Int = server.worldOf(tableLocation)?.let { clearIn(it, tableId, tableLocation.toBlockPos()) } ?: 0
 
     /** 見 [TableWorldEntityClearer.findIn]。 */
-    override fun findIn(world: ServerLevel, tableId: Uuid, controllerPos: BlockPos): List<Entity> = findManagedPanels(world, tableId, matchId = null, controllerPos = controllerPos)
-
-    /**
-     * 以明確的世界與桌位清除這張桌子由這個 presenter 管理的實體。
-     *
-     * @param world 桌子所在的伺服器世界。
-     * @param tableId 桌子 UUID。
-     * @param controllerPos 桌子控制方塊位置。
-     * @return 移除的實體數量。
-     */
-    override fun clearIn(world: ServerLevel, tableId: Uuid, controllerPos: BlockPos): Int {
-        val panels = findManagedPanels(world, tableId, matchId = null, controllerPos = controllerPos)
-        panels.forEach { it.discard() }
-        return panels.size
-    }
+    override fun findIn(world: ServerLevel, tableId: Uuid, controllerPos: BlockPos): List<Entity> = TableOverlayEntitySearch.find(MahjongTileSelectionConfirmEntity::class.java, world, tableId, controllerPos)
 
     /**
      * 只查詢桌子結構附近並以同步 UUID／持有玩家精確篩選，避免掃描整個 dimension。回傳這位玩家目前
@@ -134,42 +118,16 @@ class EntityMahjongTileSelectionConfirmPresenter(
         matchId: Uuid,
         controllerPos: BlockPos,
         holderId: Uuid,
-    ): List<MahjongTileSelectionConfirmEntity> = world.getEntitiesOfClass(
-        MahjongTileSelectionConfirmEntity::class.java,
-        searchBox(controllerPos),
-    ) { panel -> panel.managedTableId == tableId }
-        .let { panels -> ManagedEntityOwnership.scopeToMatch(world, panels, tableId, matchId, MahjongTileSelectionConfirmEntity::managedMatchId) }
-        .filter { panel -> panel.holderId == holderId }
+    ): List<MahjongTileSelectionConfirmEntity> = findManagedPanels(world, tableId, matchId, controllerPos).filter { panel -> panel.holderId == holderId }
 
     /**
-     * 只查詢桌子結構附近並以同步 UUID 精確篩選（任何持有者），避免掃描整個 dimension。
+     * 找出這張桌子這一場的面板，見 [TableOverlayEntitySearch.findOfMatch]。
      *
      * @param world 要搜尋的伺服器世界。
      * @param tableId 桌子 UUID。
-     * @param matchId 場次。null 表示不分場次（只用在整張桌子的清除）。
-     * @param controllerPos controller 方塊位置。
-     * @return 該桌（該場次）所有持有者的面板 entity。
+     * @param matchId 場次。
+     * @param controllerPos 桌子控制方塊位置。
+     * @return 屬於這一場的面板。
      */
-    private fun findManagedPanels(
-        world: ServerLevel,
-        tableId: Uuid,
-        matchId: Uuid?,
-        controllerPos: BlockPos,
-    ): List<MahjongTileSelectionConfirmEntity> = world.getEntitiesOfClass(
-        MahjongTileSelectionConfirmEntity::class.java,
-        searchBox(controllerPos),
-    ) { panel -> panel.managedTableId == tableId }
-        .let { panels -> ManagedEntityOwnership.scopeToMatch(world, panels, tableId, matchId, MahjongTileSelectionConfirmEntity::managedMatchId) }
-
-    /**
-     * 建立覆蓋桌上確認面板的搜尋範圍。
-     *
-     * @param pos 桌子 controller 方塊位置。
-     * @return 面板 entity 查詢用的範圍。
-     */
-    private fun searchBox(pos: BlockPos) = AABB(pos).inflate(
-        TableOverlayEntitySearch.HORIZONTAL_RADIUS,
-        TableOverlayEntitySearch.VERTICAL_RADIUS,
-        TableOverlayEntitySearch.HORIZONTAL_RADIUS,
-    )
+    private fun findManagedPanels(world: ServerLevel, tableId: Uuid, matchId: Uuid, controllerPos: BlockPos): List<MahjongTileSelectionConfirmEntity> = TableOverlayEntitySearch.findOfMatch(MahjongTileSelectionConfirmEntity::class.java, world, tableId, matchId, controllerPos, MahjongTileSelectionConfirmEntity::managedMatchId)
 }

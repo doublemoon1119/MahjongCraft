@@ -3,7 +3,6 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.over
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableFacing
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.MahjongTableLookup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.toBlockPos
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ManagedEntityOwnership
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongPlayerInfoEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.entity.ModEntities
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.EntitySpawnGateway
@@ -18,7 +17,6 @@ import net.minecraft.core.BlockPos
 import net.minecraft.server.MinecraftServer
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.world.entity.Entity
-import net.minecraft.world.phys.AABB
 import kotlin.uuid.Uuid
 
 /**
@@ -72,21 +70,7 @@ class EntityMahjongPlayerInfoPresenter(private val server: MinecraftServer, priv
     override fun clearTable(tableId: Uuid, tableLocation: TableLocation): Int = server.worldOf(tableLocation)?.let { clearIn(it, tableId, tableLocation.toBlockPos()) } ?: 0
 
     /** 見 [TableWorldEntityClearer.findIn]。 */
-    override fun findIn(world: ServerLevel, tableId: Uuid, controllerPos: BlockPos): List<Entity> = findAll(world, tableId, matchId = null, pos = controllerPos)
-
-    /**
-     * 以明確的世界與桌位清除這張桌子由這個 presenter 管理的實體。
-     *
-     * @param world 桌子所在的伺服器世界。
-     * @param tableId 桌子 UUID。
-     * @param controllerPos 桌子控制方塊位置。
-     * @return 移除的實體數量。
-     */
-    override fun clearIn(world: ServerLevel, tableId: Uuid, controllerPos: BlockPos): Int {
-        val displays = findAll(world, tableId, matchId = null, pos = controllerPos)
-        displays.forEach(MahjongPlayerInfoEntity::discard)
-        return displays.size
-    }
+    override fun findIn(world: ServerLevel, tableId: Uuid, controllerPos: BlockPos): List<Entity> = TableOverlayEntitySearch.find(MahjongPlayerInfoEntity::class.java, world, tableId, controllerPos)
 
     /**
      * 找出桌子附近第一個由該桌這一場管理的玩家資訊 entity。
@@ -100,17 +84,13 @@ class EntityMahjongPlayerInfoPresenter(private val server: MinecraftServer, priv
     private fun find(world: ServerLevel, tableId: Uuid, matchId: Uuid, pos: BlockPos): MahjongPlayerInfoEntity? = findAll(world, tableId, matchId, pos).firstOrNull()
 
     /**
-     * 搜尋桌子 controller 附近且 table UUID（與場次）相符的玩家資訊 entity。
+     * 找出這張桌子這一場的面板，見 [TableOverlayEntitySearch.findOfMatch]。
      *
      * @param world 要搜尋的伺服器世界。
      * @param tableId 桌子 UUID。
-     * @param matchId 場次。null 表示不分場次（只用在整張桌子的清除）。
-     * @param pos 桌子 controller 方塊位置。
-     * @return 符合的 entity 清單。
+     * @param matchId 場次。
+     * @param controllerPos 桌子控制方塊位置。
+     * @return 屬於這一場的面板。
      */
-    private fun findAll(world: ServerLevel, tableId: Uuid, matchId: Uuid?, pos: BlockPos): List<MahjongPlayerInfoEntity> = world.getEntitiesOfClass(
-        MahjongPlayerInfoEntity::class.java,
-        AABB(pos).inflate(TableOverlayEntitySearch.HORIZONTAL_RADIUS, TableOverlayEntitySearch.VERTICAL_RADIUS, TableOverlayEntitySearch.HORIZONTAL_RADIUS),
-    ) { it.managedTableId == tableId }
-        .let { displays -> ManagedEntityOwnership.scopeToMatch(world, displays, tableId, matchId, MahjongPlayerInfoEntity::managedMatchId) }
+    private fun findAll(world: ServerLevel, tableId: Uuid, matchId: Uuid, controllerPos: BlockPos): List<MahjongPlayerInfoEntity> = TableOverlayEntitySearch.findOfMatch(MahjongPlayerInfoEntity::class.java, world, tableId, matchId, controllerPos, MahjongPlayerInfoEntity::managedMatchId)
 }
