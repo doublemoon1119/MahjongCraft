@@ -315,7 +315,10 @@ internal class HistoryReplayScreen(
             transactionList.renderCaption(context, font, layout.caption, replay, rows)
             renderSelectorLabels(context)
         }
-        if (layout.listShown(listOpen)) tooltip = transactionList.render(context, font, layout.list, layout.listScrollbarX, replay, rows, pointerX, pointerY)
+        if (layout.listShown(listOpen)) {
+            val listRows = layout.listRows(transactionList.contentHeight(rows))
+            tooltip = transactionList.render(context, font, listRows, layout.listScrollbarX, replay, rows, pointerX, pointerY)
+        }
         if (!layout.fullscreen) renderRoundNumber(context, replay)
         if (controlsShown()) {
             renderSpeedLabel(context)
@@ -942,7 +945,7 @@ internal class HistoryReplayScreen(
                 drag = HistoryReplayDrag.LIST_BAR
                 return true
             }
-            if (transactionList.clickRow(layout.list, replay, mouseX, mouseY, ::moveTo)) return true
+            if (transactionList.clickRow(layout.listRows(transactionList.contentHeight(transactionList.rows(replay))), replay, mouseX, mouseY, ::moveTo)) return true
         }
         if (tableScene.viewSeat == null && isOverScene(mouseX, mouseY)) {
             drag = HistoryReplayDrag.SCENE

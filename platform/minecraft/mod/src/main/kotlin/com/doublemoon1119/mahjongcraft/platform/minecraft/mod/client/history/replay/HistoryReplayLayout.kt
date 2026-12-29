@@ -24,7 +24,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.His
  * @property visibilityButton 開啟可見性子頁的按鈕，與音效按鈕左右並排成一列。
  * @property soundsButton 開啟音效子頁的按鈕。
  * @property selectorLabelWidth 選擇器左側標籤的寬度。
- * @property list 交易列表範圍，不含捲軸。窄視窗為疊在場景上的範圍。
+ * @property list 需要捲動時的交易列表範圍，不含捲軸。窄視窗為疊在場景上的範圍。
  * @property listScrollbarX 交易列表捲軸的左界。
  * @property listToggle 窄視窗叫出交易列表的按鈕。寬視窗為 null。
  * @property progress 進度條範圍。
@@ -77,6 +77,14 @@ internal data class HistoryReplayLayout(
      * @return 寬視窗或已叫出時為 true。全螢幕與矮視窗版面不顯示。
      */
     fun listShown(listOpen: Boolean): Boolean = sideControlsShown && (wide || listOpen)
+
+    /**
+     * 交易列各自的範圍。不需要捲動時沒有捲軸，交易列延伸到捲軸的位置，與上方的控制項對齊。
+     *
+     * @param contentHeight 全部交易列的高度。
+     * @return 交易列的範圍。
+     */
+    fun listRows(contentHeight: Int): HistoryScreenLayout.Bounds = if (contentHeight > list.height) list else list.copy(width = listScrollbarX + VerticalScrollbar.WIDTH - list.x)
 
     /**
      * 拖曳中的列表捲軸是否仍要跟著游標移動。列表隱藏後，先前開始的拖曳不再捲動它。

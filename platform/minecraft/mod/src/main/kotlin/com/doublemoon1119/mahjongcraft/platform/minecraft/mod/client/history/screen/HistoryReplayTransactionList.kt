@@ -97,7 +97,7 @@ internal class HistoryReplayTransactionList(
         mouseY: Int,
     ): List<Component>? {
         replay ?: return null
-        val contentHeight = rows.size * ROW_STEP
+        val contentHeight = contentHeight(rows)
         if (playback.following && replay.step > 0) {
             val rowTop = (replay.step - 1) * ROW_STEP
             if (rowTop < scroll || rowTop + ROW_HEIGHT > scroll + bounds.height) scroll = (rowTop - (bounds.height - ROW_HEIGHT) / 2).toDouble()
@@ -148,7 +148,7 @@ internal class HistoryReplayTransactionList(
      * @return 按在可以捲動的捲軸上、開始拖曳時為 true。
      */
     fun pressScrollbar(bounds: HistoryScreenLayout.Bounds, scrollbarX: Int, replay: HistoryBrowseReplayState, mouseX: Double, mouseY: Double): Boolean {
-        val contentHeight = rows(replay).size * ROW_STEP
+        val contentHeight = contentHeight(rows(replay))
         val bar = scrollbar(bounds, contentHeight)
         if (bar.maximumScroll <= 0 || mouseX < scrollbarX - 1 || mouseX >= scrollbarX + VerticalScrollbar.WIDTH + 1 || mouseY < bounds.y || mouseY >= bounds.bottom) return false
         grabOffset = bar.grabOffset(mouseY)
@@ -157,7 +157,7 @@ internal class HistoryReplayTransactionList(
     }
 
     /**
-     * 點擊交易列時移到那一筆交易。
+     * 點擊交易列時移到那一筆交易。點在兩列之間的空隙時沒有作用。
      *
      * @param bounds 列表的範圍。
      * @param replay 目前回放。
@@ -168,8 +168,9 @@ internal class HistoryReplayTransactionList(
      */
     fun clickRow(bounds: HistoryScreenLayout.Bounds, replay: HistoryBrowseReplayState, mouseX: Double, mouseY: Double, moveTo: (Int) -> Unit): Boolean {
         if (mouseX < bounds.x || mouseX >= bounds.right || mouseY < bounds.y || mouseY >= bounds.bottom) return false
-        val index = ((mouseY - bounds.y + scroll) / ROW_STEP).toInt()
-        if (index in rows(replay).indices) moveTo(index + 1)
+        val position = mouseY - bounds.y + scroll
+        val index = (position / ROW_STEP).toInt()
+        if (index in rows(replay).indices && position - index * ROW_STEP < ROW_HEIGHT) moveTo(index + 1)
         return true
     }
 
@@ -181,7 +182,7 @@ internal class HistoryReplayTransactionList(
      * @param mouseY 游標垂直座標。
      */
     fun dragScrollbar(bounds: HistoryScreenLayout.Bounds, replay: HistoryBrowseReplayState, mouseY: Double) {
-        scroll = scrollbar(bounds, rows(replay).size * ROW_STEP).scrollIndexFor(mouseY, grabOffset).toDouble()
+        scroll = scrollbar(bounds, contentHeight(rows(replay))).scrollIndexFor(mouseY, grabOffset).toDouble()
         playback.scrolled()
     }
 
@@ -194,6 +195,14 @@ internal class HistoryReplayTransactionList(
         scroll -= amount * ROW_STEP
         playback.scrolled()
     }
+
+    /**
+     * 全部交易列的高度。
+     *
+     * @param rows 整局的交易列。
+     * @return 高度，包含列與列之間的距離，不含最後一列下方的距離。
+     */
+    fun contentHeight(rows: List<Row>): Int = (rows.size * ROW_STEP - (ROW_STEP - ROW_HEIGHT)).coerceAtLeast(0)
 
     /** 換局時回到列表頂端。 */
     fun resetScroll() {
