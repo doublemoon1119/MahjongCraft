@@ -9,7 +9,8 @@ import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionClassification
 import com.doublemoon1119.mahjongcraft.platform.minecraft.background.InterfaceBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.MinecraftHistoryScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.background.fillBackground
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.scroll.ScrollbarLayout
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.scroll.PixelScrollArea
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.scroll.PixelScrollState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.scroll.VerticalScrollbar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryBrowseReplayState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryCardRow
@@ -69,17 +70,11 @@ internal class HistoryReplaySettlementCard(
     /** 已算好的頁面，依事件頁與步數。 */
     private var pagesCache: Triple<List<HistoryRoundEventsDto>, Int, List<HistoryReplaySettlementPages.Page>>? = null
 
-    /** 上一次畫出的捲軸位置與幾何。沒有捲軸時為 null。 */
-    private var scrollbar: Pair<Int, ScrollbarLayout>? = null
+    /** 上一次畫出的捲軸。沒有捲軸時為 null。 */
+    private var scrollbar: Scrollbar? = null
 
-    /** 是否正在拖動捲軸。 */
-    private var scrollDragging = false
-
-    /** 拖動時游標在捲軸滑塊內的抓取偏移。 */
-    private var scrollGrabOffset = 0.0
-
-    /** 內容的捲動偏移。 */
-    private var scroll = 0.0
+    /** 內容的捲動與捲軸拖曳狀態。 */
+    private val scrolling = PixelScrollState()
 
     /** 已排好的內容，依局序號、頁面與寬度。 */
     private var cache: Pair<Triple<Int, HistoryReplaySettlementPages.Page, Int>, List<HistoryCardRow>>? = null
@@ -133,12 +128,13 @@ internal class HistoryReplaySettlementCard(
         if (pages.size > 1) renderPageButtons(context, card.x + PADDING + textRenderer.width(title) + PAGE_GAP, card.y + PADDING, pages.size, mouseX, mouseY)
         val contentTop = card.y + PADDING + TITLE_HEIGHT
         val viewHeight = card.bottom - PADDING - contentTop
-        scroll = scroll.coerceIn(0.0, max(0, contentHeight - viewHeight).toDouble())
+        val area = PixelScrollArea(contentTop = contentTop, contentHeight = viewHeight)
+        scrolling.clamp(layout = area, contentHeight = contentHeight)
         val hovered = mouseX in card.x until card.right && mouseY in contentTop until card.bottom - PADDING
         var tooltip: List<Component>? = null
         context.enableScissor(card.x, contentTop, card.right, card.bottom - PADDING)
         try {
-            var y = contentTop - scroll.toInt()
+            var y = contentTop - scrolling.offset.toInt()
             rows.forEach { row ->
                 if (y + row.height >= contentTop && y < card.bottom) {
                     rowRenderer.render(context, row, card.x + PADDING, y, hovered, mouseX, mouseY)?.let { tooltip = it }
@@ -149,17 +145,9 @@ internal class HistoryReplaySettlementCard(
             context.disableScissor()
         }
         if (contentHeight > viewHeight) {
-            val layout = ScrollbarLayout(
-                trackTop = contentTop,
-                trackBottom = contentTop + viewHeight,
-                itemCount = contentHeight,
-                visibleItemCount = viewHeight,
-                scrollIndex = scroll.toInt(),
-                minimumThumbHeight = VerticalScrollbar.MINIMUM_THUMB_HEIGHT,
-            )
             val left = card.right - VerticalScrollbar.WIDTH - 2
-            scrollbar = left to layout
-            VerticalScrollbar.render(context = context, left = left, layout = layout)
+            scrollbar = Scrollbar(left = left, area = area, contentHeight = contentHeight)
+            VerticalScrollbar.render(context = context, left = left, layout = area.scrollbar(contentHeight = contentHeight, scroll = scrolling.offset))
         }
         return tooltip
     }
@@ -183,7 +171,7 @@ internal class HistoryReplaySettlementCard(
      */
     fun mouseScrolled(mouseX: Double, mouseY: Double, amount: Double): Boolean {
         if (!contains(mouseX, mouseY)) return false
-        scroll -= amount * HistoryCardStyle.LINE_HEIGHT * SCROLL_LINES
+        scrollbar?.let { scrolling.scrollBy(amount = amount, layout = it.area, contentHeight = it.contentHeight, step = HistoryCardStyle.LINE_HEIGHT * SCROLL_LINES) }
         return true
     }
 
@@ -203,17 +191,14 @@ internal class HistoryReplaySettlementCard(
             }
             if (step != 0) {
                 page = (page + step).coerceIn(0, pageCount - 1)
-                scroll = 0.0
+                scrolling.moveTo(0.0)
                 return true
             }
         }
-        val (left, layout) = scrollbar ?: return false
+        val (left, area, contentHeight) = scrollbar ?: return false
         if (mouseX < left - SCROLLBAR_HIT_PADDING || mouseX >= left + VerticalScrollbar.WIDTH + SCROLLBAR_HIT_PADDING) return false
-        if (mouseY < layout.trackTop || mouseY >= layout.trackBottom) return false
-        scrollDragging = true
-        scrollGrabOffset = layout.grabOffset(mouseY)
-        scroll = layout.scrollIndexFor(mouseY, scrollGrabOffset).toDouble()
-        return true
+        if (mouseY < area.contentTop || mouseY >= area.contentTop + area.contentHeight) return false
+        return scrolling.press(mouseY = mouseY, layout = area, contentHeight = contentHeight)
     }
 
     /**
@@ -223,8 +208,8 @@ internal class HistoryReplaySettlementCard(
      * @return 正在拖動時為 true。
      */
     fun mouseDragged(mouseY: Double): Boolean {
-        if (!scrollDragging) return false
-        scrollbar?.let { (_, layout) -> scroll = layout.scrollIndexFor(mouseY, scrollGrabOffset).toDouble() }
+        if (!scrolling.isDragging) return false
+        scrollbar?.let { scrolling.drag(mouseY = mouseY, layout = it.area, contentHeight = it.contentHeight) }
         return true
     }
 
@@ -240,11 +225,7 @@ internal class HistoryReplaySettlementCard(
      *
      * @return 原本正在拖動時為 true。
      */
-    fun endDrag(): Boolean {
-        val dragging = scrollDragging
-        scrollDragging = false
-        return dragging
-    }
+    fun endDrag(): Boolean = scrolling.release()
 
     /**
      * 一筆交易中帶結算的事實。
@@ -278,7 +259,7 @@ internal class HistoryReplaySettlementCard(
         follow(replay)
         if (index !in pages(replay).indices) return false
         page = index
-        scroll = 0.0
+        scrolling.moveTo(0.0)
         return true
     }
 
@@ -292,7 +273,7 @@ internal class HistoryReplaySettlementCard(
         if (replay.roundNumber != shownSettlement?.first) collapsed = true
         if (shown != shownSettlement) {
             shownSettlement = shown
-            scroll = 0.0
+            scrolling.moveTo(0.0)
             page = 0
         }
     }
@@ -452,6 +433,15 @@ internal class HistoryReplaySettlementCard(
             )
         }
     }
+
+    /**
+     * 畫出的捲軸。
+     *
+     * @property left 捲軸的左緣。
+     * @property area 內容的可視範圍。
+     * @property contentHeight 內容總高度。
+     */
+    private data class Scrollbar(val left: Int, val area: PixelScrollArea, val contentHeight: Int)
 
     /** 卡片的尺寸與配色。 */
     private companion object {

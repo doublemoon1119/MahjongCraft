@@ -17,6 +17,13 @@ class HistoryReplayHighlightsTest {
         assertNull(HistoryReplayHighlights.latestDiscard(emptyList(), emptyList(), roundOver = false))
     }
 
+    /** 摸切的牌被鳴走後不再標示，從手牌打出的牌不標示。 */
+    @Test
+    fun `drawn discards stay marked while they are in the river`() {
+        val river = listOf(discard(1), discard(2, drawn = true), discard(3, taken = true, drawn = true), discard(4, drawn = true))
+        assertEquals(expected = setOf(2, 4), actual = HistoryReplayHighlights.drawnDiscards(river))
+    }
+
     /** 相同牌依標準牌面比較，不含指著的牌與看不到牌面的牌。 */
     @Test
     fun `matching compares canonical faces`() {
@@ -31,7 +38,13 @@ class HistoryReplayHighlightsTest {
      *
      * @param tile 局內牌索引。
      * @param taken 是否已被鳴走。
+     * @param drawn 是否為摸切。
      * @return 牌河中的牌。
      */
-    private fun discard(tile: Int, taken: Boolean = false): HistoryReplayDiscardDto = HistoryReplayDiscardDto(tile = tile, isTaken = taken, markers = emptySet())
+    private fun discard(tile: Int, taken: Boolean = false, drawn: Boolean = false): HistoryReplayDiscardDto = HistoryReplayDiscardDto(
+        tile = tile,
+        isTaken = taken,
+        markers = emptySet(),
+        isDiscardedFromDraw = drawn,
+    )
 }

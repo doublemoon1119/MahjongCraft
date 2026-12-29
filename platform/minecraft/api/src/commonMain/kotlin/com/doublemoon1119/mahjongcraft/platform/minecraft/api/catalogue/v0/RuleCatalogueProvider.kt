@@ -9,8 +9,11 @@ interface RuleCatalogueProvider {
     /**
      * 建立一般說明使用的預設配置。不表示房間或歷史實際配置。
      *
+     * 須與 `GameConfigPresentationDefinition.defaultRuleConfig` 的設定相同。
+     *
      * @return 供本來源建立一般說明目錄的規則配置。
      */
+    @Deprecated("GameConfigPresentationDefinition.defaultRuleConfig will replace it. Until it is removed, keep implementing it with the same settings.")
     fun defaultRuleConfig(): MahjongRuleConfig
 
     /**

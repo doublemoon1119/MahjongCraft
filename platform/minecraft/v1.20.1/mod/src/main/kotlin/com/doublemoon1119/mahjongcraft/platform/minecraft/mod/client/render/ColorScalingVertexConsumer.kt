@@ -4,18 +4,23 @@ import com.mojang.blaze3d.vertex.VertexConsumer
 import kotlin.math.roundToInt
 
 /**
- * 把每個頂點的不透明度乘上固定比例後交給原本的緩衝，其他資料原樣傳遞。搭配半透明圖層畫出淡化的模型。
+ * 把每個頂點的顏色與不透明度各乘上固定比例後交給原本的緩衝，其他資料原樣傳遞。
+ *
+ * - 調低亮度畫出較暗的模型。
+ * - 調低不透明度並搭配半透明圖層，畫出淡化的模型。
  *
  * @property delegate 原本的頂點緩衝。
- * @property alpha 0 到 1 之間的不透明度比例。
+ * @property brightness 0 到 1 之間，紅、綠、藍的比例。
+ * @property opacity 0 到 1 之間，不透明度的比例。
  */
-internal class AlphaVertexConsumer(
+internal class ColorScalingVertexConsumer(
     private val delegate: VertexConsumer,
-    private val alpha: Float,
+    private val brightness: Float = 1f,
+    private val opacity: Float = 1f,
 ) : VertexConsumer {
     override fun vertex(x: Double, y: Double, z: Double): VertexConsumer = apply { delegate.vertex(x, y, z) }
 
-    override fun color(red: Int, green: Int, blue: Int, alpha: Int): VertexConsumer = apply { delegate.color(red, green, blue, scaled(alpha)) }
+    override fun color(red: Int, green: Int, blue: Int, alpha: Int): VertexConsumer = apply { delegate.color(scaled(red, brightness), scaled(green, brightness), scaled(blue, brightness), scaled(alpha, opacity)) }
 
     override fun uv(u: Float, v: Float): VertexConsumer = apply { delegate.uv(u, v) }
 
@@ -30,7 +35,7 @@ internal class AlphaVertexConsumer(
     }
 
     override fun defaultColor(red: Int, green: Int, blue: Int, alpha: Int) {
-        delegate.defaultColor(red, green, blue, scaled(alpha))
+        delegate.defaultColor(scaled(red, brightness), scaled(green, brightness), scaled(blue, brightness), scaled(alpha, opacity))
     }
 
     override fun unsetDefaultColor() {
@@ -38,12 +43,13 @@ internal class AlphaVertexConsumer(
     }
 
     /**
-     * 乘上不透明度比例後的顏色分量。
+     * 乘上比例後的顏色分量。
      *
-     * @param value 原本 0 到 255 的不透明度。
-     * @return 乘上比例後的不透明度。
+     * @param value 原本 0 到 255 的顏色分量。
+     * @param scale 比例。
+     * @return 乘上比例後的顏色分量。
      */
-    private fun scaled(value: Int): Int = (value * alpha).roundToInt().coerceIn(0, MAX_CHANNEL)
+    private fun scaled(value: Int, scale: Float): Int = (value * scale).roundToInt().coerceIn(0, MAX_CHANNEL)
 
     /** 顏色分量的上限。 */
     private companion object {

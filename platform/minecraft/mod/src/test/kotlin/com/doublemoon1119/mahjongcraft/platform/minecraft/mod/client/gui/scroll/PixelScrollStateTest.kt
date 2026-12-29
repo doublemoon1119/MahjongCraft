@@ -53,6 +53,32 @@ class PixelScrollStateTest {
         assertEquals(0.0, state.offset)
     }
 
+    /** 內容捲到中間時按下滑塊的任何位置都不會移動內容，不受滑塊位置取整影響，偏移帶小數時也一樣。 */
+    @Test
+    fun `pressing the thumb keeps a scrolled offset`() {
+        for (offset in 0..layout.maximumScroll(contentHeight) step 7) {
+            val state = PixelScrollState()
+            state.restore(offset + 0.6)
+            val bar = layout.scrollbar(contentHeight = contentHeight, scroll = state.offset)
+
+            assertTrue(state.press(mouseY = bar.thumbTop + bar.thumbHeight / 2.0, layout = layout, contentHeight = contentHeight))
+
+            assertEquals(layout.clampScroll(scroll = offset + 0.6, contentHeight = contentHeight), state.offset)
+        }
+    }
+
+    /** 恢復的位置超出範圍時，讀到內容後才限制，拖曳狀態不變。 */
+    @Test
+    fun `clamp limits a restored offset`() {
+        val state = PixelScrollState()
+        state.restore(layout.maximumScroll(contentHeight) + 50.0)
+
+        state.clamp(layout = layout, contentHeight = contentHeight)
+
+        assertEquals(layout.maximumScroll(contentHeight).toDouble(), state.offset)
+        assertFalse(state.isDragging)
+    }
+
     /** 按在軌道空白處時滑塊中心移到游標位置。 */
     @Test
     fun `pressing the track jumps toward the pointer`() {

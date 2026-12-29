@@ -5,6 +5,7 @@ import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallPlacement
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableSeatLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.MahjongDiceRollTimeline
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.toBlockPos
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.EntitySpawnGateway
@@ -45,7 +46,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.wall.MahjongTileW
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.wall.MahjongTileWallPresentationResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.wall.MahjongTileWallPresenter
 import kotlinx.coroutines.CompletableDeferred
-import net.minecraft.core.BlockPos
 import net.minecraft.server.MinecraftServer
 import kotlin.uuid.Uuid
 
@@ -311,7 +311,7 @@ class OpeningInitialDeal(
             world = resolved.world,
             tableId = gameId,
             matchId = control.matchId,
-            controllerPos = BlockPos(resolved.location.x, resolved.location.y, resolved.location.z),
+            controllerPos = resolved.location.toBlockPos(),
         )
         // 發牌清掉重擺整桌：從這裡到局況擺完都沒有新的中斷時，先前中斷的呈現已不影響桌面。
         val incompleteMark = ownership.outstanding.incompleteMark(gameId)

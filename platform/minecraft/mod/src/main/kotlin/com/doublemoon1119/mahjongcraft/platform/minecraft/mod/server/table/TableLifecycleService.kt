@@ -6,6 +6,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.TableBreakPolicy
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.allowsTableBreak
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.TableControllerRef
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.dimensionId
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.toTableLocation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.TableEndListeners
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvents
@@ -89,7 +90,7 @@ class TableLifecycleService internal constructor(
      * @return 允許破壞時為 true。
      */
     internal fun beforePlayerBreak(world: ServerLevel, player: ServerPlayer, pos: BlockPos, state: BlockState): Boolean {
-        val attempt = BreakAttempt(player.uuid.toKotlinUuid(), world.dimension().location().toString(), pos.immutable())
+        val attempt = BreakAttempt(player.uuid.toKotlinUuid(), world.dimensionId, pos.immutable())
         pendingBreaks.remove(attempt)
         if (!tableBlocks.isTablePart(state)) return true
         if (dataStatus.rejectIfUnavailable(player)) return false
@@ -113,7 +114,7 @@ class TableLifecycleService internal constructor(
      * @param pos 被破壞的方塊座標。
      */
     internal fun afterPlayerBreak(world: ServerLevel, playerId: Uuid, pos: BlockPos) {
-        val broken = pendingBreaks.remove(BreakAttempt(playerId, world.dimension().location().toString(), pos)) ?: return
+        val broken = pendingBreaks.remove(BreakAttempt(playerId, world.dimensionId, pos)) ?: return
         if (tableBlocks.isController(world, broken.table.pos, broken.table.tableId)) {
             logger.debug("Skipped player-broken cleanup for Mahjong table {} because its controller is still present", broken.table.tableId)
             return

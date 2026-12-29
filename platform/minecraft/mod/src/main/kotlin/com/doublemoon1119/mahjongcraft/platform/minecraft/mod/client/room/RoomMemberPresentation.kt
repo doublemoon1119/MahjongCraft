@@ -1,12 +1,12 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.room
 
-import com.doublemoon1119.mahjongcraft.logic.base.Wind
 import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayerSnapshot
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PlayerInfoStyle
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PublicPlayerIndicatorIconResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PublicPlayerIndicatorTextResolver
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.windText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.player.aiPlayerDisplayName
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.info.MahjongPlayerInfoEntry
-import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftMessageKeys
 import net.minecraft.network.chat.Component
 import java.util.Locale
 import kotlin.uuid.Uuid
@@ -34,8 +34,8 @@ internal class RoomMemberPresentation(
      */
     fun infoRows(player: MahjongPlayerInfoEntry, dealerPlayerId: Uuid?): List<RoomMemberInfoRow> = buildList {
         val wind = windText(player.seatWind)
-        add(RoomMemberInfoRow(if (player.playerId == dealerPlayerId) Component.empty().append(wind).append(DEALER_MARKER) else wind, WIND_COLOR))
-        add(RoomMemberInfoRow(Component.literal(formatRoomInteger(player.score)), SCORE_COLOR))
+        add(RoomMemberInfoRow(if (player.playerId == dealerPlayerId) Component.empty().append(wind).append(DEALER_MARKER) else wind, PlayerInfoStyle.WIND_COLOR))
+        add(RoomMemberInfoRow(Component.literal(formatRoomInteger(player.score)), PlayerInfoStyle.SCORE_COLOR))
         player.indicators.forEach { indicator ->
             val (text, color) = indicatorTextResolver.resolve(indicator)
             add(RoomMemberInfoRow(text, color, indicatorIconResolver.resolve(indicator), indicatorIconResolver.resolveTileRange(indicator)))
@@ -43,29 +43,8 @@ internal class RoomMemberPresentation(
     }
 
     internal companion object {
-        /**
-         * 取得自風的本地化文字。
-         *
-         * @param wind 玩家的自風。
-         * @return 對應風牌名稱的可翻譯文字。
-         */
-        fun windText(wind: Wind): Component = Component.translatable(
-            when (wind) {
-                Wind.EAST -> MinecraftMessageKeys.TILE_HONOR_EAST
-                Wind.SOUTH -> MinecraftMessageKeys.TILE_HONOR_SOUTH
-                Wind.WEST -> MinecraftMessageKeys.TILE_HONOR_WEST
-                Wind.NORTH -> MinecraftMessageKeys.TILE_HONOR_NORTH
-            },
-        )
-
         /** 莊家自風後方的標記。 */
-        const val DEALER_MARKER: String = "  ●"
-
-        /** 自風列的顏色。 */
-        const val WIND_COLOR: Int = 0xFFFFD45A.toInt()
-
-        /** 分數列的顏色。 */
-        const val SCORE_COLOR: Int = 0xFFF3F3F3.toInt()
+        const val DEALER_MARKER: String = "  ${PlayerInfoStyle.DEALER_MARK}"
     }
 }
 

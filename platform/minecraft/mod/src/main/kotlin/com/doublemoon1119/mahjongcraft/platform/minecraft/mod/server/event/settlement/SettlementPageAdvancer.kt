@@ -1,13 +1,13 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.settlement
 
 import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.parseCanonicalUuidOrNull
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.toBlockPos
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.settlement.PagedSettlementPanel
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.settlement.SettlementPage
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTileEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.context.PresentationMatchLookup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.context.TableContextResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.SettlementPageConfirmationDto
-import net.minecraft.core.BlockPos
 import net.minecraft.server.MinecraftServer
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.server.level.ServerPlayer
@@ -128,7 +128,7 @@ class SettlementPageAdvancer(
         val context = tableContexts.resolve(world.server, tableId, "advanceSettlementPage")?.takeIf { it.world === world } ?: return
         // 整桌沒有在等這個面板，就是打牌途中的面板。
         if (context.tableState.presentationBusyUntilGameTime < panel.endGameTime) return
-        val area = AABB(BlockPos(context.location.x, context.location.y, context.location.z)).inflate(SEARCH_RADIUS)
+        val area = AABB(context.location.toBlockPos()).inflate(SEARCH_RADIUS)
         world.getEntitiesOfClass(Entity::class.java, area).forEach { entity ->
             when (entity) {
                 is PagedSettlementPanel -> if (entity.managedTableId == tableId && entity.pages().isNotEmpty()) entity.bringForward(ticks)

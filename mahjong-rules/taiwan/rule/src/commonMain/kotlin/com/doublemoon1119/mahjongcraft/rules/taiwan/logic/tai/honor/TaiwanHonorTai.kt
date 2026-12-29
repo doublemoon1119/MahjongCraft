@@ -2,8 +2,10 @@ package com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tai.honor
 
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.Wind
+import com.doublemoon1119.mahjongcraft.logic.judgment.HonorSet
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tai.TaiwanTaiResult
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tai.TaiwanTaiType
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tile.tile
 
 /**
  * 計算與字牌有關的台：門風、圈風、三元、小三元、大三元、小四喜、大四喜與字一色。
@@ -25,15 +27,15 @@ fun calculateTaiwanHonorTai(
     roundWind: Wind,
 ): List<TaiwanTaiResult> {
     val results = mutableListOf<TaiwanTaiResult>()
-    val dragonCount = DRAGONS.count { it in triplets }
-    val littleDragons = dragonCount == 2 && pair in DRAGONS
+    val dragonCount = HonorSet.DRAGONS.tiles.count { it in triplets }
+    val littleDragons = dragonCount == 2 && pair in HonorSet.DRAGONS.tiles
     val bigDragons = dragonCount == 3
-    val windCount = WINDS.count { it in triplets }
-    val littleWinds = windCount == 3 && pair in WINDS
+    val windCount = HonorSet.WINDS.tiles.count { it in triplets }
+    val littleWinds = windCount == 3 && pair in HonorSet.WINDS.tiles
     val bigWinds = windCount == 4
     if (!littleWinds && !bigWinds) {
-        if (WINDS[seatWind.ordinal] in triplets) results += TaiwanTaiResult(TaiwanTaiType.SeatWind, 1)
-        if (WINDS[roundWind.ordinal] in triplets) results += TaiwanTaiResult(TaiwanTaiType.RoundWind, 1)
+        if (seatWind.tile in triplets) results += TaiwanTaiResult(TaiwanTaiType.SeatWind, 1)
+        if (roundWind.tile in triplets) results += TaiwanTaiResult(TaiwanTaiType.RoundWind, 1)
     }
     if (!littleDragons && !bigDragons && dragonCount > 0) results += TaiwanTaiResult(TaiwanTaiType.Dragon, dragonCount)
     if (bigDragons) {
@@ -49,9 +51,3 @@ fun calculateTaiwanHonorTai(
     if (allFaces.none { it is Tile.Numeric }) results += TaiwanTaiResult(TaiwanTaiType.AllHonors, 16)
     return results
 }
-
-/** 風牌，依門風順序排列。 */
-private val WINDS: List<Tile> = listOf(Tile.Honor.East, Tile.Honor.South, Tile.Honor.West, Tile.Honor.North)
-
-/** 三元牌。 */
-private val DRAGONS: List<Tile> = listOf(Tile.Honor.Red, Tile.Honor.Green, Tile.Honor.White)

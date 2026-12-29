@@ -149,9 +149,10 @@ rules come from collisions that only showed up in game, so check them even when 
 - If a client receives a message ID that is not registered, it displays the full ID and logs one warning for
   that ID. An argument it cannot understand is preserved in its position as `?`, with one warning. A malformed
   JSON document still decodes to an empty list.
-- Override `maximumFaceUpWallTiles` when the rule reveals tiles of the wall during a round, such as dora indicators in
-  riichi mahjong. Mouse mode lists the revealed tiles in the top left corner and fills up to this number with tile
-  backs. The default of 0 lists only the revealed tiles.
+- When the rule reveals tiles of the wall during a round, such as dora indicators in riichi mahjong, override
+  `MahjongRuleModule.maxFaceUpWallTileCount`. The table keeps room for that many tiles, and the round info of mouse
+  mode and of a replay's seat view fills up to this number with tile backs. The default of 0 lists only the revealed
+  tiles.
 - See the [pairing example registration](../../example/platform/minecraft/common/src/commonMain/kotlin/com/doublemoon1119/mahjongcraft/example/minecraft/presentation/ExamplePairingRoundInfo.kt),
   the [Minecraft mod parameter builder test](../../platform/minecraft/mod/src/test/kotlin/com/doublemoon1119/mahjongcraft/platform/minecraft/mod/text/RoundInfoLineTextBuilderTest.kt)
   and the [example provider test](../../example/platform/minecraft/common/src/commonTest/kotlin/com/doublemoon1119/mahjongcraft/example/minecraft/presentation/ExamplePairingPresentationTest.kt).
@@ -466,7 +467,8 @@ The usual F3+B setting may apply to these previews, consistently with player pre
 Keep the caller's GUI model-view transform intact; reset the origin only for offscreen capture
 using its own projection. Restore graphics and dispatcher settings even when an external renderer
 fails. Isolatable failures
-fall back with bounded retries; cancellation and fatal errors propagate.
+fall back with bounded retries, and fatal errors propagate. These calls are synchronous, so a cancellation
+exception thrown by an extension is isolated like its other failures.
 
 Small portraits may still use a captured model image when an explicit FACE is unavailable. These
 images have their own bounded 64-entry, 128-by-128 cache; a portrait request does not turn a room model
@@ -794,6 +796,16 @@ any theme.
   widths, round info, player indicators, table props and which hands are revealed at an exhaustive draw.
   When the live layout starts using another such value, record it there as well; never work it out again
   on the client from the saved state.
+- Tiles discarded right after being drawn are dimmed in replays only; the live table never marks them. The
+  server works this out while reading the replay, from the drawn tile before each discard, so older replays
+  have it too and nothing extra is saved.
+- Viewing a replay from a seat works like spectating in Mouse Mode and uses the same camera and hand code.
+  `HistoryReplaySeatCamera` holds the camera and `HistoryReplaySeatHand` moves the hand; both change only
+  what is drawn, and the layout stays that of the live table. The zoom and the angle start from the player's
+  Mouse Mode settings, and changes made in a replay are not saved. The free view has its own camera.
+  In a seat view the round and player info is drawn on the screen by `MouseModeInfoPanels`, which Mouse Mode uses too;
+  in the free view it floats above the table. The two views keep separate visibility settings.
+- `HandPoseMotion` moves the tiles that join or leave an enlarged hand, for both the live table and replays.
 - Win records keep the winning tile even when the hand is not revealed, and winners of one discard
   share it. The win effect and hand reveals use timing shared with the live table
   (`WinCelebrationEffectSteps`, `HandRevealSteps`), so change their pacing in one place.

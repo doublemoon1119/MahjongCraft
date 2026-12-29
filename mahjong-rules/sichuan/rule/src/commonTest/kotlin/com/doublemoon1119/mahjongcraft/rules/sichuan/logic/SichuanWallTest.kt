@@ -38,12 +38,12 @@ class SichuanWallTest {
         assertEquals(TileWallPosition(side = 1, stack = 12, layer = 1), result.structure.getValue(result.drawOrder.first().id))
     }
 
-    /** 兩骰總點數從莊家逆時針數面，再從該面右端數相同墩數，最多 12 墩，落在最短一面之內。 */
+    /** 兩骰總點數從莊家逆時針數到開門的牌牆，2 點是下家、12 點是上家，再從該面右端數相同墩數，最多 12 墩，落在最短一面之內。 */
     @Test
     fun `two dice pick the side and the stack of the opening`() {
         assertEquals(WallOpening(wallSideOffsetFromDealer = 0, stacksFromRight = 5), SichuanWallOpeningPolicy.resolve(DiceRollResult.of(listOf(1, 4))))
-        assertEquals(WallOpening(wallSideOffsetFromDealer = 3, stacksFromRight = 12), SichuanWallOpeningPolicy.resolve(DiceRollResult.of(listOf(6, 6))))
-        assertEquals(WallOpening(wallSideOffsetFromDealer = 1, stacksFromRight = 2), SichuanWallOpeningPolicy.resolve(DiceRollResult.of(listOf(1, 1))))
+        assertEquals(WallOpening(wallSideOffsetFromDealer = 1, stacksFromRight = 12), SichuanWallOpeningPolicy.resolve(DiceRollResult.of(listOf(6, 6))))
+        assertEquals(WallOpening(wallSideOffsetFromDealer = 3, stacksFromRight = 2), SichuanWallOpeningPolicy.resolve(DiceRollResult.of(listOf(1, 1))))
     }
 
     /** 手牌依萬、筒、條排列，各花色由小到大。 */

@@ -420,8 +420,7 @@ internal class HistoryArchiveService(
         onArchived: (HistoryArchiveRecord) -> Unit = {},
     ): Int {
         val staged = snapshot.historyRecordingState.pendingEvents.mapTo(mutableSetOf()) { it.matchId.toString() }
-        val active = snapshot.games.values.mapTo(mutableSetOf()) { it.matchId.toString() } +
-            snapshot.historyRecordingState.transfersByMatchId.keys.map { it.toString() }
+        val active = snapshot.continuableMatchIds()
         val gaps = database.readGaps().keys
         val stopped = database.readRecordingStops().keys
         val replays = database.readReplayIds()

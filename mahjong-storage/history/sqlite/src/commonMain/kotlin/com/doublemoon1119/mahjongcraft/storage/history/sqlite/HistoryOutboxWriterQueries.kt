@@ -36,9 +36,7 @@ internal suspend fun HistoryOutboxWriter.summaries(
     cursor: HistorySummaryCursor? = null,
     expectedSessionId: Uuid? = currentSessionId,
 ): HistoryManagementResult<HistorySummaryPage> = manage(expectedSessionId) { activeDatabase, _ ->
-    val snapshot = store.snapshot()
-    val active = snapshot.games.values.mapTo(mutableSetOf()) { it.matchId.toString() } +
-        snapshot.historyRecordingState.transfersByMatchId.keys.map { it.toString() }
+    val active = excludedHistoryMatches()
     activeDatabase.readSummaryPage(limit, cursor, active)
 }
 
@@ -287,8 +285,4 @@ suspend fun HistoryOutboxWriter.archiveStatus(
  *
  * @return 正式遊戲及隔離轉移中場次的識別碼。
  */
-private suspend fun HistoryOutboxWriter.excludedHistoryMatches(): Set<String> {
-    val snapshot = store.snapshot()
-    return snapshot.games.values.mapTo(mutableSetOf()) { it.matchId.toString() } +
-        snapshot.historyRecordingState.transfersByMatchId.keys.map { it.toString() }
-}
+private suspend fun HistoryOutboxWriter.excludedHistoryMatches(): Set<String> = store.snapshot().continuableMatchIds()

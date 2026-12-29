@@ -867,6 +867,9 @@ object MinecraftHistoryScreenKeys {
     /** 可見性畫面「特效」段落的標題。 */
     const val REPLAY_VISIBILITY_EFFECTS = "mahjongcraft.history_screen.replay.visibility.effects"
 
+    /** 可見性畫面「摸切標示」列的名稱。 */
+    const val REPLAY_VISIBILITY_DRAWN_DISCARDS = "mahjongcraft.history_screen.replay.visibility.drawn_discards"
+
     /** 可見性畫面「胡牌特效」列的名稱。 */
     const val REPLAY_VISIBILITY_WIN_EFFECT = "mahjongcraft.history_screen.replay.visibility.win_effect"
 
@@ -897,9 +900,6 @@ object MinecraftHistoryScreenKeys {
     /** 視角所在那一家的人物固定隱藏的原因。 */
     const val REPLAY_VISIBILITY_FIGURE_VIEWED = "mahjongcraft.history_screen.replay.visibility.figure.viewed"
 
-    /** 視角所在那一家的玩家資訊固定隱藏的原因。 */
-    const val REPLAY_VISIBILITY_PLAYER_INFO_VIEWED = "mahjongcraft.history_screen.replay.visibility.player_info.viewed"
-
     /** 本局資訊選擇器的說明。 */
     const val REPLAY_VISIBILITY_ROUND_INFO_DESCRIPTION = "mahjongcraft.history_screen.replay.visibility.round_info.description"
 
@@ -911,6 +911,9 @@ object MinecraftHistoryScreenKeys {
 
     /** 桌上物件選擇器的說明。 */
     const val REPLAY_VISIBILITY_TABLE_PROPS_DESCRIPTION = "mahjongcraft.history_screen.replay.visibility.table_props.description"
+
+    /** 摸切標示選擇器的說明。 */
+    const val REPLAY_VISIBILITY_DRAWN_DISCARDS_DESCRIPTION = "mahjongcraft.history_screen.replay.visibility.drawn_discards.description"
 
     /** 胡牌特效選擇器的說明。 */
     const val REPLAY_VISIBILITY_WIN_EFFECT_DESCRIPTION = "mahjongcraft.history_screen.replay.visibility.win_effect.description"

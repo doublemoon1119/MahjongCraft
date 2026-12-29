@@ -5,7 +5,6 @@ import kotlin.math.atan
 import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.sin
-import kotlin.math.tan
 
 /**
  * 從座位這一側水平看著牌桌上方演出的鏡頭，停住不動。
@@ -33,10 +32,10 @@ class PresentationCameraFraming private constructor(val area: PresentationArea, 
         seatYaw: Double,
         availableDistance: Double = distance,
     ): CameraShot {
-        val used = availableDistance.coerceIn(MIN_DISTANCE, max(distance, MIN_DISTANCE))
+        val used = availableDistance.coerceIn(TableCameraFraming.MIN_DISTANCE, max(distance, TableCameraFraming.MIN_DISTANCE))
         val yaw = seatYaw * PI / 180
         val back = area.front + used
-        val halfFov = atan(HALF_FOV_TANGENT * distance / used).coerceAtMost(MAX_FOV * PI / 360)
+        val halfFov = atan(TableCameraFraming.HALF_FOV_TANGENT * distance / used).coerceAtMost(TableCameraFraming.MAX_FOV * PI / 360)
         return CameraShot(
             pose = CameraPose(
                 x = centerX + sin(yaw) * back,
@@ -52,18 +51,6 @@ class PresentationCameraFraming private constructor(val area: PresentationArea, 
 
     /** 計算鏡頭的入口。 */
     companion object {
-        /** 被擋住而靠近時，視野最多放寬到多少度。 */
-        private const val MAX_FOV: Double = 90.0
-
-        /** 鏡頭離演出至少多遠。 */
-        private const val MIN_DISTANCE: Double = 0.5
-
-        /** 演出的邊緣佔畫面一半的比例，其餘留白。 */
-        private const val COVERAGE: Double = 0.94
-
-        /** 沒有東西擋住時視野一半的正切。 */
-        private val HALF_FOV_TANGENT: Double = tan(TableCameraFraming.FOV * PI / 360)
-
         /**
          * 找出剛好看得到整個範圍的鏡頭。
          *
@@ -72,8 +59,8 @@ class PresentationCameraFraming private constructor(val area: PresentationArea, 
          * @return 鏡頭離這個範圍多遠。
          */
         fun of(area: PresentationArea, aspect: Double): PresentationCameraFraming {
-            val vertical = (area.top - area.bottom) / 2 / (HALF_FOV_TANGENT * COVERAGE)
-            val horizontal = area.halfWidth / (HALF_FOV_TANGENT * COVERAGE * aspect)
+            val vertical = (area.top - area.bottom) / 2 / (TableCameraFraming.HALF_FOV_TANGENT * TableCameraFraming.COVERAGE)
+            val horizontal = area.halfWidth / (TableCameraFraming.HALF_FOV_TANGENT * TableCameraFraming.COVERAGE * aspect)
             return PresentationCameraFraming(area = area, distance = max(vertical, horizontal))
         }
     }

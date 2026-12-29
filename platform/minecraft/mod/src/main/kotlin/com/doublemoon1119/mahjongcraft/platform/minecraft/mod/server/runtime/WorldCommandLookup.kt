@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime
 
 import com.doublemoon1119.mahjongcraft.logic.MahjongCraftPlatformApi
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.command.COMMAND_FAILURE
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.entry.WorldEntryKind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world.WorldCommands
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftMessageKeys
@@ -83,10 +84,5 @@ class WorldCommandLookup(private val holder: WorldRuntimeHolder) {
             builder: SuggestionsBuilder,
             action: (T) -> CompletableFuture<Suggestions>,
         ): CompletableFuture<Suggestions> = this@WorldCommandLookup.suggest(source, builder) { action(handler(it)) }
-    }
-
-    private companion object {
-        /** Brigadier 失敗回傳值。 */
-        const val COMMAND_FAILURE: Int = 0
     }
 }

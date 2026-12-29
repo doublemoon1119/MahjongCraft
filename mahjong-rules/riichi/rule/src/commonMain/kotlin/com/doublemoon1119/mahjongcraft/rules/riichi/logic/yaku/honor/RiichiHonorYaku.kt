@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.honor
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.Wind
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.structure.RiichiFuuro
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.tile.group.tile
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.RiichiYakuResult
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.RiichiYakuType
 
@@ -44,23 +45,13 @@ fun calculateRiichiHonorYaku(
         .eachCount()
 
     // 檢測場風
-    val roundWindTile = when (roundWind) {
-        Wind.EAST -> Tile.Honor.East
-        Wind.SOUTH -> Tile.Honor.South
-        Wind.WEST -> Tile.Honor.West
-        Wind.NORTH -> Tile.Honor.North
-    }
+    val roundWindTile = roundWind.tile
     if ((honorCounts[roundWindTile] ?: 0) >= 3) {
         results.add(RiichiYakuResult.han(RiichiYakuType.RoundWind, 1))
     }
 
     // 檢測自風
-    val seatWindTile = when (seatWind) {
-        Wind.EAST -> Tile.Honor.East
-        Wind.SOUTH -> Tile.Honor.South
-        Wind.WEST -> Tile.Honor.West
-        Wind.NORTH -> Tile.Honor.North
-    }
+    val seatWindTile = seatWind.tile
     if ((honorCounts[seatWindTile] ?: 0) >= 3) {
         results.add(RiichiYakuResult.han(RiichiYakuType.SeatWind, 1))
     }

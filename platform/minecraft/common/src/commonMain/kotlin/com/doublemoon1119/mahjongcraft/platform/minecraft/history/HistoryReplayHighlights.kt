@@ -2,7 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.history
 
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryReplayDiscardDto
 
-/** 牌譜回放場景中發光的牌，判斷方式與對局中相同。 */
+/** 牌譜回放場景中要標示的牌。發光的牌判斷方式與對局中相同，摸切的牌只在回放中標示。 */
 object HistoryReplayHighlights {
     /**
      * 最後打出、仍留在牌河的那張牌。與對局中相同，這張牌被鳴走或和走、這一局已經結束，或還沒有人打牌時沒有。
@@ -17,6 +17,14 @@ object HistoryReplayHighlights {
         val latest = discardOrder.lastOrNull() ?: return null
         return latest.takeIf { index -> discards.any { it.tile == index && !it.isTaken } }
     }
+
+    /**
+     * 摸進後直接打出（摸切）、仍留在牌河的牌。
+     *
+     * @param discards 各家牌河中的牌。
+     * @return 局內牌索引。
+     */
+    fun drawnDiscards(discards: List<HistoryReplayDiscardDto>): Set<Int> = discards.filter { it.isDiscardedFromDraw && !it.isTaken }.mapTo(mutableSetOf()) { it.tile }
 
     /**
      * 與指著的牌相同的其他牌。與對局中相同，依規則把牌換成標準牌面後比較，例如赤五與一般的五相同。

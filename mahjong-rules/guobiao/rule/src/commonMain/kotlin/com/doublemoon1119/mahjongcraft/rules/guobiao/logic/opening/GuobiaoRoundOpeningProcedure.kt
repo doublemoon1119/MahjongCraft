@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.rules.guobiao.logic.opening
 
 import com.doublemoon1119.mahjongcraft.logic.table.layout.WallOpening
+import com.doublemoon1119.mahjongcraft.logic.table.layout.WallRingLayoutSupport
 import com.doublemoon1119.mahjongcraft.logic.table.opening.OpeningDiceRollRequest
 import com.doublemoon1119.mahjongcraft.logic.table.opening.RoundOpeningCompletion
 import com.doublemoon1119.mahjongcraft.logic.table.opening.RoundOpeningContext
@@ -37,8 +38,7 @@ class GuobiaoRoundOpeningProcedure(private val stacksPerSide: Int) : RoundOpenin
                 ),
             )
         require(context.rolls.size == 2) { "Guobiao opening uses exactly two rolls" }
-        // 牌牆的面從莊家開始順時針排列，玩家的行牌順序則是逆時針。
-        val throwerSide = (SIDE_COUNT - throwerOffset) % SIDE_COUNT
+        val throwerSide = WallRingLayoutSupport.sideCountedFromDealer(firstRoll.dice.total)
         val stackIndex = firstRoll.dice.total + secondRoll.dice.total - 1
         return RoundOpeningStep.Complete(
             result = RoundOpeningCompletion(

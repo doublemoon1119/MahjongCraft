@@ -9,7 +9,13 @@ import kotlinx.serialization.Serializable
  * @property tile 捨牌索引。
  * @property isTaken 是否已被副露取走。
  * @property markers 規則提供的公開標記。
+ * @property isDiscardedFromDraw 是否為摸進後直接打出的牌（摸切）。
  */
 @Serializable
 @SerialName("history_replay_discard")
-data class HistoryReplayDiscardDto(val tile: Int, val isTaken: Boolean, val markers: Set<String>)
+data class HistoryReplayDiscardDto(
+    val tile: Int,
+    val isTaken: Boolean,
+    val markers: Set<String>,
+    val isDiscardedFromDraw: Boolean,
+)

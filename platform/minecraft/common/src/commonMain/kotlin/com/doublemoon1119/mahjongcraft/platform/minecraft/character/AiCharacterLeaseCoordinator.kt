@@ -1,9 +1,9 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.character
 
 import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
+import com.doublemoon1119.mahjongcraft.flow.common.error.platform.isIsolatableInSynchronousCall
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.character.v0.AiCharacterOwnership
-import kotlin.coroutines.cancellation.CancellationException
 import kotlin.uuid.Uuid
 
 /**
@@ -209,13 +209,13 @@ class AiCharacterLeaseCoordinator<R>(
     }
 
     /**
-     * 隔離一般擴充失敗，取消與致命錯誤向外傳。
+     * 隔離擴充失敗，包含擴充丟出的取消例外。致命錯誤向外傳。
      *
      * @param key 診斷身分。
      * @param cause 外部回呼失敗。
      */
     private fun handleFailure(key: AiCharacterBindingKey, cause: Throwable) {
-        if (cause is CancellationException || !failurePolicy.isIsolatable(cause)) throw cause
+        if (!failurePolicy.isIsolatableInSynchronousCall(cause)) throw cause
         report(key, cause)
     }
 }

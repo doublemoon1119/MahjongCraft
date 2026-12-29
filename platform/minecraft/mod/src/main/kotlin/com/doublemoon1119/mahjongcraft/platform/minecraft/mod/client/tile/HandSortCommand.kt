@@ -8,6 +8,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.handorder.C
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.handorder.ClientAutoSortHandPreferenceUpdateResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientEvents
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.command.COMMAND_FAILURE
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.command.COMMAND_SUCCESS
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.notification.PlayerFeedbackPublisher
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.configSaveFailureMessage
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftMessageKeys
@@ -105,11 +107,5 @@ class HandSortCommand(
     private companion object {
         /** `hand_sort` 子指令節點。 */
         const val HAND_SORT_SUBCOMMAND: String = "hand_sort"
-
-        /** Brigadier 成功回傳值。 */
-        const val COMMAND_SUCCESS: Int = 1
-
-        /** Brigadier 失敗回傳值。 */
-        const val COMMAND_FAILURE: Int = 0
     }
 }

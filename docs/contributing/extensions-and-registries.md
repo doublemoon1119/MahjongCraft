@@ -480,6 +480,9 @@ is a promise to extensions. Everything else may change without notice.
   - A breaking redesign of a subsystem adds the next version, such as `v1`, beside the existing one
     instead of changing it in place, so extensions built against the older version keep working.
 - When adding a public type, decide which kind it is and place it accordingly.
+- Before adding a public declaration, look for one that already gives the same information or does the same thing, in
+  the rule module, the other subsystems and the other modules. Extend or use that one instead, so extension authors
+  never state the same fact twice. When none fits, say in the commit message why.
 
 Platform adapters list their protected packages in their own guides. For example, see the
 [Minecraft API scope](minecraft-presentation.md#public-api-compatibility). A new platform records its scope

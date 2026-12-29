@@ -59,6 +59,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.M
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModeController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModeDicePopupRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModeHudPositions
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModeInfoPanels
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModeInfoRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModeLayoutExamples
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModePointer
@@ -160,6 +161,7 @@ val modClientModule = module {
 
     single<MouseModeCamera>()
     single<MouseModeHudPositions>()
+    single<MouseModeInfoPanels>()
     single<MouseModeInfoRenderer>()
     single<MouseModeLayoutExampleRenderer>() bind MouseModeLayoutExamples::class
     single<MouseModePopupRenderer>()

@@ -8,6 +8,7 @@ import com.doublemoon1119.mahjongcraft.format.protocol.message.HistorySortFieldD
 import com.doublemoon1119.mahjongcraft.platform.minecraft.background.InterfaceBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.MinecraftHistoryScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.background.fillBackground
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.fitClientText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.ControlTooltip
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.CycleButtonInput
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.DropdownOption
@@ -18,9 +19,11 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.PixelIc
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.RestartableMarqueeButtonWidget
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.RowStripe
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.ScreenRendering
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.scroll.PixelScrollState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.scroll.VerticalScrollbar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryBrowseQuery
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryBrowseStatus
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryCardStyle
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryPageFrame
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryPaging
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryScreenLayout
@@ -80,11 +83,8 @@ internal class HistoryListScreen(
     /** 已套用條件的篩選入口。 */
     private var filterButton: Button? = null
 
-    /** 是否正在拖曳捲軸。 */
-    private var scrollDragging = false
-
-    /** 拖曳時游標在捲軸滑塊內的抓取偏移。 */
-    private var scrollGrabOffset = 0.0
+    /** 捲軸拖曳狀態。捲動位置保存在查詢狀態，見 [scroll]。 */
+    private val scrolling = PixelScrollState()
 
     /** 查詢載入期間仍可顯示的上一批資料。 */
     private var cachedEntries: List<HistoryMatchSummaryDto> = emptyList()
@@ -103,7 +103,7 @@ internal class HistoryListScreen(
             showLabelWidth = font.width(showLabel()),
             sortLabelWidth = font.width(sortLabel()),
         )
-        scrollDragging = false
+        scrolling.release()
         clearWidgets()
         filterButton = button(Component.translatable(MinecraftHistoryScreenKeys.FILTERS_BUTTON), layout.filters) { session.openFilters() }
         scopeButton = addRenderableWidget(
@@ -178,21 +178,15 @@ internal class HistoryListScreen(
     override fun mouseWheelScrolled(mouseX: Double, mouseY: Double, amount: Double): Boolean {
         if (dropdown.mouseScrolled(font, height, amount)) return true
         if (mouseY < layout.contentTop || mouseY > layout.contentBottom) return super.mouseWheelScrolled(mouseX, mouseY, amount)
-        session.controller.rememberListPosition(layout.clampScroll(scroll - amount * 18.0, contentHeight(displayEntries())))
+        updateScroll { height -> scrollBy(amount = amount, layout = layout, contentHeight = height, step = HistoryCardStyle.SCROLL_STEP) }
         return true
     }
 
     override fun mouseClicked(mouseX: Double, mouseY: Double, button: Int): Boolean {
         if (dropdown.mouseClicked(font, height, mouseX, mouseY, button)) return true
-        val scrollbar = layout.scrollbar(contentHeight(displayEntries()), scroll)
-        if (button == 0 && scrollbar.maximumScroll > 0 && layout.isOverScrollbar(mouseX, mouseY)) {
-            scrollDragging = true
-            scrollGrabOffset = scrollbar.grabOffset(mouseY)
-            updateDragScroll(mouseY)
-            return true
-        }
+        if (button == 0 && layout.isOverScrollbar(mouseX, mouseY) && updateScroll { height -> press(mouseY = mouseY, layout = layout, contentHeight = height) }) return true
         val list = session.controller.state.value.list
-        if (button == 0 && !scrollDragging && list.status == HistoryBrowseStatus.Ready) {
+        if (button == 0 && !scrolling.isDragging && list.status == HistoryBrowseStatus.Ready) {
             val index = layout.cardIndexAt(mouseX, mouseY, scroll, list.entries.map(::entryHeight))
             if (index != null) {
                 val matchId = list.entries[index].matchId
@@ -205,16 +199,15 @@ internal class HistoryListScreen(
 
     override fun mouseDragged(mouseX: Double, mouseY: Double, button: Int, deltaX: Double, deltaY: Double): Boolean {
         if (dropdown.isOpen) return true
-        if (scrollDragging && button == 0) {
-            updateDragScroll(mouseY)
+        if (scrolling.isDragging && button == 0) {
+            updateScroll { height -> drag(mouseY = mouseY, layout = layout, contentHeight = height) }
             return true
         }
         return super.mouseDragged(mouseX, mouseY, button, deltaX, deltaY)
     }
 
     override fun mouseReleased(mouseX: Double, mouseY: Double, button: Int): Boolean {
-        val handled = scrollDragging && button == 0
-        scrollDragging = false
+        val handled = scrolling.release() && button == 0
         return handled || super.mouseReleased(mouseX, mouseY, button)
     }
 
@@ -224,13 +217,17 @@ internal class HistoryListScreen(
     }
 
     /**
-     * 依拖曳位置更新列表捲動偏移。
+     * 從保存的位置開始捲動，再保存新的位置。
      *
-     * @param mouseY 游標垂直座標。
+     * @param T 操作的結果。
+     * @param change 對捲動狀態的操作，參數為內容總高度。
+     * @return [change] 的結果。
      */
-    private fun updateDragScroll(mouseY: Double) {
-        val scrollbar = layout.scrollbar(contentHeight(displayEntries()), scroll)
-        session.controller.rememberListPosition(scrollbar.scrollIndexFor(mouseY, scrollGrabOffset).toDouble())
+    private inline fun <T> updateScroll(change: PixelScrollState.(Int) -> T): T {
+        scrolling.moveTo(scroll)
+        val result = scrolling.change(contentHeight(displayEntries()))
+        session.controller.rememberListPosition(scrolling.offset)
+        return result
     }
 
     /** 取得目前顯示的資料，讓繪製、滾輪與拖曳使用相同的內容高度。 */
@@ -477,7 +474,7 @@ internal class HistoryListScreen(
             val cardHeight = entryHeight(entry)
             val bounds = layout.cardBounds(y, cardHeight)
             if (y + cardHeight >= layout.contentTop && y <= layout.contentBottom) {
-                val hovered = !scrollDragging &&
+                val hovered = !scrolling.isDragging &&
                     mouseX in bounds.x until bounds.x + bounds.width &&
                     mouseY in layout.contentTop until layout.contentBottom &&
                     mouseY in bounds.y until bounds.y + bounds.height
@@ -525,7 +522,7 @@ internal class HistoryListScreen(
                     context.drawString(font, Component.literal(result?.finalRank?.toString() ?: "—"), rankX, rowY + 1, 0xcccccc)
                     session.participants.render(participant, context, faceX, FormScreenLayout.iconTopCenteredOnText(rowY + 1, FACE_SIZE), FACE_SIZE, matchId = entry.matchId)
                     val nameWidth = (scoreRight - scoreWidth - 12 - nameX).coerceAtLeast(1)
-                    val name = HistoryScreenText.trim(session.participants.name(participant, entry.participants, entry.matchId).string, nameWidth, font::width)
+                    val name = fitClientText(session.participants.name(participant, entry.participants, entry.matchId).string, nameWidth, font::width)
                     context.drawString(font, Component.literal(name), nameX, rowY + 1, if (participant.playerId == ownId) 0x8ed5df else 0xffffff)
                     val score = result?.finalScore?.toString() ?: "—"
                     context.drawString(font, Component.literal(score), scoreRight - font.width(score), rowY + 1, 0xdddddd)

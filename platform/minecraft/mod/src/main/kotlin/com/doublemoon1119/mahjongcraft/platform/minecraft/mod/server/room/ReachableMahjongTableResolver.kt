@@ -2,6 +2,8 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.LocatedMahjongTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.MahjongTableLookup
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.dimensionId
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.toBlockPos
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.blockInteractionReach
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.DimensionChunkKey
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.MahjongTableSpace
@@ -33,7 +35,7 @@ class ReachableMahjongTableResolver(
      */
     internal fun findReachable(player: ServerPlayer): List<LocatedMahjongTable> {
         val world = player.serverLevel()
-        val dimensionId = world.dimension().location().toString()
+        val dimensionId = world.dimensionId
         val chunkX = player.blockX shr CHUNK_COORDINATE_SHIFT
         val chunkZ = player.blockZ shr CHUNK_COORDINATE_SHIFT
         val reachDistance = reachDistanceFor(player)
@@ -42,7 +44,7 @@ class ReachableMahjongTableResolver(
             .flatMap { dx -> (-1..1).asSequence().map { dz -> DimensionChunkKey(dimensionId, chunkX + dx, chunkZ + dz) } }
             .flatMap { key -> tableLocationRegistry.getByChunk(key).asSequence() }
             .mapNotNull { entry ->
-                val pos = BlockPos(entry.location.x, entry.location.y, entry.location.z)
+                val pos = entry.location.toBlockPos()
                 val table = MahjongTableLookup.find(world, pos) ?: return@mapNotNull null
                 table.takeIf { distanceTo(player, pos) <= reachDistance }
             }

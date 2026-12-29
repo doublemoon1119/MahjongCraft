@@ -49,7 +49,7 @@ sealed interface GameConfigEditorSpec {
      * @property step 輸入步進值。
      * @property multipleOf 值必須是這個數的倍數，例如點數只能以 100 為單位時為 100。預設為 1，不限制。
      * @property nullable 是否允許空值。
-     * @property unitTranslationKey 單位翻譯鍵。
+     * @property unitTranslationKey 沒有作用，房間設定不顯示單位。
      */
     data class IntegerInput(
         val minimum: Int,
@@ -57,6 +57,7 @@ sealed interface GameConfigEditorSpec {
         val step: Int = 1,
         val multipleOf: Int = 1,
         val nullable: Boolean = false,
+        @Deprecated("Has no effect: the room settings show no units.")
         val unitTranslationKey: String? = null,
     ) : GameConfigEditorSpec {
         init {

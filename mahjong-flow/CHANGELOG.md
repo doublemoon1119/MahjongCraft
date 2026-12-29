@@ -19,6 +19,7 @@ Changes to the MahjongCraft flow library: rooms, matches and their services. The
   drawn slot into the standing tiles, and turns `TileReplacementRounds` steps into table steps and history rounds.
 - `PaymentReasonOutcomeDetail`: an `ExtensionRoundOutcomeDetail` that also implements it names why players pay for a
   special win, such as a liability payment. The settlement and the match record list those payments under that reason.
+- `HistoryReplayDiscard.isDiscardedFromDraw`: whether a discard of a replayed round was made right after drawing the tile.
 
 ### Changed
 
@@ -34,6 +35,8 @@ Changes to the MahjongCraft flow library: rooms, matches and their services. The
 
 - When a win on a declared tile, such as robbing a kan, does not end the round, that tile now moves from the
   declarer's hand to their discards. The match used to be aborted at the declarer's next decision.
+- A cancellation thrown by a `WinCelebrationCueResolver` is reported as a failure of that resolver, and that winner has no
+  celebration cues. It used to interrupt the presentation of a win that was already committed.
 
 ## 0.4.1 - 2026-12-24
 

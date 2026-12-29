@@ -56,6 +56,10 @@ internal class HistoryReplayStepSequence(
     /** 任何一段有動作的牌，依局內牌索引。與對局中相同，動畫播放中這些牌不參與發光。 */
     val movingTiles: Set<Int> = this.segments.flatMapTo(mutableSetOf()) { it.movingTiles }
 
+    /** 目前與之後的段落中有動作的牌，依局內牌索引。已經停在最後位置的牌不包含在內，整步播完時為空集合。 */
+    val pendingTiles: Set<Int>
+        get() = if (finished) emptySet() else segments.drop(current).flatMapTo(mutableSetOf()) { it.movingTiles }
+
     /**
      * 往前播放一段時間，一段播完時把剩下的時間接著給下一段。
      *
@@ -102,6 +106,9 @@ internal class HistoryReplayStepSequence(
         val segment = segments.getOrNull(current) ?: return final
         return segment.after.filterKeys { it !in final } + final
     }
+
+    /** 目前這一段結束時的擺放，依局內牌索引。牌在這一段一開始就算在新的位置，與對局中相同。 */
+    val arrangement: Map<Int, ArrangedTile> get() = segments.getOrNull(current)?.after ?: final
 
     /**
      * 有動作的牌在目前這一刻的樣子。

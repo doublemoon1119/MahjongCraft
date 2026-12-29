@@ -1,19 +1,20 @@
 package com.doublemoon1119.mahjongcraft.rules.taiwan.logic.layout
 
-import com.doublemoon1119.mahjongcraft.logic.base.MeldType
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.layout.InitialPhysicalWallLayoutContext
 import com.doublemoon1119.mahjongcraft.logic.table.layout.ReservedWallInitialShape
 import com.doublemoon1119.mahjongcraft.logic.table.layout.ReservedWallTrackScope
 import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallPlacement
+import com.doublemoon1119.mahjongcraft.logic.table.layout.WallRingLayoutSupport
 import com.doublemoon1119.mahjongcraft.logic.table.layout.policy.InitialPhysicalWallLayoutDecision
 import com.doublemoon1119.mahjongcraft.logic.table.layout.policy.PhysicalWallLayoutPolicy
 import com.doublemoon1119.mahjongcraft.logic.table.layout.policy.PhysicalWallLayoutTransitionContext
 import com.doublemoon1119.mahjongcraft.logic.table.layout.policy.PhysicalWallLayoutTransitionDecision
 import com.doublemoon1119.mahjongcraft.logic.table.layout.policy.ReplenishingReservedWallPhysicalLayoutPolicy
 import com.doublemoon1119.mahjongcraft.metadata.MahjongCraftMetadata
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanPlayerTileAreaIds
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tile.flowers
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tile.isKan
 
 /**
  * 台灣麻將的保留區分界與補花、槓後補牌布局。
@@ -33,8 +34,8 @@ class TaiwanPhysicalWallLayoutPolicy(
         maximumSupplementalDrawCount = if (config.useFlowerTiles) MAX_FLOWER_AND_KAN_DRAWS else MAX_KAN_DRAWS,
         initialShape = ReservedWallInitialShape.STACKED,
         trackScope = ReservedWallTrackScope.CIRCULAR,
-        sideCount = SIDE_COUNT,
-        stacksPerSide = if (config.useFlowerTiles) STACKS_PER_SIDE_WITH_FLOWERS else STACKS_PER_SIDE_WITHOUT_FLOWERS,
+        sideCount = WallRingLayoutSupport.FOUR_SIDE_COUNT,
+        stacksPerSide = TaiwanWallLayout.stacksPerSide(config),
         reservedWallGapStacks = RESERVED_WALL_GAP_STACKS,
         completedDrawCount = Companion::completedSupplementalDrawCount,
         invalidStateReasonId = INVALID_STATE_REASON_ID,
@@ -67,15 +68,6 @@ class TaiwanPhysicalWallLayoutPolicy(
         /** 一副牌最多八張花牌。 */
         private const val MAX_FLOWER_DRAWS = 8
 
-        /** 台灣麻將的牌牆面數。 */
-        private const val SIDE_COUNT = 4
-
-        /** 不使用花牌時每面的墩數。 */
-        private const val STACKS_PER_SIDE_WITHOUT_FLOWERS = 17
-
-        /** 使用花牌時每面的墩數。 */
-        private const val STACKS_PER_SIDE_WITH_FLOWERS = 18
-
         /** 四槓流局前最多完成的槓後補牌數。 */
         private const val MAX_KAN_DRAWS = 4
 
@@ -87,11 +79,7 @@ class TaiwanPhysicalWallLayoutPolicy(
 
         /** 已公開花牌與已完成槓子的合計數，即已從保留區補牌的次數。 */
         internal fun completedSupplementalDrawCount(state: TableState): Int = state.players.sumOf { player ->
-            val flowerCount = player.tileAreas[TaiwanPlayerTileAreaIds.FLOWERS]?.tiles?.size ?: 0
-            val kanCount = player.hand.melds.count { meld ->
-                meld.type == MeldType.OpenKan || meld.type == MeldType.AddedKan || meld.type == MeldType.ClosedKan
-            }
-            flowerCount + kanCount
+            player.flowers.size + player.hand.melds.count { it.isKan }
         }
 
         /** 初始保留區張數或形狀不符合台麻契約。 */

@@ -1,21 +1,20 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.overlay
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.MahjongTableLookup
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.toBlockPos
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ManagedEntityOwnership
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongRoundInfoEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.entity.ModEntities
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.EntitySpawnGateway
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.TableWorldEntityClearer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.tile.EntityMahjongTileWallPresenter
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.worldOf
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.info.MahjongRoundInfoPresentation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.info.MahjongRoundInfoPresentationResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.info.MahjongRoundInfoPresenter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileTableLayout
 import net.minecraft.core.BlockPos
-import net.minecraft.core.registries.Registries
-import net.minecraft.resources.ResourceKey
-import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.MinecraftServer
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.world.entity.Entity
@@ -36,7 +35,7 @@ class EntityMahjongRoundInfoPresenter(
 ) : MahjongRoundInfoPresenter,
     TableWorldEntityClearer {
     override fun present(presentation: MahjongRoundInfoPresentation): MahjongRoundInfoPresentationResult {
-        val world = resolveWorld(presentation.tableLocation) ?: return MahjongRoundInfoPresentationResult.TABLE_NOT_FOUND
+        val world = server.worldOf(presentation.tableLocation) ?: return MahjongRoundInfoPresentationResult.TABLE_NOT_FOUND
         val controllerPos = presentation.tableLocation.toBlockPos()
         val table = MahjongTableLookup.find(world, controllerPos, presentation.tableId)
             ?: return MahjongRoundInfoPresentationResult.TABLE_NOT_FOUND
@@ -64,11 +63,11 @@ class EntityMahjongRoundInfoPresenter(
         return MahjongRoundInfoPresentationResult.PRESENTED
     }
 
-    override fun clear(tableId: Uuid, matchId: Uuid, tableLocation: TableLocation): Int = resolveWorld(tableLocation)?.let { world ->
+    override fun clear(tableId: Uuid, matchId: Uuid, tableLocation: TableLocation): Int = server.worldOf(tableLocation)?.let { world ->
         findManagedDisplays(world, tableId, matchId, tableLocation.toBlockPos()).onEach(MahjongRoundInfoEntity::discard).size
     } ?: 0
 
-    override fun clearTable(tableId: Uuid, tableLocation: TableLocation): Int = resolveWorld(tableLocation)?.let { clearIn(it, tableId, tableLocation.toBlockPos()) } ?: 0
+    override fun clearTable(tableId: Uuid, tableLocation: TableLocation): Int = server.worldOf(tableLocation)?.let { clearIn(it, tableId, tableLocation.toBlockPos()) } ?: 0
 
     /** 見 [TableWorldEntityClearer.findIn]。 */
     override fun findIn(world: ServerLevel, tableId: Uuid, controllerPos: BlockPos): List<Entity> = findManagedDisplays(world, tableId, matchId = null, controllerPos = controllerPos)
@@ -99,18 +98,6 @@ class EntityMahjongRoundInfoPresenter(
     }
 
     /**
-     * 由版本無關 dimension ID 取得這個世界的伺服器上的世界。
-     *
-     * @param location 桌子位置。
-     * @return 對應的已載入伺服器世界。無法解析時為 null。
-     */
-    private fun resolveWorld(location: TableLocation): ServerLevel? {
-        val identifier = ResourceLocation.tryParse(location.dimensionId) ?: return null
-        val worldKey = ResourceKey.create(Registries.DIMENSION, identifier)
-        return server.getLevel(worldKey)
-    }
-
-    /**
      * 只查詢桌子結構附近並以同步 UUID 精確篩選，避免掃描整個 dimension。
      *
      * @param world 要搜尋的伺服器世界。
@@ -133,11 +120,4 @@ class EntityMahjongRoundInfoPresenter(
         ),
     ) { display -> display.managedTableId == tableId }
         .let { displays -> ManagedEntityOwnership.scopeToMatch(world, displays, tableId, matchId, MahjongRoundInfoEntity::managedMatchId) }
-
-    /**
-     * 將版本無關 table location 轉回 Minecraft 方塊座標。
-     *
-     * @return 對應的 Minecraft 方塊位置。
-     */
-    private fun TableLocation.toBlockPos(): BlockPos = BlockPos(x, y, z)
 }

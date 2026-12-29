@@ -3417,7 +3417,10 @@ public final class com/doublemoon1119/mahjongcraft/logic/table/layout/WallOpenin
 public final class com/doublemoon1119/mahjongcraft/logic/table/layout/WallRingLayoutSupport {
 	public static final field FOUR_SIDE_COUNT I
 	public static final field INSTANCE Lcom/doublemoon1119/mahjongcraft/logic/table/layout/WallRingLayoutSupport;
+	public final fun getFOUR_SIDE_ARRANGEMENT ()Lcom/doublemoon1119/mahjongcraft/logic/table/layout/TileWallSideArrangement;
 	public final fun resolve (Ljava/util/List;Lcom/doublemoon1119/mahjongcraft/logic/table/layout/WallOpening;Ljava/util/List;I)Lcom/doublemoon1119/mahjongcraft/logic/table/layout/TileWallLayoutResult;
+	public final fun sideCountedFromDealer (II)I
+	public static synthetic fun sideCountedFromDealer$default (Lcom/doublemoon1119/mahjongcraft/logic/table/layout/WallRingLayoutSupport;IIILjava/lang/Object;)I
 }
 
 public abstract interface class com/doublemoon1119/mahjongcraft/logic/table/layout/policy/InitialPhysicalWallLayoutDecision {

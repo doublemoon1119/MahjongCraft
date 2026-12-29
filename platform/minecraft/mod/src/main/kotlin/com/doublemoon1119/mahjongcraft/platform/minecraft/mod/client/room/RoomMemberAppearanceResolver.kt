@@ -5,7 +5,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.v0.RoomMember
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.v0.RoomMemberAppearanceSource
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.RoomMemberAppearanceSourceProviderException
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.RoomMemberAppearanceSourceRegistry
-import kotlinx.coroutines.CancellationException
 import kotlin.uuid.Uuid
 
 /**
@@ -35,7 +34,7 @@ internal class RoomMemberAppearanceResolver(
 
     /**
      * 解析指定成員的外觀呈現方式，並對相同的一般失敗來源只回傳一次警告。
-     * 取消例外與致命錯誤直接外傳，不改用預設外觀。
+     * 來源丟出的取消例外也算失敗。致命錯誤直接外傳，不改用預設外觀。
      *
      * @param playerId 成員的玩家識別碼。
      * @param isAi 成員是否由 AI 操控。
@@ -46,8 +45,6 @@ internal class RoomMemberAppearanceResolver(
     fun resolve(playerId: Uuid, isAi: Boolean, character: AiCharacterDefinition? = null, hasLiveModel: Boolean = false): Resolution {
         val source = try {
             sources.resolve(RoomMemberAppearanceContext(playerId, isAi, character, hasLiveModel))
-        } catch (cancelled: CancellationException) {
-            throw cancelled
         } catch (cause: Exception) {
             val providerId = (cause as? RoomMemberAppearanceSourceProviderException)?.providerId ?: REGISTRY_PROVIDER_ID
             val warning = Warning.ProviderFailed(providerId, cause).takeIf { warnedProviderIds.add(providerId) }

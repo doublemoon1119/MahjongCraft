@@ -1,8 +1,8 @@
 package com.doublemoon1119.mahjongcraft.flow.server.history.storage
 
-import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.HistoryRecordingDecision
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateSnapshot
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
+import com.doublemoon1119.mahjongcraft.flow.server.state.provesRecording
 import kotlin.time.Clock
 
 /**
@@ -53,14 +53,7 @@ class HistoryStorageQueryService(
      */
     private fun recordingEvidence(snapshot: AuthoritativeStateSnapshot): Set<String> {
         val recording = snapshot.historyRecordingState
-        val decisions = recording.decisionsByMatchId.filterValues {
-            it == HistoryRecordingDecision.RECORDING ||
-                it == HistoryRecordingDecision.STOPPED_CONFIG_DISABLED ||
-                it == HistoryRecordingDecision.STOPPED_STORAGE_UNAVAILABLE ||
-                it == HistoryRecordingDecision.STOPPED_PRUNED ||
-                it == HistoryRecordingDecision.STOPPED_TRANSFER_INTERRUPTED ||
-                it == HistoryRecordingDecision.STOPPED_EXTERNALLY_MODIFIED
-        }.keys
+        val decisions = recording.decisionsByMatchId.filterValues { it.provesRecording }.keys
         return buildSet {
             addAll(recording.nextSequenceByMatchId.keys)
             addAll(recording.firstMissingSequenceByMatchId.keys)

@@ -1,13 +1,13 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.seating
 
 import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
+import com.doublemoon1119.mahjongcraft.flow.common.error.platform.isIsolatableInSynchronousCall
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.seating.v0.RegisteredSeatProvider
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.seating.v0.SeatGeometry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.seating.v0.SeatIdentity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.seating.v0.SeatRequest
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.seating.v0.SeatState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.seating.v0.SeatTarget
-import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.abs
 
 /**
@@ -86,10 +86,8 @@ class SeatAssignmentCoordinator<W, R, S>(
             }
             if (!environment.unchanged(rider, original)) error("Seat provider changed rider during validation")
             return if (allowStanding && environment.stand(world, rider, request)) SeatAssignmentResult.STANDING else SeatAssignmentResult.BLOCKED
-        } catch (cause: CancellationException) {
-            throw cause
         } catch (cause: Throwable) {
-            if (!failurePolicy.isIsolatable(cause)) throw cause
+            if (!failurePolicy.isIsolatableInSynchronousCall(cause)) throw cause
             report(providerId, rider, cause)
             environment.recover(rider, original)
             return SeatAssignmentResult.FAILED
@@ -127,10 +125,8 @@ class SeatAssignmentCoordinator<W, R, S>(
                 ?: request.seat.takeIf { environment.canStand(world, rider, request) }
             check(environment.unchanged(rider, original)) { "Seat provider changed rider during preview" }
             return geometry?.takeIf { matches(it, request) }
-        } catch (cause: CancellationException) {
-            throw cause
         } catch (cause: Throwable) {
-            if (!failurePolicy.isIsolatable(cause)) throw cause
+            if (!failurePolicy.isIsolatableInSynchronousCall(cause)) throw cause
             report(providerId, rider, cause)
             environment.recover(rider, original)
             return null
@@ -181,10 +177,8 @@ class SeatAssignmentCoordinator<W, R, S>(
                 return SeatInspection(SeatState.SEATED, geometry)
             }
             return if (environment.hasVehicle(rider)) SeatInspection(SeatState.INVALID, null) else SeatInspection(SeatState.AVAILABLE, geometry)
-        } catch (cause: CancellationException) {
-            throw cause
         } catch (cause: Throwable) {
-            if (!failurePolicy.isIsolatable(cause)) throw cause
+            if (!failurePolicy.isIsolatableInSynchronousCall(cause)) throw cause
             report(providerId, rider, cause)
             environment.recover(rider, original)
             return SeatInspection(SeatState.FAILED, null)
@@ -211,10 +205,8 @@ class SeatAssignmentCoordinator<W, R, S>(
         try {
             val relevant = inspectTargets(world, rider, request, original) { providerId = it }
             return relevant.all { it.third == SeatState.INVALID }
-        } catch (cause: CancellationException) {
-            throw cause
         } catch (cause: Throwable) {
-            if (!failurePolicy.isIsolatable(cause)) throw cause
+            if (!failurePolicy.isIsolatableInSynchronousCall(cause)) throw cause
             report(providerId, rider, cause)
             environment.recover(rider, original)
             return false
@@ -308,10 +300,8 @@ class SeatAssignmentCoordinator<W, R, S>(
             }
             if (!environment.unchanged(rider, original)) error("Seat provider changed rider while looking up the current seat")
             if (seatedElsewhere) environment.leaveSeat(rider)
-        } catch (cause: CancellationException) {
-            throw cause
         } catch (cause: Throwable) {
-            if (!failurePolicy.isIsolatable(cause)) throw cause
+            if (!failurePolicy.isIsolatableInSynchronousCall(cause)) throw cause
             report(providerId, rider, cause)
             environment.recover(rider, original)
         }

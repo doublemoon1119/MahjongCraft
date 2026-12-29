@@ -62,7 +62,7 @@ class DebugRoomSeedTest {
 
     private companion object {
         /** 第一局有牌跨過空座位的種子。 */
-        const val CROSS_GAP_SEED = "cross-gap-8"
+        const val CROSS_GAP_SEED = "cross-gap-1"
 
         /** 第一局沒有牌跨過空座位的種子。 */
         const val NO_CROSSING_SEED = "cross-gap"

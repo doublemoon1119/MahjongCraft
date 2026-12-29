@@ -13,6 +13,7 @@ import kotlinx.serialization.json.JsonElement
  * @property seatCount header 玩家數。
  * @property componentViews 牌面特徵的保存轉換。
  * @property poses 依牌索引保存的共同姿態。沒有紀錄的牌不列入。
+ * @property drawnDiscards 摸進後直接打出的牌索引。
  */
 internal class HistoryReplayProjectionContext(
     private val budget: ReplayReadBudget,
@@ -20,6 +21,7 @@ internal class HistoryReplayProjectionContext(
     private val seatCount: Int,
     val componentViews: ComponentViewPersistenceRegistry,
     val poses: Map<Int, TilePose> = emptyMap(),
+    val drawnDiscards: Set<Int> = emptySet(),
 ) {
     /**
      * 建立同局實體牌參照。

@@ -8,6 +8,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.v0.GameConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.v0.GameConfigPresentationValue
 import com.doublemoon1119.mahjongcraft.platform.minecraft.catalogue.RuleCatalogueBrowseContext
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.MinecraftHistoryScreenKeys
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.fitClientText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.ControlTooltip
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.FormScreenLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.MahjongScreen
@@ -16,11 +17,14 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.ScreenR
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.TabStripLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.TabWidget
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.applyTabScroll
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.scroll.ScrollState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.scroll.VerticalScrollbar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryBrowseStatus
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryScreenText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.translationKey
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.gameConfigPresentationText
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.nameText
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.optionText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.GameConfigVariantResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.ResolvedGameConfigPresentation
 import net.minecraft.ChatFormatting
@@ -39,14 +43,8 @@ import org.lwjgl.glfw.GLFW
 internal class HistoryRuleSettingsScreen(
     private val session: HistoryBrowseSession,
 ) : MahjongScreen(Component.translatable(MinecraftHistoryScreenKeys.RULE_SETTINGS_TITLE)) {
-    /** 第一個可見欄位的索引。 */
-    private var scrollIndex = 0
-
-    /** 捲軸是否正在拖曳。 */
-    private var dragging = false
-
-    /** 捲軸拖曳時游標相對滑塊上界的偏移。 */
-    private var grabOffset = 0.0
+    /** 欄位的捲動與捲軸拖曳狀態。 */
+    private val scroll = ScrollState()
 
     /** 目前選中的分類。尚未選擇時為 null，改用第一個分類。 */
     private var selectedCategoryId: String? = null
@@ -83,7 +81,7 @@ internal class HistoryRuleSettingsScreen(
         get() = FormScreenLayout(windowWidth = width, windowHeight = height, hasPageSwitch = false, hasRuleRow = false, headerHeight = HEADER_HEIGHT)
 
     override fun init() {
-        dragging = false
+        scroll.endDrag()
         clearWidgets()
         val layout = layout
         val footer = layout.footer(buttonCount = 2)
@@ -143,7 +141,7 @@ internal class HistoryRuleSettingsScreen(
                     onSelect = {
                         selectedCategoryId = category.id
                         revealSelectedTab = true
-                        scrollIndex = 0
+                        scroll.reset()
                         rebuildWidgets()
                     },
                 ),
@@ -256,7 +254,7 @@ internal class HistoryRuleSettingsScreen(
             return true
         }
         if (mouseY >= layout.fieldsTop && mouseY < layout.fieldsBottom && amount != 0.0) {
-            scrollIndex = (scrollIndex + if (amount < 0) 1 else -1).coerceIn(0, maximumScroll())
+            scroll.scrollBy(amount, maximumScroll())
             return true
         }
         return super.mouseWheelScrolled(mouseX, mouseY, amount)
@@ -272,11 +270,9 @@ internal class HistoryRuleSettingsScreen(
      */
     override fun mouseClicked(mouseX: Double, mouseY: Double, button: Int): Boolean {
         val layout = layout
-        val bar = layout.scrollbar(fieldCount = currentFields().size, scrollIndex = scrollIndex)
+        val bar = layout.scrollbar(fieldCount = currentFields().size, scrollIndex = scroll.index)
         if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT && bar.maximumScroll > 0 && layout.isOverScrollbar(mouseX, mouseY)) {
-            dragging = true
-            grabOffset = bar.grabOffset(mouseY)
-            scrollIndex = bar.scrollIndexFor(mouseY, grabOffset)
+            scroll.beginDrag(mouseY, bar)
             return true
         }
         return super.mouseClicked(mouseX, mouseY, button)
@@ -293,11 +289,13 @@ internal class HistoryRuleSettingsScreen(
      * @return 是否處理此輸入。
      */
     override fun mouseDragged(mouseX: Double, mouseY: Double, button: Int, deltaX: Double, deltaY: Double): Boolean {
-        if (dragging && button == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
-            scrollIndex = layout.scrollbar(fieldCount = currentFields().size, scrollIndex = scrollIndex).scrollIndexFor(mouseY, grabOffset)
-            return true
-        }
-        return super.mouseDragged(mouseX, mouseY, button, deltaX, deltaY)
+        val handled = scroll.handleDrag(
+            button = button,
+            mouseY = mouseY,
+            layout = { layout.scrollbar(fieldCount = currentFields().size, scrollIndex = scroll.index) },
+            onScrolled = {},
+        )
+        return handled || super.mouseDragged(mouseX, mouseY, button, deltaX, deltaY)
     }
 
     /**
@@ -308,11 +306,7 @@ internal class HistoryRuleSettingsScreen(
      * @param button 滑鼠按鍵。
      * @return 是否處理此輸入。
      */
-    override fun mouseReleased(mouseX: Double, mouseY: Double, button: Int): Boolean {
-        val handled = dragging && button == GLFW.GLFW_MOUSE_BUTTON_LEFT
-        dragging = false
-        return handled || super.mouseReleased(mouseX, mouseY, button)
-    }
+    override fun mouseReleased(mouseX: Double, mouseY: Double, button: Int): Boolean = scroll.handleRelease(button) || super.mouseReleased(mouseX, mouseY, button)
 
     /** 繪製規則名稱、唯讀說明、分類頁籤與目前分類的欄位。 */
     override fun render(context: GuiGraphics, mouseX: Int, mouseY: Int, delta: Float) {
@@ -354,14 +348,14 @@ internal class HistoryRuleSettingsScreen(
         val ruleName = HistoryScreenText.rule(ruleId, session.ruleNames)
         val variant = resolved?.takeIf { it.definition?.variants?.isNotEmpty() == true }?.variant
         val name = variant?.let { ruleName.copy().append(VARIANT_SEPARATOR).append(Component.translatable(it.nameTranslationKey)) } ?: ruleName
-        val nameText = HistoryScreenText.trim(name.string, layout.contentWidth, font::width)
+        val nameText = fitClientText(name.string, layout.contentWidth, font::width)
         context.drawString(font, Component.literal(nameText), layout.contentLeft, layout.headerTop, RULE_NAME_COLOR)
         val idLeft = layout.contentLeft + font.width(nameText) + ID_GAP
         if (ruleId != null && ruleId != name.string && idLeft < layout.contentRight) {
-            val idText = HistoryScreenText.trim(ruleId, layout.contentRight - idLeft, font::width)
+            val idText = fitClientText(ruleId, layout.contentRight - idLeft, font::width)
             context.drawString(font, Component.literal(idText), idLeft, layout.headerTop, SECONDARY_COLOR)
         }
-        val note = HistoryScreenText.trim(Component.translatable(MinecraftHistoryScreenKeys.RULE_SETTINGS_READ_ONLY).string, layout.contentWidth, font::width)
+        val note = fitClientText(Component.translatable(MinecraftHistoryScreenKeys.RULE_SETTINGS_READ_ONLY).string, layout.contentWidth, font::width)
         context.drawString(font, Component.literal(note), layout.contentLeft, layout.headerTop + HEADER_LINE_HEIGHT, NOTE_COLOR)
     }
 
@@ -389,26 +383,26 @@ internal class HistoryRuleSettingsScreen(
     private fun renderFields(context: GuiGraphics, layout: FormScreenLayout, mouseX: Int, mouseY: Int): List<Component>? {
         val presentation = builtFor ?: return null
         val fields = currentFields()
-        scrollIndex = scrollIndex.coerceIn(0, maximumScroll())
+        scroll.clamp(maximumScroll())
         var tooltip: List<Component>? = null
         repeat(layout.visibleFieldCount) { visibleIndex ->
-            val index = scrollIndex + visibleIndex
+            val index = scroll.index + visibleIndex
             val field = fields.getOrNull(index) ?: return@repeat
             val rowTop = layout.fieldRowTop(visibleIndex)
             val stripe = layout.fieldStripe(visibleIndex)
             stripe.renderIfStriped(context, index)
-            val label = HistoryScreenText.trim(Component.translatable(field.nameTranslationKey).string, layout.labelWidth, font::width)
+            val label = fitClientText(Component.translatable(field.nameTranslationKey).string, layout.labelWidth, font::width)
             context.drawString(font, Component.literal(label), layout.contentLeft, layout.fieldLabelY(rowTop), LABEL_COLOR)
             val value = presentation.valuesByFieldId[field.id]
             val valueText = value?.let { gameConfigPresentationText(it, field.editor) } ?: Component.translatable(MinecraftHistoryScreenKeys.RULE_SETTINGS_UNAVAILABLE)
-            val shown = HistoryScreenText.trim(valueText.string, layout.controlWidth, font::width)
+            val shown = fitClientText(valueText.string, layout.controlWidth, font::width)
             val valueY = layout.fieldControlY(rowTop) + (FormScreenLayout.BUTTON_HEIGHT - FormScreenLayout.VISIBLE_TEXT_HEIGHT) / 2
             context.drawString(font, Component.literal(shown), layout.contentRight - font.width(shown), valueY, VALUE_COLOR)
             if (mouseX >= layout.contentLeft && mouseX < layout.contentRight && mouseY >= stripe.top && mouseY < stripe.bottom) {
                 tooltip = fieldTooltip(field, value)
             }
         }
-        VerticalScrollbar.render(context, layout.scrollbarLeft, layout.scrollbar(fieldCount = fields.size, scrollIndex = scrollIndex))
+        VerticalScrollbar.render(context, layout.scrollbarLeft, layout.scrollbar(fieldCount = fields.size, scrollIndex = scroll.index))
         return tooltip
     }
 
@@ -431,7 +425,7 @@ internal class HistoryRuleSettingsScreen(
             description = description,
             options = editor.optionIds.map { optionId ->
                 ControlTooltip.Option(
-                    label = editor.translationKeyFor(optionId)?.let(Component::translatable) ?: Component.literal(optionId),
+                    label = editor.optionText(optionId),
                     current = optionId in selected,
                 )
             },

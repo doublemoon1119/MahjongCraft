@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.set
 import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.parseCanonicalUuid
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.MatchSettlementPresentationTemplate
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongClientConfigStore
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.fitClientText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.player.ClientPlayerDisplayNameResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PlayerPortraitRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel.WorldPanelDeferral
@@ -384,7 +385,7 @@ class MatchSettlementPresentationEntityRenderer(
      * @param maxWidth 名稱可用像素寬度。
      * @return 寬度符合限制的名稱文字。
      */
-    private fun fitPlayerName(name: String, maxWidth: Int): String = WorldPanelRenderer.fitText(textRenderer, name, maxWidth)
+    private fun fitPlayerName(name: String, maxWidth: Int): String = fitClientText(name, maxWidth, textRenderer::width)
 
     /**
      * 從 client player list 解析名稱，AI 與離線玩家使用穩定 fallback。

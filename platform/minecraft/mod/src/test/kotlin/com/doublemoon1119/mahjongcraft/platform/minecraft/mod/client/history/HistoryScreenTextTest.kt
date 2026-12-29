@@ -71,10 +71,4 @@ class HistoryScreenTextTest {
         assertEquals("—", HistoryScreenText.endedAt(null))
         assertEquals("—", HistoryScreenText.duration(null))
     }
-
-    /** 寬度不足時應裁切並保留省略符號。 */
-    @Test
-    fun `long text is trimmed`() {
-        assertEquals("abc…", HistoryScreenText.trim("abcdef", 4) { it.length })
-    }
 }

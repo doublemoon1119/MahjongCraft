@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.dimensionId
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocationEntry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocationRegistry
@@ -45,7 +46,7 @@ class TableLocationPersistence(
                     registry.setDirtyListener(state::update)
                     logger.debug("Attached table location persistence with {} saved location(s)", state.entries.size)
 
-                    val availableDimensions = server.allLevels.map { it.dimension().location().toString() }.toSet()
+                    val availableDimensions = server.allLevels.map { it.dimensionId }.toSet()
                     registry.snapshot().values
                         .map { it.location.dimensionId }
                         .filterNot(availableDimensions::contains)

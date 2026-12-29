@@ -7,6 +7,9 @@ import com.doublemoon1119.mahjongcraft.logic.registry.MahjongModuleRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.ai.AiStrategyDisplayNameRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.metadata.v0.MinecraftModMetadata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.LocatedMahjongTable
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.command.suggestMatching
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.command.suggestMatchingText
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.command.withPlayer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.notification.resolveDisplayText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence.MahjongDataStatus
@@ -275,18 +278,6 @@ class RoomCommand(
     }
 
     /**
-     * 解析執行指令的玩家，非玩家（例如主控台）執行時直接以指令失敗回應。
-     *
-     * @param source Brigadier 指令來源。
-     * @param action 解析到玩家時要執行的操作。
-     */
-    private fun withPlayer(source: CommandSourceStack, action: (ServerPlayer) -> Unit): Int {
-        val player = source.player ?: return COMMAND_FAILURE
-        action(player)
-        return COMMAND_SUCCESS
-    }
-
-    /**
      * 列出執行指令玩家目前可互動範圍內所有桌子的座標，作為 `<table>` 引數的 Tab 補全建議。
      *
      * @param context Brigadier 指令來源。
@@ -300,7 +291,7 @@ class RoomCommand(
         val player = context.source.player
         if (player != null) {
             tableResolver.findReachable(player).forEach { table ->
-                builder.suggest(TableCoordinateArgument.format(table.pos))
+                builder.suggestMatching(TableCoordinateArgument.format(table.pos))
             }
         }
         return builder.buildFuture()
@@ -319,7 +310,7 @@ class RoomCommand(
         builder: SuggestionsBuilder,
     ): CompletableFuture<Suggestions> {
         fun suggest(keys: Set<String>) = keys.forEach { key ->
-            builder.suggest(StringArgumentType.escapeIfRequired(key), aiStrategyDisplayNames.resolveDisplayText(key))
+            builder.suggestMatchingText(key, aiStrategyDisplayNames.resolveDisplayText(key))
         }
 
         val player = context.source.player
@@ -382,11 +373,9 @@ class RoomCommand(
         val player = context.source.player ?: return builder.buildFuture()
         return scope.suggestAsync(builder) {
             (memberCandidateResolver.listExcluded(player.uuid.toKotlinUuid()) as? ExcludedParticipants.Listed)?.candidates.orEmpty().forEach { candidate ->
-                val token = StringArgumentType.escapeIfRequired(candidate.token)
-                if (!token.startsWith(builder.remaining, ignoreCase = true)) return@forEach
-                builder.suggest(
-                    token,
-                    candidate.nameTranslationKey?.let(Component::translatable) ?: Component.literal(candidate.name),
+                builder.suggestMatchingText(
+                    text = candidate.token,
+                    tooltip = candidate.nameTranslationKey?.let(Component::translatable) ?: Component.literal(candidate.name),
                 )
             }
             builder.build()
@@ -414,7 +403,6 @@ class RoomCommand(
         val player = context.source.player ?: return builder.buildFuture()
         return scope.suggestAsync(builder) {
             listCandidates(player.uuid.toKotlinUuid()).forEach { candidate ->
-                val token = StringArgumentType.escapeIfRequired(candidate.token)
                 if (candidate.aiSequence != null) {
                     val strategyName = candidate.strategyKey
                         ?.let(aiStrategyDisplayNames::resolveDisplayText)
@@ -424,9 +412,9 @@ class RoomCommand(
                         candidate.aiSequence,
                         strategyName,
                     )
-                    builder.suggest(token, tooltip)
+                    builder.suggestMatchingText(candidate.token, tooltip)
                 } else {
-                    builder.suggest(token)
+                    builder.suggestMatchingText(candidate.token)
                 }
             }
             builder.build()
@@ -446,12 +434,6 @@ class RoomCommand(
 
         /** 邀請識別碼引數名稱。 */
         private const val INVITATION_ARGUMENT: String = "invitation"
-
-        /** Brigadier 成功回傳值。 */
-        private const val COMMAND_SUCCESS: Int = 1
-
-        /** Brigadier 失敗回傳值。 */
-        private const val COMMAND_FAILURE: Int = 0
 
         /**
          * 將 `/mahjongcraft room join|leave|ready|start|ai|kick|allow|invite|accept` 加入每次建立的指令分派器。

@@ -263,6 +263,7 @@ class MinecraftMahjongExtensionBootstrapTest {
                         override val ruleModuleId: String = "example:my_rule"
 
                         /** 一般說明配置。 */
+                        @Suppress("OVERRIDE_DEPRECATION")
                         override fun defaultRuleConfig(): MahjongRuleConfig = RiichiRuleConfig()
 
                         /** 空的說明目錄仍是有效來源，不執行權威規則判定。 */

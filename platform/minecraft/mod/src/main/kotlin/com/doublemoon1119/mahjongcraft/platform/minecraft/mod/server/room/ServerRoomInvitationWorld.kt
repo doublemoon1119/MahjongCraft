@@ -1,14 +1,13 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.distanceToTableSqr
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.VehicleSeatEnvironment
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.worldOf
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.invitation.RoomInvitationArrival
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocationRegistry
 import net.minecraft.core.BlockPos
-import net.minecraft.core.registries.Registries
-import net.minecraft.resources.ResourceKey
-import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.server.level.ServerPlayer
 import kotlin.math.sqrt
@@ -33,13 +32,12 @@ internal class ServerRoomInvitationWorld(
 
     override fun distance(playerId: Uuid, location: TableLocation): Double? {
         val player = serverHolder.findPlayer(playerId) ?: return null
-        if (player.serverLevel().dimension().location().toString() != location.dimensionId) return null
-        return sqrt(player.distanceToSqr(location.x + BLOCK_CENTER, location.y + BLOCK_CENTER, location.z + BLOCK_CENTER))
+        return player.distanceToTableSqr(location)?.let(::sqrt)
     }
 
     override fun findArrival(playerId: Uuid, location: TableLocation): RoomInvitationArrival? {
         val player = serverHolder.findPlayer(playerId)?.takeIf { it.isAlive } ?: return null
-        val world = worldOf(location) ?: return null
+        val world = serverHolder.current()?.worldOf(location) ?: return null
         return RoomInvitationArrival.around(location.x, location.y, location.z).firstOrNull { arrival ->
             VehicleSeatEnvironment.safeStanding(world, player, arrival.x, arrival.y, arrival.z) && !isDangerous(world, player, arrival)
         }
@@ -47,7 +45,7 @@ internal class ServerRoomInvitationWorld(
 
     override fun move(playerId: Uuid, location: TableLocation, arrival: RoomInvitationArrival) {
         val player = serverHolder.findPlayer(playerId) ?: return
-        val world = worldOf(location) ?: return
+        val world = serverHolder.current()?.worldOf(location) ?: return
         player.teleportTo(world, arrival.x, arrival.y, arrival.z, arrival.yaw, 0f)
     }
 
@@ -65,21 +63,7 @@ internal class ServerRoomInvitationWorld(
         return (floor.y..head.y).any { player.type.isBlockDangerous(world.getBlockState(floor.atY(it))) }
     }
 
-    /**
-     * 牌桌所在的世界。
-     *
-     * @param location 牌桌位置。
-     * @return 找到的世界，否則為 null。
-     */
-    private fun worldOf(location: TableLocation): ServerLevel? {
-        val dimension = ResourceLocation.tryParse(location.dimensionId) ?: return null
-        return serverHolder.current()?.getLevel(ResourceKey.create(Registries.DIMENSION, dimension))
-    }
-
     private companion object {
-        /** 方塊中心相對方塊座標的偏移。 */
-        const val BLOCK_CENTER: Double = 0.5
-
         /** 往腳底下方多深找踩著的方塊。 */
         const val FLOOR_DEPTH: Double = 0.1
     }

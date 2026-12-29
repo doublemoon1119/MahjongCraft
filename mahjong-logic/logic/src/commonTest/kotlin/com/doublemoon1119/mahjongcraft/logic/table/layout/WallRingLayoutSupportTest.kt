@@ -80,6 +80,14 @@ class WallRingLayoutSupportTest {
         }
     }
 
+    /** 從莊家逆時針數玩家，換成順時針編號的面序號。數完一圈後繼續數。 */
+    @Test
+    fun `counting the players counter clockwise gives clockwise side indexes`() {
+        assertEquals(listOf(0, 3, 2, 1, 0, 3), (1..6).map { WallRingLayoutSupport.sideCountedFromDealer(it) })
+        assertEquals(listOf(0, 2, 1, 0), (1..4).map { WallRingLayoutSupport.sideCountedFromDealer(it, sideCount = 3) })
+        assertFailsWith<IllegalArgumentException> { WallRingLayoutSupport.sideCountedFromDealer(0) }
+    }
+
     private companion object {
         const val SIDE_COUNT = 4
         const val STACKS_PER_SIDE = 2

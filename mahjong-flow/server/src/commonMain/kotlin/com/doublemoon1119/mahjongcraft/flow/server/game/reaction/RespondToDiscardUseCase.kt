@@ -14,6 +14,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.service.WinCelebrationCu
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.CompletedGameActionContext
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.RuleContractViolationException
+import com.doublemoon1119.mahjongcraft.flow.server.game.declaration.supplementalDrawError
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.acceptedActionHistoryDraft
 import com.doublemoon1119.mahjongcraft.flow.server.game.preference.HandSortPreferenceStore
 import com.doublemoon1119.mahjongcraft.flow.server.game.presentation.WinPresentationHandoff
@@ -238,11 +239,7 @@ class RespondToDiscardUseCase(
                     }
 
                     settledResult.rejectionReasonId?.let { reasonId ->
-                        val error = if (reasonId == SupplementalDrawReasonIds.WALL_EXHAUSTED) {
-                            GameError.WallExhausted(gameId, checkNotNull(basis))
-                        } else {
-                            GameError.UnsupportedAction(gameId, playerId, reasonId)
-                        }
+                        val error = supplementalDrawError(gameId, playerId, reasonId, basis)
                         return@updateTableStateWithBasis state to Outcome.Error(error)
                     }
 
@@ -566,11 +563,7 @@ class RespondToDiscardUseCase(
         )
         // 明槓得標後緊接著補摸嶺上牌（見下方 lastDrawn 賦值），這裡先不整理——理由同 DeclareKanUseCase
         // 沒有整理手牌時機點的說明：整理只在 lastDrawn == null（沒有還沒決定的摸牌）時才適用。
-        val organizedHand = if (!effect.requiresSupplementalDraw && handSortPreferenceStore.isEnabled(winnerId)) {
-            calledHand.organize(module.tileOrder)
-        } else {
-            calledHand
-        }
+        val organizedHand = if (effect.requiresSupplementalDraw) calledHand else handSortPreferenceStore.arrange(winnerId, calledHand, module.tileOrder)
         val winnerAfterMeld = claimingWinner.copy(hand = organizedHand).clearPassedTiles().recordAction(winnerAction)
 
         val playersAfterMeld = players.map { player ->

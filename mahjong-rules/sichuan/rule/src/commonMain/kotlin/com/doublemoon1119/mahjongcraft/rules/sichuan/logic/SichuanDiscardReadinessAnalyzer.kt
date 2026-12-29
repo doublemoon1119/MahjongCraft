@@ -1,6 +1,5 @@
 package com.doublemoon1119.mahjongcraft.rules.sichuan.logic
 
-import com.doublemoon1119.mahjongcraft.logic.base.Hand
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.judgment.DiscardReadinessAnalysis
@@ -36,7 +35,7 @@ class SichuanDiscardReadinessAnalyzer internal constructor(
         player: MahjongPlayer,
         visibleTiles: List<IdentifiedTile>,
     ): HandReadinessAnalysis? {
-        val waits = waits(player, player.hand)
+        val waits = validator.waits(player, player.hand).toList()
         if (waits.isEmpty()) return null
         return HandReadinessAnalysis(
             waitingTiles = waitingTileAvailability(tableState, player, visibleTiles, waits),
@@ -55,7 +54,7 @@ class SichuanDiscardReadinessAnalyzer internal constructor(
         return player.hand.standingTiles.mapNotNull { discard ->
             if (discardable != null && discard.id !in discardable) return@mapNotNull null
             val discardResult = player.hand.discardById(discard.id) ?: return@mapNotNull null
-            val waits = waits(player, discardResult.hand)
+            val waits = validator.waits(player, discardResult.hand).toList()
             if (waits.isEmpty()) return@mapNotNull null
             val discardedPlayer = player.copy(
                 hand = discardResult.hand,
@@ -69,19 +68,6 @@ class SichuanDiscardReadinessAnalyzer internal constructor(
                 },
             )
         }
-    }
-
-    /**
-     * 一手尚未加入和牌張的手牌目前等待的牌。手上或副露還有定缺花色的牌時沒有等待牌。
-     *
-     * @param player 手牌的主人，用來讀取定缺花色。
-     * @param hand 要分析的手牌。
-     * @return 等待的牌。
-     */
-    private fun waits(player: MahjongPlayer, hand: Hand): List<Tile> {
-        val voidSuit = player.components[SichuanPlayerComponents.VOID_SUIT]
-        if (voidSuit != null && hand.allTiles.any { (it.tile as? Tile.Numeric)?.suit == voidSuit }) return emptyList()
-        return validator.waits(hand).toList()
     }
 
     /**

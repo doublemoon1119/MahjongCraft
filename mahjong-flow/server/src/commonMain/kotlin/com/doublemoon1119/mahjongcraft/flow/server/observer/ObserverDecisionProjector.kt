@@ -1,7 +1,6 @@
 package com.doublemoon1119.mahjongcraft.flow.server.observer
 
 import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
-import com.doublemoon1119.mahjongcraft.flow.common.error.platform.isIsolatableInSynchronousCall
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PlayerDecisionIdentity
 import com.doublemoon1119.mahjongcraft.flow.common.observer.model.ObserverDecisionPrompt
@@ -75,13 +74,7 @@ class ObserverDecisionProjector(
     }
 
     /** 執行規則提供的程式碼。可隔離的失敗通知後回傳 `null`，不可隔離的失敗往外傳。 */
-    private inline fun <T : Any> isolated(game: Game, observerId: Uuid, block: () -> T?): T? = try {
-        block()
-    } catch (failure: Throwable) {
-        if (!failurePolicy.isIsolatableInSynchronousCall(failure)) throw failure
-        failureListener.onDegradedProjection(game, observerId, failure)
-        null
-    }
+    private inline fun <T : Any> isolated(game: Game, observerId: Uuid, block: () -> T?): T? = isolatedProjection(game, observerId, failurePolicy, failureListener, block)
 
     /** [Companion.isSeated] 所在的伴生物件。 */
     companion object {

@@ -36,7 +36,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.que
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.replay.HistoryReplayPlayback
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.replay.HistoryReplaySoundSettings
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.replay.HistoryReplayVisibility
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModeInfoPanels
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.player.ClientPlayerProfileResolver
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.RoundInfoPanelRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile.MahjongTileFaceRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tableprop.ClientTablePropPreviews
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.SittingHeightRegistry
@@ -71,6 +73,8 @@ import kotlin.time.Duration
  * @property settlementTemplates 結算明細欄位的規則專屬標題來源。
  * @property tileFaces 共用 GUI 牌面 renderer。
  * @property sceneRenderers 建立牌桌場景的繪製器。
+ * @property roundInfoPanel 本局資訊的文字來源。
+ * @property infoPanels 某一家的視角固定在畫面上的資訊的繪製器。
  * @property tileAssets 牌種與 Minecraft 素材的映射來源。
  * @property tileDisplayNames 牌面提示中牌名的查詢來源。
  * @property ruleCatalogue 從規則設定頁開啟規則一覽。
@@ -102,6 +106,8 @@ internal class HistoryBrowseSession(
     val settlementTemplates: WinSettlementPresentationTemplateRegistry,
     val tileFaces: MahjongTileFaceRenderer,
     val sceneRenderers: GuideSceneRendererFactory,
+    val roundInfoPanel: RoundInfoPanelRenderer,
+    val infoPanels: MouseModeInfoPanels,
     val tileAssets: MinecraftTileAssetRegistry,
     val tileDisplayNames: TileDisplayNameRegistry,
     private val ruleCatalogue: RuleCatalogueScreenController,

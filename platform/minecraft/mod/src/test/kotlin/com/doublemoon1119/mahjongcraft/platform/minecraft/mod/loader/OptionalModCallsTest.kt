@@ -50,8 +50,13 @@ class OptionalModCallsTest {
     }
 
     @Test
-    fun `cancellation and fatal errors are not hidden`() {
-        assertFailsWith<CancellationException> { calls.call(fallback = 0) { throw CancellationException("cancelled") } }
+    fun `a cancellation thrown by the other mod disables the integration`() {
+        assertEquals(0, calls.call(fallback = 0) { throw CancellationException("cancelled") })
+        assertTrue(calls.isDisabled)
+    }
+
+    @Test
+    fun `fatal errors are not hidden`() {
         assertFailsWith<OutOfMemoryError> { calls.call(fallback = 0) { throw OutOfMemoryError("fatal") } }
         assertEquals(1, calls.call(fallback = 0) { 1 })
     }

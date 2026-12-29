@@ -149,12 +149,13 @@ internal fun interface GuideSceneRenderGuard {
  * @property z 牌底中心的 Z 座標。
  * @property yaw Minecraft 慣例的水平朝向，與牌在桌上的擺放朝向相同。
  * @property pose 直立、牌面朝上或牌面朝下。
- * @property poseDegrees 動畫中介於兩個姿態之間的翻轉角度，取代 [pose] 的角度。不在動畫中時為 null。
+ * @property poseDegrees 取代 [pose] 的翻轉角度，例如動畫中介於兩個姿態之間，或往後傾斜的手牌。照 [pose] 的角度時為 null。
  * @property lean 動畫中往前進方向的傾斜。
  * @property glow 外框發光的種類。`null` 時不發光。
  * @property region 滑鼠指著時說明的區塊。不說明時為 null。
  * @property key 呼叫端用來辨認滑鼠指著哪一張牌的識別值，例如局內牌索引。不需要辨認時為 null。
  * @property scale 牌相對標準大小的縮放倍率，例如牌譜回放中依規則縮小的牌。以牌底中心為基準縮放。
+ * @property dimmed 是否調暗，例如牌譜回放中摸切的牌。
  */
 internal data class GuideSceneTile(
     val assetKey: String?,
@@ -169,6 +170,7 @@ internal data class GuideSceneTile(
     val region: GuideSceneRegion? = null,
     val key: Int? = null,
     val scale: Double = 1.0,
+    val dimmed: Boolean = false,
 )
 
 /**

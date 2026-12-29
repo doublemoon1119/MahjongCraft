@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.v0.BuiltInGameActionIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionPromptDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionSelectionKindDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.RuleDecisionPromptDto
@@ -48,7 +49,7 @@ internal class DecisionChoices(
      * 規則選擇的跳過提交規則指定的跳過選項。他家捨牌與搶和視窗的跳過提交正式 Pass，自己回合的跳過改為進入普通實體出牌模式。
      */
     fun skip() {
-        val pass = prompt.actions.firstOrNull { it.actionId == PASS_ACTION_ID }
+        val pass = prompt.actions.firstOrNull { it.actionId == BuiltInGameActionIds.PASS }
         val rulePass = rulePassOptionId
         if (rulePass != null) {
             controller.submit(prompt, PlayerDecisionSelectionKindDto.DECISION_CHOICE, rulePass)

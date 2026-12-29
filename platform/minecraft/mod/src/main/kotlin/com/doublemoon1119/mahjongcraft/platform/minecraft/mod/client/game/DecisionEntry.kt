@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.v0.BuiltInGameActionIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TileFaceRange
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionActionDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionPromptDto
@@ -70,7 +71,7 @@ private const val UNREGISTERED_ACTION_ORDER: Int = Int.MAX_VALUE
  * @return 依顯示順序排列、包含規則選擇項目的卡片。
  */
 internal fun decisionEntriesFrom(texts: DecisionTextResolver, prompt: PlayerDecisionPromptDto): List<DecisionEntry> = buildList {
-    prompt.actions.filterNot { it.actionId == PASS_ACTION_ID }
+    prompt.actions.filterNot { it.actionId == BuiltInGameActionIds.PASS }
         .sortedBy { texts.actionOrder(prompt.ruleModuleId, it.actionId) ?: UNREGISTERED_ACTION_ORDER }
         .forEach { action ->
             add(
@@ -126,6 +127,3 @@ internal fun decisionEntriesFrom(texts: DecisionTextResolver, prompt: PlayerDeci
         null -> Unit
     }
 }
-
-/** 不佔卡片位置的跳過動作。 */
-internal const val PASS_ACTION_ID = "mahjongcraft:pass"

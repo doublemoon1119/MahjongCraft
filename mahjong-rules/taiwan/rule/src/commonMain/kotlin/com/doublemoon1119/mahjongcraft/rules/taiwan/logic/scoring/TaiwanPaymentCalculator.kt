@@ -39,7 +39,7 @@ object TaiwanPaymentCalculator {
         require(config.baseScore >= 0 && config.pointPerTai >= 0) { "Base and points per tai must be non-negative" }
         val payers = discarderId?.let(::listOf) ?: playerIds.filter { it != winnerId }
         val payments = payers.associateWith { payer ->
-            val dealerTai = if (winnerId == dealerId || payer == dealerId) 1L + 2L * dealerStreak else 0L
+            val dealerTai = if (winnerId == dealerId || payer == dealerId) dealerTai(dealerStreak) else 0L
             val tai = handTai.toLong() + dealerTai
             require(config.pointPerTai == 0 || tai <= (Int.MAX_VALUE.toLong() - config.baseScore) / config.pointPerTai) {
                 "Taiwan payment exceeds the supported point range"
@@ -50,6 +50,14 @@ object TaiwanPaymentCalculator {
         require(total <= Int.MAX_VALUE) { "Taiwan total payment exceeds the supported point range" }
         return WinSettlementResult(total.toInt(), payments)
     }
+
+    /**
+     * 莊家與連莊的台數：莊家一台，每連莊一次加兩台。
+     *
+     * @param dealerStreak 連莊次數。
+     * @return 台數。
+     */
+    fun dealerTai(dealerStreak: Int): Long = 1L + 2L * dealerStreak
 
     /**
      * 把一般付款改由包牌者負擔，贏家總收入不變。

@@ -244,10 +244,6 @@ class ExhaustiveDrawSettlementPresentationEntity(
         /** 視錐剔除與追蹤使用的非零高度。 */
         const val HEIGHT: Float = 3.0f
 
-        private const val FIELD_SEPARATOR = '\u001f'
-        private const val ROW_SEPARATOR = '\u001e'
-        private const val LIST_SEPARATOR = '\u001d'
-        private const val PAIR_SEPARATOR = '\u001c'
         private const val NBT_START_GAME_TIME = "StartGameTime"
         private const val NBT_END_GAME_TIME = "EndGameTime"
         private const val NBT_REASON_ID = "ReasonId"
@@ -369,7 +365,7 @@ class ExhaustiveDrawSettlementPresentationEntity(
          * @param players 要編碼的結算玩家快照。
          * @return 可同步並存檔的玩家資料字串。
          */
-        private fun encodePlayers(players: List<ExhaustiveDrawSettlementPlayerSnapshot>): String = players.joinToString(ROW_SEPARATOR.toString()) { player ->
+        private fun encodePlayers(players: List<ExhaustiveDrawSettlementPlayerSnapshot>): String = players.joinToString(SettlementTextFormat.ROW_SEPARATOR.toString()) { player ->
             listOf(
                 player.playerId,
                 player.seatIndex,
@@ -380,11 +376,11 @@ class ExhaustiveDrawSettlementPresentationEntity(
                 player.previousRank,
                 player.currentRank,
                 player.statusId.orEmpty(),
-                player.revealedHandTileIds.joinToString(LIST_SEPARATOR.toString()),
-                player.revealedHandAssetKeys.joinToString(LIST_SEPARATOR.toString()),
-                player.waitingTileAssetKeys.joinToString(LIST_SEPARATOR.toString()),
-                player.paymentReasons.joinToString(LIST_SEPARATOR.toString()) { "${it.reasonId}$PAIR_SEPARATOR${it.amount}" },
-            ).joinToString(FIELD_SEPARATOR.toString())
+                player.revealedHandTileIds.joinToString(SettlementTextFormat.LIST_SEPARATOR.toString()),
+                player.revealedHandAssetKeys.joinToString(SettlementTextFormat.LIST_SEPARATOR.toString()),
+                player.waitingTileAssetKeys.joinToString(SettlementTextFormat.LIST_SEPARATOR.toString()),
+                SettlementTextFormat.encodeReasons(player.paymentReasons),
+            ).joinToString(SettlementTextFormat.FIELD_SEPARATOR.toString())
         }
 
         /**
@@ -394,9 +390,9 @@ class ExhaustiveDrawSettlementPresentationEntity(
          * @return 可還原的玩家關鍵影格。
          */
         private fun decodePlayers(encoded: String): List<ExhaustiveDrawSettlementPlayerSnapshot> = encoded
-            .split(ROW_SEPARATOR)
+            .split(SettlementTextFormat.ROW_SEPARATOR)
             .mapNotNull { row ->
-                val fields = row.split(FIELD_SEPARATOR)
+                val fields = row.split(SettlementTextFormat.FIELD_SEPARATOR)
                 if (fields.size != 13) return@mapNotNull null
                 ExhaustiveDrawSettlementPlayerSnapshot(
                     playerId = fields[0],
@@ -408,13 +404,10 @@ class ExhaustiveDrawSettlementPresentationEntity(
                     previousRank = fields[6].toIntOrNull() ?: return@mapNotNull null,
                     currentRank = fields[7].toIntOrNull() ?: return@mapNotNull null,
                     statusId = fields[8].ifBlank { null },
-                    revealedHandTileIds = fields[9].takeIf(String::isNotBlank)?.split(LIST_SEPARATOR).orEmpty(),
-                    revealedHandAssetKeys = fields[10].takeIf(String::isNotBlank)?.split(LIST_SEPARATOR).orEmpty(),
-                    waitingTileAssetKeys = fields[11].takeIf(String::isNotBlank)?.split(LIST_SEPARATOR).orEmpty(),
-                    paymentReasons = fields[12].takeIf(String::isNotBlank)?.split(LIST_SEPARATOR).orEmpty().map { entry ->
-                        val (reasonId, amount) = entry.split(PAIR_SEPARATOR).takeIf { it.size == 2 } ?: return@mapNotNull null
-                        SettlementPaymentReasonSnapshot(reasonId, amount.toIntOrNull() ?: return@mapNotNull null)
-                    },
+                    revealedHandTileIds = fields[9].takeIf(String::isNotBlank)?.split(SettlementTextFormat.LIST_SEPARATOR).orEmpty(),
+                    revealedHandAssetKeys = fields[10].takeIf(String::isNotBlank)?.split(SettlementTextFormat.LIST_SEPARATOR).orEmpty(),
+                    waitingTileAssetKeys = fields[11].takeIf(String::isNotBlank)?.split(SettlementTextFormat.LIST_SEPARATOR).orEmpty(),
+                    paymentReasons = SettlementTextFormat.decodeReasons(fields[12]) ?: return@mapNotNull null,
                 )
             }
     }

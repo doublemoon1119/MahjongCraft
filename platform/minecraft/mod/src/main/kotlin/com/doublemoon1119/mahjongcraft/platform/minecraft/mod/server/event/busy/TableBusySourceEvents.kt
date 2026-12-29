@@ -1,13 +1,14 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.busy
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.MahjongTableLookup
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.dimensionId
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.toBlockPos
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.busy.TableBusySource
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.entry.WorldEntryKind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocationRegistry
-import net.minecraft.core.BlockPos
 import net.minecraft.server.MinecraftServer
-import net.minecraft.world.level.Level
+import net.minecraft.server.level.ServerLevel
 
 /**
  * 把世界裡的忙碌來源登記到 [TablePresentationBusyTracker]，都在伺服器主執行緒執行。
@@ -31,11 +32,11 @@ class TableBusySourceEvents(
      */
     fun registerEvents(events: ServerEvents) {
         val collect = events.withEntryKind(WorldEntryKind.COLLECT)
-        collect.onEntityLoad { entity, level -> (entity as? TableBusySource)?.let { tracker.registerSource(it, dimensionIdOf(level)) } }
+        collect.onEntityLoad { entity, level -> (entity as? TableBusySource)?.let { tracker.registerSource(it, level.dimensionId) } }
         collect.onEntityUnload { entity, _ -> (entity as? TableBusySource)?.let(tracker::unregisterSource) }
         collect.onBlockEntityLoad { blockEntity, level ->
             MahjongTableLookup.of(blockEntity)?.let { table ->
-                tracker.attachController(dimensionIdOf(level), blockEntity.blockPos.asLong(), table.controller.mahjongTableState)
+                tracker.attachController(level.dimensionId, blockEntity.blockPos.asLong(), table.controller.mahjongTableState)
             }
         }
         collect.onServerTickEnd(::publishGameTimes)
@@ -49,14 +50,14 @@ class TableBusySourceEvents(
     fun startSession(server: MinecraftServer) {
         publishGameTimes(server)
         server.allLevels.forEach { level ->
-            val dimensionId = dimensionIdOf(level)
+            val dimensionId = level.dimensionId
             level.allEntities.forEach { entity -> (entity as? TableBusySource)?.let { tracker.registerSource(it, dimensionId) } }
         }
-        val levels = server.allLevels.associateBy(::dimensionIdOf)
+        val levels = server.allLevels.associateBy(ServerLevel::dimensionId)
         tableLocations.snapshot().forEach { (tableId, entry) ->
             val location = entry.location
             val level = levels[location.dimensionId] ?: return@forEach
-            val position = BlockPos(location.x, location.y, location.z)
+            val position = location.toBlockPos()
             if (!level.isLoaded(position)) return@forEach
             val table = MahjongTableLookup.find(level, position, tableId) ?: return@forEach
             tracker.attachController(location.dimensionId, position.asLong(), table.controller.mahjongTableState)
@@ -70,16 +71,6 @@ class TableBusySourceEvents(
      * @param server 目前的伺服器。
      */
     private fun publishGameTimes(server: MinecraftServer) {
-        tracker.publishGameTimes(server.allLevels.associate { level -> dimensionIdOf(level) to level.gameTime })
-    }
-
-    companion object {
-        /**
-         * 世界的維度識別碼，與牌桌位置記錄的格式相同。
-         *
-         * @param level 世界。
-         * @return 識別碼。
-         */
-        fun dimensionIdOf(level: Level): String = level.dimension().location().toString()
+        tracker.publishGameTimes(server.allLevels.associate { level -> level.dimensionId to level.gameTime })
     }
 }

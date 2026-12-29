@@ -30,6 +30,7 @@ class RiichiCatalogueProvider(
     private val defaultConfig: () -> RiichiFamilyRuleConfig = ::RiichiRuleConfig,
 ) : RuleCatalogueProvider {
     /** 建立一般說明用配置，不表示任一場對局的實際設定。 */
+    @Suppress("OVERRIDE_DEPRECATION")
     override fun defaultRuleConfig(): MahjongRuleConfig = defaultConfig()
 
     /**

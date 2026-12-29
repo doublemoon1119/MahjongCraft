@@ -6,6 +6,7 @@ import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryParticipan
 import com.doublemoon1119.mahjongcraft.platform.minecraft.background.InterfaceBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.MinecraftHistoryScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.background.fillBackground
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.fitClientText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.ControlTooltip
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.FormScreenLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.MahjongScreen
@@ -14,8 +15,10 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.PixelIc
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.RestartableMarqueeButtonWidget
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.RowStripe
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.ScreenRendering
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.scroll.PixelScrollState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.scroll.VerticalScrollbar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryBrowseStatus
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryCardStyle
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryPageFrame
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryScreenText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistorySummaryLayout
@@ -46,14 +49,8 @@ internal class HistorySummaryScreen(
     /** 目前摘要幾何。 */
     private var layout = HistorySummaryLayout.measure(0, 0)
 
-    /** 目前內容捲動偏移。 */
-    private var scroll = 0.0
-
-    /** 捲軸是否正在拖曳。 */
-    private var dragging = false
-
-    /** 捲軸拖曳時游標相對滑塊上界的偏移。 */
-    private var grabOffset = 0.0
+    /** 內容的捲動與捲軸拖曳狀態。 */
+    private val scrolling = PixelScrollState()
 
     /** 重試按鈕。 */
     private var retryButton: Button? = null
@@ -73,8 +70,7 @@ internal class HistorySummaryScreen(
     /** 建立固定 footer。 */
     override fun init() {
         layout = HistorySummaryLayout.measure(width, height)
-        scroll = session.controller.state.value.summary?.scrollOffset ?: 0.0
-        dragging = false
+        scrolling.restore(session.controller.state.value.summary?.scrollOffset ?: 0.0)
         clearWidgets()
         val retry = layout.footerSlot(HistoryPageFrame.LAST_SLOT - 1)
         retryButton = addRenderableWidget(
@@ -139,8 +135,8 @@ internal class HistorySummaryScreen(
      */
     override fun mouseWheelScrolled(mouseX: Double, mouseY: Double, amount: Double): Boolean {
         if (mouseY < layout.contentTop || mouseY >= layout.contentBottom) return super.mouseWheelScrolled(mouseX, mouseY, amount)
-        scroll = layout.clampScroll(scroll - amount * SCROLL_STEP, contentHeight(detail()))
-        session.controller.rememberSummaryPosition(scroll)
+        scrolling.scrollBy(amount = amount, layout = layout, contentHeight = contentHeight(detail()), step = HistoryCardStyle.SCROLL_STEP)
+        session.controller.rememberSummaryPosition(scrolling.offset)
         return true
     }
 
@@ -154,11 +150,11 @@ internal class HistorySummaryScreen(
      */
     override fun mouseClicked(mouseX: Double, mouseY: Double, button: Int): Boolean {
         val detail = detail()
-        val bar = layout.scrollbar(contentHeight(detail), scroll)
-        if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT && bar.maximumScroll > 0 && layout.isOverScrollbar(mouseX, mouseY)) {
-            dragging = true
-            grabOffset = layout.grabOffset(contentHeight(detail), scroll, mouseY)
-            updateDrag(mouseY)
+        if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT &&
+            layout.isOverScrollbar(mouseX, mouseY) &&
+            scrolling.press(mouseY = mouseY, layout = layout, contentHeight = contentHeight(detail))
+        ) {
+            session.controller.rememberSummaryPosition(scrolling.offset)
             return true
         }
         if (detail != null && layout.containsContent(mouseX, mouseY)) {
@@ -187,8 +183,8 @@ internal class HistorySummaryScreen(
      * @param mouseY 游標垂直座標。
      */
     private fun updateDrag(mouseY: Double) {
-        scroll = layout.scrollbar(contentHeight(detail()), scroll).scrollIndexFor(mouseY, grabOffset).toDouble()
-        session.controller.rememberSummaryPosition(scroll)
+        scrolling.drag(mouseY = mouseY, layout = layout, contentHeight = contentHeight(detail()))
+        session.controller.rememberSummaryPosition(scrolling.offset)
     }
 
     /**
@@ -201,7 +197,7 @@ internal class HistorySummaryScreen(
      * @param deltaY 垂直位移。
      * @return 是否處理此輸入。
      */
-    override fun mouseDragged(mouseX: Double, mouseY: Double, button: Int, deltaX: Double, deltaY: Double): Boolean = if (dragging && button == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
+    override fun mouseDragged(mouseX: Double, mouseY: Double, button: Int, deltaX: Double, deltaY: Double): Boolean = if (scrolling.isDragging && button == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
         updateDrag(mouseY)
         true
     } else {
@@ -217,8 +213,7 @@ internal class HistorySummaryScreen(
      * @return 是否處理此輸入。
      */
     override fun mouseReleased(mouseX: Double, mouseY: Double, button: Int): Boolean {
-        val handled = dragging && button == GLFW.GLFW_MOUSE_BUTTON_LEFT
-        dragging = false
+        val handled = scrolling.release() && button == GLFW.GLFW_MOUSE_BUTTON_LEFT
         return handled || super.mouseReleased(mouseX, mouseY, button)
     }
 
@@ -229,7 +224,7 @@ internal class HistorySummaryScreen(
         ScreenRendering.title(context, font, title, width)
         val summary = session.controller.state.value.summary
         val status = summary?.status ?: HistoryBrowseStatus.Loading
-        scroll = layout.clampScroll(scroll, contentHeight(detail()))
+        scrolling.clamp(layout = layout, contentHeight = contentHeight(detail()))
         copyButton.visible = false
         ruleSettingsButton.visible = false
         var hoveredTooltip: List<Component>? = null
@@ -260,7 +255,7 @@ internal class HistorySummaryScreen(
      */
     private fun renderDetail(context: GuiGraphics, detail: HistoryMatchDetailDto, mouseX: Int, mouseY: Int, delta: Float): List<Component>? {
         val offset = scrollOffset(detail)
-        val pointerInside = !dragging && layout.containsContent(mouseX.toDouble(), mouseY.toDouble())
+        val pointerInside = !scrolling.isDragging && layout.containsContent(mouseX.toDouble(), mouseY.toDouble())
         val keyWidth = keyColumnWidth(detail)
         val rankWidth = rankColumnWidth(detail)
         var tooltip: List<Component>? = null
@@ -312,7 +307,7 @@ internal class HistorySummaryScreen(
         context.drawString(font, row.key, layout.left + ROW_INSET, textY, KEY_COLOR)
         val valueLeft = layout.left + ROW_INSET + keyWidth
         val valueRight = layout.right - ROW_INSET - (actionButton(row.action)?.let { it.width + BUTTON_GAP } ?: 0)
-        val shown = HistoryScreenText.trim(row.value.string, (valueRight - valueLeft).coerceAtLeast(1), font::width)
+        val shown = fitClientText(row.value.string, (valueRight - valueLeft).coerceAtLeast(1), font::width)
         context.drawString(font, Component.literal(shown), valueLeft, textY, VALUE_COLOR)
         if (!hovered) return null
         return when {
@@ -357,7 +352,7 @@ internal class HistorySummaryScreen(
         session.participants.render(row.participant, context, faceX, FormScreenLayout.iconTopCenteredOnText(textY, FACE_SIZE), FACE_SIZE, matchId = detail()?.summary?.matchId)
         val scoreRight = layout.right - ROW_INSET
         val nameWidth = (scoreRight - font.width(row.score) - COLUMN_GAP - nameX).coerceAtLeast(1)
-        val name = HistoryScreenText.trim(row.name.string, nameWidth, font::width)
+        val name = fitClientText(row.name.string, nameWidth, font::width)
         context.drawString(font, Component.literal(name), nameX, textY, row.nameColor)
         context.drawString(font, row.score, scoreRight - font.width(row.score), textY, VALUE_COLOR)
         return if (hovered && name != row.name.string && mouseX >= nameX && mouseX < nameX + nameWidth) listOf(row.name) else null
@@ -386,7 +381,7 @@ internal class HistorySummaryScreen(
         context.drawString(font, row.label, layout.left + ROW_INSET, textY, VALUE_COLOR)
         val timesLeft = layout.left + ROW_INSET + roundLabelWidth
         val arrowX = layout.right - ROW_INSET - PixelIcon.OPEN_RIGHT.width
-        val times = HistoryScreenText.trim(row.times.string, (arrowX - COLUMN_GAP - timesLeft).coerceAtLeast(1), font::width)
+        val times = fitClientText(row.times.string, (arrowX - COLUMN_GAP - timesLeft).coerceAtLeast(1), font::width)
         context.drawString(font, Component.literal(times), timesLeft, textY, NOTE_COLOR)
         PixelIcons.icon(context, PixelIcon.OPEN_RIGHT, arrowX, top + (bottom - top - PixelIcon.OPEN_RIGHT.height) / 2, VALUE_COLOR)
     }
@@ -568,7 +563,7 @@ internal class HistorySummaryScreen(
      * @param detail 權威摘要。
      * @return 像素偏移。
      */
-    private fun scrollOffset(detail: HistoryMatchDetailDto): Int = layout.clampScroll(scroll, contentHeight(detail)).toInt()
+    private fun scrollOffset(detail: HistoryMatchDetailDto): Int = layout.clampScroll(scrolling.offset, contentHeight(detail)).toInt()
 
     /**
      * 取得列捲動後的上界。
@@ -586,7 +581,7 @@ internal class HistorySummaryScreen(
      * @param height 內容總高度。
      */
     private fun renderScrollbar(context: GuiGraphics, height: Int) {
-        val bar = layout.scrollbar(height, scroll)
+        val bar = layout.scrollbar(height, scrolling.offset)
         if (bar.maximumScroll <= 0 || layout.contentBottom <= layout.contentTop) return
         VerticalScrollbar.render(context, layout.scrollbarBounds().x, bar)
     }
@@ -782,9 +777,6 @@ internal class HistorySummaryScreen(
 
         /** 載入或失敗訊息與內容區頂端的距離。 */
         const val MESSAGE_OFFSET = 12
-
-        /** 每次滾輪捲動的像素數。 */
-        const val SCROLL_STEP = 18.0
 
         /** 游標不在內容區時交給內容區按鈕的座標。 */
         const val OFFSCREEN_POINTER = -1

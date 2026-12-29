@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.room
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.gameConfigPresentationText
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.nameText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.GameConfigPresentationResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.GameConfigVariantResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.MinecraftRoomScreenKeys
@@ -34,8 +35,8 @@ fun gameConfigDifferenceText(
     if (fromResolved.ruleModuleId != toResolved.ruleModuleId) {
         result.appendValueChange(
             nameKey = MinecraftRoomScreenKeys.RULE,
-            from = ruleNameText(ruleNames, fromResolved.ruleModuleId),
-            to = ruleNameText(ruleNames, toResolved.ruleModuleId),
+            from = ruleNames.nameText(fromResolved.ruleModuleId),
+            to = ruleNames.nameText(toResolved.ruleModuleId),
         )
         return result
     }
@@ -62,15 +63,6 @@ fun gameConfigDifferenceText(
     }
     return result
 }
-
-/**
- * 取得規則模組的顯示名稱。未登記時退回模組 ID 本身。
- *
- * @param ruleNames 規則顯示名稱登錄表。
- * @param moduleId 規則模組識別碼。
- * @return 可翻譯名稱或原始識別碼。
- */
-private fun ruleNameText(ruleNames: RuleModuleDisplayNameRegistry, moduleId: String): Component = ruleNames.find(moduleId)?.let(Component::translatable) ?: Component.literal(moduleId)
 
 /**
  * 附加一列設定值差異。

@@ -31,6 +31,9 @@ Changes to the MahjongCraft built-in rules. The rules for versions and for this 
 
 ### Fixed
 
+- Riichi with four and three players, Taiwanese and Sichuan: the dice total is counted counter-clockwise from the dealer to
+  find the wall to open, as the rules say. It was counted clockwise, so the walls of the players on the dealer's left and
+  right were swapped. Rounds already in progress keep their wall.
 - Sichuan: robbing an added kan no longer aborts the match when the round goes on, and a player robbed by two or
   more winners at the first win deals the next round.
 - Riichi: chanta needs at least one sequence, so it no longer adds to honroutou, and it counts when only the pair is

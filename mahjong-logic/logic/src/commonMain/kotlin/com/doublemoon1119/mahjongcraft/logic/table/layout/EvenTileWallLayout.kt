@@ -13,10 +13,7 @@ class EvenTileWallLayout(val stacksPerSide: Int) : TileWallLayout {
     }
 
     /** 依序為莊家面前、左側、對側與右側的牌牆，也就是摸牌前進的方向。 */
-    override fun sideArrangement(dealerSeatIndex: Int): TileWallSideArrangement = TileWallSideArrangement(
-        reference = TileWallSideReference.DEALER,
-        quarterTurns = listOf(0, 3, 2, 1),
-    )
+    override fun sideArrangement(dealerSeatIndex: Int): TileWallSideArrangement = WallRingLayoutSupport.FOUR_SIDE_ARRANGEMENT
 
     override fun sideStackCounts(): List<Int> = List(WallRingLayoutSupport.FOUR_SIDE_COUNT) { stacksPerSide }
 

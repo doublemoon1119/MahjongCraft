@@ -505,6 +505,7 @@ class RuleCatalogueBrowserTest {
         val received = mutableListOf<MahjongRuleConfig>()
 
         /** 回傳測試用預設配置並記錄呼叫。 */
+        @Suppress("OVERRIDE_DEPRECATION")
         override fun defaultRuleConfig(): MahjongRuleConfig {
             defaultCalls++
             return defaultConfig

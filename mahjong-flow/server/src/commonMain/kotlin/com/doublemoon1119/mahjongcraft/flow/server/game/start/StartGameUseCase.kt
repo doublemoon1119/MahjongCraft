@@ -8,12 +8,12 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.GameAbortReasonIds
 import com.doublemoon1119.mahjongcraft.flow.common.game.random.MatchSeed
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationPublisher
-import com.doublemoon1119.mahjongcraft.flow.common.game.service.OpeningWallStructure
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.platform.Room
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.platform.RoomError
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.RuleContractViolationException
 import com.doublemoon1119.mahjongcraft.flow.server.game.preference.HandSortPreferenceStore
+import com.doublemoon1119.mahjongcraft.flow.server.game.presentation.RoundOpeningPresentation
 import com.doublemoon1119.mahjongcraft.flow.server.game.random.RoundRandomnessSource
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.checkGameplayAdmission
 import com.doublemoon1119.mahjongcraft.flow.server.game.rulecall.contractCall
@@ -300,43 +300,16 @@ class StartGameUseCase(
         val (startOutcome, initializationResult, openingGeneration, publicFaceUpWallTileIds) = committed
         val tableState = initializationResult.tableState
 
-        // 先讓玩家入座，再建牌牆、擲骰、發牌。牌牆先建、骰子後擲——真實麻將
-        // 是先砌好牌牆才擲骰決定開門位置，呈現層依賴這個固定呼叫順序，這裡不能對調。
-        // 規則不砌實體牌牆時牌牆為 null，仍發布牌牆步驟，讓平台在入座之後清除既有的牌張呈現。
+        // 先讓玩家入座，再建牌牆、擲骰、發牌。
         presentationPublisher.publishGameStarted(roomId, matchId, openingGeneration, tableState.roundSerial, tableState.players.map { it.id })
-        val wall = initializationResult.initialPhysicalWallLayout?.let { layout ->
-            OpeningWallStructure(assemblyStructure = requireNotNull(initializationResult.wallStructure), layout = layout)
-        }
-        presentationPublisher.publishWallStructure(
-            gameId = roomId,
-            matchId = matchId,
-            openingGeneration = openingGeneration,
-            roundSerial = tableState.roundSerial,
-            wall = wall,
-            dealerSeatIndex = tableState.dealerIndex,
-            reservedWallTileIds = if (wall == null) emptySet() else tableState.reservedWallTiles.map { tile -> tile.id }.toSet(),
-            openingDiceCounts = tableState.openingDiceRolls.map { it.dice.values.size },
-            revealedTileIds = publicFaceUpWallTileIds,
-        )
-        if (tableState.openingDiceRolls.isNotEmpty()) {
-            presentationPublisher.publishOpeningRolls(
-                gameId = roomId,
-                matchId = matchId,
-                openingGeneration = openingGeneration,
-                roundSerial = tableState.roundSerial,
-                rolls = tableState.openingDiceRolls,
-            )
-        }
-        // tableState 的立牌已是整理後的最終牌序，與發牌順序 startOutcome.dealOrderHandTileIdsBySeatIndex 分開。
-        presentationPublisher.publishInitialDeal(
-            gameId = roomId,
-            matchId = matchId,
-            openingGeneration = openingGeneration,
+        RoundOpeningPresentation(
             tableState = tableState,
-            handTileIdsBySeatIndex = startOutcome.dealOrderHandTileIdsBySeatIndex,
+            wallStructure = initializationResult.wallStructure,
+            wallLayout = initializationResult.initialPhysicalWallLayout,
+            revealedTileIds = publicFaceUpWallTileIds,
+            dealOrderHandTileIdsBySeatIndex = startOutcome.dealOrderHandTileIdsBySeatIndex,
             dealBatchSizes = tableState.config.dealBatchSizes(),
-            openingDiceCounts = tableState.openingDiceRolls.map { it.dice.values.size },
-        )
+        ).publishTo(presentationPublisher, roomId, matchId, openingGeneration)
     }
 
     /**
@@ -393,7 +366,7 @@ class StartGameUseCase(
         if (dealt.tableState.players.none { handSortPreferenceStore.isEnabled(it.id) }) return dealt
         val tileOrder = moduleRegistry.getModule(dealt.tableState.config).tileOrder
         val organizedPlayers = dealt.tableState.players.map { player ->
-            if (handSortPreferenceStore.isEnabled(player.id)) player.copy(hand = player.hand.organize(tileOrder)) else player
+            player.copy(hand = handSortPreferenceStore.arrange(player.id, player.hand, tileOrder))
         }
         return dealt.copy(tableState = dealt.tableState.copy(players = organizedPlayers))
     }

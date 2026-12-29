@@ -148,25 +148,21 @@ class PlayerPortraitRendererTest {
         )
     }
 
-    /** 外觀來源解析被取消時不應繪製任何 fallback。 */
+    /** 外觀來源解析丟出取消例外時改繪內建來源。 */
     @Test
-    fun `propagates cancellation from source resolution without fallback`() {
+    fun `a cancellation thrown by source resolution draws the fallback`() {
         val attemptedSources = mutableListOf<PlayerPortraitSource>()
+        val fallback = PlayerPortraitSource.TileFace("fallback")
 
-        assertFailsWith<CancellationException> {
-            renderPortraitWithFallback(
-                resolved = runPresentationAttempt { throw CancellationException("cancelled") },
-                fallbackSource = PlayerPortraitSource.TileFace("fallback"),
-                onResolutionFailure = { _, _ -> error("Unexpected resolution failure") },
-                onDrawFailure = { _, _ -> error("Unexpected draw failure") },
-                draw = { source ->
-                    attemptedSources += source
-                    "unexpected"
-                },
-            )
-        }
+        renderPortraitWithFallback(
+            resolved = runPresentationAttempt { throw CancellationException("cancelled") },
+            fallbackSource = fallback,
+            onResolutionFailure = { _, _ -> },
+            onDrawFailure = { _, _ -> error("Unexpected draw failure") },
+            draw = { source -> attemptedSources += source },
+        )
 
-        assertEquals(emptyList<PlayerPortraitSource>(), attemptedSources)
+        assertEquals(listOf<PlayerPortraitSource>(fallback), attemptedSources)
     }
 
     /** 外觀來源解析發生致命錯誤時不應繪製任何 fallback。 */
@@ -190,25 +186,25 @@ class PlayerPortraitRendererTest {
         assertEquals(emptyList<PlayerPortraitSource>(), attemptedSources)
     }
 
-    /** 第三方來源繪製被取消時不應改用內建來源。 */
+    /** 第三方來源繪製丟出取消例外時改繪內建來源。 */
     @Test
-    fun `propagates cancellation from source drawing without fallback`() {
+    fun `a cancellation thrown while drawing a source draws the fallback`() {
         val attemptedSources = mutableListOf<PlayerPortraitSource>()
+        val custom = PlayerPortraitSource.TileFace("custom")
+        val fallback = PlayerPortraitSource.TileFace("fallback")
 
-        assertFailsWith<CancellationException> {
-            renderPortraitWithFallback(
-                resolved = Result.success(ResolvedPlayerPortraitSource("example:provider", PlayerPortraitSource.TileFace("custom"))),
-                fallbackSource = PlayerPortraitSource.TileFace("fallback"),
-                onResolutionFailure = { _, _ -> error("Unexpected resolution failure") },
-                onDrawFailure = { _, _ -> error("Unexpected draw failure") },
-                draw = { source ->
-                    attemptedSources += source
-                    throw CancellationException("cancelled")
-                },
-            )
-        }
+        renderPortraitWithFallback(
+            resolved = Result.success(ResolvedPlayerPortraitSource("example:provider", custom)),
+            fallbackSource = fallback,
+            onResolutionFailure = { _, _ -> error("Unexpected resolution failure") },
+            onDrawFailure = { _, _ -> },
+            draw = { source ->
+                attemptedSources += source
+                if (source == custom) throw CancellationException("cancelled")
+            },
+        )
 
-        assertEquals(listOf<PlayerPortraitSource>(PlayerPortraitSource.TileFace("custom")), attemptedSources)
+        assertEquals(listOf<PlayerPortraitSource>(custom, fallback), attemptedSources)
     }
 
     /** 第三方來源繪製發生致命錯誤時不應改用內建來源。 */
@@ -230,14 +226,6 @@ class PlayerPortraitRendererTest {
         }
 
         assertEquals(listOf<PlayerPortraitSource>(PlayerPortraitSource.TileFace("custom")), attemptedSources)
-    }
-
-    /** 取消例外會穿透 renderer 使用的呈現邊界。 */
-    @Test
-    fun `propagates cancellation from presentation`() {
-        assertFailsWith<CancellationException> {
-            runPresentationAttempt<String> { throw CancellationException("cancelled") }
-        }
     }
 
     /** 致命錯誤會穿透 renderer 使用的呈現邊界。 */

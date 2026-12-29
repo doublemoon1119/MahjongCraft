@@ -4,8 +4,14 @@ import com.doublemoon1119.mahjongcraft.flow.client.automatic.ClientAutomaticCont
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftClientConfigScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.CLIENT_COMMAND_ROOT
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.command.ClientCommandFeedback
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.command.OFF_LITERAL
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.command.ON_LITERAL
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.command.TOGGLE_LITERAL
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientEvents
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.command.COMMAND_FAILURE
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.command.COMMAND_SUCCESS
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.command.suggestMatching
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.configSaveFailureMessage
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftMessageKeys
 import com.mojang.brigadier.builder.LiteralArgumentBuilder
@@ -173,7 +179,7 @@ class AutomaticControlCommand(
         builder: SuggestionsBuilder,
     ): CompletableFuture<Suggestions> {
         displayResolver.resolveAll(commandService.ruleModuleId(), commandService.availableControlIds()).forEach { display ->
-            builder.suggest(display.controlId, display.label)
+            builder.suggestMatching(display.controlId, display.label)
         }
         return builder.buildFuture()
     }
@@ -290,20 +296,5 @@ class AutomaticControlCommand(
 
         /** 控制 ID argument 名稱。 */
         const val CONTROL_ID_ARGUMENT = "control_id"
-
-        /** 明確開啟 literal。 */
-        const val ON_LITERAL = "on"
-
-        /** 明確關閉 literal。 */
-        const val OFF_LITERAL = "off"
-
-        /** 反轉狀態 literal。 */
-        const val TOGGLE_LITERAL = "toggle"
-
-        /** Brigadier 成功回傳值。 */
-        const val COMMAND_SUCCESS = 1
-
-        /** Brigadier 失敗回傳值。 */
-        const val COMMAND_FAILURE = 0
     }
 }

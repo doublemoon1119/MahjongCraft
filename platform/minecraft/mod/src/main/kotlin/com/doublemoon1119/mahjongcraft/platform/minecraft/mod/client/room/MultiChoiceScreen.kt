@@ -8,6 +8,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.Restart
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.ScreenRendering
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.scroll.ScrollState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.scroll.VerticalScrollbar
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.optionText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.MinecraftRoomScreenKeys
 import net.minecraft.ChatFormatting
 import net.minecraft.client.gui.GuiGraphics
@@ -63,7 +64,7 @@ internal class MultiChoiceScreen(
         scroll.clamp(layout().maximumScroll)
         val layout = layout()
         editor.optionIds.drop(scroll.index).take(layout.visibleCount).forEachIndexed { index, optionId ->
-            val checkbox = RestartableMarqueeButtonWidget.builder(optionText(optionId)) { toggle(optionId) }
+            val checkbox = RestartableMarqueeButtonWidget.builder(editor.optionText(optionId)) { toggle(optionId) }
                 .dimensions(layout.checkboxX, layout.rowTop(index), layout.checkboxSize, layout.checkboxSize)
                 .build()
                 .also { it.showsMessage = false }
@@ -216,7 +217,7 @@ internal class MultiChoiceScreen(
             if (checkbox != null) checkbox.outlined = hovered && checkbox.active
             context.drawString(
                 font,
-                fitClientText(font, optionText(optionId), layout.labelWidth),
+                fitClientText(font, editor.optionText(optionId), layout.labelWidth),
                 layout.contentLeft,
                 layout.rowTop(index) + (BUTTON_HEIGHT - VISIBLE_TEXT_HEIGHT) / 2,
                 if (checkbox?.active == true) LABEL_COLOR else DISABLED_LABEL_COLOR,
@@ -240,7 +241,7 @@ internal class MultiChoiceScreen(
      * @return 提示的每一行。沒有內容時為 null。
      */
     private fun optionTooltip(optionId: String, layout: MultiChoiceLayout): List<FormattedCharSequence>? {
-        val name = optionText(optionId)
+        val name = editor.optionText(optionId)
         val lines = buildList {
             if (font.width(name) > layout.labelWidth) add(name.copy().withStyle(ChatFormatting.WHITE))
             editor.descriptionTranslationKeyFor(optionId)?.let { add(Component.translatable(it).withStyle(ChatFormatting.GRAY)) }
@@ -265,9 +266,6 @@ internal class MultiChoiceScreen(
 
     /** 建立所有繪製與輸入共用的版面。 */
     private fun layout(): MultiChoiceLayout = MultiChoiceLayout(width, height, editor.optionIds.size, scroll.index)
-
-    /** 取得名稱的明確翻譯，未登記時保留完整 ID。 */
-    private fun optionText(optionId: String): Component = editor.translationKeyFor(optionId)?.let(Component::translatable) ?: Component.literal(optionId)
 
     /** 尺寸與顏色。 */
     private companion object {

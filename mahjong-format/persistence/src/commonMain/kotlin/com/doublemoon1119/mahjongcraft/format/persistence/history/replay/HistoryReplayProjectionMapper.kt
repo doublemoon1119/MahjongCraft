@@ -35,9 +35,6 @@ import com.doublemoon1119.mahjongcraft.format.persistence.game.TileFaceViewPersi
 import com.doublemoon1119.mahjongcraft.format.persistence.game.TurnPhaseSerialNames
 import com.doublemoon1119.mahjongcraft.format.persistence.game.toDomain
 import com.doublemoon1119.mahjongcraft.format.persistence.history.WinRoundDirectivePersistenceDto
-import com.doublemoon1119.mahjongcraft.logic.base.MeldType
-import com.doublemoon1119.mahjongcraft.logic.base.MeldTypeId
-import com.doublemoon1119.mahjongcraft.logic.base.RelativeDirection
 import com.doublemoon1119.mahjongcraft.logic.base.Wind
 import com.doublemoon1119.mahjongcraft.logic.id.NamespacedId
 import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionClassification
@@ -66,6 +63,7 @@ internal object HistoryReplayProjectionMapper {
      * @param budget 走訪預算。
      * @param componentViews 牌面特徵的保存轉換。
      * @param poses 依牌索引保存的共同姿態，決定副露哪些牌朝下。
+     * @param drawnDiscards 到選取位置為止，摸進後直接打出的牌索引。
      * @return 歷史桌況。
      */
     fun mapState(
@@ -77,9 +75,10 @@ internal object HistoryReplayProjectionMapper {
         budget: ReplayReadBudget,
         componentViews: ComponentViewPersistenceRegistry,
         poses: Map<Int, TilePose>,
+        drawnDiscards: Set<Int> = emptySet(),
     ): HistoryRoundState {
         val root = obj(projection)
-        val context = HistoryReplayProjectionContext(budget, tileCatalog.tiles.size, identity.players.size, componentViews, poses)
+        val context = HistoryReplayProjectionContext(budget, tileCatalog.tiles.size, identity.players.size, componentViews, poses, drawnDiscards)
         val encodedPlayers = array(root.getValue(ReplayFormatKeys.PLAYERS))
         require(encodedPlayers.size == identity.players.size) { "Replay player count does not match header" }
         val players = encodedPlayers.map { mapPlayer(obj(it), context) }
@@ -121,6 +120,28 @@ internal object HistoryReplayProjectionMapper {
                 notes.toString()
             },
         )
+    }
+
+    /**
+     * 一筆交易中摸進後直接打出的牌：交易前在某一家的摸牌位，交易後新進入打牌順序。
+     *
+     * 槓後或補花後補到的牌也在摸牌位，同樣算在內。
+     *
+     * @param before 交易前的桌況投影。
+     * @param after 交易後的桌況投影。
+     * @param budget 走訪預算。
+     * @return 牌索引。沒有時為空。
+     */
+    fun drawnDiscards(before: JsonElement, after: JsonElement, budget: ReplayReadBudget): Set<Int> {
+        val discardedBefore = array(obj(before).getValue(ReplaySourceKeys.DISCARD_ORDER)).size
+        val discardedAfter = array(obj(after).getValue(ReplaySourceKeys.DISCARD_ORDER))
+        if (discardedAfter.size <= discardedBefore) return emptySet()
+        val players = array(obj(before).getValue(ReplayFormatKeys.PLAYERS))
+        budget.charge(players.size.toLong())
+        val drawn = players.mapNotNullTo(mutableSetOf()) { player ->
+            obj(obj(player).getValue(ReplaySourceKeys.HAND)).getValue(ReplaySourceKeys.LAST_DRAWN).takeUnless { it == JsonNull }?.let(::tileIndex)
+        }
+        return discardedAfter.drop(discardedBefore).map(::tileIndex).filterTo(mutableSetOf()) { it in drawn }
     }
 
     /**
@@ -392,7 +413,7 @@ internal object HistoryReplayProjectionMapper {
                 string(it)
             }.toSet()
         } ?: emptySet()
-        return HistoryReplayDiscard(tile, taken, markers)
+        return HistoryReplayDiscard(tile, taken, markers, isDiscardedFromDraw = tile.tileIndex in context.drawnDiscards)
     }
 
     /**
@@ -404,14 +425,7 @@ internal object HistoryReplayProjectionMapper {
      */
     private fun meld(value: JsonObject, context: HistoryReplayProjectionContext): HistoryReplayMeld {
         context.charge()
-        val type = when (val saved = persistenceJson.decodeFromJsonElement(MeldTypePersistenceDto.serializer(), value.getValue(ReplaySourceKeys.TYPE))) {
-            MeldTypePersistenceDto.Chi -> MeldType.Chi
-            MeldTypePersistenceDto.Pon -> MeldType.Pon
-            MeldTypePersistenceDto.OpenKan -> MeldType.OpenKan
-            MeldTypePersistenceDto.ClosedKan -> MeldType.ClosedKan
-            MeldTypePersistenceDto.AddedKan -> MeldType.AddedKan
-            is MeldTypePersistenceDto.Extension -> MeldType.Extension(MeldTypeId.parse(saved.typeId))
-        }
+        val type = persistenceJson.decodeFromJsonElement(MeldTypePersistenceDto.serializer(), value.getValue(ReplaySourceKeys.TYPE)).toDomain()
         val tiles = refs(value.getValue(ReplaySourceKeys.MELD_TILES), context)
         val source = value.getValue(ReplaySourceKeys.SOURCE_TILE).takeUnless { it == JsonNull }?.let { ref(it, context) }
         val savedFaceDown = refs(value.getValue(ReplaySourceKeys.FACE_DOWN_TILE_IDS), context).toSet()
@@ -421,12 +435,7 @@ internal object HistoryReplayProjectionMapper {
         val publiclyRevealed = refs(value.getValue(ReplaySourceKeys.PUBLICLY_REVEALED_TILE_IDS), context).toSet()
         require(publiclyRevealed.all { it in tiles }) { "Replay meld publicly revealed tile must belong to the meld" }
         require(source == null || source in tiles) { "Replay meld source must belong to the meld" }
-        val direction = when (RelativeDirectionPersistenceDto.valueOf(string(value.getValue(ReplaySourceKeys.SOURCE_DIRECTION)))) {
-            RelativeDirectionPersistenceDto.LEFT -> RelativeDirection.Left
-            RelativeDirectionPersistenceDto.ACROSS -> RelativeDirection.Across
-            RelativeDirectionPersistenceDto.RIGHT -> RelativeDirection.Right
-            RelativeDirectionPersistenceDto.SELF -> RelativeDirection.Self
-        }
+        val direction = RelativeDirectionPersistenceDto.valueOf(string(value.getValue(ReplaySourceKeys.SOURCE_DIRECTION))).toDomain()
         return HistoryReplayMeld(type, tiles, source, direction, faceDown, publiclyRevealed)
     }
 
@@ -683,11 +692,21 @@ internal object HistoryReplayProjectionMapper {
      * @return 只含已驗證局內身分的牌張參照。
      */
     private fun ref(value: JsonElement, context: HistoryReplayProjectionContext): HistoryTileReference {
-        if (value !is JsonObject) return context.tile(integer(value))
+        if (value is JsonObject) context.charge()
+        return context.tile(tileIndex(value))
+    }
+
+    /**
+     * 讀取牌張參照中的局內索引。
+     *
+     * @param value 局內索引，或帶有該次組件版本的索引封套。
+     * @return 尚未對照牌目錄的局內索引。
+     */
+    private fun tileIndex(value: JsonElement): Int {
+        if (value !is JsonObject) return integer(value)
         require(value.keys == TILE_VERSION_KEYS) { "Replay tile version contains unexpected fields" }
         array(value.getValue(ReplayFormatKeys.TILE_COMPONENTS))
-        context.charge()
-        return context.tile(integer(value.getValue(ReplayFormatKeys.TILE_REFERENCE)))
+        return integer(value.getValue(ReplayFormatKeys.TILE_REFERENCE))
     }
 
     /**

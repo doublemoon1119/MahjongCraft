@@ -19,6 +19,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.WinS
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MinecraftTileSetAppearanceDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongClientConfigStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.entity.winSettlementTileGroups
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.fitClientText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.MouseModeHook
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.player.ClientPlayerDisplayNameResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PlayerPortraitRenderer
@@ -27,6 +28,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel.WorldPanelDeferral
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel.WorldPanelRenderType
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel.WorldPanelRenderer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.signedScoreText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientTileAppearanceResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.addVertex
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.finishVertex
@@ -1074,7 +1076,7 @@ class WinSettlementPresentationEntityRenderer(
         if (players.isEmpty()) return
         val names = players.associate { it.playerId to fitPlayerName(playerName(it.playerId)) }
         val nameWidth = names.values.maxOf { textRenderer.width(it) }.toFloat()
-        val deltaWidth = SettlementPaymentBreakdown.deltaColumnWidth(players.maxOf { textRenderer.width(SettlementRankingLayout.formatDelta(it.currentScore.toLong() - it.previousScore)) }.toFloat())
+        val deltaWidth = SettlementPaymentBreakdown.deltaColumnWidth(players.maxOf { textRenderer.width(signedScoreText(it.currentScore.toLong() - it.previousScore)) }.toFloat())
         val faceSize = PresentationLayoutSolver.FACE_SIZE
         val contentWidth = faceSize + COMPACT_COLUMN_GAP + nameWidth + COMPACT_DELTA_GAP + deltaWidth
         val halfWidth = contentWidth / 2f + COMPACT_PADDING
@@ -1120,7 +1122,7 @@ class WinSettlementPresentationEntityRenderer(
      * @param name 原始玩家名稱。
      * @return 可放入名稱欄的文字。
      */
-    private fun fitPlayerName(name: String): String = WorldPanelRenderer.fitText(textRenderer, name, SettlementRankingLayout.NAME_MAX_WIDTH)
+    private fun fitPlayerName(name: String): String = fitClientText(name, SettlementRankingLayout.NAME_MAX_WIDTH, textRenderer::width)
 
     /**
      * 將同步排名快照轉成共用分數動畫模型。

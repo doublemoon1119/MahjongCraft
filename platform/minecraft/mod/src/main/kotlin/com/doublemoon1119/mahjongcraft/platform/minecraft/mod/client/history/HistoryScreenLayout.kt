@@ -1,8 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.FormScreenLayout
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.scroll.ScrollbarLayout
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.scroll.VerticalScrollbar
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.scroll.PixelScrollViewport
 
 /**
  * 牌譜列表畫面的版面：標題下方的工具列、可捲動的對局卡片區與底部按鈕列。
@@ -22,7 +21,7 @@ internal data class HistoryScreenLayout(
     val windowHeight: Int,
     val showLabelWidth: Int,
     val sortLabelWidth: Int,
-) {
+) : PixelScrollViewport {
     /** 內容寬度、底部四格與捲軸位置。 */
     val frame: HistoryPageFrame = HistoryPageFrame(windowWidth = windowWidth, windowHeight = windowHeight)
 
@@ -100,10 +99,13 @@ internal data class HistoryScreenLayout(
     val statusY: Int = (toolbarBottom + STATUS_GAP).coerceAtMost(footerTop)
 
     /** 捲動內容上界。 */
-    val contentTop: Int = (toolbarBottom + STATUS_HEIGHT).coerceAtMost(footerTop)
+    override val contentTop: Int = (toolbarBottom + STATUS_HEIGHT).coerceAtMost(footerTop)
 
     /** 捲動內容下界。 */
     val contentBottom: Int = (footerTop - HistoryPageFrame.FOOTER_GAP).coerceAtLeast(contentTop)
+
+    /** 捲動內容的可視高度。 */
+    override val contentHeight: Int get() = contentBottom - contentTop
 
     /** 內容區是否有正高度。 */
     val hasContent: Boolean get() = contentBottom > contentTop
@@ -115,23 +117,6 @@ internal data class HistoryScreenLayout(
      * @return 這一格的範圍。
      */
     fun footerSlot(index: Int): Bounds = frame.footerSlot(index)
-
-    /**
-     * 將捲動偏移限制於內容可見範圍，供輸入與繪製前共用。
-     *
-     * @param offset 要套用的像素偏移。
-     * @param contentHeight 清單內容總高度。
-     * @return 不超過頂端及底端的偏移。
-     */
-    fun clampScroll(offset: Double, contentHeight: Int): Double = offset.coerceIn(0.0, maximumScroll(contentHeight).toDouble())
-
-    /**
-     * 計算清單內容超出可視區的高度。
-     *
-     * @param contentHeight 清單內容總高度。
-     * @return 允許的最大像素偏移。
-     */
-    fun maximumScroll(contentHeight: Int): Int = (contentHeight - (contentBottom - contentTop).coerceAtLeast(1)).coerceAtLeast(0)
 
     /** 捲軸軌道的範圍，畫在內容右側的邊距內，不佔用卡片寬度。 */
     val scrollbarBounds: Bounds
@@ -174,25 +159,6 @@ internal data class HistoryScreenLayout(
             top += height
         }
         return null
-    }
-
-    /**
-     * 依內容像素高度建立列表捲軸幾何。
-     *
-     * @param contentHeight 清單內容總高度。
-     * @param scrollOffset 目前像素捲動偏移。
-     * @return 捲軸軌道、滑塊與目前位置的幾何資料。
-     */
-    fun scrollbar(contentHeight: Int, scrollOffset: Double): ScrollbarLayout {
-        val viewportHeight = (contentBottom - contentTop).coerceAtLeast(1)
-        return ScrollbarLayout(
-            trackTop = contentTop,
-            trackBottom = contentBottom,
-            itemCount = contentHeight,
-            visibleItemCount = viewportHeight,
-            scrollIndex = clampScroll(scrollOffset, contentHeight).toInt(),
-            minimumThumbHeight = VerticalScrollbar.MINIMUM_THUMB_HEIGHT.coerceAtMost(viewportHeight),
-        )
     }
 
     /**

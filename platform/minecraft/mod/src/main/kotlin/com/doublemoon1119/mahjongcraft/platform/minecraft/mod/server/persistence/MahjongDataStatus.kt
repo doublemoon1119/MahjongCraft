@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.command.ADMIN_PERMISSION_LEVEL
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.bracketedInteractiveLabel
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftMessageKeys
 import net.minecraft.ChatFormatting
@@ -63,13 +64,8 @@ class MahjongDataStatus {
         val current = problems
         if (current.isEmpty()) return
         val isHost = player.server.isSingleplayerOwner(player.gameProfile)
-        if (!receivesDetailedNotice(player.hasPermissions(DETAILED_NOTICE_PERMISSION_LEVEL), isHost)) return
+        if (!receivesDetailedNotice(player.hasPermissions(ADMIN_PERMISSION_LEVEL), isHost)) return
         dataProblemMessages(current).forEach { player.displayClientMessage(it, false) }
-    }
-
-    private companion object {
-        /** 收到詳細資訊的權限等級，與伺服器設定、牌譜管理指令相同。 */
-        const val DETAILED_NOTICE_PERMISSION_LEVEL: Int = 2
     }
 }
 

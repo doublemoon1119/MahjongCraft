@@ -21,7 +21,7 @@ import kotlin.uuid.Uuid
  * 香港麻將的對手模型，只使用公開資訊。
  *
  * - 捨牌危險度：依聽牌型估計（[WaitShapeDanger]）。對手自己打過的牌仍可能讓他食糊，因此不排除任何牌。
- *   對手的副露看得出收集同一種花色時，其他花色較安全。
+ *   對手的副露看得出收集同一種花色時，其他花色較安全。進階深度在捨牌夠多後由共用的讀牌判斷，不重複計算。
  * - 包牌：會讓自己包牌的牌提高危險度，因為之後對手自摸時要付三家的分數。
  * - 對手威脅：依副露數與捨牌數估計聽牌可能性。
  * - 打點：以看得到的花牌與副露估計番數，至少是起糊番數，再換成出銃者要付的分數。
@@ -57,7 +57,9 @@ class HongKongOpponentModel(
     ): Double {
         val opponent = view.player(opponentId)
         val danger = waitShapeDanger.estimate(view, tile, unwinnableTiles = emptySet())
-        val suit = visibleSuit(opponent)
+        // 進階深度在捨牌夠多後由共用的讀牌判斷染手。
+        val sharedReadingJudgesFlush = readingDepth == ReadingDepth.ADVANCED && opponent.discardPile.entries.size >= SHARED_FLUSH_READING_DISCARDS
+        val suit = if (sharedReadingJudgesFlush) null else visibleSuit(opponent)
         val suitFactor = when {
             suit == null -> 1.0
             tile is Tile.Honor || tile is Tile.Numeric && tile.suit == suit -> FLUSH_TILE_FACTOR
@@ -212,6 +214,9 @@ class HongKongOpponentModel(
 
         /** 看不出牌型時的番數。 */
         const val BASE_FAN = 1
+
+        /** 共用的讀牌開始依牌河判斷染手所需的捨牌數。捨牌更少時由這個模型只依副露判斷。 */
+        const val SHARED_FLUSH_READING_DISCARDS = 5
 
         /** 看得出花色或對對糊所需的副露數。 */
         const val PATTERN_MELD_COUNT = 2

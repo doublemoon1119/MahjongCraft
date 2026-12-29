@@ -5,6 +5,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.ai.AiStrategyDisplayNa
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTilePose
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.RoundInfoLineTextBuilder
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.nameText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.toNameText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.MinecraftRoomScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.RuleModuleDisplayNameRegistry
@@ -97,7 +98,7 @@ class ClientObjectInfoText(
     /** 規則名稱與人數。 */
     private fun summary(ruleModuleId: String, playerCount: Int, maximumPlayerCount: Int): Component = Component.translatable(
         MinecraftRoomScreenKeys.LOBBY_SUMMARY,
-        ruleNames.find(ruleModuleId)?.let(Component::translatable) ?: Component.literal(ruleModuleId),
+        ruleNames.nameText(ruleModuleId),
         playerCount,
         maximumPlayerCount,
     )

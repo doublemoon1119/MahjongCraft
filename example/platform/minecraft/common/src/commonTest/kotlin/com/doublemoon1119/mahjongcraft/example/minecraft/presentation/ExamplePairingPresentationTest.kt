@@ -88,7 +88,7 @@ class ExamplePairingPresentationTest {
     fun `catalogue provider accepts only pairing config`() {
         val provider = examplePairingCatalogue()
 
-        assertNotNull(provider.catalogue(provider.defaultRuleConfig()))
+        assertNotNull(provider.catalogue(ExamplePairingRuleConfig()))
         assertEquals(null, provider.catalogue(RiichiRuleConfig()))
     }
 

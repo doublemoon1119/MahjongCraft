@@ -29,10 +29,10 @@ class WinSettlementRankingCodecTest {
         val valid = WinSettlementRankingCodec.encode(listOf(snapshot(playerId = "a", paymentReasons = emptyList())))
         val encoded = listOf(
             valid,
-            listOf("b", "1", "0").joinToString(WinSettlementRankingCodec.FIELD_SEPARATOR.toString()),
-            listOf("c", "x", "0", "1", "2", "3", "4", "").joinToString(WinSettlementRankingCodec.FIELD_SEPARATOR.toString()),
-            listOf("d", "1", "0", "1", "2", "3", "4", "mahjongcraft:pao").joinToString(WinSettlementRankingCodec.FIELD_SEPARATOR.toString()),
-        ).joinToString(WinSettlementRankingCodec.ROW_SEPARATOR.toString())
+            listOf("b", "1", "0").joinToString(SettlementTextFormat.FIELD_SEPARATOR.toString()),
+            listOf("c", "x", "0", "1", "2", "3", "4", "").joinToString(SettlementTextFormat.FIELD_SEPARATOR.toString()),
+            listOf("d", "1", "0", "1", "2", "3", "4", "mahjongcraft:pao").joinToString(SettlementTextFormat.FIELD_SEPARATOR.toString()),
+        ).joinToString(SettlementTextFormat.ROW_SEPARATOR.toString())
 
         assertEquals(listOf("a"), WinSettlementRankingCodec.decode(encoded).map { it.playerId })
     }

@@ -56,7 +56,7 @@ class HistorySummaryLayoutTest {
         val layout = HistorySummaryLayout.measure(800, 480)
         assertEquals(0.0, layout.clampScroll(-1.0, 100))
         assertEquals(0.0, layout.clampScroll(1000.0, 10))
-        assertTrue(layout.scrollbar(1000, 100.0).thumbHeight <= layout.viewportHeight)
+        assertTrue(layout.scrollbar(1000, 100.0).thumbHeight <= layout.contentHeight)
     }
 
     /** 底部四格橫跨內容寬度，最右一格貼齊內容右界並留在畫面內。 */

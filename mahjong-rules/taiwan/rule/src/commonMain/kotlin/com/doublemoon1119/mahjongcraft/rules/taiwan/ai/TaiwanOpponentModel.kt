@@ -6,14 +6,16 @@ import com.doublemoon1119.mahjongcraft.ai.api.extension.v0.ReadingDepth
 import com.doublemoon1119.mahjongcraft.ai.api.extension.v0.ThreatEstimate
 import com.doublemoon1119.mahjongcraft.logic.base.MeldType
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
-import com.doublemoon1119.mahjongcraft.logic.base.Wind
+import com.doublemoon1119.mahjongcraft.logic.judgment.HonorSet
 import com.doublemoon1119.mahjongcraft.logic.module.PositionView
 import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayerSnapshot
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.component.TaiwanPlayerComponentViews
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanPlayerTileAreaIds
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanScoreConfig
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.scoring.TaiwanPaymentCalculator
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tai.flower.calculateTaiwanFlowerTai
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tile.STANDARD_TILE_KINDS
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tile.flowerFaces
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tile.tile
 import kotlin.uuid.Uuid
 
 /**
@@ -34,7 +36,7 @@ class TaiwanOpponentModel(
     private val scoreConfig: TaiwanScoreConfig,
     override val readingDepth: ReadingDepth,
 ) : OpponentModel {
-    private val waitShapeDanger = WaitShapeDanger(tileKinds = TILE_KINDS, copiesPerTile = COPIES_PER_TILE)
+    private val waitShapeDanger = WaitShapeDanger(tileKinds = STANDARD_TILE_KINDS, copiesPerTile = COPIES_PER_TILE)
 
     /** [playerId] 是評估者本人時，取每位對手放槍時收入的平均值。否則為評估者放槍時 [playerId] 的收入。 */
     override fun baselineWinValue(view: PositionView, playerId: Uuid): Int {
@@ -89,12 +91,12 @@ class TaiwanOpponentModel(
             player.hand.melds.all { it.type == MeldType.ClosedKan } -> CLOSED_BASELINE_TAI
             else -> OPEN_BASELINE_TAI
         }
-        val flowers = player.tileAreas.firstOrNull { it.id == TaiwanPlayerTileAreaIds.FLOWERS }?.tiles.orEmpty().mapNotNull { it.tile }
+        val flowers = player.flowerFaces
         val flowerTai = calculateTaiwanFlowerTai(flowers, player.seatWind).sumOf { it.tai }
         val valuedHonors = buildList {
-            addAll(DRAGONS)
-            add(windTile(player.seatWind))
-            add(windTile(view.snapshot.prevalentWind))
+            addAll(HonorSet.DRAGONS.tiles)
+            add(player.seatWind.tile)
+            add(view.snapshot.prevalentWind.tile)
         }
         val honorTai = player.hand.melds.sumOf { meld ->
             val tiles = meld.tiles.mapNotNull { it.tile }.distinct()
@@ -131,9 +133,6 @@ class TaiwanOpponentModel(
         /** 有副露者的基本台數。 */
         const val OPEN_BASELINE_TAI = 1
 
-        /** 三元牌。 */
-        val DRAGONS: List<Tile> = listOf(Tile.Honor.White, Tile.Honor.Green, Tile.Honor.Red)
-
         /** 依公開副露數（0、1、2、3、4 組以上）估計聽牌可能性的參數。十六張手牌比十三張需要更多巡數。 */
         val READINESS_BY_OPEN_MELDS: List<ReadinessProfile> = listOf(
             ReadinessProfile(base = 0.02, perDiscard = 0.015, cap = 0.4),
@@ -142,30 +141,5 @@ class TaiwanOpponentModel(
             ReadinessProfile(base = 0.4, perDiscard = 0.03, cap = 0.8),
             ReadinessProfile(base = 0.65, perDiscard = 0.03, cap = 0.9),
         )
-
-        /** 會被打出的 34 種一般牌。花牌補出後不會被打出，不列入。 */
-        val TILE_KINDS: List<Tile> = Tile.Suit.entries.flatMap { suit -> (1..9).map { Tile.Numeric(suit, it) } } +
-            listOf(
-                Tile.Honor.East,
-                Tile.Honor.South,
-                Tile.Honor.West,
-                Tile.Honor.North,
-                Tile.Honor.White,
-                Tile.Honor.Green,
-                Tile.Honor.Red,
-            )
-
-        /**
-         * 取得風牌。
-         *
-         * @param wind 風位。
-         * @return 對應的風牌。
-         */
-        fun windTile(wind: Wind): Tile = when (wind) {
-            Wind.EAST -> Tile.Honor.East
-            Wind.SOUTH -> Tile.Honor.South
-            Wind.WEST -> Tile.Honor.West
-            Wind.NORTH -> Tile.Honor.North
-        }
     }
 }

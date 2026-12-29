@@ -13,6 +13,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.service.WinCelebrationCu
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.server.game.declaration.DeclareKanUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.declaration.DeclareTileSetAsideUseCase
+import com.doublemoon1119.mahjongcraft.flow.server.game.declaration.supplementalDrawError
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.acceptedActionHistoryDraft
 import com.doublemoon1119.mahjongcraft.flow.server.game.presentation.WinPresentationHandoff
 import com.doublemoon1119.mahjongcraft.flow.server.game.presentation.WinSettlementDetailResolverRegistry
@@ -304,11 +305,7 @@ class RespondToRobbingUseCase(
                             else -> SelfDeclarationApplier.Result.Rejected(SupplementalDrawReasonIds.INVALID_RESULT)
                         }
                         if (applied is SelfDeclarationApplier.Result.Rejected) {
-                            val error = if (applied.reasonId == SupplementalDrawReasonIds.WALL_EXHAUSTED) {
-                                GameError.WallExhausted(gameId, checkNotNull(basis))
-                            } else {
-                                GameError.UnsupportedAction(gameId, pending.declarerId, applied.reasonId)
-                            }
+                            val error = supplementalDrawError(gameId, pending.declarerId, applied.reasonId, basis)
                             return@updateTableStateWithBasis state to Outcome.Error(error)
                         }
                         applied as SelfDeclarationApplier.Result.Applied

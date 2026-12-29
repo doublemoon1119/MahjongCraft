@@ -446,16 +446,21 @@ class SeatAssignmentCoordinatorTest {
         assertEquals(1, environment.recoverCalls)
     }
 
-    /** 取消例外必須外傳，不被座位協調器轉為一般失敗。 */
+    /** 提供者丟出的取消例外算是失敗：回報、還原乘坐者，結果為入座失敗。 */
     @Test
-    fun `cancellation is propagated`() {
+    fun `a cancellation thrown by a provider fails the seating`() {
         val rider = FakeRider()
         val provider = provider("cancel") { _, _ -> throw CancellationException("cancelled") }
 
-        assertFailsWith<CancellationException> {
-            SeatAssignmentCoordinator(listOf(provider), FakeEnvironment(), failurePolicy = ExtensionFailurePolicy.Default) { _, _, _ -> }
-                .assign(world, rider, request())
-        }
+        val environment = FakeEnvironment()
+        val reports = mutableListOf<String>()
+
+        val result = SeatAssignmentCoordinator(listOf(provider), environment, failurePolicy = ExtensionFailurePolicy.Default) { id, _, _ -> reports += id }
+            .assign(world, rider, request())
+
+        assertEquals(SeatAssignmentResult.FAILED, result)
+        assertEquals(1, environment.recoverCalls)
+        assertEquals(listOf("test:cancel"), reports)
     }
 
     /** 判斷規則接受隔離的錯誤（例如 JVM 的類別連結錯誤）會被回報並改為入座失敗。不接受的錯誤原樣往外傳。 */

@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.character
 
 import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
+import com.doublemoon1119.mahjongcraft.flow.common.error.platform.isIsolatableInSynchronousCall
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.character.v0.AiCharacterDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.character.v0.AiCharacterOwnership
@@ -16,6 +17,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterS
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterSnapshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.character.v0.AiCharacterContext
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.character.v0.AiCharacterDiscardAction
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.dimensionId
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongBotEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.ManagedTileEntityIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvents
@@ -37,7 +39,6 @@ import net.minecraft.server.MinecraftServer
 import net.minecraft.server.level.ServerPlayer
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.phys.Vec3
-import kotlin.coroutines.cancellation.CancellationException
 import kotlin.uuid.Uuid
 import kotlin.uuid.toJavaUuid
 
@@ -108,7 +109,7 @@ class AiCharacterManager internal constructor(
             bindings.coordinator.keys().forEach { key ->
                 val actor = bindings.coordinator.find(key) ?: return@forEach
                 val location = tableLocations.get(key.tableId)?.location
-                val tableInChunk = location?.dimensionId == world.dimension().location().toString() &&
+                val tableInChunk = location?.dimensionId == world.dimensionId &&
                     location.x shr CHUNK_SHIFT == chunk.pos.x &&
                     location.z shr CHUNK_SHIFT == chunk.pos.z
                 if (actor.entity.level() === world && (actor.entity.chunkPosition() == chunk.pos || tableInChunk)) bindings.coordinator.remove(key)
@@ -496,7 +497,7 @@ class AiCharacterManager internal constructor(
         try {
             block()
         } catch (cause: Throwable) {
-            if (cause is CancellationException || !failurePolicy.isIsolatable(cause)) throw cause
+            if (!failurePolicy.isIsolatableInSynchronousCall(cause)) throw cause
             actor.failedCallbacks += kind
             logger.warn("AI character callback failed capabilityId={} entityId={} callback={}", actor.capabilityId, actor.entity.uuid, kind, cause)
         }

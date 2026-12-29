@@ -7,14 +7,16 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0
  * @property borderArgb 邊框 ARGB。
  * @property borderWidth 邊框寬度。
  * @property padding 內容留白。
- * @property dividerArgb 分隔線 ARGB。
- * @property dividerWidth 分隔線寬度。
+ * @property dividerArgb 沒有作用，容器不繪製分隔線。
+ * @property dividerWidth 沒有作用，容器不繪製分隔線。
  */
 data class PresentationContainerStyle(
     val backgroundArgb: Int = 0x00000000,
     val borderArgb: Int = 0x00000000,
     val borderWidth: Float = 0f,
     val padding: Float = 0f,
+    @Deprecated("Has no effect: containers draw no dividers.")
     val dividerArgb: Int = 0x00000000,
+    @Deprecated("Has no effect: containers draw no dividers.")
     val dividerWidth: Float = 0f,
 )

@@ -25,6 +25,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.history.v0.History
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.DecisionTileOrientationDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.HistoryDiscardMarkerDisplayRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryRoundStatePresenter
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.replay.dealerIndex
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.replay.playerIndexOf
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.replay.turnIndex
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -194,7 +197,7 @@ class HistoryRoundStatePresentationTest {
             faceDownTileIds = emptySet(),
             publiclyRevealedTileIds = emptySet(),
         )
-        val discarder = player(0).copy(discards = listOf(HistoryReplayDiscardDto(2, true, emptySet())))
+        val discarder = player(0).copy(discards = listOf(HistoryReplayDiscardDto(2, isTaken = true, markers = emptySet(), isDiscardedFromDraw = false)))
         val state = state(players = listOf(discarder, player(1, melds = listOf(chi)), player(2, melds = listOf(closedKan))))
 
         assertEquals(mapOf(2 to 1), HistoryRoundStatePresenter.takenBySeat(state))
@@ -216,9 +219,9 @@ class HistoryRoundStatePresentationTest {
     fun `discards tilt registered sideways markers keep taken slots and ignore unknown markers`() {
         val player = player().copy(
             discards = listOf(
-                HistoryReplayDiscardDto(0, true, emptySet()),
-                HistoryReplayDiscardDto(1, false, setOf("example:declared")),
-                HistoryReplayDiscardDto(2, false, setOf("custom:marker")),
+                HistoryReplayDiscardDto(0, isTaken = true, markers = emptySet(), isDiscardedFromDraw = false),
+                HistoryReplayDiscardDto(1, isTaken = false, markers = setOf("example:declared"), isDiscardedFromDraw = false),
+                HistoryReplayDiscardDto(2, isTaken = false, markers = setOf("custom:marker"), isDiscardedFromDraw = false),
             ),
         )
         val markers = HistoryDiscardMarkerDisplayRegistryImpl().apply {
@@ -230,6 +233,17 @@ class HistoryRoundStatePresentationTest {
         assertEquals(DecisionTileOrientationDto.UPRIGHT, layout.placements[0].orientation)
         assertEquals(DecisionTileOrientationDto.ROTATED_RIGHT, layout.placements[1].orientation)
         assertEquals(DecisionTileOrientationDto.UPRIGHT, layout.placements[2].orientation)
+    }
+
+    /** 玩家清單的順序與初始座位不同時，莊家與輪到的玩家仍對應到正確的那一家。等待反應時沒有輪到誰。 */
+    @Test
+    fun `the dealer and the turn follow the initial seats`() {
+        val state = state(players = listOf(player(seat = 1), player(seat = 0))).copy(dealerSeat = 0, currentPlayerSeat = 1)
+
+        assertEquals(1, state.dealerIndex)
+        assertEquals(0, state.turnIndex)
+        assertNull(state.copy(hasPendingReaction = true).turnIndex)
+        assertNull(state.playerIndexOf(3))
     }
 
     /**

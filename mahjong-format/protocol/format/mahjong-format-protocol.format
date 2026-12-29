@@ -266,6 +266,7 @@ CLASS history_replay_discard
   tile: kotlin.Int
   isTaken: kotlin.Boolean
   markers: List<kotlin.String>
+  isDiscardedFromDraw: kotlin.Boolean
 SEALED history_replay_fact
   | action_scored
   | completion

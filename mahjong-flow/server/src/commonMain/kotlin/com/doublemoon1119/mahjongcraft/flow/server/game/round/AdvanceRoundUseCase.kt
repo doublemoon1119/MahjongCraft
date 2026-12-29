@@ -13,7 +13,6 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.RoundPlayerActivit
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.GameAbortReasonIds
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationPublisher
-import com.doublemoon1119.mahjongcraft.flow.common.game.service.OpeningWallStructure
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.RuleContractViolationException
 import com.doublemoon1119.mahjongcraft.flow.server.api.settlement.v0.ScoreChanges
@@ -22,6 +21,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.abort.GameAbortHandler
 import com.doublemoon1119.mahjongcraft.flow.server.game.abort.abortIfCurrent
 import com.doublemoon1119.mahjongcraft.flow.server.game.preference.HandSortPreferenceStore
 import com.doublemoon1119.mahjongcraft.flow.server.game.presence.MatchAbsenceSettings
+import com.doublemoon1119.mahjongcraft.flow.server.game.presentation.RoundOpeningPresentation
 import com.doublemoon1119.mahjongcraft.flow.server.game.random.RoundRandomnessSource
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.RuleFailureLedger
@@ -29,7 +29,6 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.repository.withOwnedPres
 import com.doublemoon1119.mahjongcraft.flow.server.game.rulecall.contractCall
 import com.doublemoon1119.mahjongcraft.flow.server.game.ruledecision.RuleDecisionResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.ruledecision.RuleDecisionWindows
-import com.doublemoon1119.mahjongcraft.flow.server.game.start.StartGameUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.step.isSameRoundAs
 import com.doublemoon1119.mahjongcraft.flow.server.id.IdSource
 import com.doublemoon1119.mahjongcraft.logic.component.table.platform.initializeRuleComponents
@@ -291,11 +290,7 @@ class AdvanceRoundUseCase(
                                     seatIndex to player.hand.tiles.map { tile -> tile.id }
                                 }
                                 val organizedPlayers = dealtState.players.map { player ->
-                                    if (handSortPreferenceStore.isEnabled(player.id)) {
-                                        player.copy(hand = player.hand.organize(module.tileOrder))
-                                    } else {
-                                        player
-                                    }
+                                    player.copy(hand = handSortPreferenceStore.arrange(player.id, player.hand, module.tileOrder))
                                 }
                                 val newState = dealtState.copy(players = organizedPlayers)
                                 val advanceOutcome = AdvanceRoundOutcome(
@@ -373,9 +368,7 @@ class AdvanceRoundUseCase(
      * 以採用後的新局建立排入開局呈現的動作。在交易內建立，交易鎖釋放後執行。
      *
      * - 局間換位時先讓玩家移到新座位，再擺下一局的牌與桌上物件。
-     * - 牌牆先建、骰子後擲，理由同 [StartGameUseCase]，不能對調順序。規則不砌實體牌牆時牌牆為 null，仍排入牌牆步驟，
-     *   讓平台在換位之後清除既有的牌張呈現。
-     * - 發牌用整理後的最終立牌與另外保存的發牌順序。
+     * - 牌牆、骰子與發牌見 [RoundOpeningPresentation]。
      *
      * @param adopted 採用後的對局，取它的場地與場次。
      * @param outcome 開新局的寫入結果。
@@ -386,44 +379,19 @@ class AdvanceRoundUseCase(
         val matchId = adopted.matchId
         val newState = outcome.result.tableState
         val openingGeneration = checkNotNull(outcome.openingGeneration)
-        val newDealerId = newState.dealerPlayerId
-        val wall = outcome.initialPhysicalWallLayout?.let { layout ->
-            OpeningWallStructure(assemblyStructure = requireNotNull(outcome.wallStructure), layout = layout)
-        }
-        val openingDiceCounts = newState.openingDiceRolls.map { it.dice.values.size }
+        val opening = RoundOpeningPresentation(
+            tableState = newState,
+            wallStructure = outcome.wallStructure,
+            wallLayout = outcome.initialPhysicalWallLayout,
+            revealedTileIds = outcome.publicFaceUpWallTileIds,
+            dealOrderHandTileIdsBySeatIndex = outcome.dealOrderHandTileIdsBySeatIndex,
+            dealBatchSizes = outcome.dealBatchSizes,
+        )
         return {
             if (outcome.seatOrderChanged) {
                 presentationPublisher.publishSeatOrderChanged(gameId, matchId, openingGeneration, newState.roundSerial, newState.players.map { it.id })
             }
-            presentationPublisher.publishWallStructure(
-                gameId = gameId,
-                matchId = matchId,
-                openingGeneration = openingGeneration,
-                roundSerial = newState.roundSerial,
-                wall = wall,
-                dealerSeatIndex = newState.players.indexOfFirst { player -> player.id == newDealerId },
-                reservedWallTileIds = if (wall == null) emptySet() else newState.reservedWallTiles.map { tile -> tile.id }.toSet(),
-                openingDiceCounts = openingDiceCounts,
-                revealedTileIds = outcome.publicFaceUpWallTileIds,
-            )
-            if (newState.openingDiceRolls.isNotEmpty()) {
-                presentationPublisher.publishOpeningRolls(
-                    gameId = gameId,
-                    matchId = matchId,
-                    openingGeneration = openingGeneration,
-                    roundSerial = newState.roundSerial,
-                    rolls = newState.openingDiceRolls,
-                )
-            }
-            presentationPublisher.publishInitialDeal(
-                gameId = gameId,
-                matchId = matchId,
-                openingGeneration = openingGeneration,
-                tableState = newState,
-                handTileIdsBySeatIndex = outcome.dealOrderHandTileIdsBySeatIndex,
-                dealBatchSizes = outcome.dealBatchSizes,
-                openingDiceCounts = openingDiceCounts,
-            )
+            opening.publishTo(presentationPublisher, gameId, matchId, openingGeneration)
         }
     }
 

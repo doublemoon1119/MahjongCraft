@@ -74,6 +74,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.deliv
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.prop.TablePropRefreshRequest
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.tile.TileAnimationSteps
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.tile.spawnTableTile
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.worldOf
 import com.doublemoon1119.mahjongcraft.platform.minecraft.seating.MahjongSeatingPresenter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.seating.MahjongSeatingTableLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.sound.GameActionSoundPresentationRegistry
@@ -646,7 +647,7 @@ class ServerThreadGamePresentationPublisher(
      * @param gameId 桌子識別碼。
      * @return 桌子所在的伺服器世界。
      */
-    private fun serverWorldOf(server: MinecraftServer, gameId: Uuid): ServerLevel? = tableLocationRegistry.get(gameId)?.location?.let { tableContexts.resolveWorld(server, it) }
+    private fun serverWorldOf(server: MinecraftServer, gameId: Uuid): ServerLevel? = tableLocationRegistry.get(gameId)?.location?.let { server.worldOf(it) }
 
     /**
      * 委派給 [tileSelectionConfirmPresenter]，採「建 Presentation、丟給專屬 presenter」的分工——桌子被移除時的清除走 [TableLifecycleService.onBlockReplaced] 直接呼叫
@@ -987,7 +988,7 @@ class ServerThreadGamePresentationPublisher(
             val state = game.tableState
             val movesWonTile = (game.pendingTransition as? PendingGameTransition.AwaitContinuationPresentation)?.wonTile != null
             val progress = WinPresentationProgress()
-            // 調整器在收尾範圍內呼叫：它同步丟出取消例外時，仍以原始請求收尾再往外丟。
+            // 調整器在收尾範圍內呼叫：它丟出無法隔離的錯誤時，仍以原始請求收尾再往外丟。
             var effectiveRequest = request
             var pausesContinuingRound = false
             var completedNormally = false

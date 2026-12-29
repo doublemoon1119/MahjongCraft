@@ -18,22 +18,28 @@ internal class MouseModeHudLayout(
     private val config: MouseModeHudLayoutConfig,
 ) {
     /**
-     * 一個 HUD 的範圍。與已經放好的東西重疊時往下讓開，下方放不下時留在原位。
+     * 一個 HUD 的範圍。與已經放好的東西重疊時往下讓開，下方放不下時留在原位，或改為往上讓開。
      *
      * @param element 要放的 HUD。
      * @param width 寬度。
      * @param height 高度。
      * @param occupied 已經放好的東西。
+     * @param movesUp 下方放不下時是否改為往上讓開，上方也放不下時才留在原位。
      * @return HUD 的範圍。
      */
-    fun place(element: MouseModeHudElement, width: Int, height: Int, occupied: List<ScreenRectangle> = emptyList()): ScreenRectangle {
+    fun place(element: MouseModeHudElement, width: Int, height: Int, occupied: List<ScreenRectangle> = emptyList(), movesUp: Boolean = false): ScreenRectangle {
         val (x, y) = config.positionOf(element)
         val preferred = ScreenRectangle(hudCoordinate(x, screenWidth, width), hudCoordinate(y, screenHeight, height), width, height)
         var area = preferred
         occupied.sortedBy(ScreenRectangle::top).forEach { other ->
             if (area.overlaps(other)) area = ScreenRectangle(area.left(), other.bottom() + GAP, width, height)
         }
-        return if (area.bottom() <= screenHeight) area else preferred
+        if (area.bottom() <= screenHeight) return area
+        if (!movesUp) return preferred
+        val above = occupied.sortedByDescending(ScreenRectangle::bottom).fold(preferred) { raised, other ->
+            if (raised.overlaps(other)) ScreenRectangle(raised.left(), other.top() - GAP - height, width, height) else raised
+        }
+        return if (above.top() >= 0) above else preferred
     }
 
     /**

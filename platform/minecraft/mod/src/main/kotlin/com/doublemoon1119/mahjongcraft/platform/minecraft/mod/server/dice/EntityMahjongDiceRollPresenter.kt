@@ -6,6 +6,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.MahjongDiceRollPr
 import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.MahjongDiceRollPresenter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.MahjongDiceTableLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.MahjongTableLookup
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.toBlockPos
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ManagedEntityOwnership
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.DiceRollPresentationEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongDiceEntity
@@ -13,11 +14,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.Mahjo
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.entity.ModEntities
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.EntitySpawnGateway
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.TableWorldEntityClearer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.worldOf
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocation
 import net.minecraft.core.BlockPos
-import net.minecraft.core.registries.Registries
-import net.minecraft.resources.ResourceKey
-import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.MinecraftServer
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.world.entity.Entity
@@ -45,7 +44,7 @@ class EntityMahjongDiceRollPresenter(
      * @return 已呈現、找不到相符牌桌，或實體生成失敗的結果。
      */
     override fun present(presentation: MahjongDiceRollPresentation): MahjongDiceRollPresentationResult {
-        val world = resolveWorld(presentation.tableLocation) ?: return MahjongDiceRollPresentationResult.TABLE_NOT_FOUND
+        val world = server.worldOf(presentation.tableLocation) ?: return MahjongDiceRollPresentationResult.TABLE_NOT_FOUND
         val controllerPos = presentation.tableLocation.toBlockPos()
         val table = MahjongTableLookup.find(world, controllerPos, presentation.tableId)
             ?: return MahjongDiceRollPresentationResult.TABLE_NOT_FOUND
@@ -138,7 +137,7 @@ class EntityMahjongDiceRollPresenter(
      * @param tableLocation 桌子所在 dimension 與方塊位置。
      * @return 移除的骰子與結果舞台 entity 總數。
      */
-    override fun clear(tableId: Uuid, tableLocation: TableLocation): Int = resolveWorld(tableLocation)?.let { clearIn(it, tableId, tableLocation.toBlockPos()) } ?: 0
+    override fun clear(tableId: Uuid, tableLocation: TableLocation): Int = server.worldOf(tableLocation)?.let { clearIn(it, tableId, tableLocation.toBlockPos()) } ?: 0
 
     /**
      * 以識別碼移除桌子所在世界中已載入的骰子與結果舞台。只移除這兩種實體，識別碼屬於其他實體時不動。
@@ -148,7 +147,7 @@ class EntityMahjongDiceRollPresenter(
      * @return 移除的實體數量。世界未載入時為 0。
      */
     override fun discard(tableLocation: TableLocation, entityIds: Collection<Uuid>): Int {
-        val world = resolveWorld(tableLocation) ?: return 0
+        val world = server.worldOf(tableLocation) ?: return 0
         return entityIds.count { entityId ->
             val entity = world.getEntity(entityId.toJavaUuid())?.takeIf { it is MahjongDiceEntity || it is DiceRollPresentationEntity }
             entity?.discard()
@@ -173,18 +172,6 @@ class EntityMahjongDiceRollPresenter(
         dice.forEach(MahjongDiceEntity::discard)
         stages.forEach(DiceRollPresentationEntity::discard)
         return dice.size + stages.size
-    }
-
-    /**
-     * 依位置中的維度識別碼取得這個世界的伺服器上的世界。
-     *
-     * @param location 包含維度識別碼的桌子位置。
-     * @return 相符世界。識別碼無效或世界未載入時為 null。
-     */
-    private fun resolveWorld(location: TableLocation): ServerLevel? {
-        val identifier = ResourceLocation.tryParse(location.dimensionId) ?: return null
-        val worldKey = ResourceKey.create(Registries.DIMENSION, identifier)
-        return server.getLevel(worldKey)
     }
 
     /**
@@ -220,9 +207,6 @@ class EntityMahjongDiceRollPresenter(
         DiceRollPresentationEntity::class.java,
         AABB(controllerPos).inflate(DICE_SEARCH_HORIZONTAL, DICE_SEARCH_VERTICAL, DICE_SEARCH_HORIZONTAL),
     ) { stage -> stage.managedTableId == tableId }
-
-    /** @return 桌子位置對應的 Minecraft 方塊座標，不含維度資訊。 */
-    private fun TableLocation.toBlockPos(): BlockPos = BlockPos(x, y, z)
 
     /** 正式骰子建立與查詢使用的固定參數。 */
     private companion object {

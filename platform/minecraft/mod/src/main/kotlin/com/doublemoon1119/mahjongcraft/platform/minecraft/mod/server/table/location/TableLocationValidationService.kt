@@ -5,6 +5,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.MahjongDiceRollPr
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.findComplete
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.LocatedMahjongTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.MahjongTableLookup
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.dimensionId
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.toBlockPos
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.toTableLocation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
@@ -208,7 +210,7 @@ class TableLocationValidationService(
      * @return 位於該維度與 chunk 的桌子索引項目。
      */
     private fun entriesForChunk(world: ServerLevel, chunkX: Int, chunkZ: Int): Collection<TableLocationEntry> {
-        val key = DimensionChunkKey(world.dimension().location().toString(), chunkX, chunkZ)
+        val key = DimensionChunkKey(world.dimensionId, chunkX, chunkZ)
         return locations.getByChunk(key)
     }
 
@@ -271,7 +273,7 @@ class TableLocationValidationService(
      */
     private fun matchesExpectedTable(world: ServerLevel, entry: TableLocationEntry): Boolean {
         val location: TableLocation = entry.location
-        val pos = BlockPos(location.x, location.y, location.z)
+        val pos = location.toBlockPos()
         if (MahjongTableLookup.isUnreadable(world, pos)) return true
         if (MahjongTableLookup.find(world, pos, entry.tableId) == null) return false
         val complete = MahjongTableLookup.findComplete(world, pos, entry.tableId) != null

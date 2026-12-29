@@ -112,14 +112,6 @@ class SettlementRankingLayoutTest {
         assertEquals(48f, SettlementRankingLayout.contentColumnWidth(emptyList(), padding = 6f, minWidth = 48f))
     }
 
-    /** 分數增減：正數帶加號，負數保留負號，零顯示正負零。 */
-    @Test
-    fun `formats a score delta with its sign`() {
-        assertEquals("+8000", SettlementRankingLayout.formatDelta(8000))
-        assertEquals("-3900", SettlementRankingLayout.formatDelta(-3900))
-        assertEquals("±0", SettlementRankingLayout.formatDelta(0))
-    }
-
     /**
      * 以共用欄位建立結算排名版面。
      *

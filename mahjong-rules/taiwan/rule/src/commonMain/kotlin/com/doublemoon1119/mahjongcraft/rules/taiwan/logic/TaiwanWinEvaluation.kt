@@ -7,7 +7,6 @@ import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.action.TaiwanWinAvailability
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.component.TaiwanPlayerComponents
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.component.TaiwanWinSituation
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanPlayerTileAreaIds
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.declaration.TaiwanReadyDeclarationRules
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.flower.TAIWAN_REVEAL_FLOWER_ACTION
@@ -15,6 +14,7 @@ import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.scoring.TaiwanHandValu
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.scoring.TaiwanHandValueContextCalculator
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.scoring.TaiwanHandValueResult
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tai.TaiwanTaiType
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tile.flowers
 
 /**
  * 從權威桌況整理台灣麻將胡牌情境並計台，供合法動作判定與正式結算共用同一套判斷。
@@ -48,7 +48,7 @@ internal class TaiwanWinEvaluation(private val config: TaiwanRuleConfig) {
                 player = player,
                 incomingTile = winningTile,
                 isTsumo = isTsumo,
-                flowers = player.tileAreas[TaiwanPlayerTileAreaIds.FLOWERS]?.tiles.orEmpty().map { it.tile },
+                flowers = player.flowers.map { it.tile },
                 situation = situation(tableState, player, isTsumo, isRobbingKong),
             ),
         ),

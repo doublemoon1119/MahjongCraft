@@ -7,6 +7,7 @@ import com.doublemoon1119.mahjongcraft.ai.MahjongAiStrategyRegistry
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.AppCoroutineScope
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.CoroutineDispatchers
 import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
+import com.doublemoon1119.mahjongcraft.flow.common.error.platform.isIsolatableInSynchronousCall
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RoomParticipantIdentity
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.platform.Room
@@ -27,6 +28,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.character.v0.M
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.character.v0.RoomMembership
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.character.v0.RoomParticipant
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.character.v0.RoomVacancy
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.dimensionId
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.TrackingPlayers
@@ -274,7 +276,7 @@ internal class SeatedParticipantService(
             val reach = range + MahjongTableSpace.HALF_WIDTH + 1
             val chunksX = (floor(entity.x - reach).toInt() shr 4)..(floor(entity.x + reach).toInt() shr 4)
             val chunksZ = (floor(entity.z - reach).toInt() shr 4)..(floor(entity.z + reach).toInt() shr 4)
-            val entries = chunksX.asSequence().flatMap { x -> chunksZ.asSequence().map { z -> DimensionChunkKey(world.dimension().location().toString(), x, z) } }
+            val entries = chunksX.asSequence().flatMap { x -> chunksZ.asSequence().map { z -> DimensionChunkKey(world.dimensionId, x, z) } }
                 .flatMap { locations.getByChunk(it, TABLES_PER_QUERY).asSequence() }
                 .filter { entry -> entry.tableId in state.authoritative.rooms && world.chunkSource.hasChunk(entry.location.chunkX, entry.location.chunkZ) }
                 .map { entry -> entry to distanceTo(entity, entry.location) }
@@ -398,7 +400,7 @@ internal class SeatedParticipantService(
     private suspend fun refreshExcludedNames(room: Room, current: MinecraftServer) {
         val host = current.playerList.getPlayer(room.hostId.toJavaUuid()) ?: return
         val location = locations.get(room.id)?.location ?: return
-        if (host.serverLevel().dimension().location().toString() != location.dimensionId) return
+        if (host.serverLevel().dimensionId != location.dimensionId) return
         for ((identity, member) in room.admission.excludedParticipants) {
             if (server !== current || identity.sourceId != SeatedParticipantSources.WORLD_ENTITY) continue
             val entity = host.serverLevel().getEntity(identity.subjectId.toJavaUuid()) ?: continue
@@ -658,7 +660,7 @@ internal class SeatedParticipantService(
                 }
                 return ParticipantCheck.Eligible(description)
             } catch (cause: Throwable) {
-                if (cause is CancellationException || !failurePolicy.isIsolatable(cause)) throw cause
+                if (!failurePolicy.isIsolatableInSynchronousCall(cause)) throw cause
                 val signature = "${cause::class.qualifiedName}:${cause.message}"
                 if (reported.put(definition.id, signature) != signature) logger.warn("Room participant callback failed providerId={} entityId={}", definition.id, entity.uuid, cause)
                 return ParticipantCheck.Unavailable

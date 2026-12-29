@@ -45,8 +45,8 @@ class RoundAndPlayerInfoPresentation(
      * @param tableState 要顯示的局況。
      */
     fun present(gameId: Uuid, game: Game, resolved: ResolvedTableContext, tableState: TableState) {
-        val ruleModuleId = moduleRegistry.getModule(tableState.config).id
-        val lines = roundInfoLineDisplayRegistry.buildLines(ruleModuleId, tableState)
+        val roundModule = moduleRegistry.getModule(tableState.config)
+        val lines = roundInfoLineDisplayRegistry.buildLines(roundModule.id, tableState)
         roundInfoPresenter.present(
             presentation = MahjongRoundInfoPresentation(
                 tableId = gameId,
@@ -54,7 +54,7 @@ class RoundAndPlayerInfoPresentation(
                 tableLocation = resolved.location,
                 tableFacing = resolved.facing,
                 lines = lines,
-                maximumFaceUpWallTiles = roundInfoLineDisplayRegistry.maximumFaceUpWallTiles(ruleModuleId, tableState),
+                maximumFaceUpWallTiles = roundModule.maxFaceUpWallTileCount(),
             ),
         )
         presentTableStatus(gameId, game, resolved, tableState)

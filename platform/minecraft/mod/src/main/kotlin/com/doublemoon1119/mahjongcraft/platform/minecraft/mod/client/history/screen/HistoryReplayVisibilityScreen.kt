@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.screen
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.MinecraftHistoryScreenKeys
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.replay.HistoryReplayPanelVisibility
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.replay.HistoryReplayVisibility
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.replay.HistoryReplayVisibilityOption
 import net.minecraft.network.chat.Component
@@ -9,12 +10,14 @@ import net.minecraft.network.chat.Component
  * 開啟可見性畫面時回放場景的座位與視角。
  *
  * @property seats 各家的初始座位與名稱，依座位順序。
- * @property viewedSeat 目前視角所在那一家的初始座位。自由視角為 null。
+ * @property facedSeat 鏡頭正對的那一家的初始座位，不畫那一家的人物。自由視角或自己轉動過鏡頭時為 null。
+ * @property seatView 是否為某一家的視角。本局資訊與玩家資訊的設定與自由視角分開。
  * @property viewLabel 目前視角的名稱。
  */
 internal data class HistoryReplayVisibilityContext(
     val seats: List<Seat>,
-    val viewedSeat: Int?,
+    val facedSeat: Int?,
+    val seatView: Boolean,
     val viewLabel: Component,
 ) {
     /**
@@ -27,7 +30,7 @@ internal data class HistoryReplayVisibilityContext(
 }
 
 /**
- * 牌譜回放的可見性子頁，分「人物」「遊戲面板」「桌上物件」「特效」四段。視角所在那一家的人物與玩家資訊固定隱藏並停用。
+ * 牌譜回放的可見性子頁，分「人物」「遊戲面板」「桌上物件」「特效」四段。鏡頭正對的那一家的人物固定隱藏並停用。
  *
  * @param session 此畫面所屬的共用瀏覽 session。
  * @param replay 開啟此畫面的回放畫面，完成後回到它。
@@ -46,6 +49,9 @@ internal class HistoryReplayVisibilityScreen(
     /** 顯示設定。 */
     private val visibility: HistoryReplayVisibility get() = session.replayVisibility
 
+    /** 目前這種視角的本局資訊與玩家資訊設定。 */
+    private val panels: HistoryReplayPanelVisibility get() = if (context.seatView) visibility.seatPanels else visibility.freePanels
+
     override val rows: List<HistoryReplaySettingRow> = buildList {
         add(heading(MinecraftHistoryScreenKeys.REPLAY_VISIBILITY_FIGURES))
         context.seats.forEach { add(figure(it)) }
@@ -54,8 +60,8 @@ internal class HistoryReplayVisibilityScreen(
             element = shownOrHidden(
                 label = Component.translatable(MinecraftHistoryScreenKeys.REPLAY_VISIBILITY_ROUND_INFO),
                 descriptionKey = MinecraftHistoryScreenKeys.REPLAY_VISIBILITY_ROUND_INFO_DESCRIPTION,
-                shown = { visibility.roundInfo },
-                show = { visibility.roundInfo = it },
+                shown = { panels.roundInfo },
+                show = { panels.roundInfo = it },
             ),
         )
         add(
@@ -77,6 +83,14 @@ internal class HistoryReplayVisibilityScreen(
             ),
         )
         add(heading(MinecraftHistoryScreenKeys.REPLAY_VISIBILITY_EFFECTS))
+        add(
+            element = shownOrHidden(
+                label = Component.translatable(MinecraftHistoryScreenKeys.REPLAY_VISIBILITY_DRAWN_DISCARDS),
+                descriptionKey = MinecraftHistoryScreenKeys.REPLAY_VISIBILITY_DRAWN_DISCARDS_DESCRIPTION,
+                shown = { visibility.drawnDiscards },
+                show = { visibility.drawnDiscards = it },
+            ),
+        )
         add(
             element = shownOrHidden(
                 label = Component.translatable(MinecraftHistoryScreenKeys.REPLAY_VISIBILITY_WIN_EFFECT),
@@ -125,9 +139,8 @@ internal class HistoryReplayVisibilityScreen(
     private fun playerInfo(seat: HistoryReplayVisibilityContext.Seat): HistoryReplaySettingRow = shownOrHidden(
         label = Component.translatable(MinecraftHistoryScreenKeys.REPLAY_VISIBILITY_PLAYER_INFO, seat.label),
         descriptionKey = MinecraftHistoryScreenKeys.REPLAY_VISIBILITY_PLAYER_INFO_DESCRIPTION,
-        lockedReason = lockedReason(seat, MinecraftHistoryScreenKeys.REPLAY_VISIBILITY_PLAYER_INFO_VIEWED),
-        shown = { !isViewed(seat) && visibility.playerInfo(seat.initialSeat) },
-        show = { visibility.setPlayerInfo(seat.initialSeat, it) },
+        shown = { panels.playerInfo(seat.initialSeat) },
+        show = { panels.setPlayerInfo(seat.initialSeat, it) },
     )
 
     /**
@@ -135,7 +148,6 @@ internal class HistoryReplayVisibilityScreen(
      *
      * @param label 名稱。
      * @param descriptionKey 說明的翻譯鍵。
-     * @param lockedReason 固定隱藏的原因。可以調整時為 null。
      * @param shown 取得目前是否顯示。
      * @param show 套用是否顯示。
      * @return 列。
@@ -143,14 +155,13 @@ internal class HistoryReplayVisibilityScreen(
     private fun shownOrHidden(
         label: Component,
         descriptionKey: String,
-        lockedReason: Component? = null,
         shown: () -> Boolean,
         show: (Boolean) -> Unit,
     ): HistoryReplaySettingRow = choice(
         label = label,
         descriptionKey = descriptionKey,
         options = listOf(HistoryReplayVisibilityOption.SHOWN, HistoryReplayVisibilityOption.HIDDEN),
-        lockedReason = lockedReason,
+        lockedReason = null,
         current = { if (shown()) HistoryReplayVisibilityOption.SHOWN else HistoryReplayVisibilityOption.HIDDEN },
         select = { show(it == HistoryReplayVisibilityOption.SHOWN) },
     )
@@ -188,7 +199,7 @@ internal class HistoryReplayVisibilityScreen(
      * @param seat 座位。
      * @return 是時為 true。
      */
-    private fun isViewed(seat: HistoryReplayVisibilityContext.Seat): Boolean = seat.initialSeat == context.viewedSeat
+    private fun isViewed(seat: HistoryReplayVisibilityContext.Seat): Boolean = seat.initialSeat == context.facedSeat
 
     /**
      * 視角所在那一家固定隱藏的原因。

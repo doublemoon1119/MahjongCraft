@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.background.InterfaceBackground
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.fitClientText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.MahjongPlayerInfoEntityRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel.WorldPanelDeferral
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel.WorldPanelRenderer
@@ -48,7 +49,7 @@ import kotlin.uuid.toKotlinUuid
  * - 每個 instance 每幀都會執行到這個方法，依實際渲染出的文字寬度更新自己的 [MahjongTileSelectionConfirmEntity.isActive]。
  * - 只有 [MahjongTileSelectionConfirmEntity.isPrimary] 那個 instance 會畫出文字與背景，其餘更新完 `isActive` 就返回。
  * - 背景與文字寬度使用同一次量測結果。超過 [MahjongTileTableLayout.TILE_SELECTION_CONFIRM_SEGMENT_COUNT] 個 instance
- *   能涵蓋的最大寬度時，用 [WorldPanelRenderer.fitText] 截斷並加上刪節號，不縮小字體。
+ *   能涵蓋的最大寬度時，用 [fitClientText] 截斷並加上刪節號，不縮小字體。連刪節號都放不下時不顯示文字。
  * - `isPrimary` 那個 instance 額外沿本地 X 軸往 [MahjongTileTableLayout.tileSelectionConfirmSegmentAlongOffset] 的反方向平移，
  *   讓內容對齊整組面板的中心。段數為奇數、`isPrimary` 剛好在正中央時，這個平移為零。
  *
@@ -141,7 +142,7 @@ class MahjongTileSelectionConfirmEntityRenderer(
             consumers = consumers,
         )
         val maxTextWidthPx = (widthPx - PANEL_PADDING * 2f).toInt().coerceAtLeast(0)
-        val fittedText = WorldPanelRenderer.fitText(textRenderer, label.string, maxTextWidthPx)
+        val fittedText = fitClientText(label.string, maxTextWidthPx, textRenderer::width)
         val fittedWidth = textRenderer.width(fittedText)
         WorldPanelRenderer.drawText(
             renderer = textRenderer,

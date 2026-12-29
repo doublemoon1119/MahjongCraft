@@ -15,33 +15,33 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertSame
 import kotlin.uuid.Uuid
 
-/** 驗證兩種外觀來源使用相同的失敗分類，不把取消與致命錯誤包成一般來源錯誤。 */
+/** 驗證兩種外觀來源使用相同的失敗分類：取消例外算來源錯誤，致命錯誤原樣往外丟。 */
 class AppearanceProviderFailureTest {
-    /** 一般來源錯誤帶上可診斷的提供者身分，並保留原始原因。 */
+    /** 來源錯誤（包含來源丟出的取消例外）帶上可診斷的提供者身分，並保留原始原因。 */
     @Test
-    fun `ordinary provider failures retain their diagnostic cause`() {
-        val failure = IllegalStateException("Provider failed")
-        val portrait = PlayerPortraitSourceRegistryImpl(failurePolicy = ExtensionFailurePolicy.Default)
-        portrait.register(PlayerPortraitSourceDefinition("example:portrait", provider = { throw failure }))
-        val appearance = RoomMemberAppearanceSourceRegistryImpl(failurePolicy = ExtensionFailurePolicy.Default)
-        appearance.register(RoomMemberAppearanceSourceDefinition("example:appearance", provider = { throw failure }))
-        val id = Uuid.random()
-
-        assertSame(failure, assertFailsWith<PlayerPortraitSourceProviderException> { portrait.resolve(PlayerPortraitSourceContext(id, false)) }.cause)
-        assertSame(failure, assertFailsWith<RoomMemberAppearanceSourceProviderException> { appearance.resolve(RoomMemberAppearanceContext(id, false)) }.cause)
-    }
-
-    /** 取消與致命錯誤原樣外傳，不被轉成可恢復的來源失敗。 */
-    @Test
-    fun `provider cancellation and fatal errors propagate unchanged`() {
-        for (failure in listOf(CancellationException("Cancelled provider"), AssertionError("Fatal provider"))) {
+    fun `provider failures retain their diagnostic cause`() {
+        for (failure in listOf(IllegalStateException("Provider failed"), CancellationException("Cancelled provider"))) {
             val portrait = PlayerPortraitSourceRegistryImpl(failurePolicy = ExtensionFailurePolicy.Default)
             portrait.register(PlayerPortraitSourceDefinition("example:portrait", provider = { throw failure }))
             val appearance = RoomMemberAppearanceSourceRegistryImpl(failurePolicy = ExtensionFailurePolicy.Default)
             appearance.register(RoomMemberAppearanceSourceDefinition("example:appearance", provider = { throw failure }))
             val id = Uuid.random()
-            assertSame(failure, assertFailsWith<Throwable> { portrait.resolve(PlayerPortraitSourceContext(id, false)) })
-            assertSame(failure, assertFailsWith<Throwable> { appearance.resolve(RoomMemberAppearanceContext(id, false)) })
+
+            assertSame(failure, assertFailsWith<PlayerPortraitSourceProviderException> { portrait.resolve(PlayerPortraitSourceContext(id, false)) }.cause)
+            assertSame(failure, assertFailsWith<RoomMemberAppearanceSourceProviderException> { appearance.resolve(RoomMemberAppearanceContext(id, false)) }.cause)
         }
+    }
+
+    /** 致命錯誤原樣外傳，不被轉成可恢復的來源失敗。 */
+    @Test
+    fun `fatal provider errors propagate unchanged`() {
+        val failure = AssertionError("Fatal provider")
+        val portrait = PlayerPortraitSourceRegistryImpl(failurePolicy = ExtensionFailurePolicy.Default)
+        portrait.register(PlayerPortraitSourceDefinition("example:portrait", provider = { throw failure }))
+        val appearance = RoomMemberAppearanceSourceRegistryImpl(failurePolicy = ExtensionFailurePolicy.Default)
+        appearance.register(RoomMemberAppearanceSourceDefinition("example:appearance", provider = { throw failure }))
+        val id = Uuid.random()
+        assertSame(failure, assertFailsWith<Throwable> { portrait.resolve(PlayerPortraitSourceContext(id, false)) })
+        assertSame(failure, assertFailsWith<Throwable> { appearance.resolve(RoomMemberAppearanceContext(id, false)) })
     }
 }

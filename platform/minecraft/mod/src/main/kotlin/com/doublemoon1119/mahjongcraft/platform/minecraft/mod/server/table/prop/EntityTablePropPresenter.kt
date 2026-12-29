@@ -5,10 +5,12 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.TableProp
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.tableprop.v0.MatchOwnedTableProp
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.tableprop.v0.TablePropKind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.MahjongTableLookup
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.toBlockPos
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ManagedEntityOwnership
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.EntitySpawnGateway
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.TableWorldEntityClearer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.worldOf
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.prop.TablePropLayoutResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.prop.TablePropPresentation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.prop.TablePropPresentationResult
@@ -18,13 +20,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.table.prop.updateTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.CenterReservation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftMessageKeys
-import kotlinx.coroutines.CancellationException
 import net.minecraft.ChatFormatting
 import net.minecraft.core.BlockPos
-import net.minecraft.core.registries.Registries
 import net.minecraft.network.chat.Component
-import net.minecraft.resources.ResourceKey
-import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.MinecraftServer
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.world.entity.Entity
@@ -108,7 +106,7 @@ class EntityTablePropPresenter(
     private fun clearCenter(tableId: Uuid, matchId: Uuid) {
         centerEntities.remove(tableId)
         val scene = scenes[tableId] ?: return
-        val world = resolveWorld(scene.tableLocation) ?: return
+        val world = server.worldOf(scene.tableLocation) ?: return
         findManagedProps(world, tableId, matchId, scene.tableLocation.toBlockPos()).forEach { prop ->
             val target = prop.target() ?: return@forEach
             val dimensions = kindRegistry.definitions[target.kind]?.dimensionsAt(scene.tileLayout.tileScale) ?: return@forEach
@@ -123,7 +121,7 @@ class EntityTablePropPresenter(
      * @return 完整呈現、桌子不存在或呈現失敗的結果。
      */
     override fun present(presentation: TablePropPresentation): TablePropPresentationResult {
-        val world = resolveWorld(presentation.tableLocation) ?: return TablePropPresentationResult.TABLE_NOT_FOUND
+        val world = server.worldOf(presentation.tableLocation) ?: return TablePropPresentationResult.TABLE_NOT_FOUND
         val controllerPos = presentation.tableLocation.toBlockPos()
         // 延後的重擺由呼叫端以這一場交出，見 TablePropRestoration。
         if (!TablePropSearchArea.entitiesLoaded(world, controllerPos)) return TablePropPresentationResult.WAITING_FOR_CHUNKS
@@ -177,10 +175,6 @@ class EntityTablePropPresenter(
             recordCenterEntities(presentation, targets, findManagedProps(world, presentation.tableId, presentation.matchId, controllerPos))
             table.blockEntity.setChanged()
             return TablePropPresentationResult.PRESENTED
-        } catch (cancelled: CancellationException) {
-            existing.forEach { it.entity.discard() }
-            spawned.forEach(Entity::discard)
-            throw cancelled
         } catch (failure: Exception) {
             logger.warn("Table prop presentation failed for table {}", presentation.tableId, failure)
             return fail(presentation, world, existing, spawned, failure.message ?: failure.javaClass.simpleName)
@@ -250,7 +244,7 @@ class EntityTablePropPresenter(
      */
     override fun clear(tableId: Uuid, matchId: Uuid, tableLocation: TableLocation): Int {
         if (scenes[tableId]?.matchId == matchId) forgetTable(tableId)
-        val world = resolveWorld(tableLocation) ?: return 0
+        val world = server.worldOf(tableLocation) ?: return 0
         val props = findManagedProps(world, tableId, matchId, tableLocation.toBlockPos())
         props.forEach { prop -> prop.entity.discard() }
         return props.size
@@ -265,7 +259,7 @@ class EntityTablePropPresenter(
      */
     override fun clearTable(tableId: Uuid, tableLocation: TableLocation): Int {
         forgetTable(tableId)
-        return resolveWorld(tableLocation)?.let { clearIn(it, tableId, tableLocation.toBlockPos()) } ?: 0
+        return server.worldOf(tableLocation)?.let { clearIn(it, tableId, tableLocation.toBlockPos()) } ?: 0
     }
 
     /** 見 [TableWorldEntityClearer.findIn]。 */
@@ -317,25 +311,6 @@ class EntityTablePropPresenter(
             }.map { entity -> ManagedProp(kind, entity) }
         }
     }
-
-    /**
-     * 由版本無關 dimension ID 取得這個世界的伺服器上的世界。
-     *
-     * @param location 桌子位置。
-     * @return 對應的已載入伺服器世界。無法解析時為 null。
-     */
-    private fun resolveWorld(location: TableLocation): ServerLevel? {
-        val identifier = ResourceLocation.tryParse(location.dimensionId) ?: return null
-        val worldKey = ResourceKey.create(Registries.DIMENSION, identifier)
-        return server.getLevel(worldKey)
-    }
-
-    /**
-     * 將版本無關 table location 轉回 Minecraft 方塊座標。
-     *
-     * @return 對應的 Minecraft 方塊位置。
-     */
-    private fun TableLocation.toBlockPos(): BlockPos = BlockPos(x, y, z)
 
     /**
      * 桌上一個既有的規則桌面物件與負責它的種類。

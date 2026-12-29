@@ -10,6 +10,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.Stan
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.WinSettlementPresentationFieldSnapshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.WinSettlementPresentationTemplate
 import com.doublemoon1119.mahjongcraft.rules.riichi.flow.RiichiWinSettlementIds
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RiichiWallProgress
 import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.text.RiichiTranslationKeys
 
 /** 日麻的胡牌結算版面：日麻完整模板與日麻專屬欄位。流局滿貫也使用完整模板。 */
@@ -69,7 +70,7 @@ object RiichiWinSettlementTemplates {
     )
 
     /**
-     * 指示牌欄位的值：已公開的指示牌在前，不足 [INDICATOR_SLOT_COUNT] 張的位置補上牌背。
+     * 指示牌欄位的值：已公開的指示牌在前，不足 [RiichiWallProgress.MAX_DORA_INDICATOR_COUNT] 張的位置補上牌背。
      *
      * @param snapshot 胡牌結算欄位快照。
      * @param fieldId [DORA] 或 [URA_DORA]。
@@ -81,8 +82,8 @@ object RiichiWinSettlementTemplates {
     ): PresentationValue {
         val revealed = (snapshot.extensionField(fieldId) as? PresentationValue.TileListValue)?.assetKeys.orEmpty()
         return PresentationValue.TileListValue(
-            assetKeys = revealed.take(INDICATOR_SLOT_COUNT) +
-                List((INDICATOR_SLOT_COUNT - revealed.size).coerceAtLeast(0)) {
+            assetKeys = revealed.take(RiichiWallProgress.MAX_DORA_INDICATOR_COUNT) +
+                List((RiichiWallProgress.MAX_DORA_INDICATOR_COUNT - revealed.size).coerceAtLeast(0)) {
                     BuiltInWinSettlementTileAssets.TILE_BACK
                 },
         )
@@ -98,6 +99,3 @@ private fun doraIndicators(dora: PresentationFieldId, uraDora: PresentationField
     arrangement = PresentationArrangement.SPACE_EVENLY,
     fillMaxWidth = true,
 )
-
-/** 每種指示牌固定預留的顯示位置數。 */
-private const val INDICATOR_SLOT_COUNT = 5

@@ -5,27 +5,18 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryEventDraf
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
-import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.CompletedGameActionContext
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.isOwnTurnWindowOpenFor
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.acceptedActionHistoryDraft
 import com.doublemoon1119.mahjongcraft.flow.server.game.preference.HandSortPreferenceStore
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepository
-import com.doublemoon1119.mahjongcraft.flow.server.game.rulecall.RuleComponentChecker
-import com.doublemoon1119.mahjongcraft.flow.server.game.step.DiscardReactionResolver
 import com.doublemoon1119.mahjongcraft.flow.server.game.step.PostActionExhaustiveDrawResolverRegistry
-import com.doublemoon1119.mahjongcraft.flow.server.game.step.WallRevealDecisionApplier
 import com.doublemoon1119.mahjongcraft.flow.server.game.step.publishAdoptedSteps
-import com.doublemoon1119.mahjongcraft.flow.server.game.step.recordAbortiveDraw
 import com.doublemoon1119.mahjongcraft.flow.server.id.IdSource
-import com.doublemoon1119.mahjongcraft.logic.base.ExhaustiveDrawReason
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.judgment.LegalActionContext
-import com.doublemoon1119.mahjongcraft.logic.module.DeclinedWinContext
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
 import com.doublemoon1119.mahjongcraft.logic.registry.ComponentRegistry
 import com.doublemoon1119.mahjongcraft.logic.registry.MahjongModuleRegistry
-import com.doublemoon1119.mahjongcraft.logic.table.TableState
-import com.doublemoon1119.mahjongcraft.logic.table.WallRevealCheckpoint
 import kotlin.uuid.Uuid
 
 /**
@@ -33,30 +24,29 @@ import kotlin.uuid.Uuid
  *
  * 負責處理玩家的捨牌請求，包含回合驗證、手牌與牌河狀態更新，以及快照與事件的同步。
  *
- * - 捨牌後的反應資格與其他會打出一張牌的宣告用例共用，交給 [DiscardReactionResolver] 處理。
+ * - 放棄自摸、打牌後的規則處理與其他玩家的反應，和宣告並捨牌共用 [DiscardSteps]。
  * - 規則可透過 [MahjongRuleModule.discardableTileIds] 限定這次可以打出的牌。
- * - 玩家摸牌後原本可以自摸卻選擇捨牌時，一律呼叫 [MahjongRuleModule.onPlayerDeclinedWin]，由規則決定是否產生後果。
- * - 捨牌套用後呼叫 [MahjongRuleModule.onPlayerDiscarded]，讓規則更新捨牌造成的規則狀態。
- * - 沒有任何人可以吃／碰／槓／榮和這張牌時，另外透過 [postActionExhaustiveDrawResolverRegistry]
- *   檢查是否構成主動觸發的途中流局，例如日麻的四風連打。
  *
  * @property gameRepository 權威對局數據倉庫。
  * @property moduleRegistry 麻將規則模組註冊中心，用於解析當前對局的合法動作判定器。
  * @property handSortPreferenceStore 查詢玩家是否啟用自動整理手牌，見該類別 KDoc。
- * @property postActionExhaustiveDrawResolverRegistry 捨牌完成後主動觸發途中流局的判定 registry。
+ * @param postActionExhaustiveDrawResolverRegistry 捨牌完成後主動觸發途中流局的判定 registry。
  * @property presentationPublisher 對局 in-process 呈現觸發器。
- * @property componentRegistry 正式組件定義與純效果來源。
- * @property ids 反應視窗識別碼的來源。
+ * @param componentRegistry 正式組件定義與純效果來源。
+ * @param ids 反應視窗識別碼的來源。
  */
 class DiscardTileUseCase(
     private val gameRepository: GameRepository,
     private val moduleRegistry: MahjongModuleRegistry,
     private val handSortPreferenceStore: HandSortPreferenceStore,
-    private val postActionExhaustiveDrawResolverRegistry: PostActionExhaustiveDrawResolverRegistry,
+    postActionExhaustiveDrawResolverRegistry: PostActionExhaustiveDrawResolverRegistry,
     private val presentationPublisher: GamePresentationPublisher,
-    private val componentRegistry: ComponentRegistry,
-    private val ids: IdSource = IdSource.RANDOM,
+    componentRegistry: ComponentRegistry,
+    ids: IdSource = IdSource.RANDOM,
 ) {
+    /** 打出一張牌的共用步驟。 */
+    private val discardSteps = DiscardSteps(postActionExhaustiveDrawResolverRegistry, componentRegistry, ids)
+
     /**
      * 執行捨牌邏輯。
      *
@@ -98,8 +88,6 @@ class DiscardTileUseCase(
                         state to Outcome.Error(GameError.IllegalAction(playerId, gameId, GameAction.Discard(tileId)))
                     } else {
                         val module = moduleRegistry.getModule(state.config)
-                        val ruleComponents = RuleComponentChecker(componentRegistry, module.id)
-                        val lastDrawn = state.currentPlayer.hand.lastDrawn
 
                         // 規則可以限定這次可以打出哪些牌。
                         val discardable = module.discardableTileIds(state, state.currentPlayer)
@@ -108,95 +96,27 @@ class DiscardTileUseCase(
                         }
 
                         val discardedTile = discardResult.tile
-                        val organizedHand = if (handSortPreferenceStore.isEnabled(playerId)) {
-                            discardResult.hand.organize(module.tileOrder)
-                        } else {
-                            discardResult.hand
-                        }
-
-                        // 摸牌後原本可以自摸卻選擇捨牌，視為放棄和牌，後果交給規則決定。
-                        val playerAfterDeclineCheck = if (lastDrawn != null) {
-                            val ownTurnActions = module.createLegalActionValidator().getLegalActions(
-                                context = LegalActionContext.ownTurn(state, playerId),
-                            )
-                            if (ownTurnActions.any { it is GameAction.Tsumo }) {
-                                ruleComponents.applyPlayerPatch(
-                                    tableState = state,
-                                    player = state.currentPlayer,
-                                    patch = module.onPlayerDeclinedWin(
-                                        context = DeclinedWinContext(
-                                            tableState = state,
-                                            player = state.currentPlayer,
-                                            winningTile = lastDrawn,
-                                            discarderId = null,
-                                            isRobbingKan = false,
-                                        ),
-                                    ),
-                                    source = "onPlayerDeclinedWin",
-                                )
-                            } else {
-                                state.currentPlayer
-                            }
-                        } else {
-                            state.currentPlayer
-                        }
-
-                        val playerWithDiscard = playerAfterDeclineCheck
-                            .copy(
-                                hand = organizedHand,
-                                discardPile = playerAfterDeclineCheck.discardPile.discardTile(discardedTile),
-                            )
-                            .recordAction(GameAction.Discard(tileId))
-                        val stateWithDiscard = ruleComponents.initializeCreatedRecords(
-                            before = state,
-                            after = state.copy(
-                                players = state.players.map { if (it.id == playerId) playerWithDiscard else it },
-                                discardOrder = state.discardOrder + tileId,
-                            ),
-                            source = "Discard",
-                        )
-                        val discardedPlayer = stateWithDiscard.players.first { it.id == playerId }
-                        val updatedPlayer = ruleComponents.applyPlayerPatch(
-                            tableState = stateWithDiscard,
-                            player = discardedPlayer,
-                            patch = module.onPlayerDiscarded(discardedPlayer),
-                            source = "onPlayerDiscarded",
-                        )
-                        val updatedPlayers = state.players.map { if (it.id == playerId) updatedPlayer else it }
-                        val stateAfterDiscard = state.copy(players = updatedPlayers, discardOrder = state.discardOrder + tileId)
-
-                        val resolved = DiscardReactionResolver.resolve(stateAfterDiscard, module, playerId, discardedTile, ids)
-                        if (resolved.pendingReaction != null) {
-                            return@updateConcluding resolved to Outcome.Success(DiscardResult(resolved, abortiveDrawReason = null))
-                        }
-
-                        // 沒有人可反應：公開牌牆，再檢查是否構成主動觸發的途中流局。
-                        val revealResult = WallRevealDecisionApplier.apply(
-                            tableState = resolved,
-                            checkpoint = WallRevealCheckpoint.AFTER_DISCARD_REACTIONS,
+                        val organizedHand = handSortPreferenceStore.arrange(playerId, discardResult.hand, module.tileOrder)
+                        val updatedPlayer = discardSteps.discard(
+                            state = state,
+                            player = state.currentPlayer,
+                            tile = discardedTile,
+                            remainingHand = organizedHand,
                             module = module,
-                            actorPlayerId = playerId,
-                            sourceAction = GameAction.Discard(tileId),
-                            componentRegistry = componentRegistry,
+                            canTsumo = {
+                                module.createLegalActionValidator()
+                                    .getLegalActions(LegalActionContext.ownTurn(state, playerId))
+                                    .any { it is GameAction.Tsumo }
+                            },
                         )
-                        if (revealResult is WallRevealDecisionApplier.Result.Rejected) {
-                            return@updateConcluding state to Outcome.Error(
-                                error = GameError.UnsupportedAction(gameId, playerId, revealResult.reasonId),
-                            )
+                        val stateAfterDiscard = state.copy(
+                            players = state.players.map { if (it.id == playerId) updatedPlayer else it },
+                            discardOrder = state.discardOrder + tileId,
+                        )
+                        when (val concluded = discardSteps.conclude(stateAfterDiscard, playerId, discardedTile, module)) {
+                            is Outcome.Error -> state to concluded
+                            is Outcome.Success -> concluded.value.tableState to concluded
                         }
-                        revealResult as WallRevealDecisionApplier.Result.Applied
-                        val abortiveDrawReason = postActionExhaustiveDrawResolverRegistry.resolve(
-                            context = CompletedGameActionContext(
-                                actorPlayerId = playerId,
-                                action = GameAction.Discard(tileId),
-                                tableState = revealResult.tableState,
-                            ),
-                            ruleModule = module,
-                        )
-                        val finalState = abortiveDrawReason?.let {
-                            revealResult.tableState.recordAbortiveDraw(reason = it, declarerId = null, module = module)
-                        } ?: revealResult.tableState
-                        finalState to Outcome.Success(DiscardResult(finalState, abortiveDrawReason))
                     }
                 }
             }
@@ -205,15 +125,4 @@ class DiscardTileUseCase(
         if (outcome is Outcome.Error) return outcome
         return Outcome.Success(Unit)
     }
-
-    /**
-     * 將捨牌反應結果帶出原子更新區塊。
-     *
-     * @property tableState 本次交易提交的權威桌況。
-     * @property abortiveDrawReason 捨牌完成後主動觸發的途中流局原因。沒有流局時為 null。
-     */
-    private data class DiscardResult(
-        val tableState: TableState,
-        val abortiveDrawReason: ExhaustiveDrawReason?,
-    )
 }

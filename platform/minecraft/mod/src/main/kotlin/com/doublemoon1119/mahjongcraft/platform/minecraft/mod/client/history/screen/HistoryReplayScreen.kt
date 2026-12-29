@@ -1,7 +1,5 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.screen
 
-import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryParticipantSummaryDto
-import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryReplayIdentityDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRoundStateDto
 import com.doublemoon1119.mahjongcraft.format.protocol.model.WindDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.v0.GameActionReplayMarker
@@ -29,12 +27,17 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.His
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.replay.HistoryReplayDrag
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.replay.HistoryReplayLatestState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.replay.HistoryReplayLayout
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.replay.HistoryReplaySeatCamera
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.replay.HistoryReplaySeatViewState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.replay.HistoryReplaySpeed
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.translationKey
 import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.components.Tooltip
+import net.minecraft.client.gui.navigation.ScreenRectangle
 import net.minecraft.network.chat.Component
 import org.lwjgl.glfw.GLFW
+import kotlin.math.ceil
+import kotlin.math.floor
 import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlin.time.Duration
@@ -93,14 +96,17 @@ internal class HistoryReplayScreen(
     /** 依牌譜記下的資料畫出的本局資訊、玩家資訊與桌上物件。 */
     private val tableDisplays = HistoryReplayTableDisplays(session)
 
+    /** 某一家的視角中固定在畫面上的資訊。 */
+    private val seatPanels = HistoryReplaySeatPanels(roundInfo = session.roundInfoPanel, panels = session.infoPanels)
+
     /** 這一局最近一次取得的牌面，視角與可見性按鈕的玩家資料由此取得。 */
     private val latestState = HistoryReplayLatestState()
 
     /** 牌桌場景：視角、手牌選擇與牌的動畫。 */
-    private val tableScene = HistoryReplayTableScene(session, tableDisplays, ::actorText)
+    private val tableScene = HistoryReplayTableScene(session, tableDisplays)
 
     /** 交易列表與交易說明。 */
-    private val transactionList = HistoryReplayTransactionList(session, ::actorText)
+    private val transactionList = HistoryReplayTransactionList(session)
 
     /** 停在胡牌或流局那一步時疊在場景上的結算卡片。 */
     private val settlementCard by lazy {
@@ -117,8 +123,8 @@ internal class HistoryReplayScreen(
             outcomeRows = HistoryOutcomeCardRows(session.eventPresenter, session.settlementTemplates, session.setAsideDisplays),
             rowRenderer = HistoryCardRowRenderer(session, font, session.tileFaces, session.tileAssets, tileGroups),
             eventPresenter = session.eventPresenter,
-            actorText = { seat -> session.controller.state.value.replay?.state?.identity?.let { actorText(it, seat) } ?: Component.translatable(MinecraftHistoryScreenKeys.ROUND_SEAT, seat + 1) },
-            participant = { seat -> session.controller.state.value.replay?.state?.identity?.let { participant(it, seat) } },
+            actorText = { seat -> session.controller.state.value.replay?.state?.identity?.let { session.seatName(it, seat) } ?: Component.translatable(MinecraftHistoryScreenKeys.ROUND_SEAT, seat + 1) },
+            participant = { seat -> session.controller.state.value.replay?.state?.identity?.let { session.participantAt(it, seat) } },
         )
     }
 
@@ -417,7 +423,7 @@ internal class HistoryReplayScreen(
         // 下一步的牌面還沒載入時沿用上一步的玩家，按鈕不會短暫停用。
         val state = latestState.update(replay)
         val players = state?.players.orEmpty()
-        if (tableScene.viewSeat != null && players.isNotEmpty() && players.none { it.initialSeatIndex == tableScene.viewSeat }) tableScene.viewSeat = null
+        if (tableScene.viewSeat != null && players.isNotEmpty() && players.none { it.initialSeatIndex == tableScene.viewSeat }) tableScene.view(null)
         visibilityButton.active = players.isNotEmpty()
         viewButton.message = viewText(state, tableScene.viewSeat)
         viewButton.active = players.isNotEmpty()
@@ -456,7 +462,7 @@ internal class HistoryReplayScreen(
      * @return 局內牌索引。沒有時為 null。
      */
     private fun hoveredTile(): Int? = renderer.hoveredTileKey.takeIf {
-        drag != HistoryReplayDrag.SCENE && drag != HistoryReplayDrag.PAN && !dropdown.isOpen
+        drag != HistoryReplayDrag.SCENE && drag != HistoryReplayDrag.TURN && drag != HistoryReplayDrag.PAN && !dropdown.isOpen
     }
 
     /**
@@ -471,7 +477,9 @@ internal class HistoryReplayScreen(
         val bounds = layout.scene
         context.fillBackground(InterfaceBackground.REPLAY_SCENE, bounds.x, bounds.y, bounds.right, bounds.bottom, SCENE_BACKGROUND)
         val state = replay?.state
-        val scene = state?.let { tableScene.build(it, hoveredTile()) }
+        // 全螢幕的控制區疊在場景下方，某一家的視角把手牌留在控制區上方，不會被蓋住。
+        val seatArea = ScreenRectangle(bounds.x, bounds.y, bounds.width, ((layout.controlBar?.y ?: bounds.bottom) - bounds.y).coerceAtLeast(1))
+        val scene = state?.let { tableScene.build(it, hoveredTile(), aspect = seatArea.width().toDouble() / seatArea.height()) }
         val notice = when {
             replay == null -> Component.translatable(MinecraftHistoryScreenKeys.LOADING)
             replay.status is HistoryBrowseStatus.Failed -> Component.translatable(replay.status.reason.translationKey)
@@ -479,7 +487,30 @@ internal class HistoryReplayScreen(
             scene == null -> tableScene.notice(state)
             else -> null
         }
-        if (scene != null) {
+        val shot = tableScene.seatShot
+        val panels = state?.takeIf { scene != null }?.let(tableScene::seatPanels)
+        if (panels == null) seatPanels.clear()
+        if (scene != null && shot != null) {
+            context.flush()
+            context.enableScissor(bounds.x, bounds.y, bounds.right, bounds.bottom)
+            renderer.render(
+                context = context,
+                scene = scene,
+                shot = shot,
+                area = seatArea,
+                pointer = (mouseX to mouseY).takeIf { isOverScene(mouseX.toDouble(), mouseY.toDouble()) && !seatPanels.covers(mouseX.toDouble(), mouseY.toDouble()) },
+            )
+            panels?.let {
+                val toggle = layout.fullscreenToggle
+                seatPanels.render(
+                    context = context,
+                    content = it,
+                    bounds = seatArea,
+                    occupied = listOfNotNull(ScreenRectangle(toggle.x, toggle.y, toggle.width, toggle.height), tableScene.handArea?.within(seatArea)),
+                )
+            }
+            context.disableScissor()
+        } else if (scene != null) {
             renderer.render(
                 context = context,
                 scene = scene,
@@ -553,24 +584,39 @@ internal class HistoryReplayScreen(
     fun showSettlementPage(page: Int): Boolean = session.controller.state.value.replay?.let { settlementCard.showPage(it, page) } == true
 
     /**
-     * 改變視角。
+     * 改變視角。選同一家時，轉動過的鏡頭回到正對著那一家。
      *
      * @param seat 觀看的玩家初始座位。自由視角為 null。
      */
-    fun viewSeat(seat: Int?) {
-        tableScene.viewSeat = seat
-    }
+    fun viewSeat(seat: Int?) = tableScene.view(seat)
+
+    /** 某一家的視角目前的狀態，讓自動測試確認鏡頭與手牌。自由視角時為 null。 */
+    val seatView: HistoryReplaySeatViewState? get() = tableScene.seatView
 
     /**
-     * 自由視角時可以按住轉動場景的位置，讓自動測試以真實的滑鼠事件轉動場景。
+     * 某一家的視角中，一家玩家資訊面板的中心，讓自動測試以真實的滑鼠事件點擊。
      *
-     * @return 場景中央的水平與垂直座標。不是自由視角，或中央被結算卡片蓋住時為 null。
+     * @param seat 那一家的初始座位。
+     * @return 水平與垂直座標。沒有畫出面板，或面板不在場景範圍內時為 null。
+     */
+    fun playerPanelPoint(seat: Int): Pair<Double, Double>? {
+        val index = session.controller.state.value.replay?.state?.players?.indexOfFirst { it.initialSeatIndex == seat } ?: return null
+        return seatPanels.playerCenter(index)?.takeIf { (x, y) -> isOverScene(x, y) }
+    }
+
+    /** 目前視角：觀看的玩家初始座位。自由視角為 null。 */
+    val viewedSeat: Int? get() = tableScene.viewSeat
+
+    /**
+     * 可以按住轉動場景的位置，讓自動測試以真實的滑鼠事件轉動場景。自由視角按左鍵，某一家的視角按右鍵。
+     *
+     * @return 場景中央的水平與垂直座標。中央被結算卡片蓋住時為 null。
      */
     fun sceneDragPoint(): Pair<Double, Double>? {
         val scene = layout.scene
         val x = scene.x + scene.width / 2.0
         val y = scene.y + scene.height / 2.0
-        return (x to y).takeIf { tableScene.viewSeat == null && isOverScene(x, y) }
+        return (x to y).takeIf { isOverScene(x, y) }
     }
 
     /** 場景已經顯示、這一步的動畫也播完的步數。還在播放或還沒畫出時為 null。 */
@@ -584,7 +630,7 @@ internal class HistoryReplayScreen(
         }
         session.openReplayVisibility(
             replay = this,
-            context = HistoryReplayVisibilityContext(seats = seats, viewedSeat = tableScene.viewSeat, viewLabel = viewText(state, tableScene.viewSeat)),
+            context = HistoryReplayVisibilityContext(seats = seats, facedSeat = tableScene.facedSeat, seatView = tableScene.viewSeat != null, viewLabel = viewText(state, tableScene.viewSeat)),
         )
     }
 
@@ -686,20 +732,6 @@ internal class HistoryReplayScreen(
     }
 
     /**
-     * 取得玩家名稱或從 1 開始的座位名稱。
-     *
-     * @param identity 初始玩家身分。
-     * @param seat 初始座位。
-     * @return 玩家名稱。
-     */
-    private fun actorText(identity: HistoryReplayIdentityDto, seat: Int): Component {
-        val summary = session.controller.state.value.summary?.detail?.summary
-        val id = identity.players.firstOrNull { it.initialSeatIndex == seat }?.playerId
-        val participant = id?.let { playerId -> summary?.participants?.firstOrNull { it.playerId.equals(playerId, ignoreCase = true) } }
-        return participant?.let { session.participants.name(it, summary?.participants.orEmpty(), summary?.matchId) } ?: Component.translatable(MinecraftHistoryScreenKeys.ROUND_SEAT, seat + 1)
-    }
-
-    /**
      * 視角選擇器顯示的文字。
      *
      * @param state 目前牌面。還沒取得時為 null。
@@ -708,7 +740,7 @@ internal class HistoryReplayScreen(
      */
     private fun viewText(state: HistoryRoundStateDto?, seat: Int?): Component {
         val player = state?.players?.firstOrNull { it.initialSeatIndex == seat } ?: return Component.translatable(MinecraftHistoryScreenKeys.REPLAY_VIEW_FREE)
-        return Component.translatable(MinecraftHistoryScreenKeys.REPLAY_VIEW_SEAT, windText(player.seatWind), actorText(state.identity, player.initialSeatIndex))
+        return Component.translatable(MinecraftHistoryScreenKeys.REPLAY_VIEW_SEAT, windText(player.seatWind), session.seatName(state.identity, player.initialSeatIndex))
     }
 
     /**
@@ -754,7 +786,7 @@ internal class HistoryReplayScreen(
             anchor = viewButton,
             options = seats.map { DropdownOption(label = viewText(state, it)) },
             selectedIndex = seats.indexOf(tableScene.viewSeat).takeIf { it >= 0 },
-        ) { index -> tableScene.viewSeat = seats[index] }
+        ) { index -> tableScene.view(seats[index]) }
     }
 
     /** 展開或收合手牌清單。 */
@@ -875,7 +907,11 @@ internal class HistoryReplayScreen(
      */
     override fun mouseClicked(mouseX: Double, mouseY: Double, button: Int): Boolean {
         if (dropdown.mouseClicked(font, height, mouseX, mouseY, button)) return true
-        if (button == GLFW.GLFW_MOUSE_BUTTON_RIGHT && zoom > 1f && isOverScene(mouseX, mouseY)) {
+        if (button == GLFW.GLFW_MOUSE_BUTTON_RIGHT && tableScene.viewSeat != null && isOverScene(mouseX, mouseY)) {
+            drag = HistoryReplayDrag.TURN
+            return true
+        }
+        if (button == GLFW.GLFW_MOUSE_BUTTON_RIGHT && tableScene.viewSeat == null && zoom > 1f && isOverScene(mouseX, mouseY)) {
             drag = HistoryReplayDrag.PAN
             return true
         }
@@ -901,7 +937,7 @@ internal class HistoryReplayScreen(
             drag = HistoryReplayDrag.SCENE
             return true
         }
-        return false
+        return tableScene.viewSeat != null && isOverScene(mouseX, mouseY) && viewPlayerAt(replay, mouseX, mouseY)
     }
 
     /**
@@ -967,18 +1003,6 @@ internal class HistoryReplayScreen(
     private fun settlementButtonWidth(button: RestartableMarqueeButtonWidget, available: Int): Int = RestartableMarqueeButtonWidget.buttonWidth(font.width(button.message)).coerceAtLeast(SETTLEMENT_BUTTON_WIDTH).coerceAtMost(available.coerceAtLeast(1))
 
     /**
-     * 依 replay 身分對應摘要玩家，供結算卡片畫頭像。
-     *
-     * @param identity 初始玩家身分。
-     * @param seat 初始座位。
-     * @return 對應的參與者。沒有時為 null。
-     */
-    private fun participant(identity: HistoryReplayIdentityDto, seat: Int): HistoryParticipantSummaryDto? {
-        val id = identity.players.firstOrNull { it.initialSeatIndex == seat }?.playerId ?: return null
-        return session.controller.state.value.summary?.detail?.summary?.participants?.firstOrNull { it.playerId.equals(id, ignoreCase = true) }
-    }
-
-    /**
      * 調整放大倍數。回到原本大小時平移歸零，並讓平移不超出放大後多出來的範圍。
      *
      * @param value 新的放大倍數，超出範圍時夾到最小或最大倍數。
@@ -994,6 +1018,35 @@ internal class HistoryReplayScreen(
         val maxY = layout.scene.height * (zoom - 1f) / 2f
         panX = panX.coerceIn(-maxX, maxX)
         panY = panY.coerceIn(-maxY, maxY)
+    }
+
+    /**
+     * 手牌在 GUI 座標中的範圍。
+     *
+     * @receiver 手牌在場景中的範圍。
+     * @param scene 場景在畫面上的範圍。
+     * @return 包含整排手牌的範圍。
+     */
+    private fun HistoryReplaySeatCamera.HandArea.within(scene: ScreenRectangle): ScreenRectangle {
+        val leftEdge = floor(scene.left() + (left + 1) / 2 * scene.width()).toInt()
+        val rightEdge = ceil(scene.left() + (right + 1) / 2 * scene.width()).toInt()
+        val topEdge = floor(scene.top() + (1 - top) / 2 * scene.height()).toInt()
+        val bottomEdge = ceil(scene.top() + (1 - bottom) / 2 * scene.height()).toInt()
+        return ScreenRectangle(leftEdge, topEdge, rightEdge - leftEdge, bottomEdge - topEdge)
+    }
+
+    /**
+     * 在某一家的視角點另一家的玩家資訊面板時，改看那一家。
+     *
+     * @param replay 目前回放。
+     * @param mouseX 游標水平座標。
+     * @param mouseY 游標垂直座標。
+     * @return 有指著面板時為 true。
+     */
+    private fun viewPlayerAt(replay: HistoryBrowseReplayState, mouseX: Double, mouseY: Double): Boolean {
+        val player = seatPanels.playerAt(mouseX, mouseY)?.let { replay.state?.players?.getOrNull(it) } ?: return false
+        tableScene.view(player.initialSeatIndex)
+        return true
     }
 
     /**
@@ -1019,6 +1072,7 @@ internal class HistoryReplayScreen(
                 playback.scrolled()
             }
             drag == HistoryReplayDrag.SCENE -> tableScene.yawOffset += deltaX.toFloat() * DRAG_DEGREES_PER_PIXEL
+            drag == HistoryReplayDrag.TURN -> tableScene.turnBy(right = deltaX, down = deltaY)
             drag == HistoryReplayDrag.PAN -> {
                 panX += deltaX.toFloat()
                 panY += deltaY.toFloat()
@@ -1060,6 +1114,10 @@ internal class HistoryReplayScreen(
             return true
         }
         if (settlementCard.mouseScrolled(mouseX, mouseY, amount)) return true
+        if (isOverScene(mouseX, mouseY) && tableScene.viewSeat != null) {
+            if (hasControlDown()) tableScene.tiltBy(amount) else tableScene.zoomBy(amount)
+            return true
+        }
         if (isOverScene(mouseX, mouseY)) {
             setZoom(zoom * ZOOM_STEP.pow(amount.toFloat()))
             return true

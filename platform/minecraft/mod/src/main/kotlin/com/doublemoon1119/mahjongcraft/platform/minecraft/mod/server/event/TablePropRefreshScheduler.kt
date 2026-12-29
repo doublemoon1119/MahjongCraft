@@ -1,16 +1,13 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.toBlockPos
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.restore.TablePropRestoration
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.prop.TablePropRefreshQueue
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.prop.TablePropSearchArea
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.worldOf
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocationRegistry
-import net.minecraft.core.BlockPos
-import net.minecraft.core.registries.Registries
-import net.minecraft.resources.ResourceKey
-import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.MinecraftServer
-import net.minecraft.server.level.ServerLevel
 
 /**
  * 在桌子及其規則物件搜尋範圍的 chunk 都可用後，交出桌面物件重擺的請求。
@@ -70,18 +67,12 @@ class TablePropRefreshScheduler(
         queue.drain(server).forEach { drained ->
             val request = tableProps.claimRequest(drained) ?: return@forEach
             val entry = locations.get(request.tableId) ?: return@forEach
-            val world = resolveWorld(server, entry.location.dimensionId) ?: return@forEach
-            if (!TablePropSearchArea.entitiesLoaded(world, BlockPos(entry.location.x, entry.location.y, entry.location.z))) {
+            val world = server.worldOf(entry.location) ?: return@forEach
+            if (!TablePropSearchArea.entitiesLoaded(world, entry.location.toBlockPos())) {
                 queue.requeue(server, request)
                 return@forEach
             }
             publisher.refreshTableProps(request)
         }
-    }
-
-    /** 取得桌子所在的已載入世界。 */
-    private fun resolveWorld(server: MinecraftServer, dimensionId: String): ServerLevel? {
-        val id = ResourceLocation.tryParse(dimensionId) ?: return null
-        return server.getLevel(ResourceKey.create(Registries.DIMENSION, id))
     }
 }

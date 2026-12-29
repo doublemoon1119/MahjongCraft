@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.rules.taiwan.logic.opening
 
 import com.doublemoon1119.mahjongcraft.logic.base.DiceRollResult
 import com.doublemoon1119.mahjongcraft.logic.table.layout.WallOpening
+import com.doublemoon1119.mahjongcraft.logic.table.layout.WallRingLayoutSupport
 import com.doublemoon1119.mahjongcraft.logic.table.opening.WallOpeningPolicy
 
 /**
@@ -24,11 +25,8 @@ object TaiwanWallOpeningPolicy : WallOpeningPolicy {
             "Taiwan wall opening requires exactly $diceCount dice"
         }
         return WallOpening(
-            wallSideOffsetFromDealer = (diceRoll.total - 1) % PLAYER_COUNT,
+            wallSideOffsetFromDealer = WallRingLayoutSupport.sideCountedFromDealer(diceRoll.total),
             stacksFromRight = diceRoll.total,
         )
     }
-
-    /** 四人台灣麻將的玩家及牌牆面數量。 */
-    private const val PLAYER_COUNT: Int = 4
 }

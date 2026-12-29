@@ -6,6 +6,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.Mous
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.hud.MahjongHudBounds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.hud.MahjongHudLayoutConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.hud.MahjongHudPreviewScreen
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.fitClientText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.ControlTooltip
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.CycleButtonInput
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.DropdownOption
@@ -562,7 +563,7 @@ class MahjongHudLayoutEditorScreen(
                 MahjongHudToolbarLayout.VISIBILITY -> visibilityButton?.active == true
                 else -> true
             }
-            val caption = trimPreviewText(text = Component.translatable(key).string, maxWidth = area.width, widthOf = font::width)
+            val caption = fitClientText(text = Component.translatable(key).string, maximumWidth = area.width, width = font::width)
             if (model.page == HudLayoutPage.MOUSE_MODE) renderTextPlate(context, area.x, toolbar.captionY(index), font.width(caption))
             context.drawString(font, Component.literal(caption), area.x, toolbar.captionY(index), if (enabled) CAPTION_COLOR else DISABLED_CAPTION_COLOR)
         }
@@ -632,10 +633,10 @@ class MahjongHudLayoutEditorScreen(
      * @return 適合預覽框寬度的純文字。
      */
     private fun trimToPreview(text: Component, maxWidth: Int): Component = Component.literal(
-        trimPreviewText(
+        fitClientText(
             text = text.string,
-            maxWidth = maxWidth,
-            widthOf = font::width,
+            maximumWidth = maxWidth,
+            width = font::width,
         ),
     )
 

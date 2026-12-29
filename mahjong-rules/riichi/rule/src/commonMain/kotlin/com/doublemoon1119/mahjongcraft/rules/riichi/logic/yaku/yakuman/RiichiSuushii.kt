@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.yakuman
 
-import com.doublemoon1119.mahjongcraft.logic.base.Tile
+import com.doublemoon1119.mahjongcraft.logic.judgment.HonorSet
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.scoring.RiichiHandDecomposer
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.structure.RiichiHandStructure
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.structure.RiichiMentsu
@@ -38,14 +38,6 @@ fun calculateRiichiSuushii(
 ): RiichiYakuResult? {
     val standard = handStructure as? RiichiHandStructure.Standard ?: return null
 
-    // 所有風牌
-    val windTiles = listOf(
-        Tile.Honor.East,
-        Tile.Honor.South,
-        Tile.Honor.West,
-        Tile.Honor.North,
-    )
-
     // 收集所有面子（手牌 + 副露）
     val allMentsus = standard.mentsus + standard.fuuro.map { it.mentsu }
 
@@ -57,7 +49,7 @@ fun calculateRiichiSuushii(
                 mentsu is RiichiMentsu.Minkan ||
                 mentsu is RiichiMentsu.Kakan
             ) &&
-            mentsu.tiles.all { it in windTiles }
+            mentsu.tiles.all { it in HonorSet.WINDS.tiles }
     }
 
     // 風牌刻子數量至少要 3 才有可能湊齊四喜
@@ -71,7 +63,7 @@ fun calculateRiichiSuushii(
     }
 
     // 三個風牌刻子，且雀頭為風牌是為小四喜
-    if (windKotsuCount == 3 && standard.pair.tile in windTiles) {
+    if (windKotsuCount == 3 && standard.pair.tile in HonorSet.WINDS.tiles) {
         return RiichiYakuResult.yakuman(RiichiYakuType.Shousuushii)
     }
 

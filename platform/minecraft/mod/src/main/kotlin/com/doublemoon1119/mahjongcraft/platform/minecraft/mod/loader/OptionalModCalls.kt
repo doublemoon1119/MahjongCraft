@@ -3,13 +3,12 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader
 import org.slf4j.Logger
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
-import kotlin.coroutines.cancellation.CancellationException
 
 /**
  * 呼叫選用模組的程式。對方出錯，或更新後移除或改掉我們用到的類別或方法時，只停用這項整合，遊戲照常運作。
  *
- * - 第一次遇到 [LinkageError] 或一般例外時記錄一次，之後不再呼叫對方，一律回傳替代值。
- * - 協程取消與其他嚴重錯誤（例如記憶體不足）照常拋出。
+ * - 第一次遇到 [LinkageError] 或一般例外時記錄一次，之後不再呼叫對方，一律回傳替代值。對方丟出的取消例外也算一般例外。
+ * - 嚴重錯誤（例如記憶體不足）照常拋出。
  * - 停用後需要收尾的整合以 [isDisabled] 判斷，並以 [cleanUp] 執行收尾。
  *
  * @property integration 記錄中顯示的整合名稱，每項整合不同。
@@ -46,8 +45,6 @@ class OptionalModCalls(
         if (isDisabled) return fallback
         return try {
             action()
-        } catch (cancelled: CancellationException) {
-            throw cancelled
         } catch (error: LinkageError) {
             disable("the installed version is not compatible", error)
             fallback
@@ -65,8 +62,6 @@ class OptionalModCalls(
     fun cleanUp(action: () -> Unit) {
         try {
             action()
-        } catch (cancelled: CancellationException) {
-            throw cancelled
         } catch (error: LinkageError) {
             reportCleanUp(error)
         } catch (failure: Exception) {

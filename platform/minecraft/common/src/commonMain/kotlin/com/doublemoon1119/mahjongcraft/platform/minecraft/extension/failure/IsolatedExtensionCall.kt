@@ -1,13 +1,14 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.extension.failure
 
 import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
-import kotlin.coroutines.cancellation.CancellationException
+import com.doublemoon1119.mahjongcraft.flow.common.error.platform.isIsolatableInSynchronousCall
 
 /**
- * 呼叫第三方擴充，失敗時改用預設的結果。
+ * 同步呼叫第三方擴充，失敗時改用預設的結果。
  *
  * - [failurePolicy] 隔離的失敗交給 [failureReporter] 記錄，再回傳 [fallback] 的結果。
- * - 取消與 [failurePolicy] 不隔離的失敗原樣往外丟，例如記憶體不足。
+ * - 擴充丟出的取消例外不代表呼叫端被取消，與可以隔離的失敗一樣處理。[call] 不得包含會暫停的工作。
+ * - [failurePolicy] 不隔離的失敗原樣往外丟，例如記憶體不足。
  *
  * @param T 呼叫的結果型別。
  * @param failurePolicy 判斷失敗能否隔離。
@@ -28,7 +29,7 @@ inline fun <T> isolatedExtensionCall(
 ): T = try {
     call()
 } catch (cause: Throwable) {
-    if (cause is CancellationException || !failurePolicy.isIsolatable(cause)) throw cause
+    if (!failurePolicy.isIsolatableInSynchronousCall(cause)) throw cause
     failureReporter.callFailed(extensionPoint, registrationId, cause)
     fallback()
 }

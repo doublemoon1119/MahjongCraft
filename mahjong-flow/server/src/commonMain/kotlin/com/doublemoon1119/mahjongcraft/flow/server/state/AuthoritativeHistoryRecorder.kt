@@ -145,13 +145,7 @@ internal class AuthoritativeHistoryRecorder(
         return update.state.copy(
             historyRecordingState = recordingState.withEndedMatches(previous = previous, next = update.state).copy(
                 decisionsByMatchId = recordingState.decisionsByMatchId.filter { (matchId, decision) ->
-                    matchId in active ||
-                        decision == HistoryRecordingDecision.RECORDING ||
-                        decision == HistoryRecordingDecision.STOPPED_CONFIG_DISABLED ||
-                        decision == HistoryRecordingDecision.STOPPED_STORAGE_UNAVAILABLE ||
-                        decision == HistoryRecordingDecision.STOPPED_TRANSFER_INTERRUPTED ||
-                        decision == HistoryRecordingDecision.STOPPED_PRUNED ||
-                        decision == HistoryRecordingDecision.STOPPED_EXTERNALLY_MODIFIED
+                    matchId in active || decision.provesRecording
                 },
             ),
         )

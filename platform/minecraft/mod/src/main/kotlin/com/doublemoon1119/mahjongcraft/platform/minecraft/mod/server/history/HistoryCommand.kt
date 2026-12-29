@@ -8,6 +8,8 @@ import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryStorag
 import com.doublemoon1119.mahjongcraft.flow.server.history.storage.cachedSnapshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.metadata.v0.MinecraftModMetadata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftConfigCommandKeys
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.command.ADMIN_PERMISSION_LEVEL
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.command.COMMAND_SUCCESS
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world.WorldCommands
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.historyCleanupPreviewMessage
@@ -188,12 +190,6 @@ class HistoryCommand(
 
     /** 程序層的指令樹登記與指令常數。 */
     companion object {
-        /** 歷史管理指令所需的 Minecraft 管理員等級。 */
-        private const val REQUIRED_PERMISSION_LEVEL: Int = 2
-
-        /** Brigadier 成功回傳值。 */
-        private const val COMMAND_SUCCESS: Int = 1
-
         /** 歷史指令名稱。 */
         private const val HISTORY_SUBCOMMAND: String = "history"
 
@@ -227,7 +223,7 @@ class HistoryCommand(
                     literal(MinecraftModMetadata.MOD_ID)
                         .then(
                             literal(HISTORY_SUBCOMMAND)
-                                .requires { source -> source.hasPermission(REQUIRED_PERMISSION_LEVEL) }
+                                .requires { source -> source.hasPermission(ADMIN_PERMISSION_LEVEL) }
                                 .then(
                                     literal(STATUS_SUBCOMMAND).executes { context ->
                                         commands.execute(context.source) { it.status(context.source) }

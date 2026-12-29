@@ -1,6 +1,5 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.screen
 
-import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryReplayIdentityDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRoundEventsDto
 import com.doublemoon1119.mahjongcraft.format.protocol.model.TileFaceViewDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.v0.GameActionReplayMarker
@@ -27,11 +26,9 @@ import net.minecraft.network.chat.Component
  * - 跟隨中時列表讓目前這筆保持可見；玩家自己捲動後停止跟隨。
  *
  * @property session 共用查詢、導航及呈現來源。
- * @property actorText 依初始玩家身分與初始座位取得玩家名稱。
  */
 internal class HistoryReplayTransactionList(
     private val session: HistoryBrowseSession,
-    private val actorText: (HistoryReplayIdentityDto, Int) -> Component,
 ) {
     /** 播放狀態，同一次瀏覽共用。 */
     private val playback = session.replayPlayback
@@ -217,7 +214,7 @@ internal class HistoryReplayTransactionList(
             session.eventPresenter.present(page, ruleId).transactions.map { transaction -> page.identity to transaction }
         }.mapIndexed { index, (identity, transaction) ->
             val fact = transaction.facts.firstOrNull { it.actorSeat != null } ?: transaction.facts.firstOrNull()
-            val summary = fact?.let { found -> found.actorSeat?.let { actorText(identity, it).copy().append(" ").append(found.text) } ?: found.text }
+            val summary = fact?.let { found -> found.actorSeat?.let { session.seatName(identity, it).copy().append(" ").append(found.text) } ?: found.text }
             Row(
                 heading = Component.translatable(MinecraftHistoryScreenKeys.ROUND_TRANSACTION, transaction.index + 1, HistoryScreenText.timeOfDay(transaction.occurredAtEpochMillis)),
                 summary = summary,

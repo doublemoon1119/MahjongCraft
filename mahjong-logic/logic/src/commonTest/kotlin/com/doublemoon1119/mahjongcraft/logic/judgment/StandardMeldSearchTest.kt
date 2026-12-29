@@ -15,7 +15,7 @@ class StandardMeldSearchTest {
         val search = StandardMeldSearch(targetMelds = 4)
 
         assertEquals(0, search.maxMelds(counts(27 to 1, 28 to 1, 29 to 1)))
-        assertEquals(8, search.meldShanten(counts(27 to 1, 28 to 1, 29 to 1), initialMelds = 0))
+        assertEquals(8, search.shantenWithoutPair(counts(27 to 1, 28 to 1, 29 to 1), initialMelds = 0))
         assertEquals(1, search.maxMelds(counts(0 to 1, 1 to 1, 2 to 1)))
     }
 
@@ -26,8 +26,8 @@ class StandardMeldSearchTest {
         val fiveTriplets = counts(0 to 3, 9 to 3, 18 to 3, 27 to 3, 28 to 3)
 
         assertEquals(4, search.maxMelds(fiveTriplets))
-        assertEquals(0, search.meldShanten(fiveTriplets, initialMelds = 0))
-        assertEquals(-2, search.meldShanten(IntArray(34), initialMelds = 5))
+        assertEquals(0, search.shantenWithoutPair(fiveTriplets, initialMelds = 0))
+        assertEquals(-2, search.shantenWithoutPair(IntArray(34), initialMelds = 5))
     }
 
     /** 副露面子數不可為負數，但超過目標的既有語意仍保留。 */
@@ -36,7 +36,7 @@ class StandardMeldSearchTest {
         val search = StandardMeldSearch(targetMelds = 4)
 
         assertFailsWith<IllegalArgumentException> {
-            search.meldShanten(IntArray(34), initialMelds = -1)
+            search.shantenWithoutPair(IntArray(34), initialMelds = -1)
         }
     }
 

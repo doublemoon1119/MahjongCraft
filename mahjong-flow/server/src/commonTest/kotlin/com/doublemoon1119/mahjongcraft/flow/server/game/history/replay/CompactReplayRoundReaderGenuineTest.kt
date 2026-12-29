@@ -21,6 +21,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionSubmis
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.TileReplacementRemoval
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.TileReplacementRound
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinRoundDirective
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementDetailEntry
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementDetailField
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementDetailValue
@@ -36,6 +37,7 @@ import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.ReplayR
 import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.ReplayReadResult
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.Hand
+import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
 import com.doublemoon1119.mahjongcraft.logic.base.MeldType
 import com.doublemoon1119.mahjongcraft.logic.base.RelativeDirection
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
@@ -472,6 +474,60 @@ class CompactReplayRoundReaderGenuineTest {
         assertEquals(discarded.tile, after.tileCatalog.tiles[discardEntry.tile.tileIndex].tile)
         assertEquals("""{"discards":0}""", initial.presentationNotes)
         assertEquals("""{"discards":1}""", after.presentationNotes)
+    }
+
+    /** 摸進後直接打出的牌標成摸切；從手牌打出的牌，以及和牌後本局繼續時移進牌河的牌不標。 */
+    @Test
+    fun `reader marks tiles discarded right after being drawn`() = runTest {
+        val module = RiichiRuleModule("mahjongcraft:riichi", RiichiRuleConfig(buildsWall = false))
+        val table = GameInitializer.initialize(Uuid.random(), List(4) { Uuid.random() }, module, randomness = testRoundRandomness()).tableState
+        val states = mutableListOf(table)
+
+        /** 目前玩家摸一張牌，再打出指定的牌。 */
+        fun drawAndDiscard(select: (Hand) -> IdentifiedTile) {
+            val before = states.last()
+            val player = before.currentPlayer
+            val draw = before.tileWall.draw()
+            val drawn = before.copy(players = before.players.map { if (it.id == player.id) it.copy(hand = it.hand.copy(lastDrawn = draw.tile)) else it }, tileWall = draw.wall, turnPhase = TurnPhase.AwaitingAction)
+            val hand = drawn.currentPlayer.hand
+            val discarded = select(hand)
+            states += drawn
+            states += drawn.copy(
+                players = drawn.players.map {
+                    if (it.id == player.id) {
+                        it.copy(hand = hand.copy(tiles = hand.tiles + listOfNotNull(hand.lastDrawn) - discarded, lastDrawn = null), discardPile = it.discardPile.discardTile(discarded))
+                    } else {
+                        it
+                    }
+                },
+                discardOrder = drawn.discardOrder + discarded.id,
+                turnPhase = table.turnPhase,
+            )
+        }
+        drawAndDiscard { assertNotNull(it.lastDrawn) }
+        drawAndDiscard { it.tiles.first() }
+        drawAndDiscard { assertNotNull(it.lastDrawn) }
+        val matchId = Uuid.random()
+        val changes = states.drop(1).mapIndexed { index, state ->
+            val sequence = index + 2L
+            event(matchId, table.id, sequence, sequence * 100, HistoryFact.TableChanged(HistoryTableResult.Checkpoint("test:step", state)))
+        }
+        val last = changes.last()
+        val events = listOf(event(matchId, table.id, 1, 0L, HistoryFact.MatchStarted(table, GameFlowConfig(), emptyMap()))) +
+            changes.dropLast(1) +
+            last.copy(fact = HistoryFact.WinContinuationResolved(WinRoundDirective.EndRound, revealsWinnerHands = true)) +
+            last.copy(sequence = last.sequence + 1) +
+            event(matchId, table.id, last.sequence + 2, 1_000L, HistoryFact.MatchCompleted("test:completed", table.players.associate { it.id to it.score }, emptyMap()))
+        val registries = bundledPersistenceRegistries()
+        val document = CompactReplayCodec.encodeCompact(events, HistoryRecordingPersistenceMapper(registries), registries, ReplayPresentationNotes.NONE)
+
+        val read = assertIs<ReplayReadResult.Success<List<HistoryRoundState>>>(reader().readStates(document, matchId, 1, HistoryRoundPosition.Initial, 8)).value
+        val marks = read.map { state -> state.players.single { it.initialSeatIndex == table.currentPlayer.initialSeatIndex }.discards.map { it.isDiscardedFromDraw } }
+
+        assertEquals(
+            expected = listOf(emptyList(), emptyList(), emptyList(), listOf(true), listOf(true), listOf(true, false), listOf(true, false), listOf(true, false, false)),
+            actual = marks,
+        )
     }
 
     /** 一次讀取連續幾個位置，與逐一讀取的結果相同。本局交易不足時只讀到最後一筆交易之後。 */

@@ -53,7 +53,7 @@ class StandardMeldSearch(private val targetMelds: Int) {
      * @return 上述公式在所有拆法中的最小值。
      * @throws IllegalArgumentException 若 [initialMelds] 為負數。
      */
-    fun meldShanten(counts: IntArray, initialMelds: Int): Int {
+    internal fun shantenWithoutPair(counts: IntArray, initialMelds: Int): Int {
         require(initialMelds >= 0) { "Initial melds must be non-negative" }
         if (initialMelds >= targetMelds) return 2 * targetMelds - 2 * initialMelds
         requireTileKinds(counts)
@@ -74,18 +74,29 @@ class StandardMeldSearch(private val targetMelds: Int) {
     }
 
     /**
-     * 標準型的向聽數：選定每一種可能的雀頭後的 [meldShanten] 減 1，以及不選雀頭時的 [meldShanten]，取最小值。
+     * 立牌中的面子與搭子能讓手牌最接近和牌的程度，不扣雀頭。算法與 [shantenWithoutPair] 相同。
+     *
+     * @param counts 34 格的立牌計數。搜尋時暫時取走牌，回傳前還原。
+     * @param initialMelds 已副露的面子數。
+     * @return 尚未扣除雀頭的向聽數。
+     * @throws IllegalArgumentException 若 [initialMelds] 為負數。
+     */
+    @Deprecated("Only a step of standardShanten. Use standardShanten for the shanten of a hand.")
+    fun meldShanten(counts: IntArray, initialMelds: Int): Int = shantenWithoutPair(counts, initialMelds)
+
+    /**
+     * 標準型的向聽數：選定每一種可能的雀頭後的 [shantenWithoutPair] 減 1，以及不選雀頭時的 [shantenWithoutPair]，取最小值。
      *
      * @param counts 34 格的立牌計數。搜尋時暫時取走牌，回傳前還原。
      * @param initialMelds 已副露的面子數。
      * @return 標準型向聽數。和牌時為 -1。
      */
     fun standardShanten(counts: IntArray, initialMelds: Int): Int {
-        var best = meldShanten(counts, initialMelds)
+        var best = shantenWithoutPair(counts, initialMelds)
         for (index in counts.indices) {
             if (counts[index] < 2) continue
             counts[index] -= 2
-            best = min(best, meldShanten(counts, initialMelds) - 1)
+            best = min(best, shantenWithoutPair(counts, initialMelds) - 1)
             counts[index] += 2
         }
         return best

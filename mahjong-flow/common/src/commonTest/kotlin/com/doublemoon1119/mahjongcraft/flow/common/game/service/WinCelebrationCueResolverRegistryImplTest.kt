@@ -51,14 +51,14 @@ class WinCelebrationCueResolverRegistryImplTest {
         assertEquals(listOf(RiichiRuleModuleIds.RIICHI to failure), reported.map { (id, cause) -> id to cause })
     }
 
-    /** 解析器丟出的取消例外原樣往外丟，不回報。 */
+    /** 解析器丟出取消例外時回傳空清單，並回報失敗。 */
     @Test
-    fun `a cancellation thrown by the resolver propagates`() {
+    fun `a cancellation thrown by the resolver yields no cues`() {
         val cancellation = CancellationException("resolver cancelled")
         val registry = registryWith { throw cancellation }
 
-        assertSame(cancellation, assertFailsWith<CancellationException> { registry.resolve(RiichiRuleModuleIds.RIICHI, result) })
-        assertTrue(reported.isEmpty())
+        assertTrue(registry.resolve(RiichiRuleModuleIds.RIICHI, result).isEmpty())
+        assertEquals<List<Pair<String, Throwable>>>(listOf(RiichiRuleModuleIds.RIICHI to cancellation), reported.toList())
     }
 
     /** 回傳的清單在複製時丟錯，也在隔離範圍內，結果為空清單。 */

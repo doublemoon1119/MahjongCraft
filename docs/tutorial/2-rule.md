@@ -178,7 +178,8 @@ internal object TwinsOpening : RoundOpeningProcedure {
             RoundOpeningCompletion(
                 dealerPlayerId = context.fixedDealerPlayerId ?: players[(players.indexOf(roller) + total - 1) % players.size],
                 wallOpening = WallOpening(
-                    wallSideOffsetFromDealer = (total - 1) % SIDES,
+                    // The players are counted counter-clockwise from the dealer, but the sides are numbered clockwise.
+                    wallSideOffsetFromDealer = (1 - total).mod(SIDES),
                     stacksFromRight = (total - 1) % STACKS_PER_SIDE + 1,
                 ),
             ),

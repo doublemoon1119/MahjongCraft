@@ -2,16 +2,17 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.adop
 
 import com.doublemoon1119.mahjongcraft.format.persistence.state.TableStateSnapshotPersistenceCodec
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.MahjongTableLookup
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.toBlockPos
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ActiveTablePresentations
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.context.PresentationMatchLookup
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.context.TableContextResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.ownership.OutstandingVenueWork
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.state.PresentedTables
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.state.TableActivations
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.state.TablePropRestoreDebts
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.source.state.TableSource
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.source.state.TableSourceRegistry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.worldOf
 import net.minecraft.core.BlockPos
 import net.minecraft.core.SectionPos
 import net.minecraft.server.MinecraftServer
@@ -40,7 +41,6 @@ import kotlin.uuid.toKotlinUuid
  * @property matchLookup 場地目前的對局。
  * @property presentedTables 發布器最後呈現的內容。
  * @property presentations 各場次的表演識別碼。
- * @property contextResolver 解析桌子所在的世界。
  * @property tableStateCodec 桌況的保存格式。
  * @property propRestoreDebts 欠桌面物件重擺的桌子。
  */
@@ -51,7 +51,6 @@ class TableAdoptionCapture(
     private val matchLookup: PresentationMatchLookup,
     private val presentedTables: PresentedTables,
     private val presentations: ActiveTablePresentations,
-    private val contextResolver: TableContextResolver,
     private val tableStateCodec: TableStateSnapshotPersistenceCodec,
     private val propRestoreDebts: TablePropRestoreDebts,
 ) {
@@ -89,7 +88,7 @@ class TableAdoptionCapture(
     private fun captureReady(server: MinecraftServer, tableId: Uuid, ready: TableSource.Ready): TableAdoptionRecord? {
         if (outstanding.has(tableId) || outstanding.isIncomplete(tableId) || propRestoreDebts.owes(tableId)) return null
         val stamp = sources.stamp(tableId) ?: return null
-        val world = contextResolver.resolveWorld(server, ready.entry.location) ?: return null
+        val world = server.worldOf(ready.entry.location) ?: return null
         val game = matchLookup.currentGame(tableId)
         val presented = game?.let { current ->
             val table = presentedTables[tableId] ?: return null
@@ -102,7 +101,7 @@ class TableAdoptionCapture(
                 presentationKey = presentations.existing(tableId, table.matchId),
             )
         }
-        val pos = BlockPos(ready.entry.location.x, ready.entry.location.y, ready.entry.location.z)
+        val pos = ready.entry.location.toBlockPos()
         val table = MahjongTableLookup.find(world, pos, tableId) ?: return null
         if (!entitiesLoaded(world, pos)) return null
         return TableAdoptionRecord(entry = ready.entry, facing = table.facing, stamp = stamp, cohort = cohortOf(world, tableId, pos, stamp), presented = presented)

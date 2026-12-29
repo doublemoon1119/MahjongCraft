@@ -6,6 +6,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel.WorldPanelDeferral
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel.WorldPanelRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongLobbyInfoEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.nameText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.MinecraftRoomScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.RuleModuleDisplayNameRegistry
 import com.mojang.blaze3d.vertex.PoseStack
@@ -40,7 +41,7 @@ class MahjongLobbyInfoEntityRenderer(
     ) {
         if (!configStore.current.presentationVisibility.lobbyInfoEnabled) return
         super.render(entity, yaw, tickDelta, matrices, vertexConsumers, light)
-        val ruleName = ruleNames.find(entity.ruleModuleId)?.let(Component::translatable) ?: Component.literal(entity.ruleModuleId)
+        val ruleName = ruleNames.nameText(entity.ruleModuleId)
         val lines = listOf(
             Component.translatable(MinecraftRoomScreenKeys.LOBBY_WAITING) to TITLE_COLOR,
             Component.translatable(

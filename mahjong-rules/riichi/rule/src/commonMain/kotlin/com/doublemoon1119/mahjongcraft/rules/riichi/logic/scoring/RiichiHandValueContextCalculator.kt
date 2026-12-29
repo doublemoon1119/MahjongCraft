@@ -13,7 +13,7 @@ import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RiichiTableC
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.isRiichiDeclaration
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiFamilyRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiPlayerTileAreaIds
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.declaration.hasRiichiPulledNorth
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.declaration.isRiichiFirstGoAround
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.declaration.riichiDeclaration
 
 /**
@@ -114,9 +114,7 @@ class RiichiHandValueContextCalculator(
             } else {
                 false
             },
-            isFirstTurn = tableState.players.all { it.hand.exposedMelds.isEmpty() && !it.hasRiichiPulledNorth() } &&
-                tableState.players.all { it.discardPile.entries.size <= 1 } &&
-                player.discardPile.entries.isEmpty(),
+            isFirstTurn = tableState.isRiichiFirstGoAround(player),
             isRiichiDeclarationDiscard = discarder?.let { isRiichiDeclarationDiscard(it, incomingTile) } == true,
             isDiscardAfterKan = discarder?.let(::isDiscardAfterKan) == true,
         )

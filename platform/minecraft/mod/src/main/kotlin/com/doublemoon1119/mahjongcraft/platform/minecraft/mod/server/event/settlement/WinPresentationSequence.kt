@@ -15,6 +15,7 @@ import com.doublemoon1119.mahjongcraft.logic.table.WinnerHandPose
 import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.AnimationStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.WinPresentationCleanupPlan
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableSeatLayout
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.toBlockPos
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.WinCelebrationRequestAdjusters
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.WinPresentationProbes
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
@@ -47,7 +48,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.toTileGrou
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.MahjongTileMotionTimings
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.ArrangedTile
 import kotlinx.coroutines.CancellationException
-import net.minecraft.core.BlockPos
 import kotlin.uuid.Uuid
 
 /**
@@ -92,7 +92,7 @@ class WinPresentationSequence(
     fun pausesContinuingRound(request: WinCelebrationRequest): Boolean = showcaseScheduler.pausesContinuingRound(request)
 
     /**
-     * 套用展示調整。調整器丟出一般例外時記錄警告並改用原始請求；取消例外照常往外丟。
+     * 套用展示調整。調整器丟出例外時記錄警告並改用原始請求，包含調整器丟出的取消例外。
      *
      * @param gameId 桌子識別碼。
      * @param request 原始請求。
@@ -100,8 +100,6 @@ class WinPresentationSequence(
      */
     fun adjusted(gameId: Uuid, request: WinPresentationRequest): WinPresentationRequest = try {
         request.copy(celebration = winCelebrationAdjusters.adjust(gameId, request.celebration))
-    } catch (cancelled: CancellationException) {
-        throw cancelled
     } catch (cause: Exception) {
         logger.warn("Adjusting the win presentation for game {} failed; showing the original request", gameId, cause)
         request
@@ -260,7 +258,7 @@ class WinPresentationSequence(
                     matchId = matchId,
                     tiles = TileEntityLookup.ofMatch(resolved.world, matchId),
                     presentationKey = presentationKey,
-                    controllerPos = BlockPos(resolved.location.x, resolved.location.y, resolved.location.z),
+                    controllerPos = resolved.location.toBlockPos(),
                     stagePlacement = MahjongTileTableLayout.showcaseStagePlacement(
                         controllerX = resolved.location.x,
                         controllerY = resolved.location.y,
@@ -283,7 +281,7 @@ class WinPresentationSequence(
                 world = resolved.world,
                 tableId = gameId,
                 matchId = matchId,
-                controllerPos = BlockPos(resolved.location.x, resolved.location.y, resolved.location.z),
+                controllerPos = resolved.location.toBlockPos(),
                 gameTime = showcaseEnd ?: effectEndGameTime,
             )
             return showcaseEnd ?: effectEndGameTime
@@ -327,7 +325,7 @@ class WinPresentationSequence(
             tableId = gameId,
             matchId = matchId,
             presentationKey = presentationKey,
-            controllerPos = BlockPos(resolved.location.x, resolved.location.y, resolved.location.z),
+            controllerPos = resolved.location.toBlockPos(),
             placement = MahjongTileTableLayout.showcaseStagePlacement(resolved.location.x, resolved.location.y, resolved.location.z),
             earliestStartGameTime = earliestStartGameTime,
             request = request,

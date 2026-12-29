@@ -66,16 +66,16 @@ class TableCameraFraming private constructor(
         const val FOV: Double = 40.0
 
         /** 被擋住而靠近時，視野最多放寬到多少度。 */
-        private const val MAX_FOV: Double = 90.0
+        internal const val MAX_FOV: Double = 90.0
 
         /** 鏡頭離所看的點至少多遠。 */
-        private const val MIN_DISTANCE: Double = 0.5
+        internal const val MIN_DISTANCE: Double = 0.5
 
         /** 找距離時的最遠距離，足夠很窄的視窗也看得到整張桌子。 */
         private const val MAX_DISTANCE: Double = 40.0
 
         /** 桌子的邊緣佔畫面一半的比例，其餘留白。 */
-        private const val COVERAGE: Double = 0.94
+        internal const val COVERAGE: Double = 0.94
 
         /** 桌子中心到桌邊的距離。 */
         private const val TABLE_HALF_SIZE: Double = 1.5
@@ -93,7 +93,7 @@ class TableCameraFraming private constructor(
         private const val SEARCH_STEPS: Int = 40
 
         /** [FOV] 一半的正切。 */
-        private val HALF_FOV_TANGENT: Double = tan(FOV.radians / 2)
+        internal val HALF_FOV_TANGENT: Double = tan(FOV.radians / 2)
 
         /** 角度換算成弧度。 */
         private val Double.radians: Double get() = this * PI / 180

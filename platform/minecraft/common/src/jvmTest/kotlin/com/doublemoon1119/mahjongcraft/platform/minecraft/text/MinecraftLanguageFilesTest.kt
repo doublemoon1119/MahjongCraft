@@ -407,7 +407,7 @@ class MinecraftLanguageFilesTest {
         }
 
     /**
-     * 收集內建設定 schema 的分類、欄位、說明、單位與單選選項翻譯鍵。
+     * 收集內建設定 schema 的分類、欄位、說明與選項翻譯鍵。
      *
      * @return 所有內建設定所需翻譯鍵的集合。
      */
@@ -427,8 +427,7 @@ class MinecraftLanguageFilesTest {
                     add(field.nameTranslationKey)
                     add(field.descriptionTranslationKey)
                     when (val editor = field.editor) {
-                        GameConfigEditorSpec.BooleanToggle -> Unit
-                        is GameConfigEditorSpec.IntegerInput -> editor.unitTranslationKey?.let(::add)
+                        GameConfigEditorSpec.BooleanToggle, is GameConfigEditorSpec.IntegerInput -> Unit
                         is GameConfigEditorSpec.SingleChoice -> {
                             assertEquals(
                                 expected = editor.optionIds.toSet(),
