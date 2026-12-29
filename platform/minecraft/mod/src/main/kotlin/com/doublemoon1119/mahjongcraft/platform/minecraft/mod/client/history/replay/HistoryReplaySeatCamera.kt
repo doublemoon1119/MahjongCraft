@@ -56,9 +56,13 @@ internal class HistoryReplaySeatCamera(private val settings: () -> MouseModeConf
     /** 上一幀最多能放大到的倍率。還沒決定鏡頭時為 null。 */
     private var maximumZoom: Double? = null
 
-    /** 鏡頭是否已經停下。 */
+    /** 是否剛回到正對著一家，還沒決定那一家的鏡頭。 */
+    private var undecided = false
+
+    /** 鏡頭是否已經停下。回到正對著一家之後，到下一次決定鏡頭之前都還沒停下。 */
     val settled: Boolean
         get() {
+            if (undecided) return false
             val goal = target ?: return true
             val now = shot ?: return false
             return listOf(now.pose.x - goal.pose.x, now.pose.y - goal.pose.y, now.pose.z - goal.pose.z, now.fovDegrees - goal.fovDegrees).all { abs(it) < SETTLED_DISTANCE }
@@ -67,6 +71,7 @@ internal class HistoryReplaySeatCamera(private val settings: () -> MouseModeConf
     /** 回到正對著一家。 */
     fun straighten() {
         orbit = null
+        undecided = true
     }
 
     /** 離開某一家的視角。下一次選一家時直接從那一家的鏡頭開始。 */
@@ -75,6 +80,7 @@ internal class HistoryReplaySeatCamera(private val settings: () -> MouseModeConf
         target = null
         shot = null
         handArea = null
+        undecided = false
         motion.cut()
     }
 
@@ -122,6 +128,7 @@ internal class HistoryReplaySeatCamera(private val settings: () -> MouseModeConf
         maximumZoom = limit
         val goal = seat.tableShot(view = TableCameraView(aspect = aspect, pitchDegrees = pitch, zoom = min(zoom, limit)), orbit = orbit)
         target = goal
+        undecided = false
         handArea = null
         motion.advance(goal, elapsed)
         // 剛選一家時以那一家的鏡頭作為起點，因此一開始就在那裡，不會從別處移過來。

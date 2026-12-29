@@ -43,6 +43,43 @@ internal class MouseModeHudLayout(
     }
 
     /**
+     * 各家資訊的範圍，彼此讓開，也讓開已經放好的東西。
+     *
+     * - 可以往上讓開時由下往上放，最下面的先佔住底部，上面的才不會夾在中間而放不下。
+     * - 空間不足以同時讓開 [avoided] 時改為不讓開它們，優先讓各家的資訊彼此不重疊。
+     *
+     * @param elements 要放的各家，依序為使用的位置設定與高度。
+     * @param width 每一家相同的寬度。
+     * @param occupied 已經放好的東西。
+     * @param movesUp 下方放不下時是否改為往上讓開。
+     * @param avoided 有空間時才讓開的東西。
+     * @return 各家的範圍，順序與 [elements] 相同。
+     */
+    fun placePlayers(
+        elements: List<Pair<MouseModeHudElement, Int>>,
+        width: Int,
+        occupied: List<ScreenRectangle>,
+        movesUp: Boolean,
+        avoided: List<ScreenRectangle> = emptyList(),
+    ): List<ScreenRectangle> {
+        val order = if (movesUp) elements.indices.sortedByDescending { config.positionOf(elements[it].first).second } else elements.indices.toList()
+
+        fun placeAround(obstacles: List<ScreenRectangle>): List<ScreenRectangle> {
+            val placed = obstacles.toMutableList()
+            val areas = order.associateWith { index ->
+                val (element, height) = elements[index]
+                place(element = element, width = width, height = height, occupied = placed.toList(), movesUp = movesUp).also { placed += it }
+            }
+            return elements.indices.map(areas::getValue)
+        }
+
+        val areas = placeAround(occupied + avoided)
+        if (avoided.isEmpty()) return areas
+        val fits = areas.withIndex().none { (index, area) -> (occupied + areas.drop(index + 1)).any { it.overlaps(area) } }
+        return if (fits) areas else placeAround(occupied)
+    }
+
+    /**
      * 操作按鈕與倒數的位置。
      *
      * - 按鈕靠右對齊排成一列，跳過在最右邊。放不下時往上加一列，上方也不夠時整組往下移。
