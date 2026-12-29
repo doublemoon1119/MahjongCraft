@@ -99,6 +99,8 @@ object TaiwanMahjongExtension : MahjongExtension {
         registry.register(MahjongModuleDefinition(TaiwanRuleConfig::class, TaiwanRuleModuleIds.TAIWAN) { config, id -> TaiwanRuleModule(id, config) })
     }
 
+    @RemoveIn("0.5.0", "Use FlowerTiles in the rule, keep its seat winds, and read taiwan/* tiles of older saves and replays.")
+    @Suppress("DEPRECATION")
     override fun registerTileTypes(registry: TileTypeRegistrar) {
         TaiwanTileTypes.ALL.forEach { id -> registry.register(TileTypeDefinition(id)) }
     }

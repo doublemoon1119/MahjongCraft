@@ -784,6 +784,7 @@ class RoomToRoomFullLifecycleIntegrationTest {
      * 即使開局一提交就有另一個自動推進接著執行，也不會先以一般摸牌摸到它。
      */
     @Test
+    @Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
     fun `a Taiwan opening flower is drawn and replaced in the round start step`() = runTest {
         val fixtures = Fixtures(historyRecordingEnabled = true, resolverRegistry = singleResolverRegistry(TaiwanFlowerRuleDecisionResolver))
         val config = GameConfig(ruleConfig = TaiwanRuleConfig(), flowConfig = GameFlowConfig(ruleDecision = RuleDecisionConfig(30.seconds)))

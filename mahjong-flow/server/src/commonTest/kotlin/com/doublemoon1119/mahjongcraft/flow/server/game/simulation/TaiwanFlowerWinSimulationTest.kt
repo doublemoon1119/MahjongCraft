@@ -161,6 +161,7 @@ class TaiwanFlowerWinSimulationTest {
      * @param targets 要放花牌的牌張，張數必須等於花牌總數。
      * @return 交換牌面後的桌況。
      */
+    @Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
     private fun TableState.withFlowersIn(targets: List<IdentifiedTile>): TableState {
         val all = players.flatMap { it.hand.standingTiles } + tileWall.getAllTiles() + reservedWallTiles
         val flowers = all.filter { TaiwanTileTypes.isFlower(it.tile) }

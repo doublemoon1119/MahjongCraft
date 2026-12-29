@@ -17,6 +17,7 @@ import kotlin.test.assertTrue
 class TaiwanHandValueContextCalculatorTest {
     /** 胡牌張只傳一次，圈風與門風取自目前權威資料。 */
     @Test
+    @Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
     fun `context uses current winds and detaches the flower list`() {
         val player = FakeMahjongPlayerFactory.create(initialSeat = Wind.SOUTH)
         val table = FakeTableStateFactory.create(players = listOf(player), prevalentWind = Wind.WEST)

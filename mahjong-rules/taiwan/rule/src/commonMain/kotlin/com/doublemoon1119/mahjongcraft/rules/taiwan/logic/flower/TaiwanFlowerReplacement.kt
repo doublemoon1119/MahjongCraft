@@ -34,6 +34,7 @@ object TaiwanFlowerReplacement {
      * @param flower 要公開的花牌。
      * @return 更新後桌況。牌不在該玩家手中或不是花牌時為 null。
      */
+    @Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
     fun reveal(
         tableState: TableState,
         playerId: Uuid,

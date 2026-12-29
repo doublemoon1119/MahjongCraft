@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.rules.hongkong.platform.minecraft
 
+import com.doublemoon1119.mahjongcraft.logic.base.FlowerTiles
 import com.doublemoon1119.mahjongcraft.logic.judgment.WaitingTileAvailabilityIds
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.metadata.MahjongCraftMetadata
@@ -26,7 +27,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.Ru
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.RuleDecisionDisplayNameRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.RuleModuleDisplayNameRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.TableTileLayoutProfileRegistrar
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.TileDisplayNameRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.WinCelebrationShowcaseRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.WinSettlementPresentationTemplateRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.rule.v0.RuleModuleDisplayNameDefinition
@@ -49,10 +49,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.RoundInfo
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.RoundInfoLineProviderDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.BuiltInMinecraftTileAppearanceIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MinecraftRuleTileAppearanceDefinition
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MinecraftTileAssetDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableTileLayoutProfile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableTileLayoutProfileDefinition
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TileDisplayNameDefinition
 import com.doublemoon1119.mahjongcraft.rules.hongkong.flow.HongKongRoundOutcomeIds
 import com.doublemoon1119.mahjongcraft.rules.hongkong.flow.HongKongWinSettlementIds
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.HongKongDiscardReadinessAnalyzer
@@ -61,7 +59,6 @@ import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.config.HongKongExhau
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.config.HongKongPlayerTileAreaIds
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.config.HongKongRuleModuleIds
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.flower.HongKongFlowerRuleDecisionIds
-import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.tile.HongKongTileTypes
 import com.doublemoon1119.mahjongcraft.rules.hongkong.platform.minecraft.achievement.HongKongGameAchievementResolver
 import com.doublemoon1119.mahjongcraft.rules.hongkong.platform.minecraft.catalogue.HongKongCatalogueProvider
 import com.doublemoon1119.mahjongcraft.rules.hongkong.platform.minecraft.text.HongKongTranslationKeys
@@ -79,26 +76,6 @@ object HongKongMinecraftMahjongExtension : MinecraftMahjongExtension {
 
     override fun registerTileAssets(registry: MinecraftTileAssetRegistrar) {
         registry.register(MinecraftRuleTileAppearanceDefinition(HongKongRuleModuleIds.HONG_KONG, BuiltInMinecraftTileAppearanceIds.DEFAULT))
-        registry.register(MinecraftTileAssetDefinition(HongKongTileTypes.SPRING, "flower_spring"))
-        registry.register(MinecraftTileAssetDefinition(HongKongTileTypes.SUMMER, "flower_summer"))
-        registry.register(MinecraftTileAssetDefinition(HongKongTileTypes.AUTUMN, "flower_autumn"))
-        registry.register(MinecraftTileAssetDefinition(HongKongTileTypes.WINTER, "flower_winter"))
-        registry.register(MinecraftTileAssetDefinition(HongKongTileTypes.PLUM, "flower_plum"))
-        registry.register(MinecraftTileAssetDefinition(HongKongTileTypes.ORCHID, "flower_orchid"))
-        registry.register(MinecraftTileAssetDefinition(HongKongTileTypes.BAMBOO, "flower_bamboo"))
-        registry.register(MinecraftTileAssetDefinition(HongKongTileTypes.CHRYSANTHEMUM, "flower_chrysanthemum"))
-    }
-
-    /** 花牌以文字列出時（例如牌譜的補花紀錄）顯示牌名。 */
-    override fun registerTileDisplayNames(registry: TileDisplayNameRegistrar) {
-        registry.register(TileDisplayNameDefinition(HongKongTileTypes.SPRING, HongKongTranslationKeys.TILE_SPRING))
-        registry.register(TileDisplayNameDefinition(HongKongTileTypes.SUMMER, HongKongTranslationKeys.TILE_SUMMER))
-        registry.register(TileDisplayNameDefinition(HongKongTileTypes.AUTUMN, HongKongTranslationKeys.TILE_AUTUMN))
-        registry.register(TileDisplayNameDefinition(HongKongTileTypes.WINTER, HongKongTranslationKeys.TILE_WINTER))
-        registry.register(TileDisplayNameDefinition(HongKongTileTypes.PLUM, HongKongTranslationKeys.TILE_PLUM))
-        registry.register(TileDisplayNameDefinition(HongKongTileTypes.ORCHID, HongKongTranslationKeys.TILE_ORCHID))
-        registry.register(TileDisplayNameDefinition(HongKongTileTypes.BAMBOO, HongKongTranslationKeys.TILE_BAMBOO))
-        registry.register(TileDisplayNameDefinition(HongKongTileTypes.CHRYSANTHEMUM, HongKongTranslationKeys.TILE_CHRYSANTHEMUM))
     }
 
     override fun registerRuleModuleDisplayNames(registry: RuleModuleDisplayNameRegistrar) {
@@ -233,7 +210,7 @@ object HongKongMinecraftMahjongExtension : MinecraftMahjongExtension {
             definition = TableTileLayoutProfileDefinition(
                 ruleModuleId = HongKongRuleModuleIds.HONG_KONG,
                 profile = TableTileLayoutProfile.STANDARD,
-                setAsideTileLimit = HongKongTileTypes.ALL.size,
+                setAsideTileLimit = FlowerTiles.ALL.size,
             ),
         )
     }

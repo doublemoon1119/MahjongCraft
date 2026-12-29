@@ -9,6 +9,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionSubmission
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
+import com.doublemoon1119.mahjongcraft.logic.base.FlowerTiles
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
@@ -28,7 +29,6 @@ import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.config.HongKongPlaye
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.config.HongKongRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.flower.HongKongFlowerRuleDecisionIds
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.scoring.tilesOf
-import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.tile.HongKongTileTypes
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -217,12 +217,12 @@ class HongKongFullMatchTest {
     ): Uuid {
         val state = checkNotNull(table.tableState())
         val next = state.players[(state.currentPlayerIndex + 1) % 4].id
-        val flowers = HongKongTileTypes.ALL.map { Tile.Extension(it) }
+        val flowers = FlowerTiles.ALL.map { Tile.Extension(it) }
         table.prepareTable { current ->
             val wall = current.tileWall.getAllTiles().mapIndexed { index, tile ->
                 when {
                     drawsNext && index == 0 -> tile.copy(tile = flowers[revealedCount])
-                    HongKongTileTypes.isFlower(tile.tile) -> tile.copy(tile = tilesOf("1m").single())
+                    FlowerTiles.isFlower(tile.tile) -> tile.copy(tile = tilesOf("1m").single())
                     else -> tile
                 }
             }

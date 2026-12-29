@@ -47,6 +47,22 @@ public abstract interface class com/doublemoon1119/mahjongcraft/logic/base/Exten
 	public fun getInvolvedTileIds ()Ljava/util/List;
 }
 
+public final class com/doublemoon1119/mahjongcraft/logic/base/FlowerTiles {
+	public static final field INSTANCE Lcom/doublemoon1119/mahjongcraft/logic/base/FlowerTiles;
+	public final fun getALL ()Ljava/util/List;
+	public final fun getAUTUMN ()Lcom/doublemoon1119/mahjongcraft/logic/base/TileTypeId;
+	public final fun getBAMBOO ()Lcom/doublemoon1119/mahjongcraft/logic/base/TileTypeId;
+	public final fun getCHRYSANTHEMUM ()Lcom/doublemoon1119/mahjongcraft/logic/base/TileTypeId;
+	public final fun getORCHID ()Lcom/doublemoon1119/mahjongcraft/logic/base/TileTypeId;
+	public final fun getPLANTS ()Ljava/util/List;
+	public final fun getPLUM ()Lcom/doublemoon1119/mahjongcraft/logic/base/TileTypeId;
+	public final fun getSEASONS ()Ljava/util/List;
+	public final fun getSPRING ()Lcom/doublemoon1119/mahjongcraft/logic/base/TileTypeId;
+	public final fun getSUMMER ()Lcom/doublemoon1119/mahjongcraft/logic/base/TileTypeId;
+	public final fun getWINTER ()Lcom/doublemoon1119/mahjongcraft/logic/base/TileTypeId;
+	public final fun isFlower (Lcom/doublemoon1119/mahjongcraft/logic/base/Tile;)Z
+}
+
 public abstract class com/doublemoon1119/mahjongcraft/logic/base/GameAction {
 }
 

@@ -69,6 +69,7 @@ data class HistoryFixtureTile(val tile: Tile, val red: Boolean = false) {
          * @param notation 錯誤訊息使用的原始寫法。
          * @return 指定的牌。
          */
+        @Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
         private fun tile(digit: Int, suit: Char, notation: String): HistoryFixtureTile {
             if (suit == 'z') {
                 require(digit in 1..HONORS.size) { "Honor tiles are 1z to 7z: $notation" }

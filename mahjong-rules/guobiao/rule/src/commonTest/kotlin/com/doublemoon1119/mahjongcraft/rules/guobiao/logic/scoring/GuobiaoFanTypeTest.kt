@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.rules.guobiao.logic.scoring
 
+import com.doublemoon1119.mahjongcraft.logic.base.FlowerTiles
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
-import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.tile.GuobiaoTileTypes
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.fan.GuobiaoFanType as Fan
@@ -141,7 +141,7 @@ class GuobiaoFanTypeTest {
         ScoringHand(Fan.ClosedWait, handOf("46sNN", "5s", listOf("chi 234m", "chi 678p", "pon 888s")), listOf(Fan.ClosedWait)),
         ScoringHand(Fan.SingleWait, handOf("345sN", "N", listOf("chi 234m", "chi 678p", "pon 888s")), listOf(Fan.SingleWait)),
         ScoringHand(Fan.SelfDrawn, handOf("45sNN", "3s", listOf("chi 234m", "chi 678p", "pon 888s"), isTsumo = true), listOf(Fan.SelfDrawn)),
-        ScoringHand(Fan.FlowerTile, handOf("45sNN", "3s", listOf("chi 234m", "chi 678p", "pon 888s"), flowers = listOf(Tile.Extension(GuobiaoTileTypes.PLUM))), listOf(Fan.ChickenHand, Fan.FlowerTile)),
+        ScoringHand(Fan.FlowerTile, handOf("45sNN", "3s", listOf("chi 234m", "chi 678p", "pon 888s"), flowers = listOf(Tile.Extension(FlowerTiles.PLUM))), listOf(Fan.ChickenHand, Fan.FlowerTile)),
     )
 
     /** 差一點就成立的牌例。 */

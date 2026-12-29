@@ -349,6 +349,7 @@ class MinecraftMahjongExtensionBootstrapTest {
 
     /** 只帶內建規則 extension 時，日麻與台麻的映射都完成登記並凍結。 */
     @Test
+    @Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
     fun `bundled extensions register built-in rule presentations and freeze`() {
         val tileAssetRegistry = MinecraftTileAssetRegistryImpl()
         val aiStrategyDisplayNameRegistry = AiStrategyDisplayNameRegistryImpl()

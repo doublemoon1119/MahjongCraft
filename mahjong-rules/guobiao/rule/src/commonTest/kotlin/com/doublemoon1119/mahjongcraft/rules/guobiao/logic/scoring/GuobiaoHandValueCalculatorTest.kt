@@ -1,9 +1,9 @@
 package com.doublemoon1119.mahjongcraft.rules.guobiao.logic.scoring
 
+import com.doublemoon1119.mahjongcraft.logic.base.FlowerTiles
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.Wind
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.fan.GuobiaoFanType
-import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.tile.GuobiaoTileTypes
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -24,7 +24,7 @@ class GuobiaoHandValueCalculatorTest {
             winning = "E",
             melds = listOf("ankan CCCC", "ankan FFFF", "ankan BBBB", "ankan NNNN"),
             isTsumo = true,
-            flowers = GuobiaoTileTypes.ALL.map(Tile::Extension),
+            flowers = FlowerTiles.ALL.map(Tile::Extension),
             situation = GuobiaoWinSituation(isLastWallTile = true, isReplacementWin = true),
         ).copy(roundWind = Wind.NORTH, seatWind = Wind.NORTH)
         assertEquals(332, calculator.calculate(context).totalFan)
@@ -260,7 +260,7 @@ class GuobiaoHandValueCalculatorTest {
     /** 番數不足時仍回報牌型與番種，花牌計入總番數但不計入起和番數。 */
     @Test
     fun `flowers add fan without helping to reach the minimum`() {
-        val flowers = listOf(GuobiaoTileTypes.SPRING, GuobiaoTileTypes.PLUM).map(Tile::Extension)
+        val flowers = listOf(FlowerTiles.SPRING, FlowerTiles.PLUM).map(Tile::Extension)
         val context = handOf("77mNN", "7m", listOf("pon 222m", "pon 555p", "pon 888s"), flowers = flowers)
         val result = calculator.calculate(context)
         assertNotNull(result.shape)
@@ -303,7 +303,7 @@ class GuobiaoHandValueCalculatorTest {
     @Test
     fun `impossible tiles and situations are rejected`() {
         val melds = listOf("chi 234m", "chi 678p", "pon 888s")
-        val plum = Tile.Extension(GuobiaoTileTypes.PLUM)
+        val plum = Tile.Extension(FlowerTiles.PLUM)
         val contexts = listOf(
             handOf("888m99s", "9s", listOf("kan 8888m", "chi 234m")),
             handOf("45sNN", "3s", melds, flowers = listOf(plum, plum)),

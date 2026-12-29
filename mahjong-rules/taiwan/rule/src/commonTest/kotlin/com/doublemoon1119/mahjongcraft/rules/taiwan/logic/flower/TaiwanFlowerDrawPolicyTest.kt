@@ -26,6 +26,7 @@ class TaiwanFlowerDrawPolicyTest {
 
     /** 花牌尚有補牌來源時自動公開。 */
     @Test
+    @Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
     fun `flower is set aside while a replacement remains`() {
         val flower = FakeIdentifiedTileFactory.create(Tile.Extension(TaiwanTileTypes.SPRING))
         val replacement = FakeIdentifiedTileFactory.create(Tile.Honor.East)
@@ -39,6 +40,7 @@ class TaiwanFlowerDrawPolicyTest {
 
     /** 花牌沒有合法補牌來源時仍先公開，流局由補花流程在公開之後判定。 */
     @Test
+    @Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
     fun `flower is set aside even when no replacement remains`() {
         val flower = FakeIdentifiedTileFactory.create(Tile.Extension(TaiwanTileTypes.SPRING))
         val state = FakeTableStateFactory.create(tileWall = TileWall(emptyList()))

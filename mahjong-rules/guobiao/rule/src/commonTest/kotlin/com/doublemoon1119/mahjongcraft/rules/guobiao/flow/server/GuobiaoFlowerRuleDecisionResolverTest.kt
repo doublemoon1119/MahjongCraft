@@ -6,6 +6,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionInputS
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionSubmission
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.RuleDecisionResolution
+import com.doublemoon1119.mahjongcraft.logic.base.FlowerTiles
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
 import com.doublemoon1119.mahjongcraft.logic.base.Wind
@@ -31,7 +32,6 @@ import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.config.GuobiaoRuleCon
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.config.GuobiaoRuleModuleIds
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.flower.GuobiaoFlowerDrawPolicy
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.flower.GuobiaoFlowerRuleDecisionIds
-import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.tile.GuobiaoTileTypes
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -47,9 +47,9 @@ class GuobiaoFlowerRuleDecisionResolverTest {
     /** 開局時莊家先補，補到的花等下一輪，補到的牌併入閒家的立牌。最後各家一起理牌。 */
     @Test
     fun `opening flowers are replaced in rounds from the dealer`() {
-        val spring = flower(GuobiaoTileTypes.SPRING)
-        val summer = flower(GuobiaoTileTypes.SUMMER)
-        val plum = flower(GuobiaoTileTypes.PLUM)
+        val spring = flower(FlowerTiles.SPRING)
+        val summer = flower(FlowerTiles.SUMMER)
+        val plum = flower(FlowerTiles.PLUM)
         val east = player(Wind.EAST, hand("123456789m123p").let { it.copy(tiles = it.tiles + spring) })
         val south = player(Wind.SOUTH, hand("123456789s123p").let { it.copy(tiles = it.tiles + summer) })
         val opening = tile("9p")
@@ -80,8 +80,8 @@ class GuobiaoFlowerRuleDecisionResolverTest {
     /** 牌局中摸到花時連續補到不是花為止，並清除待補的進度。 */
     @Test
     fun `a drawn flower is replaced until an ordinary tile appears`() {
-        val spring = flower(GuobiaoTileTypes.SPRING)
-        val plum = flower(GuobiaoTileTypes.PLUM)
+        val spring = flower(FlowerTiles.SPRING)
+        val plum = flower(FlowerTiles.PLUM)
         val replacement = tile("7s")
         val state = drawn(spring, wall = tiles("1m2m") + plum + replacement)
 
@@ -98,8 +98,8 @@ class GuobiaoFlowerRuleDecisionResolverTest {
     /** 摸到或補到的最後一張仍是花時，花都已亮出，沒有牌可以再補，本局荒莊。 */
     @Test
     fun `running out of replacements ends the round`() {
-        listOf(emptyList(), listOf(flower(GuobiaoTileTypes.PLUM))).forEach { wall ->
-            val final = resolve(drawn(flower(GuobiaoTileTypes.SPRING), wall), RuleDecisionTiming.DRAW_FOLLOW_UP).tableState
+        listOf(emptyList(), listOf(flower(FlowerTiles.PLUM))).forEach { wall ->
+            val final = resolve(drawn(flower(FlowerTiles.SPRING), wall), RuleDecisionTiming.DRAW_FOLLOW_UP).tableState
 
             assertEquals(TurnPhase.RoundOver(RoundConclusion.AbortiveDraw(GuobiaoExhaustiveDrawReason.NoReplacementTile)), final.turnPhase)
             assertEquals(GameAction.ExhaustiveDraw(GuobiaoExhaustiveDrawReason.NoReplacementTile), final.players[0].actionHistory.last())
@@ -111,7 +111,7 @@ class GuobiaoFlowerRuleDecisionResolverTest {
     /** 摸到一般牌不處理。摸到花時一律亮出，牌牆已空時也一樣。 */
     @Test
     fun `only a flower is revealed`() {
-        val spring = flower(GuobiaoTileTypes.SPRING)
+        val spring = flower(FlowerTiles.SPRING)
 
         assertEquals(DrawFollowUpDecision.None, followUp(table(), tile("E")))
         assertEquals(DrawFollowUpDecision.SetAsideThenDecide(GUOBIAO_REVEAL_FLOWER_ACTION), followUp(table(), spring))
@@ -121,9 +121,9 @@ class GuobiaoFlowerRuleDecisionResolverTest {
     /** 可以不補花時逐一詢問：選擇補花的人一次補完，補到的花下一輪再問。選擇留著的人不再問。最後各家一起理牌。 */
     @Test
     fun `optional opening flowers are asked one player at a time`() {
-        val plum = flower(GuobiaoTileTypes.PLUM)
-        val east = player(Wind.EAST, hand("123456789m123p").let { it.copy(tiles = it.tiles + flower(GuobiaoTileTypes.SPRING)) })
-        val south = player(Wind.SOUTH, hand("123456789s12p").let { it.copy(tiles = it.tiles + flower(GuobiaoTileTypes.SUMMER) + flower(GuobiaoTileTypes.AUTUMN)) })
+        val plum = flower(FlowerTiles.PLUM)
+        val east = player(Wind.EAST, hand("123456789m123p").let { it.copy(tiles = it.tiles + flower(FlowerTiles.SPRING)) })
+        val south = player(Wind.SOUTH, hand("123456789s12p").let { it.copy(tiles = it.tiles + flower(FlowerTiles.SUMMER) + flower(FlowerTiles.AUTUMN)) })
         // 牌牆尾端依序補出：梅、五筒、四筒。
         val replacement = tile("5p")
         val nextRoundReplacement = tile("4p")
@@ -156,7 +156,7 @@ class GuobiaoFlowerRuleDecisionResolverTest {
     /** 有兩張以上的花時可以只補一張，補完接著問剩下的花。這一輪補到的花要等下一輪再問。同一輪分兩次補時，牌譜各記一筆，只含那次補的花。 */
     @Test
     fun `an opening player may replace only some flowers`() {
-        val (spring, summer, plum) = listOf(GuobiaoTileTypes.SPRING, GuobiaoTileTypes.SUMMER, GuobiaoTileTypes.PLUM).map(::flower)
+        val (spring, summer, plum) = listOf(FlowerTiles.SPRING, FlowerTiles.SUMMER, FlowerTiles.PLUM).map(::flower)
         val south = player(Wind.SOUTH, hand("123456789s12p").let { it.copy(tiles = it.tiles + spring + summer) })
         // 牌牆尾端依序補出：梅、五筒、四筒。
         val state = table(south, config = OPTIONAL, wall = tiles("9p") + tiles("C") + tile("4p") + tiles("6p") + plum + tile("5p"))
@@ -187,7 +187,7 @@ class GuobiaoFlowerRuleDecisionResolverTest {
     /** 只有莊家的第一張牌是花時，可以不補花的開局也詢問莊家。自動補花時留給一般的摸牌處理。 */
     @Test
     fun `the first tile of the dealer belongs to the optional opening`() {
-        val spring = flower(GuobiaoTileTypes.SPRING)
+        val spring = flower(FlowerTiles.SPRING)
         val state = table(player(Wind.EAST, hand("123456789m1234p")), config = OPTIONAL, wall = listOf(spring) + tiles("5p"))
 
         val asked = begin(state)
@@ -202,7 +202,7 @@ class GuobiaoFlowerRuleDecisionResolverTest {
     /** 選擇補花時牌牆已經沒有牌可以補，本局荒莊，詢問的進度一併清除。 */
     @Test
     fun `an optional opening without replacements ends the round`() {
-        val east = player(Wind.EAST, hand("123456789m123p").let { it.copy(tiles = it.tiles + flower(GuobiaoTileTypes.SPRING)) })
+        val east = player(Wind.EAST, hand("123456789m123p").let { it.copy(tiles = it.tiles + flower(FlowerTiles.SPRING)) })
 
         val final = answer(begin(table(east, config = OPTIONAL, wall = tiles("9p"))), REPLACE)
 
@@ -214,7 +214,7 @@ class GuobiaoFlowerRuleDecisionResolverTest {
     /** 逾時當成跳過，花牌留在手上。只接受被詢問的玩家送出的兩種選項。 */
     @Test
     fun `an unanswered opening question keeps the flowers`() {
-        val east = player(Wind.EAST, hand("123456789m123p").let { it.copy(tiles = it.tiles + flower(GuobiaoTileTypes.SPRING)) })
+        val east = player(Wind.EAST, hand("123456789m123p").let { it.copy(tiles = it.tiles + flower(FlowerTiles.SPRING)) })
         val asked = begin(table(east, config = OPTIONAL))
         val decision = PendingRuleDecision(id = Uuid.random(), timing = RuleDecisionTiming.ROUND_START, step = assertNotNull(asked.nextStep))
 
@@ -230,7 +230,7 @@ class GuobiaoFlowerRuleDecisionResolverTest {
     /** 可以不補花時，摸到花由玩家決定。補留在手上的花時，剛摸到的牌併入立牌，也不留下待補的進度。 */
     @Test
     fun `optional flowers wait for the player`() {
-        val spring = flower(GuobiaoTileTypes.SPRING)
+        val spring = flower(FlowerTiles.SPRING)
         val drawn = tile("9p")
         val held = hand("123456789m123p", drawn = drawn).let { it.copy(tiles = it.tiles + spring) }
         val state = table(player(Wind.SOUTH, held), config = OPTIONAL, current = Wind.SOUTH)

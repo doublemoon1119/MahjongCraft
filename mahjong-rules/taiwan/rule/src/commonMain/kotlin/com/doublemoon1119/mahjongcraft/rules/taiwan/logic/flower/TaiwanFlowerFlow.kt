@@ -182,6 +182,7 @@ object TaiwanFlowerFlow {
 
     /** 台灣麻將補花的移出、補牌與花胡暫停方式。 */
     private object FlowerRules : TileReplacementRounds.Rules<FlowerPause> {
+        @Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
         override fun isSetAside(tile: IdentifiedTile): Boolean = TaiwanTileTypes.isFlower(tile.tile)
 
         override fun setAside(tableState: TableState, playerId: Uuid, tile: IdentifiedTile): TableState = requireNotNull(TaiwanFlowerReplacement.reveal(tableState, playerId, tile)) { "Selected flower could not be revealed" }

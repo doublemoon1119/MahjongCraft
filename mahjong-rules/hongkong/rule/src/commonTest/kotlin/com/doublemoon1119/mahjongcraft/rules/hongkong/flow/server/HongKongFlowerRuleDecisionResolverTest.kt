@@ -7,6 +7,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionSubmis
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.accepts
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.RuleDecisionResolution
+import com.doublemoon1119.mahjongcraft.logic.base.FlowerTiles
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.Hand
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
@@ -39,7 +40,6 @@ import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.config.HongKongRuleC
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.config.HongKongRuleModuleIds
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.flower.HongKongFlowerReplacement
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.flower.HongKongFlowerRuleDecisionIds
-import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.tile.HongKongTileTypes
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -52,7 +52,7 @@ import kotlin.uuid.Uuid
 /** 香港麻將的補花與花糊。 */
 class HongKongFlowerRuleDecisionResolverTest {
     private val module = HongKongRuleModule(HongKongRuleModuleIds.HONG_KONG, HongKongRuleConfig())
-    private val flowers = HongKongTileTypes.ALL.map(::flower)
+    private val flowers = FlowerTiles.ALL.map(::flower)
 
     /** 開局由莊家起輪流補花，補到的花等下一輪。閒家補到的牌併入立牌，最後各家理牌。 */
     @Test

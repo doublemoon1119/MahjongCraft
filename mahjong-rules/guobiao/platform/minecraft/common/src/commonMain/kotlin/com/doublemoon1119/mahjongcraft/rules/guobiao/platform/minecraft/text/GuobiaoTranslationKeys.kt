@@ -32,30 +32,6 @@ object GuobiaoTranslationKeys {
     /** 把花牌留在手上的選項。 */
     const val DECISION_KEEP_FLOWERS: String = "mahjongcraft.guobiao.decision.keep_flowers"
 
-    /** 春的牌名。 */
-    const val TILE_SPRING: String = "mahjongcraft.guobiao.tile.spring"
-
-    /** 夏的牌名。 */
-    const val TILE_SUMMER: String = "mahjongcraft.guobiao.tile.summer"
-
-    /** 秋的牌名。 */
-    const val TILE_AUTUMN: String = "mahjongcraft.guobiao.tile.autumn"
-
-    /** 冬的牌名。 */
-    const val TILE_WINTER: String = "mahjongcraft.guobiao.tile.winter"
-
-    /** 梅的牌名。 */
-    const val TILE_PLUM: String = "mahjongcraft.guobiao.tile.plum"
-
-    /** 蘭的牌名。 */
-    const val TILE_ORCHID: String = "mahjongcraft.guobiao.tile.orchid"
-
-    /** 竹的牌名。 */
-    const val TILE_BAMBOO: String = "mahjongcraft.guobiao.tile.bamboo"
-
-    /** 菊的牌名。 */
-    const val TILE_CHRYSANTHEMUM: String = "mahjongcraft.guobiao.tile.chrysanthemum"
-
     /** 局況面板的圈風與局數，帶圈風與局數。 */
     const val ROUND_INFO_TITLE: String = "mahjongcraft.guobiao.round_info.title"
 
@@ -98,14 +74,6 @@ object GuobiaoTranslationKeys {
         DECISION_REPLACE_ALL_FLOWERS,
         DECISION_REPLACE_ONE_FLOWER,
         DECISION_KEEP_FLOWERS,
-        TILE_SPRING,
-        TILE_SUMMER,
-        TILE_AUTUMN,
-        TILE_WINTER,
-        TILE_PLUM,
-        TILE_ORCHID,
-        TILE_BAMBOO,
-        TILE_CHRYSANTHEMUM,
         ROUND_INFO_TITLE,
         ROUND_INFO_TABLE_WIND,
         ROUND_INFO_TABLE_HAND,

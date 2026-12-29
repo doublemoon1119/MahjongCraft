@@ -74,6 +74,7 @@ class TaiwanHandValueCalculator(private val config: TaiwanRuleConfig) : HandValu
      * @param context 計台輸入。
      * @return 資料可用於標準型計台時為true。
      */
+    @Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
     private fun validTiles(context: TaiwanHandValueContext): Boolean {
         val all = context.hand.allTiles.map { it.tile } + context.winningTile
         if (all.any { it !is Tile.Numeric && it !is Tile.Honor } || all.groupingBy { it }.eachCount().values.any { it > 4 }) return false

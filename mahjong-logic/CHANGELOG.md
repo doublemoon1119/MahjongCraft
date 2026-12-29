@@ -18,6 +18,8 @@ Changes to the MahjongCraft logic library: tiles, hands, scoring and rule-indepe
   discards carry no extra state needs no pile or save format of its own.
 - `StandardTiles` lists the 34 suited and honor tiles, also by kind: suited, winds and dragons. `Wind.tile` gives the
   tile of a wind, and `MeldType.isKan` covers the three kinds of kan.
+- `FlowerTiles`, the eight flower tiles, for every rule that plays with them. MahjongCraft registers them, with their
+  images and names in Minecraft. Seat winds and scoring are left to the rule.
 - `TableState.revealTileToArea` and `TableState.drawReplacementTile` set a tile aside in front of a player, such as a
   flower, and put its replacement into the hand.
 - `TileWall.drawReplacement` draws a replacement from the end of the wall, taking the upper tile of each stack first.

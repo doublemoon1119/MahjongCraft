@@ -48,6 +48,7 @@ internal object AutotestDealerFlowerStep : AutotestStep {
      *
      * @param tableId 牌桌。
      */
+    @Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
     private suspend fun AutotestContext.replaceDealerFlower(tableId: Uuid) {
         if (!check("A game is ready before the dealer flower scenario", ensureGameRunning())) return
         val sounds = AutotestRuntime.peekSounds().size

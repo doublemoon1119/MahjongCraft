@@ -8,6 +8,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionSubmission
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
+import com.doublemoon1119.mahjongcraft.logic.base.FlowerTiles
 import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.action.GUOBIAO_REVEAL_FLOWER_ACTION
@@ -16,7 +17,6 @@ import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.config.GuobiaoGameLen
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.config.GuobiaoPlayerTileAreaIds
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.config.GuobiaoRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.flower.GuobiaoFlowerRuleDecisionIds
-import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.tile.GuobiaoTileTypes
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -73,9 +73,9 @@ class GuobiaoFullMatchTest {
             val computers = state.players.drop(1)
             revealedByAi = maxOf(revealedByAi, computers.sumOf { it.revealedFlowerCount() })
             computers.forEach { player ->
-                assertTrue(player.discardPile.entries.none { GuobiaoTileTypes.isFlower(it.tile.tile) }, "A computer player discarded a flower")
+                assertTrue(player.discardPile.entries.none { FlowerTiles.isFlower(it.tile.tile) }, "A computer player discarded a flower")
                 if (player.id != state.currentPlayer.id) {
-                    assertTrue(player.hand.standingTiles.none { GuobiaoTileTypes.isFlower(it.tile) }, "A computer player kept a flower")
+                    assertTrue(player.hand.standingTiles.none { FlowerTiles.isFlower(it.tile) }, "A computer player kept a flower")
                 }
             }
         }

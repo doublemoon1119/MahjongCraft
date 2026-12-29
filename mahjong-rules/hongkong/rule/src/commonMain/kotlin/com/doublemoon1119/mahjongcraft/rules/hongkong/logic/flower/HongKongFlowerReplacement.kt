@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.rules.hongkong.logic.flower
 
+import com.doublemoon1119.mahjongcraft.logic.base.FlowerTiles
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
 import com.doublemoon1119.mahjongcraft.logic.table.PlayerDraw
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
@@ -8,7 +9,6 @@ import com.doublemoon1119.mahjongcraft.logic.table.drawReplacementTile
 import com.doublemoon1119.mahjongcraft.logic.table.revealTileToArea
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.action.HONG_KONG_REVEAL_FLOWER_ACTION
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.config.HongKongPlayerTileAreaIds
-import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.tile.HongKongTileTypes
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.wall.HongKongReplacementWall
 import kotlin.uuid.Uuid
 
@@ -20,7 +20,7 @@ import kotlin.uuid.Uuid
  * @property askedPlayerId 這次補花可以花糊的玩家。開局補花時只有莊家，其他人要等到第一次摸牌前才詢問。牌局中是摸牌的玩家。
  */
 class HongKongFlowerReplacement(private val askedPlayerId: Uuid) : TileReplacementRounds.Rules<Unit> {
-    override fun isSetAside(tile: IdentifiedTile): Boolean = HongKongTileTypes.isFlower(tile.tile)
+    override fun isSetAside(tile: IdentifiedTile): Boolean = FlowerTiles.isFlower(tile.tile)
 
     override fun setAside(tableState: TableState, playerId: Uuid, tile: IdentifiedTile): TableState = requireNotNull(reveal(tableState, playerId, tile)) {
         "Selected flower could not be revealed"
@@ -74,7 +74,7 @@ class HongKongFlowerReplacement(private val askedPlayerId: Uuid) : TileReplaceme
          * @return 亮出後的桌況。不是花牌，或牌不在這位玩家手中時為 null。
          */
         fun reveal(tableState: TableState, playerId: Uuid, flower: IdentifiedTile): TableState? {
-            if (!HongKongTileTypes.isFlower(flower.tile)) return null
+            if (!FlowerTiles.isFlower(flower.tile)) return null
             return tableState.revealTileToArea(playerId, flower, HongKongPlayerTileAreaIds.FLOWERS, HONG_KONG_REVEAL_FLOWER_ACTION)
         }
     }

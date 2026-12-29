@@ -10,8 +10,11 @@ import com.doublemoon1119.mahjongcraft.format.protocol.api.registration.v0.Netwo
 import com.doublemoon1119.mahjongcraft.format.protocol.conversion.registerBuiltInComponentViewNetworkDtos
 import com.doublemoon1119.mahjongcraft.logic.api.registration.v0.ComponentRegistrar
 import com.doublemoon1119.mahjongcraft.logic.api.registration.v0.MahjongModuleRegistrar
+import com.doublemoon1119.mahjongcraft.logic.api.registration.v0.TileTypeRegistrar
+import com.doublemoon1119.mahjongcraft.logic.base.FlowerTiles
 import com.doublemoon1119.mahjongcraft.logic.table.BuiltInComponentOwners
 import com.doublemoon1119.mahjongcraft.logic.table.resolution.registerBuiltInPlayerComponents
+import com.doublemoon1119.mahjongcraft.logic.tile.TileTypeDefinition
 import com.doublemoon1119.mahjongcraft.logic.tile.component.resolution.registerBuiltInTileComponents
 import com.doublemoon1119.mahjongcraft.metadata.MahjongCraftMetadata
 
@@ -25,6 +28,10 @@ internal class BuiltInMahjongExtension : MahjongExtension {
     override val id: String = MahjongCraftMetadata.id("builtin")
 
     override fun registerRuleModules(registry: MahjongModuleRegistrar) = Unit
+
+    override fun registerTileTypes(registry: TileTypeRegistrar) {
+        FlowerTiles.ALL.forEach { id -> registry.register(TileTypeDefinition(id)) }
+    }
 
     override fun registerNetworkDtos(registries: NetworkDtoRegistrars) {
         registerBuiltInComponentViewNetworkDtos(registries.componentViews)

@@ -257,6 +257,7 @@ class TaiwanRuleModule(
     override fun createHandValueContextCalculator(): TaiwanHandValueContextCalculator = TaiwanHandValueContextCalculator()
 
     /** 從摸牌位或立牌中找出本次要公開的花牌。 */
+    @Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
     override fun tileSetAsideBy(player: MahjongPlayer, action: GameAction.Extension): IdentifiedTile? {
         if (action != TAIWAN_REVEAL_FLOWER_ACTION) return null
         return player.hand.lastDrawn?.takeIf { TaiwanTileTypes.isFlower(it.tile) }

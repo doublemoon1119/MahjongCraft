@@ -463,6 +463,7 @@ private object TaiwanClosedKanWinScenario : DebugGameScenario {
 private object TaiwanCrowdedLateRoundScenario : DebugGameScenario {
     override val id: String = "mahjongcraft:taiwan/debug/crowded_late_round"
 
+    @Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
     override fun build(context: DebugGameScenarioContext): DebugGameScenarioResult {
         val module = taiwanScenarioModule(context.currentGame)
         val initial = formalFirstRoundKeepingSeats(context, module, dealerPlayerId = context.invokingPlayerId).tableState
@@ -553,6 +554,7 @@ private fun taiwanScenarioModule(currentGame: Game): TaiwanRuleModule {
  * @param targets 要放花牌的牌張，不可超過八張。
  * @return 牌張與花牌牌面的對應。
  */
+@Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
 private fun flowerFaces(targets: List<IdentifiedTile>): List<Pair<Uuid, Tile>> {
     require(targets.size <= ALL_FLOWERS) { "There are only eight flowers" }
     return targets.zip(TaiwanTileTypes.ALL.map(Tile::Extension)) { tile, face -> tile.id to face }

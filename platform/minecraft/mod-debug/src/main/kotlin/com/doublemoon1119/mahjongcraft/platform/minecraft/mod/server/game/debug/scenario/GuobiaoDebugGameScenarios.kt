@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.scenario
 
+import com.doublemoon1119.mahjongcraft.logic.base.FlowerTiles
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.DebugGameScenario
@@ -9,7 +10,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scen
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.GuobiaoRuleModule
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.config.GuobiaoRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.config.GuobiaoRuleModuleIds
-import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.tile.GuobiaoTileTypes
 
 /**
  * 國標麻將的驗收情境，四人桌適用。
@@ -73,7 +73,7 @@ private class GuobiaoOpeningScenario(
             assignments = buildList {
                 addAll(handTilesOf(invokerIndex).zip(INVOKER_HAND) { tile, face -> tile.id to face })
                 addAll((wall.take(1) + replacements).zip(INVOKER_DRAWS) { tile, face -> tile.id to face })
-                addAll(flowerTiles.zip(GuobiaoTileTypes.ALL) { tile, type -> tile.id to Tile.Extension(type) })
+                addAll(flowerTiles.zip(FlowerTiles.ALL) { tile, type -> tile.id to Tile.Extension(type) })
             },
         )
     }

@@ -22,6 +22,7 @@ object TaiwanTileOrder : TileOrder {
      * @param tile 要排序的牌。
      * @return 依本檔規則排序的數值權重。
      */
+    @Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
     private fun getWeight(tile: Tile): Double = when (tile) {
         is Tile.Numeric -> {
             val suitBase = when (tile.suit) {

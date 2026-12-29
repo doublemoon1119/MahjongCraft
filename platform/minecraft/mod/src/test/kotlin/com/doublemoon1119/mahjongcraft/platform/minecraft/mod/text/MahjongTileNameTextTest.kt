@@ -30,6 +30,7 @@ class MahjongTileNameTextTest {
 
     /** 花牌使用規則登記的牌名，不加 emoji。 */
     @Test
+    @Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
     fun `flower tiles use the rule's names without emoji`() {
         val name = Tile.Extension(TaiwanTileTypes.SPRING).toNameText(displayNames)
 

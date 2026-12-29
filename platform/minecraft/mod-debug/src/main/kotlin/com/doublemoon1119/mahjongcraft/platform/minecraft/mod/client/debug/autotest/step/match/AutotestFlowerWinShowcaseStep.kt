@@ -133,6 +133,7 @@ internal object AutotestFlowerWinShowcaseStep : AutotestStep {
      * @param playerId 玩家。
      * @return 花牌的素材 key。
      */
+    @Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
     private fun TableState.shownFlowerAssets(playerId: Uuid): List<String> = players.first { it.id == playerId }.setAsideTiles
         .filter { TaiwanTileTypes.isFlower(it.tile) }
         .map { it.tile.toAssetKey(tileAssets()) }
@@ -154,6 +155,7 @@ internal object AutotestFlowerWinShowcaseStep : AutotestStep {
      *
      * @return 花牌的素材 key。
      */
+    @Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
     private fun allFlowerAssets(): List<String> = TaiwanTileTypes.ALL.map { Tile.Extension(it).toAssetKey(tileAssets()) }
 
     /**

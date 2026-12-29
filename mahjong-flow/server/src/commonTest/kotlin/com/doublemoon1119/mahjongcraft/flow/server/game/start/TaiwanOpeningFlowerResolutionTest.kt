@@ -42,6 +42,7 @@ import kotlin.uuid.Uuid
 class TaiwanOpeningFlowerResolutionTest {
     /** 起手八張花時，胡牌的選項沿用自摸並展示這八張花。放棄的選項不展示牌，以一般的跳過呈現。 */
     @Test
+    @Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
     fun `the eight flowers choice shows the flowers on the win option`() {
         val flowers = TaiwanTileTypes.ALL.map { FakeIdentifiedTileFactory.create(Tile.Extension(it)) }
         val module = TaiwanRuleModule(TaiwanRuleModuleIds.TAIWAN, TaiwanRuleConfig())
@@ -69,6 +70,7 @@ class TaiwanOpeningFlowerResolutionTest {
 
     /** 莊家先摸一張，第一輪莊家一次補兩張、下家補一張。莊家補到的花在第二輪再補，補完莊家直接保留摸牌位的牌。每一輪各家移出的花都留下紀錄。 */
     @Test
+    @Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
     fun `the dealer draws first and flowers are replaced round by round`() {
         val flowers = TaiwanTileTypes.ALL.map { FakeIdentifiedTileFactory.create(Tile.Extension(it)) }
         val openingTile = ordinary()
@@ -137,6 +139,7 @@ class TaiwanOpeningFlowerResolutionTest {
 
     /** 牌局中摸到的花已經亮出。補到的牌又是花時依序呈現補牌、亮花與再補牌，第一張花不再移動也不再宣告。 */
     @Test
+    @Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
     fun `a mid-game chain does not present the drawn flower again`() {
         val flowers = TaiwanTileTypes.ALL.map { FakeIdentifiedTileFactory.create(Tile.Extension(it)) }
         val drawnFlower = flowers[0]

@@ -24,6 +24,7 @@ class TaiwanHandValueCalculatorTest {
 
     /** 五順子的兩面放槍符合平胡，門清可另外加台。 */
     @Test
+    @Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
     fun `all sequences permits concealed hand and rejects self draw and flowers`() {
         val context = context(sequences())
         val result = calculator.calculate(context)
@@ -89,6 +90,7 @@ class TaiwanHandValueCalculatorTest {
 
     /** 花槓仍計正花，八花不在一般計台器中自動變成花胡。 */
     @Test
+    @Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
     fun `flower sets stack with matching seat flowers`() {
         val flowers = TaiwanTileTypes.createAll()
         val result = calculator.calculate(context(sequences()).copy(flowers = flowers))

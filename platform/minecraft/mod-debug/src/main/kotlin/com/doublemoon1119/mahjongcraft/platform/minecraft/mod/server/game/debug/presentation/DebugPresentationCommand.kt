@@ -1008,6 +1008,7 @@ class DebugPresentationCommand(
      * @param preview 要呈現的結算情境。
      * @return 指令執行狀態碼。
      */
+    @Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
     private fun previewTaiwanWinSettlement(source: CommandSourceStack, preview: TaiwanWinSettlementPreview): Int {
         val player = source.player ?: return COMMAND_FAILURE
         val world = player.serverLevel()

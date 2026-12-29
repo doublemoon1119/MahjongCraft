@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.rules.guobiao.logic.flower
 
+import com.doublemoon1119.mahjongcraft.logic.base.FlowerTiles
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
 import com.doublemoon1119.mahjongcraft.logic.table.PlayerDraw
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
@@ -8,13 +9,12 @@ import com.doublemoon1119.mahjongcraft.logic.table.drawReplacementTile
 import com.doublemoon1119.mahjongcraft.logic.table.revealTileToArea
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.action.GUOBIAO_REVEAL_FLOWER_ACTION
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.config.GuobiaoPlayerTileAreaIds
-import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.tile.GuobiaoTileTypes
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.wall.GuobiaoReplacementWall
 import kotlin.uuid.Uuid
 
 /** 國標麻將亮出花牌與從牌牆尾端補牌的方式。補花途中不會暫停。 */
 object GuobiaoFlowerReplacement : TileReplacementRounds.Rules<Nothing> {
-    override fun isSetAside(tile: IdentifiedTile): Boolean = GuobiaoTileTypes.isFlower(tile.tile)
+    override fun isSetAside(tile: IdentifiedTile): Boolean = FlowerTiles.isFlower(tile.tile)
 
     override fun setAside(tableState: TableState, playerId: Uuid, tile: IdentifiedTile): TableState = requireNotNull(reveal(tableState, playerId, tile)) {
         "Selected flower could not be revealed"

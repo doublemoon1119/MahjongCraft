@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.rules.hongkong.logic
 
+import com.doublemoon1119.mahjongcraft.logic.base.FlowerTiles
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.Hand
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
@@ -18,7 +19,6 @@ import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.component.HongKongPa
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.component.HongKongPassedWins
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.component.HongKongPlayerComponents
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.config.HongKongRuleConfig
-import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.tile.HongKongTileTypes
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -94,7 +94,7 @@ class HongKongLegalActionValidatorTest {
         assertTrue(canRob(hand(ORPHANS_WAIT), "9p", GameAction.KanType.CLOSED_KAN))
         assertFalse(canRob(hand(ORPHANS_WAIT), "9p", GameAction.KanType.OPEN_KAN))
         val state = table(player(Wind.SOUTH, hand(ORPHANS_WAIT)))
-        assertTrue(onDeclaration(state, flower(HongKongTileTypes.SPRING), HONG_KONG_REVEAL_FLOWER_ACTION).isEmpty())
+        assertTrue(onDeclaration(state, flower(FlowerTiles.SPRING), HONG_KONG_REVEAL_FLOWER_ACTION).isEmpty())
     }
 
     /** 搶槓的一番可以用來達到起糊番數。 */

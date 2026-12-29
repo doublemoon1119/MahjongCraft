@@ -1,11 +1,11 @@
 package com.doublemoon1119.mahjongcraft.rules.guobiao.logic.judgment
 
+import com.doublemoon1119.mahjongcraft.logic.base.FlowerTiles
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.judgment.ShantenResult
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.GuobiaoTestTables.flower
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.GuobiaoTestTables.hand
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.scoring.tilesOf
-import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.tile.GuobiaoTileTypes
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -43,7 +43,7 @@ class GuobiaoShantenCalculatorTest {
     @Test
     fun `a tile held four times is not a wait`() {
         assertEquals(ShantenResult.NotTenpai(1), calculator.calculate(hand("1111m", listOf("chi 234p", "chi 234s", "chi 678s"))))
-        val withFlower = hand("123456789m11p78p").let { it.copy(tiles = it.tiles + flower(GuobiaoTileTypes.SPRING)) }
+        val withFlower = hand("123456789m11p78p").let { it.copy(tiles = it.tiles + flower(FlowerTiles.SPRING)) }
         assertEquals(tilesOf("69p"), assertIs<ShantenResult.Tenpai>(calculator.calculate(withFlower)).winningTiles)
     }
 

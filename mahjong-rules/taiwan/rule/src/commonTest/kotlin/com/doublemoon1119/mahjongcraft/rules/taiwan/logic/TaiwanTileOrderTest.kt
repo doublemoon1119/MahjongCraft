@@ -32,6 +32,7 @@ class TaiwanTileOrderTest {
      * 花牌應排在字牌之後，且遵循春夏秋冬、梅蘭竹菊的順序。
      */
     @Test
+    @Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
     fun `test Taiwan style flower sorting`() {
         val spring = Tile.Extension(TaiwanTileTypes.SPRING)
         val autumn = Tile.Extension(TaiwanTileTypes.AUTUMN)

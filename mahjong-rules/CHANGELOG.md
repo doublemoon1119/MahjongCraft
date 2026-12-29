@@ -12,6 +12,8 @@ Changes to the MahjongCraft built-in rules. The rules for versions and for this 
 - `TaiwanDiscardPile` and `SichuanDiscardPile`, since 0.4.1. Use `PlainDiscardPile` of the logic library, which behaves the
   same. The two rules still create their own pile, and saves are unchanged; both classes will be removed in 0.5.0 at the
   earliest.
+- `TaiwanTileTypes`, since 0.4.1. Taiwan mahjong will use `FlowerTiles` of the logic library from 0.5.0 at the earliest.
+  Keep using `TaiwanTileTypes` with Taiwan mahjong in 0.4.x: its tiles are not the same as those of `FlowerTiles` yet.
 
 ### Added
 

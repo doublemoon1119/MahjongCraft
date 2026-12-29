@@ -95,7 +95,7 @@ rules come from collisions that only showed up in game, so check them even when 
 ## Translation keys
 
 - Put text that belongs to one rule under that rule: `mahjongcraft.<rule>.<feature>.*`, for example
-  `mahjongcraft.riichi.action.riichi`, `mahjongcraft.riichi.settlement.han_fu` or `mahjongcraft.taiwan.tile.spring`.
+  `mahjongcraft.riichi.action.riichi` or `mahjongcraft.riichi.settlement.han_fu`.
   Four-player and three-player riichi share the `riichi` segment.
 - A key belongs to a rule when only that rule's extension registers or uses it. Keep shared defaults in their
   shared groups even when one rule's wording inspired them: common actions such as chi, pon and kan, the

@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.rules.hongkong.logic
 
 import com.doublemoon1119.mahjongcraft.logic.base.DiceRollResult
+import com.doublemoon1119.mahjongcraft.logic.base.FlowerTiles
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.Wind
 import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallPosition
@@ -15,7 +16,6 @@ import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.config.HongKongRuleC
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.config.HongKongRuleModuleIds
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.layout.HongKongWallLayout
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.opening.HongKongWallOpeningPolicy
-import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.tile.HongKongTileTypes
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.wall.HongKongReplacementWall
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.wall.HongKongWallFactory
 import kotlin.random.Random
@@ -37,7 +37,7 @@ class HongKongWallTest {
         assertEquals(136, HongKongWallFactory(withoutFlowers).composition().tileCount)
         assertEquals(List(4) { 18 }, HongKongWallLayout(withFlowers).sideStackCounts())
         assertEquals(List(4) { 17 }, HongKongWallLayout(withoutFlowers).sideStackCounts())
-        assertEquals(HongKongTileTypes.ALL.size, HongKongWallFactory(withFlowers).composition().entries().count { it.value.tile is Tile.Extension && it.count == 1 })
+        assertEquals(FlowerTiles.ALL.size, HongKongWallFactory(withFlowers).composition().entries().count { it.value.tile is Tile.Extension && it.count == 1 })
     }
 
     /** 從數完的下一墩開始摸，先摸上層。剛好數完一整面時從左邊那一面的第一墩開始。沒有保留區。 */
@@ -81,11 +81,11 @@ class HongKongWallTest {
     @Test
     fun `replacements take the upper tile of the last stack first`() {
         val wall = tiles("1234m")
-        val fresh = table(player(Wind.SOUTH, flowers = listOf(flower(HongKongTileTypes.SPRING))), wall = wall)
+        val fresh = table(player(Wind.SOUTH, flowers = listOf(flower(FlowerTiles.SPRING))), wall = wall)
         val first = HongKongReplacementWall.draw(fresh)
         val second = HongKongReplacementWall.draw(
             tableState = table(
-                player(Wind.SOUTH, flowers = listOf(flower(HongKongTileTypes.SPRING))),
+                player(Wind.SOUTH, flowers = listOf(flower(FlowerTiles.SPRING))),
                 player(Wind.WEST, hand("1p", melds = listOf("ankan 2222p"))),
                 wall = first.wall.getAllTiles(),
             ),
@@ -99,7 +99,7 @@ class HongKongWallTest {
     @Test
     fun `several flowers and a short wall are replaced in order`() {
         val wall = tiles("1234m")
-        val flowers = listOf(flower(HongKongTileTypes.SPRING), flower(HongKongTileTypes.PLUM))
+        val flowers = listOf(flower(FlowerTiles.SPRING), flower(FlowerTiles.PLUM))
         val state = table(player(Wind.EAST, flowers = flowers), wall = wall)
         val first = HongKongReplacementWall.draw(state, replacementsDue = 2)
         val second = HongKongReplacementWall.draw(state.copy(tileWall = first.wall), replacementsDue = 1)
@@ -113,7 +113,7 @@ class HongKongWallTest {
     /** 手牌依萬、筒、條、風、箭、花排列。 */
     @Test
     fun `tiles sort with flowers last`() {
-        val sorted = tiles("19m5p3sENCFB") + flower(HongKongTileTypes.SPRING) + flower(HongKongTileTypes.PLUM)
+        val sorted = tiles("19m5p3sENCFB") + flower(FlowerTiles.SPRING) + flower(FlowerTiles.PLUM)
 
         assertEquals(sorted.map { it.tile }, sorted.shuffled(Random(SEED)).map { it.tile }.sortedWith(HongKongTileOrder))
     }

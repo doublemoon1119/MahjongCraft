@@ -39,7 +39,9 @@ fun calculateTaiwanEightFlowers(): TaiwanTaiResult = TaiwanTaiResult(TaiwanTaiTy
 fun calculateTaiwanSevenFlowers(): TaiwanTaiResult = TaiwanTaiResult(TaiwanTaiType.SevenFlowers, 8)
 
 /** 依春夏秋冬排列的四季花。 */
+@Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
 private val SEASONS = listOf(TaiwanTileTypes.SPRING, TaiwanTileTypes.SUMMER, TaiwanTileTypes.AUTUMN, TaiwanTileTypes.WINTER)
 
 /** 依梅蘭菊竹排列的四君子花。 */
+@Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
 private val PLANTS = listOf(TaiwanTileTypes.PLUM, TaiwanTileTypes.ORCHID, TaiwanTileTypes.CHRYSANTHEMUM, TaiwanTileTypes.BAMBOO)

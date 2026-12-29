@@ -18,10 +18,8 @@ import com.doublemoon1119.mahjongcraft.format.protocol.api.registration.v0.Netwo
 import com.doublemoon1119.mahjongcraft.format.protocol.component.ComponentViewNetworkDefinition
 import com.doublemoon1119.mahjongcraft.logic.api.registration.v0.ComponentRegistrar
 import com.doublemoon1119.mahjongcraft.logic.api.registration.v0.MahjongModuleRegistrar
-import com.doublemoon1119.mahjongcraft.logic.api.registration.v0.TileTypeRegistrar
 import com.doublemoon1119.mahjongcraft.logic.base.toValue
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleDefinition
-import com.doublemoon1119.mahjongcraft.logic.tile.TileTypeDefinition
 import com.doublemoon1119.mahjongcraft.metadata.MahjongCraftMetadata
 import com.doublemoon1119.mahjongcraft.rules.hongkong.ai.HongKongOpponentModel
 import com.doublemoon1119.mahjongcraft.rules.hongkong.ai.HongKongRuleDecisionAi
@@ -59,7 +57,6 @@ import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.config.HongKongGameL
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.config.HongKongRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.config.HongKongRuleModuleIds
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.config.HongKongScoreConfig
-import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.tile.HongKongTileTypes
 
 /**
  * 香港麻將 extension。
@@ -75,10 +72,6 @@ object HongKongMahjongExtension : MahjongExtension {
 
     override fun registerRuleModules(registry: MahjongModuleRegistrar) {
         registry.register(MahjongModuleDefinition(HongKongRuleConfig::class, HongKongRuleModuleIds.HONG_KONG) { config, id -> HongKongRuleModule(id, config) })
-    }
-
-    override fun registerTileTypes(registry: TileTypeRegistrar) {
-        HongKongTileTypes.ALL.forEach { id -> registry.register(TileTypeDefinition(id)) }
     }
 
     override fun registerComponents(registry: ComponentRegistrar) {

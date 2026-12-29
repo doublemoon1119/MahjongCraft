@@ -113,6 +113,7 @@ class MahjongPlayerPersistenceTest {
 
     /** 驗證使用共用牌河的玩家能完整還原，包括被取走的捨牌。 */
     @Test
+    @Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
     fun `player with a plain discard pile round-trips`() {
         val discard = identified(Tile.Extension(TaiwanTileTypes.PLUM))
         val player = MahjongPlayer(

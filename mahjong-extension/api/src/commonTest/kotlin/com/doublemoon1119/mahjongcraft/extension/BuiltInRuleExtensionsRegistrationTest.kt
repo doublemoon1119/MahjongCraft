@@ -22,6 +22,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.ruledecision.RuleDecisio
 import com.doublemoon1119.mahjongcraft.flow.server.game.step.PostActionExhaustiveDrawResolverRegistry
 import com.doublemoon1119.mahjongcraft.format.persistence.registry.emptyPersistenceRegistries
 import com.doublemoon1119.mahjongcraft.format.protocol.conversion.platform.DefaultNetworkDtoRegistries
+import com.doublemoon1119.mahjongcraft.logic.base.FlowerTiles
 import com.doublemoon1119.mahjongcraft.logic.registry.ComponentRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.registry.platform.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.registry.platform.TileTypeRegistryImpl
@@ -29,12 +30,10 @@ import com.doublemoon1119.mahjongcraft.rules.guobiao.extension.GuobiaoMahjongExt
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.GuobiaoRuleModule
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.config.GuobiaoRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.config.GuobiaoRuleModuleIds
-import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.tile.GuobiaoTileTypes
 import com.doublemoon1119.mahjongcraft.rules.hongkong.extension.HongKongMahjongExtension
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.HongKongRuleModule
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.config.HongKongRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.config.HongKongRuleModuleIds
-import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.tile.HongKongTileTypes
 import com.doublemoon1119.mahjongcraft.rules.riichi.extension.RiichiMahjongExtension
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModule
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleConfig
@@ -62,6 +61,7 @@ class BuiltInRuleExtensionsRegistrationTest {
 
     /** 日麻、台麻、四川麻將、國標麻將與香港麻將依序登記，各自的規則模組與牌種歸在自己名下，空的 registry 不會預先帶有任何規則。 */
     @Test
+    @Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
     fun `each built-in rule registers under its own source`() {
         val registries = registries()
 
@@ -74,10 +74,11 @@ class BuiltInRuleExtensionsRegistrationTest {
         assertEquals(listOf(SichuanRuleModuleIds.SICHUAN), sources[3].ids("mahjongcraft:rule_module"))
         assertEquals(listOf(GuobiaoRuleModuleIds.GUOBIAO), sources[4].ids("mahjongcraft:rule_module"))
         assertEquals(listOf(HongKongRuleModuleIds.HONG_KONG), sources[5].ids("mahjongcraft:rule_module"))
+        assertEquals(FlowerTiles.ALL.map { it.toString() }.sorted(), sources.first().ids("mahjongcraft:tile_type"))
         assertTrue(sources[1].ids("mahjongcraft:tile_type").isEmpty(), "Riichi red fives are ordinary fives with a tile feature")
         assertEquals(TaiwanTileTypes.ALL.map { it.toString() }.sorted(), sources[2].ids("mahjongcraft:tile_type"))
-        assertEquals(GuobiaoTileTypes.ALL.map { it.toString() }.sorted(), sources[4].ids("mahjongcraft:tile_type"))
-        assertEquals(HongKongTileTypes.ALL.map { it.toString() }.sorted(), sources[5].ids("mahjongcraft:tile_type"))
+        assertTrue(sources[4].ids("mahjongcraft:tile_type").isEmpty(), "Guobiao mahjong uses the shared flower tiles")
+        assertTrue(sources[5].ids("mahjongcraft:tile_type").isEmpty(), "Hong Kong mahjong uses the shared flower tiles")
         assertIs<RiichiRuleModule>(registries.moduleRegistry.getModule(RiichiRuleConfig()))
         assertIs<ThreePlayerRiichiRuleModule>(registries.moduleRegistry.getModule(ThreePlayerRiichiRuleConfig()))
         assertIs<TaiwanRuleModule>(registries.moduleRegistry.getModule(TaiwanRuleConfig()))

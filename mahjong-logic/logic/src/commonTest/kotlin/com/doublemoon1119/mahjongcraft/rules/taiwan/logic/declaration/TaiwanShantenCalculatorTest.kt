@@ -119,6 +119,7 @@ class TaiwanShantenCalculatorTest {
 
     /** 驗證台灣花牌 Extension 不會參與向聽數計算。 */
     @Test
+    @Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
     fun `test taiwan flower extensions are ignored`() {
         val emptyHand = FakeHandFactory.create(emptyList())
         val flowerHand = FakeHandFactory.create(TaiwanTileTypes.createAll())

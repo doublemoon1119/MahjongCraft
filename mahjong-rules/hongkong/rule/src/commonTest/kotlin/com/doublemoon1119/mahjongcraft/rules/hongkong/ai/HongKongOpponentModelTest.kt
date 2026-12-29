@@ -8,6 +8,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.event.PublicGameActionId
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionInputSpec
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionSubmission
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
+import com.doublemoon1119.mahjongcraft.logic.base.FlowerTiles
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
 import com.doublemoon1119.mahjongcraft.logic.base.Wind
 import com.doublemoon1119.mahjongcraft.logic.module.PositionView
@@ -28,7 +29,6 @@ import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.config.HongKongRuleM
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.config.HongKongScoreConfig
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.flower.HongKongFlowerRuleDecisionIds
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.scoring.HongKongPoints
-import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.tile.HongKongTileTypes
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -112,13 +112,13 @@ class HongKongOpponentModelTest {
     fun `visible fans raise the expected value`() {
         val oneFan = HongKongOpponentModel(HongKongRuleConfig(minimumWinConstraint = 1), ReadingDepth.BASIC)
         val pointTable = HongKongPoints(HongKongPointScale.HalfSpicy)
-        val otherFlower = listOf(flower(HongKongTileTypes.SPRING))
+        val otherFlower = listOf(flower(FlowerTiles.SPRING))
         fun points(melds: List<String> = emptyList(), flowers: List<IdentifiedTile> = otherFlower) = value(table(player(Wind.SOUTH, hand("", melds), flowers = flowers)), oneFan)
 
         assertEquals(pointTable.forDiscard(1), points())
         assertEquals(pointTable.forDiscard(2), points(flowers = emptyList()))
-        assertEquals(pointTable.forDiscard(2), points(flowers = otherFlower + flower(HongKongTileTypes.SUMMER)))
-        assertEquals(pointTable.forDiscard(3), points(flowers = HongKongTileTypes.SEASONS.map(::flower)))
+        assertEquals(pointTable.forDiscard(2), points(flowers = otherFlower + flower(FlowerTiles.SUMMER)))
+        assertEquals(pointTable.forDiscard(3), points(flowers = FlowerTiles.SEASONS.map(::flower)))
         assertEquals(pointTable.forDiscard(2), points(listOf("pon CCC")))
         assertEquals(pointTable.forDiscard(4), points(listOf("pon 222m", "pon 777p")))
         assertEquals(pointTable.forDiscard(3), value(table(player(Wind.SOUTH, flowers = otherFlower))))
@@ -137,7 +137,7 @@ class HongKongOpponentModelTest {
     /** 自己的手牌離起糊番數越近，估計的分數越高。對手的手牌不影響估計。 */
     @Test
     fun `own hands closer to the minimum are worth more`() {
-        val flowers = listOf(flower(HongKongTileTypes.PLUM))
+        val flowers = listOf(flower(FlowerTiles.PLUM))
         fun own(standing: String, melds: List<String> = emptyList()) = table(player(Wind.SOUTH, hand(standing, melds), flowers = flowers)).let { state ->
             val self = state.players[1].id
             model.baselineWinValue(PositionView(state.toSnapshot(setOf(self)), self), self)

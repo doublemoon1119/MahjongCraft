@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.rules.guobiao.platform.minecraft.catalogue
 
+import com.doublemoon1119.mahjongcraft.logic.base.FlowerTiles
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.TileFaceView
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.v0.RuleCatalogueExample
@@ -7,7 +8,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.v0.RuleC
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.v0.RuleCatalogueTileGroupRole
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.v0.catalogueTiles
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.fan.GuobiaoFanType
-import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.tile.GuobiaoTileTypes
 
 /**
  * 取得番種的牌例。
@@ -196,7 +196,7 @@ internal fun guobiaoCatalogueExample(type: GuobiaoFanType): RuleCatalogueExample
  */
 internal fun guobiaoFlowersExample(): RuleCatalogueExample = RuleCatalogueExample(
     completeHand = false,
-    groups = listOf(RuleCatalogueTileGroup(RuleCatalogueTileGroupRole.ILLUSTRATION, GuobiaoTileTypes.ALL.map { TileFaceView(Tile.Extension(it)) })),
+    groups = listOf(RuleCatalogueTileGroup(RuleCatalogueTileGroupRole.ILLUSTRATION, FlowerTiles.ALL.map { TileFaceView(Tile.Extension(it)) })),
 )
 
 /**

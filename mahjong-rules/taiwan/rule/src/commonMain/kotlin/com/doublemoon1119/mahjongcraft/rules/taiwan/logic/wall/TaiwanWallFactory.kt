@@ -28,6 +28,7 @@ class TaiwanWallFactory(private val config: TaiwanRuleConfig) : TileWallFactory 
      *
      * @return 包含 136 或 144 張牌值的組成，不產生牌張身分。
      */
+    @Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
     override fun composition(): TileComposition {
         val tiles = mutableListOf<TileValue>()
 

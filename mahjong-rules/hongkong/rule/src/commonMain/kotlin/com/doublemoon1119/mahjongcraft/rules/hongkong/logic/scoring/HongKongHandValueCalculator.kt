@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.rules.hongkong.logic.scoring
 
+import com.doublemoon1119.mahjongcraft.logic.base.FlowerTiles
 import com.doublemoon1119.mahjongcraft.logic.base.Meld
 import com.doublemoon1119.mahjongcraft.logic.base.MeldType
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
@@ -14,8 +15,8 @@ import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.fan.HongKongFanResul
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.fan.HongKongFanType
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.shape.HongKongHandGroup
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.shape.HongKongWinningShape
+import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.tile.HongKongSeatFlowers
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.tile.HongKongTileFaces
-import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.tile.HongKongTileTypes
 
 /**
  * 判斷香港麻將的食糊並計番，從全部拆法中選出番數最高的結果。
@@ -55,7 +56,7 @@ class HongKongHandValueCalculator(
     fun calculateFlowerWin(flowers: List<Tile>, situation: HongKongWinSituation): HongKongHandValueResult {
         val flowerWin = when (flowers.size) {
             SMALL_FLOWER_WIN_SIZE -> HongKongFanType.SmallFlowerWin
-            HongKongTileTypes.ALL.size -> HongKongFanType.BigFlowerWin
+            FlowerTiles.ALL.size -> HongKongFanType.BigFlowerWin
             else -> return INVALID
         }
         return if (hasValidFlowers(flowers)) resultOf(fans = listOf(flowerWin) + drawFans(situation), shape = null) else INVALID
@@ -220,9 +221,9 @@ class HongKongHandValueCalculator(
      */
     private fun flowerFans(flowers: List<Tile>, seatWind: Wind): List<HongKongFanType> = buildList {
         if (flowers.isEmpty()) add(HongKongFanType.NoFlowers)
-        repeat(flowers.count { HongKongTileTypes.isSeatFlower(it, seatWind) }) { add(HongKongFanType.SeatFlower) }
+        repeat(flowers.count { HongKongSeatFlowers.isSeatFlower(it, seatWind) }) { add(HongKongFanType.SeatFlower) }
         val typeIds = flowers.filterIsInstance<Tile.Extension>().map { it.typeId }
-        listOf(HongKongTileTypes.SEASONS, HongKongTileTypes.PLANTS).filter(typeIds::containsAll).forEach { _ -> add(HongKongFanType.FlowerSet) }
+        listOf(FlowerTiles.SEASONS, FlowerTiles.PLANTS).filter(typeIds::containsAll).forEach { _ -> add(HongKongFanType.FlowerSet) }
     }
 
     /**
@@ -245,7 +246,7 @@ class HongKongHandValueCalculator(
      * @param flowers 要檢查的花牌。
      * @return 沒有其他牌也沒有重複時為 true。
      */
-    private fun hasValidFlowers(flowers: List<Tile>): Boolean = flowers.all(HongKongTileTypes::isFlower) && flowers.toSet().size == flowers.size
+    private fun hasValidFlowers(flowers: List<Tile>): Boolean = flowers.all(FlowerTiles::isFlower) && flowers.toSet().size == flowers.size
 
     /**
      * 檢查食糊情境之間有沒有矛盾。

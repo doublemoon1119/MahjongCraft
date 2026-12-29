@@ -4,6 +4,7 @@ import com.doublemoon1119.mahjongcraft.ai.api.expectation.v0.WaitShapeDanger
 import com.doublemoon1119.mahjongcraft.ai.api.extension.v0.OpponentModel
 import com.doublemoon1119.mahjongcraft.ai.api.extension.v0.ReadingDepth
 import com.doublemoon1119.mahjongcraft.ai.api.extension.v0.ThreatEstimate
+import com.doublemoon1119.mahjongcraft.logic.base.FlowerTiles
 import com.doublemoon1119.mahjongcraft.logic.base.MeldType
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.module.PositionView
@@ -13,8 +14,8 @@ import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.config.HongKongPlaye
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.config.HongKongRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.fan.HongKongFanType
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.scoring.HongKongPaymentCalculator
+import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.tile.HongKongSeatFlowers
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.tile.HongKongTileFaces
-import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.tile.HongKongTileTypes
 import kotlin.uuid.Uuid
 
 /**
@@ -173,8 +174,8 @@ class HongKongOpponentModel(
         val flowers = player.tileAreas.firstOrNull { it.id == HongKongPlayerTileAreaIds.FLOWERS }?.tiles.orEmpty().mapNotNull { it.tile }
         if (flowers.isEmpty()) return HongKongFanType.NoFlowers.fan
         val revealed = flowers.filterIsInstance<Tile.Extension>().map { it.typeId }
-        val sets = listOf(HongKongTileTypes.SEASONS, HongKongTileTypes.PLANTS).count(revealed::containsAll)
-        return flowers.count { HongKongTileTypes.isSeatFlower(it, player.seatWind) } * HongKongFanType.SeatFlower.fan + sets * HongKongFanType.FlowerSet.fan
+        val sets = listOf(FlowerTiles.SEASONS, FlowerTiles.PLANTS).count(revealed::containsAll)
+        return flowers.count { HongKongSeatFlowers.isSeatFlower(it, player.seatWind) } * HongKongFanType.SeatFlower.fan + sets * HongKongFanType.FlowerSet.fan
     }
 
     /**

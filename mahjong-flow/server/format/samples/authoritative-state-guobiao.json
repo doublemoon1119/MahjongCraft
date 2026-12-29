@@ -406,7 +406,7 @@
                     "id": "00000000-0000-0000-0000-000000000029",
                     "tile": {
                       "type": "extension",
-                      "typeId": "mahjongcraft:guobiao/spring"
+                      "typeId": "mahjongcraft:flower/spring"
                     },
                     "components": []
                   },
@@ -414,7 +414,7 @@
                     "id": "00000000-0000-0000-0000-000000000030",
                     "tile": {
                       "type": "extension",
-                      "typeId": "mahjongcraft:guobiao/plum"
+                      "typeId": "mahjongcraft:flower/plum"
                     },
                     "components": []
                   },
@@ -422,7 +422,7 @@
                     "id": "00000000-0000-0000-0000-000000000031",
                     "tile": {
                       "type": "extension",
-                      "typeId": "mahjongcraft:guobiao/summer"
+                      "typeId": "mahjongcraft:flower/summer"
                     },
                     "components": []
                   },
@@ -430,7 +430,7 @@
                     "id": "00000000-0000-0000-0000-000000000032",
                     "tile": {
                       "type": "extension",
-                      "typeId": "mahjongcraft:guobiao/winter"
+                      "typeId": "mahjongcraft:flower/winter"
                     },
                     "components": []
                   },
@@ -438,7 +438,7 @@
                     "id": "00000000-0000-0000-0000-000000000033",
                     "tile": {
                       "type": "extension",
-                      "typeId": "mahjongcraft:guobiao/orchid"
+                      "typeId": "mahjongcraft:flower/orchid"
                     },
                     "components": []
                   }
@@ -884,7 +884,7 @@
                     "id": "00000000-0000-0000-0000-000000000060",
                     "tile": {
                       "type": "extension",
-                      "typeId": "mahjongcraft:guobiao/bamboo"
+                      "typeId": "mahjongcraft:flower/bamboo"
                     },
                     "components": []
                   },
@@ -892,7 +892,7 @@
                     "id": "00000000-0000-0000-0000-000000000061",
                     "tile": {
                       "type": "extension",
-                      "typeId": "mahjongcraft:guobiao/autumn"
+                      "typeId": "mahjongcraft:flower/autumn"
                     },
                     "components": []
                   }
@@ -1306,7 +1306,7 @@
                     "id": "00000000-0000-0000-0000-000000000089",
                     "tile": {
                       "type": "extension",
-                      "typeId": "mahjongcraft:guobiao/chrysanthemum"
+                      "typeId": "mahjongcraft:flower/chrysanthemum"
                     },
                     "components": []
                   }
@@ -2886,7 +2886,7 @@
                         "id": "00000000-0000-0000-0000-000000000029",
                         "tile": {
                           "type": "extension",
-                          "typeId": "mahjongcraft:guobiao/spring"
+                          "typeId": "mahjongcraft:flower/spring"
                         },
                         "components": []
                       },
@@ -2894,7 +2894,7 @@
                         "id": "00000000-0000-0000-0000-000000000030",
                         "tile": {
                           "type": "extension",
-                          "typeId": "mahjongcraft:guobiao/plum"
+                          "typeId": "mahjongcraft:flower/plum"
                         },
                         "components": []
                       },
@@ -2902,7 +2902,7 @@
                         "id": "00000000-0000-0000-0000-000000000031",
                         "tile": {
                           "type": "extension",
-                          "typeId": "mahjongcraft:guobiao/summer"
+                          "typeId": "mahjongcraft:flower/summer"
                         },
                         "components": []
                       },
@@ -2910,7 +2910,7 @@
                         "id": "00000000-0000-0000-0000-000000000032",
                         "tile": {
                           "type": "extension",
-                          "typeId": "mahjongcraft:guobiao/winter"
+                          "typeId": "mahjongcraft:flower/winter"
                         },
                         "components": []
                       },
@@ -2918,7 +2918,7 @@
                         "id": "00000000-0000-0000-0000-000000000033",
                         "tile": {
                           "type": "extension",
-                          "typeId": "mahjongcraft:guobiao/orchid"
+                          "typeId": "mahjongcraft:flower/orchid"
                         },
                         "components": []
                       }
@@ -3364,7 +3364,7 @@
                         "id": "00000000-0000-0000-0000-000000000060",
                         "tile": {
                           "type": "extension",
-                          "typeId": "mahjongcraft:guobiao/bamboo"
+                          "typeId": "mahjongcraft:flower/bamboo"
                         },
                         "components": []
                       },
@@ -3372,7 +3372,7 @@
                         "id": "00000000-0000-0000-0000-000000000061",
                         "tile": {
                           "type": "extension",
-                          "typeId": "mahjongcraft:guobiao/autumn"
+                          "typeId": "mahjongcraft:flower/autumn"
                         },
                         "components": []
                       }
@@ -3782,7 +3782,7 @@
                         "id": "00000000-0000-0000-0000-000000000089",
                         "tile": {
                           "type": "extension",
-                          "typeId": "mahjongcraft:guobiao/chrysanthemum"
+                          "typeId": "mahjongcraft:flower/chrysanthemum"
                         },
                         "components": []
                       }
@@ -4989,7 +4989,7 @@
                       {
                         "tile": {
                           "type": "extension",
-                          "typeId": "mahjongcraft:guobiao/bamboo"
+                          "typeId": "mahjongcraft:flower/bamboo"
                         },
                         "views": [],
                         "appearanceId": null
@@ -4997,7 +4997,7 @@
                       {
                         "tile": {
                           "type": "extension",
-                          "typeId": "mahjongcraft:guobiao/autumn"
+                          "typeId": "mahjongcraft:flower/autumn"
                         },
                         "views": [],
                         "appearanceId": null

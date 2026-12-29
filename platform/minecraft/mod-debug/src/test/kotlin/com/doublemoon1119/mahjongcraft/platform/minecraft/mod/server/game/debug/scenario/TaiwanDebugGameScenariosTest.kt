@@ -34,6 +34,7 @@ class TaiwanDebugGameScenariosTest {
 
     /** 莊家先摸開門牌，再逐輪補花：莊家兩輪共三張、下家與上家各一張。之後下家摸到的花補到的又是花。 */
     @Test
+    @Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
     fun `flower replacement scenario chains opening and mid-game replacements`() {
         val (state) = build("mahjongcraft:taiwan/debug/flower_replacement")
         val dealer = state.dealerIndex
@@ -88,6 +89,7 @@ class TaiwanDebugGameScenariosTest {
      * 補花規則把最後一張補牌留在摸牌位；開局流程再把閒家的補牌併入立牌，那一步由自動測試在遊戲中確認。
      */
     @Test
+    @Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
     fun `unsorted replacements scenario waits for a non-dealer invoker with no drawn tile`() {
         val (state, invokerId) = build("mahjongcraft:taiwan/debug/unsorted_replacements")
 
@@ -105,6 +107,7 @@ class TaiwanDebugGameScenariosTest {
 
     /** 呼叫者起手聽牌，沒有任何人起手有花。 */
     @Test
+    @Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
     fun `ready declaration scenario deals the invoker a ready hand without opening flowers`() {
         val (state, invokerId) = build("mahjongcraft:taiwan/debug/ready_declaration")
         val invoker = state.players.single { it.id == invokerId }
@@ -118,6 +121,7 @@ class TaiwanDebugGameScenariosTest {
 
     /** 呼叫者剛摸到牌。活牌只剩一張花，其餘七張花已在花區。下家摸到那張花後沒有牌可以補。 */
     @Test
+    @Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
     fun `last tile flower scenario leaves one flower and no replacement`() {
         val (state, invokerId) = build("mahjongcraft:taiwan/debug/last_tile_flower")
         val drawer = state.players[(state.players.indexOfFirst { it.id == invokerId } + 1) % PLAYERS]
@@ -138,6 +142,7 @@ class TaiwanDebugGameScenariosTest {
 
     /** 上家剛打出白，呼叫者已碰發、中。碰白後上家成為大三元的包牌者，活牌最前端交錯排著一、四萬，花在活牌尾端。 */
     @Test
+    @Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
     fun `pao scenario lets the invoker pon the third dragon from the upstream player`() {
         val (state, invokerId) = build("mahjongcraft:taiwan/debug/before_pao_pon")
         val config = state.config as TaiwanRuleConfig
@@ -170,6 +175,7 @@ class TaiwanDebugGameScenariosTest {
 
     /** 副露擁擠情境：呼叫者有三組明槓、一組碰與八張花，可以碰上家打出的白。全桌不到四個槓，其他人不能碰或胡。 */
     @Test
+    @Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
     fun `crowded melds scenario offers a fifth meld without four kongs`() {
         val (state, invokerId) = build("mahjongcraft:taiwan/debug/crowded_melds")
         val invoker = state.players.single { it.id == invokerId }
@@ -189,6 +195,7 @@ class TaiwanDebugGameScenariosTest {
 
     /** 最擠的局末情境：呼叫者當莊家、輪到打牌，四家各有五組明槓，八張花都在呼叫者那裡，牌牆摸完只剩保留區。 */
     @Test
+    @Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
     fun `crowded late round scenario gives every seat five open kongs`() {
         val (state, invokerId) = build("mahjongcraft:taiwan/debug/crowded_late_round")
         val invokerIndex = state.players.indexOfFirst { it.id == invokerId }
@@ -209,6 +216,7 @@ class TaiwanDebugGameScenariosTest {
 
     /** 和牌時翻開暗槓情境：呼叫者當莊家，帶著不公開的暗槓聽南、剛摸到南。對家也有一組不公開的暗槓，其他人沒有聽牌。 */
     @Test
+    @Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
     fun `closed kan win scenario lets the dealer win with a hidden closed kan`() {
         val (state, invokerId) = build("mahjongcraft:taiwan/debug/closed_kan_win")
         val invoker = state.players.single { it.id == invokerId }

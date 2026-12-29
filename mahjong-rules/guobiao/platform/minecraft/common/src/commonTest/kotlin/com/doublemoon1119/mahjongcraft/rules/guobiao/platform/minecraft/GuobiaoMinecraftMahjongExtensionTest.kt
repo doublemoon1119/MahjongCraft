@@ -13,7 +13,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.sound.v0.BuiltInGa
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.sound.v0.GameActionSoundDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.DecisionStatusDisplayNameRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.ExhaustiveDrawReasonDisplayNameRegistryImpl
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.TileDisplayNameRegistryImpl
 import com.doublemoon1119.mahjongcraft.rules.guobiao.flow.GuobiaoWinSettlementIds
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.GuobiaoDiscardReadinessAnalyzer
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.action.GuobiaoGameAction
@@ -21,7 +20,6 @@ import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.config.GuobiaoExhaust
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.config.GuobiaoRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.config.GuobiaoRuleModuleIds
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.fan.GuobiaoFanType
-import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.tile.GuobiaoTileTypes
 import com.doublemoon1119.mahjongcraft.rules.guobiao.platform.minecraft.text.GuobiaoFanTranslationKeys
 import com.doublemoon1119.mahjongcraft.rules.guobiao.platform.minecraft.text.GuobiaoTranslationKeys
 import kotlin.test.Test
@@ -113,14 +111,6 @@ class GuobiaoMinecraftMahjongExtensionTest {
             ),
             actual = registry.reasonIds.associateWith { checkNotNull(registry.find(it)) },
         )
-    }
-
-    /** 八張花牌各有不同的牌名。 */
-    @Test
-    fun `every flower has its own display name`() {
-        val registry = TileDisplayNameRegistryImpl().apply { GuobiaoMinecraftMahjongExtension.registerTileDisplayNames(this) }
-
-        assertEquals(GuobiaoTileTypes.ALL.size, GuobiaoTileTypes.ALL.mapNotNull { registry.find(it) }.distinct().size)
     }
 
     /** 局數可選 1、4、8、16 局，預設 1 局。 */

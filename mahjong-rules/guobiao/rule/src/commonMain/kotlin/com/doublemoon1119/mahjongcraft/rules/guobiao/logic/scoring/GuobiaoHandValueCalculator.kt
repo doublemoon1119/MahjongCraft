@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.rules.guobiao.logic.scoring
 
+import com.doublemoon1119.mahjongcraft.logic.base.FlowerTiles
 import com.doublemoon1119.mahjongcraft.logic.base.Meld
 import com.doublemoon1119.mahjongcraft.logic.base.MeldType
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
@@ -18,7 +19,6 @@ import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.shape.GuobiaoWinCompl
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.shape.GuobiaoWinningShape
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.shape.GuobiaoWinningShapeFinder
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.tile.GuobiaoTileFaces
-import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.tile.GuobiaoTileTypes
 
 /**
  * 判斷國標麻將的和牌並計番，從全部拆法與計法中選出番數最高的結果。
@@ -67,7 +67,7 @@ class GuobiaoHandValueCalculator(
         val tiles = allTiles(context)
         return tiles.none { it is Tile.Extension } &&
             tiles.groupingBy { it }.eachCount().values.all { it <= 4 } &&
-            context.flowers.all(GuobiaoTileTypes::isFlower) &&
+            context.flowers.all(FlowerTiles::isFlower) &&
             context.flowers.toSet().size == context.flowers.size
     }
 

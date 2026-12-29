@@ -4165,6 +4165,33 @@ sealed class com.doublemoon1119.mahjongcraft.logic.judgment/ShantenResult { // c
     }
 }
 
+final object com.doublemoon1119.mahjongcraft.logic.base/FlowerTiles { // com.doublemoon1119.mahjongcraft.logic.base/FlowerTiles|null[0]
+    final val ALL // com.doublemoon1119.mahjongcraft.logic.base/FlowerTiles.ALL|{}ALL[0]
+        final fun <get-ALL>(): kotlin.collections/List<com.doublemoon1119.mahjongcraft.logic.base/TileTypeId> // com.doublemoon1119.mahjongcraft.logic.base/FlowerTiles.ALL.<get-ALL>|<get-ALL>(){}[0]
+    final val AUTUMN // com.doublemoon1119.mahjongcraft.logic.base/FlowerTiles.AUTUMN|{}AUTUMN[0]
+        final fun <get-AUTUMN>(): com.doublemoon1119.mahjongcraft.logic.base/TileTypeId // com.doublemoon1119.mahjongcraft.logic.base/FlowerTiles.AUTUMN.<get-AUTUMN>|<get-AUTUMN>(){}[0]
+    final val BAMBOO // com.doublemoon1119.mahjongcraft.logic.base/FlowerTiles.BAMBOO|{}BAMBOO[0]
+        final fun <get-BAMBOO>(): com.doublemoon1119.mahjongcraft.logic.base/TileTypeId // com.doublemoon1119.mahjongcraft.logic.base/FlowerTiles.BAMBOO.<get-BAMBOO>|<get-BAMBOO>(){}[0]
+    final val CHRYSANTHEMUM // com.doublemoon1119.mahjongcraft.logic.base/FlowerTiles.CHRYSANTHEMUM|{}CHRYSANTHEMUM[0]
+        final fun <get-CHRYSANTHEMUM>(): com.doublemoon1119.mahjongcraft.logic.base/TileTypeId // com.doublemoon1119.mahjongcraft.logic.base/FlowerTiles.CHRYSANTHEMUM.<get-CHRYSANTHEMUM>|<get-CHRYSANTHEMUM>(){}[0]
+    final val ORCHID // com.doublemoon1119.mahjongcraft.logic.base/FlowerTiles.ORCHID|{}ORCHID[0]
+        final fun <get-ORCHID>(): com.doublemoon1119.mahjongcraft.logic.base/TileTypeId // com.doublemoon1119.mahjongcraft.logic.base/FlowerTiles.ORCHID.<get-ORCHID>|<get-ORCHID>(){}[0]
+    final val PLANTS // com.doublemoon1119.mahjongcraft.logic.base/FlowerTiles.PLANTS|{}PLANTS[0]
+        final fun <get-PLANTS>(): kotlin.collections/List<com.doublemoon1119.mahjongcraft.logic.base/TileTypeId> // com.doublemoon1119.mahjongcraft.logic.base/FlowerTiles.PLANTS.<get-PLANTS>|<get-PLANTS>(){}[0]
+    final val PLUM // com.doublemoon1119.mahjongcraft.logic.base/FlowerTiles.PLUM|{}PLUM[0]
+        final fun <get-PLUM>(): com.doublemoon1119.mahjongcraft.logic.base/TileTypeId // com.doublemoon1119.mahjongcraft.logic.base/FlowerTiles.PLUM.<get-PLUM>|<get-PLUM>(){}[0]
+    final val SEASONS // com.doublemoon1119.mahjongcraft.logic.base/FlowerTiles.SEASONS|{}SEASONS[0]
+        final fun <get-SEASONS>(): kotlin.collections/List<com.doublemoon1119.mahjongcraft.logic.base/TileTypeId> // com.doublemoon1119.mahjongcraft.logic.base/FlowerTiles.SEASONS.<get-SEASONS>|<get-SEASONS>(){}[0]
+    final val SPRING // com.doublemoon1119.mahjongcraft.logic.base/FlowerTiles.SPRING|{}SPRING[0]
+        final fun <get-SPRING>(): com.doublemoon1119.mahjongcraft.logic.base/TileTypeId // com.doublemoon1119.mahjongcraft.logic.base/FlowerTiles.SPRING.<get-SPRING>|<get-SPRING>(){}[0]
+    final val SUMMER // com.doublemoon1119.mahjongcraft.logic.base/FlowerTiles.SUMMER|{}SUMMER[0]
+        final fun <get-SUMMER>(): com.doublemoon1119.mahjongcraft.logic.base/TileTypeId // com.doublemoon1119.mahjongcraft.logic.base/FlowerTiles.SUMMER.<get-SUMMER>|<get-SUMMER>(){}[0]
+    final val WINTER // com.doublemoon1119.mahjongcraft.logic.base/FlowerTiles.WINTER|{}WINTER[0]
+        final fun <get-WINTER>(): com.doublemoon1119.mahjongcraft.logic.base/TileTypeId // com.doublemoon1119.mahjongcraft.logic.base/FlowerTiles.WINTER.<get-WINTER>|<get-WINTER>(){}[0]
+
+    final fun isFlower(com.doublemoon1119.mahjongcraft.logic.base/Tile): kotlin/Boolean // com.doublemoon1119.mahjongcraft.logic.base/FlowerTiles.isFlower|isFlower(com.doublemoon1119.mahjongcraft.logic.base.Tile){}[0]
+}
+
 final object com.doublemoon1119.mahjongcraft.logic.base/StandardTiles { // com.doublemoon1119.mahjongcraft.logic.base/StandardTiles|null[0]
     final val ALL // com.doublemoon1119.mahjongcraft.logic.base/StandardTiles.ALL|{}ALL[0]
         final fun <get-ALL>(): kotlin.collections/List<com.doublemoon1119.mahjongcraft.logic.base/Tile> // com.doublemoon1119.mahjongcraft.logic.base/StandardTiles.ALL.<get-ALL>|<get-ALL>(){}[0]

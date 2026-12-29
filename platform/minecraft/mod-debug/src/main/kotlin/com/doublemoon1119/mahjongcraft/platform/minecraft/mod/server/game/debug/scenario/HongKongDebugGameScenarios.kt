@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.scenario
 
+import com.doublemoon1119.mahjongcraft.logic.base.FlowerTiles
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.Hand
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
@@ -19,7 +20,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scen
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.HongKongRuleModule
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.config.HongKongRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.config.HongKongRuleModuleIds
-import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.tile.HongKongTileTypes
 import kotlin.uuid.Uuid
 
 /**
@@ -99,13 +99,13 @@ private class HongKongOpeningScenario(
     private fun TableState.withOpeningFaces(invokerIndex: Int): TableState {
         val wall = tileWall.getAllTiles()
         val draws = listOf(wall.first(), wall[wall.size - 2], wall.last())
-        val wallFlowers = HongKongTileTypes.ALL.size - invokerFlowers - nextPlayerFlowers
+        val wallFlowers = FlowerTiles.ALL.size - invokerFlowers - nextPlayerFlowers
         val flowerTiles = handTilesOf(invokerIndex).takeLast(invokerFlowers) + handTilesOf(invokerIndex + 1).take(nextPlayerFlowers) + wall.drop(wall.size / 2).take(wallFlowers)
         return withFaces(
             assignments = buildList {
                 addAll(handTilesOf(invokerIndex).zip(invokerHand) { tile, face -> tile.id to face })
                 addAll(draws.zip(invokerDraws) { tile, face -> tile.id to face })
-                addAll(flowerTiles.zip(HongKongTileTypes.ALL) { tile, type -> tile.id to Tile.Extension(type) })
+                addAll(flowerTiles.zip(FlowerTiles.ALL) { tile, type -> tile.id to Tile.Extension(type) })
             },
         )
     }

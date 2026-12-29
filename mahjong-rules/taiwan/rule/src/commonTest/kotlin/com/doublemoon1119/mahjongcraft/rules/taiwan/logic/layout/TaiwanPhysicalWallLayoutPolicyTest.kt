@@ -282,6 +282,7 @@ class TaiwanPhysicalWallLayoutPolicyTest {
      * @param state 補牌前的桌況。
      * @return 補牌後、尚未套用實體布局的桌況。
      */
+    @Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
     private fun withSupplementalDraw(state: TableState): TableState {
         val drawn = requireNotNull(drawFromReservedWall(state))
         val player = state.players.first()
@@ -334,6 +335,7 @@ class TaiwanPhysicalWallLayoutPolicyTest {
 
     /** 一般動作路徑會依公開花牌數辨認補牌，無須由呼叫端傳入補牌序號。 */
     @Test
+    @Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
     fun `normal transition counts revealed flowers`() {
         val fixture = fixture(WallOpening(0, 2), useFlowerTiles = true)
         val before = fixture.tableState
@@ -368,6 +370,7 @@ class TaiwanPhysicalWallLayoutPolicyTest {
 
     /** 局前一次亮出多張花牌後逐張補牌，會依實際補牌進度更新權威實體布局。 */
     @Test
+    @Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
     fun `opening flower replacements update physical layout in order`() {
         val fixture = fixture(WallOpening(1, 5), useFlowerTiles = true)
         val flowers = TaiwanTileTypes.ALL.take(2).map { type -> FakeIdentifiedTileFactory.create(Tile.Extension(type)) }

@@ -347,6 +347,7 @@ class DtoRoundTripTest {
     }
 
     @Test
+    @Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
     fun `test TableStateSnapshot round-trips with a real TaiwanRuleConfig`() {
         val taiwanPlayer = FakeMahjongPlayerFactory.create(
             hand = Hand(tiles = TaiwanTileTypes.createAll().map { IdentifiedTile(Uuid.random(), it) }),
@@ -368,6 +369,7 @@ class DtoRoundTripTest {
 
     /** 驗證八張台灣花牌皆以穩定 Extension ID 通過網路 DTO 往返。 */
     @Test
+    @Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
     fun `test Taiwanese flower extensions round-trip through network DTOs`() {
         TaiwanTileTypes.createAll().forEach { flower ->
             val encoded = json.encodeToString(TileDto.serializer(), flower.toDto())

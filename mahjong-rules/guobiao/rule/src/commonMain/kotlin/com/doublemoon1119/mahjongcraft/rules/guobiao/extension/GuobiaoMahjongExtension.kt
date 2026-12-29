@@ -26,9 +26,7 @@ import com.doublemoon1119.mahjongcraft.format.protocol.api.extension.v0.DtoDefin
 import com.doublemoon1119.mahjongcraft.format.protocol.api.registration.v0.NetworkDtoRegistrars
 import com.doublemoon1119.mahjongcraft.logic.api.registration.v0.ComponentRegistrar
 import com.doublemoon1119.mahjongcraft.logic.api.registration.v0.MahjongModuleRegistrar
-import com.doublemoon1119.mahjongcraft.logic.api.registration.v0.TileTypeRegistrar
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleDefinition
-import com.doublemoon1119.mahjongcraft.logic.tile.TileTypeDefinition
 import com.doublemoon1119.mahjongcraft.metadata.MahjongCraftMetadata
 import com.doublemoon1119.mahjongcraft.rules.guobiao.ai.GuobiaoOpponentModel
 import com.doublemoon1119.mahjongcraft.rules.guobiao.ai.GuobiaoRevealFlowerAiHandler
@@ -63,7 +61,6 @@ import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.config.GuobiaoGameLen
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.config.GuobiaoRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.config.GuobiaoRuleModuleIds
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.config.GuobiaoScoreConfig
-import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.tile.GuobiaoTileTypes
 import kotlin.uuid.Uuid
 
 /**
@@ -80,10 +77,6 @@ object GuobiaoMahjongExtension : MahjongExtension {
 
     override fun registerRuleModules(registry: MahjongModuleRegistrar) {
         registry.register(MahjongModuleDefinition(GuobiaoRuleConfig::class, GuobiaoRuleModuleIds.GUOBIAO) { config, id -> GuobiaoRuleModule(id, config) })
-    }
-
-    override fun registerTileTypes(registry: TileTypeRegistrar) {
-        GuobiaoTileTypes.ALL.forEach { id -> registry.register(TileTypeDefinition(id)) }
     }
 
     override fun registerComponents(registry: ComponentRegistrar) {

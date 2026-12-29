@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.rules.guobiao.logic.automatic
 
+import com.doublemoon1119.mahjongcraft.logic.base.FlowerTiles
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.module.AutomaticControlAction
 import com.doublemoon1119.mahjongcraft.logic.module.AutomaticControlContext
@@ -7,7 +8,6 @@ import com.doublemoon1119.mahjongcraft.logic.module.AutomaticControlPolicy
 import com.doublemoon1119.mahjongcraft.logic.module.AutomaticControlResult
 import com.doublemoon1119.mahjongcraft.logic.module.LegalActionAutomaticControlPolicy
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.action.GUOBIAO_REVEAL_FLOWER_ACTION
-import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.tile.GuobiaoTileTypes
 
 /**
  * 國標麻將的本局自動操作，在共用的自動操作之外加上自動補花。
@@ -22,7 +22,7 @@ object GuobiaoAutomaticControlPolicy : AutomaticControlPolicy {
         if (GuobiaoAutomaticControlIds.AUTO_REPLACE_FLOWERS in context.enabledControlIds) {
             return AutomaticControlResult(immediateAction = AutomaticControlAction(GUOBIAO_REVEAL_FLOWER_ACTION))
         }
-        val hasDrawnFlower = context.player.hand.lastDrawn?.let { GuobiaoTileTypes.isFlower(it.tile) } == true
+        val hasDrawnFlower = context.player.hand.lastDrawn?.let { FlowerTiles.isFlower(it.tile) } == true
         if (hasDrawnFlower) return LegalActionAutomaticControlPolicy.evaluate(context)
         val otherActions = (context.legalActions - GUOBIAO_REVEAL_FLOWER_ACTION).takeUnless { it == listOf(GameAction.Pass) }.orEmpty()
         return LegalActionAutomaticControlPolicy.evaluate(context.copy(legalActions = otherActions))
