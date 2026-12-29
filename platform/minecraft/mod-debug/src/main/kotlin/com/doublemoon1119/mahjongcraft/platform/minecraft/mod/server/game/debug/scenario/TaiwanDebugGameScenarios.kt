@@ -12,6 +12,7 @@ import com.doublemoon1119.mahjongcraft.logic.base.closedKanFaceDownTileIds
 import com.doublemoon1119.mahjongcraft.logic.base.closedKanPubliclyRevealedTileIds
 import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
 import com.doublemoon1119.mahjongcraft.logic.table.PendingReaction
+import com.doublemoon1119.mahjongcraft.logic.table.PlainDiscardPile
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.TileWall
 import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
@@ -23,12 +24,10 @@ import com.doublemoon1119.mahjongcraft.logic.table.layout.policy.InitialPhysical
 import com.doublemoon1119.mahjongcraft.logic.table.layout.policy.platform.createInitialLayoutValidated
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.DebugGameScenario
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.DebugGameScenarioContext
-import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.DebugGameScenarioPresentation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.DebugGameScenarioResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.formalFirstRoundKeepingSeats
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.scenarioDiscardOrder
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleModule
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.component.TaiwanDiscardPile
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanPlayerTileAreaIds
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanRuleModuleIds
@@ -120,22 +119,7 @@ private class TaiwanOpeningScenario(
             formalFirstRoundKeepingSeats(context, module, dealerPlayerId = dealer.id)
         }
         val dealt = initialization.tableState.withFaces(faces(initialization.tableState, initialization.tableState.seatOf(context.invokingPlayerId)))
-        val dealOrderHandTileIdsBySeatIndex = dealt.players.withIndex().associate { (seatIndex, player) ->
-            seatIndex to player.hand.tiles.map { tile -> tile.id }
-        }
-        val organized = dealt.copy(players = dealt.players.map { player -> player.copy(hand = player.hand.organize(module.tileOrder)) })
-        val postFlipHandTileIdsBySeatIndex = organized.players.withIndex().associate { (seatIndex, player) ->
-            seatIndex to player.hand.tiles.map { tile -> tile.id }
-        }
-        return DebugGameScenarioResult(
-            game = currentGame.withTableState(organized),
-            wallStructure = requireNotNull(initialization.wallStructure) { "Taiwan initialization did not produce wall structure" },
-            wallLayout = requireNotNull(initialization.initialPhysicalWallLayout) { "Taiwan initialization did not produce physical wall layout" },
-            presentation = DebugGameScenarioPresentation.InitialRound(
-                dealOrderHandTileIdsBySeatIndex = dealOrderHandTileIdsBySeatIndex,
-                postFlipHandTileIdsBySeatIndex = postFlipHandTileIdsBySeatIndex,
-            ),
-        )
+        return openingScenarioResult(context, module, initialization, dealt)
     }
 }
 
@@ -188,7 +172,7 @@ private object TaiwanLastTileFlowerScenario : DebugGameScenario {
      * @return 補上先前回合後的玩家。
      */
     private fun MahjongPlayer.withEarlierTurns(discards: List<IdentifiedTile>, flowers: List<IdentifiedTile>): MahjongPlayer = copy(
-        discardPile = discards.fold(TaiwanDiscardPile()) { pile, tile -> pile.discardTile(tile) },
+        discardPile = discards.fold(PlainDiscardPile()) { pile, tile -> pile.discardTile(tile) },
         tileAreas = tileAreas.withArea(TaiwanPlayerTileAreaIds.FLOWERS, flowers),
         actionHistory = flowers.flatMap { listOf(GameAction.Draw, TAIWAN_REVEAL_FLOWER_ACTION) } +
             discards.flatMap { tile -> listOf(GameAction.Draw, GameAction.Discard(tile.id)) },
@@ -238,7 +222,7 @@ private object TaiwanBeforePaoPonScenario : DebugGameScenario {
                 invokerIndex -> player.withPaoInvokerHand(dealt.handTilesOf(seatIndex), module)
                 discarderIndex -> player.copy(
                     hand = player.hand.organize(module.tileOrder),
-                    discardPile = TaiwanDiscardPile().discardTile(calledTile),
+                    discardPile = PlainDiscardPile().discardTile(calledTile),
                     actionHistory = listOf(GameAction.Draw, GameAction.Discard(calledTile.id)),
                 )
                 else -> player.copy(hand = player.hand.organize(module.tileOrder))
@@ -352,7 +336,7 @@ private object TaiwanCrowdedMeldsScenario : DebugGameScenario {
                 )
                 discarderIndex -> player.copy(
                     hand = player.hand.organize(module.tileOrder),
-                    discardPile = TaiwanDiscardPile().discardTile(called),
+                    discardPile = PlainDiscardPile().discardTile(called),
                     actionHistory = listOf(GameAction.Draw, GameAction.Discard(called.id)),
                 )
                 else -> player.copy(hand = player.hand.organize(module.tileOrder))
@@ -501,7 +485,7 @@ private object TaiwanCrowdedLateRoundScenario : DebugGameScenario {
             player.copy(
                 hand = Hand(tiles = standing.getValue(seatIndex), melds = kongs.getValue(seatIndex), lastDrawn = drawn.takeIf { seatIndex == invokerIndex }),
                 tileAreas = if (seatIndex == invokerIndex) player.tileAreas.withArea(TaiwanPlayerTileAreaIds.FLOWERS, flowers) else player.tileAreas,
-                discardPile = ownDiscards.fold(TaiwanDiscardPile()) { pile, tile -> pile.discardTile(tile) },
+                discardPile = ownDiscards.fold(PlainDiscardPile()) { pile, tile -> pile.discardTile(tile) },
                 actionHistory = ownDiscards.flatMap { tile -> listOf(GameAction.Draw, GameAction.Discard(tile.id)) },
             )
         }

@@ -5,6 +5,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStepIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.AutotestTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.ensureGameRunning
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.loadScenario
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.tableScreenshots
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.waitUntilTableIdle
 import net.minecraft.world.phys.Vec3
@@ -22,11 +23,7 @@ internal object AutotestCrowdedLateRoundStep : AutotestStep {
 
     override suspend fun run(context: AutotestContext) {
         if (!context.check("A game is ready before the crowded late round scenario", context.ensureGameRunning())) return
-        val feedback = context.runCommand("mahjongcraft debug scenario load $SCENARIO_ID")
-        // 指令只排程載入，結果之後才以回饋送回。
-        val answered = context.waitUntil { feedback.answered }
-        val detail = feedback.failures.joinToString().ifEmpty { if (answered) null else "No result" }
-        if (!context.check("The crowded late round scenario loads", answered && feedback.succeeded, detail)) return
+        if (!context.loadScenario(SCENARIO_ID, "The crowded late round scenario loads")) return
         if (!context.check("The crowded late round scenario presentation finishes", context.waitUntilTableIdle())) return
 
         context.tableScreenshots("crowded-late-round")

@@ -24,6 +24,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.dispatchAsLocalPlayer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.ensureGameRunning
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.handScreenshot
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.loadScenario
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.setAutoSort
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.tableScreenshots
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.waitUntilTableIdle
@@ -80,11 +81,7 @@ internal object AutotestSichuanOpeningStep : AutotestStep {
      */
     private suspend fun playOpenings(context: AutotestContext) {
         val tableId = checkNotNull(AutotestTable.tableId)
-        val feedback = context.runCommand("mahjongcraft debug scenario load $SCENARIO_ID")
-        // 指令只排程載入，結果之後才以回饋送回。
-        val answered = context.waitUntil { feedback.answered }
-        val detail = feedback.failures.joinToString().ifEmpty { if (answered) null else "No result" }
-        if (!context.check("The Sichuan opening scenario loads", answered && feedback.succeeded, detail)) return
+        if (!context.loadScenario(SCENARIO_ID, "The Sichuan opening scenario loads")) return
 
         val playerId = checkNotNull(context.client.player).uuid.toKotlinUuid()
         val exchange = context.awaitStep(tableId, playerId, SichuanRuleDecisionResolver.EXCHANGE_STEP) ?: return
@@ -196,13 +193,7 @@ internal object AutotestSichuanOpeningStep : AutotestStep {
      *
      * @return 載入成功時為 true。
      */
-    private suspend fun AutotestContext.loadOpening(): Boolean {
-        val feedback = runCommand("mahjongcraft debug scenario load $SCENARIO_ID")
-        // 指令只排程載入，結果之後才以回饋送回。
-        val answered = waitUntil { feedback.answered }
-        val detail = feedback.failures.joinToString().ifEmpty { if (answered) null else "No result" }
-        return check("The Sichuan opening scenario loads again", answered && feedback.succeeded, detail)
-    }
+    private suspend fun AutotestContext.loadOpening(): Boolean = loadScenario(SCENARIO_ID, "The Sichuan opening scenario loads again")
 
     /**
      * 等換牌的動畫播完，送出與逾時預設相同的定缺，等局首選擇結束、牌桌靜止。動畫播放中伺服器不接受操作。

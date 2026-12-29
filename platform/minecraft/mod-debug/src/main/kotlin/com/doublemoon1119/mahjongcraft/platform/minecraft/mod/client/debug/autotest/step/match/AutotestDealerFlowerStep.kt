@@ -1,19 +1,18 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.step.match
 
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestContext
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestRuntime
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStepIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestWorldServices
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.AutotestTable
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.applyRoomSettings
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.awaitWhileMatchAt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.checkHandOrderAtRest
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.enableAutomaticPlay
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.endMatchAt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.ensureGameRunning
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.freeSharedTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.handScreenshot
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.loadScenario
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.restoreSharedTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.tableScreenshots
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanPlayerTileAreaIds
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tile.TaiwanTileTypes
@@ -36,18 +35,11 @@ internal object AutotestDealerFlowerStep : AutotestStep {
     override val requires: Set<String> = setOf(AutotestStepIds.TABLE)
 
     override suspend fun run(context: AutotestContext) {
-        val tableId = AutotestTable.tableId
-        if (!context.check("The table is set up", tableId != null)) return
-        checkNotNull(tableId)
-        val freed = context.endMatchAt(tableId, reasonId = ABORT_REASON_ID, diagnostic = "Autotest frees the table for the dealer flower")
-        if (!context.check("The table is a room before the step", freed)) return
-        val original = AutotestWorldServices.services().roomRepository.getRoom(tableId)?.gameConfig
-        if (!context.check("The room has settings", original != null)) return
-        checkNotNull(original)
+        val (tableId, original) = context.freeSharedTable(ABORT_REASON_ID, "Autotest frees the table for the dealer flower") ?: return
         try {
             context.replaceDealerFlower(tableId)
         } finally {
-            withContext(NonCancellable) { context.restoreRoom(tableId, original) }
+            withContext(NonCancellable) { context.restoreSharedTable(tableId, original, ABORT_REASON_ID, "Autotest ends the dealer flower step") }
         }
     }
 
@@ -59,11 +51,7 @@ internal object AutotestDealerFlowerStep : AutotestStep {
     private suspend fun AutotestContext.replaceDealerFlower(tableId: Uuid) {
         if (!check("A game is ready before the dealer flower scenario", ensureGameRunning())) return
         val sounds = AutotestRuntime.peekSounds().size
-        val feedback = runCommand("mahjongcraft debug scenario load $SCENARIO_ID")
-        // 指令只排程載入，結果之後才以回饋送回。
-        val answered = waitUntil { feedback.answered }
-        val detail = feedback.failures.joinToString().ifEmpty { if (answered) null else "No result" }
-        if (!check("The dealer flower scenario loads", answered && feedback.succeeded, detail)) return
+        if (!loadScenario(SCENARIO_ID, "The dealer flower scenario loads")) return
 
         val playerId = checkNotNull(client.player).uuid.toKotlinUuid()
         val repository = AutotestWorldServices.services().gameRepository
@@ -90,20 +78,6 @@ internal object AutotestDealerFlowerStep : AutotestStep {
         awaitWhileMatchAt("Automatic tsumogiri discards the dealer's drawn tile", tableId, game.matchId) {
             val dealer = repository.getGame(tableId)?.tableState?.players?.firstOrNull { it.id == playerId }
             dealer?.discardPile?.entries?.any { it.tile.id == drawn.id } == true
-        }
-    }
-
-    /**
-     * 中止牌桌上的對局讓共用牌桌回到房間，房間設定已改變時改回原本的設定。
-     *
-     * @param tableId 牌桌識別碼。
-     * @param original 房間原本的設定。
-     */
-    private suspend fun AutotestContext.restoreRoom(tableId: Uuid, original: GameConfig) {
-        val inRoom = endMatchAt(tableId, reasonId = ABORT_REASON_ID, diagnostic = "Autotest ends the dealer flower step")
-        if (!check("The table is a room at the end of the step", inRoom)) return
-        if (AutotestWorldServices.services().roomRepository.getRoom(tableId)?.gameConfig != original) {
-            applyRoomSettings(tableId, original, "The room uses its original settings")
         }
     }
 

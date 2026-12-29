@@ -6,6 +6,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStepTickLease
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.selectPacks
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.ensureGameRunning
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.loadScenario
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.waitUntilTableIdle
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.theme.BuiltInResourcePack
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.theme.ResourcePackSelection
@@ -42,10 +43,7 @@ internal object AutotestTableStatusThemeStep : AutotestStep {
 
     /** 載入牌局中段的情境，等演出結束。 */
     private suspend fun AutotestContext.loadMidgame(): Boolean {
-        val feedback = runCommand("mahjongcraft debug scenario load $SCENARIO_ID")
-        // 指令只排程載入，結果之後才以回饋送回。
-        val answered = waitUntil { feedback.answered }
-        if (!check("The midgame scenario loads", answered && feedback.succeeded, feedback.failures.joinToString())) return false
+        if (!loadScenario(SCENARIO_ID, "The midgame scenario loads")) return false
         client.setScreen(null)
         return check("The midgame scenario presentation finishes", waitUntilTableIdle())
     }

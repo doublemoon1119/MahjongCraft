@@ -4,7 +4,6 @@ import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.DebugGameScenario
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.DebugGameScenarioContext
-import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.DebugGameScenarioPresentation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.DebugGameScenarioResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.formalFirstRoundKeepingSeats
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.GuobiaoRuleModule
@@ -53,27 +52,11 @@ private class GuobiaoOpeningScenario(
     private val invokerReplacementIndexesFromEnd: List<Int>,
 ) : DebugGameScenario {
     override fun build(context: DebugGameScenarioContext): DebugGameScenarioResult {
-        val currentGame = context.currentGame
         val config = guobiaoScenarioConfig(context, optionalFlowerReplacement)
         val module = GuobiaoRuleModule(GuobiaoRuleModuleIds.GUOBIAO, config)
         val initialization = formalFirstRoundKeepingSeats(context, module, dealerPlayerId = context.invokingPlayerId)
         val dealt = initialization.tableState.withOpeningFaces(initialization.tableState.seatOf(context.invokingPlayerId))
-        val dealOrderHandTileIdsBySeatIndex = dealt.players.withIndex().associate { (seatIndex, player) ->
-            seatIndex to player.hand.tiles.map { tile -> tile.id }
-        }
-        val organized = dealt.copy(players = dealt.players.map { player -> player.copy(hand = player.hand.organize(module.tileOrder)) })
-        val postFlipHandTileIdsBySeatIndex = organized.players.withIndex().associate { (seatIndex, player) ->
-            seatIndex to player.hand.tiles.map { tile -> tile.id }
-        }
-        return DebugGameScenarioResult(
-            game = currentGame.withTableState(organized),
-            wallStructure = requireNotNull(initialization.wallStructure) { "Guobiao initialization did not produce wall structure" },
-            wallLayout = requireNotNull(initialization.initialPhysicalWallLayout) { "Guobiao initialization did not produce physical wall layout" },
-            presentation = DebugGameScenarioPresentation.InitialRound(
-                dealOrderHandTileIdsBySeatIndex = dealOrderHandTileIdsBySeatIndex,
-                postFlipHandTileIdsBySeatIndex = postFlipHandTileIdsBySeatIndex,
-            ),
-        )
+        return openingScenarioResult(context, module, initialization, dealt)
     }
 
     /**

@@ -22,6 +22,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.currentMatchTiles
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.currentPrompt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.ensureGameRunning
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.loadScenario
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.observeAfterActionVoice
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.offeredActions
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.submit
@@ -72,11 +73,7 @@ internal object AutotestScenesStep : AutotestStep {
      */
     private suspend fun loadScenario(context: AutotestContext, name: String): Boolean {
         val seat = AutotestTable.lastSeat ?: return context.check("Scenario $name has a recorded seat", passed = false)
-        val feedback = context.runCommand("mahjongcraft debug scenario load mahjongcraft:riichi/debug/$name recover $seat")
-        // 指令只排程載入，結果之後才以回饋送回。
-        val answered = context.waitUntil { feedback.answered }
-        val detail = feedback.failures.joinToString().ifEmpty { if (answered) null else "No result" }
-        if (!context.check("Scenario $name loads", answered && feedback.succeeded, detail)) return false
+        if (!context.loadScenario("mahjongcraft:riichi/debug/$name", "Scenario $name loads", seat = seat)) return false
         if (!context.check("Scenario $name presentation finishes", context.waitUntilTableIdle())) return false
         context.tableScreenshots("scenario-$name")
         return true

@@ -11,6 +11,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.submit
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.vanilla.clientWorldFrozen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestCheck
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestChecks
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestPendingWaits
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestPlayEvidence
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestReplayFingerprint
@@ -35,7 +36,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.future.asDeferred
@@ -79,7 +79,7 @@ internal class AutotestContext(
     private val outputDirectory: Path,
     private val stepId: String,
     private val pendingWaits: AutotestPendingWaits,
-) {
+) : AutotestChecks {
     /** 失敗的檢查寫進遊戲記錄用的 logger。 */
     private val logger = mahjongCraftLogger(AutotestContext::class)
 
@@ -179,7 +179,7 @@ internal class AutotestContext(
      * @param detail 補充說明。沒有時為 null。
      * @return [passed]。
      */
-    fun check(name: String, passed: Boolean, detail: String? = null): Boolean {
+    override fun check(name: String, passed: Boolean, detail: String?): Boolean {
         checks += AutotestCheck(name, passed, detail)
         if (!passed) logger.warn("Autotest step {} check failed: {} ({})", stepId, name, detail)
         return passed
@@ -426,6 +426,8 @@ internal class AutotestContext(
         .firstOrNull { it.className.substringBefore('$') != AutotestContext::class.java.name }
         ?.let { "${it.fileName}:${it.lineNumber}" } ?: "an unknown place"
 
+    override suspend fun <T> awaitOutcome(operation: String, poll: suspend () -> AutotestWaitOutcome<T>): AutotestWaitResult<T> = awaitOutcome(operation, waitAnchors(), poll)
+
     /**
      * 等到 [poll] 回報等到或不可能等到，沒有時限，見 [awaitWaitOutcome]。
      *
@@ -434,11 +436,11 @@ internal class AutotestContext(
      * - 等待期間登記在這一段的等待紀錄。
      *
      * @param operation 在等什麼，寫進等待紀錄與失敗原因。
-     * @param captured 等待依附的世界、連線與伺服器。預設為開始等待時的，見 [waitAnchors]。
+     * @param captured 等待依附的世界、連線與伺服器，見 [waitAnchors]。
      * @param poll 每次檢查。
      * @return 等到的值或失敗原因。
      */
-    suspend fun <T> awaitOutcome(operation: String, captured: AutotestWaitAnchors = waitAnchors(), poll: suspend () -> AutotestWaitOutcome<T>): AutotestWaitResult<T> {
+    suspend fun <T> awaitOutcome(operation: String, captured: AutotestWaitAnchors, poll: suspend () -> AutotestWaitOutcome<T>): AutotestWaitResult<T> {
         val server = captured.server as? MinecraftServer
         return awaitWithLifetime(operation, lifetime = { waitLifetimeEnd(operation, captured, waitAnchors(), serverRunning = server?.isRunning == true) }, poll = poll)
     }
@@ -498,38 +500,6 @@ internal class AutotestContext(
      * @return 目前的對象。
      */
     fun waitAnchors() = AutotestWaitAnchors(world = client.level, connection = client.connection, server = client.singleplayerServer)
-
-    /**
-     * 等待並把結果記為一項檢查，見 [awaitOutcome]。
-     *
-     * @param name 檢查內容。
-     * @param operation 在等什麼。
-     * @param poll 每次檢查。
-     * @return 等到的值。沒有等到時為 null，失敗原因已記在檢查中。
-     */
-    suspend fun <T : Any> awaitCheck(name: String, operation: String, poll: suspend () -> AutotestWaitOutcome<T>): T? = when (val result = awaitOutcome(operation = operation, poll = poll)) {
-        is AutotestWaitResult.Ready -> result.value.also { check(name, passed = true) }
-        is AutotestWaitResult.Failed -> null.also { check(name, passed = false, detail = result.reason) }
-    }
-
-    /**
-     * 等一個排入的工作結束，沒有時限，見 [awaitOutcome]。只在沒有等到時記一項失敗的檢查；工作的結果由呼叫端再讀一次確認。
-     *
-     * @param name 檢查的名稱。
-     * @param job 排入的工作。null 表示操作沒有排入。
-     * @return 工作正常結束時為 true。
-     */
-    suspend fun awaitJob(name: String, job: Job?): Boolean {
-        if (job == null) return check(name, passed = false, detail = "The operation was not queued")
-        val result = awaitOutcome("the queued operation for: $name") {
-            when {
-                !job.isCompleted -> AutotestWaitOutcome.Pending("The operation is running")
-                job.isCancelled -> AutotestWaitOutcome.Failed("The operation was cancelled or failed")
-                else -> AutotestWaitOutcome.Ready(Unit)
-            }
-        }
-        return result is AutotestWaitResult.Ready || check(name, passed = false, detail = (result as AutotestWaitResult.Failed).reason)
-    }
 
     /**
      * 等到下一次世界繪製開始，由載入器的世界繪製開始事件得知（Fabric 為 `WorldRenderEvents.START`，Forge 與 NeoForge 為 `AFTER_SKY`）。

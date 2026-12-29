@@ -1,7 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.step.match
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ActionTimeControl
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongClientConfigStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestContext
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStep
@@ -9,9 +8,11 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestWorldServices
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.AutotestTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.applyRoomSettings
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.endMatchAt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.ensureGameRunning
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.freeSharedTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.holdLocalTurn
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.loadScenario
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.restoreSharedTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.waitUntilTableIdle
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.TableStatusPanelPass
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.table.status.HiddenTableCenterEntities
@@ -44,13 +45,7 @@ internal object AutotestTableStatusStep : AutotestStep {
     override val requires: Set<String> = setOf(AutotestStepIds.TABLE)
 
     override suspend fun run(context: AutotestContext) {
-        val tableId = AutotestTable.tableId
-        if (!context.check("The table is set up", tableId != null)) return
-        checkNotNull(tableId)
-        if (!context.check("The table is a room before the step", context.endMatch(tableId))) return
-        val original = AutotestWorldServices.services().roomRepository.getRoom(tableId)?.gameConfig
-        if (!context.check("The room has settings", original != null)) return
-        checkNotNull(original)
+        val (tableId, original) = context.freeSharedTable(ABORT_REASON_ID, "Autotest frees the table for the status panel") ?: return
         val configStore = GlobalContext.get().get<MahjongClientConfigStore>()
         val originalConfig = configStore.current
         try {
@@ -65,17 +60,14 @@ internal object AutotestTableStatusStep : AutotestStep {
         } finally {
             withContext(NonCancellable) {
                 configStore.save(originalConfig)
-                context.restoreRoom(tableId, original)
+                context.restoreSharedTable(tableId, original, ABORT_REASON_ID, "Autotest frees the table for the status panel")
             }
         }
     }
 
     /** 載入固定牌面的情境，輪到本人出牌、寶牌指示牌在桌子中央。 */
     private suspend fun AutotestContext.loadLocalTurn(): Boolean {
-        val feedback = runCommand("mahjongcraft debug scenario load $SCENARIO_ID")
-        // 指令只排程載入，結果之後才以回饋送回。
-        val answered = waitUntil { feedback.answered }
-        if (!check("The scenario loads", answered && feedback.succeeded, feedback.failures.joinToString())) return false
+        if (!loadScenario(SCENARIO_ID, "The scenario loads")) return false
         return check("The scenario presentation finishes", waitUntilTableIdle())
     }
 
@@ -146,15 +138,6 @@ internal object AutotestTableStatusStep : AutotestStep {
             player.yRot = yaw
             player.xRot = pitch
         }
-    }
-
-    /** 中止對局讓牌桌回到房間。 */
-    private suspend fun AutotestContext.endMatch(tableId: Uuid): Boolean = endMatchAt(tableId, reasonId = ABORT_REASON_ID, diagnostic = "Autotest frees the table for the status panel")
-
-    /** 牌桌回到房間並換回原本的設定。 */
-    private suspend fun AutotestContext.restoreRoom(tableId: Uuid, original: GameConfig) {
-        if (!check("The table is a room at the end of the step", endMatch(tableId))) return
-        applyRoomSettings(tableId, original, "The room uses its original settings")
     }
 
     /** 步驟中止對局時的原因。 */
