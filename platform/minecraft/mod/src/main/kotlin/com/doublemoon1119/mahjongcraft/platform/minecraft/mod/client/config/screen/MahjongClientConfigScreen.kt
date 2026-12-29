@@ -20,9 +20,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.FormScr
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.MahjongScreen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.RestartableMarqueeButtonWidget
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.ScreenRendering
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.ScrollingTabs
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.SettingsFooterButtons
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.TabStripLayout
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.TabWidget
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.UnsavedChangesConfirmationScreen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.scroll.ScrollState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.scroll.VerticalScrollbar
@@ -97,14 +96,11 @@ class MahjongClientConfigScreen internal constructor(
     /** 目前分類的垂直捲動狀態。 */
     private val rowScroll = ScrollState()
 
-    /** 分類頁籤列向左捲動的像素數。 */
-    private var tabScroll = 0
+    /** 分類頁籤列。 */
+    private val tabs = ScrollingTabs { count, scroll -> layout().tabStrip(count, scroll) }
 
     /** 底部狀態文字的跑馬燈進度。 */
     private val statusMarquee = MarqueeState()
-
-    /** 下次建立元件時是否捲動頁籤列，讓選中的頁籤完整顯示。 */
-    private var revealSelectedTab = true
 
     /** 下一個 client tick 是否需要安全重建 widgets。 */
     private var rebuildRequested = false
@@ -127,7 +123,7 @@ class MahjongClientConfigScreen internal constructor(
         resetButton = null
         doneButton = null
         val layout = layout()
-        addTabs(layout)
+        addTabs()
         addFieldButtons(layout)
         addBottomButtons(layout)
         refreshButtons()
@@ -201,7 +197,7 @@ class MahjongClientConfigScreen internal constructor(
         renderContentBackground(context)
         val layout = layout()
         ScreenRendering.title(context, font, title, width)
-        ScreenRendering.tabLine(context, tabStrip(layout))
+        ScreenRendering.tabLine(context, tabs.strip(Category.entries.size))
         val hoveredLabel = renderFieldLabels(context, layout, mouseX, mouseY)
         renderStatus(context, layout, mouseX, mouseY)
         VerticalScrollbar.render(context, layout.scrollbarLeft, layout.scrollbar(rows().size, rowScroll.index))
@@ -211,15 +207,7 @@ class MahjongClientConfigScreen internal constructor(
 
     override fun mouseWheelScrolled(mouseX: Double, mouseY: Double, amount: Double): Boolean {
         val layout = layout()
-        val strip = tabStrip(layout)
-        if (strip.contains(mouseX, mouseY) && strip.maximumScroll > 0) {
-            val next = strip.scrollByWheel(amount)
-            if (next != tabScroll) {
-                tabScroll = next
-                rebuild()
-            }
-            return true
-        }
+        if (tabs.mouseScrolled(Category.entries.size, mouseX, mouseY, amount)) return true
         if (rowScroll.scrollBy(amount, layout.scrollbar(rows().size, rowScroll.index).maximumScroll)) {
             rebuild()
             return true
@@ -230,18 +218,12 @@ class MahjongClientConfigScreen internal constructor(
     override fun mouseClicked(mouseX: Double, mouseY: Double, button: Int): Boolean {
         val layout = layout()
         val scrollbar = layout.scrollbar(rows().size, rowScroll.index)
-        if (button == 0 && scrollbar.maximumScroll > 0 && layout.isOverScrollbar(mouseX, mouseY)) {
-            if (rowScroll.beginDrag(mouseY, scrollbar)) rebuild()
-            return true
-        }
+        if (rowScroll.handlePress(button, scrollbar.maximumScroll > 0 && layout.isOverScrollbar(mouseX, mouseY), mouseY, scrollbar, ::rebuild)) return true
         return super.mouseClicked(mouseX, mouseY, button)
     }
 
     override fun mouseDragged(mouseX: Double, mouseY: Double, button: Int, deltaX: Double, deltaY: Double): Boolean {
-        if (rowScroll.dragging && button == 0) {
-            if (rowScroll.dragTo(mouseY, layout().scrollbar(rows().size, rowScroll.index))) rebuild()
-            return true
-        }
+        if (rowScroll.handleDrag(button, mouseY, { layout().scrollbar(rows().size, rowScroll.index) }, ::rebuild)) return true
         return super.mouseDragged(mouseX, mouseY, button, deltaX, deltaY)
     }
 
@@ -255,39 +237,13 @@ class MahjongClientConfigScreen internal constructor(
         return super.mouseReleased(mouseX, mouseY, button)
     }
 
-    /**
-     * 建立分類頁籤。
-     *
-     * @param layout 設定頁版面。
-     */
-    private fun addTabs(layout: FormScreenLayout) {
-        if (revealSelectedTab) {
-            tabScroll = tabStrip(layout).scrollRevealing(category.ordinal)
-            revealSelectedTab = false
-        }
-        val strip = tabStrip(layout)
-        tabScroll = strip.effectiveScroll
-        Category.entries.forEachIndexed { index, entry ->
-            val selected = entry == category
-            addRenderableWidget(
-                TabWidget(
-                    x = strip.tabX(index),
-                    y = strip.tabY(selected),
-                    width = strip.tabWidth,
-                    height = strip.tabHeight(selected),
-                    message = Component.translatable(entry.translationKey),
-                    selected = selected,
-                    clipLeft = strip.left,
-                    clipRight = strip.right,
-                    onSelect = {
-                        category = entry
-                        revealSelectedTab = true
-                        rowScroll.reset()
-                        rebuild()
-                    },
-                ),
-            )
-        }
+    /** 建立分類頁籤。 */
+    private fun addTabs() {
+        tabs.create(labels = Category.entries.map { Component.translatable(it.translationKey) }, selectedIndex = category.ordinal) { index ->
+            category = Category.entries[index]
+            rowScroll.reset()
+            rebuild()
+        }.forEach(::addRenderableWidget)
     }
 
     /**
@@ -748,20 +704,6 @@ class MahjongClientConfigScreen internal constructor(
         windowHeight = height,
         hasPageSwitch = false,
         hasRuleRow = false,
-    )
-
-    /**
-     * 依目前捲動位置建立分類頁籤列版面。
-     *
-     * @param layout 設定頁版面。
-     * @return 頁籤列版面。
-     */
-    private fun tabStrip(layout: FormScreenLayout): TabStripLayout = TabStripLayout(
-        left = layout.contentLeft,
-        width = layout.contentWidth,
-        top = layout.tabsTop,
-        tabCount = Category.entries.size,
-        scroll = tabScroll,
     )
 
     /**

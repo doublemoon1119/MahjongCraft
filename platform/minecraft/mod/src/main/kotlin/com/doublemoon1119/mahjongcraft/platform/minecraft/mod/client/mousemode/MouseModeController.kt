@@ -6,7 +6,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MahjongTil
 import com.doublemoon1119.mahjongcraft.platform.minecraft.camera.CameraPose
 import com.doublemoon1119.mahjongcraft.platform.minecraft.camera.CameraShot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.camera.HandCloseUp
-import com.doublemoon1119.mahjongcraft.platform.minecraft.camera.HandCloseUpRow
 import com.doublemoon1119.mahjongcraft.platform.minecraft.camera.PresentationArea
 import com.doublemoon1119.mahjongcraft.platform.minecraft.camera.PresentationCameraFraming
 import com.doublemoon1119.mahjongcraft.platform.minecraft.camera.TableCameraFraming
@@ -62,7 +61,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mousemode.MouseModePla
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mousemode.MouseModeSeat
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mousemode.MouseModeStage
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mousemode.MouseModeStageTracker
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mousemode.MouseModeZoomLimit
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mousemode.RaisedTiles
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mousemode.SpectatedTablePicker
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mousemode.TableSightline
@@ -86,7 +84,6 @@ import net.minecraft.resources.ResourceLocation
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.LivingEntity
 import net.minecraft.world.level.ClipContext
-import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.EntityHitResult
 import net.minecraft.world.phys.HitResult
 import net.minecraft.world.phys.Vec3
@@ -167,16 +164,6 @@ class MouseModeController(
         /** 最近一次點擊結算面板。 */
         var settlementClick = SettlementClick(count = settlementClicks, playing = !spectating, direction = null)
     }
-
-    /**
-     * 決定最多能放大到多少的條件。
-     *
-     * @property aspect 畫面寬度除以高度。
-     * @property pitchDegrees 鏡頭往下看的角度。
-     * @property tiltDegrees 手牌往後傾斜的角度。
-     * @property hand 手牌佔的大小。
-     */
-    private data class ZoomLimitSource(val aspect: Double, val pitchDegrees: Int, val tiltDegrees: Int, val hand: ClientHandTileLayoutController.HandSize)
 
     /** 提供給畫面繪製的鏡頭與游標。 */
     private inner class View : MouseModeView {
@@ -340,25 +327,20 @@ class MouseModeController(
     /** 玩家想要的遠近換算成的百分比，存回個人設定時使用。 */
     private val wantedZoomPercent: Int get() = (zoom * MouseModeZoom.PERCENT).roundToInt().coerceIn(MouseModeConfig.ZOOM_PERCENT_RANGE)
 
-    /** 最多能放大到的倍率，以及計算時的條件。條件不變時沿用。 */
-    private var zoomLimit: Pair<ZoomLimitSource, Double>? = null
+    /** 最多能放大到的倍率。 */
+    private val zoomLimits = MouseModeZoomLimits()
 
     /** 目前的手牌佔的大小。還沒有手牌時以十四張計算。 */
     private var handSize = ClientHandTileLayoutController.HandSize.of(standing = USUAL_STANDING_TILES, melds = 0, size = MahjongTileSize.BASE)
 
     /** 目前的畫面與手牌最多能放大到的倍率。 */
     private val maximumZoom: Double
-        get() {
-            val source = ZoomLimitSource(aspect = aspectOf(Minecraft.getInstance()), pitchDegrees = config.pitchDegrees, tiltDegrees = config.handTilt.degrees, hand = handSize)
-            zoomLimit?.let { (used, limit) -> if (used == source) return limit }
-            return MouseModeZoomLimit.of(
-                aspect = source.aspect,
-                pitchDegrees = source.pitchDegrees.toDouble(),
-                tiltDegrees = source.tiltDegrees.toDouble(),
-                handWidth = source.hand.width,
-                tileSize = source.hand.tileSize,
-            ).also { zoomLimit = source to it }
-        }
+        get() = zoomLimits.of(
+            aspect = aspectOf(Minecraft.getInstance()),
+            pitchDegrees = config.pitchDegrees.toDouble(),
+            tiltDegrees = config.handTilt.degrees.toDouble(),
+            hand = handSize,
+        )
 
     /** 目前的畫面與手牌最多能放大到的百分比。 */
     internal val maximumZoomPercent: Int get() = floor(maximumZoom * MouseModeZoom.PERCENT + PERCENT_TOLERANCE).toInt()
@@ -1373,39 +1355,15 @@ class MouseModeController(
         if (handLayout.awaitsLaidTiles(seat.tableId, playerId)) camera.handTarget?.let { return it }
         // 牌還在移動時沿用上一次的位置，沒有副露時手牌本來就在中間附近。
         seat.handShift(handLayout.standingPositions(seat.tableId, playerId))?.let { handShift = it }
-        val (x, z) = seat.handCenterAt(handShift)
-        val aspect = aspectOf(client)
-        return HandCloseUp.of(
+        return seat.handCloseUp(
             shot = shot,
-            normalShot = tableFraming(client, zoom = 1.0).shot(seat.centerX, seat.tabletopY, seat.centerZ, seat.yaw),
-            row = HandCloseUpRow(
-                foot = DiceAnimationVector(x, seat.tabletopY, z),
-                seatYaw = seat.yaw,
-                tiltDegrees = config.handTilt.degrees.toDouble(),
-                width = size.width,
-                standingReach = size.standingReach,
-                drawnReach = size.drawnReach,
-                rightReach = size.rightReach,
-                tileSize = size.tileSize,
-            ),
-            baseline = seat.handBaseline,
-            obstacles = handLayout.laidTileBoxes(seat.tableId, playerId).mapNotNull { obstacleOf(shot, it, aspect) },
-            aspect = aspect,
+            aspect = aspectOf(client),
+            pitchDegrees = config.pitchDegrees.toDouble(),
+            tiltDegrees = config.handTilt.degrees.toDouble(),
+            hand = size,
+            shift = handShift,
+            laidTiles = handLayout.laidTileBoxes(seat.tableId, playerId),
         )
-    }
-
-    /**
-     * 一張平放的牌在畫面上的範圍。
-     *
-     * @param shot 鏡頭要停的位置。
-     * @param box 牌的世界範圍。
-     * @param aspect 畫面的寬高比例。
-     * @return 畫面上的範圍。有一部分在鏡頭後方時為 null。
-     */
-    private fun obstacleOf(shot: CameraShot, box: AABB, aspect: Double): HandCloseUp.Obstacle? {
-        val corners = listOf(box.minX, box.maxX).flatMap { x -> listOf(box.minZ, box.maxZ).map { z -> x to z } }
-            .flatMap { (x, z) -> listOf(box.minY, box.maxY).map { y -> shot.screenPosition(x, y, z, aspect) ?: return null } }
-        return HandCloseUp.Obstacle(left = corners.minOf { it.first }, bottom = corners.minOf { it.second })
     }
 
     /**

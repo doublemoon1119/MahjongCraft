@@ -1,18 +1,18 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.replay
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.camera.CameraShot
-import com.doublemoon1119.mahjongcraft.platform.minecraft.camera.HandCloseUp
-import com.doublemoon1119.mahjongcraft.platform.minecraft.camera.HandCloseUpRow
-import com.doublemoon1119.mahjongcraft.platform.minecraft.camera.TableCameraFraming
 import com.doublemoon1119.mahjongcraft.platform.minecraft.camera.TableCameraMotion
 import com.doublemoon1119.mahjongcraft.platform.minecraft.camera.TableCameraOrbit
 import com.doublemoon1119.mahjongcraft.platform.minecraft.camera.TableCameraView
 import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.DiceAnimationVector
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MouseModeConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModeZoom
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModeZoomLimits
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.handCloseUp
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.tableShot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tile.ClientHandTileLayoutController.HandSize
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mousemode.MouseModeSeat
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mousemode.MouseModeZoomLimit
+import net.minecraft.world.phys.AABB
 import kotlin.math.abs
 import kotlin.math.min
 import kotlin.time.Duration
@@ -50,8 +50,11 @@ internal class HistoryReplaySeatCamera(private val settings: () -> MouseModeConf
     var handArea: HandArea? = null
         private set
 
-    /** 上一次算出的最大放大倍率與它的條件。 */
-    private var limit: Pair<LimitKey, Double>? = null
+    /** 最多能放大到的倍率。 */
+    private val zoomLimits = MouseModeZoomLimits()
+
+    /** 上一幀最多能放大到的倍率。還沒決定鏡頭時為 null。 */
+    private var maximumZoom: Double? = null
 
     /** 鏡頭是否已經停下。 */
     val settled: Boolean
@@ -92,7 +95,7 @@ internal class HistoryReplaySeatCamera(private val settings: () -> MouseModeConf
      * @param amount 捲動量，往上為正、放大。
      */
     fun zoomBy(amount: Double) {
-        zoom = MouseModeZoom.scrolled(zoom = zoom, amount = amount, maximum = limit?.second ?: TableCameraView.ZOOM_RANGE.endInclusive) ?: return
+        zoom = MouseModeZoom.scrolled(zoom = zoom, amount = amount, maximum = maximumZoom ?: TableCameraView.ZOOM_RANGE.endInclusive) ?: return
     }
 
     /**
@@ -115,7 +118,9 @@ internal class HistoryReplaySeatCamera(private val settings: () -> MouseModeConf
      * @return 這一刻的鏡頭。
      */
     fun advance(seat: MouseModeSeat, aspect: Double, handSize: HandSize, elapsed: Duration): CameraShot {
-        val goal = framed(seat, aspect, min(zoom, maximumZoom(aspect, handSize)), orbit)
+        val limit = zoomLimits.of(aspect = aspect, pitchDegrees = pitch, tiltDegrees = settings().handTilt.degrees.toDouble(), hand = handSize)
+        maximumZoom = limit
+        val goal = seat.tableShot(view = TableCameraView(aspect = aspect, pitchDegrees = pitch, zoom = min(zoom, limit)), orbit = orbit)
         target = goal
         handArea = null
         motion.advance(goal, elapsed)
@@ -130,28 +135,19 @@ internal class HistoryReplaySeatCamera(private val settings: () -> MouseModeConf
      * @param aspect 場景範圍的寬度除以高度。
      * @param handSize 那一家的手牌全部排在桌上時佔的大小。
      * @param shift 整排立牌的中間離 [MouseModeSeat.handCenter] 多遠。
-     * @param laidTiles 那一家平放在桌上的副露等牌佔的範圍，手牌不會蓋住它們。
+     * @param laidTiles 那一家平放在桌上的副露等牌的世界範圍，手牌不會蓋住它們。
      * @return 要移動多少。還沒決定鏡頭時為 null。
      */
-    fun handOffset(seat: MouseModeSeat, aspect: Double, handSize: HandSize, shift: Double, laidTiles: List<TileBox>): DiceAnimationVector? {
+    fun handOffset(seat: MouseModeSeat, aspect: Double, handSize: HandSize, shift: Double, laidTiles: List<AABB>): DiceAnimationVector? {
         val goal = target ?: return null
-        val (x, z) = seat.handCenterAt(shift)
-        val closeUp = HandCloseUp.of(
+        val closeUp = seat.handCloseUp(
             shot = goal,
-            normalShot = framed(seat, aspect, TableCameraView.DEFAULT_ZOOM, turned = null),
-            row = HandCloseUpRow(
-                foot = DiceAnimationVector(x, seat.tabletopY, z),
-                seatYaw = seat.yaw,
-                tiltDegrees = settings().handTilt.degrees.toDouble(),
-                width = handSize.width,
-                standingReach = handSize.standingReach,
-                drawnReach = handSize.drawnReach,
-                rightReach = handSize.rightReach,
-                tileSize = handSize.tileSize,
-            ),
-            baseline = seat.handBaseline,
-            obstacles = laidTiles.mapNotNull { it.obstacle(goal, aspect) },
             aspect = aspect,
+            pitchDegrees = pitch,
+            tiltDegrees = settings().handTilt.degrees.toDouble(),
+            hand = handSize,
+            shift = shift,
+            laidTiles = laidTiles,
         )
         val scale = (closeUp.standingRight - closeUp.right) / handSize.standingReach
         handArea = HandArea(
@@ -164,63 +160,6 @@ internal class HistoryReplaySeatCamera(private val settings: () -> MouseModeConf
     }
 
     /**
-     * 看得到整張牌桌的鏡頭。
-     *
-     * @param seat 正在看的那一家的座位。
-     * @param aspect 場景範圍的寬度除以高度。
-     * @param zoom 放大倍率。
-     * @param turned 自己轉動過的鏡頭。正對著 [seat] 時為 null。
-     * @return 鏡頭。
-     */
-    private fun framed(seat: MouseModeSeat, aspect: Double, zoom: Double, turned: TableCameraOrbit?): CameraShot = TableCameraFraming.of(
-        view = TableCameraView(aspect = aspect, pitchDegrees = pitch, zoom = zoom),
-        orbit = turned,
-    ).shot(seat.centerX, seat.tabletopY, seat.centerZ, turned?.yawDegrees ?: seat.yaw)
-
-    /**
-     * 手牌不會沉到桌面下的最大放大倍率。條件不變時沿用上次的結果。
-     *
-     * @param aspect 場景範圍的寬度除以高度。
-     * @param handSize 手牌佔的大小。
-     * @return 放大倍率。
-     */
-    private fun maximumZoom(aspect: Double, handSize: HandSize): Double {
-        val key = LimitKey(aspect = aspect, pitch = pitch, tilt = settings().handTilt.degrees.toDouble(), handSize = handSize)
-        limit?.takeIf { it.first == key }?.let { return it.second }
-        return MouseModeZoomLimit.of(
-            aspect = aspect,
-            pitchDegrees = pitch,
-            tiltDegrees = key.tilt,
-            handWidth = handSize.width,
-            tileSize = handSize.tileSize,
-        ).also { limit = key to it }
-    }
-
-    /**
-     * 一張平放的牌佔的範圍。
-     *
-     * @property x 中心的 X 座標。
-     * @property y 底部的 Y 座標。
-     * @property z 中心的 Z 座標。
-     * @property halfWidth 水平方向從中心到邊緣的距離。
-     * @property height 高度。
-     */
-    data class TileBox(val x: Double, val y: Double, val z: Double, val halfWidth: Double, val height: Double) {
-        /**
-         * 在畫面上的範圍。
-         *
-         * @param shot 鏡頭。
-         * @param aspect 場景範圍的寬度除以高度。
-         * @return 範圍。有一部分在鏡頭後方時為 null。
-         */
-        fun obstacle(shot: CameraShot, aspect: Double): HandCloseUp.Obstacle? {
-            val corners = listOf(x - halfWidth, x + halfWidth).flatMap { cornerX -> listOf(z - halfWidth, z + halfWidth).map { cornerX to it } }
-                .flatMap { (cornerX, cornerZ) -> listOf(y, y + height).map { shot.screenPosition(cornerX, it, cornerZ, aspect) ?: return null } }
-            return HandCloseUp.Obstacle(left = corners.minOf { it.first }, bottom = corners.minOf { it.second })
-        }
-    }
-
-    /**
      * 手牌在畫面上的範圍，以畫面中心為 0，右邊緣與上緣為 1。
      *
      * @property left 左緣。
@@ -229,16 +168,6 @@ internal class HistoryReplaySeatCamera(private val settings: () -> MouseModeConf
      * @property top 上緣。
      */
     data class HandArea(val left: Double, val right: Double, val bottom: Double, val top: Double)
-
-    /**
-     * 決定最大放大倍率的條件。
-     *
-     * @property aspect 場景範圍的寬度除以高度。
-     * @property pitch 往下看的角度。
-     * @property tilt 手牌往後傾斜的角度。
-     * @property handSize 手牌佔的大小。
-     */
-    private data class LimitKey(val aspect: Double, val pitch: Double, val tilt: Double, val handSize: HandSize)
 
     private companion object {
         /** 與停下的鏡頭相差不到這個距離時看不出差別。 */

@@ -14,9 +14,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.FormScr
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.MahjongScreen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.RestartableMarqueeButtonWidget
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.ScreenRendering
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.TabStripLayout
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.TabWidget
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.applyTabScroll
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.ScrollingTabs
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.scroll.ScrollState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.scroll.VerticalScrollbar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryBrowseStatus
@@ -32,7 +30,6 @@ import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.components.Button
 import net.minecraft.client.gui.components.Tooltip
 import net.minecraft.network.chat.Component
-import org.lwjgl.glfw.GLFW
 
 /**
  * 顯示牌譜對局開局時的規則設定。版面與房間設定頁相同，以分類頁籤切換，每一列左邊是欄位名稱、右邊是設定值，
@@ -49,11 +46,8 @@ internal class HistoryRuleSettingsScreen(
     /** 目前選中的分類。尚未選擇時為 null，改用第一個分類。 */
     private var selectedCategoryId: String? = null
 
-    /** 分類頁籤列向左捲動的像素數。 */
-    private var tabScroll = 0
-
-    /** 下次建立頁籤時是否捲動頁籤列，讓選中的頁籤完整顯示。 */
-    private var revealSelectedTab = true
+    /** 分類頁籤列。 */
+    private val tabs = ScrollingTabs { count, scroll -> layout.tabStrip(count, scroll) }
 
     /** 上一次解析的 DTO，避免每個 render tick 重建規則設定。 */
     private var resolvedDto: GameConfigDto? = null
@@ -104,65 +98,22 @@ internal class HistoryRuleSettingsScreen(
                 .build(),
         )
         builtFor = presentation()
-        addTabs(layout)
+        addTabs()
     }
 
-    /**
-     * 建立分類頁籤。設定尚未載入或沒有呈現定義時不建立。
-     *
-     * @param layout 目前版面。
-     */
-    private fun addTabs(layout: FormScreenLayout) {
+    /** 建立分類頁籤。設定尚未載入或沒有呈現定義時不建立。 */
+    private fun addTabs() {
         val categories = visibleCategories()
         if (categories.isEmpty()) return
-        val selectedIndex = categories.indexOfFirst { it.id == selectedCategoryId }.coerceAtLeast(0)
-        if (revealSelectedTab) {
-            tabScroll = tabStrip(layout, categories.size).scrollRevealing(selectedIndex)
-            revealSelectedTab = false
-        }
-        val strip = tabStrip(layout, categories.size)
-        tabScroll = strip.effectiveScroll
-        categories.forEachIndexed { index, category ->
-            val selected = index == selectedIndex
-            addRenderableWidget(
-                TabWidget(
-                    x = strip.tabX(index),
-                    y = strip.tabY(selected),
-                    width = strip.tabWidth,
-                    height = strip.tabHeight(selected),
-                    message = Component.translatable(category.nameTranslationKey),
-                    selected = selected,
-                    clipLeft = strip.left,
-                    clipRight = strip.right,
-                    onFocus = {
-                        tabScroll = tabStrip(layout, categories.size).scrollRevealing(index)
-                        children().filterIsInstance<TabWidget>().applyTabScroll(tabStrip(layout, categories.size))
-                    },
-                    onSelect = {
-                        selectedCategoryId = category.id
-                        revealSelectedTab = true
-                        scroll.reset()
-                        rebuildWidgets()
-                    },
-                ),
-            )
-        }
+        tabs.create(
+            labels = categories.map { Component.translatable(it.nameTranslationKey) },
+            selectedIndex = categories.indexOfFirst { it.id == selectedCategoryId }.coerceAtLeast(0),
+        ) { index ->
+            selectedCategoryId = categories[index].id
+            scroll.reset()
+            rebuildWidgets()
+        }.forEach(::addRenderableWidget)
     }
-
-    /**
-     * 依目前捲動位置建立分類頁籤列版面。
-     *
-     * @param layout 目前版面。
-     * @param categoryCount 分類數量。
-     * @return 頁籤列版面。
-     */
-    private fun tabStrip(layout: FormScreenLayout, categoryCount: Int): TabStripLayout = TabStripLayout(
-        left = layout.contentLeft,
-        width = layout.contentWidth,
-        top = layout.tabsTop,
-        tabCount = categoryCount,
-        scroll = tabScroll,
-    )
 
     /** 有設定可以顯示的分類。設定尚未載入或沒有呈現定義時為空。 */
     private fun visibleCategories(): List<GameConfigCategoryDefinition> = builtFor?.definition?.let(GameConfigVariantResolver::visibleCategories).orEmpty()
@@ -243,16 +194,8 @@ internal class HistoryRuleSettingsScreen(
      * @return 是否處理此輸入。
      */
     override fun mouseWheelScrolled(mouseX: Double, mouseY: Double, amount: Double): Boolean {
+        if (tabs.mouseScrolled(visibleCategories().size, mouseX, mouseY, amount)) return true
         val layout = layout
-        val strip = tabStrip(layout, visibleCategories().size)
-        if (strip.contains(mouseX, mouseY) && strip.maximumScroll > 0) {
-            val next = strip.scrollByWheel(amount)
-            if (next != tabScroll) {
-                tabScroll = next
-                children().filterIsInstance<TabWidget>().applyTabScroll(strip.copy(scroll = next))
-            }
-            return true
-        }
         if (mouseY >= layout.fieldsTop && mouseY < layout.fieldsBottom && amount != 0.0) {
             scroll.scrollBy(amount, maximumScroll())
             return true
@@ -271,10 +214,7 @@ internal class HistoryRuleSettingsScreen(
     override fun mouseClicked(mouseX: Double, mouseY: Double, button: Int): Boolean {
         val layout = layout
         val bar = layout.scrollbar(fieldCount = currentFields().size, scrollIndex = scroll.index)
-        if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT && bar.maximumScroll > 0 && layout.isOverScrollbar(mouseX, mouseY)) {
-            scroll.beginDrag(mouseY, bar)
-            return true
-        }
+        if (scroll.handlePress(button, bar.maximumScroll > 0 && layout.isOverScrollbar(mouseX, mouseY), mouseY, bar) {}) return true
         return super.mouseClicked(mouseX, mouseY, button)
     }
 
@@ -329,7 +269,7 @@ internal class HistoryRuleSettingsScreen(
             HistoryBrowseStatus.Ready -> if (builtFor?.definition == null) {
                 statusText(context, layout, Component.translatable(MinecraftHistoryScreenKeys.RULE_SETTINGS_UNAVAILABLE), ERROR_COLOR)
             } else {
-                ScreenRendering.tabLine(context, tabStrip(layout, visibleCategories().size))
+                ScreenRendering.tabLine(context, tabs.strip(visibleCategories().size))
                 hoveredTooltip = renderFields(context, layout, mouseX, mouseY)
             }
         }

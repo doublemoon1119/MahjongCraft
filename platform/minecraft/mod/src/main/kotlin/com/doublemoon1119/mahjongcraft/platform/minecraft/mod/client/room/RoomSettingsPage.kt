@@ -19,9 +19,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.Dropdow
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.FormScreenLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.RestartableMarqueeButtonWidget
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.ScreenRendering
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.ScrollingTabs
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.SettingsFooterButtons
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.TabStripLayout
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.TabWidget
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.UnsavedChangesConfirmationScreen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.scroll.ScrollState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.scroll.VerticalScrollbar
@@ -130,11 +129,8 @@ internal class RoomSettingsPage(
     /** 設定欄位清單的捲動與拖曳狀態。 */
     private val fieldScroll = ScrollState()
 
-    /** 分類頁籤列向左捲動的像素數。 */
-    private var tabScroll = 0
-
-    /** 下次建立元件時是否捲動頁籤列，讓選中的頁籤完整顯示。 */
-    private var revealSelectedTab = true
+    /** 分類頁籤列。 */
+    private val tabs = ScrollingTabs { count, scroll -> layout().tabStrip(count, scroll) }
 
     /** 尚未送出或等待權威確認的設定草稿。 */
     private val draft = RoomSettingsDraft()
@@ -174,11 +170,11 @@ internal class RoomSettingsPage(
         val categories = GameConfigVariantResolver.visibleCategories(definition)
         if (selectedCategoryId !in categories.map { it.id }) {
             selectedCategoryId = categories.firstOrNull()?.id
-            revealSelectedTab = true
+            tabs.revealSelectedNext()
         }
         val layout = layout()
         addRuleRow(layout, config, resolved.ruleModuleId, definition, canEditRoom, editable)
-        addTabs(layout, categories)
+        addTabs(categories)
         val fields = GameConfigVariantResolver.visibleFields(definition).filter { it.categoryId == selectedCategoryId }
         fieldScroll.clamp(layout.scrollbar(fields.size, fieldScroll.index).maximumScroll)
         fields.drop(fieldScroll.index).take(layout.visibleFieldCount).forEachIndexed { index, field ->
@@ -223,7 +219,7 @@ internal class RoomSettingsPage(
             context.drawString(textRenderer, variantLabel(), row.variantLabelX, row.labelY, ScreenRendering.TEXT_COLOR)
             ScreenRendering.divider(context, layout, row.dividerY)
         }
-        ScreenRendering.tabLine(context, tabStrip(layout, GameConfigVariantResolver.visibleCategories(definition).size))
+        ScreenRendering.tabLine(context, tabs.strip(GameConfigVariantResolver.visibleCategories(definition).size))
         var hoveredLabel: Component? = null
         val fields = GameConfigVariantResolver.visibleFields(definition).filter { it.categoryId == selectedCategoryId }
         fields.drop(fieldScroll.index).take(layout.visibleFieldCount).forEachIndexed { index, field ->
@@ -272,17 +268,9 @@ internal class RoomSettingsPage(
      * @return 一律為 true。設定頁不把滾輪交給其他元件。
      */
     fun mouseScrolled(mouseX: Double, mouseY: Double, amount: Double): Boolean {
-        val layout = layout()
-        val strip = tabStrip(layout, resolvedDefinition()?.let(GameConfigVariantResolver::visibleCategories)?.size ?: 0)
-        if (strip.contains(mouseX, mouseY) && strip.maximumScroll > 0) {
-            val next = strip.scrollByWheel(amount)
-            if (next != tabScroll) {
-                tabScroll = next
-                host.requestRebuild()
-            }
-            return true
-        }
-        val maximumScroll = layout.scrollbar(currentFieldCount(), fieldScroll.index).maximumScroll
+        val tabCount = resolvedDefinition()?.let(GameConfigVariantResolver::visibleCategories)?.size ?: 0
+        if (tabs.mouseScrolled(tabCount, mouseX, mouseY, amount)) return true
+        val maximumScroll = layout().scrollbar(currentFieldCount(), fieldScroll.index).maximumScroll
         if (fieldScroll.scrollBy(amount, maximumScroll)) host.requestRebuild()
         return true
     }
@@ -298,11 +286,7 @@ internal class RoomSettingsPage(
     fun mouseClicked(mouseX: Double, mouseY: Double, button: Int): Boolean {
         val layout = layout()
         val scrollbar = layout.scrollbar(currentFieldCount(), fieldScroll.index)
-        if (button == 0 && scrollbar.maximumScroll > 0 && layout.isOverScrollbar(mouseX, mouseY)) {
-            if (fieldScroll.beginDrag(mouseY, scrollbar)) host.requestRebuild()
-            return true
-        }
-        return false
+        return fieldScroll.handlePress(button, scrollbar.maximumScroll > 0 && layout.isOverScrollbar(mouseX, mouseY), mouseY, scrollbar, host::requestRebuild)
     }
 
     /**
@@ -312,11 +296,7 @@ internal class RoomSettingsPage(
      * @param button 滑鼠按鍵代碼。
      * @return 正在拖曳欄位捲軸時為 true。
      */
-    fun mouseDragged(mouseY: Double, button: Int): Boolean {
-        if (!fieldScroll.dragging || button != 0) return false
-        if (fieldScroll.dragTo(mouseY, layout().scrollbar(currentFieldCount(), fieldScroll.index))) host.requestRebuild()
-        return true
-    }
+    fun mouseDragged(mouseY: Double, button: Int): Boolean = fieldScroll.handleDrag(button, mouseY, { layout().scrollbar(currentFieldCount(), fieldScroll.index) }, host::requestRebuild)
 
     /** 結束欄位捲軸的拖曳。 */
     fun mouseReleased() {
@@ -531,38 +511,17 @@ internal class RoomSettingsPage(
     /**
      * 建立分類頁籤。
      *
-     * @param layout 設定頁版面。
      * @param categories 依顯示順序排列的分類。
      */
-    private fun addTabs(layout: FormScreenLayout, categories: List<GameConfigCategoryDefinition>) {
-        val selectedIndex = categories.indexOfFirst { it.id == selectedCategoryId }
-        if (revealSelectedTab) {
-            tabScroll = tabStrip(layout, categories.size).scrollRevealing(selectedIndex)
-            revealSelectedTab = false
-        }
-        val strip = tabStrip(layout, categories.size)
-        tabScroll = strip.effectiveScroll
-        categories.forEachIndexed { index, category ->
-            val selected = index == selectedIndex
-            host.addWidget(
-                widget = TabWidget(
-                    x = strip.tabX(index),
-                    y = strip.tabY(selected),
-                    width = strip.tabWidth,
-                    height = strip.tabHeight(selected),
-                    message = Component.translatable(category.nameTranslationKey),
-                    selected = selected,
-                    clipLeft = strip.left,
-                    clipRight = strip.right,
-                    onSelect = {
-                        selectedCategoryId = category.id
-                        revealSelectedTab = true
-                        fieldScroll.reset()
-                        host.requestRebuild()
-                    },
-                ),
-            )
-        }
+    private fun addTabs(categories: List<GameConfigCategoryDefinition>) {
+        tabs.create(
+            labels = categories.map { Component.translatable(it.nameTranslationKey) },
+            selectedIndex = categories.indexOfFirst { it.id == selectedCategoryId },
+        ) { index ->
+            selectedCategoryId = categories[index].id
+            fieldScroll.reset()
+            host.requestRebuild()
+        }.forEach { host.addWidget(widget = it) }
     }
 
     /**
@@ -1004,21 +963,6 @@ internal class RoomSettingsPage(
         hasRuleRow = true,
         ruleLabelWidth = host.textRenderer.width(ruleLabel()),
         variantLabelWidth = host.textRenderer.width(variantLabel()),
-    )
-
-    /**
-     * 依目前捲動位置建立分類頁籤列版面。
-     *
-     * @param layout 設定頁版面。
-     * @param categoryCount 分類數量。
-     * @return 頁籤列版面。
-     */
-    private fun tabStrip(layout: FormScreenLayout, categoryCount: Int): TabStripLayout = TabStripLayout(
-        left = layout.contentLeft,
-        width = layout.contentWidth,
-        top = layout.tabsTop,
-        tabCount = categoryCount,
-        scroll = tabScroll,
     )
 
     /** 目前草稿或權威設定解析出的欄位定義。沒有呈現定義時為 null。 */

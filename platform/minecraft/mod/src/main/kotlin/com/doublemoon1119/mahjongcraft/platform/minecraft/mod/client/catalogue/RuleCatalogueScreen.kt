@@ -14,8 +14,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.Dropdow
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.MahjongScreen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.RestartableMarqueeButtonWidget
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.ScreenRendering
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.ScrollingTabs
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.TabWidget
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.applyTabScroll
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.scroll.PixelScrollState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.scroll.VerticalScrollbar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile.MahjongTileFaceRenderer
@@ -79,11 +79,8 @@ internal class RuleCatalogueScreen(
     /** 規則與設定來源選擇器共用的展開清單。 */
     private val dropdown = DropdownOverlay()
 
-    /** 分類頁籤列向左捲動的像素數。 */
-    private var tabScroll = 0
-
-    /** 下次建立控制項時是否捲動頁籤列，讓選中的頁籤完整顯示。 */
-    private var revealSelectedTab = true
+    /** 分類頁籤列。 */
+    private val tabs = ScrollingTabs { count, scroll -> layout.tabStrip(count, scroll) }
 
     /** 搜尋輸入框。 */
     private lateinit var search: EditBox
@@ -94,7 +91,7 @@ internal class RuleCatalogueScreen(
     /** 視窗大小改變後重建控制項，捲到選中的頁籤，並保留原本有鍵盤焦點的頁籤。 */
     override fun resize(client: Minecraft, width: Int, height: Int) {
         val focusedIndex = children().filterIsInstance<TabWidget>().indexOfFirst { it === focused }
-        revealSelectedTab = true
+        tabs.revealSelectedNext()
         super.resize(client, width, height)
         children().filterIsInstance<TabWidget>().getOrNull(focusedIndex)?.let { tab ->
             setFocused(tab)
@@ -156,35 +153,9 @@ internal class RuleCatalogueScreen(
     private fun addCategoryTabs() {
         val options = categoryOptions()
         val selectedIndex = options.indexOfFirst { it.first == state.categoryId }.coerceAtLeast(0)
-        if (revealSelectedTab) {
-            tabScroll = layout.tabStrip(tabCount = options.size, scroll = tabScroll).scrollRevealing(selectedIndex)
-            revealSelectedTab = false
-        }
-        val strip = layout.tabStrip(tabCount = options.size, scroll = tabScroll)
-        tabScroll = strip.effectiveScroll
-        options.forEachIndexed { index, (categoryId, nameKey) ->
-            val selected = index == selectedIndex
-            addRenderableWidget(
-                TabWidget(
-                    x = strip.tabX(index),
-                    y = strip.tabY(selected),
-                    width = strip.tabWidth,
-                    height = strip.tabHeight(selected),
-                    message = Component.literal(presenter.text(nameKey)),
-                    selected = selected,
-                    clipLeft = strip.left,
-                    clipRight = strip.right,
-                    onFocus = {
-                        tabScroll = layout.tabStrip(tabCount = options.size, scroll = tabScroll).scrollRevealing(index)
-                        children().filterIsInstance<TabWidget>().applyTabScroll(layout.tabStrip(tabCount = options.size, scroll = tabScroll))
-                    },
-                    onSelect = {
-                        revealSelectedTab = true
-                        changed(browser.selectCategory(categoryId))
-                    },
-                ),
-            )
-        }
+        tabs.create(labels = options.map { (_, nameKey) -> Component.literal(presenter.text(nameKey)) }, selectedIndex = selectedIndex) { index ->
+            changed(browser.selectCategory(options[index].first))
+        }.forEach(::addRenderableWidget)
     }
 
     /**
@@ -351,7 +322,7 @@ internal class RuleCatalogueScreen(
         val pointerY = dropdown.pointer(mouseY)
         val contentTooltip = renderContent(context = context, mouseX = pointerX, mouseY = pointerY)
         renderScrollbar(context)
-        ScreenRendering.tabLine(context, layout.tabStrip(tabCount = categoryOptions().size, scroll = tabScroll))
+        ScreenRendering.tabLine(context, tabs.strip(categoryOptions().size))
         layout.sourceLabelY?.let { labelY ->
             context.drawString(font, sourceLabel(), layout.contentLeft, labelY, SOURCE_LABEL_COLOR)
         }
@@ -443,15 +414,7 @@ internal class RuleCatalogueScreen(
      */
     override fun mouseWheelScrolled(mouseX: Double, mouseY: Double, amount: Double): Boolean {
         if (dropdown.mouseScrolled(font, height, amount)) return true
-        val strip = layout.tabStrip(tabCount = categoryOptions().size, scroll = tabScroll)
-        if (strip.contains(mouseX, mouseY) && strip.maximumScroll > 0) {
-            val next = strip.scrollByWheel(amount)
-            if (next != tabScroll) {
-                tabScroll = next
-                children().filterIsInstance<TabWidget>().applyTabScroll(strip.copy(scroll = next))
-            }
-            return true
-        }
+        if (tabs.mouseScrolled(categoryOptions().size, mouseX, mouseY, amount)) return true
         if (layout.contentBounds.contains(mouseX, mouseY) || layout.scrollbarBounds.contains(mouseX, mouseY)) {
             scroll.scrollBy(amount = amount, layout = layout, contentHeight = contentHeight)
             return true

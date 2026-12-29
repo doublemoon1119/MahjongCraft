@@ -27,7 +27,7 @@ import net.minecraft.network.chat.Component
  * @property selected 是否為目前選中的頁籤。
  * @property clipLeft 頁籤列可見範圍的左界。
  * @property clipRight 頁籤列可見範圍的右界。
- * @property onFocus 取得焦點時執行的動作。
+ * @property onFocus 以鍵盤取得焦點時執行的動作。以滑鼠點擊取得焦點時不執行。
  * @property onSelect 點擊頁籤時執行的動作。
  */
 internal class TabWidget(
@@ -45,10 +45,21 @@ internal class TabWidget(
     /** 頁籤名稱的跑馬燈進度。 */
     private val labelMarquee = MarqueeState()
 
+    /** 剛被滑鼠點擊，接著取得的焦點來自這次點擊。 */
+    private var clickedByMouse = false
+
     override fun setFocused(focused: Boolean) {
         val gainedFocus = focused && !isFocused
         super.setFocused(focused)
-        if (gainedFocus) onFocus()
+        if (!focused) return
+        val fromMouse = clickedByMouse
+        clickedByMouse = false
+        if (gainedFocus && !fromMouse) onFocus()
+    }
+
+    override fun onClick(mouseX: Double, mouseY: Double) {
+        clickedByMouse = true
+        super.onClick(mouseX, mouseY)
     }
 
     override fun onPress() {
@@ -132,9 +143,4 @@ internal class TabWidget(
         /** 未選中的頁籤文字顏色。 */
         const val UNSELECTED_TEXT_COLOR = 0xC8C8C8
     }
-}
-
-/** 依頁籤列的捲動位置更新現有按鈕，保留鍵盤焦點。 */
-internal fun List<TabWidget>.applyTabScroll(strip: TabStripLayout) {
-    forEachIndexed { index, widget -> widget.x = strip.tabX(index) }
 }

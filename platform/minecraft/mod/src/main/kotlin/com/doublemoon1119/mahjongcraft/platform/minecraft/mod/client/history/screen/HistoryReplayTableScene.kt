@@ -60,6 +60,7 @@ import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.network.chat.Component
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.world.entity.LivingEntity
+import net.minecraft.world.phys.AABB
 import java.util.Objects
 import kotlin.time.Duration
 import kotlin.time.DurationUnit
@@ -608,7 +609,8 @@ internal class HistoryReplayTableScene(
         )
         seatCamera.advance(seat = seat, aspect = aspect, handSize = handSize, elapsed = frameElapsed)
         val laidTiles = own.filter { it.pose != TilePose.UPRIGHT && (it.row.region == TileRegion.MELD || it.row.region == TileRegion.SET_ASIDE) }.map {
-            HistoryReplaySeatCamera.TileBox(x = it.placement.x, y = it.placement.y, z = it.placement.z, halfWidth = tileSize.height / 2, height = tileSize.depth)
+            val (x, y, z) = it.placement
+            AABB(x - tileSize.height / 2, y, z - tileSize.height / 2, x + tileSize.height / 2, y + tileSize.depth, z + tileSize.height / 2)
         }
         val frame = HistoryReplaySeatHand.Frame(
             arranged = arranged,
