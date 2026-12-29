@@ -9,7 +9,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 /**
  * 在背景開始產生全部測試牌譜，不等它完成；`replay` 步驟等結果並檢查，見 [AutotestHistoryFixtureGeneration]。
  *
- * - 排在會停止或換掉世界的步驟之後：產生屬於開始時的存檔，存檔換掉時就失敗。
+ * - 排在 `replay` 之前最後一個會離開世界的步驟之後：產生屬於開始時的世界，離開世界時就取消。
  * - 只開始，不檢查產生的內容。
  */
 internal object AutotestHistoryFixturesStep : AutotestStep {
