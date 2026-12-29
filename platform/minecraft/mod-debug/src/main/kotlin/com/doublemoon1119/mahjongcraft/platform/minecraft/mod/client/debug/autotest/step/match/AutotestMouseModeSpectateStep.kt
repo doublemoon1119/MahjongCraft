@@ -1,8 +1,10 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.step.match
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.camera.TableCameraOrbit
+import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftClientConfigScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.figure.FigureOpacity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongClientConfigStore
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MouseModeDiscardStyle
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestContext
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestCursor
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestMouse
@@ -30,10 +32,12 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.Mahjo
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongTableStatusEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.autotest.AutotestBotPlayer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.autotest.AutotestServerTable
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mousemode.MinecraftMouseModeKeys
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleModuleIds
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import net.minecraft.core.BlockPos
+import net.minecraft.network.chat.Component
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.player.Player
 import net.minecraft.world.phys.Vec3
@@ -92,6 +96,7 @@ internal object AutotestMouseModeSpectateStep : AutotestStep {
         val others = client.level?.entitiesForRendering()?.toList().orEmpty().filter { it is Player && it !== client.player }
         check("The watched player does not block the camera", others.isNotEmpty() && waitUntil(MOUSE_MODE_CAMERA_TICKS) { others.all(MouseModeHook::hides) }, "${others.map { it.position() }}")
         screenshot("watching")
+        checkSettingsList()
 
         val first = mouseModeCamera.target
         checkNotNull(client.screen).keyPressed(GLFW.GLFW_KEY_RIGHT, 0, 0)
@@ -126,6 +131,37 @@ internal object AutotestMouseModeSpectateStep : AutotestStep {
         if (!endMatch(tableId)) return
         check("The end of the match leaves the mode", waitUntil { !mouseMode.isActive && client.screen == null })
         check("The camera returns to the player", waitUntil(MOUSE_MODE_CAMERA_TICKS) { !mouseModeCamera.isAway })
+    }
+
+    /** 旁觀時展開的設定清單列出攤開其他手牌的開關，不列出只用於遊玩的打牌方式。 */
+    private suspend fun AutotestContext.checkSettingsList() {
+        val config = configStore.current
+
+        /** 顯示這個文字的按鈕是否在畫面上。 */
+        fun shown(label: Component): Boolean = mouseMode.settingsButtonCenter(client, label.string) != null
+        val opener = mouseMode.settingsButtonCenter(client, Component.translatable(MinecraftMouseModeKeys.SETTINGS).string)
+        if (!check("The settings button is shown while watching", opener != null) || opener == null) return
+        // 只有攤開其他手牌是關閉的，畫面上的「關閉」就是它的開關。
+        val onlyLaidHandsOff = config.mouseMode.copy(
+            autoEnterEnabled = true,
+            wallEnabled = true,
+            tileProjectionEnabled = true,
+            handAnalysisEnabled = true,
+            laidHandsEnabled = false,
+            discardStyle = MouseModeDiscardStyle.SINGLE_CLICK,
+        )
+        try {
+            configStore.save(config.copy(mouseMode = onlyLaidHandsOff))
+            AutotestMouse.click(client, opener.first, opener.second)
+            check("The settings list opens while watching", waitUntil(MOUSE_MODE_TICKS) { shown(Component.translatable(MinecraftMouseModeKeys.MORE_SETTINGS)) })
+            check("The settings list shows the options for watching", shown(Component.translatable(MinecraftClientConfigScreenKeys.DISABLED)))
+            check("The settings list leaves out the options for playing", !shown(Component.translatable(MinecraftClientConfigScreenKeys.MOUSE_MODE_DISCARD_STYLE_SINGLE)))
+            screenshot("settings")
+            checkNotNull(client.screen).keyPressed(GLFW.GLFW_KEY_ESCAPE, 0, 0)
+            check("Escape closes the settings list while watching", waitUntil(MOUSE_MODE_TICKS) { !shown(Component.translatable(MinecraftMouseModeKeys.MORE_SETTINGS)) } && inMouseMode())
+        } finally {
+            configStore.save(config)
+        }
     }
 
     /**

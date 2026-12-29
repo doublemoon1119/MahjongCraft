@@ -336,6 +336,33 @@ object MinecraftClientConfigScreenKeys {
     /** 恢復預設值按鈕的說明。 */
     const val RESET_DEFAULTS_DESCRIPTION: String = "mahjongcraft.client_config.reset_defaults.description"
 
+    /** 外觀設定段落的標題。 */
+    const val HEADING_APPEARANCE: String = "mahjongcraft.client_config.heading.appearance"
+
+    /** 滑鼠模式鏡頭段落的標題。 */
+    const val HEADING_CAMERA: String = "mahjongcraft.client_config.heading.camera"
+
+    /** 對局資訊段落的標題。 */
+    const val HEADING_MATCH_INFO: String = "mahjongcraft.client_config.heading.match_info"
+
+    /** 其他設定段落的標題。 */
+    const val HEADING_OTHER: String = "mahjongcraft.client_config.heading.other"
+
+    /** 只在遊玩時有作用的段落的標題。 */
+    const val HEADING_PLAYING: String = "mahjongcraft.client_config.heading.playing"
+
+    /** 結算段落的標題。 */
+    const val HEADING_SETTLEMENT: String = "mahjongcraft.client_config.heading.settlement"
+
+    /** 只在旁觀時有作用的段落的標題。 */
+    const val HEADING_SPECTATING: String = "mahjongcraft.client_config.heading.spectating"
+
+    /** 牌桌顯示段落的標題。 */
+    const val HEADING_TABLE_DISPLAY: String = "mahjongcraft.client_config.heading.table_display"
+
+    /** 牌的提示段落的標題。 */
+    const val HEADING_TILE_HINTS: String = "mahjongcraft.client_config.heading.tile_hints"
+
     /** 滑鼠模式類別。 */
     const val CATEGORY_MOUSE_MODE: String = "mahjongcraft.client_config.category.mouse_mode"
 

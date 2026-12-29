@@ -21,8 +21,9 @@ import net.minecraft.client.gui.navigation.ScreenRectangle
 import net.minecraft.network.chat.Component
 
 /**
- * 滑鼠模式的設定按鈕，按下後展開滑鼠模式的全部選項。
+ * 滑鼠模式的設定按鈕，按下後展開目前用得到的選項。
  *
+ * - 只用於遊玩的選項在旁觀時不列出，只用於旁觀的選項在遊玩時不列出。
  * - 選項改了馬上生效並保存，牌桌一直看得到，可以邊調邊看。
  * - 最下方可以編輯畫面配置，或開啟完整的客戶端設定。
  * - 設定、畫面大小或捲動位置改變時重新建立按鈕。
@@ -45,6 +46,7 @@ internal class MouseModeSettingsPanel(
      * @property opener 設定按鈕的範圍。
      * @property config 設定。
      * @property maximumZoomPercent 最多能放大到多少。
+     * @property spectating 是否正在旁觀。
      * @property scrollIndex 看得到的第一列。
      * @property isOpen 面板是否展開。
      */
@@ -55,6 +57,7 @@ internal class MouseModeSettingsPanel(
         val opener: ScreenRectangle,
         val config: MouseModeConfig,
         val maximumZoomPercent: Int,
+        val spectating: Boolean,
         val scrollIndex: Int,
         val isOpen: Boolean,
     )
@@ -69,7 +72,7 @@ internal class MouseModeSettingsPanel(
     /** 目前的位置。 */
     private var layout = MouseModeSettingsLayout(screenWidth = 0, screenHeight = 0, maximumBottom = 0, button = ScreenRectangle.empty(), rowCount = 0)
 
-    /** 全部選項。 */
+    /** 目前用得到的選項。 */
     private var rows: List<ConfigRow> = emptyList()
 
     /** 設定按鈕，以及展開時面板上的全部按鈕。 */
@@ -104,8 +107,9 @@ internal class MouseModeSettingsPanel(
     fun update(width: Int, height: Int, maximumBottom: Int, opener: ScreenRectangle) {
         val config = controller.settings
         val maximumZoom = controller.maximumZoomPercent
-        if (source == Source(width, height, maximumBottom, opener, config, maximumZoom, scroll.index, isOpen)) return
-        rows = MouseModeConfigRows.rows(config, maximumZoom, controller::changeSettings)
+        val spectating = controller.isSpectating
+        if (source == Source(width, height, maximumBottom, opener, config, maximumZoom, spectating, scroll.index, isOpen)) return
+        rows = MouseModeConfigRows.sections(config, maximumZoom, controller::changeSettings).filterKeys { it.appliesTo(spectating) }.values.flatten()
         layout = MouseModeSettingsLayout(
             screenWidth = width,
             screenHeight = height,
@@ -114,7 +118,7 @@ internal class MouseModeSettingsPanel(
             rowCount = rows.size,
         )
         scroll.clamp(layout.scrollbar(scroll.index).maximumScroll)
-        source = Source(width, height, maximumBottom, opener, config, maximumZoom, scroll.index, isOpen)
+        source = Source(width, height, maximumBottom, opener, config, maximumZoom, spectating, scroll.index, isOpen)
         buttons = listOf(openerButton(opener) { toggle() }.also { it.outlined = isOpen }) + if (isOpen) controls() + footer() else emptyList()
     }
 

@@ -21,6 +21,9 @@ internal object ScreenRendering {
     /** 內容中段落標題的顏色。 */
     const val HEADING_TEXT_COLOR: Int = 0xFFD54F
 
+    /** 設定列表中段落標題的文字顏色。 */
+    const val SECTION_TEXT_COLOR: Int = 0x8ED5DF
+
     /** 需要留意但不是錯誤的文字顏色。 */
     const val WARNING_TEXT_COLOR: Int = 0xFFFF55
 

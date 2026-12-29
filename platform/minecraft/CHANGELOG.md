@@ -114,6 +114,7 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
   and hold Ctrl while scrolling to change the angle. Choose the seat again to straighten the view, or click another
   player's info panel to watch from there. The free view is unchanged.
 - A drawn tile that is sorted to the right end of your hand now slides into place instead of lifting over nothing.
+- The Game Panels, Appearance & Feedback and Mouse Mode tabs of the client settings group their options under headings.
 
 ### Fixed
 
@@ -234,6 +235,7 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
   本局資訊與各家資訊固定在畫面上，可以在可見性設定隱藏。
   按住右鍵拖曳可以轉動鏡頭，滾輪可以拉近拉遠，按住 Ctrl 滾動可以改變俯視的角度。再選一次那一家就會轉正，
   點另一家的玩家資訊面板可以改看那一家。自由視角維持不變。
+- 客戶端設定的遊戲面板、外觀與提示、滑鼠模式分頁，選項依用途分段並加上標題。
 
 ### 修正
 

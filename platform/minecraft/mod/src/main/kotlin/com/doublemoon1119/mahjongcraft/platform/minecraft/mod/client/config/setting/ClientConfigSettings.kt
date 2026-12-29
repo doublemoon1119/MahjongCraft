@@ -107,6 +107,10 @@ internal object ClientConfigSettings {
             text = MouseModeConfigTexts::handTilt,
             update = { config, tilt -> config.copy(handTilt = tilt) },
         ),
+        mouseModeToggle(MinecraftClientConfigScreenKeys.MOUSE_MODE_WALL, MouseModeConfig::wallEnabled) { config, enabled -> config.copy(wallEnabled = enabled) },
+        mouseModeToggle(MinecraftClientConfigScreenKeys.MOUSE_MODE_TILE_PROJECTION, MouseModeConfig::tileProjectionEnabled) { config, enabled ->
+            config.copy(tileProjectionEnabled = enabled)
+        },
         mouseModeChoice(
             nameKey = MinecraftClientConfigScreenKeys.MOUSE_MODE_DISCARD_STYLE,
             options = MouseModeDiscardStyle.entries,
@@ -128,14 +132,10 @@ internal object ClientConfigSettings {
             text = MouseModeConfigTexts::quickInput,
             update = { config, input -> config.copy(quickDiscardDrawn = input) },
         ),
-        mouseModeToggle(MinecraftClientConfigScreenKeys.MOUSE_MODE_WALL, MouseModeConfig::wallEnabled) { config, enabled -> config.copy(wallEnabled = enabled) },
-        mouseModeToggle(MinecraftClientConfigScreenKeys.MOUSE_MODE_LAID_HANDS, MouseModeConfig::laidHandsEnabled) { config, enabled -> config.copy(laidHandsEnabled = enabled) },
-        mouseModeToggle(MinecraftClientConfigScreenKeys.MOUSE_MODE_TILE_PROJECTION, MouseModeConfig::tileProjectionEnabled) { config, enabled ->
-            config.copy(tileProjectionEnabled = enabled)
-        },
         mouseModeToggle(MinecraftClientConfigScreenKeys.MOUSE_MODE_HAND_ANALYSIS, MouseModeConfig::handAnalysisEnabled) { config, enabled ->
             config.copy(handAnalysisEnabled = enabled)
         },
+        mouseModeToggle(MinecraftClientConfigScreenKeys.MOUSE_MODE_LAID_HANDS, MouseModeConfig::laidHandsEnabled) { config, enabled -> config.copy(laidHandsEnabled = enabled) },
     )
 
     /**

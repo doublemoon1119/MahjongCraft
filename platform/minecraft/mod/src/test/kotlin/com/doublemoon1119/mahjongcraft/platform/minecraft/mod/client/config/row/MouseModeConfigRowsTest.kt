@@ -30,6 +30,17 @@ class MouseModeConfigRowsTest {
         )
     }
 
+    /** 遊玩與旁觀各自只列出用得到的段落，兩邊合起來沒有漏掉任何一個。 */
+    @Test
+    fun `playing and spectating list only the sections they use`() {
+        val playing = MouseModeConfigSection.entries.filter { it.appliesTo(spectating = false) }
+        val spectating = MouseModeConfigSection.entries.filter { it.appliesTo(spectating = true) }
+
+        assertEquals(listOf(MouseModeConfigSection.CAMERA, MouseModeConfigSection.TABLE, MouseModeConfigSection.PLAYING), playing)
+        assertEquals(listOf(MouseModeConfigSection.CAMERA, MouseModeConfigSection.TABLE, MouseModeConfigSection.SPECTATING), spectating)
+        assertEquals(MouseModeConfigSection.entries, MouseModeConfigRows.sections(CONFIG) {}.keys.toList())
+    }
+
     /** 選項列顯示目前的選項。 */
     @Test
     fun `choices show the current setting`() {
@@ -54,7 +65,7 @@ class MouseModeConfigRowsTest {
     }
 
     /** 名稱使用這個翻譯鍵的列。 */
-    private fun rowOf(nameKey: String, change: (MouseModeConfig) -> Unit): ConfigRow = MouseModeConfigRows.rows(CONFIG, change = change).single { (it.name.contents as TranslatableContents).key == nameKey }
+    private fun rowOf(nameKey: String, change: (MouseModeConfig) -> Unit): ConfigRow = MouseModeConfigRows.sections(CONFIG, change = change).values.flatten().single { (it.name.contents as TranslatableContents).key == nameKey }
 
     private companion object {
         /** 與預設不同的設定，確認其他欄位保留下來。 */
