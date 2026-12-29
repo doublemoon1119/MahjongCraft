@@ -27,6 +27,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.table.info.MahjongPlay
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileTableLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileWallSideLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.TileWallSideStacks
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.MahjongTileWallPlacement
 import net.minecraft.core.BlockPos
 import net.minecraft.core.Direction
 import net.minecraft.world.level.block.Block
@@ -82,18 +83,7 @@ internal object GuideScenes {
         val seats = seats()
         val seatIndex = viewerSeatIndex(seats)
         val tiles = faces.mapIndexed { displayIndex, face ->
-            // 手牌索引 0 在玩家右手邊，畫面由左到右的順序要反過來。
-            val placement = MahjongTileTableLayout.handPlacement(
-                controllerX = 0,
-                controllerY = 0,
-                controllerZ = 0,
-                tableFacing = MahjongTableFacing.NORTH,
-                seatLayout = MahjongTableSeatLayout.FOUR_PLAYER,
-                tileLayout = TableTileLayoutProfile.STANDARD,
-                seatIndex = seatIndex,
-                handSize = faces.size,
-                tileIndex = faces.lastIndex - displayIndex,
-            )
+            val placement = handPlacement(seatIndex, displayIndex, handSize = faces.size)
             GuideSceneTile(
                 assetKey = face,
                 x = placement.x,
@@ -119,6 +109,27 @@ internal object GuideScenes {
             ),
         )
     }
+
+    /**
+     * 場景桌上一張手牌的位置，與對局中的手牌相同。
+     *
+     * @param seatIndex 手牌所屬的座位。
+     * @param displayIndex 由左到右（以坐在座位上的玩家來看）的順序，從 0 開始。
+     * @param handSize 手牌張數。
+     * @return 位置與朝向。
+     */
+    private fun handPlacement(seatIndex: Int, displayIndex: Int, handSize: Int): MahjongTileWallPlacement = MahjongTileTableLayout.handPlacement(
+        controllerX = 0,
+        controllerY = 0,
+        controllerZ = 0,
+        tableFacing = MahjongTableFacing.NORTH,
+        seatLayout = MahjongTableSeatLayout.FOUR_PLAYER,
+        tileLayout = TableTileLayoutProfile.STANDARD,
+        seatIndex = seatIndex,
+        handSize = handSize,
+        // 手牌索引 0 在玩家右手邊，畫面由左到右的順序要反過來。
+        tileIndex = handSize - 1 - displayIndex,
+    )
 
     /**
      * 認識牌桌的場景：與準備桌椅相同的斜上方視角，可以拖曳轉動。桌上擺著牌牆、四家手牌、牌河與一組副露，
@@ -164,17 +175,7 @@ internal object GuideScenes {
             }
             val region = if (seatIndex == viewerSeat) GuideSceneRegion.OWN_HAND else GuideSceneRegion.OTHER_HAND
             faces.mapIndexed { displayIndex, face ->
-                val placement = MahjongTileTableLayout.handPlacement(
-                    controllerX = 0,
-                    controllerY = 0,
-                    controllerZ = 0,
-                    tableFacing = MahjongTableFacing.NORTH,
-                    seatLayout = MahjongTableSeatLayout.FOUR_PLAYER,
-                    tileLayout = TableTileLayoutProfile.STANDARD,
-                    seatIndex = seatIndex,
-                    handSize = faces.size,
-                    tileIndex = faces.lastIndex - displayIndex,
-                )
+                val placement = handPlacement(seatIndex, displayIndex, handSize = faces.size)
                 GuideSceneTile(assetKey = face, x = placement.x, y = placement.y, z = placement.z, yaw = placement.yaw, region = region)
             }
         }

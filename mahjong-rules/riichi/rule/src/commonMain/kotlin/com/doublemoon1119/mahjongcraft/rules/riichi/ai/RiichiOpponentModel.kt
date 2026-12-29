@@ -5,6 +5,7 @@ import com.doublemoon1119.mahjongcraft.ai.api.extension.v0.OpponentModel
 import com.doublemoon1119.mahjongcraft.ai.api.extension.v0.ReadingDepth
 import com.doublemoon1119.mahjongcraft.ai.api.extension.v0.ThreatEstimate
 import com.doublemoon1119.mahjongcraft.logic.base.MeldType
+import com.doublemoon1119.mahjongcraft.logic.base.StandardTiles
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.module.PositionRules
 import com.doublemoon1119.mahjongcraft.logic.module.PositionView
@@ -30,7 +31,7 @@ class RiichiOpponentModel(
     private val rules: PositionRules,
     override val readingDepth: ReadingDepth,
 ) : OpponentModel {
-    private val waitShapeDanger = WaitShapeDanger(tileKinds = TILE_KINDS, copiesPerTile = COPIES_PER_TILE)
+    private val waitShapeDanger = WaitShapeDanger(tileKinds = StandardTiles.ALL, copiesPerTile = COPIES_PER_TILE)
 
     override fun baselineWinValue(view: PositionView, playerId: Uuid): Int {
         val player = view.player(playerId)
@@ -114,17 +115,5 @@ class RiichiOpponentModel(
             ReadinessProfile(base = 0.3, perDiscard = 0.035, cap = 0.8),
             ReadinessProfile(base = 0.6, perDiscard = 0.03, cap = 0.9),
         )
-
-        /** 日麻的 34 種牌。 */
-        val TILE_KINDS: List<Tile> = Tile.Suit.entries.flatMap { suit -> (1..9).map { Tile.Numeric(suit, it) } } +
-            listOf(
-                Tile.Honor.East,
-                Tile.Honor.South,
-                Tile.Honor.West,
-                Tile.Honor.North,
-                Tile.Honor.White,
-                Tile.Honor.Green,
-                Tile.Honor.Red,
-            )
     }
 }

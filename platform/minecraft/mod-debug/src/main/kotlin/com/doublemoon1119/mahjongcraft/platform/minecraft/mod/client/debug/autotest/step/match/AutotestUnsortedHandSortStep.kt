@@ -2,7 +2,6 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.auto
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ActionTimeControl
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameCommand
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionSubmission
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
 import com.doublemoon1119.mahjongcraft.logic.base.platform.PublicHandOrder
@@ -16,8 +15,10 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.checkHandOrderAtRest
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.currentMatchTiles
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.dispatchAsLocalPlayer
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.endMatchAt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.ensureGameRunning
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.freeSharedTable
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.loadScenario
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.restoreSharedTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.setAutoSort
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.tableScreenshots
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.waitUntilTableIdle
@@ -52,14 +53,7 @@ internal object AutotestUnsortedHandSortStep : AutotestStep {
     override val requires: Set<String> = setOf(AutotestStepIds.TABLE)
 
     override suspend fun run(context: AutotestContext) {
-        val tableId = AutotestTable.tableId
-        if (!context.check("The table is set up", tableId != null)) return
-        checkNotNull(tableId)
-        val freed = context.endMatchAt(tableId, reasonId = ABORT_REASON_ID, diagnostic = "Autotest frees the table for long decisions")
-        if (!context.check("The table is a room before the step", freed)) return
-        val original = AutotestWorldServices.services().roomRepository.getRoom(tableId)?.gameConfig
-        if (!context.check("The room has settings", original != null)) return
-        checkNotNull(original)
+        val (tableId, original) = context.freeSharedTable(ABORT_REASON_ID, "Autotest frees the table for long decisions") ?: return
         val preferences = GlobalContext.get().get<ClientAutoSortHandPreferenceService>()
         val originalAutoSort = preferences.current()
         try {
@@ -71,33 +65,15 @@ internal object AutotestUnsortedHandSortStep : AutotestStep {
         } finally {
             withContext(NonCancellable) {
                 context.setAutoSort(preferences, enabled = originalAutoSort)
-                context.restoreRoom(tableId, original)
+                context.restoreSharedTable(tableId, original, ABORT_REASON_ID, "Autotest ends the unsorted hand sort step")
             }
-        }
-    }
-
-    /**
-     * 中止牌桌上的對局讓共用牌桌回到房間，房間設定已改變時改回原本的設定。
-     *
-     * @param tableId 牌桌識別碼。
-     * @param original 房間原本的設定。
-     */
-    private suspend fun AutotestContext.restoreRoom(tableId: Uuid, original: GameConfig) {
-        val inRoom = endMatchAt(tableId, reasonId = ABORT_REASON_ID, diagnostic = "Autotest ends the unsorted hand sort step")
-        if (!check("The table is a room at the end of the step", inRoom)) return
-        if (AutotestWorldServices.services().roomRepository.getRoom(tableId)?.gameConfig != original) {
-            applyRoomSettings(tableId, original, "The room uses its original settings")
         }
     }
 
     /** 載入場景，在等待八仙過海的選擇時開啟自動理牌並檢查手牌，之後放棄這個選擇。 */
     private suspend fun AutotestContext.sortWhileWaiting(preferences: ClientAutoSortHandPreferenceService) {
         val tableId = checkNotNull(AutotestTable.tableId)
-        val feedback = runCommand("mahjongcraft debug scenario load $SCENARIO_ID")
-        // 指令只排程載入，結果之後才以回饋送回。
-        val answered = waitUntil { feedback.answered }
-        val detail = feedback.failures.joinToString().ifEmpty { if (answered) null else "No result" }
-        if (!check("The unsorted replacements scenario loads", answered && feedback.succeeded, detail)) return
+        if (!loadScenario(SCENARIO_ID, "The unsorted replacements scenario loads")) return
 
         val playerId = checkNotNull(client.player).uuid.toKotlinUuid()
         val repository = AutotestWorldServices.services().gameRepository

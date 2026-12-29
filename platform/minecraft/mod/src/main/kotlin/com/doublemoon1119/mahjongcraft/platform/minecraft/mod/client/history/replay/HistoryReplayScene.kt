@@ -1,6 +1,5 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.replay
 
-import com.doublemoon1119.mahjongcraft.logic.table.TilePose
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableFacing
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableSeatLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.HistoryReplayArrangement
@@ -12,7 +11,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scene
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scene.GuideSceneView
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scene.GuideSceneWinEffect
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scene.GuideScenes
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTilePose
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.entityPose
 import com.doublemoon1119.mahjongcraft.platform.minecraft.seating.MahjongSeatingTableLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.TileAnimationSample
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.ArrangedTile
@@ -53,11 +52,7 @@ internal object HistoryReplayScene {
                 y = placement.y,
                 z = placement.z,
                 yaw = placement.yaw,
-                pose = when (tile.pose) {
-                    TilePose.UPRIGHT -> MahjongTilePose.STANDING
-                    TilePose.FACE_UP -> MahjongTilePose.FACE_UP
-                    TilePose.FACE_DOWN -> MahjongTilePose.FACE_DOWN
-                },
+                pose = tile.pose.entityPose,
                 poseDegrees = sample?.poseDegrees,
                 lean = sample?.lean ?: TileLean.NONE,
                 key = index,

@@ -2,7 +2,6 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.over
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.MahjongTableLookup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.toBlockPos
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ManagedEntityOwnership
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongTableStatusEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.entity.ModEntities
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.EntitySpawnGateway
@@ -16,7 +15,6 @@ import net.minecraft.core.BlockPos
 import net.minecraft.server.MinecraftServer
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.world.entity.Entity
-import net.minecraft.world.phys.AABB
 import kotlin.uuid.Uuid
 
 /**
@@ -66,43 +64,16 @@ class EntityTableStatusPresenter(
     } ?: 0
 
     /** 見 [TableWorldEntityClearer.findIn]。 */
-    override fun findIn(world: ServerLevel, tableId: Uuid, controllerPos: BlockPos): List<Entity> = findManagedDisplays(world, tableId, matchId = null, controllerPos = controllerPos)
+    override fun findIn(world: ServerLevel, tableId: Uuid, controllerPos: BlockPos): List<Entity> = TableOverlayEntitySearch.find(MahjongTableStatusEntity::class.java, world, tableId, controllerPos)
 
     /**
-     * 以明確的世界與桌位清除這張桌子由這個 presenter 管理的實體。
-     *
-     * @param world 桌子所在的伺服器世界。
-     * @param tableId 桌子 UUID。
-     * @param controllerPos 桌子控制方塊位置。
-     * @return 移除的實體數量。
-     */
-    override fun clearIn(world: ServerLevel, tableId: Uuid, controllerPos: BlockPos): Int {
-        val displays = findManagedDisplays(world, tableId, matchId = null, controllerPos = controllerPos)
-        displays.forEach(MahjongTableStatusEntity::discard)
-        return displays.size
-    }
-
-    /**
-     * 只查詢桌子結構附近並以同步 UUID 精確篩選，避免掃描整個 dimension。
+     * 找出這張桌子這一場的面板，見 [TableOverlayEntitySearch.findOfMatch]。
      *
      * @param world 要搜尋的伺服器世界。
      * @param tableId 桌子 UUID。
-     * @param matchId 場次。null 表示不分場次（只用在整張桌子的清除）。
-     * @param controllerPos controller 方塊位置。
-     * @return 符合桌子 UUID（與場次）的面板。
+     * @param matchId 場次。
+     * @param controllerPos 桌子控制方塊位置。
+     * @return 屬於這一場的面板。
      */
-    private fun findManagedDisplays(
-        world: ServerLevel,
-        tableId: Uuid,
-        matchId: Uuid?,
-        controllerPos: BlockPos,
-    ): List<MahjongTableStatusEntity> = world.getEntitiesOfClass(
-        MahjongTableStatusEntity::class.java,
-        AABB(controllerPos).inflate(
-            TableOverlayEntitySearch.HORIZONTAL_RADIUS,
-            TableOverlayEntitySearch.VERTICAL_RADIUS,
-            TableOverlayEntitySearch.HORIZONTAL_RADIUS,
-        ),
-    ) { display -> display.managedTableId == tableId }
-        .let { displays -> ManagedEntityOwnership.scopeToMatch(world, displays, tableId, matchId, MahjongTableStatusEntity::managedMatchId) }
+    private fun findManagedDisplays(world: ServerLevel, tableId: Uuid, matchId: Uuid, controllerPos: BlockPos): List<MahjongTableStatusEntity> = TableOverlayEntitySearch.findOfMatch(MahjongTableStatusEntity::class.java, world, tableId, matchId, controllerPos, MahjongTableStatusEntity::managedMatchId)
 }

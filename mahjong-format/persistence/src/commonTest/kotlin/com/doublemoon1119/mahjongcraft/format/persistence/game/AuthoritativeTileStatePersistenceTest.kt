@@ -20,6 +20,7 @@ import kotlin.uuid.Uuid
 class AuthoritativeTileStatePersistenceTest {
     /** 驗證 UUID、赤牌、Extension 花牌、最後摸牌與副露來源完整恢復。 */
     @Test
+    @Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
     fun `hand round-trips with complete authoritative tile state`() {
         val source = tile(Tile.Honor.East)
         val ponTiles = listOf(tile(Tile.Honor.East), tile(Tile.Honor.East), source)
@@ -50,6 +51,7 @@ class AuthoritativeTileStatePersistenceTest {
 
     /** 驗證牌山的每張牌 UUID 與前後順序完整恢復。 */
     @Test
+    @Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
     fun `tile wall round-trips without exposing a snapshot projection`() {
         val wall = TileWall(
             tiles = listOf(

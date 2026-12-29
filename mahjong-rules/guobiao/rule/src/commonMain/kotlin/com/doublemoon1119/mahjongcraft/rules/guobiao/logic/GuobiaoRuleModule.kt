@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.rules.guobiao.logic
 
 import com.doublemoon1119.mahjongcraft.logic.base.ExhaustiveDrawReason
+import com.doublemoon1119.mahjongcraft.logic.base.FlowerTiles
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.Hand
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
@@ -15,6 +16,7 @@ import com.doublemoon1119.mahjongcraft.logic.table.DrawFollowUpPolicy
 import com.doublemoon1119.mahjongcraft.logic.table.ForcedRoundEndDeclaration
 import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
 import com.doublemoon1119.mahjongcraft.logic.table.MatchProgressionPolicy
+import com.doublemoon1119.mahjongcraft.logic.table.PlainDiscardPile
 import com.doublemoon1119.mahjongcraft.logic.table.RoundTransitionContext
 import com.doublemoon1119.mahjongcraft.logic.table.RoundTransitionDirective
 import com.doublemoon1119.mahjongcraft.logic.table.SupplementalDrawDecision
@@ -24,7 +26,6 @@ import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.action.GUOBIAO_REVEAL_FLOWER_ACTION
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.automatic.GuobiaoAutomaticControlIds
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.automatic.GuobiaoAutomaticControlPolicy
-import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.component.GuobiaoDiscardPile
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.component.GuobiaoPendingFlowerReplacement
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.component.GuobiaoTableComponents
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.config.GuobiaoExhaustiveDrawReason
@@ -37,7 +38,6 @@ import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.opening.GuobiaoRoundO
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.scoring.GuobiaoHandValueCalculator
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.scoring.GuobiaoHandValueContextCalculator
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.scoring.GuobiaoPaymentCalculator
-import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.tile.GuobiaoTileTypes
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.wall.GuobiaoReplacementWall
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.wall.GuobiaoWallFactory
 import kotlin.uuid.Uuid
@@ -97,7 +97,7 @@ class GuobiaoRuleModule(
     /** 無論和牌或荒莊，莊家都交給下一位。換圈時由新的東家坐莊。 */
     override fun resolveRoundTransition(context: RoundTransitionContext): RoundTransitionDirective = GuobiaoSeatRotation.nextDealer(context.tableState)
 
-    override fun createDiscardPile(): GuobiaoDiscardPile = GuobiaoDiscardPile()
+    override fun createDiscardPile(): PlainDiscardPile = PlainDiscardPile()
 
     override fun createShantenCalculator(): GuobiaoShantenCalculator = GuobiaoShantenCalculator()
 
@@ -114,8 +114,8 @@ class GuobiaoRuleModule(
     /** 從摸牌位或立牌中找出要亮出的花牌。 */
     override fun tileSetAsideBy(player: MahjongPlayer, action: GameAction.Extension): IdentifiedTile? {
         if (action != GUOBIAO_REVEAL_FLOWER_ACTION) return null
-        return player.hand.lastDrawn?.takeIf { GuobiaoTileTypes.isFlower(it.tile) }
-            ?: player.hand.tiles.firstOrNull { GuobiaoTileTypes.isFlower(it.tile) }
+        return player.hand.lastDrawn?.takeIf { FlowerTiles.isFlower(it.tile) }
+            ?: player.hand.tiles.firstOrNull { FlowerTiles.isFlower(it.tile) }
     }
 
     /**

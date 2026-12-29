@@ -11,6 +11,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.currentMatchTiles
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.ensureGameRunning
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.handOrderSample
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.loadScenario
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.matchTiles
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.waitUntilTableIdle
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.presentation.AutotestHandRenderObservation
@@ -87,7 +88,7 @@ internal object AutotestHandOrderArrivalStep : AutotestStep {
         val controller = GlobalContext.get().get<ClientHandTileLayoutController>()
         val old = checkNotNull(store.opening(tableId))
         withHeldPackets(MahjongChannels.observerView.channelId) { gate ->
-            if (!loadScenario(label)) return@withHeldPackets null
+            if (!loadHandScenario(label)) return@withHeldPackets null
             val newMatchId = AutotestWorldServices.services().gameRepository.getGame(tableId)?.matchId
             if (!check("The scenario is a new match ($label)", newMatchId != null && newMatchId != old.matchId, "match $newMatchId")) return@withHeldPackets null
             checkNotNull(newMatchId)
@@ -115,7 +116,7 @@ internal object AutotestHandOrderArrivalStep : AutotestStep {
         val controller = GlobalContext.get().get<ClientHandTileLayoutController>()
         val old = checkNotNull(store.opening(tableId))
         withHeldPackets(MahjongChannels.handOrderReset.channelId, MahjongChannels.handOrderEntry.channelId) { gate ->
-            if (!loadScenario(label)) return@withHeldPackets null
+            if (!loadHandScenario(label)) return@withHeldPackets null
             val applied = waitUntil { store.opening(tableId) != old }
             if (!check("The new game applies before its hand order ($label)", applied)) return@withHeldPackets null
             if (!check("The table is idle ($label)", waitUntilTableIdle())) return@withHeldPackets null
@@ -401,13 +402,7 @@ internal object AutotestHandOrderArrivalStep : AutotestStep {
      * @param label 檢查名稱中標示情況的文字。
      * @return 載入成功時為 true。
      */
-    private suspend fun AutotestContext.loadScenario(label: String): Boolean {
-        val feedback = runCommand("mahjongcraft debug scenario load $SCENARIO_ID")
-        // 指令只排程載入，結果之後才以回饋送回。
-        val answered = waitUntil { feedback.answered }
-        val detail = feedback.failures.joinToString().ifEmpty { if (answered) null else "No result" }
-        return check("The scenario loads ($label)", answered && feedback.succeeded, detail)
-    }
+    private suspend fun AutotestContext.loadHandScenario(label: String): Boolean = loadScenario(SCENARIO_ID, "The scenario loads ($label)")
 
     /**
      * 一個開局：場次與開局世代。情境換上的是新的一場，開局世代不一定比舊的大，所以以兩者一起辨認。

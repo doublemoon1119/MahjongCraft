@@ -2,9 +2,12 @@ package com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tile
 
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.TileTypeId
+import com.doublemoon1119.mahjongcraft.logic.compatibility.RemoveIn
 import com.doublemoon1119.mahjongcraft.metadata.MahjongCraftMetadata
 
 /** 台灣麻將內建八張花牌的穩定 ID 與既有規則判讀。 */
+@Deprecated("Taiwan mahjong will use FlowerTiles from 0.5.0. Keep using these tiles with Taiwan mahjong in 0.4.x.")
+@RemoveIn("0.5.0", "Use FlowerTiles in the rule, keep its seat winds, and read taiwan/* tiles of older saves and replays.")
 object TaiwanTileTypes {
     /** 春。 */
     val SPRING: TileTypeId = TileTypeId.parse(MahjongCraftMetadata.id("taiwan/spring"))

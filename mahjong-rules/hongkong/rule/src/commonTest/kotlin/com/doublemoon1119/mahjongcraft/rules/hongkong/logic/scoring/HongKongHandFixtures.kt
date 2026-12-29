@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.rules.hongkong.logic.scoring
 
+import com.doublemoon1119.mahjongcraft.logic.base.FlowerTiles
 import com.doublemoon1119.mahjongcraft.logic.base.Meld
 import com.doublemoon1119.mahjongcraft.logic.base.MeldType
 import com.doublemoon1119.mahjongcraft.logic.base.RelativeDirection
@@ -7,7 +8,6 @@ import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.TileValue
 import com.doublemoon1119.mahjongcraft.logic.base.Wind
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.fan.HongKongFanType
-import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.tile.HongKongTileTypes
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeHandFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
 
@@ -110,7 +110,7 @@ internal fun meldOf(text: String): Meld {
  * @param numbers 花牌編號，1 到 4 為春夏秋冬，5 到 8 為梅蘭菊竹。
  * @return 花牌的牌面。
  */
-internal fun flowersOf(numbers: List<Int>): List<Tile> = numbers.map { Tile.Extension(HongKongTileTypes.ALL[it - 1]) }
+internal fun flowersOf(numbers: List<Int>): List<Tile> = numbers.map { Tile.Extension(FlowerTiles.ALL[it - 1]) }
 
 /** 不是預設門風的花牌編號，讓牌例不計無花也不計門風花。 */
 private const val OTHER_SEAT_FLOWER: Int = 1

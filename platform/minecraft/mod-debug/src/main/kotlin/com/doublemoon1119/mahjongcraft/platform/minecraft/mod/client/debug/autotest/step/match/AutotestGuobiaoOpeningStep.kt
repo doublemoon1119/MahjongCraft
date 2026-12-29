@@ -13,15 +13,19 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStepIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestWorldServices
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.observeWhen
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.AutotestTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.applyRoomSettings
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.awaitShowcaseStage
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.awaitShowcaseTick
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.currentPrompt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.dispatchAsLocalPlayer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.endMatchAt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.ensureGameRunning
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.freeSharedTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.handScreenshot
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.loadScenario
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.offeredActions
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.restoreSharedTable
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.revealedFlowerCounts
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.seatedScreenshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.submit
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.tableScreenshots
@@ -31,7 +35,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.winSettlementScreenshots
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestWaitOutcome
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.celebration.WinCelebrationShowcaseEntity
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.settlement.WinSettlementPresentationEntity
 import com.doublemoon1119.mahjongcraft.rules.guobiao.flow.GuobiaoWinCelebrationCueIds
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.action.GuobiaoGameAction
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.config.GuobiaoPlayerTileAreaIds
@@ -57,19 +60,12 @@ internal object AutotestGuobiaoOpeningStep : AutotestStep {
     override val requires: Set<String> = setOf(AutotestStepIds.TABLE)
 
     override suspend fun run(context: AutotestContext) {
-        val tableId = AutotestTable.tableId
-        if (!context.check("The table is set up", tableId != null)) return
-        checkNotNull(tableId)
-        val freed = context.endMatchAt(tableId, reasonId = ABORT_REASON_ID, diagnostic = "Autotest frees the table for the Guobiao opening")
-        if (!context.check("The table is a room before the step", freed)) return
-        val original = AutotestWorldServices.services().roomRepository.getRoom(tableId)?.gameConfig
-        if (!context.check("The room has settings", original != null)) return
-        checkNotNull(original)
+        val (tableId, original) = context.freeSharedTable(ABORT_REASON_ID, "Autotest frees the table for the Guobiao opening") ?: return
         try {
             context.winAfterOpeningFlowers(tableId)
             context.replaceKeptFlowers(tableId, original)
         } finally {
-            withContext(NonCancellable) { context.restoreRoom(tableId, original) }
+            withContext(NonCancellable) { context.restoreSharedTable(tableId, original, ABORT_REASON_ID, "Autotest ends the Guobiao opening step") }
         }
     }
 
@@ -86,7 +82,7 @@ internal object AutotestGuobiaoOpeningStep : AutotestStep {
         val playerId = checkNotNull(client.player).uuid.toKotlinUuid()
         val tsumo = waitForAction(BuiltInGameActionIds.TSUMO)
         if (!check("Tsumo is offered after the opening flowers", tsumo != null, offeredActions()) || tsumo == null) return
-        val flowers = revealedFlowerCounts(tableId)
+        val flowers = revealedFlowerCounts(tableId, GuobiaoPlayerTileAreaIds.FLOWERS)
         check("The dealer revealed two flowers and one other player revealed one", flowers[playerId] == 2 && flowers.values.sum() == 3, flowers.toString())
         val voices = AutotestRuntime.peekSounds().drop(sounds).count { it.soundId == GuobiaoGameActionVoiceSoundIds.FLOWER }
         check("Each player's opening flowers are voiced once", voices == 2, "$voices voices")
@@ -153,7 +149,7 @@ internal object AutotestGuobiaoOpeningStep : AutotestStep {
             val reveal = waitForAction(GuobiaoGameAction.RevealFlower.id)
             if (!check("Replacing a kept flower is offered with $revealed revealed", reveal != null, offeredActions()) || reveal == null) return
             check("A hand holding a flower cannot win", reveal.prompt.actions.none { it.actionId == BuiltInGameActionIds.TSUMO }, offeredActions())
-            val flowers = revealedFlowerCounts(tableId)
+            val flowers = revealedFlowerCounts(tableId, GuobiaoPlayerTileAreaIds.FLOWERS)
             check("Only the other player's flower and $revealed kept flowers are revealed", flowers[playerId] == revealed && flowers.values.sum() == revealed + 1, flowers.toString())
             if (revealed == 0) {
                 tableScreenshots("guobiao-optional-flowers-turn")
@@ -163,33 +159,9 @@ internal object AutotestGuobiaoOpeningStep : AutotestStep {
         }
         val tsumo = waitForAction(BuiltInGameActionIds.TSUMO)
         if (!check("Tsumo is offered after every kept flower is replaced", tsumo != null, offeredActions()) || tsumo == null) return
-        check("Both kept flowers are revealed", revealedFlowerCounts(tableId)[playerId] == KEPT_FLOWERS, revealedFlowerCounts(tableId).toString())
+        check("Both kept flowers are revealed", revealedFlowerCounts(tableId, GuobiaoPlayerTileAreaIds.FLOWERS)[playerId] == KEPT_FLOWERS, revealedFlowerCounts(tableId, GuobiaoPlayerTileAreaIds.FLOWERS).toString())
         check("Tsumo after replacing the kept flowers is accepted", submit(tsumo))
     }
-
-    /**
-     * 載入場景。
-     *
-     * @param scenarioId 場景識別碼。
-     * @return 載入成功時為 true。結果已記為檢查。
-     */
-    private suspend fun AutotestContext.loadScenario(scenarioId: String): Boolean {
-        val feedback = runCommand("mahjongcraft debug scenario load $scenarioId")
-        // 指令只排程載入，結果之後才以回饋送回。
-        val answered = waitUntil { feedback.answered }
-        val detail = feedback.failures.joinToString().ifEmpty { if (answered) null else "No result" }
-        return check("The scenario $scenarioId loads", answered && feedback.succeeded, detail)
-    }
-
-    /**
-     * 各家已亮出的花牌張數。
-     *
-     * @param tableId 牌桌。
-     * @return 以玩家識別碼對應張數。沒有對局時為空。
-     */
-    private suspend fun revealedFlowerCounts(tableId: Uuid): Map<Uuid, Int> = AutotestWorldServices.services().gameRepository.getGame(tableId)?.tableState?.players
-        ?.associate { player -> player.id to player.tileAreas[GuobiaoPlayerTileAreaIds.FLOWERS]?.tiles.orEmpty().size }
-        .orEmpty()
 
     /**
      * 等大三元的展示出現，標題亮出後截圖。
@@ -198,34 +170,12 @@ internal object AutotestGuobiaoOpeningStep : AutotestStep {
      * @return 展示內容正確而且截到標題時為 true。結果已記為檢查。
      */
     private suspend fun AutotestContext.watchShowcase(tableId: Uuid): Boolean {
-        val showcase = awaitCheck("The showcase stage spawns before the settlement panel", "the Guobiao showcase stage") {
-            val entities = client.level?.entitiesForRendering()?.toList().orEmpty()
-            val stage = entities.filterIsInstance<WinCelebrationShowcaseEntity>().firstOrNull { it.managedTableId == tableId }
-            when {
-                stage != null -> AutotestWaitOutcome.Ready(stage)
-                entities.any { it is WinSettlementPresentationEntity && it.managedTableId == tableId } -> AutotestWaitOutcome.Failed("The settlement panel spawned without a showcase")
-                else -> AutotestWaitOutcome.Pending("No showcase stage yet")
-            }
-        } ?: return false
+        val showcase = awaitShowcaseStage(tableId, "The showcase stage spawns before the settlement panel") ?: return false
         val cue = GuobiaoWinCelebrationCueIds.bigHand(GuobiaoFanType.BigThreeDragons)
         check("The showcase plays the Big Three Dragons title", showcase.wings.singleOrNull()?.cueKey == cue, showcase.wings.toString())
         if (!awaitShowcaseTick(showcase, TITLE_CAPTURE_TICK)) return false
         seatedScreenshot("guobiao-big-three-dragons-title", Vec3(showcase.x, showcase.y, showcase.z))
         return true
-    }
-
-    /**
-     * 中止牌桌上的對局讓共用牌桌回到房間，房間設定已改變時改回原本的設定。
-     *
-     * @param tableId 牌桌識別碼。
-     * @param original 房間原本的設定。
-     */
-    private suspend fun AutotestContext.restoreRoom(tableId: Uuid, original: GameConfig) {
-        val inRoom = endMatchAt(tableId, reasonId = ABORT_REASON_ID, diagnostic = "Autotest ends the Guobiao opening step")
-        if (!check("The table is a room at the end of the step", inRoom)) return
-        if (AutotestWorldServices.services().roomRepository.getRoom(tableId)?.gameConfig != original) {
-            applyRoomSettings(tableId, original, "The room uses its original settings")
-        }
     }
 
     /** 步驟中止對局時的原因。 */

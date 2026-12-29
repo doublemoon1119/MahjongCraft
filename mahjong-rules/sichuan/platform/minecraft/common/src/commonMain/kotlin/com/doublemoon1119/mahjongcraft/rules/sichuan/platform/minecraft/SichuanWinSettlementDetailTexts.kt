@@ -5,6 +5,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementQuant
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.EntryEmphasis
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.FallbackWinSettlementDetailTextFormatter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.PresentationValue
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.SingleQuantityDetailTextFormatter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.WinSettlementDetailTextFormatter
 import com.doublemoon1119.mahjongcraft.rules.sichuan.flow.SichuanWinSettlementIds
 import com.doublemoon1119.mahjongcraft.rules.sichuan.platform.minecraft.text.SichuanFanTranslationKeys
@@ -34,12 +35,5 @@ object SichuanWinSettlementDetailTexts {
     }
 
     /** 計入付款的番數：「N 番」。 */
-    val fanTotalText: WinSettlementDetailTextFormatter = object : WinSettlementDetailTextFormatter {
-        override fun quantities(quantities: List<WinSettlementQuantity>): PresentationValue.TextValue = quantities.singleOrNull()
-            ?.takeIf { it.unitId == SichuanWinSettlementIds.FAN_UNIT }
-            ?.let { PresentationValue.TextValue(SichuanTranslationKeys.SETTLEMENT_FAN_COUNT, listOf(it.amount.toString())) }
-            ?: FallbackWinSettlementDetailTextFormatter.quantities(quantities)
-
-        override fun entries(entries: List<WinSettlementDetailEntry>): PresentationValue.EntryListValue = FallbackWinSettlementDetailTextFormatter.entries(entries)
-    }
+    val fanTotalText: WinSettlementDetailTextFormatter = SingleQuantityDetailTextFormatter(SichuanWinSettlementIds.FAN_UNIT, SichuanTranslationKeys.SETTLEMENT_FAN_COUNT)
 }

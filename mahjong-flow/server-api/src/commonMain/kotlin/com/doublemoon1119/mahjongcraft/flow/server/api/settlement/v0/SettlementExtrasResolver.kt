@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.flow.server.api.settlement.v0
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.GameAbortReasonIds
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.RuleContractViolationException
+import com.doublemoon1119.mahjongcraft.flow.server.api.settlement.v0.platform.PaymentReasonTally
 import com.doublemoon1119.mahjongcraft.flow.server.api.settlement.v0.platform.requireValidRuleComponents
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentSet
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule

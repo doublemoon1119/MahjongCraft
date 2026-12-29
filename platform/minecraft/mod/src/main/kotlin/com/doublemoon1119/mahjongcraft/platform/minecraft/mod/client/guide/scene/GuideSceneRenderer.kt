@@ -379,13 +379,8 @@ internal class GuideSceneRenderer(
             }
             scene.figures.forEach { figure ->
                 val region = figure.region ?: return@forEach
-                add(
-                    element = region to projectBox(
-                        matrix = sceneToScreen,
-                        min = Vector3f((figure.x - FIGURE_HALF_WIDTH).toFloat(), figure.y.toFloat(), (figure.z - FIGURE_HALF_WIDTH).toFloat()),
-                        max = Vector3f((figure.x + FIGURE_HALF_WIDTH).toFloat(), (figure.y + FIGURE_HEIGHT).toFloat(), (figure.z + FIGURE_HALF_WIDTH).toFloat()),
-                    ),
-                )
+                val (min, max) = figureBox(figure)
+                add(region to projectBox(sceneToScreen, min, max))
             }
             scene.roundInfo?.let { info ->
                 val center = sceneToScreen.transformPosition(Vector3f(info.x.toFloat(), info.y.toFloat(), info.z.toFloat()))
@@ -443,6 +438,17 @@ internal class GuideSceneRenderer(
             Pair(Vector3f(centerX + PLAYER_PANEL_DISTANCE, y - PLAYER_PANEL_HALF_HEIGHT, centerZ - PLAYER_PANEL_HALF_WIDTH), Vector3f(centerX + PLAYER_PANEL_DISTANCE, y + PLAYER_PANEL_HALF_HEIGHT, centerZ + PLAYER_PANEL_HALF_WIDTH)),
         )
     }
+
+    /**
+     * 一個人物在場景中的範圍。
+     *
+     * @param figure 人物。
+     * @return 範圍的最小角與最大角。
+     */
+    private fun figureBox(figure: GuideSceneFigure): Pair<Vector3f, Vector3f> = Pair(
+        first = Vector3f((figure.x - FIGURE_HALF_WIDTH).toFloat(), figure.y.toFloat(), (figure.z - FIGURE_HALF_WIDTH).toFloat()),
+        second = Vector3f((figure.x + FIGURE_HALF_WIDTH).toFloat(), (figure.y + FIGURE_HEIGHT).toFloat(), (figure.z + FIGURE_HALF_WIDTH).toFloat()),
+    )
 
     /**
      * 依序繪製麻將機器人。
@@ -1023,10 +1029,8 @@ internal class GuideSceneRenderer(
             includeBox(corner, Vector3f(corner).add(1f, 1f, 1f))
         }
         scene.figures.forEach { figure ->
-            includeBox(
-                minCorner = Vector3f((figure.x - FIGURE_HALF_WIDTH).toFloat(), figure.y.toFloat(), (figure.z - FIGURE_HALF_WIDTH).toFloat()),
-                maxCorner = Vector3f((figure.x + FIGURE_HALF_WIDTH).toFloat(), (figure.y + FIGURE_HEIGHT).toFloat(), (figure.z + FIGURE_HALF_WIDTH).toFloat()),
-            )
+            val (min, max) = figureBox(figure)
+            includeBox(min, max)
         }
         scene.props.forEach { prop ->
             val radius = (prop.radius * prop.scale).toFloat()

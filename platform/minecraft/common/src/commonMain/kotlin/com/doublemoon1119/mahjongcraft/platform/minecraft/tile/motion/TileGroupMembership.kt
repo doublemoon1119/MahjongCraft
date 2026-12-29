@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.smoothStep
 import kotlin.math.asin
 import kotlin.math.sin
 import kotlin.uuid.Uuid
@@ -101,11 +102,8 @@ class TileGroupMembership(private val durationTicks: Double = DEFAULT_DURATION_T
 
     /** 一張牌跟著移動多少，見 [weightOf]。 */
     private fun weightOf(member: Member): Double = member.departedTicks
-        ?.let { member.departureWeight * eased((1.0 - it / durationTicks).coerceAtLeast(0.0)) }
-        ?: eased(member.progress)
-
-    /** 頭尾放慢的進度。 */
-    private fun eased(progress: Double): Double = progress * progress * (3 - 2 * progress)
+        ?.let { member.departureWeight * smoothStep(1.0 - it / durationTicks) }
+        ?: smoothStep(member.progress)
 
     /** 緩動後等於 [weight] 的進度，與 [eased] 相反。 */
     private fun progressAt(weight: Double): Double = 0.5 - sin(asin((1 - 2 * weight).coerceIn(-1.0, 1.0)) / 3)

@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.rules.hongkong.logic
 
 import com.doublemoon1119.mahjongcraft.logic.base.ExhaustiveDrawReason
+import com.doublemoon1119.mahjongcraft.logic.base.FlowerTiles
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
 import com.doublemoon1119.mahjongcraft.logic.base.MeldType
@@ -23,6 +24,7 @@ import com.doublemoon1119.mahjongcraft.logic.table.DrawFollowUpPolicy
 import com.doublemoon1119.mahjongcraft.logic.table.ForcedRoundEndDeclaration
 import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
 import com.doublemoon1119.mahjongcraft.logic.table.MatchProgressionPolicy
+import com.doublemoon1119.mahjongcraft.logic.table.PlainDiscardPile
 import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionClassification
 import com.doublemoon1119.mahjongcraft.logic.table.RoundTransitionContext
 import com.doublemoon1119.mahjongcraft.logic.table.RoundTransitionDirective
@@ -31,7 +33,6 @@ import com.doublemoon1119.mahjongcraft.logic.table.SupplementalDrawPolicy
 import com.doublemoon1119.mahjongcraft.logic.table.SupplementalDrawReasonIds
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.action.HONG_KONG_REVEAL_FLOWER_ACTION
-import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.component.HongKongDiscardPile
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.component.HongKongLiability
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.component.HongKongPendingFlower
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.component.HongKongPlayerComponents
@@ -46,7 +47,6 @@ import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.opening.HongKongWall
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.scoring.HongKongHandValueCalculator
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.scoring.HongKongHandValueContextCalculator
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.scoring.HongKongPaymentCalculator
-import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.tile.HongKongTileTypes
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.wall.HongKongReplacementWall
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.wall.HongKongWallFactory
 import kotlin.uuid.Uuid
@@ -112,7 +112,7 @@ class HongKongRuleModule(
         return if (config.dealerRepeats && isDealerWin) RoundTransitionDirective.RepeatDealer else RoundTransitionDirective.PassToNextSeat
     }
 
-    override fun createDiscardPile(): HongKongDiscardPile = HongKongDiscardPile()
+    override fun createDiscardPile(): PlainDiscardPile = PlainDiscardPile()
 
     override fun createShantenCalculator(): HongKongShantenCalculator = HongKongShantenCalculator()
 
@@ -165,7 +165,7 @@ class HongKongRuleModule(
     /** 從摸牌位或立牌中找出要亮出的花牌。 */
     override fun tileSetAsideBy(player: MahjongPlayer, action: GameAction.Extension): IdentifiedTile? {
         if (action != HONG_KONG_REVEAL_FLOWER_ACTION) return null
-        return (listOfNotNull(player.hand.lastDrawn) + player.hand.tiles).firstOrNull { HongKongTileTypes.isFlower(it.tile) }
+        return (listOfNotNull(player.hand.lastDrawn) + player.hand.tiles).firstOrNull { FlowerTiles.isFlower(it.tile) }
     }
 
     /** 亮出花牌，並記下尚待補牌的進度，由補花流程接續。公開證據由共用的移出流程記錄。 */

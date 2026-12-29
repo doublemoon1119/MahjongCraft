@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.command
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.onOffText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftMessageKeys
 import net.minecraft.ChatFormatting
 import net.minecraft.network.chat.Component
@@ -14,8 +15,7 @@ import net.minecraft.network.chat.MutableComponent
  */
 internal fun clientSettingUnchangedMessage(settingName: Component, enabled: Boolean): MutableComponent = clientSettingUnchangedMessage(
     settingName = settingName,
-    value = Component.translatable(if (enabled) MinecraftMessageKeys.AUTOMATIC_CONTROL_STATE_ON else MinecraftMessageKeys.AUTOMATIC_CONTROL_STATE_OFF)
-        .withStyle(if (enabled) ChatFormatting.GREEN else ChatFormatting.RED),
+    value = onOffText(enabled),
 )
 
 /**

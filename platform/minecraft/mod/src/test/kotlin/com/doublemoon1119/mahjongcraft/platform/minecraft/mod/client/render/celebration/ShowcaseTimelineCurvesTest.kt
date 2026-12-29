@@ -117,12 +117,9 @@ class ShowcaseTimelineCurvesTest {
         assertTrue(late > 0.6, "Expected the flash to stay lit most of the time, got $late.")
     }
 
-    /** 平滑曲線與緩出曲線的端點與中點。 */
+    /** 緩出曲線與線性內插的端點與中點。 */
     @Test
     fun `keeps the easing endpoints`() {
-        assertEquals(0.0, ShowcaseTimelineCurves.smoothStep(0.0))
-        assertEquals(0.5, ShowcaseTimelineCurves.smoothStep(0.5))
-        assertEquals(1.0, ShowcaseTimelineCurves.smoothStep(1.0))
         assertEquals(0.0, ShowcaseTimelineCurves.easeOut(0.0))
         assertEquals(0.75, ShowcaseTimelineCurves.easeOut(0.5))
         assertEquals(1.0, ShowcaseTimelineCurves.easeOut(1.0))

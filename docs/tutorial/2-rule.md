@@ -33,7 +33,6 @@ object TwinsIds {
     const val RULE_CONFIG: String = "my_mahjong:twins/rule_config"
     const val SCORE_CONFIG: String = "my_mahjong:twins/score_config"
     const val GAME_LENGTH: String = "my_mahjong:twins/game_length"
-    const val DISCARD_PILE: String = "my_mahjong:twins/discard_pile"
     const val WALL_EMPTY: String = "my_mahjong:twins/wall_empty"
 }
 
@@ -188,43 +187,6 @@ internal object TwinsOpening : RoundOpeningProcedure {
 }
 ```
 
-The discard pile is part of the rule because some rules remember more than the tiles, such as which discard declared
-riichi. This one only keeps the tiles in order.
-
-File: `src/main/kotlin/com/example/mymahjong/TwinsDiscardPile.kt`
-
-```kotlin
-package com.example.mymahjong
-
-import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
-import com.doublemoon1119.mahjongcraft.logic.component.ComponentSet
-import com.doublemoon1119.mahjongcraft.logic.table.DiscardPile
-
-data class TwinsDiscardPile(
-    override val entries: List<DiscardPile.DiscardEntry> = emptyList(),
-) : DiscardPile<DiscardPile.DiscardEntry> {
-    override fun discard(entry: DiscardPile.DiscardEntry): TwinsDiscardPile = copy(entries = entries + entry)
-
-    override fun discardTile(tile: IdentifiedTile): TwinsDiscardPile = discard(DiscardPile.DiscardEntry(tile))
-
-    // Called when another player takes the last discard. The entry stays and is marked as taken.
-    override fun takeLast(): TwinsDiscardPile {
-        val last = entries.lastOrNull() ?: return this
-        return copy(entries = entries.dropLast(1) + last.withTaken())
-    }
-
-    override fun replaceTile(tile: IdentifiedTile): TwinsDiscardPile {
-        require(entries.count { !it.isTaken && it.tile.id == tile.id } == 1) { "The tile is not in this discard pile" }
-        return copy(entries = entries.map { if (!it.isTaken && it.tile.id == tile.id) it.withTile(tile) else it })
-    }
-
-    override fun replaceEntryComponents(index: Int, components: ComponentSet): TwinsDiscardPile {
-        require(index in entries.indices) { "There is no entry $index" }
-        return copy(entries = entries.mapIndexed { position, entry -> if (position == index) entry.withComponents(components) else entry })
-    }
-}
-```
-
 ## Judgments
 
 These answer questions about a hand:
@@ -317,6 +279,9 @@ internal object TwinsHandValueCalculator : HandValueCalculator<TwinsHandValueCon
 The module connects the parts and settles the round. `declareTsumo` decides whether the player really wins and who
 pays how much. It is called on the server, so a client cannot win with a hand that is not complete.
 
+`PlainDiscardPile` keeps the discards in order. A rule that has to remember more, such as which discard declared riichi,
+implements `DiscardPile` itself and registers a save format for it like the ones below.
+
 File: `src/main/kotlin/com/example/mymahjong/TwinsRuleModule.kt`
 
 ```kotlin
@@ -337,6 +302,7 @@ import com.doublemoon1119.mahjongcraft.logic.module.WinResolutionResult
 import com.doublemoon1119.mahjongcraft.logic.module.WinSettlementResult
 import com.doublemoon1119.mahjongcraft.logic.table.DiscardPile
 import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
+import com.doublemoon1119.mahjongcraft.logic.table.PlainDiscardPile
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.TileWallFactory
 import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallLayout
@@ -355,7 +321,7 @@ internal class TwinsRuleModule(
 
     override fun createRoundOpeningProcedure(playerCount: Int): RoundOpeningProcedure = TwinsOpening
 
-    override fun createDiscardPile(): DiscardPile<*> = TwinsDiscardPile()
+    override fun createDiscardPile(): DiscardPile<*> = PlainDiscardPile()
 
     override fun createShantenCalculator(): ShantenCalculator = TwinsShantenCalculator
 
@@ -407,19 +373,16 @@ others. Override the ones your rule needs.
 
 ## Network and save formats
 
-The settings, the discard pile and the draw reason are your own classes, so MahjongCraft cannot send or save them by
-itself. For each one, you register a serializable class and how to convert it. The two formats are separate: you can
-change what is sent without breaking saved games.
+The settings and the draw reason are your own classes, so MahjongCraft cannot send or save them by itself. For each
+one, you register a serializable class and how to convert it. The two formats are separate: you can change what is sent
+without breaking saved games.
 
 File: `src/main/kotlin/com/example/mymahjong/TwinsFormats.kt`
 
 ```kotlin
 package com.example.mymahjong
 
-import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.DiscardEntryPersistenceDto
 import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.PersistenceDtoDefinition
-import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.toDomain
-import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.toPersistenceDto
 import com.doublemoon1119.mahjongcraft.format.persistence.api.registration.v0.PersistenceRegistrars
 import com.doublemoon1119.mahjongcraft.format.protocol.api.extension.v0.DtoDefinition
 import com.doublemoon1119.mahjongcraft.format.protocol.api.registration.v0.NetworkDtoRegistrars
@@ -489,9 +452,6 @@ internal fun registerTwinsNetworkDtos(registries: NetworkDtoRegistrars) {
 internal data class SavedTwinsRuleConfig(val paymentPerPlayer: Int, val roundCount: Int)
 
 @Serializable
-internal data class SavedTwinsDiscardPile(val entries: List<DiscardEntryPersistenceDto>)
-
-@Serializable
 internal data object SavedTwinsWallEmpty
 
 internal fun registerTwinsPersistenceDtos(registries: PersistenceRegistrars) {
@@ -502,15 +462,6 @@ internal fun registerTwinsPersistenceDtos(registries: PersistenceRegistrars) {
             serializer = SavedTwinsRuleConfig.serializer(),
             toDto = { SavedTwinsRuleConfig(it.paymentPerPlayer, it.roundCount) },
             toDomain = { TwinsRuleConfig(it.paymentPerPlayer, it.roundCount) },
-        ),
-    )
-    registries.discardPiles.register(
-        PersistenceDtoDefinition(
-            typeKey = TwinsIds.DISCARD_PILE,
-            domainClass = TwinsDiscardPile::class,
-            serializer = SavedTwinsDiscardPile.serializer(),
-            toDto = { pile, converter -> SavedTwinsDiscardPile(pile.entries.map { it.toPersistenceDto(converter.components) }) },
-            toDomain = { saved, converter -> TwinsDiscardPile(saved.entries.map { it.toDomain(converter.components) }) },
         ),
     )
     registries.exhaustiveDrawReasons.register(

@@ -7,7 +7,6 @@ import com.doublemoon1119.mahjongcraft.logic.base.RelativeDirection
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.DebugGameScenario
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.DebugGameScenarioContext
-import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.DebugGameScenarioPresentation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.DebugGameScenarioResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.DebugScriptedAiStrategy
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.formalFirstRoundKeepingSeats
@@ -42,27 +41,10 @@ private object SichuanOpeningScenario : DebugGameScenario {
     override val id: String = "mahjongcraft:sichuan/debug/opening"
 
     override fun build(context: DebugGameScenarioContext): DebugGameScenarioResult {
-        val currentGame = context.currentGame
         val config = sichuanScenarioConfig(context)
         val module = SichuanRuleModule(SichuanRuleModuleIds.SICHUAN, config)
         val initialization = formalFirstRoundKeepingSeats(context, module, dealerPlayerId = context.invokingPlayerId)
-        val dealt = initialization.tableState
-        val dealOrderHandTileIdsBySeatIndex = dealt.players.withIndex().associate { (seatIndex, player) ->
-            seatIndex to player.hand.tiles.map { tile -> tile.id }
-        }
-        val organized = dealt.copy(players = dealt.players.map { player -> player.copy(hand = player.hand.organize(module.tileOrder)) })
-        val postFlipHandTileIdsBySeatIndex = organized.players.withIndex().associate { (seatIndex, player) ->
-            seatIndex to player.hand.tiles.map { tile -> tile.id }
-        }
-        return DebugGameScenarioResult(
-            game = currentGame.withTableState(organized),
-            wallStructure = requireNotNull(initialization.wallStructure) { "Sichuan initialization did not produce wall structure" },
-            wallLayout = requireNotNull(initialization.initialPhysicalWallLayout) { "Sichuan initialization did not produce physical wall layout" },
-            presentation = DebugGameScenarioPresentation.InitialRound(
-                dealOrderHandTileIdsBySeatIndex = dealOrderHandTileIdsBySeatIndex,
-                postFlipHandTileIdsBySeatIndex = postFlipHandTileIdsBySeatIndex,
-            ),
-        )
+        return openingScenarioResult(context, module, initialization)
     }
 }
 

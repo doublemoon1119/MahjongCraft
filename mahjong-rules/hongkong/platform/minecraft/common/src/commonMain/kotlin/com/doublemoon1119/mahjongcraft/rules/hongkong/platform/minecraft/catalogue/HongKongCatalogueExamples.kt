@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.rules.hongkong.platform.minecraft.catalogue
 
+import com.doublemoon1119.mahjongcraft.logic.base.FlowerTiles
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.TileFaceView
 import com.doublemoon1119.mahjongcraft.logic.base.TileTypeId
@@ -8,7 +9,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.v0.RuleC
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.v0.RuleCatalogueTileGroupRole
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.v0.catalogueTiles
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.fan.HongKongFanType
-import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.tile.HongKongTileTypes
 
 /**
  * 取得番種的牌例。
@@ -40,7 +40,7 @@ internal fun hongKongCatalogueExample(type: HongKongFanType): RuleCatalogueExamp
         descriptionKey = HongKongCatalogueKeys.EXAMPLE_CONSECUTIVE_KONGS,
     )
     HongKongFanType.NineGates -> hand("s1 s1 s1 s2 s3 s4 s5 s6 s7 s8 s9 s9 s9", winning = "s5")
-    HongKongFanType.BigFlowerWin -> hongKongFlowersExample(HongKongTileTypes.ALL)
+    HongKongFanType.BigFlowerWin -> hongKongFlowersExample(FlowerTiles.ALL)
     HongKongFanType.FullFlush -> hand("m1 m1 m1 m2 m3 m4 m5 m6 m7 m9 m9 m7 m8", winning = "m6")
     HongKongFanType.BigThreeDragons -> hand("R R R G G G Wh Wh Wh m1 m2 p9 p9", winning = "m3")
     HongKongFanType.HalfFlush -> hand("m1 m2 m3 m5 m6 m7 m9 m9 E E E m4 m5", winning = "m3")
@@ -50,7 +50,7 @@ internal fun hongKongCatalogueExample(type: HongKongFanType): RuleCatalogueExamp
         melds = listOf(open("m2 m2 m2"), open("p8 p8 p8"), open("G G G")),
     )
     HongKongFanType.SmallThreeDragons -> hand("R R R G G G Wh Wh m2 m3 m4 s6 s7", winning = "s8")
-    HongKongFanType.SmallFlowerWin -> hongKongFlowersExample(HongKongTileTypes.ALL.dropLast(1))
+    HongKongFanType.SmallFlowerWin -> hongKongFlowersExample(FlowerTiles.ALL.dropLast(1))
     HongKongFanType.AllSequences,
     HongKongFanType.SelfDraw,
     HongKongFanType.NoFlowers,
@@ -84,9 +84,9 @@ internal fun hongKongCatalogueExample(type: HongKongFanType): RuleCatalogueExamp
     )
     HongKongFanType.RobbingKong -> hand(READY_HAND, winning = "s3", descriptionKey = HongKongCatalogueKeys.EXAMPLE_ROBBING_KONG)
     HongKongFanType.LastWallTile -> hand(READY_HAND, winning = "s3", descriptionKey = HongKongCatalogueKeys.EXAMPLE_LAST_DRAW)
-    HongKongFanType.FlowerSet -> hongKongFlowersExample(HongKongTileTypes.SEASONS)
+    HongKongFanType.FlowerSet -> hongKongFlowersExample(FlowerTiles.SEASONS)
     HongKongFanType.SeatFlower -> hongKongFlowersExample(
-        flowers = listOf(HongKongTileTypes.SUMMER, HongKongTileTypes.ORCHID),
+        flowers = listOf(FlowerTiles.SUMMER, FlowerTiles.ORCHID),
         descriptionKey = HongKongCatalogueKeys.EXAMPLE_SEAT_FLOWERS,
     )
 }

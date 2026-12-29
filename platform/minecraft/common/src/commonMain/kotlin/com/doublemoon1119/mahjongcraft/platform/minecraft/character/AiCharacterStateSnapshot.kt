@@ -19,4 +19,18 @@ data class AiCharacterStateSnapshot(
     val sessionId: Uuid,
     val revision: Long,
     val claimedParticipants: Map<RoomParticipantIdentity, Uuid> = emptyMap(),
-)
+) {
+    /**
+     * 一張桌子上各 AI 目前的角色：對局中使用開局時固定的外觀，房間中使用目前的選擇。
+     *
+     * @param tableId 要查詢的桌子。
+     * @param registry 查詢角色描述的登記。
+     * @return 依 AI UUID 索引的角色。角色資料無法讀取時為空。
+     */
+    fun tableCharacters(tableId: Uuid, registry: AiCharacterRegistry): Map<Uuid, AiCharacterSnapshot> {
+        val metadata = characters ?: return emptyMap()
+        val game = authoritative.games[tableId]
+        if (game != null) return metadata.matchPlayers(game.matchId)
+        return metadata.selectedPlayers(tableId).mapValues { (playerId, id) -> metadata.participant(playerId) ?: AiCharacterSnapshot(id, registry.find(id)) }
+    }
+}

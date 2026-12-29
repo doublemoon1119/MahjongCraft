@@ -14,7 +14,6 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
-import kotlinx.serialization.json.intOrNull
 
 /**
  * 牌譜為每份桌況保存的呈現附註，回放時與遊戲中用同樣的資料擺牌與畫出桌上的資訊。
@@ -116,7 +115,7 @@ data class ReplayTableNotes(
                 is JsonArray -> value.map { ReplayWallLayoutFormat.decodePlacement(it) ?: return null }.toSet()
                 else -> return null
             }
-            val seed = root[SCATTER_SEED]?.let { integer(it) ?: return null }
+            val seed = root[SCATTER_SEED]?.let { it.noteInteger ?: return null }
             val roundInfo = root[ROUND_INFO]?.let { lines(it) ?: return null }.orEmpty()
             val tableInfo = root[TABLE_INFO]?.let { lines(it) ?: return null } ?: roundInfo.map(::withSharedRemainingKey)
             val indicators = root[INDICATORS]?.let { ReplayPanelNotesFormat.decodeIndicators(it) ?: return null }.orEmpty()
@@ -128,7 +127,7 @@ data class ReplayTableNotes(
             val drawHands = when (val value = root[DRAW_HANDS]) {
                 null -> emptyMap()
                 is JsonObject -> value.entries.associate { (seat, revealed) ->
-                    val seatIndex = seat.toIntOrNull()?.takeIf { it >= 0 && seat == it.toString() } ?: return null
+                    val seatIndex = noteSeatIndex(seat) ?: return null
                     seatIndex to ((revealed as? JsonPrimitive)?.takeUnless { it.isString }?.booleanOrNull ?: return null)
                 }
                 else -> return null
@@ -161,13 +160,5 @@ data class ReplayTableNotes(
          * @return 使用共用 key 的文字行。
          */
         private fun withSharedRemainingKey(line: RoundInfoLine): RoundInfoLine = if (line.key == RIICHI_WALL_REMAINING) line.copy(key = BuiltInRoundInfoLineKeys.WALL_REMAINING) else line
-
-        /**
-         * 讀取整數。
-         *
-         * @param value 待讀取的值。
-         * @return 整數。不是整數時為 null。
-         */
-        private fun integer(value: JsonElement): Int? = (value as? JsonPrimitive)?.takeUnless { it.isString }?.intOrNull
     }
 }

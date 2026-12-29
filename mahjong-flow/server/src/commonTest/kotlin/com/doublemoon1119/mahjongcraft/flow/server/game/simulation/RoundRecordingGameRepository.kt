@@ -85,6 +85,16 @@ internal class RoundRecordingGameRepository(
         observe(state.id)
     }
 
+    /**
+     * 放入從存檔讀回的 [game]，之後從這個狀態接著推進。
+     *
+     * @param game 讀回的對局。
+     */
+    suspend fun restore(game: Game) {
+        delegate.setGame(game)
+        observe(game.id)
+    }
+
     override suspend fun <T> updateGameConcluding(
         gameId: Uuid,
         history: (Game?, Game?, T) -> List<HistoryEventDraft>,

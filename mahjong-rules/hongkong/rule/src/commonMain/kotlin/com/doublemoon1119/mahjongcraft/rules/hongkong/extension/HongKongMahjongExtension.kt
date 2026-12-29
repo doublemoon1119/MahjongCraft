@@ -18,17 +18,14 @@ import com.doublemoon1119.mahjongcraft.format.protocol.api.registration.v0.Netwo
 import com.doublemoon1119.mahjongcraft.format.protocol.component.ComponentViewNetworkDefinition
 import com.doublemoon1119.mahjongcraft.logic.api.registration.v0.ComponentRegistrar
 import com.doublemoon1119.mahjongcraft.logic.api.registration.v0.MahjongModuleRegistrar
-import com.doublemoon1119.mahjongcraft.logic.api.registration.v0.TileTypeRegistrar
 import com.doublemoon1119.mahjongcraft.logic.base.toValue
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleDefinition
-import com.doublemoon1119.mahjongcraft.logic.tile.TileTypeDefinition
 import com.doublemoon1119.mahjongcraft.metadata.MahjongCraftMetadata
 import com.doublemoon1119.mahjongcraft.rules.hongkong.ai.HongKongOpponentModel
 import com.doublemoon1119.mahjongcraft.rules.hongkong.ai.HongKongRuleDecisionAi
 import com.doublemoon1119.mahjongcraft.rules.hongkong.flow.HongKongWinCelebrationCueResolver
 import com.doublemoon1119.mahjongcraft.rules.hongkong.flow.server.HongKongFlowerRuleDecisionResolver
 import com.doublemoon1119.mahjongcraft.rules.hongkong.flow.server.HongKongWinSettlementDetailResolver
-import com.doublemoon1119.mahjongcraft.rules.hongkong.format.persistence.HongKongDiscardPilePersistenceDto
 import com.doublemoon1119.mahjongcraft.rules.hongkong.format.persistence.HongKongExhaustiveDrawReasonPersistenceDto
 import com.doublemoon1119.mahjongcraft.rules.hongkong.format.persistence.HongKongGameActionPersistenceDto
 import com.doublemoon1119.mahjongcraft.rules.hongkong.format.persistence.HongKongLiabilityPersistenceDto
@@ -50,7 +47,6 @@ import com.doublemoon1119.mahjongcraft.rules.hongkong.format.protocol.toDomain
 import com.doublemoon1119.mahjongcraft.rules.hongkong.format.protocol.toHongKongDto
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.HongKongRuleModule
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.action.HongKongGameAction
-import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.component.HongKongDiscardPile
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.component.HongKongPassedOpeningFlowerWin
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.component.HongKongPlayerComponentViews
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.component.HongKongPlayerComponents
@@ -61,7 +57,6 @@ import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.config.HongKongGameL
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.config.HongKongRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.config.HongKongRuleModuleIds
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.config.HongKongScoreConfig
-import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.tile.HongKongTileTypes
 
 /**
  * 香港麻將 extension。
@@ -77,10 +72,6 @@ object HongKongMahjongExtension : MahjongExtension {
 
     override fun registerRuleModules(registry: MahjongModuleRegistrar) {
         registry.register(MahjongModuleDefinition(HongKongRuleConfig::class, HongKongRuleModuleIds.HONG_KONG) { config, id -> HongKongRuleModule(id, config) })
-    }
-
-    override fun registerTileTypes(registry: TileTypeRegistrar) {
-        HongKongTileTypes.ALL.forEach { id -> registry.register(TileTypeDefinition(id)) }
     }
 
     override fun registerComponents(registry: ComponentRegistrar) {
@@ -185,16 +176,6 @@ object HongKongMahjongExtension : MahjongExtension {
                 serializer = HongKongRuleConfigPersistenceDto.serializer(),
                 toDto = HongKongRuleConfig::toPersistenceDto,
                 toDomain = HongKongRuleConfigPersistenceDto::toDomain,
-                compactInReplay = true,
-            ),
-        )
-        registries.discardPiles.register(
-            definition = PersistenceDtoDefinition(
-                typeKey = HongKongPersistenceKeys.DISCARD_PILE,
-                domainClass = HongKongDiscardPile::class,
-                serializer = HongKongDiscardPilePersistenceDto.serializer(),
-                toDto = { value, converter -> value.toPersistenceDto(converter.components) },
-                toDomain = { dto, converter -> dto.toDomain(converter.components) },
                 compactInReplay = true,
             ),
         )

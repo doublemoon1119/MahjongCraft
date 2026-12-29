@@ -197,6 +197,7 @@ class TaiwanFlowerFlowTest {
     private fun flower(index: Int): IdentifiedTile = flowerTiles()[index]
 
     /** 建立八種花牌。 */
+    @Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
     private fun flowerTiles(): List<IdentifiedTile> = TaiwanTileTypes.ALL.map { ordinary(Tile.Extension(it)) }
 
     /** 建立一張指定牌面的牌。 */

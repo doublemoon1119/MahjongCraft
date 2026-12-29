@@ -1,16 +1,16 @@
 package com.doublemoon1119.mahjongcraft.rules.taiwan.logic.flower
 
-import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.drawFromReservedWall
+import com.doublemoon1119.mahjongcraft.logic.table.drawReplacementTile
 import com.doublemoon1119.mahjongcraft.logic.table.layout.policy.PhysicalWallLayoutTransitionContext
 import com.doublemoon1119.mahjongcraft.logic.table.layout.policy.PhysicalWallLayoutTransitionDecision
+import com.doublemoon1119.mahjongcraft.logic.table.revealTileToArea
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanPlayerTileAreaIds
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.layout.TaiwanPhysicalWallLayoutPolicy
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tile.TaiwanTileTypes
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tile.flowers
 import kotlin.uuid.Uuid
 
 /** 台灣麻將公開花牌與從保留區補牌的純狀態操作。 */
@@ -34,27 +34,14 @@ object TaiwanFlowerReplacement {
      * @param flower 要公開的花牌。
      * @return 更新後桌況。牌不在該玩家手中或不是花牌時為 null。
      */
+    @Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
     fun reveal(
         tableState: TableState,
         playerId: Uuid,
         flower: IdentifiedTile,
     ): TableState? {
         if (!TaiwanTileTypes.isFlower(flower.tile)) return null
-        val index = tableState.players.indexOfFirst { it.id == playerId }
-        if (index == -1) return null
-        val player = tableState.players[index]
-        if (flower !in player.hand.standingTiles) return null
-        val remainingTiles = player.hand.tiles.filterNot { it.id == flower.id }
-        val remainingDrawn = player.hand.lastDrawn?.takeUnless { it.id == flower.id }
-        val flowers = player.flowers + flower
-        val updated = player.copy(
-            hand = player.hand.copy(tiles = remainingTiles, lastDrawn = remainingDrawn),
-            tileAreas = player.tileAreas.withArea(TaiwanPlayerTileAreaIds.FLOWERS, flowers),
-        ).recordAction(TAIWAN_REVEAL_FLOWER_ACTION)
-        return tableState.copy(
-            players = tableState.players.toMutableList().apply { this[index] = updated },
-            publicTileEvidenceIds = tableState.publicTileEvidenceIds + flower.id,
-        )
+        return tableState.revealTileToArea(playerId, flower, TaiwanPlayerTileAreaIds.FLOWERS, TAIWAN_REVEAL_FLOWER_ACTION)
     }
 
     /**
@@ -72,23 +59,14 @@ object TaiwanFlowerReplacement {
     ): Supplemented? {
         require(replacementsRemaining > 0) { "Remaining replacement count must be positive" }
         val supplement = drawFromReservedWall(tableState) ?: return null
-        val index = tableState.players.indexOfFirst { it.id == playerId }
-        if (index == -1) return null
-        val player = tableState.players[index]
-        val hand = player.hand
+        if (tableState.players.none { it.id == playerId }) return null
         val replacement = supplement.drawnTiles.single()
-        val normalizedTiles = hand.lastDrawn?.let { hand.tiles + it } ?: hand.tiles
-        val updated = player.copy(
-            hand = hand.copy(tiles = normalizedTiles, lastDrawn = replacement),
-        ).recordAction(GameAction.Draw)
-        val remainingWallIds = (supplement.tileWall.getAllTiles() + supplement.reservedWallTiles)
-            .mapTo(mutableSetOf()) { it.id }
-        var result = tableState.copy(
-            players = tableState.players.toMutableList().apply { this[index] = updated },
+        var result = tableState.drawReplacementTile(
+            playerId = playerId,
+            tile = replacement,
             tileWall = supplement.tileWall,
             reservedWallTiles = supplement.reservedWallTiles,
-            physicalWallLayout = tableState.physicalWallLayout?.retainOnly(remainingWallIds),
-        )
+        ).tableState
         val currentLayout = tableState.physicalWallLayout
         if (currentLayout != null) {
             val config = tableState.config as? TaiwanRuleConfig

@@ -19,6 +19,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.awaitWhileMatchAt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.endMatchAt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.ensureGameRunning
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.loadScenario
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.observeAfterActionVoice
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.offeredActions
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.startAutomaticOneHandMatch
@@ -349,10 +350,7 @@ internal object AutotestTablePresentationStep : AutotestStep {
      */
     private suspend fun AutotestContext.checkHeldWorkAfterClear(tableId: Uuid) {
         if (!check("A game is ready before the held-work scenario", ensureGameRunning())) return
-        val feedback = runCommand("mahjongcraft debug scenario load $SCENARIO_ID")
-        val answered = waitUntil { feedback.answered }
-        val detail = feedback.failures.joinToString().ifEmpty { if (answered) null else "No result" }
-        if (!check("The held-work scenario loads", answered && feedback.succeeded, detail)) return
+        if (!loadScenario(SCENARIO_ID, "The held-work scenario loads")) return
         if (!check("The held-work scenario presentation finishes", waitUntilTableIdle())) return
         val matchId = AutotestWorldServices.services().authoritativeStore.state.value.games[tableId]?.matchId
         if (!check("The held-work scenario has a game at the table", matchId != null) || matchId == null) return

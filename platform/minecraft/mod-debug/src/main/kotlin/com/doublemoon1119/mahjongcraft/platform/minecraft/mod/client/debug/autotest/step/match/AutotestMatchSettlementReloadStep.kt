@@ -16,8 +16,11 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.endMatchAt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.endRoundByCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.ensureGameRunning
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.freeSharedTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.holdLocalTurn
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.loadScenario
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.offeredActions
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.restoreSharedTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.submit
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.waitForAction
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.waitUntilTableIdle
@@ -59,13 +62,7 @@ internal object AutotestMatchSettlementReloadStep : AutotestStep {
     override val requires: Set<String> = setOf(AutotestStepIds.TABLE)
 
     override suspend fun run(context: AutotestContext) {
-        val tableId = AutotestTable.tableId
-        if (!context.check("The table is set up", tableId != null)) return
-        checkNotNull(tableId)
-        if (!context.check("The table is a room before the step", context.endMatchAt(tableId, reasonId = ABORT_REASON_ID, diagnostic = "Autotest frees the table for a one-hand match"))) return
-        val original = AutotestWorldServices.services().roomRepository.getRoom(tableId)?.gameConfig
-        if (!context.check("The room has settings", original != null)) return
-        checkNotNull(original)
+        val (tableId, original) = context.freeSharedTable(ABORT_REASON_ID, "Autotest frees the table for a one-hand match") ?: return
         try {
             for (case in Case.entries) {
                 if (!context.checkCase(tableId, original, case)) break
@@ -78,11 +75,7 @@ internal object AutotestMatchSettlementReloadStep : AutotestStep {
             }
         }
         if (!context.check("The world is open at the end of the step", context.client.singleplayerServer != null)) return
-        val inRoom = context.endMatchAt(tableId, reasonId = ABORT_REASON_ID, diagnostic = "Autotest ends the match settlement reload step")
-        if (!context.check("The table is a room at the end of the step", inRoom)) return
-        if (AutotestWorldServices.services().roomRepository.getRoom(tableId)?.gameConfig != original) {
-            context.applyRoomSettings(tableId, original, "The room uses its original settings")
-        }
+        context.restoreSharedTable(tableId, original, ABORT_REASON_ID, "Autotest ends the match settlement reload step")
     }
 
     /** 案例：存檔時面板與桌面紀錄的狀態。 */
@@ -232,9 +225,7 @@ internal object AutotestMatchSettlementReloadStep : AutotestStep {
      * @return 立直被接受時為 true。
      */
     private suspend fun AutotestContext.declareRiichi(name: String): Boolean {
-        val feedback = runCommand("mahjongcraft debug scenario load $RIICHI_SCENARIO_ID")
-        val answered = waitUntil { feedback.answered }
-        if (!check("[$name] The scenario loads", answered && feedback.succeeded, feedback.failures.joinToString().ifEmpty { if (answered) null else "No result" })) return false
+        if (!loadScenario(RIICHI_SCENARIO_ID, "[$name] The scenario loads")) return false
         if (!check("[$name] The scenario presentation finishes", waitUntilTableIdle())) return false
         val riichi = waitForAction(RiichiGameAction.Riichi.id)
         if (!check("[$name] Riichi is offered", riichi != null, offeredActions()) || riichi == null) return false

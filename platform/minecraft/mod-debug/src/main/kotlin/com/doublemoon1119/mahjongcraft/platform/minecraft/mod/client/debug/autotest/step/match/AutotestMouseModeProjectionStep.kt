@@ -10,7 +10,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStepIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestWorldServices
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.AutotestTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.MOUSE_MODE_CAMERA_TICKS
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.MOUSE_MODE_TICKS
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.applyRoomSettings
@@ -18,11 +17,13 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.endMatchAt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.ensureGameRunning
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.enterMouseMode
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.freeSharedTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.leaveMouseMode
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.loadOwnSeatScenario
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.mouseModeCamera
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.mouseModeCameraSettled
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.offeredActions
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.restoreSharedTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.serverDecisionKey
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile.TileFaceProjectionPass
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientMahjongStateStore
@@ -46,13 +47,7 @@ internal object AutotestMouseModeProjectionStep : AutotestStep {
     override val requires: Set<String> = setOf(AutotestStepIds.TABLE)
 
     override suspend fun run(context: AutotestContext) {
-        val tableId = AutotestTable.tableId
-        if (!context.check("The table is set up", tableId != null)) return
-        checkNotNull(tableId)
-        if (!context.check("The table is a room before the step", context.endMatch(tableId))) return
-        val original = AutotestWorldServices.services().roomRepository.getRoom(tableId)?.gameConfig
-        if (!context.check("The room has settings", original != null)) return
-        checkNotNull(original)
+        val (tableId, original) = context.freeSharedTable(ABORT_REASON_ID, "Autotest frees the table for the tile projection") ?: return
         val config = configStore.current
         try {
             configStore.save(config.copy(mouseMode = MouseModeConfig()))
@@ -64,9 +59,7 @@ internal object AutotestMouseModeProjectionStep : AutotestStep {
                 context.client.setScreen(null)
                 context.leaveMouseMode()
                 configStore.save(config)
-                if (context.check("The table is a room at the end of the step", context.endMatch(tableId))) {
-                    context.applyRoomSettings(tableId, original, "The room uses its original settings")
-                }
+                context.restoreSharedTable(tableId, original, ABORT_REASON_ID, "Autotest frees the table for the tile projection")
             }
         }
     }

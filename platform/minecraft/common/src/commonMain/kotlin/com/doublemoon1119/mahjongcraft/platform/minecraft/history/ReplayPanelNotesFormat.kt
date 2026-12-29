@@ -18,7 +18,6 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.doubleOrNull
-import kotlinx.serialization.json.intOrNull
 
 /**
  * 牌譜呈現附註中玩家公開標記與桌上物件的精簡寫法：以短陣列代替具名物件，讓每筆交易之間的差異儘量小。
@@ -77,7 +76,7 @@ internal object ReplayPanelNotesFormat {
     fun decodeIndicators(element: JsonElement): Map<Int, List<PublicPlayerIndicator>>? {
         val root = element as? JsonObject ?: return null
         return root.entries.associate { (seat, list) ->
-            val seatIndex = seat.toIntOrNull()?.takeIf { it >= 0 && seat == it.toString() } ?: return null
+            val seatIndex = noteSeatIndex(seat) ?: return null
             val entries = list as? JsonArray ?: return null
             seatIndex to entries.map { decodeIndicator(it) ?: return null }
         }
@@ -95,7 +94,7 @@ internal object ReplayPanelNotesFormat {
         val value = when (parts.size) {
             1 -> PublicPlayerIndicatorValue.Marker
             3 -> when (string(parts[1])) {
-                COUNT -> PublicPlayerIndicatorValue.Count(integer(parts[2])?.takeIf { it >= 0 } ?: return null)
+                COUNT -> PublicPlayerIndicatorValue.Count(parts[2].noteInteger?.takeIf { it >= 0 } ?: return null)
                 OPTION -> PublicPlayerIndicatorValue.Option(string(parts[2]) ?: return null)
                 else -> return null
             }
@@ -188,11 +187,11 @@ internal object ReplayPanelNotesFormat {
                 if (parts.size != SEAT_PARTS) return null
                 val anchor = TableSeatAnchor.entries.firstOrNull { it.name == string(parts[2]) } ?: return null
                 val offset = TableSeatOffset(x = number(parts[3]) ?: return null, y = number(parts[4]) ?: return null, z = number(parts[5]) ?: return null)
-                runCatching { TablePropLocation.Seat(integer(parts[1]) ?: return null, anchor, offset, number(parts[6])?.toFloat() ?: return null) }.getOrNull()
+                runCatching { TablePropLocation.Seat(parts[1].noteInteger ?: return null, anchor, offset, number(parts[6])?.toFloat() ?: return null) }.getOrNull()
             }
             CENTER -> {
                 if (parts.size != CENTER_PARTS) return null
-                runCatching { TablePropLocation.Center(integer(parts[1]) ?: return null, number(parts[2])?.toFloat() ?: return null) }.getOrNull()
+                runCatching { TablePropLocation.Center(parts[1].noteInteger ?: return null, number(parts[2])?.toFloat() ?: return null) }.getOrNull()
             }
             else -> null
         }
@@ -205,14 +204,6 @@ internal object ReplayPanelNotesFormat {
      * @return 字串。不是字串時為 null。
      */
     private fun string(value: JsonElement?): String? = (value as? JsonPrimitive)?.takeIf { it.isString }?.content
-
-    /**
-     * 讀取整數。
-     *
-     * @param value 待讀取的值。
-     * @return 整數。不是整數時為 null。
-     */
-    private fun integer(value: JsonElement): Int? = (value as? JsonPrimitive)?.takeUnless { it.isString }?.intOrNull
 
     /**
      * 讀取數字。

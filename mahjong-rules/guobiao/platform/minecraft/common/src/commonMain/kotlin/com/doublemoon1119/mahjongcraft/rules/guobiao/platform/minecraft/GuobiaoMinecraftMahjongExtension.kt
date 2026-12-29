@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.rules.guobiao.platform.minecraft
 
+import com.doublemoon1119.mahjongcraft.logic.base.FlowerTiles
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.metadata.MahjongCraftMetadata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.v0.GameActionReplayMarker
@@ -27,7 +28,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.Ru
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.RuleDecisionDisplayNameRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.RuleModuleDisplayNameRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.TableTileLayoutProfileRegistrar
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.TileDisplayNameRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.WinCelebrationShowcaseRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.WinSettlementPresentationTemplateRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.rule.v0.RuleModuleDisplayNameDefinition
@@ -49,10 +49,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.RoundInfo
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.RoundInfoLineProviderDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.BuiltInMinecraftTileAppearanceIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MinecraftRuleTileAppearanceDefinition
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MinecraftTileAssetDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableTileLayoutProfile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableTileLayoutProfileDefinition
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TileDisplayNameDefinition
 import com.doublemoon1119.mahjongcraft.rules.guobiao.flow.GuobiaoWinSettlementIds
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.GuobiaoDiscardReadinessAnalyzer
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.action.GuobiaoGameAction
@@ -61,7 +59,6 @@ import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.config.GuobiaoExhaust
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.config.GuobiaoPlayerTileAreaIds
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.config.GuobiaoRuleModuleIds
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.flower.GuobiaoFlowerRuleDecisionIds
-import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.tile.GuobiaoTileTypes
 import com.doublemoon1119.mahjongcraft.rules.guobiao.platform.minecraft.achievement.GuobiaoGameAchievementResolver
 import com.doublemoon1119.mahjongcraft.rules.guobiao.platform.minecraft.catalogue.GuobiaoCatalogueProvider
 import com.doublemoon1119.mahjongcraft.rules.guobiao.platform.minecraft.text.GuobiaoTranslationKeys
@@ -82,26 +79,6 @@ object GuobiaoMinecraftMahjongExtension : MinecraftMahjongExtension {
 
     override fun registerTileAssets(registry: MinecraftTileAssetRegistrar) {
         registry.register(MinecraftRuleTileAppearanceDefinition(GuobiaoRuleModuleIds.GUOBIAO, BuiltInMinecraftTileAppearanceIds.DEFAULT))
-        registry.register(MinecraftTileAssetDefinition(GuobiaoTileTypes.SPRING, "flower_spring"))
-        registry.register(MinecraftTileAssetDefinition(GuobiaoTileTypes.SUMMER, "flower_summer"))
-        registry.register(MinecraftTileAssetDefinition(GuobiaoTileTypes.AUTUMN, "flower_autumn"))
-        registry.register(MinecraftTileAssetDefinition(GuobiaoTileTypes.WINTER, "flower_winter"))
-        registry.register(MinecraftTileAssetDefinition(GuobiaoTileTypes.PLUM, "flower_plum"))
-        registry.register(MinecraftTileAssetDefinition(GuobiaoTileTypes.ORCHID, "flower_orchid"))
-        registry.register(MinecraftTileAssetDefinition(GuobiaoTileTypes.BAMBOO, "flower_bamboo"))
-        registry.register(MinecraftTileAssetDefinition(GuobiaoTileTypes.CHRYSANTHEMUM, "flower_chrysanthemum"))
-    }
-
-    /** 花牌以文字列出時（例如牌譜的補花紀錄）顯示牌名。 */
-    override fun registerTileDisplayNames(registry: TileDisplayNameRegistrar) {
-        registry.register(TileDisplayNameDefinition(GuobiaoTileTypes.SPRING, GuobiaoTranslationKeys.TILE_SPRING))
-        registry.register(TileDisplayNameDefinition(GuobiaoTileTypes.SUMMER, GuobiaoTranslationKeys.TILE_SUMMER))
-        registry.register(TileDisplayNameDefinition(GuobiaoTileTypes.AUTUMN, GuobiaoTranslationKeys.TILE_AUTUMN))
-        registry.register(TileDisplayNameDefinition(GuobiaoTileTypes.WINTER, GuobiaoTranslationKeys.TILE_WINTER))
-        registry.register(TileDisplayNameDefinition(GuobiaoTileTypes.PLUM, GuobiaoTranslationKeys.TILE_PLUM))
-        registry.register(TileDisplayNameDefinition(GuobiaoTileTypes.ORCHID, GuobiaoTranslationKeys.TILE_ORCHID))
-        registry.register(TileDisplayNameDefinition(GuobiaoTileTypes.BAMBOO, GuobiaoTranslationKeys.TILE_BAMBOO))
-        registry.register(TileDisplayNameDefinition(GuobiaoTileTypes.CHRYSANTHEMUM, GuobiaoTranslationKeys.TILE_CHRYSANTHEMUM))
     }
 
     override fun registerRuleModuleDisplayNames(registry: RuleModuleDisplayNameRegistrar) {
@@ -241,7 +218,7 @@ object GuobiaoMinecraftMahjongExtension : MinecraftMahjongExtension {
             definition = TableTileLayoutProfileDefinition(
                 ruleModuleId = GuobiaoRuleModuleIds.GUOBIAO,
                 profile = TableTileLayoutProfile.STANDARD,
-                setAsideTileLimit = GuobiaoTileTypes.ALL.size,
+                setAsideTileLimit = FlowerTiles.ALL.size,
             ),
         )
     }

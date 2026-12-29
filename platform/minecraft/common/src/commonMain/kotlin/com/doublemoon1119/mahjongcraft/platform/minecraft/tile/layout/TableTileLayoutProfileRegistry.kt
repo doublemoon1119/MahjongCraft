@@ -1,9 +1,9 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout
 
+import com.doublemoon1119.mahjongcraft.logic.compatibility.RemoveIn
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.TableTileLayoutProfileRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableTileLayoutProfile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableTileLayoutProfileDefinition
-import com.doublemoon1119.mahjongcraft.platform.minecraft.compatibility.RemoveIn
 /** 依規則模組識別碼查詢桌面牌位配置。擴充只透過 [TableTileLayoutProfileRegistrar] 登記。 */
 interface TableTileLayoutProfileRegistry : TableTileLayoutProfileRegistrar {
     /**

@@ -1,8 +1,8 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout
 
+import com.doublemoon1119.mahjongcraft.logic.compatibility.RemoveIn
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MahjongTileSize
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableDiscardArea
-import com.doublemoon1119.mahjongcraft.platform.minecraft.compatibility.RemoveIn
 import kotlin.concurrent.Volatile
 import kotlin.math.PI
 import kotlin.math.abs

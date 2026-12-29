@@ -4,11 +4,11 @@ import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.Wind
 import com.doublemoon1119.mahjongcraft.logic.judgment.HandValueContext
 import com.doublemoon1119.mahjongcraft.logic.util.isHonor
+import com.doublemoon1119.mahjongcraft.logic.util.tile
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.structure.RiichiCompletionType
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.structure.RiichiHandStructure
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.structure.RiichiMentsu
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.tile.group.isTerminalOrHonor
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.tile.group.tile
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.standard.calculateRiichiPinfu
 
 /**

@@ -68,6 +68,7 @@ class HeadlessFlowHistoryRuntimeTest {
      * 驗證台灣麻將東風圈可由四個初級 AI 自動完成（流局時莊家連莊，隨機出牌幾乎不和牌而打不完），且花牌都經補花移到花區、從不打出。一將走同一條流程，只確認它使用東南西北圈。
      */
     @Test
+    @Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
     fun `taiwan match completes through cold history flow`() = runTest {
         val runtime = HeadlessFlowHistoryRuntime.create(TestHeadlessHistoryScenarios.TAIWAN_EAST, bundledHeadlessFlowRegistries(), decisionExecutor = AiDecisionExecutor.direct(failurePolicy = ExtensionFailurePolicy.Default), matchSeed = testMatchSeed(MATCH_SEED))
         var terminal = false

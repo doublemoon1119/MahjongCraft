@@ -427,13 +427,11 @@ class RespondToDiscardUseCase(
                 diagnostic = "Accepted discard reaction cannot be resolved for $playerId: $action",
             )
         }
-        val discarderIndex = state.players.indexOfFirst { it.id == pendingReaction.discarderId }
+        val turnOrder = if (responses.isEmpty()) emptyList() else state.playersInTurnOrderFrom(pendingReaction.discarderId, responses.keys)
         val rankedResponses = responses.entries.sortedWith(
             comparator = compareByDescending<Map.Entry<Uuid, DiscardReactionCandidate>> { it.value.priority }
                 .thenByDescending { it.value.tieBreakPriority }
-                .thenBy { entry ->
-                    (state.players.indexOfFirst { it.id == entry.key } - discarderIndex + state.players.size) % state.players.size
-                },
+                .thenBy { turnOrder.indexOf(it.key) },
         )
         val arbitration = DiscardReactionArbiter.arbitrate(
             state = state,

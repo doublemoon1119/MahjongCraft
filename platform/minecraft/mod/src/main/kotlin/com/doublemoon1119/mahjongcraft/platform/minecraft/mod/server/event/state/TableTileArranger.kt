@@ -6,7 +6,6 @@ import com.doublemoon1119.mahjongcraft.logic.registry.MahjongModuleRegistry
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.TilePoseState
 import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallPlacement
-import com.doublemoon1119.mahjongcraft.logic.tile.component.TileReadContext
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TileRegion
 import com.doublemoon1119.mahjongcraft.logic.tile.component.resolution.platform.publicFaceUpWallTileIds
 import com.doublemoon1119.mahjongcraft.logic.tile.component.resolution.platform.resolveTileComponents
@@ -16,6 +15,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.TableProp
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.TablePropTileFaces
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableTileLayoutProfile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.prop.TablePropDescriberRegistry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.prop.publicTablePropTileFaces
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTableWallClearance
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileTableLayout
@@ -113,16 +113,12 @@ class TableTileArranger(
     fun describerFor(tableState: TableState): TablePropDescriber? = tablePropDescriberRegistry.find(moduleRegistry.getModule(tableState.config).id)
 
     /**
-     * 以不代表任何玩家的公共讀取者查詢牌張公開牌面。同一次描述只解析一次桌況，沒有用到時不解析。
+     * 查詢牌張公開牌面，見 [publicTablePropTileFaces]。
      *
      * @param state 描述桌上物件時的桌況。
      * @return 牌張識別碼到公開牌面的查詢。
      */
-    fun publicTileFaces(state: TableState): TablePropTileFaces {
-        val module = moduleRegistry.getModule(state.config)
-        val resolved by lazy { module.resolveTileComponents(state, componentRegistry).associateBy { it.area.tile.id } }
-        return TablePropTileFaces { tileId -> resolved[tileId]?.faceViewFor(TileReadContext.Public(), module.id, state, componentRegistry) }
-    }
+    fun publicTileFaces(state: TableState): TablePropTileFaces = publicTablePropTileFaces(state, moduleRegistry.getModule(state.config), componentRegistry)
 
     /**
      * 查詢桌況所採用規則的桌面牌位配置。

@@ -15,6 +15,7 @@ object TaiwanFlowerDrawPolicy : DrawFollowUpPolicy {
      * @param context 剛完成的摸牌與目前桌況。
      * @return 花牌的後續處理，或一般牌不需處理。
      */
+    @Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
     override fun resolve(context: DrawFollowUpContext): DrawFollowUpDecision {
         if (!TaiwanTileTypes.isFlower(context.drawnTile.tile)) return DrawFollowUpDecision.None
         return DrawFollowUpDecision.SetAsideThenDecide(TAIWAN_REVEAL_FLOWER_ACTION)

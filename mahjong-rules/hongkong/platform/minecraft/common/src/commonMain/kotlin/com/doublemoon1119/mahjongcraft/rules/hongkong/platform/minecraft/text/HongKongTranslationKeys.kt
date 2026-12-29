@@ -29,30 +29,6 @@ object HongKongTranslationKeys {
     /** 詢問是否花糊的步驟說明。 */
     const val DECISION_FLOWER_WIN_DESCRIPTION: String = "mahjongcraft.hongkong.decision.flower_win.description"
 
-    /** 春的牌名。 */
-    const val TILE_SPRING: String = "mahjongcraft.hongkong.tile.spring"
-
-    /** 夏的牌名。 */
-    const val TILE_SUMMER: String = "mahjongcraft.hongkong.tile.summer"
-
-    /** 秋的牌名。 */
-    const val TILE_AUTUMN: String = "mahjongcraft.hongkong.tile.autumn"
-
-    /** 冬的牌名。 */
-    const val TILE_WINTER: String = "mahjongcraft.hongkong.tile.winter"
-
-    /** 梅的牌名。 */
-    const val TILE_PLUM: String = "mahjongcraft.hongkong.tile.plum"
-
-    /** 蘭的牌名。 */
-    const val TILE_ORCHID: String = "mahjongcraft.hongkong.tile.orchid"
-
-    /** 菊的牌名。 */
-    const val TILE_CHRYSANTHEMUM: String = "mahjongcraft.hongkong.tile.chrysanthemum"
-
-    /** 竹的牌名。 */
-    const val TILE_BAMBOO: String = "mahjongcraft.hongkong.tile.bamboo"
-
     /** 圈風與局數，帶圈風與局數。 */
     const val ROUND_INFO_TITLE: String = "mahjongcraft.hongkong.round_info.title"
 
@@ -109,14 +85,6 @@ object HongKongTranslationKeys {
         ACTION_REVEAL_FLOWER_DESCRIPTION,
         DECISION_FLOWER_WIN,
         DECISION_FLOWER_WIN_DESCRIPTION,
-        TILE_SPRING,
-        TILE_SUMMER,
-        TILE_AUTUMN,
-        TILE_WINTER,
-        TILE_PLUM,
-        TILE_ORCHID,
-        TILE_CHRYSANTHEMUM,
-        TILE_BAMBOO,
         ROUND_INFO_TITLE,
         ROUND_INFO_DEALER_STREAK,
         ROUND_INFO_TABLE_WIND,

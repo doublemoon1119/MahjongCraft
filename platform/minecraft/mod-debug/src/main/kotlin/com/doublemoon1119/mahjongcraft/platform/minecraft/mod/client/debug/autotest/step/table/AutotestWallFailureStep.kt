@@ -8,10 +8,11 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestWorldServices
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.AutotestTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.applyRoomSettings
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.endMatchAt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.endRoundByCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.ensureGameRunning
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.freeSharedTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.holdLocalTurn
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.restoreSharedTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTileEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.ManagedTileEntityIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.opening.OpeningWallState
@@ -44,34 +45,14 @@ internal object AutotestWallFailureStep : AutotestStep {
     override val requires: Set<String> = setOf(AutotestStepIds.TABLE)
 
     override suspend fun run(context: AutotestContext) {
-        val tableId = AutotestTable.tableId
-        if (!context.check("The table is set up", tableId != null)) return
-        checkNotNull(tableId)
-        if (!context.check("The table is a room before the step", context.endMatchAt(tableId, reasonId = ABORT_REASON_ID, diagnostic = "Autotest frees the table for an East match"))) return
-        val original = AutotestWorldServices.services().roomRepository.getRoom(tableId)?.gameConfig
-        if (!context.check("The room has settings", original != null)) return
-        checkNotNull(original)
+        val (tableId, original) = context.freeSharedTable(ABORT_REASON_ID, "Autotest frees the table for an East match") ?: return
         val fault = AutotestWorldServices.debug().spawnFault
         try {
             context.checkFailedWallDeal(tableId, original, fault)
         } finally {
             fault.stopObserving(tableId, WALL_SOURCE)
             fault.restore(tableId, WALL_SOURCE)
-            withContext(NonCancellable) { context.restoreRoom(tableId, original) }
-        }
-    }
-
-    /**
-     * 中止牌桌上的對局讓共用牌桌回到房間，房間設定已改變時改回原本的設定。
-     *
-     * @param tableId 牌桌識別碼。
-     * @param original 房間原本的設定。
-     */
-    private suspend fun AutotestContext.restoreRoom(tableId: Uuid, original: GameConfig) {
-        val inRoom = endMatchAt(tableId, reasonId = ABORT_REASON_ID, diagnostic = "Autotest ends the wall failure step")
-        if (!check("The table is a room at the end of the step", inRoom)) return
-        if (AutotestWorldServices.services().roomRepository.getRoom(tableId)?.gameConfig != original) {
-            applyRoomSettings(tableId, original, "The room uses its original settings")
+            withContext(NonCancellable) { context.restoreSharedTable(tableId, original, ABORT_REASON_ID, "Autotest ends the wall failure step") }
         }
     }
 

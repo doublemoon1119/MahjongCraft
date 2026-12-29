@@ -10,10 +10,10 @@ import com.doublemoon1119.mahjongcraft.logic.module.DeclarationEffect
 import com.doublemoon1119.mahjongcraft.logic.module.PositionView
 import com.doublemoon1119.mahjongcraft.logic.module.WinValue
 import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
+import com.doublemoon1119.mahjongcraft.logic.table.PlainDiscardPile
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.TileWall
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.action.TAIWAN_DECLARE_READY_ACTION
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.component.TaiwanDiscardPile
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.component.TaiwanPlayerComponentViews
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.component.TaiwanPlayerComponents
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.component.TaiwanReadyKind
@@ -159,7 +159,7 @@ class TaiwanPositionRulesTest {
     @Test
     fun `without the declared ready option only the opening turn offers a declaration`() {
         val laterTurn = table()
-        val openingTurn = laterTurn.copy(players = laterTurn.players.map { it.copy(discardPile = TaiwanDiscardPile()) }, discardOrder = emptyList())
+        val openingTurn = laterTurn.copy(players = laterTurn.players.map { it.copy(discardPile = PlainDiscardPile()) }, discardOrder = emptyList())
 
         assertEquals(emptySet(), rules.prospectiveDeclarations(view(laterTurn, laterTurn.players[WAITER]), laterTurn.players[WAITER].hand))
         assertEquals(setOf(TAIWAN_DECLARE_READY_ACTION), rules.prospectiveDeclarations(view(openingTurn, openingTurn.players[WAITER]), openingTurn.players[WAITER].hand))
@@ -183,7 +183,7 @@ class TaiwanPositionRulesTest {
             FakeMahjongPlayerFactory.create(
                 initialSeat = wind,
                 hand = if (index == WAITER) Hand(tiles = waitingTiles()) else Hand(),
-                discardPile = TaiwanDiscardPile().discardTile(FakeIdentifiedTileFactory.create(discard)),
+                discardPile = PlainDiscardPile().discardTile(FakeIdentifiedTileFactory.create(discard)),
                 components = if (index == WAITER) waiterComponents else ComponentSet.EMPTY,
             )
         }

@@ -60,6 +60,7 @@ class HistoryTileTooltipTest {
 
     /** 牌譜牌面的牌名使用規則登記的名稱，而不是素材代號。 */
     @Test
+    @Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
     fun `history faces resolve registered names`() {
         val displayNames = TileDisplayNameRegistryImpl().apply { BundledMinecraftMahjongExtensions.all.forEach { it.registerTileDisplayNames(this) } }
         val face = TileFaceViewDto(TileDto.Extension(TaiwanTileTypes.SPRING.toString()), emptyList(), null)

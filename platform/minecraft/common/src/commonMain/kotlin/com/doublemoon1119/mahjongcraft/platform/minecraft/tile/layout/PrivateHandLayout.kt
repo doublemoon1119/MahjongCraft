@@ -10,6 +10,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.TileMotion
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.TileMotionAnimationSpec
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.rotationDegrees
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.TileDisplayTransform
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.shortestYawDeltaDegrees
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.ceil
@@ -492,7 +493,7 @@ class PrivateHandLayout(private val tileSize: MahjongTileSize) {
         val sameLine = targets.all { target ->
             abs(across(target) - acrossLine) < GEOMETRY_EPSILON &&
                 abs(target.position.y - first.position.y) < GEOMETRY_EPSILON &&
-                abs(((target.yawDegrees - first.yawDegrees + 540.0f) % 360.0f) - 180.0f) < GEOMETRY_EPSILON
+                abs(shortestYawDeltaDegrees(first.yawDegrees, target.yawDegrees)) < GEOMETRY_EPSILON
         }
         if (!sameLine) return null
         val alongs = targets.map(::along)
@@ -564,7 +565,7 @@ class PrivateHandLayout(private val tileSize: MahjongTileSize) {
             val across = -(target.position.x - center.x) * sin(angle) + (target.position.z - center.z) * cos(angle)
             return abs(across) < GEOMETRY_EPSILON &&
                 abs(target.position.y - center.y) < GEOMETRY_EPSILON &&
-                abs(((target.yawDegrees - yaw + 540.0f) % 360.0f) - 180.0f) < GEOMETRY_EPSILON
+                abs(shortestYawDeltaDegrees(yaw, target.yawDegrees)) < GEOMETRY_EPSILON
         }
 
         /**
@@ -576,7 +577,7 @@ class PrivateHandLayout(private val tileSize: MahjongTileSize) {
         fun matches(other: Row): Boolean = abs(center.x - other.center.x) < GEOMETRY_EPSILON &&
             abs(center.y - other.center.y) < GEOMETRY_EPSILON &&
             abs(center.z - other.center.z) < GEOMETRY_EPSILON &&
-            abs(((yaw - other.yaw + 540.0f) % 360.0f) - 180.0f) < GEOMETRY_EPSILON
+            abs(shortestYawDeltaDegrees(other.yaw, yaw)) < GEOMETRY_EPSILON
     }
 
     /**
@@ -765,18 +766,8 @@ class PrivateHandLayout(private val tileSize: MahjongTileSize) {
                 y = from.position.y - to.position.y,
                 z = from.position.z - to.position.z,
             )
-            val yawDifference = ((from.yawDegrees - to.yawDegrees + 540.0f) % 360.0f) - 180.0f
-            val motion = TileMotionAnimation(spec).frame(now - startedAt, offset, yawDifference)
-            return TileDisplayTransform(
-                position = DiceAnimationVector(
-                    x = to.position.x + motion.offset.x,
-                    y = to.position.y + motion.offset.y,
-                    z = to.position.z + motion.offset.z,
-                ),
-                yawDegrees = to.yawDegrees + motion.yawOffsetDegrees,
-                poseDegrees = motion.poseRotationDegrees,
-                lean = motion.lean,
-            )
+            val yawDifference = shortestYawDeltaDegrees(to.yawDegrees, from.yawDegrees)
+            return TileMotionAnimation(spec).frame(now - startedAt, offset, yawDifference).appliedTo(to)
         }
 
         companion object {

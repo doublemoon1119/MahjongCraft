@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.celebration
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.smoothStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.addVertex
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.finishVertex
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.renderToBuffer
@@ -100,9 +101,7 @@ class WinCelebrationEffectGeometry(private val tridentModel: TridentModel) {
         val fallProgress = (elapsedTicks / TRIDENT_FALL_DURATION_TICKS).coerceIn(0.0, 1.0)
         val easedFall = 1.0 - (1.0 - fallProgress) * (1.0 - fallProgress) * (1.0 - fallProgress)
         val settleProgress = ((elapsedTicks - TRIDENT_FALL_DURATION_TICKS) / TRIDENT_SETTLE_DURATION_TICKS).coerceIn(0.0, 1.0)
-        val rawShrinkProgress =
-            ((elapsedTicks - TRIDENT_SHRINK_START_TICK) / TRIDENT_SHRINK_DURATION_TICKS).coerceIn(0.0, 1.0)
-        val shrinkProgress = rawShrinkProgress * rawShrinkProgress * (3.0 - 2.0 * rawShrinkProgress)
+        val shrinkProgress = smoothStep((elapsedTicks - TRIDENT_SHRINK_START_TICK) / TRIDENT_SHRINK_DURATION_TICKS)
         val tridentScale = TRIDENT_SCALE * (1.0 - shrinkProgress).toFloat()
         val wobble = if (elapsedTicks < TRIDENT_FALL_DURATION_TICKS) {
             0.0

@@ -18,17 +18,17 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.settlement
  * @property paymentReasons 因各原因收付的分數，依規則的結算順序排列。
  */
 data class ExhaustiveDrawSettlementPlayerSnapshot(
-    val playerId: String,
-    val seatIndex: Int,
+    override val playerId: String,
+    override val seatIndex: Int,
     val wind: String,
-    val isAi: Boolean,
-    val previousScore: Int,
-    val currentScore: Int,
-    val previousRank: Int,
-    val currentRank: Int,
+    override val isAi: Boolean,
+    override val previousScore: Int,
+    override val currentScore: Int,
+    override val previousRank: Int,
+    override val currentRank: Int,
     val statusId: String?,
     val revealedHandTileIds: List<String>,
     val revealedHandAssetKeys: List<String>,
     val waitingTileAssetKeys: List<String>,
-    val paymentReasons: List<SettlementPaymentReasonSnapshot> = emptyList(),
-)
+    override val paymentReasons: List<SettlementPaymentReasonSnapshot> = emptyList(),
+) : SettlementRankingSnapshot

@@ -104,13 +104,7 @@ class ExhaustiveDrawSettlementPresentationEntity(
      *
      * @return 要播落定效果的玩家。
      */
-    fun settledPlayers(): Set<ExhaustiveDrawSettlementPlayerSnapshot> = SettlementRankSettling.settledRows(
-        rows = players,
-        previousScore = ExhaustiveDrawSettlementPlayerSnapshot::previousScore,
-        currentScore = ExhaustiveDrawSettlementPlayerSnapshot::currentScore,
-        previousRank = ExhaustiveDrawSettlementPlayerSnapshot::previousRank,
-        currentRank = ExhaustiveDrawSettlementPlayerSnapshot::currentRank,
-    )
+    fun settledPlayers(): Set<ExhaustiveDrawSettlementPlayerSnapshot> = SettlementRankSettling.settledRows(players)
 
     override fun canBeCollidedWith(): Boolean = false
 
@@ -261,7 +255,7 @@ class ExhaustiveDrawSettlementPresentationEntity(
          * @param players 結算玩家快照。
          * @return 有等待牌資訊時的雙階段長度，否則為排行榜單階段長度，加上明細多留的時間。
          */
-        fun durationTicks(players: List<ExhaustiveDrawSettlementPlayerSnapshot>): Long = SettlementBreakdownTiming.extraTicks(breakdownTurnOrder(players).map { it.second }) +
+        fun durationTicks(players: List<ExhaustiveDrawSettlementPlayerSnapshot>): Long = SettlementBreakdownTiming.extraTicks(SettlementBreakdownTiming.turnOrder(players).map { it.second }) +
             if (players.any { it.waitingTileAssetKeys.isNotEmpty() }) DURATION_TICKS else RANKING_ONLY_DURATION_TICKS
 
         /** 聽牌頁開始出現的 tick，此時手牌正在倒下。 */
@@ -294,14 +288,6 @@ class ExhaustiveDrawSettlementPresentationEntity(
                 SettlementPage(index = 1, startTick = RANKING_FADE_IN_TICK, fadeOutTick = rankingFadeOut),
             )
         }
-
-        /**
-         * 依明細輪流展開的順序（最後名次）排列的玩家與明細行數。
-         *
-         * @param players 結算玩家快照。
-         * @return 依最後名次排列的玩家識別碼與明細行數。
-         */
-        fun breakdownTurnOrder(players: List<ExhaustiveDrawSettlementPlayerSnapshot>): List<Pair<String, Int>> = players.sortedBy { it.currentRank }.map { it.playerId to it.paymentReasons.size }
 
         /** 舞台在桌面上方的高度。 */
         const val STAGE_HEIGHT_ABOVE_TABLE = 1.4

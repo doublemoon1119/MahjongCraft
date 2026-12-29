@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.extension
 
 import com.doublemoon1119.mahjongcraft.ai.BuiltInAiStrategyKeys
 import com.doublemoon1119.mahjongcraft.ai.RandomAiStrategy
+import com.doublemoon1119.mahjongcraft.logic.base.FlowerTiles
 import com.doublemoon1119.mahjongcraft.logic.judgment.WaitingTileAvailabilityIds
 import com.doublemoon1119.mahjongcraft.logic.module.BuiltInAutomaticControlIds
 import com.doublemoon1119.mahjongcraft.logic.module.BuiltInPaymentReasonIds
@@ -14,10 +15,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.automatic.v0.Autom
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.automatic.v0.AutomaticControlDisplayDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.automatic.v0.BuiltInAutomaticControlDisplayOrders
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.automatic.v0.BuiltInAutomaticControlTranslationKeys
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.character.v0.AiCharacterFace
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.decision.v0.DecisionStatusDisplayNameDefaultDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.extension.v0.MinecraftMahjongExtension
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.player.v0.PlayerPortraitSource
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.player.v0.PlayerPortraitSourceDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.player.v0.PublicPlayerIndicatorDisplay
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.player.v0.PublicPlayerIndicatorDisplayDefinition
@@ -33,6 +32,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.Pu
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.RoomMemberAppearanceSourceRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.RoundInfoLineDisplayRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.RuleWordingRegistrar
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.TileDisplayNameRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.TileEmojiRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.TileLabelRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.WinSettlementPresentationTemplateRegistrar
@@ -47,6 +47,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.RoundInfo
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.RoundInfoLineDisplayDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.text.v0.BuiltInRuleWordingIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.text.v0.RuleWordingDefaultDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MinecraftTileAssetDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TileDisplayNameDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TileEmojiDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TileLabel
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TileLabelColor
@@ -56,11 +58,13 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.blackTextO
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.redText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.automatic.BuiltInMinecraftAutomaticControlIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.BuiltInAiCharacters
+import com.doublemoon1119.mahjongcraft.platform.minecraft.character.portraitSource
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftClientConfigScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.MinecraftHistoryScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.BUILT_IN_MATCH_SETTLEMENT_TEMPLATE_KEY
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.BuiltInWinSettlementTemplates
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.WinSettlementTextKeys
+import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftFlowerTileKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftHudKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftMessageKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.BuiltInMinecraftTileAppearances
@@ -102,13 +106,7 @@ object BuiltInMinecraftMahjongExtension : MinecraftMahjongExtension {
             definition = PlayerPortraitSourceDefinition(
                 providerId = BuiltInAiCharacters.PORTRAIT_SOURCE_ID,
                 priority = -100,
-                provider = { context ->
-                    when (val face = context.character?.face) {
-                        is AiCharacterFace.Tile -> PlayerPortraitSource.TileFace(face.assetKey)
-                        is AiCharacterFace.TextureRegion -> PlayerPortraitSource.TextureRegion(face.resourceId, face.u0, face.v0, face.u1, face.v1)
-                        null -> null
-                    }
-                },
+                provider = { context -> context.character?.face?.portraitSource },
             ),
         )
     }
@@ -117,6 +115,26 @@ object BuiltInMinecraftMahjongExtension : MinecraftMahjongExtension {
         registry.register(BuiltInMinecraftTileAppearances.DEFAULT)
         registry.register(BuiltInMinecraftTileAppearances.TRANSPARENT)
         BuiltInMinecraftTileStyles.TRANSPARENT.forEach(registry::register)
+        registry.register(MinecraftTileAssetDefinition(FlowerTiles.SPRING, "flower_spring"))
+        registry.register(MinecraftTileAssetDefinition(FlowerTiles.SUMMER, "flower_summer"))
+        registry.register(MinecraftTileAssetDefinition(FlowerTiles.AUTUMN, "flower_autumn"))
+        registry.register(MinecraftTileAssetDefinition(FlowerTiles.WINTER, "flower_winter"))
+        registry.register(MinecraftTileAssetDefinition(FlowerTiles.PLUM, "flower_plum"))
+        registry.register(MinecraftTileAssetDefinition(FlowerTiles.ORCHID, "flower_orchid"))
+        registry.register(MinecraftTileAssetDefinition(FlowerTiles.CHRYSANTHEMUM, "flower_chrysanthemum"))
+        registry.register(MinecraftTileAssetDefinition(FlowerTiles.BAMBOO, "flower_bamboo"))
+    }
+
+    /** 花牌以文字列出時（例如牌譜的補花紀錄）顯示牌名。 */
+    override fun registerTileDisplayNames(registry: TileDisplayNameRegistrar) {
+        registry.register(TileDisplayNameDefinition(FlowerTiles.SPRING, MinecraftFlowerTileKeys.SPRING))
+        registry.register(TileDisplayNameDefinition(FlowerTiles.SUMMER, MinecraftFlowerTileKeys.SUMMER))
+        registry.register(TileDisplayNameDefinition(FlowerTiles.AUTUMN, MinecraftFlowerTileKeys.AUTUMN))
+        registry.register(TileDisplayNameDefinition(FlowerTiles.WINTER, MinecraftFlowerTileKeys.WINTER))
+        registry.register(TileDisplayNameDefinition(FlowerTiles.PLUM, MinecraftFlowerTileKeys.PLUM))
+        registry.register(TileDisplayNameDefinition(FlowerTiles.ORCHID, MinecraftFlowerTileKeys.ORCHID))
+        registry.register(TileDisplayNameDefinition(FlowerTiles.CHRYSANTHEMUM, MinecraftFlowerTileKeys.CHRYSANTHEMUM))
+        registry.register(TileDisplayNameDefinition(FlowerTiles.BAMBOO, MinecraftFlowerTileKeys.BAMBOO))
     }
 
     override fun registerAiStrategyDisplayNames(registry: AiStrategyDisplayNameRegistrar) {

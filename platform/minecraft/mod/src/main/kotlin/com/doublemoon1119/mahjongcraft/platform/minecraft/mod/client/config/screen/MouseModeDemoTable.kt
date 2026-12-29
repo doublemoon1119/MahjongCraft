@@ -4,8 +4,6 @@ import com.doublemoon1119.mahjongcraft.logic.base.Wind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MahjongTileSize
 import com.doublemoon1119.mahjongcraft.platform.minecraft.camera.CameraShot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.camera.HandCloseUp
-import com.doublemoon1119.mahjongcraft.platform.minecraft.camera.HandCloseUpRow
-import com.doublemoon1119.mahjongcraft.platform.minecraft.camera.TableCameraFraming
 import com.doublemoon1119.mahjongcraft.platform.minecraft.camera.TableCameraView
 import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.DiceAnimationVector
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MouseModeConfig
@@ -17,6 +15,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scene
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scene.GuideScenes
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scene.GuideViewer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModeInfoPreview
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.handCloseUp
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.tableShot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tile.ClientHandTileLayoutController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mousemode.MouseModeSeat
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mousemode.MouseModeZoomLimit
@@ -85,24 +85,15 @@ internal class MouseModeDemoTable(private val round: MouseModeDemoRound) {
             handWidth = size.width,
             tileSize = size.tileSize,
         )
-        val shot = shot(seat, config, aspect, zoom = min(config.zoomPercent / PERCENT, maximumZoom))
-        val (footX, footZ) = seat.handCenterAt(seat.handShift(ownHand.map { it.x to it.z }) ?: 0.0)
-        val hand = HandCloseUp.of(
+        val shot = seat.tableShot(TableCameraView(aspect = aspect, pitchDegrees = config.pitchDegrees.toDouble(), zoom = min(config.zoomPercent / PERCENT, maximumZoom)))
+        val hand = seat.handCloseUp(
             shot = shot,
-            normalShot = shot(seat, config, aspect, zoom = 1.0),
-            row = HandCloseUpRow(
-                foot = DiceAnimationVector(footX, seat.tabletopY, footZ),
-                seatYaw = seat.yaw,
-                tiltDegrees = config.handTilt.degrees.toDouble(),
-                width = size.width,
-                standingReach = size.standingReach,
-                drawnReach = size.drawnReach,
-                rightReach = size.rightReach,
-                tileSize = size.tileSize,
-            ),
-            baseline = seat.handBaseline,
-            obstacles = emptyList(),
             aspect = aspect,
+            pitchDegrees = config.pitchDegrees.toDouble(),
+            tiltDegrees = config.handTilt.degrees.toDouble(),
+            hand = size,
+            shift = seat.handShift(ownHand.map { it.x to it.z }) ?: 0.0,
+            laidTiles = emptyList(),
         )
         val tiles = table.tiles.filter { config.wallEnabled || it.region != GuideSceneRegion.WALL }.map { tile ->
             if (tile.region != GuideSceneRegion.OWN_HAND) return@map tile
@@ -111,15 +102,6 @@ internal class MouseModeDemoTable(private val round: MouseModeDemoRound) {
         }
         return View(scene = table.copy(blocks = table.blocks + ground(shot, aspect), tiles = tiles), shot = shot, hand = hand)
     }
-
-    /** 以指定的倍率看著牌桌的鏡頭。 */
-    private fun shot(seat: MouseModeSeat, config: MouseModeConfig, aspect: Double, zoom: Double): CameraShot = TableCameraFraming.of(
-        view = TableCameraView(
-            aspect = aspect,
-            pitchDegrees = config.pitchDegrees.toDouble(),
-            zoom = zoom,
-        ),
-    ).shot(seat.centerX, seat.tabletopY, seat.centerZ, seat.yaw)
 
     /** 鋪滿畫面的草地，只留下鏡頭看得到的方塊。 */
     private fun ground(shot: CameraShot, aspect: Double): List<GuideSceneBlock> = (-GROUND_RADIUS..GROUND_RADIUS).flatMap { x ->

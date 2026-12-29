@@ -19,10 +19,10 @@ import com.doublemoon1119.mahjongcraft.logic.base.RelativeDirection
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.Wind
 import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
+import com.doublemoon1119.mahjongcraft.logic.table.PlainDiscardPile
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.TileWall
 import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.component.TaiwanDiscardPile
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.testing.bundledPersistenceRegistries
 import kotlinx.serialization.json.Json
@@ -56,7 +56,7 @@ class MeldAndHistoryPersistenceRegressionTest {
             id = Uuid.random(),
             initialSeatIndex = Wind.EAST.ordinal,
             hand = Hand(melds = listOf(meld)),
-            discardPile = TaiwanDiscardPile(),
+            discardPile = PlainDiscardPile(),
             seatWind = Wind.EAST,
         )
 
@@ -140,7 +140,7 @@ class MeldAndHistoryPersistenceRegressionTest {
             id = Uuid.random(),
             initialSeatIndex = Wind.EAST.ordinal,
             hand = hand,
-            discardPile = TaiwanDiscardPile(),
+            discardPile = PlainDiscardPile(),
             seatWind = Wind.EAST,
         )
         return TableState(

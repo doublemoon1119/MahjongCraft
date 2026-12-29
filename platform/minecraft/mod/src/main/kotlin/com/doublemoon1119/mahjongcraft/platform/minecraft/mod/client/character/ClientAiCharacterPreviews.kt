@@ -1,16 +1,16 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.character
 
 import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
-import com.doublemoon1119.mahjongcraft.flow.common.error.platform.isIsolatableInSynchronousCall
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.character.v0.AiCharacterDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.player.v0.PlayerPortraitSource
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterSnapshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.character.v0.client.AiCharacterPreviewHandle
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientEvents
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.preview.PreviewFailureLog
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.preview.PreviewRetries
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.LoaderPlatform
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.resourceId
-import net.minecraft.ReportedException
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.multiplayer.ClientLevel
@@ -23,18 +23,15 @@ import kotlin.uuid.toJavaUuid
  *
  * @property registry 客戶端自己的能力登記。
  * @property renderer 獨立模型建立與頭像擷取。
- * @property failures 擴充錯誤的隔離規則。
+ * @param failures 擴充錯誤的隔離規則。
  * @property platform 確認只在用戶端初始化的載入器資訊。
  */
 internal class ClientAiCharacterPreviews(
     private val registry: ClientAiCharacterPreviewRegistry,
     private val renderer: NativeCharacterPreviewRenderer,
-    private val failures: ExtensionFailurePolicy,
+    failures: ExtensionFailurePolicy,
     private val platform: LoaderPlatform,
 ) {
-    /** 擴充失敗診斷，不含牌局資訊。 */
-    private val logger = mahjongCraftLogger(ClientAiCharacterPreviews::class)
-
     /** 最多 64 張 128×128 圖片，不保存模型實體。 */
     private val cache = CharacterPreviewCache<AiCharacterDefinition, CharacterPreviewImage>(64)
 
@@ -42,19 +39,19 @@ internal class ClientAiCharacterPreviews(
     private val models = CharacterPreviewCache<AiCharacterDefinition, PreviewModel>(64)
 
     /** 本人繪製失敗後暫停重試，不妨礙提供者備援。 */
-    private val liveRetryAt = linkedMapOf<Uuid, Long>()
+    private val liveRetries = PreviewRetries<Uuid> { ticks }
 
     /** 目前預覽資源所屬世界。切換時清理全部資源。 */
     private var world: ClientLevel? = null
 
     /** 模型重試與頭像截圖分開，頭像失敗不阻止直接模型。 */
-    private val modelRetryAt = linkedMapOf<AiCharacterDefinition, Long>()
+    private val modelRetries = PreviewRetries<AiCharacterDefinition> { ticks }
 
-    /** 頭像工廠失敗的下次重試 tick。 */
-    private val retryAt = linkedMapOf<AiCharacterDefinition, Long>()
+    /** 頭像工廠失敗後何時重試。 */
+    private val portraitRetries = PreviewRetries<AiCharacterDefinition> { ticks }
 
-    /** 一次連線內每種能力只回報一次相同錯誤。 */
-    private val reported = mutableMapOf<String, String>()
+    /** 每種能力連續發生的相同錯誤只回報一次，換世界後重新計算。 */
+    private val failureLog = PreviewFailureLog(failures, mahjongCraftLogger(ClientAiCharacterPreviews::class))
 
     /** 本機重試時鐘，不依賴世界遊戲時間。 */
     private var ticks = 0L
@@ -72,24 +69,16 @@ internal class ClientAiCharacterPreviews(
             ticks++
             val current = world ?: return@onClientTickEnd
             models.processOne { character ->
-                if (ticks < modelRetryAt.getOrElse(character) { 0L }) return@processOne null
-                attempt(character) { renderer.create(current, character)?.let { PreviewModel(it) } }.also { model ->
-                    if (model == null) postpone(character, modelRetryAt) else modelRetryAt.remove(character)
-                }
+                if (modelRetries.isWaiting(character)) return@processOne null
+                attempt(character) { renderer.create(current, character)?.let { PreviewModel(it) } }.also { model -> modelRetries.record(character, created = model != null) }
             }
             cache.processOne { character ->
-                if (ticks < retryAt.getOrElse(character) { 0L }) return@processOne null
+                if (portraitRetries.isWaiting(character)) return@processOne null
                 try {
-                    renderer.capture(current, character).also { image ->
-                        if (image == null) postpone(character) else retryAt.remove(character)
-                    }
+                    renderer.capture(current, character).also { image -> portraitRetries.record(character, created = image != null) }
                 } catch (cause: Throwable) {
-                    val root = (cause as? ReportedException)?.cause ?: cause
-                    if (!failures.isIsolatableInSynchronousCall(root)) throw root
-                    val id = character.preview?.capabilityId ?: character.id
-                    val signature = "${cause::class.qualifiedName}:${cause.message}"
-                    if (reported.put(id, signature) != signature) logger.warn("Character preview failed capabilityId={}", id, cause)
-                    postpone(character)
+                    failureLog.report(sourceId = character.previewSourceId, cause = cause, message = "Character preview failed capabilityId={}")
+                    portraitRetries.postpone(character)
                     null
                 }
             }
@@ -121,10 +110,10 @@ internal class ClientAiCharacterPreviews(
         try {
             cache.clear()
         } finally {
-            modelRetryAt.clear()
-            liveRetryAt.clear()
-            retryAt.clear()
-            reported.clear()
+            modelRetries.clear()
+            liveRetries.clear()
+            portraitRetries.clear()
+            failureLog.clear()
             world = null
         }
     }
@@ -153,10 +142,9 @@ internal class ClientAiCharacterPreviews(
         if (world !== current) return false
         val character = snapshot?.definition
         val live = worldEntityId?.let { id -> current.entitiesForRendering().firstOrNull { it.uuid == id.toJavaUuid() && !it.isRemoved } }
-        if (live != null && ticks >= liveRetryAt.getOrElse(worldEntityId) { 0L }) {
+        if (live != null && !liveRetries.isWaiting(worldEntityId)) {
             if (attempt(null) { GuiEntityModelRenderer.render(live, context, area, mouseX, mouseY) } == true) return true
-            if (liveRetryAt.size >= 64 && worldEntityId !in liveRetryAt) liveRetryAt.remove(liveRetryAt.keys.first())
-            liveRetryAt[worldEntityId] = ticks + 40L
+            liveRetries.postpone(worldEntityId)
         }
         character ?: return false
         if (!hasFactory(character.preview?.capabilityId ?: return false)) return false
@@ -176,7 +164,7 @@ internal class ClientAiCharacterPreviews(
         if (world !== Minecraft.getInstance().level) return null
         val character = snapshot?.definition ?: return null
         if (!hasFactory(character.preview?.capabilityId ?: return null)) return null
-        if (ticks < modelRetryAt.getOrElse(character) { 0L }) return null
+        if (modelRetries.isWaiting(character)) return null
         return models.request(character)?.handle?.entity
     }
 
@@ -198,16 +186,12 @@ internal class ClientAiCharacterPreviews(
      * @return 工作結果，暫時失敗時為 null。
      */
     private fun <T> attempt(character: AiCharacterDefinition?, block: () -> T?): T? {
-        if (character != null && ticks < modelRetryAt.getOrElse(character) { 0L }) return null
+        if (character != null && modelRetries.isWaiting(character)) return null
         return try {
             block()
         } catch (cause: Throwable) {
-            val root = (cause as? ReportedException)?.cause ?: cause
-            if (!failures.isIsolatableInSynchronousCall(root)) throw root
-            val id = character?.preview?.capabilityId ?: character?.id ?: "loaded_entity"
-            val signature = "${cause::class.qualifiedName}:${cause.message}"
-            if (reported.put(id, signature) != signature) logger.warn("Character model preview failed capabilityId={}", id, cause)
-            character?.let { postpone(it, modelRetryAt) }
+            failureLog.report(sourceId = character?.previewSourceId ?: "loaded_entity", cause = cause, message = "Character model preview failed capabilityId={}")
+            character?.let(modelRetries::postpone)
             null
         }
     }
@@ -238,14 +222,6 @@ internal class ClientAiCharacterPreviews(
         return cache.request(character)
     }
 
-    /**
-     * 暫時失敗等兩秒後重試，並限制記錄數量。
-     *
-     * @param character 失敗的完整描述。
-     * @param retries 模型或頭像各自的重試記錄。
-     */
-    private fun postpone(character: AiCharacterDefinition, retries: MutableMap<AiCharacterDefinition, Long> = retryAt) {
-        if (retries.size >= 64 && character !in retries) retries.remove(retries.keys.first())
-        retries[character] = ticks + 40
-    }
+    /** 記錄失敗時代表這個外觀的識別碼：有預覽能力時為能力，否則為外觀本身。 */
+    private val AiCharacterDefinition.previewSourceId: String get() = preview?.capabilityId ?: id
 }

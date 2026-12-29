@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.flow.api.event.v0
 
+import com.doublemoon1119.mahjongcraft.flow.api.event.v0.platform.ReadOnlyListSnapshot
 import kotlin.jvm.JvmSynthetic
 import kotlin.uuid.Uuid
 

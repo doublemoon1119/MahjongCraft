@@ -6,11 +6,12 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.player.v0.PlayerPo
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterClientStateStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterSnapshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.BuiltInAiCharacters
+import com.doublemoon1119.mahjongcraft.platform.minecraft.character.portraitSource
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.character.ClientAiCharacterPreviews
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.character.RoomFigureArea
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.player.ClientPlayerProfileResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.player.modelPartShown
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.ExhaustiveDrawSettlementTileFaceRenderType
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.UnlitImageRenderType
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile.MahjongTileFaceRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.addVertex
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.defaultSkinTextures
@@ -85,10 +86,6 @@ class PlayerPortraitRenderer internal constructor(
         if (face is AiCharacterFace.Tile && !tileAssetRegistry.isKnownTileAssetKey(face.assetKey)) {
             return ResolvedPlayerPortraitSource(snapshot.characterId, previews.portrait(snapshot) ?: fallbackSource(true))
         }
-        val source = when (face) {
-            is AiCharacterFace.Tile -> PlayerPortraitSource.TileFace(face.assetKey)
-            is AiCharacterFace.TextureRegion -> PlayerPortraitSource.TextureRegion(face.resourceId, face.u0, face.v0, face.u1, face.v1)
-        }
         val resource = when (face) {
             is AiCharacterFace.Tile -> resourceId(tileTextureResourceId(face.assetKey, tileAssetRegistry))
             is AiCharacterFace.TextureRegion -> resourceId(face.resourceId)
@@ -98,7 +95,7 @@ class PlayerPortraitRenderer internal constructor(
             val fallback = previews.portrait(snapshot) ?: fallbackSource(true)
             return ResolvedPlayerPortraitSource(snapshot.characterId, fallback)
         }
-        return ResolvedPlayerPortraitSource(snapshot.characterId, source)
+        return ResolvedPlayerPortraitSource(snapshot.characterId, face.portraitSource)
     }
 
     /**
@@ -422,7 +419,7 @@ class PlayerPortraitRenderer internal constructor(
         matrices: PoseStack,
         consumers: MultiBufferSource,
     ) {
-        val layer = if (usesEntityLayer) RenderType.entityTranslucent(texture) else ExhaustiveDrawSettlementTileFaceRenderType.get(texture)
+        val layer = if (usesEntityLayer) RenderType.entityTranslucent(texture) else UnlitImageRenderType.get(texture)
         val buffer = consumers.getBuffer(layer)
         val matrix = matrices.last().pose()
         val a = (alpha.coerceIn(0f, 1f) * 255).roundToInt()

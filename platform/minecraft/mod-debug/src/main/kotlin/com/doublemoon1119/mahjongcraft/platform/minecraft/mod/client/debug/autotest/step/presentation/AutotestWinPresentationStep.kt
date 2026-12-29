@@ -25,6 +25,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.applyRoomSettings
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.endMatchAt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.ensureGameRunning
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.freeSharedTable
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.loadScenario
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.offeredActions
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.submit
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.waitForAction
@@ -98,18 +100,13 @@ internal object AutotestWinPresentationStep : AutotestStep {
     override val requires: Set<String> = setOf(AutotestStepIds.TABLE)
 
     override suspend fun run(context: AutotestContext) {
-        val tableId = AutotestTable.tableId
-        if (!context.check("The table is set up", tableId != null)) return
-        checkNotNull(tableId)
-        if (!context.check("The table is a room before the step", context.endMatchAt(tableId, reasonId = ABORT_REASON_ID, diagnostic = "Autotest frees the table"))) return
-        val original = AutotestWorldServices.services().roomRepository.getRoom(tableId)?.gameConfig
-        if (!context.check("The room has settings", original != null)) return
+        val (tableId, original) = context.freeSharedTable(ABORT_REASON_ID, "Autotest frees the table") ?: return
         // 存檔離開再進入的案例會換掉整合伺服器，不能在刻速租約下執行；其他案例在租約下執行。
         val (reloading, leased) = WIN_CASES.partition { it.reloadsWorld }
         var passed = true
         val restored = context.withStepTickLease(context.client.singleplayerServer) {
             for (case in leased) {
-                if (!context.runCase(tableId, case, checkNotNull(original))) {
+                if (!context.runCase(tableId, case, original)) {
                     passed = false
                     return@withStepTickLease
                 }
@@ -117,7 +114,7 @@ internal object AutotestWinPresentationStep : AutotestStep {
         }
         if (!passed || !restored) return
         for (case in reloading) {
-            if (!context.runCase(tableId, case, checkNotNull(original))) return
+            if (!context.runCase(tableId, case, original)) return
         }
     }
 
@@ -329,10 +326,7 @@ internal object AutotestWinPresentationStep : AutotestStep {
         arm: () -> Unit = {},
     ): HeldWin? {
         if (!check("[$name] A game is ready", ensureGameRunning())) return null
-        val feedback = runCommand("mahjongcraft debug scenario load $scenarioId")
-        val answered = waitUntil { feedback.answered }
-        val detail = feedback.failures.joinToString().ifEmpty { if (answered) null else "No result" }
-        if (!check("[$name] The scenario loads", answered && feedback.succeeded, detail)) return null
+        if (!loadScenario(scenarioId, "[$name] The scenario loads")) return null
         if (!check("[$name] The scenario presentation finishes", waitUntilTableIdle())) return null
         if (continuing && !check("[$name] The continuing win mode is set", runCheckedCommand("mahjongcraft debug continuing_win $continuingMode"))) return null
         val riichi = waitForAction(RiichiGameAction.Riichi.id)

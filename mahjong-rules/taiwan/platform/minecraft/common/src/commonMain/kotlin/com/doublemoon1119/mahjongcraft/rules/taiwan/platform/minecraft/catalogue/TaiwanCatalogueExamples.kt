@@ -301,25 +301,33 @@ private val green = TileFaceView(Tile.Honor.Green)
 private val white = TileFaceView(Tile.Honor.White)
 
 /** 範例用春。 */
+@Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
 private val spring = TileFaceView(Tile.Extension(TaiwanTileTypes.SPRING))
 
 /** 範例用夏。 */
+@Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
 private val summer = TileFaceView(Tile.Extension(TaiwanTileTypes.SUMMER))
 
 /** 範例用秋。 */
+@Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
 private val autumn = TileFaceView(Tile.Extension(TaiwanTileTypes.AUTUMN))
 
 /** 範例用冬。 */
+@Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
 private val winter = TileFaceView(Tile.Extension(TaiwanTileTypes.WINTER))
 
 /** 範例用梅。 */
+@Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
 private val plum = TileFaceView(Tile.Extension(TaiwanTileTypes.PLUM))
 
 /** 範例用蘭。 */
+@Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
 private val orchid = TileFaceView(Tile.Extension(TaiwanTileTypes.ORCHID))
 
 /** 範例用菊。 */
+@Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
 private val chrysanthemum = TileFaceView(Tile.Extension(TaiwanTileTypes.CHRYSANTHEMUM))
 
 /** 範例用竹。 */
+@Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
 private val bamboo = TileFaceView(Tile.Extension(TaiwanTileTypes.BAMBOO))

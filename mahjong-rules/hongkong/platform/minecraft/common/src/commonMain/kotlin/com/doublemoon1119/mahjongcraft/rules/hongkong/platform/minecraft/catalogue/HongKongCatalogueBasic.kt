@@ -1,12 +1,12 @@
 package com.doublemoon1119.mahjongcraft.rules.hongkong.platform.minecraft.catalogue
 
+import com.doublemoon1119.mahjongcraft.logic.base.FlowerTiles
 import com.doublemoon1119.mahjongcraft.metadata.MahjongCraftMetadata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.v0.BuiltInRuleCatalogueCategoryIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.v0.RuleCatalogueEntry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.v0.RuleCatalogueExample
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.config.HongKongRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.fan.HongKongFanType
-import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.tile.HongKongTileTypes
 import com.doublemoon1119.mahjongcraft.rules.hongkong.platform.minecraft.text.HongKongGameConfigTranslationKeys
 
 /**
@@ -32,7 +32,7 @@ internal fun hongKongCatalogueBasicsEntries(config: HongKongRuleConfig): List<Ru
 /** 條目的牌例：食糊條件列出一副四組加一對，花牌列出八張花牌。 */
 private fun HongKongCatalogueBasic.examples(): List<RuleCatalogueExample> = when (this) {
     HongKongCatalogueBasic.Winning -> listOf(hongKongCatalogueExample(HongKongFanType.AllSequences).copy(titleTranslationKey = HongKongCatalogueKeys.EXAMPLE_STANDARD, descriptionTranslationKey = null))
-    HongKongCatalogueBasic.Flowers -> listOf(hongKongFlowersExample(HongKongTileTypes.ALL))
+    HongKongCatalogueBasic.Flowers -> listOf(hongKongFlowersExample(FlowerTiles.ALL))
     else -> emptyList()
 }
 

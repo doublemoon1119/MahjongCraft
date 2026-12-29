@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.rules.guobiao.logic
 
+import com.doublemoon1119.mahjongcraft.logic.base.FlowerTiles
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.Hand
 import com.doublemoon1119.mahjongcraft.logic.base.TileValue
@@ -25,7 +26,6 @@ import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.config.GuobiaoRuleMod
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.fan.GuobiaoFanType
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.scoring.GuobiaoHandValueResult
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.scoring.fanTypes
-import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.tile.GuobiaoTileTypes
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
@@ -61,7 +61,7 @@ class GuobiaoSettlementTest {
     /** 花牌計入付款，但不能用來湊起和番數。 */
     @Test
     fun `flowers are paid but do not help reach the minimum`() {
-        val flowers = GuobiaoTileTypes.ALL.map(::flower)
+        val flowers = FlowerTiles.ALL.map(::flower)
         val strong = table(player(Wind.SOUTH, hand(QUALIFYING_WAIT), flowers = flowers.take(2)))
         val plain = table(player(Wind.SOUTH, hand(QUALIFYING_WAIT)))
         val weak = table(player(Wind.SOUTH, hand(WEAK_WAIT), flowers = flowers))
@@ -134,7 +134,7 @@ class GuobiaoSettlementTest {
     @Test
     fun `the win value matches the settlement`() {
         val state = table(
-            player(Wind.SOUTH, hand(QUALIFYING_WAIT), flowers = listOf(flower(GuobiaoTileTypes.SPRING))),
+            player(Wind.SOUTH, hand(QUALIFYING_WAIT), flowers = listOf(flower(FlowerTiles.SPRING))),
             player(Wind.EAST, discards = tiles("999p")),
         )
         val winner = state.players[SOUTH]

@@ -29,6 +29,7 @@ import com.doublemoon1119.mahjongcraft.logic.table.ForcedRoundEndResolution
 import com.doublemoon1119.mahjongcraft.logic.table.ForcedRoundEndValue
 import com.doublemoon1119.mahjongcraft.logic.table.PendingReaction
 import com.doublemoon1119.mahjongcraft.logic.table.PendingRobbingReaction
+import com.doublemoon1119.mahjongcraft.logic.table.PlainDiscardPile
 import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionClassification
 import com.doublemoon1119.mahjongcraft.logic.table.RoundConclusion
 import com.doublemoon1119.mahjongcraft.logic.table.RoundTransitionDirective
@@ -41,7 +42,6 @@ import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleModul
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.threeplayer.ThreePlayerRiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
 import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiTableComponents
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.component.TaiwanDiscardPile
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanGameLength
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.testing.bundledCoreExtensionRegistries
@@ -543,7 +543,7 @@ class ForceEndRoundUseCaseTest {
          */
         fun taiwanTable(gameId: Uuid): TableState = FakeRiichiTableStateFactory.create(
             id = gameId,
-            players = listOf(Wind.EAST, Wind.SOUTH, Wind.WEST, Wind.NORTH).map { FakeMahjongPlayerFactory.create(initialSeat = it, discardPile = TaiwanDiscardPile()).copy(score = 25_000) },
+            players = listOf(Wind.EAST, Wind.SOUTH, Wind.WEST, Wind.NORTH).map { FakeMahjongPlayerFactory.create(initialSeat = it, discardPile = PlainDiscardPile()).copy(score = 25_000) },
             config = TaiwanRuleConfig(gameLength = TaiwanGameLength.East),
             comboCount = 2,
             turnPhase = TurnPhase.AwaitingDiscard,

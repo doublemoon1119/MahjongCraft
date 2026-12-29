@@ -18,6 +18,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.dispatchAsLocalPlayer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.endMatchAt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.ensureGameRunning
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.loadScenario
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.offeredActions
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.submit
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.tableScreenshots
@@ -87,7 +88,7 @@ internal object AutotestSichuanContinuingWinStep : AutotestStep {
      * @return 自摸後的贏家。任一步失敗時為 null。
      */
     private suspend fun AutotestContext.selfDraw(tableId: Uuid, name: String, scenarioId: String): Winner? {
-        if (!loadScenario(name, scenarioId)) return null
+        if (!startScenario(name, scenarioId)) return null
         val playerId = checkNotNull(client.player).uuid.toKotlinUuid()
         val game = AutotestWorldServices.services().gameRepository.getGame(tableId)
         val hand = game?.playerOf(playerId)?.hand
@@ -121,13 +122,9 @@ internal object AutotestSichuanContinuingWinStep : AutotestStep {
      * @param scenarioId 場景。
      * @return 都成功時為 true。
      */
-    private suspend fun AutotestContext.loadScenario(name: String, scenarioId: String): Boolean {
+    private suspend fun AutotestContext.startScenario(name: String, scenarioId: String): Boolean {
         if (!check("A game is ready before the $name win", ensureGameRunning())) return false
-        val feedback = runCommand("mahjongcraft debug scenario load $scenarioId")
-        // 指令只排程載入，結果之後才以回饋送回。
-        val answered = waitUntil { feedback.answered }
-        val detail = feedback.failures.joinToString().ifEmpty { if (answered) null else "No result" }
-        return check("The $name scenario loads", answered && feedback.succeeded, detail) &&
+        return loadScenario(scenarioId, "The $name scenario loads") &&
             check("The $name scenario presentation finishes", waitUntilTableIdle())
     }
 
@@ -143,7 +140,7 @@ internal object AutotestSichuanContinuingWinStep : AutotestStep {
      * @return 檢查都通過時為 true。
      */
     private suspend fun AutotestContext.checkClaimedWin(tableId: Uuid, name: String, scenarioId: String, robsKan: Boolean): Boolean {
-        if (!loadScenario(name, scenarioId)) return false
+        if (!startScenario(name, scenarioId)) return false
         val playerId = checkNotNull(client.player).uuid.toKotlinUuid()
         val game = AutotestWorldServices.services().gameRepository.getGame(tableId)
         val drawn = game?.playerOf(playerId)?.hand?.lastDrawn

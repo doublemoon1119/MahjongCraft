@@ -19,6 +19,7 @@ class TaiwanShantenCalculator : ShantenCalculator {
      * @param hand 待分析的玩家手牌。
      * @return 包含計算結果的 [ShantenResult]。
      */
+    @Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
     override fun calculate(hand: Hand): ShantenResult {
         // 統計手牌中每種牌的數量
         val counts = IntArray(34)

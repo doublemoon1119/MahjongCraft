@@ -6,6 +6,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.ScoreRankingPresen
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementPresentationRequest
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementWinnerPresentation
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.toPresentation
+import com.doublemoon1119.mahjongcraft.flow.server.api.settlement.v0.platform.PaymentReasonTally
 import com.doublemoon1119.mahjongcraft.logic.base.Hand
 import com.doublemoon1119.mahjongcraft.logic.base.toValue
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
@@ -165,33 +166,23 @@ object WinSettlementPresentationRequestFactory {
         resolutions: Map<Uuid, WinResolutionResult>,
         extraPaymentReasons: Map<Uuid, List<SettlementPaymentReason>>,
     ): Map<Uuid, List<SettlementPaymentReason>> {
-        val winnersInPriority = responsiblePlayerId?.let { fromId ->
-            val fromSeat = state.players.indexOfFirst { it.id == fromId }
-            val seatCount = state.players.size
-            resolutions.keys.sortedBy { winnerId -> (state.players.indexOfFirst { it.id == winnerId } - fromSeat + seatCount) % seatCount }
-        } ?: resolutions.keys.toList()
+        val winnersInPriority = responsiblePlayerId?.takeIf { resolutions.isNotEmpty() }?.let { state.playersInTurnOrderFrom(it, resolutions.keys) } ?: resolutions.keys.toList()
         val reasonIds = module.settlementPaymentReasonIds
         val winReasonId = reasonIds.win
-        val amounts = linkedMapOf<Uuid, LinkedHashMap<String, Long>>()
-        fun add(playerId: Uuid, reasonId: String, amount: Long) {
-            val byReason = amounts.getOrPut(playerId) { linkedMapOf() }
-            byReason[reasonId] = (byReason[reasonId] ?: 0L) + amount
-        }
+        val tally = PaymentReasonTally()
         winnersInPriority.forEach { winnerId ->
             val settlement = resolutions.getValue(winnerId).settlement
-            add(winnerId, winReasonId, settlement.totalGained.toLong())
+            tally.add(winnerId, winReasonId, settlement.totalGained.toLong())
             settlement.paymentsByPlayerId.forEach { (payerId, amount) ->
                 val plainReasonId = when (responsiblePlayerId) {
                     null -> reasonIds.selfDrawnOn
                     payerId -> reasonIds.dealIn
                     else -> winReasonId
                 }
-                add(payerId, settlement.paymentReasonIdsByPlayerId[payerId] ?: plainReasonId, -amount.toLong())
+                tally.add(payerId, settlement.paymentReasonIdsByPlayerId[payerId] ?: plainReasonId, -amount.toLong())
             }
         }
-        extraPaymentReasons.forEach { (playerId, reasons) -> reasons.forEach { add(playerId, it.reasonId, it.amount.toLong()) } }
-        return amounts.mapValues { (_, byReason) ->
-            byReason.filterValues { it != 0L }.map { (reasonId, amount) -> SettlementPaymentReason(reasonId, amount.toInt()) }
-        }.filterValues { reasons -> reasons.isNotEmpty() && reasons.singleOrNull()?.reasonId !in reasonIds.winPayments }
+        extraPaymentReasons.forEach { (playerId, reasons) -> reasons.forEach { tally.add(playerId, it.reasonId, it.amount.toLong()) } }
+        return tally.reasons().filterValues { reasons -> reasons.singleOrNull()?.reasonId !in reasonIds.winPayments }
     }
 }

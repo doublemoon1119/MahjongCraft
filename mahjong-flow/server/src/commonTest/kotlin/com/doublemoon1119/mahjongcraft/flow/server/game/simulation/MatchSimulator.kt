@@ -106,7 +106,7 @@ internal data class MatchResult(
 )
 
 /**
- * 以正式規則與流程讓 AI 打完一整場對局，並檢查：沒有送出不合法命令、流程沒有卡住、點數守恆、對局正常結束。
+ * 以正式規則與流程讓 AI 打完一整場對局，或從存檔讀回的對局接著打完，並檢查：沒有送出不合法命令、流程沒有卡住、點數守恆、對局正常結束。
  *
  * - 牌局與隨機出牌策略的選擇都由 `play` 收到的數字決定，同一個數字重現同一場對局。
  * - 偵測到問題時，以同一個數字從頭重打一次，記錄問題是否再次出現。失敗描述附上這個數字，之後可直接重打同一場來除錯。
@@ -133,8 +133,28 @@ internal class MatchSimulator(
      * @param seed 決定牌局與隨機出牌選擇的數字。
      * @return 對局結果，包含各局摘要、名次或診斷資料。
      */
-    suspend fun play(lineup: List<String>, recorder: DecisionRecorder = DecisionRecorder(), seed: Int): MatchResult {
-        val match = startMatch(lineup, recorder, seed)
+    suspend fun play(lineup: List<String>, recorder: DecisionRecorder = DecisionRecorder(), seed: Int): MatchResult = finish(recorder, seed) { startMatch(lineup, it, seed) }
+
+    /**
+     * 從存檔讀回的 [game] 接著打完整場。規則設定必須與 [config] 相同，玩家必須都由 AI 操控。
+     *
+     * @param game 讀回的對局。
+     * @param recorder 累計決策時間與最近決策的紀錄。
+     * @param seed 決定隨機出牌選擇的數字。牌局由存檔中的種子決定。
+     * @return 對局結果。局的摘要從讀回的那一局開始。
+     */
+    suspend fun resume(game: Game, recorder: DecisionRecorder = DecisionRecorder(), seed: Int): MatchResult = finish(recorder, seed) { restoreMatch(game, it, seed) }
+
+    /**
+     * 推進 [begin] 準備好的對局直到結束，整理結果。
+     *
+     * @param recorder 決策紀錄器。
+     * @param seed 決定隨機選擇的數字。
+     * @param begin 以指定的紀錄器準備對局。偵測到問題時會再呼叫一次，重打同一場。
+     * @return 對局結果。
+     */
+    private suspend fun finish(recorder: DecisionRecorder, seed: Int, begin: suspend (DecisionRecorder) -> StartedMatch): MatchResult {
+        val match = begin(recorder)
         val runtime = match.runtime
         val gameId = match.gameId
         val strategyKeysByPlayer = match.strategyKeysByPlayer
@@ -147,7 +167,7 @@ internal class MatchSimulator(
                 cause = cause,
                 trace = recorder.recent,
                 seed = seed,
-                reproducedOnReplay = replayFails(lineup, seed, reason),
+                reproducedOnReplay = replayFails(reason, begin),
             )
         }
         val finalState = recordedRounds.last().final
@@ -188,16 +208,30 @@ internal class MatchSimulator(
     }
 
     /**
-     * 以同一個數字與陣容從頭重打一次，回傳是否再次以同樣原因停止。
+     * 建立新的對局環境，放入從存檔讀回的對局。
      *
-     * @param lineup 原對局的陣容。
-     * @param seed 原對局的數字。
+     * @param game 讀回的對局。
+     * @param recorder 決策紀錄器。
+     * @param seed 決定隨機出牌選擇的數字。
+     * @return 已放入、尚未推進的對局。
+     */
+    private suspend fun restoreMatch(game: Game, recorder: DecisionRecorder, seed: Int): StartedMatch {
+        require(game.tableState.config == config) { "The restored game uses another rule configuration" }
+        val runtime = runtime(recorder, seed)
+        runtime.gameRepository.restore(game)
+        return StartedMatch(runtime, game.id, game.aiPlayerStrategyKeys)
+    }
+
+    /**
+     * 重新準備同一場對局並再打一次，回傳是否再次以同樣原因停止。
+     *
      * @param reason 原對局的問題說明。
+     * @param begin 準備對局的方式。
      * @return 重打時是否以相同原因停止。
      */
-    private suspend fun replayFails(lineup: List<String>, seed: Int, reason: String): Boolean {
+    private suspend fun replayFails(reason: String, begin: suspend (DecisionRecorder) -> StartedMatch): Boolean {
         val recorder = DecisionRecorder()
-        val match = startMatch(lineup, recorder, seed)
+        val match = begin(recorder)
         return drive(match.runtime, match.gameId, recorder)?.first == reason
     }
 

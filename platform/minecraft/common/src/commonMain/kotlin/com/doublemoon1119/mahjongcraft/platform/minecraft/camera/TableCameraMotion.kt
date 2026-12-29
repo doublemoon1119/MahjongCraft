@@ -2,7 +2,6 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.camera
 
 import kotlin.math.PI
 import kotlin.math.cos
-import kotlin.math.floor
 import kotlin.math.sin
 import kotlin.time.Duration
 
@@ -146,9 +145,6 @@ class TableCameraMotion {
         /** 牌桌鏡頭佔到這個比例時，和玩家的視角已經沒有關係。 */
         const val SETTLED_WEIGHT: Double = 0.9999
 
-        /** 轉一圈的角度。 */
-        const val FULL_TURN: Double = 360.0
-
         /**
          * 往正前方移動，方向不變。
          *
@@ -165,13 +161,5 @@ class TableCameraMotion {
                 z = pose.z + cos(yaw) * cos(pitch) * distance,
             )
         }
-
-        /**
-         * 把轉的角度換成方向相同、不超過半圈的角度。
-         *
-         * @param degrees 角度。
-         * @return 介於 -180 與 180 之間的角度。
-         */
-        fun shortestTurn(degrees: Double): Double = degrees - FULL_TURN * floor(degrees / FULL_TURN + 0.5)
     }
 }

@@ -83,16 +83,9 @@ class AiCharacterStateStore(
      */
     fun syncSnapshot(tableId: Uuid): AiCharacterSyncSnapshot {
         val current = state.load().snapshot
-        val metadata = current.characters
         val game = current.authoritative.games[tableId]
-        val players = if (metadata == null) {
-            emptyMap()
-        } else if (game != null) {
-            metadata.matchPlayers(game.matchId)
-        } else {
-            metadata.selectedPlayers(tableId).mapValues { (player, id) -> metadata.participant(player) ?: AiCharacterSnapshot(id, registry.find(id)) }
-        }
-        return AiCharacterSyncSnapshot(current.sessionId, current.revision, tableId, metadata != null, registry.definitions(), players, game?.matchId)
+        val players = current.tableCharacters(tableId, registry)
+        return AiCharacterSyncSnapshot(current.sessionId, current.revision, tableId, current.characters != null, registry.definitions(), players, game?.matchId)
     }
 
     /**

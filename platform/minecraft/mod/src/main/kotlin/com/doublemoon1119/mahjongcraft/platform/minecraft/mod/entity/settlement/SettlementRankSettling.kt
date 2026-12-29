@@ -12,25 +12,16 @@ object SettlementRankSettling {
     /**
      * 找出要播名次落定效果的列。
      *
+     * @param T 排行榜一列的型別。
      * @param rows 排行榜的所有列。
-     * @param previousScore 一列本局開始時的分數。
-     * @param currentScore 一列本局結束後的分數。
-     * @param previousRank 一列本局開始時的名次。
-     * @param currentRank 一列本局結束後的名次。
      * @return 要播落定效果的列。
      */
-    fun <T> settledRows(
-        rows: List<T>,
-        previousScore: (T) -> Int,
-        currentScore: (T) -> Int,
-        previousRank: (T) -> Int,
-        currentRank: (T) -> Int,
-    ): Set<T> {
-        val previousCounts = rows.groupingBy(previousScore).eachCount()
-        val currentCounts = rows.groupingBy(currentScore).eachCount()
+    fun <T : SettlementRankingSnapshot> settledRows(rows: List<T>): Set<T> {
+        val previousCounts = rows.groupingBy { it.previousScore }.eachCount()
+        val currentCounts = rows.groupingBy { it.currentScore }.eachCount()
         return rows.filterTo(mutableSetOf()) { row ->
-            val separatedFromTie = previousCounts.getValue(previousScore(row)) > 1 && currentCounts.getValue(currentScore(row)) == 1
-            previousRank(row) != currentRank(row) || separatedFromTie
+            val separatedFromTie = previousCounts.getValue(row.previousScore) > 1 && currentCounts.getValue(row.currentScore) == 1
+            row.previousRank != row.currentRank || separatedFromTie
         }
     }
 }

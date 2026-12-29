@@ -17,6 +17,7 @@ import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
 import com.doublemoon1119.mahjongcraft.logic.table.MatchProgressionContext
 import com.doublemoon1119.mahjongcraft.logic.table.MatchProgressionDecision
 import com.doublemoon1119.mahjongcraft.logic.table.MatchRoundTransition
+import com.doublemoon1119.mahjongcraft.logic.table.PlainDiscardPile
 import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionClassification
 import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionSummary
 import com.doublemoon1119.mahjongcraft.logic.table.RoundTransitionContext
@@ -107,6 +108,7 @@ class TaiwanRuleModuleTest {
     /**
      * 驗證建立的牌河是否為台灣麻將實作。
      */
+    @Suppress("DEPRECATION") // 0.5.0 改用 PlainDiscardPile 之前仍使用這個牌河。
     @Test
     fun `test create discard pile returns taiwan implementation`() {
         val discardPile = module.createDiscardPile()
@@ -270,7 +272,7 @@ class TaiwanRuleModuleTest {
         val table = fourPlayerTable(waiterHand = Hand(tiles = waitingTiles(), lastDrawn = tile(Tile.Honor.West)))
         val dealer = table.players[0].copy(hand = table.players[1].hand)
         val waiter = table.players[1]
-        val afterDiscard = waiter.copy(discardPile = TaiwanDiscardPile().discardTile(tile(Tile.Honor.North)))
+        val afterDiscard = waiter.copy(discardPile = PlainDiscardPile().discardTile(tile(Tile.Honor.North)))
         val generalReadyModule = TaiwanRuleModule(id = "mahjongcraft:taiwan", config = TaiwanRuleConfig(generalReadyDeclaration = true))
 
         assertEquals(TaiwanReadyKind.HEAVENLY, declaredKind(taiwanModule, table, dealer))
@@ -298,8 +300,8 @@ class TaiwanRuleModuleTest {
         assertEquals(TaiwanReadyKind.GENERAL, declined[TaiwanPlayerComponents.READY_DECLARATION])
 
         val passed = FakeMahjongPlayerFactory.create(hand = Hand(tiles = waitingTiles()), components = ComponentSet.EMPTY.with(TaiwanPlayerComponents.PASSED_WIN, Unit))
-        val nonWinning = passed.copy(discardPile = TaiwanDiscardPile().discardTile(tile(Tile.Honor.North)))
-        val winning = passed.copy(discardPile = TaiwanDiscardPile().discardTile(tile(Tile.Suit.Bamboo, 9)))
+        val nonWinning = passed.copy(discardPile = PlainDiscardPile().discardTile(tile(Tile.Honor.North)))
+        val winning = passed.copy(discardPile = PlainDiscardPile().discardTile(tile(Tile.Suit.Bamboo, 9)))
         assertNull(taiwanModule.onPlayerDiscarded(nonWinning).applyTo(nonWinning.components, BuiltInComponentOwners.PLAYER)[TaiwanPlayerComponents.PASSED_WIN])
         assertTrue(taiwanModule.onPlayerDiscarded(winning).isEmpty)
     }
@@ -401,7 +403,7 @@ class TaiwanRuleModuleTest {
      */
     private fun fourPlayerTable(waiterHand: Hand): TableState {
         val players = Wind.entries.mapIndexed { index, wind ->
-            FakeMahjongPlayerFactory.create(wind, hand = if (index == 1) waiterHand else Hand(), discardPile = TaiwanDiscardPile())
+            FakeMahjongPlayerFactory.create(wind, hand = if (index == 1) waiterHand else Hand(), discardPile = PlainDiscardPile())
         }
         return FakeTableStateFactory.create(
             players = players,

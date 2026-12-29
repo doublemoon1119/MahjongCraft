@@ -102,6 +102,7 @@ class TaiwanSpecialFlowerWinTest {
     }
 
     /** 依固定花牌種類建立八張互不相同的測試牌。 */
+    @Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
     private fun flowerTiles(): List<IdentifiedTile> = TaiwanTileTypes.ALL.map { typeId ->
         FakeIdentifiedTileFactory.create(Tile.Extension(typeId))
     }

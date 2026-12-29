@@ -14,16 +14,20 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStepIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestWorldServices
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.observeWhen
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.AutotestTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.applyRoomSettings
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.awaitMatchReturn
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.awaitShowcaseStage
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.awaitShowcaseTick
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.currentPrompt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.dispatchAsLocalPlayer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.endMatchAt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.ensureGameRunning
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.freeSharedTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.handScreenshot
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.loadScenario
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.offeredActions
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.restoreSharedTable
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.revealedFlowerCounts
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.seatedScreenshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.submit
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.tableScreenshots
@@ -33,7 +37,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.winSettlementScreenshots
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestWaitOutcome
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.celebration.WinCelebrationShowcaseEntity
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.settlement.WinSettlementPresentationEntity
 import com.doublemoon1119.mahjongcraft.rules.hongkong.flow.HongKongWinCelebrationCueIds
 import com.doublemoon1119.mahjongcraft.rules.hongkong.flow.HongKongWinSettlementIds
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.config.HongKongPlayerTileAreaIds
@@ -62,20 +65,13 @@ internal object AutotestHongKongOpeningStep : AutotestStep {
     override val requires: Set<String> = setOf(AutotestStepIds.TABLE)
 
     override suspend fun run(context: AutotestContext) {
-        val tableId = AutotestTable.tableId
-        if (!context.check("The table is set up", tableId != null)) return
-        checkNotNull(tableId)
-        val freed = context.endMatchAt(tableId, reasonId = ABORT_REASON_ID, diagnostic = "Autotest frees the table for the Hong Kong opening")
-        if (!context.check("The table is a room before the step", freed)) return
-        val original = AutotestWorldServices.services().roomRepository.getRoom(tableId)?.gameConfig
-        if (!context.check("The room has settings", original != null)) return
-        checkNotNull(original)
+        val (tableId, original) = context.freeSharedTable(ABORT_REASON_ID, "Autotest frees the table for the Hong Kong opening") ?: return
         try {
             context.winAfterOpeningFlowers(tableId)
             if (context.checks.any { !it.passed }) return
             context.winWithFlowers(tableId, original)
         } finally {
-            withContext(NonCancellable) { context.restoreRoom(tableId, original) }
+            withContext(NonCancellable) { context.restoreSharedTable(tableId, original, ABORT_REASON_ID, "Autotest ends the Hong Kong opening step") }
         }
     }
 
@@ -92,7 +88,7 @@ internal object AutotestHongKongOpeningStep : AutotestStep {
         val playerId = checkNotNull(client.player).uuid.toKotlinUuid()
         val tsumo = waitForAction(BuiltInGameActionIds.TSUMO)
         if (!check("Tsumo is offered after the opening flowers", tsumo != null, offeredActions()) || tsumo == null) return
-        val flowers = revealedFlowerCounts(tableId)
+        val flowers = revealedFlowerCounts(tableId, HongKongPlayerTileAreaIds.FLOWERS)
         check("The dealer revealed two flowers and one other player revealed one", flowers[playerId] == 2 && flowers.values.sum() == 3, flowers.toString())
         val voices = AutotestRuntime.peekSounds().drop(sounds).count { it.soundId == HongKongGameActionVoiceSoundIds.FLOWER }
         check("Each player's opening flowers are voiced once", voices == 2, "$voices voices")
@@ -199,64 +195,18 @@ internal object AutotestHongKongOpeningStep : AutotestStep {
     }
 
     /**
-     * 載入場景。
-     *
-     * @param scenarioId 場景識別碼。
-     * @return 載入成功時為 true。結果已記為檢查。
-     */
-    private suspend fun AutotestContext.loadScenario(scenarioId: String): Boolean {
-        val feedback = runCommand("mahjongcraft debug scenario load $scenarioId")
-        // 指令只排程載入，結果之後才以回饋送回。
-        val answered = waitUntil { feedback.answered }
-        val detail = feedback.failures.joinToString().ifEmpty { if (answered) null else "No result" }
-        return check("The scenario $scenarioId loads", answered && feedback.succeeded, detail)
-    }
-
-    /**
-     * 各家已亮出的花牌張數。
-     *
-     * @param tableId 牌桌。
-     * @return 以玩家識別碼對應張數。沒有對局時為空。
-     */
-    private suspend fun revealedFlowerCounts(tableId: Uuid): Map<Uuid, Int> = AutotestWorldServices.services().gameRepository.getGame(tableId)?.tableState?.players
-        ?.associate { player -> player.id to player.tileAreas[HongKongPlayerTileAreaIds.FLOWERS]?.tiles.orEmpty().size }
-        .orEmpty()
-
-    /**
      * 等大四喜的展示出現，標題亮出後截圖。
      *
      * @param tableId 牌桌。
      * @return 展示內容正確而且截到標題時為 true。結果已記為檢查。
      */
     private suspend fun AutotestContext.watchShowcase(tableId: Uuid): Boolean {
-        val showcase = awaitCheck("The showcase stage spawns before the settlement panel", "the Hong Kong showcase stage") {
-            val entities = client.level?.entitiesForRendering()?.toList().orEmpty()
-            val stage = entities.filterIsInstance<WinCelebrationShowcaseEntity>().firstOrNull { it.managedTableId == tableId }
-            when {
-                stage != null -> AutotestWaitOutcome.Ready(stage)
-                entities.any { it is WinSettlementPresentationEntity && it.managedTableId == tableId } -> AutotestWaitOutcome.Failed("The settlement panel spawned without a showcase")
-                else -> AutotestWaitOutcome.Pending("No showcase stage yet")
-            }
-        } ?: return false
+        val showcase = awaitShowcaseStage(tableId, "The showcase stage spawns before the settlement panel") ?: return false
         val cue = HongKongWinCelebrationCueIds.limitHand(HongKongFanType.BigFourWinds)
         check("The showcase plays the Big Four Winds title", showcase.wings.singleOrNull()?.cueKey == cue, showcase.wings.toString())
         if (!awaitShowcaseTick(showcase, TITLE_CAPTURE_TICK)) return false
         seatedScreenshot("hong-kong-big-four-winds-title", Vec3(showcase.x, showcase.y, showcase.z))
         return true
-    }
-
-    /**
-     * 中止牌桌上的對局讓共用牌桌回到房間，房間設定已改變時改回原本的設定。
-     *
-     * @param tableId 牌桌識別碼。
-     * @param original 房間原本的設定。
-     */
-    private suspend fun AutotestContext.restoreRoom(tableId: Uuid, original: GameConfig) {
-        val inRoom = endMatchAt(tableId, reasonId = ABORT_REASON_ID, diagnostic = "Autotest ends the Hong Kong opening step")
-        if (!check("The table is a room at the end of the step", inRoom)) return
-        if (AutotestWorldServices.services().roomRepository.getRoom(tableId)?.gameConfig != original) {
-            applyRoomSettings(tableId, original, "The room uses its original settings")
-        }
     }
 
     /** 步驟中止對局時的原因。 */

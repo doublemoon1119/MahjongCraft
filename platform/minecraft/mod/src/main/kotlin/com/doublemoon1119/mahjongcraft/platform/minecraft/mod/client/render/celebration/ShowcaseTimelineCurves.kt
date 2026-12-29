@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.celebration
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.smoothStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.celebration.WinCelebrationCinematicTimeline
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.celebration.WinCelebrationShowcaseEntity
 import kotlin.math.PI
@@ -45,14 +46,6 @@ object ShowcaseTimelineCurves {
         end: Double,
         progress: Double,
     ): Double = start + (end - start) * progress
-
-    /**
-     * 兩端斜率為 0 的平滑曲線。輸入應在 0..1。
-     *
-     * @param value 輸入進度。
-     * @return 平滑後的進度值。
-     */
-    fun smoothStep(value: Double): Double = value * value * (3.0 - 2.0 * value)
 
     /**
      * 起步快、收尾慢的二次曲線。輸入應在 0..1。

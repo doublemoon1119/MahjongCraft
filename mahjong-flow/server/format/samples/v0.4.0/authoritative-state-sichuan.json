@@ -1,0 +1,2250 @@
+{
+  "schemaVersion": 1,
+  "state": {
+    "rooms": {},
+    "games": {
+      "00000000-0000-0000-0000-000000000001": {
+        "id": "00000000-0000-0000-0000-000000000001",
+        "components": [
+          {
+            "typeKey": "mahjongcraft:sichuan/table/next_dealer",
+            "payload": {
+              "playerId": "00000000-0000-0000-0000-000000000002"
+            }
+          }
+        ],
+        "players": [
+          {
+            "id": "00000000-0000-0000-0000-000000000003",
+            "components": [
+              {
+                "typeKey": "mahjongcraft:sichuan/player/void_suit",
+                "payload": {
+                  "suit": "CHARACTER"
+                }
+              }
+            ],
+            "tileAreas": [],
+            "initialSeatIndex": 0,
+            "hand": {
+              "tiles": [
+                {
+                  "id": "00000000-0000-0000-0000-000000000004",
+                  "tile": {
+                    "type": "numeric",
+                    "suit": "DOT",
+                    "value": 5
+                  },
+                  "components": []
+                },
+                {
+                  "id": "00000000-0000-0000-0000-000000000005",
+                  "tile": {
+                    "type": "numeric",
+                    "suit": "DOT",
+                    "value": 2
+                  },
+                  "components": []
+                },
+                {
+                  "id": "00000000-0000-0000-0000-000000000006",
+                  "tile": {
+                    "type": "numeric",
+                    "suit": "DOT",
+                    "value": 4
+                  },
+                  "components": []
+                },
+                {
+                  "id": "00000000-0000-0000-0000-000000000007",
+                  "tile": {
+                    "type": "numeric",
+                    "suit": "BAMBOO",
+                    "value": 2
+                  },
+                  "components": []
+                },
+                {
+                  "id": "00000000-0000-0000-0000-000000000008",
+                  "tile": {
+                    "type": "numeric",
+                    "suit": "DOT",
+                    "value": 6
+                  },
+                  "components": []
+                },
+                {
+                  "id": "00000000-0000-0000-0000-000000000009",
+                  "tile": {
+                    "type": "numeric",
+                    "suit": "BAMBOO",
+                    "value": 3
+                  },
+                  "components": []
+                },
+                {
+                  "id": "00000000-0000-0000-0000-000000000010",
+                  "tile": {
+                    "type": "numeric",
+                    "suit": "DOT",
+                    "value": 2
+                  },
+                  "components": []
+                },
+                {
+                  "id": "00000000-0000-0000-0000-000000000011",
+                  "tile": {
+                    "type": "numeric",
+                    "suit": "DOT",
+                    "value": 8
+                  },
+                  "components": []
+                },
+                {
+                  "id": "00000000-0000-0000-0000-000000000012",
+                  "tile": {
+                    "type": "numeric",
+                    "suit": "DOT",
+                    "value": 2
+                  },
+                  "components": []
+                },
+                {
+                  "id": "00000000-0000-0000-0000-000000000013",
+                  "tile": {
+                    "type": "numeric",
+                    "suit": "DOT",
+                    "value": 3
+                  },
+                  "components": []
+                },
+                {
+                  "id": "00000000-0000-0000-0000-000000000014",
+                  "tile": {
+                    "type": "numeric",
+                    "suit": "BAMBOO",
+                    "value": 5
+                  },
+                  "components": []
+                },
+                {
+                  "id": "00000000-0000-0000-0000-000000000015",
+                  "tile": {
+                    "type": "numeric",
+                    "suit": "BAMBOO",
+                    "value": 8
+                  },
+                  "components": []
+                },
+                {
+                  "id": "00000000-0000-0000-0000-000000000016",
+                  "tile": {
+                    "type": "numeric",
+                    "suit": "DOT",
+                    "value": 4
+                  },
+                  "components": []
+                }
+              ],
+              "melds": [],
+              "lastDrawn": null
+            },
+            "discardPile": {
+              "typeKey": "mahjongcraft:sichuan/discard_pile",
+              "payload": {
+                "entries": [
+                  {
+                    "tile": {
+                      "id": "00000000-0000-0000-0000-000000000017",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "CHARACTER",
+                        "value": 9
+                      },
+                      "components": []
+                    },
+                    "isTaken": false,
+                    "components": []
+                  },
+                  {
+                    "tile": {
+                      "id": "00000000-0000-0000-0000-000000000018",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "CHARACTER",
+                        "value": 7
+                      },
+                      "components": []
+                    },
+                    "isTaken": false,
+                    "components": []
+                  },
+                  {
+                    "tile": {
+                      "id": "00000000-0000-0000-0000-000000000019",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "CHARACTER",
+                        "value": 9
+                      },
+                      "components": []
+                    },
+                    "isTaken": false,
+                    "components": []
+                  },
+                  {
+                    "tile": {
+                      "id": "00000000-0000-0000-0000-000000000020",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "CHARACTER",
+                        "value": 9
+                      },
+                      "components": []
+                    },
+                    "isTaken": false,
+                    "components": []
+                  },
+                  {
+                    "tile": {
+                      "id": "00000000-0000-0000-0000-000000000021",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "DOT",
+                        "value": 1
+                      },
+                      "components": []
+                    },
+                    "isTaken": false,
+                    "components": []
+                  },
+                  {
+                    "tile": {
+                      "id": "00000000-0000-0000-0000-000000000022",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "CHARACTER",
+                        "value": 7
+                      },
+                      "components": []
+                    },
+                    "isTaken": false,
+                    "components": []
+                  },
+                  {
+                    "tile": {
+                      "id": "00000000-0000-0000-0000-000000000023",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "CHARACTER",
+                        "value": 5
+                      },
+                      "components": []
+                    },
+                    "isTaken": false,
+                    "components": []
+                  }
+                ]
+              }
+            },
+            "score": -4,
+            "seatWind": "EAST",
+            "passedTilesInRound": [],
+            "actionHistory": [
+              {
+                "type": "draw"
+              },
+              {
+                "type": "discard",
+                "tileId": "00000000-0000-0000-0000-000000000017"
+              },
+              {
+                "type": "draw"
+              },
+              {
+                "type": "discard",
+                "tileId": "00000000-0000-0000-0000-000000000018"
+              },
+              {
+                "type": "draw"
+              },
+              {
+                "type": "discard",
+                "tileId": "00000000-0000-0000-0000-000000000019"
+              },
+              {
+                "type": "draw"
+              },
+              {
+                "type": "discard",
+                "tileId": "00000000-0000-0000-0000-000000000020"
+              },
+              {
+                "type": "draw"
+              },
+              {
+                "type": "discard",
+                "tileId": "00000000-0000-0000-0000-000000000021"
+              },
+              {
+                "type": "draw"
+              },
+              {
+                "type": "discard",
+                "tileId": "00000000-0000-0000-0000-000000000022"
+              },
+              {
+                "type": "draw"
+              },
+              {
+                "type": "discard",
+                "tileId": "00000000-0000-0000-0000-000000000023"
+              }
+            ]
+          },
+          {
+            "id": "00000000-0000-0000-0000-000000000002",
+            "components": [
+              {
+                "typeKey": "mahjongcraft:player/winner_hand",
+                "payload": {
+                  "pose": "CONCEALED",
+                  "audience": "EVERYONE"
+                }
+              },
+              {
+                "typeKey": "mahjongcraft:sichuan/player/void_suit",
+                "payload": {
+                  "suit": "CHARACTER"
+                }
+              }
+            ],
+            "tileAreas": [],
+            "initialSeatIndex": 1,
+            "hand": {
+              "tiles": [
+                {
+                  "id": "00000000-0000-0000-0000-000000000024",
+                  "tile": {
+                    "type": "numeric",
+                    "suit": "DOT",
+                    "value": 1
+                  },
+                  "components": []
+                },
+                {
+                  "id": "00000000-0000-0000-0000-000000000025",
+                  "tile": {
+                    "type": "numeric",
+                    "suit": "DOT",
+                    "value": 8
+                  },
+                  "components": []
+                },
+                {
+                  "id": "00000000-0000-0000-0000-000000000026",
+                  "tile": {
+                    "type": "numeric",
+                    "suit": "BAMBOO",
+                    "value": 7
+                  },
+                  "components": []
+                },
+                {
+                  "id": "00000000-0000-0000-0000-000000000027",
+                  "tile": {
+                    "type": "numeric",
+                    "suit": "BAMBOO",
+                    "value": 9
+                  },
+                  "components": []
+                },
+                {
+                  "id": "00000000-0000-0000-0000-000000000028",
+                  "tile": {
+                    "type": "numeric",
+                    "suit": "BAMBOO",
+                    "value": 9
+                  },
+                  "components": []
+                },
+                {
+                  "id": "00000000-0000-0000-0000-000000000029",
+                  "tile": {
+                    "type": "numeric",
+                    "suit": "DOT",
+                    "value": 3
+                  },
+                  "components": []
+                },
+                {
+                  "id": "00000000-0000-0000-0000-000000000030",
+                  "tile": {
+                    "type": "numeric",
+                    "suit": "BAMBOO",
+                    "value": 6
+                  },
+                  "components": []
+                },
+                {
+                  "id": "00000000-0000-0000-0000-000000000031",
+                  "tile": {
+                    "type": "numeric",
+                    "suit": "BAMBOO",
+                    "value": 4
+                  },
+                  "components": []
+                },
+                {
+                  "id": "00000000-0000-0000-0000-000000000032",
+                  "tile": {
+                    "type": "numeric",
+                    "suit": "DOT",
+                    "value": 7
+                  },
+                  "components": []
+                },
+                {
+                  "id": "00000000-0000-0000-0000-000000000033",
+                  "tile": {
+                    "type": "numeric",
+                    "suit": "BAMBOO",
+                    "value": 5
+                  },
+                  "components": []
+                },
+                {
+                  "id": "00000000-0000-0000-0000-000000000034",
+                  "tile": {
+                    "type": "numeric",
+                    "suit": "BAMBOO",
+                    "value": 8
+                  },
+                  "components": []
+                },
+                {
+                  "id": "00000000-0000-0000-0000-000000000035",
+                  "tile": {
+                    "type": "numeric",
+                    "suit": "DOT",
+                    "value": 2
+                  },
+                  "components": []
+                },
+                {
+                  "id": "00000000-0000-0000-0000-000000000036",
+                  "tile": {
+                    "type": "numeric",
+                    "suit": "DOT",
+                    "value": 9
+                  },
+                  "components": []
+                }
+              ],
+              "melds": [],
+              "lastDrawn": null
+            },
+            "discardPile": {
+              "typeKey": "mahjongcraft:sichuan/discard_pile",
+              "payload": {
+                "entries": [
+                  {
+                    "tile": {
+                      "id": "00000000-0000-0000-0000-000000000037",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "BAMBOO",
+                        "value": 1
+                      },
+                      "components": []
+                    },
+                    "isTaken": true,
+                    "components": []
+                  },
+                  {
+                    "tile": {
+                      "id": "00000000-0000-0000-0000-000000000038",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "CHARACTER",
+                        "value": 2
+                      },
+                      "components": []
+                    },
+                    "isTaken": false,
+                    "components": []
+                  },
+                  {
+                    "tile": {
+                      "id": "00000000-0000-0000-0000-000000000039",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "DOT",
+                        "value": 5
+                      },
+                      "components": []
+                    },
+                    "isTaken": false,
+                    "components": []
+                  }
+                ]
+              }
+            },
+            "score": 1,
+            "seatWind": "SOUTH",
+            "passedTilesInRound": [],
+            "actionHistory": [
+              {
+                "type": "draw"
+              },
+              {
+                "type": "discard",
+                "tileId": "00000000-0000-0000-0000-000000000037"
+              },
+              {
+                "type": "draw"
+              },
+              {
+                "type": "discard",
+                "tileId": "00000000-0000-0000-0000-000000000038"
+              },
+              {
+                "type": "draw"
+              },
+              {
+                "type": "discard",
+                "tileId": "00000000-0000-0000-0000-000000000039"
+              },
+              {
+                "type": "ron",
+                "tileId": "00000000-0000-0000-0000-000000000040"
+              }
+            ]
+          },
+          {
+            "id": "00000000-0000-0000-0000-000000000041",
+            "components": [
+              {
+                "typeKey": "mahjongcraft:player/winner_hand",
+                "payload": {
+                  "pose": "CONCEALED",
+                  "audience": "EVERYONE"
+                }
+              },
+              {
+                "typeKey": "mahjongcraft:sichuan/player/void_suit",
+                "payload": {
+                  "suit": "DOT"
+                }
+              }
+            ],
+            "tileAreas": [],
+            "initialSeatIndex": 2,
+            "hand": {
+              "tiles": [
+                {
+                  "id": "00000000-0000-0000-0000-000000000042",
+                  "tile": {
+                    "type": "numeric",
+                    "suit": "BAMBOO",
+                    "value": 7
+                  },
+                  "components": []
+                },
+                {
+                  "id": "00000000-0000-0000-0000-000000000043",
+                  "tile": {
+                    "type": "numeric",
+                    "suit": "CHARACTER",
+                    "value": 2
+                  },
+                  "components": []
+                },
+                {
+                  "id": "00000000-0000-0000-0000-000000000044",
+                  "tile": {
+                    "type": "numeric",
+                    "suit": "CHARACTER",
+                    "value": 3
+                  },
+                  "components": []
+                },
+                {
+                  "id": "00000000-0000-0000-0000-000000000045",
+                  "tile": {
+                    "type": "numeric",
+                    "suit": "CHARACTER",
+                    "value": 5
+                  },
+                  "components": []
+                },
+                {
+                  "id": "00000000-0000-0000-0000-000000000046",
+                  "tile": {
+                    "type": "numeric",
+                    "suit": "BAMBOO",
+                    "value": 1
+                  },
+                  "components": []
+                },
+                {
+                  "id": "00000000-0000-0000-0000-000000000047",
+                  "tile": {
+                    "type": "numeric",
+                    "suit": "BAMBOO",
+                    "value": 7
+                  },
+                  "components": []
+                },
+                {
+                  "id": "00000000-0000-0000-0000-000000000048",
+                  "tile": {
+                    "type": "numeric",
+                    "suit": "CHARACTER",
+                    "value": 1
+                  },
+                  "components": []
+                },
+                {
+                  "id": "00000000-0000-0000-0000-000000000049",
+                  "tile": {
+                    "type": "numeric",
+                    "suit": "CHARACTER",
+                    "value": 3
+                  },
+                  "components": []
+                },
+                {
+                  "id": "00000000-0000-0000-0000-000000000050",
+                  "tile": {
+                    "type": "numeric",
+                    "suit": "CHARACTER",
+                    "value": 4
+                  },
+                  "components": []
+                },
+                {
+                  "id": "00000000-0000-0000-0000-000000000051",
+                  "tile": {
+                    "type": "numeric",
+                    "suit": "BAMBOO",
+                    "value": 3
+                  },
+                  "components": []
+                }
+              ],
+              "melds": [
+                {
+                  "id": "00000000-0000-0000-0000-000000000052",
+                  "components": [],
+                  "type": {
+                    "type": "pon"
+                  },
+                  "tiles": [
+                    {
+                      "id": "00000000-0000-0000-0000-000000000053",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "BAMBOO",
+                        "value": 1
+                      },
+                      "components": []
+                    },
+                    {
+                      "id": "00000000-0000-0000-0000-000000000054",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "BAMBOO",
+                        "value": 1
+                      },
+                      "components": []
+                    },
+                    {
+                      "id": "00000000-0000-0000-0000-000000000037",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "BAMBOO",
+                        "value": 1
+                      },
+                      "components": []
+                    }
+                  ],
+                  "sourceTile": {
+                    "id": "00000000-0000-0000-0000-000000000037",
+                    "tile": {
+                      "type": "numeric",
+                      "suit": "BAMBOO",
+                      "value": 1
+                    },
+                    "components": []
+                  },
+                  "sourceDirection": "LEFT",
+                  "publiclyRevealedTileIds": [
+                    "00000000-0000-0000-0000-000000000053",
+                    "00000000-0000-0000-0000-000000000054",
+                    "00000000-0000-0000-0000-000000000037"
+                  ],
+                  "faceDownTileIds": []
+                }
+              ],
+              "lastDrawn": {
+                "id": "00000000-0000-0000-0000-000000000055",
+                "tile": {
+                  "type": "numeric",
+                  "suit": "BAMBOO",
+                  "value": 2
+                },
+                "components": []
+              }
+            },
+            "discardPile": {
+              "typeKey": "mahjongcraft:sichuan/discard_pile",
+              "payload": {
+                "entries": [
+                  {
+                    "tile": {
+                      "id": "00000000-0000-0000-0000-000000000056",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "BAMBOO",
+                        "value": 8
+                      },
+                      "components": []
+                    },
+                    "isTaken": false,
+                    "components": []
+                  },
+                  {
+                    "tile": {
+                      "id": "00000000-0000-0000-0000-000000000057",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "DOT",
+                        "value": 6
+                      },
+                      "components": []
+                    },
+                    "isTaken": false,
+                    "components": []
+                  },
+                  {
+                    "tile": {
+                      "id": "00000000-0000-0000-0000-000000000040",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "BAMBOO",
+                        "value": 6
+                      },
+                      "components": []
+                    },
+                    "isTaken": false,
+                    "components": []
+                  },
+                  {
+                    "tile": {
+                      "id": "00000000-0000-0000-0000-000000000058",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "DOT",
+                        "value": 3
+                      },
+                      "components": []
+                    },
+                    "isTaken": false,
+                    "components": []
+                  }
+                ]
+              }
+            },
+            "score": 5,
+            "seatWind": "WEST",
+            "passedTilesInRound": [],
+            "actionHistory": [
+              {
+                "type": "pon",
+                "tileId": "00000000-0000-0000-0000-000000000037",
+                "withTileIds": [
+                  "00000000-0000-0000-0000-000000000053",
+                  "00000000-0000-0000-0000-000000000054"
+                ]
+              },
+              {
+                "type": "discard",
+                "tileId": "00000000-0000-0000-0000-000000000056"
+              },
+              {
+                "type": "draw"
+              },
+              {
+                "type": "discard",
+                "tileId": "00000000-0000-0000-0000-000000000057"
+              },
+              {
+                "type": "draw"
+              },
+              {
+                "type": "discard",
+                "tileId": "00000000-0000-0000-0000-000000000040"
+              },
+              {
+                "type": "draw"
+              },
+              {
+                "type": "discard",
+                "tileId": "00000000-0000-0000-0000-000000000058"
+              },
+              {
+                "type": "draw"
+              },
+              {
+                "type": "tsumo"
+              }
+            ]
+          },
+          {
+            "id": "00000000-0000-0000-0000-000000000059",
+            "components": [
+              {
+                "typeKey": "mahjongcraft:sichuan/player/void_suit",
+                "payload": {
+                  "suit": "BAMBOO"
+                }
+              }
+            ],
+            "tileAreas": [],
+            "initialSeatIndex": 3,
+            "hand": {
+              "tiles": [
+                {
+                  "id": "00000000-0000-0000-0000-000000000060",
+                  "tile": {
+                    "type": "numeric",
+                    "suit": "CHARACTER",
+                    "value": 7
+                  },
+                  "components": []
+                },
+                {
+                  "id": "00000000-0000-0000-0000-000000000061",
+                  "tile": {
+                    "type": "numeric",
+                    "suit": "CHARACTER",
+                    "value": 6
+                  },
+                  "components": []
+                },
+                {
+                  "id": "00000000-0000-0000-0000-000000000062",
+                  "tile": {
+                    "type": "numeric",
+                    "suit": "CHARACTER",
+                    "value": 5
+                  },
+                  "components": []
+                },
+                {
+                  "id": "00000000-0000-0000-0000-000000000063",
+                  "tile": {
+                    "type": "numeric",
+                    "suit": "DOT",
+                    "value": 4
+                  },
+                  "components": []
+                },
+                {
+                  "id": "00000000-0000-0000-0000-000000000064",
+                  "tile": {
+                    "type": "numeric",
+                    "suit": "CHARACTER",
+                    "value": 3
+                  },
+                  "components": []
+                },
+                {
+                  "id": "00000000-0000-0000-0000-000000000065",
+                  "tile": {
+                    "type": "numeric",
+                    "suit": "CHARACTER",
+                    "value": 8
+                  },
+                  "components": []
+                },
+                {
+                  "id": "00000000-0000-0000-0000-000000000066",
+                  "tile": {
+                    "type": "numeric",
+                    "suit": "CHARACTER",
+                    "value": 4
+                  },
+                  "components": []
+                },
+                {
+                  "id": "00000000-0000-0000-0000-000000000067",
+                  "tile": {
+                    "type": "numeric",
+                    "suit": "DOT",
+                    "value": 9
+                  },
+                  "components": []
+                },
+                {
+                  "id": "00000000-0000-0000-0000-000000000068",
+                  "tile": {
+                    "type": "numeric",
+                    "suit": "CHARACTER",
+                    "value": 4
+                  },
+                  "components": []
+                },
+                {
+                  "id": "00000000-0000-0000-0000-000000000069",
+                  "tile": {
+                    "type": "numeric",
+                    "suit": "DOT",
+                    "value": 9
+                  },
+                  "components": []
+                },
+                {
+                  "id": "00000000-0000-0000-0000-000000000070",
+                  "tile": {
+                    "type": "numeric",
+                    "suit": "DOT",
+                    "value": 3
+                  },
+                  "components": []
+                },
+                {
+                  "id": "00000000-0000-0000-0000-000000000071",
+                  "tile": {
+                    "type": "numeric",
+                    "suit": "CHARACTER",
+                    "value": 6
+                  },
+                  "components": []
+                },
+                {
+                  "id": "00000000-0000-0000-0000-000000000072",
+                  "tile": {
+                    "type": "numeric",
+                    "suit": "DOT",
+                    "value": 5
+                  },
+                  "components": []
+                }
+              ],
+              "melds": [],
+              "lastDrawn": null
+            },
+            "discardPile": {
+              "typeKey": "mahjongcraft:sichuan/discard_pile",
+              "payload": {
+                "entries": [
+                  {
+                    "tile": {
+                      "id": "00000000-0000-0000-0000-000000000073",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "BAMBOO",
+                        "value": 4
+                      },
+                      "components": []
+                    },
+                    "isTaken": false,
+                    "components": []
+                  },
+                  {
+                    "tile": {
+                      "id": "00000000-0000-0000-0000-000000000074",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "BAMBOO",
+                        "value": 4
+                      },
+                      "components": []
+                    },
+                    "isTaken": false,
+                    "components": []
+                  },
+                  {
+                    "tile": {
+                      "id": "00000000-0000-0000-0000-000000000075",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "BAMBOO",
+                        "value": 7
+                      },
+                      "components": []
+                    },
+                    "isTaken": false,
+                    "components": []
+                  },
+                  {
+                    "tile": {
+                      "id": "00000000-0000-0000-0000-000000000076",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "CHARACTER",
+                        "value": 1
+                      },
+                      "components": []
+                    },
+                    "isTaken": false,
+                    "components": []
+                  },
+                  {
+                    "tile": {
+                      "id": "00000000-0000-0000-0000-000000000077",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "DOT",
+                        "value": 7
+                      },
+                      "components": []
+                    },
+                    "isTaken": false,
+                    "components": []
+                  },
+                  {
+                    "tile": {
+                      "id": "00000000-0000-0000-0000-000000000078",
+                      "tile": {
+                        "type": "numeric",
+                        "suit": "DOT",
+                        "value": 7
+                      },
+                      "components": []
+                    },
+                    "isTaken": false,
+                    "components": []
+                  }
+                ]
+              }
+            },
+            "score": -2,
+            "seatWind": "NORTH",
+            "passedTilesInRound": [],
+            "actionHistory": [
+              {
+                "type": "draw"
+              },
+              {
+                "type": "discard",
+                "tileId": "00000000-0000-0000-0000-000000000073"
+              },
+              {
+                "type": "draw"
+              },
+              {
+                "type": "discard",
+                "tileId": "00000000-0000-0000-0000-000000000074"
+              },
+              {
+                "type": "draw"
+              },
+              {
+                "type": "discard",
+                "tileId": "00000000-0000-0000-0000-000000000075"
+              },
+              {
+                "type": "draw"
+              },
+              {
+                "type": "discard",
+                "tileId": "00000000-0000-0000-0000-000000000076"
+              },
+              {
+                "type": "draw"
+              },
+              {
+                "type": "discard",
+                "tileId": "00000000-0000-0000-0000-000000000077"
+              },
+              {
+                "type": "draw"
+              },
+              {
+                "type": "discard",
+                "tileId": "00000000-0000-0000-0000-000000000078"
+              },
+              {
+                "type": "ron",
+                "tileId": "00000000-0000-0000-0000-000000000023"
+              }
+            ]
+          }
+        ],
+        "config": {
+          "typeKey": "mahjongcraft:sichuan/rule_config",
+          "payload": {
+            "exchangeThree": true,
+            "afterWin": "BLOOD_BATTLE",
+            "voidSuit": true,
+            "sevenPairs": true,
+            "heavenlyAndEarthlyWins": false,
+            "exchangeDirection": "RANDOM",
+            "kanTransfer": true,
+            "kanRefundWhenNotReady": true,
+            "flowerPigCheck": true,
+            "notReadyCheck": true,
+            "passedWinRestriction": true,
+            "freeDiscardAfterWin": false,
+            "minimumWinConstraint": 0,
+            "baseScore": 1,
+            "fanCap": 3,
+            "selfDrawBonus": "ADD_BASE",
+            "initialScore": 0,
+            "totalRounds": 1,
+            "multiRonPolicy": {
+              "doubleRonResolution": "ALL_WINNERS",
+              "tripleRonResolution": "ALL_WINNERS"
+            }
+          }
+        },
+        "tileWall": {
+          "tiles": [
+            {
+              "id": "00000000-0000-0000-0000-000000000079",
+              "tile": {
+                "type": "numeric",
+                "suit": "DOT",
+                "value": 8
+              },
+              "components": []
+            },
+            {
+              "id": "00000000-0000-0000-0000-000000000080",
+              "tile": {
+                "type": "numeric",
+                "suit": "BAMBOO",
+                "value": 2
+              },
+              "components": []
+            },
+            {
+              "id": "00000000-0000-0000-0000-000000000081",
+              "tile": {
+                "type": "numeric",
+                "suit": "CHARACTER",
+                "value": 1
+              },
+              "components": []
+            },
+            {
+              "id": "00000000-0000-0000-0000-000000000082",
+              "tile": {
+                "type": "numeric",
+                "suit": "BAMBOO",
+                "value": 3
+              },
+              "components": []
+            },
+            {
+              "id": "00000000-0000-0000-0000-000000000083",
+              "tile": {
+                "type": "numeric",
+                "suit": "DOT",
+                "value": 7
+              },
+              "components": []
+            },
+            {
+              "id": "00000000-0000-0000-0000-000000000084",
+              "tile": {
+                "type": "numeric",
+                "suit": "DOT",
+                "value": 6
+              },
+              "components": []
+            },
+            {
+              "id": "00000000-0000-0000-0000-000000000085",
+              "tile": {
+                "type": "numeric",
+                "suit": "DOT",
+                "value": 1
+              },
+              "components": []
+            },
+            {
+              "id": "00000000-0000-0000-0000-000000000086",
+              "tile": {
+                "type": "numeric",
+                "suit": "CHARACTER",
+                "value": 6
+              },
+              "components": []
+            },
+            {
+              "id": "00000000-0000-0000-0000-000000000087",
+              "tile": {
+                "type": "numeric",
+                "suit": "CHARACTER",
+                "value": 3
+              },
+              "components": []
+            },
+            {
+              "id": "00000000-0000-0000-0000-000000000088",
+              "tile": {
+                "type": "numeric",
+                "suit": "BAMBOO",
+                "value": 6
+              },
+              "components": []
+            },
+            {
+              "id": "00000000-0000-0000-0000-000000000089",
+              "tile": {
+                "type": "numeric",
+                "suit": "CHARACTER",
+                "value": 8
+              },
+              "components": []
+            },
+            {
+              "id": "00000000-0000-0000-0000-000000000090",
+              "tile": {
+                "type": "numeric",
+                "suit": "BAMBOO",
+                "value": 5
+              },
+              "components": []
+            },
+            {
+              "id": "00000000-0000-0000-0000-000000000091",
+              "tile": {
+                "type": "numeric",
+                "suit": "CHARACTER",
+                "value": 2
+              },
+              "components": []
+            },
+            {
+              "id": "00000000-0000-0000-0000-000000000092",
+              "tile": {
+                "type": "numeric",
+                "suit": "CHARACTER",
+                "value": 7
+              },
+              "components": []
+            },
+            {
+              "id": "00000000-0000-0000-0000-000000000093",
+              "tile": {
+                "type": "numeric",
+                "suit": "BAMBOO",
+                "value": 9
+              },
+              "components": []
+            },
+            {
+              "id": "00000000-0000-0000-0000-000000000094",
+              "tile": {
+                "type": "numeric",
+                "suit": "BAMBOO",
+                "value": 3
+              },
+              "components": []
+            },
+            {
+              "id": "00000000-0000-0000-0000-000000000095",
+              "tile": {
+                "type": "numeric",
+                "suit": "DOT",
+                "value": 4
+              },
+              "components": []
+            },
+            {
+              "id": "00000000-0000-0000-0000-000000000096",
+              "tile": {
+                "type": "numeric",
+                "suit": "CHARACTER",
+                "value": 9
+              },
+              "components": []
+            },
+            {
+              "id": "00000000-0000-0000-0000-000000000097",
+              "tile": {
+                "type": "numeric",
+                "suit": "DOT",
+                "value": 8
+              },
+              "components": []
+            },
+            {
+              "id": "00000000-0000-0000-0000-000000000098",
+              "tile": {
+                "type": "numeric",
+                "suit": "CHARACTER",
+                "value": 1
+              },
+              "components": []
+            },
+            {
+              "id": "00000000-0000-0000-0000-000000000099",
+              "tile": {
+                "type": "numeric",
+                "suit": "CHARACTER",
+                "value": 6
+              },
+              "components": []
+            },
+            {
+              "id": "00000000-0000-0000-0000-000000000100",
+              "tile": {
+                "type": "numeric",
+                "suit": "BAMBOO",
+                "value": 5
+              },
+              "components": []
+            },
+            {
+              "id": "00000000-0000-0000-0000-000000000101",
+              "tile": {
+                "type": "numeric",
+                "suit": "DOT",
+                "value": 9
+              },
+              "components": []
+            },
+            {
+              "id": "00000000-0000-0000-0000-000000000102",
+              "tile": {
+                "type": "numeric",
+                "suit": "BAMBOO",
+                "value": 6
+              },
+              "components": []
+            },
+            {
+              "id": "00000000-0000-0000-0000-000000000103",
+              "tile": {
+                "type": "numeric",
+                "suit": "CHARACTER",
+                "value": 8
+              },
+              "components": []
+            },
+            {
+              "id": "00000000-0000-0000-0000-000000000104",
+              "tile": {
+                "type": "numeric",
+                "suit": "BAMBOO",
+                "value": 9
+              },
+              "components": []
+            },
+            {
+              "id": "00000000-0000-0000-0000-000000000105",
+              "tile": {
+                "type": "numeric",
+                "suit": "BAMBOO",
+                "value": 2
+              },
+              "components": []
+            },
+            {
+              "id": "00000000-0000-0000-0000-000000000106",
+              "tile": {
+                "type": "numeric",
+                "suit": "DOT",
+                "value": 5
+              },
+              "components": []
+            },
+            {
+              "id": "00000000-0000-0000-0000-000000000107",
+              "tile": {
+                "type": "numeric",
+                "suit": "BAMBOO",
+                "value": 8
+              },
+              "components": []
+            },
+            {
+              "id": "00000000-0000-0000-0000-000000000108",
+              "tile": {
+                "type": "numeric",
+                "suit": "BAMBOO",
+                "value": 4
+              },
+              "components": []
+            },
+            {
+              "id": "00000000-0000-0000-0000-000000000109",
+              "tile": {
+                "type": "numeric",
+                "suit": "CHARACTER",
+                "value": 8
+              },
+              "components": []
+            },
+            {
+              "id": "00000000-0000-0000-0000-000000000110",
+              "tile": {
+                "type": "numeric",
+                "suit": "CHARACTER",
+                "value": 4
+              },
+              "components": []
+            },
+            {
+              "id": "00000000-0000-0000-0000-000000000111",
+              "tile": {
+                "type": "numeric",
+                "suit": "DOT",
+                "value": 6
+              },
+              "components": []
+            },
+            {
+              "id": "00000000-0000-0000-0000-000000000112",
+              "tile": {
+                "type": "numeric",
+                "suit": "CHARACTER",
+                "value": 5
+              },
+              "components": []
+            },
+            {
+              "id": "00000000-0000-0000-0000-000000000113",
+              "tile": {
+                "type": "numeric",
+                "suit": "DOT",
+                "value": 1
+              },
+              "components": []
+            },
+            {
+              "id": "00000000-0000-0000-0000-000000000114",
+              "tile": {
+                "type": "numeric",
+                "suit": "CHARACTER",
+                "value": 2
+              },
+              "components": []
+            }
+          ]
+        },
+        "dealerPlayerId": "00000000-0000-0000-0000-000000000003",
+        "prevalentWind": "EAST",
+        "roundNumber": 1,
+        "roundPosition": {
+          "sequenceIndex": 0,
+          "prevalentWind": "EAST",
+          "localRoundNumber": 1,
+          "phase": "REGULAR"
+        },
+        "comboCount": 0,
+        "currentPlayerIndex": 0,
+        "turnPhase": {
+          "type": "round_over",
+          "conclusion": {
+            "type": "win",
+            "winnerPlayerIds": [
+              "00000000-0000-0000-0000-000000000059"
+            ]
+          }
+        },
+        "wallOpening": {
+          "wallSideOffsetFromDealer": 0,
+          "stacksFromRight": 9
+        },
+        "openingDiceRolls": [
+          {
+            "rollIndex": 0,
+            "playerId": "00000000-0000-0000-0000-000000000003",
+            "dice": [
+              6,
+              3
+            ]
+          }
+        ],
+        "reservedWallTiles": [],
+        "finishedPlayerIds": [
+          "00000000-0000-0000-0000-000000000002",
+          "00000000-0000-0000-0000-000000000041"
+        ],
+        "physicalWallLayout": {
+          "placements": {
+            "00000000-0000-0000-0000-000000000098": {
+              "side": 0,
+              "stack": 0,
+              "layer": 0,
+              "alongWallStacks": 0.0,
+              "towardTableCenterTiles": 0.0,
+              "upwardLayers": 0.0,
+              "orientation": "DEFAULT"
+            },
+            "00000000-0000-0000-0000-000000000097": {
+              "side": 0,
+              "stack": 0,
+              "layer": 1,
+              "alongWallStacks": 0.0,
+              "towardTableCenterTiles": 0.0,
+              "upwardLayers": 0.0,
+              "orientation": "DEFAULT"
+            },
+            "00000000-0000-0000-0000-000000000100": {
+              "side": 0,
+              "stack": 1,
+              "layer": 0,
+              "alongWallStacks": 0.0,
+              "towardTableCenterTiles": 0.0,
+              "upwardLayers": 0.0,
+              "orientation": "DEFAULT"
+            },
+            "00000000-0000-0000-0000-000000000099": {
+              "side": 0,
+              "stack": 1,
+              "layer": 1,
+              "alongWallStacks": 0.0,
+              "towardTableCenterTiles": 0.0,
+              "upwardLayers": 0.0,
+              "orientation": "DEFAULT"
+            },
+            "00000000-0000-0000-0000-000000000102": {
+              "side": 0,
+              "stack": 2,
+              "layer": 0,
+              "alongWallStacks": 0.0,
+              "towardTableCenterTiles": 0.0,
+              "upwardLayers": 0.0,
+              "orientation": "DEFAULT"
+            },
+            "00000000-0000-0000-0000-000000000101": {
+              "side": 0,
+              "stack": 2,
+              "layer": 1,
+              "alongWallStacks": 0.0,
+              "towardTableCenterTiles": 0.0,
+              "upwardLayers": 0.0,
+              "orientation": "DEFAULT"
+            },
+            "00000000-0000-0000-0000-000000000104": {
+              "side": 0,
+              "stack": 3,
+              "layer": 0,
+              "alongWallStacks": 0.0,
+              "towardTableCenterTiles": 0.0,
+              "upwardLayers": 0.0,
+              "orientation": "DEFAULT"
+            },
+            "00000000-0000-0000-0000-000000000103": {
+              "side": 0,
+              "stack": 3,
+              "layer": 1,
+              "alongWallStacks": 0.0,
+              "towardTableCenterTiles": 0.0,
+              "upwardLayers": 0.0,
+              "orientation": "DEFAULT"
+            },
+            "00000000-0000-0000-0000-000000000106": {
+              "side": 0,
+              "stack": 4,
+              "layer": 0,
+              "alongWallStacks": 0.0,
+              "towardTableCenterTiles": 0.0,
+              "upwardLayers": 0.0,
+              "orientation": "DEFAULT"
+            },
+            "00000000-0000-0000-0000-000000000105": {
+              "side": 0,
+              "stack": 4,
+              "layer": 1,
+              "alongWallStacks": 0.0,
+              "towardTableCenterTiles": 0.0,
+              "upwardLayers": 0.0,
+              "orientation": "DEFAULT"
+            },
+            "00000000-0000-0000-0000-000000000108": {
+              "side": 0,
+              "stack": 5,
+              "layer": 0,
+              "alongWallStacks": 0.0,
+              "towardTableCenterTiles": 0.0,
+              "upwardLayers": 0.0,
+              "orientation": "DEFAULT"
+            },
+            "00000000-0000-0000-0000-000000000107": {
+              "side": 0,
+              "stack": 5,
+              "layer": 1,
+              "alongWallStacks": 0.0,
+              "towardTableCenterTiles": 0.0,
+              "upwardLayers": 0.0,
+              "orientation": "DEFAULT"
+            },
+            "00000000-0000-0000-0000-000000000110": {
+              "side": 0,
+              "stack": 6,
+              "layer": 0,
+              "alongWallStacks": 0.0,
+              "towardTableCenterTiles": 0.0,
+              "upwardLayers": 0.0,
+              "orientation": "DEFAULT"
+            },
+            "00000000-0000-0000-0000-000000000109": {
+              "side": 0,
+              "stack": 6,
+              "layer": 1,
+              "alongWallStacks": 0.0,
+              "towardTableCenterTiles": 0.0,
+              "upwardLayers": 0.0,
+              "orientation": "DEFAULT"
+            },
+            "00000000-0000-0000-0000-000000000112": {
+              "side": 0,
+              "stack": 7,
+              "layer": 0,
+              "alongWallStacks": 0.0,
+              "towardTableCenterTiles": 0.0,
+              "upwardLayers": 0.0,
+              "orientation": "DEFAULT"
+            },
+            "00000000-0000-0000-0000-000000000111": {
+              "side": 0,
+              "stack": 7,
+              "layer": 1,
+              "alongWallStacks": 0.0,
+              "towardTableCenterTiles": 0.0,
+              "upwardLayers": 0.0,
+              "orientation": "DEFAULT"
+            },
+            "00000000-0000-0000-0000-000000000114": {
+              "side": 0,
+              "stack": 8,
+              "layer": 0,
+              "alongWallStacks": 0.0,
+              "towardTableCenterTiles": 0.0,
+              "upwardLayers": 0.0,
+              "orientation": "DEFAULT"
+            },
+            "00000000-0000-0000-0000-000000000113": {
+              "side": 0,
+              "stack": 8,
+              "layer": 1,
+              "alongWallStacks": 0.0,
+              "towardTableCenterTiles": 0.0,
+              "upwardLayers": 0.0,
+              "orientation": "DEFAULT"
+            },
+            "00000000-0000-0000-0000-000000000080": {
+              "side": 3,
+              "stack": 4,
+              "layer": 0,
+              "alongWallStacks": 0.0,
+              "towardTableCenterTiles": 0.0,
+              "upwardLayers": 0.0,
+              "orientation": "DEFAULT"
+            },
+            "00000000-0000-0000-0000-000000000079": {
+              "side": 3,
+              "stack": 4,
+              "layer": 1,
+              "alongWallStacks": 0.0,
+              "towardTableCenterTiles": 0.0,
+              "upwardLayers": 0.0,
+              "orientation": "DEFAULT"
+            },
+            "00000000-0000-0000-0000-000000000082": {
+              "side": 3,
+              "stack": 5,
+              "layer": 0,
+              "alongWallStacks": 0.0,
+              "towardTableCenterTiles": 0.0,
+              "upwardLayers": 0.0,
+              "orientation": "DEFAULT"
+            },
+            "00000000-0000-0000-0000-000000000081": {
+              "side": 3,
+              "stack": 5,
+              "layer": 1,
+              "alongWallStacks": 0.0,
+              "towardTableCenterTiles": 0.0,
+              "upwardLayers": 0.0,
+              "orientation": "DEFAULT"
+            },
+            "00000000-0000-0000-0000-000000000084": {
+              "side": 3,
+              "stack": 6,
+              "layer": 0,
+              "alongWallStacks": 0.0,
+              "towardTableCenterTiles": 0.0,
+              "upwardLayers": 0.0,
+              "orientation": "DEFAULT"
+            },
+            "00000000-0000-0000-0000-000000000083": {
+              "side": 3,
+              "stack": 6,
+              "layer": 1,
+              "alongWallStacks": 0.0,
+              "towardTableCenterTiles": 0.0,
+              "upwardLayers": 0.0,
+              "orientation": "DEFAULT"
+            },
+            "00000000-0000-0000-0000-000000000086": {
+              "side": 3,
+              "stack": 7,
+              "layer": 0,
+              "alongWallStacks": 0.0,
+              "towardTableCenterTiles": 0.0,
+              "upwardLayers": 0.0,
+              "orientation": "DEFAULT"
+            },
+            "00000000-0000-0000-0000-000000000085": {
+              "side": 3,
+              "stack": 7,
+              "layer": 1,
+              "alongWallStacks": 0.0,
+              "towardTableCenterTiles": 0.0,
+              "upwardLayers": 0.0,
+              "orientation": "DEFAULT"
+            },
+            "00000000-0000-0000-0000-000000000088": {
+              "side": 3,
+              "stack": 8,
+              "layer": 0,
+              "alongWallStacks": 0.0,
+              "towardTableCenterTiles": 0.0,
+              "upwardLayers": 0.0,
+              "orientation": "DEFAULT"
+            },
+            "00000000-0000-0000-0000-000000000087": {
+              "side": 3,
+              "stack": 8,
+              "layer": 1,
+              "alongWallStacks": 0.0,
+              "towardTableCenterTiles": 0.0,
+              "upwardLayers": 0.0,
+              "orientation": "DEFAULT"
+            },
+            "00000000-0000-0000-0000-000000000090": {
+              "side": 3,
+              "stack": 9,
+              "layer": 0,
+              "alongWallStacks": 0.0,
+              "towardTableCenterTiles": 0.0,
+              "upwardLayers": 0.0,
+              "orientation": "DEFAULT"
+            },
+            "00000000-0000-0000-0000-000000000089": {
+              "side": 3,
+              "stack": 9,
+              "layer": 1,
+              "alongWallStacks": 0.0,
+              "towardTableCenterTiles": 0.0,
+              "upwardLayers": 0.0,
+              "orientation": "DEFAULT"
+            },
+            "00000000-0000-0000-0000-000000000092": {
+              "side": 3,
+              "stack": 10,
+              "layer": 0,
+              "alongWallStacks": 0.0,
+              "towardTableCenterTiles": 0.0,
+              "upwardLayers": 0.0,
+              "orientation": "DEFAULT"
+            },
+            "00000000-0000-0000-0000-000000000091": {
+              "side": 3,
+              "stack": 10,
+              "layer": 1,
+              "alongWallStacks": 0.0,
+              "towardTableCenterTiles": 0.0,
+              "upwardLayers": 0.0,
+              "orientation": "DEFAULT"
+            },
+            "00000000-0000-0000-0000-000000000094": {
+              "side": 3,
+              "stack": 11,
+              "layer": 0,
+              "alongWallStacks": 0.0,
+              "towardTableCenterTiles": 0.0,
+              "upwardLayers": 0.0,
+              "orientation": "DEFAULT"
+            },
+            "00000000-0000-0000-0000-000000000093": {
+              "side": 3,
+              "stack": 11,
+              "layer": 1,
+              "alongWallStacks": 0.0,
+              "towardTableCenterTiles": 0.0,
+              "upwardLayers": 0.0,
+              "orientation": "DEFAULT"
+            },
+            "00000000-0000-0000-0000-000000000096": {
+              "side": 3,
+              "stack": 12,
+              "layer": 0,
+              "alongWallStacks": 0.0,
+              "towardTableCenterTiles": 0.0,
+              "upwardLayers": 0.0,
+              "orientation": "DEFAULT"
+            },
+            "00000000-0000-0000-0000-000000000095": {
+              "side": 3,
+              "stack": 12,
+              "layer": 1,
+              "alongWallStacks": 0.0,
+              "towardTableCenterTiles": 0.0,
+              "upwardLayers": 0.0,
+              "orientation": "DEFAULT"
+            }
+          }
+        },
+        "publicTileEvidenceIds": [],
+        "revealedHandSettlements": [],
+        "roundSerial": 0,
+        "discardOrder": [
+          "00000000-0000-0000-0000-000000000017",
+          "00000000-0000-0000-0000-000000000037",
+          "00000000-0000-0000-0000-000000000056",
+          "00000000-0000-0000-0000-000000000073",
+          "00000000-0000-0000-0000-000000000018",
+          "00000000-0000-0000-0000-000000000038",
+          "00000000-0000-0000-0000-000000000057",
+          "00000000-0000-0000-0000-000000000074",
+          "00000000-0000-0000-0000-000000000019",
+          "00000000-0000-0000-0000-000000000039",
+          "00000000-0000-0000-0000-000000000040",
+          "00000000-0000-0000-0000-000000000058",
+          "00000000-0000-0000-0000-000000000075",
+          "00000000-0000-0000-0000-000000000020",
+          "00000000-0000-0000-0000-000000000076",
+          "00000000-0000-0000-0000-000000000021",
+          "00000000-0000-0000-0000-000000000077",
+          "00000000-0000-0000-0000-000000000022",
+          "00000000-0000-0000-0000-000000000078",
+          "00000000-0000-0000-0000-000000000023"
+        ]
+      }
+    },
+    "gameFlowConfigs": {
+      "00000000-0000-0000-0000-000000000001": {
+        "base": "PT5S",
+        "reserve": "PT20S",
+        "ruleDecision": {
+          "base": "PT30S"
+        },
+        "decisionTimeoutPolicy": "FORCED_AUTO_PLAY",
+        "spectatingPolicy": "ENABLED",
+        "spectatorHandVisibility": "REVEALED"
+      }
+    },
+    "gameRuntimeStates": {
+      "00000000-0000-0000-0000-000000000001": {
+        "remainingReserveByPlayerId": {
+          "00000000-0000-0000-0000-000000000003": "PT20S",
+          "00000000-0000-0000-0000-000000000002": "PT20S",
+          "00000000-0000-0000-0000-000000000041": "PT20S",
+          "00000000-0000-0000-0000-000000000059": "PT20S"
+        },
+        "forcedAutoPlayPlayerIds": [],
+        "enabledAutomaticControlIdsByPlayerId": {},
+        "automaticControlRevision": 0,
+        "isMatchOver": false,
+        "pendingTransition": {
+          "type": "BEGIN_ROUND_END_DECISION",
+          "instance": 61,
+          "previousTableState": null,
+          "winBasis": null
+        },
+        "roundCompletion": {
+          "outcomeId": "mahjongcraft:ron",
+          "classification": "WIN",
+          "beneficiaryPlayerIds": [
+            "00000000-0000-0000-0000-000000000059"
+          ],
+          "responsiblePlayerIds": [
+            "00000000-0000-0000-0000-000000000003"
+          ],
+          "transitionDirective": {
+            "type": "pass_to",
+            "nextDealerPlayerId": "00000000-0000-0000-0000-000000000002"
+          },
+          "settledScoresByPlayerId": {
+            "00000000-0000-0000-0000-000000000003": -4,
+            "00000000-0000-0000-0000-000000000002": 1,
+            "00000000-0000-0000-0000-000000000041": 5,
+            "00000000-0000-0000-0000-000000000059": -2
+          },
+          "nextComboCountOverride": null,
+          "settlementStatusIdsByPlayerId": {},
+          "paymentReasonsByPlayerId": {},
+          "roundTotal": {
+            "players": [
+              {
+                "playerId": "00000000-0000-0000-0000-000000000003",
+                "previousScore": 0,
+                "currentScore": -4,
+                "lines": [
+                  {
+                    "reasonId": "mahjongcraft:self_drawn_on_payment",
+                    "amount": -3
+                  },
+                  {
+                    "reasonId": "mahjongcraft:deal_in_payment",
+                    "amount": -1
+                  }
+                ]
+              },
+              {
+                "playerId": "00000000-0000-0000-0000-000000000002",
+                "previousScore": 0,
+                "currentScore": 1,
+                "lines": []
+              },
+              {
+                "playerId": "00000000-0000-0000-0000-000000000041",
+                "previousScore": 0,
+                "currentScore": 5,
+                "lines": [
+                  {
+                    "reasonId": "mahjongcraft:deal_in_payment",
+                    "amount": -1
+                  },
+                  {
+                    "reasonId": "mahjongcraft:win_payment",
+                    "amount": 6
+                  }
+                ]
+              },
+              {
+                "playerId": "00000000-0000-0000-0000-000000000059",
+                "previousScore": 0,
+                "currentScore": -2,
+                "lines": [
+                  {
+                    "reasonId": "mahjongcraft:self_drawn_on_payment",
+                    "amount": -3
+                  },
+                  {
+                    "reasonId": "mahjongcraft:win_payment",
+                    "amount": 1
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "deferredWinSettlements": [
+          {
+            "outcomeId": "mahjongcraft:ron",
+            "ruleModuleId": "mahjongcraft:sichuan",
+            "isTsumo": false,
+            "winners": [
+              {
+                "playerId": "00000000-0000-0000-0000-000000000002",
+                "seatIndex": 1,
+                "responsiblePlayerId": "00000000-0000-0000-0000-000000000041",
+                "totalScore": 1,
+                "standingTileIds": [
+                  "00000000-0000-0000-0000-000000000024",
+                  "00000000-0000-0000-0000-000000000035",
+                  "00000000-0000-0000-0000-000000000029",
+                  "00000000-0000-0000-0000-000000000032",
+                  "00000000-0000-0000-0000-000000000025",
+                  "00000000-0000-0000-0000-000000000036",
+                  "00000000-0000-0000-0000-000000000031",
+                  "00000000-0000-0000-0000-000000000033",
+                  "00000000-0000-0000-0000-000000000030",
+                  "00000000-0000-0000-0000-000000000026",
+                  "00000000-0000-0000-0000-000000000034",
+                  "00000000-0000-0000-0000-000000000027",
+                  "00000000-0000-0000-0000-000000000028"
+                ],
+                "melds": [],
+                "winningTileId": "00000000-0000-0000-0000-000000000040",
+                "detailFields": [
+                  {
+                    "id": "mahjongcraft:sichuan/win_settlement/fan",
+                    "value": {
+                      "type": "entries",
+                      "entries": [
+                        {
+                          "id": "mahjongcraft:sichuan/fan/plain",
+                          "quantity": {
+                            "unitId": "mahjongcraft:sichuan/unit/fan",
+                            "amount": 0
+                          },
+                          "nameQuantity": null,
+                          "appliesToSomePayersOnly": false
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "id": "mahjongcraft:sichuan/win_settlement/fan_total",
+                    "value": {
+                      "type": "quantities",
+                      "quantities": [
+                        {
+                          "unitId": "mahjongcraft:sichuan/unit/fan",
+                          "amount": 0
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            ],
+            "ranking": [
+              {
+                "playerId": "00000000-0000-0000-0000-000000000003",
+                "seatIndex": 0,
+                "isAi": true,
+                "previousScore": 0,
+                "currentScore": 0,
+                "previousRank": 1,
+                "currentRank": 2
+              },
+              {
+                "playerId": "00000000-0000-0000-0000-000000000002",
+                "seatIndex": 1,
+                "isAi": true,
+                "previousScore": 0,
+                "currentScore": 1,
+                "previousRank": 2,
+                "currentRank": 1
+              },
+              {
+                "playerId": "00000000-0000-0000-0000-000000000041",
+                "seatIndex": 2,
+                "isAi": true,
+                "previousScore": 0,
+                "currentScore": -1,
+                "previousRank": 3,
+                "currentRank": 4
+              },
+              {
+                "playerId": "00000000-0000-0000-0000-000000000059",
+                "seatIndex": 3,
+                "isAi": true,
+                "previousScore": 0,
+                "currentScore": 0,
+                "previousRank": 4,
+                "currentRank": 3
+              }
+            ],
+            "includesWinnerDetails": true,
+            "paymentReasonsByPlayerId": {},
+            "detailsUnavailable": false
+          },
+          {
+            "outcomeId": "mahjongcraft:tsumo",
+            "ruleModuleId": "mahjongcraft:sichuan",
+            "isTsumo": true,
+            "winners": [
+              {
+                "playerId": "00000000-0000-0000-0000-000000000041",
+                "seatIndex": 2,
+                "responsiblePlayerId": null,
+                "totalScore": 6,
+                "standingTileIds": [
+                  "00000000-0000-0000-0000-000000000048",
+                  "00000000-0000-0000-0000-000000000043",
+                  "00000000-0000-0000-0000-000000000044",
+                  "00000000-0000-0000-0000-000000000049",
+                  "00000000-0000-0000-0000-000000000050",
+                  "00000000-0000-0000-0000-000000000045",
+                  "00000000-0000-0000-0000-000000000046",
+                  "00000000-0000-0000-0000-000000000051",
+                  "00000000-0000-0000-0000-000000000042",
+                  "00000000-0000-0000-0000-000000000047"
+                ],
+                "melds": [
+                  {
+                    "type": {
+                      "type": "pon"
+                    },
+                    "tileIds": [
+                      "00000000-0000-0000-0000-000000000053",
+                      "00000000-0000-0000-0000-000000000054",
+                      "00000000-0000-0000-0000-000000000037"
+                    ],
+                    "calledTileId": "00000000-0000-0000-0000-000000000037",
+                    "sourceDirection": "LEFT",
+                    "allTilesFaceDown": false,
+                    "faceDownTileIds": []
+                  }
+                ],
+                "winningTileId": "00000000-0000-0000-0000-000000000055",
+                "detailFields": [
+                  {
+                    "id": "mahjongcraft:sichuan/win_settlement/fan",
+                    "value": {
+                      "type": "entries",
+                      "entries": [
+                        {
+                          "id": "mahjongcraft:sichuan/fan/plain",
+                          "quantity": {
+                            "unitId": "mahjongcraft:sichuan/unit/fan",
+                            "amount": 0
+                          },
+                          "nameQuantity": null,
+                          "appliesToSomePayersOnly": false
+                        },
+                        {
+                          "id": "mahjongcraft:sichuan/fan/root",
+                          "quantity": {
+                            "unitId": "mahjongcraft:sichuan/unit/fan",
+                            "amount": 1
+                          },
+                          "nameQuantity": null,
+                          "appliesToSomePayersOnly": false
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "id": "mahjongcraft:sichuan/win_settlement/fan_total",
+                    "value": {
+                      "type": "quantities",
+                      "quantities": [
+                        {
+                          "unitId": "mahjongcraft:sichuan/unit/fan",
+                          "amount": 1
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            ],
+            "ranking": [
+              {
+                "playerId": "00000000-0000-0000-0000-000000000003",
+                "seatIndex": 0,
+                "isAi": true,
+                "previousScore": 0,
+                "currentScore": -3,
+                "previousRank": 2,
+                "currentRank": 3
+              },
+              {
+                "playerId": "00000000-0000-0000-0000-000000000002",
+                "seatIndex": 1,
+                "isAi": true,
+                "previousScore": 1,
+                "currentScore": 1,
+                "previousRank": 1,
+                "currentRank": 2
+              },
+              {
+                "playerId": "00000000-0000-0000-0000-000000000041",
+                "seatIndex": 2,
+                "isAi": true,
+                "previousScore": -1,
+                "currentScore": 5,
+                "previousRank": 4,
+                "currentRank": 1
+              },
+              {
+                "playerId": "00000000-0000-0000-0000-000000000059",
+                "seatIndex": 3,
+                "isAi": true,
+                "previousScore": 0,
+                "currentScore": -3,
+                "previousRank": 3,
+                "currentRank": 4
+              }
+            ],
+            "includesWinnerDetails": true,
+            "paymentReasonsByPlayerId": {},
+            "detailsUnavailable": false
+          }
+        ],
+        "roundAccounting": {
+          "startScores": {
+            "00000000-0000-0000-0000-000000000003": 0,
+            "00000000-0000-0000-0000-000000000002": 0,
+            "00000000-0000-0000-0000-000000000041": 0,
+            "00000000-0000-0000-0000-000000000059": 0
+          },
+          "changesByPlayerId": {
+            "00000000-0000-0000-0000-000000000003": -3,
+            "00000000-0000-0000-0000-000000000002": 1,
+            "00000000-0000-0000-0000-000000000041": 5,
+            "00000000-0000-0000-0000-000000000059": -3
+          },
+          "linesByPlayerId": {
+            "00000000-0000-0000-0000-000000000003": [
+              {
+                "reasonId": "mahjongcraft:self_drawn_on_payment",
+                "amount": -3
+              }
+            ],
+            "00000000-0000-0000-0000-000000000002": [
+              {
+                "reasonId": "mahjongcraft:win_payment",
+                "amount": 1
+              }
+            ],
+            "00000000-0000-0000-0000-000000000041": [
+              {
+                "reasonId": "mahjongcraft:deal_in_payment",
+                "amount": -1
+              },
+              {
+                "reasonId": "mahjongcraft:win_payment",
+                "amount": 6
+              }
+            ],
+            "00000000-0000-0000-0000-000000000059": [
+              {
+                "reasonId": "mahjongcraft:self_drawn_on_payment",
+                "amount": -3
+              }
+            ]
+          },
+          "unexplainedPlayerIds": []
+        },
+        "concludedWinSettlement": null,
+        "matchEndReasonId": null,
+        "matchResult": null,
+        "pendingRuleDecision": null,
+        "ruleDecisionWin": null,
+        "hostId": "00000000-0000-0000-0000-000000000003",
+        "roomPlayerIds": [
+          "00000000-0000-0000-0000-000000000003",
+          "00000000-0000-0000-0000-000000000002",
+          "00000000-0000-0000-0000-000000000041",
+          "00000000-0000-0000-0000-000000000059"
+        ],
+        "interruptedBaseByPlayerId": {},
+        "matchId": "00000000-0000-0000-0000-000000000115",
+        "aiPlayerStrategyKeys": {
+          "00000000-0000-0000-0000-000000000002": "mahjongcraft:beginner",
+          "00000000-0000-0000-0000-000000000003": "mahjongcraft:beginner",
+          "00000000-0000-0000-0000-000000000059": "mahjongcraft:beginner",
+          "00000000-0000-0000-0000-000000000041": "mahjongcraft:beginner"
+        },
+        "roomAdmission": {
+          "instanceId": "00000000-0000-0000-0000-000000000116",
+          "members": [],
+          "excluded": []
+        },
+        "matchSeed": "0b00000000000000000000000000000000000000000000000000000000000000",
+        "activePlayerIds": [],
+        "timedOutPlayerIds": [],
+        "inactiveRoundStreak": 0,
+        "offlinePauseElapsed": "PT0S",
+        "openingGeneration": 0,
+        "decisionRevision": 61
+      }
+    },
+    "historyRecordingState": {
+      "formatVersion": 1,
+      "nextSequenceByMatchId": {},
+      "pendingEvents": [],
+      "firstMissingSequenceByMatchId": {},
+      "decisionsByMatchId": {},
+      "terminalByMatchId": {},
+      "transfersByMatchId": {}
+    }
+  }
+}

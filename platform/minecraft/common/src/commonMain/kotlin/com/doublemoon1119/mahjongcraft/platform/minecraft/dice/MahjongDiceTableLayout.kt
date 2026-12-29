@@ -2,6 +2,8 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.dice
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableFacing
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableSide
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.quarterTurns
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.rotateQuarterTurns
 import kotlin.uuid.Uuid
 /** 兩款 3×3 麻將桌共用的兩顆／三顆正式骰子位置計算。 */
 object MahjongDiceTableLayout {
@@ -130,12 +132,7 @@ object MahjongDiceTableLayout {
      * @param side 要旋轉至的桌面側面。
      * @return 以指定側面為基準的向量。
      */
-    private fun rotateForSide(vector: DiceAnimationVector, side: MahjongTableSide): DiceAnimationVector = when (side) {
-        MahjongTableSide.SOUTH -> vector
-        MahjongTableSide.WEST -> DiceAnimationVector(-vector.z, vector.y, vector.x)
-        MahjongTableSide.NORTH -> DiceAnimationVector(-vector.x, vector.y, -vector.z)
-        MahjongTableSide.EAST -> DiceAnimationVector(vector.z, vector.y, -vector.x)
-    }
+    private fun rotateForSide(vector: DiceAnimationVector, side: MahjongTableSide): DiceAnimationVector = rotateQuarterTurns(vector.x, vector.z, side.quarterTurns) { x, z -> DiceAnimationVector(x, vector.y, z) }
 
     /**
      * 將朝北擺放桌子的局部向量旋轉至指定世界朝向。
@@ -144,12 +141,7 @@ object MahjongDiceTableLayout {
      * @param facing 桌子在世界中的朝向。
      * @return 世界座標方向的向量。
      */
-    private fun rotateForFacing(vector: DiceAnimationVector, facing: MahjongTableFacing): DiceAnimationVector = when (facing) {
-        MahjongTableFacing.NORTH -> vector
-        MahjongTableFacing.EAST -> DiceAnimationVector(-vector.z, vector.y, vector.x)
-        MahjongTableFacing.SOUTH -> DiceAnimationVector(-vector.x, vector.y, -vector.z)
-        MahjongTableFacing.WEST -> DiceAnimationVector(vector.z, vector.y, -vector.x)
-    }
+    private fun rotateForFacing(vector: DiceAnimationVector, facing: MahjongTableFacing): DiceAnimationVector = rotateQuarterTurns(vector.x, vector.z, facing.quarterTurns) { x, z -> DiceAnimationVector(x, vector.y, z) }
 
     /**
      * 對負數保持非負結果的餘數計算。

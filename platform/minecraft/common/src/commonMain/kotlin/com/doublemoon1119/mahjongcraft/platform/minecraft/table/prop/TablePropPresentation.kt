@@ -11,6 +11,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.TableProp
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.TablePropPlacement
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.TablePropTarget
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableTileLayoutProfile
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.quarterTurnYaw
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.quarterTurns
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.rotateQuarterTurns
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.CenterRows
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileTableLayout
@@ -176,12 +179,7 @@ data class TablePropPresentation(
                 val x = start + width / 2
                 start += width + gap
                 val placement = centers[index]
-                val (tableX, tableZ) = when (side) {
-                    MahjongTableSide.SOUTH -> x to z
-                    MahjongTableSide.EAST -> z to -x
-                    MahjongTableSide.NORTH -> -x to -z
-                    MahjongTableSide.WEST -> -z to x
-                }
+                val (tableX, tableZ) = rotateQuarterTurns(x, z, side.quarterTurns, ::Pair)
                 TablePropTarget(placement.id, ruleModuleId, placement.kind, placement.content, tableX, 0.0, tableZ, (placement.location as TablePropLocation.Center).yaw)
             }
         }
@@ -220,12 +218,12 @@ data class TablePropPresentation(
      * @return 以桌心為原點的占用盒。
      */
     private fun localTileBounds(tile: MahjongTileWallPlacement): TablePropBounds {
-        val (x, z) = rotate(tile.x - tableLocation.x - 0.5, tile.z - tableLocation.z - 0.5, inverse = true)
+        val (x, z) = rotateQuarterTurns(tile.x - tableLocation.x - 0.5, tile.z - tableLocation.z - 0.5, -tableFacing.quarterTurns, ::Pair)
         return TablePropBounds.of(
             x = x,
             y = tile.y - tableLocation.y - 1.0,
             z = z,
-            yaw = tile.yaw - facingYaw(),
+            yaw = tile.yaw - tableFacing.quarterTurnYaw,
             dimensions = TablePropDimensions(width = tileLayout.tileSize.width, height = tileLayout.tileSize.depth, depth = tileLayout.tileSize.height),
         )
     }
@@ -239,8 +237,8 @@ data class TablePropPresentation(
     private fun toLocal(target: TablePropTarget): TablePropTarget {
         val x = target.x - tableLocation.x - 0.5
         val z = target.z - tableLocation.z - 0.5
-        val (localX, localZ) = rotate(x, z, inverse = true)
-        return target.copy(x = localX, y = target.y - tableLocation.y - 1.0, z = localZ, yaw = target.yaw - facingYaw())
+        val (localX, localZ) = rotateQuarterTurns(x, z, -tableFacing.quarterTurns, ::Pair)
+        return target.copy(x = localX, y = target.y - tableLocation.y - 1.0, z = localZ, yaw = target.yaw - tableFacing.quarterTurnYaw)
     }
 
     /**
@@ -250,31 +248,8 @@ data class TablePropPresentation(
      * @return 世界中的物件目標。
      */
     private fun toWorld(target: TablePropTarget): TablePropTarget {
-        val (x, z) = rotate(target.x, target.z, inverse = false)
-        return target.copy(x = tableLocation.x + 0.5 + x, y = tableLocation.y + 1.0 + target.y, z = tableLocation.z + 0.5 + z, yaw = (target.yaw + facingYaw()).mod(360f))
-    }
-
-    /**
-     * 依桌子朝向進行直角旋轉。
-     *
-     * @param x 旋轉前的 X 座標。
-     * @param z 旋轉前的 Z 座標。
-     * @param inverse 是否反向轉回局部座標。
-     * @return 旋轉後的水平座標。
-     */
-    private fun rotate(x: Double, z: Double, inverse: Boolean): Pair<Double, Double> = when (tableFacing) {
-        MahjongTableFacing.NORTH -> x to z
-        MahjongTableFacing.EAST -> if (inverse) z to -x else -z to x
-        MahjongTableFacing.SOUTH -> -x to -z
-        MahjongTableFacing.WEST -> if (inverse) -z to x else z to -x
-    }
-
-    /** 取得桌子朝向相對於標準北向的轉角。 */
-    private fun facingYaw(): Float = when (tableFacing) {
-        MahjongTableFacing.NORTH -> 0f
-        MahjongTableFacing.EAST -> 90f
-        MahjongTableFacing.SOUTH -> 180f
-        MahjongTableFacing.WEST -> 270f
+        val (x, z) = rotateQuarterTurns(target.x, target.z, tableFacing.quarterTurns, ::Pair)
+        return target.copy(x = tableLocation.x + 0.5 + x, y = tableLocation.y + 1.0 + target.y, z = tableLocation.z + 0.5 + z, yaw = (target.yaw + tableFacing.quarterTurnYaw).mod(360f))
     }
 
     companion object {

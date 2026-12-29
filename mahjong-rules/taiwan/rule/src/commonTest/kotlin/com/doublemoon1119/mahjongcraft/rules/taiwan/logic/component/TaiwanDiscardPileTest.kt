@@ -17,6 +17,7 @@ import kotlin.test.assertTrue
  * [TaiwanDiscardPile] 為不可變值物件，`discard()`/`takeLast()` 皆回傳新的實例，
  * 因此測試以 `pile = pile.xxx(...)` 的重新賦值方式驗證各項操作。
  */
+@Suppress("DEPRECATION") // 棄用期間仍要維持原本的行為。
 class TaiwanDiscardPileTest {
 
     /**

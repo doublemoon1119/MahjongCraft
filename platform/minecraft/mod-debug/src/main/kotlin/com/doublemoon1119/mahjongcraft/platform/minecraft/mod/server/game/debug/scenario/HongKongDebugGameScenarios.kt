@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.scenario
 
+import com.doublemoon1119.mahjongcraft.logic.base.FlowerTiles
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.Hand
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
@@ -8,19 +9,17 @@ import com.doublemoon1119.mahjongcraft.logic.base.RelativeDirection
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
 import com.doublemoon1119.mahjongcraft.logic.table.PendingReaction
+import com.doublemoon1119.mahjongcraft.logic.table.PlainDiscardPile
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.DebugGameScenario
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.DebugGameScenarioContext
-import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.DebugGameScenarioPresentation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.DebugGameScenarioResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.DebugScriptedAiStrategy
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.formalFirstRoundKeepingSeats
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.HongKongRuleModule
-import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.component.HongKongDiscardPile
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.config.HongKongRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.config.HongKongRuleModuleIds
-import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.tile.HongKongTileTypes
 import kotlin.uuid.Uuid
 
 /**
@@ -88,16 +87,7 @@ private class HongKongOpeningScenario(
         val module = hongKongScenarioModule(context)
         val initialization = formalFirstRoundKeepingSeats(context, module, dealerPlayerId = context.invokingPlayerId)
         val dealt = initialization.tableState.withOpeningFaces(initialization.tableState.seatOf(context.invokingPlayerId))
-        val organized = dealt.copy(players = dealt.players.map { player -> player.copy(hand = player.hand.organize(module.tileOrder)) })
-        return DebugGameScenarioResult(
-            game = context.currentGame.withTableState(organized),
-            wallStructure = requireNotNull(initialization.wallStructure) { "Hong Kong initialization did not produce wall structure" },
-            wallLayout = requireNotNull(initialization.initialPhysicalWallLayout) { "Hong Kong initialization did not produce physical wall layout" },
-            presentation = DebugGameScenarioPresentation.InitialRound(
-                dealOrderHandTileIdsBySeatIndex = dealt.handTileIdsBySeatIndex(),
-                postFlipHandTileIdsBySeatIndex = organized.handTileIdsBySeatIndex(),
-            ),
-        )
+        return openingScenarioResult(context, module, initialization, dealt)
     }
 
     /**
@@ -109,20 +99,15 @@ private class HongKongOpeningScenario(
     private fun TableState.withOpeningFaces(invokerIndex: Int): TableState {
         val wall = tileWall.getAllTiles()
         val draws = listOf(wall.first(), wall[wall.size - 2], wall.last())
-        val wallFlowers = HongKongTileTypes.ALL.size - invokerFlowers - nextPlayerFlowers
+        val wallFlowers = FlowerTiles.ALL.size - invokerFlowers - nextPlayerFlowers
         val flowerTiles = handTilesOf(invokerIndex).takeLast(invokerFlowers) + handTilesOf(invokerIndex + 1).take(nextPlayerFlowers) + wall.drop(wall.size / 2).take(wallFlowers)
         return withFaces(
             assignments = buildList {
                 addAll(handTilesOf(invokerIndex).zip(invokerHand) { tile, face -> tile.id to face })
                 addAll(draws.zip(invokerDraws) { tile, face -> tile.id to face })
-                addAll(flowerTiles.zip(HongKongTileTypes.ALL) { tile, type -> tile.id to Tile.Extension(type) })
+                addAll(flowerTiles.zip(FlowerTiles.ALL) { tile, type -> tile.id to Tile.Extension(type) })
             },
         )
-    }
-
-    /** 各座位手牌的牌張識別碼，依目前的排列順序。 */
-    private fun TableState.handTileIdsBySeatIndex(): Map<Int, List<Uuid>> = players.withIndex().associate { (seatIndex, player) ->
-        seatIndex to player.hand.tiles.map { it.id }
     }
 }
 
@@ -208,7 +193,7 @@ private class HongKongBeforeLiabilityScenario(
             when (seatIndex) {
                 invokerIndex -> player.withClaimedPons(dealt.handTilesOf(seatIndex), ponCount = meldTiles.size, module)
                 discarderIndex -> organized.copy(
-                    discardPile = HongKongDiscardPile().discardTile(called),
+                    discardPile = PlainDiscardPile().discardTile(called),
                     actionHistory = listOf(GameAction.Draw, GameAction.Discard(called.id)),
                 )
                 else -> organized

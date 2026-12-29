@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.rules.guobiao.logic.automatic
 
+import com.doublemoon1119.mahjongcraft.logic.base.FlowerTiles
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
 import com.doublemoon1119.mahjongcraft.logic.base.Wind
@@ -14,7 +15,6 @@ import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.GuobiaoTestTables.til
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.action.GUOBIAO_REVEAL_FLOWER_ACTION
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.config.GuobiaoRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.config.GuobiaoRuleModuleIds
-import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.tile.GuobiaoTileTypes
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -76,10 +76,10 @@ class GuobiaoAutomaticControlPolicyTest {
 
     private companion object {
         /** 剛摸到的花牌。 */
-        val SPRING = flower(GuobiaoTileTypes.SPRING)
+        val SPRING = flower(FlowerTiles.SPRING)
 
         /** 先前留在手上的花牌。 */
-        val KEPT = flower(GuobiaoTileTypes.PLUM)
+        val KEPT = flower(FlowerTiles.PLUM)
 
         /** 剛摸到的一般牌。 */
         val ORDINARY = tile("9p")

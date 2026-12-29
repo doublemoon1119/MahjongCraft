@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.rules.guobiao.logic
 
+import com.doublemoon1119.mahjongcraft.logic.base.FlowerTiles
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.Hand
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
@@ -12,7 +13,6 @@ import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.action.GUOBIAO_REVEAL_FLOWER_ACTION
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.component.GuobiaoTableComponents
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.config.GuobiaoRuleConfig
-import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.tile.GuobiaoTileTypes
 
 /**
  * 國標麻將的合法動作判定器，只列出補花、吃、碰、槓與和牌。一般捨牌由呼叫端依手牌建立。
@@ -38,7 +38,7 @@ class GuobiaoLegalActionValidator(private val config: GuobiaoRuleConfig) : Legal
         val actions = if (context.sourceDirection == RelativeDirection.Self) {
             buildList {
                 if (canWin(context, player, incomingTile, isTsumo = true, isRobbingKong = false)) add(GameAction.Tsumo)
-                if (wallHasMoreTiles && config.canKeepFlowers && context.handWithIncoming.standingTiles.any { GuobiaoTileTypes.isFlower(it.tile) }) {
+                if (wallHasMoreTiles && config.canKeepFlowers && context.handWithIncoming.standingTiles.any { FlowerTiles.isFlower(it.tile) }) {
                     add(GUOBIAO_REVEAL_FLOWER_ACTION)
                 }
                 if (wallHasMoreTiles) addAll(selfKongActions(context.handWithIncoming, incomingTile))

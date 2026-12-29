@@ -16,7 +16,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.sound.v0.GameActio
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.BuiltInRoundInfoLineKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.DecisionStatusDisplayNameRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.ExhaustiveDrawReasonDisplayNameRegistryImpl
-import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.TileDisplayNameRegistryImpl
 import com.doublemoon1119.mahjongcraft.rules.hongkong.flow.HongKongWinSettlementIds
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.HongKongDiscardReadinessAnalyzer
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.action.HongKongGameAction
@@ -27,7 +26,6 @@ import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.config.HongKongRuleC
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.config.HongKongRuleModuleIds
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.config.HongKongScoreConfig
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.fan.HongKongFanType
-import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.tile.HongKongTileTypes
 import com.doublemoon1119.mahjongcraft.rules.hongkong.platform.minecraft.text.HongKongFanTranslationKeys
 import com.doublemoon1119.mahjongcraft.rules.hongkong.platform.minecraft.text.HongKongTranslationKeys
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
@@ -122,14 +120,6 @@ class HongKongMinecraftMahjongExtensionTest {
             ),
             actual = registry.reasonIds.associateWith { checkNotNull(registry.find(it)) },
         )
-    }
-
-    /** 八張花牌各有不同的牌名。 */
-    @Test
-    fun `every flower has its own display name`() {
-        val registry = TileDisplayNameRegistryImpl().apply { HongKongMinecraftMahjongExtension.registerTileDisplayNames(this) }
-
-        assertEquals(HongKongTileTypes.ALL.size, HongKongTileTypes.ALL.mapNotNull { registry.find(it) }.distinct().size)
     }
 
     /** 局數可選 1、4、8、16 局，預設 1 局。 */

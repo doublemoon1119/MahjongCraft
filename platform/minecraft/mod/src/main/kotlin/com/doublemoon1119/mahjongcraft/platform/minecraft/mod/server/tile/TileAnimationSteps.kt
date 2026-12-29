@@ -7,6 +7,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MahjongTil
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.AnimatedMahjongEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTileEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTilePose
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.entityPose
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.sharedPose
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.celebration.HandRevealSteps
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.MahjongTileMotionTimings
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.PlannedTileMotion
@@ -146,10 +148,10 @@ object TileAnimationSteps {
                 add(AnimationStep.Teleport(finalPlacement.x, finalPlacement.y, finalPlacement.z, finalPlacement.yaw))
                 add(AnimationStep.Custom(MahjongTilePose.FACE_DOWN))
                 add(AnimationStep.SetInvisible(false))
-                add(dropMotion(MahjongTileMotionTimings.scaledHeight(MahjongTileMotionTimings.DRAW_LIFT_HEIGHT, tileSize), MahjongTilePose.FACE_DOWN))
+                add(PlannedTileMotionSteps.dropMotion(MahjongTileMotionTimings.scaledHeight(MahjongTileMotionTimings.DRAW_LIFT_HEIGHT, tileSize), TilePose.FACE_DOWN))
             }
             add(AnimationStep.WaitUntil(flipAbsoluteGameTime))
-            if (playFlipSound) add(handTurnSound(flipAbsoluteGameTime))
+            if (playFlipSound) add(HandRevealSteps.handTurnSound(flipAbsoluteGameTime))
             addAll(
                 elements = listOf(
                     AnimationStep.Teleport(
@@ -215,37 +217,12 @@ object TileAnimationSteps {
      * @return 實體的動畫步驟。
      */
     private fun AnimationStep<TilePose>.toEntityStep(): AnimationStep<MahjongTilePose> = when (this) {
-        is AnimationStep.Custom -> AnimationStep.Custom(step.toTilePose())
+        is AnimationStep.Custom -> AnimationStep.Custom(step.entityPose)
         is AnimationStep.WaitUntil -> this
         is AnimationStep.Teleport -> this
         is AnimationStep.SetInvisible -> this
         is AnimationStep.PlaySound -> this
         is AnimationStep.PlayMotion -> this
-    }
-
-    /** 從目的地正上方落下，在既定桌面格位結束。 */
-    private fun dropMotion(height: Double, pose: MahjongTilePose): AnimationStep.PlayMotion = AnimationStep.PlayMotion(
-        durationTicks = MahjongTileMotionTimings.DRAW_DROP_DURATION_TICKS,
-        arcHeight = 0.0,
-        startOffsetX = 0.0,
-        startOffsetY = height,
-        startOffsetZ = 0.0,
-        startPoseRotationDegrees = pose.rotationDegrees,
-        endPoseRotationDegrees = pose.rotationDegrees,
-    )
-
-    /** 把實體使用的姿態轉成共用的牌姿態。 */
-    private fun MahjongTilePose.toSharedPose(): TilePose = when (this) {
-        MahjongTilePose.STANDING -> TilePose.UPRIGHT
-        MahjongTilePose.FACE_UP -> TilePose.FACE_UP
-        MahjongTilePose.FACE_DOWN -> TilePose.FACE_DOWN
-    }
-
-    /** 把共用的牌姿態轉成實體使用的姿態。 */
-    private fun TilePose.toTilePose(): MahjongTilePose = when (this) {
-        TilePose.UPRIGHT -> MahjongTilePose.STANDING
-        TilePose.FACE_UP -> MahjongTilePose.FACE_UP
-        TilePose.FACE_DOWN -> MahjongTilePose.FACE_DOWN
     }
 
     /** 捨牌與鳴牌落地牌面提示的總顯示時間。 */
@@ -311,7 +288,7 @@ object TileAnimationSteps {
      * @param startPoses 各張牌既有動畫結束後的姿態，依呈現順序排列。
      * @return 負責播放聲音的牌在清單中的位置。全部已平放時為 null。
      */
-    internal fun groupLaydownSoundIndex(startPoses: List<MahjongTilePose>): Int? = HandRevealSteps.groupSoundIndex(startPoses.map { it.toSharedPose() })
+    internal fun groupLaydownSoundIndex(startPoses: List<MahjongTilePose>): Int? = HandRevealSteps.groupSoundIndex(startPoses.map { it.sharedPose })
 
     /**
      * 從已排定的姿態建立倒牌步驟。已平放時不增加旋轉或翻牌聲。
@@ -325,7 +302,7 @@ object TileAnimationSteps {
         startPose: MahjongTilePose,
         startGameTime: Long,
         playGroupSound: Boolean,
-    ): List<AnimationStep<MahjongTilePose>> = HandRevealSteps.laydown(startPose.toSharedPose(), startGameTime, playGroupSound).map { it.toEntityStep() }
+    ): List<AnimationStep<MahjongTilePose>> = HandRevealSteps.laydown(startPose.sharedPose, startGameTime, playGroupSound).map { it.toEntityStep() }
 
     /**
      * 將牌從佇列最後排定的姿態平滑轉成指定姿態，例如中途和牌演出後贏家的手牌依規則蓋起來、立回來或維持攤開。
@@ -338,7 +315,7 @@ object TileAnimationSteps {
      * @param playGroupSound 是否為整組播放一次翻牌聲。
      */
     fun scheduleTurn(tile: MahjongTileEntity, endPose: TilePose, startGameTime: Long, playGroupSound: Boolean = false) {
-        tile.enqueueAll(HandRevealSteps.turnTo(tile.queuedTilePose.toSharedPose(), endPose, startGameTime, playGroupSound).map { it.toEntityStep() })
+        tile.enqueueAll(HandRevealSteps.turnTo(tile.queuedTilePose.sharedPose, endPose, startGameTime, playGroupSound).map { it.toEntityStep() })
     }
 
     /**
@@ -349,7 +326,7 @@ object TileAnimationSteps {
      * @param playGroupSound 是否為整組播放一次翻牌聲。
      */
     fun scheduleConceal(tile: MahjongTileEntity, startGameTime: Long, playGroupSound: Boolean = false) {
-        tile.enqueueAll(HandRevealSteps.conceal(tile.queuedTilePose.toSharedPose(), startGameTime, playGroupSound).map { it.toEntityStep() })
+        tile.enqueueAll(HandRevealSteps.conceal(tile.queuedTilePose.sharedPose, startGameTime, playGroupSound).map { it.toEntityStep() })
     }
 
     /** 開局發牌動畫起飛階段的相對高度，比照 `EntityMahjongTileWallPresenter.WALL_DROP_HEIGHT`。這是標準大小的牌使用的高度。 */
@@ -360,20 +337,6 @@ object TileAnimationSteps {
      * 手牌之前持續維持「還在忙」，理由見 `EntityMahjongPlayerAreaPresenter.presentInitialDeal` KDoc。
      */
     private const val DEAL_VIEWING_BUFFER_TICKS: Int = 25
-
-    /**
-     * 建立只在預定時刻附近有效的整組手牌翻轉聲音 step。
-     *
-     * @param gameTime 預定播放的絕對遊戲 tick。
-     * @return 帶播放與過期時刻的手牌翻轉音效步驟。
-     */
-    private fun handTurnSound(gameTime: Long): AnimationStep.PlaySound = AnimationStep.PlaySound(
-        soundId = MahjongAnimationSounds.TILE_HAND_TURN,
-        volume = 1.2f,
-        pitch = 1.0f,
-        playAtGameTime = gameTime,
-        expiresAtGameTime = gameTime + MahjongAnimationSounds.EVENT_GRACE_TICKS,
-    )
 
     /**
      * 建立只在預定時刻附近有效的開局發牌批次聲音 step。

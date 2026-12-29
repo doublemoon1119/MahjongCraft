@@ -45,14 +45,13 @@ components/mahjongcraft:hongkong/player/passed_claims -> hongkong_passed_claims
 components/mahjongcraft:hongkong/player/passed_opening_flower_win -> hongkong_passed_opening_flower_win
 components/mahjongcraft:hongkong/player/passed_wins -> hongkong_passed_wins
 components/mahjongcraft:hongkong/table/pending_flower -> hongkong_pending_flower
-discardPiles/mahjongcraft:hongkong/discard_pile -> hongkong_discard_pile (compact in replay)
 exhaustiveDrawReasons/mahjongcraft:hongkong/exhaustive_draw/no_replacement_tile -> no_replacement_tile
 exhaustiveDrawReasons/mahjongcraft:hongkong/exhaustive_draw/normal -> normal
 extensionGameActions/mahjongcraft:hongkong/reveal_flower -> reveal_flower
 ruleConfigs/mahjongcraft:hongkong/rule_config -> hongkong_rule_config (compact in replay)
 
 ## persistence types
-roots: hongkong_discard_pile, hongkong_liability, hongkong_passed_claims, hongkong_passed_opening_flower_win, hongkong_passed_wins, hongkong_pending_flower, hongkong_rule_config, no_replacement_tile, normal, reveal_flower
+roots: hongkong_liability, hongkong_passed_claims, hongkong_passed_opening_flower_win, hongkong_passed_wins, hongkong_pending_flower, hongkong_rule_config, no_replacement_tile, normal, reveal_flower
 ENUM com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.HonorPersistenceValue
   EAST
   SOUTH
@@ -84,14 +83,8 @@ ENUM com.doublemoon1119.mahjongcraft.rules.hongkong.format.persistence.HongKongL
 ENUM com.doublemoon1119.mahjongcraft.rules.hongkong.format.persistence.HongKongPointScalePersistenceDto
   HALF_SPICY
   FULL_SPICY
-CLASS discard_entry
-  tile: identified_tile
-  isTaken: kotlin.Boolean
-  components: List<typed>
 CLASS extension
   typeId: kotlin.String
-CLASS hongkong_discard_pile
-  entries: List<discard_entry>
 CLASS hongkong_liability
   kind: com.doublemoon1119.mahjongcraft.rules.hongkong.format.persistence.HongKongLiabilityKindPersistenceValue
   direction: com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.RelativeDirectionPersistenceDto
@@ -115,11 +108,6 @@ CLASS hongkong_rule_config
   pointScale: com.doublemoon1119.mahjongcraft.rules.hongkong.format.persistence.HongKongPointScalePersistenceDto
 CLASS honor
   value: com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.HonorPersistenceValue
-CLASS identified_tile
-  id: kotlin.String
-  tile: tile
-  components: List<typed>
-SEALED kotlinx.serialization.json.JsonElement
 OBJECT no_replacement_tile
 OBJECT normal
 CLASS numeric
@@ -130,7 +118,3 @@ SEALED tile
   | extension
   | honor
   | numeric
-CLASS typed
-  typeKey: kotlin.String
-  payload: Map<kotlin.String, kotlinx.serialization.json.JsonElement>
-  typeVersion: kotlin.Int (optional)

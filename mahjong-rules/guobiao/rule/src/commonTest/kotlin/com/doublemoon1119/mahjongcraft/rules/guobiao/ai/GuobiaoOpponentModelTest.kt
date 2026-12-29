@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.rules.guobiao.ai
 import com.doublemoon1119.mahjongcraft.ai.api.extension.v0.OpponentModel
 import com.doublemoon1119.mahjongcraft.ai.api.extension.v0.ReadingDepth
 import com.doublemoon1119.mahjongcraft.ai.expectation.OpponentModelRegistry
+import com.doublemoon1119.mahjongcraft.logic.base.FlowerTiles
 import com.doublemoon1119.mahjongcraft.logic.base.Wind
 import com.doublemoon1119.mahjongcraft.logic.module.PositionView
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
@@ -17,7 +18,6 @@ import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.GuobiaoTestTables.til
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.GuobiaoTestTables.tiles
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.config.GuobiaoRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.config.GuobiaoRuleModuleIds
-import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.tile.GuobiaoTileTypes
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -73,7 +73,7 @@ class GuobiaoOpponentModelTest {
     fun `dragons and flowers raise the expected value`() {
         val plain = table()
         val dragons = table(player(Wind.SOUTH, hand("", listOf("pon CCC"))))
-        val flowers = table(player(Wind.SOUTH, flowers = listOf(flower(GuobiaoTileTypes.SPRING), flower(GuobiaoTileTypes.PLUM))))
+        val flowers = table(player(Wind.SOUTH, flowers = listOf(flower(FlowerTiles.SPRING), flower(FlowerTiles.PLUM))))
 
         assertEquals(2, value(dragons) - value(plain))
         assertEquals(2, value(flowers) - value(plain))

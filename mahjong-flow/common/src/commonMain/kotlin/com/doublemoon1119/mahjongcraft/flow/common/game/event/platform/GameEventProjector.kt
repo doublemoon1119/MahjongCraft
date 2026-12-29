@@ -11,7 +11,6 @@ import com.doublemoon1119.mahjongcraft.flow.api.event.v0.MatchPlayer
 import com.doublemoon1119.mahjongcraft.flow.api.event.v0.MatchStanding
 import com.doublemoon1119.mahjongcraft.flow.api.event.v0.MatchStartedEvent
 import com.doublemoon1119.mahjongcraft.flow.api.event.v0.PublicEventMarker
-import com.doublemoon1119.mahjongcraft.flow.api.event.v0.ReadOnlyMapSnapshot
 import com.doublemoon1119.mahjongcraft.flow.api.event.v0.RoundCompletedEvent
 import com.doublemoon1119.mahjongcraft.flow.api.event.v0.RoundCompletionKind
 import com.doublemoon1119.mahjongcraft.flow.api.event.v0.RoundScoreChange
@@ -21,6 +20,7 @@ import com.doublemoon1119.mahjongcraft.flow.api.event.v0.RuleResultCompletion
 import com.doublemoon1119.mahjongcraft.flow.api.event.v0.RuleResultDetail
 import com.doublemoon1119.mahjongcraft.flow.api.event.v0.RuleResultsResolvedEvent
 import com.doublemoon1119.mahjongcraft.flow.api.event.v0.WinMethod
+import com.doublemoon1119.mahjongcraft.flow.api.event.v0.platform.ReadOnlyMapSnapshot
 import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.GameEventPublicMarkerResolver
 import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.MatchEndPublicMarkerContext
 import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.RulePublicEventMarker

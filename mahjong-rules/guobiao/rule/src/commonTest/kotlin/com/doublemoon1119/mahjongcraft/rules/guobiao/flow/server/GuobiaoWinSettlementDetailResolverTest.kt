@@ -4,6 +4,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementDetai
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementDetailField
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementDetailValue
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementQuantity
+import com.doublemoon1119.mahjongcraft.logic.base.FlowerTiles
 import com.doublemoon1119.mahjongcraft.logic.base.TileFaceView
 import com.doublemoon1119.mahjongcraft.logic.base.Wind
 import com.doublemoon1119.mahjongcraft.rules.guobiao.flow.GuobiaoWinSettlementIds
@@ -13,7 +14,6 @@ import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.GuobiaoTestTables.tab
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.fan.GuobiaoFanType
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.scoring.GuobiaoHandValueCalculator
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.scoring.handOf
-import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.tile.GuobiaoTileTypes
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -44,10 +44,10 @@ class GuobiaoWinSettlementDetailResolverTest {
     /** 贏家有花牌時先列出花牌，其他玩家的花牌不列。 */
     @Test
     fun `the winner's flowers are listed first`() {
-        val spring = flower(GuobiaoTileTypes.SPRING)
+        val spring = flower(FlowerTiles.SPRING)
         val state = table(
             player(Wind.SOUTH, flowers = listOf(spring)),
-            player(Wind.WEST, flowers = listOf(flower(GuobiaoTileTypes.PLUM))),
+            player(Wind.WEST, flowers = listOf(flower(FlowerTiles.PLUM))),
         )
         val value = GuobiaoHandValueCalculator().calculate(handOf(standing = "123456789m11p78p", winning = "9p", flowers = listOf(spring.tile)))
 

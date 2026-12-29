@@ -11,6 +11,7 @@ import com.doublemoon1119.mahjongcraft.logic.component.ComponentSet
 import com.doublemoon1119.mahjongcraft.logic.table.DiscardPile
 import com.doublemoon1119.mahjongcraft.logic.table.DiscardPile.DiscardEntry
 import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
+import com.doublemoon1119.mahjongcraft.logic.table.PlainDiscardPile
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.action.RIICHI_GAME_ACTION
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RiichiDiscardComponents
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RiichiDiscardPile
@@ -89,6 +90,7 @@ class MahjongPlayerPersistenceTest {
     }
 
     /** 驗證沒有規則組件的台麻玩家仍能完整還原。 */
+    @Suppress("DEPRECATION")
     @Test
     fun `taiwan player round-trips without rule components`() {
         val discard = identified(Tile.Extension(TaiwanTileTypes.PLUM))
@@ -109,6 +111,28 @@ class MahjongPlayerPersistenceTest {
         assertEquals(true, restoredEntry.isTaken)
     }
 
+    /** 驗證使用共用牌河的玩家能完整還原，包括被取走的捨牌。 */
+    @Test
+    @Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
+    fun `player with a plain discard pile round-trips`() {
+        val discard = identified(Tile.Extension(TaiwanTileTypes.PLUM))
+        val player = MahjongPlayer(
+            id = Uuid.random(),
+            initialSeatIndex = Wind.EAST.ordinal,
+            seatWind = Wind.EAST,
+            discardPile = PlainDiscardPile().discard(DiscardPile.DiscardEntry(discard, isTaken = true)),
+            score = 16,
+        )
+
+        val restored = encodedRoundTrip(player)
+
+        assertPlayerCommonState(player, restored)
+        assertEquals(ComponentSet.EMPTY, restored.components)
+        val restoredEntry = assertIs<PlainDiscardPile>(restored.discardPile).entries.single()
+        assertEquals(discard, restoredEntry.tile)
+        assertEquals(true, restoredEntry.isTaken)
+    }
+
     /** 驗證台麻玩家的宣告聽牌、過水與包牌責任都能完整還原。 */
     @Test
     fun `taiwan player round-trips with rule components`() {
@@ -116,7 +140,7 @@ class MahjongPlayerPersistenceTest {
             id = Uuid.random(),
             initialSeatIndex = Wind.SOUTH.ordinal,
             seatWind = Wind.SOUTH,
-            discardPile = TaiwanDiscardPile(),
+            discardPile = PlainDiscardPile(),
             components = ComponentSet.EMPTY
                 .with(TaiwanPlayerComponents.READY_DECLARATION, TaiwanReadyKind.EARTHLY)
                 .with(TaiwanPlayerComponents.PASSED_WIN, Unit)

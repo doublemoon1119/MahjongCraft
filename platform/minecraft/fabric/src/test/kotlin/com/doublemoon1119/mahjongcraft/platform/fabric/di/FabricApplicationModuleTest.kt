@@ -49,6 +49,7 @@ import com.doublemoon1119.mahjongcraft.format.persistence.state.AuthoritativeSta
 import com.doublemoon1119.mahjongcraft.format.protocol.api.registration.v0.NetworkDtoRegistrars
 import com.doublemoon1119.mahjongcraft.format.protocol.conversion.platform.NetworkDtoRegistries
 import com.doublemoon1119.mahjongcraft.logic.api.registration.v0.MahjongModuleRegistrar
+import com.doublemoon1119.mahjongcraft.logic.base.FlowerTiles
 import com.doublemoon1119.mahjongcraft.logic.judgment.WaitingTileAvailabilityIds
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
 import com.doublemoon1119.mahjongcraft.logic.registry.MahjongModuleRegistry
@@ -139,9 +140,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.TileDisplay
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.TileEmojiRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.TileLabelRegistry
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.config.GuobiaoRuleModuleIds
-import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.tile.GuobiaoTileTypes
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.config.HongKongRuleModuleIds
-import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.tile.HongKongTileTypes
 import com.doublemoon1119.mahjongcraft.rules.riichi.flow.RiichiGameCommand
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiDiscardReadinessAnalyzer
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.action.RiichiGameAction
@@ -269,6 +268,7 @@ class FabricApplicationModuleTest {
 
     /** 驗證伺服器服務與內建擴充可解析，且不包含客戶端狀態儲存。 */
     @Test
+    @Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
     fun `server graph resolves gameplay services without client stores`() {
         val koin = startKoin {
             allowOverride(false)
@@ -345,7 +345,7 @@ class FabricApplicationModuleTest {
         assertTrue(presentationRegistries.ruleCatalogueRegistry.isFrozen)
         assertSame(koin.get<GameAchievementResolverRegistry>(), presentationRegistries.gameAchievementResolverRegistry)
         assertTrue(presentationRegistries.gameAchievementResolverRegistry.isFrozen)
-        assertEquals(TaiwanTileTypes.ALL + GuobiaoTileTypes.ALL + HongKongTileTypes.ALL, tileTypeRegistry.getAll().map { it.id })
+        assertEquals(FlowerTiles.ALL + TaiwanTileTypes.ALL, tileTypeRegistry.getAll().map { it.id })
         assertTrue(minecraftTileAssetRegistry.isFrozen)
         assertTrue(aiStrategyDisplayNameRegistry.isFrozen)
         assertTrue(tileDisplayNameRegistry.isFrozen)

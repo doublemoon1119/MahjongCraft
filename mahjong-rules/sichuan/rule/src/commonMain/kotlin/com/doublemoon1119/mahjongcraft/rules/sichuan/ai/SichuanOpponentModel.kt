@@ -5,9 +5,11 @@ import com.doublemoon1119.mahjongcraft.ai.api.extension.v0.OpponentModel
 import com.doublemoon1119.mahjongcraft.ai.api.extension.v0.ReadingDepth
 import com.doublemoon1119.mahjongcraft.ai.api.extension.v0.ThreatEstimate
 import com.doublemoon1119.mahjongcraft.logic.base.MeldType
+import com.doublemoon1119.mahjongcraft.logic.base.StandardTiles
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.module.PositionView
 import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayerSnapshot
+import com.doublemoon1119.mahjongcraft.logic.util.isKan
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.component.SichuanPlayerComponentViews
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanScoreConfig
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.scoring.SichuanPaymentCalculator
@@ -30,7 +32,7 @@ class SichuanOpponentModel(
     private val scoreConfig: SichuanScoreConfig,
     override val readingDepth: ReadingDepth,
 ) : OpponentModel {
-    private val waitShapeDanger = WaitShapeDanger(tileKinds = TILE_KINDS, copiesPerTile = COPIES_PER_TILE)
+    private val waitShapeDanger = WaitShapeDanger(tileKinds = StandardTiles.SUITED, copiesPerTile = COPIES_PER_TILE)
 
     /** 一家放槍時 [playerId] 的收入。評估者本人和對手都用同一種估計。 */
     override fun baselineWinValue(view: PositionView, playerId: Uuid): Int = SichuanPaymentCalculator.calculate(
@@ -76,7 +78,7 @@ class SichuanOpponentModel(
         val allPungs = shaped && melds.all { it.type != MeldType.Chi }
         val suits = melds.flatMap { meld -> meld.tiles.mapNotNull { (it.tile as? Tile.Numeric)?.suit } }.toSet()
         val oneSuit = shaped && suits.size == 1
-        val roots = melds.count { it.type == MeldType.OpenKan || it.type == MeldType.ClosedKan || it.type == MeldType.AddedKan }
+        val roots = melds.count { it.type.isKan }
         val fan = BASELINE_FAN + (if (allPungs) ALL_PUNGS_FAN else 0) + (if (oneSuit) FULL_FLUSH_FAN else 0) + roots
         return fan.coerceAtMost(scoreConfig.fanCap)
     }
@@ -109,8 +111,5 @@ class SichuanOpponentModel(
 
         /** 聽牌可能性的上限。 */
         const val MAX_READY_PROBABILITY = 0.9
-
-        /** 四川麻將的 27 種數牌。 */
-        val TILE_KINDS: List<Tile> = Tile.Suit.entries.flatMap { suit -> (1..9).map { Tile.Numeric(suit, it) } }
     }
 }

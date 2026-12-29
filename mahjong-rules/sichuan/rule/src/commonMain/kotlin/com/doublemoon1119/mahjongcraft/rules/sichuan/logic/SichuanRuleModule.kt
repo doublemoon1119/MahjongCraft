@@ -115,6 +115,7 @@ class SichuanRuleModule(
     override fun createActionScoringPolicy(): ActionScoringPolicy = SichuanKanScoringPolicy(config.scoreConfig)
 
     /** 建立四川麻將的牌河。 */
+    @Suppress("DEPRECATION") // 0.5.0 改用 PlainDiscardPile 之前仍使用這個牌河。
     override fun createDiscardPile(): SichuanDiscardPile = SichuanDiscardPile()
 
     /** 建立依設定判斷七對的向聽數計算器。 */

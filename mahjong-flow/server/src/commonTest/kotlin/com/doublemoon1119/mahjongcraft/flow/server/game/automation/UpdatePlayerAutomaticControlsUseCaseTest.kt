@@ -12,10 +12,10 @@ import com.doublemoon1119.mahjongcraft.logic.base.Wind
 import com.doublemoon1119.mahjongcraft.logic.module.BuiltInAutomaticControlIds
 import com.doublemoon1119.mahjongcraft.logic.registry.platform.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
+import com.doublemoon1119.mahjongcraft.logic.table.PlainDiscardPile
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
-import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.component.SichuanDiscardPile
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanAfterWin
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.testing.bundledCoreExtensionRegistries
@@ -350,9 +350,9 @@ class UpdatePlayerAutomaticControlsUseCaseTest {
      */
     private fun lockedSichuanWinner(drawn: IdentifiedTile): Pair<TableState, MahjongPlayer> {
         val tiles = listOf(1, 2, 3, 4, 5, 6, 7, 8, 9, 2, 3, 4, 9).map { FakeIdentifiedTileFactory.create(Tile.Numeric(Tile.Suit.Character, it)) }
-        val winner = FakeMahjongPlayerFactory.create(Wind.EAST, hand = Hand(tiles = tiles, lastDrawn = drawn), discardPile = SichuanDiscardPile())
+        val winner = FakeMahjongPlayerFactory.create(Wind.EAST, hand = Hand(tiles = tiles, lastDrawn = drawn), discardPile = PlainDiscardPile())
             .copy(actionHistory = listOf(GameAction.Ron(Uuid.random())))
-        val others = listOf(Wind.SOUTH, Wind.WEST, Wind.NORTH).map { FakeMahjongPlayerFactory.create(it, discardPile = SichuanDiscardPile()) }
+        val others = listOf(Wind.SOUTH, Wind.WEST, Wind.NORTH).map { FakeMahjongPlayerFactory.create(it, discardPile = PlainDiscardPile()) }
         val state = FakeTableStateFactory.create(players = listOf(winner) + others, config = SichuanRuleConfig(afterWin = SichuanAfterWin.BLOOD_FLOW))
         return state to winner
     }

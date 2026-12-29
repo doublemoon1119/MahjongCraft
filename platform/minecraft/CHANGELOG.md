@@ -32,6 +32,9 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
 - A panel in the middle of the table shows every player's wind and score, the dealer, whose turn it is and the current
   round. Right-click it to switch between this text and the tiles or items lying there. Replays show it too, and it can
   be turned off in the client settings.
+- Extension API `WinDetailAchievementResolver`: awards achievements for a completed match and for the entries of a win.
+- Extension API `SingleQuantityDetailTextFormatter`: the text of a win detail with a single quantity, such as the total
+  fan. Other content uses the fallback formatter.
 - Extension API `RoundInfoLineProvider.buildTableLines`: shorter text for that panel. By default it shows the same lines
   as the round info.
 - Extension API `MahjongTables.interact` with the hit position, so that a custom table of the same height
@@ -169,6 +172,8 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
   都可以在房間設定調整，並有專屬的規則手冊、動作語音與成就。
 - 桌子中央新增局況面板，顯示各家的風位與分數、莊家、輪到誰，以及目前的局數。對面板按右鍵，可以在文字與放在桌子中央的牌或物件之間切換。
   牌譜回放也會顯示，並可在用戶端設定關閉。
+- 擴充 API `WinDetailAchievementResolver`：依打完一場與和牌的各個項目發出成就。
+- 擴充 API `SingleQuantityDetailTextFormatter`：和牌詳情只有一個數量時的文字，例如總番數，其他內容交給備用的格式器。
 - 擴充 API `RoundInfoLineProvider.buildTableLines`：提供這個面板用的較短文字，預設與本局資訊相同。
 - 擴充 API `MahjongTables.interact` 可傳入點擊位置，讓桌面高度相同的自訂桌子也能點擊面板。
 - 資源包可以替換介面的按鈕，以及介面、HUD 與牌桌上各種面板的背景。

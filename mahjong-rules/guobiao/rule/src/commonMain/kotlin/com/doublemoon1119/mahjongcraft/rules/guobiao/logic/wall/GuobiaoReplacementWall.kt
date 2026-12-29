@@ -1,8 +1,8 @@
 package com.doublemoon1119.mahjongcraft.rules.guobiao.logic.wall
 
-import com.doublemoon1119.mahjongcraft.logic.base.MeldType
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.TileWall
+import com.doublemoon1119.mahjongcraft.logic.util.isKan
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.config.GuobiaoPlayerTileAreaIds
 
 /** 開槓與補花時，從牌牆尾端一墩一墩補牌，每墩先取上層再取下層。 */
@@ -27,9 +27,6 @@ object GuobiaoReplacementWall {
      */
     private fun replacementEventCount(tableState: TableState): Int = tableState.players.sumOf { player ->
         val flowerCount = player.tileAreas[GuobiaoPlayerTileAreaIds.FLOWERS]?.tiles?.size ?: 0
-        flowerCount + player.hand.melds.count { it.type in KONG_TYPES }
+        flowerCount + player.hand.melds.count { it.type.isKan }
     }
-
-    /** 需要補牌的副露種類。 */
-    private val KONG_TYPES: Set<MeldType> = setOf(MeldType.OpenKan, MeldType.ClosedKan, MeldType.AddedKan)
 }

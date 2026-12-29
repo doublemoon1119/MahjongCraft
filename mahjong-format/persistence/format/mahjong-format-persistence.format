@@ -697,6 +697,65 @@ CLASS won_tile_move
   winnerPlayerId: kotlin.String
   areaId: kotlin.String
 
+## built-in registrations
+componentViews/mahjongcraft:tile_view/transparent -> component_unit
+components/mahjongcraft:player/winner_hand -> winner_hand
+components/mahjongcraft:tile/appearance -> component_string
+components/mahjongcraft:tile/face_access -> tile_face_access
+components/mahjongcraft:tile/pose -> component_string
+components/mahjongcraft:tile/transparent -> component_unit
+discardPiles/mahjongcraft:discard_pile -> plain_discard_pile (compact in replay)
+
+## built-in types
+roots: component_string, component_string, component_unit, component_unit, plain_discard_pile, tile_face_access, winner_hand
+ENUM com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.HonorPersistenceValue
+  EAST
+  SOUTH
+  WEST
+  NORTH
+  RED
+  GREEN
+  WHITE
+ENUM com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.SuitPersistenceDto
+  CHARACTER
+  DOT
+  BAMBOO
+CLASS component_string
+  value: kotlin.String
+OBJECT component_unit
+CLASS discard_entry
+  tile: identified_tile
+  isTaken: kotlin.Boolean
+  components: List<typed>
+CLASS extension
+  typeId: kotlin.String
+CLASS honor
+  value: com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.HonorPersistenceValue
+CLASS identified_tile
+  id: kotlin.String
+  tile: tile
+  components: List<typed>
+SEALED kotlinx.serialization.json.JsonElement
+CLASS numeric
+  suit: com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.SuitPersistenceDto
+  value: kotlin.Int
+CLASS plain_discard_pile
+  entries: List<discard_entry>
+SEALED tile
+  | extension
+  | honor
+  | numeric
+CLASS tile_face_access
+  kind: kotlin.String
+  playerIds: List<kotlin.String>
+CLASS typed
+  typeKey: kotlin.String
+  payload: Map<kotlin.String, kotlinx.serialization.json.JsonElement>
+  typeVersion: kotlin.Int (optional)
+CLASS winner_hand
+  pose: kotlin.String
+  audience: kotlin.String
+
 ## history
 roots: game_flow_config, history_outbox_event, history_recording
 CLASS abortive_draw

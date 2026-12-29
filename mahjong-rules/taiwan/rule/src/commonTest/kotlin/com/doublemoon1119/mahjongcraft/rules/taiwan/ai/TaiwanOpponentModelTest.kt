@@ -10,8 +10,8 @@ import com.doublemoon1119.mahjongcraft.logic.base.Wind
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentSet
 import com.doublemoon1119.mahjongcraft.logic.module.PositionView
 import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
+import com.doublemoon1119.mahjongcraft.logic.table.PlainDiscardPile
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.component.TaiwanDiscardPile
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.component.TaiwanPlayerComponents
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.component.TaiwanReadyKind
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanRuleConfig
@@ -83,7 +83,7 @@ class TaiwanOpponentModelTest {
             FakeMahjongPlayerFactory.create(
                 initialSeat = wind,
                 hand = Hand(melds = if (isSouth) southMelds else emptyList()),
-                discardPile = TaiwanDiscardPile().let { pile -> if (isSouth) pile.discardTile(FakeIdentifiedTileFactory.create(OPPONENT_DISCARD)) else pile },
+                discardPile = PlainDiscardPile().let { pile -> if (isSouth) pile.discardTile(FakeIdentifiedTileFactory.create(OPPONENT_DISCARD)) else pile },
                 components = if (isSouth) southComponents else ComponentSet.EMPTY,
             )
         }

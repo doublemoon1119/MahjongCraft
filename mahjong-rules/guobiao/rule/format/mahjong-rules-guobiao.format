@@ -30,39 +30,18 @@ OBJECT mahjongcraft:guobiao/score_config
 ## persistence registrations
 components/mahjongcraft:guobiao/table/opening_flower_progress -> guobiao_opening_flower_progress
 components/mahjongcraft:guobiao/table/pending_flower_replacement -> guobiao_pending_flower_replacement
-discardPiles/mahjongcraft:guobiao/discard_pile -> guobiao_discard_pile (compact in replay)
 exhaustiveDrawReasons/mahjongcraft:guobiao/exhaustive_draw/no_replacement_tile -> no_replacement_tile
 exhaustiveDrawReasons/mahjongcraft:guobiao/exhaustive_draw/normal -> normal
 extensionGameActions/mahjongcraft:guobiao/reveal_flower -> reveal_flower
 ruleConfigs/mahjongcraft:guobiao/rule_config -> guobiao_rule_config (compact in replay)
 
 ## persistence types
-roots: guobiao_discard_pile, guobiao_opening_flower_progress, guobiao_pending_flower_replacement, guobiao_rule_config, no_replacement_tile, normal, reveal_flower
-ENUM com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.HonorPersistenceValue
-  EAST
-  SOUTH
-  WEST
-  NORTH
-  RED
-  GREEN
-  WHITE
-ENUM com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.SuitPersistenceDto
-  CHARACTER
-  DOT
-  BAMBOO
+roots: guobiao_opening_flower_progress, guobiao_pending_flower_replacement, guobiao_rule_config, no_replacement_tile, normal, reveal_flower
 ENUM com.doublemoon1119.mahjongcraft.rules.guobiao.format.persistence.GuobiaoGameLengthPersistenceDto
   ONE_GAME
   ONE_WIND
   TWO_WINDS
   FOUR_WINDS
-CLASS discard_entry
-  tile: identified_tile
-  isTaken: kotlin.Boolean
-  components: List<typed>
-CLASS extension
-  typeId: kotlin.String
-CLASS guobiao_discard_pile
-  entries: List<discard_entry>
 CLASS guobiao_opening_flower_progress
   round: kotlin.Int
   keptPlayerIds: List<kotlin.String>
@@ -74,24 +53,6 @@ CLASS guobiao_rule_config
   optionalFlowerReplacement: kotlin.Boolean
   minimumWinConstraint: kotlin.Int
   gameLength: com.doublemoon1119.mahjongcraft.rules.guobiao.format.persistence.GuobiaoGameLengthPersistenceDto
-CLASS honor
-  value: com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.HonorPersistenceValue
-CLASS identified_tile
-  id: kotlin.String
-  tile: tile
-  components: List<typed>
-SEALED kotlinx.serialization.json.JsonElement
 OBJECT no_replacement_tile
 OBJECT normal
-CLASS numeric
-  suit: com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.SuitPersistenceDto
-  value: kotlin.Int
 OBJECT reveal_flower
-SEALED tile
-  | extension
-  | honor
-  | numeric
-CLASS typed
-  typeKey: kotlin.String
-  payload: Map<kotlin.String, kotlinx.serialization.json.JsonElement>
-  typeVersion: kotlin.Int (optional)

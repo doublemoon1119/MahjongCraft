@@ -1,6 +1,8 @@
 package com.doublemoon1119.mahjongcraft.logic.util
 
+import com.doublemoon1119.mahjongcraft.logic.base.MeldType
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
+import com.doublemoon1119.mahjongcraft.logic.base.Wind
 
 /**
  * 檢查是否為老頭牌（1 或 9 的數牌）。
@@ -25,3 +27,20 @@ val Tile.isWind: Boolean
  */
 val Tile.suit: Tile.Suit?
     get() = (this as? Tile.Numeric)?.suit
+
+/**
+ * 這個方位的風牌，用於判斷場風與自風。
+ */
+val Wind.tile: Tile.Honor
+    get() = when (this) {
+        Wind.EAST -> Tile.Honor.East
+        Wind.SOUTH -> Tile.Honor.South
+        Wind.WEST -> Tile.Honor.West
+        Wind.NORTH -> Tile.Honor.North
+    }
+
+/**
+ * 是否為槓，包含明槓、暗槓與加槓。
+ */
+val MeldType.isKan: Boolean
+    get() = this == MeldType.OpenKan || this == MeldType.ClosedKan || this == MeldType.AddedKan

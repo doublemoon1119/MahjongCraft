@@ -26,9 +26,7 @@ import com.doublemoon1119.mahjongcraft.format.protocol.api.extension.v0.DtoDefin
 import com.doublemoon1119.mahjongcraft.format.protocol.api.registration.v0.NetworkDtoRegistrars
 import com.doublemoon1119.mahjongcraft.logic.api.registration.v0.ComponentRegistrar
 import com.doublemoon1119.mahjongcraft.logic.api.registration.v0.MahjongModuleRegistrar
-import com.doublemoon1119.mahjongcraft.logic.api.registration.v0.TileTypeRegistrar
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleDefinition
-import com.doublemoon1119.mahjongcraft.logic.tile.TileTypeDefinition
 import com.doublemoon1119.mahjongcraft.metadata.MahjongCraftMetadata
 import com.doublemoon1119.mahjongcraft.rules.guobiao.ai.GuobiaoOpponentModel
 import com.doublemoon1119.mahjongcraft.rules.guobiao.ai.GuobiaoRevealFlowerAiHandler
@@ -37,7 +35,6 @@ import com.doublemoon1119.mahjongcraft.rules.guobiao.flow.GuobiaoRevealFlowerCom
 import com.doublemoon1119.mahjongcraft.rules.guobiao.flow.GuobiaoWinCelebrationCueResolver
 import com.doublemoon1119.mahjongcraft.rules.guobiao.flow.server.GuobiaoFlowerRuleDecisionResolver
 import com.doublemoon1119.mahjongcraft.rules.guobiao.flow.server.GuobiaoWinSettlementDetailResolver
-import com.doublemoon1119.mahjongcraft.rules.guobiao.format.persistence.GuobiaoDiscardPilePersistenceDto
 import com.doublemoon1119.mahjongcraft.rules.guobiao.format.persistence.GuobiaoExhaustiveDrawReasonPersistenceDto
 import com.doublemoon1119.mahjongcraft.rules.guobiao.format.persistence.GuobiaoGameActionPersistenceDto
 import com.doublemoon1119.mahjongcraft.rules.guobiao.format.persistence.GuobiaoOpeningFlowerProgressPersistenceDto
@@ -57,7 +54,6 @@ import com.doublemoon1119.mahjongcraft.rules.guobiao.format.protocol.toGuobiaoDt
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.GuobiaoRuleModule
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.action.GUOBIAO_REVEAL_FLOWER_ACTION
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.action.GuobiaoGameAction
-import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.component.GuobiaoDiscardPile
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.component.GuobiaoTableComponents
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.component.registerGuobiaoTableComponents
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.config.GuobiaoExhaustiveDrawReason
@@ -65,7 +61,6 @@ import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.config.GuobiaoGameLen
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.config.GuobiaoRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.config.GuobiaoRuleModuleIds
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.config.GuobiaoScoreConfig
-import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.tile.GuobiaoTileTypes
 import kotlin.uuid.Uuid
 
 /**
@@ -82,10 +77,6 @@ object GuobiaoMahjongExtension : MahjongExtension {
 
     override fun registerRuleModules(registry: MahjongModuleRegistrar) {
         registry.register(MahjongModuleDefinition(GuobiaoRuleConfig::class, GuobiaoRuleModuleIds.GUOBIAO) { config, id -> GuobiaoRuleModule(id, config) })
-    }
-
-    override fun registerTileTypes(registry: TileTypeRegistrar) {
-        GuobiaoTileTypes.ALL.forEach { id -> registry.register(TileTypeDefinition(id)) }
     }
 
     override fun registerComponents(registry: ComponentRegistrar) {
@@ -213,16 +204,6 @@ object GuobiaoMahjongExtension : MahjongExtension {
                 serializer = GuobiaoRuleConfigPersistenceDto.serializer(),
                 toDto = GuobiaoRuleConfig::toPersistenceDto,
                 toDomain = GuobiaoRuleConfigPersistenceDto::toDomain,
-                compactInReplay = true,
-            ),
-        )
-        registries.discardPiles.register(
-            definition = PersistenceDtoDefinition(
-                typeKey = GuobiaoPersistenceKeys.DISCARD_PILE,
-                domainClass = GuobiaoDiscardPile::class,
-                serializer = GuobiaoDiscardPilePersistenceDto.serializer(),
-                toDto = { value, converter -> value.toPersistenceDto(converter.components) },
-                toDomain = { dto, converter -> dto.toDomain(converter.components) },
                 compactInReplay = true,
             ),
         )

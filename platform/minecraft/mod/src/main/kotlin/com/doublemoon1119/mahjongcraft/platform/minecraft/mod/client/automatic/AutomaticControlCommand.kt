@@ -13,6 +13,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.command.COMMAND_FA
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.command.COMMAND_SUCCESS
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.command.suggestMatching
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.configSaveFailureMessage
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.onOffText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftMessageKeys
 import com.mojang.brigadier.builder.LiteralArgumentBuilder
 import com.mojang.brigadier.builder.LiteralArgumentBuilder.literal
@@ -128,8 +129,8 @@ class AutomaticControlCommand(
                     message = Component.translatable(
                         MinecraftMessageKeys.AUTOMATIC_CONTROL_WAITING,
                         displayResolver.resolve(commandService.ruleModuleId(), result.controlId).label,
-                        stateText(result.previousEnabled),
-                        stateText(result.enabled),
+                        onOffText(result.previousEnabled),
+                        onOffText(result.enabled),
                     ),
                 )
             }
@@ -244,8 +245,8 @@ class AutomaticControlCommand(
     private fun updatedMessage(controlId: String, previousEnabled: Boolean, enabled: Boolean): MutableComponent = Component.translatable(
         MinecraftMessageKeys.AUTOMATIC_CONTROL_UPDATED,
         displayResolver.resolve(commandService.ruleModuleId(), controlId).label,
-        stateText(previousEnabled),
-        stateText(enabled),
+        onOffText(previousEnabled),
+        onOffText(enabled),
     ).withStyle(ChatFormatting.GREEN)
 
     /**
@@ -258,18 +259,8 @@ class AutomaticControlCommand(
     private fun unchangedMessage(controlId: String, enabled: Boolean): MutableComponent = Component.translatable(
         MinecraftMessageKeys.AUTOMATIC_CONTROL_UNCHANGED,
         displayResolver.resolve(commandService.ruleModuleId(), controlId).label,
-        stateText(enabled),
+        onOffText(enabled),
     ).withStyle(ChatFormatting.YELLOW)
-
-    /**
-     * 建立帶顏色的開啟／關閉文字。
-     *
-     * @param enabled 是否啟用。
-     * @return 對應狀態的本地化文字。
-     */
-    private fun stateText(enabled: Boolean): MutableComponent = Component.translatable(
-        if (enabled) MinecraftMessageKeys.AUTOMATIC_CONTROL_STATE_ON else MinecraftMessageKeys.AUTOMATIC_CONTROL_STATE_OFF,
-    ).withStyle(if (enabled) ChatFormatting.GREEN else ChatFormatting.RED)
 
     /**
      * 指令送出後等待配對回覆的資料。

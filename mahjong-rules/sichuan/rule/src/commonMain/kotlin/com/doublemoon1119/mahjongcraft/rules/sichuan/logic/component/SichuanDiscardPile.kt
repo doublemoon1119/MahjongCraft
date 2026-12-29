@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.rules.sichuan.logic.component
 
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
+import com.doublemoon1119.mahjongcraft.logic.compatibility.RemoveIn
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentSet
 import com.doublemoon1119.mahjongcraft.logic.table.DiscardPile
 import com.doublemoon1119.mahjongcraft.logic.table.DiscardPile.DiscardEntry
@@ -12,6 +13,9 @@ import com.doublemoon1119.mahjongcraft.logic.table.DiscardPile.DiscardEntry
  *
  * 本類別為不可變值物件：[discard]、[takeLast] 皆不修改原實例，而是回傳新的 [SichuanDiscardPile] 實例。
  */
+@Deprecated("Use PlainDiscardPile.", ReplaceWith("PlainDiscardPile", "com.doublemoon1119.mahjongcraft.logic.table.PlainDiscardPile"))
+@RemoveIn("0.5.0", "Use PlainDiscardPile in the rule and read the discard piles of older saves and replays.")
+@Suppress("DEPRECATION")
 data class SichuanDiscardPile(
     private val _entries: List<DiscardPile.DiscardEntry> = emptyList(),
 ) : DiscardPile<DiscardPile.DiscardEntry> {

@@ -180,7 +180,7 @@ object HandRevealSteps {
      * @param tick 預定播放的遊戲 tick。
      * @return 聲音步驟。
      */
-    private fun handTurnSound(tick: Long): AnimationStep.PlaySound = AnimationStep.PlaySound(
+    fun handTurnSound(tick: Long): AnimationStep.PlaySound = AnimationStep.PlaySound(
         soundId = MahjongAnimationSounds.TILE_HAND_TURN,
         volume = HAND_TURN_VOLUME,
         pitch = 1.0f,

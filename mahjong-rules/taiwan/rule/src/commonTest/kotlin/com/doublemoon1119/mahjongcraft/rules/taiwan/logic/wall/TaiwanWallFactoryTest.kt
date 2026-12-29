@@ -20,6 +20,7 @@ class TaiwanWallFactoryTest {
      * 預期總數為 144 張，且應包含 8 張花牌。
      */
     @Test
+    @Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
     fun `test taiwan wall composition with flowers`() {
         val config = TaiwanRuleConfig(useFlowerTiles = true)
         val factory = TaiwanWallFactory(config)
@@ -40,6 +41,7 @@ class TaiwanWallFactoryTest {
      * 預期總數為 136 張，且不應包含任何花牌。
      */
     @Test
+    @Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
     fun `test taiwan wall composition without flowers`() {
         val config = TaiwanRuleConfig(useFlowerTiles = false)
         val factory = TaiwanWallFactory(config)

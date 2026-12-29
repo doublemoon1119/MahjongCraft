@@ -73,9 +73,6 @@ internal fun mouseModeCameraSettled(): Boolean {
  */
 internal suspend fun AutotestContext.loadOwnSeatScenario(scenarioId: String): Boolean {
     val seat = AutotestTable.lastSeat ?: return check("Scenario $scenarioId has a recorded seat", passed = false)
-    val feedback = runCommand("mahjongcraft debug scenario load $scenarioId recover $seat")
-    // 指令只排程載入，結果之後才以回饋送回。
-    val answered = waitUntil { feedback.answered }
-    if (!check("Scenario $scenarioId loads", answered && feedback.succeeded, feedback.failures.joinToString())) return false
+    if (!loadScenario(scenarioId, "Scenario $scenarioId loads", seat = seat)) return false
     return check("Scenario $scenarioId finishes its presentation", waitUntilTableIdle())
 }

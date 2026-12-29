@@ -46,6 +46,7 @@ object TaiwanFlowerRuleDecisionResolver : RuleDecisionResolver {
     override val ruleModuleId: String = TaiwanRuleModuleIds.TAIWAN
 
     /** 發牌後若有人持有花牌，先建立不需玩家輸入的補花步驟。 */
+    @Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
     override fun begin(
         timing: RuleDecisionTiming,
         tableState: TableState,

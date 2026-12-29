@@ -11,10 +11,10 @@ import com.doublemoon1119.mahjongcraft.logic.base.Wind
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentSet
 import com.doublemoon1119.mahjongcraft.logic.judgment.LegalActionContext
 import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
+import com.doublemoon1119.mahjongcraft.logic.table.PlainDiscardPile
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.TileWall
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.action.TAIWAN_DECLARE_READY_ACTION
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.component.TaiwanDiscardPile
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.component.TaiwanPlayerComponents
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.component.TaiwanReadyKind
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanRuleConfig
@@ -151,7 +151,7 @@ class TaiwanLegalActionValidatorTest {
     fun `declare ready after the opening turn requires the declared ready option`() {
         val drawn = tile(Tile.Honor.West)
         val waiter = player(Wind.SOUTH, Hand(tiles = waitingTiles, lastDrawn = drawn))
-            .copy(discardPile = TaiwanDiscardPile().discardTile(tile(Tile.Honor.North)))
+            .copy(discardPile = PlainDiscardPile().discardTile(tile(Tile.Honor.North)))
         val state = table(waiter = waiter, currentPlayerIndex = 1)
         val context = LegalActionContext.ownTurn(state, state.players[1].id)
         val generalReadyValidator = TaiwanLegalActionValidator(TaiwanRuleConfig(generalReadyDeclaration = true))
@@ -203,7 +203,7 @@ class TaiwanLegalActionValidatorTest {
      * @param hand 手牌。
      * @return 玩家。
      */
-    private fun player(wind: Wind, hand: Hand = Hand()): MahjongPlayer = FakeMahjongPlayerFactory.create(wind, hand = hand, discardPile = TaiwanDiscardPile())
+    private fun player(wind: Wind, hand: Hand = Hand()): MahjongPlayer = FakeMahjongPlayerFactory.create(wind, hand = hand, discardPile = PlainDiscardPile())
 
     /**
      * 建立數牌。

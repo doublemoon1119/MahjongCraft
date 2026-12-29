@@ -32,6 +32,7 @@ import com.doublemoon1119.mahjongcraft.logic.base.TileTypeId
 import com.doublemoon1119.mahjongcraft.logic.base.Wind
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentViewSet
 import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
+import com.doublemoon1119.mahjongcraft.logic.table.PlainDiscardPile
 import com.doublemoon1119.mahjongcraft.logic.table.RevealedHandSettlement
 import com.doublemoon1119.mahjongcraft.logic.table.RoundTotal
 import com.doublemoon1119.mahjongcraft.logic.table.RoundTotalPlayer
@@ -45,7 +46,6 @@ import com.doublemoon1119.mahjongcraft.logic.table.WinnerHandAudience
 import com.doublemoon1119.mahjongcraft.logic.table.WinnerHandPose
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.tile.RiichiTileComponentViews
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.tile.RiichiTileValues
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.component.TaiwanDiscardPile
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.testing.bundledPersistenceRegistries
 import com.doublemoon1119.mahjongcraft.testing.flow.bundled.failOnSkippedHistoryEvent
@@ -89,7 +89,7 @@ class HistoryRecordingPersistenceDtoTest {
     /** 交易差異經 JSON 與 DTO 往返後，保留分數及公開結果的新增、清空、未變更語意。 */
     @Test
     fun `table change round trips without full table snapshot`() {
-        val player = MahjongPlayer(Uuid.random(), 0, discardPile = TaiwanDiscardPile(), seatWind = Wind.EAST)
+        val player = MahjongPlayer(Uuid.random(), 0, discardPile = PlainDiscardPile(), seatWind = Wind.EAST)
         val matchId = Uuid.random()
         val change = HistoryTableChange(
             changedPlayers = listOf(HistoryPlayerChange(player.copy(score = 100), 0, listOf(GameAction.Draw))),
@@ -144,7 +144,7 @@ class HistoryRecordingPersistenceDtoTest {
     /** 開局事實攜帶的 AI 策略 key 在 JSON 與 DTO 往返後保持不變。 */
     @Test
     fun `match started ai strategy keys round trip`() {
-        val player = MahjongPlayer(Uuid.random(), 0, discardPile = TaiwanDiscardPile(), seatWind = Wind.EAST)
+        val player = MahjongPlayer(Uuid.random(), 0, discardPile = PlainDiscardPile(), seatWind = Wind.EAST)
         val tableState = TableState(
             id = Uuid.random(),
             players = listOf(player),

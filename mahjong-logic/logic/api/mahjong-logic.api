@@ -47,6 +47,22 @@ public abstract interface class com/doublemoon1119/mahjongcraft/logic/base/Exten
 	public fun getInvolvedTileIds ()Ljava/util/List;
 }
 
+public final class com/doublemoon1119/mahjongcraft/logic/base/FlowerTiles {
+	public static final field INSTANCE Lcom/doublemoon1119/mahjongcraft/logic/base/FlowerTiles;
+	public final fun getALL ()Ljava/util/List;
+	public final fun getAUTUMN ()Lcom/doublemoon1119/mahjongcraft/logic/base/TileTypeId;
+	public final fun getBAMBOO ()Lcom/doublemoon1119/mahjongcraft/logic/base/TileTypeId;
+	public final fun getCHRYSANTHEMUM ()Lcom/doublemoon1119/mahjongcraft/logic/base/TileTypeId;
+	public final fun getORCHID ()Lcom/doublemoon1119/mahjongcraft/logic/base/TileTypeId;
+	public final fun getPLANTS ()Ljava/util/List;
+	public final fun getPLUM ()Lcom/doublemoon1119/mahjongcraft/logic/base/TileTypeId;
+	public final fun getSEASONS ()Ljava/util/List;
+	public final fun getSPRING ()Lcom/doublemoon1119/mahjongcraft/logic/base/TileTypeId;
+	public final fun getSUMMER ()Lcom/doublemoon1119/mahjongcraft/logic/base/TileTypeId;
+	public final fun getWINTER ()Lcom/doublemoon1119/mahjongcraft/logic/base/TileTypeId;
+	public final fun isFlower (Lcom/doublemoon1119/mahjongcraft/logic/base/Tile;)Z
+}
+
 public abstract class com/doublemoon1119/mahjongcraft/logic/base/GameAction {
 }
 
@@ -450,6 +466,14 @@ public final class com/doublemoon1119/mahjongcraft/logic/base/RelativeDirection$
 	public fun equals (Ljava/lang/Object;)Z
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/doublemoon1119/mahjongcraft/logic/base/StandardTiles {
+	public static final field INSTANCE Lcom/doublemoon1119/mahjongcraft/logic/base/StandardTiles;
+	public final fun getALL ()Ljava/util/List;
+	public final fun getDRAGONS ()Ljava/util/List;
+	public final fun getSUITED ()Ljava/util/List;
+	public final fun getWINDS ()Ljava/util/List;
 }
 
 public abstract class com/doublemoon1119/mahjongcraft/logic/base/Tile {
@@ -2326,6 +2350,29 @@ public final class com/doublemoon1119/mahjongcraft/logic/table/PendingRobbingRea
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class com/doublemoon1119/mahjongcraft/logic/table/PlainDiscardPile : com/doublemoon1119/mahjongcraft/logic/table/DiscardPile {
+	public fun <init> ()V
+	public fun <init> (Ljava/util/List;)V
+	public synthetic fun <init> (Ljava/util/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/util/List;
+	public final fun copy (Ljava/util/List;)Lcom/doublemoon1119/mahjongcraft/logic/table/PlainDiscardPile;
+	public static synthetic fun copy$default (Lcom/doublemoon1119/mahjongcraft/logic/table/PlainDiscardPile;Ljava/util/List;ILjava/lang/Object;)Lcom/doublemoon1119/mahjongcraft/logic/table/PlainDiscardPile;
+	public synthetic fun discard (Lcom/doublemoon1119/mahjongcraft/logic/table/DiscardPile$DiscardEntry;)Lcom/doublemoon1119/mahjongcraft/logic/table/DiscardPile;
+	public fun discard (Lcom/doublemoon1119/mahjongcraft/logic/table/DiscardPile$DiscardEntry;)Lcom/doublemoon1119/mahjongcraft/logic/table/PlainDiscardPile;
+	public synthetic fun discardTile (Lcom/doublemoon1119/mahjongcraft/logic/base/IdentifiedTile;)Lcom/doublemoon1119/mahjongcraft/logic/table/DiscardPile;
+	public fun discardTile (Lcom/doublemoon1119/mahjongcraft/logic/base/IdentifiedTile;)Lcom/doublemoon1119/mahjongcraft/logic/table/PlainDiscardPile;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun getEntries ()Ljava/util/List;
+	public fun hashCode ()I
+	public synthetic fun replaceEntryComponents (ILcom/doublemoon1119/mahjongcraft/logic/component/ComponentSet;)Lcom/doublemoon1119/mahjongcraft/logic/table/DiscardPile;
+	public fun replaceEntryComponents (ILcom/doublemoon1119/mahjongcraft/logic/component/ComponentSet;)Lcom/doublemoon1119/mahjongcraft/logic/table/PlainDiscardPile;
+	public synthetic fun replaceTile (Lcom/doublemoon1119/mahjongcraft/logic/base/IdentifiedTile;)Lcom/doublemoon1119/mahjongcraft/logic/table/DiscardPile;
+	public fun replaceTile (Lcom/doublemoon1119/mahjongcraft/logic/base/IdentifiedTile;)Lcom/doublemoon1119/mahjongcraft/logic/table/PlainDiscardPile;
+	public synthetic fun takeLast ()Lcom/doublemoon1119/mahjongcraft/logic/table/DiscardPile;
+	public fun takeLast ()Lcom/doublemoon1119/mahjongcraft/logic/table/PlainDiscardPile;
+	public fun toString ()Ljava/lang/String;
+}
+
 public final class com/doublemoon1119/mahjongcraft/logic/table/PlayerDraw {
 	public fun <init> (Lcom/doublemoon1119/mahjongcraft/logic/table/TableState;Lcom/doublemoon1119/mahjongcraft/logic/base/IdentifiedTile;)V
 	public final fun component1 ()Lcom/doublemoon1119/mahjongcraft/logic/table/TableState;
@@ -2868,6 +2915,12 @@ public final class com/doublemoon1119/mahjongcraft/logic/table/TilePoseState {
 	public final fun getTileId ()Lkotlin/uuid/Uuid;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/doublemoon1119/mahjongcraft/logic/table/TileReplacementKt {
+	public static final fun drawReplacementTile (Lcom/doublemoon1119/mahjongcraft/logic/table/TableState;Lkotlin/uuid/Uuid;Lcom/doublemoon1119/mahjongcraft/logic/base/IdentifiedTile;Lcom/doublemoon1119/mahjongcraft/logic/table/TileWall;Ljava/util/List;)Lcom/doublemoon1119/mahjongcraft/logic/table/PlayerDraw;
+	public static synthetic fun drawReplacementTile$default (Lcom/doublemoon1119/mahjongcraft/logic/table/TableState;Lkotlin/uuid/Uuid;Lcom/doublemoon1119/mahjongcraft/logic/base/IdentifiedTile;Lcom/doublemoon1119/mahjongcraft/logic/table/TileWall;Ljava/util/List;ILjava/lang/Object;)Lcom/doublemoon1119/mahjongcraft/logic/table/PlayerDraw;
+	public static final fun revealTileToArea (Lcom/doublemoon1119/mahjongcraft/logic/table/TableState;Lkotlin/uuid/Uuid;Lcom/doublemoon1119/mahjongcraft/logic/base/IdentifiedTile;Ljava/lang/String;Lcom/doublemoon1119/mahjongcraft/logic/base/GameAction;)Lcom/doublemoon1119/mahjongcraft/logic/table/TableState;
 }
 
 public final class com/doublemoon1119/mahjongcraft/logic/table/TileReplacementRounds {
@@ -3772,7 +3825,9 @@ public final class com/doublemoon1119/mahjongcraft/logic/tile/component/TileRegi
 
 public final class com/doublemoon1119/mahjongcraft/logic/util/TileExtensionsKt {
 	public static final fun getSuit (Lcom/doublemoon1119/mahjongcraft/logic/base/Tile;)Lcom/doublemoon1119/mahjongcraft/logic/base/Tile$Suit;
+	public static final fun getTile (Lcom/doublemoon1119/mahjongcraft/logic/base/Wind;)Lcom/doublemoon1119/mahjongcraft/logic/base/Tile$Honor;
 	public static final fun isHonor (Lcom/doublemoon1119/mahjongcraft/logic/base/Tile;)Z
+	public static final fun isKan (Lcom/doublemoon1119/mahjongcraft/logic/base/MeldType;)Z
 	public static final fun isTerminal (Lcom/doublemoon1119/mahjongcraft/logic/base/Tile;)Z
 	public static final fun isWind (Lcom/doublemoon1119/mahjongcraft/logic/base/Tile;)Z
 }

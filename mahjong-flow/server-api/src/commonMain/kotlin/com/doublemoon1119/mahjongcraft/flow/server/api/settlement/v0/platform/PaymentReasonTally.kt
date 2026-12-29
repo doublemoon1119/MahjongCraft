@@ -1,10 +1,12 @@
-package com.doublemoon1119.mahjongcraft.flow.server.api.settlement.v0
+package com.doublemoon1119.mahjongcraft.flow.server.api.settlement.v0.platform
 
+import com.doublemoon1119.mahjongcraft.logic.MahjongCraftPlatformApi
 import com.doublemoon1119.mahjongcraft.logic.table.SettlementPaymentReason
 import kotlin.uuid.Uuid
 
 /** 依玩家與原因累計結算收付，保留每位玩家各原因第一次出現的順序。 */
-internal class PaymentReasonTally {
+@MahjongCraftPlatformApi
+class PaymentReasonTally {
     private val amounts = linkedMapOf<Uuid, LinkedHashMap<String, Long>>()
 
     /**

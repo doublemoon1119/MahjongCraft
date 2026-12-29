@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.ExhaustiveDrawSettlementTileFaceRenderType
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.UnlitImageRenderType
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.addVertex
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.finishVertex
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.setColor
@@ -61,7 +61,7 @@ object TileFaceRangeSeparator {
      * @param consumers 提供頂點緩衝。
      */
     fun renderWorldPanel(left: Float, centerY: Float, colorRgb: Int, alpha: Float, z: Float, matrices: PoseStack, consumers: MultiBufferSource) {
-        val buffer = consumers.getBuffer(ExhaustiveDrawSettlementTileFaceRenderType.get(TEXTURE))
+        val buffer = consumers.getBuffer(UnlitImageRenderType.get(TEXTURE))
         val matrix = matrices.last().pose()
         val top = centerY - HEIGHT / 2f
         val red = colorRgb shr 16 and 0xFF

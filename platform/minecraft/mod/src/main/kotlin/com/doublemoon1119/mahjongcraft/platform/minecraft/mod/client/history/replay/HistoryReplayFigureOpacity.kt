@@ -1,6 +1,8 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.replay
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.figure.FigureOpacity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.shortestYawDeltaDegrees
+import kotlin.math.abs
 
 /** 牌譜回放場景中人物的不透明度：依顯示方式、視角與鏡頭方向決定。 */
 internal object HistoryReplayFigureOpacity {
@@ -9,9 +11,6 @@ internal object HistoryReplayFigureOpacity {
 
     /** 半圈的角度。 */
     private const val HALF_TURN: Float = 180f
-
-    /** 一整圈的角度。 */
-    private const val FULL_TURN: Float = 360f
 
     /**
      * 一家人物應有的不透明度。
@@ -40,7 +39,6 @@ internal object HistoryReplayFigureOpacity {
      */
     fun blocksView(seatYaw: Float, cameraYaw: Float): Boolean {
         // 選某一家視角時鏡頭角度是座位朝向轉半圈，所以座位朝向轉半圈就是「鏡頭在這一家後方」時的角度。
-        val difference = (seatYaw - HALF_TURN - cameraYaw).mod(FULL_TURN)
-        return minOf(difference, FULL_TURN - difference) < BLOCKING_DEGREES
+        return abs(shortestYawDeltaDegrees(cameraYaw, seatYaw - HALF_TURN)) < BLOCKING_DEGREES
     }
 }

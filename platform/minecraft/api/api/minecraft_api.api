@@ -3,6 +3,12 @@ public abstract interface class com/doublemoon1119/mahjongcraft/platform/minecra
 	public abstract fun resolve (Lcom/doublemoon1119/mahjongcraft/flow/api/event/v0/CommittedMatchEventBatch;)Ljava/util/Map;
 }
 
+public final class com/doublemoon1119/mahjongcraft/platform/minecraft/api/achievement/v0/WinDetailAchievementResolver : com/doublemoon1119/mahjongcraft/platform/minecraft/api/achievement/v0/GameAchievementResolver {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function1;)V
+	public fun getRuleModuleId ()Ljava/lang/String;
+	public fun resolve (Lcom/doublemoon1119/mahjongcraft/flow/api/event/v0/CommittedMatchEventBatch;)Ljava/util/Map;
+}
+
 public final class com/doublemoon1119/mahjongcraft/platform/minecraft/api/action/v0/BuiltInGameActionIds {
 	public static final field CHI Ljava/lang/String;
 	public static final field DISCARD Ljava/lang/String;
@@ -2145,6 +2151,12 @@ public final class com/doublemoon1119/mahjongcraft/platform/minecraft/api/settle
 	public final fun getScale ()F
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/doublemoon1119/mahjongcraft/platform/minecraft/api/settlement/v0/SingleQuantityDetailTextFormatter : com/doublemoon1119/mahjongcraft/platform/minecraft/api/settlement/v0/WinSettlementDetailTextFormatter {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
+	public fun entries (Ljava/util/List;)Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/settlement/v0/PresentationValue$EntryListValue;
+	public fun quantities (Ljava/util/List;)Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/settlement/v0/PresentationValue$TextValue;
 }
 
 public final class com/doublemoon1119/mahjongcraft/platform/minecraft/api/settlement/v0/StandardWinSettlementLayout {

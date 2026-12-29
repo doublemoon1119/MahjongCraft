@@ -1,10 +1,10 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.row
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftClientConfigScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.ControlTooltip
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.CycleButtonInput
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.FormScreenLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.RestartableMarqueeButtonWidget
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.clientBooleanText
 import net.minecraft.client.gui.components.Tooltip
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.network.chat.Component
@@ -32,7 +32,7 @@ internal object ConfigRowControls {
     /** 開啟與關閉兩種狀態的按鈕。 */
     private fun toggle(row: ConfigRow.Toggle, x: Int, y: Int, width: Int, height: Int, active: Boolean): RestartableMarqueeButtonWidget {
         val enabled = row.enabled()
-        return RestartableMarqueeButtonWidget.builder(booleanText(enabled)) { row.toggle() }
+        return RestartableMarqueeButtonWidget.builder(clientBooleanText(enabled)) { row.toggle() }
             .pressesOnSecondaryClick()
             .dimensions(x, y, width, height)
             .build()
@@ -42,8 +42,8 @@ internal object ConfigRowControls {
                     ControlTooltip.options(
                         description = row.description,
                         options = listOf(
-                            ControlTooltip.Option(label = booleanText(true), current = enabled),
-                            ControlTooltip.Option(label = booleanText(false), current = !enabled),
+                            ControlTooltip.Option(label = clientBooleanText(true), current = enabled),
+                            ControlTooltip.Option(label = clientBooleanText(false), current = !enabled),
                         ),
                         hints = if (active) ControlTooltip.toggleHints() else emptyList(),
                     ),
@@ -99,14 +99,4 @@ internal object ConfigRowControls {
             }
         }
     }
-
-    /**
-     * 開關狀態的文字。
-     *
-     * @param value 是否啟用。
-     * @return 啟用或停用的本地化文字。
-     */
-    private fun booleanText(value: Boolean): Component = Component.translatable(
-        if (value) MinecraftClientConfigScreenKeys.ENABLED else MinecraftClientConfigScreenKeys.DISABLED,
-    )
 }

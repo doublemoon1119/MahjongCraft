@@ -24,12 +24,12 @@ interface TableWorldEntityClearer {
     fun findIn(world: ServerLevel, tableId: Uuid, controllerPos: BlockPos): List<Entity>
 
     /**
-     * 清除 [world] 中屬於 [tableId]、在 [controllerPos] 附近的實體；部分實作同時清除這張桌子的記憶體紀錄。
+     * 清除 [world] 中屬於 [tableId]、在 [controllerPos] 附近的實體。預設移除 [findIn] 找到的實體，部分實作同時清除這張桌子的記憶體紀錄。
      *
      * @param world 桌子所在的伺服器世界。
      * @param tableId 桌子 UUID。
      * @param controllerPos 桌子控制方塊位置。
      * @return 移除的實體數量。
      */
-    fun clearIn(world: ServerLevel, tableId: Uuid, controllerPos: BlockPos): Int
+    fun clearIn(world: ServerLevel, tableId: Uuid, controllerPos: BlockPos): Int = findIn(world, tableId, controllerPos).onEach(Entity::discard).size
 }

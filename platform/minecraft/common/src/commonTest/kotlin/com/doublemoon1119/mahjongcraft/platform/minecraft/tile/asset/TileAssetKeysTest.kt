@@ -49,6 +49,7 @@ class TileAssetKeysTest {
 
     /** 帶透明牌特性的已知牌面使用透明版素材。沒有透明版的牌面退回基本牌面的素材。 */
     @Test
+    @Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
     fun `test transparent faces use the transparent style`() {
         val views = ComponentViewSet.EMPTY.with(BuiltInTileComponentViews.TRANSPARENT, Unit)
 
@@ -87,6 +88,7 @@ class TileAssetKeysTest {
     }
 
     @Test
+    @Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
     fun `test toAssetKey maps Taiwanese flower extensions`() {
         assertEquals("flower_spring", Tile.Extension(TaiwanTileTypes.SPRING).toAssetKey(registry))
         assertEquals("flower_chrysanthemum", Tile.Extension(TaiwanTileTypes.CHRYSANTHEMUM).toAssetKey(registry))

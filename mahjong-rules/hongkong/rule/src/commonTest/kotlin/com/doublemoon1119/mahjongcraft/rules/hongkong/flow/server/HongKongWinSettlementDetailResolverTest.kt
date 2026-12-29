@@ -6,6 +6,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementDetai
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementDetailField
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementDetailValue
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementQuantity
+import com.doublemoon1119.mahjongcraft.logic.base.FlowerTiles
 import com.doublemoon1119.mahjongcraft.logic.base.TileFaceView
 import com.doublemoon1119.mahjongcraft.logic.base.Wind
 import com.doublemoon1119.mahjongcraft.logic.table.RoundTransitionDirective
@@ -21,7 +22,6 @@ import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.fan.HongKongFanType
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.scoring.HongKongHandValueCalculator
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.scoring.HongKongWinSituation
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.scoring.handOf
-import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.tile.HongKongTileTypes
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -32,8 +32,8 @@ class HongKongWinSettlementDetailResolverTest {
     /** 贏家的花牌在前，接著每個番種一列，最後是總番數。其他玩家的花牌不列。 */
     @Test
     fun `flowers fans and the total are listed`() {
-        val spring = flower(HongKongTileTypes.SPRING)
-        val state = table(player(Wind.SOUTH, flowers = listOf(spring)), player(Wind.WEST, flowers = listOf(flower(HongKongTileTypes.PLUM))))
+        val spring = flower(FlowerTiles.SPRING)
+        val state = table(player(Wind.SOUTH, flowers = listOf(spring)), player(Wind.WEST, flowers = listOf(flower(FlowerTiles.PLUM))))
         val value = HongKongHandValueCalculator(1).calculate(handOf(standing = "123456789m11p78p", winning = "9p", isTsumo = true))
 
         val fields = HongKongWinSettlementDetailResolver.resolve(state, state.players[1].id, null, value) { TileFaceView(it.tile) }
@@ -54,7 +54,7 @@ class HongKongWinSettlementDetailResolverTest {
     /** 花糊時，最後亮出的花牌與其他花牌分開列。 */
     @Test
     fun `the winning flower is listed on its own`() {
-        val flowers = HongKongTileTypes.ALL.take(7).map(::flower)
+        val flowers = FlowerTiles.ALL.take(7).map(::flower)
         val state = table(player(Wind.SOUTH, flowers = flowers))
         val winner = state.players[1].id
         val value = HongKongHandValueCalculator(3).calculateFlowerWin(flowers.map { it.tile }, HongKongWinSituation())

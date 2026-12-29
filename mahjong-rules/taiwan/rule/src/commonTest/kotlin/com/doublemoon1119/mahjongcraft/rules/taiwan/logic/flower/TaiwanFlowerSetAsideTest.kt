@@ -18,6 +18,7 @@ import kotlin.test.assertNull
 class TaiwanFlowerSetAsideTest {
     /** 公開花牌只移動指定牌張並保留其他手牌。 */
     @Test
+    @Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
     fun `flower moves from drawn slot to public flower area`() {
         val flower = FakeIdentifiedTileFactory.create(Tile.Extension(TaiwanTileTypes.SPRING))
         val ordinary = FakeIdentifiedTileFactory.create(Tile.Honor.East)

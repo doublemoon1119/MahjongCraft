@@ -40,8 +40,6 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.decision.GameDecisionAva
 import com.doublemoon1119.mahjongcraft.flow.server.game.decision.GameDecisionTimerManager
 import com.doublemoon1119.mahjongcraft.flow.server.game.decision.GetLegalActionsUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.decision.PlayerDecisionTimerFactory
-import com.doublemoon1119.mahjongcraft.flow.server.game.declaration.DeclareKanUseCase
-import com.doublemoon1119.mahjongcraft.flow.server.game.declaration.DeclareTsumoUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.HistoryTilePresentationResolverImpl
 import com.doublemoon1119.mahjongcraft.flow.server.game.policy.GameVisibilityPolicyImpl
 import com.doublemoon1119.mahjongcraft.flow.server.game.preference.HandSortPreferenceStore
@@ -50,11 +48,8 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.presentation.ExhaustiveD
 import com.doublemoon1119.mahjongcraft.flow.server.game.presentation.WinPresentationHandoff
 import com.doublemoon1119.mahjongcraft.flow.server.game.presentation.WinSettlementDetailFailureReporter
 import com.doublemoon1119.mahjongcraft.flow.server.game.presentation.WinSettlementDetailResolverRegistry
-import com.doublemoon1119.mahjongcraft.flow.server.game.reaction.RespondToDiscardUseCase
-import com.doublemoon1119.mahjongcraft.flow.server.game.reaction.RespondToRobbingUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.round.AdvanceRoundUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.round.ConcludeRoundUseCase
-import com.doublemoon1119.mahjongcraft.flow.server.game.round.DeclareAbortiveDrawUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.round.DeclareExhaustiveDrawUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.round.PostReactionRoundOutcomeResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.round.ResolvePostReactionRoundOutcomeUseCase
@@ -68,8 +63,6 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.start.StartGameUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.start.singleResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.step.GameplayAdmission
 import com.doublemoon1119.mahjongcraft.flow.server.game.step.PostActionExhaustiveDrawResolverRegistry
-import com.doublemoon1119.mahjongcraft.flow.server.game.turn.DiscardTileUseCase
-import com.doublemoon1119.mahjongcraft.flow.server.game.turn.DrawTileUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepositoryImpl
 import com.doublemoon1119.mahjongcraft.flow.server.room.RoomAiStrategies
 import com.doublemoon1119.mahjongcraft.flow.server.room.repository.RoomRepositoryImpl
@@ -103,7 +96,8 @@ import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanRuleConfi
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.flower.TaiwanFlowerRuleDecisionIds
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tile.TaiwanTileTypes
 import com.doublemoon1119.mahjongcraft.rules.testing.bundledCoreExtensionRegistries
-import com.doublemoon1119.mahjongcraft.rules.testing.bundledWinCelebrationCueResolverRegistry
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledExtensionGameCommandExecutor
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledGameActionRouter
 import com.doublemoon1119.mahjongcraft.rules.testing.emptyAiStrategyServices
 import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.componentValidatedGameRepository
@@ -236,64 +230,25 @@ class RoomToRoomFullLifecycleIntegrationTest {
             RiichiMahjongExtension.registerPostActionExhaustiveDrawResolvers(this)
             freeze()
         }
-        val extensionCommandExecutor = ExtensionGameCommandExecutor(
-            registry = ExtensionGameCommandExecutorRegistry().apply {
-                RiichiMahjongExtension.registerGameCommandHandlers(this)
-                freeze()
-            },
-            context = DefaultExtensionGameCommandContext(
-                gameRepository = gameRepo,
-                moduleRegistry = moduleRegistry,
-                handSortPreferenceStore = handSortPreferenceStore,
-                postActionExhaustiveDrawResolverRegistry = postActionExhaustiveDrawResolverRegistry,
-                presentationPublisher = presentationPublisher,
-                componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
-            ),
+        val extensionCommandExecutor = bundledExtensionGameCommandExecutor(
+            gameRepository = gameRepo,
+            moduleRegistry = moduleRegistry,
+            presentationPublisher = presentationPublisher,
+            handSortPreferenceStore = handSortPreferenceStore,
+            postActionExhaustiveDrawResolverRegistry = postActionExhaustiveDrawResolverRegistry,
         )
 
-        val router = GameActionRouter(
-            drawTileUseCase = DrawTileUseCase(gameRepo, moduleRegistry, resolverRegistry, presentationPublisher, componentRegistry = bundledCoreExtensionRegistries().componentRegistry),
-            discardTileUseCase = DiscardTileUseCase(
-                gameRepository = gameRepo,
-                moduleRegistry = moduleRegistry,
-                handSortPreferenceStore = handSortPreferenceStore,
-                postActionExhaustiveDrawResolverRegistry = postActionExhaustiveDrawResolverRegistry,
-                presentationPublisher = presentationPublisher,
-                componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
-            ),
-            declareTsumoUseCase = DeclareTsumoUseCase(
-                gameRepository = gameRepo,
-                moduleRegistry = moduleRegistry,
-                presentationPublisher = presentationPublisher,
-                winPresentationHandoff = winPresentationHandoff,
-                winCelebrationCueResolverRegistry = bundledWinCelebrationCueResolverRegistry(),
-                winSettlementDetailResolverRegistry = winSettlementDetailResolverRegistry,
-                componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
-            ),
-            declareKanUseCase = DeclareKanUseCase(gameRepo, moduleRegistry, presentationPublisher, componentRegistry = bundledCoreExtensionRegistries().componentRegistry),
-            respondToDiscardUseCase = RespondToDiscardUseCase(
-                gameRepository = gameRepo,
-                moduleRegistry = moduleRegistry,
-                handSortPreferenceStore = handSortPreferenceStore,
-                presentationPublisher = presentationPublisher,
-                winPresentationHandoff = winPresentationHandoff,
-                winCelebrationCueResolverRegistry = bundledWinCelebrationCueResolverRegistry(),
-                winSettlementDetailResolverRegistry = winSettlementDetailResolverRegistry,
-                postActionExhaustiveDrawResolverRegistry = postActionExhaustiveDrawResolverRegistry,
-                componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
-            ),
-            respondToRobbingUseCase = RespondToRobbingUseCase(
-                gameRepository = gameRepo,
-                moduleRegistry = moduleRegistry,
-                presentationPublisher = presentationPublisher,
-                winPresentationHandoff = winPresentationHandoff,
-                winCelebrationCueResolverRegistry = bundledWinCelebrationCueResolverRegistry(),
-                winSettlementDetailResolverRegistry = winSettlementDetailResolverRegistry,
-                componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
-            ),
-            declareAbortiveDrawUseCase = DeclareAbortiveDrawUseCase(gameRepo, moduleRegistry, presentationPublisher, ExhaustiveDrawSettlementPresentationService(presentationPublisher, moduleRegistry)),
+        val router = bundledGameActionRouter(
+            gameRepository = gameRepo,
+            moduleRegistry = moduleRegistry,
+            presentationPublisher = presentationPublisher,
+            handSortPreferenceStore = handSortPreferenceStore,
+            winPresentationHandoff = winPresentationHandoff,
+            winSettlementDetailResolverRegistry = winSettlementDetailResolverRegistry,
+            postActionExhaustiveDrawResolverRegistry = postActionExhaustiveDrawResolverRegistry,
             extensionCommandExecutor = extensionCommandExecutor,
             submitRuleDecisionUseCase = ruleDecisions.submit,
+            ruleDecisionResolverRegistry = resolverRegistry,
         )
         val getLegalActionsUseCase = GetLegalActionsUseCase(gameRepo, moduleRegistry)
         val aiTurnDriver = AiTurnDriver(
@@ -829,6 +784,7 @@ class RoomToRoomFullLifecycleIntegrationTest {
      * 即使開局一提交就有另一個自動推進接著執行，也不會先以一般摸牌摸到它。
      */
     @Test
+    @Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
     fun `a Taiwan opening flower is drawn and replaced in the round start step`() = runTest {
         val fixtures = Fixtures(historyRecordingEnabled = true, resolverRegistry = singleResolverRegistry(TaiwanFlowerRuleDecisionResolver))
         val config = GameConfig(ruleConfig = TaiwanRuleConfig(), flowConfig = GameFlowConfig(ruleDecision = RuleDecisionConfig(30.seconds)))

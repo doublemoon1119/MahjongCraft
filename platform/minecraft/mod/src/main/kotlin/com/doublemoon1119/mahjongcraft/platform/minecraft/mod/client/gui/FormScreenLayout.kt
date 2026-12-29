@@ -189,6 +189,21 @@ internal data class FormScreenLayout(
     )
 
     /**
+     * 分類頁籤列的版面，與內容同寬。
+     *
+     * @param tabCount 頁籤數量。
+     * @param scroll 頁籤列向左捲動的像素數。
+     * @return 頁籤列版面。
+     */
+    fun tabStrip(tabCount: Int, scroll: Int): TabStripLayout = TabStripLayout(
+        left = contentLeft,
+        width = contentWidth,
+        top = tabsTop,
+        tabCount = tabCount,
+        scroll = scroll,
+    )
+
+    /**
      * 判斷游標是否落在欄位捲軸的命中範圍內。命中範圍比繪製範圍稍寬，不判斷內容是否需要捲動。
      *
      * @param mouseX 游標的水平座標。

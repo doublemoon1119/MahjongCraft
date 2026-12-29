@@ -39,6 +39,7 @@ class TaiwanWinSettlementDetailResolverTest {
     private val handValue = object : HandValueResult {}
 
     /** 八張花牌，依公開順序排列。 */
+    @Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
     private val flowers = TaiwanTileTypes.ALL.map { FakeIdentifiedTileFactory.create(Tile.Extension(it)) }
 
     /** 一般胡牌列出贏家所有公開的花牌。沒有花牌時不提供欄位，不顯示那一行。 */

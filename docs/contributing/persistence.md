@@ -92,7 +92,25 @@ up in review instead of in players' worlds or between mismatched clients and ser
   - a CHANGELOG entry.
 
 Compatible changes, such as a new field that older data's defaults already cover, and version-free player
-configuration keep following the policy above; they only update the committed files.
+configuration keep following the policy above; they need no version step and update the committed files.
+
+### Saves from Released Versions
+
+A sample that is rewritten with today's code only proves that today's code reads its own data. Add a test that
+loads a save written by a released version in the same change that does either of the following:
+
+- **Changes what a released authoritative save contains**, even when older saves still load. A field the older
+  version never wrote falls back to its default, and the code that runs next has to cope with that.
+- **Changes the game flow that continues from a loaded save**, even when the format stays the same.
+
+Such a test works as follows:
+
+- The save is written by the code of the released version, at the point the change affects, and committed under
+  `<module>/format/samples/v<version>/`. It is never rewritten, also not by `updateFormatContracts`.
+- The test loads the save with today's code and runs the behavior the change affects.
+- For a match save, the test plays the match to its end and checks that it is not aborted and that no tile is
+  lost or duplicated, as `ReleasedSaveSimulationTest` does.
+- The test stays for as long as worlds from that version can be upgraded.
 
 ## Minecraft Version Upgrades
 

@@ -11,6 +11,7 @@ import com.doublemoon1119.mahjongcraft.logic.component.ComponentSet
 import com.doublemoon1119.mahjongcraft.logic.module.BuiltInPaymentReasonIds
 import com.doublemoon1119.mahjongcraft.logic.table.BuiltInComponentOwners
 import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
+import com.doublemoon1119.mahjongcraft.logic.table.PlainDiscardPile
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.TileWall
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleModule
@@ -185,7 +186,7 @@ class TaiwanPaoLiabilityTest {
                     standing = (1..6).map { tile(Tile.Numeric(Tile.Suit.Character, it)) } + tile(Tile.Numeric(Tile.Suit.Bamboo, 9)),
                 )
             } else {
-                FakeMahjongPlayerFactory.create(wind, discardPile = TaiwanDiscardPile())
+                FakeMahjongPlayerFactory.create(wind, discardPile = PlainDiscardPile())
             }
         }
         val table = FakeTableStateFactory.create(
@@ -215,7 +216,7 @@ class TaiwanPaoLiabilityTest {
     ): MahjongPlayer = FakeMahjongPlayerFactory.create(
         initialSeat = wind,
         hand = Hand(tiles = standing, melds = melds),
-        discardPile = TaiwanDiscardPile().discardTile(tile(Tile.Numeric(Tile.Suit.Dot, 1))),
+        discardPile = PlainDiscardPile().discardTile(tile(Tile.Numeric(Tile.Suit.Dot, 1))),
     )
 
     /**

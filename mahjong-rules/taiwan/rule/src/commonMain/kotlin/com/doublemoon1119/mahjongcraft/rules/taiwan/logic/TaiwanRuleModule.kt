@@ -36,6 +36,7 @@ import com.doublemoon1119.mahjongcraft.logic.table.SupplementalDrawReasonIds
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.drawFromReservedWall
 import com.doublemoon1119.mahjongcraft.logic.table.layout.policy.PhysicalWallLayoutPolicy
+import com.doublemoon1119.mahjongcraft.logic.util.isKan
 import com.doublemoon1119.mahjongcraft.logic.util.isWind
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.action.TAIWAN_DECLARE_READY_ACTION
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.component.TaiwanDiscardPile
@@ -61,7 +62,6 @@ import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.scoring.TaiwanHandValu
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.scoring.TaiwanHandValueResult
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.scoring.TaiwanPaymentCalculator
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tile.TaiwanTileTypes
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tile.isKan
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.wall.TaiwanWallFactory
 import kotlin.uuid.Uuid
 
@@ -141,6 +141,7 @@ class TaiwanRuleModule(
      *
      * @return [TaiwanDiscardPile] 實體。
      */
+    @Suppress("DEPRECATION") // 0.5.0 改用 PlainDiscardPile 之前仍使用這個牌河。
     override fun createDiscardPile(): TaiwanDiscardPile = TaiwanDiscardPile()
 
     /**
@@ -256,6 +257,7 @@ class TaiwanRuleModule(
     override fun createHandValueContextCalculator(): TaiwanHandValueContextCalculator = TaiwanHandValueContextCalculator()
 
     /** 從摸牌位或立牌中找出本次要公開的花牌。 */
+    @Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
     override fun tileSetAsideBy(player: MahjongPlayer, action: GameAction.Extension): IdentifiedTile? {
         if (action != TAIWAN_REVEAL_FLOWER_ACTION) return null
         return player.hand.lastDrawn?.takeIf { TaiwanTileTypes.isFlower(it.tile) }
@@ -397,7 +399,7 @@ class TaiwanRuleModule(
     fun resolveFourKans(tableState: TableState): ExhaustiveDrawReason? {
         val totalKans = tableState.players.sumOf { player ->
             player.hand.exposedMelds.count { meld ->
-                meld.isKan
+                meld.type.isKan
             }
         }
         return TaiwanExhaustiveDrawReason.FourKans.takeIf { totalKans >= 4 }

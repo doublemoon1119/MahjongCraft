@@ -2,8 +2,8 @@ package com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.honor
 
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.Wind
+import com.doublemoon1119.mahjongcraft.logic.util.tile
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.structure.RiichiFuuro
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.tile.group.tile
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.RiichiYakuResult
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.RiichiYakuType
 

@@ -16,6 +16,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.RuleDecision
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.RuleDecisionWin
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.TileReplacementFlow
 import com.doublemoon1119.mahjongcraft.flow.server.api.settlement.v0.WinSettlementScores
+import com.doublemoon1119.mahjongcraft.logic.base.FlowerTiles
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
 import com.doublemoon1119.mahjongcraft.logic.table.RoundConclusion
@@ -37,7 +38,6 @@ import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.config.HongKongRuleC
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.config.HongKongRuleModuleIds
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.flower.HongKongFlowerReplacement
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.flower.HongKongFlowerRuleDecisionIds
-import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.tile.HongKongTileTypes
 import kotlin.uuid.Uuid
 
 /**
@@ -60,7 +60,7 @@ object HongKongFlowerRuleDecisionResolver : RuleDecisionResolver {
         if (ruleModule.config !is HongKongRuleConfig) return null
         return when (timing) {
             RuleDecisionTiming.ROUND_START -> RuleDecisionStep(HongKongFlowerRuleDecisionIds.PROCESS_OPENING_FLOWERS, 0, emptyMap()).takeIf {
-                tableState.players.any { player -> player.hand.standingTiles.any { HongKongTileTypes.isFlower(it.tile) } }
+                tableState.players.any { player -> player.hand.standingTiles.any { FlowerTiles.isFlower(it.tile) } }
             }
             RuleDecisionTiming.DRAW_FOLLOW_UP -> when {
                 tableState.components[HongKongTableComponents.PENDING_FLOWER] != null -> RuleDecisionStep(HongKongFlowerRuleDecisionIds.PROCESS_DRAWN_FLOWER, 0, emptyMap())

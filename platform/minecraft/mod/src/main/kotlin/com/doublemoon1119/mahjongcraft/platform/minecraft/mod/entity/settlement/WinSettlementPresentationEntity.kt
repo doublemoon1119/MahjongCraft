@@ -174,13 +174,7 @@ class WinSettlementPresentationEntity(
      *
      * @return 要播落定效果的列。
      */
-    fun settledRankings(): Set<WinSettlementRankingSnapshot> = SettlementRankSettling.settledRows(
-        rows = rankings,
-        previousScore = WinSettlementRankingSnapshot::previousScore,
-        currentScore = WinSettlementRankingSnapshot::currentScore,
-        previousRank = WinSettlementRankingSnapshot::previousRank,
-        currentRank = WinSettlementRankingSnapshot::currentRank,
-    )
+    fun settledRankings(): Set<WinSettlementRankingSnapshot> = SettlementRankSettling.settledRows(rankings)
 
     /**
      * 取得指定贏家在目前揭示序列中的開始 tick。
@@ -579,20 +573,12 @@ class WinSettlementPresentationEntity(
         fun rankingTicks(breakdownLineCounts: List<Int>): Long = RANKING_TICKS + SettlementBreakdownTiming.extraTicks(breakdownLineCounts)
 
         /**
-         * 依明細輪流展開的順序（最後名次）排列的玩家與明細行數。
-         *
-         * @param rankings 排名快照。
-         * @return 依最後名次排列的玩家識別碼與明細行數。
-         */
-        fun breakdownTurnOrder(rankings: List<WinSettlementRankingSnapshot>): List<Pair<String, Int>> = rankings.sortedBy { it.currentRank }.map { it.playerId to it.paymentReasons.size }
-
-        /**
          * 每位玩家的收付明細行數，依明細輪流展開的順序排列。
          *
          * @param rankings 排名快照。
          * @return 明細行數。
          */
-        fun breakdownLineCounts(rankings: List<WinSettlementRankingSnapshot>): List<Int> = breakdownTurnOrder(rankings).map { it.second }
+        fun breakdownLineCounts(rankings: List<WinSettlementRankingSnapshot>): List<Int> = SettlementBreakdownTiming.turnOrder(rankings).map { it.second }
 
         /** 舞台在桌面上方的高度。 */
         const val STAGE_HEIGHT_ABOVE_TABLE = 1.6

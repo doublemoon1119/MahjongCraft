@@ -8,6 +8,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.seating.v0.SeatIde
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.seating.v0.SeatRequest
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.seating.v0.SeatState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.seating.v0.SeatTarget
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.shortestYawDeltaDegrees
 import kotlin.math.abs
 
 /**
@@ -318,8 +319,7 @@ class SeatAssignmentCoordinator<W, R, S>(
         val seat = request.seat
         val dx = geometry.x - seat.x
         val dz = geometry.z - seat.z
-        val delta = (geometry.yaw - seat.yaw) % FULL_TURN
-        val angle = abs(((delta + FULL_TURN + HALF_TURN) % FULL_TURN) - HALF_TURN)
+        val angle = abs(shortestYawDeltaDegrees(seat.yaw, geometry.yaw))
         return dx * dx + dz * dz <= HORIZONTAL_TOLERANCE * HORIZONTAL_TOLERANCE &&
             abs(geometry.y - seat.y) <= HEIGHT_TOLERANCE &&
             angle <= ANGLE_TOLERANCE
@@ -335,11 +335,5 @@ class SeatAssignmentCoordinator<W, R, S>(
 
         /** 最大朝向偏差。 */
         const val ANGLE_TOLERANCE = 15f
-
-        /** 一圈角度。 */
-        const val FULL_TURN = 360f
-
-        /** 半圈角度。 */
-        const val HALF_TURN = 180f
     }
 }

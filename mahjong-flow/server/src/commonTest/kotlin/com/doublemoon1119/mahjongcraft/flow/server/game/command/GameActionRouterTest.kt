@@ -7,7 +7,6 @@ import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.server.game.declaration.DeclareKanUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.declaration.DeclareTsumoUseCase
 import com.doublemoon1119.mahjongcraft.flow.server.game.preference.HandSortPreferenceStore
-import com.doublemoon1119.mahjongcraft.flow.server.game.presentation.ExhaustiveDrawSettlementPresentationService
 import com.doublemoon1119.mahjongcraft.flow.server.game.presentation.RuleDecisionWinPresentationStager
 import com.doublemoon1119.mahjongcraft.flow.server.game.presentation.WinPresentationHandoff
 import com.doublemoon1119.mahjongcraft.flow.server.game.presentation.WinSettlementDetailFailureReporter
@@ -43,7 +42,8 @@ import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableState
 import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiDeclarationComponents
 import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiTableComponents
 import com.doublemoon1119.mahjongcraft.rules.testing.bundledCoreExtensionRegistries
-import com.doublemoon1119.mahjongcraft.rules.testing.bundledWinCelebrationCueResolverRegistry
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledExtensionGameCommandExecutor
+import com.doublemoon1119.mahjongcraft.rules.testing.bundledGameActionRouter
 import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGamePresentationPublisher
 import com.doublemoon1119.mahjongcraft.testing.flow.server.emptyRuleDecisionResolverRegistry
@@ -97,61 +97,21 @@ class GameActionRouterTest {
         }
         val presentationPublisher = FakeGamePresentationPublisher()
         val winPresentationHandoff = WinPresentationHandoff()
-        val extensionCommandExecutor = ExtensionGameCommandExecutor(
-            registry = ExtensionGameCommandExecutorRegistry().apply {
-                RiichiMahjongExtension.registerGameCommandHandlers(this)
-                freeze()
-            },
-            context = DefaultExtensionGameCommandContext(
-                gameRepository = gameRepo,
-                moduleRegistry = moduleRegistry,
-                handSortPreferenceStore = handSortPreferenceStore,
-                postActionExhaustiveDrawResolverRegistry = postActionExhaustiveDrawResolverRegistry,
-                presentationPublisher = presentationPublisher,
-                componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
-            ),
+        val extensionCommandExecutor = bundledExtensionGameCommandExecutor(
+            gameRepository = gameRepo,
+            moduleRegistry = moduleRegistry,
+            presentationPublisher = presentationPublisher,
+            handSortPreferenceStore = handSortPreferenceStore,
+            postActionExhaustiveDrawResolverRegistry = postActionExhaustiveDrawResolverRegistry,
         )
-        val router = GameActionRouter(
-            drawTileUseCase = DrawTileUseCase(gameRepo, moduleRegistry, emptyRuleDecisionResolverRegistry(), presentationPublisher, componentRegistry = bundledCoreExtensionRegistries().componentRegistry),
-            discardTileUseCase = DiscardTileUseCase(
-                gameRepository = gameRepo,
-                moduleRegistry = moduleRegistry,
-                handSortPreferenceStore = handSortPreferenceStore,
-                postActionExhaustiveDrawResolverRegistry = postActionExhaustiveDrawResolverRegistry,
-                presentationPublisher = presentationPublisher,
-                componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
-            ),
-            declareTsumoUseCase = DeclareTsumoUseCase(
-                gameRepository = gameRepo,
-                moduleRegistry = moduleRegistry,
-                presentationPublisher = presentationPublisher,
-                winPresentationHandoff = winPresentationHandoff,
-                winCelebrationCueResolverRegistry = bundledWinCelebrationCueResolverRegistry(),
-                winSettlementDetailResolverRegistry = winSettlementDetailResolverRegistry,
-                componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
-            ),
-            declareKanUseCase = DeclareKanUseCase(gameRepo, moduleRegistry, presentationPublisher, componentRegistry = bundledCoreExtensionRegistries().componentRegistry),
-            respondToDiscardUseCase = RespondToDiscardUseCase(
-                gameRepository = gameRepo,
-                moduleRegistry = moduleRegistry,
-                handSortPreferenceStore = handSortPreferenceStore,
-                presentationPublisher = presentationPublisher,
-                winPresentationHandoff = winPresentationHandoff,
-                winCelebrationCueResolverRegistry = bundledWinCelebrationCueResolverRegistry(),
-                winSettlementDetailResolverRegistry = winSettlementDetailResolverRegistry,
-                postActionExhaustiveDrawResolverRegistry = postActionExhaustiveDrawResolverRegistry,
-                componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
-            ),
-            respondToRobbingUseCase = RespondToRobbingUseCase(
-                gameRepository = gameRepo,
-                moduleRegistry = moduleRegistry,
-                presentationPublisher = presentationPublisher,
-                winPresentationHandoff = winPresentationHandoff,
-                winCelebrationCueResolverRegistry = bundledWinCelebrationCueResolverRegistry(),
-                winSettlementDetailResolverRegistry = winSettlementDetailResolverRegistry,
-                componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
-            ),
-            declareAbortiveDrawUseCase = DeclareAbortiveDrawUseCase(gameRepo, moduleRegistry, presentationPublisher, ExhaustiveDrawSettlementPresentationService(presentationPublisher, moduleRegistry)),
+        val router = bundledGameActionRouter(
+            gameRepository = gameRepo,
+            moduleRegistry = moduleRegistry,
+            presentationPublisher = presentationPublisher,
+            handSortPreferenceStore = handSortPreferenceStore,
+            winPresentationHandoff = winPresentationHandoff,
+            winSettlementDetailResolverRegistry = winSettlementDetailResolverRegistry,
+            postActionExhaustiveDrawResolverRegistry = postActionExhaustiveDrawResolverRegistry,
             extensionCommandExecutor = extensionCommandExecutor,
             submitRuleDecisionUseCase = SubmitRuleDecisionUseCase(
                 gameRepository = gameRepo,

@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.rules.hongkong.logic
 
+import com.doublemoon1119.mahjongcraft.logic.base.FlowerTiles
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.MeldType
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
@@ -27,7 +28,6 @@ import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.component.HongKongPl
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.config.HongKongExhaustiveDrawReason
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.config.HongKongRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.config.HongKongRuleModuleIds
-import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.tile.HongKongTileTypes
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -155,7 +155,7 @@ class HongKongRoundRulesTest {
     /** 取得兩番聽牌每張牌的食糊資格。 */
     private fun availability(minimumFan: Int, flowers: Int = 0, passed: String? = null): Map<Tile, String> {
         val config = HongKongRuleConfig(minimumWinConstraint = minimumFan)
-        val waiting = player(Wind.SOUTH, hand(WAIT), flowers = List(flowers) { flower(HongKongTileTypes.SPRING) })
+        val waiting = player(Wind.SOUTH, hand(WAIT), flowers = List(flowers) { flower(FlowerTiles.SPRING) })
         val state = table(passed?.let { waiting.passing(it, isTsumo = false) } ?: waiting, config = config)
         return assertNotNull(HongKongDiscardReadinessAnalyzer(config).analyzeCurrentHand(state, state.players[1], emptyList())).waitingTiles.associate { it.tile to it.winAvailability }
     }

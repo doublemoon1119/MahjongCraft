@@ -9,6 +9,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.Mahj
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MouseModeConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.hud.MahjongHudLayoutConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.row.MouseModeConfigTexts
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.clientBooleanText
 import net.minecraft.ChatFormatting
 import net.minecraft.network.chat.Component
 import net.minecraft.network.chat.MutableComponent
@@ -26,22 +27,22 @@ fun clientConfigDifferenceText(from: MahjongClientConfigState, to: MahjongClient
     if (from.autoSortHandEnabled != to.autoSortHandEnabled) {
         result.appendValueChange(
             nameKey = MinecraftClientConfigScreenKeys.AUTO_SORT_HAND,
-            from = booleanText(from.autoSortHandEnabled),
-            to = booleanText(to.autoSortHandEnabled),
+            from = clientBooleanText(from.autoSortHandEnabled),
+            to = clientBooleanText(to.autoSortHandEnabled),
         )
     }
     if (from.tileLabelsEnabled != to.tileLabelsEnabled) {
         result.appendValueChange(
             nameKey = MinecraftClientConfigScreenKeys.TILE_LABELS,
-            from = booleanText(from.tileLabelsEnabled),
-            to = booleanText(to.tileLabelsEnabled),
+            from = clientBooleanText(from.tileLabelsEnabled),
+            to = clientBooleanText(to.tileLabelsEnabled),
         )
     }
     if (from.roomInvitationsEnabled != to.roomInvitationsEnabled) {
         result.appendValueChange(
             nameKey = MinecraftClientConfigScreenKeys.ACCEPT_ROOM_INVITATIONS,
-            from = booleanText(from.roomInvitationsEnabled),
-            to = booleanText(to.roomInvitationsEnabled),
+            from = clientBooleanText(from.roomInvitationsEnabled),
+            to = clientBooleanText(to.roomInvitationsEnabled),
         )
     }
     result.appendPresentationVisibilityChanges(from.presentationVisibility, to.presentationVisibility)
@@ -73,8 +74,8 @@ fun clientConfigDifferenceText(
     displayResolver.resolveAll(baseline.ruleModuleId, changedIds).forEach { display ->
         result.appendValueChange(
             name = display.label,
-            from = booleanText(display.controlId in baseline.enabledControlIds),
-            to = booleanText(display.controlId in automaticDraft.enabledControlIds),
+            from = clientBooleanText(display.controlId in baseline.enabledControlIds),
+            to = clientBooleanText(display.controlId in automaticDraft.enabledControlIds),
         )
     }
     return result
@@ -88,8 +89,8 @@ private fun MutableComponent.appendPresentationVisibilityChanges(
     MahjongPresentationToggle.entries.filter { it.read(from) != it.read(to) }.forEach { toggle ->
         appendValueChange(
             nameKey = toggle.nameKey,
-            from = booleanText(toggle.read(from)),
-            to = booleanText(toggle.read(to)),
+            from = clientBooleanText(toggle.read(from)),
+            to = clientBooleanText(toggle.read(to)),
         )
     }
 }
@@ -167,17 +168,17 @@ private fun MutableComponent.appendMouseModeChanges(from: MouseModeConfig, to: M
     fun <T> append(nameKey: String, read: (MouseModeConfig) -> T, text: (T) -> Component) {
         if (read(from) != read(to)) appendValueChange(nameKey = nameKey, from = text(read(from)), to = text(read(to)))
     }
-    append(MinecraftClientConfigScreenKeys.MOUSE_MODE_AUTO_ENTER, MouseModeConfig::autoEnterEnabled, ::booleanText)
+    append(MinecraftClientConfigScreenKeys.MOUSE_MODE_AUTO_ENTER, MouseModeConfig::autoEnterEnabled, ::clientBooleanText)
     append(MinecraftClientConfigScreenKeys.MOUSE_MODE_ZOOM, MouseModeConfig::zoomPercent, MouseModeConfigTexts::zoom)
     append(MinecraftClientConfigScreenKeys.MOUSE_MODE_PITCH, MouseModeConfig::pitchDegrees, MouseModeConfigTexts::degrees)
     append(MinecraftClientConfigScreenKeys.MOUSE_MODE_HAND_TILT, MouseModeConfig::handTilt, MouseModeConfigTexts::handTilt)
     append(MinecraftClientConfigScreenKeys.MOUSE_MODE_DISCARD_STYLE, MouseModeConfig::discardStyle, MouseModeConfigTexts::discardStyle)
     append(MinecraftClientConfigScreenKeys.MOUSE_MODE_QUICK_PASS, MouseModeConfig::quickPass, MouseModeConfigTexts::quickInput)
     append(MinecraftClientConfigScreenKeys.MOUSE_MODE_QUICK_DISCARD, MouseModeConfig::quickDiscardDrawn, MouseModeConfigTexts::quickInput)
-    append(MinecraftClientConfigScreenKeys.MOUSE_MODE_WALL, MouseModeConfig::wallEnabled, ::booleanText)
-    append(MinecraftClientConfigScreenKeys.MOUSE_MODE_LAID_HANDS, MouseModeConfig::laidHandsEnabled, ::booleanText)
-    append(MinecraftClientConfigScreenKeys.MOUSE_MODE_TILE_PROJECTION, MouseModeConfig::tileProjectionEnabled, ::booleanText)
-    append(MinecraftClientConfigScreenKeys.MOUSE_MODE_HAND_ANALYSIS, MouseModeConfig::handAnalysisEnabled, ::booleanText)
+    append(MinecraftClientConfigScreenKeys.MOUSE_MODE_WALL, MouseModeConfig::wallEnabled, ::clientBooleanText)
+    append(MinecraftClientConfigScreenKeys.MOUSE_MODE_LAID_HANDS, MouseModeConfig::laidHandsEnabled, ::clientBooleanText)
+    append(MinecraftClientConfigScreenKeys.MOUSE_MODE_TILE_PROJECTION, MouseModeConfig::tileProjectionEnabled, ::clientBooleanText)
+    append(MinecraftClientConfigScreenKeys.MOUSE_MODE_HAND_ANALYSIS, MouseModeConfig::handAnalysisEnabled, ::clientBooleanText)
 }
 
 /** 附加一般設定值差異。 */
@@ -202,11 +203,6 @@ internal fun MutableComponent.appendValueChange(name: Component, from: Component
         ).withStyle(ChatFormatting.GRAY),
     )
 }
-
-/** 將 Boolean 轉換為 Client Config Screen 共用文字。 */
-private fun booleanText(enabled: Boolean): Component = Component.translatable(
-    if (enabled) MinecraftClientConfigScreenKeys.ENABLED else MinecraftClientConfigScreenKeys.DISABLED,
-)
 
 /** 將比例轉換為整數百分比。 */
 private fun percent(value: Double): Int = (value * 100).roundToInt()

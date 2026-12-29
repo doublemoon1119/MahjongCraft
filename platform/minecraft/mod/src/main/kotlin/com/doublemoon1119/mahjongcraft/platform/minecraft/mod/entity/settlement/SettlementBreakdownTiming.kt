@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.settlement
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.smoothStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.settlement.SettlementBreakdownTiming.TURN_BASE_TICKS
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.settlement.SettlementBreakdownTiming.TURN_LINE_TICKS
 
@@ -40,13 +41,18 @@ object SettlementBreakdownTiming {
     fun extraTicks(lineCounts: List<Int>): Long = lineCounts.sumOf(::turnTicks)
 
     /**
+     * 依明細輪流展開的順序（最後名次）排列的玩家與明細行數。
+     *
+     * @param players 排名面板上的玩家。
+     * @return 依最後名次排列的玩家識別碼與明細行數。
+     */
+    fun turnOrder(players: List<SettlementRankingSnapshot>): List<Pair<String, Int>> = players.sortedBy { it.currentRank }.map { it.playerId to it.paymentReasons.size }
+
+    /**
      * 從 0 到 1 的平滑展開進度。
      *
      * @param sinceChange 這次展開或收起開始後經過的 tick。
      * @return 平滑後的進度。
      */
-    fun smoothProgress(sinceChange: Double): Float {
-        val progress = (sinceChange / EXPAND_TICKS.toDouble()).coerceIn(0.0, 1.0)
-        return (progress * progress * (3.0 - 2.0 * progress)).toFloat()
-    }
+    fun smoothProgress(sinceChange: Double): Float = smoothStep(sinceChange / EXPAND_TICKS.toDouble()).toFloat()
 }

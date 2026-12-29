@@ -42,6 +42,7 @@ class RuleDecisionWinPresentationStagerTest {
      * 結算只列出自己的七張花與被搶的那張。歷史紀錄與自摸、榮和相同寫成胡牌結算。不攤牌時不記手牌，攤牌時記下立牌與和牌張。
      */
     @Test
+    @Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
     fun `stage presents special win identity and responsibility`() = runTest {
         val flowers = TaiwanTileTypes.ALL.map { FakeIdentifiedTileFactory.create(Tile.Extension(it)) }
         val ownFlowers = flowers.dropLast(1)

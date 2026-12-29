@@ -3,18 +3,15 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.history
 import com.doublemoon1119.mahjongcraft.flow.server.game.presentation.ExhaustiveDrawSettlementPresentationRequestFactory
 import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.ReplayPresentationNotes
 import com.doublemoon1119.mahjongcraft.format.protocol.conversion.platform.NetworkDtoRegistries
-import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
 import com.doublemoon1119.mahjongcraft.logic.registry.ComponentRegistry
 import com.doublemoon1119.mahjongcraft.logic.registry.MahjongModuleRegistry
 import com.doublemoon1119.mahjongcraft.logic.table.RoundConclusion
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
-import com.doublemoon1119.mahjongcraft.logic.tile.component.TileReadContext
-import com.doublemoon1119.mahjongcraft.logic.tile.component.resolution.platform.resolveTileComponents
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.TablePropTileFaces
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableDiscardArea
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.info.RoundInfoLineDisplayRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.prop.TablePropDescriberRegistry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.table.prop.publicTablePropTileFaces
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.ScatteredDiscardLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.TableTileLayoutProfileRegistry
 import kotlinx.serialization.json.JsonObject
@@ -57,7 +54,7 @@ class ReplayTableNotesRecorder(
             roundInfo = roundInfoLines.buildLines(module.id, state),
             tableInfo = roundInfoLines.buildTableLines(module.id, state),
             playerIndicators = state.players.withIndex().associate { (seat, player) -> seat to module.getPublicPlayerIndicators(state, player) }.filterValues { it.isNotEmpty() },
-            tableProps = describer?.describe(state, publicTileFaces(state, module)).orEmpty(),
+            tableProps = describer?.describe(state, publicTablePropTileFaces(state, module, componentRegistry)).orEmpty(),
             drawHandReveals = drawHandReveals(state),
         )
     }
@@ -75,17 +72,5 @@ class ReplayTableNotesRecorder(
         return state.players.withIndex()
             .filter { (_, player) -> player.id !in state.finishedPlayerIds }
             .associate { (seat, player) -> seat to (player.id in revealed) }
-    }
-
-    /**
-     * 桌上物件可以顯示的公開牌面，與對局中呈現桌上物件時相同。
-     *
-     * @param state 權威桌況。
-     * @param module 這場對局的規則模組。
-     * @return 依牌 UUID 查詢公開牌面。還沒公開的牌為 null。
-     */
-    private fun publicTileFaces(state: TableState, module: MahjongRuleModule<*>): TablePropTileFaces {
-        val resolved by lazy { module.resolveTileComponents(state, componentRegistry).associateBy { it.area.tile.id } }
-        return TablePropTileFaces { tileId -> resolved[tileId]?.faceViewFor(TileReadContext.Public(), module.id, state, componentRegistry) }
     }
 }

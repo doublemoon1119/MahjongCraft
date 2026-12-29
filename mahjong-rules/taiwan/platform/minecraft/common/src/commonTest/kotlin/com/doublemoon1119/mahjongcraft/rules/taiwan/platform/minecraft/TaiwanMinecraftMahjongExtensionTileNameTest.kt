@@ -9,6 +9,7 @@ import kotlin.test.assertEquals
 class TaiwanMinecraftMahjongExtensionTileNameTest {
     /** 八張花牌各有不同的牌名翻譯 key。 */
     @Test
+    @Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
     fun `every flower has its own display name`() {
         val registry = TileDisplayNameRegistryImpl().apply { TaiwanMinecraftMahjongExtension.registerTileDisplayNames(this) }
 
