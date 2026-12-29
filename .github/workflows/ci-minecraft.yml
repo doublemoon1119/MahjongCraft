@@ -71,6 +71,7 @@ jobs:
       - uses: ./.github/actions/setup-target
         with:
           java-toolchains: ${{ toJSON(matrix.javaToolchains) }}
+          target: ${{ matrix.target }}
           save-cache: true
       # The short commit hash becomes the mod version's build metadata, so a mod built here can be told apart
       # from a release and from other CI builds.
@@ -97,6 +98,21 @@ jobs:
           "-Porg.gradle.java.installations.fromEnv=${JAVA_TOOLCHAIN_VARIABLES}"
           "-Porg.gradle.java.installations.auto-download=false"
           "-Pkotlin.compiler.execution.strategy=in-process"
+      # The check of the Koin dependency graph keeps the modules that start Koin out of the build cache. The jobs that run the
+      # game leave it out, so these modules are compiled once more without it, only where the cache is saved.
+      - name: Save the compiled mod for the jobs that run the game
+        if: github.ref_name == github.event.repository.default_branch
+        timeout-minutes: 30
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          module=":${TARGET//-/_}"
+          ./gradlew "${module}:compileKotlin" --rerun "${module}-debug:compileKotlin" --rerun --stacktrace --no-daemon \
+            "-PmahjongcraftTarget=${TARGET}" \
+            "-PmahjongcraftKoinStrictSafety=false" \
+            "-Porg.gradle.java.installations.fromEnv=${JAVA_TOOLCHAIN_VARIABLES}" \
+            "-Porg.gradle.java.installations.auto-download=false" \
+            "-Pkotlin.compiler.execution.strategy=in-process"
 
   # Looks for new duplicate code in the production sources of every target at once, so duplicates across Minecraft
   # versions and loaders show up; config/duplicate-code/allowed.txt lists the ones kept on purpose. It compiles
@@ -156,16 +172,19 @@ jobs:
       - uses: ./.github/actions/setup-target
         with:
           java-toolchains: ${{ toJSON(matrix.javaToolchains) }}
+          target: ${{ matrix.target }}
       - name: Create a world on the older target
         run: >-
           ./gradlew autotestUpgradeCreate --stacktrace
           "-PmahjongcraftTarget=${{ matrix.source }}"
+          "-PmahjongcraftKoinStrictSafety=false"
           "-Porg.gradle.java.installations.fromEnv=${JAVA_TOOLCHAIN_VARIABLES}"
           "-Porg.gradle.java.installations.auto-download=false"
       - name: Open the world on the newer target
         run: >-
           ./gradlew autotestUpgradeCheck --stacktrace
           "-PmahjongcraftTarget=${{ matrix.target }}"
+          "-PmahjongcraftKoinStrictSafety=false"
           "-PmahjongcraftUpgradeSource=${{ matrix.source }}"
           "-Porg.gradle.java.installations.fromEnv=${JAVA_TOOLCHAIN_VARIABLES}"
           "-Porg.gradle.java.installations.auto-download=false"

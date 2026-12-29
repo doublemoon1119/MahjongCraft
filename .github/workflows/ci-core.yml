@@ -184,6 +184,7 @@ jobs:
       - uses: ./.github/actions/setup-target
         with:
           java-toolchains: ${{ toJSON(matrix.javaToolchains) }}
+          target: ${{ matrix.target }}
           save-cache: true
       - uses: ./.github/actions/verify-target
         with:
@@ -208,6 +209,7 @@ jobs:
       - uses: ./.github/actions/setup-target
         with:
           java-toolchains: ${{ toJSON(fromJSON(needs.targets.outputs.matrix).include[0].javaToolchains) }}
+          target: ${{ fromJSON(needs.targets.outputs.matrix).include[0].target }}
       - name: Test on wasmJs
         run: >-
           kotlinr .github/scripts/hang-limit.main.kts --limit-minutes 40 --jvm-scope all --evidence build/reports/hang --

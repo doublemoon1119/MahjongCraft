@@ -15,7 +15,7 @@ import kotlin.coroutines.CoroutineContext
 /**
  * 在背景依序產生全部測試牌譜（[HistoryFixtures.ALL]），讓產生與其他步驟同時進行，`replay` 步驟最後才讀結果。
  *
- * - 由 [AutotestHistoryFixturesStep] 開始；沒有開始過時 `replay` 自己開始，見 [fixtures]。
+ * - 由 [AutotestHistoryFixturesStep] 開始；沒有開始過時 `replay` 自己開始，見 [start]。
  * - 產生器一次只產生一份，所以一份完成才開始下一份。每一份的結果（封存的對局識別碼或失敗原因）分開記下，一份失敗不影響其他份。
  * - 工作屬於那個世界的程式範圍，世界關閉時一起取消。換了世界或伺服器時重新開始。
  * - 等待產生完成以產生器的進度改變為訊號，不輪詢。
@@ -57,6 +57,14 @@ internal object AutotestHistoryFixtureGeneration {
         current = Generation(server, outcomes)
         return outcomes
     }
+
+    /**
+     * 查詢開始過的背景產生是否因為離開世界而中斷，不能再用在 [server] 上。
+     *
+     * @param server 整合伺服器。
+     * @return 開始過，但 [start] 必須在 [server] 上重新開始時為 true。沒有開始過時為 false。
+     */
+    fun isInterrupted(server: MinecraftServer): Boolean = current?.let { it.server !== server || it.outcomes.isCancelled } == true
 
     /**
      * 在 [server] 上只產生一份測試牌譜。不可與 [start] 同時進行：產生器一次只產生一份。

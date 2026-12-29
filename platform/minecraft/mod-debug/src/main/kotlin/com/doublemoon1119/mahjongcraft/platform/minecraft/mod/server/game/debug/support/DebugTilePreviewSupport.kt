@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTileEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTilePose
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.entity.ModEntities
+import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.support.DebugRandomness
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.BuiltInMinecraftTileAppearances
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.MinecraftTileAssetRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.UNKNOWN_TILE_ASSET_KEY
@@ -91,7 +92,7 @@ class DebugTilePreviewSupport(private val tileAssetRegistry: MinecraftTileAssetR
      * @return 可用的正規化 asset key。
      */
     fun resolveAssetKey(tileArg: String?): String = tileArg?.normalizedTileAssetKey(tileAssetRegistry)
-        ?: previewAssetKeys.random()
+        ?: previewAssetKeys.random(DebugRandomness.random())
 
     /**
      * 生成一張自由放置（不掛任何桌子/對局）的臨時牌 entity，理由見類別 KDoc 的牌面說明。

@@ -1,7 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.scenario
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
-import com.doublemoon1119.mahjongcraft.flow.common.game.random.MatchSeed
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.Hand
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
@@ -32,6 +31,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.DebugScenarioRule
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.DebugScriptedAiStrategy
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.scenarioDiscardOrder
+import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.support.DebugRandomness
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.action.RIICHI_GAME_ACTION
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RIICHI_STICK_POINTS
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RiichiDeclaration
@@ -140,7 +140,7 @@ internal class SeatSetupScenario(
         val config = module.config
         require(!requiresTransparentTiles || config.transparentTiles) { "This debug scenario requires a table that uses transparent tiles" }
         val opening = DEFAULT_WALL_OPENING
-        val inventory = module.createWallFactory(module.config.maxPlayers).create(MatchSeed.generate().roundRandomness(roundOrdinal = 0).wall).getAllTiles()
+        val inventory = module.createWallFactory(module.config.maxPlayers).create(DebugRandomness.matchSeed().roundRandomness(roundOrdinal = 0).wall).getAllTiles()
             .map { tile -> if (tile.tile in publicFaceTiles) DebugPublicFaceTiles.mark(tile) else tile }
             .sortedWith(compareBy({ it.tile.stableSortKey() }, { it.components[BuiltInTileComponents.TRANSPARENT] != null }))
         val availableTiles = inventory.toMutableList()

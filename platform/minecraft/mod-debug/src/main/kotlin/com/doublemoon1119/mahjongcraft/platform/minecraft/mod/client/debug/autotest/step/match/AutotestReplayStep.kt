@@ -139,14 +139,18 @@ internal object AutotestReplayStep : AutotestStep {
     }
 
     /**
-     * 等背景產生的全部測試牌譜（見 [AutotestHistoryFixtureGeneration]）；沒有開始過時在這裡開始。每一份各記一項檢查。
+     * 等背景產生的全部測試牌譜（見 [AutotestHistoryFixtureGeneration]），每一份各記一項檢查。
+     *
+     * - `history-fixtures` 步驟沒有執行過時（例如只選了這一步），在這裡開始產生。
+     * - 開始之後有步驟離開過世界時產生已經中斷，記下失敗並重新開始。
      *
      * @return 每一份封存的對局識別碼。任何一份失敗或等不到時為 null。
      */
     private suspend fun AutotestContext.generatedFixtures(): Map<HistoryFixture, String>? {
         val server = client.singleplayerServer
         if (!check("An integrated server generates the history fixtures", server != null)) return null
-        val outcomes = awaitDeferred("the history fixtures", AutotestHistoryFixtureGeneration.start(checkNotNull(server)))
+        check("No step interrupted the generation of the history fixtures", !AutotestHistoryFixtureGeneration.isInterrupted(checkNotNull(server)))
+        val outcomes = awaitDeferred("the history fixtures", AutotestHistoryFixtureGeneration.start(server))
         if (outcomes !is AutotestWaitResult.Ready) return null.also { check("The history fixtures are generated", passed = false, detail = "$outcomes") }
         val matchIds = outcomes.value.mapValues { (fixture, outcome) ->
             check("Fixture ${fixture.id} is generated and archived", outcome.matchId != null, outcome.failure)

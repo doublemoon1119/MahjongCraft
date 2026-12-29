@@ -42,6 +42,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterP
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.LocatedMahjongTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.isNearTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.toBlockPos
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.MatchSeedSource
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.character.SeatedParticipantService
@@ -110,6 +111,7 @@ import kotlin.uuid.toKotlinUuid
  * @property occupancyReplies 會開啟桌子畫面的占用回覆。
  * @property gameplayAdmission 是否准許遊戲推進。不准許時（例如世界暫停）拒絕開局，提示稍後再試。
  * @property tableLayoutFit 依房間選項排出的牌桌放不放得下所有的牌。放不下時拒絕開局。
+ * @property matchSeedSource 開局沒有指定種子時先詢問的來源。沒有決定時以安全亂數產生。
  */
 class MahjongTableRoomService internal constructor(
     private val scope: AppCoroutineScope,
@@ -145,6 +147,7 @@ class MahjongTableRoomService internal constructor(
     private val occupancyReplies: TableOccupancyReplies,
     private val gameplayAdmission: GameplayAdmission,
     private val tableLayoutFit: TableLayoutFitChecker,
+    private val matchSeedSource: MatchSeedSource,
 ) {
     /** 開局前檢查的診斷記錄。 */
     private val logger = mahjongCraftLogger(MahjongTableRoomService::class)
@@ -483,7 +486,7 @@ class MahjongTableRoomService internal constructor(
      *
      * @param player 發起開始操作的房主。
      * @param seatOrder 指定開場的座位順序，例如除錯時固定某位玩家的座位。null 時依種子隨機排座，不符合房間成員時拒絕開局。
-     * @param matchSeed 指定這場對局的種子，例如自動測試每次打同一場對局。null 時以安全亂數產生。
+     * @param matchSeed 指定這場對局的種子，例如自動測試每次打同一場對局。null 時由 [matchSeedSource] 決定，它也沒有決定時以安全亂數產生。
      * @param matchId 這一場的場次識別碼，見 `StartGameUseCase`。預設以亂數產生。
      * @param expectedRoom 只在玩家所在的房間仍是這個狀態時開局，例如呼叫端事先讀過房間、要確定開的是讀到的那一間。
      *   房間不同（例如玩家換到別張桌子、房間解散後重開，或中間有一場開始又結束）時拒絕開局；之後到提交前再有任何變更，
@@ -593,7 +596,8 @@ class MahjongTableRoomService internal constructor(
         return startAndReport(
             start = {
                 gameplayAdmission.guarding {
-                    startPreparedGame(tableId, playerId, room, participants, matchSeed, seatOrder, matchId, initialAutomaticControls)
+                    val seed = matchSeed ?: room?.let(matchSeedSource::seedFor)
+                    startPreparedGame(tableId, playerId, room, participants, seed, seatOrder, matchId, initialAutomaticControls)
                 }
             },
             reportFailure = { error -> feedbackPublisher.publish(playerId, MinecraftRoomFeedbackResolver.startError(error)) },

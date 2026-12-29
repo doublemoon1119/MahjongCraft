@@ -1,6 +1,5 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.scenario
 
-import com.doublemoon1119.mahjongcraft.flow.common.game.random.MatchSeed
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
 import com.doublemoon1119.mahjongcraft.logic.registry.MahjongModuleRegistry
@@ -8,6 +7,7 @@ import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.DebugGameScenarioContext
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.DebugGameScenarioPresentation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.DebugGameScenarioResult
+import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.support.DebugRandomness
 
 /**
  * 在寫入 repository 前集中驗證開發情境的權威狀態完整性。
@@ -65,7 +65,7 @@ class DebugGameScenarioValidator(
             validateInitialRoundPresentation(candidate.tableState, presentation)
         }
 
-        val expectedCounts = module.createWallFactory(module.config.maxPlayers).create(MatchSeed.generate().roundRandomness(roundOrdinal = 0).wall).getAllTiles().groupingBy { it.tile }.eachCount()
+        val expectedCounts = module.createWallFactory(module.config.maxPlayers).create(DebugRandomness.matchSeed().roundRandomness(roundOrdinal = 0).wall).getAllTiles().groupingBy { it.tile }.eachCount()
         val actualCounts = allTiles.groupingBy { it.tile }.eachCount()
         require(actualCounts == expectedCounts) { "Debug scenario tile multiset does not match its rule config" }
 

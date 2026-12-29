@@ -13,6 +13,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.Decisi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.EntitySpawnRefusals
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.HumanCommandObservers
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.InitialDealProbes
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.MatchSeedSources
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.RemovedMatchClearListeners
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.ReturnToRoomHolds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.TableEndListeners
@@ -26,6 +27,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.world.
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.world.provide
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ServerEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.concurrency.ServerStopRunner.StopStep
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.autotest.AutotestMatchSeeds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.autotest.AutotestPacketGate
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.autotest.AutotestServerRunner
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.autotest.AutotestStartupFaultRunner
@@ -114,6 +116,7 @@ class DebugDevelopmentEntrypoint : MahjongCraftDevelopmentEntrypoint {
         assembly.get<DecisionTimerHolds>().register(debug.decisionTimerHold)
         assembly.get<DecisionTimeoutHolds>().register(debug.decisionTimeoutHold)
         assembly.get<InitialDealProbes>().register(debug.dealOccupant)
+        assembly.get<MatchSeedSources>().register(AutotestMatchSeeds { room -> debug.moduleRegistry.getModule(room.gameConfig.ruleConfig) })
         assembly.get<ReturnToRoomHolds>().register(debug.returnGate)
         assembly.get<HumanCommandObservers>().register(debug.humanCommands)
         assembly.get<RemovedMatchClearListeners>().register(debug.removedMatchClears)

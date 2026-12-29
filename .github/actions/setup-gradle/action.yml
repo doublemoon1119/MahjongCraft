@@ -11,6 +11,9 @@
 # caches every other branch and pull request can restore. A job without a cache of its own restores the newest one.
 # A job that saves one starts without any: it would otherwise restore the cache of another job when its own is gone, and
 # save that content again as its own.
+# By default a cache is named after the job and its matrix, so a job that saves none restores the newest one of any target.
+# With a target, the cache is named after the target instead, and every job of that target restores the one its verification
+# saved.
 name: Set up Gradle
 description: Sets up Gradle with a Maven Central mirror and longer retries for dependency downloads.
 
@@ -18,10 +21,24 @@ inputs:
   save-cache:
     description: Whether a run on the default branch starts without the Gradle cache and saves a new one. Other jobs restore it.
     default: "false"
+  target:
+    description: The build target whose cache to restore, or to save with save-cache. The newest cache of any target when empty.
+    default: ""
 
 runs:
   using: composite
   steps:
+    # The Gradle action reads both variables when the job starts and again when it ends, so they stay set for the whole job.
+    - name: Name the cache after the target
+      if: inputs.target != ''
+      shell: bash
+      env:
+        TARGET: ${{ inputs.target }}
+      run: |
+        {
+          echo "GRADLE_BUILD_ACTION_CACHE_KEY_JOB=verify"
+          echo "GRADLE_BUILD_ACTION_CACHE_KEY_JOB_INSTANCE=${TARGET}"
+        } >> "$GITHUB_ENV"
     - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
       with:
         cache-read-only: ${{ !(inputs.save-cache == 'true' && github.ref_name == github.event.repository.default_branch) }}

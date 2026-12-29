@@ -376,6 +376,10 @@ MAHJONGCRAFT_REPLAY_MEASUREMENT_BATCHES=5 ./gradlew -PmahjongcraftTarget=core \
     own, the next run finds none of the large ones left. Check the total under the repository's Actions
     caches before letting another job save.
 
+    The cache is named after the target given to `setup-target`. A job that builds or runs one target passes it,
+    so it restores the cache its own target's verification saved. Without a target, or while that target has no
+    cache yet, a job restores the newest cache of any verification, which may lack most of what the target compiled.
+
     `CI cache cleanup` deletes the caches that newer ones have replaced once the workflows of a push to the
     default branch have finished, and does nothing while another workflow runs. It reads the caches in use from
     the logs of the jobs whose names start with `Verify (`, so give that name to a job that saves the cache and
@@ -426,6 +430,8 @@ MAHJONGCRAFT_REPLAY_MEASUREMENT_BATCHES=5 ./gradlew -PmahjongcraftTarget=core \
     image breaks a script.
 - Each target is verified in its own job. CI sets the `CI` environment variable, so modules that start Koin
   recheck their whole dependency graph on every build, as `-PmahjongcraftKoinStrictSafety=true` does locally.
+  The check compiles these modules again each time and keeps the result out of the build cache. A job that only
+  runs what the verification already checks turns it off with `-PmahjongcraftKoinStrictSafety=false`.
 - The `core` target runs the core modules' tests in every environment they support, so its verification grows with
   each environment. In `CI (core)` the `Wasm tests` job runs the wasmJs tests beside the verification, which leaves
   out only them with `-x`. A new environment runs in the verification until it gets a job of its own; that job and
