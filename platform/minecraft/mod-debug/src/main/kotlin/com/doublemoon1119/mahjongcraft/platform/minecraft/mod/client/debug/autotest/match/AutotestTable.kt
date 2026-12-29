@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.auto
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.PlayerDecisionPhase
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.platform.Room
 import com.doublemoon1119.mahjongcraft.flow.server.game.abort.AbortGameUseCase
 import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
@@ -20,6 +21,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.Pre
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.TableHelperWaits
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.VenueSnapshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.executeDeferred
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.presentation.DebugFastCountdown
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.progression.DebugRoundCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.room.DebugRoomCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room.MahjongTableRoomService
@@ -501,6 +503,8 @@ private suspend fun AutotestContext.awaitLocalTurn(sameRoundAs: Game? = null): G
  * - 這一輪只等本機玩家，計時停住之後對局不會自己前進，例如之後的步驟要強制結束本局或存檔離開。
  * - 停住之前計時可能剛好用完：停住並校正之後再確認仍是等待成立時讀到的那個決策（同一場、同一個決策修訂）；
  *   不是時放開，等下一次輪到本機玩家。
+ * - 等待期間本機玩家可能先要回應別人的捨牌。測試不回應，由逾時代為跳過，所以回應的倒數跟著伺服器加速，見 [DebugFastCountdown]。
+ *   本機玩家自己這一輪的倒數不加速，不會在讀到之前用完。
  * - 每一次重試都要對局前進過；這一場結束、離開牌桌或換成別場時失敗而結束。指定 [sameRoundAs] 時換到下一局也失敗而結束。
  *
  * @param sameRoundAs 要停在的那一局的對局；null 時不限哪一局。
@@ -512,7 +516,7 @@ internal suspend fun AutotestContext.holdLocalTurn(sameRoundAs: Game? = null): A
     val debug = AutotestWorldServices.debug()
     var expectedMatch: Uuid? = null
     while (true) {
-        val turn = awaitLocalTurn(sameRoundAs) ?: return null
+        val turn = debug.fastCountdown.open(tableId) { it.phase in REACTION_PHASES }.use { awaitLocalTurn(sameRoundAs) } ?: return null
         if (expectedMatch != null && turn.matchId != expectedMatch) {
             return null.also { check("The local player's turn stays in match $expectedMatch", passed = false, detail = "now match ${turn.matchId}") }
         }
@@ -721,6 +725,9 @@ private suspend fun AutotestContext.tableCharacters(tableId: Uuid): TableCharact
 
 /** 輪到本機玩家動作、其他人都在等的階段。 */
 private val LOCAL_TURN_PHASES: Set<TurnPhase> = setOf(TurnPhase.AwaitingAction, TurnPhase.AwaitingDiscard)
+
+/** 回應別人動作的決策。 */
+private val REACTION_PHASES: Set<PlayerDecisionPhase> = setOf(PlayerDecisionPhase.DISCARD_REACTION, PlayerDecisionPhase.ROBBING_REACTION)
 
 /** 玩家或 AI 角色與座位中心水平距離的容許值，與正式入座檢查座位位置的容許值相同。 */
 private const val SEAT_TOLERANCE = 0.25

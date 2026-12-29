@@ -7,8 +7,11 @@ import net.minecraft.client.KeyMapping
 import org.koin.core.context.GlobalContext
 import kotlin.math.abs
 
-/** 等待按鍵、點擊與畫面更新生效的最長 tick 數。 */
-internal const val MOUSE_MODE_TICKS = 60
+/** 等介面隨操作改變的上限。介面照實際時間更新，加速時一刻很短，所以上限取得寬。 */
+internal const val MOUSE_MODE_TICKS = 600
+
+/** 操作之後停一下，讓不該發生的反應有機會發生，或讓畫面更新。 */
+internal const val MOUSE_MODE_PAUSE_TICKS = 60
 
 /** 等待鏡頭移動結束的最長 tick 數。鏡頭依真正的時間移動，加速測試時同樣的時間經過更多 tick。 */
 internal const val MOUSE_MODE_CAMERA_TICKS = 2000

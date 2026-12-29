@@ -16,6 +16,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.withSmallInterface
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.AutotestTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.MOUSE_MODE_CAMERA_TICKS
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.MOUSE_MODE_PAUSE_TICKS
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.MOUSE_MODE_TICKS
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.awaitWhileMatchAt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.currentMatchTiles
@@ -130,7 +131,7 @@ internal object AutotestMouseModeSpectateStep : AutotestStep {
         val turned = mouseModeCamera.target
         // 按住時會重複收到按鍵，只轉一次。
         repeat(KEY_REPEATS) { checkNotNull(client.screen).keyPressed(GLFW.GLFW_KEY_RIGHT, 0, 0) }
-        waitTicks(MOUSE_MODE_TICKS)
+        waitTicks(MOUSE_MODE_PAUSE_TICKS)
         check("Holding the arrow key turns only once", mouseModeCamera.target == turned)
         checkNotNull(client.screen).keyReleased(GLFW.GLFW_KEY_RIGHT, 0, 0)
         check("The camera settles at the next seat", waitUntil(MOUSE_MODE_CAMERA_TICKS) { mouseModeCamera.handTarget != null && mouseModeCameraSettled() })
@@ -151,7 +152,7 @@ internal object AutotestMouseModeSpectateStep : AutotestStep {
         check("The camera settles at the clicked seat", waitUntil(MOUSE_MODE_CAMERA_TICKS) { mouseModeCameraSettled() })
 
         AutotestMouse.click(client, client.window.guiScaledWidth / 2, client.window.guiScaledHeight / 2)
-        waitTicks(MOUSE_MODE_TICKS)
+        waitTicks(MOUSE_MODE_PAUSE_TICKS)
         check("Clicking the table does not leave the mode", inMouseMode())
 
         if (!endMatch(tableId)) return
@@ -169,7 +170,7 @@ internal object AutotestMouseModeSpectateStep : AutotestStep {
         fun shown(): List<ScreenRectangle> = GlobalContext.get().get<MouseModeInfoRenderer>().shownAreas(client.window.guiScaledWidth, client.window.guiScaledHeight).values.toList()
         val full = shown()
         val areas = withSmallInterface {
-            waitTicks(MOUSE_MODE_TICKS)
+            waitTicks(MOUSE_MODE_PAUSE_TICKS)
             screenshot("small-$name")
             shown()
         }
@@ -202,7 +203,7 @@ internal object AutotestMouseModeSpectateStep : AutotestStep {
         try {
             configStore.save(config.copy(mouseMode = config.mouseMode.copy(waitsEnabled = false, dealInTilesEnabled = false)))
             check("Turning the settings off hides the waits and the marks", shownWaits(tableId, botId) == 0 && markedTiles(tableId) == 0)
-            waitTicks(MOUSE_MODE_TICKS)
+            waitTicks(MOUSE_MODE_PAUSE_TICKS)
             screenshot("waits-off")
         } finally {
             configStore.save(config)
@@ -302,7 +303,7 @@ internal object AutotestMouseModeSpectateStep : AutotestStep {
         screenshot("turned-high")
         drag(right = 0.0, down = -MIDDLE_PIXELS)
         check("The camera settles in the middle", waitUntil(MOUSE_MODE_CAMERA_TICKS) { mouseModeCameraSettled() })
-        waitTicks(MOUSE_MODE_TICKS)
+        waitTicks(MOUSE_MODE_PAUSE_TICKS)
         screenshot("turned-middle")
         checkNotNull(client.screen).keyPressed(GLFW.GLFW_KEY_LEFT, 0, 0)
         checkNotNull(client.screen).keyReleased(GLFW.GLFW_KEY_LEFT, 0, 0)
