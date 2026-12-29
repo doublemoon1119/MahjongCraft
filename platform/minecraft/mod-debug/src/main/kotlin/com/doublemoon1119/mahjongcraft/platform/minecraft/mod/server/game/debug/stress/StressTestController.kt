@@ -37,6 +37,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.stre
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.stress.StressTestStartResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.stress.StressTimeSeriesRow
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.stress.TimingAccumulator
+import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.support.DebugRandomness
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
@@ -53,7 +54,6 @@ import java.io.IOException
 import java.time.format.DateTimeFormatter
 import kotlin.coroutines.AbstractCoroutineContextElement
 import kotlin.coroutines.CoroutineContext
-import kotlin.random.Random
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.DurationUnit
@@ -322,7 +322,7 @@ class StressTestController(
             return StressTestStartResult.StorageUnavailable
         }
         val timeSeries = openTimeSeries(server, scenario, options.pace, options.historyMode)
-        val seed = options.seed ?: Random.nextLong()
+        val seed = options.seed ?: DebugRandomness.random().nextLong()
         val started = StressRun(scenario, mode, options, StressSeed(seed), opened, starterId, timeSeries)
         if (!publishRun(reserved, opened, started)) {
             // 保留仍在：關服等這裡收掉資源之後才繼續。

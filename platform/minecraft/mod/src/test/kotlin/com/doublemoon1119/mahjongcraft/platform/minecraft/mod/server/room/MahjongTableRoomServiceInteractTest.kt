@@ -247,6 +247,7 @@ class MahjongTableRoomServiceInteractTest {
                 override suspend fun awaitOpen() = error("The room service never waits for admission")
             },
             tableLayoutFit = TableLayoutFitChecker(moduleRegistry = unused(), tileLayoutProfiles = unused()),
+            matchSeedSource = unused(),
         )
 
         /**

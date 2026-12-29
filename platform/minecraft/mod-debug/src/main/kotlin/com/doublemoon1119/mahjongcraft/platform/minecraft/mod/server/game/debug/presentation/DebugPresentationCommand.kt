@@ -50,6 +50,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world.World
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.presentation.DebugWinRoundContinuationMode
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.presentation.DebugWinRoundContinuationState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.presentation.DebugWinShowcaseOverride
+import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.support.DebugRandomness
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.support.DebugVirtualTableLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.support.DebugVirtualTableLayoutFactory
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.ExhaustiveDrawReasonDisplayNameRegistry
@@ -1155,7 +1156,7 @@ class DebugPresentationCommand(
         } else {
             handPlacements
         }
-        val handTiles = sortedPlacements.shuffled().map { shuffledPlacement ->
+        val handTiles = sortedPlacements.shuffled(DebugRandomness.random()).map { shuffledPlacement ->
             tilePreviewSupport.spawnFreeTile(world, shuffledPlacement, MahjongTilePose.STANDING, assetKey)
         }
 

@@ -21,6 +21,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.aut
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.time.DebugRealTimeClock
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.OptionalModCalls
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
+import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.support.DebugRandomness
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
@@ -242,6 +243,8 @@ internal class AutotestClientRunner(
      */
     private suspend fun runStep(client: Minecraft, step: AutotestStep): String? {
         logger.info("Autotest step {} started", step.id)
+        // 每一步的牌局與情境都固定，而且不受前面執行過哪些步驟影響。
+        DebugRandomness.fix("autotest/${step.id}")
         val context = AutotestContext(client, outputDirectory, step.id, pendingWaits)
         begin(step.id, context)
         val mark = DebugRealTimeClock.elapsed.markNow()

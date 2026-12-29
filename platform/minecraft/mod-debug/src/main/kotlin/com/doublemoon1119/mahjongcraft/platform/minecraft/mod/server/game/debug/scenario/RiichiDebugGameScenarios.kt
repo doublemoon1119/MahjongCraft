@@ -1,7 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.scenario
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
-import com.doublemoon1119.mahjongcraft.flow.common.game.random.MatchSeed
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.Hand
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
@@ -45,6 +44,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.DebugScenarioRule
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.formalFirstRoundKeepingSeats
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario.scenarioDiscardOrder
+import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.support.DebugRandomness
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiFamilyRuleModule
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModule
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.action.RIICHI_GAME_ACTION
@@ -122,7 +122,7 @@ private object RiichiBeforeSuuchaRiichiScenario : DebugGameScenario {
         val config = scenarioConfig(currentGame)
         val module = RiichiRuleModule(RiichiRuleModuleIds.RIICHI, config)
         val opening = DEFAULT_WALL_OPENING
-        val inventory = module.createWallFactory(module.config.maxPlayers).create(MatchSeed.generate().roundRandomness(roundOrdinal = 0).wall).getAllTiles().sortedBy { it.tile.stableSortKey() }
+        val inventory = module.createWallFactory(module.config.maxPlayers).create(DebugRandomness.matchSeed().roundRandomness(roundOrdinal = 0).wall).getAllTiles().sortedBy { it.tile.stableSortKey() }
         val availableTiles = inventory.toMutableList()
         val invokingStandingTiles = takeTiles(
             tiles = availableTiles,
@@ -235,7 +235,7 @@ private object RiichiBeforePaoPonScenario : DebugGameScenario {
         val config = scenarioConfig(currentGame)
         val module = RiichiRuleModule(RiichiRuleModuleIds.RIICHI, config)
         val opening = DEFAULT_WALL_OPENING
-        val inventory = module.createWallFactory(module.config.maxPlayers).create(MatchSeed.generate().roundRandomness(roundOrdinal = 0).wall).getAllTiles().sortedBy { it.tile.stableSortKey() }
+        val inventory = module.createWallFactory(module.config.maxPlayers).create(DebugRandomness.matchSeed().roundRandomness(roundOrdinal = 0).wall).getAllTiles().sortedBy { it.tile.stableSortKey() }
         val availableTiles = inventory.toMutableList()
         val invokingMelds = PAO_INVOKING_MELD_TILES.map { tile ->
             val tiles = takeTiles(availableTiles, List(3) { tile })
@@ -415,7 +415,7 @@ private class RiichiBeforeAnkanScenario(
 
         val config = scenarioConfig(currentGame)
         val module = RiichiRuleModule(RiichiRuleModuleIds.RIICHI, config)
-        val inventory = module.createWallFactory(module.config.maxPlayers).create(MatchSeed.generate().roundRandomness(roundOrdinal = 0).wall).getAllTiles().sortedBy { it.tile.stableSortKey() }
+        val inventory = module.createWallFactory(module.config.maxPlayers).create(DebugRandomness.matchSeed().roundRandomness(roundOrdinal = 0).wall).getAllTiles().sortedBy { it.tile.stableSortKey() }
         val availableTiles = inventory.toMutableList()
         val requestedKanCount = completedKanCount + 1
         val kanGroups = selectCompleteGroups(availableTiles, requestedKanCount)

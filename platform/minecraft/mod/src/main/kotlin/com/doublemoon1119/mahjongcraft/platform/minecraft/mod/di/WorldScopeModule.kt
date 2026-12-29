@@ -91,6 +91,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.di.WorldScope
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.AiDecisionTimeoutOverrides
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.DecisionTimeoutHolds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.DecisionTimerHolds
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.MatchSeedSource
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.MatchSeedSources
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.report.AiDecisionObservers
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocationRegistry
 import org.koin.core.module.Module
@@ -141,6 +143,7 @@ val worldScopeModule: Module = module {
         scoped<GameDecisionAvailabilityService> { get<ServerSession>().gameDecisionAvailabilityService }
         scoped<DecisionTimerHolds>() bind DecisionTimerHold::class
         scoped<DecisionTimeoutHolds>() bind DecisionTimeoutHold::class
+        scoped<MatchSeedSources>() bind MatchSeedSource::class
         scoped<GameDecisionTimeoutService> { get<ServerSession>().gameDecisionTimeoutService }
         scoped<GameDecisionTimerManager> { get<ServerSession>().gameDecisionTimerManager } bind DecisionTimerSampleSource::class
         scoped<HandSortPreferenceStore> { get<ServerSession>().handSortPreferenceStore }

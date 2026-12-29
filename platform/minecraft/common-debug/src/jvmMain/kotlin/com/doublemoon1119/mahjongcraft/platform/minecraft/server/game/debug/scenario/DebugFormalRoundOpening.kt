@@ -1,12 +1,12 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.scenario
 
-import com.doublemoon1119.mahjongcraft.flow.common.game.random.MatchSeed
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentSet
 import com.doublemoon1119.mahjongcraft.logic.component.table.platform.initializeRuleComponents
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
 import com.doublemoon1119.mahjongcraft.logic.table.RoundAdvancementResult
 import com.doublemoon1119.mahjongcraft.logic.table.setup.platform.GameInitializationResult
 import com.doublemoon1119.mahjongcraft.logic.table.setup.platform.GameInitializer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.support.DebugRandomness
 import kotlin.uuid.Uuid
 
 /**
@@ -31,7 +31,7 @@ fun formalFirstRoundKeepingSeats(
     val current = context.currentGame.tableState
     val players = current.players.map { player -> player.copy(components = ComponentSet.EMPTY) }
     val position = module.createMatchProgressionPolicy().initialPosition(players.size)
-    val randomness = MatchSeed.generate().roundRandomness(roundOrdinal = 0)
+    val randomness = DebugRandomness.matchSeed().roundRandomness(roundOrdinal = 0)
     val initialized = GameInitializer.startNextRound(
         gameId = current.id,
         roundAdvancement = RoundAdvancementResult(
