@@ -83,6 +83,11 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
 
 ### Changed
 
+- By default the records of the last 3000 matches are kept with no age limit, instead of 100 matches for 90 days. The
+  limit of 256 MiB on disk stays. Existing config files keep their values, so older records are still removed there. To
+  use the new values, set `max-matches = 3000` and `retention-days = 0` under `[history]`, in
+  `config/mahjongcraft/server.toml` on a server or `serverconfig/mahjongcraft.toml` in the save of a single-player
+  world.
 - On Forge and NeoForge, the portrait of a maid from Touhou Little Maid shows her head instead of the whole body.
 - Discards in riichi and Sichuan mahjong now go to the corner on the player's right after three rows, in rows of three,
   and stack from the first discard once that corner is full. Placed discards no longer move when the wall runs out.
@@ -210,6 +215,9 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
 
 ### 變更
 
+- 預設保留最近 3000 場牌譜，不限天數；原本是 100 場、90 天。磁碟用量上限維持 256 MiB。已有的設定檔維持原本的數值，舊牌譜仍會
+  照舊被清理。要改用新的預設值，請在 `[history]` 將 `max-matches` 改為 `3000`、`retention-days` 改為 `0`。伺服器的設定檔是
+  `config/mahjongcraft/server.toml`，單人世界的在存檔資料夾的 `serverconfig/mahjongcraft.toml`。
 - Forge 與 NeoForge：車萬女僕的女僕頭像改為只顯示頭部，不再是縮小的全身。
 - 日麻與四川麻將的牌河超過三排後，改放到玩家右手邊的角落，每排三張，角落放滿後從第一張的位置往上疊。
   牌牆摸完時，已經打出的牌不再移動位置。牌河整齊排列的擴充規則也採用這個擺法。牌牆斜擺或內縮得讓角落放不下時，

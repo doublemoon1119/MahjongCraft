@@ -84,10 +84,10 @@ data class MinecraftHistoryConfig(
         val DEFAULT_QUERY_REJECTION_REPLY_INTERVAL: Duration = 1.seconds
 
         /** 最多保留牌局數量的預設值。 */
-        const val DEFAULT_MAX_MATCHES: Int = 100
+        const val DEFAULT_MAX_MATCHES: Int = 3000
 
-        /** 歷史資料保留期限的預設值。 */
-        val DEFAULT_RETENTION: Duration = 90.days
+        /** 歷史資料保留期限的預設值，不按天數清理。 */
+        val DEFAULT_RETENTION: Duration = Duration.ZERO
 
         /** 整數設定允許的最小牌局數量。 */
         const val MIN_MAX_MATCHES: Int = 0

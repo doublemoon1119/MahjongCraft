@@ -5,10 +5,9 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.history.query.HistoryQue
 import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryRetentionPolicy
 import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryStorageSettings
 import kotlin.time.Duration
-import kotlin.time.Duration.Companion.days
 
 /** 預設最多保留的對局數，與伺服器設定檔的預設值相同。 */
-internal const val DEFAULT_MAX_MATCHES: Int = 100
+internal const val DEFAULT_MAX_MATCHES: Int = 3000
 
 /** 預設磁碟空間上限（MiB），與伺服器設定檔的預設值相同。 */
 internal const val DEFAULT_MAX_DISK_MIB: Long = 256
@@ -36,7 +35,7 @@ internal fun historySettings(
     queryEnabled: Boolean = true,
     allowAdminQuery: Boolean = true,
     maxMatches: Int = DEFAULT_MAX_MATCHES,
-    retention: Duration = 90.days,
+    retention: Duration = Duration.ZERO,
     maxDiskMiB: Long = DEFAULT_MAX_DISK_MIB,
 ): HistoryStorageSettings = HistoryStorageSettings(
     recording = HistoryRecordingPolicy(enabled, includeAiMatches),
