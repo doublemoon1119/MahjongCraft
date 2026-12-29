@@ -56,7 +56,8 @@ All of these are optional.
 
 - [Jade](https://github.com/Snownee/Jade): shows information about tables, tiles, scoring sticks and mahjong bots.
 - [Touhou Little Maid](https://github.com/TartaricAcid/TouhouLittleMaid) (Forge and NeoForge): maids sit down at a table
-  and play.
+  and play. The chair from that mod also works as a seat, for players and maids: place it where
+  a stool would go, facing the table.
 - [Mod Menu](https://github.com/TerraformersMC/ModMenu) (Fabric): opens the MahjongCraft settings from the list of mods.
 
 ## Links
