@@ -14,6 +14,12 @@ Changes to the MahjongCraft logic library: tiles, hands, scoring and rule-indepe
 
 ### Added
 
+- `PlainDiscardPile`, a discard pile that only keeps the discards in order. MahjongCraft saves it, so a rule whose
+  discards carry no extra state needs no pile or save format of its own.
+- `StandardTiles` lists the 34 suited and honor tiles, also by kind: suited, winds and dragons. `Wind.tile` gives the
+  tile of a wind, and `MeldType.isKan` covers the three kinds of kan.
+- `TableState.revealTileToArea` and `TableState.drawReplacementTile` set a tile aside in front of a player, such as a
+  flower, and put its replacement into the hand.
 - `TileWall.drawReplacement` draws a replacement from the end of the wall, taking the upper tile of each stack first.
 - `EvenTileWallLayout`, a wall with four sides of the same length and no reserved tiles.
 - `WallRingLayoutSupport.sideCountedFromDealer` gives the wall side reached by counting the players counter-clockwise from

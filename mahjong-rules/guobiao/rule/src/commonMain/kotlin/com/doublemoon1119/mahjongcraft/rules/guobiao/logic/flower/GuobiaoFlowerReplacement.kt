@@ -1,10 +1,11 @@
 package com.doublemoon1119.mahjongcraft.rules.guobiao.logic.flower
 
-import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
 import com.doublemoon1119.mahjongcraft.logic.table.PlayerDraw
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.TileReplacementRounds
+import com.doublemoon1119.mahjongcraft.logic.table.drawReplacementTile
+import com.doublemoon1119.mahjongcraft.logic.table.revealTileToArea
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.action.GUOBIAO_REVEAL_FLOWER_ACTION
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.config.GuobiaoPlayerTileAreaIds
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.tile.GuobiaoTileTypes
@@ -28,20 +29,8 @@ object GuobiaoFlowerReplacement : TileReplacementRounds.Rules<Nothing> {
      * @return 亮出後的桌況。不是花牌，或牌不在這位玩家手中時為 null。
      */
     fun reveal(tableState: TableState, playerId: Uuid, flower: IdentifiedTile): TableState? {
-        val player = tableState.players.firstOrNull { it.id == playerId } ?: return null
-        if (!isSetAside(flower) || flower !in player.hand.standingTiles) return null
-        val flowers = player.tileAreas[GuobiaoPlayerTileAreaIds.FLOWERS]?.tiles.orEmpty() + flower
-        val updated = player.copy(
-            hand = player.hand.copy(
-                tiles = player.hand.tiles.filterNot { it.id == flower.id },
-                lastDrawn = player.hand.lastDrawn?.takeUnless { it.id == flower.id },
-            ),
-            tileAreas = player.tileAreas.withArea(GuobiaoPlayerTileAreaIds.FLOWERS, flowers),
-        ).recordAction(GUOBIAO_REVEAL_FLOWER_ACTION)
-        return tableState.copy(
-            players = tableState.players.map { if (it.id == playerId) updated else it },
-            publicTileEvidenceIds = tableState.publicTileEvidenceIds + flower.id,
-        )
+        if (!isSetAside(flower)) return null
+        return tableState.revealTileToArea(playerId, flower, GuobiaoPlayerTileAreaIds.FLOWERS, GUOBIAO_REVEAL_FLOWER_ACTION)
     }
 
     /** 補到的牌放在摸牌位，摸牌位原有的牌併入立牌。 */
@@ -52,18 +41,6 @@ object GuobiaoFlowerReplacement : TileReplacementRounds.Rules<Nothing> {
     ): PlayerDraw? {
         val drawn = GuobiaoReplacementWall.draw(tableState, replacementsDue = replacementsRemaining)
         val tile = drawn.tile ?: return null
-        val updated = tableState.copy(
-            players = tableState.players.map { player ->
-                if (player.id == playerId) {
-                    player.copy(hand = player.hand.copy(tiles = player.hand.tiles + listOfNotNull(player.hand.lastDrawn), lastDrawn = tile))
-                        .recordAction(GameAction.Draw)
-                } else {
-                    player
-                }
-            },
-            tileWall = drawn.wall,
-            physicalWallLayout = tableState.physicalWallLayout?.retainOnly(drawn.wall.getAllTiles().mapTo(mutableSetOf()) { it.id }),
-        )
-        return PlayerDraw(tableState = updated, tile = tile)
+        return tableState.drawReplacementTile(playerId = playerId, tile = tile, tileWall = drawn.wall)
     }
 }

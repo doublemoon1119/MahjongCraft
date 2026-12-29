@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.rules.taiwan.logic.scoring
 
 import com.doublemoon1119.mahjongcraft.logic.base.MeldType
+import com.doublemoon1119.mahjongcraft.logic.base.StandardTiles
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.judgment.HandValueCalculator
 import com.doublemoon1119.mahjongcraft.logic.judgment.StandardHandDecomposer
@@ -17,7 +18,6 @@ import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tai.standard.calculate
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tai.standard.calculateTaiwanAllTriplets
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tai.standard.calculateTaiwanConcealedTriplets
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tai.standard.calculateTaiwanFlush
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tile.STANDARD_TILE_KINDS
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tile.TaiwanTileTypes
 
 /**
@@ -43,7 +43,7 @@ class TaiwanHandValueCalculator(private val config: TaiwanRuleConfig) : HandValu
         )
         if (decompositions.isEmpty()) return invalid
         val owned = (context.hand.allTiles.map { it.tile } + context.winningTile).groupingBy { it }.eachCount()
-        val waits = STANDARD_TILE_KINDS.filter { tile ->
+        val waits = StandardTiles.ALL.filter { tile ->
             (owned[tile] ?: 0) - (if (tile == context.winningTile) 1 else 0) < 4 &&
                 StandardHandDecomposer.decompose(
                     handTiles = tiles,

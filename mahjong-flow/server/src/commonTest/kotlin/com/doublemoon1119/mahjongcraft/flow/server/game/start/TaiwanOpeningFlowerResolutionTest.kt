@@ -12,13 +12,13 @@ import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.Wind
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentSet
+import com.doublemoon1119.mahjongcraft.logic.table.PlainDiscardPile
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.TileWall
 import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TileRegion
 import com.doublemoon1119.mahjongcraft.rules.taiwan.flow.server.TaiwanFlowerRuleDecisionResolver
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleModule
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.component.TaiwanDiscardPile
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.component.TaiwanPendingFlowerFollowUp
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.component.TaiwanTableComponents
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanPlayerTileAreaIds
@@ -47,7 +47,7 @@ class TaiwanOpeningFlowerResolutionTest {
         val module = TaiwanRuleModule(TaiwanRuleModuleIds.TAIWAN, TaiwanRuleConfig())
         val players = Wind.entries.mapIndexed { index, wind ->
             val hand = if (index == 0) flowers + List(8) { ordinary() } else List(16) { ordinary() }
-            FakeMahjongPlayerFactory.create(wind, hand = Hand(tiles = hand), discardPile = TaiwanDiscardPile())
+            FakeMahjongPlayerFactory.create(wind, hand = Hand(tiles = hand), discardPile = PlainDiscardPile())
         }
         val table = FakeTableStateFactory.create(
             players = players,
@@ -80,7 +80,7 @@ class TaiwanOpeningFlowerResolutionTest {
                 1 -> listOf(flowers[2]) + List(15) { ordinary() }
                 else -> List(16) { ordinary() }
             }
-            FakeMahjongPlayerFactory.create(wind, hand = Hand(tiles = hand), discardPile = TaiwanDiscardPile())
+            FakeMahjongPlayerFactory.create(wind, hand = Hand(tiles = hand), discardPile = PlainDiscardPile())
         }
         val table = FakeTableStateFactory.create(
             players = players,
@@ -144,7 +144,7 @@ class TaiwanOpeningFlowerResolutionTest {
         val finalReplacement = ordinary()
         val module = TaiwanRuleModule(TaiwanRuleModuleIds.TAIWAN, TaiwanRuleConfig())
         val players = Wind.entries.mapIndexed { index, wind ->
-            val player = FakeMahjongPlayerFactory.create(wind, hand = Hand(tiles = List(16) { ordinary() }), discardPile = TaiwanDiscardPile())
+            val player = FakeMahjongPlayerFactory.create(wind, hand = Hand(tiles = List(16) { ordinary() }), discardPile = PlainDiscardPile())
             if (index == 0) player.copy(tileAreas = player.tileAreas.withArea(TaiwanPlayerTileAreaIds.FLOWERS, listOf(drawnFlower))) else player
         }
         val table = FakeTableStateFactory.create(

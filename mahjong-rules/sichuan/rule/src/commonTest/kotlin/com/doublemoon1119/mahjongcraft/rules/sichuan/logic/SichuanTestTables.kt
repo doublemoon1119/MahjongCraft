@@ -6,9 +6,9 @@ import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.Wind
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentSet
 import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
+import com.doublemoon1119.mahjongcraft.logic.table.PlainDiscardPile
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.TileWall
-import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.component.SichuanDiscardPile
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanRuleConfig
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
@@ -48,7 +48,7 @@ internal object SichuanTestTables {
         wind: Wind,
         hand: Hand = Hand(),
         components: ComponentSet = ComponentSet.EMPTY,
-    ): MahjongPlayer = FakeMahjongPlayerFactory.create(wind, hand = hand, discardPile = SichuanDiscardPile(), components = components)
+    ): MahjongPlayer = FakeMahjongPlayerFactory.create(wind, hand = hand, discardPile = PlainDiscardPile(), components = components)
 
     /**
      * 建立四人桌況，第二位是受測玩家。

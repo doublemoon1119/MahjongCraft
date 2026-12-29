@@ -7,6 +7,8 @@ import com.doublemoon1119.mahjongcraft.logic.base.Wind
 import com.doublemoon1119.mahjongcraft.logic.judgment.HandValueCalculator
 import com.doublemoon1119.mahjongcraft.logic.judgment.StandardHandDecomposer
 import com.doublemoon1119.mahjongcraft.logic.judgment.StandardHandGroup
+import com.doublemoon1119.mahjongcraft.logic.util.isKan
+import com.doublemoon1119.mahjongcraft.logic.util.tile
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.config.HongKongRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.fan.HongKongFanResult
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.fan.HongKongFanType
@@ -143,8 +145,8 @@ class HongKongHandValueCalculator(
             HongKongTileFaces.DRAGONS.size - 1 -> if (pair in HongKongTileFaces.DRAGONS) add(HongKongFanType.SmallThreeDragons)
         }
         repeat(dragonCount) { add(HongKongFanType.DragonTriplet) }
-        if (windTile(context.roundWind) in triplets) add(HongKongFanType.PrevailingWind)
-        if (windTile(context.seatWind) in triplets) add(HongKongFanType.SeatWind)
+        if (context.roundWind.tile in triplets) add(HongKongFanType.PrevailingWind)
+        if (context.seatWind.tile in triplets) add(HongKongFanType.SeatWind)
     }
 
     /**
@@ -253,7 +255,7 @@ class HongKongHandValueCalculator(
      */
     private fun hasValidSituation(context: HongKongHandValueContext): Boolean {
         val situation = context.situation
-        val kongCount = context.hand.melds.count { it.isKong }
+        val kongCount = context.hand.melds.count { it.type.isKan }
         return when {
             !context.isTsumo && (situation.isLastWallTile || situation.consecutiveKongs > 0) -> false
             situation.consecutiveKongs > kongCount -> false
@@ -280,11 +282,11 @@ class HongKongHandValueCalculator(
             return sequence?.takeIf { tiles.size == it.tiles.size && tiles.containsAll(it.tiles) }?.let { HongKongHandGroup(group = it, isKong = false) }
         }
         val expectedSize = when {
-            meld.isKong -> COPIES_PER_TILE
+            meld.type.isKan -> COPIES_PER_TILE
             meld.type == MeldType.Pon -> COPIES_PER_TILE - 1
             else -> return null
         }
-        return if (tiles.size == expectedSize && tiles.all { it == first }) HongKongHandGroup(StandardHandGroup.Triplet(first), meld.isKong) else null
+        return if (tiles.size == expectedSize && tiles.all { it == first }) HongKongHandGroup(StandardHandGroup.Triplet(first), meld.type.isKan) else null
     }
 
     /**
@@ -294,17 +296,6 @@ class HongKongHandValueCalculator(
      * @return 全部牌面。
      */
     private fun allTiles(context: HongKongHandValueContext): List<Tile> = context.hand.allTiles.map { it.tile } + context.winningTile
-
-    /**
-     * 取得風對應的字牌。
-     *
-     * @param wind 圈風或門風。
-     * @return 風牌。
-     */
-    private fun windTile(wind: Wind): Tile = HongKongTileFaces.WINDS[wind.ordinal]
-
-    /** 是否為槓。 */
-    private val Meld.isKong: Boolean get() = type == MeldType.OpenKan || type == MeldType.AddedKan || type == MeldType.ClosedKan
 
     private companion object {
         /** 不能食糊的結果。 */

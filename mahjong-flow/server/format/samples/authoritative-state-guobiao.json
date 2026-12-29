@@ -134,7 +134,7 @@
               "lastDrawn": null
             },
             "discardPile": {
-              "typeKey": "mahjongcraft:guobiao/discard_pile",
+              "typeKey": "mahjongcraft:discard_pile",
               "payload": {
                 "entries": [
                   {
@@ -568,7 +568,7 @@
               "lastDrawn": null
             },
             "discardPile": {
-              "typeKey": "mahjongcraft:guobiao/discard_pile",
+              "typeKey": "mahjongcraft:discard_pile",
               "payload": {
                 "entries": [
                   {
@@ -1021,7 +1021,7 @@
               "lastDrawn": null
             },
             "discardPile": {
-              "typeKey": "mahjongcraft:guobiao/discard_pile",
+              "typeKey": "mahjongcraft:discard_pile",
               "payload": {
                 "entries": [
                   {
@@ -1433,7 +1433,7 @@
               "lastDrawn": null
             },
             "discardPile": {
-              "typeKey": "mahjongcraft:guobiao/discard_pile",
+              "typeKey": "mahjongcraft:discard_pile",
               "payload": {
                 "entries": [
                   {
@@ -2614,7 +2614,7 @@
                   "lastDrawn": null
                 },
                 "discardPile": {
-                  "typeKey": "mahjongcraft:guobiao/discard_pile",
+                  "typeKey": "mahjongcraft:discard_pile",
                   "payload": {
                     "entries": [
                       {
@@ -3048,7 +3048,7 @@
                   "lastDrawn": null
                 },
                 "discardPile": {
-                  "typeKey": "mahjongcraft:guobiao/discard_pile",
+                  "typeKey": "mahjongcraft:discard_pile",
                   "payload": {
                     "entries": [
                       {
@@ -3501,7 +3501,7 @@
                   "lastDrawn": null
                 },
                 "discardPile": {
-                  "typeKey": "mahjongcraft:guobiao/discard_pile",
+                  "typeKey": "mahjongcraft:discard_pile",
                   "payload": {
                     "entries": [
                       {
@@ -3909,7 +3909,7 @@
                   "lastDrawn": null
                 },
                 "discardPile": {
-                  "typeKey": "mahjongcraft:guobiao/discard_pile",
+                  "typeKey": "mahjongcraft:discard_pile",
                   "payload": {
                     "entries": [
                       {

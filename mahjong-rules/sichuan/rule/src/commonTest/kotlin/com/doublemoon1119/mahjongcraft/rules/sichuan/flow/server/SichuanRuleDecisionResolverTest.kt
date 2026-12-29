@@ -13,10 +13,10 @@ import com.doublemoon1119.mahjongcraft.logic.base.OpeningDiceRoll
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.Wind
 import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
+import com.doublemoon1119.mahjongcraft.logic.table.PlainDiscardPile
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.SichuanRuleModule
-import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.component.SichuanDiscardPile
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.component.SichuanPlayerComponents
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanExchangeDirection
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanPlayerTileAreaIds
@@ -216,7 +216,7 @@ class SichuanRuleDecisionResolverTest {
     private fun table(): TableState = FakeTableStateFactory.create(
         players = Wind.entries.map { wind ->
             val tiles = (1..3).map { tile(Tile.Suit.Bamboo, it) } + (1..4).map { tile(Tile.Suit.Dot, it) } + (1..6).map { tile(Tile.Suit.Character, it) }
-            FakeMahjongPlayerFactory.create(wind, hand = Hand(tiles = tiles), discardPile = SichuanDiscardPile())
+            FakeMahjongPlayerFactory.create(wind, hand = Hand(tiles = tiles), discardPile = PlainDiscardPile())
         },
         config = SichuanRuleConfig(),
     )

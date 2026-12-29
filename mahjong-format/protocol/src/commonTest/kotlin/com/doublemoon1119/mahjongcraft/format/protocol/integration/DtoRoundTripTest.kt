@@ -55,6 +55,7 @@ import com.doublemoon1119.mahjongcraft.logic.config.ScoreConfig
 import com.doublemoon1119.mahjongcraft.logic.judgment.WaitingTileAvailabilityIds
 import com.doublemoon1119.mahjongcraft.logic.table.DiscardPile
 import com.doublemoon1119.mahjongcraft.logic.table.DiscardPile.DiscardEntry
+import com.doublemoon1119.mahjongcraft.logic.table.PlainDiscardPile
 import com.doublemoon1119.mahjongcraft.logic.table.PlayerTileAreas
 import com.doublemoon1119.mahjongcraft.logic.table.TilePose
 import com.doublemoon1119.mahjongcraft.logic.table.TilePoseState
@@ -82,7 +83,6 @@ import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableState
 import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiDeclarationComponents
 import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiTableComponents
 import com.doublemoon1119.mahjongcraft.rules.taiwan.flow.TaiwanDeclareReadyCommand
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.component.TaiwanDiscardPile
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanExhaustiveDrawReason
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tile.TaiwanTileTypes
@@ -350,8 +350,8 @@ class DtoRoundTripTest {
     fun `test TableStateSnapshot round-trips with a real TaiwanRuleConfig`() {
         val taiwanPlayer = FakeMahjongPlayerFactory.create(
             hand = Hand(tiles = TaiwanTileTypes.createAll().map { IdentifiedTile(Uuid.random(), it) }),
-            discardPile = TaiwanDiscardPile(
-                _entries = listOf(DiscardPile.DiscardEntry(IdentifiedTile(Uuid.random(), Tile.Numeric(Tile.Suit.Dot, 3)))),
+            discardPile = PlainDiscardPile(
+                entries = listOf(DiscardPile.DiscardEntry(IdentifiedTile(Uuid.random(), Tile.Numeric(Tile.Suit.Dot, 3)))),
             ),
         )
         val tableState = FakeRiichiTableStateFactory.create(

@@ -5,6 +5,7 @@ import com.doublemoon1119.mahjongcraft.ai.registerBuiltInAiStrategies
 import com.doublemoon1119.mahjongcraft.format.persistence.api.registration.v0.PersistenceRegistrars
 import com.doublemoon1119.mahjongcraft.format.persistence.component.registerBuiltInComponentPersistence
 import com.doublemoon1119.mahjongcraft.format.persistence.component.registerBuiltInComponentViewPersistence
+import com.doublemoon1119.mahjongcraft.format.persistence.game.registerBuiltInDiscardPilePersistence
 import com.doublemoon1119.mahjongcraft.format.protocol.api.registration.v0.NetworkDtoRegistrars
 import com.doublemoon1119.mahjongcraft.format.protocol.conversion.registerBuiltInComponentViewNetworkDtos
 import com.doublemoon1119.mahjongcraft.logic.api.registration.v0.ComponentRegistrar
@@ -30,6 +31,7 @@ internal class BuiltInMahjongExtension : MahjongExtension {
     }
 
     override fun registerPersistenceDtos(registries: PersistenceRegistrars) {
+        registerBuiltInDiscardPilePersistence(registries.discardPiles)
         registerBuiltInComponentPersistence(registries.components)
         registerBuiltInComponentViewPersistence(registries.componentViews)
     }

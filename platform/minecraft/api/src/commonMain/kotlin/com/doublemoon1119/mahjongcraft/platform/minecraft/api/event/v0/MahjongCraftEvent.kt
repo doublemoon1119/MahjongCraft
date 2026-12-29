@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.api.event.v0
 
+import com.doublemoon1119.mahjongcraft.flow.api.event.v0.platform.ReadOnlyListSnapshot
 import com.doublemoon1119.mahjongcraft.logic.MahjongCraftPlatformApi
 import kotlin.concurrent.atomics.AtomicReference
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
@@ -56,7 +57,7 @@ class MahjongCraftEvent<L : Any> private constructor() {
      */
     @MahjongCraftPlatformApi
     @JvmSynthetic
-    fun listenersSnapshot(): List<L> = ListenerSnapshot(state.load().listeners)
+    fun listenersSnapshot(): List<L> = ReadOnlyListSnapshot(state.load().listeners)
 
     /** MahjongCraft 內部建立訂閱點的入口。 */
     @MahjongCraftPlatformApi
@@ -82,19 +83,4 @@ class MahjongCraftEvent<L : Any> private constructor() {
         val listeners: List<L>,
         val locked: Boolean,
     )
-
-    /**
-     * 監聽者的不可修改快照，避免交付端暴露可變的底層清單。
-     *
-     * @param L 監聽者介面型別。
-     * @param listeners 要複製到快照的監聽者。
-     */
-    private class ListenerSnapshot<L>(listeners: Collection<L>) : AbstractList<L>() {
-        /** 建立快照時複製監聽者。 */
-        private val items: List<L> = listeners.toList()
-
-        override val size: Int get() = items.size
-
-        override fun get(index: Int): L = items[index]
-    }
 }

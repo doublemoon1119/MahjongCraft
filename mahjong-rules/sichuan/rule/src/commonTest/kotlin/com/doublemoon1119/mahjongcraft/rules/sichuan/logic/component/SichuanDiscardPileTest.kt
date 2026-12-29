@@ -10,6 +10,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 
 /** 四川麻將牌河的標記與替換。 */
+@Suppress("DEPRECATION") // 棄用期間仍要維持原本的行為。
 class SichuanDiscardPileTest {
     /** 取走最後一張只留下標記；空的牌河沒有可取的牌，保持不變。 */
     @Test

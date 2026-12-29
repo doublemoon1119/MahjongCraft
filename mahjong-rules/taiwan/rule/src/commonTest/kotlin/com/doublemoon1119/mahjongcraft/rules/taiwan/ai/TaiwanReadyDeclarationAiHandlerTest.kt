@@ -8,11 +8,11 @@ import com.doublemoon1119.mahjongcraft.logic.base.Hand
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.Wind
+import com.doublemoon1119.mahjongcraft.logic.table.PlainDiscardPile
 import com.doublemoon1119.mahjongcraft.rules.taiwan.flow.TaiwanDeclareReadyCommand
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleModule
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.action.TAIWAN_DECLARE_READY_ACTION
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.action.TaiwanGameAction
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.component.TaiwanDiscardPile
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanRuleModuleIds
 import com.doublemoon1119.mahjongcraft.rules.taiwan.testing.toTaiwanSnapshotForTests
@@ -71,7 +71,7 @@ class TaiwanReadyDeclarationAiHandlerTest {
     private fun candidates(discardableTileIds: Set<Uuid>?): List<ExtensionCommandCandidate> {
         val config = TaiwanRuleConfig(generalReadyDeclaration = true)
         val players = Wind.entries.mapIndexed { index, wind ->
-            FakeMahjongPlayerFactory.create(initialSeat = wind, hand = if (index == 0) hand else Hand(), discardPile = TaiwanDiscardPile())
+            FakeMahjongPlayerFactory.create(initialSeat = wind, hand = if (index == 0) hand else Hand(), discardPile = PlainDiscardPile())
         }
         val self = players.first().id
         val table = FakeTableStateFactory.create(players = players, dealerPlayerId = self, config = config)

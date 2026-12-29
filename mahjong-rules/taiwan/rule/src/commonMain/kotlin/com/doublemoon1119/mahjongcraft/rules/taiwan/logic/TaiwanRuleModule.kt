@@ -36,6 +36,7 @@ import com.doublemoon1119.mahjongcraft.logic.table.SupplementalDrawReasonIds
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.drawFromReservedWall
 import com.doublemoon1119.mahjongcraft.logic.table.layout.policy.PhysicalWallLayoutPolicy
+import com.doublemoon1119.mahjongcraft.logic.util.isKan
 import com.doublemoon1119.mahjongcraft.logic.util.isWind
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.action.TAIWAN_DECLARE_READY_ACTION
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.component.TaiwanDiscardPile
@@ -61,7 +62,6 @@ import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.scoring.TaiwanHandValu
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.scoring.TaiwanHandValueResult
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.scoring.TaiwanPaymentCalculator
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tile.TaiwanTileTypes
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tile.isKan
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.wall.TaiwanWallFactory
 import kotlin.uuid.Uuid
 
@@ -141,6 +141,7 @@ class TaiwanRuleModule(
      *
      * @return [TaiwanDiscardPile] 實體。
      */
+    @Suppress("DEPRECATION") // 0.5.0 改用 PlainDiscardPile 之前仍使用這個牌河。
     override fun createDiscardPile(): TaiwanDiscardPile = TaiwanDiscardPile()
 
     /**
@@ -397,7 +398,7 @@ class TaiwanRuleModule(
     fun resolveFourKans(tableState: TableState): ExhaustiveDrawReason? {
         val totalKans = tableState.players.sumOf { player ->
             player.hand.exposedMelds.count { meld ->
-                meld.isKan
+                meld.type.isKan
             }
         }
         return TaiwanExhaustiveDrawReason.FourKans.takeIf { totalKans >= 4 }

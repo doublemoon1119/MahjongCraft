@@ -148,10 +148,10 @@ object TileAnimationSteps {
                 add(AnimationStep.Teleport(finalPlacement.x, finalPlacement.y, finalPlacement.z, finalPlacement.yaw))
                 add(AnimationStep.Custom(MahjongTilePose.FACE_DOWN))
                 add(AnimationStep.SetInvisible(false))
-                add(dropMotion(MahjongTileMotionTimings.scaledHeight(MahjongTileMotionTimings.DRAW_LIFT_HEIGHT, tileSize), MahjongTilePose.FACE_DOWN))
+                add(PlannedTileMotionSteps.dropMotion(MahjongTileMotionTimings.scaledHeight(MahjongTileMotionTimings.DRAW_LIFT_HEIGHT, tileSize), TilePose.FACE_DOWN))
             }
             add(AnimationStep.WaitUntil(flipAbsoluteGameTime))
-            if (playFlipSound) add(handTurnSound(flipAbsoluteGameTime))
+            if (playFlipSound) add(HandRevealSteps.handTurnSound(flipAbsoluteGameTime))
             addAll(
                 elements = listOf(
                     AnimationStep.Teleport(
@@ -224,17 +224,6 @@ object TileAnimationSteps {
         is AnimationStep.PlaySound -> this
         is AnimationStep.PlayMotion -> this
     }
-
-    /** 從目的地正上方落下，在既定桌面格位結束。 */
-    private fun dropMotion(height: Double, pose: MahjongTilePose): AnimationStep.PlayMotion = AnimationStep.PlayMotion(
-        durationTicks = MahjongTileMotionTimings.DRAW_DROP_DURATION_TICKS,
-        arcHeight = 0.0,
-        startOffsetX = 0.0,
-        startOffsetY = height,
-        startOffsetZ = 0.0,
-        startPoseRotationDegrees = pose.rotationDegrees,
-        endPoseRotationDegrees = pose.rotationDegrees,
-    )
 
     /** 捨牌與鳴牌落地牌面提示的總顯示時間。 */
     const val ACTION_POPUP_DURATION_TICKS = 24L
@@ -348,20 +337,6 @@ object TileAnimationSteps {
      * 手牌之前持續維持「還在忙」，理由見 `EntityMahjongPlayerAreaPresenter.presentInitialDeal` KDoc。
      */
     private const val DEAL_VIEWING_BUFFER_TICKS: Int = 25
-
-    /**
-     * 建立只在預定時刻附近有效的整組手牌翻轉聲音 step。
-     *
-     * @param gameTime 預定播放的絕對遊戲 tick。
-     * @return 帶播放與過期時刻的手牌翻轉音效步驟。
-     */
-    private fun handTurnSound(gameTime: Long): AnimationStep.PlaySound = AnimationStep.PlaySound(
-        soundId = MahjongAnimationSounds.TILE_HAND_TURN,
-        volume = 1.2f,
-        pitch = 1.0f,
-        playAtGameTime = gameTime,
-        expiresAtGameTime = gameTime + MahjongAnimationSounds.EVENT_GRACE_TICKS,
-    )
 
     /**
      * 建立只在預定時刻附近有效的開局發牌批次聲音 step。

@@ -6,9 +6,9 @@ import com.doublemoon1119.mahjongcraft.ai.api.extension.v0.ReadingDepth
 import com.doublemoon1119.mahjongcraft.ai.api.extension.v0.ThreatEstimate
 import com.doublemoon1119.mahjongcraft.logic.base.MeldType
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
-import com.doublemoon1119.mahjongcraft.logic.base.Wind
 import com.doublemoon1119.mahjongcraft.logic.module.PositionView
 import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayerSnapshot
+import com.doublemoon1119.mahjongcraft.logic.util.tile
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.config.HongKongPlayerTileAreaIds
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.config.HongKongRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.fan.HongKongFanType
@@ -160,7 +160,7 @@ class HongKongOpponentModel(
      * @param face 刻子的牌面。
      * @return 三元牌、圈風與門風的番數。
      */
-    private fun honorFan(view: PositionView, player: MahjongPlayerSnapshot, face: Tile): Int = listOf(face in HongKongTileFaces.DRAGONS, face == windTile(view.snapshot.prevalentWind), face == windTile(player.seatWind)).count { it }
+    private fun honorFan(view: PositionView, player: MahjongPlayerSnapshot, face: Tile): Int = listOf(face in HongKongTileFaces.DRAGONS, face == view.snapshot.prevalentWind.tile, face == player.seatWind.tile).count { it }
 
     /**
      * 計算 [player] 亮出的花牌的番數。
@@ -190,9 +190,6 @@ class HongKongOpponentModel(
 
     /** 取得副露中每副刻子與槓的牌面。 */
     private fun MahjongPlayerSnapshot.tripletFaces(): List<Tile> = hand.melds.filter { it.type != MeldType.Chi }.mapNotNull { meld -> meld.tiles.firstNotNullOfOrNull { it.tile } }
-
-    /** 取得 [wind] 對應的風牌。 */
-    private fun windTile(wind: Wind): Tile = HongKongTileFaces.WINDS[wind.ordinal]
 
     /**
      * 依副露數估計聽牌可能性的參數。

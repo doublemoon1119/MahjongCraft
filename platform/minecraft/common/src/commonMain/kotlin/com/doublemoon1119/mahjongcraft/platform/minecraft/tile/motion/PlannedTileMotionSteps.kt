@@ -280,7 +280,7 @@ object PlannedTileMotionSteps {
      * @param pose 落下時的姿態。
      * @return 落下的動作步驟。
      */
-    private fun dropMotion(height: Double, pose: TilePose): AnimationStep.PlayMotion = AnimationStep.PlayMotion(
+    fun dropMotion(height: Double, pose: TilePose): AnimationStep.PlayMotion = AnimationStep.PlayMotion(
         durationTicks = MahjongTileMotionTimings.DRAW_DROP_DURATION_TICKS,
         arcHeight = 0.0,
         startOffsetX = 0.0,

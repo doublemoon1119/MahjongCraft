@@ -1,11 +1,11 @@
 package com.doublemoon1119.mahjongcraft.rules.hongkong.logic.flower
 
-import com.doublemoon1119.mahjongcraft.logic.base.GameAction
-import com.doublemoon1119.mahjongcraft.logic.base.Hand
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
 import com.doublemoon1119.mahjongcraft.logic.table.PlayerDraw
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.TileReplacementRounds
+import com.doublemoon1119.mahjongcraft.logic.table.drawReplacementTile
+import com.doublemoon1119.mahjongcraft.logic.table.revealTileToArea
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.action.HONG_KONG_REVEAL_FLOWER_ACTION
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.config.HongKongPlayerTileAreaIds
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.tile.HongKongTileTypes
@@ -34,18 +34,7 @@ class HongKongFlowerReplacement(private val askedPlayerId: Uuid) : TileReplaceme
     ): PlayerDraw? {
         val drawn = HongKongReplacementWall.draw(tableState, replacementsDue = replacementsRemaining)
         val tile = drawn.tile ?: return null
-        val remainingIds = drawn.wall.getAllTiles().mapTo(mutableSetOf()) { it.id }
-        val players = tableState.players.map { player ->
-            if (player.id == playerId) player.copy(hand = Hand(player.hand.standingTiles, player.hand.melds, lastDrawn = tile)).recordAction(GameAction.Draw) else player
-        }
-        return PlayerDraw(
-            tableState = tableState.copy(
-                players = players,
-                tileWall = drawn.wall,
-                physicalWallLayout = tableState.physicalWallLayout?.retainOnly(remainingIds),
-            ),
-            tile = tile,
-        )
+        return tableState.drawReplacementTile(playerId = playerId, tile = tile, tileWall = drawn.wall)
     }
 
     override fun pauseAfterSetAside(tableState: TableState, playerId: Uuid, tiles: List<IdentifiedTile>): Unit? = Unit.takeIf { playerId == askedPlayerId && canWin(tableState, playerId) }
@@ -85,15 +74,8 @@ class HongKongFlowerReplacement(private val askedPlayerId: Uuid) : TileReplaceme
          * @return 亮出後的桌況。不是花牌，或牌不在這位玩家手中時為 null。
          */
         fun reveal(tableState: TableState, playerId: Uuid, flower: IdentifiedTile): TableState? {
-            val hand = tableState.players.firstOrNull { it.id == playerId }?.hand ?: return null
-            if (!HongKongTileTypes.isFlower(flower.tile) || flower !in hand.standingTiles) return null
-            val remaining = hand.copy(tiles = hand.tiles - flower, lastDrawn = hand.lastDrawn?.takeIf { it.id != flower.id })
-            val flowers = flowersOf(tableState, playerId) + flower
-            val players = tableState.players.map { player ->
-                if (player.id != playerId) return@map player
-                player.copy(hand = remaining, tileAreas = player.tileAreas.withArea(HongKongPlayerTileAreaIds.FLOWERS, flowers)).recordAction(HONG_KONG_REVEAL_FLOWER_ACTION)
-            }
-            return tableState.copy(players = players, publicTileEvidenceIds = tableState.publicTileEvidenceIds + flower.id)
+            if (!HongKongTileTypes.isFlower(flower.tile)) return null
+            return tableState.revealTileToArea(playerId, flower, HongKongPlayerTileAreaIds.FLOWERS, HONG_KONG_REVEAL_FLOWER_ACTION)
         }
     }
 }

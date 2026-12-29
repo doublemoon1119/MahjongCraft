@@ -15,6 +15,7 @@ import com.doublemoon1119.mahjongcraft.logic.table.DrawFollowUpPolicy
 import com.doublemoon1119.mahjongcraft.logic.table.ForcedRoundEndDeclaration
 import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
 import com.doublemoon1119.mahjongcraft.logic.table.MatchProgressionPolicy
+import com.doublemoon1119.mahjongcraft.logic.table.PlainDiscardPile
 import com.doublemoon1119.mahjongcraft.logic.table.RoundTransitionContext
 import com.doublemoon1119.mahjongcraft.logic.table.RoundTransitionDirective
 import com.doublemoon1119.mahjongcraft.logic.table.SupplementalDrawDecision
@@ -24,7 +25,6 @@ import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.action.GUOBIAO_REVEAL_FLOWER_ACTION
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.automatic.GuobiaoAutomaticControlIds
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.automatic.GuobiaoAutomaticControlPolicy
-import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.component.GuobiaoDiscardPile
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.component.GuobiaoPendingFlowerReplacement
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.component.GuobiaoTableComponents
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.config.GuobiaoExhaustiveDrawReason
@@ -97,7 +97,7 @@ class GuobiaoRuleModule(
     /** 無論和牌或荒莊，莊家都交給下一位。換圈時由新的東家坐莊。 */
     override fun resolveRoundTransition(context: RoundTransitionContext): RoundTransitionDirective = GuobiaoSeatRotation.nextDealer(context.tableState)
 
-    override fun createDiscardPile(): GuobiaoDiscardPile = GuobiaoDiscardPile()
+    override fun createDiscardPile(): PlainDiscardPile = PlainDiscardPile()
 
     override fun createShantenCalculator(): GuobiaoShantenCalculator = GuobiaoShantenCalculator()
 

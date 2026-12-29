@@ -15,6 +15,7 @@ import com.doublemoon1119.mahjongcraft.logic.judgment.ShantenResult
 import com.doublemoon1119.mahjongcraft.logic.judgment.TileSelectionRequirement
 import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
+import com.doublemoon1119.mahjongcraft.logic.util.isKan
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.action.RIICHI_GAME_ACTION
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.action.RIICHI_PULL_NORTH_GAME_ACTION
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.action.RiichiClosedKanStructure
@@ -32,7 +33,6 @@ import com.doublemoon1119.mahjongcraft.rules.riichi.logic.scoring.RiichiHandValu
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.scoring.RiichiQualifyingHan
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.scoring.qualifyingHan
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.tile.RiichiTileComponents
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.tile.group.isKan
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.tile.group.isTerminalOrHonor
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.wall.RiichiSupplementalDrawPolicy
 
@@ -107,7 +107,7 @@ class RiichiLegalActionValidator(
         // 由呼叫端在下一次捨牌/立直前檢查 resolveSuukanNagare 決定是否流局。
         val totalKanCount = tableState.players.sumOf { p ->
             p.hand.exposedMelds.count {
-                it.isKan
+                it.type.isKan
             }
         }
         val canDeclareAnotherKan = totalKanCount < MAX_KAN_COUNT

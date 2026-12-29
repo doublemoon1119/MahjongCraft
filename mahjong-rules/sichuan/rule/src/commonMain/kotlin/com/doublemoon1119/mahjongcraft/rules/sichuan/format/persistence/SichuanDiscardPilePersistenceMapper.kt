@@ -11,6 +11,7 @@ import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.component.SichuanDisc
  * @param registry 組件保存轉換。
  * @return 依捨牌順序排列的保存資料。
  */
+@Suppress("DEPRECATION") // 0.5.0 改用 PlainDiscardPile 之前仍使用這個牌河。
 fun SichuanDiscardPile.toPersistenceDto(registry: ComponentPersistenceConverter): SichuanDiscardPilePersistenceDto = SichuanDiscardPilePersistenceDto(
     entries = entries.map { it.toPersistenceDto(registry) },
 )
@@ -21,6 +22,7 @@ fun SichuanDiscardPile.toPersistenceDto(registry: ComponentPersistenceConverter)
  * @param registry 組件保存轉換。
  * @return 還原的牌河。
  */
+@Suppress("DEPRECATION") // 0.5.0 改用 PlainDiscardPile 之前仍使用這個牌河。
 fun SichuanDiscardPilePersistenceDto.toDomain(registry: ComponentPersistenceConverter): SichuanDiscardPile = entries.fold(SichuanDiscardPile()) { pile, entry ->
     pile.discard(entry.toDomain(registry))
 }

@@ -37,7 +37,6 @@ import com.doublemoon1119.mahjongcraft.rules.guobiao.flow.GuobiaoRevealFlowerCom
 import com.doublemoon1119.mahjongcraft.rules.guobiao.flow.GuobiaoWinCelebrationCueResolver
 import com.doublemoon1119.mahjongcraft.rules.guobiao.flow.server.GuobiaoFlowerRuleDecisionResolver
 import com.doublemoon1119.mahjongcraft.rules.guobiao.flow.server.GuobiaoWinSettlementDetailResolver
-import com.doublemoon1119.mahjongcraft.rules.guobiao.format.persistence.GuobiaoDiscardPilePersistenceDto
 import com.doublemoon1119.mahjongcraft.rules.guobiao.format.persistence.GuobiaoExhaustiveDrawReasonPersistenceDto
 import com.doublemoon1119.mahjongcraft.rules.guobiao.format.persistence.GuobiaoGameActionPersistenceDto
 import com.doublemoon1119.mahjongcraft.rules.guobiao.format.persistence.GuobiaoOpeningFlowerProgressPersistenceDto
@@ -57,7 +56,6 @@ import com.doublemoon1119.mahjongcraft.rules.guobiao.format.protocol.toGuobiaoDt
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.GuobiaoRuleModule
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.action.GUOBIAO_REVEAL_FLOWER_ACTION
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.action.GuobiaoGameAction
-import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.component.GuobiaoDiscardPile
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.component.GuobiaoTableComponents
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.component.registerGuobiaoTableComponents
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.config.GuobiaoExhaustiveDrawReason
@@ -213,16 +211,6 @@ object GuobiaoMahjongExtension : MahjongExtension {
                 serializer = GuobiaoRuleConfigPersistenceDto.serializer(),
                 toDto = GuobiaoRuleConfig::toPersistenceDto,
                 toDomain = GuobiaoRuleConfigPersistenceDto::toDomain,
-                compactInReplay = true,
-            ),
-        )
-        registries.discardPiles.register(
-            definition = PersistenceDtoDefinition(
-                typeKey = GuobiaoPersistenceKeys.DISCARD_PILE,
-                domainClass = GuobiaoDiscardPile::class,
-                serializer = GuobiaoDiscardPilePersistenceDto.serializer(),
-                toDto = { value, converter -> value.toPersistenceDto(converter.components) },
-                toDomain = { dto, converter -> dto.toDomain(converter.components) },
                 compactInReplay = true,
             ),
         )

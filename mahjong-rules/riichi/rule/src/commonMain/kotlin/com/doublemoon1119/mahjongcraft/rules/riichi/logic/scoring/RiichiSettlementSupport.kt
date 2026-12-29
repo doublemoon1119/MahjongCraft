@@ -9,10 +9,10 @@ import com.doublemoon1119.mahjongcraft.logic.module.WinSettlementResult
 import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
 import com.doublemoon1119.mahjongcraft.logic.table.RevealedHandSettlement
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
+import com.doublemoon1119.mahjongcraft.logic.util.isKan
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiExhaustiveDrawReason
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.declaration.RiichiShantenCalculator
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.declaration.riichiDeclaration
-import com.doublemoon1119.mahjongcraft.rules.riichi.logic.tile.group.isKan
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.tile.group.isTerminalOrHonor
 import kotlin.uuid.Uuid
 
@@ -252,7 +252,7 @@ internal fun riichiAbortiveDrawRevealedHands(
  */
 internal fun riichiSuukanNagare(tableState: TableState): ExhaustiveDrawReason? {
     val kanCountsByPlayer = tableState.players.map { player ->
-        player.hand.exposedMelds.count { it.isKan }
+        player.hand.exposedMelds.count { it.type.isKan }
     }
     val totalKans = kanCountsByPlayer.sum()
     if (totalKans < 4) return null

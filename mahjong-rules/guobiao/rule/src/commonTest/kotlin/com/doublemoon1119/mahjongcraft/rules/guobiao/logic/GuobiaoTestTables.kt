@@ -7,10 +7,10 @@ import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.TileTypeId
 import com.doublemoon1119.mahjongcraft.logic.base.Wind
 import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
+import com.doublemoon1119.mahjongcraft.logic.table.PlainDiscardPile
 import com.doublemoon1119.mahjongcraft.logic.table.PlayerTileAreas
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.TileWall
-import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.component.GuobiaoDiscardPile
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.config.GuobiaoPlayerTileAreaIds
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.config.GuobiaoRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.scoring.meldOf
@@ -79,7 +79,7 @@ internal object GuobiaoTestTables {
         initial = FakeMahjongPlayerFactory.create(
             initialSeat = wind,
             hand = hand,
-            discardPile = discards.fold(GuobiaoDiscardPile()) { pile, tile -> pile.discardTile(tile) },
+            discardPile = discards.fold(PlainDiscardPile()) { pile, tile -> pile.discardTile(tile) },
             tileAreas = if (flowers.isEmpty()) PlayerTileAreas.EMPTY else PlayerTileAreas.EMPTY.withArea(GuobiaoPlayerTileAreaIds.FLOWERS, flowers),
         ),
     ) { player, action -> player.recordAction(action) }

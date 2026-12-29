@@ -1,11 +1,12 @@
 package com.doublemoon1119.mahjongcraft.rules.guobiao.logic.tile
 
+import com.doublemoon1119.mahjongcraft.logic.base.StandardTiles
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 
 /** 三十四種數牌與字牌的牌面集合。 */
 internal object GuobiaoTileFaces {
     /** 東、南、西、北。 */
-    val WINDS: List<Tile.Honor> = listOf(Tile.Honor.East, Tile.Honor.South, Tile.Honor.West, Tile.Honor.North)
+    val WINDS: List<Tile.Honor> = StandardTiles.WINDS
 
     /** 中、發、白。 */
     val DRAGONS: List<Tile.Honor> = listOf(Tile.Honor.Red, Tile.Honor.Green, Tile.Honor.White)
@@ -14,7 +15,7 @@ internal object GuobiaoTileFaces {
     val HONORS: List<Tile.Honor> = WINDS + DRAGONS
 
     /** 依萬、筒、條、風牌、箭牌排列的三十四種牌面。 */
-    val ALL: List<Tile> = Tile.Suit.entries.flatMap { suit -> (1..9).map { Tile.Numeric(suit, it) } } + HONORS
+    val ALL: List<Tile> = StandardTiles.SUITED + HONORS
 
     /** 十三么需要的十三種牌面。 */
     val ORPHANS: Set<Tile> = ALL.filter(::isTerminalOrHonor).toSet()

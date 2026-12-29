@@ -3,9 +3,10 @@ package com.doublemoon1119.mahjongcraft.rules.guobiao.logic.scoring
 import com.doublemoon1119.mahjongcraft.logic.base.Meld
 import com.doublemoon1119.mahjongcraft.logic.base.MeldType
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
-import com.doublemoon1119.mahjongcraft.logic.base.Wind
 import com.doublemoon1119.mahjongcraft.logic.judgment.HandValueCalculator
 import com.doublemoon1119.mahjongcraft.logic.judgment.StandardHandGroup
+import com.doublemoon1119.mahjongcraft.logic.util.isKan
+import com.doublemoon1119.mahjongcraft.logic.util.tile
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.fan.GuobiaoFanResult
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.fan.GuobiaoFanType
 import com.doublemoon1119.mahjongcraft.rules.guobiao.logic.fan.pungFanOptions
@@ -79,7 +80,7 @@ class GuobiaoHandValueCalculator(
     private fun hasValidSituation(context: GuobiaoHandValueContext): Boolean {
         val situation = context.situation
         return when {
-            situation.isReplacementWin && !(context.isTsumo && context.hand.melds.any(::isKong)) -> false
+            situation.isReplacementWin && !(context.isTsumo && context.hand.melds.any { it.type.isKan }) -> false
             // 最後一張牌不能開槓，搶槓和不會與最後一張牌同時成立。
             situation.isRobbingKong && (context.isTsumo || situation.isLastWallTile) -> false
             // 加槓的玩家已有另外三張，和牌的玩家不會再有同一種牌。
@@ -97,7 +98,7 @@ class GuobiaoHandValueCalculator(
      */
     private fun groupOf(meld: Meld): GuobiaoHandGroup? {
         val tiles = meld.tiles.map { it.tile }.sortedBy(GuobiaoTileFaces::indexOf)
-        val isKong = isKong(meld)
+        val isKong = meld.type.isKan
         val first = tiles.firstOrNull() ?: return null
         val group = when {
             meld.type == MeldType.Chi -> (first as? Tile.Numeric)?.takeIf { it.value <= 7 }
@@ -113,14 +114,6 @@ class GuobiaoHandValueCalculator(
             isConcealed = meld.type == MeldType.ClosedKan,
         )
     }
-
-    /**
-     * 判斷副露是否為槓。
-     *
-     * @param meld 已宣告的副露。
-     * @return 是明槓、暗槓或加槓時為 true。
-     */
-    private fun isKong(meld: Meld): Boolean = meld.type == MeldType.OpenKan || meld.type == MeldType.ClosedKan || meld.type == MeldType.AddedKan
 
     /**
      * 列出一種拆法的全部計法，尚未移除不可同時計入的番種。
@@ -288,8 +281,8 @@ class GuobiaoHandValueCalculator(
         isNineGates: Boolean,
     ): List<GuobiaoFanType> = buildList {
         val windPungs = pungs.filter { it in GuobiaoTileFaces.WINDS }
-        val roundWind = windTile(context.roundWind)
-        val seatWind = windTile(context.seatWind)
+        val roundWind = context.roundWind.tile
+        val seatWind = context.seatWind.tile
         when {
             windPungs.size == 4 -> add(GuobiaoFanType.BigFourWinds)
             windPungs.size == 3 && pair in GuobiaoTileFaces.WINDS -> add(GuobiaoFanType.LittleFourWinds)
@@ -397,14 +390,6 @@ class GuobiaoHandValueCalculator(
      * @return 四張相同的牌面種類數。
      */
     private fun fourOfAKindCount(tiles: List<Tile>): Int = tiles.groupingBy { it }.eachCount().values.count { it == 4 }
-
-    /**
-     * 取得風向對應的風牌。
-     *
-     * @param wind 風向。
-     * @return 風牌牌面。
-     */
-    private fun windTile(wind: Wind): Tile = GuobiaoTileFaces.WINDS[wind.ordinal]
 
     /**
      * 取得整手牌，包含副露與和牌張。

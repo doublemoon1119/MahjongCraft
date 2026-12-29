@@ -16,12 +16,12 @@ import com.doublemoon1119.mahjongcraft.logic.module.WinValue
 import com.doublemoon1119.mahjongcraft.logic.registry.ComponentRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.table.BuiltInComponentOwners
 import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
+import com.doublemoon1119.mahjongcraft.logic.table.PlainDiscardPile
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.TileWall
 import com.doublemoon1119.mahjongcraft.logic.table.toSnapshot
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.SichuanTestTables.characters
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.SichuanTestTables.tile
-import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.component.SichuanDiscardPile
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.component.SichuanPlayerComponentViews
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.component.SichuanPlayerComponents
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.component.registerSichuanComponents
@@ -177,7 +177,7 @@ class SichuanPositionRulesTest {
             FakeMahjongPlayerFactory.create(
                 initialSeat = wind,
                 hand = if (index == SUBJECT) Hand(tiles = hand) else Hand(),
-                discardPile = SichuanDiscardPile().discardTile(tile(Tile.Suit.Bamboo, 1)),
+                discardPile = PlainDiscardPile().discardTile(tile(Tile.Suit.Bamboo, 1)),
                 components = if (index == SUBJECT) components else ComponentSet.EMPTY,
             )
         }

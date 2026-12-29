@@ -28,7 +28,6 @@ import com.doublemoon1119.mahjongcraft.rules.hongkong.ai.HongKongRuleDecisionAi
 import com.doublemoon1119.mahjongcraft.rules.hongkong.flow.HongKongWinCelebrationCueResolver
 import com.doublemoon1119.mahjongcraft.rules.hongkong.flow.server.HongKongFlowerRuleDecisionResolver
 import com.doublemoon1119.mahjongcraft.rules.hongkong.flow.server.HongKongWinSettlementDetailResolver
-import com.doublemoon1119.mahjongcraft.rules.hongkong.format.persistence.HongKongDiscardPilePersistenceDto
 import com.doublemoon1119.mahjongcraft.rules.hongkong.format.persistence.HongKongExhaustiveDrawReasonPersistenceDto
 import com.doublemoon1119.mahjongcraft.rules.hongkong.format.persistence.HongKongGameActionPersistenceDto
 import com.doublemoon1119.mahjongcraft.rules.hongkong.format.persistence.HongKongLiabilityPersistenceDto
@@ -50,7 +49,6 @@ import com.doublemoon1119.mahjongcraft.rules.hongkong.format.protocol.toDomain
 import com.doublemoon1119.mahjongcraft.rules.hongkong.format.protocol.toHongKongDto
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.HongKongRuleModule
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.action.HongKongGameAction
-import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.component.HongKongDiscardPile
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.component.HongKongPassedOpeningFlowerWin
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.component.HongKongPlayerComponentViews
 import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.component.HongKongPlayerComponents
@@ -185,16 +183,6 @@ object HongKongMahjongExtension : MahjongExtension {
                 serializer = HongKongRuleConfigPersistenceDto.serializer(),
                 toDto = HongKongRuleConfig::toPersistenceDto,
                 toDomain = HongKongRuleConfigPersistenceDto::toDomain,
-                compactInReplay = true,
-            ),
-        )
-        registries.discardPiles.register(
-            definition = PersistenceDtoDefinition(
-                typeKey = HongKongPersistenceKeys.DISCARD_PILE,
-                domainClass = HongKongDiscardPile::class,
-                serializer = HongKongDiscardPilePersistenceDto.serializer(),
-                toDto = { value, converter -> value.toPersistenceDto(converter.components) },
-                toDomain = { dto, converter -> dto.toDomain(converter.components) },
                 compactInReplay = true,
             ),
         )

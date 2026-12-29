@@ -9,6 +9,10 @@ Changes to the MahjongCraft built-in rules. The rules for versions and for this 
 
 ### Deprecated
 
+- `TaiwanDiscardPile` and `SichuanDiscardPile`, since 0.4.1. Use `PlainDiscardPile` of the logic library, which behaves the
+  same. The two rules still create their own pile, and saves are unchanged; both classes will be removed in 0.5.0 at the
+  earliest.
+
 ### Added
 
 - Guobiao mahjong (Chinese Official rules), with its match flow, save and network formats. The Minecraft mod does not

@@ -15,6 +15,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.service.WinCelebrationCu
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.WinCelebrationCueResolverRegistryImpl
 import com.doublemoon1119.mahjongcraft.flow.server.headless.HeadlessFlowRegistries
 import com.doublemoon1119.mahjongcraft.format.persistence.component.registerBuiltInComponentPersistence
+import com.doublemoon1119.mahjongcraft.format.persistence.game.registerBuiltInDiscardPilePersistence
 import com.doublemoon1119.mahjongcraft.format.persistence.registry.PersistenceRegistries
 import com.doublemoon1119.mahjongcraft.format.persistence.registry.emptyPersistenceRegistries
 import com.doublemoon1119.mahjongcraft.format.protocol.conversion.platform.DefaultNetworkDtoRegistries
@@ -54,6 +55,7 @@ fun bundledNetworkJson(): NetworkJson = NetworkJson(DefaultNetworkDtoRegistries(
 
 /** 測試用：建立已登記所有隨 MahjongCraft 發布之規則 extension 存檔 mapper、尚未凍結的 persistence registries。 */
 fun bundledPersistenceRegistries(): PersistenceRegistries = emptyPersistenceRegistries().apply {
+    registerBuiltInDiscardPilePersistence(discardPiles)
     registerBuiltInComponentPersistence(components)
     bundledRuleExtensions.forEach { it.registerPersistenceDtos(this) }
 }

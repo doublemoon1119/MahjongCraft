@@ -3,9 +3,9 @@ package com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tai.honor
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.Wind
 import com.doublemoon1119.mahjongcraft.logic.judgment.HonorSet
+import com.doublemoon1119.mahjongcraft.logic.util.tile
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tai.TaiwanTaiResult
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tai.TaiwanTaiType
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tile.tile
 
 /**
  * 計算與字牌有關的台：門風、圈風、三元、小三元、大三元、小四喜、大四喜與字一色。

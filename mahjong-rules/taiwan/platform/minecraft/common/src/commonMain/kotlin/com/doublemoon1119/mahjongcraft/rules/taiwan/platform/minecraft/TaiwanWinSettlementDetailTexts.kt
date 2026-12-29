@@ -5,6 +5,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementQuant
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.EntryEmphasis
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.FallbackWinSettlementDetailTextFormatter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.PresentationValue
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.SingleQuantityDetailTextFormatter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.WinSettlementDetailTextFormatter
 import com.doublemoon1119.mahjongcraft.rules.taiwan.flow.TaiwanWinSettlementIds
 import com.doublemoon1119.mahjongcraft.rules.taiwan.platform.minecraft.text.TaiwanTaiTranslationKeys
@@ -41,22 +42,8 @@ object TaiwanWinSettlementDetailTexts {
     }
 
     /** 閒家自摸時莊家那一份的合計：「（莊家 N 台）」。 */
-    val dealerTaiTotalText: WinSettlementDetailTextFormatter = object : WinSettlementDetailTextFormatter {
-        override fun quantities(quantities: List<WinSettlementQuantity>): PresentationValue.TextValue = quantities.singleOrNull()
-            ?.takeIf { it.unitId == TaiwanWinSettlementIds.TAI_UNIT }
-            ?.let { PresentationValue.TextValue(TaiwanTranslationKeys.SETTLEMENT_DEALER_TAI_TOTAL, listOf(it.amount.toString())) }
-            ?: FallbackWinSettlementDetailTextFormatter.quantities(quantities)
-
-        override fun entries(entries: List<WinSettlementDetailEntry>): PresentationValue.EntryListValue = FallbackWinSettlementDetailTextFormatter.entries(entries)
-    }
+    val dealerTaiTotalText: WinSettlementDetailTextFormatter = SingleQuantityDetailTextFormatter(TaiwanWinSettlementIds.TAI_UNIT, TaiwanTranslationKeys.SETTLEMENT_DEALER_TAI_TOTAL)
 
     /** 合計台數：「N 台」。 */
-    val taiTotalText: WinSettlementDetailTextFormatter = object : WinSettlementDetailTextFormatter {
-        override fun quantities(quantities: List<WinSettlementQuantity>): PresentationValue.TextValue = quantities.singleOrNull()
-            ?.takeIf { it.unitId == TaiwanWinSettlementIds.TAI_UNIT }
-            ?.let { PresentationValue.TextValue(TaiwanTranslationKeys.SETTLEMENT_TAI_COUNT, listOf(it.amount.toString())) }
-            ?: FallbackWinSettlementDetailTextFormatter.quantities(quantities)
-
-        override fun entries(entries: List<WinSettlementDetailEntry>): PresentationValue.EntryListValue = FallbackWinSettlementDetailTextFormatter.entries(entries)
-    }
+    val taiTotalText: WinSettlementDetailTextFormatter = SingleQuantityDetailTextFormatter(TaiwanWinSettlementIds.TAI_UNIT, TaiwanTranslationKeys.SETTLEMENT_TAI_COUNT)
 }

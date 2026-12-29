@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide
 
+import com.doublemoon1119.mahjongcraft.logic.base.StandardTiles
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.v0.BuiltInGameActionIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionPromptDto
@@ -156,7 +157,7 @@ internal object GuidePages {
         paragraph(MinecraftGuideScreenKeys.BASICS_TILES_WINDS),
         named(listOf(Tile.Honor.East, Tile.Honor.South, Tile.Honor.West, Tile.Honor.North)),
         paragraph(MinecraftGuideScreenKeys.BASICS_TILES_DRAGONS),
-        named(listOf(Tile.Honor.White, Tile.Honor.Green, Tile.Honor.Red)),
+        named(StandardTiles.DRAGONS),
         hint(MinecraftGuideScreenKeys.BASICS_TILES_HINT),
         heading(MinecraftGuideScreenKeys.BASICS_GROUPS_HEADING),
         paragraph(MinecraftGuideScreenKeys.BASICS_GROUPS_SEQUENCE),

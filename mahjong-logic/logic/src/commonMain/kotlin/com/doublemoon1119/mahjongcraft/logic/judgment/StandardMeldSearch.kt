@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.logic.judgment
 
+import com.doublemoon1119.mahjongcraft.logic.base.StandardTiles
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import kotlin.math.min
 
@@ -417,10 +418,8 @@ class StandardMeldSearch(private val targetMelds: Int) {
 
     /** 計數陣列的牌種排列。 */
     companion object {
-        /** 依計數陣列索引排列的 34 種標準牌：萬子、筒子、條子的 1～9，再來是東南西北白發中。 */
-        private val TILES: List<Tile> = listOf(Tile.Suit.Character, Tile.Suit.Dot, Tile.Suit.Bamboo).flatMap { suit ->
-            (1..9).map { number -> Tile.Numeric(suit, number) }
-        } + listOf(Tile.Honor.East, Tile.Honor.South, Tile.Honor.West, Tile.Honor.North, Tile.Honor.White, Tile.Honor.Green, Tile.Honor.Red)
+        /** 依計數陣列索引排列的 34 種標準牌。 */
+        private val TILES: List<Tile> = StandardTiles.ALL
 
         /** [TILES] 中每種牌的索引。 */
         private val INDEX_BY_TILE: Map<Tile, Int> = TILES.withIndex().associate { (index, tile) -> tile to index }

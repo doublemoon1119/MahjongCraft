@@ -2,8 +2,7 @@ package com.doublemoon1119.mahjongcraft.flow.server.room.usecase
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RoomAdmissionState
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.SpectatingPolicy
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.SpectatorHandVisibility
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.withConsistentSpectatorVisibility
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.platform.RoomError
 import com.doublemoon1119.mahjongcraft.flow.server.room.RoomAiStrategies
@@ -83,15 +82,5 @@ class UpdateConfigUseCase(
                 }
             }
         }
-    }
-
-    /** 禁止在旁觀關閉時保留可公開所有手牌的矛盾設定。 */
-    private fun GameConfig.withConsistentSpectatorVisibility(): GameConfig = if (
-        flowConfig.spectatingPolicy == SpectatingPolicy.DISABLED &&
-        flowConfig.spectatorHandVisibility != SpectatorHandVisibility.HIDDEN
-    ) {
-        copy(flowConfig = flowConfig.copy(spectatorHandVisibility = SpectatorHandVisibility.HIDDEN))
-    } else {
-        this
     }
 }

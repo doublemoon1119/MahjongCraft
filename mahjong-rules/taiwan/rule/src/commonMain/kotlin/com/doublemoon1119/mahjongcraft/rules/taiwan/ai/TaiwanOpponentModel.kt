@@ -5,17 +5,17 @@ import com.doublemoon1119.mahjongcraft.ai.api.extension.v0.OpponentModel
 import com.doublemoon1119.mahjongcraft.ai.api.extension.v0.ReadingDepth
 import com.doublemoon1119.mahjongcraft.ai.api.extension.v0.ThreatEstimate
 import com.doublemoon1119.mahjongcraft.logic.base.MeldType
+import com.doublemoon1119.mahjongcraft.logic.base.StandardTiles
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.judgment.HonorSet
 import com.doublemoon1119.mahjongcraft.logic.module.PositionView
 import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayerSnapshot
+import com.doublemoon1119.mahjongcraft.logic.util.tile
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.component.TaiwanPlayerComponentViews
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanScoreConfig
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.scoring.TaiwanPaymentCalculator
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tai.flower.calculateTaiwanFlowerTai
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tile.STANDARD_TILE_KINDS
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tile.flowerFaces
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tile.tile
 import kotlin.uuid.Uuid
 
 /**
@@ -36,7 +36,7 @@ class TaiwanOpponentModel(
     private val scoreConfig: TaiwanScoreConfig,
     override val readingDepth: ReadingDepth,
 ) : OpponentModel {
-    private val waitShapeDanger = WaitShapeDanger(tileKinds = STANDARD_TILE_KINDS, copiesPerTile = COPIES_PER_TILE)
+    private val waitShapeDanger = WaitShapeDanger(tileKinds = StandardTiles.ALL, copiesPerTile = COPIES_PER_TILE)
 
     /** [playerId] 是評估者本人時，取每位對手放槍時收入的平均值。否則為評估者放槍時 [playerId] 的收入。 */
     override fun baselineWinValue(view: PositionView, playerId: Uuid): Int {

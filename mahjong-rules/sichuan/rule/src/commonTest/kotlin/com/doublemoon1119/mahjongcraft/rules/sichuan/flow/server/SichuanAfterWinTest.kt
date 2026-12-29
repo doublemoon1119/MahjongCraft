@@ -11,6 +11,7 @@ import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.Wind
 import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
+import com.doublemoon1119.mahjongcraft.logic.table.PlainDiscardPile
 import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionClassification
 import com.doublemoon1119.mahjongcraft.logic.table.RoundTransitionContext
 import com.doublemoon1119.mahjongcraft.logic.table.RoundTransitionDirective
@@ -19,7 +20,6 @@ import com.doublemoon1119.mahjongcraft.logic.table.WinnerHand
 import com.doublemoon1119.mahjongcraft.logic.table.WinnerHandAudience
 import com.doublemoon1119.mahjongcraft.logic.table.WinnerHandPose
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.SichuanRuleModule
-import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.component.SichuanDiscardPile
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.component.SichuanTableComponents
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanAfterWin
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanExhaustiveDrawReason
@@ -196,7 +196,7 @@ class SichuanAfterWinTest {
     private fun table(): TableState = FakeTableStateFactory.create(players = Wind.entries.map(::player), config = SichuanRuleConfig())
 
     /** 建立空手牌玩家。 */
-    private fun player(wind: Wind): MahjongPlayer = FakeMahjongPlayerFactory.create(wind, hand = Hand(), discardPile = SichuanDiscardPile())
+    private fun player(wind: Wind): MahjongPlayer = FakeMahjongPlayerFactory.create(wind, hand = Hand(), discardPile = PlainDiscardPile())
 
     /** 建立數牌。 */
     private fun tile(suit: Tile.Suit, value: Int): IdentifiedTile = FakeIdentifiedTileFactory.create(Tile.Numeric(suit, value))
