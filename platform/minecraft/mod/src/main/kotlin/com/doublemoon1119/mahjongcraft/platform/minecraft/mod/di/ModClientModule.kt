@@ -65,6 +65,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.M
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModePointer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModePopupRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModeSettingsOpener
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModeWaitRows
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModeWall
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.objectinfo.ClientObjectInfo
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.objectinfo.ClientObjectInfoText
@@ -79,6 +80,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.pane
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.TableStatusPanelRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.settlement.SettlementContinueClicks
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile.MahjongTileFaceRenderer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile.MouseModeDealInTiles
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile.TileFaceProjectionPass
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.room.RoomConfigScreenCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.room.invitation.ClientRoomInvitationStore
@@ -161,6 +163,8 @@ val modClientModule = module {
 
     single<MouseModeCamera>()
     single<MouseModeHudPositions>()
+    single<MouseModeWaitRows>()
+    single<MouseModeDealInTiles>()
     single<MouseModeInfoPanels>()
     single<MouseModeInfoRenderer>()
     single<MouseModeLayoutExampleRenderer>() bind MouseModeLayoutExamples::class

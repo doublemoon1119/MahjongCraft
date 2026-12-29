@@ -7,6 +7,7 @@ import com.doublemoon1119.mahjongcraft.flow.client.observer.ClientObserverStateS
 import com.doublemoon1119.mahjongcraft.flow.client.observer.ClientVenueContent
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.SpectatingPolicy
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.HandReadinessSnapshot
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.SpectatorHandAnalysis
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.platform.RoomSnapshot
 import com.doublemoon1119.mahjongcraft.format.protocol.config.toDomain
 import com.doublemoon1119.mahjongcraft.format.protocol.conversion.platform.NetworkDtoRegistries
@@ -155,6 +156,14 @@ class ClientMahjongStateStore(
     fun handReadinessAnalysis(tableId: Uuid): HandReadinessSnapshot? = observer.game(tableId)?.handReadiness
 
     /**
+     * 取得旁觀的牌桌中各家聽的牌與會放銃的牌，與目前對局快照來自同一份視圖。在場的玩家與看不到各家手牌的旁觀者沒有這份資料。
+     *
+     * @param tableId 桌子 UUID。
+     * @return 各家的分析。沒有時為 null。
+     */
+    fun spectatorHandAnalysis(tableId: Uuid): SpectatorHandAnalysis? = observer.game(tableId)?.spectatorHandAnalysis
+
+    /**
      * 依邏輯牌識別碼查詢指定桌子目前快照中的可見性與牌面。牌所屬的場次不是快照的場次時，視為不在目前對局範圍內。
      *
      * @param tableId 桌子 UUID。
@@ -294,6 +303,7 @@ class ClientMahjongStateStore(
                 game = snapshot.toDomain(networkRegistries),
                 aiPlayerIds = aiPlayerIds.map(::parseCanonicalUuid).distinct(),
                 handReadiness = handReadinessAnalysis?.toDomain(),
+                spectatorHandAnalysis = spectatorHandAnalysis?.toDomain(),
             ),
         )
     }

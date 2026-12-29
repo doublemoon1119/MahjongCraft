@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.flow.common.observer.model
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionSnapshot
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.HandReadinessSnapshot
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.SpectatorHandAnalysis
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.platform.RoomSnapshot
 import com.doublemoon1119.mahjongcraft.logic.table.TableStateSnapshot
 import kotlin.uuid.Uuid
@@ -36,6 +37,7 @@ sealed interface ObserverBase {
      * @property game 依觀看政策裁切過的對局快照。
      * @property ruleDecision 只向本人公開的規則選擇內容。沒有進行中的選擇步驟或無法提供時為 `null`。
      * @property handReadinessAnalysis 只向該局參與者本人公開的目前手牌分析。沒有聽牌、規則不支援或無法提供時為 `null`。
+     * @property spectatorHandAnalysis 只向看得到各家手牌的旁觀者公開的各家聽牌與放銃牌。參與者、其他觀察者與無法提供時為 `null`。
      * @property aiPlayerIds 由 AI 操控的玩家。對所有觀察者相同。
      */
     data class Game(
@@ -46,6 +48,7 @@ sealed interface ObserverBase {
         val game: TableStateSnapshot,
         val ruleDecision: RuleDecisionSnapshot?,
         val handReadinessAnalysis: HandReadinessSnapshot?,
+        val spectatorHandAnalysis: SpectatorHandAnalysis?,
         val aiPlayerIds: Set<Uuid>,
     ) : ObserverBase
 }

@@ -7,6 +7,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.PlayerDecisionTimer
 import com.doublemoon1119.mahjongcraft.flow.common.observer.service.ObserverAudienceSource
 import com.doublemoon1119.mahjongcraft.flow.common.observer.service.ObserverConnection
+import com.doublemoon1119.mahjongcraft.flow.server.game.analysis.SpectatorHandAnalysisPolicy
 import com.doublemoon1119.mahjongcraft.flow.server.game.decision.ActiveDecisionTimer
 import com.doublemoon1119.mahjongcraft.flow.server.game.decision.DecisionTimerSamples
 import com.doublemoon1119.mahjongcraft.flow.server.game.decision.GameDecisionAuthorityResolver
@@ -148,6 +149,11 @@ class ObserverCatchUpCostTest {
         projector = DefaultObserverViewProjector(
             visibilityPolicy = visibility,
             handReadinessVisibilityPolicy = HandReadinessVisibilityPolicy(moduleRegistry = modules, visibilityPolicy = visibility),
+            spectatorHandAnalysisPolicy = SpectatorHandAnalysisPolicy(
+                moduleRegistry = modules,
+                visibilityPolicy = visibility,
+                componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
+            ),
             moduleRegistry = modules,
             failurePolicy = ExtensionFailurePolicy.Default,
             failureListener = { _, _, failure -> throw AssertionError("Unexpected degraded projection", failure) },

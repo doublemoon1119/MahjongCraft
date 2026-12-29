@@ -97,11 +97,23 @@ internal object MouseModeConfigRows {
             ),
         ),
         MouseModeConfigSection.SPECTATING to listOf(
-            element = ConfigRow.Toggle(
+            ConfigRow.Toggle(
                 name = Component.translatable(MinecraftClientConfigScreenKeys.MOUSE_MODE_LAID_HANDS),
                 description = Component.translatable(MinecraftClientConfigScreenKeys.MOUSE_MODE_LAID_HANDS_DESCRIPTION),
                 enabled = { config.laidHandsEnabled },
                 toggle = { change(config.copy(laidHandsEnabled = !config.laidHandsEnabled)) },
+            ),
+            ConfigRow.Toggle(
+                name = Component.translatable(MinecraftClientConfigScreenKeys.MOUSE_MODE_WAITS),
+                description = Component.translatable(MinecraftClientConfigScreenKeys.MOUSE_MODE_WAITS_DESCRIPTION),
+                enabled = { config.waitsEnabled },
+                toggle = { change(config.copy(waitsEnabled = !config.waitsEnabled)) },
+            ),
+            ConfigRow.Toggle(
+                name = Component.translatable(MinecraftClientConfigScreenKeys.MOUSE_MODE_DEAL_IN_TILES),
+                description = Component.translatable(MinecraftClientConfigScreenKeys.MOUSE_MODE_DEAL_IN_TILES_DESCRIPTION),
+                enabled = { config.dealInTilesEnabled },
+                toggle = { change(config.copy(dealInTilesEnabled = !config.dealInTilesEnabled)) },
             ),
         ),
     )

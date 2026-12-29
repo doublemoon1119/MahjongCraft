@@ -25,6 +25,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.observer.model.ObserverBase
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.platform.Room
 import com.doublemoon1119.mahjongcraft.flow.common.time.MonotonicClock
+import com.doublemoon1119.mahjongcraft.flow.server.game.analysis.SpectatorHandAnalysisPolicy
 import com.doublemoon1119.mahjongcraft.flow.server.game.automation.AiDecisionExecutor
 import com.doublemoon1119.mahjongcraft.flow.server.game.automation.AiTurnDriver
 import com.doublemoon1119.mahjongcraft.flow.server.game.automation.AutomaticGameCommandResolver
@@ -892,6 +893,11 @@ class AuthoritativeStateRecoveryIntegrationTest {
         private val observerViews = DefaultObserverViewProjector(
             visibilityPolicy = visibilityPolicy,
             handReadinessVisibilityPolicy = HandReadinessVisibilityPolicy(moduleRegistry = moduleRegistry, visibilityPolicy = visibilityPolicy),
+            spectatorHandAnalysisPolicy = SpectatorHandAnalysisPolicy(
+                moduleRegistry = moduleRegistry,
+                visibilityPolicy = visibilityPolicy,
+                componentRegistry = bundledCoreExtensionRegistries().componentRegistry,
+            ),
             moduleRegistry = moduleRegistry,
             failurePolicy = ExtensionFailurePolicy.Default,
             failureListener = { _, _, failure -> throw failure },

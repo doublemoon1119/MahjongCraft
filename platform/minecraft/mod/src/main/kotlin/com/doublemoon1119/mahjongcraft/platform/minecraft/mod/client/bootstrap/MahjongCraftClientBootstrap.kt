@@ -494,6 +494,7 @@ class MahjongCraftClientBootstrap(
                 moduleRegistry = moduleRegistry,
                 decisionPromptStore = decisionPromptStore,
                 configStore = clientConfigStore,
+                dealInTiles = koin.get(),
                 handTileLayoutController = handTileLayoutController,
                 renderProbes = koin.get(),
             )

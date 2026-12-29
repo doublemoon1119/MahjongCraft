@@ -25,6 +25,7 @@ import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRuleSettin
 import com.doublemoon1119.mahjongcraft.format.protocol.message.ObserverAutomaticControlDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.ObserverBaseDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.ObserverViewPayloadDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.SpectatorHandAnalysisDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.WaitingTileAvailabilityDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.decodeHistoryRuleSettingsResponse
 import com.doublemoon1119.mahjongcraft.format.protocol.message.encode
@@ -437,6 +438,12 @@ class DtoRoundTripTest {
                         ),
                     ),
                     statusIndicatorId = "mahjongcraft:riichi/discard_furiten",
+                ),
+                spectatorHandAnalysis = SpectatorHandAnalysisDto(
+                    readiness = mapOf(
+                        pair = player.id.toString() to HandReadinessAnalysisDto(ruleModuleId = "mahjongcraft:riichi", waitingTiles = emptyList(), statusIndicatorId = null),
+                    ),
+                    dealInTileIds = listOf(Uuid.random().toString()),
                 ),
             ),
         )

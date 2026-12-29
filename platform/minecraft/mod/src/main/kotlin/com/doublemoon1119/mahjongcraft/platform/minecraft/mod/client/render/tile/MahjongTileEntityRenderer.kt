@@ -70,6 +70,7 @@ import kotlin.uuid.toJavaUuid
  * @property moduleRegistry 依對局規則判斷加值牌的 registry。
  * @property decisionPromptStore 提供目前選牌還能點選的牌，以決定手牌是否降低亮度。
  * @property configStore 提供牌面提示等用戶端顯示設定。
+ * @property dealInTiles 決定旁觀時要染紅哪些手牌。
  * @property handTileLayoutController 提供本人牌張本幀的絕對位置與姿態。
  * @property renderProbes 開發工具觀察牌張繪製方式的探針，見 [HandTileRenderProbe]。
  */
@@ -82,6 +83,7 @@ class MahjongTileEntityRenderer(
     private val moduleRegistry: MahjongModuleRegistry,
     private val decisionPromptStore: ClientDecisionPromptStore,
     private val configStore: MahjongClientConfigStore,
+    private val dealInTiles: MouseModeDealInTiles,
     private val handTileLayoutController: ClientHandTileLayoutController,
     private val renderProbes: HandTileRenderProbes,
 ) : EntityRenderer<MahjongTileEntity>(context) {
@@ -185,7 +187,7 @@ class MahjongTileEntityRenderer(
             appearance = appearance,
             mode = ItemDisplayContext.HEAD,
             light = effectiveLight,
-            overlay = OverlayTexture.NO_OVERLAY,
+            overlay = if (dealInTiles.marks(entity)) DEAL_IN_OVERLAY else OverlayTexture.NO_OVERLAY,
             matrices = matrices,
             consumers = consumers,
         )
@@ -611,6 +613,9 @@ class MahjongTileEntityRenderer(
 
         /** 保留牌面可辨識度的低光照 packed value。 */
         private const val DIMMED_LIGHT = 0x00300030
+
+        /** 會放銃的手牌疊上的紅色，與原版生物受傷時相同。 */
+        private val DEAL_IN_OVERLAY: Int = OverlayTexture.pack(0, OverlayTexture.RED_OVERLAY_V)
 
         /** 落地提示在世界中的高度。 */
         private const val ACTION_POPUP_WORLD_HEIGHT = 0.62

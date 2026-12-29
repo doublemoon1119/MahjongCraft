@@ -429,6 +429,18 @@ object MinecraftClientConfigScreenKeys {
     /** 旁觀時攤開其他手牌的說明。 */
     const val MOUSE_MODE_LAID_HANDS_DESCRIPTION: String = "mahjongcraft.client_config.mouse_mode.laid_hands.description"
 
+    /** 滑鼠模式旁觀時顯示各家聽的牌設定。 */
+    const val MOUSE_MODE_WAITS: String = "mahjongcraft.client_config.mouse_mode.waits"
+
+    /** 滑鼠模式旁觀時顯示各家聽的牌設定說明。 */
+    const val MOUSE_MODE_WAITS_DESCRIPTION: String = "mahjongcraft.client_config.mouse_mode.waits.description"
+
+    /** 滑鼠模式旁觀時標示放銃牌設定。 */
+    const val MOUSE_MODE_DEAL_IN_TILES: String = "mahjongcraft.client_config.mouse_mode.deal_in_tiles"
+
+    /** 滑鼠模式旁觀時標示放銃牌設定說明。 */
+    const val MOUSE_MODE_DEAL_IN_TILES_DESCRIPTION: String = "mahjongcraft.client_config.mouse_mode.deal_in_tiles.description"
+
     /** 投影透明牌的欄位。 */
     const val MOUSE_MODE_TILE_PROJECTION: String = "mahjongcraft.client_config.mouse_mode.tile_projection"
 

@@ -53,6 +53,7 @@ class MouseModeInfoPanels(
      * @property icon 文字前面的物品圖示。沒有時為 null。
      * @property tiles 文字後面的牌面範圍。沒有時為 null。
      * @property amount 靠右的分數增減與顏色。沒有時為 null。
+     * @property waits 聽的牌，牌面下方是剩餘張數。沒有時為空。
      */
     internal class Row(
         val label: Component,
@@ -60,7 +61,17 @@ class MouseModeInfoPanels(
         val icon: ItemStack? = null,
         val tiles: TileFaceRange? = null,
         val amount: Pair<Component, Int>? = null,
+        val waits: List<WaitCell> = emptyList(),
     )
+
+    /**
+     * 一張聽的牌。
+     *
+     * @property assetKey 牌面資源鍵。
+     * @property count 剩餘張數。
+     * @property color 剩餘張數的 ARGB 顏色。
+     */
+    internal class WaitCell(val assetKey: String, val count: String, val color: Int)
 
     /**
      * 一家的資訊框。
@@ -99,14 +110,21 @@ class MouseModeInfoPanels(
      * @param name 顯示的名稱。
      * @param isDealer 是否為莊家。
      * @param firstRows 排在公開指示器前面的各列。
+     * @param lastRows 排在公開指示器後面的各列。
      * @return 資訊框的內容。
      */
-    internal fun box(player: MahjongPlayerInfoEntry, name: String, isDealer: Boolean, firstRows: List<Row> = emptyList()): Box {
+    internal fun box(
+        player: MahjongPlayerInfoEntry,
+        name: String,
+        isDealer: Boolean,
+        firstRows: List<Row> = emptyList(),
+        lastRows: List<Row> = emptyList(),
+    ): Box {
         val indicators = player.indicators.map { indicator ->
             val (label, color) = indicatorTexts.resolve(indicator)
             Row(label = label, color = color, icon = indicatorIcons.resolve(indicator), tiles = indicatorIcons.resolveTileRange(indicator))
         }
-        return Box(player = player, name = name, isDealer = isDealer, rows = firstRows + indicators)
+        return Box(player = player, name = name, isDealer = isDealer, rows = firstRows + indicators + lastRows)
     }
 
     /**
@@ -336,6 +354,10 @@ class MouseModeInfoPanels(
      * @param drawsIcons 是否畫物品圖示。
      */
     private fun drawRow(context: GuiGraphics, row: Row, left: Int, top: Int, right: Int, drawsIcons: Boolean) {
+        if (row.waits.isNotEmpty()) {
+            drawWaits(context, row.waits, left, top)
+            return
+        }
         val textTop = top + (heightOf(row) - ROW_HEIGHT) / 2
         var x = left
         row.icon?.let { icon ->
@@ -346,6 +368,23 @@ class MouseModeInfoPanels(
         x += font.width(row.label) + ICON_GAP
         row.tiles?.let { range -> drawTileRange(context, range, x, top) }
         row.amount?.let { (text, color) -> context.drawString(font, text, right - font.width(text), textTop, color) }
+    }
+
+    /**
+     * 畫一列聽的牌，剩餘張數在各張牌的下方置中。
+     *
+     * @param context 本次 GUI 繪製環境。
+     * @param waits 聽的牌，不超過 [WAIT_COLUMNS] 張。
+     * @param left 左界。
+     * @param top 上界。
+     */
+    private fun drawWaits(context: GuiGraphics, waits: List<WaitCell>, left: Int, top: Int) {
+        waits.forEachIndexed { index, wait ->
+            val x = left + index * (INDICATOR_WIDTH + WAIT_GAP)
+            tileFaces.renderGui(context = context, assetKey = wait.assetKey, x = x, y = top, width = INDICATOR_WIDTH, height = INDICATOR_HEIGHT)
+            RenderSystem.enableBlend()
+            context.drawString(font, wait.count, x + (INDICATOR_WIDTH - font.width(wait.count) + 1) / 2, top + INDICATOR_HEIGHT + ROW_SPACING, wait.color)
+        }
     }
 
     /**
@@ -408,6 +447,7 @@ class MouseModeInfoPanels(
      * @return 寬度。
      */
     private fun widthOf(row: Row): Int {
+        if (row.waits.isNotEmpty()) return row.waits.size * (INDICATOR_WIDTH + WAIT_GAP) - WAIT_GAP
         val icon = if (row.icon == null) 0 else ICON_SIZE + ICON_GAP
         val tiles = if (row.tiles == null) 0 else ICON_GAP * 3 + TILE_WIDTH * 2 + TileFaceRangeSeparator.WIDTH
         val amount = row.amount?.let { (text, _) -> COLUMN_GAP + font.width(text) } ?: 0
@@ -423,81 +463,91 @@ class MouseModeInfoPanels(
     private fun heightOf(box: Box): Int = PADDING * 2 + HEADER_HEIGHT - ROW_SPACING + box.rows.sumOf(::heightOf)
 
     /**
-     * 一列的高度。有牌面時容納牌面。
+     * 一列的高度。有牌面時容納牌面，聽的牌再加上下方的剩餘張數。
      *
      * @param row 這一列。
      * @return 高度。
      */
-    private fun heightOf(row: Row): Int = if (row.tiles == null) ROW_HEIGHT else TILE_HEIGHT + ROW_SPACING
+    private fun heightOf(row: Row): Int = when {
+        row.waits.isNotEmpty() -> INDICATOR_HEIGHT + ROW_SPACING + ROW_HEIGHT
+        row.tiles != null -> TILE_HEIGHT + ROW_SPACING
+        else -> ROW_HEIGHT
+    }
 
-    private companion object {
+    internal companion object {
+        /** 聽的牌一列最多幾張。 */
+        const val WAIT_COLUMNS: Int = 8
+
+        /** 相鄰兩張聽的牌之間的距離。 */
+        private const val WAIT_GAP: Int = 5
+
         /** 框內四周的留白。 */
-        const val PADDING: Int = 5
+        private const val PADDING: Int = 5
 
         /** 一列文字的高度，包含與下一列的間距。 */
-        const val ROW_HEIGHT: Int = 11
+        private const val ROW_HEIGHT: Int = 11
 
         /** 相鄰兩列之間的間距。 */
-        const val ROW_SPACING: Int = 2
+        private const val ROW_SPACING: Int = 2
 
         /** 頭像的邊長，與名稱和分數兩列同高。 */
-        const val PORTRAIT_SIZE: Int = 20
+        private const val PORTRAIT_SIZE: Int = 20
 
         /** 名稱與分數兩列的高度。 */
-        const val HEADER_HEIGHT: Int = ROW_HEIGHT * 2
+        private const val HEADER_HEIGHT: Int = ROW_HEIGHT * 2
 
         /** 同一列中兩個項目之間的距離。 */
-        const val COLUMN_GAP: Int = 5
+        private const val COLUMN_GAP: Int = 5
 
         /** 物品圖示的邊長。 */
-        const val ICON_SIZE: Int = 9
+        private const val ICON_SIZE: Int = 9
 
         /** 圖示、牌面與文字之間的距離。 */
-        const val ICON_GAP: Int = 2
+        private const val ICON_GAP: Int = 2
 
         /** 原版畫物品圖示的邊長。 */
-        const val ITEM_SIZE: Float = 16f
+        private const val ITEM_SIZE: Float = 16f
 
         /** 牌面的寬度。 */
-        const val TILE_WIDTH: Int = 9
+        private const val TILE_WIDTH: Int = 9
 
         /** 牌面的高度。 */
-        const val TILE_HEIGHT: Int = 12
+        private const val TILE_HEIGHT: Int = 12
 
         /** 資訊框的最小寬度。 */
-        const val MINIMUM_WIDTH: Int = 96
+        private const val MINIMUM_WIDTH: Int = 96
 
         /** 資訊框的最大寬度。 */
-        const val MAXIMUM_WIDTH: Int = 150
+        private const val MAXIMUM_WIDTH: Int = 150
 
         /** 本局資訊中翻開的牌的寬度。 */
-        const val INDICATOR_WIDTH: Int = 12
+        private const val INDICATOR_WIDTH: Int = 12
 
         /** 本局資訊中翻開的牌的高度。 */
-        const val INDICATOR_HEIGHT: Int = 16
+        private const val INDICATOR_HEIGHT: Int = 16
 
         /** 相鄰兩張翻開的牌之間的距離。 */
-        const val INDICATOR_GAP: Int = 1
+        private const val INDICATOR_GAP: Int = 1
 
         /** 翻開的牌一列最多幾張。 */
-        const val INDICATOR_COLUMNS: Int = 8
+        private const val INDICATOR_COLUMNS: Int = 8
 
         /** 輪到的那一家外框的粗細。 */
-        const val TURN_FRAME_WIDTH: Int = 2
+        private const val TURN_FRAME_WIDTH: Int = 2
 
         /** 外框與資訊框之間深色線的粗細。 */
-        const val TURN_FRAME_GAP: Int = 1
+        private const val TURN_FRAME_GAP: Int = 1
 
         /** 框的背景。 */
-        const val BACKGROUND: Int = 0xA8101722.toInt()
+        private const val BACKGROUND: Int = 0xA8101722.toInt()
 
         /** 名稱、分數與本局資訊的文字顏色。 */
-        const val TEXT_COLOR: Int = 0xFFFFFFFF.toInt()
+        private const val TEXT_COLOR: Int = 0xFFFFFFFF.toInt()
 
         /** 輪到的那一家外框的顏色。 */
-        const val TURN_COLOR: Int = 0xFFFFEB3B.toInt()
+        private const val TURN_COLOR: Int = 0xFFFFEB3B.toInt()
 
         /** 外框與資訊框之間深色線的顏色。 */
-        const val TURN_GAP_COLOR: Int = 0xFF14100A.toInt()
+        private const val TURN_GAP_COLOR: Int = 0xFF14100A.toInt()
     }
 }

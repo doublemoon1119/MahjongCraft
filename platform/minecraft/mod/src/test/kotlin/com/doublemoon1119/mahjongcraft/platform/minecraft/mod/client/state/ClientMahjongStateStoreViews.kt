@@ -78,5 +78,6 @@ internal fun ClientMahjongStateStore.applyGameView(
         aiPlayerIds = aiPlayerIds.map(Uuid::toString),
         ruleDecision = null,
         handReadinessAnalysis = handReadinessAnalysis,
+        spectatorHandAnalysis = null,
     ),
 )

@@ -16,6 +16,8 @@ Changes to the MahjongCraft format library: stored and network formats. The rule
   field is optional: earlier saves stay readable.
 - Network format: each discard of a replayed round says whether it was discarded right after being drawn
   (`isDiscardedFromDraw`). It is worked out while reading, so saved replays are unchanged.
+- Network format: the view of a match has an optional `spectatorHandAnalysis` with the waits of each player and the tiles
+  that would deal in, sent only to spectators who can see every hand.
 
 ### Changed
 

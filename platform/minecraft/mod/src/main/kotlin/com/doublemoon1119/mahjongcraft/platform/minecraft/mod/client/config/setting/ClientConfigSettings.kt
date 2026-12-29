@@ -136,6 +136,8 @@ internal object ClientConfigSettings {
             config.copy(handAnalysisEnabled = enabled)
         },
         mouseModeToggle(MinecraftClientConfigScreenKeys.MOUSE_MODE_LAID_HANDS, MouseModeConfig::laidHandsEnabled) { config, enabled -> config.copy(laidHandsEnabled = enabled) },
+        mouseModeToggle(MinecraftClientConfigScreenKeys.MOUSE_MODE_WAITS, MouseModeConfig::waitsEnabled) { config, enabled -> config.copy(waitsEnabled = enabled) },
+        mouseModeToggle(MinecraftClientConfigScreenKeys.MOUSE_MODE_DEAL_IN_TILES, MouseModeConfig::dealInTilesEnabled) { config, enabled -> config.copy(dealInTilesEnabled = enabled) },
     )
 
     /**

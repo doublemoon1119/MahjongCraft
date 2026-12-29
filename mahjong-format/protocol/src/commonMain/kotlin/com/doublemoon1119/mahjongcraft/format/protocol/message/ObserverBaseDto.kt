@@ -51,6 +51,7 @@ sealed interface ObserverBaseDto {
      * @property aiPlayerIds 由 AI 操控的玩家 UUID 字串。
      * @property ruleDecision 只向本人公開的規則選擇內容。沒有時為 `null`。
      * @property handReadinessAnalysis 只向參與者本人公開的目前手牌分析。沒有時為 `null`。
+     * @property spectatorHandAnalysis 只向看得到各家手牌的旁觀者公開的各家聽牌與放銃牌。沒有時為 `null`。
      */
     @Serializable
     @SerialName("game")
@@ -63,5 +64,6 @@ sealed interface ObserverBaseDto {
         val aiPlayerIds: List<String>,
         val ruleDecision: RuleDecisionSnapshotDto?,
         val handReadinessAnalysis: HandReadinessAnalysisDto?,
+        val spectatorHandAnalysis: SpectatorHandAnalysisDto?,
     ) : ObserverBaseDto
 }

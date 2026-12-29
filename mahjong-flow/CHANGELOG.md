@@ -20,6 +20,8 @@ Changes to the MahjongCraft flow library: rooms, matches and their services. The
 - `PaymentReasonOutcomeDetail`: an `ExtensionRoundOutcomeDetail` that also implements it names why players pay for a
   special win, such as a liability payment. The settlement and the match record list those payments under that reason.
 - `HistoryReplayDiscard.isDiscardedFromDraw`: whether a discard of a replayed round was made right after drawing the tile.
+- Spectators of a match that shows hands to them receive what each player waits for and which tiles in hand would deal
+  in (`SpectatorHandAnalysis`). People in the match, including those who already won, never receive it.
 
 ### Changed
 

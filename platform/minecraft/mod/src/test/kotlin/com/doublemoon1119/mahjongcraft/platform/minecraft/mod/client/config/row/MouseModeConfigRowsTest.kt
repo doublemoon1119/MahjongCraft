@@ -18,6 +18,8 @@ class MouseModeConfigRowsTest {
         assertEquals(CONFIG.copy(pitchDegrees = 50), changed<ConfigRow.Number>(MinecraftClientConfigScreenKeys.MOUSE_MODE_PITCH) { it.change(50) })
         assertEquals(CONFIG.copy(wallEnabled = false), changed<ConfigRow.Toggle>(MinecraftClientConfigScreenKeys.MOUSE_MODE_WALL) { it.toggle() })
         assertEquals(CONFIG.copy(laidHandsEnabled = true), changed<ConfigRow.Toggle>(MinecraftClientConfigScreenKeys.MOUSE_MODE_LAID_HANDS) { it.toggle() })
+        assertEquals(CONFIG.copy(waitsEnabled = false), changed<ConfigRow.Toggle>(MinecraftClientConfigScreenKeys.MOUSE_MODE_WAITS) { it.toggle() })
+        assertEquals(CONFIG.copy(dealInTilesEnabled = false), changed<ConfigRow.Toggle>(MinecraftClientConfigScreenKeys.MOUSE_MODE_DEAL_IN_TILES) { it.toggle() })
         assertEquals(CONFIG.copy(tileProjectionEnabled = false), changed<ConfigRow.Toggle>(MinecraftClientConfigScreenKeys.MOUSE_MODE_TILE_PROJECTION) { it.toggle() })
         assertEquals(CONFIG.copy(handAnalysisEnabled = false), changed<ConfigRow.Toggle>(MinecraftClientConfigScreenKeys.MOUSE_MODE_HAND_ANALYSIS) { it.toggle() })
         assertEquals(

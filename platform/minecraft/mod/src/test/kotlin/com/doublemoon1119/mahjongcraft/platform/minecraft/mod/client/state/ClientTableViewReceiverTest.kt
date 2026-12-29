@@ -320,6 +320,7 @@ class ClientTableViewReceiverTest {
             aiPlayerIds = emptyList(),
             ruleDecision = null,
             handReadinessAnalysis = null,
+            spectatorHandAnalysis = null,
         )
     }
 
