@@ -18,18 +18,21 @@ permissions:
   contents: read
 
 jobs:
-  # Decides whether the change needs this workflow's jobs; a change to Markdown outside src/ alone skips them.
+  # Decides whether the change needs this workflow's jobs; a change to Markdown outside src/ alone, and a branch or pull
+  # request that changes only the modules of other platforms, skip them.
   changes:
     name: Detect changes
     runs-on: ubuntu-latest
     outputs:
-      code: ${{ steps.changes.outputs.code }}
+      code: ${{ steps.changes.outputs.scoped-code }}
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - id: changes
         uses: ./.github/actions/detect-changes
+        with:
+          scope: minecraft
 
   targets:
     name: List targets
@@ -53,17 +56,20 @@ jobs:
       targets: ${{ needs.targets.outputs.matrix }}
       accelerate: true
 
-  # Always runs and passes when every job passed or was skipped, so a required check can name this one job whatever
-  # the targets are and whether the change skipped them.
+  # Always runs, so a required check can name this one job whatever the targets are and whether the change skipped
+  # them. When the change needs verification every job must pass, so one that never ran fails it.
   result:
     name: CI (Minecraft client) result
     needs: [changes, targets, client]
     if: always()
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "25"
       - name: Check the jobs
         env:
           RESULTS: ${{ toJSON(needs) }}
-        run: |
-          echo "$RESULTS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
-          echo "$RESULTS" | jq -e '.changes.result == "success" and ([.[].result] | all(. == "success" or . == "skipped"))' > /dev/null
+        run: kotlinr .github/scripts/ci-result.main.kts --gate changes

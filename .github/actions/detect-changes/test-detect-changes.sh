@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# Tests detect-changes.sh and detect-ci-changes.sh against a throwaway git repository. Exits with a non-zero code when a case fails.
+# Tests detect-changes.sh, detect-ci-changes.sh and detect-platform-changes.sh against a throwaway git repository. Exits with a non-zero code when a case fails.
 set -eu
 
 script="$(cd "$(dirname "$0")" && pwd)/detect-changes.sh"
 ci_script="$(dirname "$script")/detect-ci-changes.sh"
+platform_script="$(dirname "$script")/detect-platform-changes.sh"
 repository="$(mktemp -d)"
 trap 'rm -rf "$repository"' EXIT
 cd "$repository"
@@ -119,6 +120,93 @@ git commit --quiet --message "moved script"
 check_ci "a file moved out of .github runs the script tests" true "$main" "$(git rev-parse HEAD)"
 check_ci "a missing base runs the script tests" true "origin/missing" "$main"
 check_ci "an empty base runs the script tests" true "" "$main"
+
+# Changes the given files on top of main, and compares the answers of detect-platform-changes.sh for the core, the platform
+# minecraft and another platform.
+check_platforms() {
+  local name="$1" expected="$2" actual="" scope path
+  shift 2
+  git checkout --quiet --detach "$main"
+  for path in "$@"; do
+    mkdir -p "$(dirname "$path")"
+    echo "changed" >> "$path"
+  done
+  git add --all
+  git commit --quiet --allow-empty --message "$name"
+  for scope in core minecraft other; do
+    actual="$actual$("$platform_script" "$scope" "$main" "$(git rev-parse HEAD)") "
+  done
+  if [ "$actual" = "$expected " ]; then
+    echo "ok   $name"
+  else
+    echo "FAIL $name: expected $expected for core, minecraft and other, got $actual"
+    failures=$((failures + 1))
+  fi
+}
+
+check_platforms "one platform's files affect it alone" "false true false" \
+  platform/minecraft/mod/src/main/Mod.kt mahjong-rules/riichi/platform/minecraft/common/build.gradle.kts example/platform/minecraft/v1/a.txt
+check_platforms "another platform's files affect it alone" "false false true" platform/other/src/Main.kt
+check_platforms "files of two platforms affect both" "false true true" platform/minecraft/a.kt platform/other/a.kt
+check_platforms "a shared file affects every scope" "true true true" platform/minecraft/a.kt mahjong-logic/a.kt
+check_platforms "a package named platform is shared" "true true true" mahjong-flow/common/src/main/room/platform/minecraft/Room.kt
+check_platforms "a rule's package named platform is shared" "true true true" mahjong-rules/riichi/rule/src/platform/minecraft/Rule.kt
+check_platforms "the settings of a platform's builds are shared" "true true true" gradle/platform/minecraft/v1/versions.toml
+check_platforms "a file directly under platform is shared" "true true true" platform/settings.txt
+check_platforms "a platform whose name only starts the same is another one" "false false false" platform/minecraft-extra/a.kt
+check_platforms "Markdown beside a platform's files belongs to nothing" "false true false" platform/minecraft/a.kt docs/new.md platform/README.md
+check_platforms "Markdown under src belongs to its module" "true true true" platform/minecraft/a.kt module/src/main/resources/notes.md
+check_platforms "a tutorial page is shared" "true true true" platform/minecraft/a.kt docs/tutorial/page.md
+check_platforms "Markdown alone affects every scope" "true true true" docs/new.md
+check_platforms "no changed file affects every scope" "true true true"
+
+# Compares the answer of detect-platform-changes.sh for the core.
+check_core() {
+  local name="$1" expected="$2" actual
+  actual="$("$platform_script" core "$3" "$4")"
+  if [ "$actual" = "$expected" ]; then
+    echo "ok   $name"
+  else
+    echo "FAIL $name: expected $expected, got $actual"
+    failures=$((failures + 1))
+  fi
+}
+
+git checkout --quiet --detach "$main"
+mkdir -p platform/minecraft
+git mv module/Main.kt platform/minecraft/Main.kt
+git commit --quiet --message "moved into a platform"
+check_core "a shared file moved into a platform affects the core" true "$main" "$(git rev-parse HEAD)"
+
+git checkout --quiet --detach "$main"
+mkdir -p platform/minecraft
+echo "code" > platform/minecraft/a.kt
+git rm --quiet README.md
+git add --all
+git commit --quiet --message "deleted Markdown"
+check_core "a deleted shared Markdown file affects the core" true "$main" "$(git rev-parse HEAD)"
+
+git checkout --quiet --detach "$main"
+echo "changed" >> module/Main.kt
+git commit --quiet --all --message "shared first"
+mkdir -p platform/minecraft
+echo "code" > platform/minecraft/a.kt
+git add --all
+git commit --quiet --message "platform afterwards"
+check_core "an earlier commit of the branch still counts" true "$main" "$(git rev-parse HEAD)"
+
+git checkout --quiet --detach "$main"
+mkdir -p platform/minecraft
+echo "code" > platform/minecraft/a.kt
+git add --all
+git commit --quiet --message "platform branch"
+branch="$(git rev-parse HEAD)"
+git checkout --quiet --detach "$main"
+echo "changed" >> module/Main.kt
+git commit --quiet --all --message "main moved on"
+check_core "shared changes on the base branch afterwards do not count" false "$(git rev-parse HEAD)" "$branch"
+check_core "a missing base affects the core" true "origin/missing" "$branch"
+check_core "an empty base affects the core" true "" "$branch"
 
 if [ "$failures" -gt 0 ]; then
   echo "$failures case(s) failed"

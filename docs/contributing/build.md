@@ -348,12 +348,22 @@ MAHJONGCRAFT_REPLAY_MEASUREMENT_BATCHES=5 ./gradlew -PmahjongcraftTarget=core \
     where it branched off its base. When every changed file is Markdown outside any `src/` folder and
     `docs/tutorial/`, and was modified or added, the workflow skips every other job except the repository
     checks of `CI (core)`. A deleted or renamed file, Markdown under `src/`, a tutorial page, whose code is
-    compiled and tested, any other file, a manual run, or a push it cannot compare, such as the first push of a new branch, runs everything. The rules and their test are in
-    `.github/actions/detect-changes/`.
+    compiled and tested, any other file, a manual run, or a push it cannot compare, such as the first push of a new
+    branch, needs verification. The rules and their test are in `.github/actions/detect-changes/`.
+  - A workflow also passes the job its scope: `core`, or the name of its platform's folder under `platform/`. A branch or
+    pull request skips the verification of the scopes it cannot affect, compared with where it branched off the default
+    branch, or the pull request's base, so every commit of the branch counts. The default branch, tags and manual runs
+    leave out no scope.
+    - A file under `platform/<name>/`, `mahjong-rules/<rule>/platform/<name>/` or `example/platform/<name>/` affects
+      that platform only. Every other file is shared and affects every scope, except the Markdown above.
+    - `CI (core)` skips `Verify` and `Wasm tests` when only platforms changed; its other jobs still run. A platform's
+      workflow skips all its jobs when only other platforms changed.
+    - A new platform needs no new rule, only its name as the scope in its workflows. `verifyModuleDependencies` fails when
+      a module depends on another platform's module, which would make skipping unsafe.
   - A build script that packages Markdown from outside `src/` must also exclude those files in
     `detect-changes.sh`, or a change to them alone would skip CI.
   - The result job always runs. It passes when every job passed or was skipped, and fails when any failed or
-    was cancelled. A required status check should name the result jobs: a workflow skipped by path filters
+    was cancelled, or when a verification the change needs did not run. A required status check should name the result jobs: a workflow skipped by path filters
     leaves its checks pending, and the per-target job names change with the targets.
 - The steps the workflows share are composite actions under `.github/actions/`:
   - `list-targets` runs `./gradlew writeCiTargetMatrix "-PciReleaseTrain=<train>"`, which writes
@@ -419,8 +429,8 @@ MAHJONGCRAFT_REPLAY_MEASUREMENT_BATCHES=5 ./gradlew -PmahjongcraftTarget=core \
     report. Each platform's build convention decides what is distributable. All uploads are kept for seven days
     and are not releases.
 - `CI (core)` also has jobs that do not depend on a target, among them:
-  - `Repository checks` runs `verifyMarkdownLinks`, `verifyTutorialVersions` and `verifyModuleReadmes`
-    with the `core` target on every change, a change to Markdown alone included, since that is the change most
+  - `Repository checks` runs `verifyMarkdownLinks`, `verifyTutorialVersions`, `verifyModuleReadmes` and the checks of
+    the language files, among others, with the `core` target on every change, a change to Markdown alone included, since that is the change most
     likely to break a link. The checks read files only, so the job installs no target JDK.
   - `Build logic` runs `./gradlew -p build-logic build`, which builds and tests the included build and its
     detekt rules. The root build only compiles them. A change to Markdown alone skips it.
