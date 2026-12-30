@@ -138,8 +138,14 @@ the items the rule registers (see
   their replays are still there when recording is switched on again.
 - Numbers can go down: when an older save is loaded after a crash, a match that is still running in that save is taken
   back and counted again when it ends.
-- Neither the event nor the query checks whether the player keeps the data private. Check that yourself before showing
-  it to other players.
+- `PlayerStatisticsQueries.readPlayers(callback)` lists every human player with a completed match, for example to build a
+  leaderboard. `PlayerStatisticsQueries.readPlayer(playerId, callback)` answers for one player. They follow the same
+  threading rules as `readTotals`.
+- Neither the event nor `readTotals` checks whether the player keeps the data private. Before showing it to other
+  players, check `StatisticsPlayer.isPublic` from one of the two queries above. It is the player's own choice, or the
+  server's default if the player has not chosen. Players can change it at any time and no event reports it, so query it
+  again before each display. Data shared for a limited time does not count as public. `isPublic` stays `true` on servers
+  that switch off viewing match data; that setting only affects the built-in screen.
 
 ## Built-in Achievements and Statistics
 

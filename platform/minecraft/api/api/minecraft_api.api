@@ -2479,6 +2479,8 @@ public final class com/doublemoon1119/mahjongcraft/platform/minecraft/api/statis
 
 public final class com/doublemoon1119/mahjongcraft/platform/minecraft/api/statistics/v0/PlayerStatisticsQueries {
 	public static final field INSTANCE Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/statistics/v0/PlayerStatisticsQueries;
+	public static final fun readPlayer (Lkotlin/uuid/Uuid;Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/statistics/v0/StatisticsPlayerCallback;)V
+	public static final fun readPlayers (Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/statistics/v0/StatisticsPlayersCallback;)V
 	public static final fun readTotals (Lkotlin/uuid/Uuid;Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/statistics/v0/PlayerStatisticsTotalsCallback;)V
 }
 
@@ -2497,6 +2499,19 @@ public final class com/doublemoon1119/mahjongcraft/platform/minecraft/api/statis
 	public final fun getRuleModuleId ()Ljava/lang/String;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/doublemoon1119/mahjongcraft/platform/minecraft/api/statistics/v0/StatisticsPlayer {
+	public final fun getPlayerId ()Lkotlin/uuid/Uuid;
+	public final fun isPublic ()Z
+}
+
+public abstract interface class com/doublemoon1119/mahjongcraft/platform/minecraft/api/statistics/v0/StatisticsPlayerCallback {
+	public abstract fun onPlayer (Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/statistics/v0/StatisticsPlayer;)V
+}
+
+public abstract interface class com/doublemoon1119/mahjongcraft/platform/minecraft/api/statistics/v0/StatisticsPlayersCallback {
+	public abstract fun onPlayers (Ljava/util/List;)V
 }
 
 public final class com/doublemoon1119/mahjongcraft/platform/minecraft/api/statistics/v0/StatisticsWinDisplayDefinition {

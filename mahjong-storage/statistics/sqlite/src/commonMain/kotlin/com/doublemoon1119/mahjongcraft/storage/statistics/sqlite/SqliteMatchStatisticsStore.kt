@@ -185,11 +185,15 @@ class SqliteMatchStatisticsStore private constructor(
             playerIds.associateWith { playerId ->
                 val id = playerId.toString()
                 StatisticsPlayerRecord(
-                    visibility = settings[id]?.let { if (it != 0L) PlayerStatisticsVisibility.PUBLIC else PlayerStatisticsVisibility.ONLY_SELF },
+                    visibility = settings[id]?.toVisibility(),
                     hasMatches = id in withMatches,
                 )
             }
         }
+    }
+
+    override suspend fun readPlayersWithMatches(): Map<Uuid, PlayerStatisticsVisibility?> = sqlite.transaction {
+        database.statisticsPlayerMatchQueries.allPlayersWithMatches().awaitAsList().associate { Uuid.parse(it.player_id) to it.is_public?.toVisibility() }
     }
 
     override suspend fun writeVisibility(playerId: Uuid, visibility: PlayerStatisticsVisibility) = sqlite.writeTransaction {
@@ -451,3 +455,6 @@ class SqliteMatchStatisticsStore private constructor(
 
 /** SQLite 沒有布林型別，以 1 與 0 表示。 */
 private fun Boolean.toLong(): Long = if (this) 1L else 0L
+
+/** 讀回 statistics_player 的 is_public 欄位。 */
+private fun Long.toVisibility(): PlayerStatisticsVisibility = if (this != 0L) PlayerStatisticsVisibility.PUBLIC else PlayerStatisticsVisibility.ONLY_SELF
