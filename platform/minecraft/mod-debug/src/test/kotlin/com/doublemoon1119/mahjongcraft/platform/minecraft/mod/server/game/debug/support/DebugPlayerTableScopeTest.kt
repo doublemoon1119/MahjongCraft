@@ -5,6 +5,8 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.HistoryRecordingDecision
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
+import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.PlayerStatisticsItemEvaluator
+import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.PlayerStatisticsItemRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.step.GameplayAdmission
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepositoryImpl
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
@@ -44,7 +46,7 @@ class DebugPlayerTableScopeTest {
         val playerTableScope = DebugPlayerTableScope(
             authority = testServerSessionAuthority(store, PlayerMembershipRepositoryImpl()),
             exclusions = GameEventExclusions(),
-            statistics = MatchStatisticsService(MahjongModuleRegistryImpl(), { false }, TestCoroutineDispatchers()),
+            statistics = MatchStatisticsService(MahjongModuleRegistryImpl(), PlayerStatisticsItemEvaluator(PlayerStatisticsItemRegistry()), { false }, TestCoroutineDispatchers()),
             scope = createTestAppCoroutineScope(TestCoroutineDispatchers()),
             dispatchers = TestCoroutineDispatchers(),
             gameplayAdmission = GameplayAdmission.ALWAYS,
@@ -102,7 +104,7 @@ class DebugPlayerTableScopeTest {
         val playerTableScope = DebugPlayerTableScope(
             authority = testServerSessionAuthority(store, PlayerMembershipRepositoryImpl()),
             exclusions = GameEventExclusions(),
-            statistics = MatchStatisticsService(MahjongModuleRegistryImpl(), { false }, TestCoroutineDispatchers()),
+            statistics = MatchStatisticsService(MahjongModuleRegistryImpl(), PlayerStatisticsItemEvaluator(PlayerStatisticsItemRegistry()), { false }, TestCoroutineDispatchers()),
             scope = createTestAppCoroutineScope(TestCoroutineDispatchers()),
             dispatchers = TestCoroutineDispatchers(),
             gameplayAdmission = object : GameplayAdmission {

@@ -12,6 +12,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailu
 import com.doublemoon1119.mahjongcraft.flow.common.game.event.platform.GameEventPublicMarkerResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.WinCelebrationCueFailureReporter
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.WinCelebrationCueResolverRegistryImpl
+import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.PlayerStatisticsItemRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.action.ExtensionGameActionCommandFactoryRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.command.ExtensionGameCommandExecutorRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.presentation.WinSettlementDetailFailureReporter
@@ -114,6 +115,7 @@ class BuiltInRuleExtensionsRegistrationTest {
             "mahjongcraft:post_action_exhaustive_draw_resolver",
             "mahjongcraft:win_settlement_detail_resolver",
             "mahjongcraft:game_event_public_marker_resolver",
+            "mahjongcraft:player_statistics_item",
             "mahjongcraft:win_celebration_cue_resolver",
         ).forEach { categoryId -> assertTrue(riichi.ids(categoryId).isNotEmpty(), "Riichi should register $categoryId") }
         assertEquals(
@@ -198,6 +200,7 @@ class BuiltInRuleExtensionsRegistrationTest {
             winRoundContinuationResolverRegistry = WinRoundContinuationResolverRegistry(),
             winSettlementDetailResolverRegistry = WinSettlementDetailResolverRegistry(componentRegistry, ExtensionFailurePolicy.Default, WinSettlementDetailFailureReporter.NONE),
             gameEventPublicMarkerResolverRegistry = GameEventPublicMarkerResolverRegistry(),
+            playerStatisticsItemRegistry = PlayerStatisticsItemRegistry(),
         )
     }
 }

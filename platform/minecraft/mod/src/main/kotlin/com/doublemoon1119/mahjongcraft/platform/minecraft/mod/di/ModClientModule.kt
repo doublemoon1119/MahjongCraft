@@ -87,6 +87,11 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.room.invita
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientDecisionPromptStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientMahjongStateStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientTileAppearanceResolver
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.statistics.ClientPlayerStatisticsQuery
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.statistics.PlayerStatisticsPacketSender
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.statistics.PlayerStatisticsScreenCommand
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.statistics.PlayerStatisticsScreenController
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.statistics.PlayerStatisticsSender
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.table.ClientTableSpaceObstructionStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.table.TableSpaceObstructionRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.table.status.TableStatusPageController
@@ -157,6 +162,8 @@ val modClientModule = module {
     single<MahjongHandbookScreenController>()
     single<GuideScreenCommand>()
     single<GuideScreenController>()
+    single<PlayerStatisticsScreenCommand>()
+    single<PlayerStatisticsScreenController>()
     single { MahjongClientConfigStore(get<LoaderPlatform>()) }
     single { ReportedClientVersion(get<LoaderPlatform>().modVersion) }
     single<MahjongHudPreviewRenderer>()
@@ -197,6 +204,11 @@ val modClientModule = module {
             now = clock::now,
             sessionRevision = { transport.sessionRevision.value },
         )
+    }
+    single<PlayerStatisticsPacketSender>() bind PlayerStatisticsSender::class
+    single {
+        val clock = get<RealTimeClientMonotonicClock>()
+        ClientPlayerStatisticsQuery(sender = get(), settings = get(), now = clock::now)
     }
     single<HistoryScreenController>()
 

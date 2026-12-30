@@ -3,13 +3,16 @@ package com.doublemoon1119.mahjongcraft.flow.common.game.statistics
 import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.CompletedMatchStatistics
 import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.MatchStatisticsEnding
 import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.PlayerMatchStatistics
+import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.PlayerStatisticsItemCount
+import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.PlayerStatisticsItemKind
 import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.RoundWinRecord
+import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.StatisticsContribution
 import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.StatisticsParticipant
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.uuid.Uuid
 
-/** 驗證整場對局的和牌結算怎麼算成每位玩家的戰績。 */
+/** 驗證整場對局的和牌結算怎麼算成每位玩家的對局數據。 */
 class CompletedMatchStatisticsTest {
     private val first = Uuid.random()
     private val second = Uuid.random()
@@ -45,22 +48,52 @@ class CompletedMatchStatisticsTest {
         assertEquals(listOf(1, 3), calculate().players.map { it.finalRank })
     }
 
+    /** 同一局的動作算一次，和牌的數值加總並記下次數，沒有列入的比例為 0，沒有和牌時沒有平均值。 */
+    @Test
+    fun `registered items are counted by their kind`() {
+        val statistics = calculate(
+            contributions = listOf(
+                StatisticsContribution(first, CALLED, roundSerial = 0),
+                StatisticsContribution(first, CALLED, roundSerial = 0),
+                StatisticsContribution(first, CALLED, roundSerial = 3),
+                StatisticsContribution(first, POINTS, roundSerial = 1, amount = 1_000),
+                StatisticsContribution(first, POINTS, roundSerial = 1, amount = 8_000),
+                StatisticsContribution(second, BUSTED, roundSerial = 3),
+                StatisticsContribution(second, "test:unregistered", roundSerial = 3),
+            ),
+        )
+
+        assertEquals(
+            expected = mapOf(
+                first to mapOf(CALLED to PlayerStatisticsItemCount(2, 4), POINTS to PlayerStatisticsItemCount(9_000, 2), BUSTED to PlayerStatisticsItemCount(0, 1)),
+                second to mapOf(CALLED to PlayerStatisticsItemCount(0, 4), BUSTED to PlayerStatisticsItemCount(1, 1)),
+            ),
+            actual = statistics.players.associate { it.playerId to it.items },
+        )
+    }
+
     /**
      * 計算打了四局的對局。
      *
      * @param wins 和牌結算。
-     * @return 對局戰績。
+     * @param contributions 列入統計項目的內容。
+     * @return 對局數據。
      */
-    private fun calculate(vararg wins: RoundWinRecord): CompletedMatchStatistics = CompletedMatchStatistics.calculate(
+    private fun calculate(
+        vararg wins: RoundWinRecord,
+        contributions: List<StatisticsContribution> = emptyList(),
+    ): CompletedMatchStatistics = CompletedMatchStatistics.calculate(
         matchId = matchId,
         ruleModuleId = "test:rule",
         endedAtEpochMillis = 1L,
         participants = listOf(StatisticsParticipant(first, isAi = false), StatisticsParticipant(second, isAi = false), StatisticsParticipant(ai, isAi = true)),
         wins = wins.toList(),
+        contributions = contributions,
         result = MatchStatisticsEnding.Completed(
             roundCount = 4,
             finalRanksByPlayerId = mapOf(first to 1, ai to 2, second to 3),
             finalScoresByPlayerId = mapOf(first to 300, ai to 0, second to -300),
+            itemKinds = if (contributions.isEmpty()) emptyMap() else ITEM_KINDS,
         ),
     )
 
@@ -79,4 +112,22 @@ class CompletedMatchStatisticsTest {
         selfDrawn: Set<Uuid> = emptySet(),
         discarders: Set<Uuid> = emptySet(),
     ) = RoundWinRecord(roundSerial = round, winnerIds = winners, selfDrawnWinnerIds = selfDrawn, discarderIds = discarders)
+
+    private companion object {
+        /** 以局數計算比例的項目。 */
+        const val CALLED = "test:called"
+
+        /** 和牌的平均項目。 */
+        const val POINTS = "test:points"
+
+        /** 以對局數計算比例的項目。 */
+        const val BUSTED = "test:busted"
+
+        /** 測試規則的項目。 */
+        val ITEM_KINDS = mapOf(
+            CALLED to PlayerStatisticsItemKind.ROUND_SHARE,
+            POINTS to PlayerStatisticsItemKind.WIN_AVERAGE,
+            BUSTED to PlayerStatisticsItemKind.MATCH_SHARE,
+        )
+    }
 }

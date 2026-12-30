@@ -4,6 +4,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.concurrency.CoroutineDispatch
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.CommittedGameFacts
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.MatchStatisticsProjector
+import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.PlayerStatisticsItemEvaluator
 import com.doublemoon1119.mahjongcraft.flow.server.statistics.MatchStatisticsRecorder
 import com.doublemoon1119.mahjongcraft.flow.server.statistics.storage.MatchStatisticsStore
 import com.doublemoon1119.mahjongcraft.logic.registry.MahjongModuleRegistry
@@ -22,26 +23,28 @@ import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
 
 /**
- * 一個存檔的個人戰績：開啟時接上資料庫，對局提交時記下內容，關閉前寫完。
+ * 一個存檔的對局數據：開啟時接上資料庫，對局提交時記下內容，關閉前寫完。
  *
  * - 資料庫無法開啟時這次不記錄也不能查詢，對局與牌譜照常進行。
  * - 記錄不依賴牌譜設定，停用牌譜時仍然記錄。
  * - 用過除錯工具的對局不列入。
  *
  * @param moduleRegistry 取得對局規則 ID 的模組 registry。
+ * @property evaluator 計算登記的統計項目，進行中的對局與補算共用。
  * @property isExcluded 以場次 UUID 判斷對局是否用過除錯工具。
  * @property dispatchers 提供背景寫入使用的 dispatcher。
  */
 class MatchStatisticsService(
     moduleRegistry: MahjongModuleRegistry,
+    private val evaluator: PlayerStatisticsItemEvaluator,
     private val isExcluded: (Uuid) -> Boolean,
     private val dispatchers: CoroutineDispatchers,
 ) {
     /** 記錄無法寫入或補算的診斷。 */
     private val logger = mahjongCraftLogger(MatchStatisticsService::class)
 
-    /** 由提交的事實取得戰績內容。 */
-    private val projector = MatchStatisticsProjector(moduleRegistry)
+    /** 由提交的事實取得對局數據內容。 */
+    private val projector = MatchStatisticsProjector(moduleRegistry, evaluator)
 
     /** 保護 [session] 的發布與撤除。 */
     private val lifecycleLock = Any()
@@ -53,8 +56,8 @@ class MatchStatisticsService(
     /** 所屬存檔是否已經撤除。撤除後不再接上資料庫。只在持有 [lifecycleLock] 時讀寫。 */
     private var retired = false
 
-    /** 目前可以查詢的戰績。沒有接上時為 null。 */
-    internal val store: MatchStatisticsStore? get() = session?.store
+    /** 目前可以查詢的對局數據。沒有接上時為 null。 */
+    val store: MatchStatisticsStore? get() = session?.store
 
     /** 是否正在由牌譜補算過去的對局。 */
     @Volatile
@@ -64,7 +67,7 @@ class MatchStatisticsService(
     /**
      * 開啟資料庫、讓內容與存檔一致，並開始寫入之後提交的內容。必須在對局可以改變之前呼叫。
      *
-     * @param connections 戰績資料庫的連線來源。
+     * @param connections 對局數據資料庫的連線來源。
      * @param savedRevisions 存檔中全部對局的決策修訂，以場次 UUID 索引。
      * @return 無法使用資料庫時的原因。成功時為 null。
      */
@@ -129,15 +132,15 @@ class MatchStatisticsService(
      * 每次開啟存檔都執行：牌譜可能晚於對局結束才寫完，上次無法記錄的對局也要等打完才有完整的牌譜。
      *
      * @param scope 執行補算的作用域。取消時停止，下次開啟存檔接著補算。
-     * @param import 補算的動作，全部牌譜都處理完時回傳 true。
+     * @param import 以對局數據的儲存與統計項目的計算進行補算，全部牌譜都處理完時回傳 true。
      * @return 補算的工作。沒有接上資料庫時為 null。
      */
-    fun startImport(scope: CoroutineScope, import: suspend (MatchStatisticsStore) -> Boolean): Job? {
+    fun startImport(scope: CoroutineScope, import: suspend (MatchStatisticsStore, PlayerStatisticsItemEvaluator) -> Boolean): Job? {
         val store = session?.store ?: return null
         return scope.launch {
             try {
                 isImporting = true
-                if (!import(store)) logger.info("Importing player statistics from the match history stopped early; it continues the next time the world opens")
+                if (!import(store, evaluator)) logger.info("Importing player statistics from the match history stopped early; it continues the next time the world opens")
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: Exception) {
@@ -171,7 +174,7 @@ class MatchStatisticsService(
     /**
      * 一次接上的資料庫與寫入工作。
      *
-     * @property store 戰績資料庫。
+     * @property store 對局數據資料庫。
      * @property recorder 收下並依序寫入內容。
      * @property scope 寫入工作的作用域。
      * @property writing 寫入工作。

@@ -5,8 +5,11 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.Matc
 import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.MatchStatisticsUpdate
 import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.PlayerMatchStatistics
 import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.PlayerStatistics
+import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.PlayerStatisticsItemCount
+import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.PlayerStatisticsItemKind
 import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.PlayerStatisticsQuery
 import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.RoundWinRecord
+import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.StatisticsContribution
 import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.StatisticsHumanFilter
 import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.StatisticsParticipant
 import com.doublemoon1119.mahjongcraft.storage.common.testing.SilentStorageLog
@@ -28,13 +31,13 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
 
-/** 驗證個人戰績的寫入、重新開啟與查詢。 */
+/** 驗證對局數據的寫入、重新開啟與查詢。 */
 class SqliteMatchStatisticsStoreTest {
     private val first = Uuid.random()
     private val second = Uuid.random()
     private val ai = Uuid.random()
 
-    /** 進行中的對局不列入；打完後每位真人玩家各有自己的戰績，AI 沒有。 */
+    /** 進行中的對局不列入；打完後每位真人玩家各有自己的對局數據，AI 沒有。 */
     @Test
     fun `only a completed match counts`() = runTest {
         val store = open(newPath())
@@ -86,7 +89,7 @@ class SqliteMatchStatisticsStoreTest {
         store.close()
     }
 
-    /** 存檔比戰績舊時，作廢的和牌即使沒有重新和牌也不列入。 */
+    /** 存檔比對局數據舊時，作廢的和牌即使沒有重新和牌也不列入。 */
     @Test
     fun `wins after the restored save are withdrawn`() = runTest {
         val store = open(newPath())
@@ -181,6 +184,31 @@ class SqliteMatchStatisticsStoreTest {
         assertEquals(PlayerStatistics.EMPTY, store.readStatistics(first, ALL))
         store.close()
         ACTIVE_TABLES.forEach { table -> assertEquals(listOf<Long?>(0L), querySql(path, "SELECT COUNT(*) FROM $table") { it.getLong(0) }, table) }
+    }
+
+    /** 統計項目與和牌一起保存：作廢的內容不列入，打完後依篩選到的對局合計。 */
+    @Test
+    fun `registered items follow the match`() = runTest {
+        val path = newPath()
+        val store = open(path)
+        val matchId = Uuid.random()
+        store.record(started(matchId), 1L)
+        store.record(contributed(matchId, revision = 3, StatisticsContribution(first, CALLED, roundSerial = 0), StatisticsContribution(first, POINTS, roundSerial = 0, amount = 8_000)), 2L)
+        store.record(contributed(matchId, revision = 5, StatisticsContribution(first, POINTS, roundSerial = 1, amount = 1_000)), 3L)
+        store.reconcile(mapOf(matchId to 4L))
+        store.record(contributed(matchId, revision = 5, StatisticsContribution(first, POINTS, roundSerial = 1, amount = 2_000)), 4L)
+        val itemKinds = mapOf(CALLED to PlayerStatisticsItemKind.ROUND_SHARE, POINTS to PlayerStatisticsItemKind.WIN_AVERAGE)
+
+        store.record(completed(matchId, revision = 9, itemKinds), 5L)
+        store.importCompleted(listOf(match(endedAt = 1L, rank = 1, humans = 1, items = mapOf(CALLED to PlayerStatisticsItemCount(2, 8)))))
+
+        assertEquals(mapOf(CALLED to PlayerStatisticsItemCount(3, 16), POINTS to PlayerStatisticsItemCount(10_000, 2)), store.readStatistics(first, ALL).items)
+        assertEquals(mapOf(CALLED to PlayerStatisticsItemCount(1, 8), POINTS to PlayerStatisticsItemCount(10_000, 2)), store.readStatistics(first, ALL.copy(recentMatchLimit = 1)).items)
+        assertEquals(mapOf(CALLED to PlayerStatisticsItemCount(0, 8)), store.readStatistics(second, ALL).items)
+
+        store.reconcile(mapOf(matchId to 8L))
+        assertEquals(mapOf(CALLED to PlayerStatisticsItemCount(2, 8)), store.readStatistics(first, ALL).items)
+        store.close()
     }
 
     /** 補入的對局只加入一次，也不改變已經列入的對局。 */
@@ -316,6 +344,21 @@ class SqliteMatchStatisticsStoreTest {
     )
 
     /**
+     * 列入統計項目的內容。
+     *
+     * @param matchId 場次。
+     * @param revision 決策修訂。
+     * @param contributions 列入的內容。
+     * @return 列入內容的更新。
+     */
+    private fun contributed(matchId: Uuid, revision: Long, vararg contributions: StatisticsContribution) = MatchStatisticsUpdate(
+        matchId = matchId,
+        ruleModuleId = RULE,
+        revision = revision,
+        contributions = contributions.toList(),
+    )
+
+    /**
      * 對局中途終止。
      *
      * @param matchId 場次。
@@ -334,9 +377,10 @@ class SqliteMatchStatisticsStoreTest {
      *
      * @param matchId 場次。
      * @param revision 決策修訂。
+     * @param itemKinds 規則的統計項目。
      * @return 終局的更新。
      */
-    private fun completed(matchId: Uuid, revision: Long) = MatchStatisticsUpdate(
+    private fun completed(matchId: Uuid, revision: Long, itemKinds: Map<String, PlayerStatisticsItemKind> = emptyMap()) = MatchStatisticsUpdate(
         matchId = matchId,
         ruleModuleId = RULE,
         revision = revision,
@@ -344,17 +388,18 @@ class SqliteMatchStatisticsStoreTest {
             roundCount = ROUNDS,
             finalRanksByPlayerId = mapOf(first to 1, second to 2, ai to 3),
             finalScoresByPlayerId = mapOf(first to 30, second to 20, ai to 10),
+            itemKinds = itemKinds,
         ),
     )
 
     /**
-     * 打完一場對局後的戰績。
+     * 打完一場對局後的對局數據。
      *
      * @param won 和牌局數。
      * @param selfDrawn 自摸局數。
      * @param dealtIn 放銃局數。
      * @param rank 名次。
-     * @return 戰績。
+     * @return 對局數據。
      */
     private fun statistics(
         won: Int = 0,
@@ -378,13 +423,15 @@ class SqliteMatchStatisticsStoreTest {
      * @param rank 第一位玩家的名次。
      * @param humans 真人玩家人數。
      * @param rule 規則。
-     * @return 對局戰績。
+     * @param items 每位玩家的統計項目。
+     * @return 對局數據。
      */
     private fun match(
         endedAt: Long,
         rank: Int,
         humans: Int,
         rule: String = RULE,
+        items: Map<String, PlayerStatisticsItemCount> = emptyMap(),
     ): CompletedMatchStatistics {
         val otherRanks = (1..4).filterNot { it == rank }
         return CompletedMatchStatistics(
@@ -401,6 +448,7 @@ class SqliteMatchStatisticsStoreTest {
                     dealtInRoundCount = 0,
                     finalRank = if (index == 0) rank else otherRanks[index - 1],
                     finalScore = 0,
+                    items = items,
                 )
             },
         )
@@ -413,13 +461,19 @@ class SqliteMatchStatisticsStoreTest {
         /** 另一種規則。 */
         const val OTHER_RULE = "test:other_rule"
 
+        /** 以局數計算比例的項目。 */
+        const val CALLED = "test:called"
+
+        /** 和牌的平均項目。 */
+        const val POINTS = "test:points"
+
         /** 每場的局數。 */
         const val ROUNDS = 8
 
         /** 沒有篩選的查詢。 */
         val ALL = PlayerStatisticsQuery(RULE)
 
-        /** 用來計算戰績、對帳後清除的資料表。 */
-        val ACTIVE_TABLES = listOf("statistics_active_match", "statistics_active_participant", "statistics_active_win")
+        /** 用來計算對局數據、對帳後清除的資料表。 */
+        val ACTIVE_TABLES = listOf("statistics_active_match", "statistics_active_participant", "statistics_active_win", "statistics_active_item")
     }
 }

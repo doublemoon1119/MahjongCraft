@@ -153,6 +153,27 @@ internal object HistoryReplayProjectionMapper {
     fun awaitsRobbingReaction(projection: JsonElement): Boolean = phaseType(obj(projection)) == TurnPhaseSerialNames.AWAITING_ROBBING_REACTION
 
     /**
+     * 桌況是否正在等待玩家回應打出的牌或加槓。
+     *
+     * @param projection 已還原桌況。
+     * @return 是時為 true。
+     */
+    fun awaitsReaction(projection: JsonElement): Boolean = awaitsRobbingReaction(projection) || phaseType(obj(projection)) == TurnPhaseSerialNames.AWAITING_DISCARD_REACTION
+
+    /**
+     * 計算每個座位這一局打出的牌數，包含已被取走的牌。
+     *
+     * @param projection 已還原桌況。
+     * @param budget 走訪預算。
+     * @return 以初始座位索引的牌數。
+     */
+    fun discardCountsBySeat(projection: JsonElement, budget: ReplayReadBudget): Map<Int, Int> {
+        val players = array(obj(projection).getValue(ReplayFormatKeys.PLAYERS))
+        budget.charge(players.size.toLong())
+        return players.map(::obj).associate { player -> integer(player.getValue(ReplaySourceKeys.INITIAL_SEAT_INDEX)) to array(player.getValue(ReplayFormatKeys.DISCARDS)).size }
+    }
+
+    /**
      * 桌況目前的階段。
      *
      * @param root 已還原桌況的內容。

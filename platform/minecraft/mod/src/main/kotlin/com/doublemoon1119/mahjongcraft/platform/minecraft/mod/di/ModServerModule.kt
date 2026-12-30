@@ -6,6 +6,8 @@ import com.doublemoon1119.mahjongcraft.flow.common.concurrency.CoroutineDispatch
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.DefaultGameConfigProvider
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationBusyGate
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationPublisher
+import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.PlayerStatisticsItemEvaluator
+import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.PlayerStatisticsItemFailureReporter
 import com.doublemoon1119.mahjongcraft.flow.common.observer.service.ObserverAudienceSource
 import com.doublemoon1119.mahjongcraft.flow.common.observer.service.ObserverResultSender
 import com.doublemoon1119.mahjongcraft.flow.common.observer.service.ObserverViewSender
@@ -199,6 +201,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.Sea
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.SeatProviderRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.SeatingSessionFactory
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.StoolSeatServiceLookup
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.statistics.LoggingPlayerStatisticsItemFailureReporter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.statistics.MatchStatisticsService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.statistics.PlayerStatisticsQueryService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableLifecycleService
@@ -334,6 +337,8 @@ val modServerModule = module {
     }
     // 根層的胡牌結算細節 registry 在擴充失敗時回報；只寫記錄，不保存存檔資料。
     single<LoggingWinSettlementDetailFailureReporter>() bind WinSettlementDetailFailureReporter::class
+    single<LoggingPlayerStatisticsItemFailureReporter>() bind PlayerStatisticsItemFailureReporter::class
+    single<PlayerStatisticsItemEvaluator>()
 
     scope<WorldScope> {
         scoped<MinecraftServer> { checkNotNull(getSource<WorldScopeSource>()).server }
@@ -476,7 +481,7 @@ val modServerModule = module {
         scoped<HistoryQueryService>()
         scoped {
             val exclusions = get<GameEventExclusions>()
-            MatchStatisticsService(moduleRegistry = get(), isExcluded = exclusions::contains, dispatchers = get())
+            MatchStatisticsService(moduleRegistry = get(), evaluator = get(), isExcluded = exclusions::contains, dispatchers = get())
         }
         scoped<PlayerStatisticsQueryService>()
         scoped { HistoryRetentionCoordinator(MinecraftHistoryConfig().retentionPolicy()) }

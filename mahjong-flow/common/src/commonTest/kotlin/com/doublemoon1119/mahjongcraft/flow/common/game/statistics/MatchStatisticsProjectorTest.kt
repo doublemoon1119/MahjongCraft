@@ -1,5 +1,8 @@
 package com.doublemoon1119.mahjongcraft.flow.common.game.statistics
 
+import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.PlayerStatisticsItem
+import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.PlayerStatisticsItemsDefinition
+import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.StatisticsActionType
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryActionResult
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryEventDraft
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
@@ -8,18 +11,28 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.Committ
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.BuiltInRoundOutcomeIds
+import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.CommonStatisticsItems
 import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.MatchStatisticsEnding
 import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.MatchStatisticsProjector
 import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.MatchStatisticsUpdate
+import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.PlayerStatisticsItemEvaluator
+import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.PlayerStatisticsItemKind
+import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.PlayerStatisticsItemRegistry
 import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.RoundWinRecord
+import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.StatisticsContribution
 import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.StatisticsParticipant
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
+import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
+import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.Wind
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleDefinition
 import com.doublemoon1119.mahjongcraft.logic.registry.platform.MahjongModuleRegistryImpl
+import com.doublemoon1119.mahjongcraft.logic.table.PendingReaction
+import com.doublemoon1119.mahjongcraft.logic.table.PendingRobbingReaction
 import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionClassification
 import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionSummary
 import com.doublemoon1119.mahjongcraft.logic.table.RoundTransitionDirective
+import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
 import com.doublemoon1119.mahjongcraft.rules.riichi.flow.RiichiRoundOutcomeIds
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModule
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleConfig
@@ -30,16 +43,33 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.uuid.Uuid
 
-/** 驗證 [MatchStatisticsProjector] 由交易的事實取得戰績內容。 */
+/** 驗證 [MatchStatisticsProjector] 由交易的事實取得對局數據內容。 */
 class MatchStatisticsProjectorTest {
     private val east = Uuid.random()
     private val south = Uuid.random()
     private val west = Uuid.random()
     private val north = Uuid.random()
+    private val failures = mutableListOf<String>()
     private val projector = MatchStatisticsProjector(
         moduleRegistry = MahjongModuleRegistryImpl().apply {
             register(MahjongModuleDefinition(RiichiRuleConfig::class, RULE_MODULE_ID) { config, id -> RiichiRuleModule(id, config) })
         },
+        evaluator = PlayerStatisticsItemEvaluator(
+            registry = PlayerStatisticsItemRegistry().apply {
+                register(
+                    definition = PlayerStatisticsItemsDefinition(
+                        ruleModuleId = RULE_MODULE_ID,
+                        items = listOf(
+                            PlayerStatisticsItem.RoundShare(SELF_KAN) { it.type == StatisticsActionType.SELF_KAN },
+                            PlayerStatisticsItem.WinAverage(WIN_POINTS) { it.scoreChange },
+                            PlayerStatisticsItem.MatchShare(BUSTED) { it.finalScore < 0 },
+                            PlayerStatisticsItem.WinAverage(FAILING) { error("broken rule") },
+                        ),
+                    ),
+                )
+            },
+            failureReporter = { _, itemId, _ -> failures += itemId },
+        ),
     )
 
     /** 開局的更新列出全部玩家，並標明開局時由誰以 AI 操控。 */
@@ -58,6 +88,74 @@ class MatchStatisticsProjectorTest {
             ),
             actual = update,
         )
+    }
+
+    /** 碰牌以裁定結果列入執行者；等待回應時接受的動作只是回應，不列入。 */
+    @Test
+    fun `a call counts for the player whose reaction was resolved`() {
+        val game = game()
+        val waiting = game.copy(
+            tableState = game.tableState.copy(
+                turnPhase = TurnPhase.AwaitingDiscardReaction(
+                    reaction = PendingReaction(discarderId = north, tileId = Uuid.random(), eligiblePlayerIds = setOf(west), ronPlayerIds = emptySet(), id = Uuid.random()),
+                ),
+            ),
+        )
+
+        val update = project(waiting, game, accepted(KAN), HistoryFact.ReactionResolved(resolvedAction = KAN, actorPlayerId = west))
+
+        assertEquals(listOf(StatisticsContribution(west, CommonStatisticsItems.CALL_RATE, ROUND_SERIAL)), update?.contributions)
+    }
+
+    /** 沒有人搶槓時裁定的加槓在宣告時已經列入，不算鳴牌。 */
+    @Test
+    fun `an added kan nobody robbed is not a call`() {
+        val game = game()
+        val waiting = game.copy(
+            tableState = game.tableState.copy(
+                turnPhase = TurnPhase.AwaitingRobbingReaction(
+                    reaction = PendingRobbingReaction(
+                        declarerId = east,
+                        declaredAction = KAN,
+                        robbedTile = IdentifiedTile(Uuid.random(), Tile.Numeric(Tile.Suit.Dot, 5)),
+                        eligiblePlayerIds = setOf(west),
+                        id = Uuid.random(),
+                    ),
+                ),
+            ),
+        )
+
+        val update = project(waiting, game, accepted(GameAction.Pass), HistoryFact.ReactionResolved(resolvedAction = KAN, actorPlayerId = east))
+
+        assertEquals(emptyList(), update?.contributions.orEmpty())
+    }
+
+    /** 在自己的回合宣告的槓不算鳴牌，規則可以另外計算。 */
+    @Test
+    fun `a kan declared in the own turn is not a call`() {
+        val game = game()
+
+        assertEquals(listOf(StatisticsContribution(east, SELF_KAN, ROUND_SERIAL)), project(game, game, accepted(KAN))?.contributions)
+    }
+
+    /** 和牌記下巡數與分數，規則的項目失敗時只略過那一項並回報。 */
+    @Test
+    fun `a failing item does not lose the other items`() {
+        val game = game()
+        val settled = game.copy(
+            tableState = game.tableState.copy(players = game.tableState.players.map { if (it.id == west) it.copy(score = it.score + 8_000) else it }),
+        )
+
+        val update = project(game, settled, HistoryFact.WinSettled(BuiltInRoundOutcomeIds.TSUMO, winDetails = listOf(HistoryWinDetails(west, emptyList()))))
+
+        assertEquals(
+            expected = listOf(
+                StatisticsContribution(west, CommonStatisticsItems.WIN_TURN, ROUND_SERIAL, amount = 1),
+                StatisticsContribution(west, WIN_POINTS, ROUND_SERIAL, amount = 8_000),
+            ),
+            actual = update?.contributions,
+        )
+        assertEquals(listOf(FAILING), failures)
     }
 
     /** 一炮多響合併成一筆，放銃者只有一位。 */
@@ -124,14 +222,15 @@ class MatchStatisticsProjectorTest {
     fun `a completed match has its results and round count`() {
         val game = game()
         val ranks = mapOf(east to 2, south to 1, west to 4, north to 3)
-        val scores = mapOf(east to 25_000, south to 40_000, west to 10_000, north to 25_000)
+        val scores = mapOf(east to 25_000, south to 40_000, west to -10_000, north to 25_000)
 
         val update = project(game, game.copy(isMatchOver = true), HistoryFact.MatchCompleted("test:end", finalScoresByPlayerId = scores, finalRanksByPlayerId = ranks))
 
         assertEquals(
-            expected = MatchStatisticsEnding.Completed(roundCount = ROUND_SERIAL + 1, finalRanksByPlayerId = ranks, finalScoresByPlayerId = scores),
+            expected = MatchStatisticsEnding.Completed(roundCount = ROUND_SERIAL + 1, finalRanksByPlayerId = ranks, finalScoresByPlayerId = scores, itemKinds = ITEM_KINDS),
             actual = update?.ending,
         )
+        assertEquals(listOf(StatisticsContribution(west, BUSTED, ROUND_SERIAL)), update?.contributions)
     }
 
     /** 進行中的對局被移除時為中途終止；已經打完的對局之後移除時不再產生更新。 */
@@ -146,7 +245,7 @@ class MatchStatisticsProjectorTest {
         assertNull(project(game.copy(isMatchOver = true), null, HistoryFact.MatchAborted("test:removed")))
     }
 
-    /** 與戰績無關的交易不產生更新。 */
+    /** 與對局數據無關的交易不產生更新。 */
     @Test
     fun `other transactions produce no update`() {
         val game = game()
@@ -164,15 +263,15 @@ class MatchStatisticsProjectorTest {
     private fun projectWin(vararg facts: HistoryFact): RoundWinRecord? = game().let { game -> project(game, game, *facts)?.win }
 
     /**
-     * 取得一筆交易的戰績更新。
+     * 取得一筆交易的對局數據更新。
      *
      * @param previous 交易前的對局。
      * @param game 交易後的對局。
      * @param facts 交易的事實。
-     * @return 戰績更新。沒有時為 null。
+     * @return 對局數據更新。沒有時為 null。
      */
     private fun project(previous: Game?, game: Game?, vararg facts: HistoryFact): MatchStatisticsUpdate? = projector.project(
-        facts = CommittedGameFacts(venueId = VENUE_ID, previousGame = previous, game = game, facts = facts.map { HistoryEventDraft(null, it) }),
+        facts = CommittedGameFacts(venueId = VENUE_ID, previousGame = previous, game = game, facts = facts.map { HistoryEventDraft(east, it) }),
     )
 
     /**
@@ -228,6 +327,31 @@ class MatchStatisticsProjectorTest {
     private companion object {
         /** 測試對局的規則模組 ID。 */
         const val RULE_MODULE_ID = "mahjongcraft:riichi"
+
+        /** 計算自己宣告的槓的項目。 */
+        const val SELF_KAN = "test:self_kan"
+
+        /** 計算和牌分數的項目。 */
+        const val WIN_POINTS = "test:win_points"
+
+        /** 計算分數低於零的項目。 */
+        const val BUSTED = "test:busted"
+
+        /** 一定失敗的項目。 */
+        const val FAILING = "test:failing"
+
+        /** 測試用的槓。 */
+        val KAN = GameAction.Kan(GameAction.KanType.CLOSED_KAN, tileId = Uuid.random(), withTiles = emptyList())
+
+        /** 測試規則全部項目的累計方式。 */
+        val ITEM_KINDS = mapOf(
+            CommonStatisticsItems.CALL_RATE to PlayerStatisticsItemKind.ROUND_SHARE,
+            CommonStatisticsItems.WIN_TURN to PlayerStatisticsItemKind.WIN_AVERAGE,
+            SELF_KAN to PlayerStatisticsItemKind.ROUND_SHARE,
+            WIN_POINTS to PlayerStatisticsItemKind.WIN_AVERAGE,
+            BUSTED to PlayerStatisticsItemKind.MATCH_SHARE,
+            FAILING to PlayerStatisticsItemKind.WIN_AVERAGE,
+        )
 
         /** 測試對局進行到的局。 */
         const val ROUND_SERIAL = 5

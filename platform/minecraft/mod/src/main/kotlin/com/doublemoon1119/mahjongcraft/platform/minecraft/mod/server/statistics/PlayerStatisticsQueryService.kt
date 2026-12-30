@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.statistics
 
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.CoroutineDispatchers
+import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.PlayerStatisticsItemEvaluator
 import com.doublemoon1119.mahjongcraft.format.protocol.conversion.platform.NetworkJson
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryQueryErrorCodeDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.PlayerStatisticsRequestDto
@@ -22,9 +23,10 @@ import net.minecraft.server.level.ServerPlayer
 import kotlin.uuid.toKotlinUuid
 
 /**
- * 回覆玩家查詢自己的戰績。只查詢連線玩家本人，不受牌譜查閱設定影響。
+ * 回覆玩家查詢自己的對局數據。只查詢連線玩家本人，不受牌譜查閱設定影響。
  *
- * @property statistics 這個存檔的戰績。
+ * @property statistics 這個存檔的對局數據。
+ * @property evaluator 提供規則登記的統計項目。
  * @param configState 目前的伺服器設定，查詢頻率與同時進行的上限和牌譜查詢相同，但名額分開計算。
  * @param scope 執行查詢的背景作用域。查詢只讀，關服時直接取消。
  * @param dispatchers 提供回覆時使用的伺服器主執行緒。
@@ -33,6 +35,7 @@ import kotlin.uuid.toKotlinUuid
  */
 class PlayerStatisticsQueryService(
     private val statistics: MatchStatisticsService,
+    private val evaluator: PlayerStatisticsItemEvaluator,
     configState: MinecraftServerConfigState,
     scope: SessionBackgroundScope,
     dispatchers: CoroutineDispatchers,
@@ -72,7 +75,7 @@ class PlayerStatisticsQueryService(
             principalId = reply.playerId,
             onRejected = { rejected -> send(player, failedPlayerStatistics(request, rejected.errorCode())) },
             canStart = { reply.currentPlayer() != null },
-            query = { answerPlayerStatistics(statistics.store, reply.playerId, request, importInProgress = statistics.isImporting) },
+            query = { answerPlayerStatistics(statistics.store, evaluator, reply.playerId, request, importInProgress = statistics.isImporting) },
             timeoutResponse = { failedPlayerStatistics(request, HistoryQueryErrorCodeDto.TIMEOUT) },
             failureResponse = { error ->
                 logger.error("Player statistics query failed", error)

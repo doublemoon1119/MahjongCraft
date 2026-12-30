@@ -36,7 +36,7 @@ import kotlin.uuid.Uuid
  * @property exclusions 由 debug 流程共用的場次排除名單。
  * @property failurePolicy 判斷第三方事件監聽者與事件投影丟出的失敗能否隔離。
  * @property markerResolvers 與 extension bootstrap 共用的規則公開標記 registry。
- * @property statistics 個人戰績。包含排除名單中的對局，是否列入由它判斷。
+ * @property statistics 對局數據。包含排除名單中的對局，是否列入由它判斷。
  */
 @OptIn(ExperimentalAtomicApi::class)
 class CommittedFactsDispatcher(

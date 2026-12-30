@@ -107,6 +107,7 @@ object MahjongExtensionBootstrap {
             extension.registerWinRoundContinuationResolvers(registries.winRoundContinuationResolverRegistry)
             extension.registerWinSettlementDetailResolvers(registries.winSettlementDetailResolverRegistry)
             extension.registerGameEventPublicMarkerResolvers(registries.gameEventPublicMarkerResolverRegistry)
+            extension.registerPlayerStatisticsItems(registries.playerStatisticsItemRegistry)
         } catch (cause: Throwable) {
             if (!failurePolicy.isIsolatable(cause)) throw cause
             throw MahjongExtensionRegistrationException(extension.id, cause)

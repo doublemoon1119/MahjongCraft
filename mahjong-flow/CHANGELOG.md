@@ -22,6 +22,8 @@ Changes to the MahjongCraft flow library: rooms, matches and their services. The
 - `HistoryReplayDiscard.isDiscardedFromDraw`: whether a discard of a replayed round was made right after drawing the tile.
 - Spectators of a match that shows hands to them receive what each player waits for and which tiles in hand would deal
   in (`SpectatorHandAnalysis`). People in the match, including those who already won, never receive it.
+- `PlayerStatisticsItem`: numbers a rule adds to the match statistics of a player, such as a riichi rate. Items are a
+  share of rounds, an average over wins or a share of matches.
 
 ### Changed
 

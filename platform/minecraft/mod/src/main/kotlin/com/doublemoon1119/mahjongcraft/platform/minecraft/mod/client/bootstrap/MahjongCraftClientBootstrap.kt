@@ -103,6 +103,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.Clien
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientTableScreens
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientTableViewReceiver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientTileAppearanceResolver
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.statistics.ClientPlayerStatisticsQuery
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.statistics.PlayerStatisticsScreenCommand
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.statistics.PlayerStatisticsScreenController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.table.ClientTableSpaceObstructionStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.table.TableSpaceObstructionRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.table.status.TableStatusPageController
@@ -200,10 +203,12 @@ class MahjongCraftClientBootstrap(
         koin.get<RuleCatalogueScreenCommand>().register(events)
         koin.get<MahjongHandbookScreenController>().register(events)
         koin.get<HandbookScreenCommand>().register(events)
+        koin.get<PlayerStatisticsScreenController>().register(events)
         koin.get<GuideScreenController>().register(events)
         koin.get<MouseModeController>().register(events)
         koin.get<MouseModeCommand>().register(events)
         koin.get<GuideScreenCommand>().register(events)
+        koin.get<PlayerStatisticsScreenCommand>().register(events)
         // 點桌子中央的牌算是點面板，要比選牌的操作先處理。
         koin.get<TableStatusPageController>().register(events)
         val decisionHudController = koin.get<PlayerDecisionHudController>()
@@ -255,6 +260,8 @@ class MahjongCraftClientBootstrap(
             handler = historyQueries::applyRoundState,
         )
         MahjongChannels.historyArchiveStatusResponse.registerClientReceiver(json, historyArchiveStatus::apply)
+        val playerStatistics = koin.get<ClientPlayerStatisticsQuery>()
+        MahjongChannels.playerStatisticsResponse.registerClientReceiver(json, playerStatistics::apply)
         val networkRegistries = koin.get<NetworkDtoRegistries>()
         val stateStore = koin.get<ClientMahjongStateStore>()
         val characterState = koin.get<AiCharacterClientStateStore>()
@@ -297,6 +304,7 @@ class MahjongCraftClientBootstrap(
         val sessionLifecycle = ClientSessionLifecycleOwner(
             clearHistoryQueries = historyQueries::clear,
             clearHistoryArchiveStatus = historyArchiveStatus::clear,
+            clearPlayerStatistics = playerStatistics::clear,
             clearProfiles = profileResolver::clearSession,
             clearHistoryChatEntries = historyChatEntries::clear,
             clearResults = resultInbox::clear,

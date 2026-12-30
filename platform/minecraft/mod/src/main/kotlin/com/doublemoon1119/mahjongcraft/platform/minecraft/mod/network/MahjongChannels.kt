@@ -97,7 +97,7 @@ object MahjongChannels {
     /** 不包含牌面或內部診斷的保存狀態回應。 */
     val historyArchiveStatusResponse = S2CChannel("history_archive_status_response", HistoryArchiveStatusResponseDto.serializer(), HistoryQueryLimits.RESPONSE_BYTES)
 
-    /** 自己戰績的要求，玩家身分取自連線。 */
+    /** 自己對局數據的要求，玩家身分取自連線。 */
     val playerStatisticsRequest = C2SChannel(
         id = "player_statistics_request",
         serializer = PlayerStatisticsRequestDto.serializer(),
@@ -105,7 +105,7 @@ object MahjongChannels {
         maxPayloadBytes = HistoryQueryLimits.REQUEST_BYTES,
     )
 
-    /** 只送給要求者本人的戰績回應。 */
+    /** 只送給要求者本人的對局數據回應。 */
     val playerStatisticsResponse = S2CChannel("player_statistics_response", PlayerStatisticsResponseDto.serializer(), HistoryQueryLimits.RESPONSE_BYTES)
 
     /** 有界歷史清單要求，不允許攜帶他人的查詢身分。 */

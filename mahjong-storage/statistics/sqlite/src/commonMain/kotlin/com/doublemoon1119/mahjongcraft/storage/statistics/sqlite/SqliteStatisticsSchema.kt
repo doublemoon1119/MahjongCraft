@@ -5,7 +5,7 @@ import com.doublemoon1119.mahjongcraft.storage.common.sqlite.SqliteSchemaMigrati
 import com.doublemoon1119.mahjongcraft.storage.statistics.sqlite.db.StatisticsDatabase
 
 /**
- * 戰績資料庫結構的升級鏈。
+ * 對局數據資料庫結構的升級鏈。
  *
  * 新增一步時：
  * - `.sq` 檔改成新版本的結構，[SqliteMatchStatisticsStore.SCHEMA_VERSION] 加一；
@@ -18,10 +18,10 @@ internal val statisticsSchemaMigrations: SqliteSchemaMigrations = SqliteSchemaMi
 )
 
 /**
- * 戰績資料庫的結構。
+ * 對局數據資料庫的結構。
  *
  * @param migrations 升級鏈；新建的資料庫記錄它的目前版本。
- * @return 開啟戰績資料庫使用的結構。
+ * @return 開啟對局數據資料庫使用的結構。
  */
 internal fun statisticsSchema(migrations: SqliteSchemaMigrations): SqliteSchema<StatisticsDatabase> = SqliteSchema(
     migrations = migrations,
@@ -37,6 +37,8 @@ private val statisticsSchemaColumns: Map<String, List<String>> = mapOf(
     "statistics_active_match" to listOf("match_id", "ended_revision"),
     "statistics_active_participant" to listOf("match_id", "player_id", "is_ai"),
     "statistics_active_win" to listOf("match_id", "revision", "player_id", "round_serial", "won", "self_drawn", "dealt_in"),
+    "statistics_active_item" to listOf("match_id", "revision", "player_id", "item_id", "round_serial", "amount"),
+    "statistics_player_match_item" to listOf("player_id", "match_id", "item_id", "total", "base"),
     "statistics_player_match" to listOf(
         "player_id",
         "match_id",

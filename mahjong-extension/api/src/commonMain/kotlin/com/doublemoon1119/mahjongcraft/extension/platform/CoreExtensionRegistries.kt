@@ -9,6 +9,7 @@ import com.doublemoon1119.mahjongcraft.extension.ExtensionRegistrationSnapshot
 import com.doublemoon1119.mahjongcraft.extension.ExtensionRegistrationSnapshotCategory
 import com.doublemoon1119.mahjongcraft.flow.common.game.event.platform.GameEventPublicMarkerResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.WinCelebrationCueResolverRegistry
+import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.PlayerStatisticsItemRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.action.ExtensionGameActionCommandFactoryRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.command.ExtensionGameCommandExecutorRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.presentation.WinSettlementDetailResolverRegistry
@@ -48,6 +49,7 @@ import com.doublemoon1119.mahjongcraft.logic.registry.platform.TileTypeRegistry
  * @property winRoundContinuationResolverRegistry 胡牌後續流程 resolver registry。
  * @property winSettlementDetailResolverRegistry 胡牌結算詳情 resolver registry。
  * @property gameEventPublicMarkerResolverRegistry 公開遊戲事件標記 resolver registry。
+ * @property playerStatisticsItemRegistry 玩家統計項目 registry。
  */
 @MahjongCraftPlatformApi
 class CoreExtensionRegistries(
@@ -74,6 +76,7 @@ class CoreExtensionRegistries(
     val winRoundContinuationResolverRegistry: WinRoundContinuationResolverRegistry,
     val winSettlementDetailResolverRegistry: WinSettlementDetailResolverRegistry,
     val gameEventPublicMarkerResolverRegistry: GameEventPublicMarkerResolverRegistry,
+    val playerStatisticsItemRegistry: PlayerStatisticsItemRegistry,
 ) {
     /** 取得目前所有 core extension registry 的不可變診斷快照。 */
     fun registrationSnapshot(): ExtensionRegistrationSnapshot = ExtensionRegistrationSnapshot(
@@ -139,6 +142,11 @@ class CoreExtensionRegistries(
                 displayName = "Game Event Public Marker Resolver",
                 registrationKeys = gameEventPublicMarkerResolverRegistry.registrationKeys,
             ),
+            snapshotCategory(
+                id = CoreExtensionRegistrationCategoryIds.PLAYER_STATISTICS_ITEM,
+                displayName = "Player Statistics Item",
+                registrationKeys = playerStatisticsItemRegistry.registrationKeys,
+            ),
         ),
     )
 
@@ -171,6 +179,7 @@ class CoreExtensionRegistries(
         winRoundContinuationResolverRegistry.freeze()
         winSettlementDetailResolverRegistry.freeze()
         gameEventPublicMarkerResolverRegistry.freeze()
+        playerStatisticsItemRegistry.freeze()
     }
 
     /** 彙整 AI 策略與各規則的預設策略。規則的預設策略見 [aiRuleDefaultRegistrationId]。 */

@@ -89,6 +89,9 @@ internal object MinecraftExtensionRegistrationCategoryIds {
     /** 公開玩家標記分類。 */
     const val PUBLIC_PLAYER_INDICATOR_DISPLAY = "mahjongcraft:public_player_indicator_display"
 
+    /** 玩家統計項目顯示分類。 */
+    const val PLAYER_STATISTICS_ITEM_DISPLAY = "mahjongcraft:player_statistics_item_display"
+
     /** 房間成員外觀來源分類。 */
     const val ROOM_MEMBER_APPEARANCE_SOURCE = "mahjongcraft:room_member_appearance_source"
 

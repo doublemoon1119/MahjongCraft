@@ -577,7 +577,7 @@ object MinecraftMessageKeys {
     /** 牌譜資料庫無法開啟，已暫停牌譜寫入與查閱。 */
     const val DATA_PROBLEM_HISTORY_DATABASE = "mahjongcraft.message.data_problem_history_database"
 
-    /** 個人戰績資料庫無法開啟，這次不記錄也不能查閱戰績。 */
+    /** 對局數據資料庫無法開啟，這次不記錄也不能查閱對局數據。 */
     const val DATA_PROBLEM_STATISTICS_DATABASE = "mahjongcraft.message.data_problem_statistics_database"
 
     /** 角色資料無法讀取，已保留原區段並停用角色修改。 */

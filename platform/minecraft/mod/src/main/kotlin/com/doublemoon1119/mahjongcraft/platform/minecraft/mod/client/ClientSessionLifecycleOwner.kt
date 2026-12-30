@@ -9,6 +9,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client
  *
  * @property clearHistoryQueries 清除歷史查詢配對與共用查詢設定。
  * @property clearHistoryArchiveStatus 清除保存狀態查詢配對。
+ * @property clearPlayerStatistics 結束等待中的對局數據查詢。
  * @property clearProfiles 清除玩家名稱與外觀的連線快取。
  * @property clearHistoryChatEntries 清除結算聊天的歷史跳轉入口。
  * @property clearResults 清除局結算與終局的去重紀錄、待配對身分與名稱描述。
@@ -24,6 +25,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client
 internal class ClientSessionLifecycleOwner(
     private val clearHistoryQueries: () -> Unit,
     private val clearHistoryArchiveStatus: () -> Unit,
+    private val clearPlayerStatistics: () -> Unit,
     private val clearProfiles: () -> Unit,
     private val clearHistoryChatEntries: () -> Unit,
     private val clearResults: () -> Unit,
@@ -46,6 +48,7 @@ internal class ClientSessionLifecycleOwner(
     private fun clearTransientState() {
         clearHistoryQueries()
         clearHistoryArchiveStatus()
+        clearPlayerStatistics()
         clearProfiles()
         clearHistoryChatEntries()
         clearResults()

@@ -10,6 +10,8 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.Matc
 import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.MatchStatisticsProjector
 import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.MatchStatisticsUpdate
 import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.PlayerStatistics
+import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.PlayerStatisticsItemEvaluator
+import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.PlayerStatisticsItemRegistry
 import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.PlayerStatisticsQuery
 import com.doublemoon1119.mahjongcraft.flow.server.statistics.storage.MatchStatisticsStore
 import com.doublemoon1119.mahjongcraft.logic.base.Wind
@@ -101,7 +103,7 @@ class MatchStatisticsRecorderTest {
 
     /** @return 時間固定的記錄器。 */
     private fun recorder() = MatchStatisticsRecorder(
-        projector = MatchStatisticsProjector(MahjongModuleRegistryImpl().also(::registerBundledRuleModules)),
+        projector = MatchStatisticsProjector(MahjongModuleRegistryImpl().also(::registerBundledRuleModules), PlayerStatisticsItemEvaluator(PlayerStatisticsItemRegistry())),
         isExcluded = excluded::contains,
         onFailure = failures::add,
         clock = object : Clock {
@@ -143,7 +145,7 @@ class MatchStatisticsRecorderTest {
         facts = listOf(HistoryEventDraft(null, fact)),
     )
 
-    /** 記下寫入內容，並可以先失敗幾次的戰績儲存。 */
+    /** 記下寫入內容，並可以先失敗幾次的對局數據儲存。 */
     private class RecordingStatisticsStore : MatchStatisticsStore {
         /** 成功寫入的更新與提交時間。 */
         val updates = mutableListOf<Pair<MatchStatisticsUpdate, Long>>()

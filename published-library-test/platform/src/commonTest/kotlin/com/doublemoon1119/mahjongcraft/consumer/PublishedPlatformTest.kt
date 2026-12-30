@@ -12,6 +12,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailu
 import com.doublemoon1119.mahjongcraft.flow.common.game.event.platform.GameEventPublicMarkerResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.WinCelebrationCueFailureReporter
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.WinCelebrationCueResolverRegistryImpl
+import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.PlayerStatisticsItemRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.action.ExtensionGameActionCommandFactoryRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.command.ExtensionGameCommandExecutorRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.presentation.WinSettlementDetailFailureReporter
@@ -67,6 +68,7 @@ class PublishedPlatformTest {
             winRoundContinuationResolverRegistry = WinRoundContinuationResolverRegistry(),
             winSettlementDetailResolverRegistry = WinSettlementDetailResolverRegistry(componentRegistry, ExtensionFailurePolicy.Default, WinSettlementDetailFailureReporter.NONE),
             gameEventPublicMarkerResolverRegistry = GameEventPublicMarkerResolverRegistry(),
+            playerStatisticsItemRegistry = PlayerStatisticsItemRegistry(),
         )
 
         MahjongExtensionBootstrap.registerAndFreeze(extensions = emptyList(), registries = registries, failurePolicy = ExtensionFailurePolicy.Default)

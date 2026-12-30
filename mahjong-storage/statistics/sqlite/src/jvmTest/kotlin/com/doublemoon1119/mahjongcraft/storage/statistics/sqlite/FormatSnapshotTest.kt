@@ -9,9 +9,9 @@ import java.sql.DriverManager
 import kotlin.io.path.createTempDirectory
 import kotlin.test.Test
 
-/** 比對戰績資料庫的資料表結構與結構檔。 */
+/** 比對對局數據資料庫的資料表結構與結構檔。 */
 class FormatSnapshotTest {
-    /** 新建的戰績資料庫，其資料表、索引、檔案設定與版本，與已提交的結構檔一致。 */
+    /** 新建的對局數據資料庫，其資料表、索引、檔案設定與版本，與已提交的結構檔一致。 */
     @Test
     fun `the statistics database matches the committed structure file`() = runBlocking<Unit> {
         val path = createTempDirectory("mahjongcraft-statistics-format-").resolve("statistics.sqlite")

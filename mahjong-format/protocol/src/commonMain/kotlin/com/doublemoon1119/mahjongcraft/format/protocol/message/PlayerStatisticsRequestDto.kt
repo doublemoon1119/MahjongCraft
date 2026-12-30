@@ -4,7 +4,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
- * 查詢自己戰績的 C2S 要求。玩家身分取自連線，不由要求攜帶。
+ * 查詢自己對局數據的 C2S 要求。玩家身分取自連線，不由要求攜帶。
  *
  * @property requestId 配對非同步回覆的請求識別碼。
  * @property ruleModuleId 要查詢的規則模組 ID。null 時查詢最近打過的規則。

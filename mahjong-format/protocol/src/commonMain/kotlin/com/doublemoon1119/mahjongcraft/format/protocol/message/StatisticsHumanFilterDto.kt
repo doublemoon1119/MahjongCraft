@@ -3,7 +3,7 @@ package com.doublemoon1119.mahjongcraft.format.protocol.message
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
-/** 個人戰績依真人玩家人數的篩選。 */
+/** 對局數據依真人玩家人數的篩選。 */
 @Serializable
 enum class StatisticsHumanFilterDto {
     /** 所有對局。 */

@@ -3,7 +3,7 @@ package com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform
 import com.doublemoon1119.mahjongcraft.logic.MahjongCraftPlatformApi
 
 /**
- * 一位玩家符合查詢條件的戰績合計。只保存次數，比例由次數算出。
+ * 一位玩家符合查詢條件的對局數據合計。只保存次數，比例由次數算出。
  *
  * @property roundCount 這些對局的局數合計。
  * @property wonRoundCount 和牌的局數。同一局和牌多次算一局。
@@ -12,6 +12,7 @@ import com.doublemoon1119.mahjongcraft.logic.MahjongCraftPlatformApi
  * @property playerCount 這些對局中最多的玩家人數，也就是最後一名的名次。沒有對局時為 0。
  * @property matchCountByRank 以最終名次索引的對局數，名次從 1 開始。沒有拿過的名次不列出。
  * @property recentRanks 最近幾場的最終名次，最近結束的在前。
+ * @property items 以項目 ID 索引的統計項目累計。沒有資料的項目不列出。
  */
 @MahjongCraftPlatformApi
 data class PlayerStatistics(
@@ -22,6 +23,7 @@ data class PlayerStatistics(
     val playerCount: Int,
     val matchCountByRank: Map<Int, Int>,
     val recentRanks: List<Int>,
+    val items: Map<String, PlayerStatisticsItemCount> = emptyMap(),
 ) {
     init {
         require(roundCount >= 0) { "Round count must not be negative" }
@@ -46,6 +48,9 @@ data class PlayerStatistics(
     /** 和牌局數占全部局數的比例。沒有打過任何一局時為 null。 */
     val winRate: Double? get() = shareOfRounds(wonRoundCount)
 
+    /** 自摸局數占和牌局數的比例。沒有和過牌時為 null。 */
+    val selfDrawRate: Double? get() = wonRoundCount.takeIf { it > 0 }?.let { selfDrawnRoundCount.toDouble() / it }
+
     /** 放銃局數占全部局數的比例。沒有打過任何一局時為 null。 */
     val dealInRate: Double? get() = shareOfRounds(dealtInRoundCount)
 
@@ -65,12 +70,12 @@ data class PlayerStatistics(
      */
     private fun shareOfRounds(rounds: Int): Double? = roundCount.takeIf { it > 0 }?.let { rounds.toDouble() / it }
 
-    /** 固定的個人戰績。 */
+    /** 固定的對局數據。 */
     companion object {
         /** 列出的最近對局數上限。 */
         const val RECENT_RANK_LIMIT: Int = 10
 
-        /** 沒有任何對局的戰績。 */
+        /** 沒有任何對局的對局數據。 */
         val EMPTY: PlayerStatistics = PlayerStatistics(
             roundCount = 0,
             wonRoundCount = 0,

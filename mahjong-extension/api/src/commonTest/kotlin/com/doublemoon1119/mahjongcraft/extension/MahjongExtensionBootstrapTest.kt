@@ -13,11 +13,13 @@ import com.doublemoon1119.mahjongcraft.ai.expectation.NeutralOpponentModel
 import com.doublemoon1119.mahjongcraft.ai.expectation.OpponentModelRegistry
 import com.doublemoon1119.mahjongcraft.extension.platform.CoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.flow.api.registration.v0.GameEventPublicMarkerResolverRegistrar
+import com.doublemoon1119.mahjongcraft.flow.api.registration.v0.PlayerStatisticsItemRegistrar
 import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.flow.common.game.event.platform.GameEventPublicMarkerResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ExtensionGameCommand
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.WinCelebrationCueFailureReporter
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.WinCelebrationCueResolverRegistryImpl
+import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.PlayerStatisticsItemRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.action.ExtensionGameActionCommandFactoryRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.command.ExtensionGameCommandExecutorRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.presentation.WinSettlementDetailFailureReporter
@@ -95,7 +97,7 @@ class MahjongExtensionBootstrapTest {
             failurePolicy = ExtensionFailurePolicy.Default,
         )
 
-        assertEquals(listOf("rule", "tile", "network", "persistence", "strategy", "opponent", "public_marker"), calls)
+        assertEquals(listOf("rule", "tile", "network", "persistence", "strategy", "opponent", "public_marker", "statistics_item"), calls)
         assertEquals(
             expected = setOf(
                 "mahjongcraft:rule_module",
@@ -398,6 +400,7 @@ private fun testCoreRegistries(
     winRoundContinuationResolverRegistry = WinRoundContinuationResolverRegistry(),
     winSettlementDetailResolverRegistry = WinSettlementDetailResolverRegistry(bundledCoreExtensionRegistries().componentRegistry, ExtensionFailurePolicy.Default, WinSettlementDetailFailureReporter.NONE),
     gameEventPublicMarkerResolverRegistry = GameEventPublicMarkerResolverRegistry(),
+    playerStatisticsItemRegistry = PlayerStatisticsItemRegistry(),
 )
 
 /**
@@ -440,6 +443,10 @@ private class RecordingExtension(
 
     override fun registerGameEventPublicMarkerResolvers(registry: GameEventPublicMarkerResolverRegistrar) {
         calls += "public_marker"
+    }
+
+    override fun registerPlayerStatisticsItems(registry: PlayerStatisticsItemRegistrar) {
+        calls += "statistics_item"
     }
 
     /** 此測試 extension 的常數。 */

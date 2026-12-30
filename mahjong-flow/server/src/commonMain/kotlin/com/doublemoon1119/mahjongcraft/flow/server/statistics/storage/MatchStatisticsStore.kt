@@ -7,19 +7,19 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.Play
 import kotlin.uuid.Uuid
 
 /**
- * 個人戰績的儲存。只有打完的對局列入查詢。
+ * 對局數據的儲存。只有打完的對局列入查詢。
  *
- * 內容與牌譜分開保存，牌譜的清理與刪除不影響戰績。
+ * 內容與牌譜分開保存，牌譜的清理與刪除不影響對局數據。
  */
 interface MatchStatisticsStore {
     /**
-     * 記下一次權威交易的戰績內容。同一場的更新必須依提交順序傳入。
+     * 記下一次權威交易的對局數據內容。同一場的更新必須依提交順序傳入。
      *
      * - 先撤回同一場修訂不小於這次更新的內容，因此重複傳入時不會重複計算。
-     * - 對局打完時計算每位真人玩家的戰績並列入查詢；中途終止的對局不列入。之後修訂更大的更新一律忽略。
-     * - 沒有記下開局的對局無法得知完整內容，不列入戰績，只能由 [importCompleted] 加入。
+     * - 對局打完時計算每位真人玩家的對局數據並列入查詢；中途終止的對局不列入。之後修訂更大的更新一律忽略。
+     * - 沒有記下開局的對局無法得知完整內容，不列入對局數據，只能由 [importCompleted] 加入。
      *
-     * @param update 戰績內容。
+     * @param update 對局數據內容。
      * @param committedAtEpochMillis 交易提交時間的 UTC 毫秒時間戳。
      */
     suspend fun record(update: MatchStatisticsUpdate, committedAtEpochMillis: Long)
@@ -27,7 +27,7 @@ interface MatchStatisticsStore {
     /**
      * 讓內容與載入的存檔一致。必須在這次開啟的第一筆 [record] 之前呼叫。
      *
-     * 戰績與對局分開保存，伺服器異常停止後，存檔裡的對局可能比已經記下的內容舊：
+     * 對局數據與對局分開保存，伺服器異常停止後，存檔裡的對局可能比已經記下的內容舊：
      *
      * - 存檔中的對局撤回修訂大於存檔的內容。已經列入的結果也一併撤回，等對局重新打完再列入。
      * - 不在存檔中、還沒打完的對局不會再收到更新，刪除它的內容。
@@ -40,13 +40,13 @@ interface MatchStatisticsStore {
     /**
      * 加入已經打完的對局。已經列入或由 [record] 記下的對局保持不變。
      *
-     * @param matches 對局戰績。
+     * @param matches 對局數據。
      * @return 這次新加入的對局數。
      */
     suspend fun importCompleted(matches: List<CompletedMatchStatistics>): Int
 
     /**
-     * 對局是否已經列入戰績。
+     * 對局是否已經列入對局數據。
      *
      * @param matchId 場次 UUID。
      * @return 已經列入時為 true。
@@ -54,11 +54,11 @@ interface MatchStatisticsStore {
     suspend fun isCounted(matchId: Uuid): Boolean
 
     /**
-     * 查詢一位玩家的戰績。
+     * 查詢一位玩家的對局數據。
      *
      * @param playerId 玩家 UUID。
      * @param query 查詢條件。
-     * @return 戰績合計。沒有符合的對局時為 [PlayerStatistics.EMPTY]。
+     * @return 對局數據合計。沒有符合的對局時為 [PlayerStatistics.EMPTY]。
      */
     suspend fun readStatistics(playerId: Uuid, query: PlayerStatisticsQuery): PlayerStatistics
 

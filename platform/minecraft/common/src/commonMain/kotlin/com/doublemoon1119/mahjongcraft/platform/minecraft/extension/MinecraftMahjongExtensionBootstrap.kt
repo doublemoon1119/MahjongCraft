@@ -117,6 +117,7 @@ object MinecraftMahjongExtensionBootstrap {
         extension.registerMatchSettlementPresentationTemplates(registries.matchSettlementTemplateRegistry)
         extension.registerPlayerPortraitSources(registries.playerPortraitSourceRegistry)
         extension.registerPublicPlayerIndicatorDisplays(registries.publicPlayerIndicatorDisplayRegistry)
+        extension.registerPlayerStatisticsItemDisplays(registries.playerStatisticsItemDisplayRegistry)
         extension.registerGameConfigPresentations(registries.gameConfigPresentationRegistry)
         extension.registerRoomMemberAppearanceSources(registries.roomMemberAppearanceSourceRegistry)
         extension.registerRoundInfoPresentations(registries.roundInfoLineDisplayRegistry)

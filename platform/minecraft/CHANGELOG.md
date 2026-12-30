@@ -73,6 +73,10 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
   `/mahjongcraft_client mouse_mode` enters or leaves Mouse Mode.
 - [Commands](https://github.com/doublemoon1119/MahjongCraft/blob/main/platform/minecraft/commands.md) lists every command.
 - Riichi mahjong: Liability Payment can be turned off in the room settings, for four and three players.
+- Match data: the new Match Data entry in the handbook shows your average rank, win rate, deal-in rate, how often you
+  finished at each rank, your last 10 ranks and more, such as the riichi rate. `/mahjongcraft_client statistics screen`
+  and a key opens it too. Each rule is counted separately. You can limit it to the last 100 matches or to matches with
+  other players. Matches still in the history are added once; from then on clearing the history does not change it.
 - Replays: tiles discarded right after being drawn look darker in the discards. This can be turned off in the
   visibility settings of the replay. It also works for matches saved earlier.
 - Replays show what each player waits for, with how many are left and states such as furiten, and mark the tiles in hand
@@ -207,6 +211,9 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
   可以進入或離開滑鼠模式。
 - [指令說明](https://github.com/doublemoon1119/MahjongCraft/blob/main/platform/minecraft/commands.md)（英文）列出所有指令。
 - 日本麻將：四人與三人的房間設定都可以關閉包牌。
+- 對局數據：對局歷史新增「對局數據」按鈕，顯示自己的對局數、局數、平均順位、和牌率、放銃率、各名次的比例與最近 10 場的名次。
+  各規則分開計算，可以只看最近 100 場或有其他玩家的對局。還留在對局歷史中的對局會自動加入一次，之後清除對局歷史不影響對局數據。
+  只有自己看得到自己的對局數據。
 - 牌譜回放：摸進後直接打出的牌在牌河中會變暗，以前保存的牌譜也適用。可以在回放的可見性設定關閉。
 - 牌譜回放：列出各家聽哪些牌、剩餘張數與振聽等狀態，手牌中會放銃的牌以紅色標示，可以在回放的可見性設定各自關閉。
   0.4.0 的牌譜只列出各家聽的牌，川麻選了定缺的玩家不列出。

@@ -34,7 +34,7 @@ import kotlin.uuid.toKotlinUuid
  *
  * @param authority 這個世界 session 的權威狀態、對局、房間與玩家佔用關係，全部屬於同一個 session。
  * @property exclusions 排除使用過 debug 指令的場次，不再產生成就與事件掛勾。
- * @property statistics 不列入使用過 debug 指令的場次的個人戰績。
+ * @property statistics 不列入使用過 debug 指令的場次的對局數據。
  * @property scope 執行查詢與動作的協程 scope。
  * @property dispatchers 取得回到 main thread 送出回饋的 dispatcher。
  * @property gameplayAdmission 是否准許遊戲推進，見 [runGameplay]。

@@ -209,7 +209,7 @@ class WorldRuntimeLifecycle(
      * - 事件交付：撤銷這次的交付 session 與它安裝的事件情境綁定，之後不再發布 session。
      * - 空席查詢：解除這次安裝的查詢，之後不再安裝。
      * - 牌譜寫入器：使 session 失效、取消背景工作並要求關閉資料庫，之後不再開始或發布 session。
-     * - 個人戰績：停止寫入並要求關閉資料庫，之後不再接上。
+     * - 對局數據：停止寫入並要求關閉資料庫，之後不再接上。
      *
      * @param services 這個存檔的伺服器端服務。
      * @param resources 這次開啟的清理資源。
@@ -262,7 +262,7 @@ class WorldRuntimeLifecycle(
     /**
      * 在 started 載入存檔的設定與權威狀態，並開始各服務的 session。
      *
-     * - 權威狀態可用時才接上牌桌位置索引、牌譜寫入器與個人戰績；後兩者接不上時記錄資料問題並繼續啟動。
+     * - 權威狀態可用時才接上牌桌位置索引、牌譜寫入器與對局數據；後兩者接不上時記錄資料問題並繼續啟動。
      * - 房間與對局無法讀取時不中斷啟動：世界照常進入，權威狀態拒絕寫入，依賴它的服務本次不啟動。
      * - 權威狀態接上成功後，在執行環境記下這次開啟的權威資料已成功載入（停止期間的清理據此判斷，見 [WorldRuntime.authorityLoaded]）。
      * - 場地寫入在接上的過程中都在初始化階段，只有還原與接上本身能寫入。接上成功才開放一般寫入；接不上、失敗或被取消時關閉，
@@ -316,13 +316,15 @@ class WorldRuntimeLifecycle(
             services.aiCharacters.startSession(server)
             services.participantPresence.startSession(server)
             services.seatedParticipants.startSession(server)
-            services.matchStatistics.startImport(services.backgroundScope) { statistics -> services.historyWriter.importMatchStatistics(statistics) }
+            services.matchStatistics.startImport(services.backgroundScope) { statistics, evaluator ->
+                services.historyWriter.importMatchStatistics(statistics, evaluator)
+            }
             services.warmUp.start(scope = services.backgroundScope, configs = services.selectableRules::openRuleDefaultConfigs)
         }
     }
 
     /**
-     * 權威狀態接上之後，接上牌桌位置索引、牌譜寫入器與個人戰績。後兩者接不上時記錄資料問題並繼續。
+     * 權威狀態接上之後，接上牌桌位置索引、牌譜寫入器與對局數據。後兩者接不上時記錄資料問題並繼續。
      *
      * 牌桌位置接不上時先結束權威寫入（撤銷、拆下存檔、退休），再解除其餘接線並清除衍生記憶體：權威狀態不會在之後被當成存檔內容繼續使用。
      *
@@ -394,7 +396,7 @@ class WorldRuntimeLifecycle(
      *   3. 本體的一般步驟：等應用作用域的工作結束，停止事件，解除牌桌位置，確認工作全部結束時才結算計時器；
      *   4. 沒有確認應用工作全部結束時，立刻關閉並中止場地寫入，不等排空；
      *   5. 牌譜寫入器在權威寫入結束前，以自己的時限做最後寫入並解除接線；沒有寫入的事件留在存檔的待寫佇列，之後開啟時可以再寫；
-     *   6. 寫完個人戰績並關閉資料庫，自己的時限；
+     *   6. 寫完對局數據並關閉資料庫，自己的時限；
      *   7. 等已認領的呈現工作結算，處置佇列並清除呈現狀態；
      *   8. 關閉場地寫入並等待排空（第 4 步已中止時略過）；
      *   9. 不論前面的步驟逾時、失敗或伺服器是否綁定，都結束權威寫入（[retireAuthority]）；

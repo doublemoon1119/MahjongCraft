@@ -7,8 +7,10 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.Comp
 import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.MatchStatisticsEnding
 import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.MatchStatisticsUpdate
 import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.PlayerStatistics
+import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.PlayerStatisticsItemCount
 import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.PlayerStatisticsQuery
 import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.RoundWinRecord
+import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.StatisticsContribution
 import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.StatisticsHumanFilter
 import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.StatisticsParticipant
 import com.doublemoon1119.mahjongcraft.flow.server.statistics.storage.MatchStatisticsStore
@@ -21,14 +23,14 @@ import com.doublemoon1119.mahjongcraft.storage.statistics.sqlite.db.StatisticsDa
 import kotlin.time.Duration
 import kotlin.uuid.Uuid
 
-/** 在戰績資料庫的一次交易中執行的語句。 */
+/** 在對局數據資料庫的一次交易中執行的語句。 */
 private typealias StatisticsTransaction = SqliteTransaction<StatisticsDatabase>
 
 /**
- * 以一個 SQLite 檔案保存的個人戰績。連線、交易與關閉的規則見 [SqliteDatabase]。
+ * 以一個 SQLite 檔案保存的對局數據。連線、交易與關閉的規則見 [SqliteDatabase]。
  *
- * 進行中的對局只記下開局的玩家與各次和牌結算，打完時才算成每位真人玩家一列的戰績。這些內容保留到下次 [reconcile]，
- * 存檔比戰績舊時才能撤回結果。
+ * 進行中的對局只記下開局的玩家、各次和牌結算與列入統計項目的內容，打完時才算成每位真人玩家一列的對局數據。這些內容保留到下次 [reconcile]，
+ * 存檔比對局數據舊時才能撤回結果。
  *
  * @property sqlite 已開啟的資料庫。
  */
@@ -56,6 +58,7 @@ class SqliteMatchStatisticsStore private constructor(private val sqlite: SqliteD
         if (endedRevision != null && endedRevision < update.revision) return@writeTransaction
         withdrawFrom(matchId, update.revision, endedRevision)
         update.win?.let { insertWin(matchId, update.revision, it) }
+        update.contributions.forEach { insertContribution(matchId, update.revision, it) }
         val ending = update.ending ?: return@writeTransaction
         if (ending is MatchStatisticsEnding.Completed) {
             insertCompleted(
@@ -65,6 +68,7 @@ class SqliteMatchStatisticsStore private constructor(private val sqlite: SqliteD
                     endedAtEpochMillis = committedAtEpochMillis,
                     participants = readParticipants(matchId),
                     wins = readWins(matchId),
+                    contributions = readContributions(matchId),
                     result = ending,
                 ),
             )
@@ -108,6 +112,13 @@ class SqliteMatchStatisticsStore private constructor(private val sqlite: SqliteD
             humansOnly = humansOnly,
             matchLimit = minOf(matchLimit, PlayerStatistics.RECENT_RANK_LIMIT).toLong(),
         ).awaitAsList()
+        val items = database.statisticsPlayerMatchItemQueries.totals(
+            playerId = playerId.toString(),
+            ruleModuleId = query.ruleModuleId,
+            minimumHumans = minimumHumans,
+            humansOnly = humansOnly,
+            matchLimit = matchLimit.toLong(),
+        ).awaitAsList()
         PlayerStatistics(
             roundCount = totals.sumOf { it.round_count }.toInt(),
             wonRoundCount = totals.sumOf { it.won_round_count }.toInt(),
@@ -116,6 +127,7 @@ class SqliteMatchStatisticsStore private constructor(private val sqlite: SqliteD
             playerCount = totals.maxOfOrNull { it.player_count }?.toInt() ?: 0,
             matchCountByRank = totals.associate { it.final_rank.toInt() to it.match_count.toInt() },
             recentRanks = recentRanks.map { it.toInt() },
+            items = items.associate { it.item_id to PlayerStatisticsItemCount(total = it.total, base = it.base) },
         )
     }
 
@@ -131,7 +143,7 @@ class SqliteMatchStatisticsStore private constructor(private val sqlite: SqliteD
      */
     private suspend fun StatisticsTransaction.insertStart(matchId: String, participants: List<StatisticsParticipant>) {
         deleteActive(matchId)
-        database.statisticsPlayerMatchQueries.deleteForMatch(matchId)
+        deleteCompleted(matchId)
         database.statisticsActiveMatchQueries.insert(matchId)
         participants.forEach { database.statisticsActiveParticipantQueries.insert(matchId, it.playerId.toString(), it.isAi.toLong()) }
     }
@@ -156,6 +168,34 @@ class SqliteMatchStatisticsStore private constructor(private val sqlite: SqliteD
             )
         }
     }
+
+    /**
+     * 記下列入統計項目的內容。
+     *
+     * @param matchId 場次 ID。
+     * @param revision 交易的決策修訂。
+     * @param contribution 列入的內容。
+     */
+    private suspend fun StatisticsTransaction.insertContribution(matchId: String, revision: Long, contribution: StatisticsContribution) {
+        database.statisticsActiveItemQueries.insert(
+            match_id = matchId,
+            revision = revision,
+            player_id = contribution.playerId.toString(),
+            item_id = contribution.itemId,
+            round_serial = contribution.roundSerial.toLong(),
+            amount = contribution.amount.toLong(),
+        )
+    }
+
+    /**
+     * 讀出一場對局列入統計項目的內容。
+     *
+     * @param matchId 場次 ID。
+     * @return 依發生順序排列的內容。
+     */
+    private suspend fun StatisticsTransaction.readContributions(matchId: String): List<StatisticsContribution> = database.statisticsActiveItemQueries.selectForMatch(matchId)
+        .awaitAsList()
+        .map { StatisticsContribution(playerId = Uuid.parse(it.player_id), itemId = it.item_id, roundSerial = it.round_serial.toInt(), amount = it.amount.toInt()) }
 
     /**
      * 讀出一場對局開局時的玩家。
@@ -189,8 +229,8 @@ class SqliteMatchStatisticsStore private constructor(private val sqlite: SqliteD
     /**
      * 加入一場打完的對局。已經列入時不改變。
      *
-     * @param match 對局戰績。
-     * @return 是否加入了至少一位玩家的戰績。
+     * @param match 對局數據。
+     * @return 是否加入了至少一位玩家的對局數據。
      */
     private suspend fun StatisticsTransaction.insertCompleted(match: CompletedMatchStatistics): Boolean {
         val matchId = match.matchId.toString()
@@ -210,12 +250,13 @@ class SqliteMatchStatisticsStore private constructor(private val sqlite: SqliteD
                 final_rank = player.finalRank.toLong(),
                 final_score = player.finalScore.toLong(),
             )
+            player.items.forEach { (itemId, count) -> database.statisticsPlayerMatchItemQueries.insert(player.playerId.toString(), matchId, itemId, count.total, count.base) }
         }
         return true
     }
 
     /**
-     * 撤回一場對局中修訂不小於 [revision] 的內容。結束也在撤回範圍內時，對局回到進行中，已經列入的戰績一併刪除。
+     * 撤回一場對局中修訂不小於 [revision] 的內容。結束也在撤回範圍內時，對局回到進行中，已經列入的對局數據一併刪除。
      *
      * @param matchId 場次 ID。
      * @param revision 最早要撤回的決策修訂。
@@ -223,29 +264,41 @@ class SqliteMatchStatisticsStore private constructor(private val sqlite: SqliteD
      */
     private suspend fun StatisticsTransaction.withdrawFrom(matchId: String, revision: Long, endedRevision: Long?) {
         database.statisticsActiveWinQueries.deleteFromRevision(matchId, revision)
+        database.statisticsActiveItemQueries.deleteFromRevision(matchId, revision)
         if (endedRevision == null || endedRevision < revision) return
-        database.statisticsPlayerMatchQueries.deleteForMatch(matchId)
+        deleteCompleted(matchId)
         database.statisticsActiveMatchQueries.updateEndedRevision(null, matchId)
     }
 
     /**
-     * 刪除一場對局用來計算戰績的內容。已經列入的戰績不受影響。
+     * 刪除一場對局已經列入的對局數據。
+     *
+     * @param matchId 場次 ID。
+     */
+    private suspend fun StatisticsTransaction.deleteCompleted(matchId: String) {
+        database.statisticsPlayerMatchQueries.deleteForMatch(matchId)
+        database.statisticsPlayerMatchItemQueries.deleteForMatch(matchId)
+    }
+
+    /**
+     * 刪除一場對局用來計算對局數據的內容。已經列入的對局數據不受影響。
      *
      * @param matchId 場次 ID。
      */
     private suspend fun StatisticsTransaction.deleteActive(matchId: String) {
         database.statisticsActiveWinQueries.deleteForMatch(matchId)
+        database.statisticsActiveItemQueries.deleteForMatch(matchId)
         database.statisticsActiveParticipantQueries.deleteForMatch(matchId)
         database.statisticsActiveMatchQueries.deleteForMatch(matchId)
     }
 
-    /** 開啟戰績資料庫。 */
+    /** 開啟對局數據資料庫。 */
     companion object {
         /** 此 SQLite schema 的版本，與歷史資料庫的版本分開。 */
         const val SCHEMA_VERSION: Int = 1
 
         /**
-         * 開啟既有的戰績資料庫，或在資料庫不存在時建立目前版本的新資料庫，見 [SqliteDatabase.open]。
+         * 開啟既有的對局數據資料庫，或在資料庫不存在時建立目前版本的新資料庫，見 [SqliteDatabase.open]。
          *
          * @param connections 資料庫的連線來源。
          * @param log 接收診斷記錄。

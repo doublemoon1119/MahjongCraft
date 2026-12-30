@@ -9,6 +9,10 @@ Changes to the MahjongCraft extension API. The rules for versions and for this f
 
 ### Deprecated
 
+### Added
+
+- `MahjongExtension.registerPlayerStatisticsItems` registers the statistics items of a rule.
+
 ### Changed
 
 - Uses the logic library 0.4.1.

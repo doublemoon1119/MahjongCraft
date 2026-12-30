@@ -536,6 +536,12 @@ CLASS player_statistics
   playerCount: kotlin.Int
   matchCountByRank: Map<kotlin.Int, kotlin.Int>
   recentRanks: List<kotlin.Int>
+  items: List<player_statistics_item>
+CLASS player_statistics_item
+  itemId: kotlin.String
+  isShare: kotlin.Boolean
+  total: kotlin.Long
+  base: kotlin.Long
 CLASS player_statistics_request
   requestId: kotlin.String
   ruleModuleId: kotlin.String?

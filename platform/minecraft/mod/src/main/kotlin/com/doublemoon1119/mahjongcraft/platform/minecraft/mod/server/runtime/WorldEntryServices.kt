@@ -120,7 +120,7 @@ import com.doublemoon1119.mahjongcraft.storage.history.sqlite.HistoryOutboxWrite
  * @property observerReplication 觀察者視圖同步。
  * @property observerViewSender 觀察者視圖與桌子移除的送出。
  * @property committedFactsDispatcher 已提交事實的分派。
- * @property matchStatistics 個人戰績的記錄。
+ * @property matchStatistics 對局數據的記錄。
  * @property dataStatus 麻將資料的可用狀態。
  * @property gameRepository 對局查詢。
  * @property roomRepository 房間查詢。
@@ -150,7 +150,7 @@ import com.doublemoon1119.mahjongcraft.storage.history.sqlite.HistoryOutboxWrite
  * @property tickWaiter 等待 tick 的工具。
  * @property winCelebrationEffects 和牌慶祝效果。
  * @property historyQueries 牌譜查詢。
- * @property statisticsQueries 個人戰績查詢。
+ * @property statisticsQueries 對局數據查詢。
  * @property historyRetention 牌譜保留政策的協調。
  * @property roomService 牌桌房間操作。
  * @property roomInvitations 房間邀請。

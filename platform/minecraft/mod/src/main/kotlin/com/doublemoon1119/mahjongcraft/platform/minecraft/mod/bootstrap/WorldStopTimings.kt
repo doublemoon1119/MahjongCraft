@@ -20,7 +20,7 @@ import kotlin.time.Duration.Companion.seconds
  *   另外各用一次同樣的上限。
  * @property historyGroup 牌譜寫入器最後寫入與解除接線的上限。包含最後寫入自己的時限，以及等待背景工作與結束移轉的時間；
  *   逾時之後另有 [runnerCancellationGrace]。
- * @property statisticsGroup 寫完個人戰績並關閉資料庫的上限。
+ * @property statisticsGroup 寫完對局數據並關閉資料庫的上限。
  * @property presentationGroup 等待呈現佇列已認領的工作結算的上限。
  * @property finalStep 每一個最後步驟各自的上限。
  * @property runnerCancellationGrace 一組步驟逾時被取消之後，再等它收尾的上限。

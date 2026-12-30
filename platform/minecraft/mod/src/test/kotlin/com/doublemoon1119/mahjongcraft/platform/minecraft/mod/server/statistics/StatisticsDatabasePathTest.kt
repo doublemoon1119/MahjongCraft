@@ -4,7 +4,7 @@ import java.nio.file.Path
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/** 驗證個人戰績資料庫在存檔中的位置。 */
+/** 驗證對局數據資料庫在存檔中的位置。 */
 class StatisticsDatabasePathTest {
     /** 每個存檔使用自己根目錄下的資料庫。 */
     @Test

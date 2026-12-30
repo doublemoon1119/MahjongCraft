@@ -219,6 +219,24 @@ object RiichiTranslationKeys {
     /** 結算面板沒有專屬名稱的役滿倍數，帶倍數。 */
     const val SETTLEMENT_YAKUMAN_NX: String = "mahjongcraft.riichi.settlement.yakuman_nx"
 
+    /** 統計項目「立直率」的名稱。 */
+    const val STATISTICS_RIICHI_RATE: String = "mahjongcraft.riichi.statistics.riichi_rate"
+
+    /** 統計項目「立直率」的說明。 */
+    const val STATISTICS_RIICHI_RATE_TOOLTIP: String = "mahjongcraft.riichi.statistics.riichi_rate.tooltip"
+
+    /** 統計項目「平均打點」的名稱。 */
+    const val STATISTICS_WIN_POINTS: String = "mahjongcraft.riichi.statistics.win_points"
+
+    /** 統計項目「平均打點」的說明。 */
+    const val STATISTICS_WIN_POINTS_TOOLTIP: String = "mahjongcraft.riichi.statistics.win_points.tooltip"
+
+    /** 統計項目「被飛率」的名稱。 */
+    const val STATISTICS_BUSTED_RATE: String = "mahjongcraft.riichi.statistics.busted_rate"
+
+    /** 統計項目「被飛率」的說明。 */
+    const val STATISTICS_BUSTED_RATE_TOOLTIP: String = "mahjongcraft.riichi.statistics.busted_rate.tooltip"
+
     /** 本物件列出的全部 key，語系檔必須提供。 */
     val ALL: Set<String> = setOf(
         HUD_PREVIEW_SCENARIO_RIICHI,
@@ -293,5 +311,11 @@ object RiichiTranslationKeys {
         SETTLEMENT_YAKUMAN_5X,
         SETTLEMENT_YAKUMAN_6X,
         SETTLEMENT_YAKUMAN_NX,
+        STATISTICS_RIICHI_RATE,
+        STATISTICS_RIICHI_RATE_TOOLTIP,
+        STATISTICS_WIN_POINTS,
+        STATISTICS_WIN_POINTS_TOOLTIP,
+        STATISTICS_BUSTED_RATE,
+        STATISTICS_BUSTED_RATE_TOOLTIP,
     )
 }

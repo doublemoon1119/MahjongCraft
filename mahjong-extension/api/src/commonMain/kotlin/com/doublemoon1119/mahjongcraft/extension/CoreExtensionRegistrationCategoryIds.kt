@@ -55,4 +55,7 @@ internal object CoreExtensionRegistrationCategoryIds {
 
     /** 公開遊戲事件標記解析器分類。 */
     const val GAME_EVENT_PUBLIC_MARKER_RESOLVER: String = "mahjongcraft:game_event_public_marker_resolver"
+
+    /** 玩家統計項目分類。 */
+    const val PLAYER_STATISTICS_ITEM: String = "mahjongcraft:player_statistics_item"
 }

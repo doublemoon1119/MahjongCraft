@@ -2,7 +2,7 @@ package com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform
 
 import com.doublemoon1119.mahjongcraft.logic.MahjongCraftPlatformApi
 
-/** 個人戰績依開局時的真人玩家人數篩選對局。 */
+/** 對局數據依開局時的真人玩家人數篩選對局。 */
 @MahjongCraftPlatformApi
 enum class StatisticsHumanFilter {
     /** 所有對局。 */

@@ -345,6 +345,30 @@ core extension behavior through one adapter. For example, see the Minecraft guid
   `onMeldCompleted` return player-component patches; `onMeldCompleted` keys them by player ID. A hook
   cannot change scores, hands or discards; use the scoring policy or a declaration cost instead.
 
+## Player Statistics Items
+
+A rule adds numbers to the match statistics of a player with `MahjongExtension.registerPlayerStatisticsItems`,
+one `PlayerStatisticsItemsDefinition` per rule module ID. An item is one of three kinds:
+
+| Kind | Counts | Example |
+|---|---|---|
+| `RoundShare` | rounds in which the player did something, out of all rounds | riichi rate |
+| `WinAverage` | an amount of every win, divided by the wins it was given for | average win points |
+| `MatchShare` | matches whose final result meets a condition, out of all matches | bust rate |
+
+- The same callbacks run while a match is played and later on its replay, for matches that were not counted
+  yet. Decide only from the argument. Do not read other state, do no I/O, and return the same answer every time.
+- `StatisticsAction` lists actions that took effect: calls on another player's tile, kans of the own turn, and extension
+  actions of the own turn. An extension action that answers another player's tile is not listed.
+- `StatisticsWin` describes one winner of one win settlement. Special round results that are not wins, such as
+  nagashi mangan, are not passed on.
+- Call rate and average win turn exist for every rule (`CommonStatisticsItems`). Self-draw, win and deal-in rates are
+  counted by the flow itself. Do not register them again.
+- Item IDs are saved with the counts. Keep an ID while its meaning stays the same, and use a new ID when it changes.
+- An isolatable failure skips that one occurrence and is reported; the match and the other items are not affected.
+- `MinecraftMahjongExtension.registerPlayerStatisticsItemDisplays` gives an item its name, tooltip and number of
+  fraction digits. An item without a display is still counted, but not shown.
+
 ## Koin Registration
 
 - Declare every Koin definition in the owning module's DSL `module { }` value. Do not annotate classes with

@@ -75,27 +75,36 @@ internal object GameWinEventProjector {
     internal fun detail(details: HistoryWinDetails, method: WinMethod, markers: List<PublicEventMarker>): RoundWinDetail = RoundWinDetail.create(
         playerId = details.playerId,
         method = method,
-        detailFields = details.detailFields.mapNotNull { field ->
-            when (val value = field.value) {
-                is WinSettlementDetailValue.Entries -> WinDetailField.create(
-                    id = field.id,
-                    entries = value.entries.map { entry ->
-                        PublicEventMarker.create(
-                            id = entry.id,
-                            playerId = details.playerId,
-                            quantity = entry.quantity?.let { EventQuantity.create(it.unitId, it.amount) },
-                        )
-                    },
-                    quantities = emptyList(),
-                )
-                is WinSettlementDetailValue.Quantities -> WinDetailField.create(
-                    id = field.id,
-                    entries = emptyList(),
-                    quantities = value.quantities.map { EventQuantity.create(it.unitId, it.amount) },
-                )
-                is WinSettlementDetailValue.TileFaces -> null
-            }
-        },
+        detailFields = detailFields(details.playerId, details.detailFields),
         publicMarkers = markers,
     )
+
+    /**
+     * 只取詳情中的條目與數值，不包含牌面。
+     *
+     * @param playerId 和牌的玩家。
+     * @param fields 規則的和牌詳情。
+     * @return 公開的詳情欄位。
+     */
+    internal fun detailFields(playerId: Uuid, fields: List<WinSettlementDetailField>): List<WinDetailField> = fields.mapNotNull { field ->
+        when (val value = field.value) {
+            is WinSettlementDetailValue.Entries -> WinDetailField.create(
+                id = field.id,
+                entries = value.entries.map { entry ->
+                    PublicEventMarker.create(
+                        id = entry.id,
+                        playerId = playerId,
+                        quantity = entry.quantity?.let { EventQuantity.create(it.unitId, it.amount) },
+                    )
+                },
+                quantities = emptyList(),
+            )
+            is WinSettlementDetailValue.Quantities -> WinDetailField.create(
+                id = field.id,
+                entries = emptyList(),
+                quantities = value.quantities.map { EventQuantity.create(it.unitId, it.amount) },
+            )
+            is WinSettlementDetailValue.TileFaces -> null
+        }
+    }
 }

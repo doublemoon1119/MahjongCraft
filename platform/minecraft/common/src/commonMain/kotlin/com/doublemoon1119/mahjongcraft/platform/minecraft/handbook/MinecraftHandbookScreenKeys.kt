@@ -23,6 +23,12 @@ object MinecraftHandbookScreenKeys {
     /** 對局歷史入口說明。 */
     const val HISTORY_DESCRIPTION: String = "mahjongcraft.handbook_screen.entry.history.description"
 
+    /** 對局數據入口名稱。 */
+    const val STATISTICS: String = "mahjongcraft.handbook_screen.entry.statistics"
+
+    /** 對局數據入口說明。 */
+    const val STATISTICS_DESCRIPTION: String = "mahjongcraft.handbook_screen.entry.statistics.description"
+
     /** 客戶端設定入口名稱。 */
     const val CLIENT_CONFIG: String = "mahjongcraft.handbook_screen.entry.client_config"
 

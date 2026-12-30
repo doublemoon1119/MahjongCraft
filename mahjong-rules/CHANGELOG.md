@@ -23,6 +23,8 @@ Changes to the MahjongCraft built-in rules. The rules for versions and for this 
   `HongKongMahjongExtension`.
 - Riichi: `paoLiability` in the four-player and three-player settings turns the liability for Daisangen and Daisuushii
   off. It is on by default, also for settings saved without it.
+- Player statistics items: riichi rate, average win points and busted rate in riichi with four and three players, and
+  average tai in Taiwan mahjong.
 
 ### Changed
 

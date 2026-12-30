@@ -185,6 +185,8 @@
   "mahjongcraft.taiwan.showcase.human_win": "人胡",
   "mahjongcraft.taiwan.showcase.little_winds": "小四喜",
   "mahjongcraft.taiwan.showcase.seven_flowers": "七抢一",
+  "mahjongcraft.taiwan.statistics.win_tai": "平均台数",
+  "mahjongcraft.taiwan.statistics.win_tai.tooltip": "每次和牌的平均合计台数",
   "mahjongcraft.taiwan.tai.all_exposed": "全求人",
   "mahjongcraft.taiwan.tai.all_honors": "字一色",
   "mahjongcraft.taiwan.tai.all_sequences": "平胡",

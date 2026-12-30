@@ -5,6 +5,8 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.CommittedGameFacts
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
+import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.PlayerStatisticsItemEvaluator
+import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.PlayerStatisticsItemRegistry
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryQueryErrorCodeDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.PlayerStatisticsRequestDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.StatisticsHumanFilterDto
@@ -30,8 +32,9 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
 
-/** 驗證存檔開啟期間記錄個人戰績，並能在之後查詢。 */
+/** 驗證存檔開啟期間記錄對局數據，並能在之後查詢。 */
 class MatchStatisticsServiceTest {
+    private val evaluator = PlayerStatisticsItemEvaluator(PlayerStatisticsItemRegistry())
     private val path: Path = createTempDirectory("mahjongcraft-statistics-service-").resolve("world").resolve("statistics.sqlite")
     private val excluded = mutableSetOf<Uuid>()
 
@@ -52,19 +55,19 @@ class MatchStatisticsServiceTest {
         service.onCommitted(started(game()))
         val playerId = counted.tableState.players.first().id
         withAttached { reopened ->
-            val answer = answerPlayerStatistics(reopened.store, playerId, request(), importInProgress = true)
+            val answer = answerPlayerStatistics(reopened.store, evaluator, playerId, request(), importInProgress = true)
             assertNull(answer.errorCode)
             assertEquals(listOf(RIICHI), answer.playedRuleModuleIds)
             assertEquals(RIICHI, answer.ruleModuleId)
             assertEquals(mapOf(1 to 1), answer.statistics?.matchCountByRank)
             assertTrue(answer.importInProgress)
 
-            val stranger = answerPlayerStatistics(reopened.store, Uuid.random(), request(), importInProgress = false)
+            val stranger = answerPlayerStatistics(reopened.store, evaluator, Uuid.random(), request(), importInProgress = false)
             assertNull(stranger.errorCode)
             assertNull(stranger.ruleModuleId)
             assertNull(stranger.statistics)
 
-            val otherRule = answerPlayerStatistics(reopened.store, playerId, request(ruleModuleId = "test:other"), importInProgress = false)
+            val otherRule = answerPlayerStatistics(reopened.store, evaluator, playerId, request(ruleModuleId = "test:other"), importInProgress = false)
             assertEquals(emptyMap(), assertNotNull(otherRule.statistics).matchCountByRank)
         }
     }
@@ -79,8 +82,8 @@ class MatchStatisticsServiceTest {
         assertNotNull(service.attach(JdbcSqliteConnections(path), emptyMap()))
 
         play(service, game())
-        assertNull(service.startImport(this) { error("Nothing to import into") })
-        assertEquals(HistoryQueryErrorCodeDto.NOT_AVAILABLE, answerPlayerStatistics(service.store, Uuid.random(), request(), importInProgress = false).errorCode)
+        assertNull(service.startImport(this) { _, _ -> error("Nothing to import into") })
+        assertEquals(HistoryQueryErrorCodeDto.NOT_AVAILABLE, answerPlayerStatistics(service.store, evaluator, Uuid.random(), request(), importInProgress = false).errorCode)
         service.detach()
     }
 
@@ -89,7 +92,7 @@ class MatchStatisticsServiceTest {
     fun `invalid conditions are rejected`() = runBlocking<Unit> {
         withAttached { service ->
             listOf(request(ruleModuleId = " "), request(ruleModuleId = "a".repeat(256)), request(recentMatchLimit = 0), request(recentMatchLimit = 1001)).forEach { request ->
-                assertEquals(HistoryQueryErrorCodeDto.INVALID_REQUEST, answerPlayerStatistics(service.store, Uuid.random(), request, importInProgress = false).errorCode)
+                assertEquals(HistoryQueryErrorCodeDto.INVALID_REQUEST, answerPlayerStatistics(service.store, evaluator, Uuid.random(), request, importInProgress = false).errorCode)
             }
         }
     }
@@ -100,11 +103,11 @@ class MatchStatisticsServiceTest {
         withAttached { service ->
             val running = CompletableDeferred<Unit>()
             val finish = CompletableDeferred<Unit>()
-            val failing = assertNotNull(service.startImport(this) { error("The test import fails") })
+            val failing = assertNotNull(service.startImport(this) { _, _ -> error("The test import fails") })
             failing.join()
             assertFalse(service.isImporting)
 
-            val import = service.startImport(this) {
+            val import = service.startImport(this) { _, _ ->
                 running.complete(Unit)
                 finish.await()
                 true
@@ -133,7 +136,7 @@ class MatchStatisticsServiceTest {
         second.detach()
 
         withAttached { service ->
-            assertNull(answerPlayerStatistics(service.store, game.tableState.players.first().id, request(), importInProgress = false).ruleModuleId)
+            assertNull(answerPlayerStatistics(service.store, evaluator, game.tableState.players.first().id, request(), importInProgress = false).ruleModuleId)
         }
     }
 
@@ -151,6 +154,7 @@ class MatchStatisticsServiceTest {
     /** @return 尚未接上資料庫的服務。 */
     private fun service() = MatchStatisticsService(
         moduleRegistry = MahjongModuleRegistryImpl().also(::registerBundledRuleModules),
+        evaluator = evaluator,
         isExcluded = excluded::contains,
         dispatchers = TestCoroutineDispatchers(io = Dispatchers.IO),
     )
@@ -173,7 +177,7 @@ class MatchStatisticsServiceTest {
     /**
      * 收下一場從開局到打完的對局，第一位玩家第一名。
      *
-     * @param service 戰績服務。
+     * @param service 對局數據服務。
      * @param game 對局。
      */
     private fun play(service: MatchStatisticsService, game: Game) {
@@ -184,7 +188,7 @@ class MatchStatisticsServiceTest {
     /**
      * 打完對局，第一位玩家第一名。
      *
-     * @param service 戰績服務。
+     * @param service 對局數據服務。
      * @param game 對局。
      */
     private fun complete(service: MatchStatisticsService, game: Game) {

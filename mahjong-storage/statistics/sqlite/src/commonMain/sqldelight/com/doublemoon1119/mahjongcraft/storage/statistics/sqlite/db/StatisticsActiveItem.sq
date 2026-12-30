@@ -1,0 +1,22 @@
+-- 對局中已經列入統計項目的內容，同一筆交易中每位玩家的每個項目最多一列。revision 為該交易的決策修訂。
+CREATE TABLE statistics_active_item (
+    match_id TEXT NOT NULL,
+    revision INTEGER NOT NULL,
+    player_id TEXT NOT NULL,
+    item_id TEXT NOT NULL,
+    round_serial INTEGER NOT NULL,
+    amount INTEGER NOT NULL,
+    CONSTRAINT pk_statistics_active_item PRIMARY KEY (match_id, revision, player_id, item_id)
+);
+
+insert:
+INSERT INTO statistics_active_item (match_id, revision, player_id, item_id, round_serial, amount) VALUES (?, ?, ?, ?, ?, ?);
+
+selectForMatch:
+SELECT player_id, item_id, round_serial, amount FROM statistics_active_item WHERE match_id = ? ORDER BY revision;
+
+deleteFromRevision:
+DELETE FROM statistics_active_item WHERE match_id = ? AND revision >= ?;
+
+deleteForMatch:
+DELETE FROM statistics_active_item WHERE match_id = ?;

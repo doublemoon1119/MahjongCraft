@@ -3,7 +3,7 @@ package com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform
 import com.doublemoon1119.mahjongcraft.logic.MahjongCraftPlatformApi
 
 /**
- * 個人戰績的查詢條件。
+ * 對局數據的查詢條件。
  *
  * @property ruleModuleId 規則模組的 namespaced ID。各規則分開計算。
  * @property humans 依真人玩家人數的篩選。

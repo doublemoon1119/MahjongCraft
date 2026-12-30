@@ -74,6 +74,7 @@ Tiles are written as in `5m`. When you hold several copies of a tile, the others
 | `/mahjongcraft_client handbook screen` | Opens the handbook. |
 | `/mahjongcraft_client catalogue screen` | Opens the rule catalogue. |
 | `/mahjongcraft_client history screen` | Opens the match history. |
+| `/mahjongcraft_client statistics screen` | Opens your match data. |
 
 The positions of the HUD panels cannot be changed with `config set`. Drag them in the HUD layout editor instead.
 

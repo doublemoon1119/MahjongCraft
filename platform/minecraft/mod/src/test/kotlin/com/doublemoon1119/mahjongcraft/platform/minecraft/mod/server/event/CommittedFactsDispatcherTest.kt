@@ -9,6 +9,8 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryWinDetail
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.BuiltInRoundOutcomeIds
+import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.PlayerStatisticsItemEvaluator
+import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.PlayerStatisticsItemRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.logic.base.Wind
 import com.doublemoon1119.mahjongcraft.logic.registry.platform.MahjongModuleRegistryImpl
@@ -82,7 +84,7 @@ class CommittedFactsDispatcherTest {
             exclusions = GameEventExclusions(),
             failurePolicy = LinkageIsolatingExtensionFailurePolicy(),
             markerResolvers = GameEventPublicMarkerResolverRegistry(),
-            statistics = MatchStatisticsService(MahjongModuleRegistryImpl(), { false }, TestCoroutineDispatchers()),
+            statistics = MatchStatisticsService(MahjongModuleRegistryImpl(), PlayerStatisticsItemEvaluator(PlayerStatisticsItemRegistry()), { false }, TestCoroutineDispatchers()),
         )
         val current = WorldRuntimeTestSupport.server()
         val binding = GameEventContexts.install({ current }) { true }
@@ -128,7 +130,7 @@ class CommittedFactsDispatcherTest {
             exclusions = exclusions,
             failurePolicy = LinkageIsolatingExtensionFailurePolicy(),
             markerResolvers = GameEventPublicMarkerResolverRegistry(),
-            statistics = MatchStatisticsService(MahjongModuleRegistryImpl(), { false }, TestCoroutineDispatchers()),
+            statistics = MatchStatisticsService(MahjongModuleRegistryImpl(), PlayerStatisticsItemEvaluator(PlayerStatisticsItemRegistry()), { false }, TestCoroutineDispatchers()),
         )
         val received = mutableListOf<String>()
         var observedGame: Game? = null

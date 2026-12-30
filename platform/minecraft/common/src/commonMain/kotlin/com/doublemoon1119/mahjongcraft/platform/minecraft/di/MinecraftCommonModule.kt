@@ -49,6 +49,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.showcase.WinCelebratio
 import com.doublemoon1119.mahjongcraft.platform.minecraft.showcase.WinCelebrationShowcaseRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.sound.GameActionSoundPresentationRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.sound.GameActionSoundPresentationRegistryImpl
+import com.doublemoon1119.mahjongcraft.platform.minecraft.statistics.PlayerStatisticsItemDisplayRegistry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.statistics.PlayerStatisticsItemDisplayRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.info.RoundInfoLineDisplayRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.info.RoundInfoLineDisplayRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.prop.TablePropDescriberRegistry
@@ -98,6 +100,7 @@ val minecraftCommonModule = module {
 
     single<PlayerPortraitSourceRegistryImpl>() bind PlayerPortraitSourceRegistry::class
     single<PublicPlayerIndicatorDisplayRegistryImpl>() bind PublicPlayerIndicatorDisplayRegistry::class
+    single<PlayerStatisticsItemDisplayRegistryImpl>() bind PlayerStatisticsItemDisplayRegistry::class
 
     single<RuleDecisionDisplayNameRegistryImpl>() bind RuleDecisionDisplayNameRegistry::class
 

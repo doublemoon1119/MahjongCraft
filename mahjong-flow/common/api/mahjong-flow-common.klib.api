@@ -81,6 +81,20 @@ final enum class com.doublemoon1119.mahjongcraft.flow.api.event.v0/WinMethod : k
     final fun values(): kotlin/Array<com.doublemoon1119.mahjongcraft.flow.api.event.v0/WinMethod> // com.doublemoon1119.mahjongcraft.flow.api.event.v0/WinMethod.values|values#static(){}[0]
 }
 
+final enum class com.doublemoon1119.mahjongcraft.flow.api.extension.v0/StatisticsActionType : kotlin/Enum<com.doublemoon1119.mahjongcraft.flow.api.extension.v0/StatisticsActionType> { // com.doublemoon1119.mahjongcraft.flow.api.extension.v0/StatisticsActionType|null[0]
+    enum entry CHI // com.doublemoon1119.mahjongcraft.flow.api.extension.v0/StatisticsActionType.CHI|null[0]
+    enum entry EXTENSION // com.doublemoon1119.mahjongcraft.flow.api.extension.v0/StatisticsActionType.EXTENSION|null[0]
+    enum entry OPEN_KAN // com.doublemoon1119.mahjongcraft.flow.api.extension.v0/StatisticsActionType.OPEN_KAN|null[0]
+    enum entry PON // com.doublemoon1119.mahjongcraft.flow.api.extension.v0/StatisticsActionType.PON|null[0]
+    enum entry SELF_KAN // com.doublemoon1119.mahjongcraft.flow.api.extension.v0/StatisticsActionType.SELF_KAN|null[0]
+
+    final val entries // com.doublemoon1119.mahjongcraft.flow.api.extension.v0/StatisticsActionType.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<com.doublemoon1119.mahjongcraft.flow.api.extension.v0/StatisticsActionType> // com.doublemoon1119.mahjongcraft.flow.api.extension.v0/StatisticsActionType.entries.<get-entries>|<get-entries>#static(){}[0]
+
+    final fun valueOf(kotlin/String): com.doublemoon1119.mahjongcraft.flow.api.extension.v0/StatisticsActionType // com.doublemoon1119.mahjongcraft.flow.api.extension.v0/StatisticsActionType.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<com.doublemoon1119.mahjongcraft.flow.api.extension.v0/StatisticsActionType> // com.doublemoon1119.mahjongcraft.flow.api.extension.v0/StatisticsActionType.values|values#static(){}[0]
+}
+
 final enum class com.doublemoon1119.mahjongcraft.flow.common.game.model/ContinuingWinSettlementDetail : kotlin/Enum<com.doublemoon1119.mahjongcraft.flow.common.game.model/ContinuingWinSettlementDetail> { // com.doublemoon1119.mahjongcraft.flow.common.game.model/ContinuingWinSettlementDetail|null[0]
     enum entry DETAILS_AT_ROUND_END // com.doublemoon1119.mahjongcraft.flow.common.game.model/ContinuingWinSettlementDetail.DETAILS_AT_ROUND_END|null[0]
     enum entry SCORE_CHANGES_ONLY // com.doublemoon1119.mahjongcraft.flow.common.game.model/ContinuingWinSettlementDetail.SCORE_CHANGES_ONLY|null[0]
@@ -180,6 +194,15 @@ abstract interface com.doublemoon1119.mahjongcraft.flow.api.registration.v0/Game
     abstract fun register(com.doublemoon1119.mahjongcraft.flow.api.extension.v0/GameEventPublicMarkerResolverDefinition) // com.doublemoon1119.mahjongcraft.flow.api.registration.v0/GameEventPublicMarkerResolverRegistrar.register|register(com.doublemoon1119.mahjongcraft.flow.api.extension.v0.GameEventPublicMarkerResolverDefinition){}[0]
 }
 
+abstract interface com.doublemoon1119.mahjongcraft.flow.api.registration.v0/PlayerStatisticsItemRegistrar { // com.doublemoon1119.mahjongcraft.flow.api.registration.v0/PlayerStatisticsItemRegistrar|null[0]
+    abstract val isFrozen // com.doublemoon1119.mahjongcraft.flow.api.registration.v0/PlayerStatisticsItemRegistrar.isFrozen|{}isFrozen[0]
+        abstract fun <get-isFrozen>(): kotlin/Boolean // com.doublemoon1119.mahjongcraft.flow.api.registration.v0/PlayerStatisticsItemRegistrar.isFrozen.<get-isFrozen>|<get-isFrozen>(){}[0]
+    abstract val registrationKeys // com.doublemoon1119.mahjongcraft.flow.api.registration.v0/PlayerStatisticsItemRegistrar.registrationKeys|{}registrationKeys[0]
+        abstract fun <get-registrationKeys>(): kotlin.collections/Set<kotlin/String> // com.doublemoon1119.mahjongcraft.flow.api.registration.v0/PlayerStatisticsItemRegistrar.registrationKeys.<get-registrationKeys>|<get-registrationKeys>(){}[0]
+
+    abstract fun register(com.doublemoon1119.mahjongcraft.flow.api.extension.v0/PlayerStatisticsItemsDefinition) // com.doublemoon1119.mahjongcraft.flow.api.registration.v0/PlayerStatisticsItemRegistrar.register|register(com.doublemoon1119.mahjongcraft.flow.api.extension.v0.PlayerStatisticsItemsDefinition){}[0]
+}
+
 abstract interface com.doublemoon1119.mahjongcraft.flow.api.registration.v0/WinCelebrationCueResolverRegistrar { // com.doublemoon1119.mahjongcraft.flow.api.registration.v0/WinCelebrationCueResolverRegistrar|null[0]
     abstract val registrationKeys // com.doublemoon1119.mahjongcraft.flow.api.registration.v0/WinCelebrationCueResolverRegistrar.registrationKeys|{}registrationKeys[0]
         abstract fun <get-registrationKeys>(): kotlin.collections/Set<kotlin/String> // com.doublemoon1119.mahjongcraft.flow.api.registration.v0/WinCelebrationCueResolverRegistrar.registrationKeys.<get-registrationKeys>|<get-registrationKeys>(){}[0]
@@ -239,6 +262,38 @@ sealed interface com.doublemoon1119.mahjongcraft.flow.api.event.v0/MatchEvent { 
         abstract fun <get-ruleModuleId>(): kotlin/String // com.doublemoon1119.mahjongcraft.flow.api.event.v0/MatchEvent.ruleModuleId.<get-ruleModuleId>|<get-ruleModuleId>(){}[0]
     abstract val venueId // com.doublemoon1119.mahjongcraft.flow.api.event.v0/MatchEvent.venueId|{}venueId[0]
         abstract fun <get-venueId>(): kotlin.uuid/Uuid // com.doublemoon1119.mahjongcraft.flow.api.event.v0/MatchEvent.venueId.<get-venueId>|<get-venueId>(){}[0]
+}
+
+sealed interface com.doublemoon1119.mahjongcraft.flow.api.extension.v0/PlayerStatisticsItem { // com.doublemoon1119.mahjongcraft.flow.api.extension.v0/PlayerStatisticsItem|null[0]
+    abstract val id // com.doublemoon1119.mahjongcraft.flow.api.extension.v0/PlayerStatisticsItem.id|{}id[0]
+        abstract fun <get-id>(): kotlin/String // com.doublemoon1119.mahjongcraft.flow.api.extension.v0/PlayerStatisticsItem.id.<get-id>|<get-id>(){}[0]
+
+    final class MatchShare : com.doublemoon1119.mahjongcraft.flow.api.extension.v0/PlayerStatisticsItem { // com.doublemoon1119.mahjongcraft.flow.api.extension.v0/PlayerStatisticsItem.MatchShare|null[0]
+        constructor <init>(kotlin/String, kotlin/Function1<com.doublemoon1119.mahjongcraft.flow.api.extension.v0/StatisticsMatchResult, kotlin/Boolean>) // com.doublemoon1119.mahjongcraft.flow.api.extension.v0/PlayerStatisticsItem.MatchShare.<init>|<init>(kotlin.String;kotlin.Function1<com.doublemoon1119.mahjongcraft.flow.api.extension.v0.StatisticsMatchResult,kotlin.Boolean>){}[0]
+
+        final val counts // com.doublemoon1119.mahjongcraft.flow.api.extension.v0/PlayerStatisticsItem.MatchShare.counts|{}counts[0]
+            final fun <get-counts>(): kotlin/Function1<com.doublemoon1119.mahjongcraft.flow.api.extension.v0/StatisticsMatchResult, kotlin/Boolean> // com.doublemoon1119.mahjongcraft.flow.api.extension.v0/PlayerStatisticsItem.MatchShare.counts.<get-counts>|<get-counts>(){}[0]
+        final val id // com.doublemoon1119.mahjongcraft.flow.api.extension.v0/PlayerStatisticsItem.MatchShare.id|{}id[0]
+            final fun <get-id>(): kotlin/String // com.doublemoon1119.mahjongcraft.flow.api.extension.v0/PlayerStatisticsItem.MatchShare.id.<get-id>|<get-id>(){}[0]
+    }
+
+    final class RoundShare : com.doublemoon1119.mahjongcraft.flow.api.extension.v0/PlayerStatisticsItem { // com.doublemoon1119.mahjongcraft.flow.api.extension.v0/PlayerStatisticsItem.RoundShare|null[0]
+        constructor <init>(kotlin/String, kotlin/Function1<com.doublemoon1119.mahjongcraft.flow.api.extension.v0/StatisticsAction, kotlin/Boolean>) // com.doublemoon1119.mahjongcraft.flow.api.extension.v0/PlayerStatisticsItem.RoundShare.<init>|<init>(kotlin.String;kotlin.Function1<com.doublemoon1119.mahjongcraft.flow.api.extension.v0.StatisticsAction,kotlin.Boolean>){}[0]
+
+        final val counts // com.doublemoon1119.mahjongcraft.flow.api.extension.v0/PlayerStatisticsItem.RoundShare.counts|{}counts[0]
+            final fun <get-counts>(): kotlin/Function1<com.doublemoon1119.mahjongcraft.flow.api.extension.v0/StatisticsAction, kotlin/Boolean> // com.doublemoon1119.mahjongcraft.flow.api.extension.v0/PlayerStatisticsItem.RoundShare.counts.<get-counts>|<get-counts>(){}[0]
+        final val id // com.doublemoon1119.mahjongcraft.flow.api.extension.v0/PlayerStatisticsItem.RoundShare.id|{}id[0]
+            final fun <get-id>(): kotlin/String // com.doublemoon1119.mahjongcraft.flow.api.extension.v0/PlayerStatisticsItem.RoundShare.id.<get-id>|<get-id>(){}[0]
+    }
+
+    final class WinAverage : com.doublemoon1119.mahjongcraft.flow.api.extension.v0/PlayerStatisticsItem { // com.doublemoon1119.mahjongcraft.flow.api.extension.v0/PlayerStatisticsItem.WinAverage|null[0]
+        constructor <init>(kotlin/String, kotlin/Function1<com.doublemoon1119.mahjongcraft.flow.api.extension.v0/StatisticsWin, kotlin/Int?>) // com.doublemoon1119.mahjongcraft.flow.api.extension.v0/PlayerStatisticsItem.WinAverage.<init>|<init>(kotlin.String;kotlin.Function1<com.doublemoon1119.mahjongcraft.flow.api.extension.v0.StatisticsWin,kotlin.Int?>){}[0]
+
+        final val amount // com.doublemoon1119.mahjongcraft.flow.api.extension.v0/PlayerStatisticsItem.WinAverage.amount|{}amount[0]
+            final fun <get-amount>(): kotlin/Function1<com.doublemoon1119.mahjongcraft.flow.api.extension.v0/StatisticsWin, kotlin/Int?> // com.doublemoon1119.mahjongcraft.flow.api.extension.v0/PlayerStatisticsItem.WinAverage.amount.<get-amount>|<get-amount>(){}[0]
+        final val id // com.doublemoon1119.mahjongcraft.flow.api.extension.v0/PlayerStatisticsItem.WinAverage.id|{}id[0]
+            final fun <get-id>(): kotlin/String // com.doublemoon1119.mahjongcraft.flow.api.extension.v0/PlayerStatisticsItem.WinAverage.id.<get-id>|<get-id>(){}[0]
+    }
 }
 
 sealed interface com.doublemoon1119.mahjongcraft.flow.api.extension.v0/TableStepEvent { // com.doublemoon1119.mahjongcraft.flow.api.extension.v0/TableStepEvent|null[0]
@@ -1156,6 +1211,22 @@ final class com.doublemoon1119.mahjongcraft.flow.api.extension.v0/MatchEndPublic
     final fun toString(): kotlin/String // com.doublemoon1119.mahjongcraft.flow.api.extension.v0/MatchEndPublicMarkerContext.toString|toString(){}[0]
 }
 
+final class com.doublemoon1119.mahjongcraft.flow.api.extension.v0/PlayerStatisticsItemsDefinition { // com.doublemoon1119.mahjongcraft.flow.api.extension.v0/PlayerStatisticsItemsDefinition|null[0]
+    constructor <init>(kotlin/String, kotlin.collections/List<com.doublemoon1119.mahjongcraft.flow.api.extension.v0/PlayerStatisticsItem>) // com.doublemoon1119.mahjongcraft.flow.api.extension.v0/PlayerStatisticsItemsDefinition.<init>|<init>(kotlin.String;kotlin.collections.List<com.doublemoon1119.mahjongcraft.flow.api.extension.v0.PlayerStatisticsItem>){}[0]
+
+    final val items // com.doublemoon1119.mahjongcraft.flow.api.extension.v0/PlayerStatisticsItemsDefinition.items|{}items[0]
+        final fun <get-items>(): kotlin.collections/List<com.doublemoon1119.mahjongcraft.flow.api.extension.v0/PlayerStatisticsItem> // com.doublemoon1119.mahjongcraft.flow.api.extension.v0/PlayerStatisticsItemsDefinition.items.<get-items>|<get-items>(){}[0]
+    final val ruleModuleId // com.doublemoon1119.mahjongcraft.flow.api.extension.v0/PlayerStatisticsItemsDefinition.ruleModuleId|{}ruleModuleId[0]
+        final fun <get-ruleModuleId>(): kotlin/String // com.doublemoon1119.mahjongcraft.flow.api.extension.v0/PlayerStatisticsItemsDefinition.ruleModuleId.<get-ruleModuleId>|<get-ruleModuleId>(){}[0]
+
+    final fun component1(): kotlin/String // com.doublemoon1119.mahjongcraft.flow.api.extension.v0/PlayerStatisticsItemsDefinition.component1|component1(){}[0]
+    final fun component2(): kotlin.collections/List<com.doublemoon1119.mahjongcraft.flow.api.extension.v0/PlayerStatisticsItem> // com.doublemoon1119.mahjongcraft.flow.api.extension.v0/PlayerStatisticsItemsDefinition.component2|component2(){}[0]
+    final fun copy(kotlin/String = ..., kotlin.collections/List<com.doublemoon1119.mahjongcraft.flow.api.extension.v0/PlayerStatisticsItem> = ...): com.doublemoon1119.mahjongcraft.flow.api.extension.v0/PlayerStatisticsItemsDefinition // com.doublemoon1119.mahjongcraft.flow.api.extension.v0/PlayerStatisticsItemsDefinition.copy|copy(kotlin.String;kotlin.collections.List<com.doublemoon1119.mahjongcraft.flow.api.extension.v0.PlayerStatisticsItem>){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.doublemoon1119.mahjongcraft.flow.api.extension.v0/PlayerStatisticsItemsDefinition.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.doublemoon1119.mahjongcraft.flow.api.extension.v0/PlayerStatisticsItemsDefinition.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.doublemoon1119.mahjongcraft.flow.api.extension.v0/PlayerStatisticsItemsDefinition.toString|toString(){}[0]
+}
+
 final class com.doublemoon1119.mahjongcraft.flow.api.extension.v0/RulePublicEventMarker { // com.doublemoon1119.mahjongcraft.flow.api.extension.v0/RulePublicEventMarker|null[0]
     constructor <init>(kotlin/String, kotlin.uuid/Uuid? = ..., com.doublemoon1119.mahjongcraft.flow.api.extension.v0/RulePublicEventQuantity? = ...) // com.doublemoon1119.mahjongcraft.flow.api.extension.v0/RulePublicEventMarker.<init>|<init>(kotlin.String;kotlin.uuid.Uuid?;com.doublemoon1119.mahjongcraft.flow.api.extension.v0.RulePublicEventQuantity?){}[0]
 
@@ -1189,6 +1260,52 @@ final class com.doublemoon1119.mahjongcraft.flow.api.extension.v0/RulePublicEven
     final fun equals(kotlin/Any?): kotlin/Boolean // com.doublemoon1119.mahjongcraft.flow.api.extension.v0/RulePublicEventQuantity.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // com.doublemoon1119.mahjongcraft.flow.api.extension.v0/RulePublicEventQuantity.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // com.doublemoon1119.mahjongcraft.flow.api.extension.v0/RulePublicEventQuantity.toString|toString(){}[0]
+}
+
+final class com.doublemoon1119.mahjongcraft.flow.api.extension.v0/StatisticsAction { // com.doublemoon1119.mahjongcraft.flow.api.extension.v0/StatisticsAction|null[0]
+    constructor <init>(com.doublemoon1119.mahjongcraft.flow.api.extension.v0/StatisticsActionType, kotlin/String? = ...) // com.doublemoon1119.mahjongcraft.flow.api.extension.v0/StatisticsAction.<init>|<init>(com.doublemoon1119.mahjongcraft.flow.api.extension.v0.StatisticsActionType;kotlin.String?){}[0]
+
+    final val extensionActionId // com.doublemoon1119.mahjongcraft.flow.api.extension.v0/StatisticsAction.extensionActionId|{}extensionActionId[0]
+        final fun <get-extensionActionId>(): kotlin/String? // com.doublemoon1119.mahjongcraft.flow.api.extension.v0/StatisticsAction.extensionActionId.<get-extensionActionId>|<get-extensionActionId>(){}[0]
+    final val type // com.doublemoon1119.mahjongcraft.flow.api.extension.v0/StatisticsAction.type|{}type[0]
+        final fun <get-type>(): com.doublemoon1119.mahjongcraft.flow.api.extension.v0/StatisticsActionType // com.doublemoon1119.mahjongcraft.flow.api.extension.v0/StatisticsAction.type.<get-type>|<get-type>(){}[0]
+
+    final fun component1(): com.doublemoon1119.mahjongcraft.flow.api.extension.v0/StatisticsActionType // com.doublemoon1119.mahjongcraft.flow.api.extension.v0/StatisticsAction.component1|component1(){}[0]
+    final fun component2(): kotlin/String? // com.doublemoon1119.mahjongcraft.flow.api.extension.v0/StatisticsAction.component2|component2(){}[0]
+    final fun copy(com.doublemoon1119.mahjongcraft.flow.api.extension.v0/StatisticsActionType = ..., kotlin/String? = ...): com.doublemoon1119.mahjongcraft.flow.api.extension.v0/StatisticsAction // com.doublemoon1119.mahjongcraft.flow.api.extension.v0/StatisticsAction.copy|copy(com.doublemoon1119.mahjongcraft.flow.api.extension.v0.StatisticsActionType;kotlin.String?){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.doublemoon1119.mahjongcraft.flow.api.extension.v0/StatisticsAction.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.doublemoon1119.mahjongcraft.flow.api.extension.v0/StatisticsAction.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.doublemoon1119.mahjongcraft.flow.api.extension.v0/StatisticsAction.toString|toString(){}[0]
+}
+
+final class com.doublemoon1119.mahjongcraft.flow.api.extension.v0/StatisticsMatchResult { // com.doublemoon1119.mahjongcraft.flow.api.extension.v0/StatisticsMatchResult|null[0]
+    constructor <init>(kotlin/String, com.doublemoon1119.mahjongcraft.logic.config/MahjongRuleConfig, kotlin/Int, kotlin/Int) // com.doublemoon1119.mahjongcraft.flow.api.extension.v0/StatisticsMatchResult.<init>|<init>(kotlin.String;com.doublemoon1119.mahjongcraft.logic.config.MahjongRuleConfig;kotlin.Int;kotlin.Int){}[0]
+
+    final val finalRank // com.doublemoon1119.mahjongcraft.flow.api.extension.v0/StatisticsMatchResult.finalRank|{}finalRank[0]
+        final fun <get-finalRank>(): kotlin/Int // com.doublemoon1119.mahjongcraft.flow.api.extension.v0/StatisticsMatchResult.finalRank.<get-finalRank>|<get-finalRank>(){}[0]
+    final val finalScore // com.doublemoon1119.mahjongcraft.flow.api.extension.v0/StatisticsMatchResult.finalScore|{}finalScore[0]
+        final fun <get-finalScore>(): kotlin/Int // com.doublemoon1119.mahjongcraft.flow.api.extension.v0/StatisticsMatchResult.finalScore.<get-finalScore>|<get-finalScore>(){}[0]
+    final val reasonId // com.doublemoon1119.mahjongcraft.flow.api.extension.v0/StatisticsMatchResult.reasonId|{}reasonId[0]
+        final fun <get-reasonId>(): kotlin/String // com.doublemoon1119.mahjongcraft.flow.api.extension.v0/StatisticsMatchResult.reasonId.<get-reasonId>|<get-reasonId>(){}[0]
+    final val ruleConfig // com.doublemoon1119.mahjongcraft.flow.api.extension.v0/StatisticsMatchResult.ruleConfig|{}ruleConfig[0]
+        final fun <get-ruleConfig>(): com.doublemoon1119.mahjongcraft.logic.config/MahjongRuleConfig // com.doublemoon1119.mahjongcraft.flow.api.extension.v0/StatisticsMatchResult.ruleConfig.<get-ruleConfig>|<get-ruleConfig>(){}[0]
+}
+
+final class com.doublemoon1119.mahjongcraft.flow.api.extension.v0/StatisticsWin { // com.doublemoon1119.mahjongcraft.flow.api.extension.v0/StatisticsWin|null[0]
+    constructor <init>(kotlin/String, com.doublemoon1119.mahjongcraft.flow.api.event.v0/WinMethod, kotlin/Int, kotlin/Int, kotlin.collections/List<com.doublemoon1119.mahjongcraft.logic.table/SettlementPaymentReason>, kotlin.collections/List<com.doublemoon1119.mahjongcraft.flow.api.event.v0/WinDetailField>) // com.doublemoon1119.mahjongcraft.flow.api.extension.v0/StatisticsWin.<init>|<init>(kotlin.String;com.doublemoon1119.mahjongcraft.flow.api.event.v0.WinMethod;kotlin.Int;kotlin.Int;kotlin.collections.List<com.doublemoon1119.mahjongcraft.logic.table.SettlementPaymentReason>;kotlin.collections.List<com.doublemoon1119.mahjongcraft.flow.api.event.v0.WinDetailField>){}[0]
+
+    final val detailFields // com.doublemoon1119.mahjongcraft.flow.api.extension.v0/StatisticsWin.detailFields|{}detailFields[0]
+        final fun <get-detailFields>(): kotlin.collections/List<com.doublemoon1119.mahjongcraft.flow.api.event.v0/WinDetailField> // com.doublemoon1119.mahjongcraft.flow.api.extension.v0/StatisticsWin.detailFields.<get-detailFields>|<get-detailFields>(){}[0]
+    final val method // com.doublemoon1119.mahjongcraft.flow.api.extension.v0/StatisticsWin.method|{}method[0]
+        final fun <get-method>(): com.doublemoon1119.mahjongcraft.flow.api.event.v0/WinMethod // com.doublemoon1119.mahjongcraft.flow.api.extension.v0/StatisticsWin.method.<get-method>|<get-method>(){}[0]
+    final val outcomeId // com.doublemoon1119.mahjongcraft.flow.api.extension.v0/StatisticsWin.outcomeId|{}outcomeId[0]
+        final fun <get-outcomeId>(): kotlin/String // com.doublemoon1119.mahjongcraft.flow.api.extension.v0/StatisticsWin.outcomeId.<get-outcomeId>|<get-outcomeId>(){}[0]
+    final val paymentReasons // com.doublemoon1119.mahjongcraft.flow.api.extension.v0/StatisticsWin.paymentReasons|{}paymentReasons[0]
+        final fun <get-paymentReasons>(): kotlin.collections/List<com.doublemoon1119.mahjongcraft.logic.table/SettlementPaymentReason> // com.doublemoon1119.mahjongcraft.flow.api.extension.v0/StatisticsWin.paymentReasons.<get-paymentReasons>|<get-paymentReasons>(){}[0]
+    final val scoreChange // com.doublemoon1119.mahjongcraft.flow.api.extension.v0/StatisticsWin.scoreChange|{}scoreChange[0]
+        final fun <get-scoreChange>(): kotlin/Int // com.doublemoon1119.mahjongcraft.flow.api.extension.v0/StatisticsWin.scoreChange.<get-scoreChange>|<get-scoreChange>(){}[0]
+    final val turn // com.doublemoon1119.mahjongcraft.flow.api.extension.v0/StatisticsWin.turn|{}turn[0]
+        final fun <get-turn>(): kotlin/Int // com.doublemoon1119.mahjongcraft.flow.api.extension.v0/StatisticsWin.turn.<get-turn>|<get-turn>(){}[0]
 }
 
 final class com.doublemoon1119.mahjongcraft.flow.api.extension.v0/TableStep { // com.doublemoon1119.mahjongcraft.flow.api.extension.v0/TableStep|null[0]
