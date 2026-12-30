@@ -17,6 +17,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinRoundContinuati
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinRoundDirective
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.WinCelebrationCueFailureReporter
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.WinCelebrationCueResolverRegistryImpl
+import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.PlayerStatisticsItemRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.WinRoundContinuationResolver
 import com.doublemoon1119.mahjongcraft.flow.server.game.action.ExtensionGameActionCommandFactoryRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.command.ExtensionGameCommandExecutorRegistry
@@ -54,6 +55,7 @@ class CoreExtensionRegistriesTest {
         assertTrue(registries.tileTypeRegistry.isFrozen)
         assertTrue(registries.winSettlementDetailResolverRegistry.isFrozen)
         assertTrue(registries.gameEventPublicMarkerResolverRegistry.isFrozen)
+        assertTrue(registries.playerStatisticsItemRegistry.isFrozen)
         assertFailsWith<IllegalStateException> {
             registries.aiStrategyRegistry.register(MahjongAiStrategyDefinition("example:late") { RandomAiStrategy(it) })
         }
@@ -167,5 +169,6 @@ class CoreExtensionRegistriesTest {
         winRoundContinuationResolverRegistry = WinRoundContinuationResolverRegistry(),
         winSettlementDetailResolverRegistry = WinSettlementDetailResolverRegistry(bundledCoreExtensionRegistries().componentRegistry, ExtensionFailurePolicy.Default, WinSettlementDetailFailureReporter.NONE),
         gameEventPublicMarkerResolverRegistry = GameEventPublicMarkerResolverRegistry(),
+        playerStatisticsItemRegistry = PlayerStatisticsItemRegistry(),
     )
 }

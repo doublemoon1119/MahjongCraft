@@ -1,5 +1,7 @@
 package com.doublemoon1119.mahjongcraft.storage.history.sqlite
 
+import com.doublemoon1119.mahjongcraft.storage.common.sqlite.SqlArgument
+import com.doublemoon1119.mahjongcraft.storage.common.sqlite.SqlStatement
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -30,15 +32,15 @@ class HistorySqlStatementTest {
         }
         assertEquals(
             expected = listOf(
-                HistorySqlArgument.Text(hostile("player")),
-                HistorySqlArgument.Text(hostile("excluded")),
-                HistorySqlArgument.Text(hostile("match")),
-                HistorySqlArgument.Text(hostile("participant")),
-                HistorySqlArgument.Text(hostile("player")),
-                HistorySqlArgument.Text(hostile("rule")),
-                HistorySqlArgument.Integer(5L),
-                HistorySqlArgument.Integer(5L),
-                HistorySqlArgument.Text(hostile("cursor")),
+                SqlArgument.Text(hostile("player")),
+                SqlArgument.Text(hostile("excluded")),
+                SqlArgument.Text(hostile("match")),
+                SqlArgument.Text(hostile("participant")),
+                SqlArgument.Text(hostile("player")),
+                SqlArgument.Text(hostile("rule")),
+                SqlArgument.Integer(5L),
+                SqlArgument.Integer(5L),
+                SqlArgument.Text(hostile("cursor")),
             ),
             actual = statements.page().arguments,
         )
@@ -118,10 +120,10 @@ class HistorySqlStatementTest {
         assertPlaceholdersMatch(statement)
         assertEquals(
             expected = listOf(
-                HistorySqlArgument.Text(hostile("excluded")),
-                HistorySqlArgument.Integer(9L),
-                HistorySqlArgument.Integer(9L),
-                HistorySqlArgument.Text(hostile("cursor")),
+                SqlArgument.Text(hostile("excluded")),
+                SqlArgument.Integer(9L),
+                SqlArgument.Integer(9L),
+                SqlArgument.Text(hostile("cursor")),
             ),
             actual = statement.arguments,
         )
@@ -134,7 +136,7 @@ class HistorySqlStatementTest {
      *
      * @param statement 要檢查的查詢。
      */
-    private fun assertPlaceholdersMatch(statement: HistorySqlStatement) {
+    private fun assertPlaceholdersMatch(statement: SqlStatement) {
         assertEquals(statement.arguments.size, statement.sql.count { it == '?' }, statement.sql)
     }
 

@@ -119,6 +119,15 @@ object TaiwanTranslationKeys {
     /** 牌譜上補花紀錄的用語。 */
     const val HISTORY_REPLACEMENT: String = "mahjongcraft.taiwan.history_screen.replacement"
 
+    /** 統計項目「平均台數」的名稱。 */
+    const val STATISTICS_WIN_TAI: String = "mahjongcraft.taiwan.statistics.win_tai"
+
+    /** 統計項目「平均台數」的說明。 */
+    const val STATISTICS_WIN_TAI_TOOLTIP: String = "mahjongcraft.taiwan.statistics.win_tai.tooltip"
+
+    /** 對局數據中台型達成次數的標題。 */
+    const val STATISTICS_PATTERNS: String = "mahjongcraft.taiwan.statistics.patterns"
+
     /** 本物件列出的全部 key，語系檔必須提供。 */
     val ALL: Set<String> = setOf(
         RULE_NAME,
@@ -160,5 +169,8 @@ object TaiwanTranslationKeys {
         SETTLEMENT_DEALER_TAI_TOTAL,
         HISTORY_TILE_AREA_FLOWERS,
         HISTORY_REPLACEMENT,
+        STATISTICS_WIN_TAI,
+        STATISTICS_WIN_TAI_TOOLTIP,
+        STATISTICS_PATTERNS,
     )
 }

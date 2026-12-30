@@ -25,6 +25,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.Hi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.HistoryTileSetAsideDisplayRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.HudPreviewScenarioRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.MinecraftTileAssetRegistrar
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.PlayerStatisticsItemDisplayRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.PublicPlayerIndicatorDisplayRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.RoundInfoLineDisplayRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.RoundOutcomeDisplayNameRegistrar
@@ -50,6 +51,10 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.WinS
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.WinSettlementPresentationFieldProviderDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.sound.v0.GameActionSoundDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.sound.v0.GameActionSoundPresentation
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.statistics.v0.PlayerStatisticsItemDisplay
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.statistics.v0.PlayerStatisticsItemDisplayDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.statistics.v0.StatisticsBadgeDisplayDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.statistics.v0.StatisticsWinDisplayDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.BuiltInTablePropKinds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.RoundInfoLineDisplay
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.RoundInfoLineDisplayDefinition
@@ -64,6 +69,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TileLabelD
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TileStyleDisplayNameDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.blackTextOnRedTile
 import com.doublemoon1119.mahjongcraft.rules.riichi.flow.RiichiRoundOutcomeIds
+import com.doublemoon1119.mahjongcraft.rules.riichi.flow.RiichiStatisticsItems
 import com.doublemoon1119.mahjongcraft.rules.riichi.flow.RiichiWinSettlementIds
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.action.RiichiGameAction
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiExhaustiveDrawReason
@@ -267,6 +273,23 @@ object RiichiMinecraftMahjongExtension : MinecraftMahjongExtension {
         }
         RiichiWinSettlementTemplates.INDICATOR_FIELDS.forEach { fieldId ->
             registry.register(WinSettlementPresentationFieldProviderDefinition(fieldId) { snapshot -> RiichiWinSettlementTemplates.indicatorTiles(snapshot, fieldId) })
+        }
+    }
+
+    override fun registerPlayerStatisticsItemDisplays(registry: PlayerStatisticsItemDisplayRegistrar) {
+        registry.register(PlayerStatisticsItemDisplayDefinition(RiichiStatisticsItems.RIICHI_RATE, PlayerStatisticsItemDisplay(RiichiTranslationKeys.STATISTICS_RIICHI_RATE, RiichiTranslationKeys.STATISTICS_RIICHI_RATE_TOOLTIP)))
+        registry.register(PlayerStatisticsItemDisplayDefinition(RiichiStatisticsItems.WIN_POINTS, PlayerStatisticsItemDisplay(RiichiTranslationKeys.STATISTICS_WIN_POINTS, RiichiTranslationKeys.STATISTICS_WIN_POINTS_TOOLTIP, fractionDigits = 0)))
+        registry.register(PlayerStatisticsItemDisplayDefinition(RiichiStatisticsItems.BUSTED_RATE, PlayerStatisticsItemDisplay(RiichiTranslationKeys.STATISTICS_BUSTED_RATE, RiichiTranslationKeys.STATISTICS_BUSTED_RATE_TOOLTIP)))
+        RIICHI_FAMILY_RULE_MODULE_IDS.forEach { ruleModuleId ->
+            registry.registerBadges(StatisticsBadgeDisplayDefinition(ruleModuleId = ruleModuleId, rootAdvancementId = "mahjongcraft:riichi/root"))
+            registry.registerWin(
+                definition = StatisticsWinDisplayDefinition(
+                    ruleModuleId = ruleModuleId,
+                    patternsNameKey = RiichiTranslationKeys.STATISTICS_PATTERNS,
+                    amountEntryIds = RiichiStatisticsItems.DORA_ENTRIES,
+                    sizeText = RiichiWinSettlementDetailTexts::sizeText,
+                ),
+            )
         }
     }
 

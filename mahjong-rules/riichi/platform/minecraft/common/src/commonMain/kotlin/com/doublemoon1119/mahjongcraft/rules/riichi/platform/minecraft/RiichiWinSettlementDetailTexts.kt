@@ -7,6 +7,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.Fall
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.PresentationValue
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.WinSettlementDetailTextFormatter
 import com.doublemoon1119.mahjongcraft.rules.riichi.flow.RiichiWinSettlementIds
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.scoring.RiichiHandLimit
 import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.text.RiichiTranslationKeys
 import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.text.RiichiYakuTranslationKeys
 
@@ -65,6 +66,28 @@ internal object RiichiWinSettlementDetailTexts {
     /** 役滿合計欄位：役滿、兩倍役滿等倍數名稱。 */
     val yakumanTotal: WinSettlementDetailTextFormatter = quantitiesFormatter { quantities ->
         quantities.singleOrNull()?.takeIf { it.unitId == RiichiWinSettlementIds.YAKUMAN }?.let { yakumanText(it.amount) }
+    }
+
+    /**
+     * 和牌大小的稱呼：役滿倍數、滿貫以上的級距，或不到滿貫時的翻符。
+     *
+     * @param quantities 以詳情欄位 ID 索引的數值。
+     * @return 稱呼。沒有翻符或役滿倍數時為 null。
+     */
+    fun sizeText(quantities: Map<String, List<WinSettlementQuantity>>): PresentationValue.TextValue? {
+        quantities[RiichiWinSettlementIds.YAKUMAN_TOTAL_FIELD]?.let { return yakumanTotal.quantities(it) }
+        val values = quantities[RiichiWinSettlementIds.HAN_FU_FIELD] ?: return null
+        val han = values.firstOrNull { it.unitId == RiichiWinSettlementIds.HAN }?.amount
+        val limit = han?.let { RiichiHandLimit.of(han = it, fu = values.firstOrNull { value -> value.unitId == RiichiWinSettlementIds.FU }?.amount ?: 0) }
+        val limitKey = when (limit) {
+            RiichiHandLimit.MANGAN -> RiichiTranslationKeys.SETTLEMENT_LIMIT_MANGAN
+            RiichiHandLimit.HANEMAN -> RiichiTranslationKeys.SETTLEMENT_LIMIT_HANEMAN
+            RiichiHandLimit.BAIMAN -> RiichiTranslationKeys.SETTLEMENT_LIMIT_BAIMAN
+            RiichiHandLimit.SANBAIMAN -> RiichiTranslationKeys.SETTLEMENT_LIMIT_SANBAIMAN
+            RiichiHandLimit.COUNTED_YAKUMAN -> RiichiTranslationKeys.SETTLEMENT_LIMIT_COUNTED_YAKUMAN
+            null -> null
+        }
+        return limitKey?.let { PresentationValue.TextValue(it) } ?: hanFu.quantities(values)
     }
 
     /**

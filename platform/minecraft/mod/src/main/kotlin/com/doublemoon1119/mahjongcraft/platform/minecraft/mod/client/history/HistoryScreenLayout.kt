@@ -175,6 +175,15 @@ internal data class HistoryScreenLayout(
 
         /** 下界。 */
         val bottom: Int get() = y + height
+
+        /**
+         * 範圍是否包含一個位置。
+         *
+         * @param pointerX 水平座標。
+         * @param pointerY 垂直座標。
+         * @return 包含時為 true。
+         */
+        fun contains(pointerX: Double, pointerY: Double): Boolean = pointerX >= x && pointerX < right && pointerY >= y && pointerY < bottom
     }
 
     internal companion object {

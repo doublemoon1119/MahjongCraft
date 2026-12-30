@@ -65,6 +65,22 @@ class MinecraftServerConfigTomlCodecTest {
         assertEquals(512, config.history.sqlite.maxDiskMiB)
     }
 
+    /** 對局數據設定超出範圍或公開範圍不認識時，錯誤訊息指出欄位。 */
+    @Test
+    fun `invalid statistics settings name their field`() {
+        mapOf(
+            "query-minimum-interval-ms" to "49",
+            "query-max-outstanding" to "65",
+            "query-rejection-reply-interval-ms" to "249",
+            "default-visibility" to "\"friends\"",
+            "share-interval-seconds" to "4",
+            "share-duration-minutes" to "1441",
+        ).forEach { (field, value) ->
+            val failure = assertFailsWith<InvalidMinecraftServerConfigException>(field) { codec.decode("[statistics]\n$field = $value") }
+            assertTrue(failure.message.orEmpty().contains("statistics.$field"), failure.message)
+        }
+    }
+
     /** 缺少可選 section 或欄位時應使用程式預設值。 */
     @Test
     fun `test missing optional fields use defaults`() {
@@ -81,6 +97,7 @@ class MinecraftServerConfigTomlCodecTest {
         assertEquals(OrphanedTablePolicy.REMOVE_ALL, config.orphanedTablePolicy)
         assertEquals(true, config.mahjongTilePhysicalCollisionEnabled)
         assertEquals(MinecraftHistoryConfig(), config.history)
+        assertEquals(MinecraftStatisticsConfig(), config.statistics)
     }
 
     /** 未知欄位不得被忽略。 */

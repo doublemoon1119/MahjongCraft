@@ -7,6 +7,17 @@ import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.ReplayP
 import com.doublemoon1119.mahjongcraft.logic.registry.platform.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.rules.testing.bundledPersistenceRegistries
 import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledRuleModules
+import com.doublemoon1119.mahjongcraft.storage.common.sqlite.SqliteFailureException
+import com.doublemoon1119.mahjongcraft.storage.common.sqlite.StorageLog
+import com.doublemoon1119.mahjongcraft.storage.common.sqlite.StorageLogLevel
+import com.doublemoon1119.mahjongcraft.storage.common.testing.InterceptingDriver
+import com.doublemoon1119.mahjongcraft.storage.common.testing.SilentStorageLog
+import com.doublemoon1119.mahjongcraft.storage.common.testing.WrappedSqliteConnections
+import com.doublemoon1119.mahjongcraft.storage.common.testing.createTestDirectory
+import com.doublemoon1119.mahjongcraft.storage.common.testing.executeSql
+import com.doublemoon1119.mahjongcraft.storage.common.testing.fileConnections
+import com.doublemoon1119.mahjongcraft.storage.common.testing.querySql
+import com.doublemoon1119.mahjongcraft.storage.common.testing.resolve
 import kotlinx.coroutines.test.runTest
 import kotlinx.io.files.Path
 import kotlin.test.Test
@@ -42,8 +53,8 @@ class DamagedReplayRepairTest {
         assertEquals(emptyList(), store.readPending(matchId.toString()))
         store.close()
         assertEquals(original, readStoredReplay(path, matchId.toString()))
-        assertEquals(1, log.count(HistoryLogLevel.INFO))
-        assertEquals(0, log.count(HistoryLogLevel.WARN))
+        assertEquals(1, log.count(StorageLogLevel.INFO))
+        assertEquals(0, log.count(StorageLogLevel.WARN))
     }
 
     /** 連線期間才存入資料庫的事件，存完後就用來重建。待寫佇列還有同場的事件時先等待。 */
@@ -100,7 +111,7 @@ class DamagedReplayRepairTest {
 
             assertUnchanged(path, storedEvents(), change)
 
-            assertEquals(1, log.count(HistoryLogLevel.WARN), change)
+            assertEquals(1, log.count(StorageLogLevel.WARN), change)
         }
     }
 
@@ -113,7 +124,7 @@ class DamagedReplayRepairTest {
 
             assertUnchanged(databaseWithArchivedMatch(), records, "sequences: ${records.map { it.sequence }}")
 
-            assertEquals(1, log.count(HistoryLogLevel.WARN))
+            assertEquals(1, log.count(StorageLogLevel.WARN))
         }
     }
 
@@ -124,7 +135,7 @@ class DamagedReplayRepairTest {
         assertUnchanged(intact, storedEvents(), "intact", change = null)
         assertUnchanged(databaseWithArchivedMatch(), storedEvents(), "newer", change = "UPDATE history_replay SET format_version = 99, payload = x'00'")
 
-        assertEquals(0, log.count(HistoryLogLevel.WARN))
+        assertEquals(0, log.count(StorageLogLevel.WARN))
     }
 
     /** 已清理、停止記錄或有缺口的場次不重建。 */
@@ -186,7 +197,7 @@ class DamagedReplayRepairTest {
     fun `a change after the check is not overwritten`() = runTest {
         val path = databaseWithArchivedMatch()
         var record: HistoryArchiveRecord? = null
-        val source = openHistory(createHistoryDirectory("mahjongcraft-history-repair-source-").resolve("history.sqlite"))
+        val source = openHistory(createTestDirectory("mahjongcraft-history-repair-source-").resolve("history.sqlite"))
         source.appendPendingBatch(storedEvents())
         archiveService().archiveReady(source, AuthoritativeStateSnapshot(), scanAllPending = true) { record = it }
         source.close()
@@ -212,7 +223,7 @@ class DamagedReplayRepairTest {
         val damaged = replayBytes(path)
         var failures = 0
         val store = SqliteHistoryStore.open(
-            connections = WrappedHistoryConnections(fileConnections(path.toString())) { connection ->
+            connections = WrappedSqliteConnections(fileConnections(path.toString())) { connection ->
                 InterceptingDriver(connection) { sql ->
                     if (failures == 0 && sql.startsWith("DELETE FROM history_pending_event")) {
                         failures++
@@ -221,7 +232,7 @@ class DamagedReplayRepairTest {
                     sql
                 }
             },
-            log = SilentHistoryLog,
+            log = SilentStorageLog,
             migrations = historySchemaMigrations,
         )
         store.appendPendingBatch(storedEvents())
@@ -265,7 +276,7 @@ class DamagedReplayRepairTest {
      * @return 資料庫檔案位置。
      */
     private suspend fun databaseWithArchivedMatch(): Path {
-        val path = createHistoryDirectory("mahjongcraft-history-repair-").resolve("history.sqlite")
+        val path = createTestDirectory("mahjongcraft-history-repair-").resolve("history.sqlite")
         val store = openHistory(path)
         store.appendPendingBatch(storedEvents())
         assertEquals(1, archiveService().archiveReady(store, AuthoritativeStateSnapshot(), scanAllPending = true))
@@ -314,9 +325,9 @@ class DamagedReplayRepairTest {
     )
 
     /** 留下每一則訊息的等級。 */
-    private class RecordingHistoryLog : HistoryLog {
+    private class RecordingHistoryLog : StorageLog {
         /** 依序記下的等級。 */
-        val entries = mutableListOf<HistoryLogLevel>()
+        val entries = mutableListOf<StorageLogLevel>()
 
         /**
          * 計算一種等級的訊息數量。
@@ -324,11 +335,11 @@ class DamagedReplayRepairTest {
          * @param level 等級。
          * @return 訊息數量。
          */
-        fun count(level: HistoryLogLevel): Int = entries.count { it == level }
+        fun count(level: StorageLogLevel): Int = entries.count { it == level }
 
-        override fun isEnabled(source: String, level: HistoryLogLevel): Boolean = true
+        override fun isEnabled(source: String, level: StorageLogLevel): Boolean = true
 
-        override fun log(source: String, level: HistoryLogLevel, message: String, cause: Throwable?) {
+        override fun log(source: String, level: StorageLogLevel, message: String, cause: Throwable?) {
             entries += level
         }
     }

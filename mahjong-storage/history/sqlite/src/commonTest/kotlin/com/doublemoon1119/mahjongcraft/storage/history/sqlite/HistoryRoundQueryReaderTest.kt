@@ -10,6 +10,9 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryRe
 import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.ReplayReadDiagnostics
 import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.ReplayReadError
 import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.ReplayReadResult
+import com.doublemoon1119.mahjongcraft.storage.common.testing.createTestDirectory
+import com.doublemoon1119.mahjongcraft.storage.common.testing.executeSql
+import com.doublemoon1119.mahjongcraft.storage.common.testing.resolve
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
 import kotlinx.io.files.Path
@@ -278,7 +281,7 @@ class HistoryRoundQueryReaderTest {
     )
 
     /** 建立新的 SQLite 歷史資料庫。 */
-    private suspend fun openDatabase(): SqliteHistoryStore = openHistory(createHistoryDirectory("mahjongcraft-round-reader-").resolve("history.sqlite"))
+    private suspend fun openDatabase(): SqliteHistoryStore = openHistory(createTestDirectory("mahjongcraft-round-reader-").resolve("history.sqlite"))
 
     /**
      * 寫入可供查詢的完整對局摘要與 Replay。

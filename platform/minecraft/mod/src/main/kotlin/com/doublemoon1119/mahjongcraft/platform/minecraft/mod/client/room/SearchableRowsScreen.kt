@@ -16,22 +16,24 @@ import net.minecraft.client.gui.screens.Screen
 import net.minecraft.network.chat.Component
 
 /**
- * 從房間畫面開啟的可搜尋玩家清單：上方是搜尋欄，中間是附有一個按鈕的玩家列，下方是按鈕列。
+ * 可搜尋的玩家清單：上方是搜尋欄，中間是附有一個按鈕的玩家列，下方是按鈕列。
  *
  * - 只建立看得見的列。清單更新時只重建各列的按鈕，搜尋欄保留焦點與游標。
  * - 重新配置畫面時保留搜尋文字與捲動位置。改變搜尋文字時回到頂端。
  *
  * @param T 一列代表的玩家。
  * @param title 畫面標題。
- * @property parent 關閉後返回的房間畫面。
+ * @property parent 關閉後返回的畫面。
  * @property searchHint 搜尋欄的提示。
  * @property maximumSearchLength 搜尋文字的長度上限。
+ * @property leaveKey 右下角離開按鈕的語言鍵。
  */
 internal abstract class SearchableRowsScreen<T>(
     title: Component,
     private val parent: Screen,
     private val searchHint: Component,
     private val maximumSearchLength: Int,
+    private val leaveKey: String = MinecraftRoomScreenKeys.DONE,
 ) : MahjongScreen(title) {
     /** 清單的捲動狀態。 */
     private val scroll = ScrollState()
@@ -97,7 +99,7 @@ internal abstract class SearchableRowsScreen<T>(
     protected abstract fun emptyTextKey(): String
 
     /**
-     * 在底部按鈕列加入「完成」以外的按鈕。
+     * 在底部按鈕列加入離開以外的按鈕。
      *
      * @param frame 畫面版面。
      */
@@ -117,11 +119,18 @@ internal abstract class SearchableRowsScreen<T>(
         addFooterButtons(frame)
         val footer = frame.footer(buttonCount = FOOTER_SLOTS)
         addRenderableWidget(
-            RestartableMarqueeButtonWidget.builder(Component.translatable(MinecraftRoomScreenKeys.DONE)) { onClose() }
+            RestartableMarqueeButtonWidget.builder(Component.translatable(leaveKey)) { onClose() }
                 .dimensions(footer.buttonX(FOOTER_SLOTS - 1), frame.footerY, footer.buttonWidth(FOOTER_SLOTS - 1), FormScreenLayout.BUTTON_HEIGHT).build(),
         )
         refreshRows()
     }
+
+    /**
+     * 在搜尋欄輸入文字，取代原本的內容。
+     *
+     * @param text 搜尋文字。
+     */
+    protected fun enterSearch(text: String) = search.setValue(text)
 
     /** 重新取得資料並重建可見列，保留搜尋焦點。 */
     protected open fun refreshRows() {
@@ -217,7 +226,7 @@ internal abstract class SearchableRowsScreen<T>(
 
     override fun isPauseScreen(): Boolean = false
 
-    /** 兩種清單共用的尺寸與顏色。 */
+    /** 各種清單共用的尺寸與顏色。 */
     protected companion object {
         /** 搜尋欄的上界。 */
         private const val SEARCH_Y: Int = FormScreenLayout.TITLE_BOTTOM
@@ -240,7 +249,7 @@ internal abstract class SearchableRowsScreen<T>(
         /** 文字與列左緣的距離。 */
         const val TEXT_LEFT: Int = 36
 
-        /** 底部按鈕列的格數。完成固定在最右一格。 */
+        /** 底部按鈕列的格數。離開固定在最右一格。 */
         const val FOOTER_SLOTS: Int = 4
 
         /** 名稱的顏色。 */

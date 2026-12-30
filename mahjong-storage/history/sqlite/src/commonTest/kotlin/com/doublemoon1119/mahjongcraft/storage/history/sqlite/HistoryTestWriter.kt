@@ -6,6 +6,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.ReplayPresentationNotes
 import com.doublemoon1119.mahjongcraft.logic.registry.platform.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.rules.testing.bundledPersistenceRegistries
+import com.doublemoon1119.mahjongcraft.storage.common.testing.SilentStorageLog
 import com.doublemoon1119.mahjongcraft.testing.flow.time.ManualTimeSource
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -28,7 +29,7 @@ internal fun historyWriter(state: AuthoritativeStateStore): HistoryOutboxWriter 
     presentationNotes = ReplayPresentationNotes.NONE,
     settings = { historySettings() },
     retentionCoordinator = HistoryRetentionCoordinator(historySettings().retention),
-    log = SilentHistoryLog,
+    log = SilentStorageLog,
     dispatchers = object : CoroutineDispatchers {
         override val default: CoroutineDispatcher = Dispatchers.Default
         override val io: CoroutineDispatcher = Dispatchers.Default

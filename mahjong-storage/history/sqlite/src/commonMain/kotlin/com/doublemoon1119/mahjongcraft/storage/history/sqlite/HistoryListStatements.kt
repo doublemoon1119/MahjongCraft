@@ -1,5 +1,8 @@
 package com.doublemoon1119.mahjongcraft.storage.history.sqlite
 
+import com.doublemoon1119.mahjongcraft.storage.common.sqlite.SqlArgument
+import com.doublemoon1119.mahjongcraft.storage.common.sqlite.SqlStatement
+
 /**
  * 歷史清單查詢的 SQL 與綁定參數。
  *
@@ -27,7 +30,7 @@ internal class HistoryListStatements(private val query: SqliteHistoryQuery) {
     private val ownerArguments = if (query.includeAll) {
         emptyList()
     } else {
-        listOf(HistorySqlArgument.Text(query.playerId ?: error("Own history query requires a player ID")))
+        listOf(SqlArgument.Text(query.playerId ?: error("Own history query requires a player ID")))
     }
 
     /** 對局列的來源：已封存的對局，加上只有終點紀錄的對局，並接上查詢者的座位與結果。 */
@@ -53,12 +56,12 @@ internal class HistoryListStatements(private val query: SqliteHistoryQuery) {
     private val filterConditions: List<String>
 
     /** 篩選條件依序綁定的參數。 */
-    private val filterArguments: List<HistorySqlArgument>
+    private val filterArguments: List<SqlArgument>
 
     init {
         require(query.pageSize in 1..50) { "History query page size is out of range" }
         val conditions = mutableListOf<String>()
-        val arguments = mutableListOf<HistorySqlArgument>()
+        val arguments = mutableListOf<SqlArgument>()
 
         /**
          * 將識別碼作為參數綁定，不將外部字串插入 SQL。
@@ -66,7 +69,7 @@ internal class HistoryListStatements(private val query: SqliteHistoryQuery) {
          * @param value 識別碼或穩定狀態字串。
          */
         fun bindString(value: String) {
-            arguments += HistorySqlArgument.Text(value)
+            arguments += SqlArgument.Text(value)
         }
 
         /**
@@ -75,7 +78,7 @@ internal class HistoryListStatements(private val query: SqliteHistoryQuery) {
          * @param value 時間或排序界限。
          */
         fun bindLong(value: Long) {
-            arguments += HistorySqlArgument.Integer(value)
+            arguments += SqlArgument.Integer(value)
         }
 
         /**
@@ -84,7 +87,7 @@ internal class HistoryListStatements(private val query: SqliteHistoryQuery) {
          * @param value 名次界限。
          */
         fun bindInt(value: Int) {
-            arguments += HistorySqlArgument.Integer(value.toLong())
+            arguments += SqlArgument.Integer(value.toLong())
         }
         conditions += "NOT EXISTS (SELECT 1 FROM history_tombstone z WHERE z.match_id = m.match_id)"
         if (!query.includeAll) {
@@ -163,9 +166,9 @@ internal class HistoryListStatements(private val query: SqliteHistoryQuery) {
      * @param position 選擇性的位置條件，例如 [cursorPredicate] 的結果。
      * @return 單一欄位 `total` 的 COUNT 查詢。
      */
-    fun count(position: HistorySqlStatement? = null): HistorySqlStatement {
+    fun count(position: SqlStatement? = null): SqlStatement {
         val predicates = filterConditions + listOfNotNull(position?.sql)
-        return HistorySqlStatement(
+        return SqlStatement(
             sql = "SELECT COUNT(*) AS total $source WHERE ${predicates.joinToString(" AND ")}",
             arguments = ownerArguments + filterArguments + position?.arguments.orEmpty(),
         )
@@ -179,7 +182,7 @@ internal class HistoryListStatements(private val query: SqliteHistoryQuery) {
      *
      * @return 最多 [SqliteHistoryQuery.pageSize] 列的查詢。
      */
-    fun page(): HistorySqlStatement {
+    fun page(): SqlStatement {
         val cursorCondition = query.cursor?.let { cursorPredicate(it, before = backward) }
         val nullOrder = "CASE WHEN $sortExpression IS NULL THEN 1 ELSE 0 END ${if (backward) "DESC" else "ASC"}"
         val valueOrder = "$sortExpression ${if (ascending != backward) "ASC" else "DESC"}"
@@ -199,23 +202,23 @@ internal class HistoryListStatements(private val query: SqliteHistoryQuery) {
             ORDER BY $nullOrder, $valueOrder, $idOrder
             LIMIT ${query.pageSize}
         """.trimIndent()
-        return HistorySqlStatement(sql = sql, arguments = ownerArguments + filterArguments + cursorCondition?.arguments.orEmpty())
+        return SqlStatement(sql = sql, arguments = ownerArguments + filterArguments + cursorCondition?.arguments.orEmpty())
     }
 
-    fun cursorPredicate(cursor: SqliteHistoryCursor, before: Boolean): HistorySqlStatement {
+    fun cursorPredicate(cursor: SqliteHistoryCursor, before: Boolean): SqlStatement {
         require(cursor.nullBucket == (cursor.sortValue == null)) { "History cursor null bucket does not match sort value" }
-        val matchId = HistorySqlArgument.Text(cursor.matchId)
+        val matchId = SqlArgument.Text(cursor.matchId)
         val value = cursor.sortValue
         if (value == null) {
             val condition = if (before) "($sortExpression IS NOT NULL OR m.match_id < ?)" else "($sortExpression IS NULL AND m.match_id > ?)"
-            return HistorySqlStatement(condition, listOf(matchId))
+            return SqlStatement(condition, listOf(matchId))
         }
         val comparator = if (ascending != before) ">" else "<"
         val idComparator = if (before) "<" else ">"
         val comparison = "$sortExpression $comparator ? OR ($sortExpression = ? AND m.match_id $idComparator ?)"
         val condition = if (before) "($sortExpression IS NOT NULL AND ($comparison))" else "($sortExpression IS NULL OR $comparison)"
-        val sortValue = HistorySqlArgument.Integer(value)
-        return HistorySqlStatement(condition, listOf(sortValue, sortValue, matchId))
+        val sortValue = SqlArgument.Integer(value)
+        return SqlStatement(condition, listOf(sortValue, sortValue, matchId))
     }
 
     private companion object {

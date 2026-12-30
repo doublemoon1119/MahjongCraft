@@ -1,0 +1,33 @@
+{
+  "parent": "mahjongcraft:riichi/ippatsu",
+  "display": {
+    "icon": {
+      "id": "minecraft:spectral_arrow"
+    },
+    "title": {
+      "translate": "advancements.mahjongcraft.riichi.thirty_ippatsu_wins.title"
+    },
+    "description": {
+      "translate": "advancements.mahjongcraft.riichi.thirty_ippatsu_wins.description"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "achieved": {
+      "trigger": "mahjongcraft:player_statistics",
+      "conditions": {
+        "rules": [
+          "mahjongcraft:riichi",
+          "mahjongcraft:riichi_three_player"
+        ],
+        "patterns": [
+          "mahjongcraft:riichi/yaku/ippatsu"
+        ],
+        "at_least": 30
+      }
+    }
+  }
+}

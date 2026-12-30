@@ -4,6 +4,9 @@ import org.gradle.api.GradleException
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.LinkOption
+import java.util.concurrent.CyclicBarrier
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import kotlin.io.path.createTempDirectory
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -51,6 +54,28 @@ class TestTemporaryDirectoryTest {
 
         assertFalse(stale.exists())
         assertTrue(build.resolve("test-tmp/test").isDirectory)
+    }
+
+    @Test
+    fun `tasks of one module can prepare their folders at the same time`() {
+        val names = List(4) { "test$it" }
+        val threads = Executors.newFixedThreadPool(names.size)
+        try {
+            repeat(50) { round ->
+                val roundBuild = parent.resolve("build-$round")
+                val barrier = CyclicBarrier(names.size)
+                val tasks = names.map { name ->
+                    threads.submit {
+                        barrier.await(10, TimeUnit.SECONDS)
+                        resetTestTemporaryDirectory(roundBuild, name)
+                    }
+                }
+                tasks.forEach { it.get(10, TimeUnit.SECONDS) }
+                names.forEach { assertTrue(roundBuild.resolve("test-tmp/$it").isDirectory) }
+            }
+        } finally {
+            threads.shutdownNow()
+        }
     }
 
     @Test

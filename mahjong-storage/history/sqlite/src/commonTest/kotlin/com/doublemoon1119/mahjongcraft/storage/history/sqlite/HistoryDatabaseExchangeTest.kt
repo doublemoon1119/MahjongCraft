@@ -12,6 +12,9 @@ import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.ReplayR
 import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.parseBoundedReplayJson
 import com.doublemoon1119.mahjongcraft.format.testing.FormatContractFiles
 import com.doublemoon1119.mahjongcraft.rules.testing.bundledPersistenceRegistries
+import com.doublemoon1119.mahjongcraft.storage.common.testing.createTestDirectory
+import com.doublemoon1119.mahjongcraft.storage.common.testing.resolve
+import com.doublemoon1119.mahjongcraft.storage.common.testing.writeFile
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonObject
 import kotlin.test.Test
@@ -51,7 +54,7 @@ class HistoryDatabaseExchangeTest {
      * @return 已開啟的資料庫。
      */
     private suspend fun openSample(sample: String): SqliteHistoryStore {
-        val path = createHistoryDirectory("mahjongcraft-history-exchange-").resolve("history.sqlite")
+        val path = createTestDirectory("mahjongcraft-history-exchange-").resolve("history.sqlite")
         writeFile(path, FormatContractFiles.read(sample))
         return openHistory(path)
     }

@@ -17,6 +17,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryRetent
 import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryStorageSettings
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.ReplayPresentationNotes
+import com.doublemoon1119.mahjongcraft.format.persistence.registry.PersistenceRegistries
 import com.doublemoon1119.mahjongcraft.logic.registry.platform.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiGameLength
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleConfig
@@ -26,6 +27,7 @@ import com.doublemoon1119.mahjongcraft.rules.testing.bundledHeadlessFlowRegistri
 import com.doublemoon1119.mahjongcraft.rules.testing.bundledPersistenceRegistries
 import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.rules.testing.seededRandomMoveHeadlessFlowRegistries
+import com.doublemoon1119.mahjongcraft.storage.common.sqlite.Slf4jStorageLog
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.testMatchSeed
 import com.doublemoon1119.mahjongcraft.testing.flow.time.ManualTimeSource
 import kotlinx.coroutines.CancellationException
@@ -139,21 +141,23 @@ internal class HistoryGenerationFixture(private val clock: Clock = SteppingClock
      *
      * @param store writer 使用的獨立 live store，不包含生成 runtime 的遊戲。
      * @param historyConfig 此測試 session 的歷史資格設定。
+     * @param registries writer 使用的 persistence registry。
      * @return 尚未附加 SQLite 檔案的 writer。
      */
     fun writer(
         store: AuthoritativeStateStore,
         historyConfig: HistoryStorageSettings = historySettings(includeAiMatches = true),
+        registries: PersistenceRegistries = bundledPersistenceRegistries(),
     ): HistoryOutboxWriter = HistoryOutboxWriter(
         store = store,
-        registries = bundledPersistenceRegistries(),
+        registries = registries,
         dispatchers = TestDispatchers,
         moduleRegistry = MahjongModuleRegistryImpl().also(::registerBundledRuleModules),
         venueDimension = { null },
         presentationNotes = ReplayPresentationNotes.NONE,
         settings = { historyConfig },
         retentionCoordinator = HistoryRetentionCoordinator(historySettings().retention),
-        log = Slf4jHistoryLog,
+        log = Slf4jStorageLog,
         shutdownFlushTimeout = Duration.INFINITE,
         clock = clock,
         timeSource = ManualTimeSource(),

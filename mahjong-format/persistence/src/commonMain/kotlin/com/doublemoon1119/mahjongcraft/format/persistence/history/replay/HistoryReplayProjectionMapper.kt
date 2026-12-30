@@ -101,9 +101,9 @@ internal object HistoryReplayProjectionMapper {
             }
         }
         require(held.map { it.tileIndex }.distinct().size == held.size) { "Replay tile appears in multiple holding areas" }
-        // 牌河的牌只會因為副露被取走，所以每張取走的牌都是某組副露的來源牌；副露牌不重複，對應的副露只有一組。
-        val meldSources = players.flatMap { player -> player.melds.mapNotNull { it.sourceTile } }.toSet()
-        require(players.all { player -> player.discards.all { !it.isTaken || it.tile in meldSources } }) { "Replay taken discard must be the source of a meld" }
+        // 牌河的牌只會因為副露，或和牌後移到贏家面前的牌區被取走，所以每張取走的牌都是某組副露的來源牌，或在某個牌區內。
+        val claimed = players.flatMapTo(mutableSetOf()) { player -> player.melds.mapNotNull { it.sourceTile } + player.tileAreas.flatMap { it.tiles } }
+        require(players.all { player -> player.discards.all { !it.isTaken || it.tile in claimed } }) { "Replay taken discard must be the source of a meld or in a tile area" }
         val phaseType = phaseType(root)
         val wallPlacements = wallPlacements(root.getValue(ReplaySourceKeys.PHYSICAL_WALL_LAYOUT), wall + reserved, context)
         val discardOrder = refs(root.getValue(ReplaySourceKeys.DISCARD_ORDER), context)
@@ -151,6 +151,27 @@ internal object HistoryReplayProjectionMapper {
      * @return 是時為 true。
      */
     fun awaitsRobbingReaction(projection: JsonElement): Boolean = phaseType(obj(projection)) == TurnPhaseSerialNames.AWAITING_ROBBING_REACTION
+
+    /**
+     * 桌況是否正在等待玩家回應打出的牌或加槓。
+     *
+     * @param projection 已還原桌況。
+     * @return 是時為 true。
+     */
+    fun awaitsReaction(projection: JsonElement): Boolean = awaitsRobbingReaction(projection) || phaseType(obj(projection)) == TurnPhaseSerialNames.AWAITING_DISCARD_REACTION
+
+    /**
+     * 計算每個座位這一局打出的牌數，包含已被取走的牌。
+     *
+     * @param projection 已還原桌況。
+     * @param budget 走訪預算。
+     * @return 以初始座位索引的牌數。
+     */
+    fun discardCountsBySeat(projection: JsonElement, budget: ReplayReadBudget): Map<Int, Int> {
+        val players = array(obj(projection).getValue(ReplayFormatKeys.PLAYERS))
+        budget.charge(players.size.toLong())
+        return players.map(::obj).associate { player -> integer(player.getValue(ReplaySourceKeys.INITIAL_SEAT_INDEX)) to array(player.getValue(ReplayFormatKeys.DISCARDS)).size }
+    }
 
     /**
      * 桌況目前的階段。

@@ -150,3 +150,41 @@ retention-days = 0
 # Must be positive; 0 is invalid. All configured limits apply independently.
 # If only protected active data remains above the limit, stop appending history and mark a gap; gameplay continues.
 max-disk-mib = 256
+
+[statistics]
+
+# Controls whether finished matches count toward the match data of their players (average rank, win rate and so on).
+# Disabling keeps the data recorded so far. After re-enabling, matches played in between are added from the match history.
+enabled = true
+
+# Controls whether players may view match data. Disabling also turns off sharing, but does not stop recording.
+query-enabled = true
+
+# Controls whether operators may view the match data of players who keep it to themselves.
+allow-admin-query = true
+
+# Minimum interval between accepted match-data queries from the same player, in milliseconds.
+# Allowed range: 50 to 10000. This cannot be set to 0 to disable query protection.
+query-minimum-interval-ms = 250
+
+# Maximum accepted match-data queries awaiting completion of their replies across the whole server.
+# Allowed range: 1 to 64. This cannot be set to 0 to disable query protection.
+query-max-outstanding = 32
+
+# Minimum interval between rejection replies (rate limit or full workload) to the same player, in milliseconds.
+# Allowed range: 250 to 10000. This cannot be set to 0 to disable query protection.
+query-rejection-reply-interval-ms = 1000
+
+# Who may view the match data of players who have not chosen yet: "only_self" or "public".
+default-visibility = "only_self"
+
+# Controls whether players may share their match data in the chat. Disabling also closes earlier shares.
+sharing-enabled = true
+
+# Minimum interval between two shares of the same player, in seconds.
+# Allowed range: 5 to 600.
+share-interval-seconds = 10
+
+# How long others may view the match data of a player who keeps it private, after that player shared it, in minutes.
+# Allowed range: 1 to 1440.
+share-duration-minutes = 10

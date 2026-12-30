@@ -5,8 +5,11 @@ import com.doublemoon1119.mahjongcraft.ai.api.extension.v0.RuleDecisionAiDefinit
 import com.doublemoon1119.mahjongcraft.ai.api.registration.v0.OpponentModelRegistrar
 import com.doublemoon1119.mahjongcraft.ai.api.registration.v0.RuleDecisionAiRegistrar
 import com.doublemoon1119.mahjongcraft.extension.MahjongExtension
+import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.PlayerStatisticsItemsDefinition
+import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.StatisticsWinPatterns
 import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.WinCelebrationCueResolverDefinition
 import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.parseCanonicalUuid
+import com.doublemoon1119.mahjongcraft.flow.api.registration.v0.PlayerStatisticsItemRegistrar
 import com.doublemoon1119.mahjongcraft.flow.api.registration.v0.WinCelebrationCueResolverRegistrar
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.WinSettlementDetailResolverDefinition
 import com.doublemoon1119.mahjongcraft.flow.server.api.registration.v0.RuleDecisionResolverRegistrar
@@ -28,6 +31,7 @@ import com.doublemoon1119.mahjongcraft.metadata.MahjongCraftMetadata
 import com.doublemoon1119.mahjongcraft.rules.sichuan.ai.SichuanOpponentModel
 import com.doublemoon1119.mahjongcraft.rules.sichuan.ai.SichuanRuleDecisionAi
 import com.doublemoon1119.mahjongcraft.rules.sichuan.flow.SichuanWinCelebrationCueResolver
+import com.doublemoon1119.mahjongcraft.rules.sichuan.flow.SichuanWinSettlementIds
 import com.doublemoon1119.mahjongcraft.rules.sichuan.flow.server.SichuanRuleDecisionResolver
 import com.doublemoon1119.mahjongcraft.rules.sichuan.flow.server.SichuanWinContinuationResolver
 import com.doublemoon1119.mahjongcraft.rules.sichuan.flow.server.SichuanWinSettlementDetailResolver
@@ -62,6 +66,7 @@ import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanGameLen
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanRuleModuleIds
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanScoreConfig
+import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.scoring.SichuanFanType
 
 /**
  * 隨 MahjongCraft 發布的四川麻將 extension。
@@ -85,6 +90,20 @@ object SichuanMahjongExtension : MahjongExtension {
 
     override fun registerRuleDecisionResolvers(registry: RuleDecisionResolverRegistrar) {
         registry.register(SichuanRuleDecisionResolver)
+    }
+
+    /** 以封頂後的番數比較和牌的大小。「根」依張數加番，不是番種，不累計次數。 */
+    override fun registerPlayerStatisticsItems(registry: PlayerStatisticsItemRegistrar) {
+        registry.register(
+            definition = PlayerStatisticsItemsDefinition(
+                ruleModuleId = SichuanRuleModuleIds.SICHUAN,
+                winPatterns = StatisticsWinPatterns(
+                    detailFieldId = SichuanWinSettlementIds.FAN_FIELD,
+                    excludedEntryIds = setOf(SichuanWinSettlementIds.fan(SichuanFanType.ROOT)),
+                ),
+                winSize = { win -> win.quantity(SichuanWinSettlementIds.FAN_TOTAL_FIELD, SichuanWinSettlementIds.FAN_UNIT) ?: win.points },
+            ),
+        )
     }
 
     override fun registerWinSettlementDetailResolvers(registry: WinSettlementDetailResolverRegistrar) {

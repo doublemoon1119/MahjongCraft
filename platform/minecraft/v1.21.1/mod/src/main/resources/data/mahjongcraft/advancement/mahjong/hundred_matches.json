@@ -1,0 +1,30 @@
+{
+  "parent": "mahjongcraft:mahjong/first_match",
+  "display": {
+    "icon": {
+      "id": "minecraft:lantern"
+    },
+    "title": {
+      "translate": "advancements.mahjongcraft.mahjong.hundred_matches.title"
+    },
+    "description": {
+      "translate": "advancements.mahjongcraft.mahjong.hundred_matches.description"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "achieved": {
+      "trigger": "mahjongcraft:mahjong_achievement",
+      "conditions": {
+        "achievements": [
+          "mahjongcraft:match_completed"
+        ],
+        "statistic": "mahjongcraft:matches_completed",
+        "at_least": 100
+      }
+    }
+  }
+}

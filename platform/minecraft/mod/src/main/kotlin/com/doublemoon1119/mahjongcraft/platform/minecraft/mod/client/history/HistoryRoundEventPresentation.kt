@@ -2,8 +2,6 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.HistoryFactTypeKeys
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryActionTypeKeys
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementDetailEntry
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementQuantity
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.BuiltInRoundOutcomeIds
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.BuiltInRuleEffectIds
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.GameAbortReasonIds
@@ -13,7 +11,6 @@ import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryReplayTran
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRoundEventsDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRoundOutcomeDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryWinDetailFieldDto
-import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryWinDetailQuantityDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryWinDetailValueDto
 import com.doublemoon1119.mahjongcraft.format.protocol.model.RuleDecisionTimingDto
 import com.doublemoon1119.mahjongcraft.format.protocol.model.TileFaceViewDto
@@ -505,20 +502,9 @@ internal class HistoryRoundEventPresenter(
     fun detailText(fieldId: String, value: HistoryWinDetailValueDto, templates: WinSettlementPresentationTemplateRegistry): List<Component> {
         val formatter = templates.detailTextFormatter(fieldId)
         return when (value) {
-            is HistoryWinDetailValueDto.Quantities -> formatter.quantities(value.quantities.map { it.toQuantity() }).let { text ->
-                listOf(Component.translatable(text.translationKey, *text.arguments.toTypedArray()))
-            }
-            is HistoryWinDetailValueDto.Entries -> formatter.entries(
-                entries = value.entries.map {
-                    WinSettlementDetailEntry(
-                        id = it.id,
-                        quantity = it.quantity?.toQuantity(),
-                        nameQuantity = it.nameQuantity?.toQuantity(),
-                        appliesToSomePayersOnly = it.appliesToSomePayersOnly,
-                    )
-                },
-            ).entries.map { entry ->
-                val name = entry.translationArgument?.let { Component.translatable(entry.translationKey, it) } ?: Component.translatable(entry.translationKey)
+            is HistoryWinDetailValueDto.Quantities -> formatter.quantities(value.quantities.map { it.toQuantity() }).let { listOf(it.toComponent()) }
+            is HistoryWinDetailValueDto.Entries -> formatter.entries(value.toDetailEntries()).entries.map { entry ->
+                val name = entry.nameText()
                 // 只適用於部分付款者的條目沿用結算面板的顏色，讓紀錄與面板的意思一致。
                 val text = if (entry.emphasis == EntryEmphasis.CONDITIONAL) {
                     name.withStyle { it.withColor(StandardWinSettlementLayout.CONDITIONAL_ARGB and 0xFFFFFF) }
@@ -555,9 +541,6 @@ internal class HistoryRoundEventPresenter(
      */
     fun isWinnerTileDetailField(ruleId: String?, fieldId: String, templates: WinSettlementPresentationTemplateRegistry): Boolean = ruleId
         ?.let(templates::findTemplateForRule)?.winnerTileDetailFields?.contains(PresentationFieldId(fieldId)) == true
-
-    /** 將網路 DTO 的有單位數值還原為語意值。 */
-    private fun HistoryWinDetailQuantityDto.toQuantity(): WinSettlementQuantity = WinSettlementQuantity(unitId, amount)
 
     /**
      * 將動作 ID 解析成規則化顯示文字。未知 ID 使用通用玩家用語。

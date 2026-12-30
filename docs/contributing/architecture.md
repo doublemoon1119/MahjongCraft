@@ -72,11 +72,18 @@ Storage backend layer.
 - **Purpose**: Stores data that MahjongCraft keeps outside the running game, such as game records.
 - **Package**: `com.doublemoon1119.mahjongcraft.storage.*`
 - **Sub-modules**:
+  - `:mahjong-storage:common:mahjong-storage-common-sqlite` (`mahjong-storage/common/sqlite`): What the
+    SQLite storage modules share: connections, transactions, and opening and upgrading a file. It contains
+    nothing about a particular kind of data.
   - `:mahjong-storage:history:mahjong-storage-history-sqlite` (`mahjong-storage/history/sqlite`): Game
     record storage in one SQLite database file, and the history writer that fills it.
+  - `:mahjong-storage:statistics:mahjong-storage-statistics-sqlite` (`mahjong-storage/statistics/sqlite`):
+    Player statistics in a SQLite database file of their own, so that removing game records does not change
+    them.
 - **Dependencies**: Implements storage contracts defined in `:mahjong-flow:mahjong-flow-server` and stores the
   formats of `:mahjong-format:mahjong-format-persistence`.
-- **Boundary**: Does not depend on a platform. The platform gives it file locations, settings and other
+- **Boundary**: Storage modules for different data share code only through `common` and do not depend on each
+  other. Does not depend on a platform. The platform gives it file locations, settings and other
   platform details.
 
 ### `:mahjong-extension:mahjong-extension-api`
@@ -127,8 +134,9 @@ Test-only modules that share fixtures across modules' tests.
 
 - **Purpose**: Provides cross-module test objects (Fakes, `TestCoroutineDispatchers`).
 - **Structure**: Each fixture module is a `testing` folder in the module group it supports, next to the code it
-  builds on: `mahjong-logic/testing`, `mahjong-flow/testing`, `mahjong-extension/testing`,
-  `mahjong-rules/testing` and `mahjong-rules/<rule>/testing`. The build recognises fixture modules by that folder.
+  builds on: `mahjong-logic/testing`, `mahjong-flow/testing`, `mahjong-storage/common/testing`,
+  `mahjong-extension/testing`, `mahjong-rules/testing` and `mahjong-rules/<rule>/testing`. The
+  build recognises fixture modules by that folder.
 - **Characteristics**:
   - **Gradle project names**: The folder name is prefixed with its group, for example
     `:mahjong-logic:mahjong-logic-testing` and `:mahjong-flow:mahjong-flow-testing`.

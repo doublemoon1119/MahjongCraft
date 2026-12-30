@@ -577,6 +577,9 @@ object MinecraftMessageKeys {
     /** 牌譜資料庫無法開啟，已暫停牌譜寫入與查閱。 */
     const val DATA_PROBLEM_HISTORY_DATABASE = "mahjongcraft.message.data_problem_history_database"
 
+    /** 對局數據資料庫無法開啟，這次不記錄也不能查閱對局數據。 */
+    const val DATA_PROBLEM_STATISTICS_DATABASE = "mahjongcraft.message.data_problem_statistics_database"
+
     /** 角色資料無法讀取，已保留原區段並停用角色修改。 */
     const val DATA_PROBLEM_AI_CHARACTERS = "mahjongcraft.message.data_problem_ai_characters"
 
@@ -727,6 +730,15 @@ object MinecraftMessageKeys {
     /** 指定的牌桌沒有進行中的對局。帶輸入的文字。 */
     const val TABLE_ABORT_NOT_FOUND = "mahjongcraft.message.table_abort_not_found"
 
+    /** 玩家分享對局數據，參數為玩家名稱與規則名稱。 */
+    const val STATISTICS_SHARED: String = "mahjongcraft.message.statistics_shared"
+
+    /** 分享訊息中開啟對局數據的文字。 */
+    const val STATISTICS_SHARED_VIEW: String = "mahjongcraft.message.statistics_shared.view"
+
+    /** 分享訊息中開啟對局數據的說明。 */
+    const val STATISTICS_SHARED_HINT: String = "mahjongcraft.message.statistics_shared.hint"
+
     /** Minecraft 語系資源必須提供的全部玩家回饋 key。 */
     val ALL: Set<String> = setOf(
         VERSION_MISMATCH,
@@ -746,6 +758,7 @@ object MinecraftMessageKeys {
         DATA_PROBLEM_AUTHORITATIVE_STATE,
         DATA_PROBLEM_TABLE_LOCATIONS,
         DATA_PROBLEM_HISTORY_DATABASE,
+        DATA_PROBLEM_STATISTICS_DATABASE,
         DATA_PROBLEM_AI_CHARACTERS,
         DATA_CAUSE_MISSING_EXTENSION,
         DATA_CAUSE_NEWER_FORMAT,
@@ -961,5 +974,8 @@ object MinecraftMessageKeys {
         TABLE_LIST_PLAYERS,
         TABLE_ABORTED,
         TABLE_ABORT_NOT_FOUND,
+        STATISTICS_SHARED,
+        STATISTICS_SHARED_VIEW,
+        STATISTICS_SHARED_HINT,
     )
 }

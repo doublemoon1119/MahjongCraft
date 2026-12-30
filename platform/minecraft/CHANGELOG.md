@@ -73,6 +73,28 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
   `/mahjongcraft_client mouse_mode` enters or leaves Mouse Mode.
 - [Commands](https://github.com/doublemoon1119/MahjongCraft/blob/main/platform/minecraft/commands.md) lists every command.
 - Riichi mahjong: Liability Payment can be turned off in the room settings, for four and three players.
+- Match data: the new Match Data entry in the handbook shows your average rank, win rate, deal-in rate, how often you
+  finished at each rank, your last 10 ranks and more, such as the riichi rate. `/mahjongcraft_client statistics screen`
+  and a key opens it too. Each rule is counted separately. You can limit it to the last 100 matches or to matches with
+  other players. Matches still in the history are added once; from then on clearing the history does not change it.
+- Nine advancements for reaching a number of matches, wins, self-draw wins or first places in any rule, wins with riichi,
+  ippatsu or a yakuman in riichi mahjong, and Full Flush wins in Taiwan and Sichuan mahjong. The rule-specific ones use
+  match data, so they are granted after the match ends and also count matches added from the history.
+- For mod developers: `MahjongCraftEvents.PLAYER_STATISTICS_UPDATED` reports updated match data,
+  and `PlayerStatisticsQueries` reads it.
+  See [Game Event Hooks](https://github.com/doublemoon1119/MahjongCraft/blob/main/docs/contributing/event-hooks.md#match-data).
+- For data packs: the advancement trigger `mahjongcraft:player_statistics` checks match data, such as matches, first
+  places, deal-ins and wins with a certain yaku. [Data Packs](https://github.com/doublemoon1119/MahjongCraft/blob/main/platform/minecraft/data-packs.md)
+  explains it and `mahjongcraft:mahjong_achievement`, and lists the IDs.
+- Match data also shows the largest win of your last 10 matches with its tiles, and how often you achieved each yaku,
+  tai pattern or fan.
+- Match data shows your challenge and goal advancements of the selected rule as badges below your name. Click a badge on
+  your own screen to pin it to the front; other players see the same order.
+- Sharing match data: a button posts your match data in the chat for everyone to open. It is private by default; a share
+  of private data works for 10 minutes or until you stop sharing. You can also make it public, and search for the match
+  data of other players, including offline ones. Server administrators may see private data.
+- Server settings: `[statistics]` turns match data, viewing it and sharing it on or off, and sets the default visibility,
+  the time between shares and how long a share works.
 - Replays: tiles discarded right after being drawn look darker in the discards. This can be turned off in the
   visibility settings of the replay. It also works for matches saved earlier.
 - Replays show what each player waits for, with how many are left and states such as furiten, and mark the tiles in hand
@@ -207,6 +229,21 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
   可以進入或離開滑鼠模式。
 - [指令說明](https://github.com/doublemoon1119/MahjongCraft/blob/main/platform/minecraft/commands.md)（英文）列出所有指令。
 - 日本麻將：四人與三人的房間設定都可以關閉包牌。
+- 對局數據：麻將手冊新增「對局數據」，顯示平均順位、和牌率、放銃率、各名次的比例、最近 10 場的名次，以及立直率等規則的項目。
+  也可以用 `/mahjongcraft_client statistics screen` 或按鍵開啟。各規則分開計算，可以只看最近 100 場或有其他玩家的對局。
+  還留在對局歷史中的對局會自動加入一次，之後清除對局歷史不影響對局數據。
+- 新增九個累計進度：不分規則的對局、和牌、自摸與第一名次數，日麻以立直、一發或役滿和牌的次數，以及台麻與川麻的清一色次數。
+  各規則專屬的進度依對局數據判定，在對局結束後取得，由對局歷史加入的對局也計算在內。
+- 給模組開發者：`MahjongCraftEvents.PLAYER_STATISTICS_UPDATED` 通知對局數據更新，`PlayerStatisticsQueries` 可以查詢。
+  詳見[遊戲事件說明](https://github.com/doublemoon1119/MahjongCraft/blob/main/docs/contributing/event-hooks.md#match-data)（英文）。
+- 給資料包作者：進度觸發條件 `mahjongcraft:player_statistics` 可以依對局數據判定，例如對局數、第一名次數、放銃局數，
+  以及某個役種的和牌次數。[資料包說明](https://github.com/doublemoon1119/MahjongCraft/blob/main/platform/minecraft/data-packs.md)（英文）
+  說明它與 `mahjongcraft:mahjong_achievement` 的用法，並列出所有 ID。
+- 對局數據也會列出最近 10 場中最大的一次和牌與它的牌，以及各個役種、台型或番種達成過幾次。
+- 對局數據在名稱下方以徽章顯示目前規則的挑戰與目標類進度。在自己的畫面點擊徽章可以釘選到最前面，其他玩家看到的順序也相同。
+- 分享對局數據：按下「分享」會在聊天室送出訊息，所有玩家都能點開查看。對局數據預設只有自己看得到，這時分享在 10 分鐘內有效，
+  也可以提前停止。可以改成公開，也可以搜尋其他玩家的對局數據，包括離線的玩家。伺服器管理員可能看得到未公開的對局數據。
+- 伺服器設定：`[statistics]` 可以開關對局數據、查看與分享，並設定預設的公開範圍、分享的間隔與有效時間。
 - 牌譜回放：摸進後直接打出的牌在牌河中會變暗，以前保存的牌譜也適用。可以在回放的可見性設定關閉。
 - 牌譜回放：列出各家聽哪些牌、剩餘張數與振聽等狀態，手牌中會放銃的牌以紅色標示，可以在回放的可見性設定各自關閉。
   0.4.0 的牌譜只列出各家聽的牌，川麻選了定缺的玩家不列出。

@@ -1,7 +1,6 @@
 package com.doublemoon1119.mahjongcraft.rules.riichi.logic.scoring
 
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.scoring.RiichiPointCalculator.buildPointResult
-import kotlin.math.pow
 
 /**
  * 日本麻將點數計算機。
@@ -51,26 +50,7 @@ object RiichiPointCalculator {
      * @return 依榮和/自摸區分的 [RiichiPointResult]。
      */
     fun calculateNonYakumanPoint(han: Int, fu: Int, isDealer: Boolean, isTsumo: Boolean): RiichiPointResult {
-        // 1. 判定固定點數等級 (滿貫以上)
-        val fixedBasicPoint = when {
-            han >= 13 -> 8000 // 數役滿
-            han >= 11 -> 6000 // 三倍滿
-            han >= 8 -> 4000 // 倍滿
-            han >= 6 -> 3000 // 跳滿
-            han == 5 -> 2000 // 滿貫
-            else -> null // 滿貫以下，需要計算
-        }
-
-        // 2. 計算基本點 (Basic Point)
-        val basicPoint = if (fixedBasicPoint != null) {
-            fixedBasicPoint
-        } else {
-            // 公式：符數 * 2^(翻數 + 2)
-            val calculatedBP = fu * 2.0.pow(han + 2).toInt()
-            // 滿貫封頂：基本點最高為 2000
-            calculatedBP.coerceAtMost(2000)
-        }
-
+        val basicPoint = RiichiHandLimit.of(han, fu)?.basicPoint ?: RiichiHandLimit.uncappedBasicPoint(han, fu)
         return buildPointResult(basicPoint, isDealer, isTsumo)
     }
 

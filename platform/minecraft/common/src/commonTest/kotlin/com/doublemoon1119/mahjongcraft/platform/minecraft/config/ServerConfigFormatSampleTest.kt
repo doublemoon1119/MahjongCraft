@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.config
 
+import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.PlayerStatisticsVisibility
 import com.doublemoon1119.mahjongcraft.format.testing.FormatContractFiles
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -50,6 +51,18 @@ class ServerConfigFormatSampleTest {
                     maxMatches = 250,
                     retention = 120.days,
                     sqlite = MinecraftSqliteHistoryConfig(maxDiskMiB = 512),
+                ),
+                statistics = MinecraftStatisticsConfig(
+                    enabled = false,
+                    queryEnabled = false,
+                    allowAdminQuery = false,
+                    queryMinimumInterval = 400.milliseconds,
+                    queryMaxOutstanding = 8,
+                    queryRejectionReplyInterval = 3000.milliseconds,
+                    defaultVisibility = PlayerStatisticsVisibility.PUBLIC,
+                    sharingEnabled = false,
+                    shareInterval = 30.seconds,
+                    shareDuration = 60.minutes,
                 ),
                 missingAiPlayerPolicy = MissingAiPlayerPolicy.CONTINUE_MATCH,
                 selectableRuleModuleIds = listOf("mahjongcraft:taiwan", "mahjongcraft:riichi"),

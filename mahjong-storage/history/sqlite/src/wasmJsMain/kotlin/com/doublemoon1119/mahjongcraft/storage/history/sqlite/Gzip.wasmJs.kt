@@ -2,6 +2,9 @@
 
 package com.doublemoon1119.mahjongcraft.storage.history.sqlite
 
+import com.doublemoon1119.mahjongcraft.storage.common.sqlite.toUint8Array
+import com.doublemoon1119.mahjongcraft.storage.common.sqlite.uint8ArrayLength
+import com.doublemoon1119.mahjongcraft.storage.common.sqlite.uint8ArrayToByteArray
 import kotlinx.coroutines.await
 import kotlin.js.ExperimentalWasmJsInterop
 import kotlin.js.Promise

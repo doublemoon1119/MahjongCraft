@@ -19,6 +19,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinRoundContinuati
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinRoundDirective
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.DefaultGameConfigProvider
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.WinCelebrationCueResolverRegistry
+import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.PlayerStatisticsItemRegistry
 import com.doublemoon1119.mahjongcraft.flow.common.time.MonotonicClock
 import com.doublemoon1119.mahjongcraft.flow.server.game.action.ExtensionGameActionCommandFactoryRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.automation.AiDecisionExecutor
@@ -130,6 +131,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.RoundOutcom
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.WinSettlementPresentationTemplateRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.showcase.WinCelebrationShowcaseRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.sound.GameActionSoundPresentationRegistry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.statistics.PlayerStatisticsItemDisplayRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.info.RoundInfoLineDisplayRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.prop.TablePropDescriberRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.prop.TablePropPresenter
@@ -469,6 +471,7 @@ class FabricApplicationModuleTest {
         assertSame(koin.get<WinRoundContinuationResolverRegistry>(), core.winRoundContinuationResolverRegistry)
         assertSame(koin.get<WinSettlementDetailResolverRegistry>(), core.winSettlementDetailResolverRegistry)
         assertSame(koin.get<GameEventPublicMarkerResolverRegistry>(), core.gameEventPublicMarkerResolverRegistry)
+        assertSame(koin.get<PlayerStatisticsItemRegistry>(), core.playerStatisticsItemRegistry)
 
         assertSame(koin.get<MinecraftTileAssetRegistry>(), presentation.tileAssetRegistry)
         assertSame(koin.get<RuleCatalogueRegistry>(), presentation.ruleCatalogueRegistry)
@@ -493,6 +496,7 @@ class FabricApplicationModuleTest {
         assertSame(koin.get<RuleModuleDisplayNameRegistry>(), presentation.ruleModuleDisplayNameRegistry)
         assertSame(koin.get<PlayerPortraitSourceRegistry>(), presentation.playerPortraitSourceRegistry)
         assertSame(koin.get<PublicPlayerIndicatorDisplayRegistry>(), presentation.publicPlayerIndicatorDisplayRegistry)
+        assertSame(koin.get<PlayerStatisticsItemDisplayRegistry>(), presentation.playerStatisticsItemDisplayRegistry)
         assertSame(koin.get<RoomMemberAppearanceSourceRegistry>(), presentation.roomMemberAppearanceSourceRegistry)
         assertSame(koin.get<GameConfigPresentationRegistry>(), presentation.gameConfigPresentationRegistry)
         assertSame(koin.get<GameAchievementResolverRegistry>(), presentation.gameAchievementResolverRegistry)

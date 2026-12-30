@@ -85,9 +85,17 @@ project(":mahjong-flow:client").name = "mahjong-flow-client"
 include(":mahjong-flow:testing")
 project(":mahjong-flow:testing").name = "mahjong-flow-testing"
 include(":mahjong-storage")
+include(":mahjong-storage:common")
+include(":mahjong-storage:common:sqlite")
+project(":mahjong-storage:common:sqlite").name = "mahjong-storage-common-sqlite"
+include(":mahjong-storage:common:testing")
+project(":mahjong-storage:common:testing").name = "mahjong-storage-common-testing"
 include(":mahjong-storage:history")
 include(":mahjong-storage:history:sqlite")
 project(":mahjong-storage:history:sqlite").name = "mahjong-storage-history-sqlite"
+include(":mahjong-storage:statistics")
+include(":mahjong-storage:statistics:sqlite")
+project(":mahjong-storage:statistics:sqlite").name = "mahjong-storage-statistics-sqlite"
 include(":mahjong-rules")
 include(":mahjong-rules:testing")
 project(":mahjong-rules:testing").name = "mahjong-rules-testing"

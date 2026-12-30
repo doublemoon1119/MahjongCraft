@@ -7,6 +7,7 @@ import org.gradle.process.CommandLineArgumentProvider
 import java.io.File
 import java.io.IOException
 import java.nio.file.FileVisitResult
+import java.nio.file.FileAlreadyExistsException
 import java.nio.file.Files
 import java.nio.file.LinkOption
 import java.nio.file.Path
@@ -100,7 +101,11 @@ private fun testTemporaryParent(buildDirectory: File, create: Boolean): Path? {
     val parent = build.resolve(TEST_TEMPORARY_PARENT)
     if (!Files.exists(parent, LinkOption.NOFOLLOW_LINKS)) {
         if (!create) return null
-        Files.createDirectory(parent)
+        try {
+            Files.createDirectory(parent)
+        } catch (_: FileAlreadyExistsException) {
+            // 同一個模組的另一個測試工作同時建立了它；下面照樣確認。
+        }
     }
     val expected = build.toRealPath().resolve(TEST_TEMPORARY_PARENT)
     if (isLink(parent) || !Files.isDirectory(parent, LinkOption.NOFOLLOW_LINKS) || parent.toRealPath() != expected) {

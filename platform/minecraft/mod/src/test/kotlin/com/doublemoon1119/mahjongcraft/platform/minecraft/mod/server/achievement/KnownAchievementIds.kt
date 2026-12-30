@@ -1,0 +1,83 @@
+package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.achievement
+
+import com.doublemoon1119.mahjongcraft.platform.minecraft.achievement.BuiltInAchievementIds
+import com.doublemoon1119.mahjongcraft.rules.guobiao.platform.minecraft.achievement.GuobiaoAchievementIds
+import com.doublemoon1119.mahjongcraft.rules.hongkong.platform.minecraft.achievement.HongKongAchievementIds
+import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.achievement.RiichiAchievementIds
+import com.doublemoon1119.mahjongcraft.rules.sichuan.platform.minecraft.achievement.SichuanAchievementIds
+import com.doublemoon1119.mahjongcraft.rules.taiwan.platform.minecraft.achievement.TaiwanAchievementIds
+
+/** 內建的成果 ID，與進度檔和資料包說明比對。 */
+internal object KnownAchievementIds {
+    /** 通用與各規則的全部成果 ID。 */
+    val ALL: Set<String> = setOf(
+        BuiltInAchievementIds.MATCH_COMPLETED,
+        BuiltInAchievementIds.FIRST_PLACE,
+        BuiltInAchievementIds.LAST_PLACE,
+        BuiltInAchievementIds.WIN,
+        BuiltInAchievementIds.SELF_DRAW_WIN,
+        BuiltInAchievementIds.DISCARD_WIN,
+        BuiltInAchievementIds.DEAL_IN,
+        BuiltInAchievementIds.DOUBLE_DEAL_IN,
+        BuiltInAchievementIds.TRIPLE_DEAL_IN,
+        BuiltInAchievementIds.EXHAUSTIVE_DRAW,
+        RiichiAchievementIds.MATCH_COMPLETED,
+        RiichiAchievementIds.RIICHI_WIN,
+        RiichiAchievementIds.IPPATSU,
+        RiichiAchievementIds.NAGASHI_MANGAN,
+        RiichiAchievementIds.BUSTED,
+        RiichiAchievementIds.BUSTED_FAR,
+        RiichiAchievementIds.BUSTED_IN_EAST_ONE,
+        RiichiAchievementIds.COUNTED_YAKUMAN_EXACT,
+        RiichiAchievementIds.COUNTED_YAKUMAN_OVER,
+        RiichiAchievementIds.YAKUMAN,
+        RiichiAchievementIds.DOUBLE_YAKUMAN,
+        RiichiAchievementIds.MULTIPLE_YAKUMAN,
+        TaiwanAchievementIds.MATCH_COMPLETED,
+        TaiwanAchievementIds.ALL_EXPOSED,
+        TaiwanAchievementIds.FULL_FLUSH,
+        TaiwanAchievementIds.FIVE_CONCEALED_TRIPLETS,
+        TaiwanAchievementIds.BIG_DRAGONS,
+        TaiwanAchievementIds.BIG_WINDS,
+        TaiwanAchievementIds.ALL_HONORS,
+        TaiwanAchievementIds.HEAVENLY_WIN,
+        TaiwanAchievementIds.EARTHLY_WIN,
+        TaiwanAchievementIds.HUMAN_WIN,
+        TaiwanAchievementIds.EIGHT_FLOWERS,
+        TaiwanAchievementIds.SEVEN_FLOWERS,
+        SichuanAchievementIds.MATCH_COMPLETED,
+        SichuanAchievementIds.FULL_FLUSH,
+        SichuanAchievementIds.SEVEN_PAIRS,
+        SichuanAchievementIds.TERMINALS_IN_ALL_SETS,
+        SichuanAchievementIds.TWO_FIVE_EIGHT_ALL_PUNGS,
+        SichuanAchievementIds.FULL_FLUSH_ALL_PUNGS,
+        SichuanAchievementIds.FULL_FLUSH_SEVEN_PAIRS,
+        SichuanAchievementIds.DRAGON_SEVEN_PAIRS,
+        SichuanAchievementIds.HEAVENLY_WIN,
+        SichuanAchievementIds.EARTHLY_WIN,
+        GuobiaoAchievementIds.MATCH_COMPLETED,
+        GuobiaoAchievementIds.BIG_FOUR_WINDS,
+        GuobiaoAchievementIds.BIG_THREE_DRAGONS,
+        GuobiaoAchievementIds.ALL_GREEN,
+        GuobiaoAchievementIds.NINE_GATES,
+        GuobiaoAchievementIds.FOUR_KONGS,
+        GuobiaoAchievementIds.SEVEN_SHIFTED_PAIRS,
+        GuobiaoAchievementIds.THIRTEEN_ORPHANS,
+        GuobiaoAchievementIds.FULL_FLUSH,
+        GuobiaoAchievementIds.GREATER_HONORS_AND_KNITTED_TILES,
+        GuobiaoAchievementIds.KNITTED_STRAIGHT,
+        GuobiaoAchievementIds.CHICKEN_HAND,
+        HongKongAchievementIds.MATCH_COMPLETED,
+        HongKongAchievementIds.BIG_FOUR_WINDS,
+        HongKongAchievementIds.ALL_HONORS,
+        HongKongAchievementIds.ALL_TERMINALS,
+        HongKongAchievementIds.FOUR_CONCEALED_TRIPLETS,
+        HongKongAchievementIds.FOUR_KONGS,
+        HongKongAchievementIds.THIRTEEN_ORPHANS,
+        HongKongAchievementIds.NINE_GATES,
+        HongKongAchievementIds.BIG_FLOWER_WIN,
+        HongKongAchievementIds.FULL_FLUSH,
+        HongKongAchievementIds.BIG_THREE_DRAGONS,
+        HongKongAchievementIds.SMALL_FLOWER_WIN,
+    ) + (RiichiAchievementIds.yakumanTypes + RiichiAchievementIds.doubleYakumanTypes).mapNotNull(RiichiAchievementIds::yakuman)
+}

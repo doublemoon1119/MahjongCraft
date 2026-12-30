@@ -74,6 +74,9 @@ object HongKongTranslationKeys {
     /** 牌譜上補花紀錄的用語。 */
     const val HISTORY_REPLACEMENT: String = "mahjongcraft.hongkong.history_screen.replacement"
 
+    /** 對局數據中番種達成次數的標題。 */
+    const val STATISTICS_PATTERNS: String = "mahjongcraft.hongkong.statistics.patterns"
+
     /** 本物件列出的全部 key，語系檔必須提供。 */
     val ALL: Set<String> = setOf(
         RULE_NAME,
@@ -100,5 +103,6 @@ object HongKongTranslationKeys {
         SETTLEMENT_FAN_COUNT,
         HISTORY_TILE_AREA_FLOWERS,
         HISTORY_REPLACEMENT,
+        STATISTICS_PATTERNS,
     )
 }

@@ -345,6 +345,46 @@ core extension behavior through one adapter. For example, see the Minecraft guid
   `onMeldCompleted` return player-component patches; `onMeldCompleted` keys them by player ID. A hook
   cannot change scores, hands or discards; use the scoring policy or a declaration cost instead.
 
+## Player Statistics Items
+
+A rule adds numbers to the match statistics of a player with `MahjongExtension.registerPlayerStatisticsItems`,
+one `PlayerStatisticsItemsDefinition` per rule module ID. An item is one of four kinds:
+
+| Kind | Counts | Example |
+|---|---|---|
+| `RoundShare` | rounds in which the player did something, out of all rounds | riichi rate |
+| `WinAverage` | an amount of every win, divided by the wins it was given for | average win points |
+| `WinCount` | wins that meet a condition; not shown on the match data screen | yakuman wins |
+| `MatchShare` | matches whose final result meets a condition, out of all matches | bust rate |
+
+- The same callbacks run while a match is played and later on its replay, for matches that were not counted
+  yet. Decide only from the argument. Do not read other state, do no I/O, and return the same answer every time.
+- `StatisticsAction` lists actions that took effect: calls on another player's tile, kans of the own turn, and extension
+  actions of the own turn. An extension action that answers another player's tile is not listed.
+- `StatisticsWin` describes one winner of one win settlement. Special round results that are not wins, such as
+  nagashi mangan, are not passed on.
+- Call rate and average win turn exist for every rule (`CommonStatisticsItems`). Self-draw, win and deal-in rates are
+  counted by the flow itself. Do not register them again.
+- Item IDs are saved with the counts. Keep an ID while its meaning stays the same, and use a new ID when it changes.
+- An isolatable failure skips that one occurrence and is reported; the match and the other items are not affected.
+- `MinecraftMahjongExtension.registerPlayerStatisticsItemDisplays` gives an item its name, tooltip and number of
+  fraction digits. An item without a display is still counted, but not shown.
+
+The same definition describes the wins of the rule:
+
+- `winPatterns` names the settlement detail field that lists the patterns of a win, such as yaku, and the entries of
+  that field that are not patterns, such as dora. Every win counts each of its patterns once. Without it, the rule
+  has no pattern counts.
+- `winSize` compares two wins of the rule when the largest one is chosen. The default is the points won. Rules in
+  which the points depend more on the seats than on the hand use the number of tai or fan.
+- `PlayerStatisticsItemDisplayRegistrar.registerWin` names the pattern counts in the rule's own words and gives the
+  text for the size of a win, such as "Baiman". Pattern names come from the detail texts of the win settlement.
+
+`PlayerStatisticsItemDisplayRegistrar.registerBadges` names the root advancement of the rule's tab, such as
+`mahjongcraft:riichi/root`. Match data shows the challenge and goal advancements of that tab as badges while the rule is
+selected, including those added by data packs. Several rules can share a tab. Without it, only the badges of the
+`mahjongcraft:mahjong/root` tab are shown.
+
 ## Koin Registration
 
 - Declare every Koin definition in the owning module's DSL `module { }` value. Do not annotate classes with
@@ -451,8 +491,8 @@ is a promise to extensions. Everything else may change without notice.
     code cannot use the platform API. The marker does not cover other public declarations outside the
     protected packages; for the built-in rules and the examples, `verifyPublicApiUsage` below checks
     that.
-    The modules `mahjong-flow-server`, `mahjong-flow-client` and `mahjong-storage-history-sqlite` are platform
-    API as a whole. Extensions do not get them through `mahjong-extension-api`, so their declarations need no
+    The modules `mahjong-flow-server`, `mahjong-flow-client` and the storage modules under
+    `mahjong-storage` are platform API as a whole. Extensions do not get them through `mahjong-extension-api`, so their declarations need no
     marker; their READMEs say that nothing in them is kept compatible. Only `mahjong-flow-server` is published,
     because `mahjong-extension-testing` runs it.
   - **Internal**: `internal` subpackages, shared only between the core modules. They are never

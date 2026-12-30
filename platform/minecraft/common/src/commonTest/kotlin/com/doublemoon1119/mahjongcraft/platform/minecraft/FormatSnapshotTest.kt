@@ -20,6 +20,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.room.TableOccupancyPay
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.MatchResultPayloadDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.RoundResultPayloadDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.SettlementPageConfirmationDto
+import com.doublemoon1119.mahjongcraft.platform.minecraft.statistics.PlayerStatisticsPayload
+import com.doublemoon1119.mahjongcraft.platform.minecraft.statistics.StatisticsBadgePinsRequest
+import com.doublemoon1119.mahjongcraft.platform.minecraft.statistics.StatisticsBadgePinsResponse
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.info.RoundInfoLineCodec
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableSpaceObstructionPayloadDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.handorder.HandOrderEntryPayloadDto
@@ -48,9 +51,12 @@ class FormatSnapshotTest {
                 PlayerDecisionSelectionDto.serializer().descriptor,
                 PlayerDecisionSubmissionResultDto.serializer().descriptor,
                 PlayerIdentityPayload.serializer().descriptor,
+                PlayerStatisticsPayload.serializer().descriptor,
                 ResultNamesPayload.serializer().descriptor,
                 RoundResultPayloadDto.serializer().descriptor,
                 SettlementPageConfirmationDto.serializer().descriptor,
+                StatisticsBadgePinsRequest.serializer().descriptor,
+                StatisticsBadgePinsResponse.serializer().descriptor,
                 TableOccupancyPayloadDto.serializer().descriptor,
                 TableSpaceObstructionPayloadDto.serializer().descriptor,
             ),

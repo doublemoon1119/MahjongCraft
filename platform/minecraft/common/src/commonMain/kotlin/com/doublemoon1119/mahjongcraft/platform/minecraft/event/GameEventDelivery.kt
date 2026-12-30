@@ -8,6 +8,7 @@ import com.doublemoon1119.mahjongcraft.flow.api.event.v0.MatchStartedEvent
 import com.doublemoon1119.mahjongcraft.flow.api.event.v0.RoundCompletedEvent
 import com.doublemoon1119.mahjongcraft.flow.api.event.v0.RoundSettledEvent
 import com.doublemoon1119.mahjongcraft.flow.api.event.v0.RuleResultsResolvedEvent
+import com.doublemoon1119.mahjongcraft.flow.api.statistics.v0.PlayerStatisticsUpdatedEvent
 import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.flow.common.error.platform.isIsolatableInSynchronousCall
 import com.doublemoon1119.mahjongcraft.flow.common.game.event.platform.GameEventProjector
@@ -19,6 +20,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.event.v0.MahjongCr
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.event.v0.MahjongCraftEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.event.v0.MatchEndedListener
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.event.v0.MatchStartedListener
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.event.v0.PlayerStatisticsUpdatedListener
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.event.v0.RoundCompletedListener
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.event.v0.RoundSettledListener
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.event.v0.RuleResultsResolvedListener
@@ -49,6 +51,7 @@ import kotlin.uuid.Uuid
  * @property roundCompleted 本局完成訂閱點。
  * @property eventBatchCommitted 交易事件批次訂閱點。
  * @property ruleResultsResolved 已成立規則結果訂閱點。
+ * @property playerStatisticsUpdated 對局數據更新訂閱點。
  */
 @OptIn(ExperimentalAtomicApi::class)
 class GameEventDelivery(
@@ -64,6 +67,7 @@ class GameEventDelivery(
     private val roundCompleted: MahjongCraftEvent<RoundCompletedListener> = MahjongCraftEvents.ROUND_COMPLETED,
     private val eventBatchCommitted: MahjongCraftEvent<EventBatchCommittedListener> = MahjongCraftEvents.EVENT_BATCH_COMMITTED,
     private val ruleResultsResolved: MahjongCraftEvent<RuleResultsResolvedListener> = MahjongCraftEvents.RULE_RESULTS_RESOLVED,
+    private val playerStatisticsUpdated: MahjongCraftEvent<PlayerStatisticsUpdatedListener> = MahjongCraftEvents.PLAYER_STATISTICS_UPDATED,
 ) {
     /** 以不可變快照原子更新的 session、佇列與交付水位。 */
     private val state = AtomicReference(DeliveryState(sessionId = null, releasedSequence = Long.MIN_VALUE))
@@ -81,6 +85,7 @@ class GameEventDelivery(
         roundCompleted.lockRegistration()
         eventBatchCommitted.lockRegistration()
         ruleResultsResolved.lockRegistration()
+        playerStatisticsUpdated.lockRegistration()
         val sessionId = Uuid.random()
         state.store(DeliveryState(sessionId = sessionId, releasedSequence = Long.MIN_VALUE))
         return sessionId
@@ -143,6 +148,22 @@ class GameEventDelivery(
             if (state.compareAndSet(current, next)) break
         }
         scheduleIfReady(sessionId)
+    }
+
+    /**
+     * 立即通知對局數據更新的監聽者。必須在交付事件的執行緒呼叫。session 已經結束時不通知。
+     *
+     * @param sessionId 更新所屬 session。
+     * @param event 對局數據更新。
+     */
+    fun deliverStatisticsUpdate(sessionId: Uuid, event: PlayerStatisticsUpdatedEvent) {
+        val context = GameEventContext.create(tableLocation = null, sessionId = sessionId)
+        notifyEach(
+            sessionId = sessionId,
+            listeners = playerStatisticsUpdated.listenersSnapshot(),
+            reportFailure = { listener, cause -> reporter.statisticsListenerFailed(event, listener, cause) },
+            invoke = { it.onPlayerStatisticsUpdated(event, context) },
+        )
     }
 
     /**
@@ -322,19 +343,42 @@ class GameEventDelivery(
         event: MatchEvent?,
         invoke: (L) -> Unit,
     ) {
+        notifyEach(
+            sessionId = pending.sessionId,
+            listeners = listeners,
+            reportFailure = { listener, cause ->
+                if (event == null) {
+                    reporter.batchListenerFailed(pending.batch, listener, cause)
+                } else {
+                    reporter.listenerFailed(event, listener, cause)
+                }
+            },
+            invoke = invoke,
+        )
+    }
+
+    /**
+     * 依序呼叫監聽者並逐一隔離失敗，session 結束後不再呼叫其餘的監聽者。
+     *
+     * @param L 監聽者型別。
+     * @param sessionId 事件所屬 session。
+     * @param listeners 訂閱者快照。
+     * @param reportFailure 回報一個監聽者的失敗。
+     * @param invoke 單一監聽者呼叫。
+     */
+    private inline fun <L : Any> notifyEach(
+        sessionId: Uuid,
+        listeners: List<L>,
+        reportFailure: (L, Throwable) -> Unit,
+        invoke: (L) -> Unit,
+    ) {
         for (listener in listeners) {
-            if (state.load().sessionId != pending.sessionId) return
+            if (state.load().sessionId != sessionId) return
             try {
                 invoke(listener)
             } catch (cause: Throwable) {
                 if (!failurePolicy.isIsolatableInSynchronousCall(cause)) throw cause
-                report {
-                    if (event == null) {
-                        reporter.batchListenerFailed(pending.batch, listener, cause)
-                    } else {
-                        reporter.listenerFailed(event, listener, cause)
-                    }
-                }
+                report { reportFailure(listener, cause) }
             }
         }
     }

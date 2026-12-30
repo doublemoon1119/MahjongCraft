@@ -1,0 +1,31 @@
+-- 打完的對局中，每位真人玩家達成過的每種和牌條目一列，例如日麻的役種。
+CREATE TABLE statistics_player_match_pattern (
+    player_id TEXT NOT NULL,
+    match_id TEXT NOT NULL,
+    pattern_id TEXT NOT NULL,
+    win_count INTEGER NOT NULL,
+    CONSTRAINT pk_statistics_player_match_pattern PRIMARY KEY (player_id, match_id, pattern_id),
+    CONSTRAINT chk_statistics_player_match_pattern_count CHECK (win_count > 0)
+);
+
+CREATE INDEX statistics_player_match_pattern_match_id ON statistics_player_match_pattern (match_id);
+
+insert:
+INSERT INTO statistics_player_match_pattern (player_id, match_id, pattern_id, win_count) VALUES (?, ?, ?, ?);
+
+deleteForMatch:
+DELETE FROM statistics_player_match_pattern WHERE match_id = ?;
+
+totals:
+SELECT pattern_id, SUM(win_count) AS win_count
+FROM statistics_player_match_pattern
+WHERE player_id = :playerId AND match_id IN (
+    SELECT match_id FROM statistics_player_match
+    WHERE player_id = :playerId
+        AND rule_module_id = :ruleModuleId
+        AND human_count >= :minimumHumans
+        AND (human_count = player_count OR :humansOnly = 0)
+    ORDER BY ended_at_epoch_millis DESC, match_id DESC
+    LIMIT :matchLimit
+)
+GROUP BY pattern_id;

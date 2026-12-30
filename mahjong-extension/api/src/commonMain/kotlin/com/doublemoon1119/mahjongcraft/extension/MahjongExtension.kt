@@ -5,6 +5,7 @@ import com.doublemoon1119.mahjongcraft.ai.api.registration.v0.MahjongAiStrategyR
 import com.doublemoon1119.mahjongcraft.ai.api.registration.v0.OpponentModelRegistrar
 import com.doublemoon1119.mahjongcraft.ai.api.registration.v0.RuleDecisionAiRegistrar
 import com.doublemoon1119.mahjongcraft.flow.api.registration.v0.GameEventPublicMarkerResolverRegistrar
+import com.doublemoon1119.mahjongcraft.flow.api.registration.v0.PlayerStatisticsItemRegistrar
 import com.doublemoon1119.mahjongcraft.flow.api.registration.v0.WinCelebrationCueResolverRegistrar
 import com.doublemoon1119.mahjongcraft.flow.server.api.registration.v0.ExtensionGameActionCommandFactoryRegistrar
 import com.doublemoon1119.mahjongcraft.flow.server.api.registration.v0.ExtensionGameCommandExecutorRegistrar
@@ -173,4 +174,11 @@ interface MahjongExtension {
      * @param registry 用於登記公開事件標記解析器的 registry。
      */
     fun registerGameEventPublicMarkerResolvers(registry: GameEventPublicMarkerResolverRegistrar) = Unit
+
+    /**
+     * 登記規則在玩家的對局數據中累計的項目，例如立直率。顯示名稱由各平台的呈現 extension 另行登記。
+     *
+     * @param registry 用於登記玩家統計項目的 registry。
+     */
+    fun registerPlayerStatisticsItems(registry: PlayerStatisticsItemRegistrar) = Unit
 }

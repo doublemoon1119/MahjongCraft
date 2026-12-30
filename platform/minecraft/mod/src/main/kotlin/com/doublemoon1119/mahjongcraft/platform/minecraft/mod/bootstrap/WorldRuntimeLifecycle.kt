@@ -29,6 +29,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence.MahjongDataProblem
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence.MahjongDataSource
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence.attachPersistenceState
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence.classifyDataLoadFailure
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldAssembly
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldEntryServices
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldEventRouter
@@ -39,14 +40,17 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.Wor
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntimeResources
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.entry.WorldAdmission
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.entry.WorldEntryKind
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.statistics.StatisticsDatabasePath
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world.WorldPacketRoutes
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world.WorldScopeSource
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world.hasNoOtherLiveConnection
+import com.doublemoon1119.mahjongcraft.storage.common.sqlite.JdbcSqliteConnections
 import com.doublemoon1119.mahjongcraft.storage.history.sqlite.HistoryOutboxWriter
-import com.doublemoon1119.mahjongcraft.storage.history.sqlite.JdbcHistoryConnections
+import com.doublemoon1119.mahjongcraft.storage.history.sqlite.importMatchStatistics
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
@@ -206,6 +210,7 @@ class WorldRuntimeLifecycle(
      * - 事件交付：撤銷這次的交付 session 與它安裝的事件情境綁定，之後不再發布 session。
      * - 空席查詢：解除這次安裝的查詢，之後不再安裝。
      * - 牌譜寫入器：使 session 失效、取消背景工作並要求關閉資料庫，之後不再開始或發布 session。
+     * - 對局數據：停止寫入並要求關閉資料庫，之後不再接上。
      *
      * @param services 這個存檔的伺服器端服務。
      * @param resources 這次開啟的清理資源。
@@ -214,6 +219,8 @@ class WorldRuntimeLifecycle(
         resources.registerCompensation("retire committed facts dispatch") { services.committedFactsDispatcher.retire() }
         resources.registerCompensation("retire room query") { services.seatedParticipants.retire() }
         resources.registerCompensation("retire history writer") { services.historyWriter.retire() }
+        resources.registerCompensation("retire match data totals") { services.statisticsTotals.retire() }
+        resources.registerCompensation("retire match statistics") { services.matchStatistics.retire() }
     }
 
     /**
@@ -251,12 +258,14 @@ class WorldRuntimeLifecycle(
         worldEvents.onServerStopping { stopWorld(runtime) }
         registerPlayerConnectionEvents(services, worldEvents)
         services.historyQueries.register(worldEvents, runtime.packets)
+        services.statisticsQueries.register(worldEvents, runtime.packets)
+        services.statisticsTotals.registerEvents(worldEvents)
     }
 
     /**
      * 在 started 載入存檔的設定與權威狀態，並開始各服務的 session。
      *
-     * - 權威狀態可用時才接上牌桌位置索引與牌譜寫入器；牌譜寫入器接不上時記錄資料問題並繼續啟動。
+     * - 權威狀態可用時才接上牌桌位置索引、牌譜寫入器與對局數據；後兩者接不上時記錄資料問題並繼續啟動。
      * - 房間與對局無法讀取時不中斷啟動：世界照常進入，權威狀態拒絕寫入，依賴它的服務本次不啟動。
      * - 權威狀態接上成功後，在執行環境記下這次開啟的權威資料已成功載入（停止期間的清理據此判斷，見 [WorldRuntime.authorityLoaded]）。
      * - 場地寫入在接上的過程中都在初始化階段，只有還原與接上本身能寫入。接上成功才開放一般寫入；接不上、失敗或被取消時關閉，
@@ -310,12 +319,16 @@ class WorldRuntimeLifecycle(
             services.aiCharacters.startSession(server)
             services.participantPresence.startSession(server)
             services.seatedParticipants.startSession(server)
+            services.statisticsTotals.startSession()
+            services.matchStatistics.startImport(scope = services.backgroundScope, enabled = services.configState.updates.map { it.statistics.enabled }) { statistics, evaluator, moduleRegistry ->
+                services.historyWriter.importMatchStatistics(statistics, evaluator, moduleRegistry)
+            }
             services.warmUp.start(scope = services.backgroundScope, configs = services.selectableRules::openRuleDefaultConfigs)
         }
     }
 
     /**
-     * 權威狀態接上之後，接上牌桌位置索引與牌譜寫入器。牌譜寫入器接不上時記錄資料問題並繼續。
+     * 權威狀態接上之後，接上牌桌位置索引、牌譜寫入器與對局數據。後兩者接不上時記錄資料問題並繼續。
      *
      * 牌桌位置接不上時先結束權威寫入（撤銷、拆下存檔、退休），再解除其餘接線並清除衍生記憶體：權威狀態不會在之後被當成存檔內容繼續使用。
      *
@@ -334,12 +347,22 @@ class WorldRuntimeLifecycle(
                 services.authoritativeStore.applyHistoryRecordingPolicy(services.configManager.current.historyRecordingPolicy())
                 tableLocationPersistence.attach(server)
                 services.tableAdoptionPersistence.attach(server)
-                if (!historyWriter.attach(JdbcHistoryConnections(HistoryDatabasePath.resolve(server)), world = server)) {
+                if (!historyWriter.attach(JdbcSqliteConnections(HistoryDatabasePath.resolve(server)), world = server)) {
                     dataStatus.report(
                         problem = MahjongDataProblem(
                             source = MahjongDataSource.HISTORY_DATABASE,
                             file = HistoryDatabasePath.displayPath,
                             cause = MahjongDataLoadCause.Unreadable(historyWriter.lastError ?: "unknown"),
+                        ),
+                    )
+                }
+                val savedRevisions = services.authoritativeStore.snapshot().games.values.associate { it.matchId to it.decisionRevision }
+                services.matchStatistics.attach(JdbcSqliteConnections(StatisticsDatabasePath.resolve(server)), savedRevisions)?.let { failure ->
+                    dataStatus.report(
+                        problem = MahjongDataProblem(
+                            source = MahjongDataSource.STATISTICS_DATABASE,
+                            file = StatisticsDatabasePath.displayPath,
+                            cause = classifyDataLoadFailure(failure),
                         ),
                     )
                 }
@@ -350,6 +373,7 @@ class WorldRuntimeLifecycle(
                     services.authoritativeStore.closeVenueWrites()
                     if (!services.statePersistence.retire(permitRevoke)) reportUnrevokedPermits(permitRevoke)
                     historyWriter.detach()
+                    services.matchStatistics.detach()
                     tableLocationPersistence.detach()
                     services.tableAdoptionPersistence.detach()
                     services.statePersistence.authority.clearDerivedStateIfDrained()
@@ -376,11 +400,12 @@ class WorldRuntimeLifecycle(
      *   3. 本體的一般步驟：等應用作用域的工作結束，停止事件，解除牌桌位置，確認工作全部結束時才結算計時器；
      *   4. 沒有確認應用工作全部結束時，立刻關閉並中止場地寫入，不等排空；
      *   5. 牌譜寫入器在權威寫入結束前，以自己的時限做最後寫入並解除接線；沒有寫入的事件留在存檔的待寫佇列，之後開啟時可以再寫；
-     *   6. 等已認領的呈現工作結算，處置佇列並清除呈現狀態；
-     *   7. 關閉場地寫入並等待排空（第 4 步已中止時略過）；
-     *   8. 不論前面的步驟逾時、失敗或伺服器是否綁定，都結束權威寫入（[retireAuthority]）；
-     *   9. 組裝時附加的最後步驟，只做清理：這時權威寫入已經結束，它們的寫入一律失敗；
-     *   10. 每一項確認都成立時清除衍生狀態，最後釋放牌譜寫入器。
+     *   6. 寫完對局數據並關閉資料庫，自己的時限；
+     *   7. 等已認領的呈現工作結算，處置佇列並清除呈現狀態；
+     *   8. 關閉場地寫入並等待排空（第 4 步已中止時略過）；
+     *   9. 不論前面的步驟逾時、失敗或伺服器是否綁定，都結束權威寫入（[retireAuthority]）；
+     *   10. 組裝時附加的最後步驟，只做清理：這時權威寫入已經結束，它們的寫入一律失敗；
+     *   11. 每一項確認都成立時清除衍生狀態，最後釋放牌譜寫入器。
      *
      * @param runtime 要停止的存檔執行環境。
      */
@@ -471,6 +496,7 @@ class WorldRuntimeLifecycle(
                     },
                     StopStep("stop observer replication") { services.observerReplication.stopSession() },
                     StopStep("stop committed facts dispatch") { services.committedFactsDispatcher.stopSession() },
+                    StopStep("stop match data totals") { services.statisticsTotals.retire() },
                     // 已開始的權威工作結束並停止事件接收後，才清除事件投影使用的位置索引。
                     StopStep("detach table locations") {
                         services.tableLocationPersistence.detach()
@@ -501,6 +527,14 @@ class WorldRuntimeLifecycle(
                 onWaitFailure = failures::add,
                 timeout = timings.historyGroup,
                 steps = listOf(StopStep("detach history writer") { detachHistoryWriter(historyWriter) }),
+            )
+        }
+        // 提交事實的分派已停止，寫完已經收下的內容。自己一組、自己的時限，卡住時不影響權威狀態的收尾。
+        failures.attempt {
+            stopRunner.runReporting(
+                onWaitFailure = failures::add,
+                timeout = timings.statisticsGroup,
+                steps = listOf(StopStep("detach match statistics") { services.matchStatistics.detach() }),
             )
         }
         // 呈現佇列已關閉，只等已認領的工作結算。自己一組、自己的時限，卡住時不影響權威狀態的收尾。

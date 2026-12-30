@@ -28,6 +28,9 @@ import com.doublemoon1119.mahjongcraft.logic.MahjongCraftPlatformApi
 import com.doublemoon1119.mahjongcraft.logic.registry.platform.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.rules.testing.bundledCoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.rules.testing.bundledPersistenceRegistries
+import com.doublemoon1119.mahjongcraft.storage.common.sqlite.Slf4jStorageLog
+import com.doublemoon1119.mahjongcraft.storage.common.testing.WrappedSqliteConnections
+import com.doublemoon1119.mahjongcraft.storage.common.testing.fileConnections
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.componentValidatedGameRepository
 import com.doublemoon1119.mahjongcraft.testing.flow.time.ManualTimeSource
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
@@ -758,7 +761,7 @@ class HistoryOutboxWriterTest {
         // 開啟資料庫的過程，以及背景 writer 被取消時，也會關閉連線。接上而且背景 writer 結束之後才開始卡住，只影響最後的關閉。
         val attached = AtomicBoolean(false)
         val path = createTempDirectory("mahjongcraft-history-stuck-close-").resolve("history.sqlite")
-        val connections = WrappedHistoryConnections(fileConnections(path.toString())) { connection ->
+        val connections = WrappedSqliteConnections(fileConnections(path.toString())) { connection ->
             object : SqlDriver by connection {
                 override fun close() {
                     if (attached.get() && workerField.get(writer) == null) release.await()
@@ -1989,7 +1992,7 @@ class HistoryOutboxWriterTest {
         presentationNotes = ReplayPresentationNotes.NONE,
         settings = { storageSettings },
         retentionCoordinator = retentionCoordinator,
-        log = Slf4jHistoryLog,
+        log = Slf4jStorageLog,
         dispatchers = object : CoroutineDispatchers {
             override val default: CoroutineDispatcher = Dispatchers.Default
             override val io: CoroutineDispatcher = io

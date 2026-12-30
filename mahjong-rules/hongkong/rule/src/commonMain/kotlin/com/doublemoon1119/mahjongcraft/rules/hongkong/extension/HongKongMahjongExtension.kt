@@ -5,7 +5,10 @@ import com.doublemoon1119.mahjongcraft.ai.api.extension.v0.RuleDecisionAiDefinit
 import com.doublemoon1119.mahjongcraft.ai.api.registration.v0.OpponentModelRegistrar
 import com.doublemoon1119.mahjongcraft.ai.api.registration.v0.RuleDecisionAiRegistrar
 import com.doublemoon1119.mahjongcraft.extension.MahjongExtension
+import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.PlayerStatisticsItemsDefinition
+import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.StatisticsWinPatterns
 import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.WinCelebrationCueResolverDefinition
+import com.doublemoon1119.mahjongcraft.flow.api.registration.v0.PlayerStatisticsItemRegistrar
 import com.doublemoon1119.mahjongcraft.flow.api.registration.v0.WinCelebrationCueResolverRegistrar
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.WinSettlementDetailResolverDefinition
 import com.doublemoon1119.mahjongcraft.flow.server.api.registration.v0.RuleDecisionResolverRegistrar
@@ -24,6 +27,7 @@ import com.doublemoon1119.mahjongcraft.metadata.MahjongCraftMetadata
 import com.doublemoon1119.mahjongcraft.rules.hongkong.ai.HongKongOpponentModel
 import com.doublemoon1119.mahjongcraft.rules.hongkong.ai.HongKongRuleDecisionAi
 import com.doublemoon1119.mahjongcraft.rules.hongkong.flow.HongKongWinCelebrationCueResolver
+import com.doublemoon1119.mahjongcraft.rules.hongkong.flow.HongKongWinSettlementIds
 import com.doublemoon1119.mahjongcraft.rules.hongkong.flow.server.HongKongFlowerRuleDecisionResolver
 import com.doublemoon1119.mahjongcraft.rules.hongkong.flow.server.HongKongWinSettlementDetailResolver
 import com.doublemoon1119.mahjongcraft.rules.hongkong.format.persistence.HongKongExhaustiveDrawReasonPersistenceDto
@@ -92,6 +96,17 @@ object HongKongMahjongExtension : MahjongExtension {
 
     override fun registerRuleDecisionAiHandlers(registry: RuleDecisionAiRegistrar) {
         registry.register(RuleDecisionAiDefinition(HongKongRuleModuleIds.HONG_KONG, HongKongRuleDecisionAi))
+    }
+
+    /** 以套用上限後的總番數比較和牌的大小。 */
+    override fun registerPlayerStatisticsItems(registry: PlayerStatisticsItemRegistrar) {
+        registry.register(
+            definition = PlayerStatisticsItemsDefinition(
+                ruleModuleId = HongKongRuleModuleIds.HONG_KONG,
+                winPatterns = StatisticsWinPatterns(HongKongWinSettlementIds.FAN_FIELD),
+                winSize = { win -> win.quantity(HongKongWinSettlementIds.FAN_TOTAL_FIELD, HongKongWinSettlementIds.FAN_UNIT) ?: win.points },
+            ),
+        )
     }
 
     override fun registerWinSettlementDetailResolvers(registry: WinSettlementDetailResolverRegistrar) {

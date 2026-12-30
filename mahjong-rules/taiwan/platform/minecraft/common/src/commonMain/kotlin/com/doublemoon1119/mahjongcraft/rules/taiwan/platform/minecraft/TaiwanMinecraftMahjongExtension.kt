@@ -22,6 +22,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.Ga
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.GameConfigPresentationRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.HistoryTileSetAsideDisplayRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.MinecraftTileAssetRegistrar
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.PlayerStatisticsItemDisplayRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.PublicPlayerIndicatorDisplayRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.RoundInfoLineDisplayRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.RoundOutcomeDisplayNameRegistrar
@@ -42,6 +43,10 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.WinS
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.sound.v0.BuiltInGameActionSoundIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.sound.v0.GameActionSoundDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.sound.v0.GameActionSoundPresentation
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.statistics.v0.PlayerStatisticsItemDisplay
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.statistics.v0.PlayerStatisticsItemDisplayDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.statistics.v0.StatisticsBadgeDisplayDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.statistics.v0.StatisticsWinDisplayDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.BuiltInRoundInfoLineKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.RoundInfoArgument
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.RoundInfoLine
@@ -60,6 +65,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableTileL
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableWallStagger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TileDisplayNameDefinition
 import com.doublemoon1119.mahjongcraft.rules.taiwan.flow.TaiwanRoundOutcomeIds
+import com.doublemoon1119.mahjongcraft.rules.taiwan.flow.TaiwanStatisticsItems
 import com.doublemoon1119.mahjongcraft.rules.taiwan.flow.TaiwanWinSettlementIds
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanDiscardReadinessAnalyzer
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.action.TaiwanGameAction
@@ -157,6 +163,18 @@ object TaiwanMinecraftMahjongExtension : MinecraftMahjongExtension {
         ).forEach { (statusId, translationKey) ->
             registry.register(DecisionStatusDisplayNameDefinition(TaiwanRuleModuleIds.TAIWAN, statusId, translationKey))
         }
+    }
+
+    override fun registerPlayerStatisticsItemDisplays(registry: PlayerStatisticsItemDisplayRegistrar) {
+        registry.register(PlayerStatisticsItemDisplayDefinition(TaiwanStatisticsItems.WIN_TAI, PlayerStatisticsItemDisplay(TaiwanTranslationKeys.STATISTICS_WIN_TAI, TaiwanTranslationKeys.STATISTICS_WIN_TAI_TOOLTIP)))
+        registry.registerBadges(StatisticsBadgeDisplayDefinition(ruleModuleId = TaiwanRuleModuleIds.TAIWAN, rootAdvancementId = "mahjongcraft:taiwan/root"))
+        registry.registerWin(
+            definition = StatisticsWinDisplayDefinition(
+                ruleModuleId = TaiwanRuleModuleIds.TAIWAN,
+                patternsNameKey = TaiwanTranslationKeys.STATISTICS_PATTERNS,
+                sizeText = { quantities -> quantities[TaiwanWinSettlementIds.TAI_TOTAL_FIELD]?.let(TaiwanWinSettlementDetailTexts.taiTotalText::quantities) },
+            ),
+        )
     }
 
     /** 宣告聽牌的種類與莊家連莊次數的公開標示。 */

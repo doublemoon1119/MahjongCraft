@@ -32,6 +32,11 @@ import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.ReplayP
 import com.doublemoon1119.mahjongcraft.format.persistence.registry.PersistenceRegistries
 import com.doublemoon1119.mahjongcraft.logic.MahjongCraftPlatformApi
 import com.doublemoon1119.mahjongcraft.logic.registry.MahjongModuleRegistry
+import com.doublemoon1119.mahjongcraft.storage.common.sqlite.SqliteConnections
+import com.doublemoon1119.mahjongcraft.storage.common.sqlite.SqliteFailureException
+import com.doublemoon1119.mahjongcraft.storage.common.sqlite.StorageLog
+import com.doublemoon1119.mahjongcraft.storage.common.sqlite.StorageLogger
+import com.doublemoon1119.mahjongcraft.storage.common.sqlite.closing
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -85,7 +90,7 @@ class HistoryOutboxWriter(
     presentationNotes: ReplayPresentationNotes,
     internal val settings: () -> HistoryStorageSettings,
     private val retentionCoordinator: HistoryRetentionCoordinator,
-    private val log: HistoryLog,
+    private val log: StorageLog,
     private val observer: HistoryWriterObserver? = null,
     characterAppearance: (Uuid, Uuid) -> String? = { _, _ -> null },
     private val shutdownFlushTimeout: Duration = HISTORY_SHUTDOWN_FLUSH_TIMEOUT,
@@ -93,7 +98,7 @@ class HistoryOutboxWriter(
     private val timeSource: TimeSource = TimeSource.Monotonic,
 ) {
     /** 記錄歷史寫入與對帳錯誤。 */
-    private val logger = HistoryLogger(log, "HistoryOutboxWriter")
+    private val logger = StorageLogger(log, "HistoryOutboxWriter")
 
     /** 將權威事件映射成歷史持久化 DTO。 */
     private val mapper = HistoryRecordingPersistenceMapper(registries)
@@ -607,7 +612,7 @@ class HistoryOutboxWriter(
      * @return 重新連線、已連線或失敗結果。
      */
     suspend fun retry(
-        connections: SqliteHistoryConnections,
+        connections: SqliteConnections,
         expectedSessionId: Uuid? = currentSessionId,
         world: Any? = null,
     ): HistoryRetryResult = retrySession(world, expectedSessionId, connections)
@@ -620,7 +625,7 @@ class HistoryOutboxWriter(
      * @param connections 目前存檔的資料庫連線來源。
      * @return 重新連線、已連線或失敗結果。
      */
-    private suspend fun retrySession(world: Any?, expectedSessionId: Uuid?, connections: SqliteHistoryConnections): HistoryRetryResult = sessionMutex.withLock {
+    private suspend fun retrySession(world: Any?, expectedSessionId: Uuid?, connections: SqliteConnections): HistoryRetryResult = sessionMutex.withLock {
         if (!isCurrentSession(expectedSessionId)) return@withLock HistoryRetryResult.Failed
         val sessionId = expectedSessionId ?: return@withLock HistoryRetryResult.Failed
         if (attachedWorld != null && attachedWorld !== world) return@withLock HistoryRetryResult.Failed
@@ -664,7 +669,7 @@ class HistoryOutboxWriter(
      * @param world 目前世界的平台憑證，[retry] 用它確認要求來自同一個世界。沒有平台實例的測試為 null。
      * @return 成功開啟並完成對帳時為 true。失敗時暫停記錄，原因見 [lastError]。
      */
-    suspend fun attach(connections: SqliteHistoryConnections, world: Any? = null): Boolean = attachSession(connections, world)
+    suspend fun attach(connections: SqliteConnections, world: Any? = null): Boolean = attachSession(connections, world)
 
     /**
      * 初始化固定路徑與 session 身分，不沿用前一存檔的用量或工作。
@@ -672,7 +677,7 @@ class HistoryOutboxWriter(
      * @param connections 目前存檔的資料庫連線來源。
      * @param world 正式 session 的世界平台憑證。測試可為 null。
      */
-    private suspend fun attachSession(connections: SqliteHistoryConnections, world: Any?): Boolean = sessionMutex.withLock {
+    private suspend fun attachSession(connections: SqliteConnections, world: Any?): Boolean = sessionMutex.withLock {
         check(currentSessionId == null) { "History writer is already attached" }
         // 接上新 session 前清掉前一個 session 留下的欄位。
         revokeSession(retire = false)
@@ -706,7 +711,7 @@ class HistoryOutboxWriter(
      * @return 是否成功建立背景寫入 session。
      */
     @Suppress("SuspendFunSwallowedCancellation") // 協程被取消時先做收尾，再把取消往外丟，取消沒有被吞掉。
-    private suspend fun open(connections: SqliteHistoryConnections, sessionId: Uuid): Boolean {
+    private suspend fun open(connections: SqliteConnections, sessionId: Uuid): Boolean {
         val opened = try {
             // 剛開啟的資料庫沒有留著連線，取消時結果沒有交回也不需要關閉。
             SqliteHistoryStore.open(connections, log)

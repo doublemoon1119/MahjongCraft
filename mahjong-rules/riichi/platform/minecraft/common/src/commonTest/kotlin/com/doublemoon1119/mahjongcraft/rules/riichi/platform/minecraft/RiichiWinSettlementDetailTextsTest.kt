@@ -83,4 +83,21 @@ class RiichiWinSettlementDetailTextsTest {
             actual = RiichiWinSettlementDetailTexts.yaku.entries(listOf(WinSettlementDetailEntry("custom:pattern", WinSettlementQuantity("custom:point", 4)))).entries.single(),
         )
     }
+
+    /** 和牌大小優先顯示役滿倍數，其次是滿貫以上的級距，不到滿貫時顯示翻符。 */
+    @Test
+    fun `the size names yakuman and limits before han and fu`() {
+        fun hanFu(han: Int, fu: Int) = RiichiWinSettlementDetailTexts.sizeText(
+            quantities = mapOf(
+                pair = RiichiWinSettlementIds.HAN_FU_FIELD to listOf(WinSettlementQuantity(RiichiWinSettlementIds.HAN, han), WinSettlementQuantity(RiichiWinSettlementIds.FU, fu)),
+            ),
+        )
+        val yakuman = mapOf(RiichiWinSettlementIds.YAKUMAN_TOTAL_FIELD to listOf(WinSettlementQuantity(RiichiWinSettlementIds.YAKUMAN, 2)))
+
+        assertEquals(PresentationValue.TextValue("mahjongcraft.riichi.settlement.yakuman_2x"), RiichiWinSettlementDetailTexts.sizeText(yakuman))
+        assertEquals(PresentationValue.TextValue(RiichiTranslationKeys.SETTLEMENT_LIMIT_BAIMAN), hanFu(han = 8, fu = 30))
+        assertEquals(PresentationValue.TextValue(RiichiTranslationKeys.SETTLEMENT_LIMIT_MANGAN), hanFu(han = 4, fu = 40))
+        assertEquals(PresentationValue.TextValue(RiichiTranslationKeys.SETTLEMENT_HAN_FU, listOf("4", "30")), hanFu(han = 4, fu = 30))
+        assertEquals(null, RiichiWinSettlementDetailTexts.sizeText(emptyMap()))
+    }
 }

@@ -1,0 +1,114 @@
+## file settings
+application_id -> 0
+auto_vacuum -> 2
+encoding -> UTF-8
+journal_mode -> wal
+page_size -> 4096
+statistics_schema_version -> 1
+user_version -> 0
+
+## schema
+index statistics_player_match_item_match_id: CREATE INDEX statistics_player_match_item_match_id ON statistics_player_match_item (match_id)
+index statistics_player_match_match_id: CREATE INDEX statistics_player_match_match_id ON statistics_player_match (match_id)
+index statistics_player_match_pattern_match_id: CREATE INDEX statistics_player_match_pattern_match_id ON statistics_player_match_pattern (match_id)
+index statistics_player_match_recent: CREATE INDEX statistics_player_match_recent ON statistics_player_match (player_id, rule_module_id, ended_at_epoch_millis, match_id)
+index statistics_player_match_win_match_id: CREATE INDEX statistics_player_match_win_match_id ON statistics_player_match_win (match_id)
+table statistics_active_item: CREATE TABLE statistics_active_item (
+    match_id TEXT NOT NULL,
+    revision INTEGER NOT NULL,
+    player_id TEXT NOT NULL,
+    item_id TEXT NOT NULL,
+    round_serial INTEGER NOT NULL,
+    amount INTEGER NOT NULL,
+    CONSTRAINT pk_statistics_active_item PRIMARY KEY (match_id, revision, player_id, item_id)
+)
+table statistics_active_match: CREATE TABLE statistics_active_match (
+    match_id TEXT NOT NULL PRIMARY KEY,
+    ended_revision INTEGER
+)
+table statistics_active_participant: CREATE TABLE statistics_active_participant (
+    match_id TEXT NOT NULL,
+    player_id TEXT NOT NULL,
+    is_ai INTEGER NOT NULL,
+    CONSTRAINT pk_statistics_active_participant PRIMARY KEY (match_id, player_id),
+    CONSTRAINT chk_statistics_active_participant_is_ai CHECK (is_ai IN (0, 1))
+)
+table statistics_active_win: CREATE TABLE statistics_active_win (
+    match_id TEXT NOT NULL,
+    revision INTEGER NOT NULL,
+    player_id TEXT NOT NULL,
+    round_serial INTEGER NOT NULL,
+    won INTEGER NOT NULL,
+    self_drawn INTEGER NOT NULL,
+    dealt_in INTEGER NOT NULL,
+    CONSTRAINT pk_statistics_active_win PRIMARY KEY (match_id, revision, player_id),
+    CONSTRAINT chk_statistics_active_win_flags CHECK (won IN (0, 1) AND self_drawn IN (0, 1) AND dealt_in IN (0, 1))
+)
+table statistics_active_win_record: CREATE TABLE statistics_active_win_record (
+    match_id TEXT NOT NULL,
+    revision INTEGER NOT NULL,
+    player_id TEXT NOT NULL,
+    record TEXT NOT NULL,
+    CONSTRAINT pk_statistics_active_win_record PRIMARY KEY (match_id, revision, player_id)
+)
+table statistics_pinned_badge: CREATE TABLE statistics_pinned_badge (
+    player_id TEXT NOT NULL,
+    position INTEGER NOT NULL,
+    badge_id TEXT NOT NULL,
+    PRIMARY KEY (player_id, position)
+)
+table statistics_player: CREATE TABLE statistics_player (
+    player_id TEXT NOT NULL PRIMARY KEY,
+    is_public INTEGER NOT NULL,
+    CONSTRAINT chk_statistics_player_is_public CHECK (is_public IN (0, 1))
+)
+table statistics_player_match: CREATE TABLE statistics_player_match (
+    player_id TEXT NOT NULL,
+    match_id TEXT NOT NULL,
+    rule_module_id TEXT NOT NULL,
+    ended_at_epoch_millis INTEGER NOT NULL,
+    player_count INTEGER NOT NULL,
+    human_count INTEGER NOT NULL,
+    round_count INTEGER NOT NULL,
+    won_round_count INTEGER NOT NULL,
+    self_drawn_round_count INTEGER NOT NULL,
+    dealt_in_round_count INTEGER NOT NULL,
+    final_rank INTEGER NOT NULL,
+    final_score INTEGER NOT NULL,
+    CONSTRAINT pk_statistics_player_match PRIMARY KEY (player_id, match_id),
+    CONSTRAINT chk_statistics_player_match_humans CHECK (human_count BETWEEN 1 AND player_count),
+    CONSTRAINT chk_statistics_player_match_rounds CHECK (
+        self_drawn_round_count BETWEEN 0 AND won_round_count
+        AND won_round_count <= round_count
+        AND dealt_in_round_count BETWEEN 0 AND round_count
+    ),
+    CONSTRAINT chk_statistics_player_match_rank CHECK (final_rank BETWEEN 1 AND player_count)
+)
+table statistics_player_match_item: CREATE TABLE statistics_player_match_item (
+    player_id TEXT NOT NULL,
+    match_id TEXT NOT NULL,
+    item_id TEXT NOT NULL,
+    total INTEGER NOT NULL,
+    base INTEGER NOT NULL,
+    CONSTRAINT pk_statistics_player_match_item PRIMARY KEY (player_id, match_id, item_id),
+    CONSTRAINT chk_statistics_player_match_item_base CHECK (base > 0)
+)
+table statistics_player_match_pattern: CREATE TABLE statistics_player_match_pattern (
+    player_id TEXT NOT NULL,
+    match_id TEXT NOT NULL,
+    pattern_id TEXT NOT NULL,
+    win_count INTEGER NOT NULL,
+    CONSTRAINT pk_statistics_player_match_pattern PRIMARY KEY (player_id, match_id, pattern_id),
+    CONSTRAINT chk_statistics_player_match_pattern_count CHECK (win_count > 0)
+)
+table statistics_player_match_win: CREATE TABLE statistics_player_match_win (
+    player_id TEXT NOT NULL,
+    match_id TEXT NOT NULL,
+    size INTEGER NOT NULL,
+    hand TEXT NOT NULL,
+    CONSTRAINT pk_statistics_player_match_win PRIMARY KEY (player_id, match_id)
+)
+table statistics_schema_version: CREATE TABLE statistics_schema_version (
+    id INTEGER NOT NULL PRIMARY KEY CHECK (id = 1),
+    version INTEGER NOT NULL
+)

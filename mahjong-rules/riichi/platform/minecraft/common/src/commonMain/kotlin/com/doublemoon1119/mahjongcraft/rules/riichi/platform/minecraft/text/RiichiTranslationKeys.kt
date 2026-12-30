@@ -219,6 +219,42 @@ object RiichiTranslationKeys {
     /** 結算面板沒有專屬名稱的役滿倍數，帶倍數。 */
     const val SETTLEMENT_YAKUMAN_NX: String = "mahjongcraft.riichi.settlement.yakuman_nx"
 
+    /** 統計項目「立直率」的名稱。 */
+    const val STATISTICS_RIICHI_RATE: String = "mahjongcraft.riichi.statistics.riichi_rate"
+
+    /** 統計項目「立直率」的說明。 */
+    const val STATISTICS_RIICHI_RATE_TOOLTIP: String = "mahjongcraft.riichi.statistics.riichi_rate.tooltip"
+
+    /** 統計項目「平均打點」的名稱。 */
+    const val STATISTICS_WIN_POINTS: String = "mahjongcraft.riichi.statistics.win_points"
+
+    /** 統計項目「平均打點」的說明。 */
+    const val STATISTICS_WIN_POINTS_TOOLTIP: String = "mahjongcraft.riichi.statistics.win_points.tooltip"
+
+    /** 統計項目「被飛率」的名稱。 */
+    const val STATISTICS_BUSTED_RATE: String = "mahjongcraft.riichi.statistics.busted_rate"
+
+    /** 統計項目「被飛率」的說明。 */
+    const val STATISTICS_BUSTED_RATE_TOOLTIP: String = "mahjongcraft.riichi.statistics.busted_rate.tooltip"
+
+    /** 滿貫。 */
+    const val SETTLEMENT_LIMIT_MANGAN: String = "mahjongcraft.riichi.settlement.limit.mangan"
+
+    /** 跳滿。 */
+    const val SETTLEMENT_LIMIT_HANEMAN: String = "mahjongcraft.riichi.settlement.limit.haneman"
+
+    /** 倍滿。 */
+    const val SETTLEMENT_LIMIT_BAIMAN: String = "mahjongcraft.riichi.settlement.limit.baiman"
+
+    /** 三倍滿。 */
+    const val SETTLEMENT_LIMIT_SANBAIMAN: String = "mahjongcraft.riichi.settlement.limit.sanbaiman"
+
+    /** 累計役滿。 */
+    const val SETTLEMENT_LIMIT_COUNTED_YAKUMAN: String = "mahjongcraft.riichi.settlement.limit.counted_yakuman"
+
+    /** 對局數據中役種達成次數的標題。 */
+    const val STATISTICS_PATTERNS: String = "mahjongcraft.riichi.statistics.patterns"
+
     /** 本物件列出的全部 key，語系檔必須提供。 */
     val ALL: Set<String> = setOf(
         HUD_PREVIEW_SCENARIO_RIICHI,
@@ -293,5 +329,17 @@ object RiichiTranslationKeys {
         SETTLEMENT_YAKUMAN_5X,
         SETTLEMENT_YAKUMAN_6X,
         SETTLEMENT_YAKUMAN_NX,
+        STATISTICS_RIICHI_RATE,
+        STATISTICS_RIICHI_RATE_TOOLTIP,
+        STATISTICS_WIN_POINTS,
+        STATISTICS_WIN_POINTS_TOOLTIP,
+        STATISTICS_BUSTED_RATE,
+        STATISTICS_BUSTED_RATE_TOOLTIP,
+        SETTLEMENT_LIMIT_MANGAN,
+        SETTLEMENT_LIMIT_HANEMAN,
+        SETTLEMENT_LIMIT_BAIMAN,
+        SETTLEMENT_LIMIT_SANBAIMAN,
+        SETTLEMENT_LIMIT_COUNTED_YAKUMAN,
+        STATISTICS_PATTERNS,
     )
 }

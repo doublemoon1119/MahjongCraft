@@ -1,5 +1,8 @@
 package com.doublemoon1119.mahjongcraft.flow.api.event.v0
 
+import com.doublemoon1119.mahjongcraft.flow.api.statistics.v0.PlayerStatisticsItemTotal
+import com.doublemoon1119.mahjongcraft.flow.api.statistics.v0.PlayerStatisticsTotals
+import com.doublemoon1119.mahjongcraft.flow.api.statistics.v0.PlayerStatisticsUpdatedEvent
 import java.lang.reflect.InvocationTargetException
 import java.lang.reflect.Modifier
 import kotlin.test.Test
@@ -31,6 +34,9 @@ class MatchEventsJavaVisibilityTest {
         RuleResultCompletion::class.java,
         RuleResultDetail::class.java,
         RuleResultsResolvedEvent::class.java,
+        PlayerStatisticsUpdatedEvent::class.java,
+        PlayerStatisticsTotals::class.java,
+        PlayerStatisticsItemTotal::class.java,
     )
 
     /** 每個型別都沒有 Java 看得到的建構子。編譯器產生的存取用建構子是 synthetic，Java 原始碼無法呼叫。 */
@@ -156,6 +162,29 @@ class MatchEventsJavaVisibilityTest {
         assertRejected { javaCall(roundCompleted.players, "clear") }
         assertRejected { javaCall(batch.players, "clear") }
         assertRejected { javaCall(batch.events, "clear") }
+    }
+
+    /** 累計對局數據的映射拒絕 Java 直接修改，也不受建立後的來源變動影響。 */
+    @Test
+    fun `match data maps reject Java mutators`() {
+        val ranks = mutableMapOf(1 to 2)
+        val totals = PlayerStatisticsTotals.create(
+            playerId = Uuid.random(),
+            ruleModuleId = "test:rule",
+            roundCount = 1,
+            wonRoundCount = 1,
+            selfDrawnRoundCount = 0,
+            dealtInRoundCount = 0,
+            matchCountByRank = ranks,
+            patternCounts = mutableMapOf("test:pattern" to 1),
+            items = mutableMapOf("test:item" to PlayerStatisticsItemTotal.create(total = 1L, base = 1L)),
+        )
+        ranks.clear()
+
+        assertRejected { javaCall(totals.matchCountByRank, "clear") }
+        assertRejected { javaCall(totals.patternCounts, "clear") }
+        assertRejected { javaCall(totals.items, "clear") }
+        assertEquals(mapOf(1 to 2), totals.matchCountByRank)
     }
 
     /** 以 Java 介面的方法反射呼叫，模擬 Java 原始碼的呼叫方式。 */

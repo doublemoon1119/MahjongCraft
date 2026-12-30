@@ -7,6 +7,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.repository.guarding
 import com.doublemoon1119.mahjongcraft.flow.server.game.step.GameplayAdmission
 import com.doublemoon1119.mahjongcraft.flow.server.session.ServerSessionAuthority
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.GameEventExclusions
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.statistics.MatchStatisticsService
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -33,6 +34,7 @@ import kotlin.uuid.toKotlinUuid
  *
  * @param authority 這個世界 session 的權威狀態、對局、房間與玩家佔用關係，全部屬於同一個 session。
  * @property exclusions 排除使用過 debug 指令的場次，不再產生成就與事件掛勾。
+ * @property statistics 不列入使用過 debug 指令的場次的對局數據。
  * @property scope 執行查詢與動作的協程 scope。
  * @property dispatchers 取得回到 main thread 送出回饋的 dispatcher。
  * @property gameplayAdmission 是否准許遊戲推進，見 [runGameplay]。
@@ -40,6 +42,7 @@ import kotlin.uuid.toKotlinUuid
 class DebugPlayerTableScope(
     authority: ServerSessionAuthority,
     private val exclusions: GameEventExclusions,
+    private val statistics: MatchStatisticsService,
     private val scope: AppCoroutineScope,
     private val dispatchers: CoroutineDispatchers,
     private val gameplayAdmission: GameplayAdmission,
@@ -167,6 +170,7 @@ class DebugPlayerTableScope(
         stateStore.writeVenue(tableId) {
             val game = gameRepository.getGame(tableId) ?: return@writeVenue
             exclusions.exclude(game.matchId)
+            statistics.exclude(game)
             withContext(NonCancellable) { stateStore.stopHistoryRecording(game.matchId) }
         }
     }

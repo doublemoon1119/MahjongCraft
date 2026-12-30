@@ -15,6 +15,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.Hu
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.MatchSettlementPresentationTemplateRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.MinecraftTileAssetRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.PlayerPortraitSourceRegistrar
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.PlayerStatisticsItemDisplayRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.PublicPlayerIndicatorDisplayRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.RoomMemberAppearanceSourceRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.RoundInfoLineDisplayRegistrar
@@ -261,6 +262,13 @@ interface MinecraftMahjongExtension {
      * @param registry 公開玩家標記顯示 registry。
      */
     fun registerPublicPlayerIndicatorDisplays(registry: PublicPlayerIndicatorDisplayRegistrar) = Unit
+
+    /**
+     * 登記玩家統計項目在對局數據畫面的名稱與數值格式、和牌使用的文字，以及顯示為徽章的進度分頁。沒有登記的項目照常累計，但不顯示。
+     *
+     * @param registry 玩家統計項目顯示 registry。
+     */
+    fun registerPlayerStatisticsItemDisplays(registry: PlayerStatisticsItemDisplayRegistrar) = Unit
 
     /**
      * 登記第三方規則的宣告式房間設定欄位。

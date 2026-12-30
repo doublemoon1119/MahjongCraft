@@ -7,6 +7,7 @@ import com.doublemoon1119.mahjongcraft.ai.api.registration.v0.OpponentModelRegis
 import com.doublemoon1119.mahjongcraft.extension.MahjongExtension
 import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.WinCelebrationCueResolverDefinition
 import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.parseCanonicalUuid
+import com.doublemoon1119.mahjongcraft.flow.api.registration.v0.PlayerStatisticsItemRegistrar
 import com.doublemoon1119.mahjongcraft.flow.api.registration.v0.WinCelebrationCueResolverRegistrar
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
@@ -40,6 +41,7 @@ import com.doublemoon1119.mahjongcraft.metadata.MahjongCraftMetadata
 import com.doublemoon1119.mahjongcraft.rules.taiwan.ai.TaiwanOpponentModel
 import com.doublemoon1119.mahjongcraft.rules.taiwan.ai.TaiwanReadyDeclarationAiHandler
 import com.doublemoon1119.mahjongcraft.rules.taiwan.flow.TaiwanDeclareReadyCommand
+import com.doublemoon1119.mahjongcraft.rules.taiwan.flow.TaiwanStatisticsItems
 import com.doublemoon1119.mahjongcraft.rules.taiwan.flow.TaiwanWinCelebrationCueResolver
 import com.doublemoon1119.mahjongcraft.rules.taiwan.flow.server.TaiwanFlowerRuleDecisionResolver
 import com.doublemoon1119.mahjongcraft.rules.taiwan.flow.server.TaiwanFourKansResolver
@@ -424,5 +426,9 @@ object TaiwanMahjongExtension : MahjongExtension {
                 compactInReplay = true,
             ),
         )
+    }
+
+    override fun registerPlayerStatisticsItems(registry: PlayerStatisticsItemRegistrar) {
+        registry.register(TaiwanStatisticsItems.DEFINITION)
     }
 }

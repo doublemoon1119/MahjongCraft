@@ -764,7 +764,7 @@ private fun validRequestId(id: String): Boolean = ClientRequestIds.isValid(id)
  *
  * @return 忙碌或頻率過高。
  */
-private fun HistoryQueryAdmission.Admission.errorCode(): HistoryQueryErrorCodeDto = when (this) {
+internal fun HistoryQueryAdmission.Admission.errorCode(): HistoryQueryErrorCodeDto = when (this) {
     HistoryQueryAdmission.Admission.Busy -> HistoryQueryErrorCodeDto.BUSY
     HistoryQueryAdmission.Admission.RateLimited -> HistoryQueryErrorCodeDto.RATE_LIMITED
     is HistoryQueryAdmission.Admission.Accepted -> error("Accepted admission has no error code")

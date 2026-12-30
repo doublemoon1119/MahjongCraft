@@ -1,0 +1,21 @@
+-- 存檔可能還需要對帳的對局。ended_revision 為結束交易的決策修訂，還沒結束時為 NULL。
+-- 結束的對局保留到下次對帳，存檔比這裡舊時才能撤回結果，接著重新打完。
+CREATE TABLE statistics_active_match (
+    match_id TEXT NOT NULL PRIMARY KEY,
+    ended_revision INTEGER
+);
+
+insert:
+INSERT INTO statistics_active_match (match_id, ended_revision) VALUES (?, NULL);
+
+selectForMatch:
+SELECT * FROM statistics_active_match WHERE match_id = ?;
+
+selectAll:
+SELECT * FROM statistics_active_match;
+
+updateEndedRevision:
+UPDATE statistics_active_match SET ended_revision = ? WHERE match_id = ?;
+
+deleteForMatch:
+DELETE FROM statistics_active_match WHERE match_id = ?;

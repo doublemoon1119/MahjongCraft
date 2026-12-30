@@ -9,10 +9,10 @@ import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryParticipan
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryQueryErrorCodeDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryResultSummaryDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
+import com.doublemoon1119.mahjongcraft.storage.common.sqlite.JdbcSqliteConnections
+import com.doublemoon1119.mahjongcraft.storage.common.sqlite.Slf4jStorageLog
 import com.doublemoon1119.mahjongcraft.storage.history.sqlite.HistoryReplayPayloadCodec
-import com.doublemoon1119.mahjongcraft.storage.history.sqlite.JdbcHistoryConnections
 import com.doublemoon1119.mahjongcraft.storage.history.sqlite.PendingHistoryRecord
-import com.doublemoon1119.mahjongcraft.storage.history.sqlite.Slf4jHistoryLog
 import com.doublemoon1119.mahjongcraft.storage.history.sqlite.SqliteHistoryMatchOutcome
 import com.doublemoon1119.mahjongcraft.storage.history.sqlite.SqliteHistoryQuery
 import com.doublemoon1119.mahjongcraft.storage.history.sqlite.SqliteHistoryQueryEntry
@@ -528,7 +528,7 @@ class HistoryQueryLoadMeasurementTest {
      */
     private suspend fun openFixture(): SqliteHistoryStore {
         val path = createTempDirectory("mahjongcraft-history-query-load-").resolve("history.sqlite")
-        val database = SqliteHistoryStore.open(JdbcHistoryConnections(path), Slf4jHistoryLog)
+        val database = SqliteHistoryStore.open(JdbcSqliteConnections(path), Slf4jStorageLog)
         val storedEmptyReplay = HistoryReplayPayloadCodec.compress("{}")
         DriverManager.getConnection("jdbc:sqlite:$path").use { connection ->
             connection.autoCommit = false

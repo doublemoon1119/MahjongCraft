@@ -22,6 +22,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.RoundOutcom
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.WinSettlementPresentationTemplateRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.showcase.WinCelebrationShowcaseRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.sound.GameActionSoundPresentationRegistry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.statistics.PlayerStatisticsItemDisplayRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.info.RoundInfoLineDisplayRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.prop.TablePropDescriberRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.RuleWordingRegistry
@@ -63,6 +64,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.TableTileL
  * @property aiCharacterRegistry 角色外觀描述 registry。
  * @property playerPortraitSourceRegistry 玩家頭像來源 registry。
  * @property publicPlayerIndicatorDisplayRegistry 公開玩家 indicator 顯示 registry。
+ * @property playerStatisticsItemDisplayRegistry 玩家統計項目顯示 registry。
  * @property roomMemberAppearanceSourceRegistry 房間成員外觀來源 registry。
  * @property gameConfigPresentationRegistry 遊戲設定呈現 registry。
  * @property gameAchievementResolverRegistry 規則專屬對局成果判定 registry。
@@ -99,6 +101,7 @@ class MinecraftPresentationRegistries(
     val aiCharacterRegistry: AiCharacterRegistry,
     val playerPortraitSourceRegistry: PlayerPortraitSourceRegistry,
     val publicPlayerIndicatorDisplayRegistry: PublicPlayerIndicatorDisplayRegistry,
+    val playerStatisticsItemDisplayRegistry: PlayerStatisticsItemDisplayRegistry,
     val roomMemberAppearanceSourceRegistry: RoomMemberAppearanceSourceRegistry,
     val gameConfigPresentationRegistry: GameConfigPresentationRegistry,
     // 對局成果
@@ -142,6 +145,7 @@ class MinecraftPresentationRegistries(
             snapshotCategory(MinecraftExtensionRegistrationCategoryIds.RULE_MODULE_DISPLAY_NAME, "Rule Module Display Name", ruleModuleDisplayNameRegistry.registrationKeys),
             snapshotCategory(MinecraftExtensionRegistrationCategoryIds.PLAYER_PORTRAIT_SOURCE, "Player Portrait Source", playerPortraitSourceRegistry.registrationKeys),
             snapshotCategory(MinecraftExtensionRegistrationCategoryIds.PUBLIC_PLAYER_INDICATOR_DISPLAY, "Public Player Indicator Display", publicPlayerIndicatorDisplayRegistry.registrationKeys),
+            snapshotCategory(MinecraftExtensionRegistrationCategoryIds.PLAYER_STATISTICS_ITEM_DISPLAY, "Player Statistics Item Display", playerStatisticsItemDisplayRegistry.registrationKeys),
             snapshotCategory(MinecraftExtensionRegistrationCategoryIds.ROOM_MEMBER_APPEARANCE_SOURCE, "Room Member Appearance Source", roomMemberAppearanceSourceRegistry.registrationKeys),
             snapshotCategory(MinecraftExtensionRegistrationCategoryIds.GAME_CONFIG_PRESENTATION, "Game Config Presentation", gameConfigPresentationRegistry.registrationKeys),
             snapshotCategory(MinecraftExtensionRegistrationCategoryIds.GAME_ACHIEVEMENT_RESOLVER, "Game Achievement Resolver", gameAchievementResolverRegistry.registrationKeys),
@@ -177,6 +181,7 @@ class MinecraftPresentationRegistries(
         ruleModuleDisplayNameRegistry.freeze()
         playerPortraitSourceRegistry.freeze()
         publicPlayerIndicatorDisplayRegistry.freeze()
+        playerStatisticsItemDisplayRegistry.freeze()
         roomMemberAppearanceSourceRegistry.freeze()
         gameConfigPresentationRegistry.freeze()
         gameAchievementResolverRegistry.freeze()

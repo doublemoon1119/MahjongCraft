@@ -1,5 +1,9 @@
 package com.doublemoon1119.mahjongcraft.storage.history.sqlite
 
+import com.doublemoon1119.mahjongcraft.storage.common.sqlite.NodeSqliteConnections
+import com.doublemoon1119.mahjongcraft.storage.common.testing.SilentStorageLog
+import com.doublemoon1119.mahjongcraft.storage.common.testing.createTestDirectory
+import com.doublemoon1119.mahjongcraft.storage.common.testing.resolve
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -10,10 +14,10 @@ class NodeHistoryConnectionsTest {
     /** 使用預設的 dispatcher 時，重新開啟檔案後，寫入的事件還在。 */
     @Test
     fun `an event written with the default dispatcher is kept in the file`() = runTest {
-        val path = createHistoryDirectory("mahjongcraft-history-node-connections-").resolve("history.sqlite").toString()
+        val path = createTestDirectory("mahjongcraft-history-node-connections-").resolve("history.sqlite").toString()
         val matchId = Uuid.random().toString()
 
-        val created = SqliteHistoryStore.open(NodeHistoryConnections(path), SilentHistoryLog)
+        val created = SqliteHistoryStore.open(NodeSqliteConnections(path), SilentStorageLog)
         created.appendPending(
             PendingHistoryRecord(
                 matchId = matchId,
@@ -25,7 +29,7 @@ class NodeHistoryConnectionsTest {
             ),
         )
         created.close()
-        val reopened = SqliteHistoryStore.open(NodeHistoryConnections(path), SilentHistoryLog)
+        val reopened = SqliteHistoryStore.open(NodeSqliteConnections(path), SilentStorageLog)
         val statistics = reopened.readStatistics()
         reopened.close()
 

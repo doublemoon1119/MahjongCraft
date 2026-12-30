@@ -438,6 +438,7 @@ public final class com/doublemoon1119/mahjongcraft/platform/minecraft/api/event/
 	public static final field INSTANCE Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/event/v0/MahjongCraftEvents;
 	public static final field MATCH_ENDED Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/event/v0/MahjongCraftEvent;
 	public static final field MATCH_STARTED Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/event/v0/MahjongCraftEvent;
+	public static final field PLAYER_STATISTICS_UPDATED Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/event/v0/MahjongCraftEvent;
 	public static final field ROUND_COMPLETED Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/event/v0/MahjongCraftEvent;
 	public static final field ROUND_SETTLED Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/event/v0/MahjongCraftEvent;
 	public static final field RULE_RESULTS_RESOLVED Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/event/v0/MahjongCraftEvent;
@@ -457,6 +458,10 @@ public final class com/doublemoon1119/mahjongcraft/platform/minecraft/api/event/
 	public static final field INSTANCE Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/event/v0/MinecraftMatchAbortReasonIds;
 	public static final field TABLE_BROKEN_BY_PLAYER Ljava/lang/String;
 	public static final field TABLE_MISSING Ljava/lang/String;
+}
+
+public abstract interface class com/doublemoon1119/mahjongcraft/platform/minecraft/api/event/v0/PlayerStatisticsUpdatedListener {
+	public abstract fun onPlayerStatisticsUpdated (Lcom/doublemoon1119/mahjongcraft/flow/api/statistics/v0/PlayerStatisticsUpdatedEvent;Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/event/v0/GameEventContext;)V
 }
 
 public abstract interface class com/doublemoon1119/mahjongcraft/platform/minecraft/api/event/v0/RoundCompletedListener {
@@ -494,6 +499,7 @@ public abstract interface class com/doublemoon1119/mahjongcraft/platform/minecra
 	public fun registerHudPreviewScenarios (Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/registration/v0/HudPreviewScenarioRegistrar;)V
 	public fun registerMatchSettlementPresentationTemplates (Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/registration/v0/MatchSettlementPresentationTemplateRegistrar;)V
 	public fun registerPlayerPortraitSources (Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/registration/v0/PlayerPortraitSourceRegistrar;)V
+	public fun registerPlayerStatisticsItemDisplays (Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/registration/v0/PlayerStatisticsItemDisplayRegistrar;)V
 	public fun registerPublicPlayerIndicatorDisplays (Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/registration/v0/PublicPlayerIndicatorDisplayRegistrar;)V
 	public fun registerRoomMemberAppearanceSources (Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/registration/v0/RoomMemberAppearanceSourceRegistrar;)V
 	public fun registerRoundInfoPresentations (Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/registration/v0/RoundInfoLineDisplayRegistrar;)V
@@ -833,6 +839,14 @@ public abstract interface class com/doublemoon1119/mahjongcraft/platform/minecra
 	public abstract fun getRegistrationKeys ()Ljava/util/Set;
 	public abstract fun isFrozen ()Z
 	public abstract fun register (Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/player/v0/PlayerPortraitSourceDefinition;)V
+}
+
+public abstract interface class com/doublemoon1119/mahjongcraft/platform/minecraft/api/registration/v0/PlayerStatisticsItemDisplayRegistrar {
+	public abstract fun getRegistrationKeys ()Ljava/util/Set;
+	public abstract fun isFrozen ()Z
+	public abstract fun register (Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/statistics/v0/PlayerStatisticsItemDisplayDefinition;)V
+	public abstract fun registerBadges (Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/statistics/v0/StatisticsBadgeDisplayDefinition;)V
+	public abstract fun registerWin (Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/statistics/v0/StatisticsWinDisplayDefinition;)V
 }
 
 public abstract interface class com/doublemoon1119/mahjongcraft/platform/minecraft/api/registration/v0/PublicPlayerIndicatorDisplayRegistrar {
@@ -2430,6 +2444,75 @@ public final class com/doublemoon1119/mahjongcraft/platform/minecraft/api/sound/
 	public final fun getPitch ()F
 	public final fun getSoundId ()Ljava/lang/String;
 	public final fun getVolume ()F
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/doublemoon1119/mahjongcraft/platform/minecraft/api/statistics/v0/PlayerStatisticsItemDisplay {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;I)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;IILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()I
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;I)Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/statistics/v0/PlayerStatisticsItemDisplay;
+	public static synthetic fun copy$default (Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/statistics/v0/PlayerStatisticsItemDisplay;Ljava/lang/String;Ljava/lang/String;IILjava/lang/Object;)Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/statistics/v0/PlayerStatisticsItemDisplay;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getFractionDigits ()I
+	public final fun getNameKey ()Ljava/lang/String;
+	public final fun getTooltipKey ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/doublemoon1119/mahjongcraft/platform/minecraft/api/statistics/v0/PlayerStatisticsItemDisplayDefinition {
+	public fun <init> (Ljava/lang/String;Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/statistics/v0/PlayerStatisticsItemDisplay;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/statistics/v0/PlayerStatisticsItemDisplay;
+	public final fun copy (Ljava/lang/String;Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/statistics/v0/PlayerStatisticsItemDisplay;)Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/statistics/v0/PlayerStatisticsItemDisplayDefinition;
+	public static synthetic fun copy$default (Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/statistics/v0/PlayerStatisticsItemDisplayDefinition;Ljava/lang/String;Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/statistics/v0/PlayerStatisticsItemDisplay;ILjava/lang/Object;)Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/statistics/v0/PlayerStatisticsItemDisplayDefinition;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDisplay ()Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/statistics/v0/PlayerStatisticsItemDisplay;
+	public final fun getId ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/doublemoon1119/mahjongcraft/platform/minecraft/api/statistics/v0/PlayerStatisticsQueries {
+	public static final field INSTANCE Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/statistics/v0/PlayerStatisticsQueries;
+	public static final fun readTotals (Lkotlin/uuid/Uuid;Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/statistics/v0/PlayerStatisticsTotalsCallback;)V
+}
+
+public abstract interface class com/doublemoon1119/mahjongcraft/platform/minecraft/api/statistics/v0/PlayerStatisticsTotalsCallback {
+	public abstract fun onTotals (Ljava/util/List;)V
+}
+
+public final class com/doublemoon1119/mahjongcraft/platform/minecraft/api/statistics/v0/StatisticsBadgeDisplayDefinition {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;)Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/statistics/v0/StatisticsBadgeDisplayDefinition;
+	public static synthetic fun copy$default (Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/statistics/v0/StatisticsBadgeDisplayDefinition;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/statistics/v0/StatisticsBadgeDisplayDefinition;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getRootAdvancementId ()Ljava/lang/String;
+	public final fun getRuleModuleId ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/doublemoon1119/mahjongcraft/platform/minecraft/api/statistics/v0/StatisticsWinDisplayDefinition {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/util/Set;Lkotlin/jvm/functions/Function1;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/util/Set;Lkotlin/jvm/functions/Function1;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/util/Set;
+	public final fun component4 ()Lkotlin/jvm/functions/Function1;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/util/Set;Lkotlin/jvm/functions/Function1;)Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/statistics/v0/StatisticsWinDisplayDefinition;
+	public static synthetic fun copy$default (Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/statistics/v0/StatisticsWinDisplayDefinition;Ljava/lang/String;Ljava/lang/String;Ljava/util/Set;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/statistics/v0/StatisticsWinDisplayDefinition;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAmountEntryIds ()Ljava/util/Set;
+	public final fun getPatternsNameKey ()Ljava/lang/String;
+	public final fun getRuleModuleId ()Ljava/lang/String;
+	public final fun getSizeText ()Lkotlin/jvm/functions/Function1;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }

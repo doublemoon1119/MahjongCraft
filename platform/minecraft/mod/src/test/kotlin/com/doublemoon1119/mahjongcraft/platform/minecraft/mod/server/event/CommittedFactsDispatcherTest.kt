@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event
 
 import com.doublemoon1119.mahjongcraft.flow.api.event.v0.CommittedMatchEventBatch
 import com.doublemoon1119.mahjongcraft.flow.api.event.v0.MatchEvent
+import com.doublemoon1119.mahjongcraft.flow.api.statistics.v0.PlayerStatisticsUpdatedEvent
 import com.doublemoon1119.mahjongcraft.flow.common.game.event.platform.GameEventPublicMarkerResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryEventDraft
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
@@ -9,8 +10,12 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryWinDetail
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.BuiltInRoundOutcomeIds
+import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.PlayerStatisticsItemEvaluator
+import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.PlayerStatisticsItemRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
+import com.doublemoon1119.mahjongcraft.format.persistence.registry.emptyPersistenceRegistries
 import com.doublemoon1119.mahjongcraft.logic.base.Wind
+import com.doublemoon1119.mahjongcraft.logic.registry.ComponentRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.registry.platform.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.achievement.BuiltInAchievementIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.achievement.GameAchievementResolverRegistryImpl
@@ -29,6 +34,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.achievement
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.achievement.AchievementService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.context.SnapshotGameEventLocationSource
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntimeTestSupport
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.statistics.MatchStatisticsService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocationRegistry
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleConfig
@@ -81,6 +87,14 @@ class CommittedFactsDispatcherTest {
             exclusions = GameEventExclusions(),
             failurePolicy = LinkageIsolatingExtensionFailurePolicy(),
             markerResolvers = GameEventPublicMarkerResolverRegistry(),
+            statistics = MatchStatisticsService(
+                moduleRegistry = MahjongModuleRegistryImpl(),
+                componentRegistry = ComponentRegistryImpl(),
+                componentViews = emptyPersistenceRegistries().componentViews,
+                evaluator = PlayerStatisticsItemEvaluator(PlayerStatisticsItemRegistry()),
+                isExcluded = { false },
+                dispatchers = TestCoroutineDispatchers(),
+            ),
         )
         val current = WorldRuntimeTestSupport.server()
         val binding = GameEventContexts.install({ current }) { true }
@@ -126,6 +140,14 @@ class CommittedFactsDispatcherTest {
             exclusions = exclusions,
             failurePolicy = LinkageIsolatingExtensionFailurePolicy(),
             markerResolvers = GameEventPublicMarkerResolverRegistry(),
+            statistics = MatchStatisticsService(
+                moduleRegistry = MahjongModuleRegistryImpl(),
+                componentRegistry = ComponentRegistryImpl(),
+                componentViews = emptyPersistenceRegistries().componentViews,
+                evaluator = PlayerStatisticsItemEvaluator(PlayerStatisticsItemRegistry()),
+                isExcluded = { false },
+                dispatchers = TestCoroutineDispatchers(),
+            ),
         )
         val received = mutableListOf<String>()
         var observedGame: Game? = null
@@ -436,6 +458,8 @@ class CommittedFactsDispatcherTest {
         ) {
             listenerFailures += cause
         }
+
+        override fun statisticsListenerFailed(event: PlayerStatisticsUpdatedEvent, listener: Any, cause: Throwable): Unit = error("No match data is published here")
 
         override fun batchListenerFailed(
             batch: CommittedMatchEventBatch,

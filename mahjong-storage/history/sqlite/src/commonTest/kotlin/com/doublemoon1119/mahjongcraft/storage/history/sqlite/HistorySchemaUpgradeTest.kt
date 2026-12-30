@@ -3,6 +3,19 @@ package com.doublemoon1119.mahjongcraft.storage.history.sqlite
 import com.doublemoon1119.mahjongcraft.format.persistence.version.InvalidPersistenceSchemaVersionException
 import com.doublemoon1119.mahjongcraft.format.persistence.version.MissingPersistenceMigrationException
 import com.doublemoon1119.mahjongcraft.format.persistence.version.UnsupportedPersistenceSchemaVersionException
+import com.doublemoon1119.mahjongcraft.storage.common.sqlite.SqliteFailureException
+import com.doublemoon1119.mahjongcraft.storage.common.sqlite.SqliteSchemaMigrations
+import com.doublemoon1119.mahjongcraft.storage.common.sqlite.SqliteSchemaStep
+import com.doublemoon1119.mahjongcraft.storage.common.sqlite.readRows
+import com.doublemoon1119.mahjongcraft.storage.common.sqlite.run
+import com.doublemoon1119.mahjongcraft.storage.common.testing.createTestDirectory
+import com.doublemoon1119.mahjongcraft.storage.common.testing.executeSql
+import com.doublemoon1119.mahjongcraft.storage.common.testing.fileConnections
+import com.doublemoon1119.mahjongcraft.storage.common.testing.querySql
+import com.doublemoon1119.mahjongcraft.storage.common.testing.readFile
+import com.doublemoon1119.mahjongcraft.storage.common.testing.resolve
+import com.doublemoon1119.mahjongcraft.storage.common.testing.withOtherConnection
+import com.doublemoon1119.mahjongcraft.storage.common.testing.writeFile
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -383,14 +396,14 @@ class HistorySchemaUpgradeTest {
     fun `the upgrade rereads the version under the write lock`() = runTest {
         val path = newPath()
         openHistory(path).close()
-        val migrations = chain(currentVersion = 2, 1 to { _ -> throw AssertionError("No step may run") })
+        val schema = historySchema(chain(currentVersion = 2, 1 to { _ -> throw AssertionError("No step may run") }))
 
         val connections = fileConnections(path.toString())
         val connection = connections.connect(createIfMissing = false)
         try {
-            assertEquals(1, connection.readHistorySchemaVersion(connections.location))
+            assertEquals(1, schema.readVersion(connection, connections.location))
             executeSql(path, "UPDATE history_schema_version SET version = 2")
-            migrations.upgrade(connection, connections.location, connections.beginWrite)
+            schema.upgrade(connection, connections.location, connections.beginWrite)
         } finally {
             connection.close()
         }
@@ -455,7 +468,7 @@ class HistorySchemaUpgradeTest {
      * @param steps 來源版本與該步驟。
      * @return 升級鏈。
      */
-    private fun chain(currentVersion: Int, vararg steps: Pair<Int, HistorySchemaStep>): HistorySchemaMigrations = HistorySchemaMigrations(
+    private fun chain(currentVersion: Int, vararg steps: Pair<Int, SqliteSchemaStep>): SqliteSchemaMigrations = SqliteSchemaMigrations(
         formatName = HISTORY_DATABASE_FORMAT,
         currentVersion = currentVersion,
         steps = steps.toMap(),
@@ -504,7 +517,7 @@ class HistorySchemaUpgradeTest {
      *
      * @return 檔案位置。
      */
-    private fun newPath(): Path = createHistoryDirectory("mahjongcraft-history-upgrade-").resolve("history.sqlite")
+    private fun newPath(): Path = createTestDirectory("mahjongcraft-history-upgrade-").resolve("history.sqlite")
 
     /**
      * 讀出查詢每一列第一欄的整數。

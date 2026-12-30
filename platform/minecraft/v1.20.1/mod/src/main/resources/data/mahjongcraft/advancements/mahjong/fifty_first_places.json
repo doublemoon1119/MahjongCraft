@@ -1,0 +1,30 @@
+{
+  "parent": "mahjongcraft:mahjong/first_place",
+  "display": {
+    "icon": {
+      "item": "minecraft:golden_helmet"
+    },
+    "title": {
+      "translate": "advancements.mahjongcraft.mahjong.fifty_first_places.title"
+    },
+    "description": {
+      "translate": "advancements.mahjongcraft.mahjong.fifty_first_places.description"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "achieved": {
+      "trigger": "mahjongcraft:mahjong_achievement",
+      "conditions": {
+        "achievements": [
+          "mahjongcraft:first_place"
+        ],
+        "statistic": "mahjongcraft:first_places",
+        "at_least": 50
+      }
+    }
+  }
+}

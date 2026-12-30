@@ -92,7 +92,22 @@ allowTrailingComma = false
 allowComments = false
 
 ## network messages
-roots: com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterHistoryPayload, com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterSyncPayload, com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterTargetPayload, com.doublemoon1119.mahjongcraft.platform.minecraft.decision.DecisionPreviewPayloadDto, com.doublemoon1119.mahjongcraft.platform.minecraft.decision.ManagedTileClickDto, com.doublemoon1119.mahjongcraft.platform.minecraft.decision.ObserverDecisionPayloadDto, com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionSelectionDto, com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionSubmissionResultDto, com.doublemoon1119.mahjongcraft.platform.minecraft.history.HistoryQuerySettingsPayload, com.doublemoon1119.mahjongcraft.platform.minecraft.participant.ResultNamesPayload, com.doublemoon1119.mahjongcraft.platform.minecraft.player.PlayerIdentityPayload, com.doublemoon1119.mahjongcraft.platform.minecraft.room.TableOccupancyPayloadDto, com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.MatchResultPayloadDto, com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.RoundResultPayloadDto, com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.SettlementPageConfirmationDto, com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableSpaceObstructionPayloadDto, com.doublemoon1119.mahjongcraft.platform.minecraft.tile.handorder.HandOrderEntryPayloadDto, com.doublemoon1119.mahjongcraft.platform.minecraft.tile.handorder.HandOrderResetPayloadDto
+roots: com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterHistoryPayload, com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterSyncPayload, com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterTargetPayload, com.doublemoon1119.mahjongcraft.platform.minecraft.decision.DecisionPreviewPayloadDto, com.doublemoon1119.mahjongcraft.platform.minecraft.decision.ManagedTileClickDto, com.doublemoon1119.mahjongcraft.platform.minecraft.decision.ObserverDecisionPayloadDto, com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionSelectionDto, com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionSubmissionResultDto, com.doublemoon1119.mahjongcraft.platform.minecraft.history.HistoryQuerySettingsPayload, com.doublemoon1119.mahjongcraft.platform.minecraft.participant.ResultNamesPayload, com.doublemoon1119.mahjongcraft.platform.minecraft.player.PlayerIdentityPayload, com.doublemoon1119.mahjongcraft.platform.minecraft.room.TableOccupancyPayloadDto, com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.MatchResultPayloadDto, com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.RoundResultPayloadDto, com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.SettlementPageConfirmationDto, com.doublemoon1119.mahjongcraft.platform.minecraft.statistics.PlayerStatisticsPayload, com.doublemoon1119.mahjongcraft.platform.minecraft.statistics.StatisticsBadgePinsRequest, com.doublemoon1119.mahjongcraft.platform.minecraft.statistics.StatisticsBadgePinsResponse, com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableSpaceObstructionPayloadDto, com.doublemoon1119.mahjongcraft.platform.minecraft.tile.handorder.HandOrderEntryPayloadDto, com.doublemoon1119.mahjongcraft.platform.minecraft.tile.handorder.HandOrderResetPayloadDto
+ENUM com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryQueryErrorCodeDto
+  query_disabled
+  access_denied
+  invalid_request
+  not_available
+  busy
+  rate_limited
+  timeout
+  disconnected
+  content_too_large
+ENUM com.doublemoon1119.mahjongcraft.format.protocol.message.StatisticsAccessDto
+  own
+  public
+  shared
+  admin
 ENUM com.doublemoon1119.mahjongcraft.format.protocol.model.SuitDto
   CHARACTER
   DOT
@@ -280,6 +295,30 @@ CLASS com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.RoundResultP
 CLASS com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.SettlementPageConfirmationDto
   panelId: kotlin.String
   page: kotlin.Int
+CLASS com.doublemoon1119.mahjongcraft.platform.minecraft.statistics.PlayerStatisticsPayload
+  response: player_statistics_response
+  badges: com.doublemoon1119.mahjongcraft.platform.minecraft.statistics.StatisticsBadgesPayload?
+CLASS com.doublemoon1119.mahjongcraft.platform.minecraft.statistics.StatisticsBadge
+  id: kotlin.String
+  kind: com.doublemoon1119.mahjongcraft.platform.minecraft.statistics.StatisticsBadgeKind
+  isRuleSpecific: kotlin.Boolean
+  title: kotlin.String
+  description: kotlin.String
+  icon: kotlin.String
+  earnedAtEpochMillis: kotlin.Long?
+ENUM com.doublemoon1119.mahjongcraft.platform.minecraft.statistics.StatisticsBadgeKind
+  challenge
+  goal
+CLASS com.doublemoon1119.mahjongcraft.platform.minecraft.statistics.StatisticsBadgePinsRequest
+  requestId: kotlin.String
+  pinnedIds: List<kotlin.String>
+CLASS com.doublemoon1119.mahjongcraft.platform.minecraft.statistics.StatisticsBadgePinsResponse
+  requestId: kotlin.String
+  errorCode: com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryQueryErrorCodeDto?
+  pinnedIds: List<kotlin.String>?
+CLASS com.doublemoon1119.mahjongcraft.platform.minecraft.statistics.StatisticsBadgesPayload
+  earned: List<com.doublemoon1119.mahjongcraft.platform.minecraft.statistics.StatisticsBadge>
+  pinnedIds: List<kotlin.String>
 CLASS com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableSpaceCellDto
   x: kotlin.Int
   y: kotlin.Int
@@ -310,15 +349,78 @@ CLASS discard_readiness_analysis
   waitingTiles: List<waiting_tile_availability>
   statusIndicatorId: kotlin.String?
 OBJECT east
+CLASS entries
+  entries: List<entry>
+CLASS entry
+  id: kotlin.String
+  quantity: history_win_detail_quantity?
+  nameQuantity: history_win_detail_quantity?
+  appliesToSomePayersOnly: kotlin.Boolean
 CLASS extension
   typeId: kotlin.String
 OBJECT green
+CLASS history_win_detail_field
+  id: kotlin.String
+  value: history_win_detail_value
+CLASS history_win_detail_quantity
+  unitId: kotlin.String
+  amount: kotlin.Int
+SEALED history_win_detail_value
+  | entries
+  | quantities
+  | tile_faces
+OPEN kotlinx.serialization.Polymorphic<ComponentViewDto>
 OBJECT north
 CLASS numeric
   suit: com.doublemoon1119.mahjongcraft.format.protocol.model.SuitDto
   value: kotlin.Int
+CLASS player_statistics
+  roundCount: kotlin.Int
+  wonRoundCount: kotlin.Int
+  selfDrawnRoundCount: kotlin.Int
+  dealtInRoundCount: kotlin.Int
+  playerCount: kotlin.Int
+  matchCountByRank: Map<kotlin.Int, kotlin.Int>
+  recentRanks: List<kotlin.Int>
+  items: List<player_statistics_item>
+  patternFieldId: kotlin.String?
+  patternCounts: Map<kotlin.String, kotlin.Int>
+  recentLargestWin: statistics_won_hand?
+CLASS player_statistics_item
+  itemId: kotlin.String
+  isShare: kotlin.Boolean
+  total: kotlin.Long
+  base: kotlin.Long
+CLASS player_statistics_response
+  requestId: kotlin.String
+  errorCode: com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryQueryErrorCodeDto?
+  playerName: kotlin.String?
+  access: com.doublemoon1119.mahjongcraft.format.protocol.message.StatisticsAccessDto?
+  playedRuleModuleIds: List<kotlin.String>
+  ruleModuleId: kotlin.String?
+  statistics: player_statistics?
+  importInProgress: kotlin.Boolean
+  recordingEnabled: kotlin.Boolean
+  sharing: statistics_sharing?
+CLASS quantities
+  quantities: List<history_win_detail_quantity>
 OBJECT red
 OBJECT south
+CLASS statistics_sharing
+  isPublic: kotlin.Boolean
+  sharingEnabled: kotlin.Boolean
+  shareRemainingMillis: kotlin.Long?
+  shareDurationMillis: kotlin.Long
+  shareCooldownMillis: kotlin.Long
+CLASS statistics_won_hand
+  points: kotlin.Int
+  standingTiles: List<tile_face_view>
+  winningTile: tile_face_view?
+  melds: List<statistics_won_meld>
+  detailFields: List<history_win_detail_field>
+CLASS statistics_won_meld
+  tiles: List<tile_face_view>
+  faceDownIndexes: List<kotlin.Int>
 SEALED tile
   | east
   | extension
@@ -329,6 +431,12 @@ SEALED tile
   | south
   | west
   | white
+CLASS tile_face_view
+  tile: tile
+  views: List<kotlinx.serialization.Polymorphic<ComponentViewDto>>
+  appearanceId: kotlin.String?
+CLASS tile_faces
+  faces: List<tile_face_view>
 CLASS waiting_tile_availability
   tile: tile
   remainingCount: kotlin.Int
@@ -422,6 +530,7 @@ CLASS com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerC
   table: com.doublemoon1119.mahjongcraft.platform.minecraft.config.TablePolicyTomlDto (optional)
   mahjong-tile: com.doublemoon1119.mahjongcraft.platform.minecraft.config.MahjongTileTomlDto (optional)
   history: com.doublemoon1119.mahjongcraft.platform.minecraft.config.HistoryTomlDto (optional)
+  statistics: com.doublemoon1119.mahjongcraft.platform.minecraft.config.StatisticsTomlDto (optional)
 CLASS com.doublemoon1119.mahjongcraft.platform.minecraft.config.OfflinePlayersTomlDto
   pause-timeout-seconds: kotlin.Long (optional)
 CLASS com.doublemoon1119.mahjongcraft.platform.minecraft.config.PlayerDisconnectionTomlDto
@@ -433,6 +542,17 @@ CLASS com.doublemoon1119.mahjongcraft.platform.minecraft.config.RulesTomlDto
   selectable: List<kotlin.String> (optional)
 CLASS com.doublemoon1119.mahjongcraft.platform.minecraft.config.SqliteHistoryTomlDto
   max-disk-mib: kotlin.Long (optional)
+CLASS com.doublemoon1119.mahjongcraft.platform.minecraft.config.StatisticsTomlDto
+  enabled: kotlin.Boolean (optional)
+  query-enabled: kotlin.Boolean (optional)
+  allow-admin-query: kotlin.Boolean (optional)
+  query-minimum-interval-ms: kotlin.Long (optional)
+  query-max-outstanding: kotlin.Int (optional)
+  query-rejection-reply-interval-ms: kotlin.Long (optional)
+  default-visibility: kotlin.String (optional)
+  sharing-enabled: kotlin.Boolean (optional)
+  share-interval-seconds: kotlin.Long (optional)
+  share-duration-minutes: kotlin.Long (optional)
 CLASS com.doublemoon1119.mahjongcraft.platform.minecraft.config.TablePolicyTomlDto
   break-policy: kotlin.String (optional)
   orphaned-policy: kotlin.String (optional)

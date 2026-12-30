@@ -2,6 +2,12 @@ package com.doublemoon1119.mahjongcraft.storage.history.sqlite
 
 import app.cash.sqldelight.db.SqlDriver
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
+import com.doublemoon1119.mahjongcraft.storage.common.sqlite.SqliteConnections
+import com.doublemoon1119.mahjongcraft.storage.common.testing.SilentStorageLog
+import com.doublemoon1119.mahjongcraft.storage.common.testing.WrappedSqliteConnections
+import com.doublemoon1119.mahjongcraft.storage.common.testing.createTestDirectory
+import com.doublemoon1119.mahjongcraft.storage.common.testing.fileConnections
+import com.doublemoon1119.mahjongcraft.storage.common.testing.resolve
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -23,7 +29,7 @@ class HistoryConnectionReuseTest {
     @Test
     fun `operations in sequence share one connection`() = runTest {
         val tracked = TrackedConnections()
-        val store = SqliteHistoryStore.open(tracked.connections, SilentHistoryLog)
+        val store = SqliteHistoryStore.open(tracked.connections, SilentStorageLog)
         val afterOpen = tracked.opened
 
         repeat(3) { store.readReplayIds() }
@@ -40,7 +46,7 @@ class HistoryConnectionReuseTest {
     @Test
     fun `a failed operation does not leave its connection behind`() = runTest {
         val tracked = TrackedConnections()
-        val store = SqliteHistoryStore.open(tracked.connections, SilentHistoryLog)
+        val store = SqliteHistoryStore.open(tracked.connections, SilentStorageLog)
         store.readReplayIds()
         val before = tracked.opened
 
@@ -56,7 +62,7 @@ class HistoryConnectionReuseTest {
     @Test
     fun `operations at the same time leave one connection`() = runTest {
         val tracked = TrackedConnections()
-        val store = SqliteHistoryStore.open(tracked.connections, SilentHistoryLog)
+        val store = SqliteHistoryStore.open(tracked.connections, SilentStorageLog)
         suspend fun runTogether(whileRunning: () -> Unit) {
             val release = CompletableDeferred<Unit>()
             val started = List(3) { CompletableDeferred<Unit>() }
@@ -86,7 +92,7 @@ class HistoryConnectionReuseTest {
     @Test
     fun `a connection that fails to close is reported to the one waiting`() = runTest {
         val tracked = TrackedConnections()
-        val store = SqliteHistoryStore.open(tracked.connections, SilentHistoryLog)
+        val store = SqliteHistoryStore.open(tracked.connections, SilentStorageLog)
         store.readReplayIds()
 
         tracked.closeFailure = IllegalStateException("The connection could not close")
@@ -99,7 +105,7 @@ class HistoryConnectionReuseTest {
     @Test
     fun `a failed close after a failed operation is reported too`() = runTest {
         val tracked = TrackedConnections()
-        val store = SqliteHistoryStore.open(tracked.connections, SilentHistoryLog)
+        val store = SqliteHistoryStore.open(tracked.connections, SilentStorageLog)
         tracked.closeFailure = IllegalStateException("The connection could not close")
 
         val failure = assertFailsWith<IllegalArgumentException> { store.leasedTransaction { throw IllegalArgumentException("The operation failed") } }
@@ -113,7 +119,7 @@ class HistoryConnectionReuseTest {
     @Test
     fun `refusing new operations leaves the connection open`() = runTest {
         val tracked = TrackedConnections()
-        val store = SqliteHistoryStore.open(tracked.connections, SilentHistoryLog)
+        val store = SqliteHistoryStore.open(tracked.connections, SilentStorageLog)
         store.readReplayIds()
 
         store.refuseNewOperations()
@@ -132,8 +138,8 @@ class HistoryConnectionReuseTest {
         val release = CompletableDeferred<Unit>()
         var opened = 0
         var failedToClose = false
-        val failing = WrappedHistoryConnections(
-            connections = fileConnections(createHistoryDirectory("mahjongcraft-history-ending-").resolve("history.sqlite").toString()),
+        val failing = WrappedSqliteConnections(
+            connections = fileConnections(createTestDirectory("mahjongcraft-history-ending-").resolve("history.sqlite").toString()),
         ) { connection ->
             // 第一條連線只用來開啟資料庫，要能正常關閉。
             val reportsFailure = ++opened > 1
@@ -145,7 +151,7 @@ class HistoryConnectionReuseTest {
                 }
             }
         }
-        val connections = object : SqliteHistoryConnections by failing {
+        val connections = object : SqliteConnections by failing {
             override suspend fun prepareLocation(): Boolean {
                 opening.complete(Unit)
                 release.await()
@@ -181,8 +187,8 @@ class HistoryConnectionReuseTest {
         var closeFailure: Exception? = null
 
         /** 加上計數的正式連線來源。 */
-        val connections: SqliteHistoryConnections = WrappedHistoryConnections(
-            connections = fileConnections(createHistoryDirectory("mahjongcraft-history-reuse-").resolve("history.sqlite").toString()),
+        val connections: SqliteConnections = WrappedSqliteConnections(
+            connections = fileConnections(createTestDirectory("mahjongcraft-history-reuse-").resolve("history.sqlite").toString()),
         ) { connection ->
             opened++
             active++

@@ -12,7 +12,6 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryWinDetail
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.CommittedGameFacts
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementDetailField
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementDetailValue
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.BuiltInRoundOutcomeIds
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionClassification
 import kotlin.uuid.Uuid
@@ -35,33 +34,21 @@ internal object GameWinEventProjector {
             (draft.fact as? HistoryFact.ActionAccepted)?.takeIf { it.action == GameAction.Tsumo }?.let { draft.actorPlayerId }
         }.toSet()
         val ron = facts.facts.any { (it.fact as? HistoryFact.ReactionResolved)?.resolvedAction is GameAction.Ron }
-        val fallbackTsumo = tsumoPlayers.isEmpty() &&
-            !ron &&
-            wins.any { it.outcomeId == BuiltInRoundOutcomeIds.TSUMO } &&
-            wins.none { it.outcomeId == BuiltInRoundOutcomeIds.RON }
-        val fallbackRon = tsumoPlayers.isEmpty() &&
-            !ron &&
-            wins.any { it.outcomeId == BuiltInRoundOutcomeIds.RON } &&
-            wins.none { it.outcomeId == BuiltInRoundOutcomeIds.TSUMO }
+        val methods = WinSettlementMethods(selfDrawActors = tsumoPlayers, ronResolved = ron, outcomeIds = wins.map { it.outcomeId })
         return facts.facts.mapNotNull { draft ->
             when (val fact = draft.fact) {
                 is HistoryFact.WinSettled -> {
-                    val isRon = (ron && tsumoPlayers.isEmpty()) || fallbackRon
                     RoundWinGroup.create(
                         outcomeId = fact.outcomeId,
                         winners = fact.winDetails.map { details ->
                             detail(
                                 details = details,
-                                method = when {
-                                    details.playerId in tsumoPlayers || fallbackTsumo -> WinMethod.SELF_DRAW
-                                    isRon -> WinMethod.DISCARD
-                                    else -> WinMethod.UNKNOWN
-                                },
+                                method = methods.methodOf(details.playerId),
                                 markers = markerProvider(fact.outcomeId, details.playerId, details.detailFields),
                             )
                         },
                         responsiblePlayerIds = fact.responsiblePlayerIds.toSet(),
-                        discarderPlayerIds = if (isRon) fact.responsiblePlayerIds.toSet() else emptySet(),
+                        discarderPlayerIds = if (methods.isDiscardWin) fact.responsiblePlayerIds.toSet() else emptySet(),
                     )
                 }
                 is HistoryFact.RuleEffectResolved -> {
@@ -88,27 +75,36 @@ internal object GameWinEventProjector {
     internal fun detail(details: HistoryWinDetails, method: WinMethod, markers: List<PublicEventMarker>): RoundWinDetail = RoundWinDetail.create(
         playerId = details.playerId,
         method = method,
-        detailFields = details.detailFields.mapNotNull { field ->
-            when (val value = field.value) {
-                is WinSettlementDetailValue.Entries -> WinDetailField.create(
-                    id = field.id,
-                    entries = value.entries.map { entry ->
-                        PublicEventMarker.create(
-                            id = entry.id,
-                            playerId = details.playerId,
-                            quantity = entry.quantity?.let { EventQuantity.create(it.unitId, it.amount) },
-                        )
-                    },
-                    quantities = emptyList(),
-                )
-                is WinSettlementDetailValue.Quantities -> WinDetailField.create(
-                    id = field.id,
-                    entries = emptyList(),
-                    quantities = value.quantities.map { EventQuantity.create(it.unitId, it.amount) },
-                )
-                is WinSettlementDetailValue.TileFaces -> null
-            }
-        },
+        detailFields = detailFields(details.playerId, details.detailFields),
         publicMarkers = markers,
     )
+
+    /**
+     * 只取詳情中的條目與數值，不包含牌面。
+     *
+     * @param playerId 和牌的玩家。
+     * @param fields 規則的和牌詳情。
+     * @return 公開的詳情欄位。
+     */
+    internal fun detailFields(playerId: Uuid, fields: List<WinSettlementDetailField>): List<WinDetailField> = fields.mapNotNull { field ->
+        when (val value = field.value) {
+            is WinSettlementDetailValue.Entries -> WinDetailField.create(
+                id = field.id,
+                entries = value.entries.map { entry ->
+                    PublicEventMarker.create(
+                        id = entry.id,
+                        playerId = playerId,
+                        quantity = entry.quantity?.let { EventQuantity.create(it.unitId, it.amount) },
+                    )
+                },
+                quantities = emptyList(),
+            )
+            is WinSettlementDetailValue.Quantities -> WinDetailField.create(
+                id = field.id,
+                entries = emptyList(),
+                quantities = value.quantities.map { EventQuantity.create(it.unitId, it.amount) },
+            )
+            is WinSettlementDetailValue.TileFaces -> null
+        }
+    }
 }

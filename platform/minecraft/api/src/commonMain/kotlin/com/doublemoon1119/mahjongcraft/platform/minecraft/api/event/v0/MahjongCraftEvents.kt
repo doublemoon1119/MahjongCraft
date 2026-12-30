@@ -39,4 +39,12 @@ object MahjongCraftEvents {
      */
     @JvmField
     val MATCH_ENDED: MahjongCraftEvent<MatchEndedListener> = MahjongCraftEvent.create()
+
+    /**
+     * 玩家的對局數據更新事件訂閱點。
+     *
+     * 在打完的對局寫入對局數據之後通知，不屬於交易批次，與 [MATCH_ENDED] 沒有固定的先後。伺服器停止記錄對局數據時不通知。
+     */
+    @JvmField
+    val PLAYER_STATISTICS_UPDATED: MahjongCraftEvent<PlayerStatisticsUpdatedListener> = MahjongCraftEvent.create()
 }

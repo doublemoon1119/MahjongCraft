@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.config
 
 import com.akuleshov7.ktoml.Toml
 import com.akuleshov7.ktoml.TomlInputConfig
+import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.PlayerStatisticsVisibility
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
@@ -9,6 +10,7 @@ import kotlinx.serialization.descriptors.SerialDescriptor
 import kotlinx.serialization.encodeToString
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
 /** 在不同 Minecraft loader 間共用的嚴格 server config TOML codec。 */
@@ -68,6 +70,7 @@ class MinecraftServerConfigTomlCodec {
  * @property table 麻將桌破壞與缺失資料設定。
  * @property mahjongTile 麻將牌世界呈現設定。
  * @property history 歷史資料記錄與封存設定。
+ * @property statistics 對局數據的記錄、查詢與分享設定。
  */
 @Serializable
 private data class MinecraftServerConfigTomlDto(
@@ -86,6 +89,7 @@ private data class MinecraftServerConfigTomlDto(
     @SerialName("mahjong-tile")
     val mahjongTile: MahjongTileTomlDto = MahjongTileTomlDto(),
     val history: HistoryTomlDto = HistoryTomlDto(),
+    val statistics: StatisticsTomlDto = StatisticsTomlDto(),
 ) {
     /**
      * 驗證設定欄位並轉成執行期設定。
@@ -141,6 +145,7 @@ private data class MinecraftServerConfigTomlDto(
         ),
         mahjongTilePhysicalCollisionEnabled = mahjongTile.physicalCollisionEnabled,
         history = history.toConfig(),
+        statistics = statistics.toConfig(),
         selectableRuleModuleIds = rules.selectable,
         roomInvitationTeleportEnabled = roomInvitation.teleportToTable,
     )
@@ -171,6 +176,7 @@ private data class MinecraftServerConfigTomlDto(
                 physicalCollisionEnabled = config.mahjongTilePhysicalCollisionEnabled,
             ),
             history = HistoryTomlDto.fromConfig(config.history),
+            statistics = StatisticsTomlDto.fromConfig(config.statistics),
         )
     }
 }
@@ -355,6 +361,89 @@ private data class HistoryTomlDto(
 private data class SqliteHistoryTomlDto(
     @SerialName("max-disk-mib") val maxDiskMiB: Long = MinecraftSqliteHistoryConfig.DEFAULT_MAX_DISK_MIB,
 )
+
+/**
+ * `[statistics]` 表格：對局數據的 TOML 欄位。
+ *
+ * @property enabled 是否記錄對局數據。
+ * @property queryEnabled 是否允許查看對局數據。
+ * @property allowAdminQuery 管理員是否可以查看沒有公開的玩家。
+ * @property queryMinimumIntervalMilliseconds 同一玩家查詢之間的最短毫秒數。
+ * @property queryMaxOutstanding 全伺服器未完成的查詢工作上限。
+ * @property queryRejectionReplyIntervalMilliseconds 同一玩家收到拒絕回覆之間的最短毫秒數。
+ * @property defaultVisibility 還沒選擇過公開範圍的玩家使用的公開範圍。
+ * @property sharingEnabled 是否允許在聊天室分享。
+ * @property shareIntervalSeconds 同一玩家兩次分享之間的最短秒數。
+ * @property shareDurationMinutes 沒有公開的玩家分享後可以查看的分鐘數。
+ */
+@Serializable
+private data class StatisticsTomlDto(
+    val enabled: Boolean = MinecraftStatisticsConfig.DEFAULT_ENABLED,
+    @SerialName("query-enabled") val queryEnabled: Boolean = MinecraftStatisticsConfig.DEFAULT_QUERY_ENABLED,
+    @SerialName("allow-admin-query") val allowAdminQuery: Boolean = MinecraftStatisticsConfig.DEFAULT_ALLOW_ADMIN_QUERY,
+    @SerialName("query-minimum-interval-ms")
+    val queryMinimumIntervalMilliseconds: Long = MinecraftHistoryConfig.DEFAULT_QUERY_MINIMUM_INTERVAL.inWholeMilliseconds,
+    @SerialName("query-max-outstanding") val queryMaxOutstanding: Int = MinecraftHistoryConfig.DEFAULT_QUERY_MAX_OUTSTANDING,
+    @SerialName("query-rejection-reply-interval-ms")
+    val queryRejectionReplyIntervalMilliseconds: Long = MinecraftHistoryConfig.DEFAULT_QUERY_REJECTION_REPLY_INTERVAL.inWholeMilliseconds,
+    @SerialName("default-visibility") val defaultVisibility: String = MinecraftStatisticsConfig.DEFAULT_VISIBILITY.configValue,
+    @SerialName("sharing-enabled") val sharingEnabled: Boolean = MinecraftStatisticsConfig.DEFAULT_SHARING_ENABLED,
+    @SerialName("share-interval-seconds") val shareIntervalSeconds: Long = MinecraftStatisticsConfig.DEFAULT_SHARE_INTERVAL.inWholeSeconds,
+    @SerialName("share-duration-minutes") val shareDurationMinutes: Long = MinecraftStatisticsConfig.DEFAULT_SHARE_DURATION.inWholeMinutes,
+) {
+    /**
+     * 驗證 TOML 欄位並建立對局數據設定。
+     *
+     * @return 通過驗證的對局數據設定。
+     * @throws InvalidMinecraftServerConfigException 設定的數值不合法時拋出。
+     */
+    fun toConfig(): MinecraftStatisticsConfig {
+        val visibility = enumValue(
+            field = "statistics.default-visibility",
+            value = defaultVisibility,
+            values = PlayerStatisticsVisibility.entries,
+            configValue = PlayerStatisticsVisibility::configValue,
+        )
+        return try {
+            MinecraftStatisticsConfig(
+                enabled = enabled,
+                queryEnabled = queryEnabled,
+                allowAdminQuery = allowAdminQuery,
+                queryMinimumInterval = queryMinimumIntervalMilliseconds.milliseconds,
+                queryMaxOutstanding = queryMaxOutstanding,
+                queryRejectionReplyInterval = queryRejectionReplyIntervalMilliseconds.milliseconds,
+                defaultVisibility = visibility,
+                sharingEnabled = sharingEnabled,
+                shareInterval = shareIntervalSeconds.seconds,
+                shareDuration = shareDurationMinutes.minutes,
+            )
+        } catch (exception: IllegalArgumentException) {
+            throw InvalidMinecraftServerConfigException(exception.message ?: "Invalid statistics configuration", exception)
+        }
+    }
+
+    /** 將對局數據設定映射成 TOML 欄位。 */
+    companion object {
+        /**
+         * 建立序列化用的對局數據設定。
+         *
+         * @param config 已通過驗證的對局數據設定。
+         * @return 使用穩定 TOML 欄位名稱的設定資料。
+         */
+        fun fromConfig(config: MinecraftStatisticsConfig): StatisticsTomlDto = StatisticsTomlDto(
+            enabled = config.enabled,
+            queryEnabled = config.queryEnabled,
+            allowAdminQuery = config.allowAdminQuery,
+            queryMinimumIntervalMilliseconds = config.queryMinimumInterval.inWholeMilliseconds,
+            queryMaxOutstanding = config.queryMaxOutstanding,
+            queryRejectionReplyIntervalMilliseconds = config.queryRejectionReplyInterval.inWholeMilliseconds,
+            defaultVisibility = config.defaultVisibility.configValue,
+            sharingEnabled = config.sharingEnabled,
+            shareIntervalSeconds = config.shareInterval.inWholeSeconds,
+            shareDurationMinutes = config.shareDuration.inWholeMinutes,
+        )
+    }
+}
 
 /**
  * 將 config 字串驗證並映射到 enum。

@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.di
 import com.doublemoon1119.mahjongcraft.flow.common.game.event.platform.GameEventPublicMarkerResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.WinCelebrationCueResolverRegistry
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.WinCelebrationCueResolverRegistryImpl
+import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.PlayerStatisticsItemRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.game.ruledecision.RuleDecisionResolverRegistry
 import com.doublemoon1119.mahjongcraft.logic.registry.ComponentRegistry
 import com.doublemoon1119.mahjongcraft.logic.registry.ComponentRegistryImpl
@@ -34,4 +35,5 @@ val flowCommonModule = module {
     single<RuleDecisionResolverRegistry>()
     single<RuleDecisionDefaults> { RuleDecisionDefaults(get<RuleDecisionResolverRegistry>()::findDefaultConfig) }
     single<GameEventPublicMarkerResolverRegistry>()
+    single<PlayerStatisticsItemRegistry>()
 }

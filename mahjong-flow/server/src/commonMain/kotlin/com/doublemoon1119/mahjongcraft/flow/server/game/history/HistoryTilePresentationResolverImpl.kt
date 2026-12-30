@@ -2,12 +2,10 @@ package com.doublemoon1119.mahjongcraft.flow.server.game.history
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryTileAudience
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryTilePresentation
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.publicViews
 import com.doublemoon1119.mahjongcraft.flow.server.game.policy.winnerPlayerIds
-import com.doublemoon1119.mahjongcraft.logic.component.definition.ComponentProjectionContext
-import com.doublemoon1119.mahjongcraft.logic.component.definition.ComponentReadContext
 import com.doublemoon1119.mahjongcraft.logic.registry.ComponentRegistry
 import com.doublemoon1119.mahjongcraft.logic.registry.MahjongModuleRegistry
-import com.doublemoon1119.mahjongcraft.logic.table.BuiltInComponentOwners
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.tile.component.BuiltInTileComponents
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TileReadContext
@@ -30,16 +28,6 @@ class HistoryTilePresentationResolverImpl(
         val module = moduleRegistry.getModule(tableState.config)
         val winners = tableState.winnerPlayerIds()
         return module.resolveTileComponents(tableState, componentRegistry).associate { resolved ->
-            val views = componentRegistry.project(
-                context = ComponentProjectionContext(
-                    ruleModuleId = module.id,
-                    tableState = tableState,
-                    ownerType = BuiltInComponentOwners.TILE,
-                    owner = resolved.area.tile,
-                    reader = ComponentReadContext.Public,
-                ),
-                components = resolved.components,
-            )
             val audience = if (resolved.canRead(TileReadContext.Public(winners))) {
                 HistoryTileAudience.Public
             } else {
@@ -47,7 +35,7 @@ class HistoryTilePresentationResolverImpl(
             }
             resolved.area.tile.id to HistoryTilePresentation(
                 appearanceId = resolved.components[BuiltInTileComponents.APPEARANCE],
-                views = views,
+                views = resolved.publicViews(module.id, tableState, componentRegistry),
                 pose = resolved.pose,
                 audience = audience,
             )

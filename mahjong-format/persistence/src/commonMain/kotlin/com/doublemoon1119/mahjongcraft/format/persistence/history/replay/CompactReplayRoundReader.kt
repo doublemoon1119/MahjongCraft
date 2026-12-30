@@ -4,6 +4,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.History
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.query.HistoryQueryLimits
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryActionTypeKeys
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryReplayFact
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryReplayIdentity
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryReplayTransaction
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryRoundEvents
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryRoundOutcome
@@ -11,6 +12,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryRo
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryRoundState
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryRoundStepFrame
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryRoundTileCatalog
+import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.ReplayStatisticsTransaction
 import com.doublemoon1119.mahjongcraft.format.persistence.component.platform.ComponentViewPersistenceRegistry
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.TileFaceView
@@ -115,6 +117,56 @@ class CompactReplayRoundReader(
             transactionCount = round.transactions.size,
             tileCatalog = catalog(cursor, budget),
         )
+    }
+
+    /**
+     * 依序交出整場每一筆交易的事實與計算玩家統計需要的交易前桌況。
+     *
+     * 每一局各用一份建立時 limits 的預算，局數多的對局不會因為累計而超過上限。工作量與展開字串的上限針對一次查詢，這裡一次讀完
+     * 整局，因此不套用。
+     *
+     * @param document 已解析的 Replay 文件。
+     * @param expectedMatchId 欲讀取的對局識別碼。
+     * @param visit 依先後收到每一筆交易。讀取失敗時，之前的交易已經交出。
+     * @return 整場都讀得到時為文件保存的對局與玩家身分，統計只計入開啟文件；否則為第一個錯誤。
+     */
+    suspend fun readMatchFacts(
+        document: JsonObject,
+        expectedMatchId: Uuid,
+        visit: (ReplayStatisticsTransaction) -> Unit,
+    ): ReplayReadResult<HistoryReplayIdentity> {
+        val opened = read { budget -> CompactReplayReadDocument.open(document, expectedMatchId, budget).let { source -> source.identity to source.rounds.map { it.number } } }
+        val (identity, roundNumbers) = when (opened) {
+            is ReplayReadResult.Failure -> return opened
+            is ReplayReadResult.Success -> opened.value
+        }
+        roundNumbers.forEach { roundNumber ->
+            val visited = read(limits.copy(maxWorkUnits = Long.MAX_VALUE, maxExpandedStringBytes = Long.MAX_VALUE)) { budget ->
+                val source = CompactReplayReadDocument.open(document, expectedMatchId, budget)
+                val round = selectRound(source, roundNumber)
+                val cursor = cursor(source, round, budget)
+                round.transactions.indices.forEach { index ->
+                    yield()
+                    val discardCountsBySeat = HistoryReplayProjectionMapper.discardCountsBySeat(cursor.projection, budget)
+                    val awaitsReaction = HistoryReplayProjectionMapper.awaitsReaction(cursor.projection)
+                    val awaitsRobbing = HistoryReplayProjectionMapper.awaitsRobbingReaction(cursor.projection)
+                    val facts = advanceWithFacts(source, round, cursor, index, budget).second
+                    val isWin = facts.any { it.typeKey == HistoryFactTypeKeys.WIN_SETTLED }
+                    visit(
+                        ReplayStatisticsTransaction(
+                            roundNumber = roundNumber,
+                            facts = facts,
+                            discardCountsBySeat = discardCountsBySeat,
+                            awaitsReaction = awaitsReaction,
+                            awaitsRobbing = awaitsRobbing,
+                            stateAfterWin = if (isWin) snapshot(cursor, source, roundNumber, HistoryRoundPosition.AfterTransaction(index), budget) else null,
+                        ),
+                    )
+                }
+            }
+            if (visited is ReplayReadResult.Failure) return visited
+        }
+        return ReplayReadResult.Success(identity, opened.diagnostics)
     }
 
     /**

@@ -36,6 +36,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFails
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
+import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
 
 /** 驗證局級讀取把不分規則的投影轉為歷史讀模型，並以受限索引上下文驗證參照。 */
@@ -487,9 +488,33 @@ class CompactReplayRoundReaderTest {
         )
     }
 
-    /** 牌河的牌只會因副露被取走。標成取走卻不是任何副露來源牌的牌河項目會被拒絕。 */
+    /** 和牌後牌局繼續時，和下的捨牌移到贏家面前的牌區，牌河留下已取走的紀錄。 */
     @Test
-    fun `state mapping rejects a taken discard that no meld claimed`() {
+    fun `state mapping accepts a taken discard that moved to a tile area`() {
+        val state = HistoryReplayProjectionMapper.mapState(
+            projection = playerProjection(
+                standingTiles = listOf(0),
+                lastDrawn = null,
+                wallTiles = emptyList(),
+                discards = listOf(discard(tile = 1, taken = true)),
+                tileAreas = mapOf("test:won_tiles" to listOf(1)),
+            ),
+            identity = identity(),
+            roundNumber = 1,
+            position = HistoryRoundPosition.Initial,
+            tileCatalog = HistoryRoundTileCatalog((listOf(Tile.Honor.East, Tile.Honor.South)).map(::TileFaceView)),
+            budget = ReplayReadBudget(ReplayReadLimits()) {},
+            componentViews = ComponentViewPersistenceRegistry(),
+            poses = emptyMap(),
+        )
+
+        assertTrue(state.players.single().discards.single().isTaken)
+        assertEquals(listOf(HistoryReplayTileArea("test:won_tiles", listOf(HistoryTileReference(1)))), state.players.single().tileAreas)
+    }
+
+    /** 牌河的牌只會因副露或移到牌區被取走。標成取走卻兩者都不是的牌河項目會被拒絕。 */
+    @Test
+    fun `state mapping rejects a taken discard that no meld or tile area claimed`() {
         assertFailsWith<IllegalArgumentException> {
             HistoryReplayProjectionMapper.mapState(
                 projection = playerProjection(

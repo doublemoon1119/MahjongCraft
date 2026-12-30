@@ -21,6 +21,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.Ga
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.GameConfigPresentationRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.HistoryTileSetAsideDisplayRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.MinecraftTileAssetRegistrar
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.PlayerStatisticsItemDisplayRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.RoundInfoLineDisplayRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.RoundOutcomeDisplayNameRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.RuleCatalogueRegistrar
@@ -40,6 +41,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.WinS
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.sound.v0.BuiltInGameActionSoundIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.sound.v0.GameActionSoundDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.sound.v0.GameActionSoundPresentation
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.statistics.v0.StatisticsBadgeDisplayDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.statistics.v0.StatisticsWinDisplayDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.BuiltInRoundInfoLineKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.RoundInfoArgument
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.RoundInfoLine
@@ -73,6 +76,18 @@ internal const val FLOWER_VOICE_VOLUME: Float = 0.6f
  */
 object HongKongMinecraftMahjongExtension : MinecraftMahjongExtension {
     override val id: String = MahjongCraftMetadata.id("hongkong")
+
+    /** 對局數據中和牌使用的文字。 */
+    override fun registerPlayerStatisticsItemDisplays(registry: PlayerStatisticsItemDisplayRegistrar) {
+        registry.registerBadges(StatisticsBadgeDisplayDefinition(ruleModuleId = HongKongRuleModuleIds.HONG_KONG, rootAdvancementId = "mahjongcraft:hongkong/root"))
+        registry.registerWin(
+            definition = StatisticsWinDisplayDefinition(
+                ruleModuleId = HongKongRuleModuleIds.HONG_KONG,
+                patternsNameKey = HongKongTranslationKeys.STATISTICS_PATTERNS,
+                sizeText = { quantities -> quantities[HongKongWinSettlementIds.FAN_TOTAL_FIELD]?.let(HongKongWinSettlementDetailTexts.fanTotalText::quantities) },
+            ),
+        )
+    }
 
     override fun registerTileAssets(registry: MinecraftTileAssetRegistrar) {
         registry.register(MinecraftRuleTileAppearanceDefinition(HongKongRuleModuleIds.HONG_KONG, BuiltInMinecraftTileAppearanceIds.DEFAULT))

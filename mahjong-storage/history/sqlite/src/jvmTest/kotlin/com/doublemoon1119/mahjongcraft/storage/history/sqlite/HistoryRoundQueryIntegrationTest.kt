@@ -24,6 +24,7 @@ import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RiichiDiscar
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
 import com.doublemoon1119.mahjongcraft.rules.testing.bundledPersistenceRegistries
+import com.doublemoon1119.mahjongcraft.storage.common.sqlite.Slf4jStorageLog
 import com.doublemoon1119.mahjongcraft.testing.flow.time.ManualTimeSource
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
 import kotlinx.coroutines.CoroutineDispatcher
@@ -159,7 +160,7 @@ class HistoryRoundQueryIntegrationTest {
             presentationNotes = ReplayPresentationNotes.NONE,
             settings = { historySettings(retention = Duration.ZERO, includeAiMatches = true) },
             retentionCoordinator = HistoryRetentionCoordinator(historySettings().retention),
-            log = Slf4jHistoryLog,
+            log = Slf4jStorageLog,
             shutdownFlushTimeout = Duration.INFINITE,
             timeSource = ManualTimeSource(),
         )

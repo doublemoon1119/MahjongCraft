@@ -61,6 +61,10 @@ mkdir -p docs/tutorial
 echo "code" > docs/tutorial/page.md
 check "a tutorial page runs" true
 
+mkdir -p platform/minecraft
+echo "ids" > platform/minecraft/data-packs.md
+check "the data pack guide runs" true
+
 git rm --quiet docs/guide.md
 check "a deleted Markdown file runs" true
 
@@ -159,6 +163,7 @@ check_platforms "a platform whose name only starts the same is another one" "fal
 check_platforms "Markdown beside a platform's files belongs to nothing" "false true false" platform/minecraft/a.kt docs/new.md platform/README.md
 check_platforms "Markdown under src belongs to its module" "true true true" platform/minecraft/a.kt module/src/main/resources/notes.md
 check_platforms "a tutorial page is shared" "true true true" platform/minecraft/a.kt docs/tutorial/page.md
+check_platforms "the data pack guide belongs to its platform" "false true false" platform/minecraft/data-packs.md
 check_platforms "Markdown alone affects every scope" "true true true" docs/new.md
 check_platforms "no changed file affects every scope" "true true true"
 

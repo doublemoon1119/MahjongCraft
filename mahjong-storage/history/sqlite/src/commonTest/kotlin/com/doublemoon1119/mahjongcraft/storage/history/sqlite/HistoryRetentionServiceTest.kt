@@ -8,6 +8,8 @@ import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryRetent
 import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryRetentionService
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateSnapshot
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
+import com.doublemoon1119.mahjongcraft.storage.common.testing.createTestDirectory
+import com.doublemoon1119.mahjongcraft.storage.common.testing.resolve
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
@@ -227,7 +229,7 @@ class HistoryRetentionServiceTest {
     }
 
     /** 建立只存於暫存目錄的受測資料庫。 */
-    private suspend fun database(): SqliteHistoryStore = openHistory(createHistoryDirectory("history-maintenance-").resolve("history.sqlite"))
+    private suspend fun database(): SqliteHistoryStore = openHistory(createTestDirectory("history-maintenance-").resolve("history.sqlite"))
 
     /** 固定評估時刻，避免到期測試受真實時間影響。 */
     private fun fixedClock(): Clock = object : Clock {

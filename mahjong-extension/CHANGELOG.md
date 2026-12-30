@@ -9,6 +9,11 @@ Changes to the MahjongCraft extension API. The rules for versions and for this f
 
 ### Deprecated
 
+### Added
+
+- `MahjongExtension.registerPlayerStatisticsItems` registers the statistics items of a rule, which
+  settlement entries are its win patterns, and how the size of a win is judged.
+
 ### Changed
 
 - Uses the logic library 0.4.1.

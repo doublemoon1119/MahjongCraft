@@ -6,6 +6,8 @@ import com.doublemoon1119.mahjongcraft.flow.common.concurrency.CoroutineDispatch
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.DefaultGameConfigProvider
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationBusyGate
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationPublisher
+import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.PlayerStatisticsItemEvaluator
+import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.PlayerStatisticsItemFailureReporter
 import com.doublemoon1119.mahjongcraft.flow.common.observer.service.ObserverAudienceSource
 import com.doublemoon1119.mahjongcraft.flow.common.observer.service.ObserverResultSender
 import com.doublemoon1119.mahjongcraft.flow.common.observer.service.ObserverViewSender
@@ -30,6 +32,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverViewProjecti
 import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverViewReplicator
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateFailureReporter
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
+import com.doublemoon1119.mahjongcraft.format.persistence.registry.PersistenceRegistries
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.seating.v0.SeatProvider
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterSnapshotCodec
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftHistoryConfig
@@ -64,6 +67,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolde
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.achievement.AchievementGrantGateway
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.achievement.AchievementService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.achievement.AdvancementAchievementGrantGateway
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.achievement.AdvancementStatisticsAchievementGateway
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.achievement.StatisticsAchievementGateway
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.character.AiCharacterBindings
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.character.AiCharacterCapabilityRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.character.AiCharacterManager
@@ -199,6 +204,10 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.Sea
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.SeatProviderRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.SeatingSessionFactory
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.StoolSeatServiceLookup
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.statistics.LoggingPlayerStatisticsItemFailureReporter
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.statistics.MatchStatisticsService
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.statistics.PlayerStatisticsQueryService
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.statistics.PlayerStatisticsTotalsService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableLifecycleService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.admin.RunningTables
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.admin.TableAdminCommand
@@ -262,8 +271,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.table.status.TableStat
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftPlayerFeedbackPublisher
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.MahjongPlayerAreaPresenter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.wall.MahjongTileWallPresenter
+import com.doublemoon1119.mahjongcraft.storage.common.sqlite.Slf4jStorageLog
 import com.doublemoon1119.mahjongcraft.storage.history.sqlite.HistoryOutboxWriter
-import com.doublemoon1119.mahjongcraft.storage.history.sqlite.Slf4jHistoryLog
 import net.minecraft.server.MinecraftServer
 import net.minecraft.server.level.ServerLevel
 import org.koin.core.scope.Scope
@@ -332,6 +341,8 @@ val modServerModule = module {
     }
     // 根層的胡牌結算細節 registry 在擴充失敗時回報；只寫記錄，不保存存檔資料。
     single<LoggingWinSettlementDetailFailureReporter>() bind WinSettlementDetailFailureReporter::class
+    single<LoggingPlayerStatisticsItemFailureReporter>() bind PlayerStatisticsItemFailureReporter::class
+    single<PlayerStatisticsItemEvaluator>()
 
     scope<WorldScope> {
         scoped<MinecraftServer> { checkNotNull(getSource<WorldScopeSource>()).server }
@@ -343,6 +354,7 @@ val modServerModule = module {
         scoped<WorldEntryServices>()
 
         scoped<AdvancementAchievementGrantGateway>() bind AchievementGrantGateway::class
+        scoped<AdvancementStatisticsAchievementGateway>() bind StatisticsAchievementGateway::class
         scoped<AchievementService>()
 
         scoped<ServerLifecycleAppCoroutineScope>() bind AppCoroutineScope::class
@@ -466,12 +478,36 @@ val modServerModule = module {
                 presentationNotes = get(),
                 settings = { configState.current.history.storageSettings() },
                 retentionCoordinator = get(),
-                log = Slf4jHistoryLog,
+                log = Slf4jStorageLog,
                 characterAppearance = { matchId, playerId -> persistence.characterSnapshot()?.characters?.matchPlayers(matchId)?.get(playerId)?.let(AiCharacterSnapshotCodec()::encode) },
                 shutdownFlushTimeout = checkNotNull(getSource<WorldScopeSource>()).prepared(WorldStopTimings::class).historyFinalWrite,
             )
         }
         scoped<HistoryQueryService>()
+        scoped {
+            val exclusions = get<GameEventExclusions>()
+            val configState = get<MinecraftServerConfigState>()
+            MatchStatisticsService(
+                moduleRegistry = get(),
+                componentRegistry = get(),
+                componentViews = get<PersistenceRegistries>().componentViews,
+                evaluator = get(),
+                isExcluded = exclusions::contains,
+                isRecording = { configState.current.statistics.enabled },
+                dispatchers = get(),
+            )
+        }
+        scoped<PlayerStatisticsQueryService>()
+        scoped {
+            PlayerStatisticsTotalsService(
+                statistics = get(),
+                scope = get<SessionBackgroundScope>(),
+                dispatchers = get(),
+                achievements = get(),
+                publish = get<CommittedFactsDispatcher>()::publishStatisticsUpdate,
+                failurePolicy = get(),
+            )
+        }
         scoped { HistoryRetentionCoordinator(MinecraftHistoryConfig().retentionPolicy()) }
         scoped<StressTestHistorySource>()
 

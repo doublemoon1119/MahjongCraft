@@ -29,6 +29,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.RoundOutcom
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.WinSettlementPresentationTemplateRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.showcase.WinCelebrationShowcaseRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.sound.GameActionSoundPresentationRegistryImpl
+import com.doublemoon1119.mahjongcraft.platform.minecraft.statistics.PlayerStatisticsItemDisplayRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.info.RoundInfoLineDisplayRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.prop.TablePropDescriberRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.RuleWordingRegistryImpl
@@ -68,6 +69,7 @@ class MinecraftPresentationRegistriesTest {
         assertTrue(registries.ruleModuleDisplayNameRegistry.isFrozen)
         assertTrue(registries.playerPortraitSourceRegistry.isFrozen)
         assertTrue(registries.publicPlayerIndicatorDisplayRegistry.isFrozen)
+        assertTrue(registries.playerStatisticsItemDisplayRegistry.isFrozen)
         assertTrue(registries.roomMemberAppearanceSourceRegistry.isFrozen)
         assertTrue(registries.gameConfigPresentationRegistry.isFrozen)
         assertTrue(registries.ruleCatalogueRegistry.isFrozen)
@@ -142,6 +144,7 @@ class MinecraftPresentationRegistriesTest {
         aiCharacterRegistry = AiCharacterRegistryImpl(),
         playerPortraitSourceRegistry = PlayerPortraitSourceRegistryImpl(failurePolicy = ExtensionFailurePolicy.Default),
         publicPlayerIndicatorDisplayRegistry = PublicPlayerIndicatorDisplayRegistryImpl(),
+        playerStatisticsItemDisplayRegistry = PlayerStatisticsItemDisplayRegistryImpl(),
         roomMemberAppearanceSourceRegistry = RoomMemberAppearanceSourceRegistryImpl(failurePolicy = ExtensionFailurePolicy.Default),
         gameConfigPresentationRegistry = GameConfigPresentationRegistryImpl(
             ruleDecisionDefaults = RuleDecisionDefaults.NONE,

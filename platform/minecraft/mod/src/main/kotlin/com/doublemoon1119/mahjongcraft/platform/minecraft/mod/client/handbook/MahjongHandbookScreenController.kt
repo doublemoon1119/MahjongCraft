@@ -7,6 +7,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.scre
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.GuideScreenController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.screen.HistoryScreenController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientEvents
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.statistics.PlayerStatisticsScreenController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.ModBlocks
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.ModItems
 import com.doublemoon1119.mahjongcraft.platform.minecraft.ruler.MahjongRulerColor
@@ -27,12 +28,14 @@ import org.lwjgl.glfw.GLFW
  *
  * @property configScreens 客戶端設定畫面的開啟入口。
  * @property historyScreens 對局歷史畫面的開啟入口。
+ * @property statisticsScreens 對局數據畫面的開啟入口。
  * @property ruleCatalogueScreens 規則一覽畫面的開啟入口。
  * @property guideScreens 「如何開始」畫面的開啟入口。
  */
 class MahjongHandbookScreenController(
     private val configScreens: MahjongClientConfigScreenController,
     private val historyScreens: HistoryScreenController,
+    private val statisticsScreens: PlayerStatisticsScreenController,
     private val ruleCatalogueScreens: RuleCatalogueScreenController,
     private val guideScreens: GuideScreenController,
 ) {
@@ -121,6 +124,12 @@ class MahjongHandbookScreenController(
             titleKey = MinecraftHandbookScreenKeys.HISTORY,
             descriptionKey = MinecraftHandbookScreenKeys.HISTORY_DESCRIPTION,
             open = historyScreens::openFrom,
+        ),
+        HandbookEntry(
+            icon = ItemStack(Items.FILLED_MAP),
+            titleKey = MinecraftHandbookScreenKeys.STATISTICS,
+            descriptionKey = MinecraftHandbookScreenKeys.STATISTICS_DESCRIPTION,
+            open = statisticsScreens::openFrom,
         ),
         HandbookEntry(
             icon = ItemStack(Items.COMPARATOR),

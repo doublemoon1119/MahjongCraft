@@ -20,7 +20,13 @@ import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRuleSettin
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistorySummaryRequestDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistorySummaryResponseDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.ObserverViewPayloadDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.PlayerStatisticsRequestDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.PlayerStatisticsResponseDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.RoomActionDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.StatisticsPlayersRequestDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.StatisticsPlayersResponseDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.StatisticsSharingRequestDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.StatisticsSharingResponseDto
 import com.doublemoon1119.mahjongcraft.format.testing.FormatContractFiles
 import com.doublemoon1119.mahjongcraft.format.testing.FormatSnapshot
 import kotlin.test.Test
@@ -54,7 +60,13 @@ class FormatSnapshotTest {
                 HistorySummaryRequestDto.serializer().descriptor,
                 HistorySummaryResponseDto.serializer().descriptor,
                 ObserverViewPayloadDto.serializer().descriptor,
+                PlayerStatisticsRequestDto.serializer().descriptor,
+                PlayerStatisticsResponseDto.serializer().descriptor,
                 RoomActionDto.serializer().descriptor,
+                StatisticsPlayersRequestDto.serializer().descriptor,
+                StatisticsPlayersResponseDto.serializer().descriptor,
+                StatisticsSharingRequestDto.serializer().descriptor,
+                StatisticsSharingResponseDto.serializer().descriptor,
             ),
             module = json.serializersModule,
         )

@@ -29,6 +29,7 @@ Do not count both an individual notification and its copy in the batch: they ref
 | `ROUND_COMPLETED` | The round has finished, including round-end decisions. Its context describes the completed round, not the next one. |
 | `MATCH_ENDED` | The match completed normally or was aborted. Check `completion` before counting a completed match. |
 | `EVENT_BATCH_COMMITTED` | The transaction's events have been delivered to their individual listeners. |
+| `PLAYER_STATISTICS_UPDATED` | Completed matches were added to the match data of one player. It is not part of a transaction or its batch; see [Match Data](#match-data). |
 
 The original start, settlement and end notifications keep their relative order. Ordinary draws,
 pending choices, passes and rejected commands produce no action notification. Transactions without
@@ -119,6 +120,27 @@ promise durable or exactly-once side effects across crashes.
 Listener failure diagnostics identify the actual event ID for individual notifications and the batch
 ID for transaction batch notifications, together with the listener, match and venue.
 
+## Match Data
+
+`PlayerStatisticsTotals` holds the cumulative match data of one player in one rule: matches, rounds, won, self-drawn
+and dealt-in rounds, matches by final rank, how often each win pattern such as a yaku was achieved, and the totals of
+the items the rule registers (see
+[Player Statistics Items](extensions-and-registries.md#player-statistics-items)).
+
+- `PLAYER_STATISTICS_UPDATED` runs once per human player after a completed match has been written, usually later
+  than `MATCH_ENDED`, but the order is not guaranteed. `matchId` names that match. When matches from the history are
+  added in the background, each player is notified once per rule at the end and `matchId` is `null`. `GameEventContext.tableLocation` is always `null`.
+- `PlayerStatisticsQueries.readTotals(playerId, callback)` reads the totals of every rule a player completed a match in,
+  also for offline players. It reads in the background and calls back on the server main thread. The result is `null`
+  when match data is not available. Without an open world the callback runs at once on the calling thread.
+- Only completed matches count, so the numbers do not change during a match. Aborted matches and matches changed with debug
+  tools are left out. Matches played while the server does not record match data are added later from the history, if
+  their replays are still there when recording is switched on again.
+- Numbers can go down: when an older save is loaded after a crash, a match that is still running in that save is taken
+  back and counted again when it ends.
+- Neither the event nor the query checks whether the player keeps the data private. Check that yourself before showing
+  it to other players.
+
 ## Built-in Achievements and Statistics
 
 Generic achievements consume the same committed event batch delivered to extensions. Outcomes from
@@ -149,6 +171,12 @@ AI status comes from the batch's player snapshot, including after loading a matc
 event. Grants check the source session and look up online players when executed. Offline players are
 skipped without retaining work for login. Debug exclusions apply at submission; they do not revoke
 work already accepted before the exclusion.
+
+Advancements that depend on match data use the trigger `mahjongcraft:player_statistics` instead. It is checked when match
+data is updated and when a player joins, so matches added from the history and matches that ended while the player was
+offline count as well. Both triggers are open to data packs: [Data Packs](../../platform/minecraft/data-packs.md) describes
+their fields and lists the IDs. A test compares that list with the registered IDs, so update it when adding a rule, a
+win pattern, a statistics item or an achievement ID.
 
 ## Compatibility
 

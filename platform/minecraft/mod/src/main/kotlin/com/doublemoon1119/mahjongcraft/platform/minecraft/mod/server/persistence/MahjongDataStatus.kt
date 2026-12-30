@@ -109,6 +109,7 @@ private fun problemKey(source: MahjongDataSource): String = when (source) {
     MahjongDataSource.AUTHORITATIVE_STATE -> MinecraftMessageKeys.DATA_PROBLEM_AUTHORITATIVE_STATE
     MahjongDataSource.TABLE_LOCATIONS -> MinecraftMessageKeys.DATA_PROBLEM_TABLE_LOCATIONS
     MahjongDataSource.HISTORY_DATABASE -> MinecraftMessageKeys.DATA_PROBLEM_HISTORY_DATABASE
+    MahjongDataSource.STATISTICS_DATABASE -> MinecraftMessageKeys.DATA_PROBLEM_STATISTICS_DATABASE
     MahjongDataSource.AI_CHARACTERS -> MinecraftMessageKeys.DATA_PROBLEM_AI_CHARACTERS
 }
 

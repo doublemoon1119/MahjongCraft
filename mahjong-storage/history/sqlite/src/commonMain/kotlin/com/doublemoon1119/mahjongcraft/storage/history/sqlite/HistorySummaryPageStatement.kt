@@ -1,5 +1,8 @@
 package com.doublemoon1119.mahjongcraft.storage.history.sqlite
 
+import com.doublemoon1119.mahjongcraft.storage.common.sqlite.SqlArgument
+import com.doublemoon1119.mahjongcraft.storage.common.sqlite.SqlStatement
+
 /**
  * 以結束時間與對局 ID 做 keyset 分頁的摘要查詢，多取一列以判斷是否還有下一頁。
  *
@@ -14,7 +17,7 @@ internal fun historySummaryPageStatement(
     limit: Int,
     cursor: HistorySummaryCursor?,
     excludedMatchIds: Set<String>,
-): HistorySqlStatement {
+): SqlStatement {
     val boundedLimit = limit.coerceIn(1, 100)
     val excluded = excludedMatchIds.joinToString(",") { "?" }
     val exclusionSql = if (excluded.isEmpty()) "" else "AND match_id NOT IN ($excluded)"
@@ -54,14 +57,14 @@ internal fun historySummaryPageStatement(
         ORDER BY ended_at_epoch_millis ASC, match_id ASC
         LIMIT ${boundedLimit + 1}
     """.trimIndent()
-    val arguments = excludedMatchIds.map(HistorySqlArgument::Text) + if (cursor == null) {
+    val arguments = excludedMatchIds.map(SqlArgument::Text) + if (cursor == null) {
         emptyList()
     } else {
         listOf(
-            HistorySqlArgument.Integer(cursor.endedAtEpochMillis),
-            HistorySqlArgument.Integer(cursor.endedAtEpochMillis),
-            HistorySqlArgument.Text(cursor.matchId),
+            SqlArgument.Integer(cursor.endedAtEpochMillis),
+            SqlArgument.Integer(cursor.endedAtEpochMillis),
+            SqlArgument.Text(cursor.matchId),
         )
     }
-    return HistorySqlStatement(sql = sql, arguments = arguments)
+    return SqlStatement(sql = sql, arguments = arguments)
 }

@@ -1,0 +1,35 @@
+{
+  "parent": "mahjongcraft:taiwan/full_flush",
+  "display": {
+    "icon": {
+      "id": "mahjongcraft:mahjong_tile",
+      "components": {
+        "mahjongcraft:tile": "p9"
+      }
+    },
+    "title": {
+      "translate": "advancements.mahjongcraft.taiwan.twenty_full_flushes.title"
+    },
+    "description": {
+      "translate": "advancements.mahjongcraft.taiwan.twenty_full_flushes.description"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "achieved": {
+      "trigger": "mahjongcraft:player_statistics",
+      "conditions": {
+        "rules": [
+          "mahjongcraft:taiwan"
+        ],
+        "patterns": [
+          "mahjongcraft:taiwan/tai/full_flush"
+        ],
+        "at_least": 20
+      }
+    }
+  }
+}

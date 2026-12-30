@@ -1,5 +1,14 @@
 package com.doublemoon1119.mahjongcraft.storage.history.sqlite
 
+import com.doublemoon1119.mahjongcraft.storage.common.sqlite.SqliteFailureException
+import com.doublemoon1119.mahjongcraft.storage.common.sqlite.readRows
+import com.doublemoon1119.mahjongcraft.storage.common.testing.createTestDirectory
+import com.doublemoon1119.mahjongcraft.storage.common.testing.executeSql
+import com.doublemoon1119.mahjongcraft.storage.common.testing.querySql
+import com.doublemoon1119.mahjongcraft.storage.common.testing.readFile
+import com.doublemoon1119.mahjongcraft.storage.common.testing.resolve
+import com.doublemoon1119.mahjongcraft.storage.common.testing.withOtherConnection
+import com.doublemoon1119.mahjongcraft.storage.common.testing.writeFile
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -21,7 +30,7 @@ class SqliteHistoryStoreTest {
     /** 生成收據列出資料庫記下不會封存的場次：有遺失的事件、停止記錄、終點沒有完成；完成的終點、沒有紀錄與沒有查詢的場次不列入。 */
     @Test
     fun `the generation receipt lists matches the database will not archive`() = runTest {
-        val database = openHistory(createHistoryDirectory("mahjongcraft-history-unarchivable-").resolve("history.sqlite"))
+        val database = openHistory(createTestDirectory("mahjongcraft-history-unarchivable-").resolve("history.sqlite"))
         try {
             val (gap, stopped, incomplete, completed, untouched) = List(5) { Uuid.random().toString() }
             val (otherGap, otherStopped, otherIncomplete) = List(3) { Uuid.random().toString() }
@@ -46,7 +55,7 @@ class SqliteHistoryStoreTest {
     /** 外部寫入的值照舊讀回：整數欄位裡的小數取整數部分，完成旗標的 0 與 1 分別讀成中斷與完成，其他值被拒絕。 */
     @Test
     fun `values written outside the store read back as before`() = runTest {
-        val path = createHistoryDirectory("mahjongcraft-history-legacy-values-").resolve("history.sqlite")
+        val path = createTestDirectory("mahjongcraft-history-legacy-values-").resolve("history.sqlite")
         val database = openHistory(path)
         try {
             val (event, interrupted, finished, broken) = List(4) { Uuid.random().toString() }
@@ -85,7 +94,7 @@ class SqliteHistoryStoreTest {
     /** 角色外觀隨同封存保存，重開後仍只屬於原場次。 */
     @Test
     fun `archived character appearance survives reopening without live actors`() = runTest {
-        val path = createHistoryDirectory("mahjongcraft-history-character-").resolve("history.sqlite")
+        val path = createTestDirectory("mahjongcraft-history-character-").resolve("history.sqlite")
         val database = openHistory(path)
         val match = Uuid.random().toString()
         val encoded = "{\"saved_face\":\"example:original\"}"
@@ -98,7 +107,7 @@ class SqliteHistoryStoreTest {
     /** 超大外觀在 SQL 投影就被略過，不先把整份文字載入記憶體。 */
     @Test
     fun `oversized character column does not prevent other appearances from loading`() = runTest {
-        val path = createHistoryDirectory("mahjongcraft-history-character-limit-").resolve("history.sqlite")
+        val path = createTestDirectory("mahjongcraft-history-character-limit-").resolve("history.sqlite")
         val database = openHistory(path)
         val match = Uuid.random().toString()
         database.archive(
@@ -115,7 +124,7 @@ class SqliteHistoryStoreTest {
     /** 新檔建立 schema。重新開啟後仍可讀取且相同事件重送不增加筆數。 */
     @Test
     fun `test schema and pending events survive reopening`() = runTest {
-        val path = createHistoryDirectory("mahjongcraft-history-").resolve("world/mahjongcraft/history.sqlite")
+        val path = createTestDirectory("mahjongcraft-history-").resolve("world/mahjongcraft/history.sqlite")
         val database = openHistory(path)
         val later = pending(sequence = 2, payload = "{\"second\":true}")
         val earlier = pending(sequence = 1, payload = "{\"first\":true}")
@@ -132,7 +141,7 @@ class SqliteHistoryStoreTest {
     /** 已封存 Replay 可讀取。存放大小與解壓後大小都套用同一個位元組上限。 */
     @Test
     fun `test replay payload read is bounded`() = runTest {
-        val path = createHistoryDirectory("mahjongcraft-history-").resolve("history.sqlite")
+        val path = createTestDirectory("mahjongcraft-history-").resolve("history.sqlite")
         val database = openHistory(path)
         val matchId = Uuid.random().toString()
         val repetitiveMatchId = Uuid.random().toString()
@@ -153,7 +162,7 @@ class SqliteHistoryStoreTest {
     /** 待寫候選的分類只查給定的場次，分出已清理與已有 Replay 的場次；沒有場次時不開交易（關閉後仍可呼叫）。 */
     @Test
     fun `pending candidates are classified in one read`() = runTest {
-        val database = openHistory(createHistoryDirectory("mahjongcraft-history-merged-").resolve("history.sqlite"))
+        val database = openHistory(createTestDirectory("mahjongcraft-history-merged-").resolve("history.sqlite"))
         val archived = Uuid.random().toString()
         val pruned = Uuid.random().toString()
         val otherArchived = Uuid.random().toString()
@@ -177,7 +186,7 @@ class SqliteHistoryStoreTest {
     /** 封存的 Replay 以壓縮後的 BLOB 存放，存放大小小於 JSON 原文。 */
     @Test
     fun `test archived replay is stored as compressed blob`() = runTest {
-        val path = createHistoryDirectory("mahjongcraft-history-").resolve("history.sqlite")
+        val path = createTestDirectory("mahjongcraft-history-").resolve("history.sqlite")
         val database = openHistory(path)
         val matchId = Uuid.random().toString()
         val replay = "{\"rounds\":[${List(200) { "{\"tile\":\"m1\",\"seat\":${it % 4}}" }.joinToString(",")}]}"
@@ -194,7 +203,7 @@ class SqliteHistoryStoreTest {
     /** 同場重複封存時比對解壓後內容：相同回傳 false，不同或既有內容無法還原時拒絕且不覆寫。 */
     @Test
     fun `test repeated replay archive compares restored content`() = runTest {
-        val path = createHistoryDirectory("mahjongcraft-history-").resolve("history.sqlite")
+        val path = createTestDirectory("mahjongcraft-history-").resolve("history.sqlite")
         val database = openHistory(path)
         val matchId = Uuid.random().toString()
         assertTrue(database.archive(record = archiveRecord(matchId = matchId, replayPayload = "{\"same\":1}")))
@@ -224,7 +233,7 @@ class SqliteHistoryStoreTest {
     fun `test replay with an unknown storage version is kept and reported`() = runTest {
         val replay = "{\"payload\":true}"
         listOf(HistoryReplayPayloadCodec.FORMAT_VERSION + 1, 0, -1).forEach { version ->
-            val path = createHistoryDirectory("mahjongcraft-history-").resolve("history.sqlite")
+            val path = createTestDirectory("mahjongcraft-history-").resolve("history.sqlite")
             val database = openHistory(path)
             val matchId = Uuid.random().toString()
             executeSql(
@@ -263,7 +272,7 @@ class SqliteHistoryStoreTest {
     /** 新封存的 Replay 記錄目前的存放版本。 */
     @Test
     fun `test archived replay records the current storage version`() = runTest {
-        val path = createHistoryDirectory("mahjongcraft-history-").resolve("history.sqlite")
+        val path = createTestDirectory("mahjongcraft-history-").resolve("history.sqlite")
         val database = openHistory(path)
         val matchId = Uuid.random().toString()
         database.archive(record = archiveRecord(matchId = matchId, replayPayload = "{\"payload\":true}"))
@@ -277,7 +286,7 @@ class SqliteHistoryStoreTest {
     /** 未壓縮的文字 Replay 讀取時回報無法還原，資料列保留不刪除。 */
     @Test
     fun `test uncompressed replay text is unreadable`() = runTest {
-        val path = createHistoryDirectory("mahjongcraft-history-").resolve("history.sqlite")
+        val path = createTestDirectory("mahjongcraft-history-").resolve("history.sqlite")
         val database = openHistory(path)
         val matchId = Uuid.random().toString()
         executeSql(
@@ -294,7 +303,7 @@ class SqliteHistoryStoreTest {
     /** 同鍵不同內容必須報錯，不覆寫資料庫內原本的權威事件。 */
     @Test
     fun `test conflicting pending event is rejected`() = runTest {
-        val path = createHistoryDirectory("mahjongcraft-history-").resolve("history.sqlite")
+        val path = createTestDirectory("mahjongcraft-history-").resolve("history.sqlite")
         val database = openHistory(path)
         val original = pending(sequence = 1, payload = "original")
         database.appendPending(original)
@@ -308,7 +317,7 @@ class SqliteHistoryStoreTest {
     /** 批次末尾發生衝突時，前面新插入的事件也不得留下。 */
     @Test
     fun `test conflicting batch rolls back all new events`() = runTest {
-        val path = createHistoryDirectory("mahjongcraft-history-").resolve("history.sqlite")
+        val path = createTestDirectory("mahjongcraft-history-").resolve("history.sqlite")
         val database = openHistory(path)
         val original = pending(sequence = 1, payload = "original")
         database.appendPending(original)
@@ -324,7 +333,7 @@ class SqliteHistoryStoreTest {
     /** 未知較新 schema 不得被改寫為目前版本。 */
     @Test
     fun `test newer schema is preserved`() = runTest {
-        val path = createHistoryDirectory("mahjongcraft-history-").resolve("history.sqlite")
+        val path = createTestDirectory("mahjongcraft-history-").resolve("history.sqlite")
         openHistory(path)
         executeSql(path, "UPDATE history_schema_version SET version = 2")
 
@@ -335,7 +344,7 @@ class SqliteHistoryStoreTest {
     /** 版本表只接受編號 1 這一列：省略編號時自動成為 1，其他編號與第二列都被資料庫拒絕。 */
     @Test
     fun `test schema version table holds only row one`() = runTest {
-        val path = createHistoryDirectory("mahjongcraft-history-").resolve("history.sqlite")
+        val path = createTestDirectory("mahjongcraft-history-").resolve("history.sqlite")
         openHistory(path)
         withOtherConnection(path) { connection ->
             connection.executeSql("DELETE FROM history_schema_version")
@@ -352,7 +361,7 @@ class SqliteHistoryStoreTest {
     /** 版本表沒有任何一列時視為損壞，不重新寫入版本。 */
     @Test
     fun `test missing schema version row is refused`() = runTest {
-        val path = createHistoryDirectory("mahjongcraft-history-").resolve("history.sqlite")
+        val path = createTestDirectory("mahjongcraft-history-").resolve("history.sqlite")
         openHistory(path)
         executeSql(path, "DELETE FROM history_schema_version")
 
@@ -363,7 +372,7 @@ class SqliteHistoryStoreTest {
     /** 損壞與未知的既有檔案都應保留，不能當作空資料庫重新建立。 */
     @Test
     fun `test damaged existing file is not replaced`() = runTest {
-        val path = createHistoryDirectory("mahjongcraft-history-").resolve("history.sqlite")
+        val path = createTestDirectory("mahjongcraft-history-").resolve("history.sqlite")
         val original = "not a sqlite database".encodeToByteArray()
         writeFile(path, original)
 
@@ -374,7 +383,7 @@ class SqliteHistoryStoreTest {
     /** 即使既有檔案是空檔，也不能默默當作首次建庫而覆寫。 */
     @Test
     fun `test empty existing file is not initialized`() = runTest {
-        val path = createHistoryDirectory("mahjongcraft-history-").resolve("history.sqlite")
+        val path = createTestDirectory("mahjongcraft-history-").resolve("history.sqlite")
         writeFile(path, ByteArray(0))
 
         assertFailsWith<IllegalStateException> { openHistory(path) }
@@ -384,7 +393,7 @@ class SqliteHistoryStoreTest {
     /** 宣稱 v1 卻缺少資料表時，保留原檔並拒絕使用。 */
     @Test
     fun `test missing schema table is rejected`() = runTest {
-        val path = createHistoryDirectory("mahjongcraft-history-").resolve("history.sqlite")
+        val path = createTestDirectory("mahjongcraft-history-").resolve("history.sqlite")
         openHistory(path)
         executeSql(path, "DROP TABLE history_replay")
 
@@ -396,7 +405,7 @@ class SqliteHistoryStoreTest {
     /** 摘要、Replay 與原始事件刪除必須共用交易。缺口場次不可封存。 */
     @Test
     fun `test archive is atomic and refuses known gaps`() = runTest {
-        val path = createHistoryDirectory("mahjongcraft-history-").resolve("history.sqlite")
+        val path = createTestDirectory("mahjongcraft-history-").resolve("history.sqlite")
         val database = openHistory(path)
         val event = pending(sequence = 1, payload = "original")
         database.appendPending(event)
@@ -411,7 +420,7 @@ class SqliteHistoryStoreTest {
     /** 錄製停止診斷可跨重新開啟保留，且相同原因重送具備冪等性。 */
     @Test
     fun `test recording stops survive reopening and are idempotent`() = runTest {
-        val path = createHistoryDirectory("mahjongcraft-history-").resolve("history.sqlite")
+        val path = createTestDirectory("mahjongcraft-history-").resolve("history.sqlite")
         val database = openHistory(path)
         val matchId = "00000000-0000-0000-0000-000000000003"
         val stops = mapOf(matchId to "PARTIAL_CONFIG_DISABLED")
@@ -425,7 +434,7 @@ class SqliteHistoryStoreTest {
     /** 缺少記錄停止診斷資料表的既有資料庫會被拒絕，原檔與既有事件保留。 */
     @Test
     fun `test existing schema missing recording stop table is rejected without reset`() = runTest {
-        val path = createHistoryDirectory("mahjongcraft-history-").resolve("history.sqlite")
+        val path = createTestDirectory("mahjongcraft-history-").resolve("history.sqlite")
         val database = openHistory(path)
         val event = pending(sequence = 1, payload = "original")
         database.appendPending(event)
@@ -440,7 +449,7 @@ class SqliteHistoryStoreTest {
     /** 已記錄停止診斷的對局即使沒有事件缺口，也不得封存。 */
     @Test
     fun `test archive refuses recording stop without a gap`() = runTest {
-        val path = createHistoryDirectory("mahjongcraft-history-").resolve("history.sqlite")
+        val path = createTestDirectory("mahjongcraft-history-").resolve("history.sqlite")
         val database = openHistory(path)
         val event = pending(sequence = 1, payload = "original")
         database.appendPending(event)
@@ -454,7 +463,7 @@ class SqliteHistoryStoreTest {
     /** 成功封存後重新開庫，Replay 與摘要保留且原始事件已移除。 */
     @Test
     fun `test archive survives reopening without pending events`() = runTest {
-        val path = createHistoryDirectory("mahjongcraft-history-").resolve("history.sqlite")
+        val path = createTestDirectory("mahjongcraft-history-").resolve("history.sqlite")
         val database = openHistory(path)
         val event = pending(sequence = 1, payload = "original")
         database.appendPending(event)
@@ -521,7 +530,7 @@ class SqliteHistoryStoreTest {
     /** 關閉只影響這個資料庫，可重複呼叫；另一個資料庫開啟失敗時也只關閉它自己。 */
     @Test
     fun `closing affects only this database`() = runTest {
-        val root = createHistoryDirectory("mahjongcraft-history-close-")
+        val root = createTestDirectory("mahjongcraft-history-close-")
         val kept = openHistory(root.resolve("kept.sqlite"))
         val brokenPath = root.resolve("broken.sqlite")
         openHistory(brokenPath).close()
@@ -538,7 +547,7 @@ class SqliteHistoryStoreTest {
     /** 要求關閉時有操作正在使用資料庫：那個操作仍可完成查詢與寫入並提交；要求關閉後的新操作立即失敗。 */
     @Test
     fun `closing waits for an operation in progress`() = runTest {
-        val database = openHistory(createHistoryDirectory("mahjongcraft-history-lease-").resolve("history.sqlite"))
+        val database = openHistory(createTestDirectory("mahjongcraft-history-lease-").resolve("history.sqlite"))
         val entered = CompletableDeferred<Unit>()
         val proceed = CompletableDeferred<Unit>()
         val operation = async(Dispatchers.Default) {
@@ -577,7 +586,7 @@ class SqliteHistoryStoreTest {
      */
     @Test
     fun `the closed signal waits for the last user`() = runTest {
-        val database = openHistory(createHistoryDirectory("mahjongcraft-history-closed-").resolve("history.sqlite"))
+        val database = openHistory(createTestDirectory("mahjongcraft-history-closed-").resolve("history.sqlite"))
         val entered = CompletableDeferred<Unit>()
         val proceed = CompletableDeferred<Unit>()
         val operation = async(Dispatchers.Default) {

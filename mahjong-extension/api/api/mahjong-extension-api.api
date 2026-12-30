@@ -9,6 +9,7 @@ public abstract interface class com/doublemoon1119/mahjongcraft/extension/Mahjon
 	public abstract fun registerNetworkDtos (Lcom/doublemoon1119/mahjongcraft/format/protocol/api/registration/v0/NetworkDtoRegistrars;)V
 	public fun registerOpponentModels (Lcom/doublemoon1119/mahjongcraft/ai/api/registration/v0/OpponentModelRegistrar;)V
 	public abstract fun registerPersistenceDtos (Lcom/doublemoon1119/mahjongcraft/format/persistence/api/registration/v0/PersistenceRegistrars;)V
+	public fun registerPlayerStatisticsItems (Lcom/doublemoon1119/mahjongcraft/flow/api/registration/v0/PlayerStatisticsItemRegistrar;)V
 	public fun registerPostActionExhaustiveDrawResolvers (Lcom/doublemoon1119/mahjongcraft/flow/server/api/registration/v0/PostActionExhaustiveDrawResolverRegistrar;)V
 	public fun registerPostReactionRoundOutcomeResolvers (Lcom/doublemoon1119/mahjongcraft/flow/server/api/registration/v0/PostReactionRoundOutcomeResolverRegistrar;)V
 	public fun registerRuleDecisionAiHandlers (Lcom/doublemoon1119/mahjongcraft/ai/api/registration/v0/RuleDecisionAiRegistrar;)V
