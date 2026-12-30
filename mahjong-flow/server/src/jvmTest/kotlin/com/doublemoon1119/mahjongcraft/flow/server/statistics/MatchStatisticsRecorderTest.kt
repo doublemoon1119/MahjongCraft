@@ -2,9 +2,12 @@ package com.doublemoon1119.mahjongcraft.flow.server.statistics
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryEventDraft
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryWinDetails
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryWinningHand
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.CommittedGameFacts
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.BuiltInRoundOutcomeIds
 import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.CompletedMatchStatistics
 import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.MatchStatisticsEnding
 import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.MatchStatisticsProjector
@@ -16,9 +19,14 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.Play
 import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.PlayerStatisticsVisibility
 import com.doublemoon1119.mahjongcraft.flow.server.statistics.storage.MatchStatisticsStore
 import com.doublemoon1119.mahjongcraft.flow.server.statistics.storage.StatisticsPlayerRecord
+import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
+import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.Wind
 import com.doublemoon1119.mahjongcraft.logic.registry.ComponentRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.registry.platform.MahjongModuleRegistryImpl
+import com.doublemoon1119.mahjongcraft.logic.table.BuiltInComponentOwners
+import com.doublemoon1119.mahjongcraft.logic.table.resolution.registerBuiltInPlayerComponents
+import com.doublemoon1119.mahjongcraft.logic.tile.component.resolution.registerBuiltInTileComponents
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
 import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledRuleModules
@@ -27,6 +35,7 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
@@ -130,6 +139,34 @@ class MatchStatisticsRecorderTest {
         assertEquals(MatchStatisticsEnding.Aborted, update.ending)
     }
 
+    /** 排除的場次和牌時不留下和牌內容，仍視為中途終止。 */
+    @Test
+    fun `a win in an excluded match is not recorded`() = runTest {
+        val recorder = recorder()
+        val game = game()
+        val winner = game.tableState.players.first()
+        val tile = IdentifiedTile(Uuid.random(), Tile.Numeric(Tile.Suit.Dot, 1))
+        val won = game.copy(
+            tableState = game.tableState.copy(
+                players = game.tableState.players.map { if (it.id == winner.id) it.copy(hand = it.hand.copy(tiles = listOf(tile))) else it },
+            ),
+        )
+        val details = HistoryWinDetails(winner.id, emptyList(), HistoryWinningHand(standingTileIds = emptyList(), winningTileId = tile.id))
+        val win = HistoryFact.WinSettled(BuiltInRoundOutcomeIds.TSUMO, winDetails = listOf(details))
+        recorder.onCommitted(facts(game, won, win))
+        excluded += game.matchId
+        recorder.onCommitted(facts(game, won, win))
+        recorder.close()
+
+        recorder.writeAll(store)
+
+        val (counted, aborted) = store.updates.map { it.first }
+        assertEquals(listOf(winner.id), counted.winRecords.map { it.playerId })
+        assertNull(aborted.win)
+        assertEquals(emptyList(), aborted.winRecords)
+        assertEquals(MatchStatisticsEnding.Aborted, aborted.ending)
+    }
+
     /** 停止記錄時丟棄對局的內容；排除的場次仍然視為中途終止。恢復後繼續記錄。 */
     @Test
     fun `a match is discarded while recording is off`() = runTest {
@@ -154,7 +191,15 @@ class MatchStatisticsRecorderTest {
 
     /** @return 時間固定的記錄器。 */
     private fun recorder() = MatchStatisticsRecorder(
-        projector = MatchStatisticsProjector(MahjongModuleRegistryImpl().also(::registerBundledRuleModules), PlayerStatisticsItemEvaluator(PlayerStatisticsItemRegistry()), ComponentRegistryImpl()),
+        projector = MatchStatisticsProjector(
+            moduleRegistry = MahjongModuleRegistryImpl().also(::registerBundledRuleModules),
+            evaluator = PlayerStatisticsItemEvaluator(PlayerStatisticsItemRegistry()),
+            componentRegistry = ComponentRegistryImpl().apply {
+                BuiltInComponentOwners.ALL.forEach(::registerOwner)
+                registerBuiltInTileComponents(this)
+                registerBuiltInPlayerComponents(this)
+            },
+        ),
         isExcluded = excluded::contains,
         onFailure = failures::add,
         onCompleted = completions::add,
