@@ -173,6 +173,7 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
   hold up play ends, for example while other players lay down their exchange tiles.
 - The score ranking no longer suggests looking at a player for details when only one player has any. The line between the
   ranking and the details no longer disappears behind the background.
+- The game no longer crashes when the area around a table with AI robots is unloaded while a player can still see them.
 - Client settings are now saved even when another program has the settings file open for a moment. On Windows this
   could make saving fail.
 - The HUD layout editor now shows why applying a layout failed, also after choosing to apply when leaving. A saved
@@ -301,6 +302,7 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
 - 讀取存檔後需要重新擺放牌桌時，和牌時攤開過的手牌會維持原本的順序。
 - 不該擋住遊戲的牌動畫（例如其他玩家放下換三張的牌）結束的瞬間，動作或選擇不會再被當成牌桌忙碌而拒絕。
 - 分數排行只有一位玩家有明細時，不再提示可以查看其他玩家的明細。排行與明細之間的分隔線也不再被背景蓋住。
+- 有 AI 機器人的牌桌所在區域卸載時，如果還有玩家看得到機器人，遊戲不會再當掉。
 - 其他程式短暫開著設定檔時，仍能保存客戶端設定。先前在 Windows 上可能因此保存失敗。
 - HUD 編輯畫面會顯示套用失敗的實際原因，離開時選擇套用也一樣。自動理牌偏好無法同步至伺服器時，已保存的配置不再算成未保存，放棄的配置也不會在之後被存下來。
 
