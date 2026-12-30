@@ -60,6 +60,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room.RoomIn
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room.ServerSelectableRules
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.MahjongStoolSeatService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.SeatingSessionFactory
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.statistics.MatchStatisticsService
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.statistics.PlayerStatisticsQueryService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableLifecycleService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.admin.TableAdminCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.adoption.LoadedManagedEntities
@@ -118,6 +120,7 @@ import com.doublemoon1119.mahjongcraft.storage.history.sqlite.HistoryOutboxWrite
  * @property observerReplication 觀察者視圖同步。
  * @property observerViewSender 觀察者視圖與桌子移除的送出。
  * @property committedFactsDispatcher 已提交事實的分派。
+ * @property matchStatistics 個人戰績的記錄。
  * @property dataStatus 麻將資料的可用狀態。
  * @property gameRepository 對局查詢。
  * @property roomRepository 房間查詢。
@@ -147,6 +150,7 @@ import com.doublemoon1119.mahjongcraft.storage.history.sqlite.HistoryOutboxWrite
  * @property tickWaiter 等待 tick 的工具。
  * @property winCelebrationEffects 和牌慶祝效果。
  * @property historyQueries 牌譜查詢。
+ * @property statisticsQueries 個人戰績查詢。
  * @property historyRetention 牌譜保留政策的協調。
  * @property roomService 牌桌房間操作。
  * @property roomInvitations 房間邀請。
@@ -198,6 +202,7 @@ class WorldEntryServices internal constructor(
     val observerReplication: ObserverViewReplicationService,
     val observerViewSender: ObserverViewPacketSender,
     val committedFactsDispatcher: CommittedFactsDispatcher,
+    val matchStatistics: MatchStatisticsService,
     val dataStatus: MahjongDataStatus,
     val gameRepository: GameRepository,
     val roomRepository: RoomRepository,
@@ -227,6 +232,7 @@ class WorldEntryServices internal constructor(
     val tickWaiter: WorldTickWaiter,
     val winCelebrationEffects: WinCelebrationEffectScheduler,
     val historyQueries: HistoryQueryService,
+    val statisticsQueries: PlayerStatisticsQueryService,
     val historyRetention: HistoryRetentionCoordinator,
     val roomService: MahjongTableRoomService,
     val roomInvitations: RoomInvitationService,

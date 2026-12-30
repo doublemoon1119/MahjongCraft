@@ -18,6 +18,8 @@ import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRuleSettin
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistorySummaryRequestDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistorySummaryResponseDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.ObserverViewPayloadDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.PlayerStatisticsRequestDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.PlayerStatisticsResponseDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.RoomActionDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterHistoryPayload
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterSyncPayload
@@ -94,6 +96,17 @@ object MahjongChannels {
 
     /** 不包含牌面或內部診斷的保存狀態回應。 */
     val historyArchiveStatusResponse = S2CChannel("history_archive_status_response", HistoryArchiveStatusResponseDto.serializer(), HistoryQueryLimits.RESPONSE_BYTES)
+
+    /** 自己戰績的要求，玩家身分取自連線。 */
+    val playerStatisticsRequest = C2SChannel(
+        id = "player_statistics_request",
+        serializer = PlayerStatisticsRequestDto.serializer(),
+        rateLimit = C2SRateLimit.HandledByReceiver,
+        maxPayloadBytes = HistoryQueryLimits.REQUEST_BYTES,
+    )
+
+    /** 只送給要求者本人的戰績回應。 */
+    val playerStatisticsResponse = S2CChannel("player_statistics_response", PlayerStatisticsResponseDto.serializer(), HistoryQueryLimits.RESPONSE_BYTES)
 
     /** 有界歷史清單要求，不允許攜帶他人的查詢身分。 */
     val historyListRequest = C2SChannel(

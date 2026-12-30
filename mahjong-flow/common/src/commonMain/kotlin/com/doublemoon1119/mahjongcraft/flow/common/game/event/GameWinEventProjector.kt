@@ -12,7 +12,6 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryWinDetail
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.CommittedGameFacts
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementDetailField
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementDetailValue
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.BuiltInRoundOutcomeIds
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionClassification
 import kotlin.uuid.Uuid
@@ -35,33 +34,21 @@ internal object GameWinEventProjector {
             (draft.fact as? HistoryFact.ActionAccepted)?.takeIf { it.action == GameAction.Tsumo }?.let { draft.actorPlayerId }
         }.toSet()
         val ron = facts.facts.any { (it.fact as? HistoryFact.ReactionResolved)?.resolvedAction is GameAction.Ron }
-        val fallbackTsumo = tsumoPlayers.isEmpty() &&
-            !ron &&
-            wins.any { it.outcomeId == BuiltInRoundOutcomeIds.TSUMO } &&
-            wins.none { it.outcomeId == BuiltInRoundOutcomeIds.RON }
-        val fallbackRon = tsumoPlayers.isEmpty() &&
-            !ron &&
-            wins.any { it.outcomeId == BuiltInRoundOutcomeIds.RON } &&
-            wins.none { it.outcomeId == BuiltInRoundOutcomeIds.TSUMO }
+        val methods = WinSettlementMethods(selfDrawActors = tsumoPlayers, ronResolved = ron, outcomeIds = wins.map { it.outcomeId })
         return facts.facts.mapNotNull { draft ->
             when (val fact = draft.fact) {
                 is HistoryFact.WinSettled -> {
-                    val isRon = (ron && tsumoPlayers.isEmpty()) || fallbackRon
                     RoundWinGroup.create(
                         outcomeId = fact.outcomeId,
                         winners = fact.winDetails.map { details ->
                             detail(
                                 details = details,
-                                method = when {
-                                    details.playerId in tsumoPlayers || fallbackTsumo -> WinMethod.SELF_DRAW
-                                    isRon -> WinMethod.DISCARD
-                                    else -> WinMethod.UNKNOWN
-                                },
+                                method = methods.methodOf(details.playerId),
                                 markers = markerProvider(fact.outcomeId, details.playerId, details.detailFields),
                             )
                         },
                         responsiblePlayerIds = fact.responsiblePlayerIds.toSet(),
-                        discarderPlayerIds = if (isRon) fact.responsiblePlayerIds.toSet() else emptySet(),
+                        discarderPlayerIds = if (methods.isDiscardWin) fact.responsiblePlayerIds.toSet() else emptySet(),
                     )
                 }
                 is HistoryFact.RuleEffectResolved -> {

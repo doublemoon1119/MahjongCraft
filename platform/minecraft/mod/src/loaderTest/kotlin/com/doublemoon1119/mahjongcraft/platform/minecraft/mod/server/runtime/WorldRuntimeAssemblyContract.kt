@@ -48,6 +48,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.ent
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.MahjongStoolSeatProvider
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.MahjongStoolSeatService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.StoolSeatServiceLookup
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.statistics.MatchStatisticsService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world.WorldPacketRoutes
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world.WorldScopeSource
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocationRegistry
@@ -1282,6 +1283,7 @@ abstract class WorldRuntimeAssemblyContract {
             applicationCancellationGrace = applicationCancellationGrace,
             ordinaryGroup = Duration.INFINITE,
             historyGroup = Duration.INFINITE,
+            statisticsGroup = Duration.INFINITE,
             presentationGroup = Duration.INFINITE,
             finalStep = Duration.INFINITE,
             runnerCancellationGrace = Duration.INFINITE,
@@ -1306,6 +1308,7 @@ abstract class WorldRuntimeAssemblyContract {
             ServerHolder::class,
             HistoryOutboxWriter::class,
             CommittedFactsDispatcher::class,
+            MatchStatisticsService::class,
             TableEndListeners::class,
             TablePresentationHolds::class,
             WinCelebrationRequestAdjusters::class,

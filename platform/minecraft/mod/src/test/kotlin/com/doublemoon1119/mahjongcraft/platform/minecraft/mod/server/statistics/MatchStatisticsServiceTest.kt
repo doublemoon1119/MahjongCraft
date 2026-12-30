@@ -1,0 +1,256 @@
+package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.statistics
+
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryEventDraft
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.CommittedGameFacts
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
+import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryQueryErrorCodeDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.PlayerStatisticsRequestDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.StatisticsHumanFilterDto
+import com.doublemoon1119.mahjongcraft.logic.base.Wind
+import com.doublemoon1119.mahjongcraft.logic.registry.platform.MahjongModuleRegistryImpl
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
+import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledRuleModules
+import com.doublemoon1119.mahjongcraft.storage.common.sqlite.JdbcSqliteConnections
+import com.doublemoon1119.mahjongcraft.testing.flow.common.concurrency.TestCoroutineDispatchers
+import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
+import java.nio.file.Files
+import java.nio.file.Path
+import kotlin.io.path.createTempDirectory
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlin.uuid.Uuid
+
+/** 驗證存檔開啟期間記錄個人戰績，並能在之後查詢。 */
+class MatchStatisticsServiceTest {
+    private val path: Path = createTempDirectory("mahjongcraft-statistics-service-").resolve("world").resolve("statistics.sqlite")
+    private val excluded = mutableSetOf<Uuid>()
+
+    /** 關閉前收下的對局全部寫入，重新開啟後仍可查詢；用過除錯工具的對局不列入。 */
+    @Test
+    fun `committed matches are written before closing`() = runBlocking<Unit> {
+        val service = service()
+        val counted = game()
+        val debugged = game(players = counted.tableState.players.map { it.id })
+        assertNull(service.attach(JdbcSqliteConnections(path), emptyMap()))
+        play(service, counted)
+        excluded += debugged.matchId
+        play(service, debugged)
+
+        service.detach()
+
+        assertNull(service.store)
+        service.onCommitted(started(game()))
+        val playerId = counted.tableState.players.first().id
+        withAttached { reopened ->
+            val answer = answerPlayerStatistics(reopened.store, playerId, request(), importInProgress = true)
+            assertNull(answer.errorCode)
+            assertEquals(listOf(RIICHI), answer.playedRuleModuleIds)
+            assertEquals(RIICHI, answer.ruleModuleId)
+            assertEquals(mapOf(1 to 1), answer.statistics?.matchCountByRank)
+            assertTrue(answer.importInProgress)
+
+            val stranger = answerPlayerStatistics(reopened.store, Uuid.random(), request(), importInProgress = false)
+            assertNull(stranger.errorCode)
+            assertNull(stranger.ruleModuleId)
+            assertNull(stranger.statistics)
+
+            val otherRule = answerPlayerStatistics(reopened.store, playerId, request(ruleModuleId = "test:other"), importInProgress = false)
+            assertEquals(emptyMap(), assertNotNull(otherRule.statistics).matchCountByRank)
+        }
+    }
+
+    /** 無法開啟資料庫時回報原因，之後收下與查詢都安全。 */
+    @Test
+    fun `an unreadable database only disables statistics`() = runBlocking<Unit> {
+        Files.createDirectories(path.parent)
+        Files.writeString(path, "This is not a database, and it is long enough to be read as a broken header.".repeat(20))
+        val service = service()
+
+        assertNotNull(service.attach(JdbcSqliteConnections(path), emptyMap()))
+
+        play(service, game())
+        assertNull(service.startImport(this) { error("Nothing to import into") })
+        assertEquals(HistoryQueryErrorCodeDto.NOT_AVAILABLE, answerPlayerStatistics(service.store, Uuid.random(), request(), importInProgress = false).errorCode)
+        service.detach()
+    }
+
+    /** 不合理的條件不查詢。 */
+    @Test
+    fun `invalid conditions are rejected`() = runBlocking<Unit> {
+        withAttached { service ->
+            listOf(request(ruleModuleId = " "), request(ruleModuleId = "a".repeat(256)), request(recentMatchLimit = 0), request(recentMatchLimit = 1001)).forEach { request ->
+                assertEquals(HistoryQueryErrorCodeDto.INVALID_REQUEST, answerPlayerStatistics(service.store, Uuid.random(), request, importInProgress = false).errorCode)
+            }
+        }
+    }
+
+    /** 補算期間標示進行中，失敗後可以再次補算。 */
+    @Test
+    fun `a running import is reported`() = runBlocking<Unit> {
+        withAttached { service ->
+            val running = CompletableDeferred<Unit>()
+            val finish = CompletableDeferred<Unit>()
+            val failing = assertNotNull(service.startImport(this) { error("The test import fails") })
+            failing.join()
+            assertFalse(service.isImporting)
+
+            val import = service.startImport(this) {
+                running.complete(Unit)
+                finish.await()
+                true
+            }
+            running.await()
+            assertTrue(service.isImporting)
+            finish.complete(Unit)
+            assertNotNull(import).join()
+            assertFalse(service.isImporting)
+        }
+    }
+
+    /** 對局中途排除後立即關閉，重新開啟後打完也不列入。 */
+    @Test
+    fun `an exclusion survives reopening the world`() = runBlocking<Unit> {
+        val game = game()
+        val first = service()
+        assertNull(first.attach(JdbcSqliteConnections(path), emptyMap()))
+        first.onCommitted(started(game))
+        first.exclude(game)
+        first.detach()
+
+        val second = service()
+        assertNull(second.attach(JdbcSqliteConnections(path), mapOf(game.matchId to game.decisionRevision)))
+        complete(second, game)
+        second.detach()
+
+        withAttached { service ->
+            assertNull(answerPlayerStatistics(service.store, game.tableState.players.first().id, request(), importInProgress = false).ruleModuleId)
+        }
+    }
+
+    /** 存檔撤除後不再接上資料庫。 */
+    @Test
+    fun `a retired service never opens a session`() = runBlocking<Unit> {
+        val service = service()
+        service.retire()
+
+        assertNull(service.attach(JdbcSqliteConnections(path), emptyMap()))
+
+        assertNull(service.store)
+    }
+
+    /** @return 尚未接上資料庫的服務。 */
+    private fun service() = MatchStatisticsService(
+        moduleRegistry = MahjongModuleRegistryImpl().also(::registerBundledRuleModules),
+        isExcluded = excluded::contains,
+        dispatchers = TestCoroutineDispatchers(io = Dispatchers.IO),
+    )
+
+    /**
+     * 接上 [path] 後執行 [block]，結束後關閉。
+     *
+     * @param block 使用服務的動作。
+     */
+    private suspend fun withAttached(block: suspend (MatchStatisticsService) -> Unit) {
+        val service = service()
+        assertNull(service.attach(JdbcSqliteConnections(path), emptyMap()))
+        try {
+            block(service)
+        } finally {
+            service.detach()
+        }
+    }
+
+    /**
+     * 收下一場從開局到打完的對局，第一位玩家第一名。
+     *
+     * @param service 戰績服務。
+     * @param game 對局。
+     */
+    private fun play(service: MatchStatisticsService, game: Game) {
+        service.onCommitted(started(game))
+        complete(service, game)
+    }
+
+    /**
+     * 打完對局，第一位玩家第一名。
+     *
+     * @param service 戰績服務。
+     * @param game 對局。
+     */
+    private fun complete(service: MatchStatisticsService, game: Game) {
+        val playerIds = game.tableState.players.map { it.id }
+        val completed = HistoryFact.MatchCompleted(
+            reasonId = "test:end",
+            finalScoresByPlayerId = playerIds.associateWith { 25_000 },
+            finalRanksByPlayerId = playerIds.withIndex().associate { (index, id) -> id to index + 1 },
+        )
+        service.onCommitted(facts(game, game.copy(isMatchOver = true, decisionRevision = 1L), completed))
+    }
+
+    /**
+     * 建立開局的提交。
+     *
+     * @param game 對局。
+     * @return 提交的事實。
+     */
+    private fun started(game: Game) = facts(null, game, HistoryFact.MatchStarted(game.tableState, game.flowConfig, game.aiPlayerStrategyKeys))
+
+    /**
+     * 建立一筆提交。
+     *
+     * @param previous 交易前的對局。
+     * @param game 交易後的對局。
+     * @param fact 事實。
+     * @return 提交的事實。
+     */
+    private fun facts(previous: Game?, game: Game, fact: HistoryFact) = CommittedGameFacts(
+        venueId = game.id,
+        previousGame = previous,
+        game = game,
+        facts = listOf(HistoryEventDraft(null, fact)),
+    )
+
+    /**
+     * 建立日麻對局。
+     *
+     * @param players 四位玩家。
+     * @return 對局。
+     */
+    private fun game(players: List<Uuid> = List(4) { Uuid.random() }) = Game(
+        tableState = FakeRiichiTableStateFactory.create(
+            players = players.zip(Wind.entries).map { (id, wind) -> FakeMahjongPlayerFactory.create(id = id, initialSeat = wind) },
+            config = RiichiRuleConfig(),
+        ),
+        flowConfig = GameFlowConfig(),
+        matchId = Uuid.random(),
+    )
+
+    /**
+     * 建立查詢要求。
+     *
+     * @param ruleModuleId 指定的規則。
+     * @param recentMatchLimit 最近對局數。
+     * @return 要求。
+     */
+    private fun request(ruleModuleId: String? = null, recentMatchLimit: Int? = null) = PlayerStatisticsRequestDto(
+        requestId = "test",
+        ruleModuleId = ruleModuleId,
+        humans = StatisticsHumanFilterDto.ALL,
+        recentMatchLimit = recentMatchLimit,
+    )
+
+    private companion object {
+        /** 日麻規則模組 ID。 */
+        const val RIICHI = "mahjongcraft:riichi"
+    }
+}

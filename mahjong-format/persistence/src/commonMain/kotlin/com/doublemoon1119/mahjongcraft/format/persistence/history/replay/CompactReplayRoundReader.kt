@@ -4,6 +4,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.History
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.query.HistoryQueryLimits
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryActionTypeKeys
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryReplayFact
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryReplayIdentity
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryReplayTransaction
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryRoundEvents
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryRoundOutcome
@@ -115,6 +116,42 @@ class CompactReplayRoundReader(
             transactionCount = round.transactions.size,
             tileCatalog = catalog(cursor, budget),
         )
+    }
+
+    /**
+     * 依序交出整場每一筆交易的事實，不整理桌況。
+     *
+     * 每一局各用一份建立時 limits 的預算，局數多的對局不會因為累計而超過上限。工作量與展開字串的上限針對一次查詢，這裡一次讀完
+     * 整局，因此不套用。
+     *
+     * @param document 已解析的 Replay 文件。
+     * @param expectedMatchId 欲讀取的對局識別碼。
+     * @param visit 依先後收到每一筆交易所在的局序號與它的事實。讀取失敗時，之前的交易已經交出。
+     * @return 整場都讀得到時為文件保存的對局與玩家身分，統計只計入開啟文件；否則為第一個錯誤。
+     */
+    suspend fun readMatchFacts(
+        document: JsonObject,
+        expectedMatchId: Uuid,
+        visit: (roundNumber: Int, facts: List<HistoryReplayFact>) -> Unit,
+    ): ReplayReadResult<HistoryReplayIdentity> {
+        val opened = read { budget -> CompactReplayReadDocument.open(document, expectedMatchId, budget).let { source -> source.identity to source.rounds.map { it.number } } }
+        val (identity, roundNumbers) = when (opened) {
+            is ReplayReadResult.Failure -> return opened
+            is ReplayReadResult.Success -> opened.value
+        }
+        roundNumbers.forEach { roundNumber ->
+            val visited = read(limits.copy(maxWorkUnits = Long.MAX_VALUE, maxExpandedStringBytes = Long.MAX_VALUE)) { budget ->
+                val source = CompactReplayReadDocument.open(document, expectedMatchId, budget)
+                val round = selectRound(source, roundNumber)
+                val cursor = cursor(source, round, budget)
+                round.transactions.indices.forEach { index ->
+                    yield()
+                    visit(roundNumber, advanceWithFacts(source, round, cursor, index, budget).second)
+                }
+            }
+            if (visited is ReplayReadResult.Failure) return visited
+        }
+        return ReplayReadResult.Success(identity, opened.diagnostics)
     }
 
     /**

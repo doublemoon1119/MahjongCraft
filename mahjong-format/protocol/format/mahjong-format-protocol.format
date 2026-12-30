@@ -1,5 +1,5 @@
 ## messages
-roots: automatic_control_resync_reply, automatic_control_resync_request, automatic_control_update_request, automatic_control_update_result, begin_epoch_payload, history_archive_status_request, history_archive_status_response, history_list_request, history_list_response, history_round_events_request, history_round_events_response, history_round_state_request, history_round_state_response, history_rule_settings_request, history_rule_settings_response, history_summary_request, history_summary_response, observer_view_payload, room_action
+roots: automatic_control_resync_reply, automatic_control_resync_request, automatic_control_update_request, automatic_control_update_result, begin_epoch_payload, history_archive_status_request, history_archive_status_response, history_list_request, history_list_response, history_round_events_request, history_round_events_response, history_round_state_request, history_round_state_response, history_rule_settings_request, history_rule_settings_response, history_summary_request, history_summary_response, observer_view_payload, player_statistics_request, player_statistics_response, room_action
 OBJECT across
 CLASS action_scored
   typeKey: kotlin.String
@@ -116,6 +116,10 @@ ENUM com.doublemoon1119.mahjongcraft.format.protocol.message.HistorySortFieldDto
   duration
   own_rank
   own_score
+ENUM com.doublemoon1119.mahjongcraft.format.protocol.message.StatisticsHumanFilterDto
+  all
+  with_other_players
+  humans_only
 ENUM com.doublemoon1119.mahjongcraft.format.protocol.model.RuleDecisionTimingDto
   ROUND_START
   DRAW_FOLLOW_UP
@@ -524,6 +528,26 @@ CLASS opening_dice_roll
   rollIndex: kotlin.Int
   playerId: kotlin.String
   dice: List<kotlin.Int>
+CLASS player_statistics
+  roundCount: kotlin.Int
+  wonRoundCount: kotlin.Int
+  selfDrawnRoundCount: kotlin.Int
+  dealtInRoundCount: kotlin.Int
+  playerCount: kotlin.Int
+  matchCountByRank: Map<kotlin.Int, kotlin.Int>
+  recentRanks: List<kotlin.Int>
+CLASS player_statistics_request
+  requestId: kotlin.String
+  ruleModuleId: kotlin.String?
+  humans: com.doublemoon1119.mahjongcraft.format.protocol.message.StatisticsHumanFilterDto
+  recentMatchLimit: kotlin.Int?
+CLASS player_statistics_response
+  requestId: kotlin.String
+  errorCode: com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryQueryErrorCodeDto?
+  playedRuleModuleIds: List<kotlin.String>
+  ruleModuleId: kotlin.String?
+  statistics: player_statistics?
+  importInProgress: kotlin.Boolean
 CLASS player_tile_area_snapshot
   id: kotlin.String
   tiles: List<identified_tile_snapshot>

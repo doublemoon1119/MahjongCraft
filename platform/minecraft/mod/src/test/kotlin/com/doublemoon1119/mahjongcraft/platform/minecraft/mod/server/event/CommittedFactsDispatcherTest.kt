@@ -29,6 +29,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.achievement
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.achievement.AchievementService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.context.SnapshotGameEventLocationSource
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntimeTestSupport
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.statistics.MatchStatisticsService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocationRegistry
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleConfig
@@ -81,6 +82,7 @@ class CommittedFactsDispatcherTest {
             exclusions = GameEventExclusions(),
             failurePolicy = LinkageIsolatingExtensionFailurePolicy(),
             markerResolvers = GameEventPublicMarkerResolverRegistry(),
+            statistics = MatchStatisticsService(MahjongModuleRegistryImpl(), { false }, TestCoroutineDispatchers()),
         )
         val current = WorldRuntimeTestSupport.server()
         val binding = GameEventContexts.install({ current }) { true }
@@ -126,6 +128,7 @@ class CommittedFactsDispatcherTest {
             exclusions = exclusions,
             failurePolicy = LinkageIsolatingExtensionFailurePolicy(),
             markerResolvers = GameEventPublicMarkerResolverRegistry(),
+            statistics = MatchStatisticsService(MahjongModuleRegistryImpl(), { false }, TestCoroutineDispatchers()),
         )
         val received = mutableListOf<String>()
         var observedGame: Game? = null

@@ -16,7 +16,9 @@ import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRuleSettin
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistorySortDirectionDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistorySortFieldDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistorySummaryRequestDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.PlayerStatisticsRequestDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.RoomActionDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.StatisticsHumanFilterDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.ManagedTileClickDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionSelectionDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionSelectionKindDto
@@ -180,6 +182,7 @@ class WorldPacketRoutesTest {
             MahjongChannels.historyArchiveStatusRequest,
             MahjongChannels.historyRoundEventsRequest,
             MahjongChannels.historyRoundStateRequest,
+            MahjongChannels.playerStatisticsRequest,
         )
         val holder = WorldRuntimeHolder()
         WorldPacketRoutes.install(json, holder)
@@ -323,6 +326,11 @@ class WorldPacketRoutesTest {
                 channel = MahjongChannels.historyArchiveStatusRequest,
                 serializer = HistoryArchiveStatusRequestDto.serializer(),
                 value = HistoryArchiveStatusRequestDto(requestId = "archive", matchId = Uuid.random().toString()),
+            ),
+            Sample(
+                channel = MahjongChannels.playerStatisticsRequest,
+                serializer = PlayerStatisticsRequestDto.serializer(),
+                value = PlayerStatisticsRequestDto(requestId = "statistics", ruleModuleId = null, humans = StatisticsHumanFilterDto.ALL, recentMatchLimit = null),
             ),
             Sample(
                 channel = MahjongChannels.historyRoundEventsRequest,

@@ -89,6 +89,8 @@ internal object AutotestStopTimeoutStep : AutotestStep {
             }
         }
         context.check("The history writer is attached again", historyAttached is AutotestWaitResult.Ready, (historyAttached as? AutotestWaitResult.Failed)?.reason)
+        val statisticsProblem = secondWorld.services.dataStatus.problems.firstOrNull { it.source == MahjongDataSource.STATISTICS_DATABASE }
+        context.check("The player statistics database is attached again", statisticsProblem == null, statisticsProblem?.toString())
         // 伺服器上這張桌子的對局不再有本機玩家時，用戶端不會再顯示入座。
         val playerId = checkNotNull(client.player).uuid.toKotlinUuid()
         val inGame = context.awaitOutcome("the client seated at the table again") {

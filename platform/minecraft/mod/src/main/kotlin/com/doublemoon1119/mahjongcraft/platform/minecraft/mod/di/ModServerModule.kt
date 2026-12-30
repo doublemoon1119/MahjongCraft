@@ -199,6 +199,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.Sea
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.SeatProviderRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.SeatingSessionFactory
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.StoolSeatServiceLookup
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.statistics.MatchStatisticsService
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.statistics.PlayerStatisticsQueryService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableLifecycleService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.admin.RunningTables
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.admin.TableAdminCommand
@@ -472,6 +474,11 @@ val modServerModule = module {
             )
         }
         scoped<HistoryQueryService>()
+        scoped {
+            val exclusions = get<GameEventExclusions>()
+            MatchStatisticsService(moduleRegistry = get(), isExcluded = exclusions::contains, dispatchers = get())
+        }
+        scoped<PlayerStatisticsQueryService>()
         scoped { HistoryRetentionCoordinator(MinecraftHistoryConfig().retentionPolicy()) }
         scoped<StressTestHistorySource>()
 

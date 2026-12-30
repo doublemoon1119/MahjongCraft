@@ -890,6 +890,7 @@
   "mahjongcraft.message.data_problem_authoritative_state": "Room and game data could not be read; mahjong is disabled this session",
   "mahjongcraft.message.data_problem_header": "[MahjongCraft] Some saved mahjong data could not be read",
   "mahjongcraft.message.data_problem_history_database": "The history database could not be opened; history is paused, games continue",
+  "mahjongcraft.message.data_problem_statistics_database": "The player statistics database could not be opened; statistics are paused, games continue",
   "mahjongcraft.message.data_problem_table_locations": "The table location index could not be read; it is rebuilt as tables load",
   "mahjongcraft.message.data_recovery_last_resort": "Last resort: back up and move this file, then restart. All rooms, games and unsaved history are lost.",
   "mahjongcraft.message.data_unavailable": "Mahjong is disabled because its saved data could not be read. Please tell an administrator.",

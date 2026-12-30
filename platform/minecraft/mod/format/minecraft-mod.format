@@ -217,6 +217,8 @@ mahjongcraft:match_result S2CResultChannel to client com.doublemoon1119.mahjongc
 mahjongcraft:observer_decision S2CChannel to client com.doublemoon1119.mahjongcraft.platform.minecraft.decision.ObserverDecisionPayloadDto
 mahjongcraft:observer_view S2CChannel to client observer_view_payload
 mahjongcraft:player_identity S2CChannel to client com.doublemoon1119.mahjongcraft.platform.minecraft.player.PlayerIdentityPayload max 8192 bytes
+mahjongcraft:player_statistics_request C2SChannel to server player_statistics_request max 4096 bytes
+mahjongcraft:player_statistics_response S2CChannel to client player_statistics_response max 131072 bytes
 mahjongcraft:request_automatic_control_snapshot C2SChannel to server automatic_control_resync_request max 512 bytes
 mahjongcraft:request_snapshot C2SChannel to server kotlin.Unit max 64 bytes
 mahjongcraft:restore_auto_sort_hand C2SChannel to server kotlin.Boolean max 64 bytes

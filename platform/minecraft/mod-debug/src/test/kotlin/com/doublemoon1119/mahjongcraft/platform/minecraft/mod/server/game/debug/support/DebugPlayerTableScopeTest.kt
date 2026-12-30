@@ -9,7 +9,9 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.step.GameplayAdmission
 import com.doublemoon1119.mahjongcraft.flow.server.membership.repository.PlayerMembershipRepositoryImpl
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdate
+import com.doublemoon1119.mahjongcraft.logic.registry.platform.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.GameEventExclusions
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.statistics.MatchStatisticsService
 import com.doublemoon1119.mahjongcraft.rules.testing.bundledCoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.rules.testing.testServerSessionAuthority
 import com.doublemoon1119.mahjongcraft.testing.flow.common.concurrency.TestCoroutineDispatchers
@@ -42,6 +44,7 @@ class DebugPlayerTableScopeTest {
         val playerTableScope = DebugPlayerTableScope(
             authority = testServerSessionAuthority(store, PlayerMembershipRepositoryImpl()),
             exclusions = GameEventExclusions(),
+            statistics = MatchStatisticsService(MahjongModuleRegistryImpl(), { false }, TestCoroutineDispatchers()),
             scope = createTestAppCoroutineScope(TestCoroutineDispatchers()),
             dispatchers = TestCoroutineDispatchers(),
             gameplayAdmission = GameplayAdmission.ALWAYS,
@@ -99,6 +102,7 @@ class DebugPlayerTableScopeTest {
         val playerTableScope = DebugPlayerTableScope(
             authority = testServerSessionAuthority(store, PlayerMembershipRepositoryImpl()),
             exclusions = GameEventExclusions(),
+            statistics = MatchStatisticsService(MahjongModuleRegistryImpl(), { false }, TestCoroutineDispatchers()),
             scope = createTestAppCoroutineScope(TestCoroutineDispatchers()),
             dispatchers = TestCoroutineDispatchers(),
             gameplayAdmission = object : GameplayAdmission {

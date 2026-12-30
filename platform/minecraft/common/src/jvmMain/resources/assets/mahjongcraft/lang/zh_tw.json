@@ -890,6 +890,7 @@
   "mahjongcraft.message.data_problem_authoritative_state": "房間與對局資料讀取失敗，本次已停用麻將功能",
   "mahjongcraft.message.data_problem_header": "[MahjongCraft] 有麻將存檔資料無法讀取",
   "mahjongcraft.message.data_problem_history_database": "牌譜資料庫無法開啟，已暫停牌譜功能，對局照常進行",
+  "mahjongcraft.message.data_problem_statistics_database": "戰績資料庫無法開啟，已暫停戰績功能，對局照常進行",
   "mahjongcraft.message.data_problem_table_locations": "桌子位置索引讀取失敗，正隨桌子載入重新建立",
   "mahjongcraft.message.data_recovery_last_resort": "最後手段：備份後移走此檔案並重新啟動，會失去所有房間、對局與待寫牌譜",
   "mahjongcraft.message.data_unavailable": "麻將功能因存檔資料無法讀取而暫時停用，請通知管理員",

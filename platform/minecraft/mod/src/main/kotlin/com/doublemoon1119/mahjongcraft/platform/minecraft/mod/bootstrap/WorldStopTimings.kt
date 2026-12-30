@@ -20,6 +20,7 @@ import kotlin.time.Duration.Companion.seconds
  *   另外各用一次同樣的上限。
  * @property historyGroup 牌譜寫入器最後寫入與解除接線的上限。包含最後寫入自己的時限，以及等待背景工作與結束移轉的時間；
  *   逾時之後另有 [runnerCancellationGrace]。
+ * @property statisticsGroup 寫完個人戰績並關閉資料庫的上限。
  * @property presentationGroup 等待呈現佇列已認領的工作結算的上限。
  * @property finalStep 每一個最後步驟各自的上限。
  * @property runnerCancellationGrace 一組步驟逾時被取消之後，再等它收尾的上限。
@@ -35,6 +36,7 @@ class WorldStopTimings(
     val applicationCancellationGrace: Duration = AppCoroutineScope.DEFAULT_CANCELLATION_GRACE,
     val ordinaryGroup: Duration = ServerStopRunner.STOP_TIMEOUT,
     val historyGroup: Duration = HISTORY_SHUTDOWN_FLUSH_TIMEOUT + HISTORY_DETACH_ALLOWANCE,
+    val statisticsGroup: Duration = 5.seconds,
     val presentationGroup: Duration = ServerStopRunner.STOP_TIMEOUT,
     val finalStep: Duration = ServerStopRunner.FINAL_STEP_TIMEOUT,
     val runnerCancellationGrace: Duration = ServerStopRunner.CANCELLATION_GRACE,
@@ -54,6 +56,7 @@ class WorldStopTimings(
             applicationCancellationGrace = Duration.INFINITE,
             ordinaryGroup = Duration.INFINITE,
             historyGroup = Duration.INFINITE,
+            statisticsGroup = Duration.INFINITE,
             presentationGroup = Duration.INFINITE,
             finalStep = Duration.INFINITE,
             runnerCancellationGrace = Duration.INFINITE,

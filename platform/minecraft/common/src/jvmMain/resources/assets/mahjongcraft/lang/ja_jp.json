@@ -890,6 +890,7 @@
   "mahjongcraft.message.data_problem_authoritative_state": "部屋と対局のデータを読み込めないため、今回は麻雀機能を停止しています",
   "mahjongcraft.message.data_problem_header": "[MahjongCraft] 読み込めない麻雀の保存データがあります",
   "mahjongcraft.message.data_problem_history_database": "牌譜データベースを開けないため、牌譜機能を停止しています\n対局は続けられます",
+  "mahjongcraft.message.data_problem_statistics_database": "戦績データベースを開けないため、戦績機能を停止しています\n対局は続けられます",
   "mahjongcraft.message.data_problem_table_locations": "卓の位置インデックスを読み込めないため、卓の読み込みに合わせて再構築しています",
   "mahjongcraft.message.data_recovery_last_resort": "最終手段：このファイルをバックアップして移動し、再起動してください\nすべての部屋・対局・未書き込みの牌譜が失われます",
   "mahjongcraft.message.data_unavailable": "保存データを読み込めないため、麻雀機能は停止しています　管理者に連絡してください",

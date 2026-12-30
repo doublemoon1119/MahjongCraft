@@ -20,6 +20,8 @@ import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRuleSettin
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistorySummaryRequestDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistorySummaryResponseDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.ObserverViewPayloadDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.PlayerStatisticsRequestDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.PlayerStatisticsResponseDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.RoomActionDto
 import com.doublemoon1119.mahjongcraft.format.testing.FormatContractFiles
 import com.doublemoon1119.mahjongcraft.format.testing.FormatSnapshot
@@ -54,6 +56,8 @@ class FormatSnapshotTest {
                 HistorySummaryRequestDto.serializer().descriptor,
                 HistorySummaryResponseDto.serializer().descriptor,
                 ObserverViewPayloadDto.serializer().descriptor,
+                PlayerStatisticsRequestDto.serializer().descriptor,
+                PlayerStatisticsResponseDto.serializer().descriptor,
                 RoomActionDto.serializer().descriptor,
             ),
             module = json.serializersModule,
