@@ -17,6 +17,9 @@ import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.ReplayR
 import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.parseBoundedReplayJson
 import com.doublemoon1119.mahjongcraft.format.persistence.registry.PersistenceRegistries
 import com.doublemoon1119.mahjongcraft.logic.registry.MahjongModuleRegistry
+import com.doublemoon1119.mahjongcraft.storage.common.sqlite.SqliteFailureException
+import com.doublemoon1119.mahjongcraft.storage.common.sqlite.StorageLog
+import com.doublemoon1119.mahjongcraft.storage.common.sqlite.StorageLogger
 import kotlinx.serialization.json.JsonObject
 import kotlin.concurrent.Volatile
 import kotlin.coroutines.cancellation.CancellationException
@@ -42,14 +45,14 @@ internal class HistoryArchiveService(
     private val moduleRegistry: MahjongModuleRegistry,
     private val venueDimension: (Uuid) -> String?,
     private val presentationNotes: ReplayPresentationNotes,
-    log: HistoryLog,
+    log: StorageLog,
     private val appearanceFor: (Uuid, Uuid) -> String? = { _, _ -> null },
     private val replayReadLimits: ReplayReadLimits = ReplayReadLimits(),
     private val replayQueryBytes: Int = HISTORY_REPLAY_QUERY_BYTES,
     internal val pendingEvents: PendingHistoryEvents = PendingHistoryEvents(),
 ) {
     /** 記錄封存與對帳診斷。 */
-    private val logger = HistoryLogger(log, "HistoryArchiveService")
+    private val logger = StorageLogger(log, "HistoryArchiveService")
 
     /** 最近一次逐場封存失敗的安全摘要，不包含隱藏牌或 payload。 */
     @Volatile var lastArchiveError: String? = null

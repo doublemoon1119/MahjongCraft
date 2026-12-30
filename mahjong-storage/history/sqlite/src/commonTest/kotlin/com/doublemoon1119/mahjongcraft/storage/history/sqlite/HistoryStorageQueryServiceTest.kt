@@ -9,6 +9,9 @@ import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryRetent
 import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryStorageQueryService
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateSnapshot
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
+import com.doublemoon1119.mahjongcraft.storage.common.testing.createTestDirectory
+import com.doublemoon1119.mahjongcraft.storage.common.testing.executeSql
+import com.doublemoon1119.mahjongcraft.storage.common.testing.resolve
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.coroutines.test.runTest
 import kotlinx.io.files.Path
@@ -88,7 +91,7 @@ class HistoryStorageQueryServiceTest {
      *
      * @return 已建立並初始化的 SQLite 歷史資料庫。
      */
-    private suspend fun openDatabase(): SqliteHistoryStore = openHistory(createHistoryDirectory("mahjongcraft-history-storage-").resolve("history.sqlite"))
+    private suspend fun openDatabase(): SqliteHistoryStore = openHistory(createTestDirectory("mahjongcraft-history-storage-").resolve("history.sqlite"))
 
     /**
      * 固定快照時間，避免測試依賴系統時鐘。

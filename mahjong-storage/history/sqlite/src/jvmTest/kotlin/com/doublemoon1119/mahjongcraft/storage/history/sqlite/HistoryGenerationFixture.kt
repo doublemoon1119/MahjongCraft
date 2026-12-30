@@ -26,6 +26,7 @@ import com.doublemoon1119.mahjongcraft.rules.testing.bundledHeadlessFlowRegistri
 import com.doublemoon1119.mahjongcraft.rules.testing.bundledPersistenceRegistries
 import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.rules.testing.seededRandomMoveHeadlessFlowRegistries
+import com.doublemoon1119.mahjongcraft.storage.common.sqlite.Slf4jStorageLog
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.testMatchSeed
 import com.doublemoon1119.mahjongcraft.testing.flow.time.ManualTimeSource
 import kotlinx.coroutines.CancellationException
@@ -153,7 +154,7 @@ internal class HistoryGenerationFixture(private val clock: Clock = SteppingClock
         presentationNotes = ReplayPresentationNotes.NONE,
         settings = { historyConfig },
         retentionCoordinator = HistoryRetentionCoordinator(historySettings().retention),
-        log = Slf4jHistoryLog,
+        log = Slf4jStorageLog,
         shutdownFlushTimeout = Duration.INFINITE,
         clock = clock,
         timeSource = ManualTimeSource(),

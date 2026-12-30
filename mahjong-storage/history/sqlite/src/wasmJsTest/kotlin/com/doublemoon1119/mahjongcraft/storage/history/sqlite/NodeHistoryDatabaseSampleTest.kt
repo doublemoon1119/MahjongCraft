@@ -7,6 +7,11 @@ import com.doublemoon1119.mahjongcraft.format.testing.FormatContractFiles
 import com.doublemoon1119.mahjongcraft.logic.registry.platform.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.rules.testing.bundledPersistenceRegistries
 import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledRuleModules
+import com.doublemoon1119.mahjongcraft.storage.common.testing.SilentStorageLog
+import com.doublemoon1119.mahjongcraft.storage.common.testing.createTestDirectory
+import com.doublemoon1119.mahjongcraft.storage.common.testing.querySql
+import com.doublemoon1119.mahjongcraft.storage.common.testing.readFile
+import com.doublemoon1119.mahjongcraft.storage.common.testing.resolve
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -29,9 +34,9 @@ class NodeHistoryDatabaseSampleTest {
             moduleRegistry = MahjongModuleRegistryImpl().also(::registerBundledRuleModules),
             venueDimension = { null },
             presentationNotes = ReplayPresentationNotes.NONE,
-            log = SilentHistoryLog,
+            log = SilentStorageLog,
         )
-        val path = createHistoryDirectory("mahjongcraft-history-node-sample-").resolve("history.sqlite")
+        val path = createTestDirectory("mahjongcraft-history-node-sample-").resolve("history.sqlite")
         val database = openHistory(path)
         database.appendPendingBatch(completeMatchEvents(MATCH_ID, TABLE_ID).map { service.pendingEvents.encode(it, mapper) })
         assertEquals(1, service.archiveReady(database, AuthoritativeStateSnapshot(), scanAllPending = true))

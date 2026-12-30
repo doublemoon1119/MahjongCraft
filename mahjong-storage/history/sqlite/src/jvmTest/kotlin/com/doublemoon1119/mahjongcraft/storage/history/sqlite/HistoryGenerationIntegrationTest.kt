@@ -7,6 +7,8 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.history.query.HistoryQue
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.query.HistoryQueryScope
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryRoundPosition
 import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryManagementResult
+import com.doublemoon1119.mahjongcraft.storage.common.sqlite.Slf4jStorageLog
+import com.doublemoon1119.mahjongcraft.storage.common.sqlite.StorageLogger
 import kotlinx.coroutines.runBlocking
 import kotlin.io.path.createTempDirectory
 import kotlin.test.Test
@@ -25,7 +27,7 @@ class HistoryGenerationIntegrationTest {
     private val fixture = HistoryGenerationFixture()
 
     /** 測試用 logger。壓力測試只輸出彙總，不逐事件污染測試 log。 */
-    private val logger = HistoryLogger(Slf4jHistoryLog, "HistoryGenerationIntegrationTest")
+    private val logger = StorageLogger(Slf4jStorageLog, "HistoryGenerationIntegrationTest")
 
     /** 驗證東風戰完整生成超過有界佇列容量後，SQLite replay 仍連續且沒有序號缺口。 */
     @Test

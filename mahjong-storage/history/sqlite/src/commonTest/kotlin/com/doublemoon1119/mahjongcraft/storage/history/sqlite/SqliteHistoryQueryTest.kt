@@ -1,6 +1,10 @@
 package com.doublemoon1119.mahjongcraft.storage.history.sqlite
 
 import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryStoredMatchState
+import com.doublemoon1119.mahjongcraft.storage.common.testing.createTestDirectory
+import com.doublemoon1119.mahjongcraft.storage.common.testing.executeSql
+import com.doublemoon1119.mahjongcraft.storage.common.testing.querySql
+import com.doublemoon1119.mahjongcraft.storage.common.testing.resolve
 import kotlinx.coroutines.test.runTest
 import kotlinx.io.files.Path
 import kotlin.test.Test
@@ -545,7 +549,7 @@ class SqliteHistoryQueryTest {
     /** 移除任一必要投影表時，資料庫開啟應明確拒絕且不自動補建。 */
     @Test
     fun `test database rejects missing required projection table`() = runTest {
-        val path = createHistoryDirectory("mahjongcraft-history-missing-projection-").resolve("history.sqlite")
+        val path = createTestDirectory("mahjongcraft-history-missing-projection-").resolve("history.sqlite")
         openHistory(path)
         insertMatch(path, "preserved", 1L, 2L)
         executeSql(path, "DROP TABLE history_result_projection")
@@ -578,7 +582,7 @@ class SqliteHistoryQueryTest {
      *
      * @return 新建立的歷史資料庫。
      */
-    private suspend fun openDatabase(): SqliteHistoryStore = openHistory(createHistoryDirectory("mahjongcraft-history-query-").resolve("history.sqlite"))
+    private suspend fun openDatabase(): SqliteHistoryStore = openHistory(createTestDirectory("mahjongcraft-history-query-").resolve("history.sqlite"))
 
     /**
      * 寫入摘要列。

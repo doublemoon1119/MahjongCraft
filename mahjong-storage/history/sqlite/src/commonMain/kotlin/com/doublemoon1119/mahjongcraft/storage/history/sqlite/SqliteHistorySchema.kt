@@ -1,5 +1,44 @@
 package com.doublemoon1119.mahjongcraft.storage.history.sqlite
 
+import com.doublemoon1119.mahjongcraft.storage.common.sqlite.SqliteSchema
+import com.doublemoon1119.mahjongcraft.storage.common.sqlite.SqliteSchemaMigrations
+import com.doublemoon1119.mahjongcraft.storage.common.sqlite.readTableColumns
+import com.doublemoon1119.mahjongcraft.storage.history.sqlite.db.HistoryDatabase
+
+/** 歷史資料庫在升級鏈與錯誤訊息中的格式名稱。 */
+internal const val HISTORY_DATABASE_FORMAT: String = "history database"
+
+/**
+ * 歷史資料庫結構的升級鏈。
+ *
+ * 新增一步時：
+ * - `.sq` 檔改成新版本的結構，[SqliteHistoryStore.SCHEMA_VERSION] 加一；
+ * - 這一步把上一版的資料庫改成與新建資料庫相同的結構，並保留既有資料；
+ * - 以上一版程式寫出的資料庫測試這一步，確認升級後的結構與新建的相同。
+ */
+internal val historySchemaMigrations: SqliteSchemaMigrations = SqliteSchemaMigrations(
+    formatName = HISTORY_DATABASE_FORMAT,
+    currentVersion = SqliteHistoryStore.SCHEMA_VERSION,
+)
+
+/**
+ * 歷史資料庫的結構。
+ *
+ * @param migrations 升級鏈；新建的資料庫記錄它的目前版本。
+ * @return 開啟歷史資料庫使用的結構。
+ */
+internal fun historySchema(migrations: SqliteSchemaMigrations): SqliteSchema<HistoryDatabase> = SqliteSchema(
+    migrations = migrations,
+    versionTable = "history_schema_version",
+    requiredColumns = historySchemaV1Columns,
+    create = { connection -> HistoryDatabase.Schema.create(connection).await() },
+    queries = { connection -> HistoryDatabase(connection) },
+    findProblem = { connection ->
+        val dimensionIsOptional = connection.readTableColumns("history_match").any { it.name == "dimension_id" && it.nullable }
+        if (dimensionIsOptional) null else "requires a dimension for every match"
+    },
+)
+
 /**
  * schema v1 每張資料表必須有的欄位，開啟既有檔案時用來確認檔案的結構。
  *

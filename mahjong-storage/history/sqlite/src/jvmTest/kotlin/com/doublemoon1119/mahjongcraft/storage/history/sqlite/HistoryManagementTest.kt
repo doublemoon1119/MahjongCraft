@@ -18,6 +18,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.ReplayPresentationNotes
 import com.doublemoon1119.mahjongcraft.logic.registry.platform.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.rules.testing.bundledPersistenceRegistries
+import com.doublemoon1119.mahjongcraft.storage.common.sqlite.Slf4jStorageLog
 import com.doublemoon1119.mahjongcraft.testing.flow.time.ManualTimeSource
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
@@ -216,7 +217,7 @@ class HistoryManagementTest {
         presentationNotes = ReplayPresentationNotes.NONE,
         settings = { historySettings(includeInterruptedMatches = true, retention = Duration.ZERO) },
         retentionCoordinator = coordinator,
-        log = Slf4jHistoryLog,
+        log = Slf4jStorageLog,
         dispatchers = object : CoroutineDispatchers {
             override val default = dispatcher
             override val io = dispatcher

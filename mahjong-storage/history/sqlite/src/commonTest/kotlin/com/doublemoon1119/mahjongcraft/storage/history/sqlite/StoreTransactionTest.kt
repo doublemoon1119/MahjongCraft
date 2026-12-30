@@ -1,6 +1,12 @@
 package com.doublemoon1119.mahjongcraft.storage.history.sqlite
 
 import app.cash.sqldelight.async.coroutines.awaitAsOne
+import com.doublemoon1119.mahjongcraft.storage.common.sqlite.SqliteFailureException
+import com.doublemoon1119.mahjongcraft.storage.common.sqlite.readRows
+import com.doublemoon1119.mahjongcraft.storage.common.testing.createTestDirectory
+import com.doublemoon1119.mahjongcraft.storage.common.testing.executeSql
+import com.doublemoon1119.mahjongcraft.storage.common.testing.resolve
+import com.doublemoon1119.mahjongcraft.storage.common.testing.withOtherConnection
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -111,7 +117,7 @@ class StoreTransactionTest {
     /** 具名查詢只能在自己資料庫的交易中執行：交易之外與另一個資料庫的交易之中都拒絕。 */
     @Test
     fun `queries refuse to run outside the store's own transaction`() = runTest {
-        val directory = createHistoryDirectory("mahjongcraft-history-transaction-owner-")
+        val directory = createTestDirectory("mahjongcraft-history-transaction-owner-")
         val first = openHistory(directory.resolve("first.sqlite"))
         val second = openHistory(directory.resolve("second.sqlite"))
         try {
@@ -145,7 +151,7 @@ class StoreTransactionTest {
      * @param action 使用資料庫的測試內容。
      */
     private suspend fun withStore(action: suspend (SqliteHistoryStore) -> Unit) {
-        val store = openHistory(createHistoryDirectory("mahjongcraft-history-transaction-").resolve("history.sqlite"))
+        val store = openHistory(createTestDirectory("mahjongcraft-history-transaction-").resolve("history.sqlite"))
         try {
             action(store)
         } finally {

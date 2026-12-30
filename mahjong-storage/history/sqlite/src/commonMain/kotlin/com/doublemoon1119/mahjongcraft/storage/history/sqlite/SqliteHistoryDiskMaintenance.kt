@@ -3,6 +3,9 @@ package com.doublemoon1119.mahjongcraft.storage.history.sqlite
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import app.cash.sqldelight.db.SqlDriver
 import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryDiskRecovery
+import com.doublemoon1119.mahjongcraft.storage.common.sqlite.SqliteFailureException
+import com.doublemoon1119.mahjongcraft.storage.common.sqlite.readRows
+import com.doublemoon1119.mahjongcraft.storage.common.sqlite.run
 
 /**
  * 回收資料庫的空間，見 [SqliteHistoryStore.recoverDiskSpace]。

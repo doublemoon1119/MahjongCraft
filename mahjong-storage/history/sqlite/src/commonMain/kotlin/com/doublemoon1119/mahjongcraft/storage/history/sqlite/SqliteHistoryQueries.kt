@@ -2,6 +2,8 @@ package com.doublemoon1119.mahjongcraft.storage.history.sqlite
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryStoredMatchState
+import com.doublemoon1119.mahjongcraft.storage.common.sqlite.SqlStatement
+import com.doublemoon1119.mahjongcraft.storage.common.sqlite.readRows
 
 /**
  * 以結束時間與對局 ID 執行有界 keyset 分頁，不載入未回傳的摘要列。
@@ -168,6 +170,6 @@ private suspend fun HistoryTransaction.queryParticipants(matchId: String): List<
  * @param statement [HistoryListStatements.count] 的查詢。
  * @return 筆數。
  */
-private suspend fun HistoryTransaction.countMatching(statement: HistorySqlStatement): Int = driver.readRows(statement) { row ->
+private suspend fun HistoryTransaction.countMatching(statement: SqlStatement): Int = driver.readRows(statement) { row ->
     checkNotNull(row.getLong(0)).toStoredInt()
 }.single()

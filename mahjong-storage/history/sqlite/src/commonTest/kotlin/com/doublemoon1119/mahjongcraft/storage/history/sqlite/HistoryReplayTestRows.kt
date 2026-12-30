@@ -1,5 +1,7 @@
 package com.doublemoon1119.mahjongcraft.storage.history.sqlite
 
+import com.doublemoon1119.mahjongcraft.storage.common.testing.executeSql
+import com.doublemoon1119.mahjongcraft.storage.common.testing.querySql
 import kotlinx.io.files.Path
 
 /**

@@ -1,6 +1,15 @@
 package com.doublemoon1119.mahjongcraft.storage.history.sqlite
 
 import app.cash.sqldelight.db.SqlDriver
+import com.doublemoon1119.mahjongcraft.storage.common.sqlite.SqliteFailureException
+import com.doublemoon1119.mahjongcraft.storage.common.testing.InterceptingDriver
+import com.doublemoon1119.mahjongcraft.storage.common.testing.SilentStorageLog
+import com.doublemoon1119.mahjongcraft.storage.common.testing.SuspendingDriver
+import com.doublemoon1119.mahjongcraft.storage.common.testing.WrappedSqliteConnections
+import com.doublemoon1119.mahjongcraft.storage.common.testing.createTestDirectory
+import com.doublemoon1119.mahjongcraft.storage.common.testing.fileConnections
+import com.doublemoon1119.mahjongcraft.storage.common.testing.querySql
+import com.doublemoon1119.mahjongcraft.storage.common.testing.resolve
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
@@ -123,7 +132,7 @@ class HistoryStoreFailureTest {
     fun `cancelling the first open leaves a complete database`() = runTest {
         val path = newPath()
         val creating = CompletableDeferred<Unit>()
-        val connections = WrappedHistoryConnections(fileConnections(path.toString()), StandardTestDispatcher(testScheduler)) { connection ->
+        val connections = WrappedSqliteConnections(fileConnections(path.toString()), StandardTestDispatcher(testScheduler)) { connection ->
             SuspendingDriver(
                 connection = InterceptingDriver(connection) { sql ->
                     if (sql.startsWith("CREATE TABLE")) creating.complete(Unit)
@@ -131,7 +140,7 @@ class HistoryStoreFailureTest {
                 },
             )
         }
-        val opening = launch { SqliteHistoryStore.open(connections, SilentHistoryLog) }
+        val opening = launch { SqliteHistoryStore.open(connections, SilentStorageLog) }
         creating.await()
 
         opening.cancelAndJoin()
@@ -181,8 +190,8 @@ class HistoryStoreFailureTest {
      * @return 已開啟的資料庫。
      */
     private suspend fun openIntercepted(path: Path, prepare: (String) -> String): SqliteHistoryStore = SqliteHistoryStore.open(
-        connections = WrappedHistoryConnections(fileConnections(path.toString())) { connection: SqlDriver -> InterceptingDriver(connection, prepare) },
-        log = SilentHistoryLog,
+        connections = WrappedSqliteConnections(fileConnections(path.toString())) { connection: SqlDriver -> InterceptingDriver(connection, prepare) },
+        log = SilentStorageLog,
     )
 
     /** 寫入一筆清理紀錄。 */
@@ -195,7 +204,7 @@ class HistoryStoreFailureTest {
      *
      * @return 檔案位置。
      */
-    private fun newPath(): Path = createHistoryDirectory("mahjongcraft-history-failure-").resolve("history.sqlite")
+    private fun newPath(): Path = createTestDirectory("mahjongcraft-history-failure-").resolve("history.sqlite")
 
     /** 交易內容故意丟出的失敗。沒有可帶入訊息的建構子，因此協程不會為了補上堆疊而複製它，可以比對是否為同一個。 */
     private class StatementFailure : RuntimeException("The statement failed")

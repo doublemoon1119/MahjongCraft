@@ -34,7 +34,7 @@ kotlin {
 
     sourceSets {
         commonMain.dependencies {
-            api(libs.sqldelight.runtime)
+            api(project(":mahjong-storage:common:mahjong-storage-common-sqlite"))
             implementation(libs.sqldelight.async.extensions)
             implementation(libs.kotlinx.coroutines)
             implementation(libs.kotlinx.io)
@@ -48,6 +48,7 @@ kotlin {
         commonTest.dependencies {
             implementation(kotlin("test"))
             implementation(libs.kotlinx.coroutines.test)
+            implementation(project(":mahjong-storage:common:mahjong-storage-common-testing"))
             implementation(project(":mahjong-logic:mahjong-logic-testing"))
             implementation(project(":mahjong-flow:mahjong-flow-testing"))
             implementation(project(":mahjong-rules:mahjong-rules-testing"))
@@ -55,13 +56,8 @@ kotlin {
             implementation(project(":mahjong-format:mahjong-format-testing"))
         }
 
-        jvmMain.dependencies {
-            implementation(libs.sqldelight.jdbc.driver)
-            implementation(libs.sqlite.jdbc)
-            compileOnly(libs.slf4j.api)
-        }
-
         jvmTest.dependencies {
+            implementation(libs.sqlite.jdbc)
             implementation(libs.slf4j.api)
         }
     }

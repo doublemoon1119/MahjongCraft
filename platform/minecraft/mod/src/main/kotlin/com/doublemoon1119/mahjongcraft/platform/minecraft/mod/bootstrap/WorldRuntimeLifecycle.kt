@@ -42,8 +42,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.ent
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world.WorldPacketRoutes
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world.WorldScopeSource
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world.hasNoOtherLiveConnection
+import com.doublemoon1119.mahjongcraft.storage.common.sqlite.JdbcSqliteConnections
 import com.doublemoon1119.mahjongcraft.storage.history.sqlite.HistoryOutboxWriter
-import com.doublemoon1119.mahjongcraft.storage.history.sqlite.JdbcHistoryConnections
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.asCoroutineDispatcher
@@ -334,7 +334,7 @@ class WorldRuntimeLifecycle(
                 services.authoritativeStore.applyHistoryRecordingPolicy(services.configManager.current.historyRecordingPolicy())
                 tableLocationPersistence.attach(server)
                 services.tableAdoptionPersistence.attach(server)
-                if (!historyWriter.attach(JdbcHistoryConnections(HistoryDatabasePath.resolve(server)), world = server)) {
+                if (!historyWriter.attach(JdbcSqliteConnections(HistoryDatabasePath.resolve(server)), world = server)) {
                     dataStatus.report(
                         problem = MahjongDataProblem(
                             source = MahjongDataSource.HISTORY_DATABASE,

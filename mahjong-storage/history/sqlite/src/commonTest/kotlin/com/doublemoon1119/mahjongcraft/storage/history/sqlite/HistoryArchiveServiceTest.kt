@@ -42,6 +42,13 @@ import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiTableComponent
 import com.doublemoon1119.mahjongcraft.rules.testing.bundledCoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.rules.testing.bundledPersistenceRegistries
 import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledRuleModules
+import com.doublemoon1119.mahjongcraft.storage.common.sqlite.StorageLog
+import com.doublemoon1119.mahjongcraft.storage.common.sqlite.StorageLogLevel
+import com.doublemoon1119.mahjongcraft.storage.common.testing.SilentStorageLog
+import com.doublemoon1119.mahjongcraft.storage.common.testing.createTestDirectory
+import com.doublemoon1119.mahjongcraft.storage.common.testing.executeSql
+import com.doublemoon1119.mahjongcraft.storage.common.testing.querySql
+import com.doublemoon1119.mahjongcraft.storage.common.testing.resolve
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.repository.componentValidatedGameRepository
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
@@ -182,8 +189,8 @@ class HistoryArchiveServiceTest {
         val registries = bundledPersistenceRegistries()
         val mapper = HistoryRecordingPersistenceMapper(registries)
         val modules = MahjongModuleRegistryImpl().also(::registerBundledRuleModules)
-        val service = HistoryArchiveService(mapper, registries, modules, { null }, ReplayPresentationNotes.NONE, SilentHistoryLog)
-        val path = createHistoryDirectory("mahjongcraft-history-repeated-round-").resolve("history.sqlite")
+        val service = HistoryArchiveService(mapper, registries, modules, { null }, ReplayPresentationNotes.NONE, SilentStorageLog)
+        val path = createTestDirectory("mahjongcraft-history-repeated-round-").resolve("history.sqlite")
         val database = openHistory(path)
         database.appendPendingBatch(
             records = events.map { event ->
@@ -319,8 +326,8 @@ class HistoryArchiveServiceTest {
         val registries = bundledPersistenceRegistries()
         val mapper = HistoryRecordingPersistenceMapper(registries)
         val modules = MahjongModuleRegistryImpl().also(::registerBundledRuleModules)
-        val service = HistoryArchiveService(mapper, registries, modules, { null }, ReplayPresentationNotes.NONE, SilentHistoryLog)
-        val path = createHistoryDirectory("mahjongcraft-history-archive-").resolve("history.sqlite")
+        val service = HistoryArchiveService(mapper, registries, modules, { null }, ReplayPresentationNotes.NONE, SilentStorageLog)
+        val path = createTestDirectory("mahjongcraft-history-archive-").resolve("history.sqlite")
         val database = openHistory(path)
         database.appendPendingBatch(
             records = events.take(2).map { event ->
@@ -438,8 +445,8 @@ class HistoryArchiveServiceTest {
         val registries = bundledPersistenceRegistries()
         val mapper = HistoryRecordingPersistenceMapper(registries)
         val modules = MahjongModuleRegistryImpl().also(::registerBundledRuleModules)
-        val service = HistoryArchiveService(mapper, registries, modules, { null }, ReplayPresentationNotes.NONE, SilentHistoryLog)
-        val path = createHistoryDirectory("mahjongcraft-history-generated-table-change-").resolve("history.sqlite")
+        val service = HistoryArchiveService(mapper, registries, modules, { null }, ReplayPresentationNotes.NONE, SilentStorageLog)
+        val path = createTestDirectory("mahjongcraft-history-generated-table-change-").resolve("history.sqlite")
         val database = openHistory(path)
         database.appendPendingBatch(
             records = events.map { event ->
@@ -819,10 +826,10 @@ class HistoryArchiveServiceTest {
         lateinit var service: HistoryArchiveService
         service = fixture.newService(
             pendingEvents = PendingHistoryEvents(),
-            log = object : HistoryLog {
-                override fun isEnabled(source: String, level: HistoryLogLevel): Boolean = true
+            log = object : StorageLog {
+                override fun isEnabled(source: String, level: StorageLogLevel): Boolean = true
 
-                override fun log(source: String, level: HistoryLogLevel, message: String, cause: Throwable?) {
+                override fun log(source: String, level: StorageLogLevel, message: String, cause: Throwable?) {
                     errorsWhileReconciling += service.lastArchiveError
                 }
             },
@@ -865,7 +872,7 @@ class HistoryArchiveServiceTest {
         appearanceFor: (Uuid, Uuid) -> String? = { _, _ -> null },
         pendingEvents: PendingHistoryEvents = PendingHistoryEvents(),
     ): ArchiveFixture {
-        val path = createHistoryDirectory(prefix).resolve("history.sqlite")
+        val path = createTestDirectory(prefix).resolve("history.sqlite")
         return ArchiveFixture(path = path, database = openHistory(path), appearanceFor = appearanceFor, pendingEvents = pendingEvents)
     }
 
@@ -903,7 +910,7 @@ class HistoryArchiveServiceTest {
             pendingEvents: PendingHistoryEvents,
             replayQueryBytes: Int = HISTORY_REPLAY_QUERY_BYTES,
             replayReadLimits: ReplayReadLimits = ReplayReadLimits(),
-            log: HistoryLog = SilentHistoryLog,
+            log: StorageLog = SilentStorageLog,
         ): HistoryArchiveService = HistoryArchiveService(
             mapper = mapper,
             registries = registries,

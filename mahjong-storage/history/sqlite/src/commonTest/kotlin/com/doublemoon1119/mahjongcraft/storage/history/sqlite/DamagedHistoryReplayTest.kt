@@ -7,6 +7,14 @@ import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateSnaps
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
 import com.doublemoon1119.mahjongcraft.format.persistence.history.HistoryRecordingPersistenceMapper
 import com.doublemoon1119.mahjongcraft.rules.testing.bundledPersistenceRegistries
+import com.doublemoon1119.mahjongcraft.storage.common.sqlite.SqliteFailureException
+import com.doublemoon1119.mahjongcraft.storage.common.testing.InterceptingDriver
+import com.doublemoon1119.mahjongcraft.storage.common.testing.WrappedSqliteConnections
+import com.doublemoon1119.mahjongcraft.storage.common.testing.createTestDirectory
+import com.doublemoon1119.mahjongcraft.storage.common.testing.executeSql
+import com.doublemoon1119.mahjongcraft.storage.common.testing.fileConnections
+import com.doublemoon1119.mahjongcraft.storage.common.testing.querySql
+import com.doublemoon1119.mahjongcraft.storage.common.testing.resolve
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
@@ -143,7 +151,7 @@ class DamagedHistoryReplayTest {
     fun `a failed read keeps the pending events for the next load`() = runTest {
         val path = databaseWithReplay("UPDATE history_replay SET payload = x'00'")
         var failures = 0
-        val connections = WrappedHistoryConnections(fileConnections(path.toString())) { connection ->
+        val connections = WrappedSqliteConnections(fileConnections(path.toString())) { connection ->
             InterceptingDriver(connection) { sql ->
                 if (failures == 0 && READ_PENDING_EVENTS in sql.replace(Regex("\\s+"), " ")) {
                     failures++
@@ -178,7 +186,7 @@ class DamagedHistoryReplayTest {
      * @return 資料庫檔案位置。
      */
     private suspend fun databaseWithReplay(change: String?, replay: String? = null): Path {
-        val path = createHistoryDirectory("mahjongcraft-history-damaged-replay-").resolve("history.sqlite")
+        val path = createTestDirectory("mahjongcraft-history-damaged-replay-").resolve("history.sqlite")
         openHistory(path).close()
         insertStoredReplay(path = path, matchId = matchId.toString(), json = replay ?: replayOf(events))
         if (change != null) executeSql(path, change)

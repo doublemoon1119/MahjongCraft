@@ -18,8 +18,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.historyStatus
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.historyStorageMessage
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.prefixedConfigMessage
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.readableBy
+import com.doublemoon1119.mahjongcraft.storage.common.sqlite.JdbcSqliteConnections
 import com.doublemoon1119.mahjongcraft.storage.history.sqlite.HistoryOutboxWriter
-import com.doublemoon1119.mahjongcraft.storage.history.sqlite.JdbcHistoryConnections
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import net.minecraft.ChatFormatting
@@ -65,7 +65,7 @@ class HistoryCommand(
     internal fun retry(source: CommandSourceStack): Int {
         val session = writer.currentSessionId
         val server = source.server
-        launchSessionBound(session, { writer.retry(JdbcHistoryConnections(HistoryDatabasePath.resolve(server)), world = server, expectedSessionId = session) }) { result ->
+        launchSessionBound(session, { writer.retry(JdbcSqliteConnections(HistoryDatabasePath.resolve(server)), world = server, expectedSessionId = session) }) { result ->
             when (result) {
                 HistoryRetryResult.Reconnected -> source.sendSuccess(
                     { prefixedConfigMessage(Component.translatable(MinecraftConfigCommandKeys.HISTORY_RECONNECTED), ChatFormatting.GREEN) },

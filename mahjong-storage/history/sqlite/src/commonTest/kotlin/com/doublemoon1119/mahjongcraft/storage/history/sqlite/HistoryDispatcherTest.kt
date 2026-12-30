@@ -1,8 +1,13 @@
 package com.doublemoon1119.mahjongcraft.storage.history.sqlite
 
 import app.cash.sqldelight.db.SqlDriver
-import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryDiskUsage
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
+import com.doublemoon1119.mahjongcraft.storage.common.sqlite.SqliteConnections
+import com.doublemoon1119.mahjongcraft.storage.common.sqlite.SqliteDiskUsage
+import com.doublemoon1119.mahjongcraft.storage.common.testing.SilentStorageLog
+import com.doublemoon1119.mahjongcraft.storage.common.testing.createTestDirectory
+import com.doublemoon1119.mahjongcraft.storage.common.testing.fileConnections
+import com.doublemoon1119.mahjongcraft.storage.common.testing.resolve
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Runnable
@@ -25,7 +30,7 @@ class HistoryDispatcherTest {
         val connections = CheckedConnections(fileConnections(newDatabase()))
         val caller = currentDispatcher()
 
-        val store = SqliteHistoryStore.open(connections, SilentHistoryLog)
+        val store = SqliteHistoryStore.open(connections, SilentStorageLog)
         store.leasedTransaction { assertSame(connections.dispatcher, currentDispatcher()) }
         store.leasedWriteTransaction { assertSame(connections.dispatcher, currentDispatcher()) }
         store.measureDiskUsage()
@@ -40,7 +45,7 @@ class HistoryDispatcherTest {
     /** 交易中再次呼叫時加入原本的交易，不會因為切換 dispatcher 而被當成別的工作。 */
     @Test
     fun `a nested transaction still joins`() = runTest {
-        val store = SqliteHistoryStore.open(CheckedConnections(fileConnections(newDatabase())), SilentHistoryLog)
+        val store = SqliteHistoryStore.open(CheckedConnections(fileConnections(newDatabase())), SilentStorageLog)
 
         val gaps = store.leasedWriteTransaction {
             store.recordGaps(mapOf("match" to 3L))
@@ -70,14 +75,14 @@ class HistoryDispatcherTest {
     private suspend fun currentDispatcher(): ContinuationInterceptor? = currentCoroutineContext()[ContinuationInterceptor]
 
     /** 新的資料庫檔案位置。 */
-    private fun newDatabase(): String = createHistoryDirectory("mahjongcraft-history-dispatcher-").resolve("history.sqlite").toString()
+    private fun newDatabase(): String = createTestDirectory("mahjongcraft-history-dispatcher-").resolve("history.sqlite").toString()
 
     /**
      * 檢查每次呼叫都在自己的 dispatcher 上，並記下呼叫。
      *
      * @property connections 正式的連線來源。
      */
-    private inner class CheckedConnections(private val connections: SqliteHistoryConnections) : SqliteHistoryConnections by connections {
+    private inner class CheckedConnections(private val connections: SqliteConnections) : SqliteConnections by connections {
         /** 依序收到的呼叫。 */
         val calls = mutableListOf<String>()
 
@@ -116,7 +121,7 @@ class HistoryDispatcherTest {
             }
         }
 
-        override suspend fun diskUsage(): HistoryDiskUsage = connections.diskUsage().also { record("diskUsage") }
+        override suspend fun diskUsage(): SqliteDiskUsage = connections.diskUsage().also { record("diskUsage") }
 
         /**
          * 記下一次呼叫。

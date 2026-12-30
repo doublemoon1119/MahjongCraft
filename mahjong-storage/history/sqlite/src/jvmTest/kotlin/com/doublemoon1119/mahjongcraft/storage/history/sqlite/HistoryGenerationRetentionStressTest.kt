@@ -10,6 +10,7 @@ import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.ReplayP
 import com.doublemoon1119.mahjongcraft.logic.registry.platform.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.rules.testing.bundledPersistenceRegistries
 import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledRuleModules
+import com.doublemoon1119.mahjongcraft.storage.common.sqlite.Slf4jStorageLog
 import com.doublemoon1119.mahjongcraft.testing.flow.time.ManualTimeSource
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlinx.coroutines.Dispatchers
@@ -123,7 +124,7 @@ class HistoryGenerationRetentionStressTest {
             presentationNotes = ReplayPresentationNotes.NONE,
             settings = { history },
             retentionCoordinator = HistoryRetentionCoordinator(historySettings().retention),
-            log = Slf4jHistoryLog,
+            log = Slf4jStorageLog,
             shutdownFlushTimeout = Duration.INFINITE,
             timeSource = ManualTimeSource(),
         )
