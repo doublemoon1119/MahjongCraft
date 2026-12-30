@@ -100,8 +100,9 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
 - Replays show what each player waits for, with how many are left and states such as furiten, and mark the tiles in hand
   that would deal in in red. Each can be turned off in the visibility settings of the replay. Replays saved by 0.4.0 show
   only the tiles each player waits for, and nothing for players who chose a void suit in Sichuan mahjong.
-- Replays: the faces of transparent tiles in standing hands are also shown on the table in front of them. These and the
-  wall can be hidden in the visibility settings of the replay. Face-up tiles in the wall stay on the table.
+- Replays: the faces of transparent tiles in standing hands are also shown on the table in front of them, except for the
+  hand you are looking from. These and the wall can be hidden in the visibility settings of the replay. Face-up tiles in
+  the wall stay on the table.
 
 ### Changed
 
@@ -248,8 +249,8 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
 - 牌譜回放：摸進後直接打出的牌在牌河中會變暗，以前保存的牌譜也適用。可以在回放的可見性設定關閉。
 - 牌譜回放：列出各家聽哪些牌、剩餘張數與振聽等狀態，手牌中會放銃的牌以紅色標示，可以在回放的可見性設定各自關閉。
   0.4.0 的牌譜只列出各家聽的牌，川麻選了定缺的玩家不列出。
-- 牌譜回放：立著的手牌中，透明牌的牌面也會顯示在前方的桌面上。回放的可見性設定可以隱藏這些牌面與牌牆，
-  牌牆中翻開的牌仍留在桌上。
+- 牌譜回放：立著的手牌中，透明牌的牌面也會顯示在前方的桌面上，正在看的那一家除外。回放的可見性設定可以隱藏
+  這些牌面與牌牆，牌牆中翻開的牌仍留在桌上。
 
 ### 變更
 

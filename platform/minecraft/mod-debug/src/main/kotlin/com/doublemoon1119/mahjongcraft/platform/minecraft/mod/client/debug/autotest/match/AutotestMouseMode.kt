@@ -1,11 +1,14 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match
 
+import com.doublemoon1119.mahjongcraft.logic.tile.component.platform.BuiltInTileComponentViews
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestContext
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModeCamera
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModeController
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientMahjongStateStore
 import net.minecraft.client.KeyMapping
 import org.koin.core.context.GlobalContext
 import kotlin.math.abs
+import kotlin.uuid.Uuid
 
 /** 等介面隨操作改變的上限。介面照實際時間更新，加速時一刻很短，所以上限取得寬。 */
 internal const val MOUSE_MODE_TICKS = 600
@@ -78,4 +81,16 @@ internal suspend fun AutotestContext.loadOwnSeatScenario(scenarioId: String): Bo
     val seat = stepTable.lastSeat ?: return check("Scenario $scenarioId has a recorded seat", passed = false)
     if (!loadScenario(scenarioId, "Scenario $scenarioId loads", seat = seat)) return false
     return check("Scenario $scenarioId finishes its presentation", waitUntilTableIdle())
+}
+
+/**
+ * 用戶端看得到的各家手上的透明牌。
+ *
+ * @param tableId 牌桌。
+ * @return 各家手上透明牌的識別碼。
+ */
+internal fun transparentHandTiles(tableId: Uuid): Map<Uuid, Set<Uuid>> = GlobalContext.get().get<ClientMahjongStateStore>().gameSnapshot(tableId)?.players.orEmpty().associate { player ->
+    player.id to (player.hand.standingTiles + listOfNotNull(player.hand.lastDrawn))
+        .filter { it.face?.views?.get(BuiltInTileComponentViews.TRANSPARENT) != null }
+        .mapTo(mutableSetOf()) { it.id }
 }

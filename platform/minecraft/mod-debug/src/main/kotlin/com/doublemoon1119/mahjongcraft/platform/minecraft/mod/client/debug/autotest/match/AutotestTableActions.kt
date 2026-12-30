@@ -583,18 +583,19 @@ internal suspend fun AutotestContext.awaitMatchReturn(venueId: Uuid, matchId: Uu
  * 以房主身分把房間改成 [config]，確認伺服器套用。只用來準備測試要的房間設定。
  *
  * - 直接寫入房間設定，不經玩家從房間畫面送出設定時的審查與回饋（見 [MahjongTableRoomService.updateConfig]），
- *   所以不能用來驗證玩家送出的設定。[config] 必須是房間畫面做得到的設定。
- * - 先讀一次房間，只改讀到的那個房間實例：房間在中間換掉、本機玩家不是房主或設定不被接受時，更新被拒絕，記錄失敗。
+ *   所以不能用來驗證玩家送出的設定。[config] 應為房間畫面做得到的設定，測試局面需要其他組合時在呼叫處說明原因。
+ * - 先讀一次房間，只改讀到的那個房間實例：房間在中間換掉、[operatorId] 不是房主或設定不被接受時，更新被拒絕，記錄失敗。
  *   寫入丟出例外時同樣記錄失敗，見 [TableHelperWaits.settingsWriteFailure]。
  * - 更新被接受後再讀一次，房間必須仍是那個實例、設定仍是 [config]。
  *
  * @param tableId 牌桌識別碼。
  * @param config 新的設定。
  * @param name 檢查名稱。
+ * @param operatorId 修改設定的房主。沒有指定時為本機玩家。
  * @return 房間已套用時為 true。失敗時已記錄。
  */
-internal suspend fun AutotestContext.applyRoomSettings(tableId: Uuid, config: GameConfig, name: String): Boolean {
-    val playerId = checkNotNull(client.player).uuid.toKotlinUuid()
+internal suspend fun AutotestContext.applyRoomSettings(tableId: Uuid, config: GameConfig, name: String, operatorId: Uuid? = null): Boolean {
+    val playerId = operatorId ?: checkNotNull(client.player).uuid.toKotlinUuid()
     val captured = waitAnchors()
     val server = captured.server as? MinecraftServer ?: return check(name, passed = false, detail = "No integrated server")
     val read = awaitServerOutcome(

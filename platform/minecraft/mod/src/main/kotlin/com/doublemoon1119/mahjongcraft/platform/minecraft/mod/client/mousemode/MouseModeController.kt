@@ -1263,18 +1263,18 @@ class MouseModeController(
     }
 
     /**
-     * 要把透明牌的牌面投影到桌面上的手牌：自己以外的每一家，旁觀時為每一家。
+     * 要把透明牌的牌面投影到桌面上的手牌：自己以外的每一家。旁觀時為正對著的那一家以外的每一家，自己轉動鏡頭後為每一家。
      *
      * @param player 本機玩家。
      * @param current 進行中的滑鼠模式。
      * @return 要投影的手牌。
      */
     private fun projectedHands(player: LocalPlayer, current: Session): ClientHandTileLayoutController.ProjectedHands {
-        val ownId = player.uuid.toKotlinUuid().takeUnless { current.spectating }
         val players = stateStore.gameSnapshot(current.seat.tableId)?.players.orEmpty()
+        val facedId = if (current.spectating) players.getOrNull(current.seat.seatIndex)?.id.takeIf { current.orbit == null } else player.uuid.toKotlinUuid()
         return ClientHandTileLayoutController.ProjectedHands(
             tableId = current.seat.tableId,
-            playerIds = players.map { it.id }.filterTo(mutableSetOf()) { it != ownId },
+            playerIds = players.map { it.id }.filterTo(mutableSetOf()) { it != facedId },
             tabletopY = current.seat.tabletopY,
         )
     }

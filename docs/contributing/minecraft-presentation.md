@@ -193,7 +193,8 @@ rules come from collisions that only showed up in game, so check them even when 
   `FadedEntityRendering`. They wait until the rest of the world is drawn, like the world panels, so what is behind
   them shows through. Models from other mods may not support this and are hidden instead.
 - In Mouse Mode, `TileFaceProjectionPass` also shows the faces of the transparent tiles in other hands flat on the
-  table in front of them. It draws before every entity, like the table status panel.
+  table in front of them. It draws before every entity, like the table status panel. The hand the camera faces is left
+  out, in a replay as well, because its faces are already visible.
 - Flat views of a face, such as the decision panel, history, the rule catalogue and settlement
   panels, use `MinecraftTileResources.previewTextureId`, which defaults to the face texture. Give a
   face that needs a different flat look its own preview texture instead of drawing over it in each

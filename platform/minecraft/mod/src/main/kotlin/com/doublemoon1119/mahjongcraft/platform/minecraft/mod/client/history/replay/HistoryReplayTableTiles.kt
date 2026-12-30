@@ -8,6 +8,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scene
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.ArrangedTile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.TileDisplayTransform
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.projectedFace
+import kotlin.uuid.Uuid
 
 /** 牌譜回放中，依可見性設定決定桌上哪些牌不畫，以及哪些透明牌投影到桌面上。 */
 internal object HistoryReplayTableTiles {
@@ -22,11 +23,12 @@ internal object HistoryReplayTableTiles {
     }.keys
 
     /**
-     * 每一家立著的手牌中，透明牌投影在桌面上的牌面。是否立著依牌目前的樣子判斷，攤牌時隨著牌倒下淡出。
+     * 各家立著的手牌中，透明牌投影在桌面上的牌面。正對著的那一家看得到自己的牌面，不投影。是否立著依牌目前的樣子判斷，攤牌時隨著牌倒下淡出。
      *
      * @param tiles 場景中看得到的牌。
      * @param arranged 依局內牌索引的擺放。動畫中為目前這一段結束時的擺放。
      * @param tileSize 牌的大小。
+     * @param facedPlayerId 鏡頭正對著的那一家。沒有正對著任何一家時為 null。
      * @param isTransparent 局內牌索引對應的牌是否為透明牌。
      * @param onTable 牌在桌上的樣子，不包含移到鏡頭前面。
      * @return 看得到的圖案。已經攤平或還離桌面很遠的牌沒有圖案。
@@ -35,6 +37,7 @@ internal object HistoryReplayTableTiles {
         tiles: List<GuideSceneTile>,
         arranged: Map<Int, ArrangedTile>,
         tileSize: MahjongTileSize,
+        facedPlayerId: Uuid?,
         isTransparent: (Int) -> Boolean,
         onTable: (GuideSceneTile) -> TileDisplayTransform,
     ): List<GuideSceneTileProjection> {
@@ -44,7 +47,7 @@ internal object HistoryReplayTableTiles {
             val assetKey = tile.assetKey ?: return@mapNotNull null
             val placed = arranged[index] ?: return@mapNotNull null
             val inHand = placed.row.region == TileRegion.HAND || placed.row.region == TileRegion.DRAWN
-            if (!inHand || !isTransparent(index)) return@mapNotNull null
+            if (!inHand || (facedPlayerId != null && placed.row.ownerId == facedPlayerId) || !isTransparent(index)) return@mapNotNull null
             GuideSceneTileProjection(
                 assetKey = assetKey,
                 size = tileSize,

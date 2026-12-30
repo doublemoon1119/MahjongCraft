@@ -2,7 +2,6 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.auto
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.ActionTimeControl
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
-import com.doublemoon1119.mahjongcraft.logic.tile.component.platform.BuiltInTileComponentViews
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongClientConfigStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MouseModeConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestContext
@@ -25,8 +24,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.offeredActions
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.restoreSharedTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.serverDecisionKey
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.transparentHandTiles
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile.TileFaceProjectionPass
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientMahjongStateStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tile.ClientHandTileLayoutController
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleConfig
 import kotlinx.coroutines.NonCancellable
@@ -117,10 +116,7 @@ internal object AutotestMouseModeProjectionStep : AutotestStep {
      */
     private fun AutotestContext.transparentTilesOfOthers(tableId: Uuid): Set<Uuid> {
         val ownId = checkNotNull(client.player).uuid.toKotlinUuid()
-        val players = GlobalContext.get().get<ClientMahjongStateStore>().gameSnapshot(tableId)?.players.orEmpty().filter { it.id != ownId }
-        return players.flatMap { it.hand.standingTiles + listOfNotNull(it.hand.lastDrawn) }
-            .filter { it.face?.views?.get(BuiltInTileComponentViews.TRANSPARENT) != null }
-            .mapTo(mutableSetOf()) { it.id }
+        return transparentHandTiles(tableId).filterKeys { it != ownId }.values.flatten().toSet()
     }
 
     /** 中止對局讓牌桌回到房間。 */

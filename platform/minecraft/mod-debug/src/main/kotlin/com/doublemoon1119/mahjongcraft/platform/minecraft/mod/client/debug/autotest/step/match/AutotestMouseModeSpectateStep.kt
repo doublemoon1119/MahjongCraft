@@ -17,7 +17,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.MOUSE_MODE_CAMERA_TICKS
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.MOUSE_MODE_PAUSE_TICKS
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.MOUSE_MODE_TICKS
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.applyRoomSettings
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.awaitWhileMatchAt
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.botRoom
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.currentMatchTiles
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.endMatchAt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.enterMouseMode
@@ -29,6 +31,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.mouseModeCameraSettled
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.openBotRoom
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.startBotMatch
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.transparentHandTiles
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.waitUntilIdle
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.MouseModeHook
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModeInfoRenderer
@@ -41,6 +44,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.Mahjon
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.autotest.AutotestBotPlayer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.autotest.AutotestServerTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mousemode.MinecraftMouseModeKeys
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleModuleIds
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
@@ -61,6 +65,7 @@ import kotlin.uuid.toKotlinUuid
  * - 方向鍵與點資訊框都可以換到另一家的方向。
  * - 只能看，點牌桌不會離開。看得到牌面時，正在看的那一家的手牌移到鏡頭前面，換方向後換成另一家的。
  * - 開啟設定後，其他人的手牌攤開平放。按住右鍵拖曳可以轉動鏡頭，擋住牌桌的人變成半透明，按方向鍵後回到正對著一家。
+ * - 透明牌的牌面投影在桌面上，正在看的那一家除外，轉動鏡頭後四家都有。
  * - 各家的資訊列出聽的牌，會放銃的手牌染成紅色，都可以在設定中關閉。
  * - 對局結束後自動離開。
  */
@@ -77,6 +82,9 @@ internal object AutotestMouseModeSpectateStep : AutotestStep {
             if (!context.check("The bot places a table", tableId != null) || tableId == null) return
             if (!context.check("The table location is registered", context.waitUntil { AutotestWorldServices.services().tableLocationRegistry.get(tableId) != null })) return
             if (!context.openBotRoom(table, bot, tableId)) return
+            // 情境需要牌牆，透明牌的玩法沒有牌牆，所以直接寫入兩者都有的設定。
+            val settings = checkNotNull(botRoom(tableId)).gameConfig.copy(ruleConfig = RiichiRuleConfig(transparentTiles = true))
+            if (!context.applyRoomSettings(tableId, settings, "The bot's room plays with transparent tiles", operatorId = bot.uuid.toKotlinUuid())) return
             val matchId = context.startBotMatch(table, bot, tableId) ?: return
             if (!context.teleport(x = TABLE_POSITION.x + 0.5, y = TABLE_POSITION.y.toDouble(), z = TABLE_POSITION.z + STANDING_DISTANCE, yaw = -180f, pitch = 30f)) return
             val synced = context.awaitWhileMatchAt("The match reaches the spectator", tableId, matchId) {
@@ -119,6 +127,8 @@ internal object AutotestMouseModeSpectateStep : AutotestStep {
         check("The watched hand moves to the camera", waitUntil(MOUSE_MODE_CAMERA_TICKS) { mouseModeCamera.handTarget != null && mouseModeCameraSettled() })
         val others = client.level?.entitiesForRendering()?.toList().orEmpty().filter { it is Player && it !== client.player }
         check("The watched player does not block the camera", others.isNotEmpty() && waitUntil(MOUSE_MODE_CAMERA_TICKS) { others.all(MouseModeHook::hides) }, "${others.map { it.position() }}")
+        check("Every hand except the watched one is projected on the table", waitUntil(MOUSE_MODE_CAMERA_TICKS) { projectsAllButWatched(tableId) }, "${unprojectedHands(tableId)}")
+        val firstUnprojected = unprojectedHands(tableId)
         checkWaits(tableId, matchId, botId)
         screenshot("watching")
         checkSmallPanels("watching")
@@ -136,11 +146,13 @@ internal object AutotestMouseModeSpectateStep : AutotestStep {
         check("The camera settles at the next seat", waitUntil(MOUSE_MODE_CAMERA_TICKS) { mouseModeCamera.handTarget != null && mouseModeCameraSettled() })
         check("The player on the side is shown", waitUntil(MOUSE_MODE_CAMERA_TICKS) { others.all { MouseModeHook.opacity(it) == 1f } })
         check("The next seat keeps the waits and the marked tiles", shownWaits(tableId, botId) > 0 && markedTiles(tableId) > 0)
+        val nextUnprojected = unprojectedHands(tableId)
+        check("The next hand is the one that is not projected", projectsAllButWatched(tableId) && nextUnprojected != firstUnprojected, "$firstUnprojected, now $nextUnprojected")
         screenshot("next-seat")
         checkSmallPanels("next-seat")
 
         checkLaidHands(tableId)
-        checkTurning()
+        checkTurning(tableId)
 
         val second = mouseModeCamera.target
         // 點正在看的那一家不會移動鏡頭，所以點右邊那一家。
@@ -212,6 +224,25 @@ internal object AutotestMouseModeSpectateStep : AutotestStep {
     /** 一家的資訊中列出幾種聽的牌。 */
     private fun shownWaits(tableId: Uuid, playerId: Uuid): Int = GlobalContext.get().get<MouseModeInfoRenderer>().waitsOf(tableId, playerId)?.analysis?.waitingTiles.orEmpty().size
 
+    /**
+     * 透明牌沒有投影在桌面上的各家。
+     *
+     * @param tableId 機器人的牌桌。
+     * @return 沒有投影的玩家。有一家沒有透明牌或只投影了一部分時為 null。
+     */
+    private fun unprojectedHands(tableId: Uuid): Set<Uuid>? {
+        val projected = GlobalContext.get().get<ClientHandTileLayoutController>().projectedFaces.mapTo(mutableSetOf()) { it.tileId }
+        val hands = transparentHandTiles(tableId)
+        val none = hands.filterValues { tiles -> tiles.none { it in projected } }.keys
+        return none.takeIf { hands.size == SEAT_COUNT && hands.all { (id, tiles) -> tiles.isNotEmpty() && (id in none || projected.containsAll(tiles)) } }
+    }
+
+    /** 是否只有正在看的那一家的手牌沒有投影。 */
+    private fun projectsAllButWatched(tableId: Uuid): Boolean {
+        val watched = GlobalContext.get().get<ClientHandTileLayoutController>().watchedHand()?.second ?: return false
+        return unprojectedHands(tableId) == setOf(watched)
+    }
+
     /** 這張牌桌有幾張手牌染成紅色。 */
     private fun AutotestContext.markedTiles(tableId: Uuid): Int {
         val markers = GlobalContext.get().get<MouseModeDealInTiles>()
@@ -278,12 +309,17 @@ internal object AutotestMouseModeSpectateStep : AutotestStep {
         check("Turning the setting off stands every hand up", waitUntil(MOUSE_MODE_CAMERA_TICKS) { flatHands(tableId) == 0 }, "${flatHands(tableId)} hands")
     }
 
-    /** 按住右鍵拖曳轉動鏡頭，手牌回到桌上。按方向鍵後回到正對著一家。 */
-    private suspend fun AutotestContext.checkTurning() {
+    /**
+     * 按住右鍵拖曳轉動鏡頭，手牌回到桌上。按方向鍵後回到正對著一家。
+     *
+     * @param tableId 機器人的牌桌。
+     */
+    private suspend fun AutotestContext.checkTurning(tableId: Uuid) {
         check("A hand is at the camera before turning", waitUntil(MOUSE_MODE_CAMERA_TICKS) { mouseModeCamera.handTarget != null && mouseModeCameraSettled() })
         drag(right = TURN_PIXELS, down = -LOW_PIXELS)
         check("Turning the camera puts the hand back on the table", waitUntil(MOUSE_MODE_CAMERA_TICKS) { mouseModeCamera.handTarget == null && mouseModeCamera.handProgress <= 0.0 && mouseModeCameraSettled() })
         check("The camera looks almost level", mouseModeCamera.target?.pose?.pitch == TableCameraOrbit.PITCH_RANGE.start, "${mouseModeCamera.target?.pose}")
+        check("Every hand is projected while the camera is turned", waitUntil(MOUSE_MODE_CAMERA_TICKS) { unprojectedHands(tableId)?.isEmpty() == true }, "${unprojectedHands(tableId)}")
         val low = { figures().map(MouseModeHook::opacity).toSet() }
         check("Only the people in front of the low camera turn translucent", waitUntil(MOUSE_MODE_CAMERA_TICKS) { low() == setOf(FigureOpacity.TRANSLUCENT, 1f) }, "${low()}")
         screenshot("turned-low")

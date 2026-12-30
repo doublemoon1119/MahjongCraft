@@ -43,6 +43,20 @@ class HistoryReplayTableTilesTest {
         assertEquals(listOf("tile0", "tile1"), projected(arranged, transparent = arranged.keys - 2))
     }
 
+    /** 正對著的那一家不投影，其他家照常投影。 */
+    @Test
+    fun `the faced hand is not projected`() {
+        val arranged = mapOf(
+            0 to arranged(0, TileRegion.HAND, TilePose.UPRIGHT, seat = 0),
+            1 to arranged(1, TileRegion.DRAWN, TilePose.UPRIGHT, seat = 0),
+            2 to arranged(2, TileRegion.HAND, TilePose.UPRIGHT, seat = 1),
+            3 to arranged(3, TileRegion.HAND, TilePose.UPRIGHT, seat = 2),
+        )
+
+        assertEquals(listOf("tile2", "tile3"), projected(arranged, transparent = arranged.keys, facedSeat = 0))
+        assertEquals(listOf("tile0", "tile1", "tile2", "tile3"), projected(arranged, transparent = arranged.keys))
+    }
+
     /** 已經攤平或抬離桌面超過一個牌高的牌沒有圖案。 */
     @Test
     fun `laid and lifted tiles are not projected`() {
@@ -72,10 +86,16 @@ class HistoryReplayTableTilesTest {
      *
      * @param arranged 擺好的牌桌。
      * @param transparent 哪些牌是透明牌。
+     * @param facedSeat 鏡頭正對著的那一家。沒有正對著任何一家時為 null。
      * @param moved 牌目前在桌上的樣子。
      * @return 投影的牌面資源鍵。
      */
-    private fun projected(arranged: Map<Int, ArrangedTile>, transparent: Set<Int>, moved: (GuideSceneTile) -> GuideSceneTile = { it }): List<String> = HistoryReplayTableTiles.projections(
+    private fun projected(
+        arranged: Map<Int, ArrangedTile>,
+        transparent: Set<Int>,
+        facedSeat: Int? = null,
+        moved: (GuideSceneTile) -> GuideSceneTile = { it },
+    ): List<String> = HistoryReplayTableTiles.projections(
         tiles = arranged.map { (index, tile) ->
             GuideSceneTile(
                 assetKey = "tile$index",
@@ -89,6 +109,7 @@ class HistoryReplayTableTilesTest {
         },
         arranged = arranged,
         tileSize = MahjongTileSize.BASE,
+        facedPlayerId = facedSeat?.let(HistoryReplayArrangement::playerId),
         isTransparent = { it in transparent },
         onTable = { moved(it).transform() },
     ).map { it.assetKey }
@@ -99,11 +120,12 @@ class HistoryReplayTableTilesTest {
      * @param index 局內牌索引。
      * @param region 所在區域。
      * @param pose 姿態。
+     * @param seat 牌屬於哪一家。
      * @return 擺好的牌。
      */
-    private fun arranged(index: Int, region: TileRegion, pose: TilePose): ArrangedTile = ArrangedTile(
+    private fun arranged(index: Int, region: TileRegion, pose: TilePose, seat: Int = 0): ArrangedTile = ArrangedTile(
         tileId = HistoryReplayArrangement.tileId(index),
-        row = TileRowKey(region, HistoryReplayArrangement.playerId(0), null),
+        row = TileRowKey(region, HistoryReplayArrangement.playerId(seat), null),
         orderInRow = index,
         placement = MahjongTileWallPlacement(index.toDouble(), 1.0, 0.0, 0f),
         pose = pose,

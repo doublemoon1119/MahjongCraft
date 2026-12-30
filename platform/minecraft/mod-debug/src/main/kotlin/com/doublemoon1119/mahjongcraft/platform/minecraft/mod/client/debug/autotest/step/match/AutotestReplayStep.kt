@@ -399,7 +399,7 @@ internal object AutotestReplayStep : AutotestStep {
     private suspend fun AutotestContext.drawn(what: String, ready: (HistoryReplayDrawnTiles) -> Boolean): Boolean = checkReplay(what, measured(DRAWN) { awaitReplay { automation().automationReplayDrawnTiles()?.let(ready) == true } })
 
     /**
-     * 檢查牌牆與透明牌投影的設定：預設都顯示；隱藏牌牆後只留下翻開的牌，關掉投影後桌面上沒有圖案。攤開手牌時不投影。
+     * 檢查牌牆與透明牌投影的設定：預設都顯示；隱藏牌牆後只留下翻開的牌，某一家的視角不投影那一家的手牌，關掉投影後桌面上沒有圖案。攤開手牌時不投影。
      * 結束時恢復預設值並回到自由視角。
      *
      * @param name 截圖名稱的開頭。
@@ -408,13 +408,14 @@ internal object AutotestReplayStep : AutotestStep {
      */
     private suspend fun AutotestContext.checkTileVisibility(name: String, seat: Int): Boolean {
         if (!drawn("The replay shows the wall and the transparent tiles") { it.faceDownWallTiles > 0 && it.faceUpWallTiles > 0 && it.projectedTiles > 0 }) return false
+        val everyHand = automation().automationReplayDrawnTiles()?.projectedTiles ?: 0
         shot("$name-projection")
         if (!check("The replay hides its wall", automation().automationShowReplayTiles(wall = false, projection = true))) return false
         if (!drawn("Only the face-up tiles of the wall stay") { it.faceDownWallTiles == 0 && it.faceUpWallTiles > 0 && it.projectedTiles > 0 }) return false
         shot("$name-hidden-wall")
         if (!check("The replay is viewed from seat $seat without its wall", automation().automationViewReplaySeat(seat = seat))) return false
         if (!checkReplay("The seat view without the wall settles", awaitSeatView { !it.turned && it.handProgress > 0.0 })) return false
-        if (!drawn("The seat view keeps the projection on the table") { it.faceDownWallTiles == 0 && it.projectedTiles > 0 }) return false
+        if (!drawn("The seat view projects only the other hands") { it.faceDownWallTiles == 0 && it.projectedTiles in 1..<everyHand }) return false
         shot("$name-hidden-wall-seat-view")
         if (!check("The replay turns its projection off", automation().automationShowReplayTiles(wall = false, projection = false))) return false
         if (!drawn("No transparent tile is projected") { it.projectedTiles == 0 }) return false
