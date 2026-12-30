@@ -11,19 +11,29 @@ class PlayerStatisticsQueriesTest {
     /** 沒有開啟的世界時立即以 null 回答；解除舊的讀取方式不影響新的。 */
     @Test
     fun `queries use the installed source only`() {
-        val answers = mutableListOf<List<PlayerStatisticsTotals>?>()
-        val old = PlayerStatisticsTotalsSource { _, _ -> error("The old source is replaced") }
-        val current = PlayerStatisticsTotalsSource { _, callback -> callback.onTotals(emptyList()) }
+        val totals = mutableListOf<List<PlayerStatisticsTotals>?>()
+        val player = mutableListOf<StatisticsPlayer?>()
+        val players = mutableListOf<List<StatisticsPlayer>?>()
+        val playerId = Uuid.random()
+        val old = FixedSource(isPublic = false)
+        val current = FixedSource(isPublic = true)
+        val queryAll = {
+            PlayerStatisticsQueries.readTotals(playerId, totals::add)
+            PlayerStatisticsQueries.readPlayer(playerId, player::add)
+            PlayerStatisticsQueries.readPlayers(players::add)
+        }
 
-        PlayerStatisticsQueries.readTotals(Uuid.random(), answers::add)
+        queryAll()
         PlayerStatisticsQueries.install(old)
         PlayerStatisticsQueries.install(current)
         PlayerStatisticsQueries.clear(old)
-        PlayerStatisticsQueries.readTotals(Uuid.random(), answers::add)
+        queryAll()
         PlayerStatisticsQueries.clear(current)
-        PlayerStatisticsQueries.readTotals(Uuid.random(), answers::add)
+        queryAll()
 
-        assertEquals(listOf(null, emptyList(), null), answers)
+        assertEquals(listOf(null, emptyList(), null), totals)
+        assertEquals(listOf(null, true, null), player.map { it?.isPublic })
+        assertEquals(listOf(null, listOf(true), null), players.map { answer -> answer?.map { it.isPublic } })
     }
 
     /** 安裝與解除對 Java 不可見。 */
@@ -33,5 +43,18 @@ class PlayerStatisticsQueriesTest {
 
         assertEquals(2, lifecycle.size)
         assertTrue(lifecycle.all { it.isSynthetic })
+    }
+
+    /**
+     * 立即回答固定內容的讀取方式。
+     *
+     * @property isPublic 每位玩家的公開設定。
+     */
+    private class FixedSource(private val isPublic: Boolean) : PlayerStatisticsSource {
+        override fun readTotals(playerId: Uuid, callback: PlayerStatisticsTotalsCallback) = callback.onTotals(emptyList())
+
+        override fun readPlayer(playerId: Uuid, callback: StatisticsPlayerCallback) = callback.onPlayer(StatisticsPlayer.create(playerId, isPublic))
+
+        override fun readPlayers(callback: StatisticsPlayersCallback) = callback.onPlayers(listOf(StatisticsPlayer.create(Uuid.random(), isPublic)))
     }
 }

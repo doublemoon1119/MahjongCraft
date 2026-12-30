@@ -81,7 +81,7 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
   ippatsu or a yakuman in riichi mahjong, and Full Flush wins in Taiwan and Sichuan mahjong. The rule-specific ones use
   match data, so they are granted after the match ends and also count matches added from the history.
 - For mod developers: `MahjongCraftEvents.PLAYER_STATISTICS_UPDATED` reports updated match data,
-  and `PlayerStatisticsQueries` reads it.
+  and `PlayerStatisticsQueries` reads it. It also lists the players with match data and whether other players may see it.
   See [Game Event Hooks](https://github.com/doublemoon1119/MahjongCraft/blob/main/docs/contributing/event-hooks.md#match-data).
 - For data packs: the advancement trigger `mahjongcraft:player_statistics` checks match data, such as matches, first
   places, deal-ins and wins with a certain yaku. [Data Packs](https://github.com/doublemoon1119/MahjongCraft/blob/main/platform/minecraft/data-packs.md)
@@ -234,7 +234,7 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
   還留在對局歷史中的對局會自動加入一次，之後清除對局歷史不影響對局數據。
 - 新增九個累計進度：不分規則的對局、和牌、自摸與第一名次數，日麻以立直、一發或役滿和牌的次數，以及台麻與川麻的清一色次數。
   各規則專屬的進度依對局數據判定，在對局結束後取得，由對局歷史加入的對局也計算在內。
-- 給模組開發者：`MahjongCraftEvents.PLAYER_STATISTICS_UPDATED` 通知對局數據更新，`PlayerStatisticsQueries` 可以查詢。
+- 給模組開發者：`MahjongCraftEvents.PLAYER_STATISTICS_UPDATED` 通知對局數據更新，`PlayerStatisticsQueries` 可以查詢，也能列出有對局數據的玩家與是否公開。
   詳見[遊戲事件說明](https://github.com/doublemoon1119/MahjongCraft/blob/main/docs/contributing/event-hooks.md#match-data)（英文）。
 - 給資料包作者：進度觸發條件 `mahjongcraft:player_statistics` 可以依對局數據判定，例如對局數、第一名次數、放銃局數，
   以及某個役種的和牌次數。[資料包說明](https://github.com/doublemoon1119/MahjongCraft/blob/main/platform/minecraft/data-packs.md)（英文）

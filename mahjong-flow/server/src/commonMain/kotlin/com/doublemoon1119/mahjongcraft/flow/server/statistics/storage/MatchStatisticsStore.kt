@@ -88,6 +88,13 @@ interface MatchStatisticsStore {
     suspend fun readPlayers(playerIds: Set<Uuid>): Map<Uuid, StatisticsPlayerRecord>
 
     /**
+     * 查詢有已經列入的對局的全部玩家。
+     *
+     * @return 以玩家 UUID 索引的公開範圍。還沒選擇過的玩家為 null。
+     */
+    suspend fun readPlayersWithMatches(): Map<Uuid, PlayerStatisticsVisibility?>
+
+    /**
      * 保存玩家選擇的公開範圍。
      *
      * @param playerId 玩家 UUID。

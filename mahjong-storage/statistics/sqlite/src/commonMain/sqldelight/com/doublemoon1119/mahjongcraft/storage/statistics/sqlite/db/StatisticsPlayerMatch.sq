@@ -75,3 +75,8 @@ ORDER BY MAX(ended_at_epoch_millis) DESC, rule_module_id;
 
 playersWithMatches:
 SELECT DISTINCT player_id FROM statistics_player_match WHERE player_id IN ?;
+
+allPlayersWithMatches:
+SELECT played.player_id, chosen.is_public
+FROM (SELECT DISTINCT player_id FROM statistics_player_match) AS played
+LEFT JOIN statistics_player AS chosen ON chosen.player_id = played.player_id;

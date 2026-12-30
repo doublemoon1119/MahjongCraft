@@ -7,10 +7,12 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.Comp
 import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.PlayerMatchStatistics
 import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.PlayerStatisticsItemEvaluator
 import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.PlayerStatisticsItemRegistry
+import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.PlayerStatisticsVisibility
 import com.doublemoon1119.mahjongcraft.format.persistence.registry.emptyPersistenceRegistries
 import com.doublemoon1119.mahjongcraft.logic.registry.ComponentRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.registry.platform.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.statistics.v0.PlayerStatisticsQueries
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.statistics.v0.StatisticsPlayer
 import com.doublemoon1119.mahjongcraft.storage.common.sqlite.JdbcSqliteConnections
 import com.doublemoon1119.mahjongcraft.testing.flow.common.concurrency.TestCoroutineDispatchers
 import kotlinx.coroutines.CancellationException
@@ -33,6 +35,10 @@ class PlayerStatisticsTotalsServiceTest {
     private val second = Uuid.random()
     private val checks = Channel<Pair<Uuid, List<PlayerStatisticsTotals>>>(Channel.UNLIMITED)
     private val events = Channel<PlayerStatisticsUpdatedEvent>(Channel.UNLIMITED)
+
+    /** 伺服器設定的預設公開範圍。 */
+    @Volatile
+    private var defaultVisibility = PlayerStatisticsVisibility.ONLY_SELF
 
     /** 更新時每位玩家各檢查一次進度並通知一次；進度檢查帶全部規則，通知只帶更新的規則。一位玩家的進度檢查失敗不影響通知與其他玩家。 */
     @Test
@@ -86,6 +92,35 @@ class PlayerStatisticsTotalsServiceTest {
         assertNull(answers.tryReceive().getOrThrow())
     }
 
+    /** 擴充可以列出有對局的玩家並確認公開設定。沒有選擇過的玩家跟隨伺服器目前的預設；資料庫關閉後得到 null。 */
+    @Test
+    fun `extensions see who is public`() = withService { statistics, _ ->
+        import(statistics, match(RULE, first, second))
+        val store = assertNotNull(statistics.store)
+        store.writeVisibility(first, PlayerStatisticsVisibility.PUBLIC)
+        val listed = Channel<List<StatisticsPlayer>?>(Channel.UNLIMITED)
+        val single = Channel<StatisticsPlayer?>(Channel.UNLIMITED)
+
+        PlayerStatisticsQueries.readPlayers(listed::trySend)
+        assertEquals(mapOf(first to true, second to false), listed.receive()?.associate { it.playerId to it.isPublic })
+        defaultVisibility = PlayerStatisticsVisibility.PUBLIC
+        store.writeVisibility(first, PlayerStatisticsVisibility.ONLY_SELF)
+        PlayerStatisticsQueries.readPlayers(listed::trySend)
+        assertEquals(mapOf(first to false, second to true), listed.receive()?.associate { it.playerId to it.isPublic })
+
+        val withoutMatches = Uuid.random()
+        PlayerStatisticsQueries.readPlayer(first, single::trySend)
+        assertEquals(false, single.receive()?.isPublic)
+        PlayerStatisticsQueries.readPlayer(withoutMatches, single::trySend)
+        assertEquals(withoutMatches to true, single.receive()?.let { it.playerId to it.isPublic })
+
+        statistics.detach()
+        PlayerStatisticsQueries.readPlayers(listed::trySend)
+        assertNull(listed.receive())
+        PlayerStatisticsQueries.readPlayer(first, single::trySend)
+        assertNull(single.receive())
+    }
+
     /**
      * 以接上資料庫並開始的服務執行 [block]，結束後撤除。
      *
@@ -114,6 +149,7 @@ class PlayerStatisticsTotalsServiceTest {
             },
             publish = { events.trySend(it) },
             failurePolicy = ExtensionFailurePolicy.Default,
+            defaultVisibility = { defaultVisibility },
         )
         service.startSession()
         try {

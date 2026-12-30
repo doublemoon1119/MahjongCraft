@@ -499,6 +499,7 @@ val modServerModule = module {
         }
         scoped<PlayerStatisticsQueryService>()
         scoped {
+            val configState = get<MinecraftServerConfigState>()
             PlayerStatisticsTotalsService(
                 statistics = get(),
                 scope = get<SessionBackgroundScope>(),
@@ -506,6 +507,7 @@ val modServerModule = module {
                 achievements = get(),
                 publish = get<CommittedFactsDispatcher>()::publishStatisticsUpdate,
                 failurePolicy = get(),
+                defaultVisibility = { configState.current.statistics.defaultVisibility },
             )
         }
         scoped { HistoryRetentionCoordinator(MinecraftHistoryConfig().retentionPolicy()) }

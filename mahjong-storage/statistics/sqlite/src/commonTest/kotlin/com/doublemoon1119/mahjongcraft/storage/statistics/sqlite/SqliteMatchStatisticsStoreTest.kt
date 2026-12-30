@@ -84,7 +84,7 @@ class SqliteMatchStatisticsStoreTest {
         store.close()
     }
 
-    /** 公開範圍在重新開啟後保留，沒有選擇過或沒有對局的玩家也列在結果中。 */
+    /** 公開範圍在重新開啟後保留，沒有選擇過或沒有對局的玩家也列在結果中。全部玩家的清單只有打完過對局的玩家。 */
     @Test
     fun `the chosen visibility is kept`() = runTest {
         val path = newPath()
@@ -106,6 +106,7 @@ class SqliteMatchStatisticsStoreTest {
                 ),
                 actual = readPlayers(setOf(first, second, ai)),
             )
+            assertEquals(mapOf(first to PlayerStatisticsVisibility.PUBLIC, second to null), readPlayersWithMatches())
             close()
         }
     }
