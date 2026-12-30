@@ -25,6 +25,7 @@ Changes to the MahjongCraft flow library: rooms, matches and their services. The
 
 ### Changed
 
+- `mahjong-flow-client` is no longer published. Its last published version is 0.4.1, which stays on Maven Central.
 - Uses the logic library 0.4.1.
 - A rule can open a decision at `RuleDecisionTiming.DRAW_FOLLOW_UP` before the next player draws. The draw is rejected
   until the decision is made.

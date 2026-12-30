@@ -34,15 +34,9 @@ kotlin {
     compilerOptions {
         allWarningsAsErrors.set(true)
     }
-    // 與其他子專案編譯同樣的測試，差別只在取得函式庫的方式。
+    // 與 extension 編譯同樣的測試，差別只在取得函式庫的方式。
     sourceSets.named("test") {
-        kotlin.srcDirs(
-            "../client/src/commonTest/kotlin",
-            "../extension/src/commonTest/kotlin",
-            "../storage/src/commonTest/kotlin",
-        )
-        // 多平台專案才有的宣告，這裡由 MavenFileConnections.kt 代替。
-        kotlin.exclude("**/FileConnections.kt")
+        kotlin.srcDirs("../extension/src/commonTest/kotlin")
     }
 }
 
@@ -50,10 +44,7 @@ dependencies {
     // 只宣告直接使用的函式庫，其餘都必須由 POM 帶出。
     testImplementation(kotlin("test-junit5"))
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test-jvm:${libs.versions.kotlinx.coroutines.get()}")
-    testImplementation("org.jetbrains.kotlinx:kotlinx-io-core-jvm:${libs.versions.kotlinx.io.get()}")
     testImplementation("com.doublemoon1119.mahjongcraft:mahjong-extension-testing-jvm:${libs.versions.extension.api.version.get()}")
-    testImplementation("com.doublemoon1119.mahjongcraft:mahjong-flow-client-jvm:${libs.versions.flow.version.get()}")
-    testImplementation("com.doublemoon1119.mahjongcraft:mahjong-storage-history-sqlite-jvm:${libs.versions.storage.version.get()}")
 }
 
 // 每個函式庫各自只靠 POM 取得一次，別的函式庫才不會剛好補上它漏掉的依賴。

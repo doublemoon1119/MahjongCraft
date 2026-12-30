@@ -1,9 +1,7 @@
 # Mahjong Flow Client
 
-[![Maven Central](https://img.shields.io/maven-central/v/com.doublemoon1119.mahjongcraft/mahjong-flow-client)](https://central.sonatype.com/artifact/com.doublemoon1119.mahjongcraft/mahjong-flow-client)
-
-Add it as `com.doublemoon1119.mahjongcraft:mahjong-flow-client:<version>`; see
-[Depending on MahjongCraft](../../docs/contributing/versioning.md#depending-on-mahjongcraft).
+This module is not published to Maven Central. The last published version is 0.4.1; see
+[Published Libraries](../../docs/contributing/build.md#published-libraries).
 
 ## Purpose
 
@@ -21,7 +19,7 @@ transport, or contain Minecraft rendering code.
 
 ## Compatibility
 
-This library is platform API: it is for programs that host MahjongCraft, such as the Minecraft mod, not for
+This module is platform API: it is for programs that host MahjongCraft, such as the Minecraft mod, not for
 extensions. All of it may change in any release without notice.
 
 ## Dependencies

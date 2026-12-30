@@ -36,15 +36,12 @@ Each project declares only the libraries it uses directly:
 - `tutorial`: compiles the files shown on the pages of the [extension tutorial](../docs/tutorial/README.md) and runs
   their tests. The pages for a platform are checked with that platform's API. `verifyTutorialVersions`
   checks the versions in the Gradle files on the pages.
-- `client`: uses the client flow types.
 - `platform`: sets up the extension registries the way a platform does, with the platform API.
-- `storage`: writes a match record into a database file and reads it back.
-- `maven`: runs the tests of `client`, `extension` and `storage` with the `-jvm` libraries and only their POM
-  files, the way Maven and other tools that do not read Gradle's metadata resolve them.
+- `maven`: runs the tests of `extension` with the `-jvm` libraries and only their POM files, the way Maven and other
+  tools that do not read Gradle's metadata resolve them.
 
 The API for Minecraft mods is checked by a build of its own, so that checking the libraries never needs
 Minecraft; see [Published Minecraft API Test](platform/minecraft/README.md).
 
-When the libraries get a new target, add it to `build.gradle.kts` in this folder, add the parts of the
-`storage` tests that depend on the platform, and list the platform under
+When the libraries get a new target, add it to `build.gradle.kts` in this folder and list the platform under
 [Requirements](../docs/contributing/versioning.md#requirements).

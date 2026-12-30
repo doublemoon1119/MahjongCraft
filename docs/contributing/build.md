@@ -141,7 +141,15 @@
 
 - A module that other projects can depend on applies the `mahjongcraft.published-library` convention, which
   publishes it for every Kotlin target under the group `com.doublemoon1119.mahjongcraft`. A module without the convention is
-  not published. Publishing a module is a decision of its own, because its public declarations then have users.
+  not published.
+- A new module is not published by default, because the public declarations of a published one have users. Publish a
+  library when at least one of these holds:
+  - Extension authors use it directly.
+  - A published library depends on it.
+  - A specific person or project outside this repository needs it now. "Somebody might use it later" does not count.
+- A library can be published at any later time, but a version on Maven Central can never be removed. Splitting code into
+  modules is about responsibilities and is not a reason to publish.
+- To stop publishing a library, name its last published version in the changelog of its version line and in its README.
 - A published library may depend only on other published libraries.
 - Declare a dependency with `api` when its types appear in the module's public declarations, and with
   `implementation` otherwise. A user of the library cannot compile against a type that arrives through

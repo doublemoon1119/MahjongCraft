@@ -3,7 +3,6 @@ import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 
 plugins {
     alias(libs.plugins.mahjongcraft.kotlin.multiplatform)
-    alias(libs.plugins.mahjongcraft.published.library)
     alias(libs.plugins.mahjongcraft.format.contracts)
     alias(libs.plugins.sqldelight)
 }
@@ -20,16 +19,10 @@ sqldelight {
 }
 
 version = libs.versions.storage.version.get()
-description = "MahjongCraft platform API: game records in an SQLite database. For hosting platforms; may change in any release."
 
 // SQLDelight 產生的資料庫介面與它在子套件中的實作互相引用；產生的實作套件不計入套件循環檢查。
 tasks.named<VerifyPackageCyclesTask>("verifyPackageCycles") {
     generatedPackages.add("com.doublemoon1119.mahjongcraft.storage.history.sqlite.db.mahjongstoragehistorysqlite")
-}
-
-// 資料庫的定義是 SQL 檔，不是 Kotlin 原始碼，另外加進原始碼 JAR。
-tasks.withType<org.gradle.jvm.tasks.Jar>().matching { it.name.endsWith("ourcesJar") }.configureEach {
-    from("src/commonMain/sqldelight") { into("commonMain") }
 }
 
 kotlin {

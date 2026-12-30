@@ -36,7 +36,7 @@ private const val DUMP_DIRECTORY: String = "api"
  *
  * - 版本與更新說明一致，見 [versionProblems]。
  * - 版本承諾與上一個版本相容時，從它的 Git tag 讀取當時的簽章檔並比對，見 [apiProblems]。簽章檔是否與程式一致由 `checkKotlinAbi` 檢查。
- * - 沒有任何簽章檔，也從未有過 Git tag 的版本線只隨平台安裝檔提供，沒有要比對的 API。
+ * - 只隨平台安裝檔提供的版本線沒有要比對的 API：它沒有任何簽章檔，而且從未有過 Git tag，或最新的 tag 也沒有簽章檔。它之後的版本不會有 tag。
  * - 確認不影響既有程式的改動可以列在 [acceptedChanges]；清單中已經沒有對應改動的項目會失敗。
  */
 @DisableCachingByDefault(because = "Reads Git tags")
@@ -74,9 +74,10 @@ abstract class VerifyReleasePolicyTask @Inject constructor(private val exec: Exe
         val problems = lines.flatMap { line -> versionProblems(line, taggedVersions.getValue(line)).map { "${line.id}: $it" } }
         val changes = lines.flatMap { line ->
             val baseline = line.baseline ?: return@flatMap emptyList()
-            if (line.dumps.isEmpty() && taggedVersions.getValue(line).isEmpty()) return@flatMap emptyList()
+            val dumpsOf = { version: ReleaseVersion -> dumpsAt(line.tagOf(version), line.id + VERSION_ALIAS_SUFFIX, directories, targets) }
+            if (line.dumps.isEmpty() && taggedVersions.getValue(line).maxOrNull()?.let(dumpsOf).isNullOrEmpty()) return@flatMap emptyList()
             logger.lifecycle("${line.id} ${line.version}: comparing the API with ${line.tagOf(baseline)}")
-            apiProblems(dumpsAt(line.tagOf(baseline), line.id + VERSION_ALIAS_SUFFIX, directories, targets), line.dumps) { path -> sealedTypesOf(root.resolve(moduleOf(path))) }
+            apiProblems(dumpsOf(baseline), line.dumps) { path -> sealedTypesOf(root.resolve(moduleOf(path))) }
         }
         val accepted = acceptedChanges.get().asFile.takeIf(File::isFile)?.readText().orEmpty().let { parseReasonedBlocks(it, name = ACCEPTED_API_CHANGES) }.flatMap { it.values }
         val incompatible = changes - accepted.toSet()
