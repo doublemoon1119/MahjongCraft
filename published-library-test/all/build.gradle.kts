@@ -25,14 +25,12 @@ val expectedNames = setOf(
     "mahjong-ai",
     "mahjong-extension-api",
     "mahjong-extension-testing",
-    "mahjong-flow-client",
     "mahjong-flow-common",
     "mahjong-flow-server",
     "mahjong-flow-server-api",
     "mahjong-format-persistence",
     "mahjong-format-protocol",
     "mahjong-logic",
-    "mahjong-storage-history-sqlite",
 )
 
 /** 存放發布結果的 Maven repository。 */

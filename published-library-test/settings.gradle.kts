@@ -36,12 +36,10 @@ include("all")
 /** 其他子專案直接使用的函式庫的版本名稱。 */
 val usedVersions = mapOf(
     "baseline" to listOf("extension-api-version"),
-    "client" to listOf("flow-version"),
     "example" to listOf("extension-api-version"),
     "extension" to listOf("extension-api-version"),
-    "maven" to listOf("extension-api-version", "flow-version", "storage-version"),
+    "maven" to listOf("extension-api-version"),
     "platform" to listOf("extension-api-version", "flow-version"),
-    "storage" to listOf("storage-version"),
     "tutorial" to listOf("extension-api-version"),
 )
 

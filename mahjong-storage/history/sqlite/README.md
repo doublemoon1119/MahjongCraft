@@ -1,9 +1,7 @@
 # Mahjong History Storage: SQLite
 
-[![Maven Central](https://img.shields.io/maven-central/v/com.doublemoon1119.mahjongcraft/mahjong-storage-history-sqlite)](https://central.sonatype.com/artifact/com.doublemoon1119.mahjongcraft/mahjong-storage-history-sqlite)
-
-Add it as `com.doublemoon1119.mahjongcraft:mahjong-storage-history-sqlite:<version>`; see
-[Depending on MahjongCraft](../../../docs/contributing/versioning.md#depending-on-mahjongcraft).
+This module is not published to Maven Central. The last published version is 0.4.1; see
+[Published Libraries](../../../docs/contributing/build.md#published-libraries).
 
 ## Purpose
 
@@ -55,14 +53,14 @@ platform.
 
 ## Compatibility
 
-This library is platform API: it is for programs that host MahjongCraft, such as the Minecraft mod, not for
+This module is platform API: it is for programs that host MahjongCraft, such as the Minecraft mod, not for
 extensions. All of it may change in any release without notice.
 
 ## Dependencies
 
 It implements the storage contract of [mahjong-flow-server](../../../mahjong-flow/server/README.md) and stores
 the formats of [mahjong-format-persistence](../../../mahjong-format/persistence/README.md). It uses SQLDelight.
-On the JVM it also uses SQLite JDBC. `Slf4jHistoryLog` logs through SLF4J, which this library does not bring
+On the JVM it also uses SQLite JDBC. `Slf4jHistoryLog` logs through SLF4J, which this module does not bring
 along: a program that uses that object adds SLF4J itself, and other programs do not need it.
 
 ## Testing

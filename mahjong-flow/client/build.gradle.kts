@@ -2,11 +2,9 @@ import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 
 plugins {
     alias(libs.plugins.mahjongcraft.kotlin.multiplatform)
-    alias(libs.plugins.mahjongcraft.published.library)
 }
 
 version = libs.versions.flow.version.get()
-description = "MahjongCraft platform API: client-side game state. For hosting platforms; may change in any release."
 
 kotlin {
     jvm()

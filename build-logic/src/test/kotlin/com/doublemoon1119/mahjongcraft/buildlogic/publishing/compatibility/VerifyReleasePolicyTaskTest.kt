@@ -62,6 +62,21 @@ class VerifyReleasePolicyTaskTest {
         run(root).build()
     }
 
+    /** 不再發布的版本線沒有簽章檔，之後的版本也沒有 Git tag：最新的 tag 也沒有簽章檔時通過，還有簽章檔時失敗。 */
+    @Test
+    fun `a line that stopped publishing needs no tag for later versions`() = withRepository { root ->
+        setVersion(root, "1.0.2-SNAPSHOT")
+        root.resolve(DUMP).delete()
+        val changelog = root.resolve("mahjong-logic/CHANGELOG.md")
+        changelog.writeText(changelog.readText().replace("## 1.0.0", "## 1.0.1 - 2027-02-01\n\n### Breaking changes\n\n### Fixed\n\n- A fix.\n\n## 1.0.0"))
+        assertContains(run(root).buildAndFail().output, "The Git tag logic/v1.0.1 is missing")
+
+        git(root, "add", "--all")
+        git(root, "commit", "--quiet", "--no-gpg-sign", "--message", "release without an API")
+        git(root, "tag", "--force", "--no-sign", "logic/v1.0.0")
+        run(root).build()
+    }
+
     /** 更新說明少了已經發布的版本時失敗，不會因此略過相容性檢查。 */
     @Test
     fun `a changelog without a released version fails`() = withRepository { root ->

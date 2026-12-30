@@ -91,8 +91,9 @@ CI checks these rules on every change:
   runs it, without compiling it again, with the current libraries.
 
 `verifyReleasePolicy`, `verifyReleasedSaves` and `verifyPublishedLibraries` need the release tags; run
-`git fetch --tags` when one is missing. A line that is only bundled with the platform distributions, such as the built-in rules, has no tags and no
-reference signatures, so `verifyReleasePolicy` checks only its version and changelog.
+`git fetch --tags` when one is missing. A line that is only bundled with the platform distributions, such as the built-in
+rules, gets no tags and has no reference signatures, so `verifyReleasePolicy` checks only its version and changelog. A
+line that was published before, such as storage, keeps the tags of those versions.
 
 ## Versioned API Packages
 
@@ -193,8 +194,7 @@ the other MahjongCraft libraries it was released with.
 The libraries support the platforms below. A library that supports fewer says so in its README.
 
 - JVM: Java 17 or later.
-- Kotlin/Wasm (`wasmJs`): Node.js. `mahjong-storage-history-sqlite` needs the versions listed in
-  [its guide](../../mahjong-storage/history/sqlite/README.md#connections).
+- Kotlin/Wasm (`wasmJs`): Node.js.
 - Kotlin: the version MahjongCraft is built with, `kotlin` in `gradle/libs.versions.toml`, or a later one. This is the
   only version the libraries are tested with. The Kotlin compiler does not promise that an older one can read them.
 
