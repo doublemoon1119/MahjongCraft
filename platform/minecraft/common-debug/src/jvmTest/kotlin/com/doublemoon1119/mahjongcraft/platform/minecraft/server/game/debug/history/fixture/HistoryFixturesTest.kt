@@ -28,6 +28,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
+import kotlin.uuid.Uuid
 
 /** 測試牌譜照腳本打完整場，內容固定，並包含各自要涵蓋的情況。 */
 class HistoryFixturesTest {
@@ -52,6 +53,26 @@ class HistoryFixturesTest {
         assertTrue(rounds[0].any { it is HistoryFact.WinSettled }, "The first round must end with a ron")
         assertTrue(rounds[1].none { it is HistoryFact.WinSettled }, "The second round must end without a win")
         assertTrue(rounds[1].any { it is HistoryFact.RoundCompleted }, "The second round must complete")
+    }
+
+    /** 宣傳截圖的牌譜照腳本打到莊家第九次摸牌，西家在這之前立直。 */
+    @Test
+    fun `the showcase replay follows the script`() = runTest {
+        val fixture = ShowcaseHistoryFixture.of(dealer = Uuid.fromLongs(0L, 1L), guest = Uuid.fromLongs(0L, 2L))
+        val discards = firstRoundDiscards(fixture).map { it.first }
+        val scripted = fixture.rounds.single().steps.mapNotNull { step ->
+            when (val action = step.action) {
+                is HistoryFixtureAction.Discard -> action.tile
+                is HistoryFixtureAction.Riichi -> action.tile
+                else -> null
+            }
+        }.map { it.tile.toString() }
+
+        assertEquals(scripted, discards.take(scripted.size))
+        assertTrue(discards.size > scripted.size, "The round must continue after the step of the shot")
+        val started = play(fixture).firstNotNullOf { it as? HistoryFact.MatchStarted }
+        assertEquals(fixture.players.values.toList(), listOf(0, 3).map { started.tableState.players[it].id })
+        assertEquals(listOf(1, 2).map { started.tableState.players[it].id }.toSet(), started.aiPlayerStrategyKeys.keys)
     }
 
     /** 第一局依序出現暗槓、碰、吃、加槓與明槓，最後以嶺上牌自摸。 */

@@ -15,6 +15,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.history.HistoryGenerationRuntimeFactory
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.history.HistoryGenerationStartResult
+import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.history.fixture.HistoryFixture
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.history.fixture.HistoryFixtureRuntime
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.history.fixture.HistoryFixtureRuntimeFactory
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.history.fixture.HistoryFixtures
@@ -110,8 +111,17 @@ class HistoryGenerationController(
      */
     suspend fun startFixture(fixtureId: String, expectedSessionId: Uuid? = writer.currentSessionId): HistoryGenerationStartResult {
         val fixture = HistoryFixtures.find(fixtureId) ?: return HistoryGenerationStartResult.InvalidScenario
-        return startBatch(fixture.id, 1, expectedSessionId, create = { fixtureRuntimeFactory.createFixture(fixture) }, verify = { (it as HistoryFixtureRuntime).verify() })
+        return startFixture(fixture, expectedSessionId)
     }
+
+    /**
+     * 驗證政策及 session 後產生 [fixture]，不必是登記的測試牌譜。整場打完後確認腳本全部照順序執行完。
+     *
+     * @param fixture 測試牌譜。
+     * @param expectedSessionId 要求發出時所屬的存檔 session。
+     * @return 開始或拒絕的安全原因。
+     */
+    suspend fun startFixture(fixture: HistoryFixture, expectedSessionId: Uuid? = writer.currentSessionId): HistoryGenerationStartResult = startBatch(fixture.id, 1, expectedSessionId, create = { fixtureRuntimeFactory.createFixture(fixture) }, verify = { (it as HistoryFixtureRuntime).verify() })
 
     /**
      * 驗證政策及 session 後啟動一批工作。

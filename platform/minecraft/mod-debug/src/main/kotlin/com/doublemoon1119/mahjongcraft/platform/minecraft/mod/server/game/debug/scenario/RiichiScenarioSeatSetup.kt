@@ -42,6 +42,7 @@ import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RiichiPlayer
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RiichiTableComponents
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RiichiWallProgress
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiPlayerTileAreaIds
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.tile.RiichiTileComponents
 
 /**
  * 一個座位的情境設定。
@@ -103,6 +104,7 @@ internal data class ScenarioPon(
  * @property requiresTransparentTiles 情境只能在使用透明牌的桌子（例如鷲巢麻將）載入。各情境取牌時同種牌一律先取
  *   不透明的那張，所以手上有兩張以上同種牌時會同時有透明與不透明的牌。
  * @property comboCount 這一局的本場數。
+ * @property redFives 規則使用赤牌時，這些牌種先取赤牌，其他牌種先取普通牌。沒有指定時為 null，取到哪一張不固定。
  */
 internal class SeatSetupScenario(
     override val id: String,
@@ -120,6 +122,7 @@ internal class SeatSetupScenario(
     private val publicFaceTiles: Set<Tile> = emptySet(),
     private val requiresTransparentTiles: Boolean = false,
     private val comboCount: Int = 0,
+    private val redFives: Set<Tile>? = null,
 ) : DebugGameScenario {
     override fun build(context: DebugGameScenarioContext): DebugGameScenarioResult {
         val currentGame = context.currentGame
@@ -142,7 +145,13 @@ internal class SeatSetupScenario(
         val opening = DEFAULT_WALL_OPENING
         val inventory = module.createWallFactory(module.config.maxPlayers).create(DebugRandomness.matchSeed().roundRandomness(roundOrdinal = 0).wall).getAllTiles()
             .map { tile -> if (tile.tile in publicFaceTiles) DebugPublicFaceTiles.mark(tile) else tile }
-            .sortedWith(compareBy({ it.tile.stableSortKey() }, { it.components[BuiltInTileComponents.TRANSPARENT] != null }))
+            .sortedWith(
+                comparator = compareBy(
+                    { it.tile.stableSortKey() },
+                    { it.components[BuiltInTileComponents.TRANSPARENT] != null },
+                    { tile -> redFives != null && (tile.components[RiichiTileComponents.RED_DORA] != null) != (tile.tile in redFives) },
+                ),
+            )
         val availableTiles = inventory.toMutableList()
 
         val explicitSeats = seatSpecs.map { spec -> spec.takeExplicitTiles(availableTiles) }

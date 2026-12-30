@@ -5,9 +5,13 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModeCamera
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModeController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientMahjongStateStore
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tile.ClientHandTileLayoutController
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTileEntity
 import net.minecraft.client.KeyMapping
+import net.minecraft.world.phys.Vec3
 import org.koin.core.context.GlobalContext
 import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlin.uuid.Uuid
 
 /** 等介面隨操作改變的上限。介面照實際時間更新，加速時一刻很短，所以上限取得寬。 */
@@ -81,6 +85,28 @@ internal suspend fun AutotestContext.loadOwnSeatScenario(scenarioId: String): Bo
     val seat = stepTable.lastSeat ?: return check("Scenario $scenarioId has a recorded seat", passed = false)
     if (!loadScenario(scenarioId, "Scenario $scenarioId loads", seat = seat)) return false
     return check("Scenario $scenarioId finishes its presentation", waitUntilTableIdle())
+}
+
+/**
+ * 一張牌在畫面上顯示的中心。自己的手牌由本機排列，與伺服器上的位置不同。
+ *
+ * @param tile 牌。
+ * @return 世界座標。
+ */
+internal fun shownCenter(tile: MahjongTileEntity): Vec3 = GlobalContext.get().get<ClientHandTileLayoutController>().adjustedBox(tile).center
+
+/**
+ * 世界中的一點在滑鼠模式畫面上的位置。
+ *
+ * @param point 世界座標。
+ * @return GUI 座標。在畫面外時為 null。
+ */
+internal fun AutotestContext.screenPoint(point: Vec3): Pair<Int, Int>? {
+    val window = client.window
+    val (right, up) = mouseModeCamera.current?.screenPosition(point.x, point.y, point.z, window.width.toDouble() / window.height) ?: return null
+    val x = (right + 1) / 2 * window.guiScaledWidth
+    val y = (1 - up) / 2 * window.guiScaledHeight
+    return (x.roundToInt() to y.roundToInt()).takeIf { x in 0.0..window.guiScaledWidth.toDouble() && y in 0.0..window.guiScaledHeight.toDouble() }
 }
 
 /**

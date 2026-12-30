@@ -13,6 +13,7 @@ import com.doublemoon1119.mahjongcraft.format.protocol.conversion.platform.Defau
 import com.doublemoon1119.mahjongcraft.format.protocol.conversion.registerBuiltInComponentViewNetworkDtos
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRoundStateDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.toDto
+import com.doublemoon1119.mahjongcraft.format.protocol.model.toDomain
 import com.doublemoon1119.mahjongcraft.logic.module.PublicPlayerIndicatorValue
 import com.doublemoon1119.mahjongcraft.logic.registry.platform.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.failure.ExtensionCallFailureReporter
@@ -32,6 +33,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
+import kotlin.uuid.Uuid
 
 /** 驗證牌譜記下的各家聽的牌與會放銃的牌。 */
 class ReplayHandAnalysisTest {
@@ -96,6 +98,26 @@ class ReplayHandAnalysisTest {
             }
             assertTrue(waiting > 0, "${fixture.id} has no waiting hand")
         }
+    }
+
+    /** 宣傳截圖停下的那一步，莊家剛摸到西，莊家、南家與西家聽牌，莊家手上的二萬與七筒會放銃。 */
+    @Test
+    fun `the showcase step shows the waits and the marked tiles`() = runTest {
+        val fixture = ShowcaseHistoryFixture.of(dealer = Uuid.fromLongs(0L, 1L), guest = Uuid.fromLongs(0L, 2L))
+        val state = allRounds(playFixtureEvents(fixture)).first()[ShowcaseHistoryFixture.SHOT_STEP]
+        val analysis = assertNotNull(assertNotNull(ReplayTableNotes.decode(state.presentationNotes, networkRegistries)).handAnalysis)
+
+        /** 牌的寫法對應的牌面。 */
+        fun faces(notation: String) = HistoryFixtureTile.parse(notation).map { it.tile }
+
+        /** 局內牌索引對應的牌面。 */
+        fun face(index: Int) = state.tileCatalog[index].tile.toDomain()
+        assertEquals(faces("3z").single(), state.players.first().lastDrawn?.let(::face))
+        assertEquals(
+            expected = mapOf(0 to faces("25s").toSet(), 1 to faces("47p").toSet(), 2 to faces("258m").toSet()),
+            actual = analysis.readiness.mapValues { (_, hand) -> hand.waitingTiles.map { it.tile }.toSet() },
+        )
+        assertTrue(analysis.dealInTiles.map(::face).toSet().containsAll(faces("2m7p")))
     }
 
     /**

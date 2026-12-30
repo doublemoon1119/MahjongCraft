@@ -9,6 +9,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.metadata.v0.Minecr
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableSeatLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.entity.MahjongTableBlockEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestContext
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestWorldServices
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.observeWhen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.RequestedStart
@@ -101,7 +102,13 @@ internal class ShowcaseScene(private val context: AutotestContext) {
     private val robots = ShowcaseRobots(GlobalContext.get().get())
 
     /** 介面圖的拍攝。 */
-    private val interfaceShots = ShowcaseInterface(context, robots, ::loadScenario, ::waitUntilSceneReady)
+    private val interfaceShots = ShowcaseInterface(context, robots, GUEST_ID, ::loadScenario, ::waitUntilSceneReady)
+
+    /** 滑鼠模式的拍攝。 */
+    private val mouseModeShots = ShowcaseMouseMode(context, robots, ::loadScenario)
+
+    /** 對局數據的拍攝。 */
+    private val statisticsShots = ShowcaseStatistics(context, interfaceShots)
 
     /** 依序執行整個拍攝流程，結束時讓第二位玩家離開。 */
     suspend fun run() {
@@ -118,6 +125,7 @@ internal class ShowcaseScene(private val context: AutotestContext) {
         val chosen = enterSunlitWorld() ?: return
         val site = BlockPos(chosen.x, chosen.level, chosen.z)
         this.site = site
+        context.stepTable = AutotestTable(site)
         if (!prepareGround(site, chosen.raised)) return
         if (!startGame(site)) return
         if (!seatStandIn(site)) return
@@ -128,7 +136,11 @@ internal class ShowcaseScene(private val context: AutotestContext) {
         shootSettlement(site)
         standIns.asReversed().forEach(Entity::discard)
         standIns.clear()
-        interfaceShots.shootGame(checkNotNull(context.stepTable.tableId), site)
+        val tableId = checkNotNull(context.stepTable.tableId)
+        if (!interfaceShots.shootGame(tableId, site)) return
+        if (!mouseModeShots.shootPlaying(tableId)) return
+        if (!mouseModeShots.shootSpectating(tableId = tableId, site = site, guest = checkNotNull(guest))) return
+        statisticsShots.shoot()
     }
 
     /**
@@ -686,8 +698,14 @@ internal class ShowcaseScene(private val context: AutotestContext) {
     fun dressRobots() {
         val center = Vec3.atBottomCenterOf(site ?: return)
         val level = context.client.level ?: return
-        val ownId = context.client.player?.uuid?.toKotlinUuid() ?: return
-        robots.dress(level = level, center = center, rightHand = PLAYER_SIDE.opposite.clockWise, ownId = ownId)
+        val watched = mouseModeShots.watchedPlayerId
+        if (watched == null) {
+            val ownId = context.client.player?.uuid?.toKotlinUuid() ?: return
+            robots.dress(level = level, center = center, rightHand = PLAYER_SIDE.opposite.clockWise, seatId = ownId)
+        } else {
+            val side = robots.emptySide(level, center) ?: return
+            robots.dress(level = level, center = center, rightHand = side.opposite.clockWise, seatId = watched)
+        }
     }
 
     /**

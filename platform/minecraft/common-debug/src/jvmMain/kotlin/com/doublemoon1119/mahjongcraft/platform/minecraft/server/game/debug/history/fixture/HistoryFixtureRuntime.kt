@@ -35,7 +35,7 @@ class HistoryFixtureRuntime private constructor(
         private const val STRATEGY_KEY = "mahjongcraft:history_fixture"
 
         /**
-         * 建立照腳本進行的測試牌譜對局：每個座位都使用照腳本做決定的 AI，種子固定。
+         * 建立照腳本進行的測試牌譜對局：每個座位都照腳本做決定，種子固定。
          *
          * @param fixture 測試牌譜。
          * @param registries 與正式對局相同的規則登記。AI 策略換成腳本 AI。
@@ -54,14 +54,26 @@ class HistoryFixtureRuntime private constructor(
                 register(MahjongAiStrategyDefinition(STRATEGY_KEY) { services -> HistoryFixtureAiStrategy(script, services) })
                 freeze()
             }
-            val runtime = HeadlessFlowHistoryRuntime.create(
-                scenario = fixture.scenario,
-                registries = registries.copy(aiStrategyRegistry = strategies),
-                decisionExecutor = AiDecisionExecutor.direct(failurePolicy = failurePolicy),
-                matchSeed = fixture.matchSeed,
-                roundRandomnessSource = script,
-                aiStrategyKey = STRATEGY_KEY,
-            )
+            val scriptedRegistries = registries.copy(aiStrategyRegistry = strategies)
+            val decisionExecutor = AiDecisionExecutor.direct(failurePolicy = failurePolicy)
+            val runtime = if (fixture.players.isEmpty()) {
+                HeadlessFlowHistoryRuntime.create(
+                    scenario = fixture.scenario,
+                    registries = scriptedRegistries,
+                    decisionExecutor = decisionExecutor,
+                    matchSeed = fixture.matchSeed,
+                    roundRandomnessSource = script,
+                    aiStrategyKey = STRATEGY_KEY,
+                )
+            } else {
+                HistoryFixturePlayerRuntime.create(
+                    fixture = fixture,
+                    registries = scriptedRegistries,
+                    decisionExecutor = decisionExecutor,
+                    script = script,
+                    aiStrategyKey = STRATEGY_KEY,
+                )
+            }
             return HistoryFixtureRuntime(runtime, script)
         }
     }
