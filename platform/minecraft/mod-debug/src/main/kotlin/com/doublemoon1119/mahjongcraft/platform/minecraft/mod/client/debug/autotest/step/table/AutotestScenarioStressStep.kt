@@ -4,7 +4,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStepIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestWorldServices
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.AutotestTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.checkHandOrderAtRest
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.ensureGameRunning
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.tableScreenshots
@@ -24,7 +23,7 @@ internal object AutotestScenarioStressStep : AutotestStep {
 
     override suspend fun run(context: AutotestContext) {
         if (!context.check("A game is ready before the scenario stress replay", context.ensureGameRunning())) return
-        val tableId = checkNotNull(AutotestTable.tableId)
+        val tableId = checkNotNull(stepTable.tableId)
         val repository = AutotestWorldServices.services().gameRepository
         val current = repository.getGame(tableId)
         if (!context.check("The table has a game before the stress replay", current != null)) return

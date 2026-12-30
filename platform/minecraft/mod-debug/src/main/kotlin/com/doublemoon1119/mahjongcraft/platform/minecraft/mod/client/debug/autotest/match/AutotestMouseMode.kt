@@ -75,7 +75,7 @@ internal fun mouseModeCameraSettled(): Boolean {
  * @return 載入成功而且演出播完時為 true。
  */
 internal suspend fun AutotestContext.loadOwnSeatScenario(scenarioId: String): Boolean {
-    val seat = AutotestTable.lastSeat ?: return check("Scenario $scenarioId has a recorded seat", passed = false)
+    val seat = stepTable.lastSeat ?: return check("Scenario $scenarioId has a recorded seat", passed = false)
     if (!loadScenario(scenarioId, "Scenario $scenarioId loads", seat = seat)) return false
     return check("Scenario $scenarioId finishes its presentation", waitUntilTableIdle())
 }

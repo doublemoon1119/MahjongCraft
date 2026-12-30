@@ -17,7 +17,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestWorldServices
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.arguments
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.hasKey
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.AutotestTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.checkHandOrderAtRest
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.currentMatchTiles
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.currentPrompt
@@ -80,7 +79,7 @@ internal object AutotestSichuanOpeningStep : AutotestStep {
      * @param context 測試情境。
      */
     private suspend fun playOpenings(context: AutotestContext) {
-        val tableId = checkNotNull(AutotestTable.tableId)
+        val tableId = checkNotNull(stepTable.tableId)
         if (!context.loadScenario(SCENARIO_ID, "The Sichuan opening scenario loads")) return
 
         val playerId = checkNotNull(context.client.player).uuid.toKotlinUuid()

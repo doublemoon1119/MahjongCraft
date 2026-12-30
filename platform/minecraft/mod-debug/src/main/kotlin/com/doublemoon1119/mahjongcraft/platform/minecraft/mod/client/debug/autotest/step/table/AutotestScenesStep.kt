@@ -15,10 +15,10 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestRuntime
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStepIds
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestWorldServices
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.SCREEN_SETTLE_TICKS
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.waitForScreen
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.AutotestTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.currentMatchTiles
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.currentPrompt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.ensureGameRunning
@@ -72,7 +72,7 @@ internal object AutotestScenesStep : AutotestStep {
      * @return 載入成功而且演出播完時為 true。
      */
     private suspend fun loadScenario(context: AutotestContext, name: String): Boolean {
-        val seat = AutotestTable.lastSeat ?: return context.check("Scenario $name has a recorded seat", passed = false)
+        val seat = stepTable.lastSeat ?: return context.check("Scenario $name has a recorded seat", passed = false)
         if (!context.loadScenario("mahjongcraft:riichi/debug/$name", "Scenario $name loads", seat = seat)) return false
         if (!context.check("Scenario $name presentation finishes", context.waitUntilTableIdle())) return false
         context.tableScreenshots("scenario-$name")
@@ -96,7 +96,7 @@ internal object AutotestScenesStep : AutotestStep {
         val tsumo = context.waitForAction(BuiltInGameActionIds.TSUMO)
         if (!context.check("Tsumo is offered on the ippatsu draw", tsumo != null, context.offeredActions()) || tsumo == null) return
         // 結算面板有期限，在伺服器確認它顯示、而且自摸語音已播完的那一刻停住，再推進到各階段完整顯示時截圖。
-        val tableId = AutotestTable.tableId
+        val tableId = stepTable.tableId
         if (!context.check("The table is known before the tsumo", tableId != null) || tableId == null) return
         val tsumoSounds = AutotestRuntime.peekSounds().size
         context.observeAfterActionVoice(
@@ -123,7 +123,7 @@ internal object AutotestScenesStep : AutotestStep {
      * @param context 步驟環境。
      */
     private suspend fun clickDrawnTile(context: AutotestContext) {
-        val tableId = checkNotNull(AutotestTable.tableId)
+        val tableId = checkNotNull(stepTable.tableId)
         val player = checkNotNull(context.client.player)
         val playerId = player.uuid.toKotlinUuid()
         val services = AutotestWorldServices.services()

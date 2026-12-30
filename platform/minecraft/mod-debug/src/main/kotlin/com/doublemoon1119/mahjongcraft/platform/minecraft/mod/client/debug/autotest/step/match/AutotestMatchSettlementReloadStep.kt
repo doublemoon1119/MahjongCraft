@@ -11,7 +11,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStepTickLease
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestWorld
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestWorldServices
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.AutotestTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.applyRoomSettings
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.endMatchAt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.endRoundByCommand
@@ -135,7 +134,7 @@ internal object AutotestMatchSettlementReloadStep : AutotestStep {
         val savedAt = onServer { server ->
             val now = server.overworld().gameTime
             // 接手時把控制方塊的整桌期限收回到現在，確認讀檔後由接手的面板延長，而不是靠存下的期限。
-            if (case == Case.ADOPT) (server.overworld().getBlockEntity(AutotestTable.POSITION) as? MahjongTableController)?.mahjongTableState?.endPresentations(now)
+            if (case == Case.ADOPT) (server.overworld().getBlockEntity(stepTable.position) as? MahjongTableController)?.mahjongTableState?.endPresentations(now)
             now.takeIf { before.values.all { end -> end > now } }
         }
         if (!check("[$name] The panel still plays when saving", savedAt != null, before.toString()) || savedAt == null) return false
@@ -260,7 +259,7 @@ internal object AutotestMatchSettlementReloadStep : AutotestStep {
      */
     private fun panels(server: MinecraftServer, tableId: Uuid): List<MatchSettlementPresentationEntity> = server.overworld().getEntitiesOfClass(
         MatchSettlementPresentationEntity::class.java,
-        AABB(AutotestTable.POSITION).inflate(TablePresentationCleaner.SEARCH_RADIUS),
+        AABB(stepTable.position).inflate(TablePresentationCleaner.SEARCH_RADIUS),
     ) { !it.isRemoved && it.managedTableId == tableId }
 
     /** 這一步中止對局時使用的原因。 */

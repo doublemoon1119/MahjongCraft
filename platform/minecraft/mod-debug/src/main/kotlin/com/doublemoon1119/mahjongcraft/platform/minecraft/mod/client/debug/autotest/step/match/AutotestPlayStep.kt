@@ -12,7 +12,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestWorldServices
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.withMatchAcceleration
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.AutotestPlayScenario
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.AutotestTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.endMatchAt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.ensureGameRunning
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestPlayEvidence
@@ -108,7 +107,7 @@ internal object AutotestPlayStep : AutotestStep {
      */
     private suspend fun AutotestContext.playFixedHand(): Boolean {
         val scenario = AutotestPlayScenario.read()
-        val tableId = AutotestTable.tableId ?: return check("The table step left a table", false, "Run the table step before play")
+        val tableId = stepTable.tableId ?: return check("The table step left a table", false, "Run the table step before play")
         val captured = waitAnchors()
         val server = captured.server as? MinecraftServer ?: return check("An integrated server runs the table", false)
         val world = AutotestWorldServices.services(server)

@@ -15,6 +15,13 @@ internal interface AutotestStep {
     val tickLease: AutotestStepTickLease get() = AutotestStepTickLease.RUNNER
 
     /**
+     * 這個步驟使用的牌桌，[AutotestContext.stepTable] 就是它。預設是各步驟共用的牌桌。
+     *
+     * 每次讀取都必須是同一個物件，因為牌桌識別碼與座位記在物件裡。
+     */
+    val stepTable: AutotestTable get() = AutotestTable.SHARED
+
+    /**
      * 執行這個步驟之前必須在同一次執行中先執行的步驟的識別碼，見 [AutotestStepIds]。
      *
      * - 分成幾份執行時，需要的步驟和這個步驟分在同一份，見 [AutotestShard]。需要的步驟必須排在這個步驟之前。

@@ -8,7 +8,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStepIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestWorldServices
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.AutotestTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.applyRoomSettings
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.awaitMatchReturn
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.awaitWhileMatchAt
@@ -58,7 +57,7 @@ import kotlin.uuid.toKotlinUuid
  * - 新場開局後，本人手牌的排列取自屬於新場的時間軸，與實際牌位都符合快照，見 [checkHandOrderAtRest]。
  * - 結束前中止新場，還原房間原本的設定再開一場，確認照常開局。
  * - 本機玩家每一場都坐回被中止那一場的起家座位。
- * - 步驟結束時（包括檢查失敗而提早結束時）中止牌桌上的對局，讓共用牌桌回到房間；已記下原本的設定時一併還原。
+ * - 步驟結束時（包括檢查失敗而提早結束時）中止牌桌上的對局，讓這個步驟的牌桌回到房間；已記下原本的設定時一併還原。
  *   之後的步驟不依賴這一步留下的對局。程式例外中斷時只放行等待點，不做這個收尾。
  */
 internal object AutotestMatchSwitchStep : AutotestStep {
@@ -67,7 +66,7 @@ internal object AutotestMatchSwitchStep : AutotestStep {
     override val requires: Set<String> = setOf(AutotestStepIds.TABLE)
 
     override suspend fun run(context: AutotestContext) {
-        val tableId = AutotestTable.tableId
+        val tableId = stepTable.tableId
         if (!context.check("A game is ready at the table", context.ensureGameRunning())) {
             tableId?.let { context.restoreTable(it, original = null) }
             return
@@ -393,7 +392,7 @@ internal object AutotestMatchSwitchStep : AutotestStep {
     private fun spawnLeftoverPresentation(server: MinecraftServer, tableId: Uuid, key: Uuid): UUID? {
         val level = server.overworld()
         val entity = MahjongSoundTimelineEntity(type = ModEntities.mahjongSoundTimeline, world = level).apply {
-            val position = Vec3.atCenterOf(AutotestTable.POSITION)
+            val position = Vec3.atCenterOf(stepTable.position)
             moveTo(position.x, position.y + 1.0, position.z, 0f, 0f)
             configure(tableId = tableId, soundId = LEFTOVER_SOUND_ID, volume = 1f, pitch = 1f, playAtGameTime = level.gameTime + STRETCHED_TICKS)
             bindPresentation(key)
@@ -408,7 +407,7 @@ internal object AutotestMatchSwitchStep : AutotestStep {
      * @param tableId 牌桌識別碼。
      * @return 控制器狀態。找不到這張牌桌時為 null。
      */
-    private fun tableState(server: MinecraftServer, tableId: Uuid): MahjongTableControllerState? = (server.overworld().getBlockEntity(AutotestTable.POSITION) as? MahjongTableController)?.mahjongTableState?.takeIf { it.tableId == tableId }
+    private fun tableState(server: MinecraftServer, tableId: Uuid): MahjongTableControllerState? = (server.overworld().getBlockEntity(stepTable.position) as? MahjongTableController)?.mahjongTableState?.takeIf { it.tableId == tableId }
 
     /** 新場座位工作在等待點上的操作名稱，是開局的第一個項目。 */
     private const val SEAT_OPERATION = "publishGameStarted"

@@ -16,7 +16,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.screenButtons
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.usesKey
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.waitForScreen
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.AutotestTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.botRoom
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.endMatchAt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.restorePlayerRoom
@@ -65,7 +64,7 @@ internal object AutotestRoomInvitationStep : AutotestStep {
     override val requires: Set<String> = setOf(AutotestStepIds.TABLE)
 
     override suspend fun run(context: AutotestContext) {
-        val tableId = AutotestTable.tableId
+        val tableId = stepTable.tableId
         if (!context.check("The table is set up", tableId != null) || tableId == null) return
         if (!context.check("The table is a room before the step", context.endMatchAt(tableId, reasonId = ABORT_REASON_ID, diagnostic = "Autotest prepares a room for invitations"))) return
         val config = checkNotNull(botRoom(tableId)).gameConfig
@@ -100,7 +99,7 @@ internal object AutotestRoomInvitationStep : AutotestStep {
         if (!goBesideTable()) return false
         send(RoomActionDto.Create(tableId.toString()))
         if (!check("The player opens a new room", waitUntil { botRoom(tableId)?.playerIds?.size == 1 })) return false
-        val position = AutotestTable.POSITION
+        val position = stepTable.position
         val player = checkNotNull(client.player)
         client.gameMode?.useItemOn(player, InteractionHand.MAIN_HAND, BlockHitResult(Vec3.atCenterOf(position), Direction.UP, position, false))
         if (!check("The room screen opens", waitUntil { client.screen is RoomScreen })) return false
@@ -195,7 +194,7 @@ internal object AutotestRoomInvitationStep : AutotestStep {
         check("The invitation names the other dimension", "minecraft:overworld" in invitation.string, invitation.string)
         if (!click(invitation)) return
         val arrived = waitAcrossDimensions("The player arrives beside the table") {
-            inDimension(Level.OVERWORLD) && checkNotNull(client.player).distanceToSqr(Vec3.atBottomCenterOf(AutotestTable.POSITION)) < ARRIVAL_DISTANCE * ARRIVAL_DISTANCE
+            inDimension(Level.OVERWORLD) && checkNotNull(client.player).distanceToSqr(Vec3.atBottomCenterOf(stepTable.position)) < ARRIVAL_DISTANCE * ARRIVAL_DISTANCE
         }
         if (!arrived) return
         check("The teleported player is in the room", checkNotNull(client.player).uuid.toKotlinUuid() in botRoom(tableId)?.playerIds.orEmpty())
@@ -211,7 +210,7 @@ internal object AutotestRoomInvitationStep : AutotestStep {
      * @return 房間裡只有機器人時為 true。
      */
     private suspend fun AutotestContext.hostRoom(tableId: Uuid, host: ServerPlayer): Boolean {
-        val position = AutotestTable.POSITION
+        val position = stepTable.position
         val created = onServer { server ->
             host.teleportTo(position.x + STANDING_DISTANCE, position.y.toDouble(), position.z + 0.5)
             AutotestServerTable.rooms(AutotestWorldServices.services(server)).createFromScreen(tableId, host)
@@ -279,7 +278,7 @@ internal object AutotestRoomInvitationStep : AutotestStep {
     /** 本機玩家不在主世界時回到桌邊，步驟中途失敗時也要讓之後的步驟在主世界進行。 */
     private suspend fun AutotestContext.returnToOverworld() {
         if (!inDimension(Level.OVERWORLD)) {
-            val position = AutotestTable.POSITION
+            val position = stepTable.position
             runCommand("execute in minecraft:overworld run tp @s ${position.x + 0.5} ${position.y} ${position.z + STANDING_DISTANCE}")
             waitAcrossDimensions("The player is back in the Overworld") { inDimension(Level.OVERWORLD) }
         }
@@ -288,7 +287,7 @@ internal object AutotestRoomInvitationStep : AutotestStep {
 
     /** @return 本機玩家站到桌邊並看向牌桌時為 true。 */
     private suspend fun AutotestContext.goBesideTable(): Boolean {
-        val position = AutotestTable.POSITION
+        val position = stepTable.position
         return teleport(x = position.x + 0.5, y = position.y.toDouble(), z = position.z + STANDING_DISTANCE, yaw = -180f, pitch = 30f)
     }
 

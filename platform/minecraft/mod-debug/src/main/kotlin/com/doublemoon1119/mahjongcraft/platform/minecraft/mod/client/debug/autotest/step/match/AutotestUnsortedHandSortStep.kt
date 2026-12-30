@@ -10,7 +10,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStepIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestWorldServices
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.AutotestTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.applyRoomSettings
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.checkHandOrderAtRest
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.currentMatchTiles
@@ -72,7 +71,7 @@ internal object AutotestUnsortedHandSortStep : AutotestStep {
 
     /** 載入場景，在等待八仙過海的選擇時開啟自動理牌並檢查手牌，之後放棄這個選擇。 */
     private suspend fun AutotestContext.sortWhileWaiting(preferences: ClientAutoSortHandPreferenceService) {
-        val tableId = checkNotNull(AutotestTable.tableId)
+        val tableId = checkNotNull(stepTable.tableId)
         if (!loadScenario(SCENARIO_ID, "The unsorted replacements scenario loads")) return
 
         val playerId = checkNotNull(client.player).uuid.toKotlinUuid()

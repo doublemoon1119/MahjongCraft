@@ -26,7 +26,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.markerReceipt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.releaseWorld
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.AutotestMatchStarts
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.AutotestTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.RequestedStart
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.drawSettlementScreenshots
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.endMatchAt
@@ -538,7 +537,7 @@ internal object AutotestDrawPresentationStep : AutotestStep {
         val members = room.playerIds
         if (!check("The player is a member of the room", playerId.toKotlinUuid() in members)) return null
         // 與預設的開下一場方式相同，坐到最近一次讀到的座位的下一席。
-        val seat = AutotestTable.lastSeat?.let { (it + 1) % members.size } ?: 0
+        val seat = stepTable.lastSeat?.let { (it + 1) % members.size } ?: 0
         val seatOrder = DebugRoomCommand.seatOrder(members, playerId.toKotlinUuid(), seat)
         val matchId = Uuid.random()
         owned.ownedMatchIds += matchId

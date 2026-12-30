@@ -6,7 +6,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.tableprop.v0.M
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestContext
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestRuntime
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestWorldServices
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.AutotestTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.submit
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.worldTime
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.TableOwnedPresentationEntity
@@ -23,6 +22,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.presen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntime
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import net.minecraft.core.BlockPos
 import net.minecraft.sounds.SoundEvents
 import net.minecraft.sounds.SoundSource
 import net.minecraft.world.entity.Entity
@@ -61,7 +61,7 @@ internal suspend fun <T> AutotestContext.cleanupStep(name: String, step: String,
 internal suspend fun AutotestContext.awaitSyncBoundary(): Boolean {
     val baseline = syncSoundCount()
     // 在下一個遊戲刻結束時才播：那一刻的實體追蹤已把之前的實體變化送出，對照聲音排在它們之後。
-    onServer { server -> SyncChime.request(AutotestWorldServices.runtime(server)) }
+    onServer { server -> SyncChime.request(AutotestWorldServices.runtime(server), stepTable.position) }
     return waitUntil { syncSoundCount() > baseline }
 }
 
@@ -72,26 +72,28 @@ private object SyncChime {
     /** 已登記監聽的執行環境。存檔換掉後不保留舊的。 */
     private var registeredFor: WeakReference<WorldRuntime>? = null
 
-    /** 下一個遊戲刻結束時是否要播。 */
-    private var requested = false
+    /** 下一個遊戲刻結束時要播的位置。沒有要播時為 null。 */
+    private var requestedAt: BlockPos? = null
 
     /**
      * 要求在下一個遊戲刻結束時播一次。
      *
      * @param runtime 目前存檔的執行環境。
+     * @param position 播放的位置。
      */
-    fun request(runtime: WorldRuntime) {
+    fun request(runtime: WorldRuntime, position: BlockPos) {
         if (registeredFor?.get() !== runtime) {
             registeredFor = WeakReference(runtime)
-            requested = false
+            requestedAt = null
             runtime.events.onServerTickEnd { server ->
-                if (requested && registeredFor?.get() === runtime) {
-                    requested = false
-                    server.overworld().playSound(null, AutotestTable.POSITION, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.BLOCKS, 1f, 1f)
+                val target = requestedAt
+                if (target != null && registeredFor?.get() === runtime) {
+                    requestedAt = null
+                    server.overworld().playSound(null, target, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.BLOCKS, 1f, 1f)
                 }
             }
         }
-        requested = true
+        requestedAt = position
     }
 }
 
@@ -125,8 +127,8 @@ internal suspend fun AutotestContext.serverWorldTime(): Long = onServer { server
  *
  * @param tableId 牌桌。
  */
-internal fun watchTableTicks(tableId: Uuid) {
-    AutotestWorldServices.debug().tableTickRecorder.watch(tableId, AutotestTable.POSITION, TablePresentationCleaner.SEARCH_RADIUS)
+internal fun AutotestContext.watchTableTicks(tableId: Uuid) {
+    AutotestWorldServices.debug().tableTickRecorder.watch(tableId, stepTable.position, TablePresentationCleaner.SEARCH_RADIUS)
 }
 
 /**
@@ -339,10 +341,10 @@ internal data class RecordedTableContent(val tiles: Set<UUID>, val props: Set<UU
 internal suspend fun AutotestContext.recordTableContent(name: String, tableId: Uuid, matchId: Uuid): RecordedTableContent? {
     val recorded = onServer { server ->
         val level = server.overworld()
-        val area = AABB(AutotestTable.POSITION).inflate(TablePresentationCleaner.SEARCH_RADIUS)
+        val area = AABB(stepTable.position).inflate(TablePresentationCleaner.SEARCH_RADIUS)
         val tiles = level.getEntitiesOfClass(MahjongTileEntity::class.java, area) { it.managedTableId == tableId && it.managedMatchId == matchId }
         val propPresenter = AutotestWorldServices.debug().tablePropPresenter as TableWorldEntityClearer
-        val tableProps = propPresenter.findIn(level, tableId, AutotestTable.POSITION).filter { (it as? MatchOwnedTableProp)?.managedMatchId == matchId }
+        val tableProps = propPresenter.findIn(level, tableId, stepTable.position).filter { (it as? MatchOwnedTableProp)?.managedMatchId == matchId }
         val sticks = level.getEntitiesOfClass(MahjongScoringStickEntity::class.java, area) { it.managedTableId == tableId && it.managedMatchId == matchId }
         val roundInfo = level.getEntitiesOfClass(MahjongRoundInfoEntity::class.java, area) { it.managedTableId == tableId && it.managedMatchId == matchId }
         val tableStatus = level.getEntitiesOfClass(MahjongTableStatusEntity::class.java, area) { it.managedTableId == tableId && it.managedMatchId == matchId }
@@ -373,7 +375,7 @@ internal suspend fun AutotestContext.checkTableCleared(name: String, tableId: Uu
     var leftover: String? = null
     val cleared = waitUntil {
         leftover = onServer { server ->
-            val area = AABB(AutotestTable.POSITION).inflate(TablePresentationCleaner.SEARCH_RADIUS)
+            val area = AABB(stepTable.position).inflate(TablePresentationCleaner.SEARCH_RADIUS)
             val level = server.overworld()
             val tiles = level.getEntitiesOfClass(MahjongTileEntity::class.java, area) { it.managedTableId == tableId }.size
             val presentations = level.getEntitiesOfClass(Entity::class.java, area) { (it as? TableOwnedPresentationEntity)?.managedTableId == tableId }.size

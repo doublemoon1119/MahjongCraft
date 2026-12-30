@@ -5,7 +5,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestJadeTooltip
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStepIds
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.AutotestTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.ensureGameRunning
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.holdLocalTurn
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.objectinfo.ClientObjectInfo
@@ -62,12 +61,12 @@ internal object AutotestObjectInfoStep : AutotestStep {
 
     /** 牌桌結構的每一格都給出同一份桌況。 */
     private suspend fun AutotestContext.checkTable() {
-        val expected = waitBriefly { tableLines(AutotestTable.POSITION).size > TABLE_SUMMARY_LINES }
-        val lines = tableLines(AutotestTable.POSITION)
+        val expected = waitBriefly { tableLines(stepTable.position).size > TABLE_SUMMARY_LINES }
+        val lines = tableLines(stepTable.position)
         if (!check("The table tells its rule, state and round", expected, lines.toString())) return
-        check("The table is told to be in a game", tableText(AutotestTable.POSITION).any { it.isKey(MinecraftObjectInfoKeys.TABLE_PLAYING) }, lines.toString())
+        check("The table is told to be in a game", tableText(stepTable.position).any { it.isKey(MinecraftObjectInfoKeys.TABLE_PLAYING) }, lines.toString())
         val level = checkNotNull(client.level)
-        val parts = BlockPos.betweenClosed(AutotestTable.POSITION.offset(-1, 0, -1), AutotestTable.POSITION.offset(1, 1, 1))
+        val parts = BlockPos.betweenClosed(stepTable.position.offset(-1, 0, -1), stepTable.position.offset(1, 1, 1))
             .map(BlockPos::immutable)
             .filter { level.getBlockState(it).block is MahjongTableBlock }
         val different = parts.filter { tableLines(it) != lines }
@@ -91,7 +90,7 @@ internal object AutotestObjectInfoStep : AutotestStep {
     /** 看著自己的一張手牌時有牌名，而且就是那張牌的牌面。 */
     private suspend fun AutotestContext.lookAtOwnTile() {
         val playerId = checkNotNull(client.player).uuid.toKotlinUuid()
-        val tableId = checkNotNull(AutotestTable.tableId)
+        val tableId = checkNotNull(stepTable.tableId)
         val hand = stateStore().gameSnapshot(tableId)?.players?.firstOrNull { it.id == playerId }?.hand?.standingTiles.orEmpty().map { it.id }
         val tile = tableTiles().filter { stateStore().snapshotTileId(it) in hand }.minByOrNull { it.distanceToSqr(checkNotNull(client.player)) }
         if (!check("The player has a tile in hand", tile != null) || tile == null) return
@@ -129,7 +128,7 @@ internal object AutotestObjectInfoStep : AutotestStep {
     private suspend fun AutotestContext.lookAtTable() {
         val level = checkNotNull(client.level)
         val eye = checkNotNull(client.player).eyePosition
-        val side = Vec3.atCenterOf(AutotestTable.POSITION).let { center -> center.add(eye.subtract(center).multiply(1.0, 0.0, 1.0).normalize()) }
+        val side = Vec3.atCenterOf(stepTable.position).let { center -> center.add(eye.subtract(center).multiply(1.0, 0.0, 1.0).normalize()) }
         val looking = waitBriefly {
             lookAt(side)
             (client.hitResult as? BlockHitResult)?.let { level.getBlockState(it.blockPos).block is MahjongTableBlock } == true
@@ -166,7 +165,7 @@ internal object AutotestObjectInfoStep : AutotestStep {
 
     /** @return 開局的牌桌上全部的牌。 */
     private fun AutotestContext.tableTiles(): List<MahjongTileEntity> = checkNotNull(client.level).entitiesForRendering().filterIsInstance<MahjongTileEntity>()
-        .filter { it.managedTableId == AutotestTable.tableId }
+        .filter { it.managedTableId == stepTable.tableId }
 
     /** @return 畫面上看不到這張牌的牌面時為 true。 */
     private fun MahjongTileEntity.isHidden(): Boolean = isInvisible || tilePose == MahjongTilePose.FACE_DOWN || stateStore().findManagedTileSnapshot(this)?.face == null

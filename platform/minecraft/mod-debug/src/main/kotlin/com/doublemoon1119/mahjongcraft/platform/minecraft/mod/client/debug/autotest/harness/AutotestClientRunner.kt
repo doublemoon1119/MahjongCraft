@@ -245,7 +245,7 @@ internal class AutotestClientRunner(
         logger.info("Autotest step {} started", step.id)
         // 每一步的牌局與情境都固定，而且不受前面執行過哪些步驟影響。
         DebugRandomness.fix("autotest/${step.id}")
-        val context = AutotestContext(client, outputDirectory, step.id, pendingWaits)
+        val context = AutotestContext(client, outputDirectory, step.id, pendingWaits, step.stepTable)
         begin(step.id, context)
         val mark = DebugRealTimeClock.elapsed.markNow()
         AutotestRuntime.drainSounds()
