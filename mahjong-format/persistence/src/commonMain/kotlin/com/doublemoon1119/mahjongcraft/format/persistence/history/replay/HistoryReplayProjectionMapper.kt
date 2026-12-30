@@ -101,9 +101,9 @@ internal object HistoryReplayProjectionMapper {
             }
         }
         require(held.map { it.tileIndex }.distinct().size == held.size) { "Replay tile appears in multiple holding areas" }
-        // 牌河的牌只會因為副露被取走，所以每張取走的牌都是某組副露的來源牌；副露牌不重複，對應的副露只有一組。
-        val meldSources = players.flatMap { player -> player.melds.mapNotNull { it.sourceTile } }.toSet()
-        require(players.all { player -> player.discards.all { !it.isTaken || it.tile in meldSources } }) { "Replay taken discard must be the source of a meld" }
+        // 牌河的牌只會因為副露，或和牌後移到贏家面前的牌區被取走，所以每張取走的牌都是某組副露的來源牌，或在某個牌區內。
+        val claimed = players.flatMapTo(mutableSetOf()) { player -> player.melds.mapNotNull { it.sourceTile } + player.tileAreas.flatMap { it.tiles } }
+        require(players.all { player -> player.discards.all { !it.isTaken || it.tile in claimed } }) { "Replay taken discard must be the source of a meld or in a tile area" }
         val phaseType = phaseType(root)
         val wallPlacements = wallPlacements(root.getValue(ReplaySourceKeys.PHYSICAL_WALL_LAYOUT), wall + reserved, context)
         val discardOrder = refs(root.getValue(ReplaySourceKeys.DISCARD_ORDER), context)
