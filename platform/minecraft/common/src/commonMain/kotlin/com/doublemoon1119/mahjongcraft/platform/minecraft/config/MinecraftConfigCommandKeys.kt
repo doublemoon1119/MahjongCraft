@@ -53,6 +53,9 @@ object MinecraftConfigCommandKeys {
     /** 對局歷史設定區段的顯示名稱。 */
     const val SERVER_CONFIG_SECTION_HISTORY: String = "mahjongcraft.config.section.history"
 
+    /** 伺服器設定的對局數據分類。 */
+    const val SERVER_CONFIG_SECTION_STATISTICS: String = "mahjongcraft.config.section.statistics"
+
     /** 設定頁面的顯示名稱。 */
     const val SETTINGS: String = "mahjongcraft.config.settings"
 
@@ -350,6 +353,36 @@ object MinecraftConfigCommandKeys {
 
     /** SQLite 牌譜資料庫的磁碟空間上限欄位。 */
     const val HISTORY_SQLITE_MAX_DISK_MIB: String = "mahjongcraft.server_config.history_sqlite_max_disk_mib"
+
+    /** 是否記錄對局數據欄位。 */
+    const val STATISTICS_ENABLED: String = "mahjongcraft.server_config.statistics_enabled"
+
+    /** 是否允許查看對局數據欄位。 */
+    const val STATISTICS_QUERY_ENABLED: String = "mahjongcraft.server_config.statistics_query_enabled"
+
+    /** 管理員是否可以查看未公開的玩家欄位。 */
+    const val STATISTICS_ALLOW_ADMIN_QUERY: String = "mahjongcraft.server_config.statistics_allow_admin_query"
+
+    /** 對局數據查詢間隔欄位。 */
+    const val STATISTICS_QUERY_MINIMUM_INTERVAL: String = "mahjongcraft.server_config.statistics_query_minimum_interval"
+
+    /** 對局數據查詢工作上限欄位。 */
+    const val STATISTICS_QUERY_MAX_OUTSTANDING: String = "mahjongcraft.server_config.statistics_query_max_outstanding"
+
+    /** 對局數據拒絕回覆間隔欄位。 */
+    const val STATISTICS_QUERY_REJECTION_REPLY_INTERVAL: String = "mahjongcraft.server_config.statistics_query_rejection_reply_interval"
+
+    /** 預設公開範圍欄位。 */
+    const val STATISTICS_DEFAULT_VISIBILITY: String = "mahjongcraft.server_config.statistics_default_visibility"
+
+    /** 是否允許分享對局數據欄位。 */
+    const val STATISTICS_SHARING_ENABLED: String = "mahjongcraft.server_config.statistics_sharing_enabled"
+
+    /** 分享間隔欄位。 */
+    const val STATISTICS_SHARE_INTERVAL: String = "mahjongcraft.server_config.statistics_share_interval"
+
+    /** 分享有效時間欄位。 */
+    const val STATISTICS_SHARE_DURATION: String = "mahjongcraft.server_config.statistics_share_duration"
 
     /** 保留斷線玩家座位選項。 */
     const val KEEP_SEAT: String = "mahjongcraft.server_config.option.keep_seat"

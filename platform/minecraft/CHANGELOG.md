@@ -77,6 +77,11 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
   finished at each rank, your last 10 ranks and more, such as the riichi rate. `/mahjongcraft_client statistics screen`
   and a key opens it too. Each rule is counted separately. You can limit it to the last 100 matches or to matches with
   other players. Matches still in the history are added once; from then on clearing the history does not change it.
+- Sharing match data: a button posts your match data in the chat for everyone to open. It is private by default; a share
+  of private data works for 10 minutes or until you stop sharing. You can also make it public, and search for the match
+  data of other players, including offline ones. Server administrators may see private data.
+- Server settings: `[statistics]` turns match data, viewing it and sharing it on or off, and sets the default visibility,
+  the time between shares and how long a share works.
 - Replays: tiles discarded right after being drawn look darker in the discards. This can be turned off in the
   visibility settings of the replay. It also works for matches saved earlier.
 - Replays show what each player waits for, with how many are left and states such as furiten, and mark the tiles in hand
@@ -211,9 +216,12 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
   可以進入或離開滑鼠模式。
 - [指令說明](https://github.com/doublemoon1119/MahjongCraft/blob/main/platform/minecraft/commands.md)（英文）列出所有指令。
 - 日本麻將：四人與三人的房間設定都可以關閉包牌。
-- 對局數據：對局歷史新增「對局數據」按鈕，顯示自己的對局數、局數、平均順位、和牌率、放銃率、各名次的比例與最近 10 場的名次。
-  各規則分開計算，可以只看最近 100 場或有其他玩家的對局。還留在對局歷史中的對局會自動加入一次，之後清除對局歷史不影響對局數據。
-  只有自己看得到自己的對局數據。
+- 對局數據：麻將手冊新增「對局數據」，顯示平均順位、和牌率、放銃率、各名次的比例、最近 10 場的名次，以及立直率等規則的項目。
+  也可以用 `/mahjongcraft_client statistics screen` 或按鍵開啟。各規則分開計算，可以只看最近 100 場或有其他玩家的對局。
+  還留在對局歷史中的對局會自動加入一次，之後清除對局歷史不影響對局數據。
+- 分享對局數據：按下「分享」會在聊天室送出訊息，所有玩家都能點開查看。對局數據預設只有自己看得到，這時分享在 10 分鐘內有效，
+  也可以提前停止。可以改成公開，也可以搜尋其他玩家的對局數據，包括離線的玩家。伺服器管理員可能看得到未公開的對局數據。
+- 伺服器設定：`[statistics]` 可以開關對局數據、查看與分享，並設定預設的公開範圍、分享的間隔與有效時間。
 - 牌譜回放：摸進後直接打出的牌在牌河中會變暗，以前保存的牌譜也適用。可以在回放的可見性設定關閉。
 - 牌譜回放：列出各家聽哪些牌、剩餘張數與振聽等狀態，手牌中會放銃的牌以紅色標示，可以在回放的可見性設定各自關閉。
   0.4.0 的牌譜只列出各家聽的牌，川麻選了定缺的玩家不列出。

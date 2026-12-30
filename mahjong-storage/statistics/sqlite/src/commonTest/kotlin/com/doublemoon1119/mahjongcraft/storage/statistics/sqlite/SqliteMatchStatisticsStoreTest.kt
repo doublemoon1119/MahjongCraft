@@ -8,10 +8,12 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.Play
 import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.PlayerStatisticsItemCount
 import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.PlayerStatisticsItemKind
 import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.PlayerStatisticsQuery
+import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.PlayerStatisticsVisibility
 import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.RoundWinRecord
 import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.StatisticsContribution
 import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.StatisticsHumanFilter
 import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.StatisticsParticipant
+import com.doublemoon1119.mahjongcraft.flow.server.statistics.storage.StatisticsPlayerRecord
 import com.doublemoon1119.mahjongcraft.storage.common.testing.SilentStorageLog
 import com.doublemoon1119.mahjongcraft.storage.common.testing.createTestDirectory
 import com.doublemoon1119.mahjongcraft.storage.common.testing.executeSql
@@ -54,6 +56,47 @@ class SqliteMatchStatisticsStoreTest {
         assertEquals(PlayerStatistics.EMPTY, store.readStatistics(ai, ALL))
         assertEquals(listOf(RULE), store.readPlayedRuleModuleIds(first))
         store.close()
+    }
+
+    /** 丟棄的對局不再收下更新，打完後由牌譜補算才列入。 */
+    @Test
+    fun `a discarded match can only be imported`() = runTest {
+        val store = open(newPath())
+        val matchId = Uuid.random()
+        store.record(started(matchId), 1L)
+        store.discard(matchId)
+        store.record(completed(matchId, revision = 9), 3L)
+        assertFalse(store.isCounted(matchId))
+
+        assertEquals(1, store.importCompleted(listOf(match(endedAt = 5L, rank = 1, humans = 2).copy(matchId = matchId))))
+        assertTrue(store.isCounted(matchId))
+        store.close()
+    }
+
+    /** 公開範圍在重新開啟後保留，沒有選擇過或沒有對局的玩家也列在結果中。 */
+    @Test
+    fun `the chosen visibility is kept`() = runTest {
+        val path = newPath()
+        open(path).apply {
+            val played = match(endedAt = 5L, rank = 1, humans = 2)
+            importCompleted(listOf(played.copy(players = listOf(played.players[0], played.players[1].copy(playerId = second)))))
+            writeVisibility(first, PlayerStatisticsVisibility.PUBLIC)
+            writeVisibility(ai, PlayerStatisticsVisibility.PUBLIC)
+            writeVisibility(ai, PlayerStatisticsVisibility.ONLY_SELF)
+            close()
+        }
+
+        open(path).apply {
+            assertEquals(
+                expected = mapOf(
+                    first to StatisticsPlayerRecord(visibility = PlayerStatisticsVisibility.PUBLIC, hasMatches = true),
+                    second to StatisticsPlayerRecord(visibility = null, hasMatches = true),
+                    ai to StatisticsPlayerRecord(visibility = PlayerStatisticsVisibility.ONLY_SELF, hasMatches = false),
+                ),
+                actual = readPlayers(setOf(first, second, ai)),
+            )
+            close()
+        }
     }
 
     /** 對局跨越關閉與重新開啟時，之前記下的和牌仍然列入。 */

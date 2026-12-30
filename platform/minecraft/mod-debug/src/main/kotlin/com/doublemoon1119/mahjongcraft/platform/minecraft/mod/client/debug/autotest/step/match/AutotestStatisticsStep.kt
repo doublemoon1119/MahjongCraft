@@ -6,27 +6,45 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.Play
 import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.PlayerStatisticsItemCount
 import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.PlayerStatisticsItemRegistry
 import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.PlayerStatisticsQuery
+import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.PlayerStatisticsVisibility
 import com.doublemoon1119.mahjongcraft.flow.server.statistics.storage.MatchStatisticsStore
 import com.doublemoon1119.mahjongcraft.format.protocol.message.StatisticsHumanFilterDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.StatisticsSharingActionDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.toDomain
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestContext
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestRuntime
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStep
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStepTickLease
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestWorldServices
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.hasKey
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.withSmallInterface
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.statistics.PlayerStatisticsScreenController
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.theme.BuiltInResourcePack
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.theme.ResourcePackSelection
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.theme.ThemeSwitchResult
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.theme.ThemeSwitcher
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestWaitOutcome
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestWaitResult
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.statistics.PlayerStatisticsQueryService
+import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftMessageKeys
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import org.koin.core.context.GlobalContext
 import kotlin.uuid.Uuid
 import kotlin.uuid.toKotlinUuid
 
 /**
- * 對局數據畫面：以指令開啟，依規則與對手篩選，並在小視窗與沒有符合的對局時截圖。
+ * 對局數據畫面：以指令開啟，依規則與對手篩選，並在小視窗與沒有符合的對局時截圖。接著分享、公開，並從玩家清單與分享查看另一位玩家。
+ *
+ * 接著依伺服器停止記錄、關閉查閱與更換主題的狀態各截圖一次。
  *
  * 直接在伺服器的對局數據資料庫加入本機玩家的對局，數字固定，不必真的打完很多場。
  */
 internal object AutotestStatisticsStep : AutotestStep {
     override val id: String = "statistics"
+
+    /** 更換主題重新載入資源時遊戲會暫停，不能在加速中進行。 */
+    override val tickLease: AutotestStepTickLease = AutotestStepTickLease.NONE
 
     override suspend fun run(context: AutotestContext) {
         val attached = AutotestWorldServices.runtime().services.matchStatistics.store != null
@@ -43,9 +61,133 @@ internal object AutotestStatisticsStep : AutotestStep {
             context.screenshot("statistics-three-player")
             if (!context.show(THREE_PLAYER_RIICHI, StatisticsHumanFilterDto.HUMANS_ONLY, minimum = 0)) return
             context.screenshot("statistics-no-match")
+            context.runSharing()
+            context.runServerSettings()
+            context.runTheme()
         } finally {
+            queries().automationTreatsWorldAsShared = false
             context.client.setScreen(null)
         }
+    }
+
+    /** 分享與停止分享自己的對局數據，再查看另一位離線玩家。單人世界視為已經開放給其他玩家。 */
+    private suspend fun AutotestContext.runSharing() {
+        queries().automationTreatsWorldAsShared = true
+        if (!reopen()) return
+        AutotestRuntime.clearChat()
+        if (!changeSharing("The match data is shared", StatisticsSharingActionDto.SHARE) { it.remainingShare != null && !it.isPublic }) return
+        client.setScreen(null)
+        if (!check("The share is announced in chat", waitUntil { AutotestRuntime.peekChat().any { it.hasKey(MinecraftMessageKeys.STATISTICS_SHARED) } })) return
+        screenshot("statistics-chat", keepChat = true)
+        if (!reopen()) return
+        if (!check("The share outlives the screen", screens().automationSharing()?.remainingShare != null)) return
+        screenshot("statistics-shared")
+        withSmallInterface { screenshot("statistics-shared-small") }
+        if (!changeSharing("The share is stopped", StatisticsSharingActionDto.STOP_SHARING) { it.remainingShare == null }) return
+        if (!changeSharing("The match data is public", StatisticsSharingActionDto.MAKE_PUBLIC) { it.isPublic }) return
+        if (!changeSharing("The match data is private again", StatisticsSharingActionDto.MAKE_PRIVATE) { !it.isPublic }) return
+        client.setScreen(null)
+
+        val names = AutotestWorldServices.runtime().services.playerIdentityStore
+        val others = listOf("AutotestAlice", "AutotestBob").associateWith { Uuid.random() }
+        onServer { others.forEach { (name, id) -> names.remember(id, name) } }
+        val alice = others.getValue("AutotestAlice")
+        store().importCompleted(others.values.flatMap(::matches))
+        store().writeVisibility(alice, PlayerStatisticsVisibility.PUBLIC)
+        screens().automationSearch("Autotest")
+        val found = awaitOutcome("the other players") {
+            screens().automationPlayers()?.takeIf { it.size >= others.size }?.let { AutotestWaitOutcome.Ready(it) } ?: AutotestWaitOutcome.Pending("The players are loading")
+        }
+        val rows = (found as? AutotestWaitResult.Ready)?.value.orEmpty()
+        if (!check("The search finds offline players with match data", rows.map { it.name }.containsAll(others.keys), "$found")) return
+        screenshot("statistics-players")
+        screens().automationOpenShared(alice, RIICHI)
+        if (!awaitMatches("The match data of another player opens", RIICHI, RIICHI_RANKS.size)) return
+        screenshot("statistics-other-player")
+        store().writeVisibility(alice, PlayerStatisticsVisibility.ONLY_SELF)
+    }
+
+    /** 伺服器停止記錄時仍可查看並說明原因，關閉查閱時說明無法查看。結束時還原設定。 */
+    private suspend fun AutotestContext.runServerSettings() {
+        val configState = onServer { server -> AutotestWorldServices.services(server).configState }
+        val original = configState.current
+        try {
+            onServer { configState.replace(original.copy(statistics = original.statistics.copy(enabled = false))) }
+            if (!reopen()) return
+            if (!check("The answer says that recording is off", screens().automationResponse()?.recordingEnabled == false)) return
+            screenshot("statistics-recording-off")
+            client.setScreen(null)
+            onServer { configState.replace(original.copy(statistics = original.statistics.copy(queryEnabled = false))) }
+            screens().openFromCommand()
+            if (!check("The query is refused while queries are off", waitUntil { screens().automationFailed() })) return
+            screenshot("statistics-query-off")
+        } finally {
+            withContext(NonCancellable) {
+                client.setScreen(null)
+                onServer { configState.replace(original) }
+            }
+        }
+    }
+
+    /** 換上內建主題後開啟畫面與玩家清單，結束時還原原本的外觀。 */
+    private suspend fun AutotestContext.runTheme() {
+        val title = BuiltInResourcePack.WOODEN.title.string
+        val theme = GlobalContext.get().get<ResourcePackSelection>().themes().find { it.title.string == title }
+        if (!check("The built-in theme is listed for the statistics", theme != null) || theme == null) return
+        try {
+            if (!switchTheme(theme.id) || !reopen()) return
+            screenshot("statistics-theme")
+            withSmallInterface { screenshot("statistics-theme-small") }
+            screens().automationSearch("Autotest")
+            if (!check("The players load with the theme", waitUntil { !screens().automationPlayers().isNullOrEmpty() })) return
+            screenshot("statistics-theme-players")
+        } finally {
+            withContext(NonCancellable) {
+                client.setScreen(null)
+                switchTheme(null)
+            }
+        }
+    }
+
+    /**
+     * 更換主題並等資源載入完成。
+     *
+     * @param theme 主題的資源包識別碼。null 表示預設外觀。
+     * @return 套用成功時為 true。
+     */
+    private suspend fun AutotestContext.switchTheme(theme: String?): Boolean {
+        client.setScreen(null)
+        var result: ThemeSwitchResult? = null
+        val started = GlobalContext.get().get<ThemeSwitcher>().switchTo(theme) { result = it }
+        waitUntil { !started || result != null && client.overlay == null }
+        return check("The theme changes to ${theme ?: "the default look"}", result == ThemeSwitchResult.APPLIED, "result $result")
+    }
+
+    /**
+     * 關閉畫面後重新開啟，選回日麻。
+     *
+     * @return 取得日麻的對局數據時為 true。
+     */
+    private suspend fun AutotestContext.reopen(): Boolean {
+        client.setScreen(null)
+        screens().openFromCommand()
+        return awaitMatches("The statistics open again", RIICHI, matchCount = null) && show(RIICHI, StatisticsHumanFilterDto.ALL, minimum = RIICHI_RANKS.size)
+    }
+
+    /**
+     * 改變公開或分享狀態並等待結果。
+     *
+     * @param what 檢查的內容。
+     * @param action 動作。
+     * @param expected 動作之後應有的狀態。
+     * @return 符合時為 true。
+     */
+    private suspend fun AutotestContext.changeSharing(what: String, action: StatisticsSharingActionDto, expected: (PlayerStatisticsScreenController.AutomationSharing) -> Boolean): Boolean {
+        screens().automationChangeSharing(action)
+        val changed = awaitOutcome("the sharing state") {
+            screens().automationSharing()?.let { AutotestWaitOutcome.Ready(it) } ?: AutotestWaitOutcome.Pending("The sharing state is changing")
+        }
+        return check(what, (changed as? AutotestWaitResult.Ready)?.value?.let(expected) == true, "$changed")
     }
 
     /**
@@ -138,6 +280,9 @@ internal object AutotestStatisticsStep : AutotestStep {
             is PlayerStatisticsItem.MatchShare -> PlayerStatisticsItemCount(total = 0, base = 1)
         }
     }
+
+    /** @return 伺服器的對局數據查詢。 */
+    private fun queries(): PlayerStatisticsQueryService = AutotestWorldServices.runtime().services.statisticsQueries
 
     /** @return 對局數據畫面的入口。 */
     private fun screens(): PlayerStatisticsScreenController = GlobalContext.get().get()

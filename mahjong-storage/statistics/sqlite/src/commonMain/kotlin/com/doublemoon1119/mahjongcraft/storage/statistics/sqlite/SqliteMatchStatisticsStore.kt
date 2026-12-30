@@ -9,11 +9,13 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.Matc
 import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.PlayerStatistics
 import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.PlayerStatisticsItemCount
 import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.PlayerStatisticsQuery
+import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.PlayerStatisticsVisibility
 import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.RoundWinRecord
 import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.StatisticsContribution
 import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.StatisticsHumanFilter
 import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.StatisticsParticipant
 import com.doublemoon1119.mahjongcraft.flow.server.statistics.storage.MatchStatisticsStore
+import com.doublemoon1119.mahjongcraft.flow.server.statistics.storage.StatisticsPlayerRecord
 import com.doublemoon1119.mahjongcraft.storage.common.sqlite.SqliteConnections
 import com.doublemoon1119.mahjongcraft.storage.common.sqlite.SqliteDatabase
 import com.doublemoon1119.mahjongcraft.storage.common.sqlite.SqliteSchemaMigrations
@@ -133,6 +135,29 @@ class SqliteMatchStatisticsStore private constructor(private val sqlite: SqliteD
 
     override suspend fun readPlayedRuleModuleIds(playerId: Uuid): List<String> = sqlite.transaction {
         database.statisticsPlayerMatchQueries.playedRuleModuleIds(playerId.toString()).awaitAsList()
+    }
+
+    override suspend fun discard(matchId: Uuid) = sqlite.writeTransaction { deleteActive(matchId.toString()) }
+
+    override suspend fun readPlayers(playerIds: Set<Uuid>): Map<Uuid, StatisticsPlayerRecord> {
+        require(playerIds.size <= MatchStatisticsStore.MAX_PLAYER_RECORDS) { "At most ${MatchStatisticsStore.MAX_PLAYER_RECORDS} players can be read at once" }
+        return sqlite.transaction {
+            val ids = playerIds.map { it.toString() }
+            val settings = database.statisticsPlayerQueries.selectForPlayers(ids).awaitAsList().associate { it.player_id to it.is_public }
+            val withMatches = database.statisticsPlayerMatchQueries.playersWithMatches(ids).awaitAsList().toSet()
+            playerIds.associateWith { playerId ->
+                val id = playerId.toString()
+                StatisticsPlayerRecord(
+                    visibility = settings[id]?.let { if (it != 0L) PlayerStatisticsVisibility.PUBLIC else PlayerStatisticsVisibility.ONLY_SELF },
+                    hasMatches = id in withMatches,
+                )
+            }
+        }
+    }
+
+    override suspend fun writeVisibility(playerId: Uuid, visibility: PlayerStatisticsVisibility) = sqlite.writeTransaction {
+        database.statisticsPlayerQueries.upsert(playerId.toString(), (visibility == PlayerStatisticsVisibility.PUBLIC).toLong())
+        Unit
     }
 
     /**

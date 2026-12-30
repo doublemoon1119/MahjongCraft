@@ -422,6 +422,7 @@ CLASS com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerC
   table: com.doublemoon1119.mahjongcraft.platform.minecraft.config.TablePolicyTomlDto (optional)
   mahjong-tile: com.doublemoon1119.mahjongcraft.platform.minecraft.config.MahjongTileTomlDto (optional)
   history: com.doublemoon1119.mahjongcraft.platform.minecraft.config.HistoryTomlDto (optional)
+  statistics: com.doublemoon1119.mahjongcraft.platform.minecraft.config.StatisticsTomlDto (optional)
 CLASS com.doublemoon1119.mahjongcraft.platform.minecraft.config.OfflinePlayersTomlDto
   pause-timeout-seconds: kotlin.Long (optional)
 CLASS com.doublemoon1119.mahjongcraft.platform.minecraft.config.PlayerDisconnectionTomlDto
@@ -433,6 +434,17 @@ CLASS com.doublemoon1119.mahjongcraft.platform.minecraft.config.RulesTomlDto
   selectable: List<kotlin.String> (optional)
 CLASS com.doublemoon1119.mahjongcraft.platform.minecraft.config.SqliteHistoryTomlDto
   max-disk-mib: kotlin.Long (optional)
+CLASS com.doublemoon1119.mahjongcraft.platform.minecraft.config.StatisticsTomlDto
+  enabled: kotlin.Boolean (optional)
+  query-enabled: kotlin.Boolean (optional)
+  allow-admin-query: kotlin.Boolean (optional)
+  query-minimum-interval-ms: kotlin.Long (optional)
+  query-max-outstanding: kotlin.Int (optional)
+  query-rejection-reply-interval-ms: kotlin.Long (optional)
+  default-visibility: kotlin.String (optional)
+  sharing-enabled: kotlin.Boolean (optional)
+  share-interval-seconds: kotlin.Long (optional)
+  share-duration-minutes: kotlin.Long (optional)
 CLASS com.doublemoon1119.mahjongcraft.platform.minecraft.config.TablePolicyTomlDto
   break-policy: kotlin.String (optional)
   orphaned-policy: kotlin.String (optional)

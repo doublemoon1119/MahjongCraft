@@ -230,6 +230,11 @@ mahjongcraft:round_result S2CChannel to client com.doublemoon1119.mahjongcraft.p
 mahjongcraft:round_result_identity S2CRoundResultIdentityChannel to client binary frame
 mahjongcraft:set_auto_sort_hand C2SChannel to server kotlin.Boolean max 64 bytes
 mahjongcraft:settlement_page_confirmation C2SChannel to server com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.SettlementPageConfirmationDto max 256 bytes
+mahjongcraft:statistics_players_request C2SChannel to server statistics_players_request max 4096 bytes
+mahjongcraft:statistics_players_response S2CChannel to client statistics_players_response max 131072 bytes
+mahjongcraft:statistics_query_settings S2CChannel to client com.doublemoon1119.mahjongcraft.platform.minecraft.history.HistoryQuerySettingsPayload max 4096 bytes
+mahjongcraft:statistics_sharing_request C2SChannel to server statistics_sharing_request max 4096 bytes
+mahjongcraft:statistics_sharing_response S2CChannel to client statistics_sharing_response max 4096 bytes
 mahjongcraft:table_occupancy S2CChannel to client com.doublemoon1119.mahjongcraft.platform.minecraft.room.TableOccupancyPayloadDto
 mahjongcraft:table_space_obstruction S2CChannel to client com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableSpaceObstructionPayloadDto
 

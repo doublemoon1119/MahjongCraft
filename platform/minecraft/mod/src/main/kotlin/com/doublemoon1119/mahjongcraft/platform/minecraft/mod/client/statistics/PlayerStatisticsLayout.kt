@@ -13,6 +13,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.His
  * - 工具列由左到右為「規則」「範圍」「對手」的標籤與選擇按鈕，重新整理靠右。寬度放不下時改排兩列：第一列為規則與重新整理，
  *   第二列為範圍與對手。
  * - 卡片由上到下為玩家、三個主要數字、名次比例與最近名次、詳細資訊。名次比例與最近名次在內容夠寬時並排。
+ * - 玩家卡片右側放公開範圍與查看其他玩家；內容較窄時移到名稱下方的第二列。
  * - 卡片位置以內容上界為 0 計算，繪製時扣掉捲動偏移。
  * - 純資料，不依賴任何 Minecraft 型別。文字寬度由呼叫端量好傳入。
  *
@@ -21,6 +22,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.His
  * @property ruleLabelWidth 「規則」標籤的文字寬度。
  * @property periodLabelWidth 「範圍」標籤的文字寬度。
  * @property humansLabelWidth 「對手」標籤的文字寬度。
+ * @property visibilityLabelWidth 「公開範圍」標籤的文字寬度。玩家卡片沒有公開範圍與查看其他玩家時為 null。
  * @property hasStatus 工具列下方是否有一行狀態文字。
  * @property rankCount 名次比例的列數。
  * @property detailCount 詳細資訊的項目數。
@@ -31,6 +33,7 @@ internal data class PlayerStatisticsLayout(
     val ruleLabelWidth: Int,
     val periodLabelWidth: Int,
     val humansLabelWidth: Int,
+    val visibilityLabelWidth: Int?,
     val hasStatus: Boolean,
     val rankCount: Int,
     val detailCount: Int,
@@ -38,9 +41,12 @@ internal data class PlayerStatisticsLayout(
     /** 內容寬度、底部按鈕列與捲軸位置。 */
     val frame: HistoryPageFrame = HistoryPageFrame(windowWidth = windowWidth, windowHeight = windowHeight)
 
+    /** 排成一列時，規則選擇器以外的內容佔用後剩下的寬度。 */
+    private val ruleRoom: Int = frame.contentWidth - ruleLabelWidth - periodLabelWidth - humansLabelWidth - LABEL_GAP * SELECTOR_COUNT - PERIOD_WIDTH - HUMANS_WIDTH -
+        GROUP_GAP * SELECTOR_COUNT - REFRESH_WIDTH
+
     /** 工具列是否排成一列。 */
-    val singleRowToolbar: Boolean = ruleLabelWidth + periodLabelWidth + humansLabelWidth + LABEL_GAP * SELECTOR_COUNT + RULE_WIDTH + PERIOD_WIDTH + HUMANS_WIDTH +
-        GROUP_GAP * SELECTOR_COUNT + REFRESH_WIDTH <= frame.contentWidth
+    val singleRowToolbar: Boolean = ruleRoom >= RULE_WIDTH
 
     /** 重新整理按鈕。 */
     val refresh: Bounds = Bounds(x = frame.contentRight - REFRESH_WIDTH, y = TOOLBAR_TOP, width = REFRESH_WIDTH, height = BUTTON_HEIGHT)
@@ -52,7 +58,7 @@ internal data class PlayerStatisticsLayout(
     val rule: Bounds = selector(
         left = ruleLabelX + ruleLabelWidth + LABEL_GAP,
         top = TOOLBAR_TOP,
-        singleRowWidth = RULE_WIDTH,
+        singleRowWidth = ruleRoom,
         twoRowRight = refresh.x - GROUP_GAP,
     )
 
@@ -94,14 +100,32 @@ internal data class PlayerStatisticsLayout(
 
     override val contentHeight: Int get() = contentBottom - contentTop
 
+    /** 名次比例與最近名次是否並排。 */
+    val ranksBesideRecent: Boolean = frame.contentWidth >= SIDE_BY_SIDE_WIDTH
+
+    /** 玩家卡片的公開範圍與查看其他玩家是否在名稱下方另起一列。 */
+    private val hasPlayerControlRow: Boolean = visibilityLabelWidth != null && !ranksBesideRecent
+
     /** 玩家卡片。 */
-    val player: Bounds = card(top = 0, height = PLAYER_HEIGHT)
+    val player: Bounds = card(top = 0, height = if (hasPlayerControlRow) PLAYER_HEIGHT + BUTTON_HEIGHT + ROW_GAP else PLAYER_HEIGHT)
+
+    /** 玩家卡片中按鈕的上界，以內容上界為 0。 */
+    private val playerControlTop: Int = if (hasPlayerControlRow) PLAYER_HEIGHT - ROW_GAP / 2 else (PLAYER_HEIGHT - BUTTON_HEIGHT) / 2
+
+    /** 查看其他玩家按鈕，以內容上界為 0。 */
+    val browse: Bounds = Bounds(x = player.right - CARD_PADDING - BROWSE_WIDTH, y = playerControlTop, width = BROWSE_WIDTH, height = BUTTON_HEIGHT)
+
+    /** 公開範圍按鈕，以內容上界為 0。 */
+    val visibility: Bounds = Bounds(x = browse.x - GROUP_GAP - VISIBILITY_WIDTH, y = playerControlTop, width = VISIBILITY_WIDTH, height = BUTTON_HEIGHT)
+
+    /** 「公開範圍」標籤的左界。 */
+    val visibilityLabelX: Int = visibility.x - LABEL_GAP - (visibilityLabelWidth ?: 0)
+
+    /** 玩家卡片中文字可以使用的右界。 */
+    val playerTextRight: Int = if (visibilityLabelWidth == null || hasPlayerControlRow) player.right - CARD_PADDING else visibilityLabelX - GROUP_GAP
 
     /** 主要數字卡片。 */
     val headline: Bounds = card(top = player.bottom + CARD_GAP, height = HEADLINE_HEIGHT)
-
-    /** 名次比例與最近名次是否並排。 */
-    val ranksBesideRecent: Boolean = frame.contentWidth >= SIDE_BY_SIDE_WIDTH
 
     /** 名次比例與最近名次卡片的寬度與左界。 */
     private val rankCards = ButtonRowLayout(left = frame.contentLeft, width = frame.contentWidth.coerceAtLeast(CARD_GAP + 2), buttonCount = 2, gap = CARD_GAP)
@@ -240,23 +264,29 @@ internal data class PlayerStatisticsLayout(
         /** 工具列的選擇按鈕數：規則、範圍與對手。 */
         const val SELECTOR_COUNT: Int = 3
 
-        /** 單列工具列中規則選擇器的寬度。 */
+        /** 單列工具列中規則選擇器至少需要的寬度。剩下的寬度也給它。 */
         const val RULE_WIDTH: Int = 96
 
         /** 單列工具列中範圍按鈕的寬度。 */
-        const val PERIOD_WIDTH: Int = 72
+        const val PERIOD_WIDTH: Int = 70
 
         /** 單列工具列中對手按鈕的寬度。 */
-        const val HUMANS_WIDTH: Int = 72
+        const val HUMANS_WIDTH: Int = 70
 
         /** 重新整理按鈕的寬度。 */
-        const val REFRESH_WIDTH: Int = 60
+        const val REFRESH_WIDTH: Int = 52
+
+        /** 公開範圍按鈕的寬度。 */
+        const val VISIBILITY_WIDTH: Int = 60
+
+        /** 查看其他玩家按鈕的寬度。 */
+        const val BROWSE_WIDTH: Int = 80
 
         /** 標籤與按鈕之間的距離。 */
         const val LABEL_GAP: Int = 6
 
         /** 工具列各組之間的距離。 */
-        const val GROUP_GAP: Int = 12
+        const val GROUP_GAP: Int = 8
 
         /** 兩列工具列之間的距離。 */
         const val ROW_GAP: Int = 4

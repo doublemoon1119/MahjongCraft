@@ -22,6 +22,7 @@ class PlayerStatisticsLayoutTest {
                 )
                 val groups = listOf(
                     labels + listOf(layout.rule, layout.period, layout.humans, layout.refresh),
+                    listOf(layout.visibility, layout.browse, Bounds(layout.visibilityLabelX, layout.visibility.y, LABEL_WIDTH, layout.visibility.height)),
                     listOf(layout.player, layout.headline, layout.ranks, layout.recent, layout.details),
                     List(PlayerStatisticsLayout.HEADLINE_COUNT, layout::headline),
                     (1..ranks).map(layout::rankRow),
@@ -31,6 +32,7 @@ class PlayerStatisticsLayoutTest {
                     group.forEach { assertTrue(it.x >= layout.frame.contentLeft && it.right <= layout.frame.contentRight, "$width: $it") }
                     group.forEachIndexed { index, first -> group.drop(index + 1).forEach { assertTrue(first.isApartFrom(it), "$width: $first $it") } }
                 }
+                assertTrue(layout.visibility.y >= layout.player.y && layout.visibility.bottom <= layout.player.bottom)
                 assertTrue(layout.rankRow(ranks).bottom <= layout.ranks.bottom)
                 assertTrue(layout.detail(DETAIL_COUNT - 1).bottom <= layout.details.bottom)
                 assertEquals(layout.details.bottom, layout.cardsHeight)
@@ -61,6 +63,8 @@ class PlayerStatisticsLayoutTest {
         assertFalse(narrow.singleRowToolbar || narrow.ranksBesideRecent)
         assertTrue(narrow.recent.y >= narrow.ranks.bottom)
         assertTrue(narrow.period.y >= narrow.rule.bottom)
+        assertTrue(wide.playerTextRight < wide.visibilityLabelX)
+        assertTrue(narrow.visibility.y > wide.visibility.y && narrow.player.height > wide.player.height)
     }
 
     /** 有狀態文字時卡片往下移，讓出文字的位置，卡片下界不變。 */
@@ -89,6 +93,7 @@ class PlayerStatisticsLayoutTest {
         ruleLabelWidth = LABEL_WIDTH,
         periodLabelWidth = LABEL_WIDTH,
         humansLabelWidth = LABEL_WIDTH,
+        visibilityLabelWidth = LABEL_WIDTH,
         hasStatus = hasStatus,
         rankCount = ranks,
         detailCount = DETAIL_COUNT,

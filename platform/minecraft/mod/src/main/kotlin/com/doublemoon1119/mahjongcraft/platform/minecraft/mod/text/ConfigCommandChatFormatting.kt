@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text
 
+import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.PlayerStatisticsVisibility
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.metadata.v0.MinecraftModMetadata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.DisconnectedPlayerPolicy
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftClientConfigScreenKeys
@@ -8,6 +9,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MissingAiPlayerPolicy
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.OrphanedTablePolicy
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.TableBreakPolicy
+import com.doublemoon1119.mahjongcraft.platform.minecraft.statistics.MinecraftStatisticsScreenKeys
 import net.minecraft.ChatFormatting
 import net.minecraft.network.chat.ClickEvent
 import net.minecraft.network.chat.Component
@@ -175,6 +177,51 @@ fun serverConfigSections(config: MinecraftServerConfig): List<ConfigPresentation
             ),
         ),
     ),
+    ConfigPresentationSection(
+        name = Component.translatable(MinecraftConfigCommandKeys.SERVER_CONFIG_SECTION_STATISTICS),
+        entries = listOf(
+            ConfigPresentationEntry(
+                name = Component.translatable(MinecraftConfigCommandKeys.STATISTICS_ENABLED),
+                displayedValue = clientBooleanText(config.statistics.enabled),
+            ),
+            ConfigPresentationEntry(
+                name = Component.translatable(MinecraftConfigCommandKeys.STATISTICS_QUERY_ENABLED),
+                displayedValue = clientBooleanText(config.statistics.queryEnabled),
+            ),
+            ConfigPresentationEntry(
+                name = Component.translatable(MinecraftConfigCommandKeys.STATISTICS_ALLOW_ADMIN_QUERY),
+                displayedValue = clientBooleanText(config.statistics.allowAdminQuery),
+            ),
+            ConfigPresentationEntry(
+                name = Component.translatable(MinecraftConfigCommandKeys.STATISTICS_QUERY_MINIMUM_INTERVAL),
+                displayedValue = Component.literal("${config.statistics.queryMinimumInterval.inWholeMilliseconds} ms"),
+            ),
+            ConfigPresentationEntry(
+                name = Component.translatable(MinecraftConfigCommandKeys.STATISTICS_QUERY_MAX_OUTSTANDING),
+                displayedValue = Component.literal(config.statistics.queryMaxOutstanding.toString()),
+            ),
+            ConfigPresentationEntry(
+                name = Component.translatable(MinecraftConfigCommandKeys.STATISTICS_QUERY_REJECTION_REPLY_INTERVAL),
+                displayedValue = Component.literal("${config.statistics.queryRejectionReplyInterval.inWholeMilliseconds} ms"),
+            ),
+            ConfigPresentationEntry(
+                name = Component.translatable(MinecraftConfigCommandKeys.STATISTICS_DEFAULT_VISIBILITY),
+                displayedValue = Component.translatable(config.statistics.defaultVisibility.translationKey),
+            ),
+            ConfigPresentationEntry(
+                name = Component.translatable(MinecraftConfigCommandKeys.STATISTICS_SHARING_ENABLED),
+                displayedValue = clientBooleanText(config.statistics.sharingEnabled),
+            ),
+            ConfigPresentationEntry(
+                name = Component.translatable(MinecraftConfigCommandKeys.STATISTICS_SHARE_INTERVAL),
+                displayedValue = Component.literal(config.statistics.shareInterval.inWholeSeconds.toString()),
+            ),
+            ConfigPresentationEntry(
+                name = Component.translatable(MinecraftConfigCommandKeys.STATISTICS_SHARE_DURATION),
+                displayedValue = Component.literal(config.statistics.shareDuration.inWholeMinutes.toString()),
+            ),
+        ),
+    ),
 )
 
 /**
@@ -304,6 +351,13 @@ fun bracketedInteractiveLabel(
 internal fun clientBooleanText(enabled: Boolean): Component = Component.translatable(
     if (enabled) MinecraftClientConfigScreenKeys.ENABLED else MinecraftClientConfigScreenKeys.DISABLED,
 )
+
+/** 對局數據公開範圍的本地化選項鍵。 */
+private val PlayerStatisticsVisibility.translationKey: String
+    get() = when (this) {
+        PlayerStatisticsVisibility.ONLY_SELF -> MinecraftStatisticsScreenKeys.VISIBILITY_ONLY_SELF
+        PlayerStatisticsVisibility.PUBLIC -> MinecraftStatisticsScreenKeys.VISIBILITY_PUBLIC
+    }
 
 /** 斷線玩家政策的本地化選項鍵。 */
 private val DisconnectedPlayerPolicy.translationKey: String

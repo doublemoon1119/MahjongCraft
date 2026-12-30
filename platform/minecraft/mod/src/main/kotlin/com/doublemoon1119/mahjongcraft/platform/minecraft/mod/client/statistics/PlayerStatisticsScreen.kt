@@ -1,7 +1,9 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.statistics
 
 import com.doublemoon1119.mahjongcraft.format.protocol.message.PlayerStatisticsDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.StatisticsAccessDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.StatisticsHumanFilterDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.StatisticsSharingActionDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.MinecraftHistoryScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.fitClientText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.ControlTooltip
@@ -13,11 +15,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.Restart
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.ScreenRendering
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.scroll.PixelScrollState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.scroll.VerticalScrollbar
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryBrowseFailure
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryBrowseStatus
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryPageFrame
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryScreenLayout.Bounds
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.translationKey
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PlayerPortraitRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.statistics.MinecraftStatisticsScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.statistics.PlayerStatisticsItemDisplayRegistry
@@ -27,26 +27,38 @@ import net.minecraft.client.gui.screens.Screen
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipPositioner
 import net.minecraft.network.chat.Component
 import net.minecraft.util.FormattedCharSequence
+import kotlin.math.ceil
+import kotlin.time.Duration
+import kotlin.time.DurationUnit
 import kotlin.uuid.Uuid
 
 /**
  * 對局數據畫面：一位玩家的名次、和牌率、放銃率與規則登記的統計項目。可依規則、對局範圍與對手篩選。
  *
+ * - 查看自己時可以改變公開範圍、分享與查看其他玩家。這個世界沒有開放給其他玩家時不顯示這些按鈕。
+ * - 查看其他玩家途中不能再查看時，已經顯示的內容保留，但不能改變條件或重新整理。
+ *
  * @property controller 條件與查詢。
  * @property playerId 顯示的玩家。
- * @property playerName 顯示的玩家名稱。
+ * @property playerName 顯示的玩家名稱。還不知道時為 null，等伺服器回覆。
+ * @property openedFromShare 是否由聊天室的分享開啟。
  * @property ruleName 規則模組 ID 的顯示名稱。
  * @property portraits 玩家頭像的繪製。
  * @property itemDisplays 規則登記的統計項目的名稱與格式。
+ * @property now 計算分享倒數的目前時間。
+ * @property browsePlayers 開啟玩家清單。
  * @property returnScreen 返回時回到的畫面。關回遊戲時為 null。
  */
 internal class PlayerStatisticsScreen(
     val controller: PlayerStatisticsController,
     private val playerId: Uuid,
-    private val playerName: String,
+    private val playerName: String?,
+    private val openedFromShare: Boolean,
     private val ruleName: (String) -> Component,
     private val portraits: PlayerPortraitRenderer,
     private val itemDisplays: PlayerStatisticsItemDisplayRegistry,
+    private val now: () -> Duration,
+    private val browsePlayers: (Screen) -> Unit,
     private val returnScreen: Screen?,
 ) : MahjongScreen(Component.translatable(MinecraftStatisticsScreenKeys.TITLE)) {
     /** 卡片的繪製。 */
@@ -54,6 +66,9 @@ internal class PlayerStatisticsScreen(
 
     /** 規則選擇器的展開清單。 */
     private val dropdown = DropdownOverlay()
+
+    /** 展開規則清單時選擇的規則。查詢失敗而回到原本的規則時收合清單，才能重新選擇。 */
+    private var listedRule: String? = null
 
     /** 卡片的捲動與捲軸拖曳狀態。 */
     private val scrolling = PixelScrollState()
@@ -69,6 +84,18 @@ internal class PlayerStatisticsScreen(
 
     /** 重新整理按鈕。 */
     private lateinit var refreshButton: RestartableMarqueeButtonWidget
+
+    /** 公開範圍按鈕，隨卡片捲動。 */
+    private lateinit var visibilityButton: RestartableMarqueeButtonWidget
+
+    /** 查看其他玩家按鈕，隨卡片捲動。 */
+    private lateinit var browseButton: RestartableMarqueeButtonWidget
+
+    /** 分享按鈕。 */
+    private lateinit var shareButton: RestartableMarqueeButtonWidget
+
+    /** 停止分享按鈕。 */
+    private lateinit var stopSharingButton: RestartableMarqueeButtonWidget
 
     /** 目前選擇的條件。 */
     private val conditions: PlayerStatisticsConditions get() = controller.state.conditions
@@ -87,6 +114,7 @@ internal class PlayerStatisticsScreen(
                 ruleLabelWidth = font.width(RULE_LABEL),
                 periodLabelWidth = font.width(PERIOD_LABEL),
                 humansLabelWidth = font.width(HUMANS_LABEL),
+                visibilityLabelWidth = controller.state.sharing?.let { font.width(VISIBILITY_LABEL) },
                 hasStatus = statusText() != null,
                 rankCount = statistics?.playerCount ?: 0,
                 detailCount = statistics?.let { cards.details(it).size } ?: 0,
@@ -107,6 +135,18 @@ internal class PlayerStatisticsScreen(
             controller.select(conditions.copy(humans = CycleButtonInput.next(options = StatisticsHumanFilterDto.entries, current = conditions.humans)))
         }
         refreshButton = button(Component.translatable(MinecraftHistoryScreenKeys.REFRESH), layout.refresh) { controller.refresh() }
+        visibilityButton = contentButton(visibilityName(isPublic = false), layout.visibility, cycles = true) {
+            val isPublic = controller.state.sharing?.isPublic == true
+            controller.changeSharing(if (isPublic) StatisticsSharingActionDto.MAKE_PRIVATE else StatisticsSharingActionDto.MAKE_PUBLIC)
+        }
+        browseButton = contentButton(Component.translatable(MinecraftStatisticsScreenKeys.BROWSE), layout.browse) { browsePlayers(this) }
+        shareButton = button(Component.translatable(MinecraftStatisticsScreenKeys.SHARE), layout.frame.footerSlot(SHARE_SLOT)) {
+            controller.changeSharing(StatisticsSharingActionDto.SHARE)
+        }
+        stopSharingButton = button(Component.translatable(MinecraftStatisticsScreenKeys.STOP_SHARING), layout.frame.footerSlot(STOP_SHARING_SLOT)) {
+            controller.changeSharing(StatisticsSharingActionDto.STOP_SHARING)
+        }
+        stopSharingButton.tooltip = Tooltip.create(Component.translatable(MinecraftStatisticsScreenKeys.STOP_SHARING_TOOLTIP))
         val leaveKey = if (returnScreen == null) MinecraftHistoryScreenKeys.CLOSE else MinecraftHistoryScreenKeys.BACK
         button(Component.translatable(leaveKey), layout.frame.footerSlot(HistoryPageFrame.LAST_SLOT)) { onClose() }
     }
@@ -126,6 +166,23 @@ internal class PlayerStatisticsScreen(
         return addRenderableWidget(builder.build())
     }
 
+    /**
+     * 加入隨卡片捲動的按鈕。只在內容區內可以點，由 [renderCards] 在裁切範圍內繪製。
+     *
+     * @param label 按鈕文字。
+     * @param bounds 按鈕範圍，以內容上界為 0。
+     * @param cycles 是否為可用右鍵往回切換的按鈕。
+     * @param action 按下後的行為。
+     * @return 已加入畫面的按鈕。
+     */
+    private fun contentButton(label: Component, bounds: Bounds, cycles: Boolean = false, action: () -> Unit): RestartableMarqueeButtonWidget {
+        val builder = RestartableMarqueeButtonWidget.builder(label) { action() }.dimensions(bounds.x, bounds.y, bounds.width, bounds.height)
+        if (cycles) builder.pressesOnSecondaryClick()
+        val button = builder.build()
+        button.clickClip = { _, mouseY -> layout.let { mouseY >= it.contentTop && mouseY < it.contentBottom } }
+        return addWidget(button)
+    }
+
     /** 打完過對局的規則。 */
     private fun playedRules(): List<String> = controller.state.response?.playedRuleModuleIds.orEmpty()
 
@@ -142,10 +199,14 @@ internal class PlayerStatisticsScreen(
     /** 對手篩選的名稱。 */
     private fun humansName(filter: StatisticsHumanFilterDto): Component = Component.translatable(PlayerStatisticsText.humansKey(filter))
 
+    /** 公開範圍的名稱。 */
+    private fun visibilityName(isPublic: Boolean): Component = Component.translatable(if (isPublic) MinecraftStatisticsScreenKeys.VISIBILITY_PUBLIC else MinecraftStatisticsScreenKeys.VISIBILITY_ONLY_SELF)
+
     /** 展開或收合規則清單。 */
     private fun toggleRuleList() {
         val rules = playedRules()
         if (rules.isEmpty()) return
+        listedRule = conditions.ruleModuleId
         dropdown.toggle(
             key = RULE_SELECTOR_KEY,
             anchor = ruleButton,
@@ -162,8 +223,12 @@ internal class PlayerStatisticsScreen(
     private fun updateButtons(layout: PlayerStatisticsLayout) {
         val rules = playedRules()
         ruleButton.setPosition(layout.rule.x, layout.rule.y)
+        if (dropdown.isOpen && listedRule != conditions.ruleModuleId) dropdown.close()
         ruleButton.message = ruleText()
-        ruleButton.active = rules.isNotEmpty()
+        val canQuery = !controller.state.accessLost
+        ruleButton.active = canQuery && rules.isNotEmpty()
+        periodButton.active = canQuery
+        humansButton.active = canQuery
         ruleButton.tooltip = Tooltip.create(
             ControlTooltip.options(
                 description = Component.translatable(MinecraftStatisticsScreenKeys.RULE_TOOLTIP),
@@ -189,8 +254,54 @@ internal class PlayerStatisticsScreen(
                 hints = CycleButtonInput.hintTexts(optionCount = StatisticsHumanFilterDto.entries.size),
             ),
         )
-        refreshButton.active = controller.state.status != HistoryBrowseStatus.Loading
+        refreshButton.active = canQuery && controller.state.status != HistoryBrowseStatus.Loading
+        updateSharing(layout)
     }
+
+    /**
+     * 更新公開範圍、查看其他玩家、分享與停止分享。沒有公開與分享狀態時全部隱藏。
+     *
+     * @param layout 目前版面。
+     */
+    private fun updateSharing(layout: PlayerStatisticsLayout) {
+        val sharing = controller.state.sharing
+        listOf(visibilityButton, browseButton, shareButton).forEach { it.visible = sharing != null }
+        val time = now()
+        val remaining = sharing?.remaining(time)
+        stopSharingButton.visible = remaining != null
+        if (sharing == null) return
+        val offset = contentOffset(layout)
+        visibilityButton.setPosition(layout.visibility.x, offset + layout.visibility.y)
+        browseButton.setPosition(layout.browse.x, offset + layout.browse.y)
+        val idle = !controller.state.isChangingSharing
+        visibilityButton.active = idle
+        visibilityButton.message = visibilityName(sharing.isPublic)
+        visibilityButton.tooltip = Tooltip.create(
+            ControlTooltip.options(
+                description = Component.translatable(MinecraftStatisticsScreenKeys.VISIBILITY_TOOLTIP),
+                labels = VISIBILITIES.map(::visibilityName),
+                currentIndex = VISIBILITIES.indexOf(sharing.isPublic),
+                hints = CycleButtonInput.hintTexts(optionCount = VISIBILITIES.size),
+            ),
+        )
+        stopSharingButton.active = idle
+        val cooldown = sharing.cooldownSeconds(time)
+        shareButton.active = idle && sharing.sharingEnabled && cooldown == 0 && shown != null && controller.state.status == HistoryBrowseStatus.Ready
+        shareButton.message = if (cooldown > 0) Component.translatable(MinecraftStatisticsScreenKeys.SHARE_COOLDOWN, cooldown) else Component.translatable(MinecraftStatisticsScreenKeys.SHARE)
+        shareButton.tooltip = Tooltip.create(
+            when {
+                !sharing.sharingEnabled -> Component.translatable(MinecraftStatisticsScreenKeys.SHARE_DISABLED_TOOLTIP)
+                shown == null -> emptyText()
+                remaining != null -> Component.translatable(MinecraftStatisticsScreenKeys.SHARE_ACTIVE_TOOLTIP, ceilMinutes(remaining))
+                cooldown > 0 -> Component.translatable(MinecraftStatisticsScreenKeys.SHARE_COOLDOWN_TOOLTIP, cooldown)
+                sharing.isPublic -> Component.translatable(MinecraftStatisticsScreenKeys.SHARE_TOOLTIP)
+                else -> Component.translatable(MinecraftStatisticsScreenKeys.SHARE_PRIVATE_TOOLTIP, ceilMinutes(sharing.shareDuration))
+            },
+        )
+    }
+
+    /** 以分鐘表示的時間，不足一分鐘算一分鐘。 */
+    private fun ceilMinutes(duration: Duration): Int = ceil(duration.toDouble(DurationUnit.MINUTES)).toInt()
 
     override fun render(context: GuiGraphics, mouseX: Int, mouseY: Int, delta: Float) {
         val pointerX = dropdown.pointer(mouseX)
@@ -207,7 +318,7 @@ internal class PlayerStatisticsScreen(
             val color = if (controller.state.status is HistoryBrowseStatus.Failed) ScreenRendering.ERROR_TEXT_COLOR else ScreenRendering.WARNING_TEXT_COLOR
             context.drawCenteredString(font, fitClientText(font, it, layout.frame.contentWidth), width / 2, layout.statusY, color)
         }
-        renderCards(context, layout)
+        renderCards(context, layout, pointerX, pointerY, delta)
         renderWidgets(context, pointerX, pointerY, delta)
         val statistics = shown
         if (statistics != null && !scrolling.isDragging && pointerY in layout.contentTop until layout.contentBottom) {
@@ -224,17 +335,34 @@ internal class PlayerStatisticsScreen(
     private fun cardsHeight(layout: PlayerStatisticsLayout): Int = if (shown == null) layout.headline.bottom else layout.cardsHeight
 
     /** 繪製可捲動的卡片與捲軸。 */
-    private fun renderCards(context: GuiGraphics, layout: PlayerStatisticsLayout) {
+    private fun renderCards(context: GuiGraphics, layout: PlayerStatisticsLayout, pointerX: Int, pointerY: Int, delta: Float) {
         val contentHeight = cardsHeight(layout)
         scrolling.clamp(layout = layout, contentHeight = contentHeight)
         val offset = contentOffset(layout)
         val statistics = shown
         context.enableScissor(layout.frame.contentLeft, layout.contentTop, layout.frame.contentRight, layout.contentBottom)
-        cards.renderPlayer(context, layout.player, offset, playerId, Component.literal(playerName), controller.state.response?.statistics?.let(::totalsText))
+        cards.renderPlayer(
+            context = context,
+            layout = layout,
+            offset = offset,
+            playerId = playerId,
+            name = Component.literal(controller.state.response?.playerName ?: playerName.orEmpty()),
+            detail = if (controller.showsPreviousConditions) Component.translatable(MinecraftHistoryScreenKeys.LOADING) else controller.state.response?.statistics?.let(::totalsText),
+            note = accessNote(),
+        )
+        if (controller.state.sharing != null) {
+            context.drawString(font, VISIBILITY_LABEL, layout.visibilityLabelX, offset + layout.visibility.y + layout.labelInset, ScreenRendering.TEXT_COLOR)
+            val inContent = pointerY in layout.contentTop until layout.contentBottom
+            listOf(visibilityButton, browseButton).forEach { it.render(context, pointerX, if (inContent) pointerY else OUTSIDE, delta) }
+        }
         if (statistics == null) {
             context.drawCenteredString(font, emptyText(), width / 2, offset + layout.headline.y + EMPTY_OFFSET, ScreenRendering.TEXT_COLOR)
         } else {
             cards.renderStatistics(context, layout, offset, statistics)
+            // 新條件的結果還沒回來，數字仍屬於上一次的條件。
+            if (controller.showsPreviousConditions) {
+                context.fill(layout.frame.contentLeft, offset + layout.headline.y, layout.frame.contentRight, offset + layout.cardsHeight, PREVIOUS_CONTENT_SHADE)
+            }
         }
         context.disableScissor()
         VerticalScrollbar.render(context, layout.frame.scrollbarLeft, layout.scrollbar(contentHeight = contentHeight, scroll = scrolling.offset))
@@ -247,15 +375,22 @@ internal class PlayerStatisticsScreen(
         statistics.roundCount,
     )
 
-    /** 工具列下方的狀態文字：查詢失敗的原因，或正在由牌譜補算。沒有時為 null。 */
+    /** 可以查看其他玩家的理由。查看自己或公開的玩家時為 null。 */
+    private fun accessNote(): Component? = when (controller.state.response?.access) {
+        StatisticsAccessDto.SHARED -> Component.translatable(MinecraftStatisticsScreenKeys.VIEWING_SHARED)
+        StatisticsAccessDto.ADMIN -> Component.translatable(MinecraftStatisticsScreenKeys.VIEWING_ADMIN)
+        StatisticsAccessDto.OWN, StatisticsAccessDto.PUBLIC, null -> null
+    }
+
+    /** 工具列下方的狀態文字：查詢失敗的原因、正在由牌譜補算，或伺服器沒有記錄。沒有時為 null。 */
     private fun statusText(): Component? {
         val state = controller.state
         val status = state.status
         return when {
-            status is HistoryBrowseStatus.Failed -> Component.translatable(
-                if (status.reason == HistoryBrowseFailure.NOT_AVAILABLE) MinecraftStatisticsScreenKeys.UNAVAILABLE else status.reason.translationKey,
-            )
+            state.accessLost -> Component.translatable(if (openedFromShare) MinecraftStatisticsScreenKeys.SHARE_EXPIRED else MinecraftStatisticsScreenKeys.NOT_PUBLIC)
+            status is HistoryBrowseStatus.Failed -> Component.translatable(status.reason.statisticsTranslationKey)
             state.response?.importInProgress == true -> Component.translatable(MinecraftStatisticsScreenKeys.IMPORTING)
+            state.response?.recordingEnabled == false -> Component.translatable(MinecraftStatisticsScreenKeys.RECORDING_OFF)
             else -> null
         }
     }
@@ -323,6 +458,21 @@ internal class PlayerStatisticsScreen(
         /** 對局範圍的選項，依切換順序排列。 */
         val PERIODS = listOf(false, true)
 
+        /** 公開範圍的選項，依切換順序排列。 */
+        val VISIBILITIES = listOf(false, true)
+
+        /** 分享按鈕在底部按鈕列的位置。 */
+        const val SHARE_SLOT = 0
+
+        /** 停止分享按鈕在底部按鈕列的位置。 */
+        const val STOP_SHARING_SLOT = 1
+
+        /** 游標不在內容區時傳給按鈕的座標，避免顯示停留效果。 */
+        const val OUTSIDE = -1
+
+        /** 蓋在上一次條件的數字上的底色。 */
+        const val PREVIOUS_CONTENT_SHADE: Int = 0xA0000000.toInt()
+
         /** 說明文字與玩家卡片下方的距離。 */
         const val EMPTY_OFFSET = 12
 
@@ -331,6 +481,9 @@ internal class PlayerStatisticsScreen(
 
         /** 「範圍」標籤。 */
         val PERIOD_LABEL: Component = Component.translatable(MinecraftStatisticsScreenKeys.PERIOD)
+
+        /** 「公開範圍」標籤。 */
+        val VISIBILITY_LABEL: Component = Component.translatable(MinecraftStatisticsScreenKeys.VISIBILITY)
 
         /** 「對手」標籤。 */
         val HUMANS_LABEL: Component = Component.translatable(MinecraftStatisticsScreenKeys.HUMANS)

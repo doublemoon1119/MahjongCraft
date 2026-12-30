@@ -2,6 +2,8 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.statistics
 
 import com.doublemoon1119.mahjongcraft.format.protocol.message.PlayerStatisticsResponseDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.StatisticsHumanFilterDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.StatisticsPlayerRowDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.StatisticsSharingActionDto
 import com.doublemoon1119.mahjongcraft.logic.MahjongCraftPlatformApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftClientConfigScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.concurrency.ClientThreadCoroutineDispatcher
@@ -18,10 +20,12 @@ import kotlinx.coroutines.SupervisorJob
 import net.minecraft.client.KeyMapping
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.screens.Screen
+import kotlin.time.Duration
+import kotlin.uuid.Uuid
 import kotlin.uuid.toKotlinUuid
 
 /**
- * 開啟對局數據畫面：麻將手冊入口、按鍵（預設未綁定）與指令。
+ * 開啟對局數據畫面：麻將手冊入口、按鍵（預設未綁定）、指令與聊天室的分享。
  *
  * @property query 對局數據的查詢。
  * @property ruleNames 規則名稱來源。
@@ -45,8 +49,8 @@ class PlayerStatisticsScreenController internal constructor(
     /** 是否已完成事件註冊。 */
     private var registered = false
 
-    /** 指令要求開啟、等待下一個 client tick 開啟。 */
-    private var openRequested = false
+    /** 指令要求的開啟動作，在下一個 client tick 執行。沒有時為 null。 */
+    private var requested: ((Minecraft) -> Unit)? = null
 
     /**
      * 註冊按鍵與 client tick。只能在 client entrypoint 呼叫一次。
@@ -69,7 +73,23 @@ class PlayerStatisticsScreenController internal constructor(
 
     /** 從指令開啟畫面。延到下一個 client tick，避免指令執行後關閉聊天畫面時一併關掉此畫面。 */
     fun openFromCommand() {
-        openRequested = true
+        requested = { openOwn(it, returnScreen = null) }
+    }
+
+    /**
+     * 從聊天室的分享開啟一位玩家的對局數據。自己的分享開啟自己的畫面。
+     *
+     * @param playerId 分享的玩家。
+     * @param conditions 分享的條件。
+     */
+    internal fun openShared(playerId: Uuid, conditions: PlayerStatisticsConditions) {
+        requested = { client ->
+            val self = client.player
+            when (playerId) {
+                self?.uuid?.toKotlinUuid() -> openOwn(client, returnScreen = null, conditions = conditions)
+                else -> open(client, playerId = playerId, playerName = null, conditions = conditions, openedFromShare = true, returnScreen = null)
+            }
+        }
     }
 
     /**
@@ -78,7 +98,7 @@ class PlayerStatisticsScreenController internal constructor(
      * @param returnScreen 返回時回到的畫面。
      */
     fun openFrom(returnScreen: Screen) {
-        open(Minecraft.getInstance(), returnScreen)
+        openOwn(Minecraft.getInstance(), returnScreen)
     }
 
     /**
@@ -87,36 +107,80 @@ class PlayerStatisticsScreenController internal constructor(
      * @param client 本次 tick 的客戶端。
      */
     private fun tick(client: Minecraft) {
-        if (openRequested) {
-            openRequested = false
-            open(client, returnScreen = null)
+        requested?.let { open ->
+            requested = null
+            open(client)
         }
         while (openKeyBinding.consumeClick()) {
-            if (client.screen == null) open(client, returnScreen = null)
+            if (client.screen == null) openOwn(client, returnScreen = null)
         }
     }
 
     /**
-     * 開啟自己的對局數據並開始查詢。不在世界中時不做事。
+     * 開啟自己的對局數據。不在世界中時不做事。
      *
      * @param client 客戶端。
      * @param returnScreen 返回時回到的畫面。關回遊戲時為 null。
+     * @param conditions 一開始的條件。
      */
-    private fun open(client: Minecraft, returnScreen: Screen?) {
-        val player = client.player ?: return
-        val controller = PlayerStatisticsController(query = query, scope = scope)
+    private fun openOwn(client: Minecraft, returnScreen: Screen?, conditions: PlayerStatisticsConditions = PlayerStatisticsConditions()) {
+        open(client, playerId = null, playerName = null, conditions = conditions, openedFromShare = false, returnScreen = returnScreen)
+    }
+
+    /**
+     * 開啟一位玩家的對局數據並開始查詢。不在世界中時不做事。
+     *
+     * @param client 客戶端。
+     * @param playerId 其他玩家。查看自己時為 null。
+     * @param playerName 玩家名稱。查看自己或還不知道時為 null。
+     * @param conditions 一開始的條件。
+     * @param openedFromShare 是否由聊天室的分享開啟。
+     * @param returnScreen 返回時回到的畫面。關回遊戲時為 null。
+     */
+    private fun open(client: Minecraft, playerId: Uuid?, playerName: String?, conditions: PlayerStatisticsConditions, openedFromShare: Boolean, returnScreen: Screen?) {
+        val self = client.player ?: return
+        val controller = PlayerStatisticsController(query = query, scope = scope, playerId = playerId, conditions = conditions)
         client.setScreen(
             PlayerStatisticsScreen(
                 controller = controller,
-                playerId = player.uuid.toKotlinUuid(),
-                playerName = player.gameProfile.name,
+                playerId = playerId ?: self.uuid.toKotlinUuid(),
+                playerName = if (playerId == null) self.gameProfile.name else playerName,
+                openedFromShare = openedFromShare,
                 ruleName = { HistoryScreenText.rule(it, ruleNames) },
                 portraits = portraits,
                 itemDisplays = itemDisplays,
+                now = query.now,
+                browsePlayers = { parent -> openPlayers(client, parent) },
                 returnScreen = returnScreen,
             ),
         )
         controller.refresh()
+    }
+
+    /**
+     * 開啟玩家清單。
+     *
+     * @param client 客戶端。
+     * @param parent 返回時回到的畫面。
+     */
+    private fun openPlayers(client: Minecraft, parent: Screen) {
+        client.setScreen(
+            StatisticsPlayersScreen(
+                parent = parent,
+                controller = StatisticsPlayersController(query = query, scope = scope),
+                face = { context, id, x, y, size -> portraits.renderGui(playerId = id, isAi = false, context = context, x = x, y = y, size = size) },
+                view = { player ->
+                    open(
+                        client = client,
+                        playerId = Uuid.parse(player.playerId),
+                        playerName = player.name,
+                        conditions = PlayerStatisticsConditions(),
+                        openedFromShare = false,
+                        returnScreen = client.screen,
+                    )
+                },
+            ),
+        )
     }
 
     /**
@@ -144,4 +208,72 @@ class PlayerStatisticsScreenController internal constructor(
         val state = (Minecraft.getInstance().screen as? PlayerStatisticsScreen)?.controller?.state ?: return null
         return state.response.takeIf { state.status == HistoryBrowseStatus.Ready }
     }
+
+    /**
+     * 自動測試用：畫面目前的查詢是否失敗，例如伺服器關閉查閱。
+     *
+     * @return 查詢失敗時為 true。畫面沒有開啟時為 false。
+     */
+    @MahjongCraftPlatformApi
+    fun automationFailed(): Boolean = (Minecraft.getInstance().screen as? PlayerStatisticsScreen)?.controller?.state?.status is HistoryBrowseStatus.Failed
+
+    /**
+     * 自動測試用：改變公開或分享狀態，與按下畫面上的按鈕相同。畫面沒有開啟時不做事。
+     *
+     * @param action 動作。
+     */
+    @MahjongCraftPlatformApi
+    fun automationChangeSharing(action: StatisticsSharingActionDto) {
+        (Minecraft.getInstance().screen as? PlayerStatisticsScreen)?.controller?.changeSharing(action)
+    }
+
+    /**
+     * 自動測試用：畫面目前的公開與分享狀態。
+     *
+     * @return 狀態。畫面沒有開啟、還在等待回覆或沒有這些狀態時為 null。
+     */
+    @MahjongCraftPlatformApi
+    fun automationSharing(): AutomationSharing? {
+        val state = (Minecraft.getInstance().screen as? PlayerStatisticsScreen)?.controller?.state?.takeUnless { it.isChangingSharing }
+        return state?.sharing?.let { AutomationSharing(isPublic = it.isPublic, remainingShare = it.remaining(query.now())) }
+    }
+
+    /**
+     * 自動測試用：開啟玩家清單並輸入名稱。
+     *
+     * @param nameQuery 名稱的一部分。
+     */
+    @MahjongCraftPlatformApi
+    fun automationSearch(nameQuery: String) {
+        val client = Minecraft.getInstance()
+        openOwn(client, returnScreen = null)
+        client.screen?.let { openPlayers(client, it) }
+        (client.screen as? StatisticsPlayersScreen)?.automationSearch(nameQuery)
+    }
+
+    /**
+     * 自動測試用：玩家清單目前的內容。
+     *
+     * @return 玩家。清單沒有開啟或還在查詢時為 null。
+     */
+    @MahjongCraftPlatformApi
+    fun automationPlayers(): List<StatisticsPlayerRowDto>? = (Minecraft.getInstance().screen as? StatisticsPlayersScreen)?.automationPlayers()
+
+    /**
+     * 自動測試用：與點擊聊天室的分享相同。
+     *
+     * @param playerId 分享的玩家。
+     * @param ruleModuleId 分享的規則。
+     */
+    @MahjongCraftPlatformApi
+    fun automationOpenShared(playerId: Uuid, ruleModuleId: String) = openShared(playerId, PlayerStatisticsConditions(ruleModuleId = ruleModuleId))
+
+    /**
+     * 自動測試用：公開與分享狀態。
+     *
+     * @property isPublic 是否所有玩家都能查看。
+     * @property remainingShare 分享的剩餘時間。沒有正在分享時為 null。
+     */
+    @MahjongCraftPlatformApi
+    data class AutomationSharing(val isPublic: Boolean, val remainingShare: Duration?)
 }

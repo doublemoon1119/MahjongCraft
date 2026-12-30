@@ -50,6 +50,7 @@ import com.doublemoon1119.mahjongcraft.storage.history.sqlite.importMatchStatist
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
@@ -256,7 +257,7 @@ class WorldRuntimeLifecycle(
         worldEvents.onServerStopping { stopWorld(runtime) }
         registerPlayerConnectionEvents(services, worldEvents)
         services.historyQueries.register(worldEvents, runtime.packets)
-        services.statisticsQueries.registerEvents(worldEvents.withEntryKind(WorldEntryKind.CLEANUP))
+        services.statisticsQueries.register(worldEvents, runtime.packets)
     }
 
     /**
@@ -316,7 +317,7 @@ class WorldRuntimeLifecycle(
             services.aiCharacters.startSession(server)
             services.participantPresence.startSession(server)
             services.seatedParticipants.startSession(server)
-            services.matchStatistics.startImport(services.backgroundScope) { statistics, evaluator ->
+            services.matchStatistics.startImport(scope = services.backgroundScope, enabled = services.configState.updates.map { it.statistics.enabled }) { statistics, evaluator ->
                 services.historyWriter.importMatchStatistics(statistics, evaluator)
             }
             services.warmUp.start(scope = services.backgroundScope, configs = services.selectableRules::openRuleDefaultConfigs)
@@ -713,7 +714,6 @@ class WorldRuntimeLifecycle(
         packets.on(MahjongChannels.requestSnapshot) { _, player, _ ->
             if (services.dataStatus.isMahjongAvailable) services.playerConnections.onSnapshotRequested(services.replyGate.replyTo(player))
         }
-        packets.on(MahjongChannels.playerStatisticsRequest) { _, player, request -> services.statisticsQueries.receive(player, request) }
         // 排序偏好由客戶端自動同步，麻將停用時直接略過、不提示玩家。
         WorldPacketRoutes.handSortModes.forEach { (channel, mode) ->
             packets.on(channel) { _, player, enabled ->

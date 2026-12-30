@@ -4,6 +4,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.Comp
 import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.MatchStatisticsUpdate
 import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.PlayerStatistics
 import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.PlayerStatisticsQuery
+import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.PlayerStatisticsVisibility
 import kotlin.uuid.Uuid
 
 /**
@@ -69,4 +70,33 @@ interface MatchStatisticsStore {
      * @return 規則模組 ID，最近打過的在前。
      */
     suspend fun readPlayedRuleModuleIds(playerId: Uuid): List<String>
+
+    /**
+     * 刪除一場對局記下、還沒列入對局數據的內容。之後同一場的更新一律忽略，打完後可以由 [importCompleted] 加入。
+     *
+     * @param matchId 場次 UUID。
+     */
+    suspend fun discard(matchId: Uuid)
+
+    /**
+     * 查詢玩家的公開設定與資料狀態。
+     *
+     * @param playerIds 玩家 UUID，最多 [MAX_PLAYER_RECORDS] 位。
+     * @return 以玩家 UUID 索引的結果，包含全部 [playerIds]。
+     */
+    suspend fun readPlayers(playerIds: Set<Uuid>): Map<Uuid, StatisticsPlayerRecord>
+
+    /**
+     * 保存玩家選擇的公開範圍。
+     *
+     * @param playerId 玩家 UUID。
+     * @param visibility 公開範圍。
+     */
+    suspend fun writeVisibility(playerId: Uuid, visibility: PlayerStatisticsVisibility)
+
+    /** 查詢的上限。 */
+    companion object {
+        /** 一次 [readPlayers] 最多查詢的玩家數。 */
+        const val MAX_PLAYER_RECORDS: Int = 200
+    }
 }

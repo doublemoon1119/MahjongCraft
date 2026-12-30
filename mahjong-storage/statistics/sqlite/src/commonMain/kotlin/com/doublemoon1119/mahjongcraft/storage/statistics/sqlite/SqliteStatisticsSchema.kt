@@ -34,6 +34,7 @@ internal fun statisticsSchema(migrations: SqliteSchemaMigrations): SqliteSchema<
 /** 每張資料表必須有的欄位，開啟既有檔案時用來確認檔案的結構。資料表本身由 `.sq` 檔定義。 */
 private val statisticsSchemaColumns: Map<String, List<String>> = mapOf(
     "statistics_schema_version" to listOf("id", "version"),
+    "statistics_player" to listOf("player_id", "is_public"),
     "statistics_active_match" to listOf("match_id", "ended_revision"),
     "statistics_active_participant" to listOf("match_id", "player_id", "is_ai"),
     "statistics_active_win" to listOf("match_id", "revision", "player_id", "round_serial", "won", "self_drawn", "dealt_in"),

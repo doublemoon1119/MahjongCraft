@@ -1,5 +1,5 @@
 ## messages
-roots: automatic_control_resync_reply, automatic_control_resync_request, automatic_control_update_request, automatic_control_update_result, begin_epoch_payload, history_archive_status_request, history_archive_status_response, history_list_request, history_list_response, history_round_events_request, history_round_events_response, history_round_state_request, history_round_state_response, history_rule_settings_request, history_rule_settings_response, history_summary_request, history_summary_response, observer_view_payload, player_statistics_request, player_statistics_response, room_action
+roots: automatic_control_resync_reply, automatic_control_resync_request, automatic_control_update_request, automatic_control_update_result, begin_epoch_payload, history_archive_status_request, history_archive_status_response, history_list_request, history_list_response, history_round_events_request, history_round_events_response, history_round_state_request, history_round_state_response, history_rule_settings_request, history_rule_settings_response, history_summary_request, history_summary_response, observer_view_payload, player_statistics_request, player_statistics_response, room_action, statistics_players_request, statistics_players_response, statistics_sharing_request, statistics_sharing_response
 OBJECT across
 CLASS action_scored
   typeKey: kotlin.String
@@ -116,10 +116,20 @@ ENUM com.doublemoon1119.mahjongcraft.format.protocol.message.HistorySortFieldDto
   duration
   own_rank
   own_score
+ENUM com.doublemoon1119.mahjongcraft.format.protocol.message.StatisticsAccessDto
+  own
+  public
+  shared
+  admin
 ENUM com.doublemoon1119.mahjongcraft.format.protocol.message.StatisticsHumanFilterDto
   all
   with_other_players
   humans_only
+ENUM com.doublemoon1119.mahjongcraft.format.protocol.message.StatisticsSharingActionDto
+  share
+  stop_sharing
+  make_public
+  make_private
 ENUM com.doublemoon1119.mahjongcraft.format.protocol.model.RuleDecisionTimingDto
   ROUND_START
   DRAW_FOLLOW_UP
@@ -544,16 +554,19 @@ CLASS player_statistics_item
   base: kotlin.Long
 CLASS player_statistics_request
   requestId: kotlin.String
-  ruleModuleId: kotlin.String?
-  humans: com.doublemoon1119.mahjongcraft.format.protocol.message.StatisticsHumanFilterDto
-  recentMatchLimit: kotlin.Int?
+  playerId: kotlin.String?
+  conditions: statistics_conditions
 CLASS player_statistics_response
   requestId: kotlin.String
   errorCode: com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryQueryErrorCodeDto?
+  playerName: kotlin.String?
+  access: com.doublemoon1119.mahjongcraft.format.protocol.message.StatisticsAccessDto?
   playedRuleModuleIds: List<kotlin.String>
   ruleModuleId: kotlin.String?
   statistics: player_statistics?
   importInProgress: kotlin.Boolean
+  recordingEnabled: kotlin.Boolean
+  sharing: statistics_sharing?
 CLASS player_tile_area_snapshot
   id: kotlin.String
   tiles: List<identified_tile_snapshot>
@@ -646,6 +659,37 @@ CLASS spectator_hand_analysis
   dealInTileIds: List<kotlin.String>
 CLASS start
   venueId: kotlin.String
+CLASS statistics_conditions
+  ruleModuleId: kotlin.String?
+  humans: com.doublemoon1119.mahjongcraft.format.protocol.message.StatisticsHumanFilterDto
+  recentMatchLimit: kotlin.Int?
+CLASS statistics_player_row
+  playerId: kotlin.String
+  name: kotlin.String
+  isOnline: kotlin.Boolean
+  access: com.doublemoon1119.mahjongcraft.format.protocol.message.StatisticsAccessDto?
+  hasMatches: kotlin.Boolean
+CLASS statistics_players_request
+  requestId: kotlin.String
+  nameQuery: kotlin.String
+CLASS statistics_players_response
+  requestId: kotlin.String
+  errorCode: com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryQueryErrorCodeDto?
+  players: List<statistics_player_row>
+CLASS statistics_sharing
+  isPublic: kotlin.Boolean
+  sharingEnabled: kotlin.Boolean
+  shareRemainingMillis: kotlin.Long?
+  shareDurationMillis: kotlin.Long
+  shareCooldownMillis: kotlin.Long
+CLASS statistics_sharing_request
+  requestId: kotlin.String
+  action: com.doublemoon1119.mahjongcraft.format.protocol.message.StatisticsSharingActionDto
+  conditions: statistics_conditions
+CLASS statistics_sharing_response
+  requestId: kotlin.String
+  errorCode: com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryQueryErrorCodeDto?
+  sharing: statistics_sharing?
 CLASS table_state_snapshot
   id: kotlin.String
   players: List<mahjong_player_snapshot>

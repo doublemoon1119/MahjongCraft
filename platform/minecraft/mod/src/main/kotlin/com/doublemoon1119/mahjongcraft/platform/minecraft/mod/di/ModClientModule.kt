@@ -208,7 +208,7 @@ val modClientModule = module {
     single<PlayerStatisticsPacketSender>() bind PlayerStatisticsSender::class
     single {
         val clock = get<RealTimeClientMonotonicClock>()
-        ClientPlayerStatisticsQuery(sender = get(), settings = get(), now = clock::now)
+        ClientPlayerStatisticsQuery(sender = get(), now = clock::now)
     }
     single<HistoryScreenController>()
 

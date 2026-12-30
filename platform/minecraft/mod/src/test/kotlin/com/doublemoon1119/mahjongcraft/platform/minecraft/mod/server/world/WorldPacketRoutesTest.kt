@@ -18,7 +18,11 @@ import com.doublemoon1119.mahjongcraft.format.protocol.message.HistorySortFieldD
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistorySummaryRequestDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.PlayerStatisticsRequestDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.RoomActionDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.StatisticsConditionsDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.StatisticsHumanFilterDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.StatisticsPlayersRequestDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.StatisticsSharingActionDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.StatisticsSharingRequestDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.ManagedTileClickDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionSelectionDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionSelectionKindDto
@@ -183,6 +187,8 @@ class WorldPacketRoutesTest {
             MahjongChannels.historyRoundEventsRequest,
             MahjongChannels.historyRoundStateRequest,
             MahjongChannels.playerStatisticsRequest,
+            MahjongChannels.statisticsSharingRequest,
+            MahjongChannels.statisticsPlayersRequest,
         )
         val holder = WorldRuntimeHolder()
         WorldPacketRoutes.install(json, holder)
@@ -330,7 +336,17 @@ class WorldPacketRoutesTest {
             Sample(
                 channel = MahjongChannels.playerStatisticsRequest,
                 serializer = PlayerStatisticsRequestDto.serializer(),
-                value = PlayerStatisticsRequestDto(requestId = "statistics", ruleModuleId = null, humans = StatisticsHumanFilterDto.ALL, recentMatchLimit = null),
+                value = PlayerStatisticsRequestDto(requestId = "statistics", playerId = null, conditions = STATISTICS_CONDITIONS),
+            ),
+            Sample(
+                channel = MahjongChannels.statisticsSharingRequest,
+                serializer = StatisticsSharingRequestDto.serializer(),
+                value = StatisticsSharingRequestDto(requestId = "sharing", action = StatisticsSharingActionDto.MAKE_PUBLIC, conditions = STATISTICS_CONDITIONS),
+            ),
+            Sample(
+                channel = MahjongChannels.statisticsPlayersRequest,
+                serializer = StatisticsPlayersRequestDto.serializer(),
+                value = StatisticsPlayersRequestDto(requestId = "players", nameQuery = "Steve"),
             ),
             Sample(
                 channel = MahjongChannels.historyRoundEventsRequest,
@@ -595,5 +611,10 @@ class WorldPacketRoutesTest {
         override fun registerServerReceiver(channelId: ResourceLocation, receiver: (MinecraftServer, ServerGamePacketListenerImpl, FriendlyByteBuf) -> Unit) {
             receivers += channelId to receiver
         }
+    }
+
+    private companion object {
+        /** 對局數據查詢的條件。 */
+        val STATISTICS_CONDITIONS = StatisticsConditionsDto(ruleModuleId = null, humans = StatisticsHumanFilterDto.ALL, recentMatchLimit = null)
     }
 }

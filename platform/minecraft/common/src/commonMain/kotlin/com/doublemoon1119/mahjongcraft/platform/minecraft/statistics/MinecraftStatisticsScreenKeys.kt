@@ -112,4 +112,94 @@ object MinecraftStatisticsScreenKeys {
 
     /** 自摸率的說明。 */
     const val SELF_DRAW_RATE_TOOLTIP = "mahjongcraft.statistics_screen.self_draw_rate.tooltip"
+
+    /** 分享按鈕。 */
+    const val SHARE = "mahjongcraft.statistics_screen.share"
+
+    /** 還不能再分享時的按鈕，參數為剩餘秒數。 */
+    const val SHARE_COOLDOWN = "mahjongcraft.statistics_screen.share.cooldown"
+
+    /** 已公開玩家的分享說明。 */
+    const val SHARE_TOOLTIP = "mahjongcraft.statistics_screen.share.tooltip"
+
+    /** 未公開玩家的分享說明，參數為有效分鐘數。 */
+    const val SHARE_PRIVATE_TOOLTIP = "mahjongcraft.statistics_screen.share.private_tooltip"
+
+    /** 分享中的說明，參數為剩餘分鐘數。 */
+    const val SHARE_ACTIVE_TOOLTIP = "mahjongcraft.statistics_screen.share.active_tooltip"
+
+    /** 還不能再分享的說明，參數為剩餘秒數。 */
+    const val SHARE_COOLDOWN_TOOLTIP = "mahjongcraft.statistics_screen.share.cooldown_tooltip"
+
+    /** 伺服器沒有開放分享的說明。 */
+    const val SHARE_DISABLED_TOOLTIP = "mahjongcraft.statistics_screen.share.disabled_tooltip"
+
+    /** 停止分享按鈕。 */
+    const val STOP_SHARING = "mahjongcraft.statistics_screen.stop_sharing"
+
+    /** 停止分享的說明。 */
+    const val STOP_SHARING_TOOLTIP = "mahjongcraft.statistics_screen.stop_sharing.tooltip"
+
+    /** 公開範圍的標籤。 */
+    const val VISIBILITY = "mahjongcraft.statistics_screen.visibility"
+
+    /** 只有自己能查看。 */
+    const val VISIBILITY_ONLY_SELF = "mahjongcraft.statistics_screen.visibility.only_self"
+
+    /** 所有玩家都能查看。 */
+    const val VISIBILITY_PUBLIC = "mahjongcraft.statistics_screen.visibility.public"
+
+    /** 公開範圍的說明。 */
+    const val VISIBILITY_TOOLTIP = "mahjongcraft.statistics_screen.visibility.tooltip"
+
+    /** 開啟玩家清單的按鈕。 */
+    const val BROWSE = "mahjongcraft.statistics_screen.browse"
+
+    /** 正在查看別人分享的對局數據。 */
+    const val VIEWING_SHARED = "mahjongcraft.statistics_screen.viewing_shared"
+
+    /** 以管理員身分查看未公開的對局數據。 */
+    const val VIEWING_ADMIN = "mahjongcraft.statistics_screen.viewing_admin"
+
+    /** 分享已經失效。 */
+    const val SHARE_EXPIRED = "mahjongcraft.statistics_screen.share_expired"
+
+    /** 玩家沒有公開對局數據。 */
+    const val NOT_PUBLIC = "mahjongcraft.statistics_screen.not_public"
+
+    /** 查詢失敗：沒有權限查看。 */
+    const val FAILURE_ACCESS_DENIED = "mahjongcraft.statistics_screen.failure.access_denied"
+
+    /** 查詢失敗：伺服器同時處理的查詢已達上限。 */
+    const val FAILURE_BUSY = "mahjongcraft.statistics_screen.failure.busy"
+
+    /** 查詢失敗：連線或世界已變更。 */
+    const val FAILURE_DISCONNECTED = "mahjongcraft.statistics_screen.failure.disconnected"
+
+    /** 查詢失敗：伺服器關閉了查閱。 */
+    const val FAILURE_QUERY_DISABLED = "mahjongcraft.statistics_screen.failure.query_disabled"
+
+    /** 伺服器沒有記錄新的對局。 */
+    const val RECORDING_OFF = "mahjongcraft.statistics_screen.recording_off"
+
+    /** 玩家清單的標題。 */
+    const val SEARCH_TITLE = "mahjongcraft.statistics_screen.search.title"
+
+    /** 玩家清單搜尋欄的提示。 */
+    const val SEARCH_HINT = "mahjongcraft.statistics_screen.search.hint"
+
+    /** 查看一位玩家的按鈕。 */
+    const val SEARCH_VIEW = "mahjongcraft.statistics_screen.search.view"
+
+    /** 玩家沒有公開。 */
+    const val SEARCH_PRIVATE = "mahjongcraft.statistics_screen.search.private"
+
+    /** 玩家還沒有對局數據。 */
+    const val SEARCH_NO_DATA = "mahjongcraft.statistics_screen.search.no_data"
+
+    /** 沒有其他線上玩家。 */
+    const val SEARCH_EMPTY = "mahjongcraft.statistics_screen.search.empty"
+
+    /** 沒有符合搜尋的玩家。 */
+    const val SEARCH_NO_RESULTS = "mahjongcraft.statistics_screen.search.no_results"
 }

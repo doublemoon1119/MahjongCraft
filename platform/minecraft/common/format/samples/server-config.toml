@@ -38,3 +38,15 @@
 
     [history.sqlite]
         max-disk-mib = 512
+
+[statistics]
+    enabled = false
+    query-enabled = false
+    allow-admin-query = false
+    query-minimum-interval-ms = 400
+    query-max-outstanding = 8
+    query-rejection-reply-interval-ms = 3000
+    default-visibility = "public"
+    sharing-enabled = false
+    share-interval-seconds = 30
+    share-duration-minutes = 60

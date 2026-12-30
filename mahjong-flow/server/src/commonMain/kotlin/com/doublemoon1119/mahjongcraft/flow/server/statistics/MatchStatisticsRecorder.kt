@@ -24,6 +24,7 @@ import kotlin.uuid.Uuid
  * @property projector 由事實取得對局數據需要的內容。
  * @property isExcluded 判斷場次是否不列入對局數據，例如用過除錯工具的對局。這種對局視為中途終止。
  * @property onFailure 一筆更新第一次寫入失敗時呼叫。
+ * @property isRecording 目前是否記錄對局數據。不記錄時丟棄對局已經記下的內容，避免留下缺少一段的對局。
  * @property clock 對局結束時間的來源。
  * @property retryDelay 寫入失敗後重試的間隔。
  */
@@ -32,11 +33,12 @@ class MatchStatisticsRecorder(
     private val projector: MatchStatisticsProjector,
     private val isExcluded: (Uuid) -> Boolean,
     private val onFailure: (Exception) -> Unit,
+    private val isRecording: () -> Boolean = { true },
     private val clock: Clock = Clock.System,
     private val retryDelay: Duration = 5.seconds,
 ) {
     /** 還沒寫入的更新，依提交順序排列。 */
-    private val pending = Channel<PendingUpdate>(Channel.UNLIMITED)
+    private val pending = Channel<PendingChange>(Channel.UNLIMITED)
 
     /**
      * 收下一次權威交易的事實。必須依提交順序呼叫。與對局數據無關的事實與 [close] 之後的事實直接略過。
@@ -45,8 +47,15 @@ class MatchStatisticsRecorder(
      */
     fun onCommitted(facts: CommittedGameFacts) {
         val update = projector.project(facts) ?: return
-        val recorded = if (isExcluded(facts.matchId)) update.copy(win = null, contributions = emptyList(), ending = MatchStatisticsEnding.Aborted) else update
-        pending.trySend(PendingUpdate(recorded, clock.now().toEpochMilliseconds()))
+        val change = when {
+            isExcluded(facts.matchId) -> PendingChange.Record(
+                update = update.copy(win = null, contributions = emptyList(), ending = MatchStatisticsEnding.Aborted),
+                committedAtEpochMillis = clock.now().toEpochMilliseconds(),
+            )
+            isRecording() -> PendingChange.Record(update = update, committedAtEpochMillis = clock.now().toEpochMilliseconds())
+            else -> PendingChange.Discard(facts.matchId)
+        }
+        pending.trySend(change)
     }
 
     /**
@@ -55,7 +64,7 @@ class MatchStatisticsRecorder(
      * @param game 目前的對局。
      */
     fun exclude(game: Game) {
-        pending.trySend(PendingUpdate(projector.abort(game), clock.now().toEpochMilliseconds()))
+        pending.trySend(PendingChange.Record(update = projector.abort(game), committedAtEpochMillis = clock.now().toEpochMilliseconds()))
     }
 
     /** 不再收下更新。已經排隊的更新仍由 [writeAll] 寫完。 */
@@ -78,11 +87,14 @@ class MatchStatisticsRecorder(
      * @param store 對局數據的儲存。
      * @param entry 要寫入的更新。
      */
-    private suspend fun write(store: MatchStatisticsStore, entry: PendingUpdate) {
+    private suspend fun write(store: MatchStatisticsStore, entry: PendingChange) {
         var reported = false
         while (true) {
             try {
-                store.record(entry.update, entry.committedAtEpochMillis)
+                when (entry) {
+                    is PendingChange.Record -> store.record(entry.update, entry.committedAtEpochMillis)
+                    is PendingChange.Discard -> store.discard(entry.matchId)
+                }
                 return
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -94,11 +106,21 @@ class MatchStatisticsRecorder(
         }
     }
 
-    /**
-     * 等待寫入的更新。
-     *
-     * @property update 對局數據內容。
-     * @property committedAtEpochMillis 收下時的 UTC 毫秒時間戳。
-     */
-    private class PendingUpdate(val update: MatchStatisticsUpdate, val committedAtEpochMillis: Long)
+    /** 等待寫入的更新。 */
+    private sealed interface PendingChange {
+        /**
+         * 記下一次提交。
+         *
+         * @property update 對局數據內容。
+         * @property committedAtEpochMillis 收下時的 UTC 毫秒時間戳。
+         */
+        class Record(val update: MatchStatisticsUpdate, val committedAtEpochMillis: Long) : PendingChange
+
+        /**
+         * 丟棄一場對局記下的內容。
+         *
+         * @property matchId 場次 UUID。
+         */
+        class Discard(val matchId: Uuid) : PendingChange
+    }
 }

@@ -8,7 +8,9 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.Play
 import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.PlayerStatisticsItemEvaluator
 import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.PlayerStatisticsItemRegistry
 import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.PlayerStatisticsQuery
+import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.PlayerStatisticsVisibility
 import com.doublemoon1119.mahjongcraft.flow.server.statistics.storage.MatchStatisticsStore
+import com.doublemoon1119.mahjongcraft.flow.server.statistics.storage.StatisticsPlayerRecord
 import com.doublemoon1119.mahjongcraft.format.persistence.registry.emptyPersistenceRegistries
 import kotlinx.coroutines.runBlocking
 import java.nio.file.Path
@@ -159,5 +161,11 @@ class HistoryMatchStatisticsImportTest {
         override suspend fun readStatistics(playerId: Uuid, query: PlayerStatisticsQuery): PlayerStatistics = error("The import does not query statistics")
 
         override suspend fun readPlayedRuleModuleIds(playerId: Uuid): List<String> = error("The import does not query rules")
+
+        override suspend fun discard(matchId: Uuid): Unit = error("The import does not discard")
+
+        override suspend fun readPlayers(playerIds: Set<Uuid>): Map<Uuid, StatisticsPlayerRecord> = error("Player records are not used here")
+
+        override suspend fun writeVisibility(playerId: Uuid, visibility: PlayerStatisticsVisibility): Unit = error("Player records are not used here")
     }
 }

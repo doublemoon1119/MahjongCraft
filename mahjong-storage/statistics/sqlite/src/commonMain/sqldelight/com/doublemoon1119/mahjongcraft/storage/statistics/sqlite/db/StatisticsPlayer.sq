@@ -1,0 +1,12 @@
+-- 玩家選擇的公開範圍，is_public 為 1 表示所有玩家都能查看。還沒選擇過的玩家沒有資料。
+CREATE TABLE statistics_player (
+    player_id TEXT NOT NULL PRIMARY KEY,
+    is_public INTEGER NOT NULL,
+    CONSTRAINT chk_statistics_player_is_public CHECK (is_public IN (0, 1))
+);
+
+upsert:
+INSERT OR REPLACE INTO statistics_player (player_id, is_public) VALUES (?, ?);
+
+selectForPlayers:
+SELECT * FROM statistics_player WHERE player_id IN ?;

@@ -7,11 +7,15 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.PlayerStatisticsItemEvaluator
 import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.PlayerStatisticsItemRegistry
+import com.doublemoon1119.mahjongcraft.flow.server.statistics.storage.MatchStatisticsStore
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryQueryErrorCodeDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.PlayerStatisticsRequestDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.PlayerStatisticsResponseDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.StatisticsConditionsDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.StatisticsHumanFilterDto
 import com.doublemoon1119.mahjongcraft.logic.base.Wind
 import com.doublemoon1119.mahjongcraft.logic.registry.platform.MahjongModuleRegistryImpl
+import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftStatisticsConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
 import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledRuleModules
@@ -20,7 +24,12 @@ import com.doublemoon1119.mahjongcraft.testing.flow.common.concurrency.TestCorou
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.yield
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.io.path.createTempDirectory
@@ -30,6 +39,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration
 import kotlin.uuid.Uuid
 
 /** 驗證存檔開啟期間記錄對局數據，並能在之後查詢。 */
@@ -55,19 +65,19 @@ class MatchStatisticsServiceTest {
         service.onCommitted(started(game()))
         val playerId = counted.tableState.players.first().id
         withAttached { reopened ->
-            val answer = answerPlayerStatistics(reopened.store, evaluator, playerId, request(), importInProgress = true)
+            val answer = answer(reopened.store, playerId, request(), importInProgress = true)
             assertNull(answer.errorCode)
             assertEquals(listOf(RIICHI), answer.playedRuleModuleIds)
             assertEquals(RIICHI, answer.ruleModuleId)
             assertEquals(mapOf(1 to 1), answer.statistics?.matchCountByRank)
             assertTrue(answer.importInProgress)
 
-            val stranger = answerPlayerStatistics(reopened.store, evaluator, Uuid.random(), request(), importInProgress = false)
+            val stranger = answer(reopened.store, Uuid.random(), request(), importInProgress = false)
             assertNull(stranger.errorCode)
             assertNull(stranger.ruleModuleId)
             assertNull(stranger.statistics)
 
-            val otherRule = answerPlayerStatistics(reopened.store, evaluator, playerId, request(ruleModuleId = "test:other"), importInProgress = false)
+            val otherRule = answer(reopened.store, playerId, request(ruleModuleId = "test:other"), importInProgress = false)
             assertEquals(emptyMap(), assertNotNull(otherRule.statistics).matchCountByRank)
         }
     }
@@ -83,7 +93,7 @@ class MatchStatisticsServiceTest {
 
         play(service, game())
         assertNull(service.startImport(this) { _, _ -> error("Nothing to import into") })
-        assertEquals(HistoryQueryErrorCodeDto.NOT_AVAILABLE, answerPlayerStatistics(service.store, evaluator, Uuid.random(), request(), importInProgress = false).errorCode)
+        assertEquals(HistoryQueryErrorCodeDto.NOT_AVAILABLE, answer(service.store, Uuid.random(), request(), importInProgress = false).errorCode)
         service.detach()
     }
 
@@ -92,7 +102,7 @@ class MatchStatisticsServiceTest {
     fun `invalid conditions are rejected`() = runBlocking<Unit> {
         withAttached { service ->
             listOf(request(ruleModuleId = " "), request(ruleModuleId = "a".repeat(256)), request(recentMatchLimit = 0), request(recentMatchLimit = 1001)).forEach { request ->
-                assertEquals(HistoryQueryErrorCodeDto.INVALID_REQUEST, answerPlayerStatistics(service.store, evaluator, Uuid.random(), request, importInProgress = false).errorCode)
+                assertEquals(HistoryQueryErrorCodeDto.INVALID_REQUEST, answer(service.store, Uuid.random(), request, importInProgress = false).errorCode)
             }
         }
     }
@@ -120,6 +130,32 @@ class MatchStatisticsServiceTest {
         }
     }
 
+    /** 停止記錄期間不補算，恢復記錄後補算一次。 */
+    @Test
+    fun `an import runs again when recording is enabled again`() = runBlocking<Unit> {
+        withAttached { service ->
+            val enabled = MutableStateFlow(false)
+            val imports = Channel<Unit>(Channel.UNLIMITED)
+            val started = service.startImport(scope = this, enabled = enabled) { _, _ ->
+                imports.send(Unit)
+                true
+            }
+            val import = assertNotNull(started)
+            yield()
+            assertTrue(imports.tryReceive().isFailure)
+
+            repeat(2) {
+                enabled.value = true
+                imports.receive()
+                enabled.value = false
+                enabled.first { !it }
+                yield()
+            }
+            import.cancelAndJoin()
+            assertTrue(imports.tryReceive().isFailure)
+        }
+    }
+
     /** 對局中途排除後立即關閉，重新開啟後打完也不列入。 */
     @Test
     fun `an exclusion survives reopening the world`() = runBlocking<Unit> {
@@ -136,7 +172,7 @@ class MatchStatisticsServiceTest {
         second.detach()
 
         withAttached { service ->
-            assertNull(answerPlayerStatistics(service.store, evaluator, game.tableState.players.first().id, request(), importInProgress = false).ruleModuleId)
+            assertNull(answer(service.store, game.tableState.players.first().id, request(), importInProgress = false).ruleModuleId)
         }
     }
 
@@ -248,10 +284,28 @@ class MatchStatisticsServiceTest {
      */
     private fun request(ruleModuleId: String? = null, recentMatchLimit: Int? = null) = PlayerStatisticsRequestDto(
         requestId = "test",
-        ruleModuleId = ruleModuleId,
-        humans = StatisticsHumanFilterDto.ALL,
-        recentMatchLimit = recentMatchLimit,
+        playerId = null,
+        conditions = StatisticsConditionsDto(ruleModuleId = ruleModuleId, humans = StatisticsHumanFilterDto.ALL, recentMatchLimit = recentMatchLimit),
     )
+
+    /**
+     * 查詢自己的對局數據。
+     *
+     * @param store 對局數據的儲存。
+     * @param playerId 查詢的玩家。
+     * @param request 要求。
+     * @param importInProgress 是否正在補算。
+     * @return 回覆。
+     */
+    private suspend fun answer(store: MatchStatisticsStore?, playerId: Uuid, request: PlayerStatisticsRequestDto, importInProgress: Boolean): PlayerStatisticsResponseDto = PlayerStatisticsAnswers(
+        store = { store },
+        isImporting = { importInProgress },
+        evaluator = evaluator,
+        config = { MinecraftStatisticsConfig() },
+        shares = PlayerStatisticsShares { Duration.ZERO },
+        nameOf = { null },
+        findPlayerIds = { emptySet() },
+    ).statistics(StatisticsViewer(playerId = playerId, name = "Steve", isAdmin = false, worldIsShared = false), request)
 
     private companion object {
         /** 日麻規則模組 ID。 */

@@ -34,10 +34,11 @@ class ServerConfigChatFormattingTest {
                 MinecraftConfigCommandKeys.SERVER_CONFIG_SECTION_TABLE,
                 MinecraftConfigCommandKeys.SERVER_CONFIG_SECTION_MAHJONG_TILE,
                 MinecraftConfigCommandKeys.SERVER_CONFIG_SECTION_HISTORY,
+                MinecraftConfigCommandKeys.SERVER_CONFIG_SECTION_STATISTICS,
             ),
             actual = sections.map { (it.name.contents as TranslatableContents).key },
         )
-        assertEquals(listOf(1, 1, 2, 1, 1, 1, 2, 1, 11), sections.map { it.entries.size })
+        assertEquals(listOf(1, 1, 2, 1, 1, 1, 2, 1, 11, 10), sections.map { it.entries.size })
         val keys = sections.flatMap { it.entries }.map { (it.name.contents as TranslatableContents).key }
         assertEquals(keys.size, keys.distinct().size)
         assertEquals(1, keys.count { it == MinecraftConfigCommandKeys.HISTORY_QUERY_ENABLED })
@@ -47,13 +48,13 @@ class ServerConfigChatFormattingTest {
         assertEquals(1, keys.count { it == MinecraftConfigCommandKeys.HISTORY_QUERY_REJECTION_REPLY_INTERVAL })
     }
 
-    /** 單則訊息只有一個前綴，九個分類標籤各自擁有獨立懸停內容。 */
+    /** 單則訊息只有一個前綴，每個分類標籤各自擁有獨立懸停內容。 */
     @Test
-    fun `test message contains nine independent section tooltips`() {
+    fun `test message contains independent section tooltips`() {
         val message = serverConfigShowMessage("test/server.toml", MinecraftServerConfig())
         val labels = message.siblings.filter { it.style.hoverEvent != null }
-        assertEquals(9, labels.size)
         val sections = serverConfigSections(MinecraftServerConfig())
+        assertEquals(sections.size, labels.size)
         labels.zip(sections).forEach { (label, section) ->
             val hover = assertNotNull(label.style.hoverEvent).getValue(HoverEvent.Action.SHOW_TEXT)
             assertNotNull(hover)

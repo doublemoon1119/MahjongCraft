@@ -481,7 +481,14 @@ val modServerModule = module {
         scoped<HistoryQueryService>()
         scoped {
             val exclusions = get<GameEventExclusions>()
-            MatchStatisticsService(moduleRegistry = get(), evaluator = get(), isExcluded = exclusions::contains, dispatchers = get())
+            val configState = get<MinecraftServerConfigState>()
+            MatchStatisticsService(
+                moduleRegistry = get(),
+                evaluator = get(),
+                isExcluded = exclusions::contains,
+                isRecording = { configState.current.statistics.enabled },
+                dispatchers = get(),
+            )
         }
         scoped<PlayerStatisticsQueryService>()
         scoped { HistoryRetentionCoordinator(MinecraftHistoryConfig().retentionPolicy()) }

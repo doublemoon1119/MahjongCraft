@@ -21,6 +21,10 @@ import com.doublemoon1119.mahjongcraft.format.protocol.message.ObserverViewPaylo
 import com.doublemoon1119.mahjongcraft.format.protocol.message.PlayerStatisticsRequestDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.PlayerStatisticsResponseDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.RoomActionDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.StatisticsPlayersRequestDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.StatisticsPlayersResponseDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.StatisticsSharingRequestDto
+import com.doublemoon1119.mahjongcraft.format.protocol.message.StatisticsSharingResponseDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterHistoryPayload
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterSyncPayload
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterTargetPayload
@@ -97,7 +101,7 @@ object MahjongChannels {
     /** 不包含牌面或內部診斷的保存狀態回應。 */
     val historyArchiveStatusResponse = S2CChannel("history_archive_status_response", HistoryArchiveStatusResponseDto.serializer(), HistoryQueryLimits.RESPONSE_BYTES)
 
-    /** 自己對局數據的要求，玩家身分取自連線。 */
+    /** 查詢一位玩家對局數據的要求，由伺服器判斷能不能查看。 */
     val playerStatisticsRequest = C2SChannel(
         id = "player_statistics_request",
         serializer = PlayerStatisticsRequestDto.serializer(),
@@ -107,6 +111,31 @@ object MahjongChannels {
 
     /** 只送給要求者本人的對局數據回應。 */
     val playerStatisticsResponse = S2CChannel("player_statistics_response", PlayerStatisticsResponseDto.serializer(), HistoryQueryLimits.RESPONSE_BYTES)
+
+    /** 改變自己公開範圍與分享的要求，玩家身分取自連線。 */
+    val statisticsSharingRequest = C2SChannel(
+        id = "statistics_sharing_request",
+        serializer = StatisticsSharingRequestDto.serializer(),
+        rateLimit = C2SRateLimit.HandledByReceiver,
+        maxPayloadBytes = HistoryQueryLimits.REQUEST_BYTES,
+    )
+
+    /** 改變之後的公開與分享狀態。 */
+    val statisticsSharingResponse = S2CChannel("statistics_sharing_response", StatisticsSharingResponseDto.serializer(), HistoryQueryLimits.REQUEST_BYTES)
+
+    /** 尋找其他玩家以查看對局數據的要求。 */
+    val statisticsPlayersRequest = C2SChannel(
+        id = "statistics_players_request",
+        serializer = StatisticsPlayersRequestDto.serializer(),
+        rateLimit = C2SRateLimit.HandledByReceiver,
+        maxPayloadBytes = HistoryQueryLimits.REQUEST_BYTES,
+    )
+
+    /** 其他玩家與能不能查看的有界清單。 */
+    val statisticsPlayersResponse = S2CChannel("statistics_players_response", StatisticsPlayersResponseDto.serializer(), HistoryQueryLimits.RESPONSE_BYTES)
+
+    /** 加入伺服器及設定重載後同步的對局數據查詢間隔。 */
+    val statisticsQuerySettings = S2CChannel("statistics_query_settings", HistoryQuerySettingsPayload.serializer(), HistoryQueryLimits.REQUEST_BYTES)
 
     /** 有界歷史清單要求，不允許攜帶他人的查詢身分。 */
     val historyListRequest = C2SChannel(

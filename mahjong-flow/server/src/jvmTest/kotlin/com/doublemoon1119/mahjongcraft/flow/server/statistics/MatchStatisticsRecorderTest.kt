@@ -13,7 +13,9 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.Play
 import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.PlayerStatisticsItemEvaluator
 import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.PlayerStatisticsItemRegistry
 import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.PlayerStatisticsQuery
+import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.PlayerStatisticsVisibility
 import com.doublemoon1119.mahjongcraft.flow.server.statistics.storage.MatchStatisticsStore
+import com.doublemoon1119.mahjongcraft.flow.server.statistics.storage.StatisticsPlayerRecord
 import com.doublemoon1119.mahjongcraft.logic.base.Wind
 import com.doublemoon1119.mahjongcraft.logic.registry.platform.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleConfig
@@ -34,6 +36,7 @@ class MatchStatisticsRecorderTest {
     private val store = RecordingStatisticsStore()
     private val failures = mutableListOf<Exception>()
     private val excluded = mutableSetOf<Uuid>()
+    private var recording = true
 
     /** 關閉前收下的更新全部依提交順序寫入，時間為收下的時間；關閉後與無關的事實略過。 */
     @Test
@@ -101,11 +104,34 @@ class MatchStatisticsRecorderTest {
         assertEquals(MatchStatisticsEnding.Aborted, update.ending)
     }
 
+    /** 停止記錄時丟棄對局的內容；排除的場次仍然視為中途終止。恢復後繼續記錄。 */
+    @Test
+    fun `a match is discarded while recording is off`() = runTest {
+        val recorder = recorder()
+        val discarded = game()
+        val debugged = game()
+        excluded += debugged.matchId
+        recording = false
+        recorder.onCommitted(facts(null, discarded, started(discarded)))
+        recorder.onCommitted(facts(null, debugged, started(debugged)))
+        recording = true
+        val recorded = game()
+        recorder.onCommitted(facts(null, recorded, started(recorded)))
+        recorder.close()
+
+        recorder.writeAll(store)
+
+        assertEquals(listOf(discarded.matchId), store.discarded)
+        assertEquals(listOf(debugged.matchId, recorded.matchId), store.updates.map { it.first.matchId })
+        assertEquals(listOf(MatchStatisticsEnding.Aborted, null), store.updates.map { it.first.ending })
+    }
+
     /** @return 時間固定的記錄器。 */
     private fun recorder() = MatchStatisticsRecorder(
         projector = MatchStatisticsProjector(MahjongModuleRegistryImpl().also(::registerBundledRuleModules), PlayerStatisticsItemEvaluator(PlayerStatisticsItemRegistry())),
         isExcluded = excluded::contains,
         onFailure = failures::add,
+        isRecording = { recording },
         clock = object : Clock {
             override fun now(): Instant = Instant.fromEpochMilliseconds(COMMITTED_AT)
         },
@@ -150,6 +176,9 @@ class MatchStatisticsRecorderTest {
         /** 成功寫入的更新與提交時間。 */
         val updates = mutableListOf<Pair<MatchStatisticsUpdate, Long>>()
 
+        /** 丟棄的場次。 */
+        val discarded = mutableListOf<Uuid>()
+
         /** 之後還要失敗的寫入次數。 */
         var failingWrites = 0
 
@@ -170,6 +199,14 @@ class MatchStatisticsRecorderTest {
         override suspend fun readStatistics(playerId: Uuid, query: PlayerStatisticsQuery): PlayerStatistics = error("The recorder does not query statistics")
 
         override suspend fun readPlayedRuleModuleIds(playerId: Uuid): List<String> = error("The recorder does not query rules")
+
+        override suspend fun discard(matchId: Uuid) {
+            discarded += matchId
+        }
+
+        override suspend fun readPlayers(playerIds: Set<Uuid>): Map<Uuid, StatisticsPlayerRecord> = error("Player records are not used here")
+
+        override suspend fun writeVisibility(playerId: Uuid, visibility: PlayerStatisticsVisibility): Unit = error("Player records are not used here")
     }
 
     private companion object {

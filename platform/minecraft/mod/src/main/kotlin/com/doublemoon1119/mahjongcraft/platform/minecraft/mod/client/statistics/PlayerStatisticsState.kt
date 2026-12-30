@@ -9,9 +9,15 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.His
  * @property conditions 選擇的條件。
  * @property status 目前條件的查詢進度。
  * @property response 最近成功取得的回覆。載入其他條件或查詢失敗時仍是上一次的內容；還沒成功過時為 null。
+ * @property sharing 自己的公開與分享狀態。查看其他玩家，或這個世界沒有開放給其他玩家時為 null。
+ * @property isChangingSharing 是否正在等待公開或分享的回覆。
+ * @property accessLost 是否已經不能查看這位玩家。已經顯示的內容保留，但不能改變條件或重新整理。
  */
 internal data class PlayerStatisticsState(
     val conditions: PlayerStatisticsConditions = PlayerStatisticsConditions(),
     val status: HistoryBrowseStatus = HistoryBrowseStatus.Idle,
     val response: PlayerStatisticsResponseDto? = null,
+    val sharing: PlayerStatisticsSharing? = null,
+    val isChangingSharing: Boolean = false,
+    val accessLost: Boolean = false,
 )

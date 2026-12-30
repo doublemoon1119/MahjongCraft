@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.statistics
 
+import com.doublemoon1119.mahjongcraft.format.protocol.message.StatisticsConditionsDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.StatisticsHumanFilterDto
 
 /**
@@ -14,6 +15,13 @@ internal data class PlayerStatisticsConditions(
     val humans: StatisticsHumanFilterDto = StatisticsHumanFilterDto.ALL,
     val recentOnly: Boolean = false,
 ) {
+    /** @return 線路資料。 */
+    fun toDto(): StatisticsConditionsDto = StatisticsConditionsDto(
+        ruleModuleId = ruleModuleId,
+        humans = humans,
+        recentMatchLimit = if (recentOnly) RECENT_MATCH_LIMIT else null,
+    )
+
     internal companion object {
         /** 「最近幾場」的場數。 */
         const val RECENT_MATCH_LIMIT: Int = 100

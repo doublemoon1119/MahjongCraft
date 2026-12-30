@@ -17,6 +17,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
@@ -33,12 +37,14 @@ import kotlin.uuid.Uuid
  * @property evaluator 計算登記的統計項目，進行中的對局與補算共用。
  * @property isExcluded 以場次 UUID 判斷對局是否用過除錯工具。
  * @property dispatchers 提供背景寫入使用的 dispatcher。
+ * @property isRecording 伺服器目前是否記錄對局數據。
  */
 class MatchStatisticsService(
     moduleRegistry: MahjongModuleRegistry,
     private val evaluator: PlayerStatisticsItemEvaluator,
     private val isExcluded: (Uuid) -> Boolean,
     private val dispatchers: CoroutineDispatchers,
+    private val isRecording: () -> Boolean = { true },
 ) {
     /** 記錄無法寫入或補算的診斷。 */
     private val logger = mahjongCraftLogger(MatchStatisticsService::class)
@@ -101,6 +107,7 @@ class MatchStatisticsService(
         val recorder = MatchStatisticsRecorder(
             projector = projector,
             isExcluded = isExcluded,
+            isRecording = isRecording,
             onFailure = { failure -> logger.error("Player statistics could not be written to {}; retrying", store.location, failure) },
         )
         val scope = CoroutineScope(SupervisorJob() + dispatchers.io)
@@ -129,25 +136,36 @@ class MatchStatisticsService(
     /**
      * 在背景由牌譜補算還沒列入的對局。沒有接上資料庫時不做事。
      *
-     * 每次開啟存檔都執行：牌譜可能晚於對局結束才寫完，上次無法記錄的對局也要等打完才有完整的牌譜。
+     * 每次開啟存檔與恢復記錄時都執行：牌譜可能晚於對局結束才寫完，沒有記錄的對局也要等打完才有完整的牌譜。停止記錄時中斷補算。
      *
      * @param scope 執行補算的作用域。取消時停止，下次開啟存檔接著補算。
+     * @param enabled 是否記錄對局數據，每次變為 true 時補算。
      * @param import 以對局數據的儲存與統計項目的計算進行補算，全部牌譜都處理完時回傳 true。
      * @return 補算的工作。沒有接上資料庫時為 null。
      */
-    fun startImport(scope: CoroutineScope, import: suspend (MatchStatisticsStore, PlayerStatisticsItemEvaluator) -> Boolean): Job? {
+    fun startImport(scope: CoroutineScope, enabled: Flow<Boolean> = flowOf(true), import: suspend (MatchStatisticsStore, PlayerStatisticsItemEvaluator) -> Boolean): Job? {
         val store = session?.store ?: return null
         return scope.launch {
-            try {
-                isImporting = true
-                if (!import(store, evaluator)) logger.info("Importing player statistics from the match history stopped early; it continues the next time the world opens")
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (failure: Exception) {
-                logger.warn("Player statistics of earlier matches could not be imported; it is tried again the next time the world opens", failure)
-            } finally {
-                isImporting = false
-            }
+            enabled.distinctUntilChanged().collectLatest { if (it) importFrom(store, import) }
+        }
+    }
+
+    /**
+     * 執行一次補算。失敗時記錄原因，不影響之後的補算。
+     *
+     * @param store 對局數據資料庫。
+     * @param import 補算的方式。
+     */
+    private suspend fun importFrom(store: MatchStatisticsStore, import: suspend (MatchStatisticsStore, PlayerStatisticsItemEvaluator) -> Boolean) {
+        try {
+            isImporting = true
+            if (!import(store, evaluator)) logger.info("Importing player statistics from the match history stopped early; it continues the next time the world opens")
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            logger.warn("Player statistics of earlier matches could not be imported; it is tried again the next time the world opens", failure)
+        } finally {
+            isImporting = false
         }
     }
 

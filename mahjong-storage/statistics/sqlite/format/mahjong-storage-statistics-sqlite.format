@@ -42,6 +42,11 @@ table statistics_active_win: CREATE TABLE statistics_active_win (
     CONSTRAINT pk_statistics_active_win PRIMARY KEY (match_id, revision, player_id),
     CONSTRAINT chk_statistics_active_win_flags CHECK (won IN (0, 1) AND self_drawn IN (0, 1) AND dealt_in IN (0, 1))
 )
+table statistics_player: CREATE TABLE statistics_player (
+    player_id TEXT NOT NULL PRIMARY KEY,
+    is_public INTEGER NOT NULL,
+    CONSTRAINT chk_statistics_player_is_public CHECK (is_public IN (0, 1))
+)
 table statistics_player_match: CREATE TABLE statistics_player_match (
     player_id TEXT NOT NULL,
     match_id TEXT NOT NULL,

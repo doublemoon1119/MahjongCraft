@@ -72,3 +72,6 @@ SELECT rule_module_id FROM statistics_player_match
 WHERE player_id = ?
 GROUP BY rule_module_id
 ORDER BY MAX(ended_at_epoch_millis) DESC, rule_module_id;
+
+playersWithMatches:
+SELECT DISTINCT player_id FROM statistics_player_match WHERE player_id IN ?;

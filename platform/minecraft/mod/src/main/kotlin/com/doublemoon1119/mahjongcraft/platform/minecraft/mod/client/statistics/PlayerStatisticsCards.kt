@@ -94,16 +94,18 @@ internal class PlayerStatisticsCards(
      * 繪製玩家卡片：頭像、放大的名稱與對局數。
      *
      * @param context 繪製上下文。
-     * @param card 卡片範圍，以內容上界為 0。
+     * @param layout 目前版面。
      * @param offset 內容上界扣掉捲動偏移的 Y 座標。
      * @param playerId 玩家。
      * @param name 玩家名稱。
      * @param detail 名稱下方的文字。沒有時為 null。
+     * @param note 名稱下方靠右的說明。沒有時為 null。
      */
-    fun renderPlayer(context: GuiGraphics, card: Bounds, offset: Int, playerId: Uuid, name: Component, detail: Component?) {
+    fun renderPlayer(context: GuiGraphics, layout: PlayerStatisticsLayout, offset: Int, playerId: Uuid, name: Component, detail: Component?, note: Component?) {
+        val card = layout.player
         renderCard(context, card, offset)
         val top = offset + card.y
-        val faceInset = (card.height - PlayerStatisticsLayout.FACE_SIZE) / 2
+        val faceInset = (PlayerStatisticsLayout.PLAYER_HEIGHT - PlayerStatisticsLayout.FACE_SIZE) / 2
         portraits.renderGui(
             playerId = playerId,
             isAi = false,
@@ -113,11 +115,14 @@ internal class PlayerStatisticsCards(
             size = PlayerStatisticsLayout.FACE_SIZE,
         )
         val textLeft = card.x + PlayerStatisticsLayout.CARD_PADDING * 2 + PlayerStatisticsLayout.FACE_SIZE
-        val textWidth = card.right - PlayerStatisticsLayout.CARD_PADDING - textLeft
+        val textWidth = layout.playerTextRight - textLeft
         renderScaled(context, fitClientText(font, name, (textWidth / NAME_SCALE).toInt()), textLeft, top + faceInset, NAME_SCALE, ScreenRendering.TEXT_COLOR)
-        detail?.let {
-            val detailTop = top + faceInset + PlayerStatisticsLayout.FACE_SIZE - FormScreenLayout.VISIBLE_TEXT_HEIGHT
-            context.drawString(font, fitClientText(font, it, textWidth), textLeft, detailTop, ScreenRendering.MUTED_TEXT_COLOR)
+        val detailTop = top + faceInset + PlayerStatisticsLayout.FACE_SIZE - FormScreenLayout.VISIBLE_TEXT_HEIGHT
+        detail?.let { context.drawString(font, fitClientText(font, it, textWidth), textLeft, detailTop, ScreenRendering.MUTED_TEXT_COLOR) }
+        note?.let {
+            val noteWidth = (textWidth - (detail?.let(font::width) ?: 0) - COLUMN_GAP).coerceAtLeast(0)
+            val text = fitClientText(font, it, noteWidth)
+            context.drawString(font, text, layout.playerTextRight - font.width(text), detailTop, ScreenRendering.MUTED_TEXT_COLOR)
         }
     }
 

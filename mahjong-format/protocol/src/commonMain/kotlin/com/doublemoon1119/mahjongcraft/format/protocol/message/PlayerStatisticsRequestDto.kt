@@ -4,18 +4,16 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
- * 查詢自己對局數據的 C2S 要求。玩家身分取自連線，不由要求攜帶。
+ * 查詢對局數據的 C2S 要求。查詢其他玩家時由伺服器判斷能不能查看。
  *
  * @property requestId 配對非同步回覆的請求識別碼。
- * @property ruleModuleId 要查詢的規則模組 ID。null 時查詢最近打過的規則。
- * @property humans 依真人玩家人數的篩選。
- * @property recentMatchLimit 只計算最近結束的幾場。null 時計算全部。
+ * @property playerId 要查詢的玩家 UUID。null 時查詢自己。
+ * @property conditions 查詢條件。
  */
 @Serializable
 @SerialName("player_statistics_request")
 data class PlayerStatisticsRequestDto(
     val requestId: String,
-    val ruleModuleId: String?,
-    val humans: StatisticsHumanFilterDto,
-    val recentMatchLimit: Int?,
+    val playerId: String?,
+    val conditions: StatisticsConditionsDto,
 )

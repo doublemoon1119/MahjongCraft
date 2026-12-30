@@ -730,6 +730,15 @@ object MinecraftMessageKeys {
     /** 指定的牌桌沒有進行中的對局。帶輸入的文字。 */
     const val TABLE_ABORT_NOT_FOUND = "mahjongcraft.message.table_abort_not_found"
 
+    /** 玩家分享對局數據，參數為玩家名稱與規則名稱。 */
+    const val STATISTICS_SHARED: String = "mahjongcraft.message.statistics_shared"
+
+    /** 分享訊息中開啟對局數據的文字。 */
+    const val STATISTICS_SHARED_VIEW: String = "mahjongcraft.message.statistics_shared.view"
+
+    /** 分享訊息中開啟對局數據的說明。 */
+    const val STATISTICS_SHARED_HINT: String = "mahjongcraft.message.statistics_shared.hint"
+
     /** Minecraft 語系資源必須提供的全部玩家回饋 key。 */
     val ALL: Set<String> = setOf(
         VERSION_MISMATCH,
@@ -965,5 +974,8 @@ object MinecraftMessageKeys {
         TABLE_LIST_PLAYERS,
         TABLE_ABORTED,
         TABLE_ABORT_NOT_FOUND,
+        STATISTICS_SHARED,
+        STATISTICS_SHARED_VIEW,
+        STATISTICS_SHARED_HINT,
     )
 }
