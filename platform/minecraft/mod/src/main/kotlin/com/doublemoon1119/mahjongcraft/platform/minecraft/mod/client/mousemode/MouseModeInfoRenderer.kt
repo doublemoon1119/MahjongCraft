@@ -290,7 +290,7 @@ class MouseModeInfoRenderer(
             score = PREVIEW_SCORE,
             indicators = emptyList(),
         )
-        return MouseModeInfoPanels.Box(player = player, name = name, isDealer = side == 0, rows = emptyList())
+        return MouseModeInfoPanels.Box(player = player, name = name, isDealer = side == 0, rows = emptyList(), historyMatchId = null)
     }
 
     /**

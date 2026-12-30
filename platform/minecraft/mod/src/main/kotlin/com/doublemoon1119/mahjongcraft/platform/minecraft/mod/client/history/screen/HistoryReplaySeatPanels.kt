@@ -10,6 +10,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.table.info.MahjongPlay
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.BuiltInMinecraftTileAppearances
 import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.navigation.ScreenRectangle
+import kotlin.uuid.Uuid
 
 /**
  * 牌譜回放選某一家的視角時，固定在畫面上的本局資訊與各家資訊。樣子與位置和滑鼠模式旁觀時相同。
@@ -33,6 +34,7 @@ internal class HistoryReplaySeatPanels(
      * @property ownSeat 從哪個座位 index 看。
      * @property dealerSeat 莊家的座位 index。
      * @property turnSeat 輪到的座位 index。沒有輪到特定一家時為 null。
+     * @property matchId 牌譜的場次，頭像使用該場保存的 AI 外觀。
      * @property readiness 各座位 index 關於聽的牌的各列。
      */
     data class Content(
@@ -43,6 +45,7 @@ internal class HistoryReplaySeatPanels(
         val ownSeat: Int,
         val dealerSeat: Int,
         val turnSeat: Int?,
+        val matchId: Uuid?,
         val readiness: Map<Int, List<HandReadinessRow>>,
     )
 
@@ -117,6 +120,7 @@ internal class HistoryReplaySeatPanels(
                     name = resolvedPlayerNameText(player.playerName).string,
                     isDealer = player.seatIndex == content.dealerSeat,
                     readiness = content.readiness[player.seatIndex].orEmpty(),
+                    historyMatchId = content.matchId,
                 )
             },
             playerCount = content.players.size,
