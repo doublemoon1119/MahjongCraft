@@ -26,6 +26,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.que
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.replay.HistoryReplayDrawnTiles
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.replay.HistoryReplaySeatViewState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.replay.HistoryReplaySoundCategory
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.replay.HistoryReplaySpeed
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModeInfoPanels
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.player.ClientPlayerProfileResolver
@@ -302,6 +303,12 @@ class HistoryScreenController internal constructor(
     override fun automationReplayNext(): Boolean {
         val replay = Minecraft.getInstance().screen as? HistoryReplayScreen ?: return false
         replay.next()
+        return true
+    }
+
+    override fun automationReplaySpeed(fastest: Boolean): Boolean {
+        val session = active ?: return false
+        session.replayPlayback.speed = if (fastest) HistoryReplaySpeed.entries.maxBy { it.multiplier } else HistoryReplaySpeed.NORMAL
         return true
     }
 
