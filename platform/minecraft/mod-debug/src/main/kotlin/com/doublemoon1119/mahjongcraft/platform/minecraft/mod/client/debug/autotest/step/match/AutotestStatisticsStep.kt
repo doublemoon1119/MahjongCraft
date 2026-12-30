@@ -38,6 +38,7 @@ import com.doublemoon1119.mahjongcraft.rules.riichi.flow.RiichiWinSettlementIds
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.RiichiYakuType
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
+import net.minecraft.server.MinecraftServer
 import org.koin.core.context.GlobalContext
 import kotlin.uuid.Uuid
 import kotlin.uuid.toKotlinUuid
@@ -45,7 +46,7 @@ import kotlin.uuid.toKotlinUuid
 /**
  * 對局數據畫面：以指令開啟，依規則與對手篩選，展開役種達成次數，並在小視窗與沒有符合的對局時截圖。接著分享、公開，並從玩家清單與分享查看另一位玩家。
  *
- * 接著依伺服器停止記錄、關閉查閱與更換主題的狀態各截圖一次。
+ * 接著依伺服器停止記錄、關閉查閱與更換主題的狀態各截圖一次，最後檢查依對局數據判定的進度。
  *
  * 直接在伺服器的對局數據資料庫加入本機玩家的對局，數字固定，不必真的打完很多場。
  */
@@ -74,6 +75,7 @@ internal object AutotestStatisticsStep : AutotestStep {
             context.runSharing()
             context.runServerSettings()
             context.runTheme()
+            context.checkAchievements()
         } finally {
             queries().automationTreatsWorldAsShared = false
             context.client.setScreen(null)
@@ -150,6 +152,24 @@ internal object AutotestStatisticsStep : AutotestStep {
                 onServer { configState.replace(original) }
             }
         }
+    }
+
+    /** 以加入的對局檢查累計進度：役滿和牌次數已經達到，立直次數還不夠。 */
+    private suspend fun AutotestContext.checkAchievements() {
+        AutotestWorldServices.runtime().services.statisticsTotals.checkAchievements(playerId())
+        check("The yakuman wins grant their advancement", waitUntil { onServer { it.hasAdvancement(YAKUMAN_ADVANCEMENT) } })
+        check("The riichi wins are not enough for their advancement", !onServer { it.hasAdvancement(RIICHI_ADVANCEMENT) })
+    }
+
+    /**
+     * 本機玩家是否已經取得進度。在伺服器主執行緒呼叫。
+     *
+     * @param id 進度的識別碼。
+     * @return 是否取得。沒有這個進度時為 false。
+     */
+    private fun MinecraftServer.hasAdvancement(id: String): Boolean {
+        val advancement = advancements.allAdvancements.find { it.id.toString() == id } ?: return false
+        return playerList.players.first().advancements.getOrStartProgress(advancement).isDone
     }
 
     /** 換上內建主題後開啟畫面與玩家清單，結束時還原原本的外觀。 */
@@ -328,6 +348,7 @@ internal object AutotestStatisticsStep : AutotestStep {
         item.id to when (item) {
             is PlayerStatisticsItem.RoundShare -> PlayerStatisticsItemCount(total = 3, base = ROUNDS.toLong())
             is PlayerStatisticsItem.WinAverage -> PlayerStatisticsItemCount(total = wins * AVERAGE_VALUE, base = wins.toLong())
+            is PlayerStatisticsItem.WinCount -> PlayerStatisticsItemCount(total = wins.toLong(), base = wins.toLong())
             is PlayerStatisticsItem.MatchShare -> PlayerStatisticsItemCount(total = 0, base = 1)
         }
     }
@@ -337,6 +358,12 @@ internal object AutotestStatisticsStep : AutotestStep {
 
     /** @return 對局數據畫面的入口。 */
     private fun screens(): PlayerStatisticsScreenController = GlobalContext.get().get()
+
+    /** 以役滿和牌 10 次的進度。 */
+    private const val YAKUMAN_ADVANCEMENT = "mahjongcraft:riichi/ten_yakuman_wins"
+
+    /** 以立直和牌 100 次的進度。 */
+    private const val RIICHI_ADVANCEMENT = "mahjongcraft:riichi/hundred_riichi_wins"
 
     /** 四人日麻的規則模組 ID。 */
     private const val RIICHI = "mahjongcraft:riichi"

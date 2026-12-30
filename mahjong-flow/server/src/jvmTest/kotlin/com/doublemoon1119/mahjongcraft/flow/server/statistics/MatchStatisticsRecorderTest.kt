@@ -38,6 +38,7 @@ class MatchStatisticsRecorderTest {
     private val failures = mutableListOf<Exception>()
     private val excluded = mutableSetOf<Uuid>()
     private var recording = true
+    private val completions = mutableListOf<CompletedMatchStatistics>()
 
     /** 關閉前收下的更新全部依提交順序寫入，時間為收下的時間；關閉後與無關的事實略過。 */
     @Test
@@ -71,6 +72,30 @@ class MatchStatisticsRecorderTest {
 
         assertEquals(1, failures.size)
         assertEquals(listOf(null, MatchStatisticsEnding.Aborted), store.updates.map { it.first.ending })
+    }
+
+    /** 對局列入查詢後只通知一次，寫入重試不會重複通知，沒有列入的寫入不通知。 */
+    @Test
+    fun `a listed match is reported once after it is written`() = runTest {
+        val recorder = recorder()
+        val game = game()
+        val listed = CompletedMatchStatistics(
+            matchId = game.matchId,
+            ruleModuleId = "test:rule",
+            endedAtEpochMillis = COMMITTED_AT,
+            playerCount = 4,
+            roundCount = 1,
+            players = emptyList(),
+        )
+        store.completed = listed
+        store.failingWrites = 2
+        recorder.onCommitted(facts(null, game, started(game)))
+        recorder.onCommitted(facts(game, null, HistoryFact.MatchAborted("test:removed")))
+        recorder.close()
+
+        recorder.writeAll(store)
+
+        assertEquals(listOf(listed), completions)
     }
 
     /** 排除進行中的對局時立即記下，不等下一次提交。 */
@@ -132,6 +157,7 @@ class MatchStatisticsRecorderTest {
         projector = MatchStatisticsProjector(MahjongModuleRegistryImpl().also(::registerBundledRuleModules), PlayerStatisticsItemEvaluator(PlayerStatisticsItemRegistry()), ComponentRegistryImpl()),
         isExcluded = excluded::contains,
         onFailure = failures::add,
+        onCompleted = completions::add,
         isRecording = { recording },
         clock = object : Clock {
             override fun now(): Instant = Instant.fromEpochMilliseconds(COMMITTED_AT)
@@ -177,18 +203,22 @@ class MatchStatisticsRecorderTest {
         /** 成功寫入的更新與提交時間。 */
         val updates = mutableListOf<Pair<MatchStatisticsUpdate, Long>>()
 
+        /** 結束的更新寫入時列入查詢的對局。null 時沒有列入。 */
+        var completed: CompletedMatchStatistics? = null
+
         /** 丟棄的場次。 */
         val discarded = mutableListOf<Uuid>()
 
         /** 之後還要失敗的寫入次數。 */
         var failingWrites = 0
 
-        override suspend fun record(update: MatchStatisticsUpdate, committedAtEpochMillis: Long) {
+        override suspend fun record(update: MatchStatisticsUpdate, committedAtEpochMillis: Long): CompletedMatchStatistics? {
             if (failingWrites > 0) {
                 failingWrites--
                 error("The test write fails")
             }
             updates += update to committedAtEpochMillis
+            return completed.takeIf { update.ending is MatchStatisticsEnding.Aborted }
         }
 
         override suspend fun reconcile(savedRevisions: Map<Uuid, Long>): Unit = error("The recorder does not reconcile")

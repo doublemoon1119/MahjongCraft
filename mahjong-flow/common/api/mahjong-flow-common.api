@@ -288,6 +288,12 @@ public final class com/doublemoon1119/mahjongcraft/flow/api/extension/v0/PlayerS
 	public fun getId ()Ljava/lang/String;
 }
 
+public final class com/doublemoon1119/mahjongcraft/flow/api/extension/v0/PlayerStatisticsItem$WinCount : com/doublemoon1119/mahjongcraft/flow/api/extension/v0/PlayerStatisticsItem {
+	public fun <init> (Ljava/lang/String;Lkotlin/jvm/functions/Function1;)V
+	public final fun getCounts ()Lkotlin/jvm/functions/Function1;
+	public fun getId ()Ljava/lang/String;
+}
+
 public final class com/doublemoon1119/mahjongcraft/flow/api/extension/v0/PlayerStatisticsItemsDefinition {
 	public fun <init> (Ljava/lang/String;Ljava/util/List;Lcom/doublemoon1119/mahjongcraft/flow/api/extension/v0/StatisticsWinPatterns;Lkotlin/jvm/functions/Function1;)V
 	public synthetic fun <init> (Ljava/lang/String;Ljava/util/List;Lcom/doublemoon1119/mahjongcraft/flow/api/extension/v0/StatisticsWinPatterns;Lkotlin/jvm/functions/Function1;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
@@ -533,6 +539,29 @@ public abstract interface class com/doublemoon1119/mahjongcraft/flow/api/registr
 public abstract interface class com/doublemoon1119/mahjongcraft/flow/api/registration/v0/WinCelebrationCueResolverRegistrar {
 	public abstract fun getRegistrationKeys ()Ljava/util/Set;
 	public abstract fun register (Lcom/doublemoon1119/mahjongcraft/flow/api/extension/v0/WinCelebrationCueResolverDefinition;)V
+}
+
+public final class com/doublemoon1119/mahjongcraft/flow/api/statistics/v0/PlayerStatisticsItemTotal {
+	public final fun getBase ()J
+	public final fun getTotal ()J
+}
+
+public final class com/doublemoon1119/mahjongcraft/flow/api/statistics/v0/PlayerStatisticsTotals {
+	public final fun getDealtInRoundCount ()I
+	public final fun getItems ()Ljava/util/Map;
+	public final fun getMatchCount ()I
+	public final fun getMatchCountByRank ()Ljava/util/Map;
+	public final fun getPatternCounts ()Ljava/util/Map;
+	public final fun getPlayerId ()Lkotlin/uuid/Uuid;
+	public final fun getRoundCount ()I
+	public final fun getRuleModuleId ()Ljava/lang/String;
+	public final fun getSelfDrawnRoundCount ()I
+	public final fun getWonRoundCount ()I
+}
+
+public final class com/doublemoon1119/mahjongcraft/flow/api/statistics/v0/PlayerStatisticsUpdatedEvent {
+	public final fun getMatchId ()Lkotlin/uuid/Uuid;
+	public final fun getTotals ()Lcom/doublemoon1119/mahjongcraft/flow/api/statistics/v0/PlayerStatisticsTotals;
 }
 
 public abstract interface class com/doublemoon1119/mahjongcraft/flow/common/error/ApplicationError {

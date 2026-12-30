@@ -2,13 +2,21 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.achievemen
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.achievement.AchievementStatisticIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.achievement.BuiltInAchievementIds
+import com.doublemoon1119.mahjongcraft.platform.minecraft.achievement.PlayerStatisticsCondition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.MinecraftTestBootstrap
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.testsupport.mergedJsonResource
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.DataPackLayout
 import com.doublemoon1119.mahjongcraft.rules.guobiao.platform.minecraft.achievement.GuobiaoAchievementIds
 import com.doublemoon1119.mahjongcraft.rules.hongkong.platform.minecraft.achievement.HongKongAchievementIds
+import com.doublemoon1119.mahjongcraft.rules.riichi.flow.RiichiStatisticsItems
+import com.doublemoon1119.mahjongcraft.rules.riichi.flow.RiichiWinSettlementIds
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.RiichiYakuType
 import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.achievement.RiichiAchievementIds
+import com.doublemoon1119.mahjongcraft.rules.sichuan.flow.SichuanWinSettlementIds
+import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.scoring.SichuanFanType
 import com.doublemoon1119.mahjongcraft.rules.sichuan.platform.minecraft.achievement.SichuanAchievementIds
+import com.doublemoon1119.mahjongcraft.rules.taiwan.flow.TaiwanWinSettlementIds
+import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tai.TaiwanTaiType
 import com.doublemoon1119.mahjongcraft.rules.taiwan.platform.minecraft.achievement.TaiwanAchievementIds
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
@@ -104,6 +112,15 @@ class MahjongAchievementResourcesTest {
         HongKongAchievementIds.SMALL_FLOWER_WIN,
     ) + (RiichiAchievementIds.yakumanTypes + RiichiAchievementIds.doubleYakumanTypes).mapNotNull(RiichiAchievementIds::yakuman)
 
+    /** 各組規則的累計進度可以引用的和牌條目與統計項目。 */
+    private val knownStatistics: Map<Set<String>, Set<String>> = mapOf(
+        setOf("mahjongcraft:riichi", "mahjongcraft:riichi_three_player") to
+            listOf(RiichiYakuType.Riichi, RiichiYakuType.DoubleRiichi, RiichiYakuType.Ippatsu).map(RiichiWinSettlementIds::yaku).toSet() + RiichiStatisticsItems.YAKUMAN_WINS,
+        setOf("mahjongcraft:taiwan") to setOf(TaiwanWinSettlementIds.tai(TaiwanTaiType.FullFlush)),
+        setOf("mahjongcraft:sichuan") to
+            listOf(SichuanFanType.FULL_FLUSH, SichuanFanType.FULL_FLUSH_ALL_PUNGS, SichuanFanType.FULL_FLUSH_SEVEN_PAIRS).map(SichuanWinSettlementIds::fan).toSet(),
+    )
+
     /** 每個進度的上一層存在、條件引用的成果與統計都存在，且每個內建成果都有對應的進度。 */
     @Test
     fun `advancements reference existing parents achievements and statistics`() {
@@ -119,6 +136,10 @@ class MahjongAchievementResourcesTest {
                     condition.achievementIds.forEach { achievementId -> assertTrue(achievementId in knownAchievementIds, "$id references unknown $achievementId") }
                     condition.statistic?.let { assertTrue(it.statisticId in AchievementStatisticIds.ALL, "$id references unknown ${it.statisticId}") }
                     referenced += condition.achievementIds
+                } else if (trigger == PlayerStatisticsCriterion.ID.toString()) {
+                    val condition = PlayerStatisticsCriterion.conditionFromJson(criterion.asJsonObject.getAsJsonObject("conditions"))
+                    assertTrue(condition.ruleModuleIds in knownStatistics, "$id references unknown rules ${condition.ruleModuleIds}")
+                    (condition.patternIds + condition.itemIds).forEach { assertTrue(it in knownStatistics.getValue(condition.ruleModuleIds), "$id references unknown $it") }
                 } else {
                     assertTrue(trigger in VANILLA_TRIGGERS, "$id uses an unexpected trigger $trigger")
                 }
@@ -135,7 +156,7 @@ class MahjongAchievementResourcesTest {
         val root = "mahjongcraft:taiwan/root"
         val goals = setOf("mahjongcraft:taiwan/all_exposed", "mahjongcraft:taiwan/full_flush")
         val hidden = setOf("mahjongcraft:taiwan/eight_flowers", "mahjongcraft:taiwan/seven_flowers")
-        assertEquals(12, branch.size)
+        assertEquals(13, branch.size)
         branch.forEach { (id, json) ->
             val display = json.getAsJsonObject("display")
             val frame = when (id) {
@@ -145,17 +166,17 @@ class MahjongAchievementResourcesTest {
             }
             assertEquals(frame, display.get("frame").asString, id)
             assertEquals(id in hidden, display.get("hidden").asBoolean, id)
-            assertEquals(root.takeUnless { id == root }, json.get("parent")?.asString, id)
+            assertEquals(parentOf(id, root), json.get("parent")?.asString, id)
         }
     }
 
-    /** 四川麻將分支的層級符合核定的成就清單：清七對、天胡與地胡是挑戰，其他牌型是目標，沒有隱藏的進度。 */
+    /** 四川麻將分支的層級符合核定的成就清單：清七對、天胡、地胡與累計的清一色是挑戰，其他牌型是目標，沒有隱藏的進度。 */
     @Test
     fun `the sichuan advancement branch has the approved frames and no hidden entries`() {
         val branch = loadAdvancements().filterKeys { it.startsWith("mahjongcraft:sichuan/") }
         val root = "mahjongcraft:sichuan/root"
-        val challenges = setOf("mahjongcraft:sichuan/full_flush_seven_pairs", "mahjongcraft:sichuan/heavenly_win", "mahjongcraft:sichuan/earthly_win")
-        assertEquals(10, branch.size)
+        val challenges = setOf("mahjongcraft:sichuan/full_flush_seven_pairs", "mahjongcraft:sichuan/heavenly_win", "mahjongcraft:sichuan/earthly_win", "mahjongcraft:sichuan/twenty_full_flushes")
+        assertEquals(11, branch.size)
         branch.forEach { (id, json) ->
             val display = json.getAsJsonObject("display")
             val frame = when (id) {
@@ -165,8 +186,21 @@ class MahjongAchievementResourcesTest {
             }
             assertEquals(frame, display.get("frame").asString, id)
             assertEquals(false, display.get("hidden").asBoolean, id)
-            assertEquals(root.takeUnless { id == root }, json.get("parent")?.asString, id)
+            assertEquals(parentOf(id, root), json.get("parent")?.asString, id)
         }
+    }
+
+    /**
+     * 台麻與川麻進度的上一層：累計清一色接在清一色之後，其他接在根進度。
+     *
+     * @param id 進度。
+     * @param root 分支的根進度。
+     * @return 上一層的進度。根進度沒有上一層。
+     */
+    private fun parentOf(id: String, root: String): String? = when (id) {
+        root -> null
+        root.replace("/root", "/twenty_full_flushes") -> root.replace("/root", "/full_flush")
+        else -> root
     }
 
     /** 國標麻將分支的層級符合核定的成就清單：88 番的番種是挑戰，其他番種是目標，沒有隱藏的進度。 */
@@ -233,6 +267,27 @@ class MahjongAchievementResourcesTest {
             requiredKeys.forEach { key -> assertTrue(key in translations, "$locale is missing $key") }
         }
     }
+
+    /** 累計進度的條件 JSON 可以指定條目或項目。缺少兩者或門檻時拒絕載入。 */
+    @Test
+    fun `match data condition json parses patterns and items and rejects incomplete conditions`() {
+        val patterns = statisticsCondition("""{"rules": ["test:a", "test:b"], "patterns": ["test:p"], "at_least": 20}""")
+        val items = statisticsCondition("""{"rules": ["test:a"], "items": ["test:i"], "at_least": 10}""")
+
+        assertEquals(PlayerStatisticsCondition(setOf("test:a", "test:b"), setOf("test:p"), emptySet(), 20), patterns)
+        assertEquals(PlayerStatisticsCondition(setOf("test:a"), emptySet(), setOf("test:i"), 10), items)
+        assertFailsWith<RuntimeException> { statisticsCondition("""{"rules": ["test:a"], "at_least": 1}""") }
+        assertFailsWith<RuntimeException> { statisticsCondition("""{"rules": ["test:a"], "patterns": ["test:p"]}""") }
+        assertFailsWith<RuntimeException> { statisticsCondition("""{"patterns": ["test:p"], "at_least": 1}""") }
+    }
+
+    /**
+     * 解析累計進度的條件。
+     *
+     * @param json 條件 JSON。
+     * @return 條件內容。
+     */
+    private fun statisticsCondition(json: String): PlayerStatisticsCondition = PlayerStatisticsCriterion.conditionFromJson(JsonParser.parseString(json).asJsonObject)
 
     /** 條件 JSON 可以帶限定規則與統計門檻。缺少成果清單時拒絕載入。 */
     @Test

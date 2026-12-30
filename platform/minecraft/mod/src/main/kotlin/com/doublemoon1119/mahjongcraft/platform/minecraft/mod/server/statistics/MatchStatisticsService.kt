@@ -1,10 +1,14 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.statistics
 
+import com.doublemoon1119.mahjongcraft.flow.api.statistics.v0.PlayerStatisticsTotals
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.CoroutineDispatchers
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.CommittedGameFacts
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
+import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.CompletedMatchStatistics
 import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.MatchStatisticsProjector
 import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.PlayerStatisticsItemEvaluator
+import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.PlayerStatisticsQuery
+import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.toTotals
 import com.doublemoon1119.mahjongcraft.flow.server.statistics.MatchStatisticsRecorder
 import com.doublemoon1119.mahjongcraft.flow.server.statistics.storage.MatchStatisticsStore
 import com.doublemoon1119.mahjongcraft.format.persistence.component.platform.ComponentViewPersistenceRegistry
@@ -71,6 +75,13 @@ class MatchStatisticsService(
     /** 目前可以查詢的對局數據。沒有接上時為 null。 */
     val store: MatchStatisticsStore? get() = session?.store
 
+    /** 補算已經加入、還沒通知的玩家，以規則模組 ID 索引。只由補算的工作讀寫；補算結束或停止時通知並清空。 */
+    private val importedPlayers = mutableMapOf<String, MutableSet<Uuid>>()
+
+    /** 接收對局數據的更新。沒有接收者時為 null。 */
+    @Volatile
+    private var updateListener: ((StatisticsUpdate) -> Unit)? = null
+
     /** 是否正在由牌譜補算過去的對局。 */
     @Volatile
     internal var isImporting: Boolean = false
@@ -113,12 +124,35 @@ class MatchStatisticsService(
         val recorder = MatchStatisticsRecorder(
             projector = projector,
             isExcluded = isExcluded,
+            onCompleted = { match -> updateListener?.invoke(StatisticsUpdate(matchId = match.matchId, ruleModuleId = match.ruleModuleId, playerIds = match.players.map { it.playerId }.toSet())) },
             isRecording = isRecording,
             onFailure = { failure -> logger.error("Player statistics could not be written to {}; retrying", store.location, failure) },
         )
         val scope = CoroutineScope(SupervisorJob() + dispatchers.io)
         session = Session(store = store, recorder = recorder, scope = scope, writing = scope.launch { recorder.writeAll(store) })
         true
+    }
+
+    /**
+     * 設定接收對局數據更新的對象，取代之前的對象。在對局或補算的內容寫入之後從背景執行緒呼叫，必須立即返回且不得丟出例外。
+     *
+     * @param listener 接收更新。null 時不再通知。
+     */
+    fun setUpdateListener(listener: ((StatisticsUpdate) -> Unit)?) {
+        updateListener = listener
+    }
+
+    /**
+     * 讀取一位玩家在各規則的累計對局數據。
+     *
+     * @param playerId 玩家 UUID。
+     * @return 每個打過的規則一筆，最近打過的在前。沒有接上資料庫時為 null。
+     */
+    suspend fun readTotals(playerId: Uuid): List<PlayerStatisticsTotals>? {
+        val store = store ?: return null
+        return store.readPlayedRuleModuleIds(playerId).map { ruleModuleId ->
+            store.readStatistics(playerId, PlayerStatisticsQuery(ruleModuleId)).toTotals(playerId, ruleModuleId)
+        }
     }
 
     /**
@@ -165,13 +199,44 @@ class MatchStatisticsService(
     private suspend fun importFrom(store: MatchStatisticsStore, import: suspend (MatchStatisticsStore, PlayerStatisticsItemEvaluator, MahjongModuleRegistry) -> Boolean) {
         try {
             isImporting = true
-            if (!import(store, evaluator, moduleRegistry)) logger.info("Importing player statistics from the match history stopped early; it continues the next time the world opens")
+            if (!import(collectingImports(store), evaluator, moduleRegistry)) logger.info("Importing player statistics from the match history stopped early; it continues the next time the world opens")
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: Exception) {
             logger.warn("Player statistics of earlier matches could not be imported; it is tried again the next time the world opens", failure)
         } finally {
             isImporting = false
+            announceImported()
+        }
+    }
+
+    /** 通知補算加入的對局，每個規則一次。補算被取消時也通知：已經加入的對局之後不會再補算。 */
+    private fun announceImported() {
+        val imported = importedPlayers.map { (ruleModuleId, playerIds) -> StatisticsUpdate(matchId = null, ruleModuleId = ruleModuleId, playerIds = playerIds.toSet()) }
+        importedPlayers.clear()
+        imported.forEach { updateListener?.invoke(it) }
+    }
+
+    /**
+     * 補算使用的儲存，另外記下有新對局的玩家。
+     *
+     * @param store 對局數據資料庫。
+     * @return 寫入 [store] 的儲存。
+     */
+    private fun collectingImports(store: MatchStatisticsStore): MatchStatisticsStore = object : MatchStatisticsStore by store {
+        override suspend fun importCompleted(matches: List<CompletedMatchStatistics>): Int {
+            // 被取消或失敗時無法得知是否已經寫入，仍然記下，避免漏掉通知。
+            var mayHaveAdded = true
+            try {
+                return store.importCompleted(matches).also { mayHaveAdded = it > 0 }
+            } finally {
+                if (mayHaveAdded) remember(matches)
+            }
+        }
+
+        /** 記下 [matches] 的玩家。 */
+        private fun remember(matches: List<CompletedMatchStatistics>) {
+            matches.forEach { match -> importedPlayers.getOrPut(match.ruleModuleId) { mutableSetOf() } += match.players.map { it.playerId } }
         }
     }
 

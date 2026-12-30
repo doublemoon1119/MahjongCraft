@@ -13,7 +13,7 @@ import com.doublemoon1119.mahjongcraft.logic.MahjongCraftPlatformApi
 /**
  * 將對局數據轉為線路內容。
  *
- * @param itemKinds 規則登記的統計項目與累計方式，依顯示順序排列。沒有列出的項目不傳送。
+ * @param itemKinds 規則登記的統計項目與累計方式，依顯示順序排列。沒有列出的項目與不顯示的和牌次數不傳送。
  * @param patternFieldId 列出和牌條目的詳情欄位 ID。這個規則不累計和牌條目時為 null。
  * @param registries 牌面特徵的網路轉換。
  * @return 線路內容。
@@ -31,7 +31,7 @@ fun PlayerStatistics.toDto(
     playerCount = playerCount,
     matchCountByRank = matchCountByRank,
     recentRanks = recentRanks,
-    items = itemKinds.map { (itemId, kind) ->
+    items = itemKinds.filterValues { it != PlayerStatisticsItemKind.WIN_COUNT }.map { (itemId, kind) ->
         val count = items[itemId]
         PlayerStatisticsItemDto(itemId = itemId, isShare = kind != PlayerStatisticsItemKind.WIN_AVERAGE, total = count?.total ?: 0L, base = count?.base ?: 0L)
     },

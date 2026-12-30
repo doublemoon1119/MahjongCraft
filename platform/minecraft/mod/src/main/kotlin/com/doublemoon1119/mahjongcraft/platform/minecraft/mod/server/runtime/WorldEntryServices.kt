@@ -62,6 +62,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.Mah
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.SeatingSessionFactory
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.statistics.MatchStatisticsService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.statistics.PlayerStatisticsQueryService
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.statistics.PlayerStatisticsTotalsService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableLifecycleService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.admin.TableAdminCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.adoption.LoadedManagedEntities
@@ -121,6 +122,7 @@ import com.doublemoon1119.mahjongcraft.storage.history.sqlite.HistoryOutboxWrite
  * @property observerViewSender 觀察者視圖與桌子移除的送出。
  * @property committedFactsDispatcher 已提交事實的分派。
  * @property matchStatistics 對局數據的記錄。
+ * @property statisticsTotals 提供累計的對局數據給進度與擴充。
  * @property dataStatus 麻將資料的可用狀態。
  * @property gameRepository 對局查詢。
  * @property roomRepository 房間查詢。
@@ -203,6 +205,7 @@ class WorldEntryServices internal constructor(
     val observerViewSender: ObserverViewPacketSender,
     val committedFactsDispatcher: CommittedFactsDispatcher,
     val matchStatistics: MatchStatisticsService,
+    val statisticsTotals: PlayerStatisticsTotalsService,
     val dataStatus: MahjongDataStatus,
     val gameRepository: GameRepository,
     val roomRepository: RoomRepository,

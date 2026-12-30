@@ -158,7 +158,7 @@ class HistoryMatchStatisticsImportTest {
 
         override suspend fun isCounted(matchId: Uuid): Boolean = matchId in counted
 
-        override suspend fun record(update: MatchStatisticsUpdate, committedAtEpochMillis: Long): Unit = error("The import does not record updates")
+        override suspend fun record(update: MatchStatisticsUpdate, committedAtEpochMillis: Long): CompletedMatchStatistics? = error("The import does not record updates")
 
         override suspend fun reconcile(savedRevisions: Map<Uuid, Long>): Unit = error("The import does not reconcile")
 

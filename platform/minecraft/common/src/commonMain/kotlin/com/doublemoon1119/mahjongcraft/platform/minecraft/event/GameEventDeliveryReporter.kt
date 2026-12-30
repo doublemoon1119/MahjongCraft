@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.event
 
 import com.doublemoon1119.mahjongcraft.flow.api.event.v0.CommittedMatchEventBatch
 import com.doublemoon1119.mahjongcraft.flow.api.event.v0.MatchEvent
+import com.doublemoon1119.mahjongcraft.flow.api.statistics.v0.PlayerStatisticsUpdatedEvent
 import kotlin.uuid.Uuid
 
 /** 報告事件交付中不應影響對局的診斷狀態。 */
@@ -39,6 +40,15 @@ interface GameEventDeliveryReporter {
         listener: Any,
         cause: Throwable,
     )
+
+    /**
+     * 報告對局數據更新的單一監聽者失敗。其他監聽者仍會繼續。
+     *
+     * @param event 交付失敗時正在處理的更新。
+     * @param listener 失敗的監聽者。
+     * @param cause 監聽者丟出的例外。
+     */
+    fun statisticsListenerFailed(event: PlayerStatisticsUpdatedEvent, listener: Any, cause: Throwable)
 
     /**
      * 報告事件交付工作無法排入平台佇列。

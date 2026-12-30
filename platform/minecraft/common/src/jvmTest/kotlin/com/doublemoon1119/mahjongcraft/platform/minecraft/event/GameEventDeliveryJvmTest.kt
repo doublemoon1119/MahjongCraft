@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.event
 
 import com.doublemoon1119.mahjongcraft.flow.api.event.v0.CommittedMatchEventBatch
 import com.doublemoon1119.mahjongcraft.flow.api.event.v0.MatchEvent
+import com.doublemoon1119.mahjongcraft.flow.api.statistics.v0.PlayerStatisticsUpdatedEvent
 import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.flow.common.game.event.platform.GameEventProjector
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryEventDraft
@@ -155,6 +156,8 @@ class GameEventDeliveryJvmTest {
             listener: Any,
             cause: Throwable,
         ) = Unit
+
+        override fun statisticsListenerFailed(event: PlayerStatisticsUpdatedEvent, listener: Any, cause: Throwable) = Unit
 
         override fun schedulingFailed(cause: Throwable) = Unit
     }

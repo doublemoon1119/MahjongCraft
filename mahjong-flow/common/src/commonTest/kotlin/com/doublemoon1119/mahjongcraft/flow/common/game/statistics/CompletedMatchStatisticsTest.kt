@@ -50,7 +50,7 @@ class CompletedMatchStatisticsTest {
         assertEquals(listOf(1, 3), calculate().players.map { it.finalRank })
     }
 
-    /** 同一局的動作算一次，和牌的數值加總並記下次數，沒有列入的比例為 0，沒有和牌時沒有平均值。 */
+    /** 同一局的動作算一次，符合的和牌每次都算，和牌的數值加總並記下次數，沒有列入的比例為 0，沒有和牌時沒有平均值。 */
     @Test
     fun `registered items are counted by their kind`() {
         val statistics = calculate(
@@ -61,13 +61,15 @@ class CompletedMatchStatisticsTest {
                 StatisticsContribution(first, POINTS, roundSerial = 1, amount = 1_000),
                 StatisticsContribution(first, POINTS, roundSerial = 1, amount = 8_000),
                 StatisticsContribution(second, BUSTED, roundSerial = 3),
+                StatisticsContribution(first, BIG_WINS, roundSerial = 1, amount = 1),
+                StatisticsContribution(first, BIG_WINS, roundSerial = 1, amount = 1),
                 StatisticsContribution(second, "test:unregistered", roundSerial = 3),
             ),
         )
 
         assertEquals(
             expected = mapOf(
-                first to mapOf(CALLED to PlayerStatisticsItemCount(2, 4), POINTS to PlayerStatisticsItemCount(9_000, 2), BUSTED to PlayerStatisticsItemCount(0, 1)),
+                first to mapOf(CALLED to PlayerStatisticsItemCount(2, 4), POINTS to PlayerStatisticsItemCount(9_000, 2), BUSTED to PlayerStatisticsItemCount(0, 1), BIG_WINS to PlayerStatisticsItemCount(2, 2)),
                 second to mapOf(CALLED to PlayerStatisticsItemCount(0, 4), BUSTED to PlayerStatisticsItemCount(1, 1)),
             ),
             actual = statistics.players.associate { it.playerId to it.items },
@@ -145,11 +147,15 @@ class CompletedMatchStatisticsTest {
         /** 以對局數計算比例的項目。 */
         const val BUSTED = "test:busted"
 
+        /** 計算和牌次數的項目。 */
+        const val BIG_WINS = "test:big_wins"
+
         /** 測試規則的項目。 */
         val ITEM_KINDS = mapOf(
             CALLED to PlayerStatisticsItemKind.ROUND_SHARE,
             POINTS to PlayerStatisticsItemKind.WIN_AVERAGE,
             BUSTED to PlayerStatisticsItemKind.MATCH_SHARE,
+            BIG_WINS to PlayerStatisticsItemKind.WIN_COUNT,
         )
     }
 }

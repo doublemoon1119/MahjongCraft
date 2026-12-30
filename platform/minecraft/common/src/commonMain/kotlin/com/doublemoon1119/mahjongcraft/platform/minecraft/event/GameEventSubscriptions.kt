@@ -6,6 +6,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.event.v0.MahjongCr
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.event.v0.MahjongCraftEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.event.v0.MatchEndedListener
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.event.v0.MatchStartedListener
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.event.v0.PlayerStatisticsUpdatedListener
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.event.v0.RoundCompletedListener
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.event.v0.RoundSettledListener
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.event.v0.RuleResultsResolvedListener
@@ -20,6 +21,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.event.v0.RuleResul
  * @property roundCompleted 本局完成訂閱點。
  * @property eventBatchCommitted 交易事件批次訂閱點。
  * @property ruleResultsResolved 已成立規則結果訂閱點。
+ * @property playerStatisticsUpdated 對局數據更新訂閱點。
  */
 class GameEventSubscriptions(
     val matchStarted: MahjongCraftEvent<MatchStartedListener> = MahjongCraftEvent.create(),
@@ -29,6 +31,7 @@ class GameEventSubscriptions(
     val roundCompleted: MahjongCraftEvent<RoundCompletedListener> = MahjongCraftEvent.create(),
     val eventBatchCommitted: MahjongCraftEvent<EventBatchCommittedListener> = MahjongCraftEvent.create(),
     val ruleResultsResolved: MahjongCraftEvent<RuleResultsResolvedListener> = MahjongCraftEvent.create(),
+    val playerStatisticsUpdated: MahjongCraftEvent<PlayerStatisticsUpdatedListener> = MahjongCraftEvent.create(),
 ) {
     /** 正式平台橋接取得全域訂閱點的入口。 */
     companion object {
@@ -41,6 +44,7 @@ class GameEventSubscriptions(
             roundCompleted = MahjongCraftEvents.ROUND_COMPLETED,
             eventBatchCommitted = MahjongCraftEvents.EVENT_BATCH_COMMITTED,
             ruleResultsResolved = MahjongCraftEvents.RULE_RESULTS_RESOLVED,
+            playerStatisticsUpdated = MahjongCraftEvents.PLAYER_STATISTICS_UPDATED,
         )
     }
 }

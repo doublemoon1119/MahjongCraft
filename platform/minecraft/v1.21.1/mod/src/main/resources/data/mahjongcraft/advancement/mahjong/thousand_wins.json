@@ -1,0 +1,30 @@
+{
+  "parent": "mahjongcraft:mahjong/hundred_wins",
+  "display": {
+    "icon": {
+      "id": "minecraft:dragon_egg"
+    },
+    "title": {
+      "translate": "advancements.mahjongcraft.mahjong.thousand_wins.title"
+    },
+    "description": {
+      "translate": "advancements.mahjongcraft.mahjong.thousand_wins.description"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "achieved": {
+      "trigger": "mahjongcraft:mahjong_achievement",
+      "conditions": {
+        "achievements": [
+          "mahjongcraft:win"
+        ],
+        "statistic": "mahjongcraft:wins",
+        "at_least": 1000
+      }
+    }
+  }
+}

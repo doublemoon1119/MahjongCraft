@@ -6,7 +6,7 @@ import com.doublemoon1119.mahjongcraft.logic.module.BuiltInPaymentReasonIds
 import com.doublemoon1119.mahjongcraft.logic.table.SettlementPaymentReason
 
 /**
- * 玩家的一次和牌，用來計算 [PlayerStatisticsItem.WinAverage]、和牌的大小與和牌條目的次數。規則的特殊結果（例如日麻的流局滿貫）不算和牌。
+ * 玩家的一次和牌，用來計算 [PlayerStatisticsItem.WinAverage] 與 [PlayerStatisticsItem.WinCount]、和牌的大小與和牌條目的次數。規則的特殊結果（例如日麻的流局滿貫）不算和牌。
  *
  * @property outcomeId 和牌結算原因識別碼。
  * @property method 和牌方式。規則直接成立的和牌（例如台灣麻將的八仙過海）為 [WinMethod.UNKNOWN]。

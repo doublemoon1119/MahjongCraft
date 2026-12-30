@@ -11,6 +11,9 @@ enum class PlayerStatisticsItemKind {
     /** 各次和牌的數值合計除以和牌次數。 */
     WIN_AVERAGE,
 
+    /** 符合的和牌次數。合計就是次數，不計算比例或平均，也不顯示。 */
+    WIN_COUNT,
+
     /** 符合的對局數除以全部對局數。 */
     MATCH_SHARE,
 }

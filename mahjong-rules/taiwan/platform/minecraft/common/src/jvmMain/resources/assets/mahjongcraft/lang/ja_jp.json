@@ -11,6 +11,8 @@
   "advancements.mahjongcraft.taiwan.human_win.description": "台湾麻雀で人和を和了する",
   "advancements.mahjongcraft.taiwan.root.description": "台湾麻雀の対局を完了する",
   "advancements.mahjongcraft.taiwan.seven_flowers.description": "台湾麻雀で花牌を7枚持ち、他家から8枚目を奪って和了する",
+  "advancements.mahjongcraft.taiwan.twenty_full_flushes.description": "台湾麻雀で清一色を20回和了する",
+  "advancements.mahjongcraft.taiwan.twenty_full_flushes.title": "清一色愛好家",
   "mahjongcraft.taiwan.action.declare_ready": "聴牌",
   "mahjongcraft.taiwan.action.declare_ready.description": "牌を1枚捨てて聴牌を宣言します\n宣言後は手牌を変えられず、和了時に宣言の台数が加算されます",
   "mahjongcraft.taiwan.action.hu": "和了",

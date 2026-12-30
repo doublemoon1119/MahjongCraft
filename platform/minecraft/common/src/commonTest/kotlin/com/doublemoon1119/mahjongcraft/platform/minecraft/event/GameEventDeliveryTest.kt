@@ -7,6 +7,8 @@ import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.GameEventPublicMark
 import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.GameEventPublicMarkerResolverDefinition
 import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.MatchEndPublicMarkerContext
 import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.RulePublicEventMarker
+import com.doublemoon1119.mahjongcraft.flow.api.statistics.v0.PlayerStatisticsTotals
+import com.doublemoon1119.mahjongcraft.flow.api.statistics.v0.PlayerStatisticsUpdatedEvent
 import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.flow.common.game.event.platform.GameEventProjector
 import com.doublemoon1119.mahjongcraft.flow.common.game.event.platform.GameEventPublicMarkerResolverRegistry
@@ -24,6 +26,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.event.v0.GameEvent
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.event.v0.MahjongCraftEvent
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.event.v0.MatchEndedListener
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.event.v0.MatchStartedListener
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.event.v0.PlayerStatisticsUpdatedListener
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.event.v0.RoundCompletedListener
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.event.v0.RoundSettledListener
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.event.v0.RuleResultsResolvedListener
@@ -832,6 +835,43 @@ class GameEventDeliveryTest {
         it.register(MatchStartedListener(listener))
     }
 
+    /** 對局數據更新立即通知，一個監聽者失敗不影響其他監聽者，session 結束後不再通知，開始後也不能再訂閱。 */
+    @Test
+    fun `match data updates reach every listener of the active session`() {
+        val endpoint = MahjongCraftEvent.create<PlayerStatisticsUpdatedListener>()
+        val received = mutableListOf<PlayerStatisticsUpdatedEvent>()
+        endpoint.register { _, _ -> error("broken listener") }
+        endpoint.register { event, context ->
+            assertNull(context.tableLocation)
+            received += event
+        }
+        val reporter = RecordingReporter()
+        val delivery = delivery(scheduler = ManualScheduler(), endpoint = MahjongCraftEvent.create(), reporter = reporter, playerStatisticsUpdated = endpoint)
+        val event = PlayerStatisticsUpdatedEvent.create(
+            totals = PlayerStatisticsTotals.create(
+                playerId = Uuid.random(),
+                ruleModuleId = "test:rule",
+                roundCount = 0,
+                wonRoundCount = 0,
+                selfDrawnRoundCount = 0,
+                dealtInRoundCount = 0,
+                matchCountByRank = emptyMap(),
+                patternCounts = emptyMap(),
+                items = emptyMap(),
+            ),
+            matchId = null,
+        )
+        val sessionId = delivery.startSession()
+
+        delivery.deliverStatisticsUpdate(sessionId, event)
+        assertFailsWith<IllegalStateException> { endpoint.register { _, _ -> } }
+        delivery.stopSession(sessionId)
+        delivery.deliverStatisticsUpdate(sessionId, event)
+
+        assertEquals(listOf(event), received)
+        assertEquals(listOf(event), reporter.statisticsFailures)
+    }
+
     /**
      * 建立使用指定測試端點的事件交付器。
      *
@@ -844,6 +884,7 @@ class GameEventDeliveryTest {
      * @param matchEnded 終局監聽端點。
      * @param eventBatchCommitted 整批事件提交監聽端點。
      * @param ruleResultsResolved 規則結果監聽端點。
+     * @param playerStatisticsUpdated 對局數據更新監聽端點。
      * @param projector 把已提交的對局事實轉成事件的投影器。
      * @return 配置完成的事件交付器。
      */
@@ -859,6 +900,7 @@ class GameEventDeliveryTest {
         matchEnded: MahjongCraftEvent<MatchEndedListener> = MahjongCraftEvent.create(),
         eventBatchCommitted: MahjongCraftEvent<EventBatchCommittedListener> = MahjongCraftEvent.create(),
         ruleResultsResolved: MahjongCraftEvent<RuleResultsResolvedListener> = MahjongCraftEvent.create(),
+        playerStatisticsUpdated: MahjongCraftEvent<PlayerStatisticsUpdatedListener> = MahjongCraftEvent.create(),
         projector: GameEventProjector = GameEventProjector(registry),
     ): GameEventDelivery = GameEventDelivery(
         projector = projector,
@@ -873,6 +915,7 @@ class GameEventDeliveryTest {
         roundCompleted = MahjongCraftEvent.create(),
         eventBatchCommitted = eventBatchCommitted,
         ruleResultsResolved = ruleResultsResolved,
+        playerStatisticsUpdated = playerStatisticsUpdated,
     )
 
     /**
@@ -965,6 +1008,9 @@ class GameEventDeliveryTest {
         /** 個別監聽者失敗時實際交付的事件。 */
         val failedEvents = mutableListOf<MatchEvent>()
 
+        /** 對局數據更新的監聽者失敗時正在處理的更新。 */
+        val statisticsFailures = mutableListOf<PlayerStatisticsUpdatedEvent>()
+
         /** 批次監聽者失敗時的批次、監聽者與原因。 */
         val batchFailures = mutableListOf<Triple<CommittedMatchEventBatch, Any, Throwable>>()
 
@@ -1001,6 +1047,10 @@ class GameEventDeliveryTest {
             cause: Throwable,
         ) {
             batchFailures += Triple(batch, listener, cause)
+        }
+
+        override fun statisticsListenerFailed(event: PlayerStatisticsUpdatedEvent, listener: Any, cause: Throwable) {
+            statisticsFailures += event
         }
 
         /**

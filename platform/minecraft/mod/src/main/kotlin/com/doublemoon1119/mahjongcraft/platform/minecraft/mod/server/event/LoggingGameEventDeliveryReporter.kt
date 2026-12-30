@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event
 
 import com.doublemoon1119.mahjongcraft.flow.api.event.v0.CommittedMatchEventBatch
 import com.doublemoon1119.mahjongcraft.flow.api.event.v0.MatchEvent
+import com.doublemoon1119.mahjongcraft.flow.api.statistics.v0.PlayerStatisticsUpdatedEvent
 import com.doublemoon1119.mahjongcraft.platform.minecraft.event.GameEventDeliveryReporter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import kotlin.uuid.Uuid
@@ -57,6 +58,11 @@ internal class LoggingGameEventDeliveryReporter : GameEventDeliveryReporter {
             batch.venueId,
             cause,
         )
+    }
+
+    /** 記錄對局數據更新的監聽者失敗。 */
+    override fun statisticsListenerFailed(event: PlayerStatisticsUpdatedEvent, listener: Any, cause: Throwable) {
+        logger.warn("Match data listener {} failed for player {} in rule {}", listener.javaClass.name, event.totals.playerId, event.totals.ruleModuleId, cause)
     }
 
     /**

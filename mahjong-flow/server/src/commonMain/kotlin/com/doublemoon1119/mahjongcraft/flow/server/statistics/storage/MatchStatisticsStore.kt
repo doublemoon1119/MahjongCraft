@@ -22,8 +22,9 @@ interface MatchStatisticsStore {
      *
      * @param update 對局數據內容。
      * @param committedAtEpochMillis 交易提交時間的 UTC 毫秒時間戳。
+     * @return 這次列入查詢的對局，重複傳入讓它列入的更新時也會回傳。沒有列入時為 null。
      */
-    suspend fun record(update: MatchStatisticsUpdate, committedAtEpochMillis: Long)
+    suspend fun record(update: MatchStatisticsUpdate, committedAtEpochMillis: Long): CompletedMatchStatistics?
 
     /**
      * 讓內容與載入的存檔一致。必須在這次開啟的第一筆 [record] 之前呼叫。

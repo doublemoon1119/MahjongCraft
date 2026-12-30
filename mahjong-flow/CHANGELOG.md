@@ -23,9 +23,11 @@ Changes to the MahjongCraft flow library: rooms, matches and their services. The
 - Spectators of a match that shows hands to them receive what each player waits for and which tiles in hand would deal
   in (`SpectatorHandAnalysis`). People in the match, including those who already won, never receive it.
 - `PlayerStatisticsItem`: numbers a rule adds to the match statistics of a player, such as a riichi rate. Items are a
-  share of rounds, an average over wins or a share of matches.
+  share of rounds, an average over wins, a number of wins or a share of matches.
 - `StatisticsWinPatterns` and `PlayerStatisticsItemsDefinition.winSize`: which entries of a win settlement are counted
   as patterns, and how two wins of a rule are compared to find the largest one.
+- `PlayerStatisticsTotals` and `PlayerStatisticsUpdatedEvent`: the cumulative match data of a player in a rule, and the
+  notification that completed matches were added to it. The platform delivers them.
 
 ### Changed
 

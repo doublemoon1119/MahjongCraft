@@ -24,7 +24,7 @@ Changes to the MahjongCraft built-in rules. The rules for versions and for this 
 - Riichi: `paoLiability` in the four-player and three-player settings turns the liability for Daisangen and Daisuushii
   off. It is on by default, also for settings saved without it.
 - Player statistics items: riichi rate, average win points and busted rate in riichi with four and three players, and
-  average tai in Taiwan mahjong.
+  average tai in Taiwan mahjong. Riichi also counts the wins with a yakuman (`RiichiStatisticsItems.YAKUMAN_WINS`).
 - Player statistics count the win patterns of every rule and keep the largest win. Riichi compares wins by points,
   Taiwan mahjong by tai, and Sichuan, Guobiao and Hong Kong mahjong by fan.
 - `RiichiHandLimit`: the limit a hand without yakuman reaches with its han and fu, from mangan to counted yakuman.

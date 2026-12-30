@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.flow.server.statistics
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.CommittedGameFacts
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
+import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.CompletedMatchStatistics
 import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.MatchStatisticsEnding
 import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.MatchStatisticsProjector
 import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.MatchStatisticsUpdate
@@ -24,6 +25,7 @@ import kotlin.uuid.Uuid
  * @property projector 由事實取得對局數據需要的內容。
  * @property isExcluded 判斷場次是否不列入對局數據，例如用過除錯工具的對局。這種對局視為中途終止。
  * @property onFailure 一筆更新第一次寫入失敗時呼叫。
+ * @property onCompleted 一場對局列入查詢之後呼叫，與寫入在同一個協程。不得丟出例外。
  * @property isRecording 目前是否記錄對局數據。不記錄時丟棄對局已經記下的內容，避免留下缺少一段的對局。
  * @property clock 對局結束時間的來源。
  * @property retryDelay 寫入失敗後重試的間隔。
@@ -33,6 +35,7 @@ class MatchStatisticsRecorder(
     private val projector: MatchStatisticsProjector,
     private val isExcluded: (Uuid) -> Boolean,
     private val onFailure: (Exception) -> Unit,
+    private val onCompleted: (CompletedMatchStatistics) -> Unit = {},
     private val isRecording: () -> Boolean = { true },
     private val clock: Clock = Clock.System,
     private val retryDelay: Duration = 5.seconds,
@@ -91,10 +94,14 @@ class MatchStatisticsRecorder(
         var reported = false
         while (true) {
             try {
-                when (entry) {
+                val completed = when (entry) {
                     is PendingChange.Record -> store.record(entry.update, entry.committedAtEpochMillis)
-                    is PendingChange.Discard -> store.discard(entry.matchId)
+                    is PendingChange.Discard -> {
+                        store.discard(entry.matchId)
+                        null
+                    }
                 }
+                completed?.let(onCompleted)
                 return
             } catch (cancelled: CancellationException) {
                 throw cancelled

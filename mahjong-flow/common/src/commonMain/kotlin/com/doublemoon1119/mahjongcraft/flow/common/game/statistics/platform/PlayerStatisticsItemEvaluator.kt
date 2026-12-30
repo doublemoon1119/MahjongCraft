@@ -52,7 +52,8 @@ class PlayerStatisticsItemEvaluator(
      * @param win 和牌內容。
      * @return 列入的項目。
      */
-    internal fun onWin(ruleModuleId: String, playerId: Uuid, roundSerial: Int, win: StatisticsWin): List<StatisticsContribution> = evaluate<PlayerStatisticsItem.WinAverage>(ruleModuleId, playerId, roundSerial) { item -> item.amount(win) }
+    internal fun onWin(ruleModuleId: String, playerId: Uuid, roundSerial: Int, win: StatisticsWin): List<StatisticsContribution> = evaluate<PlayerStatisticsItem.WinAverage>(ruleModuleId, playerId, roundSerial) { item -> item.amount(win) } +
+        evaluate<PlayerStatisticsItem.WinCount>(ruleModuleId, playerId, roundSerial) { item -> 1.takeIf { item.counts(win) } }
 
     /**
      * 取得一個規則累計的和牌條目所在的詳情欄位。

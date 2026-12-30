@@ -52,6 +52,7 @@ class PlayerStatisticsItemRegistry : PlayerStatisticsItemRegistrar {
         item.id to when (item) {
             is PlayerStatisticsItem.RoundShare -> PlayerStatisticsItemKind.ROUND_SHARE
             is PlayerStatisticsItem.WinAverage -> PlayerStatisticsItemKind.WIN_AVERAGE
+            is PlayerStatisticsItem.WinCount -> PlayerStatisticsItemKind.WIN_COUNT
             is PlayerStatisticsItem.MatchShare -> PlayerStatisticsItemKind.MATCH_SHARE
         }
     }

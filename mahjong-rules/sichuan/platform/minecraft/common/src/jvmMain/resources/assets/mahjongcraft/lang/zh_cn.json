@@ -9,6 +9,8 @@
   "advancements.mahjongcraft.sichuan.root.description": "完成一场四川麻将对局",
   "advancements.mahjongcraft.sichuan.seven_pairs.description": "在四川麻将中以七对胡牌",
   "advancements.mahjongcraft.sichuan.terminals_in_all_sets.description": "在四川麻将中以带么九胡牌",
+  "advancements.mahjongcraft.sichuan.twenty_full_flushes.description": "在四川麻将中累计以清一色胡牌 20 次，清对与清七对也算",
+  "advancements.mahjongcraft.sichuan.twenty_full_flushes.title": "清一色爱好者",
   "advancements.mahjongcraft.sichuan.two_five_eight_all_pungs.description": "在四川麻将中以将对胡牌",
   "mahjongcraft.sichuan.action.hu": "胡牌",
   "mahjongcraft.sichuan.action.hu.message": "胡牌 %s",

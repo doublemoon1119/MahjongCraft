@@ -1,0 +1,35 @@
+{
+  "parent": "mahjongcraft:sichuan/full_flush",
+  "display": {
+    "icon": {
+      "item": "mahjongcraft:mahjong_tile",
+      "nbt": "{tile:\"s9\"}"
+    },
+    "title": {
+      "translate": "advancements.mahjongcraft.sichuan.twenty_full_flushes.title"
+    },
+    "description": {
+      "translate": "advancements.mahjongcraft.sichuan.twenty_full_flushes.description"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "achieved": {
+      "trigger": "mahjongcraft:player_statistics",
+      "conditions": {
+        "rules": [
+          "mahjongcraft:sichuan"
+        ],
+        "patterns": [
+          "mahjongcraft:sichuan/fan/full_flush",
+          "mahjongcraft:sichuan/fan/full_flush_all_pungs",
+          "mahjongcraft:sichuan/fan/full_flush_seven_pairs"
+        ],
+        "at_least": 20
+      }
+    }
+  }
+}

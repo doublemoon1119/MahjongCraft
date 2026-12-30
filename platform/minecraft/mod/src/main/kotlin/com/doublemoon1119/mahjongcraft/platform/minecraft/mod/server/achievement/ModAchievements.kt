@@ -15,6 +15,10 @@ object ModAchievements {
     lateinit var mahjongAchievementCriterion: MahjongAchievementCriterion
         private set
 
+    /** 「對局數據」進度條件。[register] 交出的登記完成後初始化。 */
+    lateinit var playerStatisticsCriterion: PlayerStatisticsCriterion
+        private set
+
     /**
      * 已註冊的統計，以統計 ID 字串索引。
      *
@@ -41,6 +45,12 @@ object ModAchievements {
             id = MahjongAchievementCriterion.ID,
             factory = ::MahjongAchievementCriterion,
             onRegistered = { criterion -> mahjongAchievementCriterion = criterion },
+        )
+        registerCriterion(
+            registrar = registrar,
+            id = PlayerStatisticsCriterion.ID,
+            factory = ::PlayerStatisticsCriterion,
+            onRegistered = { criterion -> playerStatisticsCriterion = criterion },
         )
         registrar.afterRegistration {
             statistics.values.forEach { id -> Stats.CUSTOM.get(id, StatFormatter.DEFAULT) }

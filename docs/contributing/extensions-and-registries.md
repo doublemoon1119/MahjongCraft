@@ -348,12 +348,13 @@ core extension behavior through one adapter. For example, see the Minecraft guid
 ## Player Statistics Items
 
 A rule adds numbers to the match statistics of a player with `MahjongExtension.registerPlayerStatisticsItems`,
-one `PlayerStatisticsItemsDefinition` per rule module ID. An item is one of three kinds:
+one `PlayerStatisticsItemsDefinition` per rule module ID. An item is one of four kinds:
 
 | Kind | Counts | Example |
 |---|---|---|
 | `RoundShare` | rounds in which the player did something, out of all rounds | riichi rate |
 | `WinAverage` | an amount of every win, divided by the wins it was given for | average win points |
+| `WinCount` | wins that meet a condition; not shown on the match data screen | yakuman wins |
 | `MatchShare` | matches whose final result meets a condition, out of all matches | bust rate |
 
 - The same callbacks run while a match is played and later on its replay, for matches that were not counted

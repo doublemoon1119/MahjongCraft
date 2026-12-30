@@ -9,6 +9,8 @@
   "advancements.mahjongcraft.sichuan.root.description": "Complete a Sichuan mahjong match.",
   "advancements.mahjongcraft.sichuan.seven_pairs.description": "Win with Seven Pairs in Sichuan mahjong.",
   "advancements.mahjongcraft.sichuan.terminals_in_all_sets.description": "Win with Terminals in All Sets in Sichuan mahjong.",
+  "advancements.mahjongcraft.sichuan.twenty_full_flushes.description": "Win 20 hands with Full Flush in Sichuan mahjong, including its All Pungs and Seven Pairs forms.",
+  "advancements.mahjongcraft.sichuan.twenty_full_flushes.title": "Full Flush Enthusiast",
   "advancements.mahjongcraft.sichuan.two_five_eight_all_pungs.description": "Win with 2-5-8 All Pungs in Sichuan mahjong.",
   "mahjongcraft.sichuan.action.hu": "Win",
   "mahjongcraft.sichuan.action.hu.message": "Win %s",

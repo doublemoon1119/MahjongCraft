@@ -438,6 +438,7 @@ public final class com/doublemoon1119/mahjongcraft/platform/minecraft/api/event/
 	public static final field INSTANCE Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/event/v0/MahjongCraftEvents;
 	public static final field MATCH_ENDED Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/event/v0/MahjongCraftEvent;
 	public static final field MATCH_STARTED Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/event/v0/MahjongCraftEvent;
+	public static final field PLAYER_STATISTICS_UPDATED Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/event/v0/MahjongCraftEvent;
 	public static final field ROUND_COMPLETED Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/event/v0/MahjongCraftEvent;
 	public static final field ROUND_SETTLED Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/event/v0/MahjongCraftEvent;
 	public static final field RULE_RESULTS_RESOLVED Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/event/v0/MahjongCraftEvent;
@@ -457,6 +458,10 @@ public final class com/doublemoon1119/mahjongcraft/platform/minecraft/api/event/
 	public static final field INSTANCE Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/event/v0/MinecraftMatchAbortReasonIds;
 	public static final field TABLE_BROKEN_BY_PLAYER Ljava/lang/String;
 	public static final field TABLE_MISSING Ljava/lang/String;
+}
+
+public abstract interface class com/doublemoon1119/mahjongcraft/platform/minecraft/api/event/v0/PlayerStatisticsUpdatedListener {
+	public abstract fun onPlayerStatisticsUpdated (Lcom/doublemoon1119/mahjongcraft/flow/api/statistics/v0/PlayerStatisticsUpdatedEvent;Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/event/v0/GameEventContext;)V
 }
 
 public abstract interface class com/doublemoon1119/mahjongcraft/platform/minecraft/api/event/v0/RoundCompletedListener {
@@ -2469,6 +2474,15 @@ public final class com/doublemoon1119/mahjongcraft/platform/minecraft/api/statis
 	public final fun getId ()Ljava/lang/String;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/doublemoon1119/mahjongcraft/platform/minecraft/api/statistics/v0/PlayerStatisticsQueries {
+	public static final field INSTANCE Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/statistics/v0/PlayerStatisticsQueries;
+	public static final fun readTotals (Lkotlin/uuid/Uuid;Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/statistics/v0/PlayerStatisticsTotalsCallback;)V
+}
+
+public abstract interface class com/doublemoon1119/mahjongcraft/platform/minecraft/api/statistics/v0/PlayerStatisticsTotalsCallback {
+	public abstract fun onTotals (Ljava/util/List;)V
 }
 
 public final class com/doublemoon1119/mahjongcraft/platform/minecraft/api/statistics/v0/StatisticsWinDisplayDefinition {

@@ -39,6 +39,7 @@ import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
@@ -237,6 +238,22 @@ class SqliteMatchStatisticsStoreTest {
         assertEquals(PlayerStatistics.EMPTY, store.readStatistics(first, ALL))
         store.close()
         ACTIVE_TABLES.forEach { table -> assertEquals(listOf<Long?>(0L), querySql(path, "SELECT COUNT(*) FROM $table") { it.getLong(0) }, table) }
+    }
+
+    /** 只有把對局列入查詢的更新回報對局：同一筆重試時再回報一次，之後的更新不回報。 */
+    @Test
+    fun `only the update that lists a match returns it`() = runTest {
+        val store = open(newPath())
+        val matchId = Uuid.random()
+
+        assertNull(store.record(started(matchId), 1L))
+        val listed = assertNotNull(store.record(completed(matchId, revision = 9), 5L))
+        assertEquals(listed, store.record(completed(matchId, revision = 9), 5L))
+        assertNull(store.record(completed(matchId, revision = 10), 6L))
+
+        assertEquals(matchId, listed.matchId)
+        assertEquals(setOf(first, second), listed.players.map { it.playerId }.toSet())
+        store.close()
     }
 
     /** 統計項目與和牌一起保存：作廢的內容不列入，打完後依篩選到的對局合計。 */

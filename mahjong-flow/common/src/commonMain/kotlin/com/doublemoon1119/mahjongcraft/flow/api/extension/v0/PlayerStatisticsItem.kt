@@ -38,6 +38,18 @@ sealed interface PlayerStatisticsItem {
     }
 
     /**
+     * 符合條件的和牌次數，例如役滿和牌次數。只累計次數，不在對局數據畫面顯示，供擴充查詢與進度條件使用。
+     *
+     * @property id 項目的完整 namespaced ID。
+     * @property counts 判斷一次和牌是否列入。
+     */
+    class WinCount(override val id: String, val counts: (StatisticsWin) -> Boolean) : PlayerStatisticsItem {
+        init {
+            requireValidId(id)
+        }
+    }
+
+    /**
      * 最終結果符合條件的對局占全部對局的比例，例如被飛率。
      *
      * @property id 項目的完整 namespaced ID。

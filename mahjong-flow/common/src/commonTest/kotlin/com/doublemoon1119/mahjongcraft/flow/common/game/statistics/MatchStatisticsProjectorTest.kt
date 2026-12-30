@@ -71,6 +71,7 @@ class MatchStatisticsProjectorTest {
                         items = listOf(
                             PlayerStatisticsItem.RoundShare(SELF_KAN) { it.type == StatisticsActionType.SELF_KAN },
                             PlayerStatisticsItem.WinAverage(WIN_POINTS) { it.scoreChange },
+                            PlayerStatisticsItem.WinCount(GAINING_WINS) { it.scoreChange > 0 },
                             PlayerStatisticsItem.MatchShare(BUSTED) { it.finalScore < 0 },
                             PlayerStatisticsItem.WinAverage(FAILING) { error("broken rule") },
                         ),
@@ -154,7 +155,7 @@ class MatchStatisticsProjectorTest {
         assertEquals(listOf(StatisticsContribution(east, SELF_KAN, ROUND_SERIAL)), project(game, game, accepted(KAN))?.contributions)
     }
 
-    /** 和牌記下巡數與分數，規則的項目失敗時只略過那一項並回報。 */
+    /** 和牌記下巡數、分數與符合的和牌次數，規則的項目失敗時只略過那一項並回報。 */
     @Test
     fun `a failing item does not lose the other items`() {
         val game = game()
@@ -168,6 +169,7 @@ class MatchStatisticsProjectorTest {
             expected = listOf(
                 StatisticsContribution(west, CommonStatisticsItems.WIN_TURN, ROUND_SERIAL, amount = 1),
                 StatisticsContribution(west, WIN_POINTS, ROUND_SERIAL, amount = 8_000),
+                StatisticsContribution(west, GAINING_WINS, ROUND_SERIAL),
             ),
             actual = update?.contributions,
         )
@@ -390,6 +392,9 @@ class MatchStatisticsProjectorTest {
         /** 計算和牌分數的項目。 */
         const val WIN_POINTS = "test:win_points"
 
+        /** 計算得分為正的和牌次數的項目。 */
+        const val GAINING_WINS = "test:gaining_wins"
+
         /** 計算分數低於零的項目。 */
         const val BUSTED = "test:busted"
 
@@ -405,6 +410,7 @@ class MatchStatisticsProjectorTest {
             CommonStatisticsItems.WIN_TURN to PlayerStatisticsItemKind.WIN_AVERAGE,
             SELF_KAN to PlayerStatisticsItemKind.ROUND_SHARE,
             WIN_POINTS to PlayerStatisticsItemKind.WIN_AVERAGE,
+            GAINING_WINS to PlayerStatisticsItemKind.WIN_COUNT,
             BUSTED to PlayerStatisticsItemKind.MATCH_SHARE,
             FAILING to PlayerStatisticsItemKind.WIN_AVERAGE,
         )

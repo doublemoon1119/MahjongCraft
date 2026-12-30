@@ -16,7 +16,8 @@ mods that extend MahjongCraft is named `mahjong-minecraft-api` and is released t
 - Define `MinecraftMahjongExtension` and the registrars its callbacks receive.
 - Define the presentation definitions that extensions register, such as room settings, settlement
   templates, tile appearances, table props, sounds and catalogues.
-- Define the Minecraft game events that other mods can subscribe to.
+- Define the Minecraft game events that other mods can subscribe to, and the query for the match data of a player; see
+  [Game Event Hooks](../../../docs/contributing/event-hooks.md).
 - Provide the IDs and helpers an extension needs for this, such as the built-in action IDs and the
   tile asset paths.
 

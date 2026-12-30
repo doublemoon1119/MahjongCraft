@@ -67,6 +67,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolde
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.achievement.AchievementGrantGateway
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.achievement.AchievementService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.achievement.AdvancementAchievementGrantGateway
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.achievement.AdvancementStatisticsAchievementGateway
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.achievement.StatisticsAchievementGateway
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.character.AiCharacterBindings
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.character.AiCharacterCapabilityRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.character.AiCharacterManager
@@ -205,6 +207,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.Sto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.statistics.LoggingPlayerStatisticsItemFailureReporter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.statistics.MatchStatisticsService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.statistics.PlayerStatisticsQueryService
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.statistics.PlayerStatisticsTotalsService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.TableLifecycleService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.admin.RunningTables
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.admin.TableAdminCommand
@@ -351,6 +354,7 @@ val modServerModule = module {
         scoped<WorldEntryServices>()
 
         scoped<AdvancementAchievementGrantGateway>() bind AchievementGrantGateway::class
+        scoped<AdvancementStatisticsAchievementGateway>() bind StatisticsAchievementGateway::class
         scoped<AchievementService>()
 
         scoped<ServerLifecycleAppCoroutineScope>() bind AppCoroutineScope::class
@@ -494,6 +498,16 @@ val modServerModule = module {
             )
         }
         scoped<PlayerStatisticsQueryService>()
+        scoped {
+            PlayerStatisticsTotalsService(
+                statistics = get(),
+                scope = get<SessionBackgroundScope>(),
+                dispatchers = get(),
+                achievements = get(),
+                publish = get<CommittedFactsDispatcher>()::publishStatisticsUpdate,
+                failurePolicy = get(),
+            )
+        }
         scoped { HistoryRetentionCoordinator(MinecraftHistoryConfig().retentionPolicy()) }
         scoped<StressTestHistorySource>()
 

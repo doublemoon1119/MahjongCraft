@@ -219,6 +219,7 @@ class WorldRuntimeLifecycle(
         resources.registerCompensation("retire committed facts dispatch") { services.committedFactsDispatcher.retire() }
         resources.registerCompensation("retire room query") { services.seatedParticipants.retire() }
         resources.registerCompensation("retire history writer") { services.historyWriter.retire() }
+        resources.registerCompensation("retire match data totals") { services.statisticsTotals.retire() }
         resources.registerCompensation("retire match statistics") { services.matchStatistics.retire() }
     }
 
@@ -258,6 +259,7 @@ class WorldRuntimeLifecycle(
         registerPlayerConnectionEvents(services, worldEvents)
         services.historyQueries.register(worldEvents, runtime.packets)
         services.statisticsQueries.register(worldEvents, runtime.packets)
+        services.statisticsTotals.registerEvents(worldEvents)
     }
 
     /**
@@ -317,6 +319,7 @@ class WorldRuntimeLifecycle(
             services.aiCharacters.startSession(server)
             services.participantPresence.startSession(server)
             services.seatedParticipants.startSession(server)
+            services.statisticsTotals.startSession()
             services.matchStatistics.startImport(scope = services.backgroundScope, enabled = services.configState.updates.map { it.statistics.enabled }) { statistics, evaluator, moduleRegistry ->
                 services.historyWriter.importMatchStatistics(statistics, evaluator, moduleRegistry)
             }
@@ -493,6 +496,7 @@ class WorldRuntimeLifecycle(
                     },
                     StopStep("stop observer replication") { services.observerReplication.stopSession() },
                     StopStep("stop committed facts dispatch") { services.committedFactsDispatcher.stopSession() },
+                    StopStep("stop match data totals") { services.statisticsTotals.retire() },
                     // 已開始的權威工作結束並停止事件接收後，才清除事件投影使用的位置索引。
                     StopStep("detach table locations") {
                         services.tableLocationPersistence.detach()

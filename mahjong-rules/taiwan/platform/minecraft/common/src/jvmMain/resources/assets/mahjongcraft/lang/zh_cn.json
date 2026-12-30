@@ -11,6 +11,8 @@
   "advancements.mahjongcraft.taiwan.human_win.description": "在台湾麻将中达成人胡",
   "advancements.mahjongcraft.taiwan.root.description": "完成一场台湾麻将对局",
   "advancements.mahjongcraft.taiwan.seven_flowers.description": "在台湾麻将中持有七张花牌，抢到其他玩家的第八张花牌而胡牌",
+  "advancements.mahjongcraft.taiwan.twenty_full_flushes.description": "在台湾麻将中累计以清一色胡牌 20 次",
+  "advancements.mahjongcraft.taiwan.twenty_full_flushes.title": "清一色爱好者",
   "mahjongcraft.taiwan.action.declare_ready": "听牌",
   "mahjongcraft.taiwan.action.declare_ready.description": "打出一张牌宣告听牌\n宣告后不能再换手牌，胡牌时多算宣告听牌的台数",
   "mahjongcraft.taiwan.action.hu": "胡牌",

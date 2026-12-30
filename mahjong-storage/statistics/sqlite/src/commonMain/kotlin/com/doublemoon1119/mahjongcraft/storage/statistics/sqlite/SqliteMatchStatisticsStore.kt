@@ -70,34 +70,33 @@ class SqliteMatchStatisticsStore private constructor(
      */
     suspend fun awaitClosed(timeout: Duration): Boolean = sqlite.awaitClosed(timeout)
 
-    override suspend fun record(update: MatchStatisticsUpdate, committedAtEpochMillis: Long) = sqlite.writeTransaction {
+    override suspend fun record(update: MatchStatisticsUpdate, committedAtEpochMillis: Long): CompletedMatchStatistics? = sqlite.writeTransaction {
         val matchId = update.matchId.toString()
         update.participants?.let { insertStart(matchId, it) }
-        val active = database.statisticsActiveMatchQueries.selectForMatch(matchId).awaitAsOneOrNull() ?: return@writeTransaction
+        val active = database.statisticsActiveMatchQueries.selectForMatch(matchId).awaitAsOneOrNull() ?: return@writeTransaction null
         val endedRevision = active.ended_revision
-        if (endedRevision != null && endedRevision < update.revision) return@writeTransaction
+        if (endedRevision != null && endedRevision < update.revision) return@writeTransaction null
         withdrawFrom(matchId, update.revision, endedRevision)
         update.win?.let { insertWin(matchId, update.revision, it) }
         update.winRecords.forEach {
             database.statisticsActiveWinRecordQueries.insert(matchId, update.revision, it.playerId.toString(), persistenceJson.encodeToString(it.toPersistenceDto(componentViews)))
         }
         update.contributions.forEach { insertContribution(matchId, update.revision, it) }
-        val ending = update.ending ?: return@writeTransaction
-        if (ending is MatchStatisticsEnding.Completed) {
-            insertCompleted(
-                match = CompletedMatchStatistics.calculate(
-                    matchId = update.matchId,
-                    ruleModuleId = update.ruleModuleId,
-                    endedAtEpochMillis = committedAtEpochMillis,
-                    participants = readParticipants(matchId),
-                    wins = readWins(matchId),
-                    contributions = readContributions(matchId),
-                    winRecords = readWinRecords(matchId),
-                    result = ending,
-                ),
+        val ending = update.ending ?: return@writeTransaction null
+        val completed = (ending as? MatchStatisticsEnding.Completed)?.let { result ->
+            CompletedMatchStatistics.calculate(
+                matchId = update.matchId,
+                ruleModuleId = update.ruleModuleId,
+                endedAtEpochMillis = committedAtEpochMillis,
+                participants = readParticipants(matchId),
+                wins = readWins(matchId),
+                contributions = readContributions(matchId),
+                winRecords = readWinRecords(matchId),
+                result = result,
             )
-        }
+        }?.takeIf { insertCompleted(it) }
         database.statisticsActiveMatchQueries.updateEndedRevision(update.revision, matchId)
+        completed
     }
 
     override suspend fun reconcile(savedRevisions: Map<Uuid, Long>) = sqlite.writeTransaction {

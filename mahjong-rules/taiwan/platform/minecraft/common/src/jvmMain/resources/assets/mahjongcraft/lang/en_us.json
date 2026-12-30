@@ -11,6 +11,8 @@
   "advancements.mahjongcraft.taiwan.human_win.description": "Achieve Human Win in Taiwanese mahjong.",
   "advancements.mahjongcraft.taiwan.root.description": "Complete a Taiwanese mahjong match.",
   "advancements.mahjongcraft.taiwan.seven_flowers.description": "Hold seven flower tiles and claim the eighth from another player to win in Taiwanese mahjong.",
+  "advancements.mahjongcraft.taiwan.twenty_full_flushes.description": "Win 20 hands with Full Flush in Taiwanese mahjong.",
+  "advancements.mahjongcraft.taiwan.twenty_full_flushes.title": "Full Flush Enthusiast",
   "mahjongcraft.taiwan.action.declare_ready": "Declare Ready",
   "mahjongcraft.taiwan.action.declare_ready.description": "Discard a tile to declare ready. Your hand is locked afterwards, and a win scores the declared ready tai.",
   "mahjongcraft.taiwan.action.hu": "Win",

@@ -5,6 +5,8 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.CommittedGameFacts
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
+import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.CompletedMatchStatistics
+import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.PlayerMatchStatistics
 import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.PlayerStatisticsItemEvaluator
 import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.PlayerStatisticsItemRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.statistics.storage.MatchStatisticsStore
@@ -27,6 +29,7 @@ import com.doublemoon1119.mahjongcraft.testing.flow.common.concurrency.TestCorou
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -133,6 +136,46 @@ class MatchStatisticsServiceTest {
         }
     }
 
+    /** 對局寫入後通知一次；補算結束、中斷或失敗時每個規則通知一次，沒有新對局時不通知。 */
+    @Test
+    fun `updates are announced after matches are written`() = runBlocking<Unit> {
+        withAttached { service ->
+            val updates = Channel<StatisticsUpdate>(Channel.UNLIMITED)
+            service.setUpdateListener { updates.trySend(it) }
+            val game = game()
+            val playerIds = game.tableState.players.map { it.id }.toSet()
+            play(service, game)
+
+            val played = updates.receive()
+            assertEquals(game.matchId, played.matchId)
+            assertEquals(RIICHI, played.ruleModuleId)
+            assertEquals(playerIds, played.playerIds)
+            assertEquals(listOf(1), assertNotNull(service.readTotals(playerIds.first())).map { it.matchCount })
+
+            val interrupted = CompletableDeferred<Unit>()
+            val import = service.startImport(this) { store, _, _ ->
+                store.importCompleted(listOf(pastMatch(playerIds.first())))
+                interrupted.complete(Unit)
+                awaitCancellation()
+            }
+            interrupted.await()
+            assertNotNull(import).cancelAndJoin()
+            assertEquals(setOf(playerIds.first()), updates.receive().playerIds)
+            assertNotNull(
+                actual = service.startImport(this) { store, _, _ ->
+                    store.importCompleted(listOf(pastMatch(playerIds.last())))
+                    error("The test import fails after adding a match")
+                },
+            ).join()
+            assertNotNull(service.startImport(this) { _, _, _ -> true }).join()
+
+            val imported = updates.receive()
+            assertNull(imported.matchId)
+            assertEquals(setOf(playerIds.last()), imported.playerIds)
+            assertTrue(updates.tryReceive().isFailure)
+        }
+    }
+
     /** 停止記錄期間不補算，恢復記錄後補算一次。 */
     @Test
     fun `an import runs again when recording is enabled again`() = runBlocking<Unit> {
@@ -214,6 +257,21 @@ class MatchStatisticsServiceTest {
             service.detach()
         }
     }
+
+    /**
+     * 建立一場過去打完的日麻對局。
+     *
+     * @param playerId 唯一的真人玩家。
+     * @return 對局數據。
+     */
+    private fun pastMatch(playerId: Uuid) = CompletedMatchStatistics(
+        matchId = Uuid.random(),
+        ruleModuleId = RIICHI,
+        endedAtEpochMillis = 1L,
+        playerCount = 4,
+        roundCount = 4,
+        players = listOf(PlayerMatchStatistics(playerId = playerId, wonRoundCount = 0, selfDrawnRoundCount = 0, dealtInRoundCount = 0, finalRank = 1, finalScore = 0)),
+    )
 
     /**
      * 收下一場從開局到打完的對局，第一位玩家第一名。

@@ -1,0 +1,30 @@
+{
+  "parent": "mahjongcraft:mahjong/self_draw_win",
+  "display": {
+    "icon": {
+      "item": "minecraft:shield"
+    },
+    "title": {
+      "translate": "advancements.mahjongcraft.mahjong.hundred_self_draw_wins.title"
+    },
+    "description": {
+      "translate": "advancements.mahjongcraft.mahjong.hundred_self_draw_wins.description"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "achieved": {
+      "trigger": "mahjongcraft:mahjong_achievement",
+      "conditions": {
+        "achievements": [
+          "mahjongcraft:self_draw_win"
+        ],
+        "statistic": "mahjongcraft:self_draw_wins",
+        "at_least": 100
+      }
+    }
+  }
+}

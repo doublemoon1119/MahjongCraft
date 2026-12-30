@@ -92,6 +92,7 @@ data class CompletedMatchStatistics(
                     when (kind) {
                         PlayerStatisticsItemKind.ROUND_SHARE -> put(itemId, PlayerStatisticsItemCount(total = counted.distinctBy { it.roundSerial }.size.toLong(), base = result.roundCount.toLong()))
                         PlayerStatisticsItemKind.WIN_AVERAGE -> if (counted.isNotEmpty()) put(itemId, PlayerStatisticsItemCount(total = counted.sumOf { it.amount.toLong() }, base = counted.size.toLong()))
+                        PlayerStatisticsItemKind.WIN_COUNT -> if (counted.isNotEmpty()) put(itemId, PlayerStatisticsItemCount(total = counted.size.toLong(), base = counted.size.toLong()))
                         PlayerStatisticsItemKind.MATCH_SHARE -> put(itemId, PlayerStatisticsItemCount(total = if (counted.isEmpty()) 0L else 1L, base = 1L))
                     }
                 }

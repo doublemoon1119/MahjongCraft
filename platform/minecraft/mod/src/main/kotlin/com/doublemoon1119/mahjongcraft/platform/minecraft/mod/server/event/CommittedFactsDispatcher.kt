@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event
 
+import com.doublemoon1119.mahjongcraft.flow.api.statistics.v0.PlayerStatisticsUpdatedEvent
 import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.flow.common.error.platform.isIsolatableInSynchronousCall
 import com.doublemoon1119.mahjongcraft.flow.common.game.event.platform.GameEventProjectionReporter
@@ -123,6 +124,7 @@ class CommittedFactsDispatcher(
             roundCompleted = subscriptions.roundCompleted,
             eventBatchCommitted = subscriptions.eventBatchCommitted,
             ruleResultsResolved = subscriptions.ruleResultsResolved,
+            playerStatisticsUpdated = subscriptions.playerStatisticsUpdated,
         )
         val sessionId = delivery.startSession()
         lateinit var session: Session
@@ -162,6 +164,15 @@ class CommittedFactsDispatcher(
             activeSession.store(session)
             store.setCommittedFactsListener(listener)
         }
+    }
+
+    /**
+     * 通知擴充一位玩家的對局數據更新。必須在伺服器主執行緒呼叫。沒有 session 時不通知。
+     *
+     * @param event 對局數據更新。
+     */
+    fun publishStatisticsUpdate(event: PlayerStatisticsUpdatedEvent) {
+        activeSession.load()?.let { it.delivery.deliverStatisticsUpdate(it.sessionId, event) }
     }
 
     /**
