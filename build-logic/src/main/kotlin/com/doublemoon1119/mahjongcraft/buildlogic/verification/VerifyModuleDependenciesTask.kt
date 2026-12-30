@@ -27,6 +27,10 @@ abstract class VerifyModuleDependenciesTask : DefaultTask() {
     @get:Input
     abstract val testFixtureProjects: SetProperty<String>
 
+    /** 屬於某個平台的專案的平台名稱，見 [owningPlatform]。 */
+    @get:Input
+    abstract val projectPlatforms: MapProperty<String, String>
+
     /** 執行檢查，有違規時列出每一條違規並失敗。 */
     @TaskAction
     fun verifyModuleDependencies() {
@@ -34,6 +38,7 @@ abstract class VerifyModuleDependenciesTask : DefaultTask() {
             productionDependencies = productionDependencies.get(),
             allDependencies = allDependencies.get(),
             testFixtureProjects = testFixtureProjects.get(),
+            projectPlatforms = projectPlatforms.get(),
         )
         if (violations.isNotEmpty()) {
             throw GradleException("Module dependencies break the architecture rules:\n" + violations.joinToString("\n") { "  - $it" })
@@ -47,16 +52,19 @@ abstract class VerifyModuleDependenciesTask : DefaultTask() {
  * - 核心模組的正式程式不依賴內建規則（`:mahjong-rules`）；核心模組的測試可以用內建規則跑。
  * - 內建規則以外的測試輔助模組（例如 `:mahjong-logic:mahjong-logic-testing`）不論正式或測試都不依賴內建規則。
  * - 測試輔助模組之外的專案，正式程式不依賴測試輔助模組。
+ * - 平台的模組不論正式或測試，只有同一個平台的模組可以依賴。CI 因此可以略過沒有改到的平台。root project 只彙整各模組的報告，不受限制。
  *
  * @param productionDependencies 各專案正式設定宣告的專案依賴。
  * @param allDependencies 各專案所有設定宣告的專案依賴。
  * @param testFixtureProjects 測試輔助模組的專案路徑。
+ * @param projectPlatforms 屬於某個平台的專案路徑對應的平台名稱；不在其中的專案由所有平台共用。
  * @return 每一條違規的說明，依專案路徑排序；沒有違規時為空清單。
  */
 internal fun moduleDependencyViolations(
     productionDependencies: Map<String, Set<String>>,
     allDependencies: Map<String, Set<String>>,
     testFixtureProjects: Set<String>,
+    projectPlatforms: Map<String, String>,
 ): List<String> = buildList {
     productionDependencies.toSortedMap().forEach { (project, dependencies) ->
         dependencies.sorted().forEach { dependency ->
@@ -73,7 +81,26 @@ internal fun moduleDependencyViolations(
             add("$project: a shared test fixture module depends on the built-in rule module $dependency")
         }
     }
+    allDependencies.toSortedMap().filterKeys { it != ROOT_PROJECT }.forEach { (project, dependencies) ->
+        dependencies.sorted().forEach { dependency ->
+            val platform = projectPlatforms[dependency]
+            if (platform != null && platform != projectPlatforms[project]) {
+                add("$project: a module outside the platform $platform depends on its module $dependency")
+            }
+        }
+    }
 }
+
+/**
+ * 模組資料夾所屬的平台。
+ *
+ * - 平台的模組放在 `platform/<平台>`、`mahjong-rules/<規則>/platform/<平台>` 或 `example/platform/<平台>` 之下。
+ * - 與 CI 的 `.github/actions/detect-changes/detect-platform-changes.sh` 使用相同的規則，兩者一起修改。
+ *
+ * @param directory 相對於 repository 根目錄的資料夾，以 `/` 分隔。
+ * @return 平台資料夾的名稱；由所有平台共用時為 null。
+ */
+internal fun owningPlatform(directory: String): String? = PLATFORM_DIRECTORY.matchEntire(directory)?.groupValues?.get(1)
 
 /**
  * 判斷專案是否是核心模組。
@@ -107,6 +134,12 @@ internal fun Project.declaredProjectDependencies(production: Boolean): Map<Strin
     }
 
 private const val RULES_PROJECT = ":mahjong-rules"
+
+/** root project 的路徑。 */
+private const val ROOT_PROJECT = ":"
+
+/** 平台資料夾與它底下的資料夾，第一組是平台名稱。 */
+private val PLATFORM_DIRECTORY = Regex("(?:mahjong-rules/[^/]+/|example/)?platform/([^/]+)(?:/.*)?")
 
 
 /** 核心模組：不依賴任何承載平台或內建規則的函式庫。 */

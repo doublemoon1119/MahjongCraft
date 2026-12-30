@@ -4,7 +4,8 @@ name: CI (core)
 
 # Runs on every push and pull request. Branches created before this workflow existed do not contain it,
 # so pushes to them do not run it. A change to Markdown outside src/ alone skips every job but the repository
-# checks and the result.
+# checks and the result. A branch or pull request that changes only the modules of platforms skips the verification and
+# the Wasm tests of the core modules.
 on:
   push:
   pull_request:
@@ -22,8 +23,12 @@ jobs:
   changes:
     name: Detect changes
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
     outputs:
       code: ${{ steps.changes.outputs.code }}
+      scoped-code: ${{ steps.changes.outputs.scoped-code }}
       ci-scripts: ${{ steps.changes.outputs.ci-scripts }}
     steps:
       - uses: actions/checkout@v7
@@ -31,11 +36,14 @@ jobs:
           fetch-depth: 0
       - id: changes
         uses: ./.github/actions/detect-changes
+        with:
+          scope: core
 
   # Checks the repository's documentation on every change, a change to Markdown alone included: links between
   # Markdown files, the README every module needs, the format of the changelogs, whether versions, changelogs and
-  # the recorded API follow the version rules, and whether the sample saves of released versions are kept. The checks read files and the tags of earlier releases only, so no
-  # target JDK is installed.
+  # the recorded API follow the version rules, and whether the sample saves of released versions are kept. The checks read files and the tags of
+  # earlier releases only, so no target JDK is installed. The checks of the language files search the sources of every
+  # module, so they run here whatever the change skips.
   repository:
     name: Repository checks
     runs-on: ubuntu-latest
@@ -50,7 +58,8 @@ jobs:
       - uses: ./.github/actions/setup-gradle
       - name: Check links, READMEs, changelogs and versions
         run: >-
-          ./gradlew verifyMarkdownLinks verifyTutorialVersions verifyModuleReadmes verifyChangelogs verifyPendingRemovals verifyReleasePolicy verifyReleasedSaves --continue --stacktrace
+          ./gradlew verifyMarkdownLinks verifyTutorialVersions verifyModuleReadmes verifyChangelogs verifyPendingRemovals verifyReleasePolicy verifyReleasedSaves
+          verifyMinecraftLangFileKeyOrder verifyMinecraftLangKeysUsed --continue --stacktrace
           "-PmahjongcraftTarget=core"
           "-Porg.gradle.java.installations.auto-download=false"
 
@@ -153,10 +162,11 @@ jobs:
       - name: Show the plan
         run: jq . build/release/plan.json
 
+  # Lists the target of the verification and the Wasm tests, which are skipped with it.
   targets:
     name: List targets
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: needs.changes.outputs.scoped-code == 'true'
     runs-on: ubuntu-latest
     outputs:
       matrix: ${{ steps.targets.outputs.matrix }}
@@ -228,7 +238,8 @@ jobs:
           retention-days: 7
 
   # Always runs and passes when every job passed or was skipped, so a required check can name this one job whatever
-  # the targets are and whether the change skipped them.
+  # the targets are and whether the change skipped them. When the change needs the core verified, its jobs must have passed,
+  # so one that never ran fails it.
   result:
     name: CI (core) result
     needs: [changes, repository, build-logic, ci-scripts, release-plan, targets, verify, wasm-tests]
@@ -240,4 +251,8 @@ jobs:
           RESULTS: ${{ toJSON(needs) }}
         run: |
           echo "$RESULTS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          echo "$RESULTS" | jq -e '
+            .changes.outputs["scoped-code"] as $scoped
+            | $scoped == "false" or ($scoped == "true" and ([.targets, .verify, .["wasm-tests"]] | all(.result == "success")))
+          ' > /dev/null
           echo "$RESULTS" | jq -e '.changes.result == "success" and ([.[].result] | all(. == "success" or . == "skipped"))' > /dev/null

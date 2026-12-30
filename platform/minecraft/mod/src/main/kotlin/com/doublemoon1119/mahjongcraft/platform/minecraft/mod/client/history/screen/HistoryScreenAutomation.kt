@@ -111,6 +111,14 @@ interface HistoryScreenAutomation {
     fun automationReplayNext(): Boolean
 
     /**
+     * 改變回放的播放速度，牌的動畫也照這個速度播放。同一次瀏覽中開啟的回放都使用這個速度。
+     *
+     * @param fastest 是否使用最快的速度；否則恢復一倍速。
+     * @return 正在瀏覽牌譜而已改變時為 true。
+     */
+    fun automationReplaySpeed(fastest: Boolean): Boolean
+
+    /**
      * 從回放開啟顯示設定。
      *
      * @return 是否已切換。

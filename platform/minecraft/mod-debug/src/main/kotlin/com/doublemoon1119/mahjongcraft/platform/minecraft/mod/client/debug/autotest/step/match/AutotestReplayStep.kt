@@ -2,14 +2,19 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.auto
 
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryReplayFactDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryReplayTransactionDto
+import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftHistoryConfig
+import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfig
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestClientRunner
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestContext
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestRuntime
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStepIds
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestWorldServices
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.areSeparate
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.withSmallInterface
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.AutotestHistoryFixtureGeneration
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.vanilla.scrollScreen
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.query.ClientHistoryQuerySettings
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.replay.HistoryReplayDrawnTiles
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.replay.HistoryReplaySeatViewState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.screen.HistoryScreenAutomation
@@ -17,6 +22,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.scr
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.screen.HistoryScreenAutomationSnapshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.screen.HistoryScreenController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestPhaseTimer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestTickMode
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestWaitOutcome
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestWaitResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.history.fixture.HistoryFixture
@@ -24,6 +30,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.hist
 import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.RiichiGameActionVoiceSoundIds
 import com.doublemoon1119.mahjongcraft.rules.sichuan.flow.server.SichuanRuleDecisionResolver
 import com.doublemoon1119.mahjongcraft.rules.taiwan.platform.minecraft.TaiwanGameActionVoiceSoundIds
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import net.minecraft.client.gui.screens.Screen
 import org.koin.core.context.GlobalContext
 import org.lwjgl.glfw.GLFW
@@ -34,6 +42,8 @@ import org.lwjgl.glfw.GLFW
  * - 測試牌譜在背景產生，這一步等它們完成，每一份各記一項檢查，見 [AutotestHistoryFixtureGeneration]。
  * - 從牌譜列表依序打開摘要、規則設定、單局事件、牌面與回放，在回放中跳到要檢查的步驟截圖。
  * - 每份測試牌譜照腳本產生，內容固定。
+ * - 加速的一輪中，查詢間隔使用設定允許的最短值，牌的動畫以最快的播放速度播放；原速的一輪沿用伺服器的
+ *   設定，以一倍速播放。
  * - 要看的步驟依回放中的事件種類找出，不寫死第幾步。
  * - 第一局另外檢查拖曳中重建版面時，舊的拖曳會結束：單局桌況的捲軸遇到改變視窗大小，回放的進度條與場景轉動遇到切換全螢幕或
  *   改變視窗大小。
@@ -50,7 +60,7 @@ internal object AutotestReplayStep : AutotestStep {
         val timer = AutotestPhaseTimer(id)
         phases = timer
         try {
-            context.runMeasured()
+            context.withShortQueryInterval { runMeasured() }
         } finally {
             phases = null
             context.timings += timer.timing()
@@ -94,6 +104,56 @@ internal object AutotestReplayStep : AutotestStep {
             shot(if (page == 0) name else "$name-page${page + 1}")
         }
         return check("The replay closes its settlement card", automation().automationShowReplaySettlement(shown = false), describe())
+    }
+
+    /**
+     * 加速的一輪中，以伺服器設定允許的最短查詢間隔執行 [block]，結束時恢復原本的設定；其他時候照原本的設定執行。
+     *
+     * - 用戶端收到最短間隔之後才執行 [block]。
+     * - 恢復之後等用戶端收到原本的間隔才結束，之後的步驟查詢牌譜時不會送得比伺服器接受的更快。取消或拋出例外時只恢復設定，不等用戶端。
+     * - 只恢復開始時的伺服器。它已經停止或換掉時不做任何事，設定不會留到下一個世界。
+     *
+     * @param block 要執行的內容。
+     */
+    private suspend fun AutotestContext.withShortQueryInterval(block: suspend AutotestContext.() -> Unit) {
+        if (AutotestClientRunner.tickMode() != AutotestTickMode.ACCELERATED) return block()
+        val server = client.singleplayerServer
+        if (!check("An integrated server sets the history query interval", server != null) || server == null) return
+        val original = AutotestWorldServices.services(server).configState.current
+        try {
+            val shortest = original.copy(history = original.history.copy(queryMinimumInterval = MinecraftHistoryConfig.MIN_QUERY_MINIMUM_INTERVAL))
+            replaceConfig(shortest)
+            if (clientUses(shortest)) block()
+        } finally {
+            withContext(NonCancellable) {
+                if (server.isRunning && client.singleplayerServer === server) replaceConfig(original)
+            }
+        }
+        clientUses(original)
+    }
+
+    /**
+     * 在伺服器上換掉伺服器設定。
+     *
+     * @param config 新的設定。
+     */
+    private suspend fun AutotestContext.replaceConfig(config: MinecraftServerConfig) {
+        onServer { server -> AutotestWorldServices.services(server).configState.replace(config) }
+    }
+
+    /**
+     * 等用戶端收到伺服器設定中的查詢間隔。世界、連線或伺服器換掉或停止時以失敗結束。
+     *
+     * @param config 伺服器目前的設定。
+     * @return 用戶端已使用這個查詢間隔時為 true。
+     */
+    private suspend fun AutotestContext.clientUses(config: MinecraftServerConfig): Boolean {
+        val interval = config.history.queryMinimumInterval
+        val settings = GlobalContext.get().get<ClientHistoryQuerySettings>()
+        val received = awaitOutcome("the history query interval of the client") {
+            if (settings.minimumInterval.value == interval) AutotestWaitOutcome.Ready(Unit) else AutotestWaitOutcome.Pending("The client uses ${settings.minimumInterval.value}")
+        }
+        return check("The client uses the history query interval $interval", received is AutotestWaitResult.Ready, (received as? AutotestWaitResult.Failed)?.reason)
     }
 
     /** 產生測試牌譜，依序瀏覽與回放各場對局。 */
@@ -229,6 +289,9 @@ internal object AutotestReplayStep : AutotestStep {
         if (!checkReplay("The history round $round replay loads its first step", opened)) return false
         val loaded = measured(REPLAY_LOAD) { awaitReplay { it.replayTransactions != null } }
         if (!checkReplay("The round $round replay loads its events", loaded)) return false
+        // 加速的一輪中以最快的播放速度播放牌的動畫，原速的一輪使用一倍速。
+        val fastest = AutotestClientRunner.tickMode() == AutotestTickMode.ACCELERATED
+        if (!check("The replay speed is set", automation().automationReplaySpeed(fastest))) return false
         val transactions = checkNotNull(automation().automationSnapshot()?.replayTransactions)
         if (!check("The round $round replay has events", transactions.isNotEmpty(), describe())) return false
         var previous = 0
@@ -245,10 +308,10 @@ internal object AutotestReplayStep : AutotestStep {
                 val frames = automation().automationSnapshot()?.replayStepFrames ?: 0
                 if (!check("The replay keeps the presented steps of ${target.name}", frames >= 2, "frames=$frames")) return false
                 if (!check("The replay accepts a move to step ${step - 1}", automation().automationReplayTo(step - 1), describe())) return false
-                if (!checkReplay("The replay settles before ${target.name}", awaitReplay { it.replaySettledStep == step - 1 && it.replayStep == step - 1 })) return false
+                if (!checkReplay("The replay settles before ${target.name}", awaitSettledStep(step - 1))) return false
                 val soundsBefore = AutotestRuntime.peekSounds().size
                 if (!check("The replay moves on to ${target.name}", automation().automationReplayNext(), describe())) return false
-                if (!checkReplay("The replay settles at ${target.name}", awaitReplay { it.replaySettledStep == step && it.replayStep == step })) return false
+                if (!checkReplay("The replay settles at ${target.name}", awaitSettledStep(step))) return false
                 val sounds = AutotestRuntime.peekSounds().size - soundsBefore
                 if (!check("The replay plays the tile moves of ${target.name}", sounds > 0, "$sounds sounds")) return false
             }
@@ -333,7 +396,7 @@ internal object AutotestReplayStep : AutotestStep {
      * @param ready 畫出的牌要符合的條件。
      * @return 符合時為 true。
      */
-    private suspend fun AutotestContext.drawn(what: String, ready: (HistoryReplayDrawnTiles) -> Boolean): Boolean = checkReplay(what, awaitReplay { automation().automationReplayDrawnTiles()?.let(ready) == true })
+    private suspend fun AutotestContext.drawn(what: String, ready: (HistoryReplayDrawnTiles) -> Boolean): Boolean = checkReplay(what, measured(DRAWN) { awaitReplay { automation().automationReplayDrawnTiles()?.let(ready) == true } })
 
     /**
      * 檢查牌牆與透明牌投影的設定：預設都顯示；隱藏牌牆後只留下翻開的牌，關掉投影後桌面上沒有圖案。攤開手牌時不投影。
@@ -374,7 +437,7 @@ internal object AutotestReplayStep : AutotestStep {
         var found = false
         for (step in winStep - 1 downTo maxOf(0, winStep - DEAL_IN_SEARCH_STEPS)) {
             if (!check("The replay accepts a move to step $step", automation().automationReplayTo(step), describe())) return false
-            if (!checkReplay("The replay settles at step $step", awaitReplay { it.replaySettledStep == step && it.replayStep == step })) return false
+            if (!checkReplay("The replay settles at step $step", awaitSettledStep(step))) return false
             found = automation().automationReplayDrawnTiles()?.let { it.dealInTiles > 0 } == true
             if (found) break
         }
@@ -458,7 +521,19 @@ internal object AutotestReplayStep : AutotestStep {
      * @param ready 目前的狀態是否就是要等的。
      * @return 等到時為就緒，否則為失敗原因。
      */
-    private suspend fun AutotestContext.awaitSeatView(ready: (HistoryReplaySeatViewState) -> Boolean): AutotestWaitResult<Unit> = awaitReplay { automation().automationReplaySeatView()?.let { it.settled && ready(it) } == true }
+    private suspend fun AutotestContext.awaitSeatView(ready: (HistoryReplaySeatViewState) -> Boolean): AutotestWaitResult<Unit> = measured(SEAT_VIEW) {
+        awaitReplay { automation().automationReplaySeatView()?.let { it.settled && ready(it) } == true }
+    }
+
+    /**
+     * 等回放停在一步，而且這一步的動畫播完。回放已不可能就緒時以失敗結束，見 [awaitReplay]。
+     *
+     * @param step 步數。
+     * @return 等到時為就緒，否則為失敗原因。
+     */
+    private suspend fun AutotestContext.awaitSettledStep(step: Int): AutotestWaitResult<Unit> = measured(ANIMATION) {
+        awaitReplay { it.replaySettledStep == step && it.replayStep == step }
+    }
 
     /**
      * 檢查一步的宣告語音：預設不播放；開啟後按下一步到這一步時播放一次，直接跳到這一步時不播放，從前一步跳也一樣。
@@ -482,7 +557,7 @@ internal object AutotestReplayStep : AutotestStep {
             for (target in listOf(from, step)) {
                 before = AutotestRuntime.peekSounds().size
                 if (!check("The replay accepts a move to step $target", if (next && target == step) automation().automationReplayNext() else automation().automationReplayTo(target), describe())) return null
-                if (!checkReplay("The replay settles at step $target", awaitReplay { it.replaySettledStep == target && it.replayStep == target })) return null
+                if (!checkReplay("The replay settles at step $target", awaitSettledStep(target))) return null
             }
             return AutotestRuntime.peekSounds().drop(before).count { it.soundId == soundId }
         }
@@ -933,6 +1008,15 @@ internal object AutotestReplayStep : AutotestStep {
 
     /** 分段計時：要求跳到回放的某一步，等畫面停在那一步而且 `replayStepReady`。 */
     private const val REPLAY_STEP = "replayStep"
+
+    /** 分段計時：等回放停在一步而且動畫播完。 */
+    private const val ANIMATION = "animation"
+
+    /** 分段計時：等某一家的視角中鏡頭與手牌停下。 */
+    private const val SEAT_VIEW = "seatView"
+
+    /** 分段計時：等畫出的牌符合條件。 */
+    private const val DRAWN = "drawn"
 
     /** 分段計時：截圖。 */
     private const val SCREENSHOT = "screenshot"

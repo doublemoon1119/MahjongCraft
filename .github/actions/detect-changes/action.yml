@@ -1,12 +1,21 @@
 # Decides whether a push or pull request needs the full CI, so a change to documentation alone skips the heavy jobs.
-# The repository must be checked out with its full history (fetch-depth: 0) first.
+# The repository must be checked out with its full history (fetch-depth: 0) first, and the job
+# needs the permission "actions: read".
 name: Detect changes
-description: Writes whether the change needs the full CI, from the files it changes.
+description: Writes whether the change needs the full CI and whether it can affect the workflow's scope, from the files it changes.
+
+inputs:
+  scope:
+    description: What the workflow verifies, "core" or the name of a platform's folder under platform/.
+    required: true
 
 outputs:
   code:
     description: '"true" to run the full CI, "false" when only Markdown outside src/ was modified or added.'
     value: ${{ steps.detect.outputs.code }}
+  scoped-code:
+    description: '"true" when the full CI is needed and the change can affect the scope, "false" otherwise.'
+    value: ${{ steps.detect.outputs.scoped-code }}
   ci-scripts:
     description: '"true" to run the self-tests of the CI scripts, "false" when a branch or pull request changes nothing under .github/.'
     value: ${{ steps.detect.outputs.ci-scripts }}
@@ -14,40 +23,60 @@ outputs:
 runs:
   using: composite
   steps:
-    # The rules live in detect-changes.sh and detect-ci-changes.sh; their own test runs first, so a broken rule fails the
-    # job instead of skipping CI.
+    # The rules live in the scripts of this folder; their own test runs first, so a broken rule fails the job instead of
+    # skipping CI.
     - name: Test the change rules
       shell: bash
       run: bash "${GITHUB_ACTION_PATH}/test-detect-changes.sh"
-    # A manual run always runs everything. A push compares with the commit the branch pointed to before it; a pull
+    # A manual run always runs everything. A push compares with the latest commit of the branch this workflow passed on, so
+    # the changes of a run that failed or was cancelled still count; without such a commit, and for a tag, everything counts as changed. A pull
     # request compares from where it branched off its base. The self-tests of the CI scripts always run on the default
     # branch, where they also notice a new runner image. A push to another branch compares .github/ with the default
-    # branch, so a later push cannot hide that an earlier one broke a script.
+    # branch, so a later push cannot hide that an earlier one broke a script. The scope is compared the same way
+    # for branches only: the default branch and tags do not leave out a scope.
     - id: detect
       name: Compare the changed files
       shell: bash
       env:
         EVENT: ${{ github.event_name }}
-        PUSH_BEFORE: ${{ github.event.before }}
+        GH_TOKEN: ${{ github.token }}
         PULL_BASE: ${{ github.event.pull_request.base.sha }}
         PULL_HEAD: ${{ github.event.pull_request.head.sha }}
         DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        SCOPE: ${{ inputs.scope }}
       run: |
         ci_scripts=true
+        in_scope=true
         case "$EVENT" in
           push)
-            code="$(bash "${GITHUB_ACTION_PATH}/detect-changes.sh" "$PUSH_BEFORE" "$GITHUB_SHA")"
+            passed=""
+            if [[ "$GITHUB_REF" == refs/heads/* ]]; then
+              workflow="${GITHUB_WORKFLOW_REF%%@*}"
+              passed="$(bash "${GITHUB_ACTION_PATH}/last-passed-commit.sh" "$GITHUB_REPOSITORY" "${workflow##*/}" "$GITHUB_REF_NAME")"
+            fi
+            echo "Latest commit that passed: ${passed:-none}"
+            code="$(bash "${GITHUB_ACTION_PATH}/detect-changes.sh" "$passed" "$GITHUB_SHA")"
             if [ "$GITHUB_REF" != "refs/heads/$DEFAULT_BRANCH" ]; then
               ci_scripts="$(bash "${GITHUB_ACTION_PATH}/detect-ci-changes.sh" "origin/$DEFAULT_BRANCH" "$GITHUB_SHA")"
+              if [[ "$GITHUB_REF" == refs/heads/* ]]; then
+                in_scope="$(bash "${GITHUB_ACTION_PATH}/detect-platform-changes.sh" "$SCOPE" "origin/$DEFAULT_BRANCH" "$GITHUB_SHA")"
+              fi
             fi
             ;;
           pull_request)
             code="$(bash "${GITHUB_ACTION_PATH}/detect-changes.sh" "$PULL_BASE" "$PULL_HEAD" three-dot)"
             ci_scripts="$(bash "${GITHUB_ACTION_PATH}/detect-ci-changes.sh" "$PULL_BASE" "$PULL_HEAD")"
+            in_scope="$(bash "${GITHUB_ACTION_PATH}/detect-platform-changes.sh" "$SCOPE" "$PULL_BASE" "$PULL_HEAD")"
             ;;
           *) code=true ;;
         esac
+        scoped_code=false
+        if [ "$code" = true ] && [ "$in_scope" = true ]; then
+          scoped_code=true
+        fi
         echo "Full CI needed: $code"
+        echo "Verification of $SCOPE needed: $scoped_code"
         echo "Self-tests of the CI scripts needed: $ci_scripts"
         echo "code=$code" >> "$GITHUB_OUTPUT"
+        echo "scoped-code=$scoped_code" >> "$GITHUB_OUTPUT"
         echo "ci-scripts=$ci_scripts" >> "$GITHUB_OUTPUT"

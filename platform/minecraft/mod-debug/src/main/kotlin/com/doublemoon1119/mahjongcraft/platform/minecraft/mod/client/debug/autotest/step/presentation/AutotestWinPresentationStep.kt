@@ -89,7 +89,8 @@ import kotlin.uuid.toKotlinUuid
  * - 停住時和牌演出的忙碌標記有一筆，本體走到收尾的案例在本體結束時的快照仍有一筆，結算通知到達時已不在。自摸之後排在它後面的其他呈現工作
  *   也可能持有忙碌標記，不影響判斷。
  * - 期望的期限由實際生成的實體推得：慶祝特效、展示舞台與結算面板各自結束時間中最晚者，稱為實際最晚結束。
- * - 加速的一輪中，其他案例在執行器的刻速租約下執行；存檔離開再進入的案例會換掉整合伺服器，在租約之外、其他案例之後執行。
+ * - 加速的一輪中，其他案例在執行器的刻速租約下執行；存檔離開再進入的案例會換掉整合伺服器，排在其他案例之後，
+ *   只有打到演出停在閘門上為止在租約下執行。
  */
 internal object AutotestWinPresentationStep : AutotestStep {
     override val tickLease: AutotestStepTickLease = AutotestStepTickLease.SELF
@@ -100,7 +101,7 @@ internal object AutotestWinPresentationStep : AutotestStep {
 
     override suspend fun run(context: AutotestContext) {
         val (tableId, original) = context.freeSharedTable(ABORT_REASON_ID, "Autotest frees the table") ?: return
-        // 存檔離開再進入的案例會換掉整合伺服器，不能在刻速租約下執行；其他案例在租約下執行。
+        // 存檔離開再進入的案例會換掉整合伺服器，由案例自己在離開之前使用刻速租約；其他案例在同一個租約下執行。
         val (reloading, leased) = WIN_CASES.partition { it.reloadsWorld }
         var passed = true
         val restored = context.withStepTickLease(context.client.singleplayerServer) {
@@ -219,7 +220,7 @@ internal object AutotestWinPresentationStep : AutotestStep {
      * 一個案例。
      *
      * @property name 報告中的案例名稱。
-     * @property reloadsWorld 案例是否存檔離開再進入世界。這樣的案例不在刻速租約下執行，排在其他案例之後。
+     * @property reloadsWorld 案例是否存檔離開再進入世界。這樣的案例自己使用刻速租約，排在其他案例之後。
      * @property run 案例內容。
      */
     private class WinCase(val name: String, val reloadsWorld: Boolean = false, val run: suspend AutotestContext.(Uuid) -> Unit)
@@ -482,7 +483,10 @@ internal object AutotestWinPresentationStep : AutotestStep {
      */
     private suspend fun AutotestContext.checkReopenMidPresentation(tableId: Uuid) {
         val name = "reopen mid-presentation"
-        val held = holdTsumo(name, tableId) ?: return
+        // 打到演出停在閘門上為止可以加速；放行、存檔離開與重新進入以原速進行。
+        var waiting: HeldWin? = null
+        val restored = withStepTickLease(client.singleplayerServer) { waiting = holdTsumo(name, tableId) }
+        val held = waiting?.takeIf { restored } ?: return
         val settled = release(held) ?: return
         val latestEnd = settled.entities.latestEnd
         if (!check("[$name] The presentation spawns entities", latestEnd != null) || latestEnd == null) return

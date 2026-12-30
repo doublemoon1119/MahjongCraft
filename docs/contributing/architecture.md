@@ -208,7 +208,8 @@ All modules must strictly follow the rules below to form a one-way dependency ch
     chooses and uses them.
   - Test fixture modules are test-only fixture providers and may only appear in test source-set dependencies.
   - Core modules' production code does not depend on the built-in rules; their tests may run with them. The
-    fixture modules outside `mahjong-rules` do not depend on the built-in rules at all. `verifyModuleDependencies` checks
+    fixture modules outside `mahjong-rules` do not depend on the built-in rules at all.
+  - Only modules of the same platform depend on a platform's modules, tests included. `verifyModuleDependencies` checks
     these dependency rules on every module's declared Gradle dependencies.
 - **No reverse dependencies**: `:mahjong-logic` must not depend on any outer layer. `:mahjong-flow` must not
   depend on `platform`.

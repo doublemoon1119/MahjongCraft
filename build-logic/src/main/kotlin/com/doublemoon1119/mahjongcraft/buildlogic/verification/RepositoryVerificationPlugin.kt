@@ -86,7 +86,7 @@ class RepositoryVerificationPlugin : Plugin<Project> {
             VerifyModuleDependenciesTask::class.java,
         ) {
             group = "verification"
-            description = "Fails if a module depends on a built-in rule or a test fixture module against the architecture rules."
+            description = "Fails if a module depends on a built-in rule, a test fixture module or a platform's module against the architecture rules."
             productionDependencies.set(project.provider { project.declaredProjectDependencies(production = true) })
             allDependencies.set(project.provider { project.declaredProjectDependencies(production = false) })
             testFixtureProjects.set(
@@ -94,6 +94,13 @@ class RepositoryVerificationPlugin : Plugin<Project> {
                     project.rootProject.allprojects
                         .filter { it.isTestFixturesModule() }
                         .mapTo(sortedSetOf()) { it.path }
+                },
+            )
+            projectPlatforms.set(
+                project.provider {
+                    project.rootProject.allprojects.mapNotNull { module ->
+                        owningPlatform(module.projectDir.relativeTo(project.rootDir).invariantSeparatorsPath)?.let { module.path to it }
+                    }.toMap()
                 },
             )
         }

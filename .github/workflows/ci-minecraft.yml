@@ -18,18 +18,24 @@ permissions:
   contents: read
 
 jobs:
-  # Decides whether the change needs this workflow's jobs; a change to Markdown outside src/ alone skips them.
+  # Decides whether the change needs this workflow's jobs; a change to Markdown outside src/ alone, and a branch or pull
+  # request that changes only the modules of other platforms, skip them.
   changes:
     name: Detect changes
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
     outputs:
-      code: ${{ steps.changes.outputs.code }}
+      code: ${{ steps.changes.outputs.scoped-code }}
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - id: changes
         uses: ./.github/actions/detect-changes
+        with:
+          scope: minecraft
 
   targets:
     name: List targets
