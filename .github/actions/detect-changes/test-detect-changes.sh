@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
-# Tests detect-changes.sh, detect-ci-changes.sh and detect-platform-changes.sh against a throwaway git repository. Exits with a non-zero code when a case fails.
+# Tests detect-changes.sh, detect-ci-changes.sh and detect-platform-changes.sh against a throwaway git repository, and
+# last-passed-commit.sh against a stand-in for the GitHub CLI. Exits with a non-zero code when a case fails.
 set -eu
 
 script="$(cd "$(dirname "$0")" && pwd)/detect-changes.sh"
 ci_script="$(dirname "$script")/detect-ci-changes.sh"
 platform_script="$(dirname "$script")/detect-platform-changes.sh"
+passed_script="$(dirname "$script")/last-passed-commit.sh"
 repository="$(mktemp -d)"
 trap 'rm -rf "$repository"' EXIT
 cd "$repository"
@@ -207,6 +209,37 @@ git commit --quiet --all --message "main moved on"
 check_core "shared changes on the base branch afterwards do not count" false "$(git rev-parse HEAD)" "$branch"
 check_core "a missing base affects the core" true "origin/missing" "$branch"
 check_core "an empty base affects the core" true "" "$branch"
+
+# Runs last-passed-commit.sh with a GitHub CLI that prints the given answer and exits with the given code.
+check_passed() {
+  local name="$1" expected="$2" actual
+  mkdir -p "$repository/bin"
+  printf '#!/usr/bin/env bash\nprintf "%%s\\n" "%s"\nexit %s\n' "$3" "$4" > "$repository/bin/gh"
+  chmod +x "$repository/bin/gh"
+  actual="$(PATH="$repository/bin:$PATH" bash "$passed_script" owner/name ci.yml "${5-branch}")"
+  if [ "$actual" = "$expected" ]; then
+    echo "ok   $name"
+  else
+    echo "FAIL $name: expected '$expected', got '$actual'"
+    failures=$((failures + 1))
+  fi
+}
+
+check_passed "the commit that passed is printed" "$main" "$main" 0
+check_passed "no run that passed prints nothing" "" "" 0
+check_passed "a failed request prints nothing" "" "$main" 1
+check_passed "an answer that is not a commit prints nothing" "" "Not Found" 0
+check_passed "a missing branch prints nothing" "" "$main" 0 ""
+
+# The changes of a run that did not pass count until a later run passes.
+git checkout --quiet --detach "$main"
+echo "changed" >> module/Main.kt
+git commit --quiet --all --message "code whose run failed"
+unverified="$(git rev-parse HEAD)"
+echo "changed" >> README.md
+git commit --quiet --all --message "Markdown afterwards"
+actual="$("$script" "$main" "$(git rev-parse HEAD)") $("$script" "$unverified" "$(git rev-parse HEAD)")"
+[ "$actual" = "true false" ] && echo "ok   Markdown after code runs until the code passed" || { echo "FAIL Markdown after code: got $actual"; failures=$((failures + 1)); }
 
 if [ "$failures" -gt 0 ]; then
   echo "$failures case(s) failed"

@@ -344,8 +344,9 @@ MAHJONGCRAFT_REPLAY_MEASUREMENT_BATCHES=5 ./gradlew -PmahjongcraftTarget=core \
   pushing them does not run it. A newer push to the same branch or pull request cancels that workflow's run in progress.
 - Every workflow that runs on pushes starts with a `Detect changes` job and ends with a `<workflow name> result` job,
   such as `CI (core) result`:
-  - `Detect changes` compares a push with the commit the branch pointed to before it, and a pull request with
-    where it branched off its base. When every changed file is Markdown outside any `src/` folder and
+  - `Detect changes` compares a push with the latest commit of the branch the same workflow passed on, and a pull
+    request with where it branched off its base. The changes of a run that failed or was cancelled therefore count until a
+    later run passes. When every changed file is Markdown outside any `src/` folder and
     `docs/tutorial/`, and was modified or added, the workflow skips every other job except the repository
     checks of `CI (core)`. A deleted or renamed file, Markdown under `src/`, a tutorial page, whose code is
     compiled and tested, any other file, a manual run, or a push it cannot compare, such as the first push of a new
