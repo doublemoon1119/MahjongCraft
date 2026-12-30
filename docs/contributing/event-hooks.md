@@ -128,8 +128,8 @@ the items the rule registers (see
 [Player Statistics Items](extensions-and-registries.md#player-statistics-items)).
 
 - `PLAYER_STATISTICS_UPDATED` runs once per human player after a completed match has been written, usually later
-  than `MATCH_ENDED`, but the order is not guaranteed. `matchId` names that match. When matches from the history are added in the background, each player is
-  notified once per rule at the end and `matchId` is `null`. `GameEventContext.tableLocation` is always `null`.
+  than `MATCH_ENDED`, but the order is not guaranteed. `matchId` names that match. When matches from the history are
+  added in the background, each player is notified once per rule at the end and `matchId` is `null`. `GameEventContext.tableLocation` is always `null`.
 - `PlayerStatisticsQueries.readTotals(playerId, callback)` reads the totals of every rule a player completed a match in,
   also for offline players. It reads in the background and calls back on the server main thread. The result is `null`
   when match data is not available. Without an open world the callback runs at once on the calling thread.
@@ -172,23 +172,11 @@ event. Grants check the source session and look up online players when executed.
 skipped without retaining work for login. Debug exclusions apply at submission; they do not revoke
 work already accepted before the exclusion.
 
-Advancements that depend on match data use the trigger `mahjongcraft:player_statistics`. Data packs can use it too:
-
-```json
-{
-  "trigger": "mahjongcraft:player_statistics",
-  "conditions": {
-    "rules": ["mahjongcraft:riichi", "mahjongcraft:riichi_three_player"],
-    "patterns": ["mahjongcraft:riichi/yaku/ippatsu"],
-    "at_least": 30
-  }
-}
-```
-
-The counts of all listed `rules` and `patterns` are added up; a win that lists two of the patterns counts for both.
-`items` lists registered item IDs instead of, or together with, `patterns`. The condition is checked when match data is
-updated and when a player joins, so matches added from the history and matches that ended while the player was offline
-count as well. A natural yakuman in riichi lists only its yakuman, not riichi or ippatsu.
+Advancements that depend on match data use the trigger `mahjongcraft:player_statistics` instead. It is checked when match
+data is updated and when a player joins, so matches added from the history and matches that ended while the player was
+offline count as well. Both triggers are open to data packs: [Data Packs](../../platform/minecraft/data-packs.md) describes
+their fields and lists the IDs. A test compares that list with the registered IDs, so update it when adding a rule, a
+win pattern, a statistics item or an achievement ID.
 
 ## Compatibility
 

@@ -54,6 +54,11 @@ All of these are optional.
 
 [Commands](commands.md) lists the commands for players and server administrators.
 
+## Data packs
+
+Data packs can add their own mahjong advancements, such as one for 50 wins with a certain yaku.
+[Data Packs](data-packs.md) explains the triggers and lists the IDs.
+
 ## Resource packs
 
 The mod's textures, models, sounds and voice lines can all be replaced by a resource pack, as in any other mod, so a

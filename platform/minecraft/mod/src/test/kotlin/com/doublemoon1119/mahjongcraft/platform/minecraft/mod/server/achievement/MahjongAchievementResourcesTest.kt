@@ -1,23 +1,18 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.achievement
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.achievement.AchievementStatisticIds
-import com.doublemoon1119.mahjongcraft.platform.minecraft.achievement.BuiltInAchievementIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.achievement.PlayerStatisticsCondition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.achievement.PlayerStatisticsCount
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.MinecraftTestBootstrap
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.testsupport.mergedJsonResource
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.DataPackLayout
-import com.doublemoon1119.mahjongcraft.rules.guobiao.platform.minecraft.achievement.GuobiaoAchievementIds
-import com.doublemoon1119.mahjongcraft.rules.hongkong.platform.minecraft.achievement.HongKongAchievementIds
 import com.doublemoon1119.mahjongcraft.rules.riichi.flow.RiichiStatisticsItems
 import com.doublemoon1119.mahjongcraft.rules.riichi.flow.RiichiWinSettlementIds
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.RiichiYakuType
-import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.achievement.RiichiAchievementIds
 import com.doublemoon1119.mahjongcraft.rules.sichuan.flow.SichuanWinSettlementIds
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.scoring.SichuanFanType
-import com.doublemoon1119.mahjongcraft.rules.sichuan.platform.minecraft.achievement.SichuanAchievementIds
 import com.doublemoon1119.mahjongcraft.rules.taiwan.flow.TaiwanWinSettlementIds
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tai.TaiwanTaiType
-import com.doublemoon1119.mahjongcraft.rules.taiwan.platform.minecraft.achievement.TaiwanAchievementIds
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import java.net.URL
@@ -40,78 +35,6 @@ class MahjongAchievementResourcesTest {
     /** 必須具有完整成果翻譯的語言清單。 */
     private val locales = listOf("en_us", "ja_jp", "zh_cn", "zh_tw")
 
-    /** 內建的全部成果 ID。 */
-    private val knownAchievementIds: Set<String> = setOf(
-        BuiltInAchievementIds.MATCH_COMPLETED,
-        BuiltInAchievementIds.FIRST_PLACE,
-        BuiltInAchievementIds.LAST_PLACE,
-        BuiltInAchievementIds.WIN,
-        BuiltInAchievementIds.SELF_DRAW_WIN,
-        BuiltInAchievementIds.DISCARD_WIN,
-        BuiltInAchievementIds.DEAL_IN,
-        BuiltInAchievementIds.DOUBLE_DEAL_IN,
-        BuiltInAchievementIds.TRIPLE_DEAL_IN,
-        BuiltInAchievementIds.EXHAUSTIVE_DRAW,
-        RiichiAchievementIds.MATCH_COMPLETED,
-        RiichiAchievementIds.RIICHI_WIN,
-        RiichiAchievementIds.IPPATSU,
-        RiichiAchievementIds.NAGASHI_MANGAN,
-        RiichiAchievementIds.BUSTED,
-        RiichiAchievementIds.BUSTED_FAR,
-        RiichiAchievementIds.BUSTED_IN_EAST_ONE,
-        RiichiAchievementIds.COUNTED_YAKUMAN_EXACT,
-        RiichiAchievementIds.COUNTED_YAKUMAN_OVER,
-        RiichiAchievementIds.YAKUMAN,
-        RiichiAchievementIds.DOUBLE_YAKUMAN,
-        RiichiAchievementIds.MULTIPLE_YAKUMAN,
-        TaiwanAchievementIds.MATCH_COMPLETED,
-        TaiwanAchievementIds.ALL_EXPOSED,
-        TaiwanAchievementIds.FULL_FLUSH,
-        TaiwanAchievementIds.FIVE_CONCEALED_TRIPLETS,
-        TaiwanAchievementIds.BIG_DRAGONS,
-        TaiwanAchievementIds.BIG_WINDS,
-        TaiwanAchievementIds.ALL_HONORS,
-        TaiwanAchievementIds.HEAVENLY_WIN,
-        TaiwanAchievementIds.EARTHLY_WIN,
-        TaiwanAchievementIds.HUMAN_WIN,
-        TaiwanAchievementIds.EIGHT_FLOWERS,
-        TaiwanAchievementIds.SEVEN_FLOWERS,
-        SichuanAchievementIds.MATCH_COMPLETED,
-        SichuanAchievementIds.FULL_FLUSH,
-        SichuanAchievementIds.SEVEN_PAIRS,
-        SichuanAchievementIds.TERMINALS_IN_ALL_SETS,
-        SichuanAchievementIds.TWO_FIVE_EIGHT_ALL_PUNGS,
-        SichuanAchievementIds.FULL_FLUSH_ALL_PUNGS,
-        SichuanAchievementIds.FULL_FLUSH_SEVEN_PAIRS,
-        SichuanAchievementIds.DRAGON_SEVEN_PAIRS,
-        SichuanAchievementIds.HEAVENLY_WIN,
-        SichuanAchievementIds.EARTHLY_WIN,
-        GuobiaoAchievementIds.MATCH_COMPLETED,
-        GuobiaoAchievementIds.BIG_FOUR_WINDS,
-        GuobiaoAchievementIds.BIG_THREE_DRAGONS,
-        GuobiaoAchievementIds.ALL_GREEN,
-        GuobiaoAchievementIds.NINE_GATES,
-        GuobiaoAchievementIds.FOUR_KONGS,
-        GuobiaoAchievementIds.SEVEN_SHIFTED_PAIRS,
-        GuobiaoAchievementIds.THIRTEEN_ORPHANS,
-        GuobiaoAchievementIds.FULL_FLUSH,
-        GuobiaoAchievementIds.GREATER_HONORS_AND_KNITTED_TILES,
-        GuobiaoAchievementIds.KNITTED_STRAIGHT,
-        GuobiaoAchievementIds.CHICKEN_HAND,
-        HongKongAchievementIds.MATCH_COMPLETED,
-        HongKongAchievementIds.BIG_FOUR_WINDS,
-        HongKongAchievementIds.ALL_HONORS,
-        HongKongAchievementIds.ALL_TERMINALS,
-        HongKongAchievementIds.FOUR_CONCEALED_TRIPLETS,
-        HongKongAchievementIds.FOUR_KONGS,
-        HongKongAchievementIds.THIRTEEN_ORPHANS,
-        HongKongAchievementIds.NINE_GATES,
-        HongKongAchievementIds.BIG_FLOWER_WIN,
-        HongKongAchievementIds.FULL_FLUSH,
-        HongKongAchievementIds.BIG_THREE_DRAGONS,
-        HongKongAchievementIds.SMALL_FLOWER_WIN,
-    ) + (RiichiAchievementIds.yakumanTypes + RiichiAchievementIds.doubleYakumanTypes).mapNotNull(RiichiAchievementIds::yakuman)
-
     /** 各組規則的累計進度可以引用的和牌條目與統計項目。 */
     private val knownStatistics: Map<Set<String>, Set<String>> = mapOf(
         setOf("mahjongcraft:riichi", "mahjongcraft:riichi_three_player") to
@@ -133,7 +56,7 @@ class MahjongAchievementResourcesTest {
                 val trigger = criterion.asJsonObject.get("trigger").asString
                 if (trigger == MahjongAchievementCriterion.ID.toString()) {
                     val condition = MahjongAchievementCriterion.conditionFromJson(criterion.asJsonObject.getAsJsonObject("conditions"))
-                    condition.achievementIds.forEach { achievementId -> assertTrue(achievementId in knownAchievementIds, "$id references unknown $achievementId") }
+                    condition.achievementIds.forEach { achievementId -> assertTrue(achievementId in KnownAchievementIds.ALL, "$id references unknown $achievementId") }
                     condition.statistic?.let { assertTrue(it.statisticId in AchievementStatisticIds.ALL, "$id references unknown ${it.statisticId}") }
                     referenced += condition.achievementIds
                 } else if (trigger == PlayerStatisticsCriterion.ID.toString()) {
@@ -146,7 +69,7 @@ class MahjongAchievementResourcesTest {
             }
         }
 
-        assertEquals(knownAchievementIds, referenced)
+        assertEquals(KnownAchievementIds.ALL, referenced)
     }
 
     /** 台麻分支的層級與隱藏設定符合核定的成就清單。 */
@@ -268,14 +191,25 @@ class MahjongAchievementResourcesTest {
         }
     }
 
-    /** 累計進度的條件 JSON 可以指定條目或項目。缺少兩者或門檻時拒絕載入。 */
+    /** 累計進度的條件 JSON 可以指定次數、名次、條目或項目。全部缺少、名稱不存在或沒有門檻時拒絕載入。 */
     @Test
     fun `match data condition json parses patterns and items and rejects incomplete conditions`() {
         val patterns = statisticsCondition("""{"rules": ["test:a", "test:b"], "patterns": ["test:p"], "at_least": 20}""")
         val items = statisticsCondition("""{"rules": ["test:a"], "items": ["test:i"], "at_least": 10}""")
+        val counts = statisticsCondition("""{"rules": ["test:a"], "counts": ["matches", "dealt_in_rounds"], "ranks": [1, 2], "at_least": 5}""")
 
-        assertEquals(PlayerStatisticsCondition(setOf("test:a", "test:b"), setOf("test:p"), emptySet(), 20), patterns)
-        assertEquals(PlayerStatisticsCondition(setOf("test:a"), emptySet(), setOf("test:i"), 10), items)
+        assertEquals(PlayerStatisticsCondition(ruleModuleIds = setOf("test:a", "test:b"), patternIds = setOf("test:p"), atLeast = 20), patterns)
+        assertEquals(PlayerStatisticsCondition(ruleModuleIds = setOf("test:a"), itemIds = setOf("test:i"), atLeast = 10), items)
+        assertEquals(
+            expected = PlayerStatisticsCondition(
+                ruleModuleIds = setOf("test:a"),
+                counts = setOf(PlayerStatisticsCount.MATCHES, PlayerStatisticsCount.DEALT_IN_ROUNDS),
+                ranks = setOf(1, 2),
+                atLeast = 5,
+            ),
+            actual = counts,
+        )
+        assertFailsWith<RuntimeException> { statisticsCondition("""{"rules": ["test:a"], "counts": ["draws"], "at_least": 1}""") }
         assertFailsWith<RuntimeException> { statisticsCondition("""{"rules": ["test:a"], "at_least": 1}""") }
         assertFailsWith<RuntimeException> { statisticsCondition("""{"rules": ["test:a"], "patterns": ["test:p"]}""") }
         assertFailsWith<RuntimeException> { statisticsCondition("""{"patterns": ["test:p"], "at_least": 1}""") }
@@ -289,9 +223,9 @@ class MahjongAchievementResourcesTest {
      */
     private fun statisticsCondition(json: String): PlayerStatisticsCondition = PlayerStatisticsCriterion.conditionFromJson(JsonParser.parseString(json).asJsonObject)
 
-    /** 條件 JSON 可以帶限定規則與統計門檻。缺少成果清單時拒絕載入。 */
+    /** 條件 JSON 可以帶限定規則與統計門檻。缺少成果清單或統計不存在時拒絕載入。 */
     @Test
-    fun `condition json parses rule and statistic and rejects missing achievements`() {
+    fun `condition json parses rule and statistic and rejects missing achievements and unknown statistics`() {
         val condition = MahjongAchievementCriterion.conditionFromJson(
             obj = JsonParser.parseString(
                 """{"achievements": ["mahjongcraft:win"], "rule": "mahjongcraft:riichi", "statistic": "mahjongcraft:wins", "at_least": 100}""",
@@ -302,6 +236,11 @@ class MahjongAchievementResourcesTest {
         assertEquals("mahjongcraft:riichi", condition.ruleModuleId)
         assertEquals(100, condition.statistic?.atLeast)
         assertFailsWith<RuntimeException> { MahjongAchievementCriterion.conditionFromJson(JsonObject()) }
+        assertFailsWith<RuntimeException> {
+            MahjongAchievementCriterion.conditionFromJson(
+                obj = JsonParser.parseString("""{"achievements": ["mahjongcraft:win"], "statistic": "mahjongcraft:win", "at_least": 1}""").asJsonObject,
+            )
+        }
     }
 
     /**

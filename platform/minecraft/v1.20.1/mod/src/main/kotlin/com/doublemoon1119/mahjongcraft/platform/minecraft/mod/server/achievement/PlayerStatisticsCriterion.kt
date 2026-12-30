@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.achievemen
 
 import com.doublemoon1119.mahjongcraft.flow.api.statistics.v0.PlayerStatisticsTotals
 import com.doublemoon1119.mahjongcraft.platform.minecraft.achievement.PlayerStatisticsCondition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.achievement.PlayerStatisticsCount
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.metadata.v0.MinecraftModMetadata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.resourceId
 import com.google.gson.JsonArray
@@ -20,9 +21,13 @@ import net.minecraft.util.GsonHelper
  *
  * 條件 JSON：
  * - `rules`：一起合計的規則模組 ID 陣列。
- * - `patterns`：和牌條目 ID 陣列。與 `items` 至少要有一個。
+ * - `counts`：共同次數的名稱陣列，見 [PlayerStatisticsCount]。
+ * - `ranks`：最終名次陣列。
+ * - `patterns`：和牌條目 ID 陣列。
  * - `items`：統計項目 ID 陣列。
  * - `at_least`：合計至少要達到的值。
+ *
+ * `counts`、`ranks`、`patterns` 與 `items` 至少要有一個，同時指定時全部合計。
  */
 class PlayerStatisticsCriterion : SimpleCriterionTrigger<PlayerStatisticsCriterion.Conditions>() {
     override fun getId(): ResourceLocation = ID
@@ -55,6 +60,8 @@ class PlayerStatisticsCriterion : SimpleCriterionTrigger<PlayerStatisticsCriteri
     ) : AbstractCriterionTriggerInstance(ID, playerPredicate) {
         override fun serializeToJson(predicateSerializer: SerializationContext): JsonObject = super.serializeToJson(predicateSerializer).apply {
             add(RULES, condition.ruleModuleIds.toJson())
+            if (condition.counts.isNotEmpty()) add(COUNTS, condition.counts.mapTo(linkedSetOf()) { it.serializedName }.toJson())
+            if (condition.ranks.isNotEmpty()) add(RANKS, JsonArray().also { array -> condition.ranks.forEach(array::add) })
             if (condition.patternIds.isNotEmpty()) add(PATTERNS, condition.patternIds.toJson())
             if (condition.itemIds.isNotEmpty()) add(ITEMS, condition.itemIds.toJson())
             addProperty(AT_LEAST, condition.atLeast)
@@ -68,6 +75,12 @@ class PlayerStatisticsCriterion : SimpleCriterionTrigger<PlayerStatisticsCriteri
 
         /** 規則模組 ID 清單欄位。 */
         private const val RULES = "rules"
+
+        /** 共同次數清單欄位。 */
+        private const val COUNTS = "counts"
+
+        /** 最終名次清單欄位。 */
+        private const val RANKS = "ranks"
 
         /** 和牌條目 ID 清單欄位。 */
         private const val PATTERNS = "patterns"
@@ -86,10 +99,20 @@ class PlayerStatisticsCriterion : SimpleCriterionTrigger<PlayerStatisticsCriteri
          */
         internal fun conditionFromJson(obj: JsonObject): PlayerStatisticsCondition = PlayerStatisticsCondition(
             ruleModuleIds = GsonHelper.getAsJsonArray(obj, RULES).toIds(RULES),
-            patternIds = GsonHelper.getAsJsonArray(obj, PATTERNS, JsonArray())?.toIds(PATTERNS).orEmpty(),
-            itemIds = GsonHelper.getAsJsonArray(obj, ITEMS, JsonArray())?.toIds(ITEMS).orEmpty(),
+            counts = obj.optionalArray(COUNTS).toIds(COUNTS).mapTo(linkedSetOf(), PlayerStatisticsCount::of),
+            ranks = obj.optionalArray(RANKS).mapTo(linkedSetOf()) { GsonHelper.convertToInt(it, RANKS) },
+            patternIds = obj.optionalArray(PATTERNS).toIds(PATTERNS),
+            itemIds = obj.optionalArray(ITEMS).toIds(ITEMS),
             atLeast = GsonHelper.getAsInt(obj, AT_LEAST),
         )
+
+        /**
+         * 讀取可以省略的陣列欄位。
+         *
+         * @param field 欄位名稱。
+         * @return 欄位的內容。省略時為空陣列。
+         */
+        private fun JsonObject.optionalArray(field: String): JsonArray = if (has(field)) GsonHelper.getAsJsonArray(this, field) else JsonArray()
 
         /**
          * 讀取 ID 清單。

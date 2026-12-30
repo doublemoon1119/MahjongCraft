@@ -53,6 +53,13 @@ repositories {
     modrinth()
 }
 
+tasks.withType<Test>().configureEach {
+    // 測試比對資料包說明列出的 ID 與程式登記的 ID。
+    val dataPackGuide = rootProject.layout.projectDirectory.file("platform/minecraft/data-packs.md")
+    inputs.file(dataPackGuide).withPropertyName("dataPackGuide").withPathSensitivity(PathSensitivity.NONE)
+    systemProperty("mahjongcraft.dataPackGuide", dataPackGuide.asFile.absolutePath)
+}
+
 // 與載入器模組使用相同的專案模組與函式庫；載入器模組編譯這裡的原始碼時自行宣告同樣的依賴，並負責打包。
 dependencies {
     // 發布的 API 用到的型別來自這裡；Minecraft 由使用者的載入器外掛提供。

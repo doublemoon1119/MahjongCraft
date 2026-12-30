@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.achievemen
 
 import com.doublemoon1119.mahjongcraft.flow.api.statistics.v0.PlayerStatisticsTotals
 import com.doublemoon1119.mahjongcraft.platform.minecraft.achievement.PlayerStatisticsCondition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.achievement.PlayerStatisticsCount
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.metadata.v0.MinecraftModMetadata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.resourceId
 import com.google.gson.JsonObject
@@ -22,9 +23,13 @@ import java.util.Optional
  *
  * 條件 JSON：
  * - `rules`：一起合計的規則模組 ID 陣列。
- * - `patterns`：和牌條目 ID 陣列。與 `items` 至少要有一個。
+ * - `counts`：共同次數的名稱陣列，見 [PlayerStatisticsCount]。
+ * - `ranks`：最終名次陣列。
+ * - `patterns`：和牌條目 ID 陣列。
  * - `items`：統計項目 ID 陣列。
  * - `at_least`：合計至少要達到的值。
+ *
+ * `counts`、`ranks`、`patterns` 與 `items` 至少要有一個，同時指定時全部合計。
  */
 class PlayerStatisticsCriterion : SimpleCriterionTrigger<PlayerStatisticsCriterion.Conditions>() {
     override fun codec(): Codec<Conditions> = CONDITIONS_CODEC
@@ -56,12 +61,16 @@ class PlayerStatisticsCriterion : SimpleCriterionTrigger<PlayerStatisticsCriteri
      * 條件 JSON 的原始欄位，檢查欄位之間的關係前的樣子。
      *
      * @property rules 規則模組 ID。
+     * @property counts 共同次數的名稱。
+     * @property ranks 最終名次。
      * @property patterns 和牌條目 ID。
      * @property items 統計項目 ID。
      * @property atLeast 合計的門檻。
      */
     private data class ConditionFields(
         val rules: List<String>,
+        val counts: List<String>,
+        val ranks: List<Int>,
         val patterns: List<String>,
         val items: List<String>,
         val atLeast: Int,
@@ -69,6 +78,8 @@ class PlayerStatisticsCriterion : SimpleCriterionTrigger<PlayerStatisticsCriteri
         /** 轉成條件內容。內容不合法時拋出例外。 */
         fun toCondition(): PlayerStatisticsCondition = PlayerStatisticsCondition(
             ruleModuleIds = rules.toCollection(linkedSetOf()),
+            counts = counts.mapTo(linkedSetOf(), PlayerStatisticsCount::of),
+            ranks = ranks.toCollection(linkedSetOf()),
             patternIds = patterns.toCollection(linkedSetOf()),
             itemIds = items.toCollection(linkedSetOf()),
             atLeast = atLeast,
@@ -82,6 +93,12 @@ class PlayerStatisticsCriterion : SimpleCriterionTrigger<PlayerStatisticsCriteri
 
         /** 規則模組 ID 清單欄位。 */
         private const val RULES = "rules"
+
+        /** 共同次數清單欄位。 */
+        private const val COUNTS = "counts"
+
+        /** 最終名次清單欄位。 */
+        private const val RANKS = "ranks"
 
         /** 和牌條目 ID 清單欄位。 */
         private const val PATTERNS = "patterns"
@@ -99,6 +116,8 @@ class PlayerStatisticsCriterion : SimpleCriterionTrigger<PlayerStatisticsCriteri
         private val CONDITION_CODEC: MapCodec<PlayerStatisticsCondition> = RecordCodecBuilder.mapCodec<ConditionFields> { instance ->
             instance.group(
                 Codec.STRING.listOf().fieldOf(RULES).forGetter(ConditionFields::rules),
+                Codec.STRING.listOf().optionalFieldOf(COUNTS, emptyList()).forGetter(ConditionFields::counts),
+                Codec.INT.listOf().optionalFieldOf(RANKS, emptyList()).forGetter(ConditionFields::ranks),
                 Codec.STRING.listOf().optionalFieldOf(PATTERNS, emptyList()).forGetter(ConditionFields::patterns),
                 Codec.STRING.listOf().optionalFieldOf(ITEMS, emptyList()).forGetter(ConditionFields::items),
                 Codec.INT.fieldOf(AT_LEAST).forGetter(ConditionFields::atLeast),
@@ -114,6 +133,8 @@ class PlayerStatisticsCriterion : SimpleCriterionTrigger<PlayerStatisticsCriteri
                 DataResult.success(
                     ConditionFields(
                         rules = condition.ruleModuleIds.toList(),
+                        counts = condition.counts.map { it.serializedName },
+                        ranks = condition.ranks.toList(),
                         patterns = condition.patternIds.toList(),
                         items = condition.itemIds.toList(),
                         atLeast = condition.atLeast,
