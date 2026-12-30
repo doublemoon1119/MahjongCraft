@@ -1,9 +1,10 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.statistics.v0.PlayerStatisticsItemDisplayDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.statistics.v0.StatisticsBadgeDisplayDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.statistics.v0.StatisticsWinDisplayDefinition
 
-/** 擴充登記玩家統計項目與和牌的顯示時取得的登記介面。查詢與凍結由 MahjongCraft 進行。 */
+/** 擴充登記玩家統計項目、和牌與徽章的顯示時取得的登記介面。查詢與凍結由 MahjongCraft 進行。 */
 interface PlayerStatisticsItemDisplayRegistrar {
     /** 目前已登記項目 ID 的快照。 */
     val registrationKeys: Set<String>
@@ -24,4 +25,11 @@ interface PlayerStatisticsItemDisplayRegistrar {
      * @param definition 規則模組 ID 與文字。
      */
     fun registerWin(definition: StatisticsWinDisplayDefinition)
+
+    /**
+     * 登記一個規則的進度分頁，其中的進度顯示為徽章。凍結後或規則重複時拒絕。沒有登記的規則只顯示不分規則的徽章。
+     *
+     * @param definition 規則模組 ID 與進度分頁。
+     */
+    fun registerBadges(definition: StatisticsBadgeDisplayDefinition)
 }

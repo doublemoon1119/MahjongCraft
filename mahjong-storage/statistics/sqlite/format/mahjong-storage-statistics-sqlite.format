@@ -51,6 +51,12 @@ table statistics_active_win_record: CREATE TABLE statistics_active_win_record (
     record TEXT NOT NULL,
     CONSTRAINT pk_statistics_active_win_record PRIMARY KEY (match_id, revision, player_id)
 )
+table statistics_pinned_badge: CREATE TABLE statistics_pinned_badge (
+    player_id TEXT NOT NULL,
+    position INTEGER NOT NULL,
+    badge_id TEXT NOT NULL,
+    PRIMARY KEY (player_id, position)
+)
 table statistics_player: CREATE TABLE statistics_player (
     player_id TEXT NOT NULL PRIMARY KEY,
     is_public INTEGER NOT NULL,

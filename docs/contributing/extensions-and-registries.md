@@ -380,6 +380,11 @@ The same definition describes the wins of the rule:
 - `PlayerStatisticsItemDisplayRegistrar.registerWin` names the pattern counts in the rule's own words and gives the
   text for the size of a win, such as "Baiman". Pattern names come from the detail texts of the win settlement.
 
+`PlayerStatisticsItemDisplayRegistrar.registerBadges` names the root advancement of the rule's tab, such as
+`mahjongcraft:riichi/root`. Match data shows the challenge and goal advancements of that tab as badges while the rule is
+selected, including those added by data packs. Several rules can share a tab. Without it, only the badges of the
+`mahjongcraft:mahjong/root` tab are shown.
+
 ## Koin Registration
 
 - Declare every Koin definition in the owning module's DSL `module { }` value. Do not annotate classes with

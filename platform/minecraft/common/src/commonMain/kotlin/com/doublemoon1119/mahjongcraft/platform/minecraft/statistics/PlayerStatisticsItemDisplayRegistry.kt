@@ -22,6 +22,14 @@ interface PlayerStatisticsItemDisplayRegistry : PlayerStatisticsItemDisplayRegis
      */
     fun findWin(ruleModuleId: String): StatisticsWinDisplayDefinition?
 
+    /**
+     * 查詢一個規則的進度分頁。
+     *
+     * @param ruleModuleId 規則模組 ID。
+     * @return 分頁最上層進度的識別碼。沒有登記時為 null。
+     */
+    fun findBadgeRoot(ruleModuleId: String): String?
+
     /** 凍結 registry，禁止後續登記。 */
     fun freeze()
 }

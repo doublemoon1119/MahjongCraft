@@ -16,6 +16,12 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.His
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryBrowseStatus
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryBrowseTiming
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.query.ClientHistoryQuerySettings
+import com.doublemoon1119.mahjongcraft.platform.minecraft.statistics.PlayerStatisticsPayload
+import com.doublemoon1119.mahjongcraft.platform.minecraft.statistics.StatisticsBadge
+import com.doublemoon1119.mahjongcraft.platform.minecraft.statistics.StatisticsBadgeKind
+import com.doublemoon1119.mahjongcraft.platform.minecraft.statistics.StatisticsBadgePinsRequest
+import com.doublemoon1119.mahjongcraft.platform.minecraft.statistics.StatisticsBadgePinsResponse
+import com.doublemoon1119.mahjongcraft.platform.minecraft.statistics.StatisticsBadgesPayload
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -37,6 +43,7 @@ import kotlin.uuid.Uuid
 class PlayerStatisticsControllerTest {
     private val sent = mutableListOf<PlayerStatisticsRequestDto>()
     private val sentSharing = mutableListOf<StatisticsSharingRequestDto>()
+    private val sentPins = mutableListOf<StatisticsBadgePinsRequest>()
     private val sentPlayers = mutableListOf<StatisticsPlayersRequestDto>()
     private val settings = ClientHistoryQuerySettings()
     private val sender = object : PlayerStatisticsSender {
@@ -46,6 +53,10 @@ class PlayerStatisticsControllerTest {
 
         override fun send(request: StatisticsSharingRequestDto) {
             sentSharing += request
+        }
+
+        override fun send(request: StatisticsBadgePinsRequest) {
+            sentPins += request
         }
 
         override fun send(request: StatisticsPlayersRequestDto) {
@@ -100,10 +111,10 @@ class PlayerStatisticsControllerTest {
         val fixture = Fixture(this)
         fixture.controller.refresh()
         runCurrent()
-        fixture.query.apply(response(requestId = "another", rule = RULE))
+        fixture.query.apply(PlayerStatisticsPayload(response = response(requestId = "another", rule = RULE), badges = null))
         runCurrent()
         assertEquals(HistoryBrowseStatus.Loading, fixture.controller.state.status)
-        fixture.query.apply(response(requestId = sent.last().requestId, rule = null).copy(errorCode = HistoryQueryErrorCodeDto.NOT_AVAILABLE))
+        fixture.query.apply(PlayerStatisticsPayload(response = response(requestId = sent.last().requestId, rule = null).copy(errorCode = HistoryQueryErrorCodeDto.NOT_AVAILABLE), badges = null))
         runCurrent()
         assertEquals(HistoryBrowseStatus.Failed(HistoryBrowseFailure.NOT_AVAILABLE), fixture.controller.state.status)
 
@@ -134,7 +145,7 @@ class PlayerStatisticsControllerTest {
         fixture.controller.select(shown.conditions.copy(recentOnly = true))
         advanceTimeBy(settings.minimumInterval.value)
         runCurrent()
-        fixture.query.apply(response(requestId = sent.last().requestId, rule = null).copy(errorCode = HistoryQueryErrorCodeDto.NOT_AVAILABLE))
+        fixture.query.apply(PlayerStatisticsPayload(response = response(requestId = sent.last().requestId, rule = null).copy(errorCode = HistoryQueryErrorCodeDto.NOT_AVAILABLE), badges = null))
         runCurrent()
 
         assertEquals(shown.copy(status = HistoryBrowseStatus.Failed(HistoryBrowseFailure.NOT_AVAILABLE)), fixture.controller.state)
@@ -199,6 +210,72 @@ class PlayerStatisticsControllerTest {
         assertNull(sharing.remaining(currentTime.milliseconds + 60.seconds))
     }
 
+    /** 釘選立刻顯示；途中又改變時只送最新的內容，失敗時回到伺服器保存的內容。 */
+    @Test
+    fun `pins are shown at once and only the latest are sent`() = runTest {
+        val fixture = Fixture(this)
+        fixture.controller.refresh()
+        runCurrent()
+        fixture.reply(RULE, badges(pinned = listOf("a")))
+        assertEquals(listOf("a", "b", "c"), fixture.shownBadges())
+
+        fixture.controller.toggleBadgePin("b")
+        fixture.controller.toggleBadgePin("a")
+        assertEquals(listOf("b", "a", "c"), fixture.shownBadges())
+        advanceTimeBy(settings.minimumInterval.value)
+        runCurrent()
+        assertEquals(listOf("b"), sentPins.single().pinnedIds)
+        fixture.controller.toggleBadgePin("c")
+        fixture.query.apply(StatisticsBadgePinsResponse(requestId = sentPins.last().requestId, errorCode = null, pinnedIds = listOf("b")))
+        advanceTimeBy(settings.minimumInterval.value)
+        runCurrent()
+        assertEquals(listOf("b", "c"), sentPins.last().pinnedIds)
+        fixture.query.apply(StatisticsBadgePinsResponse(requestId = sentPins.last().requestId, errorCode = HistoryQueryErrorCodeDto.NOT_AVAILABLE, pinnedIds = null))
+        runCurrent()
+        assertEquals(listOf("b", "a", "c"), fixture.shownBadges())
+        assertEquals(HistoryBrowseStatus.Failed(HistoryBrowseFailure.NOT_AVAILABLE), fixture.controller.state.status)
+        assertEquals(2, sentPins.size)
+    }
+
+    /** 還沒保存的釘選不被途中取得的內容蓋掉；其他規則的釘選一起保留。 */
+    @Test
+    fun `an answer does not undo an unsaved pin`() = runTest {
+        val fixture = Fixture(this)
+        fixture.controller.refresh()
+        runCurrent()
+        fixture.reply(RULE, badges(pinned = listOf("other")))
+        fixture.controller.refresh()
+        fixture.controller.toggleBadgePin("c")
+        advanceTimeBy(settings.minimumInterval.value)
+        runCurrent()
+        fixture.reply(RULE, badges(pinned = listOf("other")))
+        assertEquals(listOf("c", "a", "b"), fixture.shownBadges())
+
+        advanceTimeBy(settings.minimumInterval.value)
+        runCurrent()
+        assertEquals(listOf("other", "c"), sentPins.single().pinnedIds)
+        fixture.query.apply(StatisticsBadgePinsResponse(requestId = sentPins.single().requestId, errorCode = null, pinnedIds = listOf("other", "c")))
+        runCurrent()
+        assertEquals(listOf("other", "c"), fixture.controller.state.pinnedBadgeIds)
+    }
+
+    /** 其他玩家的徽章依對方的釘選顯示，但不能改變。 */
+    @Test
+    fun `the pins of another player cannot be changed`() = runTest {
+        val fixture = Fixture(this, playerId = Uuid.random())
+        fixture.controller.refresh()
+        runCurrent()
+        val response = response(requestId = sent.last().requestId, rule = RULE).copy(access = StatisticsAccessDto.PUBLIC)
+        fixture.query.apply(PlayerStatisticsPayload(response = response, badges = badges(pinned = listOf("b"))))
+        runCurrent()
+
+        fixture.controller.toggleBadgePin("c")
+        advanceTimeBy(settings.minimumInterval.value)
+        runCurrent()
+        assertEquals(listOf("b", "a", "c"), fixture.shownBadges())
+        assertTrue(sentPins.isEmpty())
+    }
+
     /** 不能再查看其他玩家時保留內容，之後不再查詢。 */
     @Test
     fun `losing access keeps the content and stops querying`() = runTest {
@@ -213,7 +290,7 @@ class PlayerStatisticsControllerTest {
         fixture.controller.refresh()
         advanceTimeBy(settings.minimumInterval.value)
         runCurrent()
-        fixture.query.apply(response(requestId = sent.last().requestId, rule = null).copy(errorCode = HistoryQueryErrorCodeDto.ACCESS_DENIED))
+        fixture.query.apply(PlayerStatisticsPayload(response = response(requestId = sent.last().requestId, rule = null).copy(errorCode = HistoryQueryErrorCodeDto.ACCESS_DENIED), badges = null))
         runCurrent()
         assertTrue(fixture.controller.state.accessLost)
         assertEquals(shown.response, fixture.controller.state.response)
@@ -256,13 +333,17 @@ class PlayerStatisticsControllerTest {
         val query = ClientPlayerStatisticsQuery(sender = sender, now = { scope.currentTime.milliseconds })
         val controller = PlayerStatisticsController(query = query, scope = scope, playerId = playerId)
 
+        /** @return 目前顯示的徽章，依順序排列。 */
+        fun shownBadges(): List<String> = controller.state.badges.map { it.id }
+
         /**
          * 回覆最近送出的查詢。
          *
          * @param rule 伺服器選的規則。
+         * @param badges 徽章。
          */
-        fun reply(rule: String) {
-            query.apply(response(requestId = sent.last().requestId, rule = rule))
+        fun reply(rule: String, badges: StatisticsBadgesPayload? = null) {
+            query.apply(PlayerStatisticsPayload(response = response(requestId = sent.last().requestId, rule = rule), badges = badges))
             scope.runCurrent()
         }
     }
@@ -285,6 +366,27 @@ class PlayerStatisticsControllerTest {
         importInProgress = false,
         recordingEnabled = true,
         sharing = sharing(),
+    )
+
+    /**
+     * 建立三個同一規則的徽章，沒有釘選時依 a、b、c 排列。
+     *
+     * @param pinned 伺服器保存的釘選。
+     * @return 徽章。
+     */
+    private fun badges(pinned: List<String>) = StatisticsBadgesPayload(
+        earned = listOf("a", "b", "c").map {
+            StatisticsBadge(
+                id = it,
+                kind = StatisticsBadgeKind.CHALLENGE,
+                isRuleSpecific = true,
+                title = "",
+                description = "",
+                icon = "",
+                earnedAtEpochMillis = null,
+            )
+        },
+        pinnedIds = pinned,
     )
 
     /** @return 沒有公開也沒有分享的狀態。 */

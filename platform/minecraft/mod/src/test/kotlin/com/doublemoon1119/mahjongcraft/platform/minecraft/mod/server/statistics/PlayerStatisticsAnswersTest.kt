@@ -17,6 +17,10 @@ import com.doublemoon1119.mahjongcraft.format.protocol.message.StatisticsPlayers
 import com.doublemoon1119.mahjongcraft.format.protocol.message.StatisticsSharingActionDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.StatisticsSharingRequestDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftStatisticsConfig
+import com.doublemoon1119.mahjongcraft.platform.minecraft.statistics.StatisticsBadge
+import com.doublemoon1119.mahjongcraft.platform.minecraft.statistics.StatisticsBadgeKind
+import com.doublemoon1119.mahjongcraft.platform.minecraft.statistics.StatisticsBadgePinsRequest
+import com.doublemoon1119.mahjongcraft.platform.minecraft.statistics.StatisticsBadgesPayload
 import com.doublemoon1119.mahjongcraft.storage.common.sqlite.JdbcSqliteConnections
 import com.doublemoon1119.mahjongcraft.storage.common.sqlite.Slf4jStorageLog
 import com.doublemoon1119.mahjongcraft.storage.statistics.sqlite.SqliteMatchStatisticsStore
@@ -33,6 +37,9 @@ import kotlin.uuid.Uuid
 
 /** 驗證誰可以查看對局數據，以及公開、分享與尋找玩家的回覆。 */
 class PlayerStatisticsAnswersTest {
+    /** [owner] 取得的徽章數。 */
+    private var badgeCount = 0
+
     private var config = MinecraftStatisticsConfig()
     private var now = Duration.ZERO
     private var onRead: suspend () -> Unit = {}
@@ -91,9 +98,10 @@ class PlayerStatisticsAnswersTest {
         answers.change(owner, StatisticsSharingActionDto.SHARE)
         onRead = { answers.change(owner, StatisticsSharingActionDto.STOP_SHARING) }
 
-        val response = answers.statistics(visitor, request(owner))
-        assertEquals(HistoryQueryErrorCodeDto.ACCESS_DENIED, response.errorCode)
-        assertNull(response.statistics)
+        val payload = answers.statistics(visitor, request(owner))
+        assertEquals(HistoryQueryErrorCodeDto.ACCESS_DENIED, payload.response.errorCode)
+        assertNull(payload.response.statistics)
+        assertNull(payload.badges)
     }
 
     /** 沒有打過的規則不能分享；停用分享或查閱時拒絕。 */
@@ -104,17 +112,58 @@ class PlayerStatisticsAnswersTest {
         assertEquals(HistoryQueryErrorCodeDto.ACCESS_DENIED, answers.change(owner, StatisticsSharingActionDto.SHARE).errorCode)
         config = config.copy(queryEnabled = false)
         assertEquals(HistoryQueryErrorCodeDto.QUERY_DISABLED, answers.change(owner, StatisticsSharingActionDto.MAKE_PUBLIC).errorCode)
-        assertEquals(HistoryQueryErrorCodeDto.QUERY_DISABLED, answers.statistics(owner, request(owner)).errorCode)
+        assertEquals(HistoryQueryErrorCodeDto.QUERY_DISABLED, answers.statistics(owner, request(owner)).response.errorCode)
         assertEquals(HistoryQueryErrorCodeDto.QUERY_DISABLED, answers.players(owner, emptyMap(), StatisticsPlayersRequestDto("test", "")).errorCode)
     }
 
     /** 分享狀態只給自己，而且世界要開放給其他玩家。 */
     @Test
     fun `the sharing state is only for the owner of a shared world`() = withAnswers { answers ->
-        assertNotNull(answers.statistics(owner, request(owner)).sharing)
-        assertNull(answers.statistics(owner.copy(worldIsShared = false), request(owner)).sharing)
-        assertNull(answers.statistics(admin, request(owner)).sharing)
-        assertEquals("Owner", answers.statistics(admin, request(owner)).playerName)
+        assertNotNull(answers.statistics(owner, request(owner)).response.sharing)
+        assertNull(answers.statistics(owner.copy(worldIsShared = false), request(owner)).response.sharing)
+        assertNull(answers.statistics(admin, request(owner)).response.sharing)
+        assertEquals("Owner", answers.statistics(admin, request(owner)).response.playerName)
+    }
+
+    /** 自己與可以查看的玩家看到同樣的徽章與釘選順序，不能查看時沒有。 */
+    @Test
+    fun `badges follow the access to the match data`() = withAnswers { answers ->
+        badgeCount = 3
+        val pinned = listOf("test:2", "test:other")
+        assertEquals(pinned, answers.pinBadges(owner, StatisticsBadgePinsRequest(requestId = "test", pinnedIds = pinned)).pinnedIds)
+
+        listOf(owner, admin).forEach { viewer ->
+            val badges = assertNotNull(answers.statistics(viewer, request(owner)).badges)
+            assertEquals(pinned, badges.pinnedIds)
+            assertEquals(listOf("test:2", "test:0", "test:1"), badges.earned.map { it.id })
+            assertEquals(RULE, badges.earned.first().title)
+        }
+        assertNull(answers.statistics(visitor, request(owner)).badges)
+    }
+
+    /** 徽章太多時先排列再截斷，釘選的一定保留。 */
+    @Test
+    fun `pinned badges survive the limit`() = withAnswers { answers ->
+        badgeCount = StatisticsBadgesPayload.MAX_BADGES + 5
+        val last = "test:${badgeCount - 1}"
+        answers.pinBadges(owner, StatisticsBadgePinsRequest(requestId = "test", pinnedIds = listOf(last)))
+
+        val earned = assertNotNull(answers.statistics(owner, request(owner)).badges).earned
+        assertEquals(StatisticsBadgesPayload.MAX_BADGES, earned.size)
+        assertEquals(last, earned.first().id)
+    }
+
+    /** 不合格式或停用查閱時不改變釘選。 */
+    @Test
+    fun `refused pins are not saved`() = withAnswers { answers ->
+        fun request(vararg ids: String) = StatisticsBadgePinsRequest(requestId = "test", pinnedIds = ids.toList())
+        answers.pinBadges(owner, request("test:0"))
+        assertEquals(HistoryQueryErrorCodeDto.INVALID_REQUEST, answers.pinBadges(owner, request("test:1", "test:1")).errorCode)
+        config = config.copy(queryEnabled = false)
+        assertEquals(HistoryQueryErrorCodeDto.QUERY_DISABLED, answers.pinBadges(owner, request("test:1")).errorCode)
+        config = config.copy(queryEnabled = true)
+
+        assertEquals(listOf("test:0"), answers.statistics(owner, request(owner)).badges?.pinnedIds)
     }
 
     /** 沒有輸入名稱時只列線上玩家；輸入後也列出有對局數據的離線玩家。不能查看的玩家不透露有沒有對局數據。 */
@@ -161,12 +210,30 @@ class PlayerStatisticsAnswersTest {
                     shares = PlayerStatisticsShares { now },
                     nameOf = names::get,
                     findPlayerIds = { query -> names.filterValues { it.contains(query, ignoreCase = true) }.keys },
+                    badgesOf = { playerId, rule -> if (playerId == owner.playerId) List(badgeCount) { badge(it, rule) } else emptyList() },
                 ),
             )
         } finally {
             store.close()
         }
     }
+
+    /**
+     * 建立徽章。
+     *
+     * @param index 順序。
+     * @param rule 查詢的規則，記在名稱中。
+     * @return 徽章。
+     */
+    private fun badge(index: Int, rule: String?) = StatisticsBadge(
+        id = "test:$index",
+        kind = StatisticsBadgeKind.GOAL,
+        isRuleSpecific = true,
+        title = rule.orEmpty(),
+        description = "",
+        icon = "",
+        earnedAtEpochMillis = null,
+    )
 
     /** @return [owner] 打完的一場對局。 */
     private fun match() = CompletedMatchStatistics(
@@ -194,7 +261,7 @@ class PlayerStatisticsAnswersTest {
      * @return 不能查看時為 null。
      */
     private suspend fun PlayerStatisticsAnswers.access(viewer: StatisticsViewer): StatisticsAccessDto? {
-        val response = statistics(viewer, request(owner))
+        val response = statistics(viewer, request(owner)).response
         assertEquals(if (response.access == null) HistoryQueryErrorCodeDto.ACCESS_DENIED else null, response.errorCode)
         return response.access
     }

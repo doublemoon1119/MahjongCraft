@@ -171,5 +171,9 @@ class HistoryMatchStatisticsImportTest {
         override suspend fun readPlayers(playerIds: Set<Uuid>): Map<Uuid, StatisticsPlayerRecord> = error("Player records are not used here")
 
         override suspend fun writeVisibility(playerId: Uuid, visibility: PlayerStatisticsVisibility): Unit = error("Player records are not used here")
+
+        override suspend fun readPinnedBadgeIds(playerId: Uuid): List<String> = error("Pinned badges are not used here")
+
+        override suspend fun writePinnedBadgeIds(playerId: Uuid, badgeIds: List<String>): Unit = error("Pinned badges are not used here")
     }
 }

@@ -845,6 +845,7 @@ public abstract interface class com/doublemoon1119/mahjongcraft/platform/minecra
 	public abstract fun getRegistrationKeys ()Ljava/util/Set;
 	public abstract fun isFrozen ()Z
 	public abstract fun register (Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/statistics/v0/PlayerStatisticsItemDisplayDefinition;)V
+	public abstract fun registerBadges (Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/statistics/v0/StatisticsBadgeDisplayDefinition;)V
 	public abstract fun registerWin (Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/statistics/v0/StatisticsWinDisplayDefinition;)V
 }
 
@@ -2483,6 +2484,19 @@ public final class com/doublemoon1119/mahjongcraft/platform/minecraft/api/statis
 
 public abstract interface class com/doublemoon1119/mahjongcraft/platform/minecraft/api/statistics/v0/PlayerStatisticsTotalsCallback {
 	public abstract fun onTotals (Ljava/util/List;)V
+}
+
+public final class com/doublemoon1119/mahjongcraft/platform/minecraft/api/statistics/v0/StatisticsBadgeDisplayDefinition {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;)Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/statistics/v0/StatisticsBadgeDisplayDefinition;
+	public static synthetic fun copy$default (Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/statistics/v0/StatisticsBadgeDisplayDefinition;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/doublemoon1119/mahjongcraft/platform/minecraft/api/statistics/v0/StatisticsBadgeDisplayDefinition;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getRootAdvancementId ()Ljava/lang/String;
+	public final fun getRuleModuleId ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
 }
 
 public final class com/doublemoon1119/mahjongcraft/platform/minecraft/api/statistics/v0/StatisticsWinDisplayDefinition {

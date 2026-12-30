@@ -45,6 +45,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.sound.v0.GameActio
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.sound.v0.GameActionSoundPresentation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.statistics.v0.PlayerStatisticsItemDisplay
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.statistics.v0.PlayerStatisticsItemDisplayDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.statistics.v0.StatisticsBadgeDisplayDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.statistics.v0.StatisticsWinDisplayDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.BuiltInRoundInfoLineKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.RoundInfoArgument
@@ -166,6 +167,7 @@ object TaiwanMinecraftMahjongExtension : MinecraftMahjongExtension {
 
     override fun registerPlayerStatisticsItemDisplays(registry: PlayerStatisticsItemDisplayRegistrar) {
         registry.register(PlayerStatisticsItemDisplayDefinition(TaiwanStatisticsItems.WIN_TAI, PlayerStatisticsItemDisplay(TaiwanTranslationKeys.STATISTICS_WIN_TAI, TaiwanTranslationKeys.STATISTICS_WIN_TAI_TOOLTIP)))
+        registry.registerBadges(StatisticsBadgeDisplayDefinition(ruleModuleId = TaiwanRuleModuleIds.TAIWAN, rootAdvancementId = "mahjongcraft:taiwan/root"))
         registry.registerWin(
             definition = StatisticsWinDisplayDefinition(
                 ruleModuleId = TaiwanRuleModuleIds.TAIWAN,

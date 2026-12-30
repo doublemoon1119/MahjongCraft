@@ -241,6 +241,23 @@ class PlayerStatisticsScreenController internal constructor(
         return state.response.takeIf { state.status == HistoryBrowseStatus.Ready }
     }
 
+    /**
+     * 自動測試用：畫面目前的徽章。
+     *
+     * @return 徽章的識別碼，依顯示順序排列，包含收合時沒有顯示的。畫面沒有開啟或還在查詢時為 null。
+     */
+    @MahjongCraftPlatformApi
+    fun automationBadges(): List<String>? = (Minecraft.getInstance().screen as? PlayerStatisticsScreen)?.controller?.state?.takeIf { it.status == HistoryBrowseStatus.Ready }?.badges?.map { it.id }
+
+    /**
+     * 自動測試用：徽章或「+N」目前的位置與說明。
+     *
+     * @param badgeId 進度的識別碼。null 時為「+N」或收合按鈕。
+     * @return 位置與說明。畫面沒有開啟或沒有顯示時為 null。
+     */
+    @MahjongCraftPlatformApi
+    fun automationBadge(badgeId: String?): AutomationBadge? = (Minecraft.getInstance().screen as? PlayerStatisticsScreen)?.automationBadge(badgeId)
+
     /** 自動測試用：展開和牌條目達成次數並捲到最下方。畫面沒有開啟時不做事。 */
     @MahjongCraftPlatformApi
     fun automationShowPatterns() {
@@ -305,6 +322,16 @@ class PlayerStatisticsScreenController internal constructor(
      */
     @MahjongCraftPlatformApi
     fun automationOpenShared(playerId: Uuid, ruleModuleId: String) = openShared(playerId, PlayerStatisticsConditions(ruleModuleId = ruleModuleId))
+
+    /**
+     * 自動測試用：畫面上的一個徽章或「+N」。
+     *
+     * @property x 中心的水平座標。
+     * @property y 中心的垂直座標。
+     * @property tooltip 游標停留時的說明。
+     */
+    @MahjongCraftPlatformApi
+    data class AutomationBadge(val x: Int, val y: Int, val tooltip: List<String>)
 
     /**
      * 自動測試用：公開與分享狀態。

@@ -2,7 +2,6 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.statistics
 
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryQueryErrorCodeDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.PlayerStatisticsRequestDto
-import com.doublemoon1119.mahjongcraft.format.protocol.message.PlayerStatisticsResponseDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.StatisticsPlayerRowDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.StatisticsPlayersRequestDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.StatisticsPlayersResponseDto
@@ -17,13 +16,16 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.que
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.query.ClientHistoryRequestPriority
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.toBrowseFailure
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
+import com.doublemoon1119.mahjongcraft.platform.minecraft.statistics.PlayerStatisticsPayload
+import com.doublemoon1119.mahjongcraft.platform.minecraft.statistics.StatisticsBadgePinsRequest
+import com.doublemoon1119.mahjongcraft.platform.minecraft.statistics.StatisticsBadgePinsResponse
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration
 import kotlin.uuid.Uuid
 
 /**
- * 送出對局數據的要求並等待配對的回覆：查詢、公開與分享，以及尋找其他玩家。
+ * 送出對局數據的要求並等待配對的回覆：查詢、公開與分享、釘選徽章，以及尋找其他玩家。
  *
  * - 一次只有一筆要求在途，兩次要求之間等滿伺服器公布的間隔。伺服器的對局數據名額與牌譜查詢分開計算，因此不必等牌譜的查詢。
  * - 要求只屬於提出當時的連線。等待送出途中切換連線時不送到新的伺服器。
@@ -49,10 +51,13 @@ internal class ClientPlayerStatisticsQuery(
     private val gate = ClientHistoryRequestGate(minimumInterval = { settings.minimumInterval.value }, now = now, sessionRevision = { sessionRevision })
 
     /** 等待回覆的查詢。 */
-    private val statistics = Exchange<PlayerStatisticsResponseDto>()
+    private val statistics = Exchange<PlayerStatisticsPayload>()
 
     /** 等待回覆的公開與分享要求。 */
     private val sharing = Exchange<StatisticsSharingDto>()
+
+    /** 等待回覆的釘選要求。 */
+    private val badgePins = Exchange<List<String>>()
 
     /** 等待回覆的玩家清單。 */
     private val players = Exchange<List<StatisticsPlayerRowDto>>()
@@ -64,7 +69,7 @@ internal class ClientPlayerStatisticsQuery(
      * @param conditions 取得送出當下的條件。
      * @return 送出的條件與結果。
      */
-    suspend fun query(playerId: Uuid?, conditions: () -> PlayerStatisticsConditions): Pair<PlayerStatisticsConditions, PlayerStatisticsResult<PlayerStatisticsResponseDto>> = statistics.request(conditions) { requestId, sent -> sender.send(PlayerStatisticsRequestDto(requestId = requestId, playerId = playerId?.toString(), conditions = sent.toDto())) }
+    suspend fun query(playerId: Uuid?, conditions: () -> PlayerStatisticsConditions): Pair<PlayerStatisticsConditions, PlayerStatisticsResult<PlayerStatisticsPayload>> = statistics.request(conditions) { requestId, sent -> sender.send(PlayerStatisticsRequestDto(requestId = requestId, playerId = playerId?.toString(), conditions = sent.toDto())) }
 
     /**
      * 改變自己的公開與分享狀態。
@@ -74,6 +79,14 @@ internal class ClientPlayerStatisticsQuery(
      * @return 動作之後的狀態。
      */
     suspend fun changeSharing(action: StatisticsSharingActionDto, conditions: PlayerStatisticsConditions): PlayerStatisticsResult<StatisticsSharingDto> = sharing.request({ conditions }) { requestId, sent -> sender.send(StatisticsSharingRequestDto(requestId = requestId, action = action, conditions = sent.toDto())) }.second
+
+    /**
+     * 等到可以送出時，以當時的內容取代自己釘選的徽章。
+     *
+     * @param pinnedIds 取得送出當下釘選的進度識別碼，依顯示順序排列。
+     * @return 送出的內容與保存的結果。
+     */
+    suspend fun pinBadges(pinnedIds: () -> List<String>): Pair<List<String>, PlayerStatisticsResult<List<String>>> = badgePins.request(pinnedIds) { requestId, sent -> sender.send(StatisticsBadgePinsRequest(requestId = requestId, pinnedIds = sent)) }
 
     /**
      * 等到可以送出時，以當時的文字尋找其他玩家。
@@ -86,9 +99,9 @@ internal class ClientPlayerStatisticsQuery(
     /**
      * 套用對局數據的回覆。不是目前要求的回覆略過，其他種類的回覆也相同。
      *
-     * @param response 已解碼的回覆。
+     * @param payload 已解碼的回覆與徽章。
      */
-    fun apply(response: PlayerStatisticsResponseDto) = statistics.complete(response.requestId, response.errorCode, response)
+    fun apply(payload: PlayerStatisticsPayload) = statistics.complete(payload.response.requestId, payload.response.errorCode, payload)
 
     /**
      * 套用公開與分享的回覆。
@@ -96,6 +109,13 @@ internal class ClientPlayerStatisticsQuery(
      * @param response 已解碼的回覆。
      */
     fun apply(response: StatisticsSharingResponseDto) = sharing.complete(response.requestId, response.errorCode, response.sharing)
+
+    /**
+     * 套用釘選徽章的回覆。
+     *
+     * @param response 已解碼的回覆。
+     */
+    fun apply(response: StatisticsBadgePinsResponse) = badgePins.complete(response.requestId, response.errorCode, response.pinnedIds)
 
     /**
      * 套用玩家清單的回覆。
@@ -110,6 +130,7 @@ internal class ClientPlayerStatisticsQuery(
         settings.reset()
         statistics.disconnect()
         sharing.disconnect()
+        badgePins.disconnect()
         players.disconnect()
     }
 

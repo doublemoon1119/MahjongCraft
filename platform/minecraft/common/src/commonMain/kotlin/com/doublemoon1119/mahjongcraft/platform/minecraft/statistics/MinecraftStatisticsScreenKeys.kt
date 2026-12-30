@@ -206,6 +206,24 @@ object MinecraftStatisticsScreenKeys {
     /** 伺服器沒有記錄新的對局。 */
     const val RECORDING_OFF = "mahjongcraft.statistics_screen.recording_off"
 
+    /** 取得徽章的日期。 */
+    const val BADGE_EARNED = "mahjongcraft.statistics_screen.badge.earned"
+
+    /** 點擊後釘選徽章。 */
+    const val BADGE_PIN = "mahjongcraft.statistics_screen.badge.pin"
+
+    /** 點擊後取消釘選徽章。 */
+    const val BADGE_UNPIN = "mahjongcraft.statistics_screen.badge.unpin"
+
+    /** 還有多少個沒有顯示的徽章。 */
+    const val BADGES_MORE = "mahjongcraft.statistics_screen.badges.more"
+
+    /** 點擊後顯示全部徽章。 */
+    const val BADGES_EXPAND = "mahjongcraft.statistics_screen.badges.expand"
+
+    /** 點擊後收合徽章。 */
+    const val BADGES_COLLAPSE = "mahjongcraft.statistics_screen.badges.collapse"
+
     /** 玩家清單的標題。 */
     const val SEARCH_TITLE = "mahjongcraft.statistics_screen.search.title"
 

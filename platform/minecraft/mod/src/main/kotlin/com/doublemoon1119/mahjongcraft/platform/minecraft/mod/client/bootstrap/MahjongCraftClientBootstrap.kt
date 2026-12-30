@@ -263,6 +263,7 @@ class MahjongCraftClientBootstrap(
         val playerStatistics = koin.get<ClientPlayerStatisticsQuery>()
         MahjongChannels.playerStatisticsResponse.registerClientReceiver(json) { response -> playerStatistics.apply(response) }
         MahjongChannels.statisticsSharingResponse.registerClientReceiver(json) { response -> playerStatistics.apply(response) }
+        MahjongChannels.statisticsBadgePinsResponse.registerClientReceiver(json) { response -> playerStatistics.apply(response) }
         MahjongChannels.statisticsPlayersResponse.registerClientReceiver(json) { response -> playerStatistics.apply(response) }
         MahjongChannels.statisticsQuerySettings.registerClientReceiver(json, playerStatistics.settings::apply)
         val networkRegistries = koin.get<NetworkDtoRegistries>()

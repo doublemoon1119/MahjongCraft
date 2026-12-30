@@ -31,10 +31,7 @@ object AutotestMouse {
      * @param button 要按的按鍵，預設為左鍵。
      */
     fun click(client: Minecraft, guiX: Int, guiY: Int, button: Int = GLFW.GLFW_MOUSE_BUTTON_LEFT) {
-        AutotestCursor.placeAt(client, guiX, guiY)
-        val handler = client.mouseHandler as MouseHandlerAccessor
-        handler.`mahjongcraft$setXpos`(checkNotNull(AutotestCursor.x()))
-        handler.`mahjongcraft$setYpos`(checkNotNull(AutotestCursor.y()))
+        val handler = moveTo(client, guiX, guiY)
         pressing = true
         try {
             handler.`mahjongcraft$onPress`(client.window.window, button, GLFW.GLFW_PRESS, 0)
@@ -42,5 +39,31 @@ object AutotestMouse {
         } finally {
             pressing = false
         }
+    }
+
+    /**
+     * 把游標移到畫面左上角並放開，點擊之後的畫面不再顯示停留的說明。只能在用戶端主執行緒呼叫。
+     *
+     * @param client 遊戲用戶端。
+     */
+    fun moveAway(client: Minecraft) {
+        moveTo(client, guiX = 0, guiY = 0)
+        AutotestCursor.release()
+    }
+
+    /**
+     * 移動游標，原版記錄的位置也一起改變。
+     *
+     * @param client 遊戲用戶端。
+     * @param guiX 畫面座標的水平位置。
+     * @param guiY 畫面座標的垂直位置。
+     * @return 原版的滑鼠處理。
+     */
+    private fun moveTo(client: Minecraft, guiX: Int, guiY: Int): MouseHandlerAccessor {
+        AutotestCursor.placeAt(client, guiX, guiY)
+        val handler = client.mouseHandler as MouseHandlerAccessor
+        handler.`mahjongcraft$setXpos`(checkNotNull(AutotestCursor.x()))
+        handler.`mahjongcraft$setYpos`(checkNotNull(AutotestCursor.y()))
+        return handler
     }
 }

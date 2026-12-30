@@ -3,6 +3,9 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.statistics
 import com.doublemoon1119.mahjongcraft.format.protocol.message.PlayerStatisticsItemDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.StatisticsHumanFilterDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.statistics.MinecraftStatisticsScreenKeys
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /** 對局數據畫面的數字格式與選項名稱。 */
@@ -37,6 +40,15 @@ internal object PlayerStatisticsText {
         val value = item.base.takeIf { it > 0L }?.let { item.total.toDouble() / it }
         return if (item.isShare) percent(value) else value?.let { String.format(Locale.ROOT, "%.${fractionDigits}f", it) } ?: NONE
     }
+
+    /**
+     * 本地時間的日期。
+     *
+     * @param epochMillis UTC 毫秒時間戳。
+     * @param zone 顯示使用的時區。
+     * @return 日期文字。
+     */
+    fun date(epochMillis: Long, zone: ZoneId = ZoneId.systemDefault()): String = DateTimeFormatter.ISO_LOCAL_DATE.format(Instant.ofEpochMilli(epochMillis).atZone(zone))
 
     /**
      * 對手篩選的名稱。

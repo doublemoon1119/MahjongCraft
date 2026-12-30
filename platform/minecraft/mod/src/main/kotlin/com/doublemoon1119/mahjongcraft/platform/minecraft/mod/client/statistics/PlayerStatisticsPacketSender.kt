@@ -6,6 +6,7 @@ import com.doublemoon1119.mahjongcraft.format.protocol.message.StatisticsPlayers
 import com.doublemoon1119.mahjongcraft.format.protocol.message.StatisticsSharingRequestDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.network.sendToServer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.MahjongChannels
+import com.doublemoon1119.mahjongcraft.platform.minecraft.statistics.StatisticsBadgePinsRequest
 
 /**
  * 將對局數據的要求交給頻道。
@@ -16,6 +17,8 @@ internal class PlayerStatisticsPacketSender(private val json: NetworkJson) : Pla
     override fun send(request: PlayerStatisticsRequestDto) = MahjongChannels.playerStatisticsRequest.sendToServer(json, request)
 
     override fun send(request: StatisticsSharingRequestDto) = MahjongChannels.statisticsSharingRequest.sendToServer(json, request)
+
+    override fun send(request: StatisticsBadgePinsRequest) = MahjongChannels.statisticsBadgePinsRequest.sendToServer(json, request)
 
     override fun send(request: StatisticsPlayersRequestDto) = MahjongChannels.statisticsPlayersRequest.sendToServer(json, request)
 }

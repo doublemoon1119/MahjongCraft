@@ -19,6 +19,8 @@ import com.doublemoon1119.mahjongcraft.format.protocol.message.toDomain
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.TileFaceView
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestContext
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestCursor
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestMouse
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestRuntime
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStepTickLease
@@ -33,18 +35,23 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.theme.Theme
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestWaitOutcome
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestWaitResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.statistics.PlayerStatisticsQueryService
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.badgeKind
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.displayOf
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.rootAdvancementId
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftMessageKeys
 import com.doublemoon1119.mahjongcraft.rules.riichi.flow.RiichiWinSettlementIds
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.RiichiYakuType
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import net.minecraft.server.MinecraftServer
+import net.minecraft.world.level.storage.LevelResource
 import org.koin.core.context.GlobalContext
+import java.nio.file.Files
 import kotlin.uuid.Uuid
 import kotlin.uuid.toKotlinUuid
 
 /**
- * 對局數據畫面：以指令開啟，依規則與對手篩選，展開役種達成次數，並在小視窗與沒有符合的對局時截圖。接著分享、公開，並從玩家清單與分享查看另一位玩家。
+ * 對局數據畫面：以指令開啟，依規則與對手篩選，展開役種達成次數，並在小視窗與沒有符合的對局時截圖。取得徽章後展開與釘選，接著分享、公開，並從玩家清單與分享查看另一位玩家。
  *
  * 接著依伺服器停止記錄、關閉查閱與更換主題的狀態各截圖一次，最後檢查依對局數據判定的進度。
  *
@@ -60,6 +67,7 @@ internal object AutotestStatisticsStep : AutotestStep {
         val attached = AutotestWorldServices.runtime().services.matchStatistics.store != null
         if (!context.check("The statistics database is attached", attached)) return
         context.client.setScreen(null)
+        var earned = emptyList<String>()
         try {
             store().importCompleted(matches(context.playerId()))
             screens().openFromCommand()
@@ -72,12 +80,17 @@ internal object AutotestStatisticsStep : AutotestStep {
             context.screenshot("statistics-three-player")
             if (!context.show(THREE_PLAYER_RIICHI, StatisticsHumanFilterDto.HUMANS_ONLY, minimum = 0)) return
             context.screenshot("statistics-no-match")
+            earned = context.earnBadges()
+            context.runBadges(earned)
             context.runSharing()
             context.runServerSettings()
             context.runTheme()
+            context.revokeBadges(earned)
+            earned = emptyList()
             context.checkAchievements()
         } finally {
             queries().automationTreatsWorldAsShared = false
+            withContext(NonCancellable) { context.revokeBadges(earned) }
             context.client.setScreen(null)
         }
     }
@@ -93,6 +106,108 @@ internal object AutotestStatisticsStep : AutotestStep {
             screens().automationShowPatterns()
             screenshot("statistics-patterns-small")
         }
+    }
+
+    /**
+     * 讓本機玩家取得日麻與不分規則的全部挑戰與目標類進度。
+     *
+     * @return 這次取得的進度，不含原本就有的。
+     */
+    private suspend fun AutotestContext.earnBadges(): List<String> = onServer { server ->
+        val player = server.playerList.players.first()
+        val earned = server.advancements.allAdvancements.filter { advancement ->
+            displayOf(advancement)?.badgeKind != null &&
+                rootAdvancementId(server, advancement)?.toString() in BADGE_ROOTS &&
+                !player.advancements.getOrStartProgress(advancement).isDone
+        }
+        earned.forEach { advancement ->
+            player.advancements.getOrStartProgress(advancement).remainingCriteria.toList().forEach { player.advancements.award(advancement, it) }
+        }
+        earned.map { it.id.toString() }
+    }
+
+    /**
+     * 收回測試取得的進度。
+     *
+     * @param ids 進度的識別碼。
+     */
+    private suspend fun AutotestContext.revokeBadges(ids: List<String>) {
+        if (ids.isEmpty()) return
+        onServer { server ->
+            val player = server.playerList.players.first()
+            server.advancements.allAdvancements.filter { it.id.toString() in ids }.forEach { advancement ->
+                player.advancements.getOrStartProgress(advancement).completedCriteria.toList().forEach { player.advancements.revoke(advancement, it) }
+            }
+        }
+    }
+
+    /**
+     * 以滑鼠展開與釘選徽章，重新開啟後釘選仍在最前面。
+     *
+     * @param earned 剛才取得的進度。
+     */
+    private suspend fun AutotestContext.runBadges(earned: List<String>) {
+        if (!reopen()) return
+        val shown = screens().automationBadges().orEmpty()
+        if (!check("The earned advancements are shown as badges", earned.isNotEmpty() && shown.containsAll(earned), "${earned.size} earned, ${shown.size} shown")) return
+        screenshot("statistics-badges")
+        screenshotBadgeTooltip("statistics-badges-more", badgeId = null)
+        screenshotBadgeTooltip("statistics-badge-tooltip", badgeId = shown.first())
+        val pinned = listOf(shown.last(), shown[shown.size / 2])
+        if (!check("The last badges are hidden at first", pinned.all { screens().automationBadge(it) == null }) || !clickBadge(badgeId = null)) return
+        if (!check("All badges are shown after expanding", waitUntil { shown.all { screens().automationBadge(it) != null } })) return
+        screenshot("statistics-badges-expanded")
+        withSmallInterface { screenshot("statistics-badges-expanded-small") }
+        pinned.forEach { if (!clickBadge(it)) return }
+        if (!check("The pins are saved in order", waitUntil { store().readPinnedBadgeIds(playerId()) == pinned }, "${store().readPinnedBadgeIds(playerId())}")) return
+        if (!clickBadge(badgeId = null)) return
+        if (!reopen()) return
+        if (!check("The pinned badges come first", screens().automationBadges()?.take(pinned.size) == pinned, "${screens().automationBadges()}")) return
+        screenshot("statistics-badges-pinned")
+        withSmallInterface { screenshot("statistics-badges-small") }
+    }
+
+    /**
+     * 以滑鼠點擊徽章或「+N」。
+     *
+     * @param badgeId 進度的識別碼。null 時為「+N」或收合按鈕。
+     * @return 畫面上有這個徽章時為 true。
+     */
+    private fun AutotestContext.clickBadge(badgeId: String?): Boolean {
+        val badge = screens().automationBadge(badgeId)
+        badge?.let { AutotestMouse.click(client, it.x, it.y) }
+        AutotestMouse.moveAway(client)
+        return check("The badge can be clicked", badge != null, badgeId ?: "the toggle")
+    }
+
+    /**
+     * 游標停在徽章或「+N」時截圖。
+     *
+     * @param name 截圖名稱。
+     * @param badgeId 進度的識別碼。null 時為「+N」。
+     */
+    private suspend fun AutotestContext.screenshotBadgeTooltip(name: String, badgeId: String?) {
+        val badge = screens().automationBadge(badgeId)
+        if (!check("The badge has a tooltip", badge?.tooltip.orEmpty().size > 1, "$badge") || badge == null) return
+        try {
+            AutotestCursor.placeAt(client, badge.x, badge.y)
+            screenshot(name)
+        } finally {
+            AutotestCursor.release()
+        }
+    }
+
+    /**
+     * 寫入離線玩家的進度檔。
+     *
+     * @param playerId 離線玩家。
+     * @param ids 完成的進度。
+     */
+    private suspend fun AutotestContext.saveOfflineBadges(playerId: Uuid, ids: List<String>) = onServer { server ->
+        val directory = server.getWorldPath(LevelResource.PLAYER_ADVANCEMENTS_DIR)
+        Files.createDirectories(directory)
+        val entries = ids.joinToString { """"$it": {"criteria": {"test": "2026-01-02 12:00:00 +0000"}, "done": true}""" }
+        Files.writeString(directory.resolve("$playerId.json"), "{$entries}")
     }
 
     /** 分享與停止分享自己的對局數據，再查看另一位離線玩家。單人世界視為已經開放給其他玩家。 */
@@ -119,6 +234,8 @@ internal object AutotestStatisticsStep : AutotestStep {
         val alice = others.getValue("AutotestAlice")
         store().importCompleted(others.values.flatMap(::matches))
         store().writeVisibility(alice, PlayerStatisticsVisibility.PUBLIC)
+        saveOfflineBadges(alice, OFFLINE_BADGES)
+        store().writePinnedBadgeIds(alice, OFFLINE_BADGES.takeLast(1))
         screens().automationSearch("Autotest")
         val found = awaitOutcome("the other players") {
             screens().automationPlayers()?.takeIf { it.size >= others.size }?.let { AutotestWaitOutcome.Ready(it) } ?: AutotestWaitOutcome.Pending("The players are loading")
@@ -128,6 +245,7 @@ internal object AutotestStatisticsStep : AutotestStep {
         screenshot("statistics-players")
         screens().automationOpenShared(alice, RIICHI)
         if (!awaitMatches("The match data of another player opens", RIICHI, RIICHI_RANKS.size)) return
+        if (!check("The badges of an offline player are shown", screens().automationBadges() == OFFLINE_BADGES.reversed(), "${screens().automationBadges()}")) return
         screenshot("statistics-other-player")
         store().writeVisibility(alice, PlayerStatisticsVisibility.ONLY_SELF)
     }
@@ -364,6 +482,12 @@ internal object AutotestStatisticsStep : AutotestStep {
 
     /** 以立直和牌 100 次的進度。 */
     private const val RIICHI_ADVANCEMENT = "mahjongcraft:riichi/hundred_riichi_wins"
+
+    /** 日麻與不分規則的進度分頁。 */
+    private val BADGE_ROOTS = setOf("mahjongcraft:riichi/root", "mahjongcraft:mahjong/root")
+
+    /** 離線玩家取得的進度，沒有釘選時依這個順序排列。 */
+    private val OFFLINE_BADGES = listOf(RIICHI_ADVANCEMENT, YAKUMAN_ADVANCEMENT)
 
     /** 四人日麻的規則模組 ID。 */
     private const val RIICHI = "mahjongcraft:riichi"

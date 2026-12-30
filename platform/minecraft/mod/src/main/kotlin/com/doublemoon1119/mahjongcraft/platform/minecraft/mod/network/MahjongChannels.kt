@@ -19,7 +19,6 @@ import com.doublemoon1119.mahjongcraft.format.protocol.message.HistorySummaryReq
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistorySummaryResponseDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.ObserverViewPayloadDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.PlayerStatisticsRequestDto
-import com.doublemoon1119.mahjongcraft.format.protocol.message.PlayerStatisticsResponseDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.RoomActionDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.StatisticsPlayersRequestDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.StatisticsPlayersResponseDto
@@ -42,6 +41,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.room.invitation.RoomIn
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.MatchResultPayloadDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.RoundResultPayloadDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.SettlementPageConfirmationDto
+import com.doublemoon1119.mahjongcraft.platform.minecraft.statistics.PlayerStatisticsPayload
+import com.doublemoon1119.mahjongcraft.platform.minecraft.statistics.StatisticsBadgePinsRequest
+import com.doublemoon1119.mahjongcraft.platform.minecraft.statistics.StatisticsBadgePinsResponse
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableSpaceObstructionPayloadDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.handorder.HandOrderEntryPayloadDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.handorder.HandOrderResetPayloadDto
@@ -109,8 +111,8 @@ object MahjongChannels {
         maxPayloadBytes = HistoryQueryLimits.REQUEST_BYTES,
     )
 
-    /** 只送給要求者本人的對局數據回應。 */
-    val playerStatisticsResponse = S2CChannel("player_statistics_response", PlayerStatisticsResponseDto.serializer(), HistoryQueryLimits.RESPONSE_BYTES)
+    /** 只送給要求者本人的對局數據與徽章。 */
+    val playerStatisticsResponse = S2CChannel("player_statistics_response", PlayerStatisticsPayload.serializer(), HistoryQueryLimits.RESPONSE_BYTES)
 
     /** 改變自己公開範圍與分享的要求，玩家身分取自連線。 */
     val statisticsSharingRequest = C2SChannel(
@@ -122,6 +124,17 @@ object MahjongChannels {
 
     /** 改變之後的公開與分享狀態。 */
     val statisticsSharingResponse = S2CChannel("statistics_sharing_response", StatisticsSharingResponseDto.serializer(), HistoryQueryLimits.REQUEST_BYTES)
+
+    /** 改變自己釘選徽章的要求，玩家身分取自連線。 */
+    val statisticsBadgePinsRequest = C2SChannel(
+        id = "statistics_badge_pins_request",
+        serializer = StatisticsBadgePinsRequest.serializer(),
+        rateLimit = C2SRateLimit.HandledByReceiver,
+        maxPayloadBytes = StatisticsBadgePinsRequest.MAX_BYTES,
+    )
+
+    /** 改變之後釘選的徽章。 */
+    val statisticsBadgePinsResponse = S2CChannel("statistics_badge_pins_response", StatisticsBadgePinsResponse.serializer(), StatisticsBadgePinsRequest.MAX_BYTES)
 
     /** 尋找其他玩家以查看對局數據的要求。 */
     val statisticsPlayersRequest = C2SChannel(

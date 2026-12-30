@@ -30,15 +30,17 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world.World
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world.hasNoOtherLiveConnection
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.nameText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.RuleModuleDisplayNameRegistry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.statistics.PlayerStatisticsItemDisplayRegistry
 import kotlinx.coroutines.flow.map
+import net.minecraft.server.MinecraftServer
 import net.minecraft.server.level.ServerPlayer
 import kotlin.time.Duration
 import kotlin.uuid.toKotlinUuid
 
 /**
- * 接收玩家對對局數據的要求：查詢、公開與分享，以及尋找其他玩家。能不能查看由 [PlayerStatisticsAnswers] 判斷。
+ * 接收玩家對對局數據的要求：查詢、公開與分享、釘選徽章，以及尋找其他玩家。能不能查看由 [PlayerStatisticsAnswers] 判斷。
  *
- * 三種要求共用一份查詢名額，和牌譜查詢分開計算。
+ * 這些要求共用一份查詢名額，和牌譜查詢分開計算。
  *
  * @param statistics 這個存檔的對局數據。
  * @param evaluator 提供規則登記的統計項目。
@@ -50,6 +52,8 @@ import kotlin.uuid.toKotlinUuid
  * @param identities 玩家最後已知的名稱。
  * @property ruleNames 分享訊息使用的規則名稱。
  * @param networkRegistries 牌面特徵的網路轉換。
+ * @param server 這個存檔的伺服器。
+ * @param displays 各規則登記的進度分頁。
  */
 class PlayerStatisticsQueryService(
     statistics: MatchStatisticsService,
@@ -62,6 +66,8 @@ class PlayerStatisticsQueryService(
     identities: ServerPlayerIdentityStore,
     private val ruleNames: RuleModuleDisplayNameRegistry,
     networkRegistries: NetworkDtoRegistries,
+    server: MinecraftServer,
+    displays: PlayerStatisticsItemDisplayRegistry,
 ) {
     /** 不向玩家傳送原始查詢例外的診斷 logger。 */
     private val logger = mahjongCraftLogger(PlayerStatisticsQueryService::class)
@@ -87,6 +93,7 @@ class PlayerStatisticsQueryService(
         shares = shares,
         nameOf = identities::nameOf,
         findPlayerIds = identities::findPlayerIdsByName,
+        badgesOf = PlayerBadges(server = server, displays = displays, dispatchers = dispatchers)::read,
     )
 
     /** 把查詢間隔的更新通知線上玩家。 */
@@ -115,7 +122,10 @@ class PlayerStatisticsQueryService(
                 player = player,
                 requestId = request.requestId,
                 failure = { PlayerStatisticsAnswers.failedStatistics(request, it) },
-                answer = { viewer -> answers.statistics(viewer, request) },
+                answer = { viewer ->
+                    // 對局數據本身很大時不附徽章，仍然可以查看。
+                    answers.statistics(viewer, request).let { if (MahjongChannels.playerStatisticsResponse.encode(json, it) == null) it.copy(badges = null) else it }
+                },
                 send = { target, response -> MahjongChannels.playerStatisticsResponse.sendTo(target, json, response) },
             )
         }
@@ -129,6 +139,15 @@ class PlayerStatisticsQueryService(
                     MahjongChannels.statisticsSharingResponse.sendTo(target, json, response)
                     if (request.action == StatisticsSharingActionDto.SHARE && response.errorCode == null) announce(target, request.conditions)
                 },
+            )
+        }
+        packets.on(MahjongChannels.statisticsBadgePinsRequest) { _, player, request ->
+            receive(
+                player = player,
+                requestId = request.requestId,
+                failure = { PlayerStatisticsAnswers.failedPins(request, it) },
+                answer = { viewer -> answers.pinBadges(viewer, request) },
+                send = { target, response -> MahjongChannels.statisticsBadgePinsResponse.sendTo(target, json, response) },
             )
         }
         packets.on(MahjongChannels.statisticsPlayersRequest) { server, player, request ->

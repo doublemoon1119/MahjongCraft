@@ -21,6 +21,11 @@ import com.doublemoon1119.mahjongcraft.format.protocol.message.StatisticsSharing
 import com.doublemoon1119.mahjongcraft.format.protocol.message.toDomain
 import com.doublemoon1119.mahjongcraft.format.protocol.message.toDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftStatisticsConfig
+import com.doublemoon1119.mahjongcraft.platform.minecraft.statistics.PlayerStatisticsPayload
+import com.doublemoon1119.mahjongcraft.platform.minecraft.statistics.StatisticsBadge
+import com.doublemoon1119.mahjongcraft.platform.minecraft.statistics.StatisticsBadgePinsRequest
+import com.doublemoon1119.mahjongcraft.platform.minecraft.statistics.StatisticsBadgePinsResponse
+import com.doublemoon1119.mahjongcraft.platform.minecraft.statistics.StatisticsBadgesPayload
 import kotlin.uuid.Uuid
 
 /**
@@ -38,6 +43,7 @@ import kotlin.uuid.Uuid
  * @property shares 玩家目前的分享。
  * @property nameOf 玩家最後已知的名稱。
  * @property findPlayerIds 以名稱的一部分尋找玩家。
+ * @property badgesOf 讀取玩家在一個規則的徽章。規則為 null 時只有不分規則的徽章。
  */
 internal class PlayerStatisticsAnswers(
     private val store: () -> MatchStatisticsStore?,
@@ -48,15 +54,16 @@ internal class PlayerStatisticsAnswers(
     private val shares: PlayerStatisticsShares,
     private val nameOf: (Uuid) -> String?,
     private val findPlayerIds: (String) -> Set<Uuid>,
+    private val badgesOf: suspend (Uuid, String?) -> List<StatisticsBadge>,
 ) {
     /**
-     * 查詢一位玩家的對局數據。
+     * 查詢一位玩家的對局數據與徽章。
      *
      * @param viewer 查詢的玩家。
      * @param request 玩家的要求。
      * @return 對局數據，或不含對局數據的錯誤回覆。
      */
-    suspend fun statistics(viewer: StatisticsViewer, request: PlayerStatisticsRequestDto): PlayerStatisticsResponseDto {
+    suspend fun statistics(viewer: StatisticsViewer, request: PlayerStatisticsRequestDto): PlayerStatisticsPayload {
         val target = if (request.playerId == null) viewer.playerId else request.playerId?.let(Uuid::parseOrNull)
         if (!config().queryEnabled) return failedStatistics(request, HistoryQueryErrorCodeDto.QUERY_DISABLED)
         if (target == null || !request.conditions.isValid()) return failedStatistics(request, HistoryQueryErrorCodeDto.INVALID_REQUEST)
@@ -68,10 +75,12 @@ internal class PlayerStatisticsAnswers(
         val statistics = ruleModuleId?.let {
             store.readStatistics(target, PlayerStatisticsQuery(ruleModuleId = it, humans = conditions.humans.toDomain(), recentMatchLimit = conditions.recentMatchLimit))
         }
+        val pinnedIds = store.readPinnedBadgeIds(target)
+        val badges = StatisticsBadgesPayload.limit(StatisticsBadgesPayload.arrange(badgesOf(target, ruleModuleId), pinnedIds))
         val visibility = visibility(store, target)
         val settings = config()
         val access = access(viewer, target, visibility, settings) ?: return failedStatistics(request, HistoryQueryErrorCodeDto.ACCESS_DENIED)
-        return PlayerStatisticsResponseDto(
+        val response = PlayerStatisticsResponseDto(
             requestId = request.requestId,
             errorCode = null,
             playerName = if (access == StatisticsAccessDto.OWN) viewer.name else nameOf(target) ?: target.toString(),
@@ -83,6 +92,7 @@ internal class PlayerStatisticsAnswers(
             recordingEnabled = settings.enabled,
             sharing = if (access == StatisticsAccessDto.OWN && viewer.worldIsShared) sharing(target, visibility, settings) else null,
         )
+        return PlayerStatisticsPayload(response = response, badges = StatisticsBadgesPayload(earned = badges, pinnedIds = pinnedIds))
     }
 
     /**
@@ -122,6 +132,21 @@ internal class PlayerStatisticsAnswers(
         }
         val visibility = visibility(store, playerId)
         return StatisticsSharingResponseDto(requestId = request.requestId, errorCode = null, sharing = sharing(playerId, visibility, settings))
+    }
+
+    /**
+     * 以新的內容取代自己釘選的徽章。
+     *
+     * @param viewer 提出要求的玩家。
+     * @param request 玩家的要求。
+     * @return 保存的順序，或錯誤回覆。
+     */
+    suspend fun pinBadges(viewer: StatisticsViewer, request: StatisticsBadgePinsRequest): StatisticsBadgePinsResponse {
+        if (!config().queryEnabled) return failedPins(request, HistoryQueryErrorCodeDto.QUERY_DISABLED)
+        if (!request.isValid()) return failedPins(request, HistoryQueryErrorCodeDto.INVALID_REQUEST)
+        val store = store() ?: return failedPins(request, HistoryQueryErrorCodeDto.NOT_AVAILABLE)
+        store.writePinnedBadgeIds(viewer.playerId, request.pinnedIds)
+        return StatisticsBadgePinsResponse(requestId = request.requestId, errorCode = null, pinnedIds = request.pinnedIds)
     }
 
     /**
@@ -234,17 +259,20 @@ internal class PlayerStatisticsAnswers(
          * @param errorCode 失敗原因。
          * @return 錯誤回覆。
          */
-        fun failedStatistics(request: PlayerStatisticsRequestDto, errorCode: HistoryQueryErrorCodeDto): PlayerStatisticsResponseDto = PlayerStatisticsResponseDto(
-            requestId = request.requestId,
-            errorCode = errorCode,
-            playerName = null,
-            access = null,
-            playedRuleModuleIds = emptyList(),
-            ruleModuleId = null,
-            statistics = null,
-            importInProgress = false,
-            recordingEnabled = true,
-            sharing = null,
+        fun failedStatistics(request: PlayerStatisticsRequestDto, errorCode: HistoryQueryErrorCodeDto): PlayerStatisticsPayload = PlayerStatisticsPayload(
+            response = PlayerStatisticsResponseDto(
+                requestId = request.requestId,
+                errorCode = errorCode,
+                playerName = null,
+                access = null,
+                playedRuleModuleIds = emptyList(),
+                ruleModuleId = null,
+                statistics = null,
+                importInProgress = false,
+                recordingEnabled = true,
+                sharing = null,
+            ),
+            badges = null,
         )
 
         /**
@@ -255,6 +283,15 @@ internal class PlayerStatisticsAnswers(
          * @return 錯誤回覆。
          */
         fun failedSharing(request: StatisticsSharingRequestDto, errorCode: HistoryQueryErrorCodeDto): StatisticsSharingResponseDto = StatisticsSharingResponseDto(requestId = request.requestId, errorCode = errorCode, sharing = null)
+
+        /**
+         * 組成釘選徽章的錯誤回覆。
+         *
+         * @param request 玩家的要求。
+         * @param errorCode 失敗原因。
+         * @return 錯誤回覆。
+         */
+        fun failedPins(request: StatisticsBadgePinsRequest, errorCode: HistoryQueryErrorCodeDto): StatisticsBadgePinsResponse = StatisticsBadgePinsResponse(requestId = request.requestId, errorCode = errorCode, pinnedIds = null)
 
         /**
          * 組成玩家清單的錯誤回覆。

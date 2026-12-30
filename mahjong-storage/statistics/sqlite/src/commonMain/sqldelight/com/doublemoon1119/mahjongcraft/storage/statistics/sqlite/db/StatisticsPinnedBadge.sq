@@ -1,0 +1,16 @@
+-- 玩家釘選的徽章，position 由 0 開始，依玩家排列的順序。
+CREATE TABLE statistics_pinned_badge (
+    player_id TEXT NOT NULL,
+    position INTEGER NOT NULL,
+    badge_id TEXT NOT NULL,
+    PRIMARY KEY (player_id, position)
+);
+
+insert:
+INSERT INTO statistics_pinned_badge (player_id, position, badge_id) VALUES (?, ?, ?);
+
+deleteForPlayer:
+DELETE FROM statistics_pinned_badge WHERE player_id = ?;
+
+selectForPlayer:
+SELECT badge_id FROM statistics_pinned_badge WHERE player_id = ? ORDER BY position;

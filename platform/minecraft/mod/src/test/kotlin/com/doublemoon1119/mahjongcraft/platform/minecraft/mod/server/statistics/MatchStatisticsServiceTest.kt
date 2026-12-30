@@ -369,7 +369,8 @@ class MatchStatisticsServiceTest {
         shares = PlayerStatisticsShares { Duration.ZERO },
         nameOf = { null },
         findPlayerIds = { emptySet() },
-    ).statistics(StatisticsViewer(playerId = playerId, name = "Steve", isAdmin = false, worldIsShared = false), request)
+        badgesOf = { _, _ -> emptyList() },
+    ).statistics(StatisticsViewer(playerId = playerId, name = "Steve", isAdmin = false, worldIsShared = false), request).response
 
     private companion object {
         /** 日麻規則模組 ID。 */

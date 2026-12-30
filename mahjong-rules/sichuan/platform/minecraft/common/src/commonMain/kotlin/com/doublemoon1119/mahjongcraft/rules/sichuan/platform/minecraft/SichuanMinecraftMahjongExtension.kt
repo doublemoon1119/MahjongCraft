@@ -45,6 +45,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.WinS
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.sound.v0.BuiltInGameActionSoundIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.sound.v0.GameActionSoundDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.sound.v0.GameActionSoundPresentation
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.statistics.v0.StatisticsBadgeDisplayDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.statistics.v0.StatisticsWinDisplayDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.BuiltInRoundInfoLineKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.RoundInfoArgument
@@ -78,6 +79,7 @@ object SichuanMinecraftMahjongExtension : MinecraftMahjongExtension {
 
     /** 對局數據中和牌使用的文字。 */
     override fun registerPlayerStatisticsItemDisplays(registry: PlayerStatisticsItemDisplayRegistrar) {
+        registry.registerBadges(StatisticsBadgeDisplayDefinition(ruleModuleId = SichuanRuleModuleIds.SICHUAN, rootAdvancementId = "mahjongcraft:sichuan/root"))
         registry.registerWin(
             definition = StatisticsWinDisplayDefinition(
                 ruleModuleId = SichuanRuleModuleIds.SICHUAN,

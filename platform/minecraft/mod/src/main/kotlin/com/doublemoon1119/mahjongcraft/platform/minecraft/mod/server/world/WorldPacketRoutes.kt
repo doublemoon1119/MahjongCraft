@@ -44,6 +44,7 @@ internal object WorldPacketRoutes {
         MahjongChannels.historyRoundStateRequest,
         MahjongChannels.playerStatisticsRequest,
         MahjongChannels.statisticsSharingRequest,
+        MahjongChannels.statisticsBadgePinsRequest,
         MahjongChannels.statisticsPlayersRequest,
     )
 

@@ -35,6 +35,7 @@ internal fun statisticsSchema(migrations: SqliteSchemaMigrations): SqliteSchema<
 private val statisticsSchemaColumns: Map<String, List<String>> = mapOf(
     "statistics_schema_version" to listOf("id", "version"),
     "statistics_player" to listOf("player_id", "is_public"),
+    "statistics_pinned_badge" to listOf("player_id", "position", "badge_id"),
     "statistics_active_match" to listOf("match_id", "ended_revision"),
     "statistics_active_participant" to listOf("match_id", "player_id", "is_ai"),
     "statistics_active_win" to listOf("match_id", "revision", "player_id", "round_serial", "won", "self_drawn", "dealt_in"),

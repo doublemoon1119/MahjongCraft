@@ -3,6 +3,8 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.statistics
 import com.doublemoon1119.mahjongcraft.format.protocol.message.StatisticsSharingActionDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryBrowseFailure
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryBrowseStatus
+import com.doublemoon1119.mahjongcraft.platform.minecraft.statistics.PlayerStatisticsPayload
+import com.doublemoon1119.mahjongcraft.platform.minecraft.statistics.StatisticsBadgesPayload
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -11,6 +13,8 @@ import kotlin.uuid.Uuid
 /**
  * 對局數據畫面的條件與查詢。查詢途中改變條件時，等這次查詢結束後以最新的條件再查詢，只顯示最後的結果。
  * 查詢失敗時保留上一次的內容，條件也回到這份內容的條件。不能再查看其他玩家時不再查詢。
+ *
+ * 改變釘選的徽章時立刻顯示，再送到伺服器保存。途中又改變時只送最新的內容，保存失敗時回到伺服器上的內容。
  *
  * @property query 送出查詢的邊界。
  * @property scope 所屬瀏覽的主執行緒作用域。
@@ -37,6 +41,12 @@ internal class PlayerStatisticsController(
     /** 進行中的查詢。 */
     private var loading: Job? = null
 
+    /** 伺服器保存的釘選內容。 */
+    private var savedPinnedBadgeIds: List<String> = emptyList()
+
+    /** 進行中的保存釘選。 */
+    private var pinning: Job? = null
+
     /**
      * 改變條件並重新查詢。條件沒有改變時不做事。
      *
@@ -62,13 +72,49 @@ internal class PlayerStatisticsController(
                     status = HistoryBrowseStatus.Failed(result.reason),
                     accessLost = playerId != null && result.reason == HistoryBrowseFailure.ACCESS_DENIED,
                 )
-                is PlayerStatisticsResult.Loaded -> state.copy(
-                    // 沒有指定規則時改為伺服器選的規則，之後改變其他條件仍查詢同一個規則。
-                    conditions = state.conditions.copy(ruleModuleId = result.response.ruleModuleId ?: state.conditions.ruleModuleId),
-                    status = HistoryBrowseStatus.Ready,
-                    response = result.response,
-                    sharing = result.response.sharing?.let { PlayerStatisticsSharing.of(it, query.now()) },
-                ).also { loadedConditions = it.conditions }
+                is PlayerStatisticsResult.Loaded -> loaded(result.response)
+            }
+        }
+    }
+
+    /**
+     * 成功取得後的內容。
+     *
+     * @param payload 回覆與徽章。
+     * @return 新的內容。
+     */
+    private fun loaded(payload: PlayerStatisticsPayload): PlayerStatisticsState {
+        val response = payload.response
+        savedPinnedBadgeIds = payload.badges?.pinnedIds.orEmpty()
+        return state.copy(
+            // 沒有指定規則時改為伺服器選的規則，之後改變其他條件仍查詢同一個規則。
+            conditions = state.conditions.copy(ruleModuleId = response.ruleModuleId ?: state.conditions.ruleModuleId),
+            status = HistoryBrowseStatus.Ready,
+            response = response,
+            sharing = response.sharing?.let { PlayerStatisticsSharing.of(it, query.now()) },
+            earnedBadges = payload.badges?.earned.orEmpty(),
+            // 還沒保存的改變比這份回覆新。
+            pinnedBadgeIds = if (pinning?.isActive == true) state.pinnedBadgeIds else savedPinnedBadgeIds,
+        ).also { loadedConditions = it.conditions }
+    }
+
+    /**
+     * 釘選自己的徽章，排在已經釘選的之後；已經釘選時取消。達到上限時不再增加。
+     *
+     * @param badgeId 進度的識別碼。
+     */
+    fun toggleBadgePin(badgeId: String) {
+        if (!state.canPinBadges) return
+        val pinned = if (badgeId in state.pinnedBadgeIds) state.pinnedBadgeIds - badgeId else state.pinnedBadgeIds + badgeId
+        if (pinned.size > StatisticsBadgesPayload.MAX_PINNED) return
+        state = state.copy(pinnedBadgeIds = pinned)
+        if (pinning?.isActive == true) return
+        pinning = scope.launch {
+            while (state.pinnedBadgeIds != savedPinnedBadgeIds) {
+                when (val result = query.pinBadges { state.pinnedBadgeIds }.second) {
+                    is PlayerStatisticsResult.Failed -> state = state.copy(pinnedBadgeIds = savedPinnedBadgeIds, status = HistoryBrowseStatus.Failed(result.reason))
+                    is PlayerStatisticsResult.Loaded -> savedPinnedBadgeIds = result.response
+                }
             }
         }
     }

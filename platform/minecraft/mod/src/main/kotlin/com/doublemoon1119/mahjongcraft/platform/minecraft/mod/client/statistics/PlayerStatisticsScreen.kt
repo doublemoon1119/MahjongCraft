@@ -38,6 +38,7 @@ import kotlin.uuid.Uuid
  * 對局數據畫面：一位玩家的名次、和牌率、放銃率與規則登記的統計項目。可依規則、對局範圍與對手篩選。
  *
  * - 查看自己時可以改變公開範圍、分享與查看其他玩家。這個世界沒有開放給其他玩家時不顯示這些按鈕。
+ * - 玩家卡片下方是由進度取得的徽章。查看自己時可以點擊釘選，查看其他玩家時依對方釘選的順序顯示。
  * - 查看其他玩家途中不能再查看時，已經顯示的內容保留，但不能改變條件或重新整理。
  *
  * @property controller 條件與查詢。
@@ -70,6 +71,12 @@ internal class PlayerStatisticsScreen(
 
     /** 近期最大和牌與和牌條目達成次數的繪製。 */
     private val wins by lazy { winCards(font) }
+
+    /** 徽章的繪製。 */
+    private val badges by lazy { StatisticsBadges(font = font, registries = checkNotNull(minecraft?.level).registryAccess()) }
+
+    /** 是否展開全部徽章。 */
+    private var badgesExpanded = false
 
     /** 是否展開和牌條目達成次數。 */
     private var patternsExpanded = false
@@ -135,6 +142,8 @@ internal class PlayerStatisticsScreen(
                 winTilesHeight = wins?.tilesHeight ?: 0,
                 winLineCount = wins?.lines?.size ?: 0,
                 patternCount = wins?.shownPatternCount,
+                badgeCount = controller.state.badges.size,
+                badgesExpanded = badgesExpanded,
             )
         }
 
@@ -347,11 +356,11 @@ internal class PlayerStatisticsScreen(
         renderCards(context, layout, pointerX, pointerY, delta)
         renderWidgets(context, pointerX, pointerY, delta)
         val statistics = shown
-        if (statistics != null && !scrolling.isDragging && pointerY in layout.contentTop until layout.contentBottom) {
+        if (!scrolling.isDragging && pointerY in layout.contentTop until layout.contentBottom) {
             val contentY = pointerY - contentOffset(layout)
             val lines = tileTooltip
-                ?: cards.tooltip(layout, statistics, pointerX = pointerX, pointerY = contentY)
-                ?: wins.tooltip(layout, pointerX = pointerX, pointerY = contentY)
+                ?: badges.tooltip(layout.badges, controller.state, pointerX = pointerX, pointerY = contentY)
+                ?: statistics?.let { cards.tooltip(layout, it, pointerX = pointerX, pointerY = contentY) ?: wins.tooltip(layout, pointerX = pointerX, pointerY = contentY) }
             lines?.let { context.renderComponentTooltip(font, it, mouseX, mouseY) }
         }
         dropdown.render(context, font, height, mouseX, mouseY)
@@ -382,6 +391,14 @@ internal class PlayerStatisticsScreen(
             name = Component.literal(controller.state.response?.playerName ?: playerName.orEmpty()),
             detail = if (controller.showsPreviousConditions) Component.translatable(MinecraftHistoryScreenKeys.LOADING) else controller.state.response?.statistics?.let(::totalsText),
             note = accessNote(),
+        )
+        badges.render(
+            context = context,
+            row = layout.badges,
+            offset = offset,
+            state = controller.state,
+            pointerX = pointerX,
+            pointerY = if (pointerY in layout.contentTop until layout.contentBottom) pointerY else OUTSIDE,
         )
         if (controller.state.sharing != null) {
             context.drawString(font, VISIBILITY_LABEL, layout.visibilityLabelX, offset + layout.visibility.y + layout.labelInset, ScreenRendering.TEXT_COLOR)
@@ -430,6 +447,49 @@ internal class PlayerStatisticsScreen(
         }
     }
 
+    /**
+     * 點擊徽章或「+N」。
+     *
+     * @param layout 目前版面。
+     * @param x 水平座標。
+     * @param y 垂直座標，以內容上界為 0。
+     * @return 點到可以操作的徽章或按鈕時為 true。
+     */
+    private fun clickBadges(layout: PlayerStatisticsLayout, x: Double, y: Double): Boolean {
+        if (layout.badges.toggle?.contains(x, y) == true) {
+            badgesExpanded = !badgesExpanded
+            return true
+        }
+        val badge = layout.badges.badgeAt(x, y)?.let(controller.state.badges::getOrNull) ?: return false
+        if (!controller.state.canPinBadges) return false
+        controller.toggleBadgePin(badge.id)
+        return true
+    }
+
+    /**
+     * 自動測試用：徽章或「+N」目前的位置與說明。
+     *
+     * @param badgeId 進度的識別碼。null 時為「+N」或收合按鈕。
+     * @return 位置與說明。沒有顯示時為 null。
+     */
+    @MahjongCraftPlatformApi
+    fun automationBadge(badgeId: String?): PlayerStatisticsScreenController.AutomationBadge? {
+        val layout = layout
+        val row = layout.badges
+        val bounds = if (badgeId == null) {
+            row.toggle
+        } else {
+            controller.state.badges.take(row.shownCount).indexOfFirst { it.id == badgeId }.takeIf { it >= 0 }?.let(row::badge)
+        } ?: return null
+        val x = bounds.x + bounds.width / 2
+        val y = bounds.y + bounds.height / 2
+        return PlayerStatisticsScreenController.AutomationBadge(
+            x = x,
+            y = contentOffset(layout) + y,
+            tooltip = badges.tooltip(row, controller.state, pointerX = x, pointerY = y).orEmpty().map { it.string },
+        )
+    }
+
     /** 展開或收合和牌條目達成次數。 */
     private fun togglePatterns() {
         patternsExpanded = !patternsExpanded
@@ -466,6 +526,7 @@ internal class PlayerStatisticsScreen(
         val overScrollbar = layout.frame.isOverScrollbar(mouseX = mouseX, mouseY = mouseY, top = layout.contentTop, bottom = layout.contentBottom)
         if (button == 0 && overScrollbar && scrolling.press(mouseY = mouseY, layout = layout, contentHeight = cardsHeight(layout))) return true
         val inContent = mouseY >= layout.contentTop && mouseY < layout.contentBottom
+        if (button == 0 && inContent && clickBadges(layout, mouseX, mouseY - contentOffset(layout))) return true
         if (button == 0 && inContent && layout.patternsHeader?.contains(mouseX, mouseY - contentOffset(layout)) == true) {
             togglePatterns()
             return true

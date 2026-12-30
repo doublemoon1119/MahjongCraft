@@ -47,6 +47,21 @@ A complete file for Minecraft 1.21.1, granted after 50 wins with ippatsu:
 }
 ```
 
+### Badges in Match Data
+
+Match Data shows the challenge and goal advancements a player has as badges. An advancement becomes a badge when its
+`frame` is `challenge` or `goal` and it belongs to the tab of the selected rule or to the general mahjong tab, so its
+topmost parent is one of these:
+
+| Tab | Shown for |
+| --- | --- |
+| `mahjongcraft:mahjong/root` | Every rule |
+| `mahjongcraft:riichi/root` | Riichi mahjong, with four and with three players |
+| `mahjongcraft:taiwan/root` | Taiwan mahjong |
+| `mahjongcraft:sichuan/root` | Sichuan mahjong |
+| `mahjongcraft:guobiao/root` | Guobiao mahjong |
+| `mahjongcraft:hongkong/root` | Hong Kong mahjong |
+
 ### Changing an advancement of the mod
 
 A file with the same path as one of the mod replaces it. For example,

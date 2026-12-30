@@ -13,7 +13,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.His
  * - 工具列由左到右為「規則」「範圍」「對手」的標籤與選擇按鈕，重新整理靠右。寬度放不下時改排兩列：第一列為規則與重新整理，
  *   第二列為範圍與對手。
  * - 卡片由上到下為玩家、三個主要數字、名次比例與最近名次、近期最大和牌、詳細資訊、和牌條目達成次數。名次比例與最近名次在內容夠寬時並排。
- * - 玩家卡片右側放公開範圍與查看其他玩家；內容較窄時移到名稱下方的第二列。
+ * - 玩家卡片右側放公開範圍與查看其他玩家；內容較窄時移到名稱下方的第二列。有徽章時排在最下方。
  * - 卡片位置以內容上界為 0 計算，繪製時扣掉捲動偏移。
  * - 純資料，不依賴任何 Minecraft 型別。文字寬度由呼叫端量好傳入。
  *
@@ -29,6 +29,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.His
  * @property winTilesHeight 近期最大和牌的牌列高度。沒有牌列時為 0。
  * @property winLineCount 近期最大和牌的文字行數。
  * @property patternCount 展開後的和牌條目數。收合時為 0，規則不累計和牌條目時為 null。
+ * @property badgeCount 徽章數。
+ * @property badgesExpanded 是否展開全部徽章。
  */
 internal data class PlayerStatisticsLayout(
     val windowWidth: Int,
@@ -43,6 +45,8 @@ internal data class PlayerStatisticsLayout(
     val winTilesHeight: Int,
     val winLineCount: Int,
     val patternCount: Int?,
+    val badgeCount: Int,
+    val badgesExpanded: Boolean,
 ) : PixelScrollViewport {
     /** 內容寬度、底部按鈕列與捲軸位置。 */
     val frame: HistoryPageFrame = HistoryPageFrame(windowWidth = windowWidth, windowHeight = windowHeight)
@@ -112,8 +116,20 @@ internal data class PlayerStatisticsLayout(
     /** 玩家卡片的公開範圍與查看其他玩家是否在名稱下方另起一列。 */
     private val hasPlayerControlRow: Boolean = visibilityLabelWidth != null && !ranksBesideRecent
 
+    /** 玩家卡片中徽章以外的高度。 */
+    private val playerBaseHeight: Int = if (hasPlayerControlRow) PLAYER_HEIGHT + BUTTON_HEIGHT + ROW_GAP else PLAYER_HEIGHT
+
+    /** 徽章的排列，以內容上界為 0。 */
+    val badges: StatisticsBadgeRow = StatisticsBadgeRow(
+        left = frame.contentLeft + CARD_PADDING,
+        top = playerBaseHeight - BADGE_OVERLAP,
+        width = frame.contentWidth - CARD_PADDING * 2,
+        count = badgeCount,
+        expanded = badgesExpanded,
+    )
+
     /** 玩家卡片。 */
-    val player: Bounds = card(top = 0, height = if (hasPlayerControlRow) PLAYER_HEIGHT + BUTTON_HEIGHT + ROW_GAP else PLAYER_HEIGHT)
+    val player: Bounds = card(top = 0, height = if (badgeCount > 0) badges.top + badges.height + CARD_PADDING else playerBaseHeight)
 
     /** 玩家卡片中按鈕的上界，以內容上界為 0。 */
     private val playerControlTop: Int = if (hasPlayerControlRow) PLAYER_HEIGHT - ROW_GAP / 2 else (PLAYER_HEIGHT - BUTTON_HEIGHT) / 2
@@ -352,6 +368,9 @@ internal data class PlayerStatisticsLayout(
 
         /** 玩家卡片的高度。 */
         const val PLAYER_HEIGHT: Int = 36
+
+        /** 徽章往上佔用玩家卡片下方留白的高度。 */
+        const val BADGE_OVERLAP: Int = 2
 
         /** 玩家頭像的邊長。 */
         const val FACE_SIZE: Int = 24

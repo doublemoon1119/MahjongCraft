@@ -218,7 +218,7 @@ mahjongcraft:observer_decision S2CChannel to client com.doublemoon1119.mahjongcr
 mahjongcraft:observer_view S2CChannel to client observer_view_payload
 mahjongcraft:player_identity S2CChannel to client com.doublemoon1119.mahjongcraft.platform.minecraft.player.PlayerIdentityPayload max 8192 bytes
 mahjongcraft:player_statistics_request C2SChannel to server player_statistics_request max 4096 bytes
-mahjongcraft:player_statistics_response S2CChannel to client player_statistics_response max 131072 bytes
+mahjongcraft:player_statistics_response S2CChannel to client com.doublemoon1119.mahjongcraft.platform.minecraft.statistics.PlayerStatisticsPayload max 131072 bytes
 mahjongcraft:request_automatic_control_snapshot C2SChannel to server automatic_control_resync_request max 512 bytes
 mahjongcraft:request_snapshot C2SChannel to server kotlin.Unit max 64 bytes
 mahjongcraft:restore_auto_sort_hand C2SChannel to server kotlin.Boolean max 64 bytes
@@ -230,6 +230,8 @@ mahjongcraft:round_result S2CChannel to client com.doublemoon1119.mahjongcraft.p
 mahjongcraft:round_result_identity S2CRoundResultIdentityChannel to client binary frame
 mahjongcraft:set_auto_sort_hand C2SChannel to server kotlin.Boolean max 64 bytes
 mahjongcraft:settlement_page_confirmation C2SChannel to server com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.SettlementPageConfirmationDto max 256 bytes
+mahjongcraft:statistics_badge_pins_request C2SChannel to server com.doublemoon1119.mahjongcraft.platform.minecraft.statistics.StatisticsBadgePinsRequest max 16384 bytes
+mahjongcraft:statistics_badge_pins_response S2CChannel to client com.doublemoon1119.mahjongcraft.platform.minecraft.statistics.StatisticsBadgePinsResponse max 16384 bytes
 mahjongcraft:statistics_players_request C2SChannel to server statistics_players_request max 4096 bytes
 mahjongcraft:statistics_players_response S2CChannel to client statistics_players_response max 131072 bytes
 mahjongcraft:statistics_query_settings S2CChannel to client com.doublemoon1119.mahjongcraft.platform.minecraft.history.HistoryQuerySettingsPayload max 4096 bytes

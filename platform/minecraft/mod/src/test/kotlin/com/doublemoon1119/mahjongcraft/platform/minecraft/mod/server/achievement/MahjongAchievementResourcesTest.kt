@@ -4,8 +4,10 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.achievement.Achievemen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.achievement.PlayerStatisticsCondition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.achievement.PlayerStatisticsCount
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.MinecraftTestBootstrap
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.extension.BundledMinecraftMahjongExtensions
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.testsupport.mergedJsonResource
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.DataPackLayout
+import com.doublemoon1119.mahjongcraft.platform.minecraft.statistics.PlayerStatisticsItemDisplayRegistryImpl
 import com.doublemoon1119.mahjongcraft.rules.riichi.flow.RiichiStatisticsItems
 import com.doublemoon1119.mahjongcraft.rules.riichi.flow.RiichiWinSettlementIds
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.RiichiYakuType
@@ -23,6 +25,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 /** 驗證內建進度 JSON 與成果、統計、語系資料彼此一致，並驗證條件 JSON 的解析。 */
@@ -70,6 +73,22 @@ class MahjongAchievementResourcesTest {
         }
 
         assertEquals(KnownAchievementIds.ALL, referenced)
+    }
+
+    /** 每個內建規則登記的徽章分頁都是存在的最上層進度，其中有可以顯示的挑戰或目標類進度。 */
+    @Test
+    fun `every rule shows the badges of an existing tab`() {
+        val advancements = loadAdvancements()
+        val displays = PlayerStatisticsItemDisplayRegistryImpl()
+        BundledMinecraftMahjongExtensions.all.forEach { it.registerPlayerStatisticsItemDisplays(displays) }
+        fun rootOf(id: String): String = advancements.getValue(id).get("parent")?.asString?.let(::rootOf) ?: id
+        val badgeRoots = advancements.filterValues { json ->
+            json.getAsJsonObject("display")?.get("frame")?.asString in setOf("challenge", "goal")
+        }.keys.map(::rootOf).toSet()
+
+        val rules = setOf("riichi", "riichi_three_player", "taiwan", "guobiao", "hongkong", "sichuan").map { "mahjongcraft:$it" }
+        val registered = rules.map { rule -> assertNotNull(displays.findBadgeRoot(rule), "$rule has no badge tab") }.toSet()
+        assertEquals(badgeRoots, registered + "mahjongcraft:mahjong/root")
     }
 
     /** 台麻分支的層級與隱藏設定符合核定的成就清單。 */

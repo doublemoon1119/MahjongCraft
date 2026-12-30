@@ -41,6 +41,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.ent
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.get
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.invitation.RoomInvitationRequestDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.SettlementPageConfirmationDto
+import com.doublemoon1119.mahjongcraft.platform.minecraft.statistics.StatisticsBadgePinsRequest
 import com.doublemoon1119.mahjongcraft.rules.testing.bundledNetworkJson
 import io.netty.buffer.Unpooled
 import kotlinx.serialization.KSerializer
@@ -188,6 +189,7 @@ class WorldPacketRoutesTest {
             MahjongChannels.historyRoundStateRequest,
             MahjongChannels.playerStatisticsRequest,
             MahjongChannels.statisticsSharingRequest,
+            MahjongChannels.statisticsBadgePinsRequest,
             MahjongChannels.statisticsPlayersRequest,
         )
         val holder = WorldRuntimeHolder()
@@ -342,6 +344,11 @@ class WorldPacketRoutesTest {
                 channel = MahjongChannels.statisticsSharingRequest,
                 serializer = StatisticsSharingRequestDto.serializer(),
                 value = StatisticsSharingRequestDto(requestId = "sharing", action = StatisticsSharingActionDto.MAKE_PUBLIC, conditions = STATISTICS_CONDITIONS),
+            ),
+            Sample(
+                channel = MahjongChannels.statisticsBadgePinsRequest,
+                serializer = StatisticsBadgePinsRequest.serializer(),
+                value = StatisticsBadgePinsRequest(requestId = "pins", pinnedIds = listOf("mahjongcraft:riichi/yakuman")),
             ),
             Sample(
                 channel = MahjongChannels.statisticsPlayersRequest,

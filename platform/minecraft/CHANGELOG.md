@@ -88,6 +88,8 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
   explains it and `mahjongcraft:mahjong_achievement`, and lists the IDs.
 - Match data also shows the largest win of your last 10 matches with its tiles, and how often you achieved each yaku,
   tai pattern or fan.
+- Match data shows your challenge and goal advancements of the selected rule as badges below your name. Click a badge on
+  your own screen to pin it to the front; other players see the same order.
 - Sharing match data: a button posts your match data in the chat for everyone to open. It is private by default; a share
   of private data works for 10 minutes or until you stop sharing. You can also make it public, and search for the match
   data of other players, including offline ones. Server administrators may see private data.
@@ -238,6 +240,7 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
   以及某個役種的和牌次數。[資料包說明](https://github.com/doublemoon1119/MahjongCraft/blob/main/platform/minecraft/data-packs.md)（英文）
   說明它與 `mahjongcraft:mahjong_achievement` 的用法，並列出所有 ID。
 - 對局數據也會列出最近 10 場中最大的一次和牌與它的牌，以及各個役種、台型或番種達成過幾次。
+- 對局數據在名稱下方以徽章顯示目前規則的挑戰與目標類進度。在自己的畫面點擊徽章可以釘選到最前面，其他玩家看到的順序也相同。
 - 分享對局數據：按下「分享」會在聊天室送出訊息，所有玩家都能點開查看。對局數據預設只有自己看得到，這時分享在 10 分鐘內有效，
   也可以提前停止。可以改成公開，也可以搜尋其他玩家的對局數據，包括離線的玩家。伺服器管理員可能看得到未公開的對局數據。
 - 伺服器設定：`[statistics]` 可以開關對局數據、查看與分享，並設定預設的公開範圍、分享的間隔與有效時間。

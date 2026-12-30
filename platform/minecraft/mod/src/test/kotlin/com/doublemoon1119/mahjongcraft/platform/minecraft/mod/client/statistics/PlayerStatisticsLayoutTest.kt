@@ -69,6 +69,30 @@ class PlayerStatisticsLayoutTest {
         assertTrue(narrow.visibility.y > wide.visibility.y && narrow.player.height > wide.player.height)
     }
 
+    /** 收合時一列最多八個，其餘以「+N」表示；展開後全部顯示並換行，都在玩家卡片內且不碰到按鈕。 */
+    @Test
+    fun `badges stay inside the player card`() {
+        listOf(320, 480, 960).forEach { width ->
+            listOf(1, 8, 9, 40).forEach { count ->
+                listOf(false, true).forEach { expanded ->
+                    val layout = layout(width = width, badges = count, badgesExpanded = expanded)
+                    val row = layout.badges
+                    val parts = List(row.shownCount, row::badge) + listOfNotNull(row.toggle)
+                    parts.forEachIndexed { index, part ->
+                        assertTrue(part.x >= layout.player.x + PlayerStatisticsLayout.CARD_PADDING && part.right <= layout.player.right - PlayerStatisticsLayout.CARD_PADDING, "$width: $part")
+                        assertTrue(part.y >= layout.visibility.bottom && part.bottom < layout.player.bottom, "$width: $part")
+                        parts.drop(index + 1).forEach { assertTrue(part.isApartFrom(it), "$width: $part $it") }
+                    }
+                    assertEquals(count, row.shownCount + row.hiddenCount)
+                    if (expanded) assertEquals(0, row.hiddenCount) else assertEquals(minOf(count, StatisticsBadgeRow.COLLAPSED_COUNT), row.shownCount)
+                    assertEquals(count > StatisticsBadgeRow.COLLAPSED_COUNT, row.toggle != null)
+                    assertEquals(row.shownCount - 1, row.badge(row.shownCount - 1).let { row.badgeAt(it.x.toDouble(), it.y.toDouble()) })
+                }
+            }
+            assertEquals(layout(width = width).player.height + StatisticsBadgeRow.SIZE + 4, layout(width = width, badges = 1).player.height)
+        }
+    }
+
     /** 有狀態文字時卡片往下移，讓出文字的位置，卡片下界不變。 */
     @Test
     fun `the status line gets its own space`() {
@@ -106,9 +130,11 @@ class PlayerStatisticsLayoutTest {
      * @param ranks 名次數。
      * @param hasStatus 是否有狀態文字。
      * @param patterns 展開後的和牌條目數。
+     * @param badges 徽章數。
+     * @param badgesExpanded 是否展開全部徽章。
      * @return 版面。
      */
-    private fun layout(width: Int, ranks: Int = 4, hasStatus: Boolean = false, patterns: Int? = 0) = PlayerStatisticsLayout(
+    private fun layout(width: Int, ranks: Int = 4, hasStatus: Boolean = false, patterns: Int? = 0, badges: Int = 0, badgesExpanded: Boolean = false) = PlayerStatisticsLayout(
         windowWidth = width,
         windowHeight = 240,
         ruleLabelWidth = LABEL_WIDTH,
@@ -121,6 +147,8 @@ class PlayerStatisticsLayoutTest {
         winTilesHeight = 24,
         winLineCount = 2,
         patternCount = patterns,
+        badgeCount = badges,
+        badgesExpanded = badgesExpanded,
     )
 
     /**

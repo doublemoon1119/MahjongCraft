@@ -110,6 +110,28 @@ class SqliteMatchStatisticsStoreTest {
         }
     }
 
+    /** 釘選的徽章依排列的順序保留，新的內容取代舊的，不影響其他玩家與公開範圍。 */
+    @Test
+    fun `pinned badges keep their order`() = runTest {
+        val path = newPath()
+        open(path).apply {
+            writeVisibility(first, PlayerStatisticsVisibility.PUBLIC)
+            writePinnedBadgeIds(first, listOf("test:a", "test:b"))
+            writePinnedBadgeIds(second, listOf("test:a"))
+            writePinnedBadgeIds(first, listOf("test:c", "test:a"))
+            close()
+        }
+
+        open(path).apply {
+            assertEquals(listOf("test:c", "test:a"), readPinnedBadgeIds(first))
+            assertEquals(listOf("test:a"), readPinnedBadgeIds(second))
+            assertEquals(PlayerStatisticsVisibility.PUBLIC, readPlayers(setOf(first)).getValue(first).visibility)
+            writePinnedBadgeIds(first, emptyList())
+            assertEquals(emptyList(), readPinnedBadgeIds(first))
+            close()
+        }
+    }
+
     /** 對局跨越關閉與重新開啟時，之前記下的和牌仍然列入。 */
     @Test
     fun `a match continues after reopening`() = runTest {

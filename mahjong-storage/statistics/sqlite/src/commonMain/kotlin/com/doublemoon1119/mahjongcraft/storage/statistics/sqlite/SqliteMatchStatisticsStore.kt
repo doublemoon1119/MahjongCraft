@@ -197,6 +197,18 @@ class SqliteMatchStatisticsStore private constructor(
         Unit
     }
 
+    override suspend fun readPinnedBadgeIds(playerId: Uuid): List<String> = sqlite.transaction {
+        database.statisticsPinnedBadgeQueries.selectForPlayer(playerId.toString()).awaitAsList()
+    }
+
+    override suspend fun writePinnedBadgeIds(playerId: Uuid, badgeIds: List<String>) {
+        require(badgeIds.size == badgeIds.toSet().size) { "Pinned badges must not repeat" }
+        sqlite.writeTransaction {
+            database.statisticsPinnedBadgeQueries.deleteForPlayer(playerId.toString())
+            badgeIds.forEachIndexed { index, badgeId -> database.statisticsPinnedBadgeQueries.insert(playerId.toString(), index.toLong(), badgeId) }
+        }
+    }
+
     /**
      * 記下一場開始的對局，取代同一場先前的全部內容。
      *

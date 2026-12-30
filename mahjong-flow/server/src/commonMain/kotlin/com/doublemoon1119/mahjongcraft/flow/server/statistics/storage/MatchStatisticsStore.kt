@@ -95,6 +95,22 @@ interface MatchStatisticsStore {
      */
     suspend fun writeVisibility(playerId: Uuid, visibility: PlayerStatisticsVisibility)
 
+    /**
+     * 查詢玩家釘選的徽章。徽章的內容由平台決定，這裡只保存 ID。
+     *
+     * @param playerId 玩家 UUID。
+     * @return 徽章 ID，依玩家排列的順序。沒有釘選時為空。
+     */
+    suspend fun readPinnedBadgeIds(playerId: Uuid): List<String>
+
+    /**
+     * 以新的內容取代玩家釘選的徽章。
+     *
+     * @param playerId 玩家 UUID。
+     * @param badgeIds 徽章 ID，依顯示順序排列，不得重複。
+     */
+    suspend fun writePinnedBadgeIds(playerId: Uuid, badgeIds: List<String>)
+
     /** 查詢的上限。 */
     companion object {
         /** 一次 [readPlayers] 最多查詢的玩家數。 */
