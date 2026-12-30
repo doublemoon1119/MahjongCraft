@@ -93,6 +93,9 @@ project(":mahjong-storage:common:testing").name = "mahjong-storage-common-testin
 include(":mahjong-storage:history")
 include(":mahjong-storage:history:sqlite")
 project(":mahjong-storage:history:sqlite").name = "mahjong-storage-history-sqlite"
+include(":mahjong-storage:statistics")
+include(":mahjong-storage:statistics:sqlite")
+project(":mahjong-storage:statistics:sqlite").name = "mahjong-storage-statistics-sqlite"
 include(":mahjong-rules")
 include(":mahjong-rules:testing")
 project(":mahjong-rules:testing").name = "mahjong-rules-testing"

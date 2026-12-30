@@ -77,6 +77,9 @@ Storage backend layer.
     nothing about a particular kind of data.
   - `:mahjong-storage:history:mahjong-storage-history-sqlite` (`mahjong-storage/history/sqlite`): Game
     record storage in one SQLite database file, and the history writer that fills it.
+  - `:mahjong-storage:statistics:mahjong-storage-statistics-sqlite` (`mahjong-storage/statistics/sqlite`):
+    Player statistics in a SQLite database file of their own, so that removing game records does not change
+    them.
 - **Dependencies**: Implements storage contracts defined in `:mahjong-flow:mahjong-flow-server` and stores the
   formats of `:mahjong-format:mahjong-format-persistence`.
 - **Boundary**: Storage modules for different data share code only through `common` and do not depend on each

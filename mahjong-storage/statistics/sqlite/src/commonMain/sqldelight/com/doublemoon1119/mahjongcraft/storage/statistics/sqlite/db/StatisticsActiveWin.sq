@@ -1,0 +1,24 @@
+-- 對局中已經發生的和牌結算，每位有關的玩家一列。revision 為結算交易的決策修訂。
+CREATE TABLE statistics_active_win (
+    match_id TEXT NOT NULL,
+    revision INTEGER NOT NULL,
+    player_id TEXT NOT NULL,
+    round_serial INTEGER NOT NULL,
+    won INTEGER NOT NULL,
+    self_drawn INTEGER NOT NULL,
+    dealt_in INTEGER NOT NULL,
+    CONSTRAINT pk_statistics_active_win PRIMARY KEY (match_id, revision, player_id),
+    CONSTRAINT chk_statistics_active_win_flags CHECK (won IN (0, 1) AND self_drawn IN (0, 1) AND dealt_in IN (0, 1))
+);
+
+insert:
+INSERT INTO statistics_active_win (match_id, revision, player_id, round_serial, won, self_drawn, dealt_in) VALUES (?, ?, ?, ?, ?, ?, ?);
+
+selectForMatch:
+SELECT revision, player_id, round_serial, won, self_drawn, dealt_in FROM statistics_active_win WHERE match_id = ? ORDER BY revision;
+
+deleteFromRevision:
+DELETE FROM statistics_active_win WHERE match_id = ? AND revision >= ?;
+
+deleteForMatch:
+DELETE FROM statistics_active_win WHERE match_id = ?;

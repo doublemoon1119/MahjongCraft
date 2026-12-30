@@ -1,0 +1,5 @@
+-- 資料庫結構版本，只有編號 1 這一列。
+CREATE TABLE statistics_schema_version (
+    id INTEGER NOT NULL PRIMARY KEY CHECK (id = 1),
+    version INTEGER NOT NULL
+);

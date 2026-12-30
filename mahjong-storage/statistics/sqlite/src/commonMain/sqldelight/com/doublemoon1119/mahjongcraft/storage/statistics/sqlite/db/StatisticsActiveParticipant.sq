@@ -1,0 +1,17 @@
+-- 對局在開局時的玩家，is_ai 為 1 表示當時由 AI 操控。
+CREATE TABLE statistics_active_participant (
+    match_id TEXT NOT NULL,
+    player_id TEXT NOT NULL,
+    is_ai INTEGER NOT NULL,
+    CONSTRAINT pk_statistics_active_participant PRIMARY KEY (match_id, player_id),
+    CONSTRAINT chk_statistics_active_participant_is_ai CHECK (is_ai IN (0, 1))
+);
+
+insert:
+INSERT INTO statistics_active_participant (match_id, player_id, is_ai) VALUES (?, ?, ?);
+
+selectForMatch:
+SELECT player_id, is_ai FROM statistics_active_participant WHERE match_id = ?;
+
+deleteForMatch:
+DELETE FROM statistics_active_participant WHERE match_id = ?;
