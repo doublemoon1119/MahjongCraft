@@ -25,6 +25,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.Ga
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.GameConfigPresentationRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.HistoryTileSetAsideDisplayRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.MinecraftTileAssetRegistrar
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.PlayerStatisticsItemDisplayRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.PublicPlayerIndicatorDisplayRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.RoundInfoLineDisplayRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.RuleCatalogueRegistrar
@@ -44,6 +45,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.WinS
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.sound.v0.BuiltInGameActionSoundIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.sound.v0.GameActionSoundDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.sound.v0.GameActionSoundPresentation
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.statistics.v0.StatisticsWinDisplayDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.BuiltInRoundInfoLineKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.RoundInfoArgument
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.RoundInfoLine
@@ -73,6 +75,17 @@ import com.doublemoon1119.mahjongcraft.rules.sichuan.platform.minecraft.text.Sic
 /** 四川麻將在 Minecraft 的呈現：設定畫面、開局選擇與定缺標示、局況、已和的牌、結算番種、圖鑑與進度。 */
 object SichuanMinecraftMahjongExtension : MinecraftMahjongExtension {
     override val id: String = MahjongCraftMetadata.id("sichuan")
+
+    /** 對局數據中和牌使用的文字。 */
+    override fun registerPlayerStatisticsItemDisplays(registry: PlayerStatisticsItemDisplayRegistrar) {
+        registry.registerWin(
+            definition = StatisticsWinDisplayDefinition(
+                ruleModuleId = SichuanRuleModuleIds.SICHUAN,
+                patternsNameKey = SichuanTranslationKeys.STATISTICS_PATTERNS,
+                sizeText = { quantities -> quantities[SichuanWinSettlementIds.FAN_TOTAL_FIELD]?.let(SichuanWinSettlementDetailTexts.fanTotalText::quantities) },
+            ),
+        )
+    }
 
     override fun registerTileAssets(registry: MinecraftTileAssetRegistrar) {
         registry.register(MinecraftRuleTileAppearanceDefinition(SichuanRuleModuleIds.SICHUAN, BuiltInMinecraftTileAppearanceIds.DEFAULT))

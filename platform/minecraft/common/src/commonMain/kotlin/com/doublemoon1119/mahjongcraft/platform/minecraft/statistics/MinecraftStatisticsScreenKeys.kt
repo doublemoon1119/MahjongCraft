@@ -107,6 +107,30 @@ object MinecraftStatisticsScreenKeys {
     /** 詳細資訊段落標題。 */
     const val DETAILS = "mahjongcraft.statistics_screen.details"
 
+    /** 近期最大和牌卡片的標題。 */
+    const val RECENT_WIN = "mahjongcraft.statistics_screen.recent_win"
+
+    /** 近期最大和牌的說明，參數為場數。 */
+    const val RECENT_WIN_TOOLTIP = "mahjongcraft.statistics_screen.recent_win.tooltip"
+
+    /** 最近幾場沒有和牌，參數為場數。 */
+    const val RECENT_WIN_NONE = "mahjongcraft.statistics_screen.recent_win.none"
+
+    /** 和牌的得分。 */
+    const val RECENT_WIN_POINTS = "mahjongcraft.statistics_screen.recent_win.points"
+
+    /** 沒有登記標題的規則使用的和牌條目達成次數標題。 */
+    const val PATTERNS = "mahjongcraft.statistics_screen.patterns"
+
+    /** 和牌條目達成次數的說明。 */
+    const val PATTERNS_TOOLTIP = "mahjongcraft.statistics_screen.patterns.tooltip"
+
+    /** 一個和牌條目的次數。 */
+    const val PATTERNS_COUNT = "mahjongcraft.statistics_screen.patterns.count"
+
+    /** 還沒有達成過任何和牌條目。 */
+    const val PATTERNS_NONE = "mahjongcraft.statistics_screen.patterns.none"
+
     /** 自摸率。 */
     const val SELF_DRAW_RATE = "mahjongcraft.statistics_screen.self_draw_rate"
 

@@ -7,7 +7,10 @@ import com.doublemoon1119.mahjongcraft.ai.api.registration.v0.ExtensionGameActio
 import com.doublemoon1119.mahjongcraft.ai.api.registration.v0.OpponentModelRegistrar
 import com.doublemoon1119.mahjongcraft.ai.api.registration.v0.RuleDecisionAiRegistrar
 import com.doublemoon1119.mahjongcraft.extension.MahjongExtension
+import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.PlayerStatisticsItemsDefinition
+import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.StatisticsWinPatterns
 import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.WinCelebrationCueResolverDefinition
+import com.doublemoon1119.mahjongcraft.flow.api.registration.v0.PlayerStatisticsItemRegistrar
 import com.doublemoon1119.mahjongcraft.flow.api.registration.v0.WinCelebrationCueResolverRegistrar
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
@@ -33,6 +36,7 @@ import com.doublemoon1119.mahjongcraft.rules.guobiao.ai.GuobiaoRevealFlowerAiHan
 import com.doublemoon1119.mahjongcraft.rules.guobiao.ai.GuobiaoRuleDecisionAi
 import com.doublemoon1119.mahjongcraft.rules.guobiao.flow.GuobiaoRevealFlowerCommand
 import com.doublemoon1119.mahjongcraft.rules.guobiao.flow.GuobiaoWinCelebrationCueResolver
+import com.doublemoon1119.mahjongcraft.rules.guobiao.flow.GuobiaoWinSettlementIds
 import com.doublemoon1119.mahjongcraft.rules.guobiao.flow.server.GuobiaoFlowerRuleDecisionResolver
 import com.doublemoon1119.mahjongcraft.rules.guobiao.flow.server.GuobiaoWinSettlementDetailResolver
 import com.doublemoon1119.mahjongcraft.rules.guobiao.format.persistence.GuobiaoExhaustiveDrawReasonPersistenceDto
@@ -119,6 +123,17 @@ object GuobiaoMahjongExtension : MahjongExtension {
                     ): Outcome<Unit, GameError> = context.declareTileSetAside(gameId, playerId, GUOBIAO_REVEAL_FLOWER_ACTION)
                 }
             },
+        )
+    }
+
+    /** 以包含花牌的總番數比較和牌的大小。 */
+    override fun registerPlayerStatisticsItems(registry: PlayerStatisticsItemRegistrar) {
+        registry.register(
+            definition = PlayerStatisticsItemsDefinition(
+                ruleModuleId = GuobiaoRuleModuleIds.GUOBIAO,
+                winPatterns = StatisticsWinPatterns(GuobiaoWinSettlementIds.FAN_FIELD),
+                winSize = { win -> win.quantity(GuobiaoWinSettlementIds.FAN_TOTAL_FIELD, GuobiaoWinSettlementIds.FAN_UNIT) ?: win.points },
+            ),
         )
     }
 

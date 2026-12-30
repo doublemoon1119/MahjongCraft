@@ -39,6 +39,9 @@ private val statisticsSchemaColumns: Map<String, List<String>> = mapOf(
     "statistics_active_participant" to listOf("match_id", "player_id", "is_ai"),
     "statistics_active_win" to listOf("match_id", "revision", "player_id", "round_serial", "won", "self_drawn", "dealt_in"),
     "statistics_active_item" to listOf("match_id", "revision", "player_id", "item_id", "round_serial", "amount"),
+    "statistics_active_win_record" to listOf("match_id", "revision", "player_id", "record"),
+    "statistics_player_match_pattern" to listOf("player_id", "match_id", "pattern_id", "win_count"),
+    "statistics_player_match_win" to listOf("player_id", "match_id", "size", "hand"),
     "statistics_player_match_item" to listOf("player_id", "match_id", "item_id", "total", "base"),
     "statistics_player_match" to listOf(
         "player_id",

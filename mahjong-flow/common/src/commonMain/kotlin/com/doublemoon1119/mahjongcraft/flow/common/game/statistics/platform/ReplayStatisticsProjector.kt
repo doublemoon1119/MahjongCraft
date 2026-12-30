@@ -11,11 +11,14 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryAc
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryReplayFact
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryReplayPlayerIdentity
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryRoundOutcome
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryRoundState
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryWinDetailField
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryWinDetailValue
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryWinnerDetails
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementDetailField
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementDetailValue
 import com.doublemoon1119.mahjongcraft.logic.MahjongCraftPlatformApi
+import com.doublemoon1119.mahjongcraft.logic.base.TileOrder
 import com.doublemoon1119.mahjongcraft.logic.config.MahjongRuleConfig
 import kotlin.uuid.Uuid
 
@@ -26,12 +29,14 @@ import kotlin.uuid.Uuid
  *
  * @property ruleModuleId 規則模組 ID。
  * @property ruleConfig 這場對局的規則設定。
+ * @property tileOrder 這個規則的牌序。
  * @property evaluator 計算登記的統計項目。
  */
 @MahjongCraftPlatformApi
 class ReplayStatisticsProjector(
     private val ruleModuleId: String,
     private val ruleConfig: MahjongRuleConfig,
+    private val tileOrder: TileOrder,
     private val evaluator: PlayerStatisticsItemEvaluator,
 ) {
     /** 已經傳入的交易，等到知道座位上的玩家後才計算。 */
@@ -76,13 +81,17 @@ class ReplayStatisticsProjector(
             finalScoresByPlayerId = finalScoresByPlayerId,
             itemKinds = evaluator.kindsOf(ruleModuleId),
         )
+        val wins = transactions.associateWith { wins(it, playerIdsBySeat) }
         return CompletedMatchStatistics.calculate(
             matchId = matchId,
             ruleModuleId = ruleModuleId,
             endedAtEpochMillis = endedAtEpochMillis,
             participants = participants,
             wins = transactions.mapNotNull { roundWin(it, playerIdsBySeat) },
-            contributions = transactions.flatMap { contributions(it, playerIdsBySeat) } + evaluator.onMatchCompleted(ruleModuleId, ruleConfig, reasonId, result),
+            contributions = transactions.flatMap { contributions(it, wins.getValue(it), playerIdsBySeat) } + evaluator.onMatchCompleted(ruleModuleId, ruleConfig, reasonId, result),
+            winRecords = wins.flatMap { (transaction, settled) ->
+                settled.map { won -> evaluator.recordWin(ruleModuleId, playerIdsBySeat.getValue(won.details.seatIndex), won.win) { size -> won.hand(size, transaction.stateAfterWin, tileOrder) } }
+            },
             result = result,
         )
     }
@@ -112,36 +121,47 @@ class ReplayStatisticsProjector(
      * 計算一筆交易列入的統計項目。
      *
      * @param transaction 牌譜的交易。
+     * @param settledWins 這筆交易中各個贏家的和牌。
      * @param playerIdsBySeat 以座位索引的玩家。
      * @return 列入的項目，同一位玩家的同一個項目只有一筆。
      */
-    private fun contributions(transaction: ReplayStatisticsTransaction, playerIdsBySeat: Map<Int, Uuid>): List<StatisticsContribution> {
+    private fun contributions(transaction: ReplayStatisticsTransaction, settledWins: List<SettledWin>, playerIdsBySeat: Map<Int, Uuid>): List<StatisticsContribution> {
         val roundSerial = transaction.roundNumber - 1
         val actions = transaction.facts.mapNotNull { fact -> action(fact, awaitsReaction = transaction.awaitsReaction, awaitsRobbing = transaction.awaitsRobbing) }
             .flatMap { (seat, action) -> evaluator.onAction(ruleModuleId, playerIdsBySeat.getValue(seat), roundSerial, action) }
+        val wins = settledWins.flatMap { evaluator.onWin(ruleModuleId, playerIdsBySeat.getValue(it.details.seatIndex), roundSerial, it.win) }
+        return (actions + wins).distinctBy { it.playerId to it.itemId }
+    }
+
+    /**
+     * 取得一筆交易中各個贏家的和牌。
+     *
+     * @param transaction 牌譜的交易。
+     * @param playerIdsBySeat 以座位索引的玩家。
+     * @return 每位贏家一筆。
+     */
+    private fun wins(transaction: ReplayStatisticsTransaction, playerIdsBySeat: Map<Int, Uuid>): List<SettledWin> {
         val settlements = transaction.winSettlements()
         val methods = methods(transaction, settlements)
-        val wins = settlements.flatMap { outcome ->
-            outcome.winnerDetails.flatMap { winner ->
+        return settlements.flatMap { outcome ->
+            outcome.winnerDetails.map { winner ->
                 val seat = winner.seatIndex
-                val playerId = playerIdsBySeat.getValue(seat)
                 val method = methods.methodOf(seat)
-                evaluator.onWin(
-                    ruleModuleId = ruleModuleId,
-                    playerId = playerId,
-                    roundSerial = roundSerial,
+                val fields = winner.detailFields.map { it.toSettlementField() }
+                SettledWin(
+                    details = winner,
+                    detailFields = fields,
                     win = StatisticsWin(
                         outcomeId = outcome.reasonId,
                         method = method,
                         turn = winTurn(discardCount = transaction.discardCountsBySeat.getValue(seat), method = method),
                         scoreChange = outcome.scoreChangesBySeat.getValue(seat),
                         paymentReasons = outcome.paymentReasonsBySeat[seat].orEmpty(),
-                        detailFields = GameWinEventProjector.detailFields(playerId, winner.detailFields.map { it.toSettlementField() }),
+                        detailFields = GameWinEventProjector.detailFields(playerIdsBySeat.getValue(seat), fields),
                     ),
                 )
             }
-        }
-        return (actions + wins).distinctBy { it.playerId to it.itemId }
+        }.distinctBy { it.details.seatIndex }
     }
 
     /**
@@ -194,6 +214,40 @@ class ReplayStatisticsProjector(
     private fun ReplayStatisticsTransaction.winSettlements(): List<HistoryRoundOutcome> = facts.filterIsInstance<HistoryReplayFact.Completion>()
         .filter { it.typeKey == HistoryFactTypeKeys.WIN_SETTLED }
         .map { checkNotNull(it.outcome) { "A replay win must have an outcome" } }
+
+    /**
+     * 一位贏家在一次結算中的和牌。
+     *
+     * @property details 牌譜的和牌詳情與手牌。
+     * @property detailFields 換成對局中格式的和牌詳情。
+     * @property win 提供規則判斷的和牌內容。
+     */
+    private class SettledWin(val details: HistoryWinnerDetails, val detailFields: List<WinSettlementDetailField>, val win: StatisticsWin) {
+        /**
+         * 取得和牌的牌面。
+         *
+         * @param size 和牌的大小。
+         * @param state 結算後的桌況。
+         * @param tileOrder 規則的牌序。
+         * @return 和牌的大小、牌面與詳情。
+         */
+        fun hand(size: Int, state: HistoryRoundState?, tileOrder: TileOrder): StatisticsWonHand {
+            val faces = checkNotNull(state) { "A replay win must have the table after it" }.tileCatalog.tiles
+            return StatisticsWonHand(
+                size = size,
+                points = win.points,
+                standingTiles = details.hand?.standingTiles.orEmpty().map { faces[it.tileIndex] }.sortedWith(compareBy(tileOrder) { it.tile }),
+                winningTile = details.hand?.winningTile?.let { faces[it.tileIndex] },
+                melds = state.players.first { it.initialSeatIndex == details.seatIndex }.melds.map { meld ->
+                    StatisticsWonMeld(
+                        tiles = meld.tiles.map { faces[it.tileIndex] },
+                        faceDownIndexes = meld.tiles.indices.filterTo(mutableSetOf()) { meld.tiles[it] in meld.faceDownTileIds },
+                    )
+                },
+                detailFields = detailFields,
+            )
+        }
+    }
 }
 
 /** 換成對局中的和牌詳情欄位。 */

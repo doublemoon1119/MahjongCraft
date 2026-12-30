@@ -17,6 +17,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.Play
 import com.doublemoon1119.mahjongcraft.flow.server.statistics.storage.MatchStatisticsStore
 import com.doublemoon1119.mahjongcraft.flow.server.statistics.storage.StatisticsPlayerRecord
 import com.doublemoon1119.mahjongcraft.logic.base.Wind
+import com.doublemoon1119.mahjongcraft.logic.registry.ComponentRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.registry.platform.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
@@ -128,7 +129,7 @@ class MatchStatisticsRecorderTest {
 
     /** @return 時間固定的記錄器。 */
     private fun recorder() = MatchStatisticsRecorder(
-        projector = MatchStatisticsProjector(MahjongModuleRegistryImpl().also(::registerBundledRuleModules), PlayerStatisticsItemEvaluator(PlayerStatisticsItemRegistry())),
+        projector = MatchStatisticsProjector(MahjongModuleRegistryImpl().also(::registerBundledRuleModules), PlayerStatisticsItemEvaluator(PlayerStatisticsItemRegistry()), ComponentRegistryImpl()),
         isExcluded = excluded::contains,
         onFailure = failures::add,
         isRecording = { recording },

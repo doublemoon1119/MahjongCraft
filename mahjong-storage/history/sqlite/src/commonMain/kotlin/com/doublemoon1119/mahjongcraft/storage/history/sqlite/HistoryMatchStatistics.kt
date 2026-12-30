@@ -13,6 +13,7 @@ import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.ReplayR
 import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.parseBoundedReplayJson
 import com.doublemoon1119.mahjongcraft.logic.MahjongCraftPlatformApi
 import com.doublemoon1119.mahjongcraft.logic.config.MahjongRuleConfig
+import com.doublemoon1119.mahjongcraft.logic.registry.MahjongModuleRegistry
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.serialization.json.JsonObject
@@ -30,6 +31,7 @@ import kotlin.uuid.Uuid
  *
  * @param statistics 對局數據的儲存。
  * @param evaluator 計算登記的統計項目。
+ * @param moduleRegistry 取得對局的規則模組，用來依規則的牌序排列手牌。
  * @param pause 每場之間的停頓，讓補算不持續佔用處理器與資料庫。
  * @param retryDelay 牌譜資料庫忙碌時重試的間隔。
  * @return 全部牌譜都處理完時為 true。牌譜資料庫無法使用或存檔已經關閉時為 false，下次可以再次呼叫。
@@ -38,6 +40,7 @@ import kotlin.uuid.Uuid
 suspend fun HistoryOutboxWriter.importMatchStatistics(
     statistics: MatchStatisticsStore,
     evaluator: PlayerStatisticsItemEvaluator,
+    moduleRegistry: MahjongModuleRegistry,
     pause: Duration = 100.milliseconds,
     retryDelay: Duration = 1.seconds,
 ): Boolean {
@@ -48,7 +51,7 @@ suspend fun HistoryOutboxWriter.importMatchStatistics(
         page.entries.filter { match -> match.participants.any { it.aiStrategyId == null } }.forEach { match ->
             if (statistics.isCounted(Uuid.parse(match.matchId))) return@forEach
             val payload = whenAvailable(retryDelay) { replayPayload(match.matchId, sessionId) } ?: return false
-            if (payload is HistoryReplayPayloadRead.Found) calculateStatistics(match, payload.payload, evaluator)?.let { statistics.importCompleted(listOf(it)) }
+            if (payload is HistoryReplayPayloadRead.Found) calculateStatistics(match, payload.payload, evaluator, moduleRegistry)?.let { statistics.importCompleted(listOf(it)) }
             delay(pause)
         }
         cursor = page.nextCursor
@@ -117,12 +120,14 @@ private suspend fun HistoryOutboxWriter.replayPayload(matchId: String, sessionId
  * @param match 對局摘要。
  * @param payload 牌譜 JSON。
  * @param evaluator 計算登記的統計項目。
+ * @param moduleRegistry 取得對局的規則模組。
  * @return 對局數據。牌譜或規則設定無法讀取，或沒有保存最終名次時為 null。
  */
 private suspend fun HistoryOutboxWriter.calculateStatistics(
     match: SqliteHistoryQueryEntry,
     payload: String,
     evaluator: PlayerStatisticsItemEvaluator,
+    moduleRegistry: MahjongModuleRegistry,
 ): CompletedMatchStatistics? {
     val ranks = match.participants.associate { Uuid.parse(it.playerId) to (it.finalRank ?: return null) }
     val scores = match.participants.associate { Uuid.parse(it.playerId) to (it.finalScore ?: return null) }
@@ -130,9 +135,11 @@ private suspend fun HistoryOutboxWriter.calculateStatistics(
     val ruleModuleId = match.ruleId ?: return null
     val endedAtEpochMillis = match.endedAtEpochMillis ?: return null
     val document = (parseBoundedReplayJson(payload) as? ReplayReadResult.Success)?.value ?: return null
+    val ruleConfig = ruleConfig(document, matchId) ?: return null
     val projector = ReplayStatisticsProjector(
         ruleModuleId = ruleModuleId,
-        ruleConfig = ruleConfig(document, matchId) ?: return null,
+        ruleConfig = ruleConfig,
+        tileOrder = moduleRegistry.getModule(ruleConfig).tileOrder,
         evaluator = evaluator,
     )
     val read = CompactReplayRoundReader(replayRegistries.componentViews).readMatchFacts(document, matchId, projector::visit)

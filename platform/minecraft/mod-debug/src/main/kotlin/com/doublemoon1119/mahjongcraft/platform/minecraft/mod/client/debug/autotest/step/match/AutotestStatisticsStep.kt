@@ -1,16 +1,23 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.step.match
 
 import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.PlayerStatisticsItem
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementDetailField
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementDetailValue
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementQuantity
 import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.CompletedMatchStatistics
 import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.PlayerMatchStatistics
 import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.PlayerStatisticsItemCount
 import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.PlayerStatisticsItemRegistry
 import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.PlayerStatisticsQuery
 import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.PlayerStatisticsVisibility
+import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.StatisticsWonHand
+import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.StatisticsWonMeld
 import com.doublemoon1119.mahjongcraft.flow.server.statistics.storage.MatchStatisticsStore
 import com.doublemoon1119.mahjongcraft.format.protocol.message.StatisticsHumanFilterDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.StatisticsSharingActionDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.toDomain
+import com.doublemoon1119.mahjongcraft.logic.base.Tile
+import com.doublemoon1119.mahjongcraft.logic.base.TileFaceView
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestContext
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestRuntime
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStep
@@ -27,6 +34,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.Aut
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestWaitResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.statistics.PlayerStatisticsQueryService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftMessageKeys
+import com.doublemoon1119.mahjongcraft.rules.riichi.flow.RiichiWinSettlementIds
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.RiichiYakuType
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import org.koin.core.context.GlobalContext
@@ -34,7 +43,7 @@ import kotlin.uuid.Uuid
 import kotlin.uuid.toKotlinUuid
 
 /**
- * 對局數據畫面：以指令開啟，依規則與對手篩選，並在小視窗與沒有符合的對局時截圖。接著分享、公開，並從玩家清單與分享查看另一位玩家。
+ * 對局數據畫面：以指令開啟，依規則與對手篩選，展開役種達成次數，並在小視窗與沒有符合的對局時截圖。接著分享、公開，並從玩家清單與分享查看另一位玩家。
  *
  * 接著依伺服器停止記錄、關閉查閱與更換主題的狀態各截圖一次。
  *
@@ -57,6 +66,7 @@ internal object AutotestStatisticsStep : AutotestStep {
             if (!context.show(RIICHI, StatisticsHumanFilterDto.ALL, minimum = RIICHI_RANKS.size)) return
             context.screenshot("statistics-riichi")
             context.withSmallInterface { context.screenshot("statistics-small") }
+            context.showPatterns()
             if (!context.show(THREE_PLAYER_RIICHI, StatisticsHumanFilterDto.ALL, minimum = THREE_PLAYER_RANKS.size)) return
             context.screenshot("statistics-three-player")
             if (!context.show(THREE_PLAYER_RIICHI, StatisticsHumanFilterDto.HUMANS_ONLY, minimum = 0)) return
@@ -67,6 +77,19 @@ internal object AutotestStatisticsStep : AutotestStep {
         } finally {
             queries().automationTreatsWorldAsShared = false
             context.client.setScreen(null)
+        }
+    }
+
+    /** 展開役種達成次數並捲到最下方，在一般與小視窗各截圖一次。 */
+    private suspend fun AutotestContext.showPatterns() {
+        val shown = screens().automationResponse()?.statistics
+        if (!check("The recent wins include the largest one", shown?.recentLargestWin?.points == LARGEST_POINTS, "${shown?.recentLargestWin}")) return
+        if (!check("The win patterns are counted", shown?.patternCounts?.size == LARGE_YAKU.size, "${shown?.patternCounts}")) return
+        screens().automationShowPatterns()
+        screenshot("statistics-patterns")
+        withSmallInterface {
+            screens().automationShowPatterns()
+            screenshot("statistics-patterns-small")
         }
     }
 
@@ -262,9 +285,37 @@ internal object AutotestStatisticsStep : AutotestStep {
                 finalRank = rank,
                 finalScore = 0,
                 items = items(rule, wins = playerCount - rank + 1),
+                patternCounts = LARGE_YAKU.take(LARGE_YAKU.size - age % LARGE_YAKU.size).associate { RiichiWinSettlementIds.yaku(it) to 1 },
+                largestWin = if (age == LARGEST_AGE) largeWin() else null,
             ),
         ),
     )
+
+    /**
+     * 有一組暗槓與赤寶牌的倍滿自摸。
+     *
+     * @return 和牌的牌面與詳情。
+     */
+    private fun largeWin(): StatisticsWonHand {
+        fun tiles(suit: Tile.Suit, vararg values: Int) = values.map { TileFaceView(Tile.Numeric(suit, it)) }
+        return StatisticsWonHand(
+            size = LARGEST_POINTS,
+            points = LARGEST_POINTS,
+            standingTiles = tiles(Tile.Suit.Character, 2, 3, 4, 6, 7) + tiles(Tile.Suit.Dot, 3, 4, 5) + tiles(Tile.Suit.Bamboo, 5, 5),
+            winningTile = TileFaceView(Tile.Numeric(Tile.Suit.Character, 8)),
+            melds = listOf(StatisticsWonMeld(tiles = tiles(Tile.Suit.Bamboo, 8, 8, 8, 8), faceDownIndexes = setOf(0, 3))),
+            detailFields = listOf(
+                WinSettlementDetailField(
+                    id = RiichiWinSettlementIds.HAN_FU_FIELD,
+                    value = WinSettlementDetailValue.Quantities(listOf(WinSettlementQuantity(RiichiWinSettlementIds.HAN, 8), WinSettlementQuantity(RiichiWinSettlementIds.FU, 40))),
+                ),
+                WinSettlementDetailField(
+                    id = RiichiWinSettlementIds.YAKU_FIELD,
+                    value = WinSettlementDetailValue.Entries(LARGE_YAKU.map { RiichiWinSettlementIds.yakuEntry(it, han = 1) } + RiichiWinSettlementIds.yakuEntry(RiichiYakuType.Dora, han = 4)),
+                ),
+            ),
+        )
+    }
 
     /**
      * 一場對局中各統計項目的累計。
@@ -298,6 +349,15 @@ internal object AutotestStatisticsStep : AutotestStep {
 
     /** 每場的局數。 */
     private const val ROUNDS = 10
+
+    /** 最大和牌的得分。 */
+    private const val LARGEST_POINTS = 16_000
+
+    /** 最大和牌所在的對局，由近到遠的順序。 */
+    private const val LARGEST_AGE = 2
+
+    /** 最大和牌成立的役種。 */
+    private val LARGE_YAKU = listOf(RiichiYakuType.Riichi, RiichiYakuType.MenzenTsumo, RiichiYakuType.Tanyao, RiichiYakuType.Ippatsu)
 
     /** 平均項目每次和牌的數值。 */
     private const val AVERAGE_VALUE = 9L

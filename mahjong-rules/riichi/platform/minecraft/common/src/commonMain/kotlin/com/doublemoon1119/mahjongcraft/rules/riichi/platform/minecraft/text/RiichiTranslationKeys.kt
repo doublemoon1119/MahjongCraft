@@ -237,6 +237,24 @@ object RiichiTranslationKeys {
     /** 統計項目「被飛率」的說明。 */
     const val STATISTICS_BUSTED_RATE_TOOLTIP: String = "mahjongcraft.riichi.statistics.busted_rate.tooltip"
 
+    /** 滿貫。 */
+    const val SETTLEMENT_LIMIT_MANGAN: String = "mahjongcraft.riichi.settlement.limit.mangan"
+
+    /** 跳滿。 */
+    const val SETTLEMENT_LIMIT_HANEMAN: String = "mahjongcraft.riichi.settlement.limit.haneman"
+
+    /** 倍滿。 */
+    const val SETTLEMENT_LIMIT_BAIMAN: String = "mahjongcraft.riichi.settlement.limit.baiman"
+
+    /** 三倍滿。 */
+    const val SETTLEMENT_LIMIT_SANBAIMAN: String = "mahjongcraft.riichi.settlement.limit.sanbaiman"
+
+    /** 累計役滿。 */
+    const val SETTLEMENT_LIMIT_COUNTED_YAKUMAN: String = "mahjongcraft.riichi.settlement.limit.counted_yakuman"
+
+    /** 對局數據中役種達成次數的標題。 */
+    const val STATISTICS_PATTERNS: String = "mahjongcraft.riichi.statistics.patterns"
+
     /** 本物件列出的全部 key，語系檔必須提供。 */
     val ALL: Set<String> = setOf(
         HUD_PREVIEW_SCENARIO_RIICHI,
@@ -317,5 +335,11 @@ object RiichiTranslationKeys {
         STATISTICS_WIN_POINTS_TOOLTIP,
         STATISTICS_BUSTED_RATE,
         STATISTICS_BUSTED_RATE_TOOLTIP,
+        SETTLEMENT_LIMIT_MANGAN,
+        SETTLEMENT_LIMIT_HANEMAN,
+        SETTLEMENT_LIMIT_BAIMAN,
+        SETTLEMENT_LIMIT_SANBAIMAN,
+        SETTLEMENT_LIMIT_COUNTED_YAKUMAN,
+        STATISTICS_PATTERNS,
     )
 }

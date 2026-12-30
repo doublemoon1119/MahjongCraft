@@ -14,13 +14,22 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.Roun
 import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.StatisticsContribution
 import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.StatisticsHumanFilter
 import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.StatisticsParticipant
+import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.StatisticsWinRecord
 import com.doublemoon1119.mahjongcraft.flow.server.statistics.storage.MatchStatisticsStore
 import com.doublemoon1119.mahjongcraft.flow.server.statistics.storage.StatisticsPlayerRecord
+import com.doublemoon1119.mahjongcraft.format.persistence.component.platform.ComponentViewPersistenceRegistry
+import com.doublemoon1119.mahjongcraft.format.persistence.core.UnregisteredPersistenceTypeException
+import com.doublemoon1119.mahjongcraft.format.persistence.core.persistenceJson
+import com.doublemoon1119.mahjongcraft.format.persistence.game.StatisticsWinRecordPersistenceDto
+import com.doublemoon1119.mahjongcraft.format.persistence.game.StatisticsWonHandPersistenceDto
+import com.doublemoon1119.mahjongcraft.format.persistence.game.toDomain
+import com.doublemoon1119.mahjongcraft.format.persistence.game.toPersistenceDto
 import com.doublemoon1119.mahjongcraft.storage.common.sqlite.SqliteConnections
 import com.doublemoon1119.mahjongcraft.storage.common.sqlite.SqliteDatabase
 import com.doublemoon1119.mahjongcraft.storage.common.sqlite.SqliteSchemaMigrations
 import com.doublemoon1119.mahjongcraft.storage.common.sqlite.SqliteTransaction
 import com.doublemoon1119.mahjongcraft.storage.common.sqlite.StorageLog
+import com.doublemoon1119.mahjongcraft.storage.common.sqlite.StorageLogger
 import com.doublemoon1119.mahjongcraft.storage.statistics.sqlite.db.StatisticsDatabase
 import kotlin.time.Duration
 import kotlin.uuid.Uuid
@@ -35,8 +44,17 @@ private typealias StatisticsTransaction = SqliteTransaction<StatisticsDatabase>
  * 存檔比對局數據舊時才能撤回結果。
  *
  * @property sqlite 已開啟的資料庫。
+ * @property componentViews 牌面特徵的保存轉換。
+ * @param log 接收診斷記錄。
  */
-class SqliteMatchStatisticsStore private constructor(private val sqlite: SqliteDatabase<StatisticsDatabase>) : MatchStatisticsStore {
+class SqliteMatchStatisticsStore private constructor(
+    private val sqlite: SqliteDatabase<StatisticsDatabase>,
+    private val componentViews: ComponentViewPersistenceRegistry,
+    log: StorageLog,
+) : MatchStatisticsStore {
+    /** 記錄無法讀取的內容。 */
+    private val logger = StorageLogger(log, source = "SqliteMatchStatisticsStore")
+
     /** 資料庫的位置。 */
     val location: String
         get() = sqlite.location
@@ -60,6 +78,9 @@ class SqliteMatchStatisticsStore private constructor(private val sqlite: SqliteD
         if (endedRevision != null && endedRevision < update.revision) return@writeTransaction
         withdrawFrom(matchId, update.revision, endedRevision)
         update.win?.let { insertWin(matchId, update.revision, it) }
+        update.winRecords.forEach {
+            database.statisticsActiveWinRecordQueries.insert(matchId, update.revision, it.playerId.toString(), persistenceJson.encodeToString(it.toPersistenceDto(componentViews)))
+        }
         update.contributions.forEach { insertContribution(matchId, update.revision, it) }
         val ending = update.ending ?: return@writeTransaction
         if (ending is MatchStatisticsEnding.Completed) {
@@ -71,6 +92,7 @@ class SqliteMatchStatisticsStore private constructor(private val sqlite: SqliteD
                     participants = readParticipants(matchId),
                     wins = readWins(matchId),
                     contributions = readContributions(matchId),
+                    winRecords = readWinRecords(matchId),
                     result = ending,
                 ),
             )
@@ -121,6 +143,20 @@ class SqliteMatchStatisticsStore private constructor(private val sqlite: SqliteD
             humansOnly = humansOnly,
             matchLimit = matchLimit.toLong(),
         ).awaitAsList()
+        val patterns = database.statisticsPlayerMatchPatternQueries.totals(
+            playerId = playerId.toString(),
+            ruleModuleId = query.ruleModuleId,
+            minimumHumans = minimumHumans,
+            humansOnly = humansOnly,
+            matchLimit = matchLimit.toLong(),
+        ).awaitAsList()
+        val largestWin = database.statisticsPlayerMatchWinQueries.largest(
+            playerId = playerId.toString(),
+            ruleModuleId = query.ruleModuleId,
+            minimumHumans = minimumHumans,
+            humansOnly = humansOnly,
+            matchLimit = minOf(matchLimit, PlayerStatistics.RECENT_RANK_LIMIT).toLong(),
+        ).awaitAsOneOrNull()
         PlayerStatistics(
             roundCount = totals.sumOf { it.round_count }.toInt(),
             wonRoundCount = totals.sumOf { it.won_round_count }.toInt(),
@@ -130,6 +166,8 @@ class SqliteMatchStatisticsStore private constructor(private val sqlite: SqliteD
             matchCountByRank = totals.associate { it.final_rank.toInt() to it.match_count.toInt() },
             recentRanks = recentRanks.map { it.toInt() },
             items = items.associate { it.item_id to PlayerStatisticsItemCount(total = it.total, base = it.base) },
+            patternCounts = patterns.associate { it.pattern_id to it.win_count.toInt() },
+            recentLargestWin = largestWin?.let { hand -> decode("the largest win of $playerId") { persistenceJson.decodeFromString<StatisticsWonHandPersistenceDto>(hand).toDomain(componentViews) } },
         )
     }
 
@@ -223,6 +261,38 @@ class SqliteMatchStatisticsStore private constructor(private val sqlite: SqliteD
         .map { StatisticsContribution(playerId = Uuid.parse(it.player_id), itemId = it.item_id, roundSerial = it.round_serial.toInt(), amount = it.amount.toInt()) }
 
     /**
+     * 讀出一場對局中各次和牌的內容。無法還原的內容略過，例如登記牌面特徵的擴充已經移除。
+     *
+     * @param matchId 場次 ID。
+     * @return 依發生順序排列的和牌內容。
+     */
+    private suspend fun StatisticsTransaction.readWinRecords(matchId: String): List<StatisticsWinRecord> = database.statisticsActiveWinRecordQueries.selectForMatch(matchId)
+        .awaitAsList()
+        .mapNotNull { row ->
+            decode("a win of match $matchId") { persistenceJson.decodeFromString<StatisticsWinRecordPersistenceDto>(row.record).toDomain(Uuid.parse(row.player_id), componentViews) }
+        }
+
+    /**
+     * 還原保存的和牌。無法還原時記錄原因，其他數據照常使用。
+     *
+     * @param T 還原的內容。
+     * @param what 診斷用的內容名稱。
+     * @param read 還原的方式。
+     * @return 還原的內容。無法還原時為 null。
+     */
+    private inline fun <T : Any> decode(what: String, read: () -> T): T? {
+        val failure = try {
+            return read()
+        } catch (invalid: IllegalArgumentException) {
+            invalid
+        } catch (unregistered: UnregisteredPersistenceTypeException) {
+            unregistered
+        }
+        logger.warn("Statistics database $location cannot read $what", failure)
+        return null
+    }
+
+    /**
      * 讀出一場對局開局時的玩家。
      *
      * @param matchId 場次 ID。
@@ -276,6 +346,15 @@ class SqliteMatchStatisticsStore private constructor(private val sqlite: SqliteD
                 final_score = player.finalScore.toLong(),
             )
             player.items.forEach { (itemId, count) -> database.statisticsPlayerMatchItemQueries.insert(player.playerId.toString(), matchId, itemId, count.total, count.base) }
+            player.patternCounts.forEach { (patternId, count) -> database.statisticsPlayerMatchPatternQueries.insert(player.playerId.toString(), matchId, patternId, count.toLong()) }
+            player.largestWin?.let { hand ->
+                database.statisticsPlayerMatchWinQueries.insert(
+                    player_id = player.playerId.toString(),
+                    match_id = matchId,
+                    size = hand.size.toLong(),
+                    hand = persistenceJson.encodeToString(hand.toPersistenceDto(componentViews)),
+                )
+            }
         }
         return true
     }
@@ -290,6 +369,7 @@ class SqliteMatchStatisticsStore private constructor(private val sqlite: SqliteD
     private suspend fun StatisticsTransaction.withdrawFrom(matchId: String, revision: Long, endedRevision: Long?) {
         database.statisticsActiveWinQueries.deleteFromRevision(matchId, revision)
         database.statisticsActiveItemQueries.deleteFromRevision(matchId, revision)
+        database.statisticsActiveWinRecordQueries.deleteFromRevision(matchId, revision)
         if (endedRevision == null || endedRevision < revision) return
         deleteCompleted(matchId)
         database.statisticsActiveMatchQueries.updateEndedRevision(null, matchId)
@@ -303,6 +383,8 @@ class SqliteMatchStatisticsStore private constructor(private val sqlite: SqliteD
     private suspend fun StatisticsTransaction.deleteCompleted(matchId: String) {
         database.statisticsPlayerMatchQueries.deleteForMatch(matchId)
         database.statisticsPlayerMatchItemQueries.deleteForMatch(matchId)
+        database.statisticsPlayerMatchPatternQueries.deleteForMatch(matchId)
+        database.statisticsPlayerMatchWinQueries.deleteForMatch(matchId)
     }
 
     /**
@@ -313,6 +395,7 @@ class SqliteMatchStatisticsStore private constructor(private val sqlite: SqliteD
     private suspend fun StatisticsTransaction.deleteActive(matchId: String) {
         database.statisticsActiveWinQueries.deleteForMatch(matchId)
         database.statisticsActiveItemQueries.deleteForMatch(matchId)
+        database.statisticsActiveWinRecordQueries.deleteForMatch(matchId)
         database.statisticsActiveParticipantQueries.deleteForMatch(matchId)
         database.statisticsActiveMatchQueries.deleteForMatch(matchId)
     }
@@ -326,26 +409,31 @@ class SqliteMatchStatisticsStore private constructor(private val sqlite: SqliteD
          * 開啟既有的對局數據資料庫，或在資料庫不存在時建立目前版本的新資料庫，見 [SqliteDatabase.open]。
          *
          * @param connections 資料庫的連線來源。
+         * @param componentViews 牌面特徵的保存轉換。
          * @param log 接收診斷記錄。
          * @return 已驗證並準備交易的資料庫。
          * @throws IllegalStateException 資料庫無法使用時。訊息含資料庫位置與處理方式，原因保留原始例外。
          */
-        suspend fun open(connections: SqliteConnections, log: StorageLog): SqliteMatchStatisticsStore = open(connections, log, statisticsSchemaMigrations)
+        suspend fun open(connections: SqliteConnections, componentViews: ComponentViewPersistenceRegistry, log: StorageLog): SqliteMatchStatisticsStore = open(connections, componentViews, log, statisticsSchemaMigrations)
 
         /**
          * 以指定的升級鏈開啟資料庫，其餘行為同 [open]。
          *
          * @param connections 資料庫的連線來源。
+         * @param componentViews 牌面特徵的保存轉換。
          * @param log 接收診斷記錄。
          * @param migrations 資料庫結構的升級鏈；新建的資料庫記錄它的目前版本。
          * @return 已驗證並準備交易的資料庫。
          */
         internal suspend fun open(
             connections: SqliteConnections,
+            componentViews: ComponentViewPersistenceRegistry,
             log: StorageLog,
             migrations: SqliteSchemaMigrations,
         ): SqliteMatchStatisticsStore = SqliteMatchStatisticsStore(
             sqlite = SqliteDatabase.open(connections = connections, schema = statisticsSchema(migrations), log = log),
+            componentViews = componentViews,
+            log = log,
         )
     }
 }

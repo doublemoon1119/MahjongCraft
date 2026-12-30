@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.statistics
 import com.doublemoon1119.mahjongcraft.flow.common.concurrency.CoroutineDispatchers
 import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.PlayerStatisticsItemEvaluator
 import com.doublemoon1119.mahjongcraft.flow.server.time.MonotonicClockImpl
+import com.doublemoon1119.mahjongcraft.format.protocol.conversion.platform.NetworkDtoRegistries
 import com.doublemoon1119.mahjongcraft.format.protocol.conversion.platform.NetworkJson
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryQueryErrorCodeDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.StatisticsConditionsDto
@@ -48,6 +49,7 @@ import kotlin.uuid.toKotlinUuid
  * @property replyGate 建立請求的回覆對象；延後回覆只送給原要求的連線。
  * @param identities 玩家最後已知的名稱。
  * @property ruleNames 分享訊息使用的規則名稱。
+ * @param networkRegistries 牌面特徵的網路轉換。
  */
 class PlayerStatisticsQueryService(
     statistics: MatchStatisticsService,
@@ -59,6 +61,7 @@ class PlayerStatisticsQueryService(
     private val replyGate: WorldReplyGate,
     identities: ServerPlayerIdentityStore,
     private val ruleNames: RuleModuleDisplayNameRegistry,
+    networkRegistries: NetworkDtoRegistries,
 ) {
     /** 不向玩家傳送原始查詢例外的診斷 logger。 */
     private val logger = mahjongCraftLogger(PlayerStatisticsQueryService::class)
@@ -79,6 +82,7 @@ class PlayerStatisticsQueryService(
         store = statistics::store,
         isImporting = statistics::isImporting,
         evaluator = evaluator,
+        networkRegistries = networkRegistries,
         config = { configState.current.statistics },
         shares = shares,
         nameOf = identities::nameOf,

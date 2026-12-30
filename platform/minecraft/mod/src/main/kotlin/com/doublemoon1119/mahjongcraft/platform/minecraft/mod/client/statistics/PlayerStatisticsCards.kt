@@ -3,14 +3,9 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.statistics
 import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.PlayerStatistics
 import com.doublemoon1119.mahjongcraft.format.protocol.message.PlayerStatisticsDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.toDomain
-import com.doublemoon1119.mahjongcraft.platform.minecraft.background.InterfaceBackground
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.background.fillBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.fitClientText
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.CardBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.FormScreenLayout
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.RowStripe
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.ScreenRendering
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryScreenLayout.Bounds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PlayerPortraitRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.statistics.MinecraftStatisticsScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.statistics.PlayerStatisticsItemDisplayRegistry
@@ -33,6 +28,9 @@ internal class PlayerStatisticsCards(
     private val portraits: PlayerPortraitRenderer,
     private val itemDisplays: PlayerStatisticsItemDisplayRegistry,
 ) {
+    /** 卡片共用的底色、標題與分欄項目的繪製。 */
+    private val drawing = StatisticsCardDrawing(font)
+
     /**
      * 詳細資訊的各個項目：自摸率，接著是規則登記且有顯示名稱的項目。
      *
@@ -103,7 +101,7 @@ internal class PlayerStatisticsCards(
      */
     fun renderPlayer(context: GuiGraphics, layout: PlayerStatisticsLayout, offset: Int, playerId: Uuid, name: Component, detail: Component?, note: Component?) {
         val card = layout.player
-        renderCard(context, card, offset)
+        drawing.card(context, card, offset)
         val top = offset + card.y
         val faceInset = (PlayerStatisticsLayout.PLAYER_HEIGHT - PlayerStatisticsLayout.FACE_SIZE) / 2
         portraits.renderGui(
@@ -152,8 +150,8 @@ internal class PlayerStatisticsCards(
      * @return 說明的每一行。游標不在數字上時為 null。
      */
     fun tooltip(layout: PlayerStatisticsLayout, statistics: PlayerStatisticsDto, pointerX: Int, pointerY: Int): List<Component>? {
-        val entry = headlines(statistics.toDomain()).withIndex().firstOrNull { (index, _) -> layout.headline(index).contains(pointerX, pointerY) }?.value
-            ?: details(statistics).withIndex().firstOrNull { (index, _) -> layout.detail(index).contains(pointerX, pointerY) }?.value
+        val entry = headlines(statistics.toDomain()).withIndex().firstOrNull { (index, _) -> layout.headline(index).contains(pointerX.toDouble(), pointerY.toDouble()) }?.value
+            ?: details(statistics).withIndex().firstOrNull { (index, _) -> layout.detail(index).contains(pointerX.toDouble(), pointerY.toDouble()) }?.value
             ?: return null
         return buildList {
             add(Component.translatable(entry.nameKey))
@@ -162,21 +160,9 @@ internal class PlayerStatisticsCards(
         }
     }
 
-    /** 繪製卡片底色。 */
-    private fun renderCard(context: GuiGraphics, bounds: Bounds, offset: Int) {
-        context.fillBackground(
-            background = InterfaceBackground.CARD,
-            left = bounds.x,
-            top = offset + bounds.y,
-            right = bounds.right,
-            bottom = offset + bounds.bottom,
-            color = CardBackground.NEUTRAL_COLOR,
-        )
-    }
-
     /** 繪製三個放大的數字與下方的名稱。 */
     private fun renderHeadlines(context: GuiGraphics, layout: PlayerStatisticsLayout, offset: Int, statistics: PlayerStatistics) {
-        renderCard(context, layout.headline, offset)
+        drawing.card(context, layout.headline, offset)
         headlines(statistics).forEachIndexed { index, entry ->
             val bounds = layout.headline(index)
             val center = bounds.x + bounds.width / 2
@@ -190,8 +176,8 @@ internal class PlayerStatisticsCards(
 
     /** 繪製名次比例：每一列是名次、比例長條、場數與百分比。 */
     private fun renderRanks(context: GuiGraphics, layout: PlayerStatisticsLayout, offset: Int, statistics: PlayerStatistics) {
-        renderCard(context, layout.ranks, offset)
-        renderHeading(context, layout.ranks, offset, Component.translatable(MinecraftStatisticsScreenKeys.RANKS))
+        drawing.card(context, layout.ranks, offset)
+        drawing.heading(context, layout.ranks, offset, Component.translatable(MinecraftStatisticsScreenKeys.RANKS))
         val ranks = 1..statistics.playerCount
         val names = ranks.associateWith { Component.translatable(MinecraftStatisticsScreenKeys.RANK, it) }
         val counts = ranks.associateWith { Component.translatable(MinecraftStatisticsScreenKeys.RANK_MATCHES, statistics.matchCountByRank[it] ?: 0) }
@@ -200,7 +186,7 @@ internal class PlayerStatisticsCards(
         ranks.forEach { rank ->
             val row = layout.rankRow(rank)
             val top = offset + row.y
-            val textY = centeredTextY(row, offset)
+            val textY = drawing.centeredTextY(row, offset)
             context.drawString(font, names.getValue(rank), row.x, textY, ScreenRendering.TEXT_COLOR)
             val percent = PlayerStatisticsText.percent(statistics.rankRate(rank))
             context.drawString(font, percent, row.right - font.width(percent), textY, ScreenRendering.TEXT_COLOR)
@@ -219,8 +205,8 @@ internal class PlayerStatisticsCards(
 
     /** 繪製最近名次的折線圖：第一名在最上方，最近一場在最右側。 */
     private fun renderRecentRanks(context: GuiGraphics, layout: PlayerStatisticsLayout, offset: Int, statistics: PlayerStatistics) {
-        renderCard(context, layout.recent, offset)
-        renderHeading(context, layout.recent, offset, Component.translatable(MinecraftStatisticsScreenKeys.RECENT_RANKS, statistics.recentRanks.size))
+        drawing.card(context, layout.recent, offset)
+        drawing.heading(context, layout.recent, offset, Component.translatable(MinecraftStatisticsScreenKeys.RECENT_RANKS, statistics.recentRanks.size))
         val chart = layout.chart
         (1..statistics.playerCount).forEach { rank ->
             val y = offset + layout.chartY(rank)
@@ -252,30 +238,19 @@ internal class PlayerStatisticsCards(
 
     /** 繪製詳細資訊：每一項名稱靠左、數值靠右。 */
     private fun renderDetails(context: GuiGraphics, layout: PlayerStatisticsLayout, offset: Int, entries: List<Entry>) {
-        renderCard(context, layout.details, offset)
-        renderHeading(context, layout.details, offset, Component.translatable(MinecraftStatisticsScreenKeys.DETAILS))
+        drawing.card(context, layout.details, offset)
+        drawing.heading(context, layout.details, offset, Component.translatable(MinecraftStatisticsScreenKeys.DETAILS))
         entries.forEachIndexed { index, entry ->
-            val bounds = layout.detail(index)
-            if (index % layout.detailColumns == 0) {
-                RowStripe(
-                    left = layout.details.x + STRIPE_INSET,
-                    top = offset + bounds.y,
-                    right = layout.details.right - STRIPE_INSET,
-                    bottom = offset + bounds.bottom,
-                ).renderIfStriped(context, index / layout.detailColumns)
-            }
-            val textY = centeredTextY(bounds, offset)
-            val valueLeft = bounds.right - font.width(entry.value)
-            val name = fitClientText(font, Component.translatable(entry.nameKey), valueLeft - COLUMN_GAP - bounds.x)
-            context.drawString(font, name, bounds.x, textY, ScreenRendering.MUTED_TEXT_COLOR)
-            context.drawString(font, entry.value, valueLeft, textY, ScreenRendering.TEXT_COLOR)
+            drawing.cell(
+                context = context,
+                card = layout.details,
+                bounds = layout.detail(index),
+                offset = offset,
+                stripeRow = (index / layout.detailColumns).takeIf { index % layout.detailColumns == 0 },
+                name = Component.translatable(entry.nameKey),
+                value = Component.literal(entry.value),
+            )
         }
-    }
-
-    /** 繪製卡片標題。 */
-    private fun renderHeading(context: GuiGraphics, card: Bounds, offset: Int, text: Component) {
-        val left = card.x + PlayerStatisticsLayout.CARD_PADDING
-        context.drawString(font, text, left, offset + card.y + PlayerStatisticsLayout.CARD_PADDING, ScreenRendering.SECTION_TEXT_COLOR)
     }
 
     /** 以指定倍率繪製文字，座標為放大後的左上角。 */
@@ -299,9 +274,6 @@ internal class PlayerStatisticsCards(
         }
     }
 
-    /** 讓文字在一列中垂直置中的 Y 座標。 */
-    private fun centeredTextY(row: Bounds, offset: Int): Int = offset + row.y + (row.height - FormScreenLayout.VISIBLE_TEXT_HEIGHT) / 2
-
     /** 名次的顏色。第一名與最後一名固定，中間的名次依序取用。 */
     private fun rankColor(rank: Int, playerCount: Int): Int = when (rank) {
         1 -> FIRST_COLOR
@@ -309,9 +281,6 @@ internal class PlayerStatisticsCards(
         2 -> SECOND_COLOR
         else -> MIDDLE_COLOR
     }
-
-    /** 範圍是否包含一個位置。 */
-    private fun Bounds.contains(pointerX: Int, pointerY: Int): Boolean = pointerX in x until right && pointerY in y until bottom
 
     /**
      * 一個帶有名稱與說明的數字。
@@ -348,9 +317,6 @@ internal class PlayerStatisticsCards(
 
         /** 一列中各欄之間的距離。 */
         const val COLUMN_GAP = 6
-
-        /** 隔列底色與卡片左右緣的距離。 */
-        const val STRIPE_INSET = 2
 
         /** 比例長條與這一列上下緣的距離。 */
         const val BAR_INSET = 3

@@ -7,6 +7,8 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.Matc
 import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.PlayerStatisticsItemEvaluator
 import com.doublemoon1119.mahjongcraft.flow.server.statistics.MatchStatisticsRecorder
 import com.doublemoon1119.mahjongcraft.flow.server.statistics.storage.MatchStatisticsStore
+import com.doublemoon1119.mahjongcraft.format.persistence.component.platform.ComponentViewPersistenceRegistry
+import com.doublemoon1119.mahjongcraft.logic.registry.ComponentRegistry
 import com.doublemoon1119.mahjongcraft.logic.registry.MahjongModuleRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.storage.common.sqlite.Slf4jStorageLog
@@ -33,14 +35,18 @@ import kotlin.uuid.Uuid
  * - 記錄不依賴牌譜設定，停用牌譜時仍然記錄。
  * - 用過除錯工具的對局不列入。
  *
- * @param moduleRegistry 取得對局規則 ID 的模組 registry。
+ * @property moduleRegistry 取得對局規則 ID 的模組 registry。
+ * @param componentRegistry 牌面特徵的投影定義。
+ * @property componentViews 牌面特徵的保存轉換。
  * @property evaluator 計算登記的統計項目，進行中的對局與補算共用。
  * @property isExcluded 以場次 UUID 判斷對局是否用過除錯工具。
  * @property dispatchers 提供背景寫入使用的 dispatcher。
  * @property isRecording 伺服器目前是否記錄對局數據。
  */
 class MatchStatisticsService(
-    moduleRegistry: MahjongModuleRegistry,
+    private val moduleRegistry: MahjongModuleRegistry,
+    componentRegistry: ComponentRegistry,
+    private val componentViews: ComponentViewPersistenceRegistry,
     private val evaluator: PlayerStatisticsItemEvaluator,
     private val isExcluded: (Uuid) -> Boolean,
     private val dispatchers: CoroutineDispatchers,
@@ -50,7 +56,7 @@ class MatchStatisticsService(
     private val logger = mahjongCraftLogger(MatchStatisticsService::class)
 
     /** 由提交的事實取得對局數據內容。 */
-    private val projector = MatchStatisticsProjector(moduleRegistry, evaluator)
+    private val projector = MatchStatisticsProjector(moduleRegistry, evaluator, componentRegistry)
 
     /** 保護 [session] 的發布與撤除。 */
     private val lifecycleLock = Any()
@@ -82,7 +88,7 @@ class MatchStatisticsService(
         var opened: SqliteMatchStatisticsStore? = null
         var published = false
         try {
-            opened = SqliteMatchStatisticsStore.open(connections, Slf4jStorageLog)
+            opened = SqliteMatchStatisticsStore.open(connections, componentViews, Slf4jStorageLog)
             opened.reconcile(savedRevisions)
             published = publish(opened)
             return null
@@ -140,10 +146,10 @@ class MatchStatisticsService(
      *
      * @param scope 執行補算的作用域。取消時停止，下次開啟存檔接著補算。
      * @param enabled 是否記錄對局數據，每次變為 true 時補算。
-     * @param import 以對局數據的儲存與統計項目的計算進行補算，全部牌譜都處理完時回傳 true。
+     * @param import 以對局數據的儲存、統計項目的計算與規則模組進行補算，全部牌譜都處理完時回傳 true。
      * @return 補算的工作。沒有接上資料庫時為 null。
      */
-    fun startImport(scope: CoroutineScope, enabled: Flow<Boolean> = flowOf(true), import: suspend (MatchStatisticsStore, PlayerStatisticsItemEvaluator) -> Boolean): Job? {
+    fun startImport(scope: CoroutineScope, enabled: Flow<Boolean> = flowOf(true), import: suspend (MatchStatisticsStore, PlayerStatisticsItemEvaluator, MahjongModuleRegistry) -> Boolean): Job? {
         val store = session?.store ?: return null
         return scope.launch {
             enabled.distinctUntilChanged().collectLatest { if (it) importFrom(store, import) }
@@ -156,10 +162,10 @@ class MatchStatisticsService(
      * @param store 對局數據資料庫。
      * @param import 補算的方式。
      */
-    private suspend fun importFrom(store: MatchStatisticsStore, import: suspend (MatchStatisticsStore, PlayerStatisticsItemEvaluator) -> Boolean) {
+    private suspend fun importFrom(store: MatchStatisticsStore, import: suspend (MatchStatisticsStore, PlayerStatisticsItemEvaluator, MahjongModuleRegistry) -> Boolean) {
         try {
             isImporting = true
-            if (!import(store, evaluator)) logger.info("Importing player statistics from the match history stopped early; it continues the next time the world opens")
+            if (!import(store, evaluator, moduleRegistry)) logger.info("Importing player statistics from the match history stopped early; it continues the next time the world opens")
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: Exception) {

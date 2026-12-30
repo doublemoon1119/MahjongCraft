@@ -13,6 +13,8 @@ import com.doublemoon1119.mahjongcraft.logic.MahjongCraftPlatformApi
  * @property matchCountByRank 以最終名次索引的對局數，名次從 1 開始。沒有拿過的名次不列出。
  * @property recentRanks 最近幾場的最終名次，最近結束的在前。
  * @property items 以項目 ID 索引的統計項目累計。沒有資料的項目不列出。
+ * @property patternCounts 以和牌條目 ID 索引的達成次數。沒有達成過的條目不列出。
+ * @property recentLargestWin 最近 [RECENT_RANK_LIMIT] 場中最大的和牌，大小相同時為較晚的一次。沒有和牌時為 null。
  */
 @MahjongCraftPlatformApi
 data class PlayerStatistics(
@@ -24,12 +26,15 @@ data class PlayerStatistics(
     val matchCountByRank: Map<Int, Int>,
     val recentRanks: List<Int>,
     val items: Map<String, PlayerStatisticsItemCount> = emptyMap(),
+    val patternCounts: Map<String, Int> = emptyMap(),
+    val recentLargestWin: StatisticsWonHand? = null,
 ) {
     init {
         require(roundCount >= 0) { "Round count must not be negative" }
         require(wonRoundCount in 0..roundCount) { "Won rounds must be between 0 and the round count" }
         require(selfDrawnRoundCount in 0..wonRoundCount) { "Self-drawn rounds must be between 0 and the won rounds" }
         require(dealtInRoundCount in 0..roundCount) { "Dealt-in rounds must be between 0 and the round count" }
+        require(patternCounts.values.all { it >= 1 }) { "Pattern counts must be positive" }
         require(matchCountByRank.values.all { it >= 1 }) { "Match counts must be positive" }
         require(matchCountByRank.keys.all { it in 1..playerCount }) { "Ranks must be between 1 and the player count" }
         require(recentRanks.size <= matchCountByRank.values.sum()) { "Recent ranks must not exceed the match count" }

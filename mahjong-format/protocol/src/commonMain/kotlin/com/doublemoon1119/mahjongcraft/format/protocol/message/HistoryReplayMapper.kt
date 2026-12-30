@@ -238,7 +238,7 @@ private fun HistoryWinDetailValue.toDto(registries: NetworkDtoConverter): Histor
  *
  * @return 轉換後的資料。
  */
-private fun WinSettlementQuantity.toDto(): HistoryWinDetailQuantityDto = HistoryWinDetailQuantityDto(unitId, amount)
+internal fun WinSettlementQuantity.toDto(): HistoryWinDetailQuantityDto = HistoryWinDetailQuantityDto(unitId, amount)
 
 /**
  * 將 Flow 單局桌況映射為網路 DTO。

@@ -6,6 +6,8 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.Play
 import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.PlayerStatisticsItemRegistry
 import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.PlayerStatisticsVisibility
 import com.doublemoon1119.mahjongcraft.flow.server.statistics.storage.MatchStatisticsStore
+import com.doublemoon1119.mahjongcraft.format.persistence.registry.emptyPersistenceRegistries
+import com.doublemoon1119.mahjongcraft.format.protocol.conversion.platform.DefaultNetworkDtoRegistries
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryQueryErrorCodeDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.PlayerStatisticsRequestDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.StatisticsAccessDto
@@ -142,7 +144,7 @@ class PlayerStatisticsAnswersTest {
      */
     private fun withAnswers(block: suspend (PlayerStatisticsAnswers) -> Unit) = runBlocking<Unit> {
         val path = createTempDirectory("mahjongcraft-statistics-answers-").resolve("statistics.sqlite")
-        val store = SqliteMatchStatisticsStore.open(JdbcSqliteConnections(path), Slf4jStorageLog)
+        val store = SqliteMatchStatisticsStore.open(JdbcSqliteConnections(path), emptyPersistenceRegistries().componentViews, Slf4jStorageLog)
         try {
             store.importCompleted(listOf(match()))
             block(
@@ -154,6 +156,7 @@ class PlayerStatisticsAnswersTest {
                     },
                     isImporting = { false },
                     evaluator = PlayerStatisticsItemEvaluator(PlayerStatisticsItemRegistry()),
+                    networkRegistries = DefaultNetworkDtoRegistries(),
                     config = { config },
                     shares = PlayerStatisticsShares { now },
                     nameOf = names::get,

@@ -264,7 +264,7 @@ interface MinecraftMahjongExtension {
     fun registerPublicPlayerIndicatorDisplays(registry: PublicPlayerIndicatorDisplayRegistrar) = Unit
 
     /**
-     * 登記玩家統計項目在對局數據畫面的名稱與數值格式。沒有登記的項目照常累計，但不顯示。
+     * 登記玩家統計項目在對局數據畫面的名稱與數值格式，以及和牌使用的文字。沒有登記的項目照常累計，但不顯示。
      *
      * @param registry 玩家統計項目顯示 registry。
      */

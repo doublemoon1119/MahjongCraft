@@ -41,6 +41,7 @@ data class CompletedMatchStatistics(
          * @param participants 開局時的全部玩家。
          * @param wins 整場的和牌結算。
          * @param contributions 整場列入統計項目的內容。
+         * @param winRecords 整場各次和牌的內容，依發生順序排列。
          * @param result 最終結果。
          * @return 這場對局的對局數據。
          */
@@ -51,6 +52,7 @@ data class CompletedMatchStatistics(
             participants: List<StatisticsParticipant>,
             wins: List<RoundWinRecord>,
             contributions: List<StatisticsContribution>,
+            winRecords: List<StatisticsWinRecord>,
             result: MatchStatisticsEnding.Completed,
         ): CompletedMatchStatistics = CompletedMatchStatistics(
             matchId = matchId,
@@ -60,6 +62,7 @@ data class CompletedMatchStatistics(
             roundCount = result.roundCount,
             players = participants.filterNot { it.isAi }.map { participant ->
                 val playerId = participant.playerId
+                val won = winRecords.filter { it.playerId == playerId }
                 PlayerMatchStatistics(
                     playerId = playerId,
                     wonRoundCount = wins.countRounds { playerId in it.winnerIds },
@@ -68,6 +71,8 @@ data class CompletedMatchStatistics(
                     finalRank = result.finalRanksByPlayerId.getValue(playerId),
                     finalScore = result.finalScoresByPlayerId.getValue(playerId),
                     items = countItems(contributions.filter { it.playerId == playerId }, result),
+                    patternCounts = won.flatMap { it.patternIds }.groupingBy { it }.eachCount(),
+                    largestWin = won.map { it.hand }.reduceOrNull { largest, next -> if (next.size >= largest.size) next else largest },
                 )
             },
         )

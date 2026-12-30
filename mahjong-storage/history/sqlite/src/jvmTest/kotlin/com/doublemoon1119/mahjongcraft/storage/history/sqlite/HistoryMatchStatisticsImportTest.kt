@@ -12,6 +12,8 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.Play
 import com.doublemoon1119.mahjongcraft.flow.server.statistics.storage.MatchStatisticsStore
 import com.doublemoon1119.mahjongcraft.flow.server.statistics.storage.StatisticsPlayerRecord
 import com.doublemoon1119.mahjongcraft.format.persistence.registry.emptyPersistenceRegistries
+import com.doublemoon1119.mahjongcraft.logic.registry.platform.MahjongModuleRegistryImpl
+import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledRuleModules
 import kotlinx.coroutines.runBlocking
 import java.nio.file.Path
 import java.sql.DriverManager
@@ -26,6 +28,7 @@ import kotlin.uuid.Uuid
 /** 驗證由保存的牌譜補算對局數據。 */
 class HistoryMatchStatisticsImportTest {
     private val evaluator = PlayerStatisticsItemEvaluator(PlayerStatisticsItemRegistry())
+    private val moduleRegistry = MahjongModuleRegistryImpl().also(::registerBundledRuleModules)
 
     /** 只補算有真人玩家的對局，內容與記錄時的和牌與最終結果相同；再次補算時不重複加入。 */
     @Test
@@ -47,17 +50,18 @@ class HistoryMatchStatisticsImportTest {
             markPlayersHuman(path, played.matchId())
             assertTrue(winners.isNotEmpty(), "The match has no win to compare")
 
-            assertTrue(writer.importMatchStatistics(statistics, evaluator, pause = Duration.ZERO))
+            assertTrue(writer.importMatchStatistics(statistics, evaluator, moduleRegistry, pause = Duration.ZERO))
 
             val imported = statistics.imported.single()
             assertEquals(played.matchId(), imported.matchId)
             assertEquals(winners.groupingBy { it.second }.eachCount(), imported.players.filter { it.wonRoundCount > 0 }.associate { it.playerId to it.wonRoundCount })
             assertEquals(listOf(1, 2, 3, 4), imported.players.map { it.finalRank }.sorted())
             assertTrue(imported.players.all { CommonStatisticsItems.CALL_RATE in it.items })
+            assertTrue(imported.players.all { player -> (player.wonRoundCount > 0) == (player.largestWin?.standingTiles.orEmpty().isNotEmpty()) })
             assertEquals(winners.map { it.second }.toSet(), imported.players.filter { CommonStatisticsItems.WIN_TURN in it.items }.map { it.playerId }.toSet())
 
             statistics.imported.clear()
-            assertTrue(writer.importMatchStatistics(statistics, evaluator, pause = Duration.ZERO))
+            assertTrue(writer.importMatchStatistics(statistics, evaluator, moduleRegistry, pause = Duration.ZERO))
             assertEquals(emptyList(), statistics.imported)
         } finally {
             writer.detach()
@@ -79,7 +83,7 @@ class HistoryMatchStatisticsImportTest {
             markPlayersHuman(path, runtime.matchId())
             statistics.counted += runtime.matchId()
 
-            assertTrue(writer.importMatchStatistics(statistics, evaluator, pause = Duration.ZERO))
+            assertTrue(writer.importMatchStatistics(statistics, evaluator, moduleRegistry, pause = Duration.ZERO))
 
             assertEquals(emptyList(), statistics.imported)
         } finally {
@@ -107,7 +111,7 @@ class HistoryMatchStatisticsImportTest {
         try {
             withoutRules.attach(path)
 
-            assertTrue(withoutRules.importMatchStatistics(statistics, evaluator, pause = Duration.ZERO))
+            assertTrue(withoutRules.importMatchStatistics(statistics, evaluator, moduleRegistry, pause = Duration.ZERO))
 
             assertEquals(emptyList(), statistics.imported)
         } finally {
@@ -120,7 +124,7 @@ class HistoryMatchStatisticsImportTest {
     fun `a detached history keeps the import pending`() = runBlocking<Unit> {
         val fixture = HistoryGenerationFixture()
 
-        assertFalse(fixture.writer(fixture.liveStore()).importMatchStatistics(RecordingStatisticsStore(), evaluator))
+        assertFalse(fixture.writer(fixture.liveStore()).importMatchStatistics(RecordingStatisticsStore(), evaluator, moduleRegistry))
     }
 
     /**

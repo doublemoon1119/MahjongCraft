@@ -1,0 +1,20 @@
+-- 對局中各次和牌的內容，每位贏家一列。record 為 JSON，見 StatisticsWinRecordPersistenceDto。
+CREATE TABLE statistics_active_win_record (
+    match_id TEXT NOT NULL,
+    revision INTEGER NOT NULL,
+    player_id TEXT NOT NULL,
+    record TEXT NOT NULL,
+    CONSTRAINT pk_statistics_active_win_record PRIMARY KEY (match_id, revision, player_id)
+);
+
+insert:
+INSERT INTO statistics_active_win_record (match_id, revision, player_id, record) VALUES (?, ?, ?, ?);
+
+selectForMatch:
+SELECT player_id, record FROM statistics_active_win_record WHERE match_id = ? ORDER BY revision;
+
+deleteFromRevision:
+DELETE FROM statistics_active_win_record WHERE match_id = ? AND revision >= ?;
+
+deleteForMatch:
+DELETE FROM statistics_active_win_record WHERE match_id = ?;

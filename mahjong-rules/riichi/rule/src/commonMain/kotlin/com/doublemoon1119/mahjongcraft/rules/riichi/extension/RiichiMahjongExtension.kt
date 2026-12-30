@@ -6,7 +6,6 @@ import com.doublemoon1119.mahjongcraft.ai.api.registration.v0.ExtensionGameActio
 import com.doublemoon1119.mahjongcraft.ai.api.registration.v0.OpponentModelRegistrar
 import com.doublemoon1119.mahjongcraft.extension.MahjongExtension
 import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.GameEventPublicMarkerResolverDefinition
-import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.PlayerStatisticsItemsDefinition
 import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.WinCelebrationCueResolverDefinition
 import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.parseCanonicalUuid
 import com.doublemoon1119.mahjongcraft.flow.api.registration.v0.GameEventPublicMarkerResolverRegistrar
@@ -625,7 +624,7 @@ object RiichiMahjongExtension : MahjongExtension {
     }
 
     override fun registerPlayerStatisticsItems(registry: PlayerStatisticsItemRegistrar) {
-        registry.register(PlayerStatisticsItemsDefinition(RiichiRuleModuleIds.RIICHI, RiichiStatisticsItems.ALL))
-        registry.register(PlayerStatisticsItemsDefinition(RiichiRuleModuleIds.THREE_PLAYER, RiichiStatisticsItems.ALL))
+        registry.register(RiichiStatisticsItems.definition(RiichiRuleModuleIds.RIICHI))
+        registry.register(RiichiStatisticsItems.definition(RiichiRuleModuleIds.THREE_PLAYER))
     }
 }

@@ -13,7 +13,9 @@ statistics.
 
 - Keep the participants and wins of each running match, so that a match can continue after a restart.
 - Turn a completed match into one row for each human player. A match that was not completed is not counted.
+- Keep how often each player achieved each win pattern in a match, and the tiles of their largest win in it.
 - Answer queries by rule, by the number of human players and for the most recent matches only.
+- Leave out a saved win that can no longer be read, for example because its extension was removed, and answer the rest.
 
 ## Counting
 
@@ -44,7 +46,8 @@ first release on, a structural change needs a version step, see
 
 ## Dependencies
 
-It implements the storage contract of [mahjong-flow-server](../../../mahjong-flow/server/README.md) and uses
+It implements the storage contract of [mahjong-flow-server](../../../mahjong-flow/server/README.md), stores the tiles
+of wins in the formats of [mahjong-format-persistence](../../../mahjong-format/persistence/README.md) and uses
 [the shared SQLite module](../../common/sqlite/README.md), which also lists the supported platforms.
 
 ## Testing

@@ -12,7 +12,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.His
  * - 內容寬度、底部四格與捲軸位置沿用 [HistoryPageFrame]。
  * - 工具列由左到右為「規則」「範圍」「對手」的標籤與選擇按鈕，重新整理靠右。寬度放不下時改排兩列：第一列為規則與重新整理，
  *   第二列為範圍與對手。
- * - 卡片由上到下為玩家、三個主要數字、名次比例與最近名次、詳細資訊。名次比例與最近名次在內容夠寬時並排。
+ * - 卡片由上到下為玩家、三個主要數字、名次比例與最近名次、近期最大和牌、詳細資訊、和牌條目達成次數。名次比例與最近名次在內容夠寬時並排。
  * - 玩家卡片右側放公開範圍與查看其他玩家；內容較窄時移到名稱下方的第二列。
  * - 卡片位置以內容上界為 0 計算，繪製時扣掉捲動偏移。
  * - 純資料，不依賴任何 Minecraft 型別。文字寬度由呼叫端量好傳入。
@@ -26,6 +26,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.His
  * @property hasStatus 工具列下方是否有一行狀態文字。
  * @property rankCount 名次比例的列數。
  * @property detailCount 詳細資訊的項目數。
+ * @property winTilesHeight 近期最大和牌的牌列高度。沒有牌列時為 0。
+ * @property winLineCount 近期最大和牌的文字行數。
+ * @property patternCount 展開後的和牌條目數。收合時為 0，規則不累計和牌條目時為 null。
  */
 internal data class PlayerStatisticsLayout(
     val windowWidth: Int,
@@ -37,6 +40,9 @@ internal data class PlayerStatisticsLayout(
     val hasStatus: Boolean,
     val rankCount: Int,
     val detailCount: Int,
+    val winTilesHeight: Int,
+    val winLineCount: Int,
+    val patternCount: Int?,
 ) : PixelScrollViewport {
     /** 內容寬度、底部按鈕列與捲軸位置。 */
     val frame: HistoryPageFrame = HistoryPageFrame(windowWidth = windowWidth, windowHeight = windowHeight)
@@ -145,17 +151,34 @@ internal data class PlayerStatisticsLayout(
         card(top = ranks.bottom + CARD_GAP, height = ranks.height)
     }
 
+    /** 近期最大和牌卡片。 */
+    val win: Bounds = card(
+        top = recent.bottom + CARD_GAP,
+        height = CARD_PADDING * 2 + HEADING_HEIGHT + (if (winTilesHeight > 0) winTilesHeight + WIN_TILES_GAP else 0) + winLineCount * WIN_LINE_HEIGHT,
+    )
+
+    /** 近期最大和牌的牌列上界，以內容上界為 0。 */
+    val winTilesY: Int = win.y + CARD_PADDING + HEADING_HEIGHT
+
+    /** 近期最大和牌的第一行文字，以內容上界為 0。 */
+    val winTextY: Int = winTilesY + if (winTilesHeight > 0) winTilesHeight + WIN_TILES_GAP else 0
+
     /** 詳細資訊每列的項目數。 */
     val detailColumns: Int = if (ranksBesideRecent) DETAIL_COLUMNS else NARROW_DETAIL_COLUMNS
 
     /** 詳細資訊卡片。 */
-    val details: Bounds = card(
-        top = recent.bottom + CARD_GAP,
-        height = CARD_PADDING * 2 + HEADING_HEIGHT + (detailCount + detailColumns - 1) / detailColumns * DETAIL_ROW_HEIGHT,
-    )
+    val details: Bounds = card(top = win.bottom + CARD_GAP, height = CARD_PADDING * 2 + HEADING_HEIGHT + rowCount(detailCount) * DETAIL_ROW_HEIGHT)
+
+    /** 和牌條目達成次數卡片。收合時只有標題。規則不累計和牌條目時為 null。 */
+    val patterns: Bounds? = patternCount?.let { count ->
+        card(top = details.bottom + CARD_GAP, height = PATTERNS_HEADER_HEIGHT + if (count > 0) rowCount(count) * DETAIL_ROW_HEIGHT + CARD_PADDING else 0)
+    }
+
+    /** 和牌條目達成次數卡片中可以點擊展開或收合的標題列。 */
+    val patternsHeader: Bounds? = patterns?.copy(height = PATTERNS_HEADER_HEIGHT)
 
     /** 全部卡片的高度。 */
-    val cardsHeight: Int = details.bottom
+    val cardsHeight: Int = (patterns ?: details).bottom
 
     /** 最近名次圖中畫線的範圍：左側留給名次、下方留給時間方向。 */
     val chart: Bounds = Bounds(
@@ -239,16 +262,37 @@ internal data class PlayerStatisticsLayout(
      * @param index 由左到右、由上到下的順序，從 0 開始。
      * @return 這一項的範圍。
      */
-    fun detail(index: Int): Bounds {
+    fun detail(index: Int): Bounds = cell(details, top = details.y + CARD_PADDING + HEADING_HEIGHT, index = index)
+
+    /**
+     * 一個和牌條目的範圍。
+     *
+     * @param index 由左到右、由上到下的順序，從 0 開始。
+     * @return 這一項的範圍。沒有和牌條目卡片時為 null。
+     */
+    fun pattern(index: Int): Bounds? = patterns?.let { cell(it, top = it.y + PATTERNS_HEADER_HEIGHT, index = index) }
+
+    /** 分欄排列 [count] 項需要的列數。 */
+    private fun rowCount(count: Int): Int = (count + detailColumns - 1) / detailColumns
+
+    /**
+     * 卡片中分欄排列的一項的範圍。
+     *
+     * @param card 所在的卡片。
+     * @param top 第一列的上界。
+     * @param index 由左到右、由上到下的順序，從 0 開始。
+     * @return 這一項的範圍。
+     */
+    private fun cell(card: Bounds, top: Int, index: Int): Bounds {
         val columns = ButtonRowLayout(
-            left = details.x + CARD_PADDING,
-            width = (details.width - CARD_PADDING * 2).coerceAtLeast(DETAIL_COLUMN_GAP * detailColumns),
+            left = card.x + CARD_PADDING,
+            width = (card.width - CARD_PADDING * 2).coerceAtLeast(DETAIL_COLUMN_GAP * detailColumns),
             buttonCount = detailColumns,
             gap = DETAIL_COLUMN_GAP,
         )
         return Bounds(
             x = columns.buttonX(index % detailColumns),
-            y = details.y + CARD_PADDING + HEADING_HEIGHT + index / detailColumns * DETAIL_ROW_HEIGHT,
+            y = top + index / detailColumns * DETAIL_ROW_HEIGHT,
             width = columns.buttonWidth(index % detailColumns),
             height = DETAIL_ROW_HEIGHT,
         )
@@ -335,6 +379,18 @@ internal data class PlayerStatisticsLayout(
 
         /** 最近名次圖中圓點的半徑。 */
         const val CHART_POINT_RADIUS: Int = 2
+
+        /** 近期最大和牌的牌列最大高度。 */
+        const val WIN_TILE_HEIGHT: Int = 24
+
+        /** 近期最大和牌的牌列與文字之間的距離。 */
+        const val WIN_TILES_GAP: Int = 5
+
+        /** 近期最大和牌的文字行高。 */
+        const val WIN_LINE_HEIGHT: Int = 10
+
+        /** 和牌條目達成次數標題列的高度。 */
+        const val PATTERNS_HEADER_HEIGHT: Int = 20
 
         /** 詳細資訊每列的項目數。 */
         const val DETAIL_COLUMNS: Int = 3

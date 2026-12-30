@@ -77,6 +77,8 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
   finished at each rank, your last 10 ranks and more, such as the riichi rate. `/mahjongcraft_client statistics screen`
   and a key opens it too. Each rule is counted separately. You can limit it to the last 100 matches or to matches with
   other players. Matches still in the history are added once; from then on clearing the history does not change it.
+- Match data also shows the largest win of your last 10 matches with its tiles, and how often you achieved each yaku,
+  tai pattern or fan.
 - Sharing match data: a button posts your match data in the chat for everyone to open. It is private by default; a share
   of private data works for 10 minutes or until you stop sharing. You can also make it public, and search for the match
   data of other players, including offline ones. Server administrators may see private data.
@@ -219,6 +221,7 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
 - 對局數據：麻將手冊新增「對局數據」，顯示平均順位、和牌率、放銃率、各名次的比例、最近 10 場的名次，以及立直率等規則的項目。
   也可以用 `/mahjongcraft_client statistics screen` 或按鍵開啟。各規則分開計算，可以只看最近 100 場或有其他玩家的對局。
   還留在對局歷史中的對局會自動加入一次，之後清除對局歷史不影響對局數據。
+- 對局數據也會列出最近 10 場中最大的一次和牌與它的牌，以及各個役種、台型或番種達成過幾次。
 - 分享對局數據：按下「分享」會在聊天室送出訊息，所有玩家都能點開查看。對局數據預設只有自己看得到，這時分享在 10 分鐘內有效，
   也可以提前停止。可以改成公開，也可以搜尋其他玩家的對局數據，包括離線的玩家。伺服器管理員可能看得到未公開的對局數據。
 - 伺服器設定：`[statistics]` 可以開關對局數據、查看與分享，並設定預設的公開範圍、分享的間隔與有效時間。

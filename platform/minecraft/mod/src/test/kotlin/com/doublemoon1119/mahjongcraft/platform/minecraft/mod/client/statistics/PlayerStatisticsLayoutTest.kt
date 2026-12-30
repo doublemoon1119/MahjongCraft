@@ -5,6 +5,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.His
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /** 驗證對局數據畫面在各種視窗大小下，各區塊都在內容寬度內且互不重疊。 */
@@ -23,7 +25,7 @@ class PlayerStatisticsLayoutTest {
                 val groups = listOf(
                     labels + listOf(layout.rule, layout.period, layout.humans, layout.refresh),
                     listOf(layout.visibility, layout.browse, Bounds(layout.visibilityLabelX, layout.visibility.y, LABEL_WIDTH, layout.visibility.height)),
-                    listOf(layout.player, layout.headline, layout.ranks, layout.recent, layout.details),
+                    listOf(layout.player, layout.headline, layout.ranks, layout.recent, layout.win, layout.details, assertNotNull(layout.patterns)),
                     List(PlayerStatisticsLayout.HEADLINE_COUNT, layout::headline),
                     (1..ranks).map(layout::rankRow),
                     List(DETAIL_COUNT, layout::detail),
@@ -35,7 +37,7 @@ class PlayerStatisticsLayoutTest {
                 assertTrue(layout.visibility.y >= layout.player.y && layout.visibility.bottom <= layout.player.bottom)
                 assertTrue(layout.rankRow(ranks).bottom <= layout.ranks.bottom)
                 assertTrue(layout.detail(DETAIL_COUNT - 1).bottom <= layout.details.bottom)
-                assertEquals(layout.details.bottom, layout.cardsHeight)
+                assertEquals(assertNotNull(layout.patterns).bottom, layout.cardsHeight)
             }
         }
     }
@@ -79,15 +81,34 @@ class PlayerStatisticsLayoutTest {
         assertTrue(status.contentBottom <= status.frame.footerSlot(HistoryPageFrame.LAST_SLOT).y)
     }
 
+    /** 和牌卡片在名次與詳細資訊之間，和牌條目在最下方並隨展開的項目數變高。 */
+    @Test
+    fun `win cards stack and patterns expand`() {
+        listOf(320, 960).forEach { width ->
+            val collapsed = layout(width)
+            val expanded = layout(width, patterns = 7)
+            val patterns = assertNotNull(expanded.patterns)
+
+            assertTrue(collapsed.win.y >= collapsed.recent.bottom && collapsed.win.bottom <= collapsed.details.y)
+            assertTrue(collapsed.winTextY + 2 * PlayerStatisticsLayout.WIN_LINE_HEIGHT <= collapsed.win.bottom)
+            assertEquals(collapsed.patternsHeader, collapsed.patterns)
+            assertTrue(collapsed.details.bottom < patterns.y)
+            assertTrue((0 until 7).all { index -> assertNotNull(expanded.pattern(index)).let { it.y >= assertNotNull(expanded.patternsHeader).bottom && it.bottom <= patterns.bottom } })
+            assertEquals(patterns.bottom, expanded.cardsHeight)
+            assertNull(layout(width, patterns = null).patterns)
+        }
+    }
+
     /**
      * 建立版面。
      *
      * @param width 視窗寬度。
      * @param ranks 名次數。
      * @param hasStatus 是否有狀態文字。
+     * @param patterns 展開後的和牌條目數。
      * @return 版面。
      */
-    private fun layout(width: Int, ranks: Int = 4, hasStatus: Boolean = false) = PlayerStatisticsLayout(
+    private fun layout(width: Int, ranks: Int = 4, hasStatus: Boolean = false, patterns: Int? = 0) = PlayerStatisticsLayout(
         windowWidth = width,
         windowHeight = 240,
         ruleLabelWidth = LABEL_WIDTH,
@@ -97,6 +118,9 @@ class PlayerStatisticsLayoutTest {
         hasStatus = hasStatus,
         rankCount = ranks,
         detailCount = DETAIL_COUNT,
+        winTilesHeight = 24,
+        winLineCount = 2,
+        patternCount = patterns,
     )
 
     /**

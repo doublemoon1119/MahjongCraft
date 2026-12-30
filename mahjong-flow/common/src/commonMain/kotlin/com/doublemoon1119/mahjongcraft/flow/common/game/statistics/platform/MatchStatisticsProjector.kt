@@ -10,12 +10,19 @@ import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.StatisticsWin
 import com.doublemoon1119.mahjongcraft.flow.common.game.event.GameWinEventProjector
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryEventDraft
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryWinDetails
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.CommittedGameFacts
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.publicViews
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.logic.MahjongCraftPlatformApi
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
+import com.doublemoon1119.mahjongcraft.logic.base.TileFaceView
+import com.doublemoon1119.mahjongcraft.logic.registry.ComponentRegistry
 import com.doublemoon1119.mahjongcraft.logic.registry.MahjongModuleRegistry
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
+import com.doublemoon1119.mahjongcraft.logic.table.TilePose
+import com.doublemoon1119.mahjongcraft.logic.tile.component.BuiltInTileComponents
+import com.doublemoon1119.mahjongcraft.logic.tile.component.resolution.platform.resolveTileComponents
 import kotlin.uuid.Uuid
 
 /**
@@ -26,11 +33,13 @@ import kotlin.uuid.Uuid
  *
  * @property moduleRegistry 取得對局的規則模組，用來查詢規則 ID。
  * @property evaluator 計算登記的統計項目。
+ * @property componentRegistry 牌面特徵的投影定義。
  */
 @MahjongCraftPlatformApi
 class MatchStatisticsProjector(
     private val moduleRegistry: MahjongModuleRegistry,
     private val evaluator: PlayerStatisticsItemEvaluator,
+    private val componentRegistry: ComponentRegistry,
 ) {
     /**
      * 取得 [facts] 中與對局數據有關的內容。
@@ -45,7 +54,8 @@ class MatchStatisticsProjector(
         val groups = winGroups(facts)
         val win = roundWin(facts, groups)
         val ending = ending(facts, ruleModuleId)
-        val contributions = contributions(facts, groups, ending, ruleModuleId)
+        val wins = groups.flatMap { group -> group.winners.map { win(facts, group.outcomeId, it) } }.distinctBy { it.playerId }
+        val contributions = contributions(facts, wins, ending, ruleModuleId)
         if (!started && win == null && contributions.isEmpty() && ending == null) return null
         return MatchStatisticsUpdate(
             matchId = game.matchId,
@@ -55,6 +65,7 @@ class MatchStatisticsProjector(
             participants = if (started) game.tableState.players.map { StatisticsParticipant(it.id, game.isAi(it.id)) } else null,
             win = win,
             contributions = contributions,
+            winRecords = winRecords(facts.game?.tableState?.takeIf { wins.isNotEmpty() }, wins, ruleModuleId),
             ending = ending,
         )
     }
@@ -92,14 +103,14 @@ class MatchStatisticsProjector(
      * 計算這筆交易列入的統計項目。
      *
      * @param facts 已提交交易。
-     * @param groups 這筆交易的和牌結算。
+     * @param wins 這筆交易中各個贏家的和牌。
      * @param ending 這筆交易結束對局的方式。
      * @param ruleModuleId 規則模組 ID。
      * @return 列入的項目，同一位玩家的同一個項目只有一筆。
      */
     private fun contributions(
         facts: CommittedGameFacts,
-        groups: List<RoundWinGroup>,
+        wins: List<SettledWin>,
         ending: MatchStatisticsEnding?,
         ruleModuleId: String,
     ): List<StatisticsContribution> {
@@ -109,43 +120,84 @@ class MatchStatisticsProjector(
         val awaitsReaction = awaitsRobbing || previous.pendingReaction != null
         val actions = facts.facts.mapNotNull { draft -> action(draft, awaitsReaction = awaitsReaction, awaitsRobbing = awaitsRobbing) }
             .flatMap { (playerId, action) -> evaluator.onAction(ruleModuleId, playerId, roundSerial, action) }
-        val wins = groups.flatMap { group ->
-            group.winners.flatMap { winner ->
-                evaluator.onWin(ruleModuleId = ruleModuleId, playerId = winner.playerId, roundSerial = roundSerial, win = win(facts, previous, group.outcomeId, winner))
-            }
-        }
+        val won = wins.flatMap { evaluator.onWin(ruleModuleId = ruleModuleId, playerId = it.playerId, roundSerial = roundSerial, win = it.win) }
         val match = if (ending is MatchStatisticsEnding.Completed) {
             val reasonId = facts.facts.firstNotNullOf { (it.fact as? HistoryFact.MatchCompleted)?.reasonId }
             evaluator.onMatchCompleted(ruleModuleId, previous.config, reasonId, ending)
         } else {
             emptyList()
         }
-        return (actions + wins + match).distinctBy { it.playerId to it.itemId }
+        return (actions + won + match).distinctBy { it.playerId to it.itemId }
     }
 
     /**
      * 取得一次和牌的內容。
      *
      * @param facts 已提交交易。
-     * @param previous 交易前的桌況。
      * @param outcomeId 和牌結算原因識別碼。
      * @param winner 贏家的公開詳情。
      * @return 和牌內容。
      */
-    private fun win(facts: CommittedGameFacts, previous: TableState, outcomeId: String, winner: RoundWinDetail): StatisticsWin {
-        val before = previous.players.first { it.id == winner.playerId }
+    private fun win(facts: CommittedGameFacts, outcomeId: String, winner: RoundWinDetail): SettledWin {
+        val before = checkNotNull(facts.previousGame).tableState.players.first { it.id == winner.playerId }
         val after = checkNotNull(facts.game).tableState.players.first { it.id == winner.playerId }
-        val settlement = facts.facts.firstNotNullOf { draft ->
-            (draft.fact as? HistoryFact.WinSettled)?.takeIf { fact -> fact.outcomeId == outcomeId && fact.winDetails.any { it.playerId == winner.playerId } }
+        val (settlement, details) = facts.facts.firstNotNullOf { draft ->
+            val fact = (draft.fact as? HistoryFact.WinSettled)?.takeIf { it.outcomeId == outcomeId }
+            fact?.winDetails?.firstOrNull { it.playerId == winner.playerId }?.let { fact to it }
         }
-        return StatisticsWin(
-            outcomeId = outcomeId,
-            method = winner.method,
-            turn = winTurn(discardCount = before.discardPile.entries.size, method = winner.method),
-            scoreChange = after.score - before.score,
-            paymentReasons = settlement.paymentReasonsByPlayerId[winner.playerId].orEmpty(),
-            detailFields = winner.detailFields,
+        return SettledWin(
+            details = details,
+            win = StatisticsWin(
+                outcomeId = outcomeId,
+                method = winner.method,
+                turn = winTurn(discardCount = before.discardPile.entries.size, method = winner.method),
+                scoreChange = after.score - before.score,
+                paymentReasons = settlement.paymentReasonsByPlayerId[winner.playerId].orEmpty(),
+                detailFields = winner.detailFields,
+            ),
         )
+    }
+
+    /**
+     * 記下各個贏家的和牌內容。
+     *
+     * @param table 交易後的桌況。沒有和牌時為 null。
+     * @param wins 各個贏家的和牌。
+     * @param ruleModuleId 規則模組 ID。
+     * @return 和牌內容。
+     */
+    private fun winRecords(table: TableState?, wins: List<SettledWin>, ruleModuleId: String): List<StatisticsWinRecord> {
+        if (table == null) return emptyList()
+        val module = moduleRegistry.getModule(table.config)
+        val resolvedById = module.resolveTileComponents(table, componentRegistry).associateBy { it.area.tile.id }
+
+        /** 取得一張牌的公開牌面。牌已經不在桌上時為 null。 */
+        fun face(tileId: Uuid): TileFaceView? = resolvedById[tileId]?.let { resolved ->
+            TileFaceView(
+                tile = resolved.area.tile.tile,
+                views = resolved.publicViews(ruleModuleId, table, componentRegistry),
+                appearanceId = resolved.components[BuiltInTileComponents.APPEARANCE],
+            )
+        }
+        return wins.map { settled ->
+            evaluator.recordWin(ruleModuleId, settled.playerId, settled.win) { size ->
+                val hand = settled.details.hand
+                StatisticsWonHand(
+                    size = size,
+                    points = settled.win.points,
+                    standingTiles = hand?.standingTileIds.orEmpty().mapNotNull(::face).sortedWith(compareBy(module.tileOrder) { it.tile }),
+                    winningTile = hand?.winningTileId?.let(::face),
+                    melds = table.players.first { it.id == settled.playerId }.hand.melds.map { meld ->
+                        val tiles = meld.tiles.mapNotNull { tile -> face(tile.id)?.let { tile.id to it } }
+                        StatisticsWonMeld(
+                            tiles = tiles.map { it.second },
+                            faceDownIndexes = tiles.indices.filterTo(mutableSetOf()) { resolvedById.getValue(tiles[it].first).pose == TilePose.FACE_DOWN },
+                        )
+                    },
+                    detailFields = settled.details.detailFields,
+                )
+            }
+        }
     }
 
     /**
@@ -215,5 +267,16 @@ class MatchStatisticsProjector(
             is HistoryFact.MatchAborted -> MatchStatisticsEnding.Aborted.takeIf { facts.previousGame?.isMatchOver != true }
             else -> null
         }
+    }
+
+    /**
+     * 一位贏家在一次結算中的和牌。
+     *
+     * @property details 保存的和牌詳情與手牌。
+     * @property win 提供規則判斷的和牌內容。
+     */
+    private class SettledWin(val details: HistoryWinDetails, val win: StatisticsWin) {
+        /** 和牌的玩家。 */
+        val playerId: Uuid get() = details.playerId
     }
 }

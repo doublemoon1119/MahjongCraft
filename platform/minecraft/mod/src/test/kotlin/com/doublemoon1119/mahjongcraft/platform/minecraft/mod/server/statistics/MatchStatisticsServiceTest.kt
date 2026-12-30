@@ -8,12 +8,15 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
 import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.PlayerStatisticsItemEvaluator
 import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.PlayerStatisticsItemRegistry
 import com.doublemoon1119.mahjongcraft.flow.server.statistics.storage.MatchStatisticsStore
+import com.doublemoon1119.mahjongcraft.format.persistence.registry.emptyPersistenceRegistries
+import com.doublemoon1119.mahjongcraft.format.protocol.conversion.platform.DefaultNetworkDtoRegistries
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryQueryErrorCodeDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.PlayerStatisticsRequestDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.PlayerStatisticsResponseDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.StatisticsConditionsDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.StatisticsHumanFilterDto
 import com.doublemoon1119.mahjongcraft.logic.base.Wind
+import com.doublemoon1119.mahjongcraft.logic.registry.ComponentRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.registry.platform.MahjongModuleRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftStatisticsConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleConfig
@@ -92,7 +95,7 @@ class MatchStatisticsServiceTest {
         assertNotNull(service.attach(JdbcSqliteConnections(path), emptyMap()))
 
         play(service, game())
-        assertNull(service.startImport(this) { _, _ -> error("Nothing to import into") })
+        assertNull(service.startImport(this) { _, _, _ -> error("Nothing to import into") })
         assertEquals(HistoryQueryErrorCodeDto.NOT_AVAILABLE, answer(service.store, Uuid.random(), request(), importInProgress = false).errorCode)
         service.detach()
     }
@@ -113,11 +116,11 @@ class MatchStatisticsServiceTest {
         withAttached { service ->
             val running = CompletableDeferred<Unit>()
             val finish = CompletableDeferred<Unit>()
-            val failing = assertNotNull(service.startImport(this) { _, _ -> error("The test import fails") })
+            val failing = assertNotNull(service.startImport(this) { _, _, _ -> error("The test import fails") })
             failing.join()
             assertFalse(service.isImporting)
 
-            val import = service.startImport(this) { _, _ ->
+            val import = service.startImport(this) { _, _, _ ->
                 running.complete(Unit)
                 finish.await()
                 true
@@ -136,7 +139,7 @@ class MatchStatisticsServiceTest {
         withAttached { service ->
             val enabled = MutableStateFlow(false)
             val imports = Channel<Unit>(Channel.UNLIMITED)
-            val started = service.startImport(scope = this, enabled = enabled) { _, _ ->
+            val started = service.startImport(scope = this, enabled = enabled) { _, _, _ ->
                 imports.send(Unit)
                 true
             }
@@ -190,6 +193,8 @@ class MatchStatisticsServiceTest {
     /** @return 尚未接上資料庫的服務。 */
     private fun service() = MatchStatisticsService(
         moduleRegistry = MahjongModuleRegistryImpl().also(::registerBundledRuleModules),
+        componentRegistry = ComponentRegistryImpl(),
+        componentViews = emptyPersistenceRegistries().componentViews,
         evaluator = evaluator,
         isExcluded = excluded::contains,
         dispatchers = TestCoroutineDispatchers(io = Dispatchers.IO),
@@ -301,6 +306,7 @@ class MatchStatisticsServiceTest {
         store = { store },
         isImporting = { importInProgress },
         evaluator = evaluator,
+        networkRegistries = DefaultNetworkDtoRegistries(),
         config = { MinecraftStatisticsConfig() },
         shares = PlayerStatisticsShares { Duration.ZERO },
         nameOf = { null },

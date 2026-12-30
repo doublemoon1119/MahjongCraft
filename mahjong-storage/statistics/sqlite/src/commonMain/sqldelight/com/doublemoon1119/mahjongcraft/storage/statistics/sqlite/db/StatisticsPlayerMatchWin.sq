@@ -1,0 +1,32 @@
+-- 打完的對局中，每位和過牌的真人玩家一列，記下最大的一次和牌。hand 為 JSON，見 StatisticsWonHandPersistenceDto。
+CREATE TABLE statistics_player_match_win (
+    player_id TEXT NOT NULL,
+    match_id TEXT NOT NULL,
+    size INTEGER NOT NULL,
+    hand TEXT NOT NULL,
+    CONSTRAINT pk_statistics_player_match_win PRIMARY KEY (player_id, match_id)
+);
+
+CREATE INDEX statistics_player_match_win_match_id ON statistics_player_match_win (match_id);
+
+insert:
+INSERT INTO statistics_player_match_win (player_id, match_id, size, hand) VALUES (?, ?, ?, ?);
+
+deleteForMatch:
+DELETE FROM statistics_player_match_win WHERE match_id = ?;
+
+largest:
+SELECT won.hand
+FROM statistics_player_match_win AS won
+JOIN statistics_player_match AS played ON played.player_id = won.player_id AND played.match_id = won.match_id
+WHERE won.player_id = :playerId AND won.match_id IN (
+    SELECT match_id FROM statistics_player_match
+    WHERE player_id = :playerId
+        AND rule_module_id = :ruleModuleId
+        AND human_count >= :minimumHumans
+        AND (human_count = player_count OR :humansOnly = 0)
+    ORDER BY ended_at_epoch_millis DESC, match_id DESC
+    LIMIT :matchLimit
+)
+ORDER BY won.size DESC, played.ended_at_epoch_millis DESC, won.match_id DESC
+LIMIT 1;

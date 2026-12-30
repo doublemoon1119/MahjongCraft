@@ -1,19 +1,26 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.statistics
 
+import com.doublemoon1119.mahjongcraft.format.protocol.conversion.platform.NetworkDtoRegistries
 import com.doublemoon1119.mahjongcraft.format.protocol.message.PlayerStatisticsResponseDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.StatisticsHumanFilterDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.StatisticsPlayerRowDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.StatisticsSharingActionDto
 import com.doublemoon1119.mahjongcraft.logic.MahjongCraftPlatformApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftClientConfigScreenKeys
+import com.doublemoon1119.mahjongcraft.platform.minecraft.history.HistoryDiscardMarkerDisplayRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.concurrency.ClientThreadCoroutineDispatcher
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryBrowseStatus
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryScreenText
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryTileGroupRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PlayerPortraitRenderer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile.MahjongTileFaceRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.RuleModuleDisplayNameRegistry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.WinSettlementPresentationTemplateRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.statistics.MinecraftStatisticsScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.statistics.PlayerStatisticsItemDisplayRegistry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.MinecraftTileAssetRegistry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.TileDisplayNameRegistry
 import com.mojang.blaze3d.platform.InputConstants
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
@@ -31,6 +38,12 @@ import kotlin.uuid.toKotlinUuid
  * @property ruleNames 規則名稱來源。
  * @property portraits 玩家頭像的繪製。
  * @property itemDisplays 規則登記的統計項目的名稱與格式。
+ * @param settlementTemplates 和牌詳情欄位登記的結算文字。
+ * @param tileFaces 牌面的繪製。
+ * @property tileAssets 牌種素材與規則指定的牌組外觀。
+ * @param discardMarkers 牌河公開標記的提示文字來源。
+ * @param tileDisplayNames 提示中牌名的查詢來源。
+ * @param networkRegistries 牌面特徵的網路轉換。
  * @param dispatcher 客戶端主執行緒排程。
  */
 class PlayerStatisticsScreenController internal constructor(
@@ -38,8 +51,26 @@ class PlayerStatisticsScreenController internal constructor(
     private val ruleNames: RuleModuleDisplayNameRegistry,
     private val portraits: PlayerPortraitRenderer,
     private val itemDisplays: PlayerStatisticsItemDisplayRegistry,
+    settlementTemplates: WinSettlementPresentationTemplateRegistry,
+    tileFaces: MahjongTileFaceRenderer,
+    private val tileAssets: MinecraftTileAssetRegistry,
+    discardMarkers: HistoryDiscardMarkerDisplayRegistry,
+    tileDisplayNames: TileDisplayNameRegistry,
+    networkRegistries: NetworkDtoRegistries,
     dispatcher: ClientThreadCoroutineDispatcher,
 ) {
+    /** 和牌的文字。 */
+    private val winText = StatisticsWinText(displays = itemDisplays, templates = settlementTemplates)
+
+    /** 近期最大和牌的牌面繪製。 */
+    private val winTiles = HistoryTileGroupRenderer(
+        faces = tileFaces,
+        assets = tileAssets,
+        markerDisplays = discardMarkers,
+        displayNames = tileDisplayNames,
+        networkRegistries = networkRegistries,
+    )
+
     /** 等待查詢回覆的工作。每次查詢都有等待上限，關閉畫面後自行結束。 */
     private val scope = CoroutineScope(SupervisorJob() + dispatcher)
 
@@ -149,6 +180,7 @@ class PlayerStatisticsScreenController internal constructor(
                 ruleName = { HistoryScreenText.rule(it, ruleNames) },
                 portraits = portraits,
                 itemDisplays = itemDisplays,
+                winCards = { font -> StatisticsWinCards(font = font, texts = winText, tiles = winTiles, tileAssets = tileAssets) },
                 now = query.now,
                 browsePlayers = { parent -> openPlayers(client, parent) },
                 returnScreen = returnScreen,
@@ -207,6 +239,12 @@ class PlayerStatisticsScreenController internal constructor(
     fun automationResponse(): PlayerStatisticsResponseDto? {
         val state = (Minecraft.getInstance().screen as? PlayerStatisticsScreen)?.controller?.state ?: return null
         return state.response.takeIf { state.status == HistoryBrowseStatus.Ready }
+    }
+
+    /** 自動測試用：展開和牌條目達成次數並捲到最下方。畫面沒有開啟時不做事。 */
+    @MahjongCraftPlatformApi
+    fun automationShowPatterns() {
+        (Minecraft.getInstance().screen as? PlayerStatisticsScreen)?.automationShowPatterns()
     }
 
     /**

@@ -8,6 +8,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailu
 import com.doublemoon1119.mahjongcraft.flow.common.error.platform.isIsolatableInSynchronousCall
 import com.doublemoon1119.mahjongcraft.logic.MahjongCraftPlatformApi
 import com.doublemoon1119.mahjongcraft.logic.config.MahjongRuleConfig
+import com.doublemoon1119.mahjongcraft.metadata.MahjongCraftMetadata
 import kotlin.uuid.Uuid
 
 /**
@@ -54,6 +55,33 @@ class PlayerStatisticsItemEvaluator(
     internal fun onWin(ruleModuleId: String, playerId: Uuid, roundSerial: Int, win: StatisticsWin): List<StatisticsContribution> = evaluate<PlayerStatisticsItem.WinAverage>(ruleModuleId, playerId, roundSerial) { item -> item.amount(win) }
 
     /**
+     * 取得一個規則累計的和牌條目所在的詳情欄位。
+     *
+     * @param ruleModuleId 規則模組 ID。
+     * @return 詳情欄位 ID。這個規則不累計和牌條目時為 null。
+     */
+    fun patternFieldIdOf(ruleModuleId: String): String? = registry.definitionOf(ruleModuleId).winPatterns?.detailFieldId
+
+    /**
+     * 記下一次和牌的內容，用來選出最大的和牌與累計和牌條目。
+     *
+     * @param ruleModuleId 規則模組 ID。
+     * @param playerId 和牌的玩家。
+     * @param win 和牌內容。
+     * @param hand 以和牌的大小建立和牌的牌面與詳情。
+     * @return 和牌內容。
+     */
+    internal fun recordWin(ruleModuleId: String, playerId: Uuid, win: StatisticsWin, hand: (size: Int) -> StatisticsWonHand): StatisticsWinRecord {
+        val definition = registry.definitionOf(ruleModuleId)
+        val patterns = definition.winPatterns
+        return StatisticsWinRecord(
+            playerId = playerId,
+            patternIds = win.detailFields.filter { it.id == patterns?.detailFieldId }.flatMap { field -> field.entries.map { it.id } }.toSet() - patterns?.excludedEntryIds.orEmpty(),
+            hand = hand(isolated(ruleModuleId, WIN_SIZE) { definition.winSize(win) } ?: win.points),
+        )
+    }
+
+    /**
      * 計算打完的對局中每位玩家的最終結果。
      *
      * @param ruleModuleId 規則模組 ID。
@@ -93,13 +121,28 @@ class PlayerStatisticsItemEvaluator(
         roundSerial: Int,
         amount: (T) -> Int?,
     ): List<StatisticsContribution> = registry.itemsOf(ruleModuleId).filterIsInstance<T>().mapNotNull { item ->
-        val counted = try {
-            amount(item)
-        } catch (cause: Throwable) {
-            if (!failurePolicy.isIsolatableInSynchronousCall(cause)) throw cause
-            failureReporter.itemFailed(ruleModuleId, item.id, cause)
-            null
-        }
-        counted?.let { StatisticsContribution(playerId = playerId, itemId = item.id, roundSerial = roundSerial, amount = it) }
+        isolated(ruleModuleId, item.id) { amount(item) }?.let { StatisticsContribution(playerId = playerId, itemId = item.id, roundSerial = roundSerial, amount = it) }
+    }
+
+    /**
+     * 執行規則的判斷，隔離並回報失敗。
+     *
+     * @param T 判斷的結果。
+     * @param ruleModuleId 規則模組 ID。
+     * @param itemId 回報失敗時的項目 ID。
+     * @param judge 規則的判斷。
+     * @return 判斷的結果。失敗時為 null。
+     */
+    private inline fun <T : Any> isolated(ruleModuleId: String, itemId: String, judge: () -> T?): T? = try {
+        judge()
+    } catch (cause: Throwable) {
+        if (!failurePolicy.isIsolatableInSynchronousCall(cause)) throw cause
+        failureReporter.itemFailed(ruleModuleId, itemId, cause)
+        null
+    }
+
+    private companion object {
+        /** 回報判斷和牌大小失敗時的項目 ID。 */
+        val WIN_SIZE = MahjongCraftMetadata.id("statistics/win_size")
     }
 }

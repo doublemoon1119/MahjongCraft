@@ -1,10 +1,12 @@
 package com.doublemoon1119.mahjongcraft.rules.riichi.flow
 
 import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.PlayerStatisticsItem
-import com.doublemoon1119.mahjongcraft.logic.module.BuiltInPaymentReasonIds
+import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.PlayerStatisticsItemsDefinition
+import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.StatisticsWinPatterns
 import com.doublemoon1119.mahjongcraft.logic.table.BuiltInMatchEndReasonIds
 import com.doublemoon1119.mahjongcraft.metadata.MahjongCraftMetadata
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.action.RiichiGameAction
+import com.doublemoon1119.mahjongcraft.rules.riichi.logic.yaku.RiichiYakuType
 
 /** 日麻的玩家統計項目，四人與三人日麻共用。 */
 object RiichiStatisticsItems {
@@ -17,15 +19,28 @@ object RiichiStatisticsItems {
     /** 被飛率：對局因有人被飛而結束，而且自己的點數低於門檻的對局占全部對局的比例。 */
     val BUSTED_RATE: String = MahjongCraftMetadata.id("riichi/statistics/busted_rate")
 
+    /** 只加翻數、不是役種的寶牌。 */
+    val DORA_ENTRIES: Set<String> = setOf(RiichiYakuType.Dora, RiichiYakuType.UraDora, RiichiYakuType.AkaDora, RiichiYakuType.NukiDora).mapTo(mutableSetOf(), RiichiWinSettlementIds::yaku)
+
     /** 依顯示順序排列的項目。 */
-    internal val ALL: List<PlayerStatisticsItem> = listOf(
+    private val ALL: List<PlayerStatisticsItem> = listOf(
         PlayerStatisticsItem.RoundShare(RIICHI_RATE) { it.extensionActionId == RiichiGameAction.Riichi.id },
-        PlayerStatisticsItem.WinAverage(WIN_POINTS) { win ->
-            win.paymentReasons.firstOrNull { it.reasonId == BuiltInPaymentReasonIds.WIN }?.amount ?: win.scoreChange
-        },
+        PlayerStatisticsItem.WinAverage(WIN_POINTS) { it.points },
         PlayerStatisticsItem.MatchShare(BUSTED_RATE) { result ->
             val threshold = result.ruleConfig.scoreConfig.bustThreshold
             result.reasonId == BuiltInMatchEndReasonIds.PLAYER_BUSTED && threshold != null && result.finalScore < threshold
         },
+    )
+
+    /**
+     * 建立一個日麻規則的登記定義。寶牌不是役種，不列入役種的次數。
+     *
+     * @param ruleModuleId 四人或三人日麻的規則模組 ID。
+     * @return 登記定義。
+     */
+    internal fun definition(ruleModuleId: String): PlayerStatisticsItemsDefinition = PlayerStatisticsItemsDefinition(
+        ruleModuleId = ruleModuleId,
+        items = ALL,
+        winPatterns = StatisticsWinPatterns(detailFieldId = RiichiWinSettlementIds.YAKU_FIELD, excludedEntryIds = DORA_ENTRIES),
     )
 }

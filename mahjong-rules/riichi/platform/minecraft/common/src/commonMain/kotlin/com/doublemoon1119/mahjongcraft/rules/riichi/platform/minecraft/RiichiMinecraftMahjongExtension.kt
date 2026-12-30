@@ -53,6 +53,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.sound.v0.GameActio
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.sound.v0.GameActionSoundPresentation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.statistics.v0.PlayerStatisticsItemDisplay
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.statistics.v0.PlayerStatisticsItemDisplayDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.statistics.v0.StatisticsWinDisplayDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.BuiltInTablePropKinds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.RoundInfoLineDisplay
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.RoundInfoLineDisplayDefinition
@@ -278,6 +279,16 @@ object RiichiMinecraftMahjongExtension : MinecraftMahjongExtension {
         registry.register(PlayerStatisticsItemDisplayDefinition(RiichiStatisticsItems.RIICHI_RATE, PlayerStatisticsItemDisplay(RiichiTranslationKeys.STATISTICS_RIICHI_RATE, RiichiTranslationKeys.STATISTICS_RIICHI_RATE_TOOLTIP)))
         registry.register(PlayerStatisticsItemDisplayDefinition(RiichiStatisticsItems.WIN_POINTS, PlayerStatisticsItemDisplay(RiichiTranslationKeys.STATISTICS_WIN_POINTS, RiichiTranslationKeys.STATISTICS_WIN_POINTS_TOOLTIP, fractionDigits = 0)))
         registry.register(PlayerStatisticsItemDisplayDefinition(RiichiStatisticsItems.BUSTED_RATE, PlayerStatisticsItemDisplay(RiichiTranslationKeys.STATISTICS_BUSTED_RATE, RiichiTranslationKeys.STATISTICS_BUSTED_RATE_TOOLTIP)))
+        RIICHI_FAMILY_RULE_MODULE_IDS.forEach { ruleModuleId ->
+            registry.registerWin(
+                definition = StatisticsWinDisplayDefinition(
+                    ruleModuleId = ruleModuleId,
+                    patternsNameKey = RiichiTranslationKeys.STATISTICS_PATTERNS,
+                    amountEntryIds = RiichiStatisticsItems.DORA_ENTRIES,
+                    sizeText = RiichiWinSettlementDetailTexts::sizeText,
+                ),
+            )
+        }
     }
 
     override fun registerPublicPlayerIndicatorDisplays(registry: PublicPlayerIndicatorDisplayRegistrar) {

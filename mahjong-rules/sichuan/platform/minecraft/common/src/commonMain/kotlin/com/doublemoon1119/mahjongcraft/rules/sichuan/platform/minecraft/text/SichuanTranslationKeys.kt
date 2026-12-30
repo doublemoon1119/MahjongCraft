@@ -98,6 +98,9 @@ object SichuanTranslationKeys {
     /** 聽牌提示：目前不能用這張牌和牌。 */
     const val HUD_WIN_NOT_AVAILABLE: String = "mahjongcraft.sichuan.hud.win_availability.not_available"
 
+    /** 對局數據中番種達成次數的標題。 */
+    const val STATISTICS_PATTERNS: String = "mahjongcraft.sichuan.statistics.patterns"
+
     /** 本物件列出的全部 key，語系檔必須提供。 */
     val ALL: Set<String> = setOf(
         RULE_NAME,
@@ -132,5 +135,6 @@ object SichuanTranslationKeys {
         HUD_WIN_TSUMO_ONLY,
         HUD_WIN_BELOW_MINIMUM,
         HUD_WIN_NOT_AVAILABLE,
+        STATISTICS_PATTERNS,
     )
 }

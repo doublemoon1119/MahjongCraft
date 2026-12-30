@@ -4,6 +4,7 @@ import com.doublemoon1119.mahjongcraft.format.protocol.message.PlayerStatisticsD
 import com.doublemoon1119.mahjongcraft.format.protocol.message.StatisticsAccessDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.StatisticsHumanFilterDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.StatisticsSharingActionDto
+import com.doublemoon1119.mahjongcraft.logic.MahjongCraftPlatformApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.MinecraftHistoryScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.fitClientText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.ControlTooltip
@@ -21,6 +22,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.His
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PlayerPortraitRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.statistics.MinecraftStatisticsScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.statistics.PlayerStatisticsItemDisplayRegistry
+import net.minecraft.client.gui.Font
 import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.components.Tooltip
 import net.minecraft.client.gui.screens.Screen
@@ -45,6 +47,7 @@ import kotlin.uuid.Uuid
  * @property ruleName 規則模組 ID 的顯示名稱。
  * @property portraits 玩家頭像的繪製。
  * @property itemDisplays 規則登記的統計項目的名稱與格式。
+ * @property winCards 以文字繪製器建立和牌卡片的繪製。
  * @property now 計算分享倒數的目前時間。
  * @property browsePlayers 開啟玩家清單。
  * @property returnScreen 返回時回到的畫面。關回遊戲時為 null。
@@ -57,12 +60,22 @@ internal class PlayerStatisticsScreen(
     private val ruleName: (String) -> Component,
     private val portraits: PlayerPortraitRenderer,
     private val itemDisplays: PlayerStatisticsItemDisplayRegistry,
+    private val winCards: (Font) -> StatisticsWinCards,
     private val now: () -> Duration,
     private val browsePlayers: (Screen) -> Unit,
     private val returnScreen: Screen?,
 ) : MahjongScreen(Component.translatable(MinecraftStatisticsScreenKeys.TITLE)) {
     /** 卡片的繪製。 */
     private val cards by lazy { PlayerStatisticsCards(font = font, portraits = portraits, itemDisplays = itemDisplays) }
+
+    /** 近期最大和牌與和牌條目達成次數的繪製。 */
+    private val wins by lazy { winCards(font) }
+
+    /** 是否展開和牌條目達成次數。 */
+    private var patternsExpanded = false
+
+    /** 上一個畫面中和牌的內容與產生它的條件，內容不變時沿用。 */
+    private var cachedWins: Pair<WinsKey, StatisticsWinCards.Content>? = null
 
     /** 規則選擇器的展開清單。 */
     private val dropdown = DropdownOverlay()
@@ -108,6 +121,7 @@ internal class PlayerStatisticsScreen(
     private val layout: PlayerStatisticsLayout
         get() {
             val statistics = shown
+            val wins = winContent()
             return PlayerStatisticsLayout(
                 windowWidth = width,
                 windowHeight = height,
@@ -118,8 +132,20 @@ internal class PlayerStatisticsScreen(
                 hasStatus = statusText() != null,
                 rankCount = statistics?.playerCount ?: 0,
                 detailCount = statistics?.let { cards.details(it).size } ?: 0,
+                winTilesHeight = wins?.tilesHeight ?: 0,
+                winLineCount = wins?.lines?.size ?: 0,
+                patternCount = wins?.shownPatternCount,
             )
         }
+
+    /** 目前顯示的對局數據中和牌的內容。沒有對局數據時為 null。 */
+    private fun winContent(): StatisticsWinCards.Content? {
+        val statistics = shown ?: return null
+        val ruleModuleId = controller.state.response?.ruleModuleId ?: return null
+        val key = WinsKey(statistics, HistoryPageFrame(windowWidth = width, windowHeight = height).contentWidth, patternsExpanded)
+        cachedWins?.let { (cachedKey, content) -> if (cachedKey.isSameAs(key)) return content }
+        return wins.content(ruleModuleId, statistics, cardWidth = key.contentWidth, patternsExpanded = patternsExpanded).also { cachedWins = key to it }
+    }
 
     override fun init() {
         dropdown.close()
@@ -322,7 +348,10 @@ internal class PlayerStatisticsScreen(
         renderWidgets(context, pointerX, pointerY, delta)
         val statistics = shown
         if (statistics != null && !scrolling.isDragging && pointerY in layout.contentTop until layout.contentBottom) {
-            val lines = cards.tooltip(layout, statistics, pointerX = pointerX, pointerY = pointerY - contentOffset(layout))
+            val contentY = pointerY - contentOffset(layout)
+            val lines = tileTooltip
+                ?: cards.tooltip(layout, statistics, pointerX = pointerX, pointerY = contentY)
+                ?: wins.tooltip(layout, pointerX = pointerX, pointerY = contentY)
             lines?.let { context.renderComponentTooltip(font, it, mouseX, mouseY) }
         }
         dropdown.render(context, font, height, mouseX, mouseY)
@@ -334,12 +363,16 @@ internal class PlayerStatisticsScreen(
     /** 內容的總高度。沒有對局數據時只有玩家卡片與說明。 */
     private fun cardsHeight(layout: PlayerStatisticsLayout): Int = if (shown == null) layout.headline.bottom else layout.cardsHeight
 
+    /** 這一格畫面中游標所指牌的說明。沒有指向牌時為 null。 */
+    private var tileTooltip: List<Component>? = null
+
     /** 繪製可捲動的卡片與捲軸。 */
     private fun renderCards(context: GuiGraphics, layout: PlayerStatisticsLayout, pointerX: Int, pointerY: Int, delta: Float) {
         val contentHeight = cardsHeight(layout)
         scrolling.clamp(layout = layout, contentHeight = contentHeight)
         val offset = contentOffset(layout)
         val statistics = shown
+        tileTooltip = null
         context.enableScissor(layout.frame.contentLeft, layout.contentTop, layout.frame.contentRight, layout.contentBottom)
         cards.renderPlayer(
             context = context,
@@ -359,6 +392,8 @@ internal class PlayerStatisticsScreen(
             context.drawCenteredString(font, emptyText(), width / 2, offset + layout.headline.y + EMPTY_OFFSET, ScreenRendering.TEXT_COLOR)
         } else {
             cards.renderStatistics(context, layout, offset, statistics)
+            val inContent = !scrolling.isDragging && pointerY in layout.contentTop until layout.contentBottom
+            tileTooltip = winContent()?.let { wins.render(context, layout, offset, it, pointerX, if (inContent) pointerY else OUTSIDE) }
             // 新條件的結果還沒回來，數字仍屬於上一次的條件。
             if (controller.showsPreviousConditions) {
                 context.fill(layout.frame.contentLeft, offset + layout.headline.y, layout.frame.contentRight, offset + layout.cardsHeight, PREVIOUS_CONTENT_SHADE)
@@ -395,6 +430,19 @@ internal class PlayerStatisticsScreen(
         }
     }
 
+    /** 展開或收合和牌條目達成次數。 */
+    private fun togglePatterns() {
+        patternsExpanded = !patternsExpanded
+    }
+
+    /** 自動測試用：展開和牌條目達成次數並捲到最下方。 */
+    @MahjongCraftPlatformApi
+    fun automationShowPatterns() {
+        patternsExpanded = true
+        val layout = layout
+        scrolling.scrollBy(amount = -Double.MAX_VALUE, layout = layout, contentHeight = cardsHeight(layout))
+    }
+
     /** 沒有對局數據可以顯示時的說明。查詢失敗時原因已經顯示在狀態文字，為空白。 */
     private fun emptyText(): Component = when (controller.state.status) {
         is HistoryBrowseStatus.Failed -> Component.empty()
@@ -417,6 +465,11 @@ internal class PlayerStatisticsScreen(
         val layout = layout
         val overScrollbar = layout.frame.isOverScrollbar(mouseX = mouseX, mouseY = mouseY, top = layout.contentTop, bottom = layout.contentBottom)
         if (button == 0 && overScrollbar && scrolling.press(mouseY = mouseY, layout = layout, contentHeight = cardsHeight(layout))) return true
+        val inContent = mouseY >= layout.contentTop && mouseY < layout.contentBottom
+        if (button == 0 && inContent && layout.patternsHeader?.contains(mouseX, mouseY - contentOffset(layout)) == true) {
+            togglePatterns()
+            return true
+        }
         return super.mouseClicked(mouseX, mouseY, button)
     }
 
@@ -448,6 +501,18 @@ internal class PlayerStatisticsScreen(
 
     override fun onClose() {
         minecraft?.setScreen(returnScreen)
+    }
+
+    /**
+     * 決定和牌內容的條件。
+     *
+     * @property statistics 顯示的對局數據。
+     * @property contentWidth 內容寬度。
+     * @property expanded 是否展開和牌條目。
+     */
+    private class WinsKey(val statistics: PlayerStatisticsDto, val contentWidth: Int, val expanded: Boolean) {
+        /** 是否為同一份數據、寬度與展開狀態。 */
+        fun isSameAs(other: WinsKey): Boolean = statistics === other.statistics && contentWidth == other.contentWidth && expanded == other.expanded
     }
 
     /** 畫面使用的標籤與尺寸。 */

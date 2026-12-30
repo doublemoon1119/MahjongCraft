@@ -1,5 +1,8 @@
 package com.doublemoon1119.mahjongcraft.storage.statistics.sqlite
 
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementDetailEntry
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementDetailField
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementDetailValue
 import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.CompletedMatchStatistics
 import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.MatchStatisticsEnding
 import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.MatchStatisticsUpdate
@@ -13,7 +16,13 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.Roun
 import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.StatisticsContribution
 import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.StatisticsHumanFilter
 import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.StatisticsParticipant
+import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.StatisticsWinRecord
+import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.StatisticsWonHand
+import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.StatisticsWonMeld
 import com.doublemoon1119.mahjongcraft.flow.server.statistics.storage.StatisticsPlayerRecord
+import com.doublemoon1119.mahjongcraft.format.persistence.registry.emptyPersistenceRegistries
+import com.doublemoon1119.mahjongcraft.logic.base.Tile
+import com.doublemoon1119.mahjongcraft.logic.base.TileFaceView
 import com.doublemoon1119.mahjongcraft.storage.common.testing.SilentStorageLog
 import com.doublemoon1119.mahjongcraft.storage.common.testing.createTestDirectory
 import com.doublemoon1119.mahjongcraft.storage.common.testing.executeSql
@@ -30,6 +39,7 @@ import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
 
@@ -254,6 +264,72 @@ class SqliteMatchStatisticsStoreTest {
         store.close()
     }
 
+    /** 和牌條目與最大的和牌跟著進行中的對局保存，還原到和牌之前時一併撤回。 */
+    @Test
+    fun `win records follow the match`() = runTest {
+        val path = newPath()
+        val matchId = Uuid.random()
+        val large = hand(size = 8, points = 100)
+        open(path).apply {
+            record(started(matchId), 1L)
+            record(wonHand(matchId, revision = 3, round = 0, hand(size = 3, points = 900), "test:a", "test:b"), 2L)
+            record(wonHand(matchId, revision = 4, round = 1, large, "test:a"), 3L)
+            record(wonHand(matchId, revision = 5, round = 2, hand(size = 99, points = 1), "test:c"), 4L)
+            close()
+        }
+
+        open(path).apply {
+            reconcile(mapOf(matchId to 4L))
+            record(completed(matchId, revision = 9), 5L)
+
+            val statistics = readStatistics(first, ALL)
+            assertEquals(mapOf("test:a" to 2, "test:b" to 1), statistics.patternCounts)
+            assertEquals(large, statistics.recentLargestWin)
+            assertNull(readStatistics(second, ALL).recentLargestWin)
+            close()
+        }
+    }
+
+    /** 無法還原的和牌牌面不顯示，其他對局數據照常讀取。 */
+    @Test
+    fun `an unreadable largest win does not hide the other statistics`() = runTest {
+        val path = newPath()
+        open(path).apply {
+            importCompleted(listOf(match(endedAt = 1L, rank = 1, humans = 1).withWin(hand(size = 1, points = 1))))
+            close()
+        }
+        withOtherConnection(path) { it.executeSql("UPDATE statistics_player_match_win SET hand = '{}'") }
+
+        val store = open(path)
+        val statistics = store.readStatistics(first, ALL)
+        assertNull(statistics.recentLargestWin)
+        assertEquals(mapOf("test:a" to 1), statistics.patternCounts)
+        assertEquals(1, statistics.matchCount)
+        store.close()
+    }
+
+    /** 最大的和牌只看符合條件的最近幾場，大小相同時取較晚的一場。和牌條目累計全部對局。 */
+    @Test
+    fun `the largest recent win ignores older matches`() = runTest {
+        val store = open(newPath())
+        val latest = hand(size = 5, points = 20, winning = 2)
+        store.importCompleted(
+            matches = listOf(
+                match(endedAt = 100L, rank = 1, humans = 1).withWin(hand(size = 4, points = 90)),
+                match(endedAt = 99L, rank = 1, humans = 1).withWin(latest),
+                match(endedAt = 98L, rank = 1, humans = 1).withWin(hand(size = 5, points = 30, winning = 1)),
+                match(endedAt = 97L, rank = 1, humans = 1, rule = OTHER_RULE).withWin(hand(size = 80, points = 90)),
+            ) + List(PlayerStatistics.RECENT_RANK_LIMIT) { match(endedAt = 50L - it, rank = 1, humans = 1) } +
+                match(endedAt = 1L, rank = 1, humans = 1).withWin(hand(size = 70, points = 70)),
+        )
+
+        val statistics = store.readStatistics(first, ALL)
+
+        assertEquals(latest, statistics.recentLargestWin)
+        assertEquals(mapOf("test:a" to 4), statistics.patternCounts)
+        store.close()
+    }
+
     /** 補入的對局只加入一次，也不改變已經列入的對局。 */
     @Test
     fun `imported matches are added once`() = runTest {
@@ -336,7 +412,11 @@ class SqliteMatchStatisticsStoreTest {
      * @param path 檔案位置。
      * @return 已開啟的資料庫。
      */
-    private suspend fun open(path: Path): SqliteMatchStatisticsStore = SqliteMatchStatisticsStore.open(fileConnections(path.toString()), SilentStorageLog)
+    private suspend fun open(path: Path): SqliteMatchStatisticsStore = SqliteMatchStatisticsStore.open(
+        connections = fileConnections(path.toString()),
+        componentViews = emptyPersistenceRegistries().componentViews,
+        log = SilentStorageLog,
+    )
 
     /**
      * 新的暫存資料夾中的檔案位置。
@@ -385,6 +465,43 @@ class SqliteMatchStatisticsStoreTest {
             discarderIds = setOfNotNull(discarder),
         ),
     )
+
+    /**
+     * 第一位玩家的一次自摸和牌。
+     *
+     * @param matchId 場次。
+     * @param revision 決策修訂。
+     * @param round 第幾局。
+     * @param hand 和牌的牌面。
+     * @param patterns 和牌條目。
+     * @return 和牌的更新。
+     */
+    private fun wonHand(matchId: Uuid, revision: Long, round: Int, hand: StatisticsWonHand, vararg patterns: String) = won(matchId, revision = revision, round = round, winner = first).copy(winRecords = listOf(StatisticsWinRecord(playerId = first, patternIds = patterns.toSet(), hand = hand)))
+
+    /**
+     * 一次和牌的牌面。
+     *
+     * @param size 和牌的大小。
+     * @param points 得分。
+     * @param winning 和牌張的數字。
+     * @return 牌面。
+     */
+    private fun hand(size: Int, points: Int, winning: Int = 1) = StatisticsWonHand(
+        size = size,
+        points = points,
+        standingTiles = listOf(TileFaceView(Tile.Numeric(Tile.Suit.Bamboo, 4))),
+        winningTile = TileFaceView(Tile.Numeric(Tile.Suit.Dot, winning)),
+        melds = listOf(StatisticsWonMeld(tiles = List(4) { TileFaceView(Tile.Numeric(Tile.Suit.Character, 2)) }, faceDownIndexes = setOf(0, 3))),
+        detailFields = listOf(WinSettlementDetailField("test:patterns", WinSettlementDetailValue.Entries(listOf(WinSettlementDetailEntry("test:a"))))),
+    )
+
+    /**
+     * 讓第一位玩家的最大和牌為 [hand]，並達成一個和牌條目。
+     *
+     * @param hand 和牌的牌面。
+     * @return 對局數據。
+     */
+    private fun CompletedMatchStatistics.withWin(hand: StatisticsWonHand): CompletedMatchStatistics = copy(players = listOf(players.first().copy(patternCounts = mapOf("test:a" to 1), largestWin = hand)) + players.drop(1))
 
     /**
      * 列入統計項目的內容。

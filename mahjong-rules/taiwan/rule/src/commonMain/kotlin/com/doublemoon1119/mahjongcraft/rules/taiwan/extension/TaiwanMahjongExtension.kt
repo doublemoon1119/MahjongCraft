@@ -5,7 +5,6 @@ import com.doublemoon1119.mahjongcraft.ai.api.extension.v0.OpponentModelDefiniti
 import com.doublemoon1119.mahjongcraft.ai.api.registration.v0.ExtensionGameActionAiRegistrar
 import com.doublemoon1119.mahjongcraft.ai.api.registration.v0.OpponentModelRegistrar
 import com.doublemoon1119.mahjongcraft.extension.MahjongExtension
-import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.PlayerStatisticsItemsDefinition
 import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.WinCelebrationCueResolverDefinition
 import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.parseCanonicalUuid
 import com.doublemoon1119.mahjongcraft.flow.api.registration.v0.PlayerStatisticsItemRegistrar
@@ -430,6 +429,6 @@ object TaiwanMahjongExtension : MahjongExtension {
     }
 
     override fun registerPlayerStatisticsItems(registry: PlayerStatisticsItemRegistrar) {
-        registry.register(PlayerStatisticsItemsDefinition(TaiwanRuleModuleIds.TAIWAN, TaiwanStatisticsItems.ALL))
+        registry.register(TaiwanStatisticsItems.DEFINITION)
     }
 }

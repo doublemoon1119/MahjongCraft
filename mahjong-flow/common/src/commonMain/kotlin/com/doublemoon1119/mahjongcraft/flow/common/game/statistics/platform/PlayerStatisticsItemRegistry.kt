@@ -9,10 +9,10 @@ import com.doublemoon1119.mahjongcraft.logic.id.NamespacedId
 /** 以規則模組 ID 登記、bootstrap 後凍結的玩家統計項目。擴充只透過 [PlayerStatisticsItemRegistrar] 登記。 */
 @MahjongCraftPlatformApi
 class PlayerStatisticsItemRegistry : PlayerStatisticsItemRegistrar {
-    /** 以規則模組 ID 索引的項目，不含所有規則共同的項目。 */
-    private val items = linkedMapOf<String, List<PlayerStatisticsItem>>()
+    /** 以規則模組 ID 索引的登記定義。 */
+    private val definitions = linkedMapOf<String, PlayerStatisticsItemsDefinition>()
 
-    override val registrationKeys: Set<String> get() = items.keys.toSet()
+    override val registrationKeys: Set<String> get() = definitions.keys.toSet()
 
     override var isFrozen: Boolean = false
         private set
@@ -20,10 +20,10 @@ class PlayerStatisticsItemRegistry : PlayerStatisticsItemRegistrar {
     override fun register(definition: PlayerStatisticsItemsDefinition) {
         check(!isFrozen) { "Player statistics item registry is frozen" }
         NamespacedId.requireValid(definition.ruleModuleId) { "Rule module ID must be namespaced: ${definition.ruleModuleId}" }
-        require(definition.ruleModuleId !in items) { "Duplicate player statistics items: ${definition.ruleModuleId}" }
+        require(definition.ruleModuleId !in definitions) { "Duplicate player statistics items: ${definition.ruleModuleId}" }
         val ids = (CommonStatisticsItems.ALL + definition.items).map { it.id }
         require(ids.distinct().size == ids.size) { "Duplicate player statistics item IDs: ${definition.ruleModuleId}" }
-        items[definition.ruleModuleId] = definition.items.toList()
+        definitions[definition.ruleModuleId] = definition
     }
 
     /**
@@ -32,7 +32,15 @@ class PlayerStatisticsItemRegistry : PlayerStatisticsItemRegistrar {
      * @param ruleModuleId 規則模組 ID。
      * @return 所有規則共同的項目，接著是規則登記的項目。
      */
-    fun itemsOf(ruleModuleId: String): List<PlayerStatisticsItem> = CommonStatisticsItems.ALL + items[ruleModuleId].orEmpty()
+    fun itemsOf(ruleModuleId: String): List<PlayerStatisticsItem> = CommonStatisticsItems.ALL + definitions[ruleModuleId]?.items.orEmpty()
+
+    /**
+     * 取得一個規則登記的定義。
+     *
+     * @param ruleModuleId 規則模組 ID。
+     * @return 登記的定義。沒有登記時為只有預設判斷的定義。
+     */
+    fun definitionOf(ruleModuleId: String): PlayerStatisticsItemsDefinition = definitions[ruleModuleId] ?: PlayerStatisticsItemsDefinition(ruleModuleId)
 
     /**
      * 取得一個規則全部項目的累計方式。

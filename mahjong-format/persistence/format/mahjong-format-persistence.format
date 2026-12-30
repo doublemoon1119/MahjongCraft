@@ -1301,3 +1301,72 @@ namingStrategy = null
 decodeEnumsCaseInsensitive = false
 allowTrailingComma = false
 allowComments = false
+
+## statistics
+roots: statistics_win_record, statistics_won_hand
+ENUM com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.HonorPersistenceValue
+  EAST
+  SOUTH
+  WEST
+  NORTH
+  RED
+  GREEN
+  WHITE
+ENUM com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.SuitPersistenceDto
+  CHARACTER
+  DOT
+  BAMBOO
+CLASS entries
+  entries: List<entry>
+CLASS entry
+  id: kotlin.String
+  quantity: history_win_detail_quantity?
+  nameQuantity: history_win_detail_quantity?
+  appliesToSomePayersOnly: kotlin.Boolean
+CLASS extension
+  typeId: kotlin.String
+CLASS history_win_detail_field
+  id: kotlin.String
+  value: history_win_detail_value
+CLASS history_win_detail_quantity
+  unitId: kotlin.String
+  amount: kotlin.Int
+SEALED history_win_detail_value
+  | entries
+  | quantities
+  | tile_faces
+CLASS honor
+  value: com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.HonorPersistenceValue
+SEALED kotlinx.serialization.json.JsonElement
+CLASS numeric
+  suit: com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.SuitPersistenceDto
+  value: kotlin.Int
+CLASS quantities
+  quantities: List<history_win_detail_quantity>
+CLASS statistics_win_record
+  patternIds: List<kotlin.String>
+  hand: statistics_won_hand
+CLASS statistics_won_hand
+  size: kotlin.Int
+  points: kotlin.Int
+  standingTiles: List<tile_face_view>
+  winningTile: tile_face_view?
+  melds: List<statistics_won_meld>
+  detailFields: List<history_win_detail_field>
+CLASS statistics_won_meld
+  tiles: List<tile_face_view>
+  faceDownIndexes: List<kotlin.Int>
+SEALED tile
+  | extension
+  | honor
+  | numeric
+CLASS tile_face_view
+  tile: tile
+  views: List<typed>
+  appearanceId: kotlin.String?
+CLASS tile_faces
+  faces: List<tile_face_view>
+CLASS typed
+  typeKey: kotlin.String
+  payload: Map<kotlin.String, kotlinx.serialization.json.JsonElement>
+  typeVersion: kotlin.Int (optional)

@@ -547,6 +547,9 @@ CLASS player_statistics
   matchCountByRank: Map<kotlin.Int, kotlin.Int>
   recentRanks: List<kotlin.Int>
   items: List<player_statistics_item>
+  patternFieldId: kotlin.String?
+  patternCounts: Map<kotlin.String, kotlin.Int>
+  recentLargestWin: statistics_won_hand?
 CLASS player_statistics_item
   itemId: kotlin.String
   isShare: kotlin.Boolean
@@ -690,6 +693,15 @@ CLASS statistics_sharing_response
   requestId: kotlin.String
   errorCode: com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryQueryErrorCodeDto?
   sharing: statistics_sharing?
+CLASS statistics_won_hand
+  points: kotlin.Int
+  standingTiles: List<tile_face_view>
+  winningTile: tile_face_view?
+  melds: List<statistics_won_meld>
+  detailFields: List<history_win_detail_field>
+CLASS statistics_won_meld
+  tiles: List<tile_face_view>
+  faceDownIndexes: List<kotlin.Int>
 CLASS table_state_snapshot
   id: kotlin.String
   players: List<mahjong_player_snapshot>

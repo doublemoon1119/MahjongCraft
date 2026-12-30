@@ -355,15 +355,6 @@ internal class HistoryReplaySettlementCard(
     }
 
     /**
-     * 範圍是否包含指定座標。
-     *
-     * @param x 水平座標。
-     * @param y 垂直座標。
-     * @return 包含時為 true。
-     */
-    private fun HistoryScreenLayout.Bounds.contains(x: Double, y: Double): Boolean = x >= this.x && x < right && y >= this.y && y < bottom
-
-    /**
      * 排好一頁的各列。
      *
      * @param replay 目前回放。

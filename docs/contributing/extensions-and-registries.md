@@ -369,6 +369,16 @@ one `PlayerStatisticsItemsDefinition` per rule module ID. An item is one of thre
 - `MinecraftMahjongExtension.registerPlayerStatisticsItemDisplays` gives an item its name, tooltip and number of
   fraction digits. An item without a display is still counted, but not shown.
 
+The same definition describes the wins of the rule:
+
+- `winPatterns` names the settlement detail field that lists the patterns of a win, such as yaku, and the entries of
+  that field that are not patterns, such as dora. Every win counts each of its patterns once. Without it, the rule
+  has no pattern counts.
+- `winSize` compares two wins of the rule when the largest one is chosen. The default is the points won. Rules in
+  which the points depend more on the seats than on the hand use the number of tai or fan.
+- `PlayerStatisticsItemDisplayRegistrar.registerWin` names the pattern counts in the rule's own words and gives the
+  text for the size of a win, such as "Baiman". Pattern names come from the detail texts of the win settlement.
+
 ## Koin Registration
 
 - Declare every Koin definition in the owning module's DSL `module { }` value. Do not annotate classes with

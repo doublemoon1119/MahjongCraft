@@ -3,13 +3,18 @@ package com.doublemoon1119.mahjongcraft.flow.common.game.statistics
 import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.PlayerStatisticsItem
 import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.PlayerStatisticsItemsDefinition
 import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.StatisticsActionType
+import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.StatisticsWinPatterns
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryActionResult
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryEventDraft
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryWinDetails
+import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryWinningHand
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.CommittedGameFacts
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameFlowConfig
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementDetailEntry
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementDetailField
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementDetailValue
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.BuiltInRoundOutcomeIds
 import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.CommonStatisticsItems
 import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.MatchStatisticsEnding
@@ -26,13 +31,17 @@ import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.Wind
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleDefinition
+import com.doublemoon1119.mahjongcraft.logic.registry.ComponentRegistryImpl
 import com.doublemoon1119.mahjongcraft.logic.registry.platform.MahjongModuleRegistryImpl
+import com.doublemoon1119.mahjongcraft.logic.table.BuiltInComponentOwners
 import com.doublemoon1119.mahjongcraft.logic.table.PendingReaction
 import com.doublemoon1119.mahjongcraft.logic.table.PendingRobbingReaction
 import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionClassification
 import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionSummary
 import com.doublemoon1119.mahjongcraft.logic.table.RoundTransitionDirective
 import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
+import com.doublemoon1119.mahjongcraft.logic.table.resolution.registerBuiltInPlayerComponents
+import com.doublemoon1119.mahjongcraft.logic.tile.component.resolution.registerBuiltInTileComponents
 import com.doublemoon1119.mahjongcraft.rules.riichi.flow.RiichiRoundOutcomeIds
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiRuleModule
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleConfig
@@ -65,11 +74,18 @@ class MatchStatisticsProjectorTest {
                             PlayerStatisticsItem.MatchShare(BUSTED) { it.finalScore < 0 },
                             PlayerStatisticsItem.WinAverage(FAILING) { error("broken rule") },
                         ),
+                        winPatterns = StatisticsWinPatterns(detailFieldId = PATTERN_FIELD, excludedEntryIds = setOf(BONUS)),
+                        winSize = { WIN_SIZE },
                     ),
                 )
             },
             failureReporter = { _, itemId, _ -> failures += itemId },
         ),
+        componentRegistry = ComponentRegistryImpl().apply {
+            BuiltInComponentOwners.ALL.forEach(::registerOwner)
+            registerBuiltInTileComponents(this)
+            registerBuiltInPlayerComponents(this)
+        },
     )
 
     /** 開局的更新列出全部玩家，並標明開局時由誰以 AI 操控。 */
@@ -156,6 +172,34 @@ class MatchStatisticsProjectorTest {
             actual = update?.contributions,
         )
         assertEquals(listOf(FAILING), failures)
+    }
+
+    /** 和牌記下規則判斷的大小、扣掉不累計條目的和牌條目，與依牌序排列的牌面。 */
+    @Test
+    fun `a win records its size, patterns and sorted hand`() {
+        val hand = listOf(5, 1, 3).map { IdentifiedTile(Uuid.random(), Tile.Numeric(Tile.Suit.Dot, it)) }
+        val winningTile = IdentifiedTile(Uuid.random(), Tile.Numeric(Tile.Suit.Dot, 9))
+        val game = game().let { game ->
+            game.copy(
+                tableState = game.tableState.copy(
+                    players = game.tableState.players.map { if (it.id == west) it.copy(hand = it.hand.copy(tiles = hand + winningTile), score = it.score + 8_000) else it },
+                ),
+            )
+        }
+        val fields = listOf(
+            element = WinSettlementDetailField(PATTERN_FIELD, WinSettlementDetailValue.Entries(listOf(PATTERN, PATTERN, BONUS).map { WinSettlementDetailEntry(it) })),
+        )
+        val details = HistoryWinDetails(west, fields, HistoryWinningHand(standingTileIds = hand.map { it.id }, winningTileId = winningTile.id))
+
+        val record = project(game(), game, HistoryFact.WinSettled(BuiltInRoundOutcomeIds.TSUMO, winDetails = listOf(details)))?.winRecords?.single()
+
+        assertEquals(west, record?.playerId)
+        assertEquals(setOf(PATTERN), record?.patternIds)
+        assertEquals(WIN_SIZE, record?.hand?.size)
+        assertEquals(8_000, record?.hand?.points)
+        assertEquals(listOf(1, 3, 5), record?.hand?.standingTiles?.map { (it.tile as Tile.Numeric).value })
+        assertEquals(winningTile.tile, record?.hand?.winningTile?.tile)
+        assertEquals(fields, record?.hand?.detailFields)
     }
 
     /** 一炮多響合併成一筆，放銃者只有一位。 */
@@ -327,6 +371,18 @@ class MatchStatisticsProjectorTest {
     private companion object {
         /** 測試對局的規則模組 ID。 */
         const val RULE_MODULE_ID = "mahjongcraft:riichi"
+
+        /** 列出和牌條目的詳情欄位。 */
+        const val PATTERN_FIELD = "test:patterns"
+
+        /** 累計的和牌條目。 */
+        const val PATTERN = "test:pattern"
+
+        /** 不累計的和牌條目。 */
+        const val BONUS = "test:bonus"
+
+        /** 測試規則判斷的和牌大小。 */
+        const val WIN_SIZE = 13
 
         /** 計算自己宣告的槓的項目。 */
         const val SELF_KAN = "test:self_kan"

@@ -5,6 +5,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.Play
 import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.PlayerStatisticsQuery
 import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.PlayerStatisticsVisibility
 import com.doublemoon1119.mahjongcraft.flow.server.statistics.storage.MatchStatisticsStore
+import com.doublemoon1119.mahjongcraft.format.protocol.api.extension.v0.NetworkDtoConverter
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryQueryErrorCodeDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.PlayerStatisticsRequestDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.PlayerStatisticsResponseDto
@@ -32,6 +33,7 @@ import kotlin.uuid.Uuid
  * @property store 對局數據的儲存。沒有接上資料庫時為 null。
  * @property isImporting 是否正在補算過去的對局。
  * @property evaluator 提供規則登記的統計項目。
+ * @property networkRegistries 牌面特徵的網路轉換。
  * @property config 目前的伺服器設定。
  * @property shares 玩家目前的分享。
  * @property nameOf 玩家最後已知的名稱。
@@ -41,6 +43,7 @@ internal class PlayerStatisticsAnswers(
     private val store: () -> MatchStatisticsStore?,
     private val isImporting: () -> Boolean,
     private val evaluator: PlayerStatisticsItemEvaluator,
+    private val networkRegistries: NetworkDtoConverter,
     private val config: () -> MinecraftStatisticsConfig,
     private val shares: PlayerStatisticsShares,
     private val nameOf: (Uuid) -> String?,
@@ -75,7 +78,7 @@ internal class PlayerStatisticsAnswers(
             access = access,
             playedRuleModuleIds = played,
             ruleModuleId = ruleModuleId,
-            statistics = statistics?.toDto(evaluator.kindsOf(ruleModuleId)),
+            statistics = statistics?.toDto(itemKinds = evaluator.kindsOf(ruleModuleId), patternFieldId = evaluator.patternFieldIdOf(ruleModuleId), registries = networkRegistries),
             importInProgress = isImporting(),
             recordingEnabled = settings.enabled,
             sharing = if (access == StatisticsAccessDto.OWN && viewer.worldIsShared) sharing(target, visibility, settings) else null,

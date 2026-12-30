@@ -317,8 +317,8 @@ class WorldRuntimeLifecycle(
             services.aiCharacters.startSession(server)
             services.participantPresence.startSession(server)
             services.seatedParticipants.startSession(server)
-            services.matchStatistics.startImport(scope = services.backgroundScope, enabled = services.configState.updates.map { it.statistics.enabled }) { statistics, evaluator ->
-                services.historyWriter.importMatchStatistics(statistics, evaluator)
+            services.matchStatistics.startImport(scope = services.backgroundScope, enabled = services.configState.updates.map { it.statistics.enabled }) { statistics, evaluator, moduleRegistry ->
+                services.historyWriter.importMatchStatistics(statistics, evaluator, moduleRegistry)
             }
             services.warmUp.start(scope = services.backgroundScope, configs = services.selectableRules::openRuleDefaultConfigs)
         }

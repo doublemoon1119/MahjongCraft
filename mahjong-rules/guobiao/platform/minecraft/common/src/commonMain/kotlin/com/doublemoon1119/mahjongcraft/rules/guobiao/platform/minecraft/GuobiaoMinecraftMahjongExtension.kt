@@ -23,6 +23,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.Ga
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.GameConfigPresentationRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.HistoryTileSetAsideDisplayRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.MinecraftTileAssetRegistrar
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.PlayerStatisticsItemDisplayRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.RoundInfoLineDisplayRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.RuleCatalogueRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.RuleDecisionDisplayNameRegistrar
@@ -40,6 +41,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.WinS
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.sound.v0.BuiltInGameActionSoundIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.sound.v0.GameActionSoundDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.sound.v0.GameActionSoundPresentation
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.statistics.v0.StatisticsWinDisplayDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.BuiltInRoundInfoLineKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.RoundInfoArgument
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.RoundInfoLine
@@ -76,6 +78,17 @@ internal const val FLOWER_VOICE_VOLUME: Float = 0.6f
  */
 object GuobiaoMinecraftMahjongExtension : MinecraftMahjongExtension {
     override val id: String = MahjongCraftMetadata.id("guobiao")
+
+    /** 對局數據中和牌使用的文字。 */
+    override fun registerPlayerStatisticsItemDisplays(registry: PlayerStatisticsItemDisplayRegistrar) {
+        registry.registerWin(
+            definition = StatisticsWinDisplayDefinition(
+                ruleModuleId = GuobiaoRuleModuleIds.GUOBIAO,
+                patternsNameKey = GuobiaoTranslationKeys.STATISTICS_PATTERNS,
+                sizeText = { quantities -> quantities[GuobiaoWinSettlementIds.FAN_TOTAL_FIELD]?.let(GuobiaoWinSettlementDetailTexts.fanTotalText::quantities) },
+            ),
+        )
+    }
 
     override fun registerTileAssets(registry: MinecraftTileAssetRegistrar) {
         registry.register(MinecraftRuleTileAppearanceDefinition(GuobiaoRuleModuleIds.GUOBIAO, BuiltInMinecraftTileAppearanceIds.DEFAULT))

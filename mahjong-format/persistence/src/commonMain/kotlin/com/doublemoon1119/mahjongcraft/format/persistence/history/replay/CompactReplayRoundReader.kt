@@ -150,13 +150,16 @@ class CompactReplayRoundReader(
                     val discardCountsBySeat = HistoryReplayProjectionMapper.discardCountsBySeat(cursor.projection, budget)
                     val awaitsReaction = HistoryReplayProjectionMapper.awaitsReaction(cursor.projection)
                     val awaitsRobbing = HistoryReplayProjectionMapper.awaitsRobbingReaction(cursor.projection)
+                    val facts = advanceWithFacts(source, round, cursor, index, budget).second
+                    val isWin = facts.any { it.typeKey == HistoryFactTypeKeys.WIN_SETTLED }
                     visit(
                         ReplayStatisticsTransaction(
                             roundNumber = roundNumber,
-                            facts = advanceWithFacts(source, round, cursor, index, budget).second,
+                            facts = facts,
                             discardCountsBySeat = discardCountsBySeat,
                             awaitsReaction = awaitsReaction,
                             awaitsRobbing = awaitsRobbing,
+                            stateAfterWin = if (isWin) snapshot(cursor, source, roundNumber, HistoryRoundPosition.AfterTransaction(index), budget) else null,
                         ),
                     )
                 }

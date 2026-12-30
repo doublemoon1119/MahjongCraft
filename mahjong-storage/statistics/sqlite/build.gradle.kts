@@ -35,6 +35,7 @@ kotlin {
             api(project(":mahjong-storage:common:mahjong-storage-common-sqlite"))
             api(project(":mahjong-flow:mahjong-flow-common"))
             api(project(":mahjong-flow:mahjong-flow-server"))
+            api(project(":mahjong-format:mahjong-format-persistence"))
             implementation(libs.sqldelight.async.extensions)
         }
 

@@ -5,7 +5,6 @@ import com.doublemoon1119.mahjongcraft.ai.registerBuiltInAiStrategies
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryEventDraft
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryTableResult
-import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.CommittedGameFacts
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.HistoryOutboxEvent
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryReplayIdentity
 import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.CommonStatisticsItems
@@ -15,6 +14,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.Matc
 import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.PlayerStatisticsItemEvaluator
 import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.ReplayStatisticsProjector
 import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.StatisticsParticipant
+import com.doublemoon1119.mahjongcraft.flow.server.game.history.HistoryTilePresentationResolverImpl
 import com.doublemoon1119.mahjongcraft.format.persistence.history.HistoryRecordingPersistenceMapper
 import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.CompactReplayCodec
 import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.CompactReplayRoundReader
@@ -48,6 +48,9 @@ import kotlin.uuid.Uuid
 
 /** 以各規則的整場對局，比對由提交事實算出的對局數據與每局最終桌況上看得到的和牌、放銃，以及由同一場牌譜取得的和牌。 */
 class MatchStatisticsSimulationTest {
+    /** 內建規則的牌張組件。 */
+    private val components = bundledCoreExtensionRegistries().componentRegistry
+
     private val evaluator = PlayerStatisticsItemEvaluator(
         registry = bundledCoreExtensionRegistries().playerStatisticsItemRegistry,
         failureReporter = { _, _, cause -> throw cause },
@@ -113,7 +116,7 @@ class MatchStatisticsSimulationTest {
         assertNull(result.failure, result.failure?.describe())
         val runtime = assertNotNull(started)
 
-        val updates = runtime.gameRepository.committedFacts.mapNotNull(MatchStatisticsProjector(runtime.moduleRegistry, evaluator)::project)
+        val updates = runtime.gameRepository.committedFacts.mapNotNull(MatchStatisticsProjector(runtime.moduleRegistry, evaluator, components)::project)
         val ending = assertIs<MatchStatisticsEnding.Completed>(updates.last().ending)
         val wins = updates.mapNotNull { it.win }
         val statistics = CompletedMatchStatistics.calculate(
@@ -123,6 +126,7 @@ class MatchStatisticsSimulationTest {
             participants = result.strategyKeysByPlayer.keys.map { StatisticsParticipant(it, isAi = false) },
             wins = wins,
             contributions = updates.flatMap { it.contributions },
+            winRecords = updates.flatMap { it.winRecords },
             result = ending,
         )
 
@@ -132,7 +136,11 @@ class MatchStatisticsSimulationTest {
         assertEquals(result.countRounds { it.dealtIn }, statistics.players.associate { it.playerId to it.dealtInRoundCount })
         assertTrue(wins.isNotEmpty(), "The match has no win to compare")
         // 逐項比對次數，並確認這場有發生過各項目計算的事。
-        assertEquals(statistics, replayStatistics(runtime.gameRepository.committedFacts, statistics))
+        assertEquals(statistics, replayStatistics(runtime, statistics))
+        val largest = statistics.players.mapNotNull { it.largestWin }
+        assertEquals(statistics.players.count { it.wonRoundCount > 0 }, largest.size)
+        assertTrue(largest.all { it.standingTiles.isNotEmpty() && it.winningTile != null && it.detailFields.isNotEmpty() }, "A largest win has no hand to show")
+        assertTrue(statistics.players.sumOf { it.patternCounts.values.sum() } > 0, "The match has no win pattern")
         expectedItems.forEach { itemId -> assertTrue(statistics.players.sumOf { it.items[itemId]?.total ?: 0L } > 0L, "Nobody has $itemId") }
         if (expectsRepeatedWins) {
             val winsPerRound = wins.flatMap { win -> win.winnerIds.map { win.roundSerial to it } }.groupingBy { it }.eachCount()
@@ -143,11 +151,13 @@ class MatchStatisticsSimulationTest {
     /**
      * 把提交的事實編碼成牌譜，再由牌譜計算對局數據。模擬從已經開局的桌況開始，這裡補上開局。
      *
-     * @param transactions 整場提交的事實。
+     * @param runtime 打完整場的模擬環境。
      * @param live 由提交的事實算出的對局數據，取其中的場次與最終結果。
      * @return 由牌譜算出的對局數據。
      */
-    private suspend fun replayStatistics(transactions: List<CommittedGameFacts>, live: CompletedMatchStatistics): CompletedMatchStatistics? {
+    private suspend fun replayStatistics(runtime: SimulationRuntime, live: CompletedMatchStatistics): CompletedMatchStatistics? {
+        val transactions = runtime.gameRepository.committedFacts
+        val presentations = HistoryTilePresentationResolverImpl(runtime.moduleRegistry, components)
         val opening = checkNotNull(transactions.first().previousGame)
         val started = HistoryOutboxEvent(
             matchId = opening.matchId,
@@ -167,7 +177,10 @@ class MatchStatisticsSimulationTest {
             val table = checkNotNull(transaction.game).tableState
             val result = HistoryEventDraft(actorPlayerId = null, fact = HistoryFact.TableChanged(HistoryTableResult.Checkpoint("test:result", table)))
                 .takeUnless { facts.any { draft -> draft.fact is HistoryFact.RoundStarted } }
-            (facts + listOfNotNull(result)).map { draft ->
+            // 和牌的牌面取自結算後的呈現。
+            val presented = HistoryEventDraft(actorPlayerId = null, fact = HistoryFact.TilePresentationChanged(presentations.resolve(table)))
+                .takeIf { facts.any { draft -> draft.fact is HistoryFact.WinSettled } }
+            (facts + listOfNotNull(presented, result)).map { draft ->
                 (draft.fact as? HistoryFact.RoundStarted)?.let { roundSerial = it.tableState.roundSerial }
                 sequence += 1L
                 HistoryOutboxEvent(
@@ -184,12 +197,17 @@ class MatchStatisticsSimulationTest {
         }
         val registries = bundledPersistenceRegistries()
         val document = CompactReplayCodec.encodeCompact(events, HistoryRecordingPersistenceMapper(registries), registries, ReplayPresentationNotes.NONE)
-        val projector = ReplayStatisticsProjector(live.ruleModuleId, opening.tableState.config, evaluator)
+        val projector = ReplayStatisticsProjector(
+            ruleModuleId = live.ruleModuleId,
+            ruleConfig = opening.tableState.config,
+            tileOrder = runtime.moduleRegistry.getModule(opening.tableState.config).tileOrder,
+            evaluator = evaluator,
+        )
         val read = CompactReplayRoundReader(registries.componentViews).readMatchFacts(document, live.matchId, projector::visit)
         return projector.calculate(
             matchId = live.matchId,
             endedAtEpochMillis = live.endedAtEpochMillis,
-            players = assertIs<ReplayReadResult.Success<HistoryReplayIdentity>>(read).value.players,
+            players = assertIs<ReplayReadResult.Success<HistoryReplayIdentity>>(read, "$read").value.players,
             participants = live.players.map { StatisticsParticipant(it.playerId, isAi = false) },
             finalRanksByPlayerId = live.players.associate { it.playerId to it.finalRank },
             finalScoresByPlayerId = live.players.associate { it.playerId to it.finalScore },

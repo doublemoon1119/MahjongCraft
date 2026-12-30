@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.storage.statistics.sqlite
 
+import com.doublemoon1119.mahjongcraft.format.persistence.registry.emptyPersistenceRegistries
 import com.doublemoon1119.mahjongcraft.format.testing.FormatContractFiles
 import com.doublemoon1119.mahjongcraft.format.testing.FormatSnapshot
 import com.doublemoon1119.mahjongcraft.storage.common.testing.SilentStorageLog
@@ -15,7 +16,7 @@ class FormatSnapshotTest {
     @Test
     fun `the statistics database matches the committed structure file`() = runBlocking<Unit> {
         val path = createTempDirectory("mahjongcraft-statistics-format-").resolve("statistics.sqlite")
-        SqliteMatchStatisticsStore.open(fileConnections(path.toString()), SilentStorageLog).close()
+        SqliteMatchStatisticsStore.open(fileConnections(path.toString()), emptyPersistenceRegistries().componentViews, SilentStorageLog).close()
         val snapshot = FormatSnapshot()
         DriverManager.getConnection("jdbc:sqlite:$path").use { connection ->
             connection.createStatement().use { statement ->

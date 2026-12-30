@@ -134,8 +134,9 @@ Test-only modules that share fixtures across modules' tests.
 
 - **Purpose**: Provides cross-module test objects (Fakes, `TestCoroutineDispatchers`).
 - **Structure**: Each fixture module is a `testing` folder in the module group it supports, next to the code it
-  builds on: `mahjong-logic/testing`, `mahjong-flow/testing`, `mahjong-extension/testing`,
-  `mahjong-rules/testing` and `mahjong-rules/<rule>/testing`. The build recognises fixture modules by that folder.
+  builds on: `mahjong-logic/testing`, `mahjong-flow/testing`, `mahjong-storage/common/testing`,
+  `mahjong-extension/testing`, `mahjong-rules/testing` and `mahjong-rules/<rule>/testing`. The
+  build recognises fixture modules by that folder.
 - **Characteristics**:
   - **Gradle project names**: The folder name is prefixed with its group, for example
     `:mahjong-logic:mahjong-logic-testing` and `:mahjong-flow:mahjong-flow-testing`.

@@ -8,6 +8,8 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.Play
 import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.RoundWinRecord
 import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.StatisticsContribution
 import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.StatisticsParticipant
+import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.StatisticsWinRecord
+import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.StatisticsWonHand
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.uuid.Uuid
@@ -72,16 +74,35 @@ class CompletedMatchStatisticsTest {
         )
     }
 
+    /** 每次和牌的條目各累計一次，大小相同時最大的和牌取較晚的一次。 */
+    @Test
+    fun `patterns add up and the later of two equal wins is the largest`() {
+        val hands = listOf(3 to 100, 8 to 200, 8 to 300, 5 to 900).map { (size, points) ->
+            StatisticsWonHand(size = size, points = points, standingTiles = emptyList(), winningTile = null, melds = emptyList(), detailFields = emptyList())
+        }
+
+        val statistics = calculate(
+            winRecords = hands.mapIndexed { index, hand -> StatisticsWinRecord(first, setOf("test:a", "test:b$index"), hand) } +
+                StatisticsWinRecord(ai, setOf("test:a"), hands[0].copy(size = 99)),
+        ).players.associateBy { it.playerId }
+
+        assertEquals(mapOf("test:a" to 4, "test:b0" to 1, "test:b1" to 1, "test:b2" to 1, "test:b3" to 1), statistics.getValue(first).patternCounts)
+        assertEquals(hands[2], statistics.getValue(first).largestWin)
+        assertEquals(null, statistics.getValue(second).largestWin)
+    }
+
     /**
      * 計算打了四局的對局。
      *
      * @param wins 和牌結算。
      * @param contributions 列入統計項目的內容。
+     * @param winRecords 各次和牌的內容。
      * @return 對局數據。
      */
     private fun calculate(
         vararg wins: RoundWinRecord,
         contributions: List<StatisticsContribution> = emptyList(),
+        winRecords: List<StatisticsWinRecord> = emptyList(),
     ): CompletedMatchStatistics = CompletedMatchStatistics.calculate(
         matchId = matchId,
         ruleModuleId = "test:rule",
@@ -89,6 +110,7 @@ class CompletedMatchStatisticsTest {
         participants = listOf(StatisticsParticipant(first, isAi = false), StatisticsParticipant(second, isAi = false), StatisticsParticipant(ai, isAi = true)),
         wins = wins.toList(),
         contributions = contributions,
+        winRecords = winRecords,
         result = MatchStatisticsEnding.Completed(
             roundCount = 4,
             finalRanksByPlayerId = mapOf(first to 1, ai to 2, second to 3),

@@ -32,6 +32,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverViewProjecti
 import com.doublemoon1119.mahjongcraft.flow.server.observer.ObserverViewReplicator
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateFailureReporter
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
+import com.doublemoon1119.mahjongcraft.format.persistence.registry.PersistenceRegistries
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.seating.v0.SeatProvider
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterSnapshotCodec
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftHistoryConfig
@@ -484,6 +485,8 @@ val modServerModule = module {
             val configState = get<MinecraftServerConfigState>()
             MatchStatisticsService(
                 moduleRegistry = get(),
+                componentRegistry = get(),
+                componentViews = get<PersistenceRegistries>().componentViews,
                 evaluator = get(),
                 isExcluded = exclusions::contains,
                 isRecording = { configState.current.statistics.enabled },

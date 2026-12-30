@@ -45,6 +45,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.sound.v0.GameActio
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.sound.v0.GameActionSoundPresentation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.statistics.v0.PlayerStatisticsItemDisplay
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.statistics.v0.PlayerStatisticsItemDisplayDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.statistics.v0.StatisticsWinDisplayDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.BuiltInRoundInfoLineKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.RoundInfoArgument
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.RoundInfoLine
@@ -165,6 +166,13 @@ object TaiwanMinecraftMahjongExtension : MinecraftMahjongExtension {
 
     override fun registerPlayerStatisticsItemDisplays(registry: PlayerStatisticsItemDisplayRegistrar) {
         registry.register(PlayerStatisticsItemDisplayDefinition(TaiwanStatisticsItems.WIN_TAI, PlayerStatisticsItemDisplay(TaiwanTranslationKeys.STATISTICS_WIN_TAI, TaiwanTranslationKeys.STATISTICS_WIN_TAI_TOOLTIP)))
+        registry.registerWin(
+            definition = StatisticsWinDisplayDefinition(
+                ruleModuleId = TaiwanRuleModuleIds.TAIWAN,
+                patternsNameKey = TaiwanTranslationKeys.STATISTICS_PATTERNS,
+                sizeText = { quantities -> quantities[TaiwanWinSettlementIds.TAI_TOTAL_FIELD]?.let(TaiwanWinSettlementDetailTexts.taiTotalText::quantities) },
+            ),
+        )
     }
 
     /** 宣告聽牌的種類與莊家連莊次數的公開標示。 */
