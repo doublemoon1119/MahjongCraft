@@ -121,9 +121,9 @@ internal class ShowcaseInterface(
     }
 
     /**
-     * 產生玩家與第二位玩家一起打的牌譜，回放到與滑鼠模式的宣傳圖相同的局面，從玩家自己的座位拍回放畫面。
+     * 產生玩家與第二位玩家一起打的牌譜，回放到與滑鼠模式的宣傳圖相同的局面，以自由視角與玩家自己的座位各拍一張回放畫面。
      *
-     * @return 拍到時為 true。
+     * @return 兩張都拍到時為 true。
      */
     private suspend fun shootReplay(): Boolean {
         val server = checkNotNull(context.client.singleplayerServer)
@@ -152,6 +152,9 @@ internal class ShowcaseInterface(
         context.waitUntil { history.automationSnapshot().let { it == null || it.failed || (it.replayTransactions != null && it.replaySettledStep == ShowcaseHistoryFixture.SHOT_STEP) } }
         val settled = history.automationSnapshot()?.replaySettledStep
         if (!context.check("The replay reaches the position of the mouse mode shot", settled == ShowcaseHistoryFixture.SHOT_STEP, "step $settled")) return false
+        // 回放打開時是自由視角。
+        context.waitTicks(SCREEN_SETTLE_TICKS)
+        if (!shootOwnView("ui-replay-free")) return false
         if (!context.check("The replay is viewed from the player's own seat", history.automationViewReplaySeat(dealerSeat))) return false
         val atSeat = { history.automationReplaySeatView()?.let { it.settled && !it.turned && it.handProgress >= HAND_IN_PLACE } == true }
         context.waitUntil { history.automationSnapshot().let { it == null || it.failed } || atSeat() }
