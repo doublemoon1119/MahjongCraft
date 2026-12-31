@@ -28,9 +28,11 @@ dependencyResolutionManagement {
     // PREFER_PROJECT——其他模組仍然只用這裡宣告的 repo，只有 Loom 這種会自行注入必要 repo 的外掛
     // 才會用到專案層級的 repo。
     repositoriesMode.set(RepositoriesMode.PREFER_PROJECT)
+    // 所有 Minecraft 版本共用的建置外掛放在 gradle/platform/minecraft/versions.toml，登記成名為 mc 的 version catalog。
     // 每個 Minecraft 版本的依賴放在 gradle/platform/minecraft/<版本>/versions.toml，以資料夾名稱登記成
     // mc<去掉點的版本號> 的 version catalog，例如 v1.20.1 是 mc1201。
     versionCatalogs {
+        create("mc") { from(files("gradle/platform/minecraft/versions.toml")) }
         rootDir.resolve("gradle/platform/minecraft").listFiles()
             .orEmpty()
             .filter { it.resolve("versions.toml").isFile }

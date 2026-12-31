@@ -10,7 +10,7 @@ extension works on every platform that MahjongCraft runs on, and the tests play 
 How a rule looks, such as its name, its settings screen and its tiles, depends on the platform. Each platform has a
 chapter of its own that continues with the same extension:
 
-- [Minecraft](minecraft/README.md)
+- [Minecraft](platform/minecraft/README.md)
 
 You need to know Kotlin and the basics of Gradle.
 

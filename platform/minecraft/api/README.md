@@ -2,14 +2,14 @@
 
 [![Maven Central](https://img.shields.io/maven-central/v/com.doublemoon1119.mahjongcraft/mahjong-minecraft-api)](https://central.sonatype.com/artifact/com.doublemoon1119.mahjongcraft/mahjong-minecraft-api)
 
-Mods that extend MahjongCraft compile against it; see [Depending on MahjongCraft](../../../docs/contributing/versioning.md#minecraft).
+Mods that extend MahjongCraft compile against it; see [Depending on MahjongCraft](../../../docs/contributing/platform/minecraft/versioning.md).
 
 ## Purpose
 
 `minecraft-api` is the public API that extensions use to present a rule in Minecraft. Its Gradle
 project path is `:minecraft_api`; the source directory is `platform/minecraft/api`. Its publication for
 mods that extend MahjongCraft is named `mahjong-minecraft-api` and is released together with the mod; see
-[Published Minecraft API](../../../docs/contributing/minecraft-build.md#published-minecraft-api).
+[Published Minecraft API](../../../docs/contributing/platform/minecraft/build.md#published-minecraft-api).
 
 ## Responsibilities
 
@@ -222,14 +222,14 @@ changes and is preserved verbatim, while valid match data can still be saved.
 
 These descriptions do not spawn anything themselves. World actors, room model previews and history
 portraits build on them in each Minecraft version's mod module; see
-[AI World Characters](../../../docs/contributing/minecraft-presentation.md#ai-world-characters).
+[AI World Characters](../../../docs/contributing/platform/minecraft/presentation.md#ai-world-characters).
 
 ## Rule table tile layouts
 
 A rule can move the wall on its table, for example toward the centre or offset into a pinwheel, by
 registering a `TableTileLayoutProfile` with `registerTableTileLayoutProfiles`. Rules without one use the
 standard layout. Tile and table sizes stay the same for every rule. See the
-[presentation conventions](../../../docs/contributing/minecraft-presentation.md#rule-table-tile-layouts).
+[presentation conventions](../../../docs/contributing/platform/minecraft/presentation.md#rule-table-tile-layouts).
 
 ## Rule-owned table props
 
@@ -244,7 +244,7 @@ It creates a visual copy, not a playable tile. Its artwork follows the rule's re
 appearance, including third-party tile namespaces. Custom kinds provide their own native renderer
 and a `TablePropKindDefinition` with the same dimensions and content validation.
 
-See the [presentation conventions](../../../docs/contributing/minecraft-presentation.md#rule-owned-table-props)
+See the [presentation conventions](../../../docs/contributing/platform/minecraft/presentation.md#rule-owned-table-props)
 and the [Minecraft extension example](../../../example/platform/minecraft/README.md#bonus-tiles-and-table-props).
 
 ## Dependencies

@@ -84,12 +84,12 @@ the command again to continue it.
 
 `client/debug/autotest` holds the automated client test that development runs start with
 `-PmahjongcraftAutotest` (see
-[Minecraft Build](../../../docs/contributing/minecraft-build.md#automated-test-runs)). Each
+[Minecraft Build](../../../docs/contributing/platform/minecraft/build.md#automated-test-runs)). Each
 step implements `AutotestStep` and is listed in `autotestClientSteps`; the first step creates and enters the test
 world and always runs. A step records checks and screenshots through `AutotestContext`; an exception or a failed
 check fails the step without stopping the steps after it. A step that uses what another step left behind, such as
 the shared table, lists that step in `requires`; otherwise the two may run on different machines (see
-[Splitting the Client Test](../../../docs/contributing/minecraft-build.md#splitting-the-client-test)).
+[Splitting the Client Test](../../../docs/contributing/platform/minecraft/build.md#splitting-the-client-test)).
 
 Automated tests run in a fixed environment and act only on explicit conditions:
 
@@ -153,7 +153,7 @@ with the client test in `debug/autotest`.
 
 `client/debug/showcase` holds the run that takes the promotional screenshots when development runs start
 with `-PmahjongcraftShowcase=true` (see
-[Minecraft Build](../../../docs/contributing/minecraft-build.md#showcase-screenshots)). `ShowcaseScene`
+[Minecraft Build](../../../docs/contributing/platform/minecraft/build.md#showcase-screenshots)). `ShowcaseScene`
 builds the scene and lists the cameras; it reuses `AutotestContext` and the table helpers of the automated
 client test and follows the same waiting rules. Before each screenshot it waits until the chunks around the
 camera are loaded and the terrain in view has been built for a number of consecutive ticks; the fixed wait

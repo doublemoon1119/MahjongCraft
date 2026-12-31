@@ -1,0 +1,23 @@
+# 所有 Minecraft 版本共用的 version catalog，名稱是 mc。
+# 各 Minecraft 版本自己的依賴在 gradle/platform/minecraft/<版本>/versions.toml。
+
+[versions]
+
+# Loader build plugins
+# 可建置多個 Minecraft 版本的外掛。
+fabric-loom = "1.17.19"
+moddev = "2.0.150"
+
+[plugins]
+
+# Loader build plugins
+fabric-loom = { id = "fabric-loom", version.ref = "fabric-loom" }
+moddev-legacyforge = { id = "net.neoforged.moddev.legacyforge", version.ref = "moddev" }
+moddev = { id = "net.neoforged.moddev", version.ref = "moddev" }
+
+# MahjongCraft convention plugins
+# 由 build-logic included build 提供，因此不宣告外部版本。
+mahjongcraft-published-minecraft-api = { id = "mahjongcraft.published-minecraft-api" }
+mahjongcraft-minecraft-mod = { id = "mahjongcraft.minecraft-mod" }
+mahjongcraft-minecraft-loader = { id = "mahjongcraft.minecraft-loader" }
+mahjongcraft-minecraft-repository-verification = { id = "mahjongcraft.minecraft-repository-verification" }

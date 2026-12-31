@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.buildlogic.verification
 
-import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.packaging.MahjongCraftDependencyRange
+import org.gradle.api.Project
+import org.gradle.api.provider.Provider
 
 /**
  * 教學頁面中寫著版本的位置。
@@ -8,15 +9,12 @@ import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.packaging.M
  * @property before 版本前面的文字，包含開頭的引號。
  * @property version 應有的版本。MahjongCraft 自己的版本還在開發時為 null，頁面保留上一個發布的版本。
  */
-internal data class TutorialVersion(val before: String, val version: String?)
-
-/** 教學的 Minecraft 章節使用的 Minecraft 版本，與 `gradle/platform/minecraft` 中的資料夾同名。 */
-internal const val TUTORIAL_MINECRAFT_VERSION: String = "v1.21.1"
+data class TutorialVersion(val before: String, val version: String?)
 
 /** 版本本身，到結尾引號為止。 */
 private const val VERSION_PATTERN = "([^\"\\n]+)(?=\")"
 
-/** 一定要列在 [tutorialVersions] 中的寫法：Gradle 外掛與依賴的版本。 */
+/** 一定要列在 [TutorialVersionsTask.versions] 中的寫法：Gradle 外掛與依賴的版本。 */
 private val VERSIONED_CODE = Regex("(?:\\) version \"|\"[\\w.-]+:[\\w.-]+:)$VERSION_PATTERN")
 
 /** version catalog 中的一個版本，例如 `kotlin = "2.4.20"`。 */
@@ -33,40 +31,48 @@ internal fun catalogVersions(text: String): Map<String, String> = CATALOG_VERSIO
     .associate { it.groupValues[1] to it.groupValues[2] }
 
 /**
- * 教學頁面中每個寫著版本的位置與應有的版本。
+ * 讀取 repository 中一份 version catalog 的 `[versions]`。
+ *
+ * @param path catalog 的路徑，相對於 root project。
+ * @return 以名稱為 key 的版本；檔案不存在時沒有值。
+ */
+internal fun Project.versionsOfCatalog(path: String): Provider<Map<String, String>> =
+    providers.fileContents(rootProject.layout.projectDirectory.file(path)).asText.map(::catalogVersions)
+
+/**
+ * 取得 catalog 中的一個版本。
+ *
+ * @param name 版本的名稱。
+ * @return 版本。
+ * @throws IllegalArgumentException catalog 沒有這個版本。
+ */
+internal fun Map<String, String>.requiredVersion(name: String): String = requireNotNull(get(name)) { "The version catalogs have no $name" }
+
+/**
+ * 取得 MahjongCraft 自己的一個已發布版本。
+ *
+ * @param name 版本的名稱。
+ * @return 版本；還在開發時為 null。
+ * @throws IllegalArgumentException catalog 沒有這個版本。
+ */
+internal fun Map<String, String>.releasedVersion(name: String): String? = requiredVersion(name).takeUnless { it.endsWith("-SNAPSHOT") }
+
+/**
+ * 教學頁面中與平台無關的函式庫，每個寫著版本的位置與應有的版本。
  *
  * @param libraries `gradle/libs.versions.toml` 的版本。
- * @param minecraft [TUTORIAL_MINECRAFT_VERSION] 的 catalog 的版本。
  * @return 全部位置。
  * @throws IllegalArgumentException catalog 缺少需要的版本。
  */
-internal fun tutorialVersions(libraries: Map<String, String>, minecraft: Map<String, String>): List<TutorialVersion> {
-    fun Map<String, String>.version(name: String): String = requireNotNull(get(name)) { "The version catalogs have no $name" }
-
-    /** 已發布的版本；還在開發時為 null。 */
-    fun released(name: String): String? = libraries.version(name).takeUnless { it.endsWith("-SNAPSHOT") }
-
-    val extensionApi = released("extension-api-version")
-    val mod = released("minecraft-mod-version")
-    val minecraftVersion = minecraft.version("minecraft")
+internal fun tutorialVersions(libraries: Map<String, String>): List<TutorialVersion> {
+    val extensionApi = libraries.releasedVersion("extension-api-version")
     return listOf(
-        TutorialVersion("kotlin(\"jvm\") version \"", libraries.version("kotlin")),
-        TutorialVersion("kotlin(\"plugin.serialization\") version \"", libraries.version("kotlin")),
-        TutorialVersion("\"org.jetbrains.kotlinx:kotlinx-serialization-json:", libraries.version("kotlinx-serialization")),
-        TutorialVersion("\"org.jetbrains.kotlinx:kotlinx-coroutines-test:", libraries.version("kotlinx-coroutines")),
+        TutorialVersion("kotlin(\"jvm\") version \"", libraries.requiredVersion("kotlin")),
+        TutorialVersion("kotlin(\"plugin.serialization\") version \"", libraries.requiredVersion("kotlin")),
+        TutorialVersion("\"org.jetbrains.kotlinx:kotlinx-serialization-json:", libraries.requiredVersion("kotlinx-serialization")),
+        TutorialVersion("\"org.jetbrains.kotlinx:kotlinx-coroutines-test:", libraries.requiredVersion("kotlinx-coroutines")),
         TutorialVersion("\"com.doublemoon1119.mahjongcraft:mahjong-extension-api:", extensionApi),
         TutorialVersion("\"com.doublemoon1119.mahjongcraft:mahjong-extension-testing:", extensionApi),
-        TutorialVersion("id(\"fabric-loom\") version \"", libraries.version("fabric-loom")),
-        TutorialVersion("\"com.mojang:minecraft:", minecraftVersion),
-        TutorialVersion("\"net.fabricmc:fabric-loader:", minecraft.version("fabric-loader")),
-        TutorialVersion("\"net.fabricmc.fabric-api:fabric-api:", minecraft.version("fabric-api-compile")),
-        TutorialVersion("\"net.fabricmc:fabric-language-kotlin:", minecraft.version("fabric-language-kotlin-compile")),
-        TutorialVersion("\"com.doublemoon1119.mahjongcraft:mahjong-minecraft-api:", mod),
-        TutorialVersion("\"maven.modrinth:mahjongcraft:", mod?.let { "$it+$minecraftVersion-fabric" }),
-        TutorialVersion("\"mahjongcraft\": \"", mod?.let { "~$it" }),
-        TutorialVersion("\"minecraft\": \"", minecraft.version("require-fabric-minecraft")),
-        TutorialVersion("\"fabric-language-kotlin\": \"", minecraft.version("require-fabric-language-kotlin")),
-        TutorialVersion("versionRange = \"", mod?.let(MahjongCraftDependencyRange::maven)),
     )
 }
 
@@ -99,9 +105,9 @@ internal fun tutorialVersionProblems(pages: Map<String, String>, versions: List<
     val unlisted = pages.flatMap { (page, text) ->
         VERSIONED_CODE.findAll(text)
             .filter { match -> versions.none { place -> match.versionStart().let { text.startsWith(place.before, it - place.before.length) } } }
-            .map { "$page:${text.lineAt(it)}: ${it.value} is not listed in TutorialVersions.kt, so nothing keeps it up to date" }
+            .map { "$page:${text.lineAt(it)}: ${it.value} is not listed in the tutorial versions of the build logic, so nothing keeps it up to date" }
     }
-    val unused = versions.filter { place -> pages.values.none { place.before in it } }.map { "No page contains ${it.before}; remove it from TutorialVersions.kt" }
+    val unused = versions.filter { place -> pages.values.none { place.before in it } }.map { "No page contains ${it.before}; remove it from the tutorial versions of the build logic" }
     return differences + unlisted + unused
 }
 

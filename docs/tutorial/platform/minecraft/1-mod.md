@@ -86,11 +86,11 @@ tasks.runClient {
   nothing else.
 - To add entities, blocks or seats, use the API for your Minecraft version instead, for example
   `mahjong-minecraft-v1.21.1-api`. It brings `mahjong-minecraft-api` with it. See
-  [Minecraft](../../contributing/versioning.md#minecraft) in the guide on versions.
+  [Minecraft](../../../contributing/platform/minecraft/versioning.md) in the guide on versions.
 - On Forge and NeoForge, the loader's plugin, its dependencies, the mod metadata and the task that builds the finished
   JAR differ, and Kotlin comes from Kotlin for Forge. The code on these pages is the same. The builds of the
-  [NeoForge](../../../example/platform/minecraft/v1.21.1/neoforge/README.md) and
-  [Forge](../../../example/platform/minecraft/v1.20.1/forge/README.md) examples show the details.
+  [NeoForge](../../../../example/platform/minecraft/v1.21.1/neoforge/README.md) and
+  [Forge](../../../../example/platform/minecraft/v1.20.1/forge/README.md) examples show the details.
 
 ## The Minecraft extension
 
@@ -136,7 +136,7 @@ class MyMinecraftExtension :
 
 The room's settings screen is built from a description of the fields. Without it, players cannot choose the rule.
 MahjongCraft adds the settings that every rule has, such as the time per turn. A rule that players can choose also needs
-the wall layout and the opening that [Add a rule](../2-rule.md#tiles) shows; the game checks this at startup.
+the wall layout and the opening that [Add a rule](../../2-rule.md#tiles) shows; the game checks this at startup.
 
 File: `src/main/kotlin/com/example/mymahjong/minecraft/TwinsGameConfigPresentation.kt`
 
@@ -242,7 +242,7 @@ side = "BOTH"
 ```
 
 The version range accepts every release that is compatible with the API you compiled against. Write it exactly like
-this; [Minecraft](../../contributing/versioning.md#minecraft) explains why.
+this; [Minecraft](../../../contributing/platform/minecraft/versioning.md) explains why.
 
 ## Try it
 
@@ -259,6 +259,6 @@ Create a world, place a mahjong table and open a room. Twins is in the list of r
 
 - Next: [Tiles and table](2-tiles-and-table.md).
 - A list to choose from, a switch, or variants of a rule in the settings screen:
-  [`ExamplePairingGameConfigPresentation`](../../../example/platform/minecraft/common/src/commonMain/kotlin/com/doublemoon1119/mahjongcraft/example/minecraft/room/ExamplePairingGameConfigPresentation.kt).
+  [`ExamplePairingGameConfigPresentation`](../../../../example/platform/minecraft/common/src/commonMain/kotlin/com/doublemoon1119/mahjongcraft/example/minecraft/room/ExamplePairingGameConfigPresentation.kt).
 - A page in the rule guide and a settlement panel of your own: the
-  [registration map](../../../example/platform/minecraft/common/README.md#registration-map) of the example.
+  [registration map](../../../../example/platform/minecraft/common/README.md#registration-map) of the example.

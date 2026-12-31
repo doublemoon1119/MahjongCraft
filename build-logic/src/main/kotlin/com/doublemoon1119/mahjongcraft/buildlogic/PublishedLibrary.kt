@@ -1,11 +1,7 @@
 package com.doublemoon1119.mahjongcraft.buildlogic
 
-import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.publishing.MINECRAFT_API_VERIFICATION_REPOSITORY
-import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.publishing.MINECRAFT_API_VERIFICATION_REPOSITORY_PATH
-import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.publishing.PUBLISHED_MINECRAFT_API_PLUGIN_ID
 import com.doublemoon1119.mahjongcraft.buildlogic.publishing.compatibility.testBaselineExtension
 import com.doublemoon1119.mahjongcraft.buildlogic.publishing.registerDocumentationJar
-import com.doublemoon1119.mahjongcraft.buildlogic.publishing.selectedTargetIds
 import org.gradle.api.Plugin
 import org.gradle.api.Project
 import org.gradle.api.provider.ListProperty
@@ -43,18 +39,6 @@ private const val VERIFICATION_REPOSITORY_PATH: String = "published-libraries"
 /** 引用發布內容的獨立專案相對於根目錄的路徑。 */
 internal const val CONSUMER_PROJECT_PATH: String = "published-library-test"
 
-/** 以獨立專案驗證 Minecraft API 發布內容的任務名稱。 */
-internal const val VERIFY_PUBLISHED_MINECRAFT_API_TASK_NAME: String = "verifyPublishedMinecraftApi"
-
-/** 清除上一次 Minecraft API 驗證留下的發布內容的任務名稱。 */
-private const val CLEAN_PUBLISHED_MINECRAFT_API_TASK_NAME: String = "cleanPublishedMinecraftApi"
-
-/** 引用 Minecraft API 發布內容的獨立專案相對於根目錄的路徑。 */
-internal const val MINECRAFT_CONSUMER_PROJECT_PATH: String = "$CONSUMER_PROJECT_PATH/platform/minecraft"
-
-/** 告訴獨立專案要驗證哪些 target 的 Gradle property，內容是以逗號分隔的 target ID。 */
-internal const val CONSUMER_TARGETS_PROPERTY: String = "mahjongcraft.targets"
-
 /** 告訴獨立專案這次應該發布哪些函式庫的 Gradle property，內容是以逗號分隔的完整名稱。 */
 private const val EXPECTED_LIBRARIES_PROPERTY: String = "mahjongcraft.expectedLibraries"
 
@@ -85,9 +69,6 @@ class PublishedLibraryPlugin : Plugin<Project> {
         val moduleName = name
         extensions.configure<PublishingExtension> {
             repositories.maven(rootProject.layout.buildDirectory.dir(VERIFICATION_REPOSITORY_PATH)) { name = VERIFICATION_REPOSITORY }
-            repositories.maven(rootProject.layout.buildDirectory.dir(MINECRAFT_API_VERIFICATION_REPOSITORY_PATH)) {
-                name = MINECRAFT_API_VERIFICATION_REPOSITORY
-            }
             describePublications(this@with, moduleName) { "MahjongCraft library: $moduleName. $COMPATIBILITY_NOTE" }
         }
     }
@@ -166,40 +147,6 @@ fun Project.registerPublishedLibraryVerification() {
             module.tasks.matching { it.name.startsWith("publish") }.configureEach { mustRunAfter(clean) }
             verify.configure { dependsOn("${module.path}:$PUBLISH_TO_VERIFICATION_TASK_NAME") }
         }
-    }
-}
-
-/**
- * 選擇了 Minecraft target 時，在根專案登記 [VERIFY_PUBLISHED_MINECRAFT_API_TASK_NAME]：把 Minecraft API 與它用到的函式庫發布到 build
- * 目錄，再讓 [MINECRAFT_CONSUMER_PROJECT_PATH] 這個獨立專案只從那裡取得它們，編譯範例的正式程式。
- *
- * - 只檢查選擇的 target 的 Minecraft 版本與載入器。
- * - 核心函式庫只發布 JVM 使用的部分，不編譯其他平台。
- */
-fun Project.registerPublishedMinecraftApiVerification() {
-    val minecraftTargets = selectedTargetIds().filter { it.startsWith("minecraft-") }
-    if (minecraftTargets.isEmpty()) return
-    val repository = layout.buildDirectory.dir(MINECRAFT_API_VERIFICATION_REPOSITORY_PATH)
-    val clean = tasks.register<Delete>(CLEAN_PUBLISHED_MINECRAFT_API_TASK_NAME) {
-        description = "Deletes the Minecraft API published by the previous verification."
-        delete(repository)
-    }
-    val verify = tasks.register<Exec>(VERIFY_PUBLISHED_MINECRAFT_API_TASK_NAME) {
-        group = LifecycleBasePlugin.VERIFICATION_GROUP
-        description = "Publishes the Minecraft API to the build directory and compiles the example against it from a separate project."
-        dependsOn(clean)
-        runConsumer(rootProject, MINECRAFT_CONSUMER_PROJECT_PATH)
-        args("-P$CONSUMER_TARGETS_PROPERTY=${minecraftTargets.joinToString(",")}")
-    }
-    val repositorySuffix = "PublicationTo${MINECRAFT_API_VERIFICATION_REPOSITORY.replaceFirstChar(Char::uppercase)}Repository"
-    subprojects.forEach { module ->
-        module.pluginManager.withPlugin(PUBLISHED_LIBRARY_PLUGIN_ID) {
-            verify.configure { listOf("KotlinMultiplatform", "Jvm").forEach { dependsOn("${module.path}:publish$it$repositorySuffix") } }
-        }
-        module.pluginManager.withPlugin(PUBLISHED_MINECRAFT_API_PLUGIN_ID) {
-            verify.configure { dependsOn("${module.path}:publishAllPublicationsTo${repositorySuffix.removePrefix("PublicationTo")}") }
-        }
-        module.tasks.matching { it.name.startsWith("publish") }.configureEach { mustRunAfter(clean) }
     }
 }
 

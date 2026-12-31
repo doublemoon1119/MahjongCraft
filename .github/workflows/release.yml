@@ -422,7 +422,7 @@ jobs:
           MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
           PLAYERS_DIGEST: ${{ needs.combine.outputs.players-digest }}
         run: >-
-          kotlinr .github/scripts/player-release.main.kts modrinth
+          kotlinr .github/scripts/platform/minecraft/store-release.main.kts modrinth
           --files "${RUNNER_TEMP}/players"
           --digest "${PLAYERS_DIGEST}"
 
@@ -456,7 +456,7 @@ jobs:
               --name "$(sort -V <<< "$records" | tail -n 1)"
           fi
       - name: Write down that the upload begins
-        run: kotlinr .github/scripts/player-release.main.kts begin-curseforge --record "${RUNNER_TEMP}/curseforge/files.json"
+        run: kotlinr .github/scripts/platform/minecraft/store-release.main.kts begin-curseforge --record "${RUNNER_TEMP}/curseforge/files.json"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: curseforge-${{ github.run_attempt }}-begin
@@ -468,7 +468,7 @@ jobs:
           CURSEFORGE_TOKEN: ${{ secrets.CURSEFORGE_TOKEN }}
           PLAYERS_DIGEST: ${{ needs.combine.outputs.players-digest }}
         run: >-
-          kotlinr .github/scripts/player-release.main.kts curseforge
+          kotlinr .github/scripts/platform/minecraft/store-release.main.kts curseforge
           --files "${RUNNER_TEMP}/players"
           --digest "${PLAYERS_DIGEST}"
           --record "${RUNNER_TEMP}/curseforge/files.json"

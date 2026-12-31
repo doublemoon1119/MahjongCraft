@@ -307,6 +307,7 @@ class RepositoryTasksConfigurationCacheTest {
             """
             plugins {
                 id("mahjongcraft.repository-verification")
+                id("mahjongcraft.minecraft-repository-verification")
                 id("mahjongcraft.target-management")
             }
             version = "0.0.0-dev"

@@ -8,10 +8,10 @@ import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.modrinth
 // 專屬的部分，例如自動測試的 mixin 與 debug 的版本轉接。
 
 plugins {
-    alias(libs.plugins.mahjongcraft.minecraft.mod)
+    alias(mc.plugins.mahjongcraft.minecraft.mod)
+    alias(mc.plugins.moddev)
     // debug 情境與規則的資料類型以 kotlinx.serialization 編碼。
     alias(libs.plugins.kotlin.serialization)
-    alias(libs.plugins.moddev)
     alias(libs.plugins.koin.compiler)
 }
 

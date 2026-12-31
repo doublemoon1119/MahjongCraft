@@ -1,6 +1,6 @@
 plugins {
     alias(libs.plugins.kotlin.jvm)
-    alias(libs.plugins.moddev.legacyforge)
+    alias(mc.plugins.moddev.legacyforge)
 }
 
 // 範例在 Minecraft 1.20.1 的 Forge 上使用的全部程式。照著範例撰寫 Forge 擴充的專案也只需要這些依賴。

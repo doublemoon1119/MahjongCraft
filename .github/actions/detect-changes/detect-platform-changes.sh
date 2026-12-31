@@ -12,7 +12,7 @@
 # - mahjong-rules/<rule>/platform/<name>/
 # - example/platform/<name>/
 # Modified or added Markdown belongs to nothing, because no module uses it. The exceptions are any src/ folder,
-# docs/tutorial/ and the data-packs.md of a platform, which a test reads.
+# docs/tutorial/ and platform/minecraft/data-packs.md, which a test reads.
 # Every other file is shared. The core never depends on a platform, and verifyModuleDependencies keeps platforms from depending on each other, so:
 # - A shared file affects every scope.
 # - A platform's file affects that platform only.
@@ -39,7 +39,7 @@ other_platform=false
 while IFS=$'\t' read -r status path; do
   [ -n "$path" ] || continue
   case "$path" in
-    src/* | */src/* | docs/tutorial/* | platform/*/data-packs.md) ;;
+    src/* | */src/* | docs/tutorial/* | platform/minecraft/data-packs.md) ;;
     *.md) [ "$status" = D ] || continue ;;
   esac
   if [[ "$path" =~ $platform_folder ]] && [ "${BASH_REMATCH[2]}" != "$scope" ]; then

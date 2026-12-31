@@ -63,7 +63,7 @@ jobs:
           "--system-prop=org.gradle.jvmargs=-Xmx5g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8 -Xlog:gc:file=${GITHUB_WORKSPACE}/build/reports/gc/server-autotest.log:uptime"
       - name: Upload automated server test evidence
         if: always() && steps.server-autotest.outcome != 'skipped'
-        uses: ./.github/actions/server-autotest-evidence
+        uses: ./.github/actions/platform/minecraft/server-autotest-evidence
         with:
           run-id: ${{ env.AUTOTEST_RUN_ID }}
           target: ${{ matrix.target }}

@@ -8,13 +8,13 @@ import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.modrinth
 // 的轉接與版本專屬的檔案，例如資料包與 access transformer。
 
 plugins {
-    alias(libs.plugins.mahjongcraft.minecraft.mod)
-    alias(libs.plugins.kotlin.serialization)
-    alias(libs.plugins.moddev)
-    alias(libs.plugins.koin.compiler)
+    alias(mc.plugins.mahjongcraft.minecraft.mod)
+    alias(mc.plugins.mahjongcraft.published.minecraft.api)
+    alias(mc.plugins.moddev)
     alias(libs.plugins.mahjongcraft.public.api.abi)
-    alias(libs.plugins.mahjongcraft.published.minecraft.api)
     alias(libs.plugins.mahjongcraft.format.contracts)
+    alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.koin.compiler)
 }
 
 description = "Compile-only API for mods that extend MahjongCraft on Minecraft 1.21.1, with Mojang names. Never bundle it: " +

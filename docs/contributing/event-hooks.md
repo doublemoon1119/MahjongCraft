@@ -178,8 +178,8 @@ event. Grants check the source session and look up online players when executed.
 skipped without retaining work for login. Debug exclusions apply at submission; they do not revoke
 work already accepted before the exclusion.
 
-Advancements that depend on match data use the trigger `mahjongcraft:player_statistics` instead. It is checked when match
-data is updated and when a player joins, so matches added from the history and matches that ended while the player was
+In Minecraft, advancements that depend on match data use the trigger `mahjongcraft:player_statistics` instead. It is
+checked when match data is updated and when a player joins, so matches added from the history and matches that ended while the player was
 offline count as well. Both triggers are open to data packs: [Data Packs](../../platform/minecraft/data-packs.md) describes
 their fields and lists the IDs. A test compares that list with the registered IDs, so update it when adding a rule, a
 win pattern, a statistics item or an achievement ID.

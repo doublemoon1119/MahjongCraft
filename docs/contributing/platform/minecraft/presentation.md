@@ -114,7 +114,7 @@ rules come from collisions that only showed up in game, so check them even when 
   as `item.<namespace>.<path>`, only need the registry path. Remove a key when nothing uses it.
 - Third-party extensions use their own resource namespace, as the example mod does with
   `mahjongcraft_example`.
-- Map every registered ID to an explicit translation key; see [Correctness](correctness.md) for why keys are
+- Map every registered ID to an explicit translation key; see [Correctness](../../correctness.md) for why keys are
   never derived from an ID path.
 - Chinese and Japanese text does not end with a full stop (。). Text of more than one sentence puts each
   sentence on its own line with `\n` wherever it wraps, such as tooltips, catalogue cards, chat and
@@ -153,9 +153,9 @@ rules come from collisions that only showed up in game, so check them even when 
   `MahjongRuleModule.maxFaceUpWallTileCount`. The table keeps room for that many tiles, and the round info of mouse
   mode and of a replay's seat view fills up to this number with tile backs. The default of 0 lists only the revealed
   tiles.
-- See the [pairing example registration](../../example/platform/minecraft/common/src/commonMain/kotlin/com/doublemoon1119/mahjongcraft/example/minecraft/presentation/ExamplePairingRoundInfo.kt),
-  the [Minecraft mod parameter builder test](../../platform/minecraft/mod/src/test/kotlin/com/doublemoon1119/mahjongcraft/platform/minecraft/mod/text/RoundInfoLineTextBuilderTest.kt)
-  and the [example provider test](../../example/platform/minecraft/common/src/commonTest/kotlin/com/doublemoon1119/mahjongcraft/example/minecraft/presentation/ExamplePairingPresentationTest.kt).
+- See the [pairing example registration](../../../../example/platform/minecraft/common/src/commonMain/kotlin/com/doublemoon1119/mahjongcraft/example/minecraft/presentation/ExamplePairingRoundInfo.kt),
+  the [Minecraft mod parameter builder test](../../../../platform/minecraft/mod/src/test/kotlin/com/doublemoon1119/mahjongcraft/platform/minecraft/mod/text/RoundInfoLineTextBuilderTest.kt)
+  and the [example provider test](../../../../example/platform/minecraft/common/src/commonTest/kotlin/com/doublemoon1119/mahjongcraft/example/minecraft/presentation/ExamplePairingPresentationTest.kt).
 
 ## Table Status Panel
 
@@ -220,7 +220,7 @@ rules come from collisions that only showed up in game, so check them even when 
   still obey tile visibility and must not reveal a hidden face.
 - Keep corner anchors aligned with the standard tile model in world, item and flat previews.
   Rendering code must not add a second set of built-in label mappings.
-- The [shared extension example](../../example/platform/minecraft/common/README.md#tile-corner-labels)
+- The [shared extension example](../../../../example/platform/minecraft/common/README.md#tile-corner-labels)
   explains registration and links to the implementation and resource checks.
 
 ## Debug scenarios
@@ -496,7 +496,7 @@ For local development, `/mahjongcraft debug seated_participant` creates an ordin
 an available furniture seat that keeps existing occupants in place in the command user's waiting room. It does not insert a room member:
 normal discovery must do that. With `rule_bound` the armor stand asks for an AI strategy that only
 three-player riichi accepts, so normal discovery admits it only while the room uses that rule. This command and its borrowed-actor adapter belong to the development-only
-[debug tools](../../platform/minecraft/mod-debug/README.md) and require operator permission. They are a small contract check, not a
+[debug tools](../../../../platform/minecraft/mod-debug/README.md) and require operator permission. They are a small contract check, not a
 replacement for testing another mod's ownership, behavior restoration and furniture integration.
 
 ### Providing a world character
@@ -815,7 +815,7 @@ any theme.
 
 ## Public API Compatibility
 
-The [shared compatibility policy](extensions-and-registries.md#public-api-compatibility) defines how to
+The [shared compatibility policy](../../extensions-and-registries.md#public-api-compatibility) defines how to
 check and maintain public APIs. This section lists the Minecraft contracts; each module's
 `publicApiAbi.includedNames` and committed `api/` signatures determine its exact protected surface.
 

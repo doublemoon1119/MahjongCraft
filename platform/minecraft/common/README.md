@@ -23,7 +23,7 @@ How an extension uses these registries is described in the [Minecraft API](../ap
 `src/jvmMain/resources/assets/mahjongcraft/lang` holds the rule-neutral translations for every supported
 locale. Each built-in rule's translations live in its own Minecraft module, and the loaders merge them into
 one language file per locale. Name new keys as described in
-[Translation keys](../../../docs/contributing/minecraft-presentation.md#translation-keys).
+[Translation keys](../../../docs/contributing/platform/minecraft/presentation.md#translation-keys).
 
 ## Boundaries
 

@@ -9,7 +9,7 @@ abstract class UpdateTutorialVersionsTask : TutorialVersionsTask() {
     /** 只改寫版本不同的頁面，並列出改了哪些。 */
     @TaskAction
     fun update() {
-        val versions = versions()
+        val versions = versions.get()
         pages.files.sorted().forEach { page ->
             val text = page.readText()
             val updated = updateTutorialVersions(text, versions)

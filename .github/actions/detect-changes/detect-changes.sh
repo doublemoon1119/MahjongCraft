@@ -11,7 +11,7 @@
 # - Deleted or renamed files: verifyModuleReadmes checks that every module keeps its README.md.
 # - Markdown under src/: it may be a resource that is packaged.
 # - docs/tutorial/: the published library checks compile the code on these pages.
-# - data-packs.md of a platform: a test compares the IDs it lists with the registered ones.
+# - platform/minecraft/data-packs.md: a test compares the IDs it lists with the registered ones.
 # - No changed file, a base that is missing or not a commit, or any git failure.
 # A build script that packages Markdown from outside src/ must also exclude those files from this rule.
 set -u
@@ -52,7 +52,7 @@ while IFS=$'\t' read -r status path _; do
       ;;
   esac
   case "$path" in
-    src/* | */src/* | docs/tutorial/* | platform/*/data-packs.md)
+    src/* | */src/* | docs/tutorial/* | platform/minecraft/data-packs.md)
       echo true
       exit 0
       ;;

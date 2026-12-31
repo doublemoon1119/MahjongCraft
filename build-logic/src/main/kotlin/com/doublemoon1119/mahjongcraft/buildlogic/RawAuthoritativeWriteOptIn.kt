@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.buildlogic
 
+import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.isMinecraftDebugModule
 import org.gradle.api.DefaultTask
 import org.gradle.api.GradleException
 import org.gradle.api.Project
@@ -29,9 +30,6 @@ private const val FLOW_SERVER_PROJECT_PATH: String = ":mahjong-flow:mahjong-flow
 
 /** 檢查原始碼自行取得 opt-in 的 detekt 規則名稱。 */
 internal const val RAW_WRITE_RULE_NAME: String = "RawAuthoritativeWriteOptIn"
-
-/** 開發工具專案的名稱：各 Minecraft 版本的 debug 模組與一起編譯它的載入器 debug 模組，產出不發布。 */
-private val DEBUG_PROJECT_NAME: Regex = Regex("minecraft_v[0-9.]+_[a-z]+-debug")
 
 /**
  * 只讓允許的編譯 opt-in [RAW_AUTHORITATIVE_WRITE_MARKER]，並註冊 [VERIFY_RAW_AUTHORITATIVE_WRITE_OPT_IN_TASK_NAME]
@@ -81,7 +79,7 @@ private fun Project.disallowedOptIns(): Map<String, List<String>> {
  * 判斷編譯是否可以 opt-in 原始寫入。
  *
  * - flow server 的全部編譯。
- * - 開發工具專案的全部編譯，見 [DEBUG_PROJECT_NAME]。
+ * - 開發工具專案的全部編譯，見 [isMinecraftDebugModule]。
  * - 任何專案的測試編譯：名稱是 `test` 或含 `Test`（區分大小寫），例如 `compileTestKotlin`、`compileTestKotlinJvm`、`commonTest`、
  *   `jvmTest`；不含只是拼字裡有 test 的名稱，例如 `contest`。
  *
@@ -92,7 +90,7 @@ private fun Project.disallowedOptIns(): Map<String, List<String>> {
  */
 internal fun rawWriteOptInAllowed(projectPath: String, projectName: String, compilation: String): Boolean =
     projectPath == FLOW_SERVER_PROJECT_PATH ||
-        DEBUG_PROJECT_NAME.matches(projectName) ||
+        isMinecraftDebugModule(projectName) ||
         compilation == "test" ||
         "Test" in compilation
 
@@ -115,7 +113,7 @@ abstract class VerifyRawAuthoritativeWriteOptInTask : DefaultTask() {
     @get:Input
     abstract val optInsByCompilation: MapProperty<String, List<String>>
 
-    /** 專案每個 Kotlin 原始碼集合編譯的原始碼，包括專案資料夾以外的共用原始碼，例如各 Minecraft 版本共用的 `platform/minecraft/mod`。 */
+    /** 專案每個 Kotlin 原始碼集合編譯的原始碼，包括專案資料夾以外的共用原始碼，例如 `platform/minecraft/mod`。 */
     @get:InputFiles
     @get:PathSensitive(PathSensitivity.RELATIVE)
     abstract val kotlinSources: ConfigurableFileCollection

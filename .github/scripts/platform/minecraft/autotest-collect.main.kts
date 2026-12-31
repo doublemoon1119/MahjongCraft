@@ -1,5 +1,5 @@
 #!/usr/bin/env kotlinr
-@file:Import("json-support.main.kts")
+@file:Import("../../json-support.main.kts")
 
 // Collects what an automated-test run left behind, whatever state it ended in.
 //

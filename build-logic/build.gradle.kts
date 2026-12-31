@@ -45,6 +45,10 @@ gradlePlugin {
             id = "mahjongcraft.repository-verification"
             implementationClass = "com.doublemoon1119.mahjongcraft.buildlogic.verification.RepositoryVerificationPlugin"
         }
+        register("minecraftRepositoryVerification") {
+            id = "mahjongcraft.minecraft-repository-verification"
+            implementationClass = "com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.verification.MinecraftRepositoryVerificationPlugin"
+        }
         register("ciScripts") {
             id = "mahjongcraft.ci-scripts"
             implementationClass = "com.doublemoon1119.mahjongcraft.buildlogic.verification.MahjongCraftCiScriptsPlugin"

@@ -21,4 +21,4 @@ together with their own sources.
   module.
 
 Where the code of an integration belongs is described in [Integrations with Other
-Mods](../../../docs/contributing/minecraft-build.md#integrations-with-other-mods).
+Mods](../../../docs/contributing/platform/minecraft/build.md#integrations-with-other-mods).

@@ -6,9 +6,6 @@ import com.doublemoon1119.mahjongcraft.buildlogic.isTestFixturesModule
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.PlatformTarget
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.PlatformTargetCatalog
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.VerifyProvidedVersionsTask
-import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.resources.SortMinecraftLangFilesTask
-import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.resources.VerifyMinecraftLangFileKeyOrderTask
-import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.resources.VerifyMinecraftLangKeysUsedTask
 import com.doublemoon1119.mahjongcraft.buildlogic.publishing.versionLineVersions
 import org.gradle.api.Plugin
 import org.gradle.api.Project
@@ -20,7 +17,7 @@ import org.jetbrains.kotlin.gradle.plugin.KotlinCompilation
 import java.io.File
 
 /**
- * 在 root project 集中註冊 repository 層級的驗證，以及語系檔排序任務。
+ * 在 root project 集中註冊 repository 層級的驗證。只屬於一個平台的檢查由該平台自己的外掛註冊。
  *
  * 各任務需要的 project 資料都在設定階段以 provider 交給任務屬性，執行時不讀取 `Task.project`，
  * 因此相容於 configuration cache。
@@ -141,8 +138,7 @@ class RepositoryVerificationPlugin : Plugin<Project> {
         project.tasks.withType(TutorialVersionsTask::class.java).configureEach {
             this.rootDirectory.set(rootDirectory)
             pages.from(project.fileTree(rootDirectory.dir("docs/tutorial")) { include("**/*.md") })
-            libraryCatalog.set(rootDirectory.file("gradle/libs.versions.toml"))
-            minecraftCatalog.set(rootDirectory.file("gradle/platform/minecraft/$TUTORIAL_MINECRAFT_VERSION/versions.toml"))
+            versions.addAll(project.versionsOfCatalog("gradle/libs.versions.toml").map(::tutorialVersions))
         }
         val verifyProvidedVersions = project.tasks.register("verifyProvidedVersions", VerifyProvidedVersionsTask::class.java) {
             group = "verification"
@@ -153,30 +149,6 @@ class RepositoryVerificationPlugin : Plugin<Project> {
             this.providedVersions.set(providedVersions)
             kotlinApiVersion.set(project.provider { project.catalogVersion(KOTLIN_API_VERSION_ALIAS) })
             catalogVersions.set(providedVersions.map { catalogVersionsOf(project, it.values.flatMap(Map<String, String>::keys).toSet()) })
-        }
-        val sortedLangDirectories = SORTED_MINECRAFT_LANG_DIRECTORIES.map { rootDirectory.dir(it).asFile }
-        project.tasks.register("sortMinecraftLangFiles", SortMinecraftLangFilesTask::class.java) {
-            group = "formatting"
-            description = "Sorts MahjongCraft Minecraft language files by translation key."
-            langDirectories.set(sortedLangDirectories)
-        }
-        val verifyMinecraftLangFileKeyOrder = project.tasks.register(
-            "verifyMinecraftLangFileKeyOrder",
-            VerifyMinecraftLangFileKeyOrderTask::class.java,
-        ) {
-            group = "verification"
-            description = "Verifies MahjongCraft Minecraft language files are sorted by translation key."
-            this.rootDirectory.set(rootDirectory)
-            langDirectories.set(sortedLangDirectories)
-        }
-        val verifyMinecraftLangKeysUsed = project.tasks.register(
-            "verifyMinecraftLangKeysUsed",
-            VerifyMinecraftLangKeysUsedTask::class.java,
-        ) {
-            group = "verification"
-            description = "Verifies every Minecraft language key is referenced in full by production sources or resources."
-            this.rootDirectory.set(rootDirectory)
-            langDirectories.set(MINECRAFT_LANG_DIRECTORIES.map { rootDirectory.dir(it).asFile })
         }
         registerDuplicateCodeCheck(project)
         project.tasks.named("check").configure {
@@ -192,8 +164,6 @@ class RepositoryVerificationPlugin : Plugin<Project> {
                 verifyMarkdownLinks,
                 verifyTutorialVersions,
                 verifyProvidedVersions,
-                verifyMinecraftLangFileKeyOrder,
-                verifyMinecraftLangKeysUsed,
             )
         }
     }
@@ -253,25 +223,6 @@ private const val DUPLICATE_CODE_ALLOW_LIST: String = "config/duplicate-code/all
 
 /** 算作重複的最少 token 數。 */
 private const val DUPLICATE_CODE_MINIMUM_TOKENS: Int = 100
-
-/** Minecraft 平台語系檔目錄，相對於 root project。 */
-private const val MINECRAFT_LANG_DIRECTORY: String = "platform/minecraft/common/src/jvmMain/resources/assets/mahjongcraft/lang"
-
-/** 開發專用 debug 模組的語系檔目錄，相對於 root project。 */
-private const val DEBUG_MINECRAFT_LANG_DIRECTORY: String = "platform/minecraft/common-debug/src/jvmMain/resources/assets/mahjongcraft/lang"
-
-/** 內建規則的 Minecraft 顯示模組的語系檔目錄，相對於 root project。 */
-private val RULE_MINECRAFT_LANG_DIRECTORIES: List<String> = listOf("riichi", "taiwan", "sichuan", "guobiao", "hongkong").map { rule ->
-    "mahjong-rules/$rule/platform/minecraft/common/src/jvmMain/resources/assets/mahjongcraft/lang"
-}
-
-/** 依 key 排序的語系檔目錄：MahjongCraft 本體、內建規則與開發專用 debug 模組，相對於 root project。 */
-private val SORTED_MINECRAFT_LANG_DIRECTORIES: List<String> =
-    listOf(MINECRAFT_LANG_DIRECTORY) + RULE_MINECRAFT_LANG_DIRECTORIES + DEBUG_MINECRAFT_LANG_DIRECTORY
-
-/** 檢查 key 是否有使用的語系檔目錄：MahjongCraft 本體、內建規則、開發專用 debug 模組與範例擴充，相對於 root project。 */
-private val MINECRAFT_LANG_DIRECTORIES: List<String> = SORTED_MINECRAFT_LANG_DIRECTORIES +
-    "example/platform/minecraft/common/src/jvmMain/resources/assets/mahjongcraft_example/lang"
 
 /** 正式程式碼不得使用 JSON 型別的 project。序列化格式只屬於存檔、網路 DTO 與平台轉接層。 */
 private val JSON_FREE_PROJECT_PATHS: Set<String> = setOf(

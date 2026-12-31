@@ -92,7 +92,7 @@ Development runs also load the [debug tools module](../neoforge-debug/README.md)
 `/mahjongcraft debug` commands; the packaged mod does not contain it.
 
 Compatibility checks can load extra mods into development runs with `-PmahjongcraftDevMods`
-(see [Minecraft Build](../../../../docs/contributing/minecraft-build.md#development-runtime-mods)). This module and the
+(see [Minecraft Build](../../../../docs/contributing/platform/minecraft/build.md#development-runtime-mods)). This module and the
 NeoForge example declare the same groups:
 
 - `shaders`: Iris and the Sodium it requires, for checking rendering with and without a shader pack. The

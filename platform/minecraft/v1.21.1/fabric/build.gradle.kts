@@ -28,9 +28,9 @@ import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.showcaseCli
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.showcaseSystemProperties
 
 plugins {
-    alias(libs.plugins.mahjongcraft.minecraft.loader)
+    alias(mc.plugins.mahjongcraft.minecraft.loader)
+    alias(mc.plugins.fabric.loom)
     alias(libs.plugins.kotlin.serialization)
-    alias(libs.plugins.fabric.loom)
     alias(libs.plugins.koin.compiler)
 }
 

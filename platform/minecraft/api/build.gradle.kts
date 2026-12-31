@@ -1,7 +1,7 @@
 plugins {
     alias(libs.plugins.mahjongcraft.kotlin.multiplatform)
     alias(libs.plugins.mahjongcraft.public.api.abi)
-    alias(libs.plugins.mahjongcraft.published.minecraft.api)
+    alias(mc.plugins.mahjongcraft.published.minecraft.api)
 }
 
 description = "API for mods that extend MahjongCraft, the same for every Minecraft version and without Minecraft classes. " +

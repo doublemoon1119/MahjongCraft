@@ -14,8 +14,8 @@ import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.packaging.M
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.packaging.UnpackLibraryJars
 
 plugins {
-    alias(libs.plugins.mahjongcraft.minecraft.loader)
-    alias(libs.plugins.moddev.legacyforge)
+    alias(mc.plugins.mahjongcraft.minecraft.loader)
+    alias(mc.plugins.moddev.legacyforge)
 }
 
 // 開發執行要載入本體的輸出，本體的設定須先完成。

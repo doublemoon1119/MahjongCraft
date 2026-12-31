@@ -29,7 +29,7 @@ Add it as `com.doublemoon1119.mahjongcraft:mahjong-ai:<version>`; see
 ## Boundaries
 
 Strategies receive controlled contexts and return commands or submissions. They
-do not mutate games directly, access Minecraft APIs, or bypass server-side
+do not mutate games directly, access platform APIs, or bypass server-side
 validation. The Flow server owns scheduling and execution of AI decisions; this
 module only supplies strategy and opponent-model behavior.
 

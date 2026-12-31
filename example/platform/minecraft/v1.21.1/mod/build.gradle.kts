@@ -5,8 +5,8 @@ import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.includeShar
 // 產出的 JAR 不發布。
 
 plugins {
-    alias(libs.plugins.mahjongcraft.minecraft.mod)
-    alias(libs.plugins.moddev)
+    alias(mc.plugins.mahjongcraft.minecraft.mod)
+    alias(mc.plugins.moddev)
 }
 
 // 一起編譯跨版本共用的 example/platform/minecraft/mod；這裡只放 1.21.1 的轉接與各版本一份的檔案。

@@ -22,9 +22,13 @@ kind of change you are making; the rules in them apply even when this file does 
 - [Build](docs/contributing/build.md): Gradle configuration, platform targets, release versions, examples
   and CI.
 - [Persistence](docs/contributing/persistence.md): anything stored on disk.
-- [Minecraft build](docs/contributing/minecraft-build.md): build settings of the Minecraft modules, including
+- [Minecraft build](docs/contributing/platform/minecraft/build.md): build settings of the Minecraft modules, including
   mod dependency requirements, mod versions and development runtime mods.
-- [Minecraft presentation](docs/contributing/minecraft-presentation.md): how tiles, melds and table props are
+- [Minecraft versions and compatibility](docs/contributing/platform/minecraft/versioning.md): the published Minecraft API
+  and the dependency ranges of mods that extend MahjongCraft.
+- [Minecraft persistence](docs/contributing/platform/minecraft/persistence.md): keeping data readable when a world is
+  opened in a newer Minecraft version.
+- [Minecraft presentation](docs/contributing/platform/minecraft/presentation.md): how tiles, melds and table props are
   placed and animated on the Minecraft table, including the local player's own hand, and how screens
   are laid out.
 
