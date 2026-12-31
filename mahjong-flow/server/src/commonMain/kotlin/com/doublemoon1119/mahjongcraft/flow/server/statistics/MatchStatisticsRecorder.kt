@@ -52,7 +52,7 @@ class MatchStatisticsRecorder(
         val update = projector.project(facts) ?: return
         val change = when {
             isExcluded(facts.matchId) -> PendingChange.Record(
-                update = update.copy(win = null, contributions = emptyList(), ending = MatchStatisticsEnding.Aborted),
+                update = update.copy(win = null, contributions = emptyList(), winRecords = emptyList(), ending = MatchStatisticsEnding.Aborted),
                 committedAtEpochMillis = clock.now().toEpochMilliseconds(),
             )
             isRecording() -> PendingChange.Record(update = update, committedAtEpochMillis = clock.now().toEpochMilliseconds())

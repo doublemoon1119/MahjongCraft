@@ -129,6 +129,7 @@ class PlayerInfoPanelRenderer(
                 consumers = consumers,
                 names = names,
                 readiness = content.readiness[player.seatIndex].orEmpty(),
+                historyMatchId = content.historyMatchId,
             )
             matrices.popPose()
         }
@@ -145,6 +146,7 @@ class PlayerInfoPanelRenderer(
      * @param consumers 提供面板與文字頂點緩衝。
      * @param names 同一次繪製已解析的本地名稱。
      * @param readiness 關於聽的牌的各列。
+     * @param historyMatchId 牌譜的場次。不是牌譜時為 null。
      */
     private fun renderFace(
         player: MahjongPlayerInfoEntry,
@@ -155,6 +157,7 @@ class PlayerInfoPanelRenderer(
         consumers: MultiBufferSource,
         names: Map<Uuid, String>,
         readiness: List<HandReadinessRow>,
+        historyMatchId: Uuid?,
     ) {
         val indicators = player.indicators.map(::indicatorRow)
         val height = PANEL_PADDING * 2 + FIRST_ROW_HEIGHT + SCORE_ROW_HEIGHT + shownChanges.size * SCORE_CHANGE_ROW_HEIGHT + indicators.sumOf { it.height().toDouble() }.toFloat() +
@@ -172,7 +175,18 @@ class PlayerInfoPanelRenderer(
             consumers = consumers,
         )
         val top = -height / 2f + PANEL_PADDING
-        portraits.render(player.playerId, player.isAi, left + PANEL_PADDING, top, PORTRAIT_SIZE, 1f, TEXT_Z, matrices, consumers)
+        portraits.render(
+            playerId = player.playerId,
+            isAi = player.isAi,
+            x = left + PANEL_PADDING,
+            y = top,
+            size = PORTRAIT_SIZE,
+            alpha = 1f,
+            z = TEXT_Z,
+            matrices = matrices,
+            consumers = consumers,
+            historyMatchId = historyMatchId,
+        )
         val nameX = left + PANEL_PADDING + PORTRAIT_SIZE + PORTRAIT_GAP
         val nameY = WorldPanelRenderer.textTopCenteredOn(top + PORTRAIT_SIZE / 2f)
         val suffixWidth = textRenderer.width(windText(player.seatWind)).toFloat() +

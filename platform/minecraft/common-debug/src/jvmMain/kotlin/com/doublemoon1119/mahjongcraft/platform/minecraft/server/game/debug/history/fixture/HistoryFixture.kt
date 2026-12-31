@@ -2,7 +2,9 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.his
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.random.MatchSeed
 import com.doublemoon1119.mahjongcraft.flow.server.game.history.generation.HeadlessHistoryScenario
+import com.doublemoon1119.mahjongcraft.logic.base.Wind
 import java.security.MessageDigest
+import kotlin.uuid.Uuid
 
 /**
  * 一份固定內容的測試牌譜。
@@ -15,11 +17,13 @@ import java.security.MessageDigest
  * @property id 測試牌譜的識別碼。
  * @property scenario 規則與場長。
  * @property rounds 依序照腳本進行的局。
+ * @property players 記錄成真人的玩家，以第一局的自風區分。決定一樣照腳本進行，其餘座位是 AI。
  */
 data class HistoryFixture(
     val id: String,
     val scenario: HeadlessHistoryScenario,
     val rounds: List<HistoryFixtureRound>,
+    val players: Map<Wind, Uuid> = emptyMap(),
 ) {
     init {
         require(rounds.isNotEmpty()) { "A history fixture scripts at least one round" }

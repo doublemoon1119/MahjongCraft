@@ -37,7 +37,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.mouseModeCameraSettled
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.offeredActions
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.restoreSharedTable
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.screenPoint
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.serverDecisionKey
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.shownCenter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.waitForAction
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.waitUntilTableIdle
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.vanilla.scrollScreen
@@ -66,7 +68,6 @@ import net.minecraft.network.chat.CommonComponents
 import net.minecraft.network.chat.Component
 import net.minecraft.util.Mth
 import net.minecraft.world.phys.EntityHitResult
-import net.minecraft.world.phys.Vec3
 import org.koin.core.context.GlobalContext
 import org.lwjgl.glfw.GLFW
 import kotlin.math.abs
@@ -189,9 +190,6 @@ internal object AutotestMouseModeStep : AutotestStep {
             if (check("The local player is asked to discard", ready, offeredActions())) block()
         }
     }
-
-    /** 一張牌在畫面上顯示的中心。自己的手牌由本機排列，與伺服器上的位置不同。 */
-    private fun shownCenter(tile: MahjongTileEntity): Vec3 = GlobalContext.get().get<ClientHandTileLayoutController>().adjustedBox(tile).center
 
     /** 進入、放大、聊天、離開，再點一張手牌打出。 */
     private suspend fun AutotestContext.playDiscard(tableId: Uuid) {
@@ -658,20 +656,6 @@ internal object AutotestMouseModeStep : AutotestStep {
         } finally {
             withContext(NonCancellable) { teleport(home.x, home.y, home.z, yaw, pitch) }
         }
-    }
-
-    /**
-     * 世界中的一點在畫面上的位置。
-     *
-     * @param point 世界座標。
-     * @return GUI 座標。在畫面外時為 null。
-     */
-    private fun AutotestContext.screenPoint(point: Vec3): Pair<Int, Int>? {
-        val window = client.window
-        val (right, up) = mouseModeCamera.current?.screenPosition(point.x, point.y, point.z, window.width.toDouble() / window.height) ?: return null
-        val x = (right + 1) / 2 * window.guiScaledWidth
-        val y = (1 - up) / 2 * window.guiScaledHeight
-        return (x.roundToInt() to y.roundToInt()).takeIf { x in 0.0..window.guiScaledWidth.toDouble() && y in 0.0..window.guiScaledHeight.toDouble() }
     }
 
     /** 擲骰結果揭示後過幾刻截圖，已經完整顯示。 */

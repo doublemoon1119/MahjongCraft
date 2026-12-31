@@ -569,10 +569,15 @@ Each kind of run in detail:
 - It also takes interface screenshots with the default panels: the full room before the match starts, the win
   settlement from behind the player and, from the player's own view without the stand-in, the replay viewer, a
   running match and the choice to call pon.
+- It then takes the mouse mode screenshots: the player pointing at the drawn tile and, after the second player
+  has started a match of their own at the same table, the view of a spectator with the other hands laid flat.
+  Last come the match data screenshots, filled with demo matches and a few advancements, with the default look
+  and with the built-in wooden theme.
 - The results go to `showcase/<start time>/` in the run directory: the original screenshots and, for each
   scene screenshot, a 2:1 and a 16:9 crop, a 1280×640 JPEG for the GitHub social preview with the title over a
   darkened top, at most 1 MB, and `showcase.json`, which lists every camera, the table position and the
-  checks. The latest folders are kept like the automated test reports. The game closes when it has finished.
+  checks. `waits.json` shows what the run is waiting for, so look there when it stops making progress. The latest
+  folders are kept like the automated test reports. The game closes when it has finished.
 - The scene and its cameras live in the
   [shared Minecraft mod debug tools](../../platform/minecraft/mod-debug/README.md).
 

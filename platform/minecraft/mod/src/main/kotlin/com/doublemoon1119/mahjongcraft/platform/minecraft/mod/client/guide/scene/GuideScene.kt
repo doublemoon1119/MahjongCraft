@@ -297,6 +297,7 @@ internal data class GuideSceneTableStatus(
  * @property x 桌子中心的 X 座標。
  * @property y 桌子底部的 Y 座標。
  * @property z 桌子中心的 Z 座標。
+ * @property historyMatchId 牌譜的場次，頭像使用該場保存的 AI 外觀。不是牌譜時為 null。
  * @property readiness 各座位關於聽的牌的各列。不顯示時為空。
  */
 internal data class GuideScenePlayerInfo(
@@ -306,6 +307,7 @@ internal data class GuideScenePlayerInfo(
     val x: Double,
     val y: Double,
     val z: Double,
+    val historyMatchId: Uuid? = null,
     val readiness: Map<Int, List<HandReadinessRow>> = emptyMap(),
 )
 

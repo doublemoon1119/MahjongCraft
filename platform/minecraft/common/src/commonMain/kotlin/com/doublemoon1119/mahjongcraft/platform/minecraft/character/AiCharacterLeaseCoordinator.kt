@@ -71,10 +71,22 @@ class AiCharacterLeaseCoordinator<R>(
     /**
      * 由已認領的角色身分查詢仍有效的接管，不掃描其他角色。
      *
+     * 只查詢，不解除失效的接管：世界停止追蹤實體的通知也會查詢，那時世界正在走訪實體，不能移除角色。
+     * 失效的接管留給 [find]、[retain] 與 [remove] 解除。
+     *
      * @param entityId 提供者回報的固定身分。
      * @return 目前有效的接管，否則為 null。
      */
-    fun keyFor(entityId: Uuid): AiCharacterBindingKey? = claimed[entityId]?.takeIf { find(it) != null }
+    fun keyFor(entityId: Uuid): AiCharacterBindingKey? {
+        val key = claimed[entityId] ?: return null
+        val lease = leases[key] ?: return null
+        return try {
+            key.takeIf { lease.isValid() }
+        } catch (cause: Throwable) {
+            handleFailure(key, cause)
+            null
+        }
+    }
 
     /**
      * 找回仍有效的角色。失效時解除綁定。

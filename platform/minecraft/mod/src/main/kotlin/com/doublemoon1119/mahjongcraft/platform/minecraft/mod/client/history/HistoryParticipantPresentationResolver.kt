@@ -61,14 +61,14 @@ class HistoryParticipantPresentationResolver(
         val parsedId = parseUuid(participant.playerId)
         val id = parsedId ?: FALLBACK_UUID
         val isAi = participant.aiStrategyId != null
-        portraits.renderHistoryGui(
-            matchId = matchId?.let(::parseUuid) ?: FALLBACK_UUID,
+        portraits.renderGui(
             playerId = id,
             isAi = parsedId != null && isAi,
             context = context,
             x = x,
             y = y,
             size = size,
+            historyMatchId = matchId?.let(::parseUuid) ?: FALLBACK_UUID,
         )
     }
 

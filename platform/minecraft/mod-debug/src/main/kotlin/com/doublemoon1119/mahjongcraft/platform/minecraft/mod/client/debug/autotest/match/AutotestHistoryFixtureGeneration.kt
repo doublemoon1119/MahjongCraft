@@ -88,7 +88,7 @@ internal object AutotestHistoryFixtureGeneration {
      * @return 結果。
      */
     private suspend fun generate(generation: HistoryGenerationController, fixture: HistoryFixture, main: CoroutineContext): Outcome {
-        val batchId = when (val result = withContext(main) { generation.startFixture(fixture.id) }) {
+        val batchId = when (val result = withContext(main) { generation.startFixture(fixture) }) {
             is HistoryGenerationStartResult.Started -> result.batchId
             else -> return Outcome(matchId = null, failure = "The generation refused to start: $result")
         }

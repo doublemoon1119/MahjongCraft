@@ -155,6 +155,7 @@ class PlayerPortraitRenderer internal constructor(
      * @param z 局部深度。
      * @param matrices 目前的模型矩陣。
      * @param consumers 提供頭像頂點緩衝。
+     * @param historyMatchId 歷史場次。指定時使用該場保存的 AI 外觀，null 時使用目前世界中的外觀。
      */
     fun render(
         playerId: Uuid,
@@ -166,8 +167,9 @@ class PlayerPortraitRenderer internal constructor(
         z: Float,
         matrices: PoseStack,
         consumers: MultiBufferSource,
+        historyMatchId: Uuid? = null,
     ) {
-        renderPlayerPortrait(playerId, isAi) { source -> renderSource(source, playerId, x, y, size, alpha, z, matrices, consumers) }
+        renderPlayerPortrait(playerId, isAi, historyMatchId) { source -> renderSource(source, playerId, x, y, size, alpha, z, matrices, consumers) }
     }
 
     /**
@@ -181,6 +183,7 @@ class PlayerPortraitRenderer internal constructor(
      * @param y 左上角垂直座標。
      * @param size 頭像邊長。
      * @param skinTexture 已解析 profile 的原生材質，null 時交由共用 resolver 或預設材質處理。
+     * @param historyMatchId 歷史場次。指定時使用該場保存的 AI 外觀，null 時使用目前世界中的外觀。
      */
     fun renderGui(
         playerId: Uuid,
@@ -190,8 +193,9 @@ class PlayerPortraitRenderer internal constructor(
         y: Int,
         size: Int,
         skinTexture: ResourceLocation? = null,
+        historyMatchId: Uuid? = null,
     ) {
-        renderPlayerPortrait(playerId, isAi) { source -> renderGuiSource(source, playerId, context, x, y, size, skinTexture) }
+        renderPlayerPortrait(playerId, isAi, historyMatchId) { source -> renderGuiSource(source, playerId, context, x, y, size, skinTexture) }
     }
 
     /**
@@ -218,53 +222,19 @@ class PlayerPortraitRenderer internal constructor(
     }
 
     /**
-     * 使用指定歷史場次的頭像，不以目前世界中的角色外觀代替缺失資料。
-     *
-     * @param playerId 該場成員。
-     * @param matchId 已授權歷史場次。
-     * @param isAi 是否為 AI。
-     * @param context 畫面繪製來源。
-     * @param x 左上角 X。
-     * @param y 左上角 Y。
-     * @param size 正方形區域邊長。
-     * @param skinTexture 已知真人皮膚，沒有時使用既有備援。
-     */
-    fun renderHistoryGui(
-        playerId: Uuid,
-        matchId: Uuid,
-        isAi: Boolean,
-        context: GuiGraphics,
-        x: Int,
-        y: Int,
-        size: Int,
-        skinTexture: ResourceLocation? = null,
-    ) {
-        renderPortraitWithFallback(
-            resolved = runPresentationAttempt { resolvePortrait(playerId, isAi, characters.history(matchId, playerId)) },
-            fallbackSource = fallbackSource(isAi),
-            modelFallback = { previews.portrait(characters.history(matchId, playerId)) },
-            onResolutionFailure = { cause, providerId ->
-                if (warnedProviderIds.add(providerId)) logger.warn("Failed to resolve player portrait provider {}", providerId, cause)
-            },
-            onDrawFailure = { cause, providerId ->
-                if (warnedProviderIds.add(providerId)) logger.warn("Failed to render player portrait provider {}", providerId, cause)
-            },
-            draw = { source -> renderGuiSource(source, playerId, context, x, y, size, skinTexture) },
-        )
-    }
-
-    /**
      * 解析玩家的頭像來源並繪製，見 [renderPortraitWithFallback]。每個提供者的解析與繪製失敗只記錄一次警告。
      *
      * @param playerId 頭像所屬玩家 ID。
      * @param isAi 玩家是否為 AI，影響內建 fallback。
+     * @param historyMatchId 歷史場次。指定時使用該場保存的 AI 外觀，null 時使用目前世界中的外觀。
      * @param draw 使用指定來源進行繪製的函式。
      */
-    private inline fun renderPlayerPortrait(playerId: Uuid, isAi: Boolean, draw: (PlayerPortraitSource) -> Unit) {
+    private inline fun renderPlayerPortrait(playerId: Uuid, isAi: Boolean, historyMatchId: Uuid?, draw: (PlayerPortraitSource) -> Unit) {
+        val character = if (historyMatchId == null) characters.findPlayer(playerId) else characters.history(historyMatchId, playerId)
         renderPortraitWithFallback(
-            resolved = runPresentationAttempt { resolvePortrait(playerId, isAi, characters.findPlayer(playerId)) },
+            resolved = runPresentationAttempt { resolvePortrait(playerId, isAi, character) },
             fallbackSource = fallbackSource(isAi),
-            modelFallback = { previews.portrait(characters.findPlayer(playerId)) },
+            modelFallback = { previews.portrait(character) },
             onResolutionFailure = { cause, providerId ->
                 if (warnedProviderIds.add(providerId)) logger.warn("Failed to resolve player portrait provider {}", providerId, cause)
             },

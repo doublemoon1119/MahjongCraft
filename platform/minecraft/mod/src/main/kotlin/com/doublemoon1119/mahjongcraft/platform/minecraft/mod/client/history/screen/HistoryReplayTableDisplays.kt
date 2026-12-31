@@ -201,6 +201,7 @@ internal class HistoryReplayTableDisplays(private val session: HistoryBrowseSess
             x = TABLE_CENTER,
             y = 0.0,
             z = TABLE_CENTER,
+            historyMatchId = parseCanonicalUuidOrNull(state.identity.matchId),
             readiness = readiness(state),
         )
     }
@@ -225,6 +226,7 @@ internal class HistoryReplayTableDisplays(private val session: HistoryBrowseSess
             ownSeat = ownSeat,
             dealerSeat = state.dealerIndex ?: NO_SEAT,
             turnSeat = state.turnIndex,
+            matchId = parseCanonicalUuidOrNull(state.identity.matchId),
             readiness = readiness(state),
         )
     }

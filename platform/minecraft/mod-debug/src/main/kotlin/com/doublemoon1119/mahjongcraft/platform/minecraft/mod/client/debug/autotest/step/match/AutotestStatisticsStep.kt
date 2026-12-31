@@ -434,7 +434,7 @@ internal object AutotestStatisticsStep : AutotestStep {
      *
      * @return 和牌的牌面與詳情。
      */
-    private fun largeWin(): StatisticsWonHand {
+    internal fun largeWin(): StatisticsWonHand {
         fun tiles(suit: Tile.Suit, vararg values: Int) = values.map { TileFaceView(Tile.Numeric(suit, it)) }
         return StatisticsWonHand(
             size = LARGEST_POINTS,
@@ -508,7 +508,7 @@ internal object AutotestStatisticsStep : AutotestStep {
     private const val LARGEST_AGE = 2
 
     /** 最大和牌成立的役種。 */
-    private val LARGE_YAKU = listOf(RiichiYakuType.Riichi, RiichiYakuType.MenzenTsumo, RiichiYakuType.Tanyao, RiichiYakuType.Ippatsu)
+    internal val LARGE_YAKU = listOf(RiichiYakuType.Riichi, RiichiYakuType.MenzenTsumo, RiichiYakuType.Tanyao, RiichiYakuType.Ippatsu)
 
     /** 平均項目每次和牌的數值。 */
     private const val AVERAGE_VALUE = 9L

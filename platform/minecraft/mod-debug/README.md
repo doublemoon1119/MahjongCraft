@@ -188,6 +188,12 @@ panel does not fit in the view from the seat. `ShowcaseInterface` takes the othe
 view and without the stand-in: the full room before the match starts, the replay viewer, the running match and
 the choice to call pon. `ShowcaseRobots` also fixes the faces on the name plates and in the replay.
 
+`ShowcaseMouseMode` takes the mouse mode pictures. For the spectator's view the local player leaves the room,
+which closes it, and the second player opens a new one at the same table; `showcase_spectate` gives every seat
+a sensible hand, because that view shows all of them. `ShowcaseStatistics` adds demo matches to the match data
+database of the world, grants a few advancements as badges and takes the screen with the default look and with
+the built-in wooden theme.
+
 When the distant scenery camera's view of the table is blocked, it turns around the table, then moves
 closer, until it sees the table; the cameras near the seat stay where they are, because the spot keeps that
 area open and turning them could show the other players' tiles. The GitHub social preview darkens the top

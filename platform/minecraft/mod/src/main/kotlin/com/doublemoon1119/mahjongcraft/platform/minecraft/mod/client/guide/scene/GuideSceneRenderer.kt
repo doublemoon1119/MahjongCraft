@@ -575,7 +575,13 @@ internal class GuideSceneRenderer(
             matrices.popPose()
         }
         scene.playerInfo?.let { info ->
-            val content = PlayerInfoPanelContent(players = info.players, dealerPlayerId = info.dealerPlayerId, tableFacing = MahjongTableFacing.NORTH, readiness = info.readiness)
+            val content = PlayerInfoPanelContent(
+                players = info.players,
+                dealerPlayerId = info.dealerPlayerId,
+                tableFacing = MahjongTableFacing.NORTH,
+                historyMatchId = info.historyMatchId,
+                readiness = info.readiness,
+            )
             matrices.pushPose()
             matrices.translate(info.x, info.y, info.z)
             playerInfoPanel.render(content = content, matrices = matrices, consumers = consumers) { it in info.shownSeats }

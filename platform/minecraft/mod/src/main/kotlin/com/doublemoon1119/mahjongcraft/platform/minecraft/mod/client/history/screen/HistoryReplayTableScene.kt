@@ -315,6 +315,7 @@ internal class HistoryReplayTableScene(
                 tiles = shown.tiles,
                 arranged = arranged,
                 tileSize = tileSize,
+                facedPlayerId = facedSeat?.let(HistoryReplayArrangement::playerId),
                 isTransparent = { faces.tileCatalog.getOrNull(it)?.isTransparentHistoryFace() == true },
                 onTable = { if (viewSeat == null) it.transform() else seatHand.onTable(it) },
             )

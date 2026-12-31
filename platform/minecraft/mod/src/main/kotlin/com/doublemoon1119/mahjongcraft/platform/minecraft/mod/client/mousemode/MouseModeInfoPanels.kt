@@ -25,6 +25,7 @@ import net.minecraft.client.gui.navigation.ScreenRectangle
 import net.minecraft.network.chat.Component
 import net.minecraft.world.item.ItemStack
 import kotlin.math.max
+import kotlin.uuid.Uuid
 
 /**
  * 畫在畫面上的本局資訊與各家資訊，滑鼠模式與牌譜回放選某一家的視角時共用。
@@ -72,8 +73,9 @@ class MouseModeInfoPanels(
      * @property name 顯示的名稱。
      * @property isDealer 是否為莊家。
      * @property rows 頭像下方的各列。
+     * @property historyMatchId 牌譜的場次，頭像使用該場保存的 AI 外觀。不是牌譜時為 null。
      */
-    internal class Box(val player: MahjongPlayerInfoEntry, val name: String, val isDealer: Boolean, val rows: List<Row>)
+    internal class Box(val player: MahjongPlayerInfoEntry, val name: String, val isDealer: Boolean, val rows: List<Row>, val historyMatchId: Uuid?)
 
     /**
      * 本局資訊的內容。
@@ -103,6 +105,7 @@ class MouseModeInfoPanels(
      * @param isDealer 是否為莊家。
      * @param firstRows 排在公開指示器前面的各列。
      * @param readiness 排在公開指示器後面、關於聽的牌的各列。
+     * @param historyMatchId 牌譜的場次。不是牌譜時為 null。
      * @return 資訊框的內容。
      */
     internal fun box(
@@ -111,6 +114,7 @@ class MouseModeInfoPanels(
         isDealer: Boolean,
         firstRows: List<Row> = emptyList(),
         readiness: List<HandReadinessRow> = emptyList(),
+        historyMatchId: Uuid? = null,
     ): Box {
         val indicators = player.indicators.map { indicator ->
             val (label, color) = indicatorTexts.resolve(indicator)
@@ -122,7 +126,7 @@ class MouseModeInfoPanels(
                 is HandReadinessRow.Waits -> Row(label = Component.empty(), color = TEXT_COLOR, waits = row)
             }
         }
-        return Box(player = player, name = name, isDealer = isDealer, rows = firstRows + indicators + hand)
+        return Box(player = player, name = name, isDealer = isDealer, rows = firstRows + indicators + hand, historyMatchId = historyMatchId)
     }
 
     /**
@@ -307,6 +311,7 @@ class MouseModeInfoPanels(
             x = left + PADDING,
             y = top,
             size = PORTRAIT_SIZE,
+            historyMatchId = box.historyMatchId,
         )
         val textLeft = left + PADDING + PORTRAIT_SIZE + PADDING
         var textRight = right - PADDING

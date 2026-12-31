@@ -14,6 +14,7 @@ import kotlin.uuid.Uuid
  * @property tableId 所屬的桌子，用來查詢玩家名稱。不屬於任何桌子時為 null。
  * @property scoreChanges 短暫顯示的分數增減。
  * @property gameTime 目前的遊戲時間，決定哪些分數增減還在顯示。
+ * @property historyMatchId 牌譜的場次，頭像使用該場保存的 AI 外觀。不是牌譜時為 null。
  * @property readiness 各座位關於聽的牌的各列，排在公開指示器後面。不顯示時為空。
  */
 class PlayerInfoPanelContent(
@@ -23,5 +24,6 @@ class PlayerInfoPanelContent(
     val tableId: Uuid? = null,
     val scoreChanges: List<MahjongPlayerScoreChange> = emptyList(),
     val gameTime: Long = 0L,
+    val historyMatchId: Uuid? = null,
     val readiness: Map<Int, List<HandReadinessRow>> = emptyMap(),
 )

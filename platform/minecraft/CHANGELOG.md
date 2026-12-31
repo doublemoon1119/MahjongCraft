@@ -100,8 +100,9 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
 - Replays show what each player waits for, with how many are left and states such as furiten, and mark the tiles in hand
   that would deal in in red. Each can be turned off in the visibility settings of the replay. Replays saved by 0.4.0 show
   only the tiles each player waits for, and nothing for players who chose a void suit in Sichuan mahjong.
-- Replays: the faces of transparent tiles in standing hands are also shown on the table in front of them. These and the
-  wall can be hidden in the visibility settings of the replay. Face-up tiles in the wall stay on the table.
+- Replays: the faces of transparent tiles in standing hands are also shown on the table in front of them, except for the
+  hand you are looking from. These and the wall can be hidden in the visibility settings of the replay. Face-up tiles in
+  the wall stay on the table.
 
 ### Changed
 
@@ -173,6 +174,8 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
   hold up play ends, for example while other players lay down their exchange tiles.
 - The score ranking no longer suggests looking at a player for details when only one player has any. The line between the
   ranking and the details no longer disappears behind the background.
+- The game no longer crashes when the area around a table with AI robots is unloaded while a player can still see them.
+- Replays: the info panels show the portraits the AI players had in that match instead of a question mark.
 - Client settings are now saved even when another program has the settings file open for a moment. On Windows this
   could make saving fail.
 - The HUD layout editor now shows why applying a layout failed, also after choosing to apply when leaving. A saved
@@ -247,8 +250,8 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
 - 牌譜回放：摸進後直接打出的牌在牌河中會變暗，以前保存的牌譜也適用。可以在回放的可見性設定關閉。
 - 牌譜回放：列出各家聽哪些牌、剩餘張數與振聽等狀態，手牌中會放銃的牌以紅色標示，可以在回放的可見性設定各自關閉。
   0.4.0 的牌譜只列出各家聽的牌，川麻選了定缺的玩家不列出。
-- 牌譜回放：立著的手牌中，透明牌的牌面也會顯示在前方的桌面上。回放的可見性設定可以隱藏這些牌面與牌牆，
-  牌牆中翻開的牌仍留在桌上。
+- 牌譜回放：立著的手牌中，透明牌的牌面也會顯示在前方的桌面上，正在看的那一家除外。回放的可見性設定可以隱藏
+  這些牌面與牌牆，牌牆中翻開的牌仍留在桌上。
 
 ### 變更
 
@@ -301,6 +304,8 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
 - 讀取存檔後需要重新擺放牌桌時，和牌時攤開過的手牌會維持原本的順序。
 - 不該擋住遊戲的牌動畫（例如其他玩家放下換三張的牌）結束的瞬間，動作或選擇不會再被當成牌桌忙碌而拒絕。
 - 分數排行只有一位玩家有明細時，不再提示可以查看其他玩家的明細。排行與明細之間的分隔線也不再被背景蓋住。
+- 有 AI 機器人的牌桌所在區域卸載時，如果還有玩家看得到機器人，遊戲不會再當掉。
+- 牌譜回放：各家資訊中的 AI 頭像改為顯示那一場對局的外觀，不再是問號。
 - 其他程式短暫開著設定檔時，仍能保存客戶端設定。先前在 Windows 上可能因此保存失敗。
 - HUD 編輯畫面會顯示套用失敗的實際原因，離開時選擇套用也一樣。自動理牌偏好無法同步至伺服器時，已保存的配置不再算成未保存，放棄的配置也不會在之後被存下來。
 

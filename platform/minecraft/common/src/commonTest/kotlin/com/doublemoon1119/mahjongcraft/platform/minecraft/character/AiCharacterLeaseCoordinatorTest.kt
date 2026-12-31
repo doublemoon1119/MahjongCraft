@@ -43,6 +43,25 @@ class AiCharacterLeaseCoordinatorTest {
         assertNull(coordinator.keyFor(next.entityId))
     }
 
+    /** 以身分查詢失效的角色時不解除接管，之後以場次與 AI 查詢才移除。 */
+    @Test
+    fun `entity index does not release an invalid lease`() {
+        val key = key()
+        val lease = FakeLease()
+        coordinator.ensure(key, { lease }) { true }
+        lease.valid = false
+
+        assertNull(coordinator.keyFor(lease.entityId))
+
+        assertEquals(0, lease.releases)
+        assertEquals(0, lease.discards)
+        assertEquals(setOf(key), coordinator.keys())
+
+        assertNull(coordinator.find(key))
+        assertEquals(1, lease.releases)
+        assertEquals(1, lease.discards)
+    }
+
     /** 自有代理只建立一次，停止後恢復並移除。 */
     @Test
     fun `owned character is prepared once and discarded on stop`() {

@@ -73,14 +73,14 @@ import kotlin.uuid.Uuid
  * @property outputDirectory 報告所在的資料夾。
  * @property stepId 目前步驟的識別碼，用於截圖檔名與等待紀錄。
  * @property pendingWaits 這一段的等待紀錄。
- * @property stepTable 目前步驟使用的牌桌。
+ * @property stepTable 目前步驟使用的牌桌。執行中才決定牌桌位置的流程，決定後換成該位置的牌桌。
  */
 internal class AutotestContext(
     val client: Minecraft,
     private val outputDirectory: Path,
     private val stepId: String,
     private val pendingWaits: AutotestPendingWaits,
-    val stepTable: AutotestTable,
+    var stepTable: AutotestTable,
 ) : AutotestChecks {
     /** 失敗的檢查寫進遊戲記錄用的 logger。 */
     private val logger = mahjongCraftLogger(AutotestContext::class)

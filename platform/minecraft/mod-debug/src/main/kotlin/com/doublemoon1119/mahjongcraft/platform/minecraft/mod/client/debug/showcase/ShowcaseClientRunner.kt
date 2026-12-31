@@ -85,7 +85,14 @@ internal class ShowcaseClientRunner(private val mode: ShowcaseMode) {
         AutotestReportRetention.prune(root, AutotestReportRetention.keepCount(null))
         logger.info("Showcase started; output folder {}", outputDirectory)
         CoroutineScope(SupervisorJob() + (client as Executor).asCoroutineDispatcher()).launch {
-            val pendingWaits = AutotestPendingWaits.inMemory(phase = STEP_ID, clock = DebugRealTimeClock.utc)
+            val pendingWaits = AutotestPendingWaits.toFile(
+                file = outputDirectory.resolve(WAITS_FILE),
+                runId = outputDirectory.fileName.toString(),
+                target = STEP_ID,
+                phase = STEP_ID,
+                clock = DebugRealTimeClock.utc,
+            )
+            pendingWaits.start()
             val context = AutotestContext(client, outputDirectory, STEP_ID, pendingWaits, AutotestTable.SHARED)
             val scene = ShowcaseScene(context).also { this@ShowcaseClientRunner.scene = it }
             val error = try {
@@ -96,6 +103,7 @@ internal class ShowcaseClientRunner(private val mode: ShowcaseMode) {
             } catch (failure: Throwable) {
                 failure
             }
+            pendingWaits.stop()
             context.finishScreenshotWrites()
             val shots = scene.shots.map { shot -> shot.copy(outputs = postProcess(outputDirectory.resolve(shot.file), outputDirectory)) }
             if (error != null) logger.error("Showcase stopped by an error", error)
@@ -158,6 +166,9 @@ internal class ShowcaseClientRunner(private val mode: ShowcaseMode) {
 
         /** 結果檔名。 */
         const val MANIFEST_FILE = "showcase.json"
+
+        /** 目前正在等什麼的紀錄，拍攝停住時從這裡看原因。 */
+        const val WAITS_FILE = "waits.json"
 
         /** 截圖時的視野角度。 */
         const val FOV = 70

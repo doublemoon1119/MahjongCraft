@@ -7,4 +7,7 @@ internal object ShowcaseScenarios {
 
     /** 同一桌剛摸到和牌張的場景。 */
     const val WIN = "showcase_tsumo"
+
+    /** 與中盤相同的牌河，四家都有像樣的手牌，兩家聽牌，旁觀時使用。 */
+    const val SPECTATE = "showcase_spectate"
 }
