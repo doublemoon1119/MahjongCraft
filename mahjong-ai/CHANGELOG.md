@@ -9,9 +9,15 @@ Changes to the MahjongCraft AI library. The rules for versions and for this file
 
 ### Deprecated
 
+## 0.4.2 - 2027-01-01
+
+### Breaking changes
+
+### Deprecated
+
 ### Changed
 
-- Uses the logic library 0.4.1.
+- Uses the logic library 0.4.1 and the flow library 0.4.2.
 
 ### Fixed
 

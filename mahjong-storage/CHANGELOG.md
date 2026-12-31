@@ -9,11 +9,17 @@ Changes to the MahjongCraft storage modules. The rules for versions and for this
 
 ### Deprecated
 
+## 0.4.2 - 2027-01-01
+
+### Breaking changes
+
+### Deprecated
+
 ### Changed
 
 - `mahjong-storage-history-sqlite` is no longer published. Its last published version is 0.4.1, which stays on Maven
   Central. The platform distributions still bundle it.
-- Uses the logic library 0.4.1.
+- Uses the logic library 0.4.1 and the flow library 0.4.2.
 
 ### Fixed
 

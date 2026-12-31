@@ -9,6 +9,12 @@ Changes to the MahjongCraft built-in rules. The rules for versions and for this 
 
 ### Deprecated
 
+## 0.4.1 - 2027-01-01
+
+### Breaking changes
+
+### Deprecated
+
 - `TaiwanDiscardPile` and `SichuanDiscardPile`, since 0.4.1. Use `PlainDiscardPile` of the logic library, which behaves the
   same. The two rules still create their own pile, and saves are unchanged; both classes will be removed in 0.5.0 at the
   earliest.
@@ -17,8 +23,8 @@ Changes to the MahjongCraft built-in rules. The rules for versions and for this 
 
 ### Added
 
-- Guobiao mahjong (Chinese Official rules), with its match flow, save and network formats. The Minecraft mod does not
-  bundle it yet; it is available by registering `GuobiaoMahjongExtension`.
+- Guobiao mahjong (Mahjong Competition Rules), with its match flow, save and network formats, available by registering
+  `GuobiaoMahjongExtension`.
 - Hong Kong mahjong, with its match flow, save and network formats and opponent model, available by registering
   `HongKongMahjongExtension`.
 - Riichi: `paoLiability` in the four-player and three-player settings turns the liability for Daisangen and Daisuushii

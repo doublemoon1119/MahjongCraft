@@ -9,6 +9,12 @@ Changes to the MahjongCraft logic library: tiles, hands, scoring and rule-indepe
 
 ### Deprecated
 
+## 0.4.1 - 2027-01-01
+
+### Breaking changes
+
+### Deprecated
+
 - `StandardMeldSearch.meldShanten`, since 0.4.1. It is only a step of `standardShanten`; use that for the shanten of a
   hand. It will be removed from the public API in 0.5.0 at the earliest.
 

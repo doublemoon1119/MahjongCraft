@@ -49,11 +49,11 @@ dependencies {
     modImplementation("net.fabricmc.fabric-api:fabric-api:0.116.5+1.21.1")
     modImplementation("net.fabricmc:fabric-language-kotlin:1.13.14+kotlin.2.4.20")
 
-    compileOnly("com.doublemoon1119.mahjongcraft:mahjong-extension-api:0.4.1")
-    compileOnly("com.doublemoon1119.mahjongcraft:mahjong-minecraft-api:0.4.0")
-    installedMods("maven.modrinth:mahjongcraft:0.4.0+1.21.1-fabric")
+    compileOnly("com.doublemoon1119.mahjongcraft:mahjong-extension-api:0.4.2")
+    compileOnly("com.doublemoon1119.mahjongcraft:mahjong-minecraft-api:0.4.1")
+    installedMods("maven.modrinth:mahjongcraft:0.4.1+1.21.1-fabric")
 
-    testImplementation("com.doublemoon1119.mahjongcraft:mahjong-extension-testing:0.4.1")
+    testImplementation("com.doublemoon1119.mahjongcraft:mahjong-extension-testing:0.4.2")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.11.0")
     testImplementation(kotlin("test"))
 }
@@ -220,7 +220,7 @@ File: `src/main/resources/fabric.mod.json`
     "mahjongcraft:extension": ["com.example.mymahjong.minecraft.MyMinecraftExtension"]
   },
   "depends": {
-    "mahjongcraft": "~0.4.0",
+    "mahjongcraft": "~0.4.1",
     "minecraft": "~1.21.1",
     "fabric-language-kotlin": ">=1.13.14"
   }
@@ -236,7 +236,7 @@ On Forge and NeoForge it is a mod property in `mods.toml` or `neoforge.mods.toml
 [[dependencies.my_mahjong]]
 modId = "mahjongcraft"
 type = "required" # Forge: mandatory = true
-versionRange = "[0.4.0,0.5.0-alpha)"
+versionRange = "[0.4.1,0.5.0-alpha)"
 ordering = "AFTER"
 side = "BOTH"
 ```
