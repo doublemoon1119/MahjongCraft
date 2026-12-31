@@ -3,7 +3,7 @@
 [![Maven Central](https://img.shields.io/maven-central/v/com.doublemoon1119.mahjongcraft/mahjong-minecraft-v1.20.1-api)](https://central.sonatype.com/artifact/com.doublemoon1119.mahjongcraft/mahjong-minecraft-v1.20.1-api)
 
 The Minecraft 1.20.1 API is part of this module and is published as `mahjong-minecraft-v1.20.1-api`; see
-[Depending on MahjongCraft](../../../../docs/contributing/versioning.md#minecraft).
+[Depending on MahjongCraft](../../../../docs/contributing/platform/minecraft/versioning.md).
 
 ## Purpose
 
@@ -40,11 +40,11 @@ versions.
 The module uses the target-specific Java toolchain and release configured by the Minecraft mod
 convention, and the ModDevGradle legacy plugin in vanilla mode for Minecraft itself. Loader modules
 compile its sources and package its resources together with their own; its own JAR uses Mojang names
-and is never distributed. See [Minecraft Build](../../../../docs/contributing/minecraft-build.md#version-mod-modules).
+and is never distributed. See [Minecraft Build](../../../../docs/contributing/platform/minecraft/build.md#version-mod-modules).
 
 Its public API for mods that extend MahjongCraft is published as `mahjong-minecraft-v1.20.1-api`,
 released together with the mod; see
-[Published Minecraft API](../../../../docs/contributing/minecraft-build.md#published-minecraft-api).
+[Published Minecraft API](../../../../docs/contributing/platform/minecraft/build.md#published-minecraft-api).
 
 ## Testing
 

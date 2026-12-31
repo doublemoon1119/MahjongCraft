@@ -162,8 +162,8 @@ Add the new texts to `en_us.json`:
 ## Go further
 
 - Corner labels, chat symbols and a different tile body:
-  [`ExampleMinecraftTileAssets`](../../../example/platform/minecraft/common/src/commonMain/kotlin/com/doublemoon1119/mahjongcraft/example/minecraft/tile/ExampleMinecraftTileAssets.kt).
+  [`ExampleMinecraftTileAssets`](../../../../example/platform/minecraft/common/src/commonMain/kotlin/com/doublemoon1119/mahjongcraft/example/minecraft/tile/ExampleMinecraftTileAssets.kt).
 - Objects that change with the round, such as bonus tiles and chips:
-  [`ExamplePairingTableProps`](../../../example/platform/minecraft/common/src/commonMain/kotlin/com/doublemoon1119/mahjongcraft/example/minecraft/presentation/ExamplePairingTableProps.kt).
+  [`ExamplePairingTableProps`](../../../../example/platform/minecraft/common/src/commonMain/kotlin/com/doublemoon1119/mahjongcraft/example/minecraft/presentation/ExamplePairingTableProps.kt).
 - Furniture to sit on, tables and characters for AI players: the
-  [shared Minecraft example](../../../example/platform/minecraft/mod/README.md).
+  [shared Minecraft example](../../../../example/platform/minecraft/mod/README.md).

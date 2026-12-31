@@ -4,7 +4,7 @@ plugins {
 }
 
 // 教學的 Minecraft 章節接續前面與平台無關的頁面，因此兩部分一起編譯。
-extra["tutorialPages"] = listOf("1-project.md", "2-rule.md", "minecraft/1-mod.md", "minecraft/2-tiles-and-table.md")
+extra["tutorialPages"] = listOf("1-project.md", "2-rule.md", "platform/minecraft/1-mod.md", "platform/minecraft/2-tiles-and-table.md")
     .map { rootDir.resolve("../../../docs/tutorial/$it") }
 apply(from = "../../../tutorial-files.gradle.kts")
 

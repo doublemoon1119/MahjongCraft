@@ -40,8 +40,8 @@
 
 Keep platform-specific rendering contracts in the platform's presentation guide rather than defining
 core extension behavior through one adapter. For example, see the Minecraft guide for
-[round information parameters](minecraft-presentation.md#round-info-parameters) and
-[tile corner labels](minecraft-presentation.md#tile-corner-labels).
+[round information parameters](platform/minecraft/presentation.md#round-info-parameters) and
+[tile corner labels](platform/minecraft/presentation.md#tile-corner-labels).
 
 ## Extension Action Identity
 
@@ -526,7 +526,7 @@ is a promise to extensions. Everything else may change without notice.
   never state the same fact twice. When none fits, say in the commit message why.
 
 Platform adapters list their protected packages in their own guides. For example, see the
-[Minecraft API scope](minecraft-presentation.md#public-api-compatibility). A new platform records its scope
+[Minecraft API scope](platform/minecraft/presentation.md#public-api-compatibility). A new platform records its scope
 in its own guide rather than extending this shared policy with platform-specific type lists.
 
 ### Registration and internal access

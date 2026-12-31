@@ -74,7 +74,7 @@ Two things are not obvious from the files:
   - Transparent tiles: the `mahjong_tile_transparent_` images for the faces, and `mahjong_tile_cover_transparent.png`
     for the body.
 - The backgrounds and buttons of the interface have no images in the mod, but a pack can add them. See
-  [Replaceable backgrounds](../../docs/contributing/minecraft-presentation.md#replaceable-backgrounds).
+  [Replaceable backgrounds](../../docs/contributing/platform/minecraft/presentation.md#replaceable-backgrounds).
 
 ## Project page
 
@@ -139,4 +139,4 @@ committed game results. API compatibility is limited to the scope in
 [Public API Compatibility](../../docs/contributing/extensions-and-registries.md#public-api-compatibility), not by every public class in the Minecraft modules.
 
 See [Build](../../docs/contributing/build.md) for selecting and building a target, and
-[Minecraft Build](../../docs/contributing/minecraft-build.md) for build rules specific to these modules.
+[Minecraft Build](../../docs/contributing/platform/minecraft/build.md) for build rules specific to these modules.

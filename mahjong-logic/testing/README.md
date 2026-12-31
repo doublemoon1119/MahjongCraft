@@ -34,4 +34,4 @@ A focused domain test run from the repository root is:
 
 This does not cover every Flow, AI, or platform consumer.
 Verify shared-fixture changes with the full core build (`./gradlew build "-PmahjongcraftTarget=core"`),
-and include the Minecraft target when its tests use the changed fixtures.
+and include the targets of the platforms whose tests use the changed fixtures.

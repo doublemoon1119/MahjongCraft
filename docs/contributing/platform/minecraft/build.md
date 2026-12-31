@@ -1,7 +1,7 @@
 # Minecraft Build
 
 Build rules for the Minecraft modules: the cross-version common layer, version mod modules and loader
-modules. General Gradle configuration, targets, examples and CI are in [Build](build.md).
+modules. General Gradle configuration, targets, examples and CI are in [Build](../../build.md).
 
 ## Java and Remapping
 
@@ -74,7 +74,7 @@ modules. General Gradle configuration, targets, examples and CI are in [Build](b
   own instead, because an extension must not depend on what MahjongCraft opens for itself; only the
   example's Forge and NeoForge modules read the shared one, to run the mod during development.
 - Forge and NeoForge modules call `hideForgeDeprecationsOfVanillaApis()`, as the
-  [Forge adapter](../../platform/minecraft/v1.20.1/forge/README.md) explains.
+  [Forge adapter](../../../../platform/minecraft/v1.20.1/forge/README.md) explains.
 - Logic that does not need Minecraft classes belongs in the cross-version common layer instead, so the code each
   new Minecraft version copies stays small.
 
@@ -82,7 +82,7 @@ modules. General Gradle configuration, targets, examples and CI are in [Build](b
 
 - `:minecraft_api` and each version's mod module apply the `mahjongcraft.published-minecraft-api` convention, which
   publishes what a mod extending MahjongCraft compiles against. Their names and how to use them are in
-  [Versions and Compatibility](versioning.md#minecraft).
+  [Minecraft Versions and Compatibility](versioning.md).
 - A mod module publishes only the classes in its `api/` reference signatures, and their sources. Other classes,
   resources and mod metadata stay out. `collectMinecraftApiClasses`, part of `check`, picks them and fails when a mod
   could not compile against them alone:
@@ -94,11 +94,11 @@ modules. General Gradle configuration, targets, examples and CI are in [Build](b
 - Declare in `minecraftApi` the libraries whose types the published API uses. Minecraft is not one of them: the other
   mod's loader plugin provides it.
 - The convention has no remote repository and no signing. The files are released together with the libraries that are
-  ready; see [Releases](build.md#releases). The first target that loads a module
+  ready; see [Releases](../../build.md#releases). The first target that loads a module
   produces its files.
 - `verifyPublishedMinecraftApi` publishes the files and the libraries they use into `build/published-minecraft-api` and
   compiles the production code of the example against them in a
-  [separate Gradle build](../../published-library-test/platform/minecraft/README.md), for the selected targets:
+  [separate Gradle build](../../../../published-library-test/platform/minecraft/README.md), for the selected targets:
 
   ```shell
   ./gradlew verifyPublishedMinecraftApi --stacktrace "-PmahjongcraftTarget=minecraft-v1.21.1-fabric"
@@ -109,6 +109,8 @@ modules. General Gradle configuration, targets, examples and CI are in [Build](b
 - Each Minecraft version's `gradle/platform/minecraft/<version>/versions.toml` is registered by the root
   settings as a catalog named `mc` plus the version digits, for example `mc1201` for `v1.20.1`. Gradle plugins
   that build several Minecraft versions, such as Fabric Loom and ModDevGradle, stay in `libs`.
+- The runtime requirements of a loader are named `require-<loader>-<dependency>`, for example
+  `require-fabric-language-kotlin`.
 
 ## Bundled Libraries
 
@@ -363,7 +365,7 @@ Each kind of run in detail:
   nobody hears; the test records each sound request in the report. Do not minimise the window: Minecraft stops
   drawing while minimised.
 - The steps and the input and sound handling live in the
-  [shared Minecraft mod debug tools](../../platform/minecraft/mod-debug/README.md).
+  [shared Minecraft mod debug tools](../../../../platform/minecraft/mod-debug/README.md).
 
 ### Splitting the Client Test
 
@@ -466,7 +468,7 @@ Each kind of run in detail:
 ### World Upgrade Test
 
 - The world upgrade test opens a world made by an older target on a newer one and checks that MahjongCraft's
-  data survived Minecraft's upgrade; [Persistence](persistence.md#minecraft-version-upgrades) lists the rules
+  data survived Minecraft's upgrade; [Minecraft Persistence](persistence.md#minecraft-version-upgrades) lists the rules
   it guards. A target lists the targets it upgrades from under `upgrade-from` in its `targets.toml`; today
   1.20.1 Fabric upgrades to 1.21.1 Fabric, and 1.20.1 Forge to 1.21.1 NeoForge.
 - Each half runs in its own build with one target selected. Neither `autotestServer` nor `autotest` runs it:
@@ -579,11 +581,17 @@ Each kind of run in detail:
   checks. `waits.json` shows what the run is waiting for, so look there when it stops making progress. The latest
   folders are kept like the automated test reports. The game closes when it has finished.
 - The scene and its cameras live in the
-  [shared Minecraft mod debug tools](../../platform/minecraft/mod-debug/README.md).
+  [shared Minecraft mod debug tools](../../../../platform/minecraft/mod-debug/README.md).
 
 ## Test Coverage
 
-General use is described in [Build](build.md#test-coverage).
+General use is described in [Build](../../build.md#test-coverage).
+
+- To measure the client test as well, run it together with the report, for example on one target:
+
+  ```shell
+  ./gradlew autotestClient :koverHtmlReport --stacktrace "-PmahjongcraftCoverage=true" "-PmahjongcraftTarget=<target>" "-PmahjongcraftAutotest=true" "-PmahjongcraftAutotestAccelerate=true"
+  ```
 
 - Mixin classes always show as not covered: their code runs inside the Minecraft classes they change.
 - When targets of two Minecraft versions are built together, a class compiled from the shared source by both
@@ -592,7 +600,7 @@ General use is described in [Build](build.md#test-coverage).
 
 ## Releases
 
-The steps of a release are described in [Build](build.md#releases).
+The steps of a release are described in [Build](../../build.md#releases).
 
 - `verifyMinecraftApiBundle` tests the published Minecraft API with every loader before the files are signed.
 - The metadata in each mod JAR must name the version with the Minecraft version and the loader (see
@@ -605,7 +613,8 @@ The steps of a release are described in [Build](build.md#releases).
 ### Tested Mods
 
 The release notes end with the versions of other mods the files were tested with, in the English and in the Chinese
-text: a table of all files on GitHub, and in the stores the list of the one file.
+text: a table of all files on GitHub, and in the stores the list of the one file. The release adds them, so do not write
+them in the changelog.
 
 - `tested` in `platform/minecraft/stores.json` names the mods of each loader: the name their developers use, the key
   of the version in the version catalog of each Minecraft version, and `minimum` when older versions are known not to
@@ -619,7 +628,7 @@ text: a table of all files on GitHub, and in the stores the list of the one file
 ## Continuous Integration
 
 `.github/workflows/ci-minecraft.yml` verifies every Minecraft target in its own job, with the steps shared by
-all platforms (see [Build](build.md#continuous-integration)). On top of them it does the following.
+all platforms (see [Build](../../build.md#continuous-integration)). On top of them it does the following.
 
 - It passes `-PmahjongcraftExample=true` for a target that declares example modules, so the example mod is
   built and tested with the mod.
@@ -681,7 +690,7 @@ there. `.github/workflows/ci-minecraft-normal-speed.yml`, named `CI (Minecraft n
   the workflow is on the default branch, and the chosen branch must contain the workflow as well.
 - Run it after a larger change to animations, countdowns, the mouse mode or rendering, and a few days before a release.
 - It must pass with every target and test on the commit to release, on `main`, in its first attempt. The workflow
-  `Release` checks that (see [Making a release](build.md#making-a-release)). A run with fewer targets or tests ends
+  `Release` checks that (see [Making a release](../../build.md#making-a-release)). A run with fewer targets or tests ends
   with a job named `partial result`; it does not count, and does not hide an earlier complete run of the same commit.
 - With the server tests it runs them at both speeds, and the job `Compare normal and accelerated runs` checks that both
   ended the same matches the same way with the same replays.

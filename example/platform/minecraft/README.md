@@ -32,7 +32,7 @@ printed to online administrators' chat so their supplied fields can be inspected
 ## Dependencies of your own mod
 
 The example's build files use the source modules of this repository. A mod in its own project uses the
-published files instead; see [Versions and Compatibility](../../../docs/contributing/versioning.md#minecraft).
+published files instead; see [Versions and Compatibility](../../../docs/contributing/platform/minecraft/versioning.md).
 The build files in the [published API test](../../../published-library-test/platform/minecraft/README.md)
 compile this example that way.
 

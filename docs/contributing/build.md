@@ -47,10 +47,10 @@
   toolchains to the oldest of their releases, so every target can load it. `core` cannot be combined with
   other targets. CI still verifies every target on its own.
 - Properties that only apply to Minecraft builds, such as extra mods for development runs and build
-  metadata, are described in [Minecraft Build](minecraft-build.md).
+  metadata, are described in [Minecraft Build](platform/minecraft/build.md).
 - Core modules use `core-java-toolchain` and `core-java-release` from `gradle/libs.versions.toml`.
   Platform modules use the Java policy declared by their selected platform target; see
-  [Minecraft Build](minecraft-build.md) for the Minecraft modules.
+  [Minecraft Build](platform/minecraft/build.md) for the Minecraft modules.
 - Every Kotlin and Java compilation treats warnings as errors, in every module and in `build-logic`. A
   dependency or compiler upgrade that introduces warnings has to resolve them in the same change. Add
   `-Xrender-internal-diagnostic-names` to a module's Kotlin compiler arguments temporarily to print the
@@ -84,8 +84,8 @@
   and no segment may be a Kotlin keyword such as `for`. A name must not also be the prefix of another
   name, for example `foo` next to `foo-bar`; choose a distinct name instead.
 - Group entries into sections with a `#` comment heading, in the same order in `[versions]` and
-  `[libraries]`. Keep runtime requirements written into package metadata apart from the compile versions,
-  named `require-<loader>-<dependency>`.
+  `[libraries]`. Keep runtime requirements written into package metadata apart from the compile versions, with names
+  that start with `require-`.
 
 ## Runtime-Provided Versions
 
@@ -172,7 +172,7 @@
   module's folder and the versioning guide, and the licence. IDEs show the KDoc from the sources JAR.
 - The convention sets up no remote repository and no signing; see [Releases](#releases).
 - What a platform's mod offers to extensions is published separately, with the platform's version; for Minecraft, see
-  [Published Minecraft API](minecraft-build.md#published-minecraft-api).
+  [Published Minecraft API](platform/minecraft/build.md#published-minecraft-api).
 
 ## Releases
 
@@ -223,7 +223,7 @@ deployment is dropped, cancel the run.
   cannot check are refused. The release notes are the changelog section of the version, without empty subsections, and
   with links to the released commit; a platform can add to them. The summary shows every text before the approval.
 - What a platform adds to these checks is described in its build guide; for Minecraft see
-  [Releases](minecraft-build.md#releases).
+  [Releases](platform/minecraft/build.md#releases).
 - The files for Maven Central are signed outside Gradle, so no build plugin or dependency runs next to the signing key. The
   signatures are checked with the public key from the keyserver, and the ZIP must hold exactly the approved files and one
   signature for each.
@@ -307,16 +307,11 @@ themselves for about a minute when a service is busy, but never an upload or ano
 - In-game runs are measured too when they run in the same Gradle invocation as the root report. With the switch,
   every in-game run task carries the same agent, writes its record to `build/kover/runs/<task>.ic` when the game
   exits, and the root report merges it with the unit tests. A report built without the run leaves out the record
-  an earlier run left behind. For example, on one target:
-
-  ```shell
-  ./gradlew autotestClient :koverHtmlReport --stacktrace "-PmahjongcraftCoverage=true" "-PmahjongcraftTarget=<target>" "-PmahjongcraftAutotest=true" "-PmahjongcraftAutotestAccelerate=true"
-  ```
-
-  This shows released code that not even the in-game tests reach. Without the switch, and in CI, in-game runs carry
-  no agent.
-- How to read the results of a platform's modules is described in its build guide; for Minecraft see
-  [Test Coverage](minecraft-build.md#test-coverage).
+  an earlier run left behind. This shows released code that not even the in-game tests reach. Without the switch, and in
+  CI, in-game runs carry no agent.
+- How to include a platform's in-game runs and read the results of its modules is described in its build guide; for
+  Minecraft see
+  [Test Coverage](platform/minecraft/build.md#test-coverage).
 - There is no coverage threshold.
 
 ## Opt-In Measurements
@@ -347,17 +342,17 @@ MAHJONGCRAFT_REPLAY_MEASUREMENT_BATCHES=5 ./gradlew -PmahjongcraftTarget=core \
   verified without editing these workflows; a new train, on a new or an existing platform, needs its own
   workflow, or no CI run verifies it.
 - `ci-minecraft-normal-speed.yml` only runs when started manually, and lists the targets it offers (see
-  [Tests at Normal Speed](minecraft-build.md#tests-at-normal-speed)). Every other CI workflow runs on every push and
+  [Tests at Normal Speed](platform/minecraft/build.md#tests-at-normal-speed)). Every other CI workflow runs on every push and
   pull request, whatever the branch, and can be started manually. Branches that predate a workflow do not contain it, so
   pushing them does not run it. A newer push to the same branch or pull request cancels that workflow's run in progress.
 - Every workflow that runs on pushes starts with a `Detect changes` job and ends with a `<workflow name> result` job,
   such as `CI (core) result`:
   - `Detect changes` compares a push with the latest commit of the branch the same workflow passed on, and a pull
     request with where it branched off its base. The changes of a run that failed or was cancelled therefore count until a
-    later run passes. When every changed file is Markdown outside any `src/` folder and
-    `docs/tutorial/`, and was modified or added, the workflow skips every other job except the repository
-    checks of `CI (core)`. A deleted or renamed file, Markdown under `src/`, a tutorial page, whose code is
-    compiled and tested, any other file, a manual run, or a push it cannot compare, such as the first push of a new
+    later run passes. When every changed file is Markdown that no build or test reads, and was modified or
+    added, the workflow skips every other job except the repository checks of `CI (core)`. A deleted or renamed file,
+    Markdown under `src/`, a tutorial page, whose code is compiled and tested, `platform/minecraft/data-packs.md`, whose
+    IDs a test compares, any other file, a manual run, or a push it cannot compare, such as the first push of a new
     branch, needs verification. The rules and their test are in `.github/actions/detect-changes/`.
   - A workflow also passes the job its scope: `core`, or the name of its platform's folder under `platform/`. A branch or
     pull request skips the verification of the scopes it cannot affect, compared with where it branched off the default
@@ -456,4 +451,4 @@ MAHJONGCRAFT_REPLAY_MEASUREMENT_BATCHES=5 ./gradlew -PmahjongcraftTarget=core \
   out only them with `-x`. A new environment runs in the verification until it gets a job of its own; that job and
   the `-x` arguments always change together, or its tests run twice or not at all.
 - What a platform's workflow adds is described in that platform's build guide; for Minecraft see
-  [Continuous Integration](minecraft-build.md#continuous-integration).
+  [Continuous Integration](platform/minecraft/build.md#continuous-integration).

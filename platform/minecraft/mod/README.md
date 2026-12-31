@@ -18,7 +18,7 @@ package.
 
 - Where Minecraft versions differ, call an adapter or extend a base class that every version's mod module
   provides with the same name, mostly in the `vanilla` package, instead of calling the differing API directly.
-  The naming of those adapters is described in [Minecraft Build](../../../docs/contributing/minecraft-build.md#version-mod-modules).
+  The naming of those adapters is described in [Minecraft Build](../../../docs/contributing/platform/minecraft/build.md#version-mod-modules).
 - Data pack files whose format or folder name changes between Minecraft versions, such as recipes,
   advancements, loot tables and item tags, belong in each version's mod module.
 - Logic that does not need Minecraft classes belongs in [minecraft-common](../common/README.md).
@@ -84,7 +84,7 @@ for every furniture mod, and registering a provider does not grant permission to
 entities owned by another mod.
 
 Opening a game seats players and AI world characters alike; see
-[Seating and lifetime](../../../docs/contributing/minecraft-presentation.md#seating-and-lifetime).
+[Seating and lifetime](../../../docs/contributing/platform/minecraft/presentation.md#seating-and-lifetime).
 Built-in stools accept riders already in their world. Cross-world players may use the checked
 standing fallback, but are not first teleported into a stool to attempt mounting.
 Non-player cross-world transfer remains the responsibility of the entity's lifecycle adapter.

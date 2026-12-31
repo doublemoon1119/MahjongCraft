@@ -26,7 +26,7 @@ fixtures that need them are in the [built-in rule test registrations](../../mahj
 
 ## Testing
 
-Its fakes are exercised by Flow, AI, and Minecraft adapter test suites.
+Its fakes are exercised by Flow, AI, and platform adapter test suites.
 A focused Flow server test run from the repository root is:
 
 ```shell
@@ -34,5 +34,5 @@ A focused Flow server test run from the repository root is:
 ```
 
 Run the full core build (`./gradlew build "-PmahjongcraftTarget=core"`) for shared-fixture changes,
-and include the Minecraft target when platform consumers are affected.
+and include the targets of the platforms whose tests are affected.
 Fixture-library compilation alone does not verify the behavior of its consumers.
