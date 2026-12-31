@@ -607,10 +607,23 @@ The steps of a release are described in [Build](../../build.md#releases).
 - `verifyMinecraftApiBundle` tests the published Minecraft API with every loader before the files are signed.
 - The metadata in each mod JAR must name the version with the Minecraft version and the loader (see
   [Mod Versions](#mod-versions)).
+- `player-files.main.kts` in `.github/scripts/platform/minecraft/` checks that version and adds the
+  [tested mods](#tested-mods) to the release notes. `store-release.main.kts` publishes the files to Modrinth and CurseForge.
+  Another store needs a command there, its name in `player-files.main.kts` and a job in `release.yml`.
+- `MODRINTH_TOKEN` needs the scope `VERSION_CREATE`. CurseForge shows a new file only after its own review.
 - `loaders` in `platform/minecraft/stores.json` gives each loader's name and the mods it requires or can use, which the
   stores show with a file. A new loader needs an entry.
 - The tags `mc<Minecraft version>-<version>` belong to the mod before its rewrite, up to 0.3.13. They stay as they
   are.
+
+### When a Store Job Fails
+
+Repeat only the failed job, as described in [When a job fails](../../build.md#when-a-job-fails).
+
+- `Modrinth` skips versions that exist, and fails when what is published is not the approved file.
+- CurseForge cannot be asked which files exist, so the job remembers the files it uploaded. When it says that the result of
+  an upload is unknown, it refuses to go on: delete the files of this version from the project there, and the artifacts
+  `curseforge-*` from the run, then repeat it.
 
 ### Tested Mods
 

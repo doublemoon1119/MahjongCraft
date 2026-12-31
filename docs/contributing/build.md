@@ -240,11 +240,10 @@ themselves for about a minute when a service is busy, but never an upload or ano
   look for the named deployment in the Central Portal and drop it before repeating the job.
 - When Maven Central refuses the files, drop the deployment and start a new run after fixing the cause.
 - `Tag` accepts a tag that already exists on the released commit and fails when it is on another one.
-- `GitHub Release` completes a draft that an earlier attempt left behind, and `Modrinth` skips versions that exist. Both
-  fail when what is published is not the approved file.
-- CurseForge cannot be asked which files exist, so the job remembers the files it uploaded. When it says that the result of
-  an upload is unknown, it refuses to go on: delete the files of this version from the project there, and the artifacts
-  `curseforge-*` from the run, then repeat it.
+- `GitHub Release` completes a draft that an earlier attempt left behind, and fails when what is published is not the
+  approved file.
+- The jobs of the stores are described in the guide of their platform; for Minecraft see
+  [When a Store Job Fails](platform/minecraft/build.md#when-a-store-job-fails).
 - GitHub repeats jobs for up to 30 days. After that, or when an approval expired, a new run leaves the version out because
   it has its tag. Publish the missing files by hand from the run's artifact `players`, which is kept for 90 days: it holds
   the JARs and the approved release notes: `notes.md` for GitHub, and `<file name>.md` for each file in the stores.
@@ -268,20 +267,20 @@ themselves for about a minute when a service is busy, but never an upload or ano
   starts does not touch an earlier plan.
 - Files for players are what players install themselves, on any platform, and always go to a GitHub Release. The stores
   are a choice of each product: `stores.json` in its folder, such as `platform/minecraft/stores.json`, gives the product's
-  name and its project on each store it uses, which may be none, and what the stores need to know on that platform. A
-  store other than Modrinth and CurseForge also needs a command in `player-release.main.kts` and a job.
-- CurseForge shows a new file only after its own review.
+  name and its project on each store it uses, which may be none, and what the stores need to know on that platform.
+  A platform's part of `player-release.main.kts`, which names the stores it knows, and the script that publishes to them
+  are in `.github/scripts/platform/<platform>/`. Each store has a job of its own in the workflow.
 - The jobs that sign, upload, tag and publish use the GitHub environment `release`, need the owner's approval each time and
   run no Gradle build. The environment holds the secrets `SIGNING_KEY`, `SIGNING_KEY_PASSWORD`, `MAVEN_CENTRAL_USERNAME`,
-  `MAVEN_CENTRAL_PASSWORD`, `MODRINTH_TOKEN` and `CURSEFORGE_TOKEN`. The Modrinth token needs the scope `VERSION_CREATE`.
+  `MAVEN_CENTRAL_PASSWORD`, `MODRINTH_TOKEN` and `CURSEFORGE_TOKEN`.
 - `SIGNING_KEY` signs the files on Maven Central and the tags. It is a key for releases only, not the owner's personal key.
   Its user names the tagger; GitHub shows the tags as verified when that address and the public key belong to the same
   GitHub account.
 - The actions of this workflow, and of the composite actions it uses, are pinned to a commit with the version in a comment.
   To update one, change both.
 - The steps after the builds are the scripts `library-bundle.main.kts`, `release-tags.main.kts` and
-  `player-release.main.kts` in `.github/scripts/`. Each has a self-test beside it, `<name>-test.main.kts`, which uses a
-  throwaway key and a local server.
+  `player-release.main.kts` in `.github/scripts/`, and the store scripts of the platforms. Each has a self-test beside it,
+  `<name>-test.main.kts`, which uses a throwaway key and a local server.
 - To try the preparation with a version in development, for example in CI, pass
   `"-PmahjongcraftAllowSnapshotBundle=true"`.
 

@@ -134,7 +134,7 @@ jobs:
           export -f run_test
           printf '%s\n' \
             library-bundle player-release hang-limit cache-cleanup ci-result platform/minecraft/client-steps release-tags \
-            platform/minecraft/autotest-collect |
+            platform/minecraft/store-release platform/minecraft/autotest-collect |
             xargs -P 3 -I{} bash -c 'run_test "$1"' _ {}
       # The hang limit test prints the errors it provokes, which are not errors of this job.
       - name: Show their output
