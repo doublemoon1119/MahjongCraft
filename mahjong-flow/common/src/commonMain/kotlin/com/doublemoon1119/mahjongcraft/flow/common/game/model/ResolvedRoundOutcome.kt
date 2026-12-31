@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.flow.common.game.model
 
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.PaymentReasonContract
 import com.doublemoon1119.mahjongcraft.logic.id.NamespacedId
 import com.doublemoon1119.mahjongcraft.logic.table.RoundTransitionDirective
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
@@ -29,6 +30,6 @@ data class ResolvedRoundOutcome(
         require(responsiblePlayerIds.all { it in playerIds }) { "Outcome responsible players must belong to the table" }
         require(stickPotCollectorPlayerIds.all { it in playerIds }) { "Stick pot collectors must belong to the table" }
         require(scoreDeltas.keys == playerIds) { "Outcome score deltas must contain exactly the table players" }
-        PaymentReasonOutcomeDetail.requireValid(extensionDetail, scoreDeltas)
+        PaymentReasonContract.requireValid(extensionDetail, scoreDeltas)
     }
 }
