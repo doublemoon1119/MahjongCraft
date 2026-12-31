@@ -25,9 +25,9 @@ import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.modrinth
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.packaging.MinecraftModPackagingExtension
 
 plugins {
-    alias(libs.plugins.mahjongcraft.minecraft.loader)
+    alias(mc.plugins.mahjongcraft.minecraft.loader)
+    alias(mc.plugins.fabric.loom)
     alias(libs.plugins.kotlin.serialization)
-    alias(libs.plugins.fabric.loom)
     alias(libs.plugins.koin.compiler)
 }
 

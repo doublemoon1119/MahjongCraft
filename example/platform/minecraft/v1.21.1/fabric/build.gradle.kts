@@ -13,8 +13,8 @@ import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.packaging.U
 import net.fabricmc.loom.task.RemapJarTask
 
 plugins {
-    alias(libs.plugins.mahjongcraft.minecraft.loader)
-    alias(libs.plugins.fabric.loom)
+    alias(mc.plugins.mahjongcraft.minecraft.loader)
+    alias(mc.plugins.fabric.loom)
 }
 
 // 一起編譯跨版本共用的 example/platform/minecraft/fabric；這裡只放 1.21.1 的 mod 設定與打包測試要比對的版本內容。

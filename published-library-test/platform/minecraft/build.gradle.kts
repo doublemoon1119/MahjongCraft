@@ -6,9 +6,9 @@ import java.util.zip.ZipFile
 plugins {
     alias(libs.plugins.kotlin.jvm) apply false
     alias(libs.plugins.kotlin.serialization) apply false
-    alias(libs.plugins.fabric.loom) apply false
-    alias(libs.plugins.moddev.legacyforge) apply false
-    alias(libs.plugins.moddev) apply false
+    alias(mc.plugins.fabric.loom) apply false
+    alias(mc.plugins.moddev.legacyforge) apply false
+    alias(mc.plugins.moddev) apply false
 }
 
 /** 存放發布結果的 Maven repository。 */

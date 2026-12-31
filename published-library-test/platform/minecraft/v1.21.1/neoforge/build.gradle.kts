@@ -1,6 +1,6 @@
 plugins {
     alias(libs.plugins.kotlin.jvm)
-    alias(libs.plugins.moddev)
+    alias(mc.plugins.moddev)
 }
 
 // 範例在 Minecraft 1.21.1 的 NeoForge 上使用的全部程式。照著範例撰寫 NeoForge 擴充的專案也只需要這些依賴。

@@ -1,6 +1,6 @@
 plugins {
     alias(libs.plugins.kotlin.jvm)
-    alias(libs.plugins.fabric.loom)
+    alias(mc.plugins.fabric.loom)
 }
 
 // 範例在 Minecraft 1.20.1 的 Fabric 上使用的全部程式。照著範例撰寫 Fabric 擴充的專案也只需要這些依賴。

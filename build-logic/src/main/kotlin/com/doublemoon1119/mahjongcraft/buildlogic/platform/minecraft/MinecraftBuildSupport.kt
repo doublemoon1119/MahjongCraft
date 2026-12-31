@@ -14,6 +14,17 @@ import org.gradle.kotlin.dsl.maven
 import org.jetbrains.kotlin.gradle.dsl.KotlinJvmProjectExtension
 import java.io.File
 
+/** Minecraft 開發工具專案的名稱：各 Minecraft 版本的 debug 模組與一起編譯它的載入器 debug 模組，產出不發布。 */
+private val DEBUG_PROJECT_NAME: Regex = Regex("minecraft_v[0-9.]+_[a-z]+-debug")
+
+/**
+ * 判斷專案是否是某個 Minecraft 版本的開發工具模組。
+ *
+ * @param projectName 專案名稱，例如 `minecraft_v1.21.1_mod-debug`。
+ * @return 是開發工具模組時為 true。
+ */
+internal fun isMinecraftDebugModule(projectName: String): Boolean = DEBUG_PROJECT_NAME.matches(projectName)
+
 /**
  * 把另一個專案的原始碼與資源一起編譯並打包進這個模組。
  *

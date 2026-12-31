@@ -13,7 +13,7 @@ abstract class VerifyTutorialVersionsTask : TutorialVersionsTask() {
         val root = rootDirectory.get().asFile
         val texts = pages.files.sorted().associate { it.relativeTo(root).invariantSeparatorsPath to it.readText() }
         if (texts.isEmpty()) return
-        val problems = tutorialVersionProblems(texts, versions())
+        val problems = tutorialVersionProblems(texts, versions.get())
         if (problems.isNotEmpty()) throw GradleException("The versions in the tutorial are out of date:\n${problems.joinToString("\n")}")
     }
 }

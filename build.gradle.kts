@@ -1,11 +1,12 @@
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.autotest.registerAutotestAggregate
+import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.publishing.registerMinecraftApiBundleCheck
+import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.publishing.registerPublishedMinecraftApiVerification
 import com.doublemoon1119.mahjongcraft.buildlogic.publishing.compatibility.registerReleasePolicyCheck
 import com.doublemoon1119.mahjongcraft.buildlogic.publishing.compatibility.registerReleasedSavesCheck
 import com.doublemoon1119.mahjongcraft.buildlogic.publishing.registerLibraryBundle
 import com.doublemoon1119.mahjongcraft.buildlogic.publishing.registerReleasePlan
 import com.doublemoon1119.mahjongcraft.buildlogic.registerCoverageAggregate
 import com.doublemoon1119.mahjongcraft.buildlogic.registerPublishedLibraryVerification
-import com.doublemoon1119.mahjongcraft.buildlogic.registerPublishedMinecraftApiVerification
 
 plugins {
     base
@@ -13,13 +14,14 @@ plugins {
     alias(libs.plugins.mahjongcraft.repository.verification)
     // ktlint and detekt for the CI Kotlin scripts under .github/scripts.
     alias(libs.plugins.mahjongcraft.ci.scripts)
+    alias(mc.plugins.mahjongcraft.minecraft.repository.verification)
     // Declared once here so every module loads the same classes of these plugins. Loom modules that apply
     // different plugin sets would otherwise load Loom in separate class loaders, and Loom fails when it
     // reaches another project's extension, for example while an IDE sync creates genSources tasks.
+    alias(mc.plugins.fabric.loom) apply false
+    alias(mc.plugins.moddev.legacyforge) apply false
+    alias(mc.plugins.moddev) apply false
     alias(libs.plugins.kotlin.serialization) apply false
-    alias(libs.plugins.fabric.loom) apply false
-    alias(libs.plugins.moddev.legacyforge) apply false
-    alias(libs.plugins.moddev) apply false
     alias(libs.plugins.koin.compiler) apply false
     alias(libs.plugins.sqldelight) apply false
 }
@@ -54,5 +56,8 @@ registerReleasePolicyCheck()
 registerReleasedSavesCheck()
 
 // verifyReleasedLibraries：確認版本沒有改變的函式庫，與 Maven Central 上的檔案相同。
-// prepareLibraryBundle、verifyLibraryBundle、verifyMinecraftApiBundle：準備要上傳到 Maven Central 的檔案，並以獨立的小專案檢查它們。
+// prepareLibraryBundle、verifyLibraryBundle：準備要上傳到 Maven Central 的檔案，並以獨立的小專案檢查它們。
 registerLibraryBundle()
+
+// verifyMinecraftApiBundle：以獨立的小專案檢查要上傳到 Maven Central 的 Minecraft API。
+registerMinecraftApiBundleCheck()

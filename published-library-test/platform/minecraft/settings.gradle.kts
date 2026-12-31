@@ -13,6 +13,7 @@ dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.PREFER_PROJECT)
     versionCatalogs {
         create("libs") { from(files(repositoryRoot.resolve("gradle/libs.versions.toml"))) }
+        create("mc") { from(files(repositoryRoot.resolve("gradle/platform/minecraft/versions.toml"))) }
         create("mc1201") { from(files(repositoryRoot.resolve("gradle/platform/minecraft/v1.20.1/versions.toml"))) }
         create("mc1211") { from(files(repositoryRoot.resolve("gradle/platform/minecraft/v1.21.1/versions.toml"))) }
     }

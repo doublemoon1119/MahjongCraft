@@ -1,6 +1,6 @@
 plugins {
     alias(libs.plugins.kotlin.jvm)
-    alias(libs.plugins.moddev.legacyforge)
+    alias(mc.plugins.moddev.legacyforge)
 }
 
 // 範例中使用 Minecraft 1.20.1、但不使用任何載入器的部分，以原版 Minecraft 編譯。

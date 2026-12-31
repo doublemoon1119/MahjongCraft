@@ -1,11 +1,16 @@
-package com.doublemoon1119.mahjongcraft.buildlogic.verification
+package com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.verification
 
+import com.doublemoon1119.mahjongcraft.buildlogic.verification.TutorialVersion
+import com.doublemoon1119.mahjongcraft.buildlogic.verification.catalogVersions
+import com.doublemoon1119.mahjongcraft.buildlogic.verification.tutorialVersionProblems
+import com.doublemoon1119.mahjongcraft.buildlogic.verification.tutorialVersions
+import com.doublemoon1119.mahjongcraft.buildlogic.verification.updateTutorialVersions
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** 驗證教學頁面的版本如何比對與更新。 */
-class TutorialVersionsTest {
+/** 以同時有共用函式庫與 Minecraft 位置的頁面，驗證教學的版本如何比對與更新。 */
+class MinecraftTutorialVersionsTest {
     /** 只讀 `[versions]`，不把函式庫的宣告當成版本。 */
     @Test
     fun `reads only the versions of a catalog`() {
@@ -70,24 +75,25 @@ class TutorialVersionsTest {
      * @param kotlin Kotlin 的版本。
      * @return 每個寫著版本的位置。
      */
-    private fun versions(mod: String, kotlin: String = "2.4.20"): List<TutorialVersion> = tutorialVersions(
-        libraries = mapOf(
+    private fun versions(mod: String, kotlin: String = "2.4.20"): List<TutorialVersion> {
+        val libraries = mapOf(
             "kotlin" to kotlin,
             "kotlinx-serialization" to "1.11.0",
             "kotlinx-coroutines" to "1.11.0",
             "extension-api-version" to "0.4.0",
-            "fabric-loom" to "1.17.19",
             "minecraft-mod-version" to mod,
-        ),
-        minecraft = mapOf(
+        )
+        val minecraft = mapOf(
+            "fabric-loom" to "1.17.19",
             "minecraft" to "1.21.1",
             "fabric-loader" to "0.20.1",
             "fabric-api-compile" to "0.116.5+1.21.1",
             "fabric-language-kotlin-compile" to "1.13.14+kotlin.2.4.20",
             "require-fabric-minecraft" to "~1.21.1",
             "require-fabric-language-kotlin" to ">=1.13.14",
-        ),
-    )
+        )
+        return tutorialVersions(libraries) + minecraftTutorialVersions(libraries, minecraft)
+    }
 
     private companion object {
         /** 每個位置都出現一次的頁面，版本是 0.4.0 發布時的版本。 */

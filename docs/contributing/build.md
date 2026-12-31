@@ -79,7 +79,9 @@
     products need into a module of its own. `verifyProjectVersionPolicy` also fails for a module under those
     folders that has a build file but is listed by no target.
   - `versions.toml`, when present, holds that version's dependencies and runtime requirements as a separate
-    catalog. Each platform's build guide names its catalogs.
+    catalog.
+- A platform's `gradle/platform/<platform>/versions.toml`, when present, holds what all its versions share, such as the
+  Gradle plugins that build them. Each platform's build guide names its catalogs.
 - Catalog names use lowercase words joined by `-`, never camelCase, so Gradle accessors stay predictable,
   and no segment may be a Kotlin keyword such as `for`. A name must not also be the prefix of another
   name, for example `foo` next to `foo-bar`; choose a distinct name instead.

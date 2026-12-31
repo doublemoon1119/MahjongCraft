@@ -53,7 +53,12 @@ commands.
 The tutorial pages under `docs/tutorial` show real versions, so readers can copy the code. `verifyTutorialVersions`
 compares them with the version catalogs, and `updateTutorialVersions` writes the versions of the catalogs into the
 pages. MahjongCraft's own versions stay at the last release while the catalog has a `-SNAPSHOT` version.
-`TutorialVersions.kt` lists the places; the check also fails for a plugin or dependency that is not listed.
+`TutorialVersions.kt` lists the places of the platform-independent libraries, and each platform adds those of its own
+chapter. The check also fails for a plugin or dependency that is not listed.
+
+Checks and publishing steps that only one platform needs live in the `platform.<platform>` package, and its own plugin or
+the root build script registers them, for example `mahjongcraft.minecraft-repository-verification` for the Minecraft
+language files.
 
 ## Boundaries
 

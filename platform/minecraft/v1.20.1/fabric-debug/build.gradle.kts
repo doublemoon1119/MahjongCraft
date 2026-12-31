@@ -4,10 +4,10 @@ import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.includeTest
 import com.doublemoon1119.mahjongcraft.buildlogic.platform.minecraft.modrinth
 
 plugins {
-    alias(libs.plugins.mahjongcraft.minecraft.loader)
+    alias(mc.plugins.mahjongcraft.minecraft.loader)
+    alias(mc.plugins.fabric.loom)
     // debug 情境與規則的資料類型以 kotlinx.serialization 編碼。
     alias(libs.plugins.kotlin.serialization)
-    alias(libs.plugins.fabric.loom)
     // 讓 debugKoinApplication 在編譯期檢查 debug 服務的依賴。
     alias(libs.plugins.koin.compiler)
 }

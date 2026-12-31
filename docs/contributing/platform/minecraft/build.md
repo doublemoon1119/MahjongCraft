@@ -106,9 +106,11 @@ modules. General Gradle configuration, targets, examples and CI are in [Build](.
 
 ## Version Catalogs
 
-- Each Minecraft version's `gradle/platform/minecraft/<version>/versions.toml` is registered by the root
-  settings as a catalog named `mc` plus the version digits, for example `mc1201` for `v1.20.1`. Gradle plugins
-  that build several Minecraft versions, such as Fabric Loom and ModDevGradle, stay in `libs`.
+- `gradle/platform/minecraft/versions.toml` holds what every Minecraft version shares: the Gradle plugins that build
+  several Minecraft versions, such as Fabric Loom and ModDevGradle, and this project's own plugins for Minecraft modules.
+  The root settings register it as the catalog `mc`.
+- Each Minecraft version's `gradle/platform/minecraft/<version>/versions.toml` is registered as a catalog named `mc`
+  plus the version digits, for example `mc1201` for `v1.20.1`.
 - The runtime requirements of a loader are named `require-<loader>-<dependency>`, for example
   `require-fabric-language-kotlin`.
 

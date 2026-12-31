@@ -35,9 +35,9 @@ import net.neoforged.moddevgradle.tasks.JarJar
 import org.gradle.api.artifacts.component.ModuleComponentIdentifier
 
 plugins {
-    alias(libs.plugins.mahjongcraft.minecraft.loader)
+    alias(mc.plugins.mahjongcraft.minecraft.loader)
+    alias(mc.plugins.moddev)
     alias(libs.plugins.kotlin.serialization)
-    alias(libs.plugins.moddev)
     alias(libs.plugins.koin.compiler)
 }
 
