@@ -1,5 +1,5 @@
 #!/usr/bin/env kotlinr
-@file:Import("json-support.main.kts")
+@file:Import("../../json-support.main.kts")
 
 // Checks that the shards of the automated client test together ran every step of every target.
 //

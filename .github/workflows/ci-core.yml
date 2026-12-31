@@ -124,7 +124,7 @@ jobs:
           mkdir -p "$LOGS"
           run_test() {
             SECONDS=0
-            if kotlinr ".github/scripts/$1-test.main.kts" > "$LOGS/$1.log" 2>&1; then
+            if kotlinr ".github/scripts/$1-test.main.kts" > "$LOGS/${1##*/}.log" 2>&1; then
               echo "ok   $1 (${SECONDS} s)"
             else
               echo "::error::The self-test $1 failed; its output is in the next step"
@@ -133,7 +133,8 @@ jobs:
           }
           export -f run_test
           printf '%s\n' \
-            library-bundle player-release hang-limit cache-cleanup ci-result client-steps release-tags autotest-collect |
+            library-bundle player-release hang-limit cache-cleanup ci-result platform/minecraft/client-steps release-tags \
+            platform/minecraft/autotest-collect |
             xargs -P 3 -I{} bash -c 'run_test "$1"' _ {}
       # The hang limit test prints the errors it provokes, which are not errors of this job.
       - name: Show their output

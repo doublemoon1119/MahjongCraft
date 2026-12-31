@@ -94,7 +94,7 @@ jobs:
       - name: Collect automated client test evidence
         id: client-collect
         if: always() && steps.client-autotest.outcome != 'skipped'
-        run: kotlinr .github/scripts/autotest-collect.main.kts --run-id "${AUTOTEST_RUN_ID}" --summary-root build/reports/autotest-client
+        run: kotlinr .github/scripts/platform/minecraft/autotest-collect.main.kts --run-id "${AUTOTEST_RUN_ID}" --summary-root build/reports/autotest-client
       # The build collects the summary, the client's report with its screenshots and its logs into this folder.
       - name: Upload automated client test reports
         if: always() && steps.client-autotest.outcome != 'skipped'
@@ -171,4 +171,4 @@ jobs:
       - name: Check the steps of every target
         env:
           TARGETS: ${{ inputs.targets }}
-        run: kotlinr .github/scripts/client-steps.main.kts --reports build/client-steps --shards "$CLIENT_SHARDS"
+        run: kotlinr .github/scripts/platform/minecraft/client-steps.main.kts --reports build/client-steps --shards "$CLIENT_SHARDS"
