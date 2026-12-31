@@ -9,6 +9,12 @@ Changes to the MahjongCraft format library: stored and network formats. The rule
 
 ### Deprecated
 
+## 0.4.2 - 2027-01-01
+
+### Breaking changes
+
+### Deprecated
+
 ### Added
 
 - Saves `PlainDiscardPile` for every rule that uses it.
@@ -25,7 +31,7 @@ Changes to the MahjongCraft format library: stored and network formats. The rule
 
 - Reading a replay keeps a tile that is waiting to be robbed, or was robbed, where it was declared instead of putting it
   back into the hand. Saved replays are unchanged.
-- Uses the logic library 0.4.1.
+- Uses the logic library 0.4.1 and the flow library 0.4.2.
 
 ## 0.4.1 - 2026-12-24
 

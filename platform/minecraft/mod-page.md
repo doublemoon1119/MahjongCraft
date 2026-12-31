@@ -5,7 +5,11 @@
 - Several mahjong rules to choose from, and other mods can add more
 - AI players for any empty seat
 - Tiles, walls and calls laid out on a real table, with stools to sit on
+- Play in first person at the table, or switch to Mouse Mode to look down at it and click your tiles
+- Watch nearby matches from any angle
 - Match history with step-by-step replays
+- Match data for each rule, such as your average rank, win rate and deal-in rate
+- Themes that change the look of the whole mod, and resource packs can replace its textures and sounds
 - An in-game handbook that explains the basics and each rule
 
 ## Supported rules

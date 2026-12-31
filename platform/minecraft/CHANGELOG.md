@@ -11,6 +11,16 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
 
 ### Deprecated
 
+### 不相容改動
+
+### 已棄用
+
+## 0.4.1 - 2027-01-01
+
+### Breaking changes
+
+### Deprecated
+
 - Extension API `TableTileLayoutProfile`: profiles with scattered discards whose tilted or inset wall leaves room only
   at the centre of the table, since 0.4.1. They still work and log a warning. Registration will reject them in 0.5.0 at
   the earliest. Lower `wallYaw` or `wallInset`.
@@ -37,6 +47,8 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
   fan. Other content uses the fallback formatter.
 - Extension API `RoundInfoLineProvider.buildTableLines`: shorter text for that panel. By default it shows the same lines
   as the round info.
+- Extension API `MinecraftMatchAbortReasonIds.ABORTED_BY_ADMINISTRATOR`: the reason of a match that a server administrator
+  aborted by command.
 - Extension API `MahjongTables.interact` with the hit position, so that a custom table of the same height
   supports clicking the panel.
 - Resource packs can replace the buttons and the background of screens, HUD panels and the panels shown at the table.
@@ -83,6 +95,8 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
 - For mod developers: `MahjongCraftEvents.PLAYER_STATISTICS_UPDATED` reports updated match data,
   and `PlayerStatisticsQueries` reads it. It also lists the players with match data and whether other players may see it.
   See [Game Event Hooks](https://github.com/doublemoon1119/MahjongCraft/blob/main/docs/contributing/event-hooks.md#match-data).
+- Extension API `MinecraftMahjongExtension.registerPlayerStatisticsItemDisplays`: the names of the match data items of a
+  rule, how its win patterns and largest win are shown, and the advancement tab whose goals become badges.
 - For data packs: the advancement trigger `mahjongcraft:player_statistics` checks match data, such as matches, first
   places, deal-ins and wins with a certain yaku. [Data Packs](https://github.com/doublemoon1119/MahjongCraft/blob/main/platform/minecraft/data-packs.md)
   explains it and `mahjongcraft:mahjong_achievement`, and lists the IDs.
@@ -205,6 +219,7 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
 - 擴充 API `WinDetailAchievementResolver`：依打完一場與和牌的各個項目發出成就。
 - 擴充 API `SingleQuantityDetailTextFormatter`：和牌詳情只有一個數量時的文字，例如總番數，其他內容交給備用的格式器。
 - 擴充 API `RoundInfoLineProvider.buildTableLines`：提供這個面板用的較短文字，預設與本局資訊相同。
+- 擴充 API `MinecraftMatchAbortReasonIds.ABORTED_BY_ADMINISTRATOR`：伺服器管理員以指令中止對局時的原因。
 - 擴充 API `MahjongTables.interact` 可傳入點擊位置，讓桌面高度相同的自訂桌子也能點擊面板。
 - 資源包可以替換介面的按鈕，以及介面、HUD 與牌桌上各種面板的背景。
 - 可以在用戶端設定更換模組的主題，套用前能先預覽介面、方塊、物品、實體和場景。內建「木質主題」，包含木紋與綠絨布介面，
@@ -239,6 +254,8 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
   各規則專屬的進度依對局數據判定，在對局結束後取得，由對局歷史加入的對局也計算在內。
 - 給模組開發者：`MahjongCraftEvents.PLAYER_STATISTICS_UPDATED` 通知對局數據更新，`PlayerStatisticsQueries` 可以查詢，也能列出有對局數據的玩家與是否公開。
   詳見[遊戲事件說明](https://github.com/doublemoon1119/MahjongCraft/blob/main/docs/contributing/event-hooks.md#match-data)（英文）。
+- 擴充 API `MinecraftMahjongExtension.registerPlayerStatisticsItemDisplays`：登記規則的對局數據項目名稱、役種與最大和牌的顯示方式，
+  以及達成後顯示為徽章的進度分頁。
 - 給資料包作者：進度觸發條件 `mahjongcraft:player_statistics` 可以依對局數據判定，例如對局數、第一名次數、放銃局數，
   以及某個役種的和牌次數。[資料包說明](https://github.com/doublemoon1119/MahjongCraft/blob/main/platform/minecraft/data-packs.md)（英文）
   說明它與 `mahjongcraft:mahjong_achievement` 的用法，並列出所有 ID。
@@ -273,11 +290,11 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
 - 四川麻將：換三張的牌改成在牌牆內側繞著桌子中央移動，進出手牌時也看得到整段飛行。
 - 四川麻將：血流成河不再播放大牌演出，以免洩露贏家還在用的手牌。
 - 四川麻將：血戰到底與血流成河中，自己和牌後到這一局結束前不再顯示手牌分析。
-- 摸到的牌理牌後仍在自己手牌最右邊時，改成直接平移，不再抬起來。
 - 牌譜回放：從某一家的視角觀看時，畫面與操作改成和滑鼠模式的旁觀相同。牌桌填滿畫面，那一家的手牌放大顯示在前方。
   本局資訊與各家資訊固定在畫面上，可以在可見性設定隱藏。
   按住右鍵拖曳可以轉動鏡頭，滾輪可以拉近拉遠，按住 Ctrl 滾動可以改變俯視的角度。再選一次那一家就會轉正，
   點另一家的玩家資訊面板可以改看那一家。自由視角維持不變。
+- 摸到的牌理牌後仍在自己手牌最右邊時，改成直接平移，不再抬起來。
 - 客戶端設定的遊戲面板、外觀與提示、滑鼠模式分頁，選項依用途分段並加上標題。
 
 ### 修正

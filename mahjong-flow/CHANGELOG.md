@@ -9,6 +9,12 @@ Changes to the MahjongCraft flow library: rooms, matches and their services. The
 
 ### Deprecated
 
+## 0.4.2 - 2027-01-01
+
+### Breaking changes
+
+### Deprecated
+
 ### Added
 
 - `ContinuingWinTileAreaProvider`: a `WinRoundContinuationResolver` that also implements it names the tile area for won
