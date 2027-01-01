@@ -162,6 +162,24 @@ class RoomSettingsDraftTest {
         assertFalse(draft.canDone(FULL_ROOM))
     }
 
+    /** 沒有通過驗證的輸入保留到改成合法的值、套用玩法或復原為止。加減按鈕造成的無效值也保留。 */
+    @Test
+    fun `keeps the rejected numeric input until it is replaced`() {
+        val draft = RoomSettingsDraft()
+        draft.beginIfAbsent(AUTHORITATIVE)
+        val field = ruleDecisionSecondsField()
+        val editor = GameConfigEditorSpec.IntegerInput(minimum = 10, maximum = 60)
+
+        draft.markNumericInput(field, editor, "999")
+        assertEquals("999", draft.invalidInput(field.id))
+        draft.markNumericInput(field, editor, "45")
+        assertNull(draft.invalidInput(field.id))
+        draft.updateField(field.copy(update = { _, _ -> throw IllegalArgumentException("refused") }), GameConfigPresentationValue.IntegerValue(0))
+        assertEquals("0", draft.invalidInput(field.id))
+        draft.restoreAuthoritative(AUTHORITATIVE)
+        assertNull(draft.invalidInput(field.id))
+    }
+
     /** 第一段通過後第二段才套用 updater。 */
     @Test
     fun `applies the numeric input once it is in range`() {

@@ -53,6 +53,20 @@ class RoomConfigSubmissionTest {
         assertEquals(RoomConfigSubmission.Result.Accepted(edited), review(edited))
     }
 
+    /** 兩個思考時間一起改變時，只看改完的組合，不受逐欄套用的順序影響。 */
+    @Test
+    fun `both thinking times can be swapped at once`() {
+        fun withTimes(base: Int, reserve: Int) = current.copy(
+            flowConfig = current.flowConfig.copy(timeControl = ActionTimeControl.from(base.seconds, reserve.seconds)),
+        )
+        val baseOnly = withTimes(base = 5, reserve = 0)
+        val reserveOnly = withTimes(base = 0, reserve = 10)
+
+        assertEquals(RoomConfigSubmission.Result.Accepted(reserveOnly), review(reserveOnly, baseOnly, presentations, modules))
+        assertEquals(RoomConfigSubmission.Result.Accepted(baseOnly), review(baseOnly, reserveOnly, presentations, modules))
+        assertEquals(RoomConfigSubmission.Result.Invalid, review(withTimes(base = 3601, reserve = 0), baseOnly, presentations, modules))
+    }
+
     /** 選擇鷲巢麻將時一起改變識別欄位與鎖定的赤寶牌，可以接受。四人與三人日麻相同。 */
     @Test
     fun `switching to the washizu variant is accepted`() {

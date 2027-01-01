@@ -11,7 +11,7 @@ import net.minecraft.network.chat.Component
 
 /**
  * 麻將手冊快捷畫面的入口按鈕：一般按鈕底，左側物品圖示，右側名稱與一行灰色說明。放不下的文字截斷，
- * 說明被截斷時以提示框顯示全文。
+ * 說明被截斷時以提示框顯示全文。有使用條件的入口改以黃色顯示條件，提示框列出條件與說明。
  *
  * @param x 按鈕左界。
  * @param y 按鈕上界。
@@ -42,6 +42,12 @@ internal class HandbookEntryButton(
     /** 入口說明。 */
     private val description: Component = Component.translatable(entry.descriptionKey)
 
+    /** 使用條件。沒有時為 null。 */
+    private val requirement: Component? = entry.requirementKey?.let(Component::translatable)
+
+    /** 名稱下方的文字。 */
+    private val subtitle: Component = requirement ?: description
+
     /** 上次設定提示框時說明是否被截斷，避免每幀重建提示框。 */
     private var descriptionTruncated: Boolean? = null
 
@@ -61,11 +67,16 @@ internal class HandbookEntryButton(
         val textWidth = (x + width - TEXT_RIGHT_INSET - textLeft).coerceAtLeast(1)
         val color = if (active) TITLE_COLOR else DISABLED_COLOR
         context.drawString(textRenderer, fitClientText(textRenderer, title, textWidth), textLeft, y + TITLE_TOP, color)
-        context.drawString(textRenderer, fitClientText(textRenderer, description, textWidth), textLeft, y + DESCRIPTION_TOP, DESCRIPTION_COLOR)
-        val truncated = textRenderer.width(description) > textWidth
+        context.drawString(textRenderer, fitClientText(textRenderer, subtitle, textWidth), textLeft, y + DESCRIPTION_TOP, if (requirement == null) DESCRIPTION_COLOR else REQUIREMENT_COLOR)
+        val truncated = textRenderer.width(subtitle) > textWidth
         if (truncated != descriptionTruncated) {
             descriptionTruncated = truncated
-            tooltip = if (truncated) Tooltip.create(description.copy().withStyle(ChatFormatting.GRAY)) else null
+            val grayDescription = description.copy().withStyle(ChatFormatting.GRAY)
+            tooltip = when {
+                requirement != null -> Tooltip.create(requirement.copy().withStyle(ChatFormatting.YELLOW).append("\n").append(grayDescription))
+                truncated -> Tooltip.create(grayDescription)
+                else -> null
+            }
         }
     }
 
@@ -97,5 +108,8 @@ internal class HandbookEntryButton(
 
         /** 說明顏色。 */
         const val DESCRIPTION_COLOR = 0xC8C8C8
+
+        /** 使用條件的顏色。 */
+        const val REQUIREMENT_COLOR = 0xFFFF55
     }
 }

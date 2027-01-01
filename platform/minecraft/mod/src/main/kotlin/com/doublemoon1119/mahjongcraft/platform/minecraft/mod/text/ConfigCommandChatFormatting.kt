@@ -1,15 +1,10 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text
 
-import com.doublemoon1119.mahjongcraft.flow.common.game.statistics.platform.PlayerStatisticsVisibility
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.metadata.v0.MinecraftModMetadata
-import com.doublemoon1119.mahjongcraft.platform.minecraft.config.DisconnectedPlayerPolicy
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftClientConfigScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftConfigCommandKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfig
-import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MissingAiPlayerPolicy
-import com.doublemoon1119.mahjongcraft.platform.minecraft.config.OrphanedTablePolicy
-import com.doublemoon1119.mahjongcraft.platform.minecraft.config.TableBreakPolicy
-import com.doublemoon1119.mahjongcraft.platform.minecraft.statistics.MinecraftStatisticsScreenKeys
+import com.doublemoon1119.mahjongcraft.platform.minecraft.config.ServerConfigSetting
 import net.minecraft.ChatFormatting
 import net.minecraft.network.chat.ClickEvent
 import net.minecraft.network.chat.Component
@@ -43,186 +38,30 @@ fun serverConfigEntries(config: MinecraftServerConfig): List<ConfigPresentationE
  * @param config 目前生效的伺服器設定。
  * @return 按設定檔區塊順序排列的分類與欄位。
  */
-fun serverConfigSections(config: MinecraftServerConfig): List<ConfigPresentationSection> = listOf(
-    ConfigPresentationSection(
-        name = Component.translatable(MinecraftConfigCommandKeys.SERVER_CONFIG_SECTION_RULES),
-        entries = listOf(
-            element = ConfigPresentationEntry(
-                name = Component.translatable(MinecraftConfigCommandKeys.RULES_SELECTABLE),
-                displayedValue = if (config.selectableRuleModuleIds.isEmpty()) {
-                    Component.translatable(MinecraftConfigCommandKeys.RULES_SELECTABLE_ALL)
-                } else {
-                    Component.literal(config.selectableRuleModuleIds.joinToString(", "))
-                },
-            ),
-        ),
-    ),
-    ConfigPresentationSection(
-        name = Component.translatable(MinecraftConfigCommandKeys.SERVER_CONFIG_SECTION_ROOM_INVITATION),
-        entries = listOf(
-            element = ConfigPresentationEntry(
-                name = Component.translatable(MinecraftConfigCommandKeys.ROOM_INVITATION_TELEPORT),
-                displayedValue = clientBooleanText(config.roomInvitationTeleportEnabled),
-            ),
-        ),
-    ),
-    ConfigPresentationSection(
-        name = Component.translatable(MinecraftConfigCommandKeys.SERVER_CONFIG_SECTION_PLAYER_DISCONNECTION),
-        entries = listOf(
-            ConfigPresentationEntry(
-                name = Component.translatable(MinecraftConfigCommandKeys.DISCONNECTED_PLAYER_POLICY),
-                displayedValue = Component.translatable(config.disconnectedPlayerPolicy.translationKey),
-            ),
-            ConfigPresentationEntry(
-                name = Component.translatable(MinecraftConfigCommandKeys.DISCONNECTED_PLAYER_TIMEOUT),
-                displayedValue = Component.literal(config.disconnectedPlayerTimeout.inWholeSeconds.toString()),
-            ),
-        ),
-    ),
-    ConfigPresentationSection(
-        name = Component.translatable(MinecraftConfigCommandKeys.SERVER_CONFIG_SECTION_INACTIVE_PLAYERS),
-        entries = listOf(
-            element = ConfigPresentationEntry(
-                name = Component.translatable(MinecraftConfigCommandKeys.INACTIVE_ROUND_LIMIT),
-                displayedValue = Component.literal(config.inactiveRoundLimit.toString()),
-            ),
-        ),
-    ),
-    ConfigPresentationSection(
-        name = Component.translatable(MinecraftConfigCommandKeys.SERVER_CONFIG_SECTION_OFFLINE_PLAYERS),
-        entries = listOf(
-            element = ConfigPresentationEntry(
-                name = Component.translatable(MinecraftConfigCommandKeys.OFFLINE_PAUSE_TIMEOUT),
-                displayedValue = Component.literal(config.offlinePauseTimeout.inWholeSeconds.toString()),
-            ),
-        ),
-    ),
-    ConfigPresentationSection(
-        name = Component.translatable(MinecraftConfigCommandKeys.SERVER_CONFIG_SECTION_AI_PLAYER),
-        entries = listOf(
-            element = ConfigPresentationEntry(
-                name = Component.translatable(MinecraftConfigCommandKeys.MISSING_AI_PLAYER_POLICY),
-                displayedValue = Component.translatable(config.missingAiPlayerPolicy.translationKey),
-            ),
-        ),
-    ),
-    ConfigPresentationSection(
-        name = Component.translatable(MinecraftConfigCommandKeys.SERVER_CONFIG_SECTION_TABLE),
-        entries = listOf(
-            ConfigPresentationEntry(
-                name = Component.translatable(MinecraftConfigCommandKeys.TABLE_BREAK_POLICY),
-                displayedValue = Component.translatable(config.tableBreakPolicy.translationKey),
-            ),
-            ConfigPresentationEntry(
-                name = Component.translatable(MinecraftConfigCommandKeys.ORPHANED_TABLE_POLICY),
-                displayedValue = Component.translatable(config.orphanedTablePolicy.translationKey),
-            ),
-        ),
-    ),
-    ConfigPresentationSection(
-        name = Component.translatable(MinecraftConfigCommandKeys.SERVER_CONFIG_SECTION_MAHJONG_TILE),
-        entries = listOf(
-            element = ConfigPresentationEntry(
-                name = Component.translatable(MinecraftConfigCommandKeys.TILE_COLLISION),
-                displayedValue = clientBooleanText(config.mahjongTilePhysicalCollisionEnabled),
-            ),
-        ),
-    ),
-    ConfigPresentationSection(
-        name = Component.translatable(MinecraftConfigCommandKeys.SERVER_CONFIG_SECTION_HISTORY),
-        entries = listOf(
-            ConfigPresentationEntry(
-                name = Component.translatable(MinecraftConfigCommandKeys.HISTORY_ENABLED),
-                displayedValue = clientBooleanText(config.history.enabled),
-            ),
-            ConfigPresentationEntry(
-                name = Component.translatable(MinecraftConfigCommandKeys.HISTORY_INCLUDE_AI_MATCHES),
-                displayedValue = clientBooleanText(config.history.includeAiMatches),
-            ),
-            ConfigPresentationEntry(
-                name = Component.translatable(MinecraftConfigCommandKeys.HISTORY_INCLUDE_INTERRUPTED_MATCHES),
-                displayedValue = clientBooleanText(config.history.includeInterruptedMatches),
-            ),
-            ConfigPresentationEntry(
-                name = Component.translatable(MinecraftConfigCommandKeys.HISTORY_QUERY_ENABLED),
-                displayedValue = clientBooleanText(config.history.queryEnabled),
-            ),
-            ConfigPresentationEntry(
-                name = Component.translatable(MinecraftConfigCommandKeys.HISTORY_ALLOW_ADMIN_QUERY),
-                displayedValue = clientBooleanText(config.history.allowAdminQuery),
-            ),
-            ConfigPresentationEntry(
-                name = Component.translatable(MinecraftConfigCommandKeys.HISTORY_QUERY_MINIMUM_INTERVAL),
-                displayedValue = Component.literal("${config.history.queryMinimumInterval.inWholeMilliseconds} ms"),
-            ),
-            ConfigPresentationEntry(
-                name = Component.translatable(MinecraftConfigCommandKeys.HISTORY_QUERY_MAX_OUTSTANDING),
-                displayedValue = Component.literal(config.history.queryMaxOutstanding.toString()),
-            ),
-            ConfigPresentationEntry(
-                name = Component.translatable(MinecraftConfigCommandKeys.HISTORY_QUERY_REJECTION_REPLY_INTERVAL),
-                displayedValue = Component.literal("${config.history.queryRejectionReplyInterval.inWholeMilliseconds} ms"),
-            ),
-            ConfigPresentationEntry(
-                name = Component.translatable(MinecraftConfigCommandKeys.HISTORY_MAX_MATCHES),
-                displayedValue = Component.literal(config.history.maxMatches.toString()),
-            ),
-            ConfigPresentationEntry(
-                name = Component.translatable(MinecraftConfigCommandKeys.HISTORY_RETENTION_DAYS),
-                displayedValue = Component.literal(config.history.retention.inWholeDays.toString()),
-            ),
-            ConfigPresentationEntry(
-                name = Component.translatable(MinecraftConfigCommandKeys.HISTORY_SQLITE_MAX_DISK_MIB),
-                displayedValue = Component.literal(config.history.sqlite.maxDiskMiB.toString()),
-            ),
-        ),
-    ),
-    ConfigPresentationSection(
-        name = Component.translatable(MinecraftConfigCommandKeys.SERVER_CONFIG_SECTION_STATISTICS),
-        entries = listOf(
-            ConfigPresentationEntry(
-                name = Component.translatable(MinecraftConfigCommandKeys.STATISTICS_ENABLED),
-                displayedValue = clientBooleanText(config.statistics.enabled),
-            ),
-            ConfigPresentationEntry(
-                name = Component.translatable(MinecraftConfigCommandKeys.STATISTICS_QUERY_ENABLED),
-                displayedValue = clientBooleanText(config.statistics.queryEnabled),
-            ),
-            ConfigPresentationEntry(
-                name = Component.translatable(MinecraftConfigCommandKeys.STATISTICS_ALLOW_ADMIN_QUERY),
-                displayedValue = clientBooleanText(config.statistics.allowAdminQuery),
-            ),
-            ConfigPresentationEntry(
-                name = Component.translatable(MinecraftConfigCommandKeys.STATISTICS_QUERY_MINIMUM_INTERVAL),
-                displayedValue = Component.literal("${config.statistics.queryMinimumInterval.inWholeMilliseconds} ms"),
-            ),
-            ConfigPresentationEntry(
-                name = Component.translatable(MinecraftConfigCommandKeys.STATISTICS_QUERY_MAX_OUTSTANDING),
-                displayedValue = Component.literal(config.statistics.queryMaxOutstanding.toString()),
-            ),
-            ConfigPresentationEntry(
-                name = Component.translatable(MinecraftConfigCommandKeys.STATISTICS_QUERY_REJECTION_REPLY_INTERVAL),
-                displayedValue = Component.literal("${config.statistics.queryRejectionReplyInterval.inWholeMilliseconds} ms"),
-            ),
-            ConfigPresentationEntry(
-                name = Component.translatable(MinecraftConfigCommandKeys.STATISTICS_DEFAULT_VISIBILITY),
-                displayedValue = Component.translatable(config.statistics.defaultVisibility.translationKey),
-            ),
-            ConfigPresentationEntry(
-                name = Component.translatable(MinecraftConfigCommandKeys.STATISTICS_SHARING_ENABLED),
-                displayedValue = clientBooleanText(config.statistics.sharingEnabled),
-            ),
-            ConfigPresentationEntry(
-                name = Component.translatable(MinecraftConfigCommandKeys.STATISTICS_SHARE_INTERVAL),
-                displayedValue = Component.literal(config.statistics.shareInterval.inWholeSeconds.toString()),
-            ),
-            ConfigPresentationEntry(
-                name = Component.translatable(MinecraftConfigCommandKeys.STATISTICS_SHARE_DURATION),
-                displayedValue = Component.literal(config.statistics.shareDuration.inWholeMinutes.toString()),
-            ),
-        ),
-    ),
-)
+fun serverConfigSections(config: MinecraftServerConfig): List<ConfigPresentationSection> = ServerConfigSetting.entries
+    .groupBy { it.sectionNameKey }
+    .map { (nameKey, settings) ->
+        ConfigPresentationSection(
+            name = Component.translatable(nameKey),
+            entries = settings.map { ConfigPresentationEntry(name = it.nameText, displayedValue = it.valueText(it.read(config))) },
+        )
+    }
+
+/** 設定所在的設定檔表格的名稱。牌譜資料庫的設定與其他牌譜設定列在一起。 */
+private val ServerConfigSetting.sectionNameKey: String
+    get() = when (section) {
+        "rules" -> MinecraftConfigCommandKeys.SERVER_CONFIG_SECTION_RULES
+        "room-invitation" -> MinecraftConfigCommandKeys.SERVER_CONFIG_SECTION_ROOM_INVITATION
+        "player-disconnection" -> MinecraftConfigCommandKeys.SERVER_CONFIG_SECTION_PLAYER_DISCONNECTION
+        "inactive-players" -> MinecraftConfigCommandKeys.SERVER_CONFIG_SECTION_INACTIVE_PLAYERS
+        "offline-players" -> MinecraftConfigCommandKeys.SERVER_CONFIG_SECTION_OFFLINE_PLAYERS
+        "ai-player" -> MinecraftConfigCommandKeys.SERVER_CONFIG_SECTION_AI_PLAYER
+        "table" -> MinecraftConfigCommandKeys.SERVER_CONFIG_SECTION_TABLE
+        "mahjong-tile" -> MinecraftConfigCommandKeys.SERVER_CONFIG_SECTION_MAHJONG_TILE
+        "history", "history.sqlite" -> MinecraftConfigCommandKeys.SERVER_CONFIG_SECTION_HISTORY
+        "statistics" -> MinecraftConfigCommandKeys.SERVER_CONFIG_SECTION_STATISTICS
+        else -> error("No name for the server config section $section")
+    }
 
 /**
  * 建立列出 server 設定的訊息。
@@ -351,41 +190,3 @@ fun bracketedInteractiveLabel(
 internal fun clientBooleanText(enabled: Boolean): Component = Component.translatable(
     if (enabled) MinecraftClientConfigScreenKeys.ENABLED else MinecraftClientConfigScreenKeys.DISABLED,
 )
-
-/** 對局數據公開範圍的本地化選項鍵。 */
-private val PlayerStatisticsVisibility.translationKey: String
-    get() = when (this) {
-        PlayerStatisticsVisibility.ONLY_SELF -> MinecraftStatisticsScreenKeys.VISIBILITY_ONLY_SELF
-        PlayerStatisticsVisibility.PUBLIC -> MinecraftStatisticsScreenKeys.VISIBILITY_PUBLIC
-    }
-
-/** 斷線玩家政策的本地化選項鍵。 */
-private val DisconnectedPlayerPolicy.translationKey: String
-    get() = when (this) {
-        DisconnectedPlayerPolicy.KEEP_SEAT -> MinecraftConfigCommandKeys.KEEP_SEAT
-        DisconnectedPlayerPolicy.LEAVE_IMMEDIATELY -> MinecraftConfigCommandKeys.LEAVE_IMMEDIATELY
-        DisconnectedPlayerPolicy.LEAVE_AFTER_TIMEOUT -> MinecraftConfigCommandKeys.LEAVE_AFTER_TIMEOUT
-    }
-
-/** 麻將桌破壞政策的本地化選項鍵。 */
-private val TableBreakPolicy.translationKey: String
-    get() = when (this) {
-        TableBreakPolicy.DENY_WHILE_OCCUPIED -> MinecraftConfigCommandKeys.DENY_WHILE_OCCUPIED
-        TableBreakPolicy.ALLOW_WAITING_ROOM_ONLY -> MinecraftConfigCommandKeys.ALLOW_WAITING_ROOM_ONLY
-        TableBreakPolicy.ALLOW_AND_TERMINATE -> MinecraftConfigCommandKeys.ALLOW_AND_TERMINATE
-    }
-
-/** 缺失麻將桌政策的本地化選項鍵。 */
-private val OrphanedTablePolicy.translationKey: String
-    get() = when (this) {
-        OrphanedTablePolicy.KEEP_AND_WARN -> MinecraftConfigCommandKeys.KEEP_AND_WARN
-        OrphanedTablePolicy.REMOVE_WAITING_ROOM -> MinecraftConfigCommandKeys.REMOVE_WAITING_ROOM
-        OrphanedTablePolicy.REMOVE_ALL -> MinecraftConfigCommandKeys.REMOVE_ALL
-    }
-
-/** 找不到 AI 玩家時採用政策的本地化選項。 */
-private val MissingAiPlayerPolicy.translationKey: String
-    get() = when (this) {
-        MissingAiPlayerPolicy.ABORT_MATCH -> MinecraftConfigCommandKeys.ABORT_MATCH
-        MissingAiPlayerPolicy.CONTINUE_MATCH -> MinecraftConfigCommandKeys.CONTINUE_MATCH
-    }

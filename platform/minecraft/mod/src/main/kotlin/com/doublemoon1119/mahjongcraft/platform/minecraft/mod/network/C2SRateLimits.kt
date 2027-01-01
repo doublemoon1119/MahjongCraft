@@ -25,6 +25,9 @@ internal object C2SRateLimits {
     /** 玩家偏好與自動操作的更新。 */
     val preferenceUpdate = C2SRateLimit.PerPlayer(burst = 10, refillInterval = 250.milliseconds)
 
+    /** 讀取與修改伺服器設定的要求。 */
+    val serverConfig = C2SRateLimit.PerPlayer(burst = 5, refillInterval = 1.seconds)
+
     /** 房間操作 JSON 的 UTF-8 位元組上限，容納完整房間設定。 */
     const val ROOM_ACTION_BYTES: Int = 16 * 1024
 

@@ -31,12 +31,12 @@ internal class RoomSettingsDraft {
     var isReturningToRoomAfterApply: Boolean = false
         private set
 
-    /** 目前未通過驗證的欄位 ID。 */
-    private val invalidFieldIds = mutableSetOf<String>()
+    /** 目前未通過驗證的欄位 ID 與輸入的文字。不是數值欄位時文字為 null。 */
+    private val invalidInputs = mutableMapOf<String, String?>()
 
     /** 是否有任何欄位未通過驗證。 */
     val hasInvalidFields: Boolean
-        get() = invalidFieldIds.isNotEmpty()
+        get() = invalidInputs.isNotEmpty()
 
     /**
      * 判斷指定欄位目前是否未通過驗證。
@@ -44,7 +44,15 @@ internal class RoomSettingsDraft {
      * @param fieldId 欄位識別碼。
      * @return 已記錄為無效欄位時為 true。
      */
-    fun isFieldInvalid(fieldId: String): Boolean = fieldId in invalidFieldIds
+    fun isFieldInvalid(fieldId: String): Boolean = fieldId in invalidInputs
+
+    /**
+     * 取得數值欄位未通過驗證的輸入，重建控制項時照樣顯示。
+     *
+     * @param fieldId 欄位識別碼。
+     * @return 輸入的文字。欄位通過驗證，或不是數值欄位時為 null。
+     */
+    fun invalidInput(fieldId: String): String? = invalidInputs[fieldId]
 
     /**
      * 判斷草稿與權威設定是否不同。
@@ -126,7 +134,7 @@ internal class RoomSettingsDraft {
         val updater = field.update ?: return
         val current = config ?: return
         val updated = if (field.editor.accepts(value)) runCatching { updater(current, value) }.getOrNull() else null
-        applyFieldResult(field.id, updated)
+        applyFieldResult(field.id, updated, (value as? GameConfigPresentationValue.IntegerValue)?.let { it.number?.toString().orEmpty() })
     }
 
     /**
@@ -141,7 +149,7 @@ internal class RoomSettingsDraft {
     fun replaceConfig(updated: GameConfig, availableFieldIds: Set<String>? = null) {
         if (config != null) {
             config = updated
-            availableFieldIds?.let { invalidFieldIds.retainAll(it) }
+            availableFieldIds?.let { invalidInputs.keys.retainAll(it) }
         }
     }
 
@@ -154,7 +162,7 @@ internal class RoomSettingsDraft {
     fun applyVariant(updated: GameConfig, variantFieldIds: Set<String>) {
         if (config != null) {
             config = updated
-            invalidFieldIds.removeAll(variantFieldIds)
+            invalidInputs.keys.removeAll(variantFieldIds)
         }
     }
 
@@ -176,7 +184,7 @@ internal class RoomSettingsDraft {
     ): Boolean {
         val number = raw.toIntOrNull()
         val valid = (raw.isEmpty() || number != null) && editor.accepts(GameConfigPresentationValue.IntegerValue(number))
-        markFieldValidity(field.id, valid)
+        markFieldValidity(field.id, valid, raw)
         return valid
     }
 
@@ -192,7 +200,7 @@ internal class RoomSettingsDraft {
         val updated = runCatching {
             updater(current, GameConfigPresentationValue.IntegerValue(raw.toIntOrNull()))
         }.getOrNull()
-        applyFieldResult(field.id, updated)
+        applyFieldResult(field.id, updated, raw)
     }
 
     /**
@@ -202,7 +210,7 @@ internal class RoomSettingsDraft {
      */
     fun resetTo(config: GameConfig) {
         this.config = config
-        invalidFieldIds.clear()
+        invalidInputs.clear()
     }
 
     /**
@@ -213,7 +221,7 @@ internal class RoomSettingsDraft {
     fun restoreAuthoritative(authoritative: GameConfig) {
         config = authoritative
         authoritativeAtStart = authoritative
-        invalidFieldIds.clear()
+        invalidInputs.clear()
         isStale = false
         isReturningToRoomAfterApply = false
     }
@@ -238,7 +246,7 @@ internal class RoomSettingsDraft {
     fun clear() {
         config = null
         authoritativeAtStart = null
-        invalidFieldIds.clear()
+        invalidInputs.clear()
     }
 
     /**
@@ -273,9 +281,10 @@ internal class RoomSettingsDraft {
      *
      * @param fieldId 欄位識別碼。
      * @param valid 是否通過驗證。
+     * @param raw 數值欄位輸入的文字。不是數值欄位時為 null。
      */
-    private fun markFieldValidity(fieldId: String, valid: Boolean) {
-        if (valid) invalidFieldIds.remove(fieldId) else invalidFieldIds.add(fieldId)
+    private fun markFieldValidity(fieldId: String, valid: Boolean, raw: String?) {
+        if (valid) invalidInputs.remove(fieldId) else invalidInputs[fieldId] = raw
     }
 
     /**
@@ -283,9 +292,10 @@ internal class RoomSettingsDraft {
      *
      * @param fieldId 被更新的欄位識別碼。
      * @param updated 更新成功的設定。null 代表失敗。
+     * @param raw 數值欄位輸入的文字。不是數值欄位時為 null。
      */
-    private fun applyFieldResult(fieldId: String, updated: GameConfig?) {
-        markFieldValidity(fieldId, updated != null)
+    private fun applyFieldResult(fieldId: String, updated: GameConfig?, raw: String?) {
+        markFieldValidity(fieldId, updated != null, raw)
         if (updated != null) config = updated.withConsistentSpectatorVisibility()
     }
 

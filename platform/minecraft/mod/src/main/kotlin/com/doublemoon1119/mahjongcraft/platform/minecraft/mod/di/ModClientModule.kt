@@ -4,6 +4,7 @@ import com.doublemoon1119.mahjongcraft.flow.client.automatic.ClientAutomaticCont
 import com.doublemoon1119.mahjongcraft.flow.client.automatic.ClientAutomaticControlStateStore
 import com.doublemoon1119.mahjongcraft.flow.client.automatic.ClientAutomaticControlUpdateCoordinator
 import com.doublemoon1119.mahjongcraft.flow.common.time.MonotonicClock
+import com.doublemoon1119.mahjongcraft.format.protocol.conversion.platform.NetworkJson
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterClientStateStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.di.flowClientModule
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.automatic.AutomaticControlCommand
@@ -27,6 +28,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.scre
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.screen.MahjongHudPreviewRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.screen.MouseModeLayoutExampleRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.screen.ThemeCommand
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.server.ClientServerConfigRequests
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.server.ServerConfigScreenController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.development.ClientResultObservers
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.DecisionTextResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.DecisionTimerDisplay
@@ -67,6 +70,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.M
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModePopupRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModeSettingsOpener
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModeWall
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.network.sendToServer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.objectinfo.ClientObjectInfo
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.objectinfo.ClientObjectInfoText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.player.ClientPlayerDisplayNameResolver
@@ -115,6 +119,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.Client
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.ReportedClientVersion
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.integration.iris.client.IrisShadowPassProbe
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.LoaderPlatform
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.MahjongChannels
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import org.koin.dsl.bind
@@ -158,6 +163,12 @@ val modClientModule = module {
     single<HudLayoutCommand>()
     single<ThemeCommand>()
     single<MahjongClientConfigScreenController>() binds arrayOf(AutomaticControlSettingsOpener::class, MouseModeSettingsOpener::class)
+    single<ServerConfigScreenController>()
+    single {
+        val json = get<NetworkJson>()
+        val clock = get<RealTimeClientMonotonicClock>()
+        ClientServerConfigRequests(send = { MahjongChannels.serverConfigRequest.sendToServer(json, it) }, now = clock::now)
+    }
     single<HandbookScreenCommand>()
     single<MahjongHandbookScreenController>()
     single<GuideScreenCommand>()

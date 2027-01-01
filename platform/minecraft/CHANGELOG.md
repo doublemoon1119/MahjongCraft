@@ -79,6 +79,10 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
   opening the settings screen.
 - `/mahjongcraft table list` and `/mahjongcraft table abort` let server administrators list the running matches and
   abort one, also from the console and for tables that are not loaded.
+- Change the server settings in the game: the handbook has a Server Settings entry for players with permission level 2 and
+  for the owner of a single-player world. `/mahjongcraft_client server_config screen` opens it too, and
+  `/mahjongcraft config set` changes a setting by command, also from the console. Comments in the settings file are kept,
+  and changes that delete match history ask for confirmation.
 - `/mahjongcraft_client theme` and `/mahjongcraft_client hud_layout` change the theme and open the theme screen and the
   HUD layout editor. The `label` and `hand_sort` commands accept `on` and `off` besides `toggle`.
 - `/mahjongcraft_client config set` changes a client setting without opening the settings screen, and
@@ -195,6 +199,16 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
 - The HUD layout editor now shows why applying a layout failed, also after choosing to apply when leaving. A saved
   layout no longer counts as unsaved when the automatic sorting preference could not be sent to the server, and a
   discarded layout is no longer saved later.
+- Client settings: a value the mod cannot read no longer makes the next change overwrite the other settings in the file.
+  The screen asks you to correct `client.toml` instead. Choosing to apply when leaving the screen also no longer
+  overwrites automatic controls that changed in the meantime.
+- Applying a layout in the HUD layout editor no longer saves the other client settings you had not applied yet.
+- The preview of client setting changes shows small layout changes with decimals, so the two values are no longer equal.
+- Room settings: the + and − buttons now continue from the number you typed, a rejected number stays visible in red, and
+  long numbers are no longer cut to a different one.
+- Room settings: leaving with changes that cannot be applied now asks first instead of discarding them.
+- Room settings: changing the thinking time from only a base time to only a reserve time, or the other way round, is no
+  longer refused.
 
 ### 不相容改動
 
@@ -241,6 +255,9 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
 - `/mahjongcraft room config` 現在可以更換規則與玩法、修改房間的每一項設定並重設為預設值，不必開啟設定畫面。
 - `/mahjongcraft table list` 與 `/mahjongcraft table abort` 讓伺服器管理員列出進行中的對局並中止其中一場，主控台也能使用，
   牌桌所在的區塊不必載入。
+- 在遊戲內調整伺服器設定：權限等級 2 的玩家與單人世界的擁有者，可以從麻將手冊的「伺服器設定」開啟畫面，也可以用
+  `/mahjongcraft_client server_config screen` 開啟；`/mahjongcraft config set` 以指令修改設定，主控台也能使用。
+  設定檔中的註解會保留，會刪除對局歷史的修改需要再次確認。
 - `/mahjongcraft_client theme` 與 `/mahjongcraft_client hud_layout` 可以更換主題、開啟主題畫面與 HUD 位置編輯器。
   `label` 與 `hand_sort` 指令除了 `toggle`，也能用 `on` 與 `off`。
 - `/mahjongcraft_client config set` 可以直接修改用戶端設定，不必開啟設定畫面；`/mahjongcraft_client mouse_mode`
@@ -325,6 +342,13 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
 - 牌譜回放：各家資訊中的 AI 頭像改為顯示那一場對局的外觀，不再是問號。
 - 其他程式短暫開著設定檔時，仍能保存客戶端設定。先前在 Windows 上可能因此保存失敗。
 - HUD 編輯畫面會顯示套用失敗的實際原因，離開時選擇套用也一樣。自動理牌偏好無法同步至伺服器時，已保存的配置不再算成未保存，放棄的配置也不會在之後被存下來。
+- 用戶端設定：檔案裡有模組讀不懂的值時，下一次修改不再覆蓋檔案裡的其他設定，而是提示先修正 `client.toml`。
+  離開畫面時選擇套用，也不再覆蓋這段期間已經改變的自動操作。
+- 在 HUD 編輯畫面套用配置時，不再一併保存還沒套用的其他用戶端設定。
+- 用戶端設定的變更預覽會以小數顯示很小的配置變化，不再出現前後數值相同的情況。
+- 房間設定：加減按鈕改為從輸入的數字繼續計算，不能使用的數字會以紅字留在畫面上，很長的數字也不再被截成另一個數字。
+- 房間設定：有不能套用的變更時離開會先詢問，不再直接放棄。
+- 房間設定：思考時間從只有基本時間改成只有保留時間，或反過來時，不再被拒絕。
 
 ## 0.4.0 - 2026-12-24
 

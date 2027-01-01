@@ -13,7 +13,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.clientBoolean
 import net.minecraft.ChatFormatting
 import net.minecraft.network.chat.Component
 import net.minecraft.network.chat.MutableComponent
-import kotlin.math.roundToInt
+import java.math.RoundingMode
 
 /**
  * 建立 Client Config Screen 與 HUD editor 共用的本地化差異清單。
@@ -206,5 +206,5 @@ internal fun MutableComponent.appendValueChange(name: Component, from: Component
     )
 }
 
-/** 將比例轉換為整數百分比。 */
-private fun percent(value: Double): Int = (value * 100).roundToInt()
+/** 將比例轉換為百分比，最多兩位小數，移動幾個像素也看得出差異。 */
+private fun percent(value: Double): String = (value * 100).toBigDecimal().setScale(2, RoundingMode.HALF_UP).stripTrailingZeros().toPlainString()

@@ -46,6 +46,7 @@ internal object WorldPacketRoutes {
         MahjongChannels.statisticsSharingRequest,
         MahjongChannels.statisticsBadgePinsRequest,
         MahjongChannels.statisticsPlayersRequest,
+        MahjongChannels.serverConfigRequest,
     )
 
     /** 兩個手牌自動整理頻道各自的更新方式。兩者線路型別相同，以這張表固定對應，避免接反。 */

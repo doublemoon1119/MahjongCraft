@@ -1,4 +1,4 @@
-package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config
+package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.file
 
 import java.nio.file.AccessDeniedException
 import java.nio.file.FileSystemException

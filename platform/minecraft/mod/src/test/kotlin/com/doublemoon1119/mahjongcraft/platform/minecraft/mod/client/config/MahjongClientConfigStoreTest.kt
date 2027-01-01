@@ -2,13 +2,16 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.tomlDateTimeTypes
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.hud.MahjongHudLayoutConfig
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.file.moveAtomically
 import java.nio.file.AccessDeniedException
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.Comparator
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 import kotlin.time.TestTimeSource
 
@@ -102,6 +105,56 @@ class MahjongClientConfigStoreTest {
         assertEquals(invalid, Files.readString(path))
         assertEquals(previous, store.current)
         assertEquals(1L, store.revision)
+    }
+
+    /** 設定檔有一個值超出範圍時不保存，其他看得懂的設定不會被記憶體中的預設值蓋掉。修好之後可以保存。 */
+    @Test
+    fun `save keeps a file with an invalid value`() = withTemporaryConfig { store, path ->
+        assertIs<MahjongClientConfigUpdateResult.Success>(store.load())
+        val edited = Files.readString(path).replace("auto-sort-hand-enabled = true", "auto-sort-hand-enabled = false")
+        val invalid = edited.replace(Regex("(?m)^zoom-percent = \\d+"), "zoom-percent = 131")
+        assertNotEquals(edited, invalid)
+        Files.writeString(path, invalid)
+        val restarted = MahjongClientConfigStore.createForTesting(path)
+        assertIs<MahjongClientConfigUpdateResult.Failure>(restarted.load())
+
+        assertIs<MahjongClientConfigUpdateResult.Failure>(restarted.setTileLabelsEnabled(true))
+        assertEquals(invalid, Files.readString(path))
+
+        Files.writeString(path, edited)
+        assertIs<MahjongClientConfigUpdateResult.Success>(restarted.setTileLabelsEnabled(true))
+        assertFalse(restarted.current.autoSortHandEnabled)
+    }
+
+    /** 修好設定檔後，依舊內容修改的整份草稿不會蓋掉檔案，而是先改用檔案裡的設定。 */
+    @Test
+    fun `save loads a repaired file instead of overwriting it`() = withTemporaryConfig { store, path ->
+        assertIs<MahjongClientConfigUpdateResult.Success>(store.load())
+        val edited = Files.readString(path).replace("auto-sort-hand-enabled = true", "auto-sort-hand-enabled = false")
+        Files.writeString(path, edited.replace(Regex("(?m)^zoom-percent = \\d+"), "zoom-percent = 131"))
+        val restarted = MahjongClientConfigStore.createForTesting(path)
+        assertIs<MahjongClientConfigUpdateResult.Failure>(restarted.load())
+        val draft = restarted.current.copy(tileLabelsEnabled = true)
+        val revision = restarted.revision
+
+        Files.writeString(path, edited)
+        assertIs<MahjongClientConfigUpdateResult.Failure>(restarted.save(draft))
+
+        assertEquals(edited, Files.readString(path))
+        assertFalse(restarted.current.autoSortHandEnabled)
+        assertEquals(revision + 1, restarted.revision)
+        assertIs<MahjongClientConfigUpdateResult.Success>(restarted.save(restarted.current.copy(tileLabelsEnabled = true)))
+    }
+
+    /** 段落標題後面有註解時照樣保存，不會再補一個相同的段落。 */
+    @Test
+    fun `save accepts a comment after a section header`() = withTemporaryConfig { store, path ->
+        assertIs<MahjongClientConfigUpdateResult.Success>(store.load())
+        val commented = Files.readString(path).replace("[mouse-mode]", "[ mouse-mode ] # Camera [and] controls")
+        Files.writeString(path, commented)
+
+        assertIs<MahjongClientConfigUpdateResult.Success>(store.setTileLabelsEnabled(true))
+        assertEquals(commented.replace("tile-labels-enabled = false", "tile-labels-enabled = true"), Files.readString(path))
     }
 
     /** 缺少一個欄位時照樣保存：只補上那一行與它的說明註解，其他內容不變。 */

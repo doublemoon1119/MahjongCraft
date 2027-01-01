@@ -8,6 +8,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterS
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterSyncPayload
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterTargetPayload
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfigTomlCodec
+import com.doublemoon1119.mahjongcraft.platform.minecraft.config.ServerConfigRequest
+import com.doublemoon1119.mahjongcraft.platform.minecraft.config.ServerConfigResponse
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.DecisionPreviewPayloadDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.ManagedTileClickDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.ObserverDecisionPayloadDto
@@ -49,6 +51,8 @@ class FormatSnapshotTest {
                 MatchResultPayloadDto.serializer().descriptor,
                 ObserverDecisionPayloadDto.serializer().descriptor,
                 PlayerDecisionSelectionDto.serializer().descriptor,
+                ServerConfigRequest.serializer().descriptor,
+                ServerConfigResponse.serializer().descriptor,
                 PlayerDecisionSubmissionResultDto.serializer().descriptor,
                 PlayerIdentityPayload.serializer().descriptor,
                 PlayerStatisticsPayload.serializer().descriptor,

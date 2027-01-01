@@ -23,6 +23,7 @@ import com.doublemoon1119.mahjongcraft.format.protocol.message.StatisticsHumanFi
 import com.doublemoon1119.mahjongcraft.format.protocol.message.StatisticsPlayersRequestDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.StatisticsSharingActionDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.StatisticsSharingRequestDto
+import com.doublemoon1119.mahjongcraft.platform.minecraft.config.ServerConfigRequest
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.ManagedTileClickDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionSelectionDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionSelectionKindDto
@@ -354,6 +355,16 @@ class WorldPacketRoutesTest {
                 channel = MahjongChannels.statisticsPlayersRequest,
                 serializer = StatisticsPlayersRequestDto.serializer(),
                 value = StatisticsPlayersRequestDto(requestId = "players", nameQuery = "Steve"),
+            ),
+            Sample(
+                channel = MahjongChannels.serverConfigRequest,
+                serializer = ServerConfigRequest.serializer(),
+                value = ServerConfigRequest(
+                    requestId = "config",
+                    baseline = mapOf("history.enabled" to "on"),
+                    changes = mapOf("history.enabled" to "off"),
+                    confirmed = true,
+                ),
             ),
             Sample(
                 channel = MahjongChannels.historyRoundEventsRequest,
