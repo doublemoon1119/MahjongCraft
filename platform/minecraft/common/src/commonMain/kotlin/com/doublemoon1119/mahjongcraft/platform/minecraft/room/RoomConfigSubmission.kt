@@ -93,7 +93,8 @@ object RoomConfigSubmission {
                     flowConfig = presentations.normalizeFlowConfig(
                         ruleModuleId = ruleModuleId,
                         ruleConfig = rebuiltRule.ruleConfig,
-                        current = rebuiltRule.flowConfig,
+                        // 兩個思考時間不能同時為 0，所以先整組採用送來的值，再逐欄檢查，結果不受欄位順序影響。
+                        current = rebuiltRule.flowConfig.copy(timeControl = submitted.flowConfig.timeControl),
                     ),
                 ),
             ) { config, field ->

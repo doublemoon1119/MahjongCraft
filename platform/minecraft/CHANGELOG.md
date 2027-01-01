@@ -204,6 +204,11 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
   overwrites automatic controls that changed in the meantime.
 - Applying a layout in the HUD layout editor no longer saves the other client settings you had not applied yet.
 - The preview of client setting changes shows small layout changes with decimals, so the two values are no longer equal.
+- Room settings: the + and − buttons now continue from the number you typed, a rejected number stays visible in red, and
+  long numbers are no longer cut to a different one.
+- Room settings: leaving with changes that cannot be applied now asks first instead of discarding them.
+- Room settings: changing the thinking time from only a base time to only a reserve time, or the other way round, is no
+  longer refused.
 
 ### 不相容改動
 
@@ -341,6 +346,9 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
   離開畫面時選擇套用，也不再覆蓋這段期間已經改變的自動操作。
 - 在 HUD 編輯畫面套用配置時，不再一併保存還沒套用的其他用戶端設定。
 - 用戶端設定的變更預覽會以小數顯示很小的配置變化，不再出現前後數值相同的情況。
+- 房間設定：加減按鈕改為從輸入的數字繼續計算，不能使用的數字會以紅字留在畫面上，很長的數字也不再被截成另一個數字。
+- 房間設定：有不能套用的變更時離開會先詢問，不再直接放棄。
+- 房間設定：思考時間從只有基本時間改成只有保留時間，或反過來時，不再被拒絕。
 
 ## 0.4.0 - 2026-12-24
 

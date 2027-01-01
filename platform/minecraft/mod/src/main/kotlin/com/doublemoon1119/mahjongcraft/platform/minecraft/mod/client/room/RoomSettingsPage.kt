@@ -333,14 +333,14 @@ internal class RoomSettingsPage(
     }
 
     /**
-     * 離開設定頁：沒有可套用的草稿時直接返回成員頁，否則先顯示「套用並返回／放棄變更／繼續編輯」確認畫面。
+     * 離開設定頁：沒有變更時直接返回成員頁，否則先顯示「套用並返回／放棄變更／繼續編輯」確認畫面。草稿不能套用時只能放棄或繼續編輯。
      *
      * 房間規則是所有玩家共用的狀態，因此不無聲丟棄尚未套用的修改。
      */
     fun close() {
         val authoritative = host.currentConfig()
         val current = draft.config
-        if (authoritative != null && current != null && hasUnsavedDraft()) {
+        if (authoritative != null && current != null && hasPendingChanges()) {
             host.openScreen(
                 screen = UnsavedChangesConfirmationScreen(
                     previousScreen = host.screen,
@@ -353,7 +353,9 @@ internal class RoomSettingsPage(
                         host.showRoomPage()
                         host.openScreen(host.screen)
                     },
-                    changesPreview = gameConfigDifferenceText(configResolver, ruleNames, authoritative, current),
+                    changesPreview = blockedReason(current)?.copy()?.withStyle(ChatFormatting.RED)
+                        ?: gameConfigDifferenceText(configResolver, ruleNames, authoritative, current),
+                    canApply = draft.canDone(roomPlayerCount()),
                 ),
             )
         } else {
@@ -369,8 +371,18 @@ internal class RoomSettingsPage(
      */
     fun hasPendingChanges(): Boolean = draft.canUndo(host.currentConfig())
 
-    /** 目前是否有尚未套用、且可以直接套用的草稿。草稿過期或驗證失敗時視為沒有。 */
-    private fun hasUnsavedDraft(): Boolean = draft.canDone(roomPlayerCount()) && draft.hasUnsavedChanges(host.currentConfig())
+    /**
+     * 草稿不能套用的原因。
+     *
+     * @param config 目前草稿。
+     * @return 顯示給玩家的原因。可以套用時為 null。
+     */
+    private fun blockedReason(config: GameConfig): Component? = when {
+        draft.isStale -> Component.translatable(MinecraftRoomScreenKeys.DRAFT_STALE)
+        draft.hasInvalidFields -> Component.translatable(MinecraftRoomScreenKeys.VALIDATION_FAILED)
+        draft.exceedsPlayerLimit(roomPlayerCount()) -> playerLimitExceededText(config, roomPlayerCount())
+        else -> null
+    }
 
     /**
      * 建立規則選擇器、規則一覽按鈕與玩法選擇器。
@@ -584,50 +596,70 @@ internal class RoomSettingsPage(
                 )
             }
             is GameConfigEditorSpec.IntegerInput -> {
-                val number = (value as GameConfigPresentationValue.IntegerValue).number
-                host.addWidget(
-                    widget = RestartableMarqueeButtonWidget.builder(Component.literal("−")) {
-                        val next = RoomConfigIntegerControl.decrement(current = number, editor = editor, shiftHeld = Screen.hasShiftDown())
-                        updateDraft(field, GameConfigPresentationValue.IntegerValue(next))
-                    }.dimensions(layout.integerMinusX, y, FormScreenLayout.INTEGER_BUTTON_WIDTH, FormScreenLayout.BUTTON_HEIGHT).build().also {
-                        it.active = editable && RoomConfigIntegerControl.canDecrease(current = number, editor = editor)
-                        it.tooltip = tooltip
-                    },
-                )
-                host.addWidget(
-                    widget = CenteredIntegerEditBox(
-                        fieldTextRenderer = host.textRenderer,
-                        x = layout.integerTextX,
-                        y = y,
-                        width = layout.integerTextWidth,
-                        height = FormScreenLayout.BUTTON_HEIGHT,
-                        narration = Component.translatable(field.nameTranslationKey),
-                    ).also { widget ->
-                        widget.setValue(number?.toString().orEmpty())
-                        widget.setMaxLength(11)
-                        widget.setEditable(editable)
-                        widget.active = editable
-                        widget.setTextColor(ScreenRendering.TEXT_COLOR)
-                        widget.setTextColorUneditable(ScreenRendering.MUTED_TEXT_COLOR)
-                        widget.tooltip = tooltip
-                        widget.setResponder { raw ->
-                            updateNumericDraft(field, editor, raw)
-                            widget.setTextColor(
-                                if (draft.isFieldInvalid(field.id)) ScreenRendering.ERROR_TEXT_COLOR else ScreenRendering.TEXT_COLOR,
-                            )
-                        }
-                    },
-                )
-                host.addWidget(
-                    widget = RestartableMarqueeButtonWidget.builder(Component.literal("+")) {
-                        val next = RoomConfigIntegerControl.increment(current = number, editor = editor, shiftHeld = Screen.hasShiftDown())
-                        updateDraft(field, GameConfigPresentationValue.IntegerValue(next))
-                    }.dimensions(layout.integerPlusX, y, FormScreenLayout.INTEGER_BUTTON_WIDTH, FormScreenLayout.BUTTON_HEIGHT).build().also {
-                        it.active = editable && RoomConfigIntegerControl.canIncrease(current = number, editor = editor)
-                        it.tooltip = tooltip
-                    },
-                )
+                addIntegerControls(layout, field, editor, config, y, editable, tooltip)
             }
+        }
+    }
+
+    /**
+     * 建立整數欄位的輸入框與兩側的加減按鈕。加減以目前的輸入為準。沒有通過驗證的輸入在重建後照樣以紅字顯示。
+     *
+     * @param layout 設定頁版面。
+     * @param field 欄位定義。
+     * @param editor 整數輸入範圍與可空規格。
+     * @param config 用於讀取目前值的設定。
+     * @param y 控制項上界。
+     * @param editable 是否允許修改此欄位。
+     * @param tooltip 各控制項的提示。
+     */
+    private fun addIntegerControls(
+        layout: FormScreenLayout,
+        field: GameConfigFieldDefinition,
+        editor: GameConfigEditorSpec.IntegerInput,
+        config: GameConfig,
+        y: Int,
+        editable: Boolean,
+        tooltip: Tooltip,
+    ) {
+        /** 目前的數值。輸入的整數沒有通過驗證時也以它為準，超出 Int 範圍時取最接近的端點，未設定時為 null。 */
+        fun number(): Int? = draft.invalidInput(field.id)?.toBigIntegerOrNull()?.coerceIn(Int.MIN_VALUE.toBigInteger(), Int.MAX_VALUE.toBigInteger())?.toInt()
+            ?: (field.read(draft.config ?: config) as GameConfigPresentationValue.IntegerValue).number
+
+        val decrease = RestartableMarqueeButtonWidget.builder(Component.literal("−")) {
+            val next = RoomConfigIntegerControl.decrement(current = number(), editor = editor, shiftHeld = Screen.hasShiftDown())
+            updateDraft(field, GameConfigPresentationValue.IntegerValue(next))
+        }.dimensions(layout.integerMinusX, y, FormScreenLayout.INTEGER_BUTTON_WIDTH, FormScreenLayout.BUTTON_HEIGHT).build()
+        val increase = RestartableMarqueeButtonWidget.builder(Component.literal("+")) {
+            val next = RoomConfigIntegerControl.increment(current = number(), editor = editor, shiftHeld = Screen.hasShiftDown())
+            updateDraft(field, GameConfigPresentationValue.IntegerValue(next))
+        }.dimensions(layout.integerPlusX, y, FormScreenLayout.INTEGER_BUTTON_WIDTH, FormScreenLayout.BUTTON_HEIGHT).build()
+        val input = CenteredIntegerEditBox(
+            fieldTextRenderer = host.textRenderer,
+            x = layout.integerTextX,
+            y = y,
+            width = layout.integerTextWidth,
+            height = FormScreenLayout.BUTTON_HEIGHT,
+            narration = Component.translatable(field.nameTranslationKey),
+        )
+
+        /** 依目前輸入更新文字顏色與加減按鈕。 */
+        fun refresh() {
+            input.setTextColor(if (draft.isFieldInvalid(field.id)) ScreenRendering.ERROR_TEXT_COLOR else ScreenRendering.TEXT_COLOR)
+            decrease.active = editable && RoomConfigIntegerControl.canDecrease(current = number(), editor = editor)
+            increase.active = editable && RoomConfigIntegerControl.canIncrease(current = number(), editor = editor)
+        }
+        input.setValue(draft.invalidInput(field.id) ?: number()?.toString().orEmpty())
+        input.setEditable(editable)
+        input.active = editable
+        input.setTextColorUneditable(ScreenRendering.MUTED_TEXT_COLOR)
+        refresh()
+        input.setResponder { raw ->
+            updateNumericDraft(field, editor, raw)
+            refresh()
+        }
+        listOf(decrease, input, increase).forEach { widget ->
+            widget.tooltip = tooltip
+            host.addWidget(widget = widget)
         }
     }
 

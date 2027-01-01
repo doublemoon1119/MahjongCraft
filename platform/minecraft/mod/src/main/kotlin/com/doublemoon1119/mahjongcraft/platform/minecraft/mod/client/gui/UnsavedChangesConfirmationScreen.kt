@@ -13,13 +13,15 @@ import net.minecraft.network.chat.Component
  * @property previousScreen 選擇繼續編輯或按 Esc 時返回的畫面。
  * @property onApply 套用變更的動作。呼叫端也負責後續畫面切換。
  * @property onDiscard 放棄變更的動作。呼叫端也負責後續畫面切換。
- * @property changesPreview 套用按鈕的變更預覽提示。null 時不顯示提示。
+ * @property changesPreview 套用按鈕的變更預覽，或不能套用的原因。null 時不顯示提示。
+ * @property canApply 變更是否可以套用。為 false 時套用按鈕不能按。
  */
 internal class UnsavedChangesConfirmationScreen(
     private val previousScreen: Screen,
     private val onApply: () -> Unit,
     private val onDiscard: () -> Unit,
     private val changesPreview: Component? = null,
+    private val canApply: Boolean = true,
 ) : MahjongScreen(Component.translatable(MinecraftClientConfigScreenKeys.UNSAVED_CHANGES_TITLE)) {
     /** 建立套用、放棄與繼續編輯三個按鈕。套用按鈕附上呼叫端提供的變更預覽。 */
     override fun init() {
@@ -29,6 +31,7 @@ internal class UnsavedChangesConfirmationScreen(
             RestartableMarqueeButtonWidget.builder(Component.translatable(MinecraftClientConfigScreenKeys.APPLY_AND_BACK)) { onApply() }
                 .dimensions(left, height / 2, buttonWidth, 20).build().also {
                     it.tooltip = changesPreview?.let(Tooltip::create)
+                    it.active = canApply
                 },
         )
         addRenderableWidget(

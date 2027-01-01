@@ -119,6 +119,9 @@ internal class PlayerStatisticsController(
         }
     }
 
+    /** 最近一次公開範圍或分享動作失敗的狀態。取得對局數據失敗的狀態不記在這裡。 */
+    private var sharingFailure: HistoryBrowseStatus.Failed? = null
+
     /**
      * 改變自己的公開範圍，或分享、停止分享目前的條件。上一個動作還沒有結果時不做事。
      *
@@ -130,8 +133,17 @@ internal class PlayerStatisticsController(
         scope.launch {
             val result = query.changeSharing(action, state.conditions)
             state = when (result) {
-                is PlayerStatisticsResult.Failed -> state.copy(isChangingSharing = false, status = HistoryBrowseStatus.Failed(result.reason))
-                is PlayerStatisticsResult.Loaded -> state.copy(isChangingSharing = false, sharing = PlayerStatisticsSharing.of(result.response, query.now()))
+                is PlayerStatisticsResult.Failed -> {
+                    val failure = HistoryBrowseStatus.Failed(result.reason)
+                    sharingFailure = failure
+                    state.copy(isChangingSharing = false, status = failure)
+                }
+                is PlayerStatisticsResult.Loaded -> state.copy(
+                    isChangingSharing = false,
+                    sharing = PlayerStatisticsSharing.of(result.response, query.now()),
+                    // 只清除上一個公開範圍或分享動作的失敗，取得對局數據的失敗仍要顯示。
+                    status = if (state.response != null && state.status === sharingFailure) HistoryBrowseStatus.Ready else state.status,
+                )
             }
         }
     }

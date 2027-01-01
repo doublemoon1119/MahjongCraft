@@ -210,6 +210,29 @@ class PlayerStatisticsControllerTest {
         assertNull(sharing.remaining(currentTime.milliseconds + 60.seconds))
     }
 
+    /** 分享失敗後改變公開範圍成功時，不再顯示之前的失敗，已經取得的對局數據保留。 */
+    @Test
+    fun `a successful sharing change clears the earlier failure`() = runTest {
+        val fixture = Fixture(this)
+        fixture.controller.refresh()
+        runCurrent()
+        fixture.reply(RULE)
+        fixture.controller.changeSharing(StatisticsSharingActionDto.SHARE)
+        advanceTimeBy(settings.minimumInterval.value)
+        runCurrent()
+        fixture.query.apply(StatisticsSharingResponseDto(sentSharing.last().requestId, errorCode = HistoryQueryErrorCodeDto.NOT_AVAILABLE, sharing = null))
+        runCurrent()
+        assertEquals(HistoryBrowseStatus.Failed(HistoryBrowseFailure.NOT_AVAILABLE), fixture.controller.state.status)
+
+        fixture.controller.changeSharing(StatisticsSharingActionDto.STOP_SHARING)
+        advanceTimeBy(settings.minimumInterval.value)
+        runCurrent()
+        fixture.query.apply(StatisticsSharingResponseDto(sentSharing.last().requestId, errorCode = null, sharing = sharing()))
+        runCurrent()
+        assertEquals(HistoryBrowseStatus.Ready, fixture.controller.state.status)
+        assertNotNull(fixture.controller.state.response)
+    }
+
     /** 釘選立刻顯示；途中又改變時只送最新的內容，失敗時回到伺服器保存的內容。 */
     @Test
     fun `pins are shown at once and only the latest are sent`() = runTest {
