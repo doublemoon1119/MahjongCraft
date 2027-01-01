@@ -228,6 +228,8 @@ mahjongcraft:room_invitation_obstacles S2CChannel to client com.doublemoon1119.m
 mahjongcraft:room_invitation_request C2SChannel to server com.doublemoon1119.mahjongcraft.platform.minecraft.room.invitation.RoomInvitationRequestDto max 256 bytes
 mahjongcraft:round_result S2CChannel to client com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.RoundResultPayloadDto
 mahjongcraft:round_result_identity S2CRoundResultIdentityChannel to client binary frame
+mahjongcraft:server_config_request C2SChannel to server com.doublemoon1119.mahjongcraft.platform.minecraft.config.ServerConfigRequest max 65536 bytes
+mahjongcraft:server_config_response S2CChannel to client com.doublemoon1119.mahjongcraft.platform.minecraft.config.ServerConfigResponse max 65536 bytes
 mahjongcraft:set_auto_sort_hand C2SChannel to server kotlin.Boolean max 64 bytes
 mahjongcraft:settlement_page_confirmation C2SChannel to server com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.SettlementPageConfirmationDto max 256 bytes
 mahjongcraft:statistics_badge_pins_request C2SChannel to server com.doublemoon1119.mahjongcraft.platform.minecraft.statistics.StatisticsBadgePinsRequest max 16384 bytes

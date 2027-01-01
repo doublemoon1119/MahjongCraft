@@ -5,6 +5,8 @@ import com.akuleshov7.ktoml.TomlInputConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.metadata.v0.MinecraftModMetadata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.hud.MouseModeHudLayoutConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.screen.ClientConfigCommand
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.file.moveAtomically
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.file.replaceFileAtomically
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.LoaderPlatform
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.config.ServerConfigCommand

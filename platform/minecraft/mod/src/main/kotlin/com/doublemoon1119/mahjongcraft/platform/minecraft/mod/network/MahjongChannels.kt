@@ -27,6 +27,8 @@ import com.doublemoon1119.mahjongcraft.format.protocol.message.StatisticsSharing
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterHistoryPayload
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterSyncPayload
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterTargetPayload
+import com.doublemoon1119.mahjongcraft.platform.minecraft.config.ServerConfigRequest
+import com.doublemoon1119.mahjongcraft.platform.minecraft.config.ServerConfigResponse
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.DecisionPreviewPayloadDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.ManagedTileClickDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.ObserverDecisionPayloadDto
@@ -149,6 +151,17 @@ object MahjongChannels {
 
     /** 加入伺服器及設定重載後同步的對局數據查詢間隔。 */
     val statisticsQuerySettings = S2CChannel("statistics_query_settings", HistoryQuerySettingsPayload.serializer(), HistoryQueryLimits.REQUEST_BYTES)
+
+    /** 讀取或修改伺服器設定的要求，伺服器依連線的玩家檢查權限。 */
+    val serverConfigRequest = C2SChannel(
+        id = "server_config_request",
+        serializer = ServerConfigRequest.serializer(),
+        rateLimit = C2SRateLimits.serverConfig,
+        maxPayloadBytes = ServerConfigRequest.MAX_BYTES,
+    )
+
+    /** 只送給有權限的要求者的伺服器設定。 */
+    val serverConfigResponse = S2CChannel("server_config_response", ServerConfigResponse.serializer(), ServerConfigRequest.MAX_BYTES)
 
     /** 有界歷史清單要求，不允許攜帶他人的查詢身分。 */
     val historyListRequest = C2SChannel(

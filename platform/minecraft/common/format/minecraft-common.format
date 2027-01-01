@@ -92,7 +92,7 @@ allowTrailingComma = false
 allowComments = false
 
 ## network messages
-roots: com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterHistoryPayload, com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterSyncPayload, com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterTargetPayload, com.doublemoon1119.mahjongcraft.platform.minecraft.decision.DecisionPreviewPayloadDto, com.doublemoon1119.mahjongcraft.platform.minecraft.decision.ManagedTileClickDto, com.doublemoon1119.mahjongcraft.platform.minecraft.decision.ObserverDecisionPayloadDto, com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionSelectionDto, com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionSubmissionResultDto, com.doublemoon1119.mahjongcraft.platform.minecraft.history.HistoryQuerySettingsPayload, com.doublemoon1119.mahjongcraft.platform.minecraft.participant.ResultNamesPayload, com.doublemoon1119.mahjongcraft.platform.minecraft.player.PlayerIdentityPayload, com.doublemoon1119.mahjongcraft.platform.minecraft.room.TableOccupancyPayloadDto, com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.MatchResultPayloadDto, com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.RoundResultPayloadDto, com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.SettlementPageConfirmationDto, com.doublemoon1119.mahjongcraft.platform.minecraft.statistics.PlayerStatisticsPayload, com.doublemoon1119.mahjongcraft.platform.minecraft.statistics.StatisticsBadgePinsRequest, com.doublemoon1119.mahjongcraft.platform.minecraft.statistics.StatisticsBadgePinsResponse, com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableSpaceObstructionPayloadDto, com.doublemoon1119.mahjongcraft.platform.minecraft.tile.handorder.HandOrderEntryPayloadDto, com.doublemoon1119.mahjongcraft.platform.minecraft.tile.handorder.HandOrderResetPayloadDto
+roots: com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterHistoryPayload, com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterSyncPayload, com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterTargetPayload, com.doublemoon1119.mahjongcraft.platform.minecraft.config.ServerConfigRequest, com.doublemoon1119.mahjongcraft.platform.minecraft.config.ServerConfigResponse, com.doublemoon1119.mahjongcraft.platform.minecraft.decision.DecisionPreviewPayloadDto, com.doublemoon1119.mahjongcraft.platform.minecraft.decision.ManagedTileClickDto, com.doublemoon1119.mahjongcraft.platform.minecraft.decision.ObserverDecisionPayloadDto, com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionSelectionDto, com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionSubmissionResultDto, com.doublemoon1119.mahjongcraft.platform.minecraft.history.HistoryQuerySettingsPayload, com.doublemoon1119.mahjongcraft.platform.minecraft.participant.ResultNamesPayload, com.doublemoon1119.mahjongcraft.platform.minecraft.player.PlayerIdentityPayload, com.doublemoon1119.mahjongcraft.platform.minecraft.room.TableOccupancyPayloadDto, com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.MatchResultPayloadDto, com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.RoundResultPayloadDto, com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.SettlementPageConfirmationDto, com.doublemoon1119.mahjongcraft.platform.minecraft.statistics.PlayerStatisticsPayload, com.doublemoon1119.mahjongcraft.platform.minecraft.statistics.StatisticsBadgePinsRequest, com.doublemoon1119.mahjongcraft.platform.minecraft.statistics.StatisticsBadgePinsResponse, com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableSpaceObstructionPayloadDto, com.doublemoon1119.mahjongcraft.platform.minecraft.tile.handorder.HandOrderEntryPayloadDto, com.doublemoon1119.mahjongcraft.platform.minecraft.tile.handorder.HandOrderResetPayloadDto
 ENUM com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryQueryErrorCodeDto
   query_disabled
   access_denied
@@ -142,6 +142,24 @@ CLASS com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterSy
 CLASS com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterTargetPayload
   entityId: kotlin.String
   bound: kotlin.Boolean
+CLASS com.doublemoon1119.mahjongcraft.platform.minecraft.config.ServerConfigRequest
+  requestId: kotlin.String
+  baseline: Map<kotlin.String, kotlin.String>
+  changes: Map<kotlin.String, kotlin.String>
+  confirmed: kotlin.Boolean
+CLASS com.doublemoon1119.mahjongcraft.platform.minecraft.config.ServerConfigResponse
+  requestId: kotlin.String
+  result: com.doublemoon1119.mahjongcraft.platform.minecraft.config.ServerConfigResponseResult
+  values: Map<kotlin.String, kotlin.String>
+  ruleModuleIds: List<kotlin.String>
+  detail: kotlin.String
+ENUM com.doublemoon1119.mahjongcraft.platform.minecraft.config.ServerConfigResponseResult
+  ACCEPTED
+  NO_PERMISSION
+  STALE
+  FILE_CHANGED
+  CONFIRMATION_REQUIRED
+  FAILED
 ENUM com.doublemoon1119.mahjongcraft.platform.minecraft.decision.DecisionPlayerRelationDto
   LEFT
   ACROSS

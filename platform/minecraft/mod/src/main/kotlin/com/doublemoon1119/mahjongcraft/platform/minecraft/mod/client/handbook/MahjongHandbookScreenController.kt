@@ -1,9 +1,11 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.handbook
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftClientConfigScreenKeys
+import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfigScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.handbook.MinecraftHandbookScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.catalogue.RuleCatalogueScreenController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.screen.MahjongClientConfigScreenController
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.server.ServerConfigScreenController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.GuideScreenController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.screen.HistoryScreenController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientEvents
@@ -31,13 +33,15 @@ import org.lwjgl.glfw.GLFW
  * @property statisticsScreens 對局數據畫面的開啟入口。
  * @property ruleCatalogueScreens 規則一覽畫面的開啟入口。
  * @property guideScreens 「如何開始」畫面的開啟入口。
+ * @property serverConfigScreens 伺服器設定畫面的開啟入口，只提供給可以調整的玩家。
  */
-class MahjongHandbookScreenController(
+class MahjongHandbookScreenController internal constructor(
     private val configScreens: MahjongClientConfigScreenController,
     private val historyScreens: HistoryScreenController,
     private val statisticsScreens: PlayerStatisticsScreenController,
     private val ruleCatalogueScreens: RuleCatalogueScreenController,
     private val guideScreens: GuideScreenController,
+    private val serverConfigScreens: ServerConfigScreenController,
 ) {
     /** 開啟麻將手冊的按鍵，預設分號。 */
     private lateinit var openKeyBinding: KeyMapping
@@ -106,7 +110,7 @@ class MahjongHandbookScreenController(
     }
 
     /** 依顯示順序排列的入口。 */
-    private fun entries(): List<HandbookEntry> = listOf(
+    private fun entries(): List<HandbookEntry> = listOfNotNull(
         HandbookEntry(
             icon = ItemStack(ModBlocks.woodenMahjongTable),
             titleKey = MinecraftHandbookScreenKeys.GUIDE,
@@ -137,6 +141,13 @@ class MahjongHandbookScreenController(
             descriptionKey = MinecraftHandbookScreenKeys.CLIENT_CONFIG_DESCRIPTION,
             open = configScreens::openFrom,
         ),
+        HandbookEntry(
+            icon = ItemStack(Items.COMMAND_BLOCK),
+            titleKey = MinecraftServerConfigScreenKeys.OPEN,
+            descriptionKey = MinecraftServerConfigScreenKeys.OPEN_DESCRIPTION,
+            requirementKey = MinecraftServerConfigScreenKeys.REQUIREMENT,
+            open = serverConfigScreens::open,
+        ).takeIf { serverConfigScreens.isPermitted() },
     )
 
     /** 依目前的按鍵綁定產生開啟方式的提示。按鍵名稱以黃色標出，不加括號，綁定符號鍵時也看得清楚。 */

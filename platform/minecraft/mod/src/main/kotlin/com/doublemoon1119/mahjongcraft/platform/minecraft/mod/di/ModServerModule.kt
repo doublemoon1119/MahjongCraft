@@ -82,9 +82,11 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.concurrency
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.concurrency.ServerThreadCoroutineDispatchers
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.concurrency.SessionBackgroundScope
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.config.LoaderServerConfigPathProvider
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.config.ServerConfigChangeService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.config.ServerConfigCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.config.ServerConfigManager
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.config.ServerConfigPathProvider
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.config.ServerConfigRequestService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.dice.EntityMahjongDiceRollPresenter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.EntitySpawnGateway
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.MahjongTileCollisionService
@@ -364,6 +366,8 @@ val modServerModule = module {
         scoped<LoaderServerConfigPathProvider>() bind ServerConfigPathProvider::class
         scoped<ServerConfigCommand>()
         scoped<ServerConfigManager>()
+        scoped<ServerConfigChangeService>()
+        scoped<ServerConfigRequestService>()
 
         scoped<EntityMahjongDiceRollPresenter>() bind MahjongDiceRollPresenter::class
         scoped {

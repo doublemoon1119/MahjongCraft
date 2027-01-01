@@ -31,6 +31,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.scre
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.screen.HudLayoutCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.screen.MahjongClientConfigScreenController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.screen.ThemeCommand
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.server.ClientServerConfigRequests
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.server.ServerConfigScreenController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.development.ClientResultObservers
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.ClientResultInbox
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.PlayerDecisionHudController
@@ -190,6 +192,7 @@ class MahjongCraftClientBootstrap(
         koin.get<RoomConfigScreenCommand>().register(events)
         initializeClientConfig(clientConfigStore)
         koin.get<MahjongClientConfigScreenController>().register(events)
+        koin.get<ServerConfigScreenController>().register(events)
         koin.get<TileLabelCommand>().register(events)
         koin.get<HandSortCommand>().register(events)
         koin.get<AutomaticControlCommand>().register(events)
@@ -266,6 +269,8 @@ class MahjongCraftClientBootstrap(
         MahjongChannels.statisticsBadgePinsResponse.registerClientReceiver(json) { response -> playerStatistics.apply(response) }
         MahjongChannels.statisticsPlayersResponse.registerClientReceiver(json) { response -> playerStatistics.apply(response) }
         MahjongChannels.statisticsQuerySettings.registerClientReceiver(json, playerStatistics.settings::apply)
+        val serverConfigRequests = koin.get<ClientServerConfigRequests>()
+        MahjongChannels.serverConfigResponse.registerClientReceiver(json, serverConfigRequests::receive)
         val networkRegistries = koin.get<NetworkDtoRegistries>()
         val stateStore = koin.get<ClientMahjongStateStore>()
         val characterState = koin.get<AiCharacterClientStateStore>()
@@ -309,6 +314,7 @@ class MahjongCraftClientBootstrap(
             clearHistoryQueries = historyQueries::clear,
             clearHistoryArchiveStatus = historyArchiveStatus::clear,
             clearPlayerStatistics = playerStatistics::clear,
+            clearServerConfigRequests = serverConfigRequests::clear,
             clearProfiles = profileResolver::clearSession,
             clearHistoryChatEntries = historyChatEntries::clear,
             clearResults = resultInbox::clear,

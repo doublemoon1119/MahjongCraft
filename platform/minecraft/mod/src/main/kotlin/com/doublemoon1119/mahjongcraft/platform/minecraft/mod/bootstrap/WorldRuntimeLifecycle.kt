@@ -260,6 +260,7 @@ class WorldRuntimeLifecycle(
         services.historyQueries.register(worldEvents, runtime.packets)
         services.statisticsQueries.register(worldEvents, runtime.packets)
         services.statisticsTotals.registerEvents(worldEvents)
+        services.configRequests.register(runtime.packets)
     }
 
     /**

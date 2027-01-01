@@ -61,6 +61,7 @@ Tiles are written as in `5m`. When you hold several copies of a tile, the others
 | `/mahjongcraft_client config reload` | Reads the client settings file again. |
 | `/mahjongcraft_client config set <setting>` | Shows a client setting and the values it accepts. |
 | `/mahjongcraft_client config set <setting> <value>` | Changes a client setting, such as `set mouse_mode_zoom 90` or `set choice_sound off`. |
+| `/mahjongcraft_client server_config screen` | Opens the server settings. Needs the same permission as `/mahjongcraft config`. |
 | `/mahjongcraft_client room_config screen` | Opens the settings of the room you are in. |
 | `/mahjongcraft_client theme screen` | Opens the theme screen. |
 | `/mahjongcraft_client theme set <theme>` | Changes the theme. |
@@ -80,7 +81,8 @@ The positions of the HUD panels cannot be changed with `config set`. Drag them i
 
 ## Server administration
 
-These commands need permission level 2 and also work from the server console.
+These commands need permission level 2 and also work from the server console. The owner of a single-player world can use
+`/mahjongcraft config` without cheats.
 
 | Command | What it does |
 | --- | --- |
@@ -88,11 +90,19 @@ These commands need permission level 2 and also work from the server console.
 | `/mahjongcraft table abort <table>` | Aborts the match at a table at once. Nothing is scored, and the players return to the room. |
 | `/mahjongcraft config show` | Shows the server settings. |
 | `/mahjongcraft config reload` | Reads the server settings file again. |
+| `/mahjongcraft config set <setting>` | Explains a server setting and lists the values it accepts. |
+| `/mahjongcraft config set <setting> <value>` | Changes a server setting, such as `set inactive-players.rounds 3`. |
 | `/mahjongcraft history status` | Shows the state of the match history database. |
 | `/mahjongcraft history retry` | Connects to the match history database again. |
 | `/mahjongcraft history storage` | Shows how much space the match history uses. |
 | `/mahjongcraft history cleanup preview` | Shows what a cleanup would delete, without deleting it. |
 | `/mahjongcraft history cleanup run` | Deletes old match history. It checks again what to delete, so the result can differ from an earlier preview. |
+
+`<setting>` in `config set` is the section and the name in the server settings file, such as `history.max-matches`.
+The command changes only that value in the file and keeps your comments, except comments inside a list that it
+replaces. For `rules.selectable`, write the rules separated by spaces, or `all`. Changes that delete match history or
+stop recording it need `confirm` at the end. If you edited the file yourself, run `config reload` first. The same
+settings are in the handbook under Server Settings, for players with the permission.
 
 `<table>` in `table abort` is the position of the table, such as `120_64_-35`. A table outside the Overworld starts with
 its dimension, such as `minecraft:the_nether/120_64_-35`, and a table whose position is unknown is named by the ID that

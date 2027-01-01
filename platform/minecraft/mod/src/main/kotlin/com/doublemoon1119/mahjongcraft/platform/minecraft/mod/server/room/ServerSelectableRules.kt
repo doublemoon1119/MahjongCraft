@@ -29,6 +29,10 @@ class ServerSelectableRules(
     /** 已經記過警告的設定清單。 */
     private val warnedConfiguration = AtomicReference<List<String>?>(null)
 
+    /** 可以開放的全部規則模組 ID，不受目前設定影響。 */
+    val availableRuleModuleIds: List<String>
+        get() = presentations.ruleModuleIds.filter { presentations.find(it)?.selectable == true }
+
     /**
      * 目前開放的規則。
      *
@@ -36,8 +40,7 @@ class ServerSelectableRules(
      */
     fun current(): SelectableRules {
         val configured = configState.current.selectableRuleModuleIds
-        val selectable = presentations.ruleModuleIds.filter { presentations.find(it)?.selectable == true }
-        val rules = SelectableRules.resolve(configured = configured, selectable = selectable)
+        val rules = SelectableRules.resolve(configured = configured, selectable = availableRuleModuleIds)
         if (rules.ignoredRuleModuleIds.isNotEmpty() && warnedConfiguration.getAndSet(configured) != configured) {
             logger.warn(
                 "Ignored unknown or unselectable rules in rules.selectable: {}; open rules: {}",

@@ -10,6 +10,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfigState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfigTomlCodec
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfigUpdateResult
+import com.doublemoon1119.mahjongcraft.platform.minecraft.config.ServerConfigSetting
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.history.retentionPolicy
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world.WorldOpenCheck
 import kotlinx.coroutines.CancellationException
@@ -26,6 +27,8 @@ import kotlinx.coroutines.runBlocking
 import net.minecraft.server.MinecraftServer
 import java.nio.file.Files
 import java.nio.file.Path
+import java.nio.file.attribute.PosixFileAttributeView
+import java.nio.file.attribute.PosixFilePermissions
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
@@ -99,6 +102,119 @@ class ServerConfigManagerTest {
         assertTrue(fixture.manager.formattedCurrentToml().contains("policy = \"leave_immediately\""))
         assertTrue(fixture.manager.formattedCurrentToml().contains("physical-collision-enabled = false"))
         assertFalse(fixture.manager.formattedCurrentToml().contains("#"))
+    }
+
+    /** 修改只換掉設定檔中的值，註解保留，立即生效並更新錄製政策，也不留下暫存檔。 */
+    @Test
+    fun `a change is written in place and applied`() = withFixture { fixture ->
+        fixture.manager.attach(fixture.location)
+        val content = Files.readString(fixture.path)
+        val baseline = ServerConfigSetting.valuesOf(fixture.manager.current)
+
+        val changes = mapOf(ServerConfigSetting.HISTORY_ENABLED to "off", ServerConfigSetting.TILE_COLLISION to "off")
+        val result = assertIs<ServerConfigChangeResult.Applied>(fixture.manager.update(baseline, changes, confirmed = true))
+
+        assertEquals(result.after, fixture.state.current)
+        assertEquals(baseline + changes, ServerConfigSetting.valuesOf(fixture.state.current))
+        assertFalse(fixture.store.isHistoryRecordingEnabled)
+        val updated = Files.readString(fixture.path)
+        assertEquals(content.lines().size, updated.lines().size)
+        assertEquals(changes.size, content.lines().zip(updated.lines()).count { (before, after) -> before != after })
+        assertEquals(listOf(fixture.path.fileName.toString()), Files.list(fixture.path.parent).use { files -> files.map { it.fileName.toString() }.toList() })
+        assertIs<MinecraftServerConfigUpdateResult.Success>(fixture.manager.reload())
+        assertEquals(result.after, fixture.state.current)
+    }
+
+    /** 讀取之後、替換之前才存檔的修改不會被蓋掉，也不留下暫存檔。 */
+    @Test
+    fun `a file saved during the change is kept`() = withFixture { fixture ->
+        fixture.manager.attach(fixture.location)
+        val edited = Files.readString(fixture.path) + "# edited\n"
+        fixture.checkHook.set { Files.writeString(fixture.path, edited) }
+
+        val result = fixture.manager.update(baseline = emptyMap(), changes = mapOf(ServerConfigSetting.TILE_COLLISION to "off"), confirmed = false)
+
+        assertEquals(ServerConfigChangeResult.FileChanged, result)
+        assertEquals(edited, Files.readString(fixture.path))
+        assertTrue(fixture.state.current.mahjongTilePhysicalCollisionEnabled)
+        assertEquals(1, Files.list(fixture.path.parent).use { it.count() })
+    }
+
+    /** 設定檔是唯讀時不修改，檔案仍是唯讀。 */
+    @Test
+    fun `a read only file is not replaced`() = withFixture { fixture ->
+        fixture.manager.attach(fixture.location)
+        val content = Files.readString(fixture.path)
+        assertTrue(fixture.path.toFile().setWritable(false))
+        try {
+            // 以管理者身分執行時，唯讀檔案仍可寫入，無法測試。
+            if (Files.isWritable(fixture.path)) return@withFixture
+            val result = fixture.manager.update(baseline = emptyMap(), changes = mapOf(ServerConfigSetting.TILE_COLLISION to "off"), confirmed = false)
+
+            assertIs<ServerConfigChangeResult.Failed>(result)
+            assertEquals(content, Files.readString(fixture.path))
+            assertFalse(Files.isWritable(fixture.path))
+            assertTrue(fixture.state.current.mahjongTilePhysicalCollisionEnabled)
+        } finally {
+            fixture.path.toFile().setWritable(true)
+        }
+    }
+
+    /** 修改後保留設定檔原本的存取權限。只在支援 POSIX 權限的檔案系統上測試。 */
+    @Test
+    fun `a change keeps the file permissions`() = withFixture { fixture ->
+        fixture.manager.attach(fixture.location)
+        if (Files.getFileAttributeView(fixture.path, PosixFileAttributeView::class.java) == null) return@withFixture
+        val permissions = PosixFilePermissions.fromString("rw-rw----")
+        Files.setPosixFilePermissions(fixture.path, permissions)
+
+        assertIs<ServerConfigChangeResult.Applied>(
+            value = fixture.manager.update(baseline = emptyMap(), changes = mapOf(ServerConfigSetting.TILE_COLLISION to "off"), confirmed = false),
+        )
+        assertEquals(permissions, Files.getPosixFilePermissions(fixture.path))
+    }
+
+    /** 值相同時不寫入，結果前後相同。 */
+    @Test
+    fun `setting the current value changes nothing`() = withFixture { fixture ->
+        fixture.manager.attach(fixture.location)
+
+        val result = assertIs<ServerConfigChangeResult.Applied>(
+            value = fixture.manager.update(baseline = emptyMap(), changes = mapOf(ServerConfigSetting.HISTORY_ENABLED to "on"), confirmed = false),
+        )
+
+        assertEquals(result.before, result.after)
+    }
+
+    /** 沒有確認、根據的值過期、檔案在外面改過、檔案損壞與存檔已停止時，檔案與生效的設定都不變。 */
+    @Test
+    fun `refused changes leave the file and config alone`() = withFixture { fixture ->
+        fixture.manager.attach(fixture.location)
+        val content = Files.readString(fixture.path)
+        val before = fixture.state.current
+        val changes = mapOf(ServerConfigSetting.HISTORY_ENABLED to "off")
+        val harmless = mapOf(ServerConfigSetting.TILE_COLLISION to "off")
+
+        assertIs<ServerConfigChangeResult.ConfirmationRequired>(fixture.manager.update(baseline = emptyMap(), changes = changes, confirmed = false))
+        assertEquals(
+            expected = ServerConfigChangeResult.Stale,
+            actual = fixture.manager.update(baseline = mapOf(ServerConfigSetting.TILE_COLLISION to "off"), changes = changes, confirmed = true),
+        )
+        fixture.worldOpen.set(false)
+        assertIs<ServerConfigChangeResult.Failed>(fixture.manager.update(baseline = emptyMap(), changes = harmless, confirmed = false))
+        fixture.worldOpen.set(true)
+        assertEquals(content, Files.readString(fixture.path))
+
+        val edited = content.replace("rounds = 2", "rounds = 3")
+        Files.writeString(fixture.path, edited)
+        assertEquals(ServerConfigChangeResult.FileChanged, fixture.manager.update(baseline = emptyMap(), changes = harmless, confirmed = false))
+        assertEquals(edited, Files.readString(fixture.path))
+
+        Files.writeString(fixture.path, "broken")
+        assertIs<ServerConfigChangeResult.Failed>(fixture.manager.update(baseline = emptyMap(), changes = harmless, confirmed = false))
+        assertEquals("broken", Files.readString(fixture.path))
+        assertEquals(before, fixture.state.current)
+        assertTrue(fixture.store.isHistoryRecordingEnabled)
     }
 
     /** 存檔停止後才提交的重載不改變任何值：記憶體設定、錄製政策與牌譜保留政策都維持原值，結果不是成功。 */

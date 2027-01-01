@@ -79,6 +79,10 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
   opening the settings screen.
 - `/mahjongcraft table list` and `/mahjongcraft table abort` let server administrators list the running matches and
   abort one, also from the console and for tables that are not loaded.
+- Change the server settings in the game: the handbook has a Server Settings entry for players with permission level 2 and
+  for the owner of a single-player world. `/mahjongcraft_client server_config screen` opens it too, and
+  `/mahjongcraft config set` changes a setting by command, also from the console. Comments in the settings file are kept,
+  and changes that delete match history ask for confirmation.
 - `/mahjongcraft_client theme` and `/mahjongcraft_client hud_layout` change the theme and open the theme screen and the
   HUD layout editor. The `label` and `hand_sort` commands accept `on` and `off` besides `toggle`.
 - `/mahjongcraft_client config set` changes a client setting without opening the settings screen, and
@@ -241,6 +245,9 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
 - `/mahjongcraft room config` 現在可以更換規則與玩法、修改房間的每一項設定並重設為預設值，不必開啟設定畫面。
 - `/mahjongcraft table list` 與 `/mahjongcraft table abort` 讓伺服器管理員列出進行中的對局並中止其中一場，主控台也能使用，
   牌桌所在的區塊不必載入。
+- 在遊戲內調整伺服器設定：權限等級 2 的玩家與單人世界的擁有者，可以從麻將手冊的「伺服器設定」開啟畫面，也可以用
+  `/mahjongcraft_client server_config screen` 開啟；`/mahjongcraft config set` 以指令修改設定，主控台也能使用。
+  設定檔中的註解會保留，會刪除對局歷史的修改需要再次確認。
 - `/mahjongcraft_client theme` 與 `/mahjongcraft_client hud_layout` 可以更換主題、開啟主題畫面與 HUD 位置編輯器。
   `label` 與 `hand_sort` 指令除了 `toggle`，也能用 `on` 與 `off`。
 - `/mahjongcraft_client config set` 可以直接修改用戶端設定，不必開啟設定畫面；`/mahjongcraft_client mouse_mode`

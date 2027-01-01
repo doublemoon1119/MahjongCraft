@@ -24,6 +24,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.concurrency
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.concurrency.SessionBackgroundScope
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.config.ServerConfigCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.config.ServerConfigManager
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.config.ServerConfigRequestService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.MahjongTileCollisionService
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.CommittedFactsDispatcher
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.ServerThreadGamePresentationPublisher
@@ -171,6 +172,7 @@ import com.doublemoon1119.mahjongcraft.storage.history.sqlite.HistoryOutboxWrite
  * @property historyCommand 牌譜指令的處理。
  * @property tableAdminCommand 管理進行中牌桌的指令的處理。
  * @property configCommand 設定指令的處理。
+ * @property configRequests 設定畫面要求的處理。
  * @property warmUp 伺服器啟動後在背景跑的熱身。
  * @property selectableRules 目前開放的規則與它們的新房間設定。
  */
@@ -254,6 +256,7 @@ class WorldEntryServices internal constructor(
     val historyCommand: HistoryCommand,
     val tableAdminCommand: TableAdminCommand,
     val configCommand: ServerConfigCommand,
+    internal val configRequests: ServerConfigRequestService,
     internal val warmUp: ServerWarmUp,
     internal val selectableRules: ServerSelectableRules,
 ) {
