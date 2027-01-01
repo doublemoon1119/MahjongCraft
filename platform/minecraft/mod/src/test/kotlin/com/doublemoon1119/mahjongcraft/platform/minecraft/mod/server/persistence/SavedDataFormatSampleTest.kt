@@ -84,17 +84,19 @@ class SavedDataFormatSampleTest {
         assertEquals(FormatContractFiles.read(path).toList(), write(restored.writeData(CompoundTag())).toList(), "Sample $path changed after a read and write")
     }
 
-    /** 0.4.0 寫出的牌局存檔能完整讀回：對局、AI 角色與待寫入的牌譜事件都在，再存一次也不會遺漏。 */
+    /** 已發布版本寫出的牌局存檔能完整讀回：對局、AI 角色與待寫入的牌譜事件都在，再存一次也不會遺漏。 */
     @Test
-    fun `an authoritative state written by 0_4_0 is readable`() {
-        val restored = MahjongAuthoritativeSavedData.fromNbt(read("samples/v0.4.0/authoritative-saved-data.nbt"), codec, testCharacterRegistry())
+    fun `authoritative states written by released versions are readable`() {
+        listOf("v0.4.0", "v0.4.1").forEach { version ->
+            val restored = MahjongAuthoritativeSavedData.fromNbt(read("samples/$version/authoritative-saved-data.nbt"), codec, testCharacterRegistry())
 
-        assertNull(restored.characterDataFailure)
-        assertEquals(1, restored.snapshot.games.size)
-        assertTrue(restored.snapshot.historyRecordingState.pendingEvents.isNotEmpty(), "The pending history events were not read")
-        val saved = restored.writeData(CompoundTag())
-        assertTrue(saved.contains(MahjongAuthoritativeSavedData.NBT_KEY_CHARACTERS), "The AI characters were not kept")
-        assertEquals(saved, MahjongAuthoritativeSavedData.fromNbt(saved, codec, testCharacterRegistry()).writeData(CompoundTag()))
+            assertNull(restored.characterDataFailure, version)
+            assertEquals(1, restored.snapshot.games.size, version)
+            assertTrue(restored.snapshot.historyRecordingState.pendingEvents.isNotEmpty(), "The pending history events of $version were not read")
+            val saved = restored.writeData(CompoundTag())
+            assertTrue(saved.contains(MahjongAuthoritativeSavedData.NBT_KEY_CHARACTERS), "The AI characters of $version were not kept")
+            assertEquals(saved, MahjongAuthoritativeSavedData.fromNbt(saved, codec, testCharacterRegistry()).writeData(CompoundTag()), version)
+        }
     }
 
     /**

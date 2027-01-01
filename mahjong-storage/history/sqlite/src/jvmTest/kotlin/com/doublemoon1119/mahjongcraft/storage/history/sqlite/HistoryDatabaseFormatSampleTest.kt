@@ -66,25 +66,29 @@ class HistoryDatabaseFormatSampleTest {
         assertDatabaseSampleReadable(withFrames)
     }
 
-    /** 0.4.0 寫出的牌譜資料庫能開啟：封存的重播能完整解碼，待封存事件都能還原成事件。 */
+    /** 已發布版本寫出的牌譜資料庫能開啟：封存的重播能完整解碼，待封存事件都能還原成事件。 */
     @Test
-    fun `a history database written by 0_4_0 is readable`() = runBlocking<Unit> {
-        val copy = copyOf("samples/v0.4.0/history-database.sqlite")
-        withDatabase(copy) { store ->
-            assertTrue(frameCount(readReplayText(copy, store.readReplayIds().single())) > 0, "The replay lost its step frames")
-            assertPendingEventsReadable(store)
+    fun `history databases written by released versions are readable`() = runBlocking<Unit> {
+        RELEASED_VERSIONS.forEach { version ->
+            val copy = copyOf("samples/$version/history-database.sqlite")
+            withDatabase(copy) { store ->
+                assertTrue(frameCount(readReplayText(copy, store.readReplayIds().single())) > 0, "The $version replay lost its step frames")
+                assertPendingEventsReadable(store)
+            }
         }
     }
 
-    /** 0.4.0 寫出的重播能完整解碼，有與沒有交易中間畫面的兩份內容形狀相同。 */
+    /** 已發布版本寫出的重播能完整解碼，有與沒有交易中間畫面的兩份內容形狀相同。 */
     @Test
-    fun `replays written by 0_4_0 are readable`() = runBlocking<Unit> {
-        val withFrames = readReplaySample("samples/v0.4.0/replay-with-frames.json.gz")
-        val withoutFrames = readReplaySample("samples/v0.4.0/replay-without-frames.json.gz")
+    fun `replays written by released versions are readable`() = runBlocking<Unit> {
+        RELEASED_VERSIONS.forEach { version ->
+            val withFrames = readReplaySample("samples/$version/replay-with-frames.json.gz")
+            val withoutFrames = readReplaySample("samples/$version/replay-without-frames.json.gz")
 
-        assertTrue(frameCount(withFrames) > 0)
-        assertEquals(0, frameCount(withoutFrames))
-        assertEquals(shape(withFrames).map { it.size }, shape(withoutFrames).map { it.size })
+            assertTrue(frameCount(withFrames) > 0)
+            assertEquals(0, frameCount(withoutFrames))
+            assertEquals(shape(withFrames).map { it.size }, shape(withoutFrames).map { it.size })
+        }
     }
 
     /**
@@ -303,6 +307,9 @@ class HistoryDatabaseFormatSampleTest {
     }
 
     private companion object {
+        /** 保留了牌譜範例的已發布版本。 */
+        val RELEASED_VERSIONS: List<String> = listOf("v0.4.0", "v0.4.1")
+
         /** 資料庫範例。 */
         const val DATABASE: String = "samples/history-database.sqlite"
 

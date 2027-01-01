@@ -1,11 +1,20 @@
 package com.doublemoon1119.mahjongcraft.flow.server.game.simulation
 
+import com.doublemoon1119.mahjongcraft.flow.common.game.event.PublicGameActionIds
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransition
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionSubmission
 import com.doublemoon1119.mahjongcraft.format.persistence.state.AuthoritativeStatePersistenceCodec
 import com.doublemoon1119.mahjongcraft.format.testing.FormatContractFiles
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
+import com.doublemoon1119.mahjongcraft.logic.table.RoundConclusion
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
+import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
+import com.doublemoon1119.mahjongcraft.rules.hongkong.flow.server.HongKongFlowerRuleDecisionResolver
+import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.HongKongRuleModule
+import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.config.HongKongRuleConfig
+import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.config.HongKongRuleModuleIds
+import com.doublemoon1119.mahjongcraft.rules.hongkong.logic.flower.HongKongFlowerRuleDecisionIds
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanPlayerTileAreaIds
 import com.doublemoon1119.mahjongcraft.rules.testing.bundledComponentValidator
 import com.doublemoon1119.mahjongcraft.rules.testing.bundledPersistenceRegistries
@@ -61,6 +70,47 @@ class ReleasedSaveSimulationTest {
         val moved = firstRound.first { state -> state.wonTileIds(winner.id).isNotEmpty() }
         assertTrue(wonTile.id in moved.wonTileIds(winner.id), "The self drawn tile was not set aside first")
         assertTrue(firstRound.dropWhile { it !== moved }.all { wonTile.id in it.wonTileIds(winner.id) }, "The self drawn tile left the winner's area")
+    }
+
+    /** 0.4.1 台灣麻將的存檔能打完整場：一局剛結束時、剛摸到花牌等待補牌時，以及開著牌譜記錄時。 */
+    @Test
+    fun `Taiwan matches saved by 0_4_1 play to their end`() = runTest {
+        listOf("taiwan", "taiwan-drawn-flower", "taiwan-with-history").forEach { name -> playToEnd(readGame("samples/v0.4.1/authoritative-state-$name.json")) }
+        val recording = readState("samples/v0.4.1/authoritative-state-taiwan-with-history.json").historyRecordingState
+        assertTrue(recording.pendingEvents.isNotEmpty(), "The pending history events were not read")
+        assertTrue(recording.transfersByMatchId.values.single().lastAcceptedBatch.isNotEmpty(), "The last transferred batch was not read")
+    }
+
+    /** 0.4.1 四川麻將的存檔能打完整場，牌河中被鳴走的牌仍是被鳴走。 */
+    @Test
+    fun `a Sichuan match saved by 0_4_1 plays to its end`() = runTest {
+        val game = readGame("samples/v0.4.1/authoritative-state-sichuan.json")
+        assertEquals(2, game.tableState.players.sumOf { player -> player.discardPile.entries.count { it.isTaken } })
+
+        playToEnd(game)
+    }
+
+    /** 0.4.1 香港麻將停在閒家第一次摸牌前詢問花糊的存檔：能打完整場，花糊、放棄與逾時都照原本的選擇處理。 */
+    @Test
+    fun `a Hong Kong match saved by 0_4_1 while asking for the opening flower win goes on`() = runTest {
+        val game = readGame("samples/v0.4.1/authoritative-state-hongkong-opening-flower-win.json")
+        val decision = assertNotNull(game.pendingRuleDecision)
+        val asked = decision.participantPlayerIds.single()
+        val module = HongKongRuleModule(HongKongRuleModuleIds.HONG_KONG, game.tableState.config as HongKongRuleConfig)
+        fun answer(submission: RuleDecisionSubmission) = HongKongFlowerRuleDecisionResolver.resolve(
+            tableState = game.tableState,
+            decision = decision.copy(submissionsByPlayerId = mapOf(asked to submission)),
+            ruleModule = module,
+        )
+
+        val won = answer(RuleDecisionSubmission.Choice(PublicGameActionIds.TSUMO))
+        assertEquals(setOf(asked), assertIs<RoundConclusion.Win>(assertIs<TurnPhase.RoundOver>(won.tableState.turnPhase).conclusion).winnerPlayerIds)
+        val timedOut = HongKongFlowerRuleDecisionResolver.fallbackSubmission(game.tableState, decision, asked, module)
+        assertEquals(RuleDecisionSubmission.Choice(HongKongFlowerRuleDecisionIds.PASS_FLOWER_WIN), timedOut)
+        val passed = answer(timedOut)
+        assertNull(passed.nextStep)
+        assertEquals(TurnPhase.AwaitingDraw, passed.tableState.turnPhase)
+        playToEnd(game)
     }
 
     /**
