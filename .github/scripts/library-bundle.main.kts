@@ -9,7 +9,8 @@
 //
 // Usage: kotlinr library-bundle.main.kts <command> --name value ...
 //
-// require-ci  Fails unless every given workflow passed on the commit on main in its first attempt without skipping a job.
+// require-ci  Fails unless every given workflow passed on the commit on the given branch in its first attempt without
+//             skipping a job.
 //             The newest run of a workflow counts. Finished runs that chose only some of the tests are left out: their
 //             result job is named "<workflow name> partial result".
 //             --repository <owner/name> --commit <SHA> --workflows <file,file>; GITHUB_TOKEN
@@ -154,6 +155,7 @@ fun checkBundle(options: Map<String, String>) {
 
 fun requireCi(options: Map<String, String>) {
     val commit = options.required("commit")
+    val branch = options.required("branch")
 
     // GitHub does not promise that the jobs of a repeated attempt include those that were not repeated. The jobs are read
     // from the first attempt by its number, in case the run is repeated in this moment.
@@ -161,22 +163,22 @@ fun requireCi(options: Map<String, String>) {
     val problems = options.required("workflows").split(",").mapNotNull { workflow ->
         // The name of a run is its own title where the workflow sets "run-name", so the jobs are named after the workflow.
         val name = (github(options, "actions/workflows/$workflow") as Map<*, *>)["name"]
-        val runs = objects((github(options, "actions/workflows/$workflow/runs?head_sha=$commit&branch=main&per_page=100") as Map<*, *>)["workflow_runs"])
+        val runs = objects((github(options, "actions/workflows/$workflow/runs?head_sha=$commit&branch=${URLEncoder.encode(branch, Charsets.UTF_8)}&per_page=100") as Map<*, *>)["workflow_runs"])
         val (run, answer) = runs.asSequence()
-            .filter { it["head_sha"] == commit && it["head_branch"] == "main" && it["event"] in setOf("push", "workflow_dispatch") }
+            .filter { it["head_sha"] == commit && it["head_branch"] == branch && it["event"] in setOf("push", "workflow_dispatch") }
             .sortedByDescending { it["run_number"] as Long }
             .map { run -> run to if (run["status"] == "completed") firstJobs(run) else null }
             .firstOrNull { (run, answer) -> answer == null || objects(answer["jobs"]).none { it["name"] == "$name partial result" } }
-            ?: return@mapNotNull "$workflow has not run completely on $commit on main"
+            ?: return@mapNotNull "$workflow has not run completely on $commit on $branch"
         val address = run["html_url"]
         if (answer == null || run["conclusion"] != "success") return@mapNotNull "$workflow: ${run["status"]}, ${run["conclusion"]} ($address)"
-        if (run["run_attempt"] != 1L) return@mapNotNull "$workflow was repeated. Start the workflow by hand on main to run every job in one attempt ($address)"
+        if (run["run_attempt"] != 1L) return@mapNotNull "$workflow was repeated. Start the workflow by hand on $branch to run every job in one attempt ($address)"
         val jobs = objects(answer["jobs"])
         val unfinished = jobs.filter { it["conclusion"] != "success" }.map { "${it["name"]}: ${it["conclusion"]}" }
         when {
             answer["total_count"] != jobs.size.toLong() -> "$workflow has ${answer["total_count"]} jobs, but only ${jobs.size} were listed"
             jobs.none { it["name"] == "$name result" } -> "$workflow has no result job ($address)"
-            unfinished.isNotEmpty() -> "$workflow did not run everything: $unfinished. Start the workflow by hand on main to run every job ($address)"
+            unfinished.isNotEmpty() -> "$workflow did not run everything: $unfinished. Start the workflow by hand on $branch to run every job ($address)"
             else -> null.also { println("$workflow passed with ${jobs.size} jobs: $address") }
         }
     }

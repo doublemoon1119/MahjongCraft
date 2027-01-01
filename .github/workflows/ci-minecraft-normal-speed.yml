@@ -2,8 +2,8 @@
 # up, so a problem that only shows at normal speed, such as one in an animation or a countdown, appears only here.
 #
 # - It is started by hand, on any branch that contains this file, with the button "Run workflow" on the Actions page.
-# - Before a release it must pass on the released commit on main with every target and test, which the release workflow
-#   checks. A run of one target or one kind of test does not count, and does not hide an earlier complete run.
+# - Before a release it must pass on the released commit, on the branch that is released, with every target and test. The
+#   release workflow checks this. A run of one target or one kind of test does not count, and does not hide an earlier complete run.
 # - The server test also runs sped up, so both speeds of the same commit are compared.
 name: CI (Minecraft normal speed)
 run-name: "Normal speed (target: ${{ inputs.target }}, tests: ${{ inputs.tests }})"

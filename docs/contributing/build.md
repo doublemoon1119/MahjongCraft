@@ -208,6 +208,21 @@ there, by hand in the Central Portal.
 The run stays open while it waits for an approval, for up to 30 days, and no other release starts meanwhile. When a
 deployment is dropped, cancel the run.
 
+#### Fixing an older series
+
+After `main` has moved to the next minor version, serious problems of the released series can still be fixed:
+
+1. Create `release/<series>.x`, for example `release/0.4.x`, from the last commit on `main` before the breaking changes.
+   That commit must contain this section, because the workflow files of the branch itself are used. Add the
+   branch to the deployment branches of the environment `release` and protect it like `main`.
+2. Fix the problem on `main` first and bring the fix to the branch. When `main` no longer has the code, fix only the
+   branch.
+3. Release from the branch with the steps above, using the branch wherever they say `main`. A push to the branch skips
+   jobs it does not affect, so start every CI workflow by hand on the release commit.
+4. Add the released version's sections to the changelogs on `main`.
+
+The branch ends when the next minor version is released.
+
 ### How the files are checked
 
 - `writeReleasePlan` lists what the versions on the commit release, and the workflow leaves out every version line whose

@@ -4,6 +4,7 @@
 # - Only the owner publishes on Maven Central: the run uploads the files for validation and then waits. The owner compares
 #   the validated deployment with this run's summary, publishes it in the Central Portal, and then approves the tags. A
 #   version is tagged only after Maven Central has it.
+# - It runs on main, or on a release/<version>.x branch that keeps fixing an older series after main moved on.
 # - The files are built twice on separate runners without the build cache and must be identical.
 # - Every job names the files by their hash, so what is uploaded is what was compared, tested and signed.
 # - The jobs that receive secrets run no Gradle build, and each receives only the secrets it uses.
@@ -30,7 +31,9 @@ jobs:
   # Minecraft at normal speed.
   ci:
     name: Require CI
-    if: github.repository == 'doublemoon1119/MahjongCraft' && github.ref == 'refs/heads/main'
+    if: >-
+      github.repository == 'doublemoon1119/MahjongCraft' &&
+      (github.ref == 'refs/heads/main' || (startsWith(github.ref, 'refs/heads/release/') && endsWith(github.ref, '.x')))
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -43,7 +46,7 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: >-
           kotlinr .github/scripts/library-bundle.main.kts require-ci
-          --repository "${GITHUB_REPOSITORY}" --commit "${GITHUB_SHA}"
+          --repository "${GITHUB_REPOSITORY}" --commit "${GITHUB_SHA}" --branch "${GITHUB_REF_NAME}"
           --workflows ci-core.yml,ci-minecraft.yml,ci-minecraft-client.yml,ci-minecraft-normal-speed.yml
 
   # Decides what this run releases: every version line that is no longer in development and has no tag yet. Every target
