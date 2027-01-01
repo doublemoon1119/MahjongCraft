@@ -12,7 +12,7 @@ class HistoryReplayVisibilityTest {
     @Test
     fun `defaults and reset`() {
         val visibility = HistoryReplayVisibility()
-        assertTrue(visibility.isDefault)
+        assertTrue(visibility.isDefault(visibility.freePanels))
         assertEquals(HistoryReplayVisibilityOption.AUTO, visibility.figure(2))
         assertFalse(visibility.freePanels.playerInfo(2))
         assertFalse(visibility.freePanels.roundInfo)
@@ -27,12 +27,12 @@ class HistoryReplayVisibilityTest {
         visibility.freePanels.roundInfo = true
         visibility.tableProps = false
         visibility.winEffect = false
-        assertFalse(visibility.isDefault)
+        assertFalse(visibility.isDefault(visibility.freePanels))
         assertEquals(HistoryReplayVisibilityOption.HIDDEN, visibility.figure(2))
         assertTrue(visibility.freePanels.playerInfo(1))
 
-        visibility.reset()
-        assertTrue(visibility.isDefault)
+        visibility.reset(visibility.freePanels)
+        assertTrue(visibility.isDefault(visibility.freePanels))
         assertTrue(visibility.winEffect)
         assertEquals(HistoryReplayVisibilityOption.AUTO, visibility.figure(2))
     }
@@ -42,10 +42,10 @@ class HistoryReplayVisibilityTest {
     fun `drawn discard marks can be turned off and reset`() {
         val visibility = HistoryReplayVisibility()
         visibility.drawnDiscards = false
-        assertFalse(visibility.isDefault)
-        visibility.reset()
+        assertFalse(visibility.isDefault(visibility.freePanels))
+        visibility.reset(visibility.freePanels)
         assertTrue(visibility.drawnDiscards)
-        assertTrue(visibility.isDefault)
+        assertTrue(visibility.isDefault(visibility.freePanels))
     }
 
     /** 牌牆與投影透明牌預設顯示，各自關掉都不是預設值，恢復預設值後重新打開。 */
@@ -55,15 +55,15 @@ class HistoryReplayVisibilityTest {
         assertTrue(visibility.wall)
         assertTrue(visibility.tileProjection)
         visibility.wall = false
-        assertFalse(visibility.isDefault)
+        assertFalse(visibility.isDefault(visibility.freePanels))
         assertTrue(visibility.tileProjection)
-        visibility.reset()
+        visibility.reset(visibility.freePanels)
         assertTrue(visibility.wall)
         visibility.tileProjection = false
-        assertFalse(visibility.isDefault)
-        visibility.reset()
+        assertFalse(visibility.isDefault(visibility.freePanels))
+        visibility.reset(visibility.freePanels)
         assertTrue(visibility.tileProjection)
-        assertTrue(visibility.isDefault)
+        assertTrue(visibility.isDefault(visibility.freePanels))
     }
 
     /** 聽的牌與放銃牌預設顯示，各自關掉互不影響，恢復預設值後重新打開。 */
@@ -73,15 +73,15 @@ class HistoryReplayVisibilityTest {
         assertTrue(visibility.waits)
         assertTrue(visibility.dealInTiles)
         visibility.waits = false
-        assertFalse(visibility.isDefault)
+        assertFalse(visibility.isDefault(visibility.freePanels))
         assertTrue(visibility.dealInTiles)
-        visibility.reset()
+        visibility.reset(visibility.freePanels)
         assertTrue(visibility.waits)
         visibility.dealInTiles = false
-        assertFalse(visibility.isDefault)
-        visibility.reset()
+        assertFalse(visibility.isDefault(visibility.freePanels))
+        visibility.reset(visibility.freePanels)
         assertTrue(visibility.dealInTiles)
-        assertTrue(visibility.isDefault)
+        assertTrue(visibility.isDefault(visibility.freePanels))
     }
 
     /** 改回預設值的項目不算改過。 */
@@ -92,26 +92,32 @@ class HistoryReplayVisibilityTest {
         visibility.setFigure(0, HistoryReplayVisibilityOption.AUTO)
         visibility.freePanels.setPlayerInfo(0, true)
         visibility.freePanels.setPlayerInfo(0, false)
-        assertTrue(visibility.isDefault)
+        assertTrue(visibility.isDefault(visibility.freePanels))
     }
 
-    /** 在一種視角隱藏或顯示面板，不影響另一種視角。 */
+    /** 在一種視角隱藏、顯示或重設面板，不影響另一種視角。各視角共用的項目一起重設。 */
     @Test
-    fun `panels of the two views are set separately`() {
+    fun `panels of the two views are set and reset separately`() {
         val visibility = HistoryReplayVisibility()
         visibility.seatPanels.setPlayerInfo(1, false)
         visibility.seatPanels.roundInfo = false
+        visibility.wall = false
         assertTrue(visibility.freePanels.isDefault)
         assertFalse(visibility.seatPanels.playerInfo(1))
         assertTrue(visibility.seatPanels.playerInfo(0))
-        assertFalse(visibility.isDefault)
 
         visibility.freePanels.setPlayerInfo(1, true)
         assertFalse(visibility.seatPanels.playerInfo(1))
 
-        visibility.reset()
-        assertTrue(visibility.isDefault)
-        assertTrue(visibility.seatPanels.playerInfo(1))
+        visibility.reset(visibility.freePanels)
+        assertTrue(visibility.isDefault(visibility.freePanels))
+        assertTrue(visibility.wall)
+        assertFalse(visibility.isDefault(visibility.seatPanels))
+        assertFalse(visibility.seatPanels.playerInfo(1))
+        assertFalse(visibility.seatPanels.roundInfo)
+
+        visibility.reset(visibility.seatPanels)
+        assertTrue(visibility.isDefault(visibility.seatPanels))
     }
 
     /** 自動時只有鏡頭那一側的座位半透明。視角所在的那一家一律不畫。 */

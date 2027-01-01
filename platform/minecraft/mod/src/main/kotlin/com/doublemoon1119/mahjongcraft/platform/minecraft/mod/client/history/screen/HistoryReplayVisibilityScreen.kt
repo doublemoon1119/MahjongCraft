@@ -142,10 +142,10 @@ internal class HistoryReplayVisibilityScreen(
         )
     }
 
-    override val isDefault: Boolean get() = visibility.isDefault
+    override val isDefault: Boolean get() = visibility.isDefault(panels)
 
     override fun reset() {
-        visibility.reset()
+        visibility.reset(panels)
     }
 
     /**

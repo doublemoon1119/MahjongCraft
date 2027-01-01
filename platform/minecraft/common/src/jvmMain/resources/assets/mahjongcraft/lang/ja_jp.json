@@ -1197,6 +1197,7 @@
   "mahjongcraft.room.screen.title": "麻雀ゲーム",
   "mahjongcraft.room.screen.tooltip.changes": "未適用の変更：",
   "mahjongcraft.room.screen.tooltip.disabled_by_dependency": "別の設定により無効です",
+  "mahjongcraft.room.screen.tooltip.reset_by_rule_change": "ルール変更でデフォルトに戻る設定：",
   "mahjongcraft.room.screen.tooltip.reset_defaults": "このルールの初期設定に戻します",
   "mahjongcraft.room.screen.tooltip.reset_not_saved": "すぐには保存されません",
   "mahjongcraft.room.screen.tooltip.rule": "ルール",

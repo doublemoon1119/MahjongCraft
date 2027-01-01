@@ -1,6 +1,8 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.room
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.SpectatingPolicy
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.SpectatorHandVisibility
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.withConsistentSpectatorVisibility
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.v0.GameConfigEditorSpec
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.v0.GameConfigFieldDefinition
@@ -33,6 +35,12 @@ internal class RoomSettingsDraft {
 
     /** 目前未通過驗證的欄位 ID 與輸入的文字。不是數值欄位時文字為 null。 */
     private val invalidInputs = mutableMapOf<String, String?>()
+
+    /** 換成其他規則前的設定，以規則模組 ID 記錄。換回來時沿用。 */
+    private val configsByLeftRule = mutableMapOf<String, GameConfig>()
+
+    /** 關閉旁觀前的旁觀者手牌公開設定，重新開啟旁觀時恢復。沒有關閉過時為 null。 */
+    private var handVisibilityBeforeSpectatingOff: SpectatorHandVisibility? = null
 
     /** 是否有任何欄位未通過驗證。 */
     val hasInvalidFields: Boolean
@@ -211,6 +219,26 @@ internal class RoomSettingsDraft {
     fun resetTo(config: GameConfig) {
         this.config = config
         invalidInputs.clear()
+        handVisibilityBeforeSpectatingOff = null
+    }
+
+    /**
+     * 換成另一條規則並清除無效欄位標記。這份草稿先前換掉過 [nextRuleModuleId] 時，沿用當時的規則設定與規則選擇時間。
+     * 各規則共用的其他流程設定以 [fresh] 為準。
+     *
+     * @param currentRuleModuleId 目前草稿的規則模組 ID。
+     * @param nextRuleModuleId 要換成的規則模組 ID。
+     * @param fresh 換成該規則並採用其預設值的設定。
+     */
+    fun switchRule(currentRuleModuleId: String, nextRuleModuleId: String, fresh: GameConfig) {
+        config?.let { configsByLeftRule[currentRuleModuleId] = it }
+        config = configsByLeftRule.remove(nextRuleModuleId)?.let { left ->
+            fresh.copy(
+                ruleConfig = left.ruleConfig,
+                flowConfig = fresh.flowConfig.copy(ruleDecision = left.flowConfig.ruleDecision),
+            )
+        } ?: fresh
+        invalidInputs.clear()
     }
 
     /**
@@ -224,6 +252,7 @@ internal class RoomSettingsDraft {
         invalidInputs.clear()
         isStale = false
         isReturningToRoomAfterApply = false
+        forgetEarlierChoices()
     }
 
     /** 標記收到權威回覆後要返回房間頁。本方法不負責送出草稿。 */
@@ -240,6 +269,7 @@ internal class RoomSettingsDraft {
         config = authoritative
         authoritativeAtStart = authoritative
         isReturningToRoomAfterApply = false
+        forgetEarlierChoices()
     }
 
     /** 房間清空時丟棄草稿、起始權威值與無效欄位。過期與待返回旗標不在此重設。 */
@@ -247,6 +277,7 @@ internal class RoomSettingsDraft {
         config = null
         authoritativeAtStart = null
         invalidInputs.clear()
+        forgetEarlierChoices()
     }
 
     /**
@@ -268,6 +299,7 @@ internal class RoomSettingsDraft {
             authoritativeAtStart = authoritative
             isStale = false
             isReturningToRoomAfterApply = false
+            forgetEarlierChoices()
             Outcome.Adopted(returnToRoom = wasReturning)
         } else {
             isStale = true
@@ -296,7 +328,32 @@ internal class RoomSettingsDraft {
      */
     private fun applyFieldResult(fieldId: String, updated: GameConfig?, raw: String?) {
         markFieldValidity(fieldId, updated != null, raw)
-        if (updated != null) config = updated.withConsistentSpectatorVisibility()
+        if (updated != null) config = restoreHandVisibility(previous = config, updated = updated).withConsistentSpectatorVisibility()
+    }
+
+    /**
+     * 關閉旁觀時記下手牌公開的設定，重新開啟旁觀時恢復。
+     *
+     * @param previous 修改前的草稿。
+     * @param updated 修改後的設定。
+     * @return 重新開啟旁觀時恢復手牌公開的設定，其他情況不變。
+     */
+    private fun restoreHandVisibility(previous: GameConfig?, updated: GameConfig): GameConfig {
+        val before = previous?.flowConfig ?: return updated
+        if (before.spectatingPolicy == updated.flowConfig.spectatingPolicy) return updated
+        if (updated.flowConfig.spectatingPolicy == SpectatingPolicy.DISABLED) {
+            handVisibilityBeforeSpectatingOff = before.spectatorHandVisibility
+            return updated
+        }
+        val restored = handVisibilityBeforeSpectatingOff ?: return updated
+        handVisibilityBeforeSpectatingOff = null
+        return updated.copy(flowConfig = updated.flowConfig.copy(spectatorHandVisibility = restored))
+    }
+
+    /** 草稿重新以房間設定為準時，不再沿用先前換掉的規則設定與手牌公開設定。 */
+    private fun forgetEarlierChoices() {
+        configsByLeftRule.clear()
+        handVisibilityBeforeSpectatingOff = null
     }
 
     /** [onAuthoritativeChanged] 的結果，由呼叫端決定對應的畫面反應。 */
