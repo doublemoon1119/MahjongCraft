@@ -5,6 +5,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.Restart
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.text.MarqueeState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.text.drawWrappedDescription
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.text.wrapDescription
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.pressMouseButton
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.releaseMouseButton
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.Font
 import net.minecraft.client.gui.GuiGraphics
@@ -187,7 +189,7 @@ internal class DecisionPanel(
             mouseX in layout.viewportLeft.toDouble()..layout.viewportRight.toDouble() &&
             mouseY in layout.cardTop.toDouble()..layout.cardBottom.toDouble()
         ) {
-            return cardButtons.any { it.mouseClicked(mouseX, mouseY, button) }
+            return cardButtons.any { it.pressMouseButton(mouseX, mouseY, button) }
         }
         return false
     }
@@ -226,7 +228,7 @@ internal class DecisionPanel(
             return true
         }
         skipButton?.mouseReleased(mouseX, mouseY, button)
-        cardButtons.forEach { it.mouseReleased(mouseX, mouseY, button) }
+        cardButtons.forEach { it.releaseMouseButton(mouseX, mouseY, button) }
         return false
     }
 

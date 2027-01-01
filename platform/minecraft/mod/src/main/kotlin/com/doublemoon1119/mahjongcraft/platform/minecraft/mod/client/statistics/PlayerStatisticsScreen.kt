@@ -520,7 +520,7 @@ internal class PlayerStatisticsScreen(
         return true
     }
 
-    override fun mouseClicked(mouseX: Double, mouseY: Double, button: Int): Boolean {
+    override fun mouseButtonPressed(mouseX: Double, mouseY: Double, button: Int): Boolean {
         if (dropdown.mouseClicked(font, height, mouseX, mouseY, button)) return true
         val layout = layout
         val overScrollbar = layout.frame.isOverScrollbar(mouseX = mouseX, mouseY = mouseY, top = layout.contentTop, bottom = layout.contentBottom)
@@ -531,19 +531,19 @@ internal class PlayerStatisticsScreen(
             togglePatterns()
             return true
         }
-        return super.mouseClicked(mouseX, mouseY, button)
+        return super.mouseButtonPressed(mouseX, mouseY, button)
     }
 
-    override fun mouseDragged(mouseX: Double, mouseY: Double, button: Int, deltaX: Double, deltaY: Double): Boolean {
+    override fun mouseButtonDragged(mouseX: Double, mouseY: Double, button: Int, deltaX: Double, deltaY: Double): Boolean {
         if (dropdown.isOpen) return true
         val layout = layout
         if (button == 0 && scrolling.drag(mouseY = mouseY, layout = layout, contentHeight = cardsHeight(layout))) return true
-        return super.mouseDragged(mouseX, mouseY, button, deltaX, deltaY)
+        return super.mouseButtonDragged(mouseX, mouseY, button, deltaX, deltaY)
     }
 
-    override fun mouseReleased(mouseX: Double, mouseY: Double, button: Int): Boolean {
+    override fun mouseButtonReleased(mouseX: Double, mouseY: Double, button: Int): Boolean {
         val handled = button == 0 && scrolling.release()
-        return handled || super.mouseReleased(mouseX, mouseY, button)
+        return handled || super.mouseButtonReleased(mouseX, mouseY, button)
     }
 
     /** 結束捲軸拖曳。 */
@@ -551,7 +551,7 @@ internal class PlayerStatisticsScreen(
         scrolling.release()
     }
 
-    override fun keyPressed(keyCode: Int, scanCode: Int, modifiers: Int): Boolean = dropdown.keyPressed(font, height, keyCode) || super.keyPressed(keyCode, scanCode, modifiers)
+    override fun keyboardKeyPressed(keyCode: Int, scanCode: Int, modifiers: Int): Boolean = dropdown.keyPressed(font, height, keyCode) || super.keyboardKeyPressed(keyCode, scanCode, modifiers)
 
     /** 下拉清單展開時，暫停底層控制項的提示框。 */
     override fun setTooltipForNextRenderPass(lines: List<FormattedCharSequence>, positioner: ClientTooltipPositioner, focused: Boolean) {

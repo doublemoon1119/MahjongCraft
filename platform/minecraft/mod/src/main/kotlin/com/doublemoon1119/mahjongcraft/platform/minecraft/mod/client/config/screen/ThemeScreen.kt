@@ -391,25 +391,25 @@ internal class ThemeScreen(
     override fun mouseWheelScrolled(mouseX: Double, mouseY: Double, amount: Double): Boolean = tabs.mouseScrolled(ThemePreviewCategory.entries.size, mouseX, mouseY, amount) || super.mouseWheelScrolled(mouseX, mouseY, amount)
 
     /** 在可以轉動的場景上按下左鍵時開始拖動。 */
-    override fun mouseClicked(mouseX: Double, mouseY: Double, button: Int): Boolean {
-        if (super.mouseClicked(mouseX, mouseY, button)) return true
+    override fun mouseButtonPressed(mouseX: Double, mouseY: Double, button: Int): Boolean {
+        if (super.mouseButtonPressed(mouseX, mouseY, button)) return true
         val inPreview = mouseX >= layout.previewLeft && mouseX < layout.previewRight && mouseY >= layout.previewTop && mouseY < layout.previewBottom
         draggingScene = button == InputConstants.MOUSE_BUTTON_LEFT && inPreview && pages[page] is ThemePreviewPage.Scene && pageState?.isVisible == true
         return draggingScene
     }
 
-    override fun mouseDragged(mouseX: Double, mouseY: Double, button: Int, deltaX: Double, deltaY: Double): Boolean {
-        if (!draggingScene || button != InputConstants.MOUSE_BUTTON_LEFT) return super.mouseDragged(mouseX, mouseY, button, deltaX, deltaY)
+    override fun mouseButtonDragged(mouseX: Double, mouseY: Double, button: Int, deltaX: Double, deltaY: Double): Boolean {
+        if (!draggingScene || button != InputConstants.MOUSE_BUTTON_LEFT) return super.mouseButtonDragged(mouseX, mouseY, button, deltaX, deltaY)
         sceneYaw = (sceneYaw + deltaX.toFloat() * DEGREES_PER_PIXEL) % FULL_TURN_DEGREES
         return true
     }
 
-    override fun mouseReleased(mouseX: Double, mouseY: Double, button: Int): Boolean {
+    override fun mouseButtonReleased(mouseX: Double, mouseY: Double, button: Int): Boolean {
         if (draggingScene && button == InputConstants.MOUSE_BUTTON_LEFT) {
             draggingScene = false
             return true
         }
-        return super.mouseReleased(mouseX, mouseY, button)
+        return super.mouseButtonReleased(mouseX, mouseY, button)
     }
 
     /**

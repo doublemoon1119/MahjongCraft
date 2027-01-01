@@ -467,13 +467,13 @@ internal class HistoryFilterScreen(
     /** 清單展開時在清單內捲動，否則逐列捲動欄位。 */
     override fun mouseWheelScrolled(mouseX: Double, mouseY: Double, amount: Double): Boolean = rowScrolling.mouseScrolled(font, height, mouseY, amount) || super.mouseWheelScrolled(mouseX, mouseY, amount)
 
-    override fun mouseClicked(mouseX: Double, mouseY: Double, button: Int): Boolean = rowScrolling.mouseClicked(font, height, mouseX, mouseY, button) || super.mouseClicked(mouseX, mouseY, button)
+    override fun mouseButtonPressed(mouseX: Double, mouseY: Double, button: Int): Boolean = rowScrolling.mouseClicked(font, height, mouseX, mouseY, button) || super.mouseButtonPressed(mouseX, mouseY, button)
 
     /** 規則清單展開時不將拖曳傳遞至背景控制項。拖曳捲軸時逐列捲動。 */
-    override fun mouseDragged(mouseX: Double, mouseY: Double, button: Int, deltaX: Double, deltaY: Double): Boolean = rowScrolling.mouseDragged(button, mouseY) || super.mouseDragged(mouseX, mouseY, button, deltaX, deltaY)
+    override fun mouseButtonDragged(mouseX: Double, mouseY: Double, button: Int, deltaX: Double, deltaY: Double): Boolean = rowScrolling.mouseDragged(button, mouseY) || super.mouseButtonDragged(mouseX, mouseY, button, deltaX, deltaY)
 
     /** 規則清單展開時不將放開滑鼠事件傳遞至背景控制項。放開左鍵時結束拖曳。 */
-    override fun mouseReleased(mouseX: Double, mouseY: Double, button: Int): Boolean = rowScrolling.mouseReleased(button) || super.mouseReleased(mouseX, mouseY, button)
+    override fun mouseButtonReleased(mouseX: Double, mouseY: Double, button: Int): Boolean = rowScrolling.mouseReleased(button) || super.mouseButtonReleased(mouseX, mouseY, button)
 
     override fun render(context: GuiGraphics, mouseX: Int, mouseY: Int, delta: Float) {
         renderScreenBackground(context, mouseX, mouseY, delta)
@@ -518,18 +518,18 @@ internal class HistoryFilterScreen(
         if (!dropdown.isOpen) super.setTooltipForNextRenderPass(lines, positioner, focused)
     }
 
-    override fun keyPressed(keyCode: Int, scanCode: Int, modifiers: Int): Boolean {
+    override fun keyboardKeyPressed(keyCode: Int, scanCode: Int, modifiers: Int): Boolean {
         if (dropdown.keyPressed(font, height, keyCode)) return true
         if (keyCode == InputConstants.KEY_ESCAPE) {
             session.backToList()
             return true
         }
         if (keyCode == InputConstants.KEY_RETURN) validateAndApply()
-        return super.keyPressed(keyCode, scanCode, modifiers)
+        return super.keyboardKeyPressed(keyCode, scanCode, modifiers)
     }
 
     /** 規則清單展開時不將文字輸入傳遞至背景欄位。 */
-    override fun charTyped(chr: Char, modifiers: Int): Boolean = dropdown.isOpen || super.charTyped(chr, modifiers)
+    override fun characterTyped(chr: Char, modifiers: Int): Boolean = dropdown.isOpen || super.characterTyped(chr, modifiers)
 
     override fun isPauseScreen(): Boolean = false
 

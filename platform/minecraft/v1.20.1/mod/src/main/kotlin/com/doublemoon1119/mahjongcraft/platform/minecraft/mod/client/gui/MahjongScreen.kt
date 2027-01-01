@@ -5,7 +5,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.background.
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.background.drawBackgroundImage
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.GuiGraphics
-import net.minecraft.client.gui.screens.Screen
 import net.minecraft.network.chat.Component
 
 /**
@@ -17,7 +16,7 @@ import net.minecraft.network.chat.Component
  *
  * @param title 畫面標題。
  */
-abstract class MahjongScreen(title: Component) : Screen(title) {
+abstract class MahjongScreen(title: Component) : InputScreen(title) {
     /**
      * 畫出畫面背景：資源包有提供底圖時在遊戲畫面上畫底圖，否則畫原版的背景。
      *

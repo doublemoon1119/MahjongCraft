@@ -5,7 +5,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.background.
 import com.mojang.blaze3d.systems.RenderSystem
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.GuiGraphics
-import net.minecraft.client.gui.screens.Screen
 import net.minecraft.network.chat.Component
 import net.minecraft.resources.ResourceLocation
 
@@ -20,7 +19,7 @@ import net.minecraft.resources.ResourceLocation
  *
  * @param title 畫面標題。
  */
-abstract class MahjongScreen(title: Component) : Screen(title) {
+abstract class MahjongScreen(title: Component) : InputScreen(title) {
     /**
      * 畫出原版的畫面背景：模糊後的遊戲畫面，再加上 [renderMenuBackground]。
      *

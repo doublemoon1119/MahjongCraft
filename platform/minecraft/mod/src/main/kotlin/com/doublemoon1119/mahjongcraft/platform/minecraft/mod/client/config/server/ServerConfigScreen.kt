@@ -561,22 +561,22 @@ class ServerConfigScreen internal constructor(
         return super.mouseWheelScrolled(mouseX, mouseY, amount)
     }
 
-    override fun mouseClicked(mouseX: Double, mouseY: Double, button: Int): Boolean {
+    override fun mouseButtonPressed(mouseX: Double, mouseY: Double, button: Int): Boolean {
         val scrollbar = scrollbar()
         val onScrollbar = scrollbar.maximumScroll > 0 && layout().isOverScrollbar(mouseX, mouseY)
-        return rowScroll.handlePress(button, onScrollbar, mouseY, scrollbar) { rebuildRequested = true } || super.mouseClicked(mouseX, mouseY, button)
+        return rowScroll.handlePress(button, onScrollbar, mouseY, scrollbar) { rebuildRequested = true } || super.mouseButtonPressed(mouseX, mouseY, button)
     }
 
-    override fun mouseDragged(mouseX: Double, mouseY: Double, button: Int, deltaX: Double, deltaY: Double): Boolean = rowScroll.handleDrag(button, mouseY, ::scrollbar) { rebuildRequested = true } || super.mouseDragged(mouseX, mouseY, button, deltaX, deltaY)
+    override fun mouseButtonDragged(mouseX: Double, mouseY: Double, button: Int, deltaX: Double, deltaY: Double): Boolean = rowScroll.handleDrag(button, mouseY, ::scrollbar) { rebuildRequested = true } || super.mouseButtonDragged(mouseX, mouseY, button, deltaX, deltaY)
 
     /** 結束設定列表的捲軸拖曳。 */
     override fun endPointerDrags() {
         rowScroll.endDrag()
     }
 
-    override fun mouseReleased(mouseX: Double, mouseY: Double, button: Int): Boolean {
+    override fun mouseButtonReleased(mouseX: Double, mouseY: Double, button: Int): Boolean {
         rowScroll.endDrag()
-        return super.mouseReleased(mouseX, mouseY, button)
+        return super.mouseButtonReleased(mouseX, mouseY, button)
     }
 
     /** 目前分類的捲軸。 */

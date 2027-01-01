@@ -148,7 +148,7 @@ internal class HistorySummaryScreen(
      * @param button 滑鼠按鍵。
      * @return 是否處理此輸入。
      */
-    override fun mouseClicked(mouseX: Double, mouseY: Double, button: Int): Boolean {
+    override fun mouseButtonPressed(mouseX: Double, mouseY: Double, button: Int): Boolean {
         val detail = detail()
         if (button == InputConstants.MOUSE_BUTTON_LEFT &&
             layout.isOverScrollbar(mouseX, mouseY) &&
@@ -169,7 +169,7 @@ internal class HistorySummaryScreen(
                 }
             }
         }
-        return super.mouseClicked(mouseX, mouseY, button)
+        return super.mouseButtonPressed(mouseX, mouseY, button)
     }
 
     /** 播放與按鈕相同的點擊音效。 */
@@ -197,11 +197,11 @@ internal class HistorySummaryScreen(
      * @param deltaY 垂直位移。
      * @return 是否處理此輸入。
      */
-    override fun mouseDragged(mouseX: Double, mouseY: Double, button: Int, deltaX: Double, deltaY: Double): Boolean = if (scrolling.isDragging && button == InputConstants.MOUSE_BUTTON_LEFT) {
+    override fun mouseButtonDragged(mouseX: Double, mouseY: Double, button: Int, deltaX: Double, deltaY: Double): Boolean = if (scrolling.isDragging && button == InputConstants.MOUSE_BUTTON_LEFT) {
         updateDrag(mouseY)
         true
     } else {
-        super.mouseDragged(mouseX, mouseY, button, deltaX, deltaY)
+        super.mouseButtonDragged(mouseX, mouseY, button, deltaX, deltaY)
     }
 
     /**
@@ -212,9 +212,9 @@ internal class HistorySummaryScreen(
      * @param button 滑鼠按鍵。
      * @return 是否處理此輸入。
      */
-    override fun mouseReleased(mouseX: Double, mouseY: Double, button: Int): Boolean {
+    override fun mouseButtonReleased(mouseX: Double, mouseY: Double, button: Int): Boolean {
         val handled = scrolling.release() && button == InputConstants.MOUSE_BUTTON_LEFT
-        return handled || super.mouseReleased(mouseX, mouseY, button)
+        return handled || super.mouseButtonReleased(mouseX, mouseY, button)
     }
 
     /** 繪製摘要畫面。 */

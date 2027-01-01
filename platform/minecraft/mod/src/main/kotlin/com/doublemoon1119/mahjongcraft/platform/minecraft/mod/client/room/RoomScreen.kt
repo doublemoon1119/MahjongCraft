@@ -567,7 +567,7 @@ class RoomScreen(
         return super.mouseWheelScrolled(mouseX, mouseY, amount)
     }
 
-    override fun mouseClicked(mouseX: Double, mouseY: Double, button: Int): Boolean {
+    override fun mouseButtonPressed(mouseX: Double, mouseY: Double, button: Int): Boolean {
         if (dropdown.mouseClicked(font, height, mouseX, mouseY, button)) return true
         if (page == Page.SETTINGS && settingsPage.mouseClicked(mouseX, mouseY, button)) return true
         if (page == Page.ROOM && button == 0) {
@@ -592,10 +592,10 @@ class RoomScreen(
                 return true
             }
         }
-        return super.mouseClicked(mouseX, mouseY, button)
+        return super.mouseButtonPressed(mouseX, mouseY, button)
     }
 
-    override fun mouseDragged(mouseX: Double, mouseY: Double, button: Int, deltaX: Double, deltaY: Double): Boolean {
+    override fun mouseButtonDragged(mouseX: Double, mouseY: Double, button: Int, deltaX: Double, deltaY: Double): Boolean {
         if (dropdown.isOpen) return true
         if (page == Page.SETTINGS && settingsPage.mouseDragged(mouseY, button)) return true
         val draggedPlayer = playingInfoDragPlayer
@@ -613,12 +613,12 @@ class RoomScreen(
             if (grid != null && memberScroll.dragTo(mouseY, grid.scrollbar)) rebuild()
             return true
         }
-        return super.mouseDragged(mouseX, mouseY, button, deltaX, deltaY)
+        return super.mouseButtonDragged(mouseX, mouseY, button, deltaX, deltaY)
     }
 
-    override fun mouseReleased(mouseX: Double, mouseY: Double, button: Int): Boolean {
+    override fun mouseButtonReleased(mouseX: Double, mouseY: Double, button: Int): Boolean {
         endPointerDrags()
-        return super.mouseReleased(mouseX, mouseY, button)
+        return super.mouseButtonReleased(mouseX, mouseY, button)
     }
 
     /** 結束設定頁、對局資訊與成員清單的捲軸拖曳。 */
@@ -634,12 +634,12 @@ class RoomScreen(
         if (!dropdown.isOpen) super.setTooltipForNextRenderPass(lines, positioner, focused)
     }
 
-    override fun keyPressed(keyCode: Int, scanCode: Int, modifiers: Int): Boolean {
+    override fun keyboardKeyPressed(keyCode: Int, scanCode: Int, modifiers: Int): Boolean {
         if (dropdown.keyPressed(font, height, keyCode)) return true
-        return super.keyPressed(keyCode, scanCode, modifiers)
+        return super.keyboardKeyPressed(keyCode, scanCode, modifiers)
     }
 
-    override fun charTyped(chr: Char, modifiers: Int): Boolean = dropdown.isOpen || super.charTyped(chr, modifiers)
+    override fun characterTyped(chr: Char, modifiers: Int): Boolean = dropdown.isOpen || super.characterTyped(chr, modifiers)
 
     override fun tick() {
         super.tick()

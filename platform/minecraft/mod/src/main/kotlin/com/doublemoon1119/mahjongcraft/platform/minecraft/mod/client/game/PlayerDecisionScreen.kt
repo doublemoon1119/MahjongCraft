@@ -2,6 +2,8 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionPromptDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.MahjongScreen
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.matchesKey
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.matchesMouseButton
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftHudKeys
 import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.network.chat.Component
@@ -35,15 +37,15 @@ internal class PlayerDecisionScreen(
 
     override fun mouseWheelScrolled(mouseX: Double, mouseY: Double, amount: Double): Boolean = panel.mouseScrolled(mouseX, mouseY, amount) || super.mouseWheelScrolled(mouseX, mouseY, amount)
 
-    override fun keyPressed(keyCode: Int, scanCode: Int, modifiers: Int): Boolean = controller.onScreenInput { it.matches(keyCode, scanCode) } || super.keyPressed(keyCode, scanCode, modifiers)
+    override fun keyboardKeyPressed(keyCode: Int, scanCode: Int, modifiers: Int): Boolean = controller.onScreenInput { it.matchesKey(keyCode, scanCode) } || super.keyboardKeyPressed(keyCode, scanCode, modifiers)
 
-    override fun mouseClicked(mouseX: Double, mouseY: Double, button: Int): Boolean = controller.onScreenInput { it.matchesMouse(button) } || panel.mouseClicked(mouseX, mouseY, button)
+    override fun mouseButtonPressed(mouseX: Double, mouseY: Double, button: Int): Boolean = controller.onScreenInput { it.matchesMouseButton(button) } || panel.mouseClicked(mouseX, mouseY, button)
 
-    override fun mouseDragged(mouseX: Double, mouseY: Double, button: Int, deltaX: Double, deltaY: Double): Boolean = panel.mouseDragged(mouseX, button)
+    override fun mouseButtonDragged(mouseX: Double, mouseY: Double, button: Int, deltaX: Double, deltaY: Double): Boolean = panel.mouseDragged(mouseX, button)
 
     override fun endPointerDrags() = panel.endPointerDrags()
 
-    override fun mouseReleased(mouseX: Double, mouseY: Double, button: Int): Boolean = panel.mouseReleased(mouseX, mouseY, button)
+    override fun mouseButtonReleased(mouseX: Double, mouseY: Double, button: Int): Boolean = panel.mouseReleased(mouseX, mouseY, button)
 
     override fun render(context: GuiGraphics, mouseX: Int, mouseY: Int, delta: Float) = panel.render(context, mouseX, mouseY, delta)
 }

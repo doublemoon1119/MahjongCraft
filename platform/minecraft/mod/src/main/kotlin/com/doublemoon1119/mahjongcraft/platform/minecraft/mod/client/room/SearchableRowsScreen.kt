@@ -189,7 +189,7 @@ internal abstract class SearchableRowsScreen<T>(
         return super.mouseWheelScrolled(mouseX, mouseY, amount)
     }
 
-    override fun mouseClicked(mouseX: Double, mouseY: Double, button: Int): Boolean {
+    override fun mouseButtonPressed(mouseX: Double, mouseY: Double, button: Int): Boolean {
         val barLeft = frame.scrollbarLeft
         val overScrollbar = mouseX >= barLeft - FormScreenLayout.SCROLLBAR_HIT_PADDING &&
             mouseX < barLeft + VerticalScrollbar.WIDTH + FormScreenLayout.SCROLLBAR_HIT_PADDING &&
@@ -202,12 +202,12 @@ internal abstract class SearchableRowsScreen<T>(
             layout = scrollbar,
             onScrolled = ::refreshRows,
         )
-        return handled || super.mouseClicked(mouseX, mouseY, button)
+        return handled || super.mouseButtonPressed(mouseX, mouseY, button)
     }
 
-    override fun mouseDragged(mouseX: Double, mouseY: Double, button: Int, deltaX: Double, deltaY: Double): Boolean {
+    override fun mouseButtonDragged(mouseX: Double, mouseY: Double, button: Int, deltaX: Double, deltaY: Double): Boolean {
         val handled = scroll.handleDrag(button = button, mouseY = mouseY, layout = { scrollbar }, onScrolled = ::refreshRows)
-        return handled || super.mouseDragged(mouseX, mouseY, button, deltaX, deltaY)
+        return handled || super.mouseButtonDragged(mouseX, mouseY, button, deltaX, deltaY)
     }
 
     /** 結束清單的捲軸拖曳。 */
@@ -215,9 +215,9 @@ internal abstract class SearchableRowsScreen<T>(
         scroll.endDrag()
     }
 
-    override fun mouseReleased(mouseX: Double, mouseY: Double, button: Int): Boolean {
+    override fun mouseButtonReleased(mouseX: Double, mouseY: Double, button: Int): Boolean {
         scroll.handleRelease(button)
-        return super.mouseReleased(mouseX, mouseY, button)
+        return super.mouseButtonReleased(mouseX, mouseY, button)
     }
 
     override fun onClose() {

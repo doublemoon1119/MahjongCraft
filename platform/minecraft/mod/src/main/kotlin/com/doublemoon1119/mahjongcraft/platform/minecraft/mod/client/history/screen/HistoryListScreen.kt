@@ -182,7 +182,7 @@ internal class HistoryListScreen(
         return true
     }
 
-    override fun mouseClicked(mouseX: Double, mouseY: Double, button: Int): Boolean {
+    override fun mouseButtonPressed(mouseX: Double, mouseY: Double, button: Int): Boolean {
         if (dropdown.mouseClicked(font, height, mouseX, mouseY, button)) return true
         if (button == 0 && layout.isOverScrollbar(mouseX, mouseY) && updateScroll { height -> press(mouseY = mouseY, layout = layout, contentHeight = height) }) return true
         val list = session.controller.state.value.list
@@ -194,26 +194,26 @@ internal class HistoryListScreen(
                 if (session.openSummary(matchId)) return true
             }
         }
-        return super.mouseClicked(mouseX, mouseY, button)
+        return super.mouseButtonPressed(mouseX, mouseY, button)
     }
 
-    override fun mouseDragged(mouseX: Double, mouseY: Double, button: Int, deltaX: Double, deltaY: Double): Boolean {
+    override fun mouseButtonDragged(mouseX: Double, mouseY: Double, button: Int, deltaX: Double, deltaY: Double): Boolean {
         if (dropdown.isOpen) return true
         if (scrolling.isDragging && button == 0) {
             updateScroll { height -> drag(mouseY = mouseY, layout = layout, contentHeight = height) }
             return true
         }
-        return super.mouseDragged(mouseX, mouseY, button, deltaX, deltaY)
+        return super.mouseButtonDragged(mouseX, mouseY, button, deltaX, deltaY)
     }
 
-    override fun mouseReleased(mouseX: Double, mouseY: Double, button: Int): Boolean {
+    override fun mouseButtonReleased(mouseX: Double, mouseY: Double, button: Int): Boolean {
         val handled = scrolling.release() && button == 0
-        return handled || super.mouseReleased(mouseX, mouseY, button)
+        return handled || super.mouseButtonReleased(mouseX, mouseY, button)
     }
 
-    override fun keyPressed(keyCode: Int, scanCode: Int, modifiers: Int): Boolean {
+    override fun keyboardKeyPressed(keyCode: Int, scanCode: Int, modifiers: Int): Boolean {
         if (dropdown.keyPressed(font, height, keyCode)) return true
-        return super.keyPressed(keyCode, scanCode, modifiers)
+        return super.keyboardKeyPressed(keyCode, scanCode, modifiers)
     }
 
     /**

@@ -382,9 +382,9 @@ class MahjongHudLayoutEditorScreen(
     }
 
     /** 左鍵按住任一預覽框時開始拖曳。按鈕點擊完全交由原版流程處理。 */
-    override fun mouseClicked(mouseX: Double, mouseY: Double, button: Int): Boolean {
+    override fun mouseButtonPressed(mouseX: Double, mouseY: Double, button: Int): Boolean {
         if (dropdown.mouseClicked(font, height, mouseX, mouseY, button)) return true
-        if (model.controlsVisible && super.mouseClicked(mouseX, mouseY, button)) return true
+        if (model.controlsVisible && super.mouseButtonPressed(mouseX, mouseY, button)) return true
         if (button == 0) {
             val element = model.hitTest(
                 mouseX = mouseX,
@@ -408,9 +408,9 @@ class MahjongHudLayoutEditorScreen(
     }
 
     /** 依 HUD 可調整軸更新比例，並由比例座標自然限制完整 bounds 在畫面內。 */
-    override fun mouseDragged(mouseX: Double, mouseY: Double, button: Int, deltaX: Double, deltaY: Double): Boolean {
+    override fun mouseButtonDragged(mouseX: Double, mouseY: Double, button: Int, deltaX: Double, deltaY: Double): Boolean {
         if (dropdown.isOpen) return true
-        if (model.dragging == null) return super.mouseDragged(mouseX, mouseY, button, deltaX, deltaY)
+        if (model.dragging == null) return super.mouseButtonDragged(mouseX, mouseY, button, deltaX, deltaY)
         if (button != 0) return false
         model = model.dragTo(
             mouseX = mouseX,
@@ -429,13 +429,13 @@ class MahjongHudLayoutEditorScreen(
     }
 
     /** 放開左鍵後結束拖曳。 */
-    override fun mouseReleased(mouseX: Double, mouseY: Double, button: Int): Boolean {
+    override fun mouseButtonReleased(mouseX: Double, mouseY: Double, button: Int): Boolean {
         if (button == 0 && model.dragging != null) {
             model = model.endDrag()
             rebuildWidgets()
             return true
         }
-        return super.mouseReleased(mouseX, mouseY, button)
+        return super.mouseButtonReleased(mouseX, mouseY, button)
     }
 
     /** HUD 清單展開時在清單內捲動。 */
@@ -445,9 +445,9 @@ class MahjongHudLayoutEditorScreen(
     }
 
     /** HUD 清單展開時由清單處理按鍵，Esc 只收合清單。 */
-    override fun keyPressed(keyCode: Int, scanCode: Int, modifiers: Int): Boolean {
+    override fun keyboardKeyPressed(keyCode: Int, scanCode: Int, modifiers: Int): Boolean {
         if (dropdown.keyPressed(font, height, keyCode)) return true
-        return super.keyPressed(keyCode, scanCode, modifiers)
+        return super.keyboardKeyPressed(keyCode, scanCode, modifiers)
     }
 
     /**

@@ -558,14 +558,14 @@ internal class GuideScreen(
         return super.mouseWheelScrolled(mouseX, mouseY, amount)
     }
 
-    override fun mouseClicked(mouseX: Double, mouseY: Double, button: Int): Boolean {
+    override fun mouseButtonPressed(mouseX: Double, mouseY: Double, button: Int): Boolean {
         if (button == InputConstants.MOUSE_BUTTON_LEFT &&
             layout.onScrollbar(mouseX, mouseY) &&
             scroll.press(mouseY = mouseY, layout = layout, contentHeight = content.height)
         ) {
             return true
         }
-        if (super.mouseClicked(mouseX, mouseY, button)) return true
+        if (super.mouseButtonPressed(mouseX, mouseY, button)) return true
         if (button == InputConstants.MOUSE_BUTTON_LEFT && layout.inContent(mouseX, mouseY)) {
             val originY = layout.contentTop - scroll.offset
             val index = content.elements.indices.firstOrNull { index ->
@@ -585,21 +585,21 @@ internal class GuideScreen(
         return false
     }
 
-    override fun mouseDragged(mouseX: Double, mouseY: Double, button: Int, deltaX: Double, deltaY: Double): Boolean {
-        if (button != InputConstants.MOUSE_BUTTON_LEFT) return super.mouseDragged(mouseX, mouseY, button, deltaX, deltaY)
+    override fun mouseButtonDragged(mouseX: Double, mouseY: Double, button: Int, deltaX: Double, deltaY: Double): Boolean {
+        if (button != InputConstants.MOUSE_BUTTON_LEFT) return super.mouseButtonDragged(mouseX, mouseY, button, deltaX, deltaY)
         if (scroll.drag(mouseY = mouseY, layout = layout, contentHeight = content.height)) return true
-        val index = draggingScene ?: return super.mouseDragged(mouseX, mouseY, button, deltaX, deltaY)
+        val index = draggingScene ?: return super.mouseButtonDragged(mouseX, mouseY, button, deltaX, deltaY)
         yawOffsets[index] = ((yawOffsets[index] ?: 0f) + deltaX.toFloat() * DEGREES_PER_PIXEL) % FULL_TURN_DEGREES
         return true
     }
 
-    override fun mouseReleased(mouseX: Double, mouseY: Double, button: Int): Boolean {
+    override fun mouseButtonReleased(mouseX: Double, mouseY: Double, button: Int): Boolean {
         if (button == InputConstants.MOUSE_BUTTON_LEFT) {
             val wasDraggingScene = draggingScene != null
             draggingScene = null
             if (scroll.release() || wasDraggingScene) return true
         }
-        return super.mouseReleased(mouseX, mouseY, button)
+        return super.mouseButtonReleased(mouseX, mouseY, button)
     }
 
     /** 返回原畫面，或從按鍵與指令開啟時關回遊戲。 */

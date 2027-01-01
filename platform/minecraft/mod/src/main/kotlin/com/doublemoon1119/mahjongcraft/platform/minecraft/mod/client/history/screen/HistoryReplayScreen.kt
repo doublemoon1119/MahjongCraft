@@ -927,7 +927,7 @@ internal class HistoryReplayScreen(
      * @param button 按鍵。
      * @return 是否處理。
      */
-    override fun mouseClicked(mouseX: Double, mouseY: Double, button: Int): Boolean {
+    override fun mouseButtonPressed(mouseX: Double, mouseY: Double, button: Int): Boolean {
         if (dropdown.mouseClicked(font, height, mouseX, mouseY, button)) return true
         if (button == InputConstants.MOUSE_BUTTON_RIGHT && tableScene.viewSeat != null && isOverScene(mouseX, mouseY)) {
             drag = HistoryReplayDrag.TURN
@@ -937,8 +937,8 @@ internal class HistoryReplayScreen(
             drag = HistoryReplayDrag.PAN
             return true
         }
-        if (button != 0) return super.mouseClicked(mouseX, mouseY, button)
-        if (super.mouseClicked(mouseX, mouseY, button)) return true
+        if (button != 0) return super.mouseButtonPressed(mouseX, mouseY, button)
+        if (super.mouseButtonPressed(mouseX, mouseY, button)) return true
         if (settlementCard.mouseClicked(mouseX, mouseY)) return true
         val replay = session.controller.state.value.replay ?: return false
         val progress = layout.progress
@@ -1081,7 +1081,7 @@ internal class HistoryReplayScreen(
      * @param deltaY 垂直位移。
      * @return 是否處理。
      */
-    override fun mouseDragged(mouseX: Double, mouseY: Double, button: Int, deltaX: Double, deltaY: Double): Boolean {
+    override fun mouseButtonDragged(mouseX: Double, mouseY: Double, button: Int, deltaX: Double, deltaY: Double): Boolean {
         if (settlementCard.mouseDragged(mouseY)) return true
         val replay = session.controller.state.value.replay
         when {
@@ -1100,7 +1100,7 @@ internal class HistoryReplayScreen(
                 panY += deltaY.toFloat()
                 clampPan()
             }
-            else -> return super.mouseDragged(mouseX, mouseY, button, deltaX, deltaY)
+            else -> return super.mouseButtonDragged(mouseX, mouseY, button, deltaX, deltaY)
         }
         return true
     }
@@ -1113,11 +1113,11 @@ internal class HistoryReplayScreen(
      * @param button 按鍵。
      * @return 是否處理。
      */
-    override fun mouseReleased(mouseX: Double, mouseY: Double, button: Int): Boolean {
+    override fun mouseButtonReleased(mouseX: Double, mouseY: Double, button: Int): Boolean {
         if (settlementCard.mouseReleased()) return true
         val handled = drag != null
         drag = null
-        return handled || super.mouseReleased(mouseX, mouseY, button)
+        return handled || super.mouseButtonReleased(mouseX, mouseY, button)
     }
 
     /**
@@ -1156,7 +1156,7 @@ internal class HistoryReplayScreen(
      * @param modifiers 修飾鍵。
      * @return 是否處理。
      */
-    override fun keyPressed(keyCode: Int, scanCode: Int, modifiers: Int): Boolean {
+    override fun keyboardKeyPressed(keyCode: Int, scanCode: Int, modifiers: Int): Boolean {
         if (dropdown.keyPressed(font, height, keyCode)) return true
         when (keyCode) {
             InputConstants.KEY_SPACE -> togglePlay()
@@ -1171,8 +1171,8 @@ internal class HistoryReplayScreen(
                 }
             }
             InputConstants.KEY_F -> toggleFullscreen()
-            InputConstants.KEY_ESCAPE -> if (fullscreen) toggleFullscreen() else return super.keyPressed(keyCode, scanCode, modifiers)
-            else -> return super.keyPressed(keyCode, scanCode, modifiers)
+            InputConstants.KEY_ESCAPE -> if (fullscreen) toggleFullscreen() else return super.keyboardKeyPressed(keyCode, scanCode, modifiers)
+            else -> return super.keyboardKeyPressed(keyCode, scanCode, modifiers)
         }
         return true
     }

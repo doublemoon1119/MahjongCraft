@@ -32,6 +32,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.His
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryTileHit
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryTileNote
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.translationKey
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.pressMouseButton
 import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.components.Button
 import net.minecraft.client.gui.components.Tooltip
@@ -554,7 +555,7 @@ internal class HistoryRoundStateScreen(
      * @param button 按鍵。
      * @return 是否處理。
      */
-    override fun mouseClicked(mouseX: Double, mouseY: Double, button: Int): Boolean {
+    override fun mouseButtonPressed(mouseX: Double, mouseY: Double, button: Int): Boolean {
         if (button == 0 &&
             currentRound()?.stateStatus == HistoryBrowseStatus.Ready &&
             layout.isOverScrollbar(mouseX, mouseY) &&
@@ -566,7 +567,7 @@ internal class HistoryRoundStateScreen(
         if (button == 0 && currentRound()?.stateStatus == HistoryBrowseStatus.Ready) {
             val state = currentRound()?.state
             val insideContent = mouseX >= layout.left && mouseX < layout.right && mouseY >= layout.contentTop && mouseY < layout.contentBottom
-            if (insideContent && sortButtons.values.any { it.visible && it.mouseClicked(mouseX, mouseY, button) }) return true
+            if (insideContent && sortButtons.values.any { it.visible && it.pressMouseButton(mouseX, mouseY, button) }) return true
             if (state != null) {
                 var y = layout.contentTop + 4 - scrolling.offset.toInt()
                 rows(state).forEach { row ->
@@ -581,7 +582,7 @@ internal class HistoryRoundStateScreen(
                 }
             }
         }
-        return super.mouseClicked(mouseX, mouseY, button)
+        return super.mouseButtonPressed(mouseX, mouseY, button)
     }
 
     /**
@@ -604,11 +605,11 @@ internal class HistoryRoundStateScreen(
      * @param deltaY 垂直位移。
      * @return 是否處理。
      */
-    override fun mouseDragged(mouseX: Double, mouseY: Double, button: Int, deltaX: Double, deltaY: Double): Boolean = if (scrolling.isDragging && button == 0) {
+    override fun mouseButtonDragged(mouseX: Double, mouseY: Double, button: Int, deltaX: Double, deltaY: Double): Boolean = if (scrolling.isDragging && button == 0) {
         updateDrag(mouseY)
         true
     } else {
-        super.mouseDragged(mouseX, mouseY, button, deltaX, deltaY)
+        super.mouseButtonDragged(mouseX, mouseY, button, deltaX, deltaY)
     }
 
     /**
@@ -648,9 +649,9 @@ internal class HistoryRoundStateScreen(
      * @param button 按鍵。
      * @return 是否處理。
      */
-    override fun mouseReleased(mouseX: Double, mouseY: Double, button: Int): Boolean {
+    override fun mouseButtonReleased(mouseX: Double, mouseY: Double, button: Int): Boolean {
         val handled = scrolling.release() && button == 0
-        return handled || super.mouseReleased(mouseX, mouseY, button)
+        return handled || super.mouseButtonReleased(mouseX, mouseY, button)
     }
 
     /** 共用測量列。 */

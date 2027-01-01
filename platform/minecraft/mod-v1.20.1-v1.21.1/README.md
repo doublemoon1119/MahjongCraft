@@ -1,0 +1,16 @@
+# Shared Mod Sources for Minecraft 1.20.1 and 1.21.1
+
+## Purpose
+
+This folder holds adapter code that is the same for Minecraft 1.20.1 and 1.21.1 but not for every supported version. It
+is not a Gradle project: [Minecraft 1.20.1 mod](../v1.20.1/mod/README.md) and [Minecraft 1.21.1
+mod](../v1.21.1/mod/README.md) compile it together with their own sources.
+
+## Responsibilities
+
+- Turn the mouse and keyboard methods of these versions into the ones the shared screens override.
+
+## Boundaries
+
+- Code that compiles for every supported version belongs in the [shared mod sources](../mod/README.md).
+- Code that differs between these two versions stays in each version's mod module.

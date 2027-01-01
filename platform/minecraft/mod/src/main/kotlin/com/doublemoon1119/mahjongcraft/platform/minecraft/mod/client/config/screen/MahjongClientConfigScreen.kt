@@ -216,16 +216,16 @@ class MahjongClientConfigScreen internal constructor(
         return super.mouseWheelScrolled(mouseX, mouseY, amount)
     }
 
-    override fun mouseClicked(mouseX: Double, mouseY: Double, button: Int): Boolean {
+    override fun mouseButtonPressed(mouseX: Double, mouseY: Double, button: Int): Boolean {
         val layout = layout()
         val scrollbar = layout.scrollbar(rows().size, rowScroll.index)
         if (rowScroll.handlePress(button, scrollbar.maximumScroll > 0 && layout.isOverScrollbar(mouseX, mouseY), mouseY, scrollbar, ::rebuild)) return true
-        return super.mouseClicked(mouseX, mouseY, button)
+        return super.mouseButtonPressed(mouseX, mouseY, button)
     }
 
-    override fun mouseDragged(mouseX: Double, mouseY: Double, button: Int, deltaX: Double, deltaY: Double): Boolean {
+    override fun mouseButtonDragged(mouseX: Double, mouseY: Double, button: Int, deltaX: Double, deltaY: Double): Boolean {
         if (rowScroll.handleDrag(button, mouseY, { layout().scrollbar(rows().size, rowScroll.index) }, ::rebuild)) return true
-        return super.mouseDragged(mouseX, mouseY, button, deltaX, deltaY)
+        return super.mouseButtonDragged(mouseX, mouseY, button, deltaX, deltaY)
     }
 
     /** 結束設定列表的捲軸拖曳。 */
@@ -233,9 +233,9 @@ class MahjongClientConfigScreen internal constructor(
         rowScroll.endDrag()
     }
 
-    override fun mouseReleased(mouseX: Double, mouseY: Double, button: Int): Boolean {
+    override fun mouseButtonReleased(mouseX: Double, mouseY: Double, button: Int): Boolean {
         rowScroll.endDrag()
-        return super.mouseReleased(mouseX, mouseY, button)
+        return super.mouseButtonReleased(mouseX, mouseY, button)
     }
 
     /** 建立分類頁籤。 */

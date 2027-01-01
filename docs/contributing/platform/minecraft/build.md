@@ -43,6 +43,9 @@ modules. General Gradle configuration, targets, examples and CI are in [Build](.
   `EXTENSION_SHADOWED_BY_MEMBER` suppressed; calls still resolve to the member. Differences without such a
   method get a neutral name that describes what the adapter does. Before using a newer name, check that the
   older version has no method with that name and a different purpose.
+- Adapter code that is the same for some versions but not for all is in a folder that names those versions, such as
+  `platform/minecraft/mod-v1.20.1-v1.21.1`. `includeSharedVersionSources()` and `includeSourcesOf` find it by its
+  name, so a build script does not list it.
 - Shared tests follow the same rule: where a test needs a Minecraft call that differs by version, such as
   creating saved data storage or locating a data pack folder, each version's mod module provides a test-only
   adapter with the same name in its own test sources.

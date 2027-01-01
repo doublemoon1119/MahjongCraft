@@ -157,10 +157,10 @@ internal class MultiChoiceScreen(
         return super.mouseWheelScrolled(mouseX, mouseY, amount)
     }
 
-    override fun mouseClicked(mouseX: Double, mouseY: Double, button: Int): Boolean {
+    override fun mouseButtonPressed(mouseX: Double, mouseY: Double, button: Int): Boolean {
         val layout = layout()
         if (scroll.handlePress(button, layout.isOverScrollbar(mouseX, mouseY), mouseY, layout.scrollbar, ::init)) return true
-        if (super.mouseClicked(mouseX, mouseY, button)) return true
+        if (super.mouseButtonPressed(mouseX, mouseY, button)) return true
         val index = layout.optionAt(mouseX, mouseY)
         if (button == InputConstants.MOUSE_BUTTON_LEFT && index != null) {
             val checkbox = checkboxes[editor.optionIds[index]]
@@ -174,15 +174,15 @@ internal class MultiChoiceScreen(
         return false
     }
 
-    override fun mouseDragged(mouseX: Double, mouseY: Double, button: Int, deltaX: Double, deltaY: Double): Boolean = scroll.handleDrag(button, mouseY, { layout().scrollbar }, ::init) ||
-        super.mouseDragged(mouseX, mouseY, button, deltaX, deltaY)
+    override fun mouseButtonDragged(mouseX: Double, mouseY: Double, button: Int, deltaX: Double, deltaY: Double): Boolean = scroll.handleDrag(button, mouseY, { layout().scrollbar }, ::init) ||
+        super.mouseButtonDragged(mouseX, mouseY, button, deltaX, deltaY)
 
     /** 結束選項清單的捲軸拖曳。 */
     override fun endPointerDrags() {
         scroll.endDrag()
     }
 
-    override fun mouseReleased(mouseX: Double, mouseY: Double, button: Int): Boolean = scroll.handleRelease(button) || super.mouseReleased(mouseX, mouseY, button)
+    override fun mouseButtonReleased(mouseX: Double, mouseY: Double, button: Int): Boolean = scroll.handleRelease(button) || super.mouseButtonReleased(mouseX, mouseY, button)
 
     /** 放棄這次的勾選並返回房間設定頁。 */
     override fun onClose() {

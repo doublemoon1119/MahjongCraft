@@ -211,11 +211,11 @@ internal class HistoryRuleSettingsScreen(
      * @param button 滑鼠按鍵。
      * @return 是否處理此輸入。
      */
-    override fun mouseClicked(mouseX: Double, mouseY: Double, button: Int): Boolean {
+    override fun mouseButtonPressed(mouseX: Double, mouseY: Double, button: Int): Boolean {
         val layout = layout
         val bar = layout.scrollbar(fieldCount = currentFields().size, scrollIndex = scroll.index)
         if (scroll.handlePress(button, bar.maximumScroll > 0 && layout.isOverScrollbar(mouseX, mouseY), mouseY, bar) {}) return true
-        return super.mouseClicked(mouseX, mouseY, button)
+        return super.mouseButtonPressed(mouseX, mouseY, button)
     }
 
     /**
@@ -228,14 +228,14 @@ internal class HistoryRuleSettingsScreen(
      * @param deltaY 垂直位移。
      * @return 是否處理此輸入。
      */
-    override fun mouseDragged(mouseX: Double, mouseY: Double, button: Int, deltaX: Double, deltaY: Double): Boolean {
+    override fun mouseButtonDragged(mouseX: Double, mouseY: Double, button: Int, deltaX: Double, deltaY: Double): Boolean {
         val handled = scroll.handleDrag(
             button = button,
             mouseY = mouseY,
             layout = { layout.scrollbar(fieldCount = currentFields().size, scrollIndex = scroll.index) },
             onScrolled = {},
         )
-        return handled || super.mouseDragged(mouseX, mouseY, button, deltaX, deltaY)
+        return handled || super.mouseButtonDragged(mouseX, mouseY, button, deltaX, deltaY)
     }
 
     /**
@@ -246,7 +246,7 @@ internal class HistoryRuleSettingsScreen(
      * @param button 滑鼠按鍵。
      * @return 是否處理此輸入。
      */
-    override fun mouseReleased(mouseX: Double, mouseY: Double, button: Int): Boolean = scroll.handleRelease(button) || super.mouseReleased(mouseX, mouseY, button)
+    override fun mouseButtonReleased(mouseX: Double, mouseY: Double, button: Int): Boolean = scroll.handleRelease(button) || super.mouseButtonReleased(mouseX, mouseY, button)
 
     /** 繪製規則名稱、唯讀說明、分類頁籤與目前分類的欄位。 */
     override fun render(context: GuiGraphics, mouseX: Int, mouseY: Int, delta: Float) {

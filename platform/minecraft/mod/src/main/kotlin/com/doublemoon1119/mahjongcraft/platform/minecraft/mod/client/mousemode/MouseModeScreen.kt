@@ -8,6 +8,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.TableOp
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.guiCursorX
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.guiCursorY
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.text.measuringTimeNow
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.matchesKey
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.matchesMouseButton
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.pressMouseButton
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mousemode.MinecraftMouseModeKeys
 import com.mojang.blaze3d.platform.InputConstants
 import net.minecraft.client.KeyMapping
@@ -276,24 +279,24 @@ internal class MouseModeScreen(
     override val automaticControlOpacity: Float
         get() = info.visibility.toFloat()
 
-    override fun keyPressed(keyCode: Int, scanCode: Int, modifiers: Int): Boolean {
+    override fun keyboardKeyPressed(keyCode: Int, scanCode: Int, modifiers: Int): Boolean {
         val client = minecraft ?: return false
         val options = client.options
         return when {
-            controller.toggleKey.matches(keyCode, scanCode) -> {
+            controller.toggleKey.matchesKey(keyCode, scanCode) -> {
                 controller.toggle(client)
                 true
             }
 
             // 編輯畫面配置時不開啟聊天或設定，也不隱藏介面。
-            editor.isActive && (keyCode == InputConstants.KEY_F1 || blockedWhileEditing().any { it.matches(keyCode, scanCode) }) -> true
+            editor.isActive && (keyCode == InputConstants.KEY_F1 || blockedWhileEditing().any { it.matchesKey(keyCode, scanCode) }) -> true
 
-            controller.settingsKey.matches(keyCode, scanCode) -> {
+            controller.settingsKey.matchesKey(keyCode, scanCode) -> {
                 toggleSettings()
                 true
             }
 
-            options.keyChat.matches(keyCode, scanCode) || options.keyCommand.matches(keyCode, scanCode) -> {
+            options.keyChat.matchesKey(keyCode, scanCode) || options.keyCommand.matchesKey(keyCode, scanCode) -> {
                 // 交給原版在這個 tick 開啟聊天畫面，聊天停用時的提示也由原版處理。
                 client.setScreen(null)
                 KeyMapping.click(InputConstants.getKey(keyCode, scanCode))
@@ -311,23 +314,23 @@ internal class MouseModeScreen(
                 true
             }
 
-            options.keyPlayerList.matches(keyCode, scanCode) -> {
+            options.keyPlayerList.matchesKey(keyCode, scanCode) -> {
                 options.keyPlayerList.isDown = true
                 true
             }
 
-            else -> super.keyPressed(keyCode, scanCode, modifiers)
+            else -> super.keyboardKeyPressed(keyCode, scanCode, modifiers)
         }
     }
 
     /** 編輯畫面配置時沒有作用的按鍵。 */
     private fun blockedWhileEditing(): List<KeyMapping> = listOfNotNull(controller.settingsKey, minecraft?.options?.keyChat, minecraft?.options?.keyCommand)
 
-    override fun keyReleased(keyCode: Int, scanCode: Int, modifiers: Int): Boolean {
+    override fun keyboardKeyReleased(keyCode: Int, scanCode: Int, modifiers: Int): Boolean {
         heldKeys -= keyCode
         val playerList = minecraft?.options?.keyPlayerList
-        if (playerList?.matches(keyCode, scanCode) == true) playerList.isDown = false
-        return super.keyReleased(keyCode, scanCode, modifiers)
+        if (playerList?.matchesKey(keyCode, scanCode) == true) playerList.isDown = false
+        return super.keyboardKeyReleased(keyCode, scanCode, modifiers)
     }
 
     /** 展開或收起設定面板。隱藏介面時沒有作用。 */
@@ -338,14 +341,14 @@ internal class MouseModeScreen(
     }
 
     /**
-     * 按下滑鼠。設定、桌面中央的面板與旁觀時換方向馬上作用，牌、操作按鈕與結算面板等放開時才作用，見 [mouseReleased]。
+     * 按下滑鼠。設定、桌面中央的面板與旁觀時換方向馬上作用，牌、操作按鈕與結算面板等放開時才作用，見 [mouseButtonReleased]。
      */
-    override fun mouseClicked(mouseX: Double, mouseY: Double, button: Int): Boolean {
+    override fun mouseButtonPressed(mouseX: Double, mouseY: Double, button: Int): Boolean {
         val client = minecraft
         // 拖曳中按到別的按鍵時沒有作用，拖曳繼續。
         if (held?.let { it.button != button && (it is HeldPress.Arranging || it is HeldPress.Orbiting) } == true) return true
         dropHeld()
-        if (client != null && controller.toggleKey.matchesMouse(button)) {
+        if (client != null && controller.toggleKey.matchesMouseButton(button)) {
             controller.toggle(client)
             return true
         }
@@ -353,7 +356,7 @@ internal class MouseModeScreen(
             editor.mouseClicked(mouseX, mouseY, button)
             return true
         }
-        if (controller.settingsKey.matchesMouse(button)) {
+        if (controller.settingsKey.matchesMouseButton(button)) {
             toggleSettings()
             return true
         }
@@ -362,7 +365,7 @@ internal class MouseModeScreen(
             settings.mouseClicked(mouseX, mouseY, button)
             return true
         }
-        if (client == null || button != InputConstants.MOUSE_BUTTON_LEFT && button != InputConstants.MOUSE_BUTTON_RIGHT) return super.mouseClicked(mouseX, mouseY, button)
+        if (client == null || button != InputConstants.MOUSE_BUTTON_LEFT && button != InputConstants.MOUSE_BUTTON_RIGHT) return super.mouseButtonPressed(mouseX, mouseY, button)
         val action = if (hidesInterface || button != InputConstants.MOUSE_BUTTON_LEFT) null else actions.buttonAt(mouseX, mouseY)
         if (settings.isOpen && !hidesInterface) {
             settings.close()
@@ -420,7 +423,7 @@ internal class MouseModeScreen(
         val accepted = press is HeldPress.Arranging || press is HeldPress.Orbiting || controller.acceptsClicks(client)
         if (!accepted) return
         when (press) {
-            is HeldPress.OnAction -> if (actions.buttonAt(mouseX, mouseY) === press.widget) press.widget.mouseClicked(mouseX, mouseY, press.button)
+            is HeldPress.OnAction -> if (actions.buttonAt(mouseX, mouseY) === press.widget) press.widget.pressMouseButton(mouseX, mouseY, press.button)
 
             // 切換到別的視窗時系統會送出放開，這時取消拖曳。
             is HeldPress.Arranging -> if (client.isWindowActive) controller.finishArranging() else controller.cancelArranging()
@@ -450,12 +453,12 @@ internal class MouseModeScreen(
         return true
     }
 
-    override fun mouseDragged(mouseX: Double, mouseY: Double, button: Int, deltaX: Double, deltaY: Double): Boolean {
+    override fun mouseButtonDragged(mouseX: Double, mouseY: Double, button: Int, deltaX: Double, deltaY: Double): Boolean {
         if (editor.isActive) {
             if (button == InputConstants.MOUSE_BUTTON_LEFT) editor.mouseDragged(mouseX, mouseY)
             return true
         }
-        return settings.mouseDragged(mouseY, button) || super.mouseDragged(mouseX, mouseY, button, deltaX, deltaY)
+        return settings.mouseDragged(mouseY, button) || super.mouseButtonDragged(mouseX, mouseY, button, deltaX, deltaY)
     }
 
     /**
@@ -481,7 +484,7 @@ internal class MouseModeScreen(
         if (held is HeldPress.Arranging) controller.arrangeTo(client, mouseX)
     }
 
-    override fun mouseReleased(mouseX: Double, mouseY: Double, button: Int): Boolean {
+    override fun mouseButtonReleased(mouseX: Double, mouseY: Double, button: Int): Boolean {
         if (button == InputConstants.MOUSE_BUTTON_LEFT) {
             settings.endDrag()
             editor.endDrag()
@@ -491,7 +494,7 @@ internal class MouseModeScreen(
             held = null
             if (client != null) release(client, mouseX, mouseY, press)
         }
-        return super.mouseReleased(mouseX, mouseY, button)
+        return super.mouseButtonReleased(mouseX, mouseY, button)
     }
 
     override fun endPointerDrags() {

@@ -161,6 +161,8 @@ Platform adaptation and presentation layer.
     platform itself, such as contracts, configuration and presentation models.
   - `platform/{platform}/mod`: Code that calls the platform and is the same for every supported version.
     It is a source folder, not a Gradle project; each version's mod module compiles it.
+  - `platform/{platform}/mod-{version}-{version}`: Adapter code that is the same only for the named versions,
+    such as `platform/minecraft/mod-v1.20.1-v1.21.1`, compiled by the mod modules of those versions.
   - `platform/{platform}/{version}/mod`: Code that calls one platform version but no loader, compiled
     together with the shared folder above.
   - `platform/{platform}/{loader}`: Loader code that is the same for every version, such as
