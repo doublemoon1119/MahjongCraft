@@ -8,6 +8,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.set
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.setNormal
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.setOverlay
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.setUv
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.Identifier
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.resourceId
 import com.doublemoon1119.mahjongcraft.platform.minecraft.ruler.MahjongRulerColor
 import com.doublemoon1119.mahjongcraft.platform.minecraft.ruler.MahjongRulerDimensions
@@ -18,12 +19,11 @@ import com.mojang.math.Axis
 import net.minecraft.client.renderer.MultiBufferSource
 import net.minecraft.client.renderer.RenderType
 import net.minecraft.client.renderer.texture.OverlayTexture
-import net.minecraft.resources.ResourceLocation
 
 /** 畫出一支牌尺，不需要實體，也不需要在世界中。 */
 object MahjongRulerModel {
     /** 牌尺的純白貼圖。 */
-    val TEXTURE: ResourceLocation = resourceId(MinecraftModMetadata.MOD_ID, "textures/entity/mahjong_ruler.png")
+    val TEXTURE: Identifier = resourceId(MinecraftModMetadata.MOD_ID, "textures/entity/mahjong_ruler.png")
 
     /** 長邊的一端。 */
     private val X0: Float = (-MahjongRulerDimensions.LENGTH / 2.0).toFloat()

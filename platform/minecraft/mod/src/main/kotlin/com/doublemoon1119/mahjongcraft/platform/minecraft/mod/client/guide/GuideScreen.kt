@@ -23,6 +23,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scene
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scene.GuideViewer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile.MahjongTileFaceRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.toNameText
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.Identifier
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.resourceId
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.MinecraftTileAssetRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.TileDisplayNameRegistry
@@ -37,7 +38,6 @@ import net.minecraft.client.gui.screens.Screen
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen
 import net.minecraft.locale.Language
 import net.minecraft.network.chat.Component
-import net.minecraft.resources.ResourceLocation
 import net.minecraft.util.FormattedCharSequence
 import net.minecraft.world.item.ItemStack
 import kotlin.time.Duration
@@ -655,7 +655,7 @@ internal class GuideScreen(
         const val OUTSIDE = Int.MIN_VALUE / 2
 
         /** 原版工作台介面圖。 */
-        val CRAFTING_TABLE_TEXTURE: ResourceLocation = resourceId("textures/gui/container/crafting_table.png")
+        val CRAFTING_TABLE_TEXTURE: Identifier = resourceId("textures/gui/container/crafting_table.png")
 
         /** 原版容器標題的文字顏色。 */
         const val CONTAINER_TITLE_COLOR = 0x404040

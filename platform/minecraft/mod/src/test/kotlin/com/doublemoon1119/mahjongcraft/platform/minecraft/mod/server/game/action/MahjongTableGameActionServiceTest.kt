@@ -56,6 +56,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.Wor
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntimeTestSupport
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world.WorldReplyGate
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world.WorldScopeSource
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.Identifier
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocationRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftPlayerFeedback
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftPlayerFeedbackPublisher
@@ -79,7 +80,6 @@ import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import net.minecraft.network.FriendlyByteBuf
-import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.MinecraftServer
 import net.minecraft.server.level.ServerPlayer
 import net.minecraft.server.network.ServerGamePacketListenerImpl
@@ -1025,13 +1025,13 @@ class MahjongTableGameActionServiceTest {
     /** 記錄送給玩家的封包內容。 */
     private class RecordingTransport : PacketTransport {
         /** 依送出順序記錄的收件玩家、頻道與 JSON 內容。 */
-        val sent = mutableListOf<Triple<ServerPlayer, ResourceLocation, String>>()
+        val sent = mutableListOf<Triple<ServerPlayer, Identifier, String>>()
 
-        override fun declareChannel(channelId: ResourceLocation, direction: ChannelDirection) = Unit
+        override fun declareChannel(channelId: Identifier, direction: ChannelDirection) = Unit
 
-        override fun prepare(channelId: ResourceLocation, buf: FriendlyByteBuf): PreparedPacket = PreparedPacket(channelId, buf)
+        override fun prepare(channelId: Identifier, buf: FriendlyByteBuf): PreparedPacket = PreparedPacket(channelId, buf)
 
-        override fun isAvailable(player: ServerPlayer, channelId: ResourceLocation): Boolean = true
+        override fun isAvailable(player: ServerPlayer, channelId: Identifier): Boolean = true
 
         override fun dispatch(player: ServerPlayer, packet: PreparedPacket) = record(player, packet.channelId, packet.native as FriendlyByteBuf)
 
@@ -1042,11 +1042,11 @@ class MahjongTableGameActionServiceTest {
          * @param channelId 頻道識別碼。
          * @param buf 封包內容。
          */
-        private fun record(player: ServerPlayer, channelId: ResourceLocation, buf: FriendlyByteBuf) {
+        private fun record(player: ServerPlayer, channelId: Identifier, buf: FriendlyByteBuf) {
             sent += Triple(player, channelId, buf.readUtf())
         }
 
-        override fun registerServerReceiver(channelId: ResourceLocation, receiver: (MinecraftServer, ServerGamePacketListenerImpl, FriendlyByteBuf) -> Unit) = error("Not used in these tests")
+        override fun registerServerReceiver(channelId: Identifier, receiver: (MinecraftServer, ServerGamePacketListenerImpl, FriendlyByteBuf) -> Unit) = error("Not used in these tests")
     }
 
     /** 測試用的牌與次數。 */

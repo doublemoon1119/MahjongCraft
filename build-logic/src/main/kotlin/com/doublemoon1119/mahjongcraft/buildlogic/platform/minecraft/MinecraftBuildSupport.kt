@@ -8,9 +8,9 @@ import org.gradle.api.GradleException
 import org.gradle.api.Project
 import org.gradle.api.artifacts.dsl.RepositoryHandler
 import org.gradle.api.tasks.SourceSetContainer
-import org.gradle.language.jvm.tasks.ProcessResources
 import org.gradle.kotlin.dsl.getByType
 import org.gradle.kotlin.dsl.maven
+import org.gradle.language.jvm.tasks.ProcessResources
 import org.jetbrains.kotlin.gradle.dsl.KotlinJvmProjectExtension
 import java.io.File
 

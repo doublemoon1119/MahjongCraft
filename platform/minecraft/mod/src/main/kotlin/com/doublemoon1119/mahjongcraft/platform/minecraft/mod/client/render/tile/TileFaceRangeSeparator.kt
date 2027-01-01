@@ -6,13 +6,13 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.fin
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.setColor
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.setLight
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.setUv
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.Identifier
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.resourceId
 import com.mojang.blaze3d.systems.RenderSystem
 import com.mojang.blaze3d.vertex.PoseStack
 import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.renderer.LightTexture
 import net.minecraft.client.renderer.MultiBufferSource
-import net.minecraft.resources.ResourceLocation
 import kotlin.math.roundToInt
 
 /**
@@ -22,7 +22,7 @@ import kotlin.math.roundToInt
  */
 object TileFaceRangeSeparator {
     /** 波浪圖的貼圖。 */
-    private val TEXTURE: ResourceLocation = resourceId("mahjongcraft", "textures/gui/tile_range_separator.png")
+    private val TEXTURE: Identifier = resourceId("mahjongcraft", "textures/gui/tile_range_separator.png")
 
     /** 貼圖寬度，以像素計，也是世界面板上一倍大小時佔用的寬度。 */
     const val WIDTH: Int = 7

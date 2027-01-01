@@ -4,6 +4,8 @@ import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.parseCanonicalUuid
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.DisplayVerdict
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ManagedEntityOwnership
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ServerConfirmedDisplayEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.hasTag
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.readString
 import net.minecraft.nbt.CompoundTag
 import net.minecraft.nbt.Tag
 import net.minecraft.server.level.ServerLevel
@@ -51,9 +53,9 @@ internal object DiceRollDisplay {
      * @return 識別碼。缺少、型別錯誤或內容無效時為 null。
      */
     fun readRollKey(nbt: CompoundTag): Uuid? {
-        if (!nbt.contains(NBT_KEY_ROLL_KEY, Tag.TAG_STRING.toInt())) return null
+        if (!nbt.hasTag(NBT_KEY_ROLL_KEY, Tag.TAG_STRING)) return null
         return try {
-            parseCanonicalUuid(nbt.getString(NBT_KEY_ROLL_KEY))
+            parseCanonicalUuid(nbt.readString(NBT_KEY_ROLL_KEY))
         } catch (_: IllegalArgumentException) {
             null
         }

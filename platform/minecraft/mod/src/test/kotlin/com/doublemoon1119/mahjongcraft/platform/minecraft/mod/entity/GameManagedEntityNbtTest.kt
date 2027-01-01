@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.readString
 import net.minecraft.nbt.CompoundTag
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -89,7 +90,7 @@ class GameManagedEntityNbtTest {
 
         GameManagedEntityNbt.write(nbt, managedByGame = false, tableId = null, matchId = null)
 
-        assertEquals("value", nbt.getString("OtherKey"))
+        assertEquals("value", nbt.readString("OtherKey"))
     }
 
     /** 保留 NBT 原生數值布林的讀取行為，不把已管理物件因數值型別不同而解鎖。 */

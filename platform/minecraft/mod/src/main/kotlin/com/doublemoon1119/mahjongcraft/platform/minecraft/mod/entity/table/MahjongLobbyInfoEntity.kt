@@ -10,6 +10,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ManagedOwne
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ManagedTableNbt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.RecheckedManagedEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.SyncedDataDefiner
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.readInt
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.readString
 import net.minecraft.core.BlockPos
 import net.minecraft.nbt.CompoundTag
 import net.minecraft.network.syncher.EntityDataAccessor
@@ -107,17 +109,17 @@ class MahjongLobbyInfoEntity(
         data.define(MANAGED_TABLE_ID, "")
     }
 
-    override fun readAdditionalSaveData(nbt: CompoundTag) {
-        ruleModuleId = nbt.getString(NBT_RULE_MODULE_ID)
-        playerCount = nbt.getInt(NBT_PLAYER_COUNT)
-        maximumPlayerCount = nbt.getInt(NBT_MAXIMUM_PLAYER_COUNT)
+    override fun readSavedData(nbt: CompoundTag) {
+        ruleModuleId = nbt.readString(NBT_RULE_MODULE_ID)
+        playerCount = nbt.readInt(NBT_PLAYER_COUNT)
+        maximumPlayerCount = nbt.readInt(NBT_MAXIMUM_PLAYER_COUNT)
         managedTableId = ManagedTableNbt.read(nbt)
         if (nbt.contains(NBT_CONTROLLER_X)) {
-            controllerPos = BlockPos(nbt.getInt(NBT_CONTROLLER_X), nbt.getInt(NBT_CONTROLLER_Y), nbt.getInt(NBT_CONTROLLER_Z))
+            controllerPos = BlockPos(nbt.readInt(NBT_CONTROLLER_X), nbt.readInt(NBT_CONTROLLER_Y), nbt.readInt(NBT_CONTROLLER_Z))
         }
     }
 
-    override fun addAdditionalSaveData(nbt: CompoundTag) {
+    override fun writeSavedData(nbt: CompoundTag) {
         nbt.putString(NBT_RULE_MODULE_ID, ruleModuleId)
         nbt.putInt(NBT_PLAYER_COUNT, playerCount)
         nbt.putInt(NBT_MAXIMUM_PLAYER_COUNT, maximumPlayerCount)

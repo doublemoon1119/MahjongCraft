@@ -13,6 +13,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.busy.TableB
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.busy.TableBusyKind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.busy.TableBusySource
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.busy.TableBusySources
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.readLong
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.readString
 import net.minecraft.nbt.CompoundTag
 import net.minecraft.network.syncher.EntityDataAccessor
 import net.minecraft.network.syncher.EntityDataSerializers
@@ -194,18 +196,18 @@ class DiceRollPresentationEntity(
     }
 
     /** 從世界存檔還原完整擲骰結果時間線與所屬投擲。確認不寫入存檔，載入後為未確認。 */
-    override fun readAdditionalSaveData(nbt: CompoundTag) {
+    override fun readSavedData(nbt: CompoundTag) {
         rollKey = DiceRollDisplay.readRollKey(nbt)
         entityData.set(DISPLAY_CONFIRMED, false)
         entityData.set(TABLE_ID, ManagedTableNbt.read(nbt)?.toString().orEmpty())
-        entityData.set(POINTS, nbt.getString(NBT_KEY_POINTS))
-        entityData.set(REVEAL_GAME_TIME, nbt.getLong(NBT_KEY_REVEAL_GAME_TIME))
-        entityData.set(END_GAME_TIME, nbt.getLong(NBT_KEY_END_GAME_TIME))
+        entityData.set(POINTS, nbt.readString(NBT_KEY_POINTS))
+        entityData.set(REVEAL_GAME_TIME, nbt.readLong(NBT_KEY_REVEAL_GAME_TIME))
+        entityData.set(END_GAME_TIME, nbt.readLong(NBT_KEY_END_GAME_TIME))
         TableBusySources.refresh(this)
     }
 
     /** 將完整擲骰結果時間線與所屬投擲寫入世界存檔。 */
-    override fun addAdditionalSaveData(nbt: CompoundTag) {
+    override fun writeSavedData(nbt: CompoundTag) {
         DiceRollDisplay.writeRollKey(nbt, rollKey)
         ManagedTableNbt.write(nbt, managedTableId)
         nbt.putString(NBT_KEY_POINTS, entityData[POINTS])

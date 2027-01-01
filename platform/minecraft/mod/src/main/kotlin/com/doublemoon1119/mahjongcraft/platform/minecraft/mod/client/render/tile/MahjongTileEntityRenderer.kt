@@ -22,6 +22,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.cam
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTileEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTilePose
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.TileActionPopupKind
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.Identifier
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.MinecraftTileAssetRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.UNKNOWN_TILE_ASSET_KEY
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.toAssetKey
@@ -39,7 +40,6 @@ import net.minecraft.client.renderer.entity.EntityRenderer
 import net.minecraft.client.renderer.entity.EntityRendererProvider
 import net.minecraft.client.renderer.entity.ItemRenderer
 import net.minecraft.client.renderer.texture.OverlayTexture
-import net.minecraft.resources.ResourceLocation
 import net.minecraft.util.Mth
 import net.minecraft.world.inventory.InventoryMenu
 import net.minecraft.world.item.ItemDisplayContext
@@ -486,7 +486,7 @@ class MahjongTileEntityRenderer(
      * @param entity 正在繪製的牌張 entity。
      * @return 方塊材質圖集（原版規定回傳值不可為空）。實際材質由 item model renderer 解析。
      */
-    override fun getTextureLocation(entity: MahjongTileEntity): ResourceLocation = InventoryMenu.BLOCK_ATLAS
+    override fun getTextureLocation(entity: MahjongTileEntity): Identifier = InventoryMenu.BLOCK_ATLAS
 
     /**
      * 自由放置牌沿用 entity 自身 tracked data。牌局管理中的牌改查 [stateStore]：

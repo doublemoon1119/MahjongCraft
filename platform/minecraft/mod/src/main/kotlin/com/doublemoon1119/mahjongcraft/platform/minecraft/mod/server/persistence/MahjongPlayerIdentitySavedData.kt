@@ -6,6 +6,10 @@ import com.doublemoon1119.mahjongcraft.format.persistence.version.PersistenceVer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.metadata.v0.MinecraftModMetadata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.nbt.migrateNbt
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.compoundAt
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.hasTag
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.readList
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.readString
 import net.minecraft.nbt.CompoundTag
 import net.minecraft.nbt.ListTag
 import net.minecraft.nbt.Tag
@@ -78,7 +82,7 @@ class MahjongPlayerIdentitySavedData private constructor(
     companion object {
         private val logger = mahjongCraftLogger(MahjongPlayerIdentitySavedData::class)
 
-        /** Minecraft DimensionDataStorage 使用的伺服器級索引 key。 */
+        /** Minecraft 保存世界資料時使用的伺服器級索引 key。 */
         const val STORAGE_KEY: String = "${MinecraftModMetadata.MOD_ID}_player_identity"
 
         /** 建立空白身分索引。 */
@@ -101,7 +105,7 @@ class MahjongPlayerIdentitySavedData private constructor(
          * @return 載入完成的身分索引。格式錯誤時回傳空索引。
          */
         internal fun fromNbt(saved: CompoundTag, migrations: ConsecutiveMigrations<CompoundTag>): MahjongPlayerIdentitySavedData {
-            if (!saved.contains(NBT_KEY_VERSION, Tag.TAG_INT.toInt())) {
+            if (!saved.hasTag(NBT_KEY_VERSION, Tag.TAG_INT)) {
                 logger.error("Ignoring player identity index because the format version is missing")
                 return create()
             }
@@ -114,19 +118,19 @@ class MahjongPlayerIdentitySavedData private constructor(
                 logger.error("Ignoring player identity index because upgrading it failed", failed)
                 return create()
             }
-            if (!nbt.contains(NBT_KEY_ENTRIES, Tag.TAG_LIST.toInt())) {
+            if (!nbt.hasTag(NBT_KEY_ENTRIES, Tag.TAG_LIST)) {
                 logger.error("Ignoring player identity index because the entries field is missing or invalid")
                 return create()
             }
             val names = buildMap {
-                val entries = nbt.getList(NBT_KEY_ENTRIES, Tag.TAG_COMPOUND.toInt())
+                val entries = nbt.readList(NBT_KEY_ENTRIES, Tag.TAG_COMPOUND)
                 repeat(entries.size) { index ->
                     runCatching {
-                        val entry = entries.getCompound(index)
-                        require(entry.contains(NBT_KEY_PLAYER_ID, Tag.TAG_STRING.toInt()))
-                        require(entry.contains(NBT_KEY_NAME, Tag.TAG_STRING.toInt()))
-                        val playerId = parseCanonicalUuid(entry.getString(NBT_KEY_PLAYER_ID)).toJavaUuid()
-                        val name = entry.getString(NBT_KEY_NAME).trim()
+                        val entry = entries.compoundAt(index)
+                        require(entry.hasTag(NBT_KEY_PLAYER_ID, Tag.TAG_STRING))
+                        require(entry.hasTag(NBT_KEY_NAME, Tag.TAG_STRING))
+                        val playerId = parseCanonicalUuid(entry.readString(NBT_KEY_PLAYER_ID)).toJavaUuid()
+                        val name = entry.readString(NBT_KEY_NAME).trim()
                         require(name.isNotEmpty() && name.length <= MAX_NAME_LENGTH)
                         put(playerId, name)
                     }.onFailure { error ->

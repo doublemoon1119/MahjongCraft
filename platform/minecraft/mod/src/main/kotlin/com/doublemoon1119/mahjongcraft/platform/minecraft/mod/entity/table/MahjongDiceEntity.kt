@@ -19,6 +19,10 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.busy.TableB
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.busy.TableBusySource
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.busy.TableBusySources
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.ModItems
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.hasTag
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.readFloat
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.readInt
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.readLong
 import net.minecraft.nbt.CompoundTag
 import net.minecraft.nbt.Tag
 import net.minecraft.network.syncher.EntityDataAccessor
@@ -364,26 +368,26 @@ class MahjongDiceEntity(
      *
      * 所屬投擲與觀看截止時間也寫入存檔；遊戲管理的骰子缺少任一項時，下一次 tick 移除。確認不寫入存檔，載入後為未確認。
      */
-    override fun readAdditionalSaveData(nbt: CompoundTag) {
-        point = MahjongDicePoint.fromValueOrDefault(nbt.getInt(NBT_KEY_POINT))
+    override fun readSavedData(nbt: CompoundTag) {
+        point = MahjongDicePoint.fromValueOrDefault(nbt.readInt(NBT_KEY_POINT))
         val management = GameManagedEntityNbt.read(nbt)
         managedByGame = management.managedByGame
         managedTableId = management.tableId
         managedMatchId = management.matchId
-        entityData.set(ANIMATION_SEED, nbt.getLong(NBT_KEY_ANIMATION_SEED))
-        entityData.set(ANIMATION_START_OFFSET_X, nbt.getFloat(NBT_KEY_ANIMATION_START_OFFSET_X))
-        entityData.set(ANIMATION_START_OFFSET_Y, nbt.getFloat(NBT_KEY_ANIMATION_START_OFFSET_Y))
-        entityData.set(ANIMATION_START_OFFSET_Z, nbt.getFloat(NBT_KEY_ANIMATION_START_OFFSET_Z))
+        entityData.set(ANIMATION_SEED, nbt.readLong(NBT_KEY_ANIMATION_SEED))
+        entityData.set(ANIMATION_START_OFFSET_X, nbt.readFloat(NBT_KEY_ANIMATION_START_OFFSET_X))
+        entityData.set(ANIMATION_START_OFFSET_Y, nbt.readFloat(NBT_KEY_ANIMATION_START_OFFSET_Y))
+        entityData.set(ANIMATION_START_OFFSET_Z, nbt.readFloat(NBT_KEY_ANIMATION_START_OFFSET_Z))
         rollKey = DiceRollDisplay.readRollKey(nbt)
-        viewingEndGameTime = if (nbt.contains(NBT_KEY_VIEWING_END_GAME_TIME, Tag.TAG_LONG.toInt())) nbt.getLong(NBT_KEY_VIEWING_END_GAME_TIME) else null
+        viewingEndGameTime = if (nbt.hasTag(NBT_KEY_VIEWING_END_GAME_TIME, Tag.TAG_LONG)) nbt.readLong(NBT_KEY_VIEWING_END_GAME_TIME) else null
         entityData.set(DISPLAY_CONFIRMED, false)
         rolling = false
         readAnimationQueueFromNbt(nbt)
         TableBusySources.refresh(this)
     }
 
-    /** 將點數、管理狀態、動畫佇列與投擲動畫本身的參數寫入世界存檔，理由同 [readAdditionalSaveData]。 */
-    override fun addAdditionalSaveData(nbt: CompoundTag) {
+    /** 將點數、管理狀態、動畫佇列與投擲動畫本身的參數寫入世界存檔，理由同 [readSavedData]。 */
+    override fun writeSavedData(nbt: CompoundTag) {
         nbt.putInt(NBT_KEY_POINT, point.value)
         GameManagedEntityNbt.write(nbt, managedByGame, managedTableId, managedMatchId)
         nbt.putLong(NBT_KEY_ANIMATION_SEED, animationSeed)

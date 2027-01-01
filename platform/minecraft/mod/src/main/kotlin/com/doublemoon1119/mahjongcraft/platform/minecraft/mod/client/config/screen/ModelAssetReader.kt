@@ -1,12 +1,12 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.screen
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.Identifier
 import com.google.gson.JsonArray
 import com.google.gson.JsonElement
 import com.google.gson.JsonObject
 import com.google.gson.JsonParseException
 import com.google.gson.JsonParser
-import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.packs.resources.Resource
 import net.minecraft.server.packs.resources.ResourceProvider
 import java.io.IOException
@@ -26,9 +26,9 @@ internal class ModelAssetReader(private val resources: ResourceProvider) {
      * @param roots 方塊狀態或模型檔案。
      * @return 用到的檔案。
      */
-    fun read(roots: Collection<ResourceLocation>): ModelAssets {
-        val definitions = mutableMapOf<ResourceLocation, String>()
-        val textures = mutableSetOf<ResourceLocation>()
+    fun read(roots: Collection<Identifier>): ModelAssets {
+        val definitions = mutableMapOf<Identifier, String>()
+        val textures = mutableSetOf<Identifier>()
         val visited = roots.toMutableSet()
         val pending = ArrayDeque(visited)
         while (pending.isNotEmpty()) {
@@ -52,7 +52,7 @@ internal class ModelAssetReader(private val resources: ResourceProvider) {
      * @param resource 檔案。
      * @return 內容。檔案損壞時為空白，與正常的內容不同。
      */
-    private fun text(file: ResourceLocation, resource: Resource): String = try {
+    private fun text(file: Identifier, resource: Resource): String = try {
         resource.openAsReader().use { it.readText() }
     } catch (e: IOException) {
         logger.warn("Could not read {} from {} for the theme preview", file, resource.sourcePackId(), e)
@@ -66,7 +66,7 @@ internal class ModelAssetReader(private val resources: ResourceProvider) {
      * @param onModel 收到一個模型檔案。
      * @param onTexture 收到一個圖片檔案。
      */
-    private fun collect(json: JsonElement, onModel: (ResourceLocation) -> Unit, onTexture: (ResourceLocation) -> Unit) {
+    private fun collect(json: JsonElement, onModel: (Identifier) -> Unit, onTexture: (Identifier) -> Unit) {
         when (json) {
             is JsonArray -> json.forEach { collect(it, onModel, onTexture) }
             is JsonObject -> json.entrySet().forEach { (key, value) ->
@@ -92,7 +92,7 @@ internal class ModelAssetReader(private val resources: ResourceProvider) {
      * @param extension 副檔名。
      * @return 檔案位置。名稱無效時為 null。
      */
-    private fun file(name: String, folder: String, extension: String): ResourceLocation? = ResourceLocation.tryParse(name)?.withPath { path -> "$folder/$path$extension" }
+    private fun file(name: String, folder: String, extension: String): Identifier? = Identifier.tryParse(name)?.withPath { path -> "$folder/$path$extension" }
 
     private companion object {
         /** 內容為模型名稱的欄位。 */

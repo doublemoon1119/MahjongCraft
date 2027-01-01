@@ -1,9 +1,9 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.Identifier
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.resourceId
 import net.minecraft.client.renderer.block.model.BlockModel
 import net.minecraft.client.resources.model.UnbakedModel
-import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.packs.resources.ResourceManager
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.Executor
@@ -33,15 +33,15 @@ class ModelLoadingsTest {
     }
 
     /** 每次重載只提供一個指定模型的測試用模型載入。 */
-    private class FixedModelLoading : ModelLoading<Pair<ResourceLocation, UnbakedModel>> {
+    private class FixedModelLoading : ModelLoading<Pair<Identifier, UnbakedModel>> {
         /** 下一次準備要提供的模型。 */
-        lateinit var next: Pair<ResourceLocation, UnbakedModel>
+        lateinit var next: Pair<Identifier, UnbakedModel>
 
-        override fun prepare(resourceManager: ResourceManager, executor: Executor): CompletableFuture<Pair<ResourceLocation, UnbakedModel>> = CompletableFuture.supplyAsync({ next }, executor)
+        override fun prepare(resourceManager: ResourceManager, executor: Executor): CompletableFuture<Pair<Identifier, UnbakedModel>> = CompletableFuture.supplyAsync({ next }, executor)
 
-        override fun additionalModels(data: Pair<ResourceLocation, UnbakedModel>): Collection<ResourceLocation> = listOf(data.first)
+        override fun additionalModels(data: Pair<Identifier, UnbakedModel>): Collection<Identifier> = listOf(data.first)
 
-        override fun resolveModel(data: Pair<ResourceLocation, UnbakedModel>, id: ResourceLocation): UnbakedModel? = data.second.takeIf { id == data.first }
+        override fun resolveModel(data: Pair<Identifier, UnbakedModel>, id: Identifier): UnbakedModel? = data.second.takeIf { id == data.first }
     }
 
     private companion object {

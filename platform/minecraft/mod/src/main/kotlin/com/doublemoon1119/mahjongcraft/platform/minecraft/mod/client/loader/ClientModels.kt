@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.Identifier
 import net.minecraft.client.resources.model.BakedModel
-import net.minecraft.resources.ResourceLocation
 
 /**
  * 繪製時依 ID 查詢已烘焙模型的入口。
@@ -28,5 +28,5 @@ object ClientModels {
      * @param id 模型 ID。
      * @return 已烘焙的模型。沒有這個模型時為 null。
      */
-    fun find(id: ResourceLocation): BakedModel? = checkNotNull(installedLookup) { "Baked model lookup is not installed" }.find(id)
+    fun find(id: Identifier): BakedModel? = checkNotNull(installedLookup) { "Baked model lookup is not installed" }.find(id)
 }

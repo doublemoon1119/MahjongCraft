@@ -40,6 +40,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.Wor
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntimeTestSupport
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.entry.WorldAdmission
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.get
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.Identifier
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.invitation.RoomInvitationRequestDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.SettlementPageConfirmationDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.statistics.StatisticsBadgePinsRequest
@@ -48,7 +49,6 @@ import io.netty.buffer.Unpooled
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.builtins.serializer
 import net.minecraft.network.FriendlyByteBuf
-import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.MinecraftServer
 import net.minecraft.server.level.ServerPlayer
 import net.minecraft.server.network.ServerGamePacketListenerImpl
@@ -607,13 +607,13 @@ class WorldPacketRoutesTest {
     /** 只記錄向載入器註冊的接收器。 */
     private class RecordingPacketTransport : PacketTransport {
         /** 依註冊順序記錄的頻道與接收器。 */
-        val receivers = mutableListOf<Pair<ResourceLocation, (MinecraftServer, ServerGamePacketListenerImpl, FriendlyByteBuf) -> Unit>>()
+        val receivers = mutableListOf<Pair<Identifier, (MinecraftServer, ServerGamePacketListenerImpl, FriendlyByteBuf) -> Unit>>()
 
-        override fun declareChannel(channelId: ResourceLocation, direction: ChannelDirection) = Unit
+        override fun declareChannel(channelId: Identifier, direction: ChannelDirection) = Unit
 
-        override fun prepare(channelId: ResourceLocation, buf: FriendlyByteBuf): PreparedPacket = PreparedPacket(channelId, buf)
+        override fun prepare(channelId: Identifier, buf: FriendlyByteBuf): PreparedPacket = PreparedPacket(channelId, buf)
 
-        override fun isAvailable(player: ServerPlayer, channelId: ResourceLocation): Boolean = true
+        override fun isAvailable(player: ServerPlayer, channelId: Identifier): Boolean = true
 
         override fun dispatch(player: ServerPlayer, packet: PreparedPacket) = record(player, packet.channelId, packet.native as FriendlyByteBuf)
 
@@ -624,9 +624,9 @@ class WorldPacketRoutesTest {
          * @param channelId 頻道識別碼。
          * @param buf 封包內容。
          */
-        private fun record(player: ServerPlayer, channelId: ResourceLocation, buf: FriendlyByteBuf): Nothing = error("Not used in these tests")
+        private fun record(player: ServerPlayer, channelId: Identifier, buf: FriendlyByteBuf): Nothing = error("Not used in these tests")
 
-        override fun registerServerReceiver(channelId: ResourceLocation, receiver: (MinecraftServer, ServerGamePacketListenerImpl, FriendlyByteBuf) -> Unit) {
+        override fun registerServerReceiver(channelId: Identifier, receiver: (MinecraftServer, ServerGamePacketListenerImpl, FriendlyByteBuf) -> Unit) {
             receivers += channelId to receiver
         }
     }

@@ -5,6 +5,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.concurrency.CoroutineDispatch
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.debug.HistoryDebugKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world.WorldCommands
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.prefixedConfigMessage
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.IdentifierArgument
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.history.HistoryGenerationStartResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.history.fixture.HistoryFixtures
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.history.scenario.HeadlessHistoryScenarios
@@ -19,7 +20,6 @@ import net.minecraft.commands.CommandSourceStack
 import net.minecraft.commands.Commands.argument
 import net.minecraft.commands.Commands.literal
 import net.minecraft.commands.SharedSuggestionProvider
-import net.minecraft.commands.arguments.ResourceLocationArgument
 import net.minecraft.network.chat.Component
 import kotlin.uuid.Uuid
 
@@ -44,7 +44,7 @@ class DebugHistoryCommand(
      * @return 指令已接受的結果碼。實際工作於協程中執行。
      */
     private fun generate(context: CommandContext<CommandSourceStack>): Int {
-        val scenario = ResourceLocationArgument.getId(context, SCENARIO_ARGUMENT).toString()
+        val scenario = IdentifierArgument.getId(context, SCENARIO_ARGUMENT).toString()
         val count = IntegerArgumentType.getInteger(context, COUNT_ARGUMENT)
         return startAndReply(context.source) { session -> controller.start(scenario, count, session) }
     }
@@ -56,7 +56,7 @@ class DebugHistoryCommand(
      * @return 指令已接受的結果碼。實際工作於協程中執行。
      */
     private fun fixture(context: CommandContext<CommandSourceStack>): Int {
-        val fixture = ResourceLocationArgument.getId(context, FIXTURE_ARGUMENT).toString()
+        val fixture = IdentifierArgument.getId(context, FIXTURE_ARGUMENT).toString()
         return startAndReply(context.source) { session -> controller.startFixture(fixture, session) }
     }
 
@@ -146,7 +146,7 @@ class DebugHistoryCommand(
             .then(
                 literal(GENERATE_SUBCOMMAND)
                     .then(
-                        argument(SCENARIO_ARGUMENT, ResourceLocationArgument.id())
+                        argument(SCENARIO_ARGUMENT, IdentifierArgument.id())
                             .suggests { _, builder -> SharedSuggestionProvider.suggest(HeadlessHistoryScenarios.all.map { it.identifier }, builder) }
                             .then(
                                 argument(COUNT_ARGUMENT, IntegerArgumentType.integer(MIN_COUNT, MAX_COUNT))
@@ -156,7 +156,7 @@ class DebugHistoryCommand(
             )
             .then(
                 literal(FIXTURE_SUBCOMMAND).then(
-                    argument(FIXTURE_ARGUMENT, ResourceLocationArgument.id())
+                    argument(FIXTURE_ARGUMENT, IdentifierArgument.id())
                         .suggests { _, builder -> SharedSuggestionProvider.suggest(HistoryFixtures.ALL.map { it.id }, builder) }
                         .executes { context -> commands.execute(context.source) { it.fixture(context) } },
                 ),

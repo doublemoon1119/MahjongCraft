@@ -5,7 +5,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.background.
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.background.BackgroundImageLoader
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.background.InterfaceBackgroundImages
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.theme.ThemeSwitcher
-import net.minecraft.resources.ResourceLocation
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.Identifier
 
 /**
  * 尚未套用的主題在預覽中使用的介面底圖。
@@ -22,7 +22,7 @@ internal class ThemePreviewImages(
     private val textures: PreviewTextures,
 ) {
     /** 已登記、離開或換主題時要釋放的貼圖。 */
-    private val registered = mutableListOf<ResourceLocation>()
+    private val registered = mutableListOf<Identifier>()
 
     /** 預覽使用的底圖。使用目前的底圖時為 null。 */
     private var images: Map<InterfaceBackground, BackgroundImage>? = null

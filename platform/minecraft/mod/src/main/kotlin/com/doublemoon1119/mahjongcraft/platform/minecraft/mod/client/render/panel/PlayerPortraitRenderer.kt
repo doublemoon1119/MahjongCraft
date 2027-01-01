@@ -23,6 +23,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.set
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.setUv
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.skinTextures
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.Identifier
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.resourceId
 import com.doublemoon1119.mahjongcraft.platform.minecraft.player.PlayerPortraitSourceProviderException
 import com.doublemoon1119.mahjongcraft.platform.minecraft.player.PlayerPortraitSourceRegistry
@@ -39,7 +40,6 @@ import net.minecraft.client.renderer.LightTexture
 import net.minecraft.client.renderer.MultiBufferSource
 import net.minecraft.client.renderer.RenderType
 import net.minecraft.client.renderer.texture.OverlayTexture
-import net.minecraft.resources.ResourceLocation
 import net.minecraft.world.entity.player.PlayerModelPart
 import kotlin.math.roundToInt
 import kotlin.uuid.Uuid
@@ -192,7 +192,7 @@ class PlayerPortraitRenderer internal constructor(
         x: Int,
         y: Int,
         size: Int,
-        skinTexture: ResourceLocation? = null,
+        skinTexture: Identifier? = null,
         historyMatchId: Uuid? = null,
     ) {
         renderPlayerPortrait(playerId, isAi, historyMatchId) { source -> renderGuiSource(source, playerId, context, x, y, size, skinTexture) }
@@ -263,7 +263,7 @@ class PlayerPortraitRenderer internal constructor(
         x: Int,
         y: Int,
         size: Int,
-        skinTexture: ResourceLocation?,
+        skinTexture: Identifier?,
     ) {
         when (source) {
             PlayerPortraitSource.PlayerSkinFace -> {
@@ -374,7 +374,7 @@ class PlayerPortraitRenderer internal constructor(
      * @param consumers 提供貼圖頂點緩衝。
      */
     private fun renderRegion(
-        texture: ResourceLocation,
+        texture: Identifier,
         x: Float,
         y: Float,
         width: Float,

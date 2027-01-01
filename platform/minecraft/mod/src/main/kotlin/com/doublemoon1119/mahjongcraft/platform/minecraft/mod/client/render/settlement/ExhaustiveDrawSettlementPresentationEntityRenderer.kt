@@ -21,6 +21,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.settlement.
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.settlement.SettlementBreakdownTiming
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.settlement.SettlementRankingSnapshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.Identifier
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.ExhaustiveDrawReasonDisplayNameRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.exhaustiveDrawSettlementStatusTranslationKey
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftMessageKeys
@@ -33,7 +34,6 @@ import net.minecraft.client.renderer.culling.Frustum
 import net.minecraft.client.renderer.entity.EntityRenderer
 import net.minecraft.client.renderer.entity.EntityRendererProvider
 import net.minecraft.network.chat.Component
-import net.minecraft.resources.ResourceLocation
 import net.minecraft.util.Mth
 import net.minecraft.world.inventory.InventoryMenu
 import kotlin.uuid.Uuid as KotlinUuid
@@ -489,7 +489,7 @@ class ExhaustiveDrawSettlementPresentationEntityRenderer(
     private fun withAlpha(rgb: Int, alpha: Float): Int = WorldPanelRenderer.withAlpha(rgb, alpha)
 
     /** 繪製不使用單一材質。原版規定回傳值不可為空，因此回傳方塊材質圖集。 */
-    override fun getTextureLocation(entity: ExhaustiveDrawSettlementPresentationEntity): ResourceLocation = InventoryMenu.BLOCK_ATLAS
+    override fun getTextureLocation(entity: ExhaustiveDrawSettlementPresentationEntity): Identifier = InventoryMenu.BLOCK_ATLAS
 
     /** 文字相對水平錨點的對齊方式。 */
     private enum class Alignment {

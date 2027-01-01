@@ -4,10 +4,10 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.Mahjon
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.toBlockPos
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.presentation.TablePresentationCleaner
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.Identifier
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocation
 import net.minecraft.core.registries.Registries
 import net.minecraft.resources.ResourceKey
-import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.MinecraftServer
 import kotlin.uuid.Uuid
 
@@ -28,7 +28,7 @@ class WorldLocatedTablePresentationClearer(
 
     override fun clear(server: MinecraftServer, tableId: Uuid, location: TableLocation, tableGone: Boolean) {
         if (tableGone) presentationCleaner.removeVenue(tableId) else presentationCleaner.retireStale(tableId)
-        val dimension = ResourceLocation.tryParse(location.dimensionId)
+        val dimension = Identifier.tryParse(location.dimensionId)
         if (dimension == null) {
             logger.warn("Could not clear the presentation of table {}: invalid dimension {}", tableId, location.dimensionId)
             return

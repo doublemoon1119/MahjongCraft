@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.background
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.Identifier
 import com.mojang.blaze3d.systems.RenderSystem
 import com.mojang.blaze3d.vertex.DefaultVertexFormat
 import com.mojang.blaze3d.vertex.VertexFormat
@@ -7,7 +8,6 @@ import net.minecraft.client.Minecraft
 import net.minecraft.client.renderer.GameRenderer
 import net.minecraft.client.renderer.RenderStateShard
 import net.minecraft.client.renderer.RenderType
-import net.minecraft.resources.ResourceLocation
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -39,7 +39,7 @@ internal object BackgroundRenderType {
      * @param writesDepth 是否寫入深度。介面與純色背景相同會寫入，世界中的面板不寫入，後方的東西才能透出來。
      * @return 繪製圖層。
      */
-    fun get(texture: ResourceLocation, alpha: Int, writesDepth: Boolean): RenderType = layers.computeIfAbsent(Key(texture, alpha, writesDepth), ::create)
+    fun get(texture: Identifier, alpha: Int, writesDepth: Boolean): RenderType = layers.computeIfAbsent(Key(texture, alpha, writesDepth), ::create)
 
     /**
      * 建立繪製圖層。
@@ -85,5 +85,5 @@ internal object BackgroundRenderType {
      * @property alpha 不透明度，0 到 255。
      * @property writesDepth 是否寫入深度。
      */
-    private data class Key(val texture: ResourceLocation, val alpha: Int, val writesDepth: Boolean)
+    private data class Key(val texture: Identifier, val alpha: Int, val writesDepth: Boolean)
 }

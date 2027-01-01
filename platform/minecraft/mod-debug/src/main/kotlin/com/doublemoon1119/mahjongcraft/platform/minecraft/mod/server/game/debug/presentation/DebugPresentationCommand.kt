@@ -48,6 +48,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.presen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.presentation.showcaseWingCards
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.tile.TileAnimationSteps
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world.WorldCommands
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.IdentifierArgument
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.presentation.DebugWinRoundContinuationMode
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.presentation.DebugWinRoundContinuationState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.presentation.DebugWinShowcaseOverride
@@ -94,7 +95,6 @@ import com.mojang.brigadier.suggestion.SuggestionsBuilder
 import net.minecraft.commands.CommandSourceStack
 import net.minecraft.commands.Commands.argument
 import net.minecraft.commands.Commands.literal
-import net.minecraft.commands.arguments.ResourceLocationArgument
 import net.minecraft.core.BlockPos
 import net.minecraft.network.chat.Component
 import net.minecraft.server.level.ServerLevel
@@ -1458,13 +1458,13 @@ class DebugPresentationCommand(
                         .suggests(::suggestShowcasePhases)
                         .executesIn { context -> previewShowcasePhase(context.source, StringArgumentType.getString(context, PHASE_NAME_ARGUMENT), DEFAULT_SHOWCASE_CUE) }
                         .then(
-                            argument(CUE_ARGUMENT, ResourceLocationArgument.id())
+                            argument(CUE_ARGUMENT, IdentifierArgument.id())
                                 .suggests(::suggestSingleShowcaseCue)
                                 .executesIn { context ->
                                     previewShowcasePhase(
                                         source = context.source,
                                         phase = StringArgumentType.getString(context, PHASE_NAME_ARGUMENT),
-                                        cue = ResourceLocationArgument.getId(context, CUE_ARGUMENT).toString(),
+                                        cue = IdentifierArgument.getId(context, CUE_ARGUMENT).toString(),
                                     )
                                 },
                         ),
@@ -1482,10 +1482,10 @@ class DebugPresentationCommand(
             .then(literal(SICHUAN_ARGUMENT).executesIn { context -> previewSichuanExhaustiveDraw(context.source) })
             .then(
                 literal(ABORTIVE_ARGUMENT).then(
-                    argument(REASON_ARGUMENT, ResourceLocationArgument.id())
+                    argument(REASON_ARGUMENT, IdentifierArgument.id())
                         .suggests(::suggestAbortiveDrawReasons)
                         .executesIn { context ->
-                            previewSettlement(context.source, ResourceLocationArgument.getId(context, REASON_ARGUMENT).toString(), 0)
+                            previewSettlement(context.source, IdentifierArgument.getId(context, REASON_ARGUMENT).toString(), 0)
                         },
                 ),
             )
@@ -1617,10 +1617,10 @@ class DebugPresentationCommand(
                 )
             } else {
                 node.then(
-                    argument(CUE_ARGUMENT, ResourceLocationArgument.id())
+                    argument(CUE_ARGUMENT, IdentifierArgument.id())
                         .suggests(::suggestSingleShowcaseCue)
                         .executes { ctx ->
-                            commands.execute(ctx.source) { it.onExecute(ctx.source, ResourceLocationArgument.getId(ctx, CUE_ARGUMENT).toString()) }
+                            commands.execute(ctx.source) { it.onExecute(ctx.source, IdentifierArgument.getId(ctx, CUE_ARGUMENT).toString()) }
                         },
                 )
             }

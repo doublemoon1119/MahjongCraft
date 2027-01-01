@@ -1,12 +1,12 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.Identifier
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.resourceId
 import com.mojang.blaze3d.vertex.DefaultVertexFormat
 import com.mojang.blaze3d.vertex.VertexFormat
 import net.minecraft.client.renderer.GameRenderer
 import net.minecraft.client.renderer.RenderStateShard
 import net.minecraft.client.renderer.RenderType
-import net.minecraft.resources.ResourceLocation
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -27,7 +27,7 @@ internal object TablePanelRenderType {
     private const val BUFFER_SIZE = 256
 
     /** 依貼圖快取的繪製圖層。 */
-    private val layers = ConcurrentHashMap<ResourceLocation, RenderType>()
+    private val layers = ConcurrentHashMap<Identifier, RenderType>()
 
     /** 純色底色的繪製圖層，顏色由頂點決定。 */
     val color: RenderType = image(WHITE)
@@ -53,7 +53,7 @@ internal object TablePanelRenderType {
      * @param texture 底圖的資源識別碼。
      * @return 繪製圖層。
      */
-    fun image(texture: ResourceLocation): RenderType = layers.computeIfAbsent(texture, ::create)
+    fun image(texture: Identifier): RenderType = layers.computeIfAbsent(texture, ::create)
 
     /**
      * 建立繪製圖層。
@@ -61,7 +61,7 @@ internal object TablePanelRenderType {
      * @param texture 使用的貼圖。
      * @return 繪製圖層。
      */
-    private fun create(texture: ResourceLocation): RenderType = RenderType.create(
+    private fun create(texture: Identifier): RenderType = RenderType.create(
         "mahjongcraft_table_panel",
         DefaultVertexFormat.POSITION_COLOR_TEX_LIGHTMAP,
         VertexFormat.Mode.QUADS,

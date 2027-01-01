@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.AnimationQueueDriver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.AnimationStep
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.readString
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.TableOverlayVisibility
 import net.minecraft.nbt.CompoundTag
 import kotlin.test.Test
@@ -52,7 +53,7 @@ class TableOverlayVisibilityNbtTest {
     fun `writing a deadline preserves unrelated presentation data`() {
         val nbt = CompoundTag().apply { putString("Lines", "presentation") }
         TableOverlayVisibilityNbt.write(nbt, 100L)
-        assertEquals("presentation", nbt.getString("Lines"))
+        assertEquals("presentation", nbt.readString("Lines"))
     }
 
     /** 隱藏步驟已執行、只剩等待時，還原後仍隱藏到原本期限。 */

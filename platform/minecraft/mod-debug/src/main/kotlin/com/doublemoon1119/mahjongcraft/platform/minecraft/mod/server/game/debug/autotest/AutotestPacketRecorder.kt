@@ -4,8 +4,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ChannelDire
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ModPackets
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.PacketTransport
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.PreparedPacket
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.Identifier
 import net.minecraft.network.FriendlyByteBuf
-import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.MinecraftServer
 import net.minecraft.server.level.ServerPlayer
 import net.minecraft.server.network.ServerGamePacketListenerImpl
@@ -23,7 +23,7 @@ import java.util.UUID
  */
 internal class AutotestPacketRecorder(
     private val playerId: UUID,
-    private val channels: Set<ResourceLocation>,
+    private val channels: Set<Identifier>,
 ) : AutotestTransportWrapper {
     /** 換上前的封包傳輸。還沒換上時為 null。 */
     @Volatile
@@ -44,12 +44,12 @@ internal class AutotestPacketRecorder(
     val packets: List<RecordedPacket>
         get() = synchronized(recorded) { recorded.toList() }
 
-    override fun declareChannel(channelId: ResourceLocation, direction: ChannelDirection) {
+    override fun declareChannel(channelId: Identifier, direction: ChannelDirection) {
         checkNotNull(delegate).declareChannel(channelId, direction)
     }
 
     /** 由原本的傳輸建立封包；要記錄的頻道另外保留一份共用內容的讀取位置，送給要記錄的玩家時才讀出。 */
-    override fun prepare(channelId: ResourceLocation, buf: FriendlyByteBuf): PreparedPacket {
+    override fun prepare(channelId: Identifier, buf: FriendlyByteBuf): PreparedPacket {
         // duplicate 與原緩衝區共用內容、不增加參照計數，讀取位置各自獨立，原緩衝區照常交給原本的傳輸。
         val content = if (channelId in channels) FriendlyByteBuf(buf.duplicate()) else null
         return PreparedPacket(channelId, RecordingPacket(content, checkNotNull(delegate).prepare(channelId, buf)))
@@ -64,9 +64,9 @@ internal class AutotestPacketRecorder(
         checkNotNull(delegate).dispatch(player, recording.packet)
     }
 
-    override fun isAvailable(player: ServerPlayer, channelId: ResourceLocation): Boolean = checkNotNull(delegate).isAvailable(player, channelId)
+    override fun isAvailable(player: ServerPlayer, channelId: Identifier): Boolean = checkNotNull(delegate).isAvailable(player, channelId)
 
-    override fun registerServerReceiver(channelId: ResourceLocation, receiver: (MinecraftServer, ServerGamePacketListenerImpl, FriendlyByteBuf) -> Unit) {
+    override fun registerServerReceiver(channelId: Identifier, receiver: (MinecraftServer, ServerGamePacketListenerImpl, FriendlyByteBuf) -> Unit) {
         checkNotNull(delegate).registerServerReceiver(channelId, receiver)
     }
 
@@ -93,7 +93,7 @@ internal class AutotestPacketRecorder(
      * @property channelId 頻道。
      * @property payload 封包中的 JSON 文字。
      */
-    data class RecordedPacket(val channelId: ResourceLocation, val payload: String)
+    data class RecordedPacket(val channelId: Identifier, val payload: String)
 
     /**
      * 原本的傳輸建立的封包，連同要記錄時讀取內容的位置。

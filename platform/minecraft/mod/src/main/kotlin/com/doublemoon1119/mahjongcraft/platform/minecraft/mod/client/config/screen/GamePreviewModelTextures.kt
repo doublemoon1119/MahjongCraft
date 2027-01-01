@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.scr
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.mixin.client.AbstractTextureAccessor
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.Identifier
 import com.mojang.blaze3d.platform.NativeImage
 import com.mojang.blaze3d.platform.TextureUtil
 import net.minecraft.client.Minecraft
@@ -9,7 +10,6 @@ import net.minecraft.client.renderer.texture.AbstractTexture
 import net.minecraft.client.renderer.texture.MissingTextureAtlasSprite
 import net.minecraft.client.renderer.texture.TextureAtlas
 import net.minecraft.client.renderer.texture.TextureAtlasSprite
-import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.packs.resources.Resource
 import net.minecraft.world.inventory.InventoryMenu
 import java.io.IOException
@@ -29,7 +29,7 @@ internal class GamePreviewModelTextures : PreviewModelTextures {
     /** 直接以圖片檔案畫出的圖片，以及代替它們的圖片編號。 */
     private val standalone = mutableMapOf<AbstractTexture, Int>()
 
-    override fun add(modelImages: Map<ResourceLocation, Resource>, images: Map<ResourceLocation, Resource>) {
+    override fun add(modelImages: Map<Identifier, Resource>, images: Map<Identifier, Resource>) {
         addModelImages(modelImages)
         val textures = Minecraft.getInstance().textureManager
         images.forEach { (file, resource) ->
@@ -42,7 +42,7 @@ internal class GamePreviewModelTextures : PreviewModelTextures {
      *
      * @param images 圖片檔案的位置與內容。
      */
-    private fun addModelImages(images: Map<ResourceLocation, Resource>) {
+    private fun addModelImages(images: Map<Identifier, Resource>) {
         val atlas = Minecraft.getInstance().textureManager.getTexture(InventoryMenu.BLOCK_ATLAS) as TextureAtlas
         val sprites = mutableMapOf<TextureAtlasSprite, NativeImage>()
         try {
@@ -82,7 +82,7 @@ internal class GamePreviewModelTextures : PreviewModelTextures {
      * @param convert 讀取後的處理，收到的圖片由它負責關閉。
      * @return 圖片。圖片或動畫設定損壞時為紫黑格，與套用後相同。
      */
-    private fun read(file: ResourceLocation, resource: Resource, convert: (Resource, NativeImage) -> NativeImage = { _, image -> image }): NativeImage = try {
+    private fun read(file: Identifier, resource: Resource, convert: (Resource, NativeImage) -> NativeImage = { _, image -> image }): NativeImage = try {
         convert(resource, resource.open().use(NativeImage::read))
     } catch (e: IOException) {
         logger.warn("Could not read {} from {} for the theme preview", file, resource.sourcePackId(), e)
@@ -139,7 +139,7 @@ internal class GamePreviewModelTextures : PreviewModelTextures {
      * @param file 圖片檔案的位置。
      * @return 位置。沒有合併在內時為 null。
      */
-    private fun sprite(atlas: TextureAtlas, file: ResourceLocation): TextureAtlasSprite? {
+    private fun sprite(atlas: TextureAtlas, file: Identifier): TextureAtlasSprite? {
         val name = file.withPath { it.removePrefix("textures/").removeSuffix(".png") }
         return atlas.getSprite(name).takeIf { it.contents().name() == name }
     }

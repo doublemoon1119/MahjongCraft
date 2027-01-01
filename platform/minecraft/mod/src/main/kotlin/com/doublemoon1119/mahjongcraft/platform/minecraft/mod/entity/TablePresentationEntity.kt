@@ -1,6 +1,8 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity
 
 import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.parseCanonicalUuid
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.hasTag
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.readString
 import net.minecraft.nbt.CompoundTag
 import net.minecraft.nbt.Tag
 import net.minecraft.network.syncher.EntityDataAccessor
@@ -132,7 +134,7 @@ abstract class TablePresentationEntity(
     }
 
     /**
-     * 從存檔讀取表演識別碼，並設為未確認。由子類別的 `readAdditionalSaveData` 呼叫。
+     * 從存檔讀取表演識別碼，並設為未確認。由子類別的 `readSavedData` 呼叫。
      *
      * @param nbt 實體存檔。
      */
@@ -142,7 +144,7 @@ abstract class TablePresentationEntity(
     }
 
     /**
-     * 把表演識別碼寫入存檔。確認不寫入。由子類別的 `addAdditionalSaveData` 呼叫。
+     * 把表演識別碼寫入存檔。確認不寫入。由子類別的 `writeSavedData` 呼叫。
      *
      * @param nbt 實體存檔。
      */
@@ -203,9 +205,9 @@ internal object TablePresentationDisplay {
      * @return 識別碼。缺少、型別錯誤或內容無效時為 null。
      */
     fun readKey(nbt: CompoundTag): Uuid? {
-        if (!nbt.contains(NBT_KEY_PRESENTATION_KEY, Tag.TAG_STRING.toInt())) return null
+        if (!nbt.hasTag(NBT_KEY_PRESENTATION_KEY, Tag.TAG_STRING)) return null
         return try {
-            parseCanonicalUuid(nbt.getString(NBT_KEY_PRESENTATION_KEY))
+            parseCanonicalUuid(nbt.readString(NBT_KEY_PRESENTATION_KEY))
         } catch (_: IllegalArgumentException) {
             null
         }

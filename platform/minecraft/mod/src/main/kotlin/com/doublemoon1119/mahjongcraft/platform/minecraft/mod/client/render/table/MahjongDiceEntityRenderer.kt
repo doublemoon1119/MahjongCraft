@@ -2,11 +2,11 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tab
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.DiceRollAnimation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongDiceEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.Identifier
 import com.mojang.blaze3d.vertex.PoseStack
 import net.minecraft.client.renderer.MultiBufferSource
 import net.minecraft.client.renderer.entity.EntityRenderer
 import net.minecraft.client.renderer.entity.EntityRendererProvider
-import net.minecraft.resources.ResourceLocation
 import net.minecraft.world.inventory.InventoryMenu
 import org.joml.Quaternionf
 
@@ -59,7 +59,7 @@ class MahjongDiceEntityRenderer(
     }
 
     /** ItemRenderer 自行解析材質，因此 entity renderer 不提供單一 texture。原版規定回傳值不可為空，因此回傳方塊材質圖集。 */
-    override fun getTextureLocation(entity: MahjongDiceEntity): ResourceLocation = InventoryMenu.BLOCK_ATLAS
+    override fun getTextureLocation(entity: MahjongDiceEntity): Identifier = InventoryMenu.BLOCK_ATLAS
 
     companion object {
         /** 所有骰子共用的確定性動畫計算器。 */

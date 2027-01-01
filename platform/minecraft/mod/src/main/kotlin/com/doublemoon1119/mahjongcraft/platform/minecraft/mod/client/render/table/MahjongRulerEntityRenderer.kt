@@ -1,11 +1,11 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.table
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongRulerEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.Identifier
 import com.mojang.blaze3d.vertex.PoseStack
 import net.minecraft.client.renderer.MultiBufferSource
 import net.minecraft.client.renderer.entity.EntityRenderer
 import net.minecraft.client.renderer.entity.EntityRendererProvider
-import net.minecraft.resources.ResourceLocation
 
 /**
  * 把牌尺畫成半透明的純色長方條，長邊與放置者的視線垂直，依擺法平放或豎放，底面貼齊實體位置。
@@ -36,5 +36,5 @@ class MahjongRulerEntityRenderer(
     }
 
     /** 牌尺使用一張純白貼圖，顏色由頂點決定。 */
-    override fun getTextureLocation(entity: MahjongRulerEntity): ResourceLocation = MahjongRulerModel.TEXTURE
+    override fun getTextureLocation(entity: MahjongRulerEntity): Identifier = MahjongRulerModel.TEXTURE
 }

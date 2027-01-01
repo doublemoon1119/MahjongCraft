@@ -4,6 +4,10 @@ import com.doublemoon1119.mahjongcraft.format.persistence.version.ConsecutiveMig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableControllerState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.nbt.readTableState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.nbt.unreadableReason
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.readCompound
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.readInt
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.readString
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.tagKeys
 import net.minecraft.nbt.CompoundTag
 import net.minecraft.nbt.StringTag
 import kotlin.test.Test
@@ -39,8 +43,8 @@ class MahjongTableControllerStateNbtTest {
     fun `table data is written into its own compound with a version`() {
         val nbt = CompoundTag().also(MahjongTableControllerState {}::writeNbt)
 
-        assertEquals(setOf(ROOT), nbt.allKeys)
-        assertEquals(1, nbt.getCompound(ROOT).getInt("Version"))
+        assertEquals(setOf(ROOT), nbt.tagKeys)
+        assertEquals(1, nbt.readCompound(ROOT).readInt("Version"))
     }
 
     /** 還沒呈現過任何一場的狀態讀回後仍沒有場次。 */
@@ -127,7 +131,7 @@ class MahjongTableControllerStateNbtTest {
             formatName = "test table",
             currentVersion = 2,
             steps = mapOf(
-                pair = 1 to { old: CompoundTag -> old.copy().apply { putString("TableId", old.getString("LegacyTableId")) } },
+                pair = 1 to { old: CompoundTag -> old.copy().apply { putString("TableId", old.readString("LegacyTableId")) } },
             ),
         )
         val state = MahjongTableControllerState {}

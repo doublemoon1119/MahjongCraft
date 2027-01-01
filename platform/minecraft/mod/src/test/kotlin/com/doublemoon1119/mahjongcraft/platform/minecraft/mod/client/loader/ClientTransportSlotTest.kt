@@ -1,8 +1,8 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.Identifier
 import net.minecraft.client.multiplayer.ClientPacketListener
 import net.minecraft.network.FriendlyByteBuf
-import net.minecraft.resources.ResourceLocation
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -31,8 +31,8 @@ class ClientTransportSlotTest {
 
     /** 不收送任何東西的收送方式。 */
     private class NoopClientTransport : ClientPacketTransport {
-        override fun sendToServer(channelId: ResourceLocation, buf: FriendlyByteBuf) = Unit
+        override fun sendToServer(channelId: Identifier, buf: FriendlyByteBuf) = Unit
 
-        override fun registerClientReceiver(channelId: ResourceLocation, receiver: (ClientPacketListener, FriendlyByteBuf) -> Unit) = Unit
+        override fun registerClientReceiver(channelId: Identifier, receiver: (ClientPacketListener, FriendlyByteBuf) -> Unit) = Unit
     }
 }

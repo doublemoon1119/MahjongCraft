@@ -4,11 +4,11 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.background.BackgroundS
 import com.doublemoon1119.mahjongcraft.platform.minecraft.background.BackgroundScalingParser
 import com.doublemoon1119.mahjongcraft.platform.minecraft.background.InterfaceBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.Identifier
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.resourceId
 import com.google.gson.JsonObject
 import com.google.gson.JsonParseException
 import com.mojang.blaze3d.platform.NativeImage
-import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.packs.metadata.MetadataSectionSerializer
 import net.minecraft.server.packs.resources.Resource
 import net.minecraft.server.packs.resources.ResourceProvider
@@ -24,7 +24,7 @@ import java.io.InputStream
  *
  * @property readTexture 讀取圖片內容並決定繪製時使用的貼圖，無法讀取時擲出 [IOException]。
  */
-internal class BackgroundImageLoader(private val readTexture: (InterfaceBackground, InputStream) -> ResourceLocation = ::checkImage) {
+internal class BackgroundImageLoader(private val readTexture: (InterfaceBackground, InputStream) -> Identifier = ::checkImage) {
     /** 記錄無法使用的底圖與設定檔。 */
     private val logger = mahjongCraftLogger(BackgroundImageLoader::class)
 
@@ -51,7 +51,7 @@ internal class BackgroundImageLoader(private val readTexture: (InterfaceBackgrou
      * @param resource 底圖資源。
      * @return 繪製時使用的貼圖。無法讀取時為 null。
      */
-    private fun read(background: InterfaceBackground, id: ResourceLocation, resource: Resource): ResourceLocation? = try {
+    private fun read(background: InterfaceBackground, id: Identifier, resource: Resource): Identifier? = try {
         resource.open().use { readTexture(background, it) }
     } catch (exception: IOException) {
         logger.warn("Could not read the interface background {} of resource pack {}; the default colour is used", id, resource.sourcePackId(), exception)
@@ -65,7 +65,7 @@ internal class BackgroundImageLoader(private val readTexture: (InterfaceBackgrou
      * @param resource 底圖資源。
      * @return 設定檔指定的延展方式。沒有設定檔或內容有錯時整張拉伸。
      */
-    private fun scaling(texture: ResourceLocation, resource: Resource): BackgroundScaling = try {
+    private fun scaling(texture: Identifier, resource: Resource): BackgroundScaling = try {
         resource.metadata().getSection(GuiSection).map(BackgroundScalingParser::parse).orElse(BackgroundScaling.Stretch)
     } catch (exception: IOException) {
         stretchAfter(texture, resource, exception)
@@ -83,7 +83,7 @@ internal class BackgroundImageLoader(private val readTexture: (InterfaceBackgrou
      * @param cause 錯誤原因。
      * @return 整張拉伸。
      */
-    private fun stretchAfter(texture: ResourceLocation, resource: Resource, cause: Exception): BackgroundScaling {
+    private fun stretchAfter(texture: Identifier, resource: Resource, cause: Exception): BackgroundScaling {
         logger.warn("Could not read the scaling of interface background {} of resource pack {}; the image is stretched", texture, resource.sourcePackId(), cause)
         return BackgroundScaling.Stretch
     }
@@ -103,7 +103,7 @@ internal class BackgroundImageLoader(private val readTexture: (InterfaceBackgrou
          * @param stream 圖片內容。
          * @return 底圖在資源包中的識別碼。
          */
-        fun checkImage(background: InterfaceBackground, stream: InputStream): ResourceLocation {
+        fun checkImage(background: InterfaceBackground, stream: InputStream): Identifier {
             NativeImage.read(stream).close()
             return resourceId("mahjongcraft", background.texturePath)
         }

@@ -24,6 +24,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.deliv
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.delivery.TableStateDelivery
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world.WorldReplyGate
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world.WorldScopeSource
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.Identifier
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.riichi.testing.FakeRiichiTableStateFactory
 import com.doublemoon1119.mahjongcraft.rules.testing.bundledCoreExtensionRegistries
@@ -36,7 +37,6 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import net.minecraft.network.FriendlyByteBuf
-import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.MinecraftServer
 import net.minecraft.server.level.ServerPlayer
 import net.minecraft.server.network.ServerGamePacketListenerImpl
@@ -215,7 +215,7 @@ class AutomaticControlResyncReplySenderTest {
     /** 記錄送給玩家的封包與內容。 */
     private class RecordingTransport : PacketTransport {
         /** 依送出順序記錄的收件玩家與頻道。 */
-        val sent = mutableListOf<Pair<ServerPlayer, ResourceLocation>>()
+        val sent = mutableListOf<Pair<ServerPlayer, Identifier>>()
 
         /** 依送出順序記錄的封包內容。 */
         val payloads = mutableListOf<String>()
@@ -226,11 +226,11 @@ class AutomaticControlResyncReplySenderTest {
             payloads.clear()
         }
 
-        override fun declareChannel(channelId: ResourceLocation, direction: ChannelDirection) = Unit
+        override fun declareChannel(channelId: Identifier, direction: ChannelDirection) = Unit
 
-        override fun prepare(channelId: ResourceLocation, buf: FriendlyByteBuf): PreparedPacket = PreparedPacket(channelId, buf)
+        override fun prepare(channelId: Identifier, buf: FriendlyByteBuf): PreparedPacket = PreparedPacket(channelId, buf)
 
-        override fun isAvailable(player: ServerPlayer, channelId: ResourceLocation): Boolean = true
+        override fun isAvailable(player: ServerPlayer, channelId: Identifier): Boolean = true
 
         override fun dispatch(player: ServerPlayer, packet: PreparedPacket) = record(player, packet.channelId, packet.native as FriendlyByteBuf)
 
@@ -241,11 +241,11 @@ class AutomaticControlResyncReplySenderTest {
          * @param channelId 頻道識別碼。
          * @param buf 封包內容。
          */
-        private fun record(player: ServerPlayer, channelId: ResourceLocation, buf: FriendlyByteBuf) {
+        private fun record(player: ServerPlayer, channelId: Identifier, buf: FriendlyByteBuf) {
             sent += player to channelId
             payloads += buf.readUtf()
         }
 
-        override fun registerServerReceiver(channelId: ResourceLocation, receiver: (MinecraftServer, ServerGamePacketListenerImpl, FriendlyByteBuf) -> Unit) = error("Not used in these tests")
+        override fun registerServerReceiver(channelId: Identifier, receiver: (MinecraftServer, ServerGamePacketListenerImpl, FriendlyByteBuf) -> Unit) = error("Not used in these tests")
     }
 }

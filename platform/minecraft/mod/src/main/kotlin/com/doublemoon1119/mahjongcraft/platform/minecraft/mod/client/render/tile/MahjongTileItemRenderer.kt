@@ -17,6 +17,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.set
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.setUv
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.item.MahjongTileItem
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.Identifier
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.resourceId
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.MinecraftTileAssetRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.UNKNOWN_TILE_ASSET_KEY
@@ -28,7 +29,6 @@ import net.minecraft.client.Minecraft
 import net.minecraft.client.renderer.MultiBufferSource
 import net.minecraft.client.renderer.RenderType
 import net.minecraft.client.resources.model.BakedModel
-import net.minecraft.resources.ResourceLocation
 import net.minecraft.world.inventory.InventoryMenu
 import net.minecraft.world.item.ItemDisplayContext
 import net.minecraft.world.item.ItemStack
@@ -42,7 +42,7 @@ import org.koin.core.context.GlobalContext
  * - 所有 asset key（見 `allTileAssetKeys`）透過 [MahjongTileModelLoadingPlugin] 登記為可獨立查詢的已烘焙模型，
  *   直接重繪其原始 quad，保留模型本身的幾何與 UV。
  * - 找不到已烘焙模型的 asset key，改為手繪與內建模型相同的立方體幾何。
- *   正面材質直接綁定 runtime 解析的 [ResourceLocation]，不經過 atlas。
+ *   正面材質直接綁定 runtime 解析的 [Identifier]，不經過 atlas。
  * - 缺少材質時退回內建 unknown 牌面，不靜默顯示錯誤畫面。
  */
 object MahjongTileItemRenderer : ItemStackRenderer {
@@ -52,7 +52,7 @@ object MahjongTileItemRenderer : ItemStackRenderer {
     private val reportedMissingTextureKeys = mutableSetOf<String>()
 
     /** vanilla 供已烘焙模型使用的共用材質 atlas，item／block model 的 sprite 皆繪製於此。 */
-    private val BLOCK_ATLAS_TEXTURE: ResourceLocation = InventoryMenu.BLOCK_ATLAS
+    private val BLOCK_ATLAS_TEXTURE: Identifier = InventoryMenu.BLOCK_ATLAS
 
     /** 半透明牌繪製時的縮放倍率。略小於 1，避免貼著桌面的面與桌面重疊閃爍，肉眼看不出大小差異。 */
     private const val TRANSLUCENT_TILE_SCALE: Float = 0.995f
@@ -262,8 +262,8 @@ object MahjongTileItemRenderer : ItemStackRenderer {
     private fun renderModel(
         model: BakedModel?,
         fallbackModel: BakedModel? = null,
-        fallbackTextureId: ResourceLocation,
-        coverTextureId: ResourceLocation,
+        fallbackTextureId: Identifier,
+        coverTextureId: Identifier,
         mode: ItemDisplayContext,
         matrices: PoseStack,
         vertexConsumers: MultiBufferSource,
@@ -322,7 +322,7 @@ object MahjongTileItemRenderer : ItemStackRenderer {
      * @param alpha 0 到 1 之間的不透明度。
      * @return 頂點緩衝。
      */
-    private fun tileBuffer(vertexConsumers: MultiBufferSource, texture: ResourceLocation, translucent: Boolean, alpha: Float): VertexConsumer = when {
+    private fun tileBuffer(vertexConsumers: MultiBufferSource, texture: Identifier, translucent: Boolean, alpha: Float): VertexConsumer = when {
         alpha < 1f -> ColorScalingVertexConsumer(delegate = vertexConsumers.getBuffer(RenderType.itemEntityTranslucentCull(texture)), opacity = alpha)
         translucent -> vertexConsumers.getBuffer(RenderType.entityTranslucent(texture))
         else -> vertexConsumers.getBuffer(RenderType.entityCutout(texture))
@@ -345,7 +345,7 @@ object MahjongTileItemRenderer : ItemStackRenderer {
      * @param modelId 要查詢的模型 ID。
      * @return 找到的有效烘焙模型。缺少或為 missing model 時回傳 `null`。
      */
-    private fun findBakedModel(modelId: ResourceLocation): BakedModel? {
+    private fun findBakedModel(modelId: Identifier): BakedModel? {
         val model = ClientModels.find(modelId) ?: return null
         return if (model === Minecraft.getInstance().modelManager.missingModel) null else model
     }
@@ -397,8 +397,8 @@ object MahjongTileItemRenderer : ItemStackRenderer {
      * @param alpha 0 到 1 之間的不透明度。
      */
     private fun drawDynamicCuboid(
-        faceTextureId: ResourceLocation,
-        coverTextureId: ResourceLocation,
+        faceTextureId: Identifier,
+        coverTextureId: Identifier,
         matrices: PoseStack,
         vertexConsumers: MultiBufferSource,
         light: Int,

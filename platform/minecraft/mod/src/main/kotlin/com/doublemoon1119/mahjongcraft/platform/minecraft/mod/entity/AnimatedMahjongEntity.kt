@@ -6,13 +6,21 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.AnimationSte
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongDiceEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTileEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.Identifier
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.readBoolean
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.readCompound
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.readDouble
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.readFloat
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.readInt
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.readList
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.readLong
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.readString
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.MahjongTileWallPlacement
 import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.nbt.CompoundTag
 import net.minecraft.nbt.ListTag
 import net.minecraft.nbt.Tag
 import net.minecraft.network.protocol.game.ClientboundTeleportEntityPacket
-import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.sounds.SoundSource
 import net.minecraft.world.entity.EntityType
@@ -266,7 +274,7 @@ abstract class AnimatedMahjongEntity<C>(
     /** 播放尚未過期且可由目前 Minecraft registry 解析的動畫聲音。 */
     private fun playAnimationSound(step: AnimationStep.PlaySound) {
         if (level().gameTime > step.expiresAtGameTime) return
-        val sound = ResourceLocation.tryParse(step.soundId)?.let { BuiltInRegistries.SOUND_EVENT.getOptional(it).orElse(null) }
+        val sound = Identifier.tryParse(step.soundId)?.let { BuiltInRegistries.SOUND_EVENT.getOptional(it).orElse(null) }
         if (sound == null) {
             if (unknownSoundIds.add(step.soundId)) {
                 logger.warn("Skipped unknown animation sound ID: {}", step.soundId)
@@ -298,7 +306,7 @@ abstract class AnimatedMahjongEntity<C>(
     }
 
     /**
-     * 把目前佇列與計時進度寫進世界存檔，供子類別的 `addAdditionalSaveData` 呼叫。
+     * 把目前佇列與計時進度寫進世界存檔，供子類別的 `writeSavedData` 呼叫。
      *
      * @param nbt 要寫入佇列資料的 NBT compound。
      */
@@ -310,7 +318,7 @@ abstract class AnimatedMahjongEntity<C>(
     }
 
     /**
-     * 從世界存檔還原佇列與計時進度，供子類別的 `readAdditionalSaveData` 呼叫。
+     * 從世界存檔還原佇列與計時進度，供子類別的 `readSavedData` 呼叫。
      *
      * 若佇列最前面剛好是一個「已經啟動中」的 [AnimationStep.PlayMotion]（[activeStepEndGameTime] 不是
      * `null`，代表存檔當下這段動畫已經開始播放、還沒播完），額外用 `activeStepEndGameTime -
@@ -323,9 +331,9 @@ abstract class AnimatedMahjongEntity<C>(
      */
     protected fun readAnimationQueueFromNbt(nbt: CompoundTag) {
         queue.clear()
-        val stepList = nbt.getList(NBT_KEY_QUEUE, Tag.TAG_COMPOUND.toInt())
+        val stepList = nbt.readList(NBT_KEY_QUEUE, Tag.TAG_COMPOUND)
         stepList.forEach { element -> queue.addLast(deserializeStep(element as CompoundTag)) }
-        val storedEndGameTime = nbt.getLong(NBT_KEY_ACTIVE_STEP_END_GAME_TIME)
+        val storedEndGameTime = nbt.readLong(NBT_KEY_ACTIVE_STEP_END_GAME_TIME)
         activeStepEndGameTime = storedEndGameTime.takeIf { it != NO_ACTIVE_STEP }
 
         val activeMotion = queue.firstOrNull() as? AnimationStep.PlayMotion
@@ -401,38 +409,38 @@ abstract class AnimatedMahjongEntity<C>(
      * @param stepNbt 已保存的步驟資料。
      * @return 還原後的動畫步驟。
      */
-    private fun deserializeStep(stepNbt: CompoundTag): AnimationStep<C> = when (stepNbt.getString(NBT_KEY_TYPE)) {
-        TYPE_WAIT_UNTIL -> AnimationStep.WaitUntil(stepNbt.getLong(NBT_KEY_GAME_TIME))
+    private fun deserializeStep(stepNbt: CompoundTag): AnimationStep<C> = when (stepNbt.readString(NBT_KEY_TYPE)) {
+        TYPE_WAIT_UNTIL -> AnimationStep.WaitUntil(stepNbt.readLong(NBT_KEY_GAME_TIME))
         TYPE_TELEPORT -> AnimationStep.Teleport(
-            x = stepNbt.getDouble(NBT_KEY_X),
-            y = stepNbt.getDouble(NBT_KEY_Y),
-            z = stepNbt.getDouble(NBT_KEY_Z),
-            yaw = stepNbt.getFloat(NBT_KEY_YAW),
+            x = stepNbt.readDouble(NBT_KEY_X),
+            y = stepNbt.readDouble(NBT_KEY_Y),
+            z = stepNbt.readDouble(NBT_KEY_Z),
+            yaw = stepNbt.readFloat(NBT_KEY_YAW),
         )
 
-        TYPE_SET_INVISIBLE -> AnimationStep.SetInvisible(stepNbt.getBoolean(NBT_KEY_INVISIBLE))
+        TYPE_SET_INVISIBLE -> AnimationStep.SetInvisible(stepNbt.readBoolean(NBT_KEY_INVISIBLE))
 
         TYPE_PLAY_SOUND -> AnimationStep.PlaySound(
-            soundId = stepNbt.getString(NBT_KEY_SOUND_ID),
-            volume = stepNbt.getFloat(NBT_KEY_VOLUME),
-            pitch = stepNbt.getFloat(NBT_KEY_PITCH),
-            playAtGameTime = stepNbt.getLong(NBT_KEY_PLAY_AT_GAME_TIME),
-            expiresAtGameTime = stepNbt.getLong(NBT_KEY_EXPIRES_AT_GAME_TIME),
+            soundId = stepNbt.readString(NBT_KEY_SOUND_ID),
+            volume = stepNbt.readFloat(NBT_KEY_VOLUME),
+            pitch = stepNbt.readFloat(NBT_KEY_PITCH),
+            playAtGameTime = stepNbt.readLong(NBT_KEY_PLAY_AT_GAME_TIME),
+            expiresAtGameTime = stepNbt.readLong(NBT_KEY_EXPIRES_AT_GAME_TIME),
         )
 
         TYPE_PLAY_MOTION -> AnimationStep.PlayMotion(
-            durationTicks = stepNbt.getInt(NBT_KEY_DURATION_TICKS),
-            arcHeight = stepNbt.getDouble(NBT_KEY_ARC_HEIGHT),
-            startOffsetX = stepNbt.getDouble(NBT_KEY_START_OFFSET_X),
-            startOffsetY = stepNbt.getDouble(NBT_KEY_START_OFFSET_Y),
-            startOffsetZ = stepNbt.getDouble(NBT_KEY_START_OFFSET_Z),
-            startPoseRotationDegrees = stepNbt.getFloat(NBT_KEY_START_POSE_ROTATION),
-            endPoseRotationDegrees = stepNbt.getFloat(NBT_KEY_END_POSE_ROTATION),
-            easeRotation = stepNbt.getBoolean(NBT_KEY_EASE_ROTATION),
-            startYawOffsetDegrees = stepNbt.getFloat(NBT_KEY_START_YAW_OFFSET),
-            liftCarryLower = stepNbt.getBoolean(NBT_KEY_LIFT_CARRY_LOWER),
-            leanDegrees = stepNbt.getFloat(NBT_KEY_LEAN),
-            slide = MotionSlideNbt.read(stepNbt.getCompound(NBT_KEY_SLIDE)),
+            durationTicks = stepNbt.readInt(NBT_KEY_DURATION_TICKS),
+            arcHeight = stepNbt.readDouble(NBT_KEY_ARC_HEIGHT),
+            startOffsetX = stepNbt.readDouble(NBT_KEY_START_OFFSET_X),
+            startOffsetY = stepNbt.readDouble(NBT_KEY_START_OFFSET_Y),
+            startOffsetZ = stepNbt.readDouble(NBT_KEY_START_OFFSET_Z),
+            startPoseRotationDegrees = stepNbt.readFloat(NBT_KEY_START_POSE_ROTATION),
+            endPoseRotationDegrees = stepNbt.readFloat(NBT_KEY_END_POSE_ROTATION),
+            easeRotation = stepNbt.readBoolean(NBT_KEY_EASE_ROTATION),
+            startYawOffsetDegrees = stepNbt.readFloat(NBT_KEY_START_YAW_OFFSET),
+            liftCarryLower = stepNbt.readBoolean(NBT_KEY_LIFT_CARRY_LOWER),
+            leanDegrees = stepNbt.readFloat(NBT_KEY_LEAN),
+            slide = MotionSlideNbt.read(stepNbt.readCompound(NBT_KEY_SLIDE)),
         )
 
         TYPE_CUSTOM -> AnimationStep.Custom(deserializeCustomStep(stepNbt))

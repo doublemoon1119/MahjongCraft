@@ -11,9 +11,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ModPackets
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.PacketTransport
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.PreparedPacket
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.delivery.TableStateDelivery
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.Identifier
 import net.minecraft.SharedConstants
 import net.minecraft.network.FriendlyByteBuf
-import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.Bootstrap
 import net.minecraft.server.MinecraftServer
 import net.minecraft.server.level.ServerPlayer
@@ -76,14 +76,14 @@ class MinecraftResultMarkerEnvironmentTest {
      */
     private class RecordingTransport(private val available: Boolean) : PacketTransport {
         /** 依序建立的頻道。 */
-        val prepared = mutableListOf<ResourceLocation>()
+        val prepared = mutableListOf<Identifier>()
 
         /** 依序送出的頻道。 */
-        val dispatched = mutableListOf<ResourceLocation>()
+        val dispatched = mutableListOf<Identifier>()
 
-        override fun declareChannel(channelId: ResourceLocation, direction: ChannelDirection) = Unit
+        override fun declareChannel(channelId: Identifier, direction: ChannelDirection) = Unit
 
-        override fun prepare(channelId: ResourceLocation, buf: FriendlyByteBuf): PreparedPacket {
+        override fun prepare(channelId: Identifier, buf: FriendlyByteBuf): PreparedPacket {
             prepared += channelId
             return PreparedPacket(channelId, buf)
         }
@@ -92,9 +92,9 @@ class MinecraftResultMarkerEnvironmentTest {
             dispatched += packet.channelId
         }
 
-        override fun isAvailable(player: ServerPlayer, channelId: ResourceLocation): Boolean = available
+        override fun isAvailable(player: ServerPlayer, channelId: Identifier): Boolean = available
 
-        override fun registerServerReceiver(channelId: ResourceLocation, receiver: (MinecraftServer, ServerGamePacketListenerImpl, FriendlyByteBuf) -> Unit) = Unit
+        override fun registerServerReceiver(channelId: Identifier, receiver: (MinecraftServer, ServerGamePacketListenerImpl, FriendlyByteBuf) -> Unit) = Unit
     }
 
     private companion object {

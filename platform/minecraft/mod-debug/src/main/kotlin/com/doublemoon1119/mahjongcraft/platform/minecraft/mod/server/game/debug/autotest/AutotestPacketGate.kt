@@ -4,8 +4,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ChannelDire
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ModPackets
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.PacketTransport
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.PreparedPacket
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.Identifier
 import net.minecraft.network.FriendlyByteBuf
-import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.MinecraftServer
 import net.minecraft.server.level.ServerPlayer
 import net.minecraft.server.network.ServerGamePacketListenerImpl
@@ -29,7 +29,7 @@ import java.util.concurrent.ConcurrentHashMap
  */
 internal class AutotestPacketGate(
     private val playerId: UUID,
-    private val channels: Set<ResourceLocation>,
+    private val channels: Set<Identifier>,
     owner: MinecraftServer,
 ) : AutotestTransportWrapper {
     /** 保護換上、結束與扣住的決定。 */
@@ -57,15 +57,15 @@ internal class AutotestPacketGate(
         get() = delegate
 
     /** 已扣住的各頻道封包數。 */
-    val heldCounts: Map<ResourceLocation, Int>
+    val heldCounts: Map<Identifier, Int>
         get() = synchronized(lock) { held.groupingBy { it.packet.channelId }.eachCount() }
 
-    override fun declareChannel(channelId: ResourceLocation, direction: ChannelDirection) {
+    override fun declareChannel(channelId: Identifier, direction: ChannelDirection) {
         checkNotNull(delegate).declareChannel(channelId, direction)
     }
 
     /** 由記下的傳輸建立封包，包成自己的封包，送出時再決定扣住或交給記下的傳輸。 */
-    override fun prepare(channelId: ResourceLocation, buf: FriendlyByteBuf): PreparedPacket = PreparedPacket(channelId, checkNotNull(delegate).prepare(channelId, buf))
+    override fun prepare(channelId: Identifier, buf: FriendlyByteBuf): PreparedPacket = PreparedPacket(channelId, checkNotNull(delegate).prepare(channelId, buf))
 
     override fun dispatch(player: ServerPlayer, packet: PreparedPacket) {
         val inner = packet.native as PreparedPacket
@@ -76,9 +76,9 @@ internal class AutotestPacketGate(
         if (!kept) checkNotNull(delegate).dispatch(player, inner)
     }
 
-    override fun isAvailable(player: ServerPlayer, channelId: ResourceLocation): Boolean = checkNotNull(delegate).isAvailable(player, channelId)
+    override fun isAvailable(player: ServerPlayer, channelId: Identifier): Boolean = checkNotNull(delegate).isAvailable(player, channelId)
 
-    override fun registerServerReceiver(channelId: ResourceLocation, receiver: (MinecraftServer, ServerGamePacketListenerImpl, FriendlyByteBuf) -> Unit) {
+    override fun registerServerReceiver(channelId: Identifier, receiver: (MinecraftServer, ServerGamePacketListenerImpl, FriendlyByteBuf) -> Unit) {
         checkNotNull(delegate).registerServerReceiver(channelId, receiver)
     }
 

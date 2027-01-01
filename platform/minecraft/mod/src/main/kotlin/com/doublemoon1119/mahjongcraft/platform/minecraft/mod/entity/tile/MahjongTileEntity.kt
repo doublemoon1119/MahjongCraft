@@ -12,7 +12,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.AnimatedMah
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.GameManagedEntityNbt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ManagedEntityOwnership
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ManagedOwnership
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MotionSlideNbt
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MotionSlideText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.NonBlockingPresentationLeaseCodec
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.RecheckedManagedEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.SyncedDataDefiner
@@ -26,6 +26,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.item.data.MahjongT
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.ModItems
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.busy.TablePresentationBusyTracker
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.tile.EntityMahjongTileWallPresenter
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.readFloat
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.readLong
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.readString
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.MinecraftTileAssetRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.UNKNOWN_TILE_ASSET_KEY
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.nextTileAssetKey
@@ -374,7 +377,7 @@ class MahjongTileEntity(
 
     /** 動畫平移的路線，見 [AnimationStep.PlayMotion.slide]。不是平移時為 null。 */
     val animationSlide: MotionSlide?
-        get() = MotionSlideNbt.read(entityData[ANIMATION_SLIDE])
+        get() = MotionSlideText.read(entityData[ANIMATION_SLIDE])
 
     init {
         setNoGravity(true)
@@ -389,7 +392,7 @@ class MahjongTileEntity(
         entityData.set(ANIMATION_START_YAW_OFFSET, step.startYawOffsetDegrees)
         entityData.set(ANIMATION_LIFT_CARRY_LOWER, step.liftCarryLower)
         entityData.set(ANIMATION_LEAN, step.leanDegrees)
-        entityData.set(ANIMATION_SLIDE, MotionSlideNbt.write(step.slide))
+        entityData.set(ANIMATION_SLIDE, MotionSlideText.write(step.slide))
         animating = true
     }
 
@@ -403,13 +406,13 @@ class MahjongTileEntity(
         tilePose = step
     }
 
-    /** 序列化姿態名稱。持久化仍使用名稱以避免 enum 重排影響存檔，理由同 [addAdditionalSaveData]。 */
+    /** 序列化姿態名稱。持久化仍使用名稱以避免 enum 重排影響存檔，理由同 [writeSavedData]。 */
     override fun serializeCustomStep(step: MahjongTilePose, nbt: CompoundTag) {
         nbt.putString(NBT_KEY_POSE, step.name)
     }
 
     /** 還原姿態名稱，非法值使用安全預設。 */
-    override fun deserializeCustomStep(nbt: CompoundTag): MahjongTilePose = MahjongTilePose.fromNameOrDefault(nbt.getString(NBT_KEY_POSE))
+    override fun deserializeCustomStep(nbt: CompoundTag): MahjongTilePose = MahjongTilePose.fromNameOrDefault(nbt.readString(NBT_KEY_POSE))
 
     /**
      * 將牌標記為指定正式牌局桌子與場次管理。[tileAssetKey] 的 setter 會因此自動鎖定為 [UNKNOWN_TILE_ASSET_KEY]。
@@ -577,7 +580,7 @@ class MahjongTileEntity(
         data.define(ANIMATION_START_YAW_OFFSET, 0.0f)
         data.define(ANIMATION_LIFT_CARRY_LOWER, false)
         data.define(ANIMATION_LEAN, 0.0f)
-        data.define(ANIMATION_SLIDE, CompoundTag())
+        data.define(ANIMATION_SLIDE, "")
         data.define(ACTION_POPUP_KIND, TileActionPopupKind.NONE.name)
         data.define(ACTION_POPUP_START_GAME_TIME, 0L)
         data.define(ACTION_POPUP_END_GAME_TIME, 0L)
@@ -589,26 +592,26 @@ class MahjongTileEntity(
      * （[readAnimationQueueFromNbt]），動畫播放中離開世界時牌才不會卡在半空——佇列裡
      * 還沒播完的 step 會在世界重新載入、entity 開始被 tick 之後自動接續播放，不需要另外觸發。
      */
-    override fun readAdditionalSaveData(nbt: CompoundTag) {
+    override fun readSavedData(nbt: CompoundTag) {
         val management = GameManagedEntityNbt.read(nbt)
         managedByGame = management.managedByGame
         managedTableId = management.tableId
         managedMatchId = management.matchId
-        logicalTileId = nbt.getString(NBT_KEY_LOGICAL_TILE_ID).takeIf(String::isNotBlank)?.let(::parseCanonicalUuidOrNull)
-        entityData.set(TILE_SCALE, nbt.getFloat(NBT_KEY_TILE_SCALE).takeIf { it.toDouble().isValidTileScale() } ?: 1.0f)
-        tileAssetKey = nbt.getString(NBT_KEY_TILE)
-        tilePose = MahjongTilePose.fromNameOrDefault(nbt.getString(NBT_KEY_POSE))
+        logicalTileId = nbt.readString(NBT_KEY_LOGICAL_TILE_ID).takeIf(String::isNotBlank)?.let(::parseCanonicalUuidOrNull)
+        entityData.set(TILE_SCALE, nbt.readFloat(NBT_KEY_TILE_SCALE).takeIf { it.toDouble().isValidTileScale() } ?: 1.0f)
+        tileAssetKey = nbt.readString(NBT_KEY_TILE)
+        tilePose = MahjongTilePose.fromNameOrDefault(nbt.readString(NBT_KEY_POSE))
         entityData.set(ACTION_POPUP_KIND, TileActionPopupKindNbt.read(nbt, NBT_KEY_ACTION_POPUP_KIND).name)
-        entityData.set(ACTION_POPUP_START_GAME_TIME, nbt.getLong(NBT_KEY_ACTION_POPUP_START_GAME_TIME))
-        entityData.set(ACTION_POPUP_END_GAME_TIME, nbt.getLong(NBT_KEY_ACTION_POPUP_END_GAME_TIME))
-        entityData.set(MELD_ACTION_POPUP_TILES, nbt.getString(NBT_KEY_MELD_ACTION_POPUP_TILES))
+        entityData.set(ACTION_POPUP_START_GAME_TIME, nbt.readLong(NBT_KEY_ACTION_POPUP_START_GAME_TIME))
+        entityData.set(ACTION_POPUP_END_GAME_TIME, nbt.readLong(NBT_KEY_ACTION_POPUP_END_GAME_TIME))
+        entityData.set(MELD_ACTION_POPUP_TILES, nbt.readString(NBT_KEY_MELD_ACTION_POPUP_TILES))
         nonBlockingPresentationUntilGameTime = NonBlockingPresentationLeaseCodec.read(nbt)
         readAnimationQueueFromNbt(nbt)
         TableBusySources.refresh(this)
     }
 
-    /** 將牌面、姿態、管理狀態與動畫佇列寫入世界存檔，理由同 [readAdditionalSaveData]。 */
-    override fun addAdditionalSaveData(nbt: CompoundTag) {
+    /** 將牌面、姿態、管理狀態與動畫佇列寫入世界存檔，理由同 [readSavedData]。 */
+    override fun writeSavedData(nbt: CompoundTag) {
         nbt.putString(NBT_KEY_TILE, tileAssetKey)
         nbt.putString(NBT_KEY_POSE, tilePose.name)
         GameManagedEntityNbt.write(nbt, managedByGame, managedTableId, managedMatchId)
@@ -734,9 +737,9 @@ class MahjongTileEntity(
         private val ANIMATION_LEAN: EntityDataAccessor<Float> =
             SynchedEntityData.defineId(MahjongTileEntity::class.java, EntityDataSerializers.FLOAT)
 
-        /** 動畫平移的路線，格式見 [MotionSlideNbt]。 */
-        private val ANIMATION_SLIDE: EntityDataAccessor<CompoundTag> =
-            SynchedEntityData.defineId(MahjongTileEntity::class.java, EntityDataSerializers.COMPOUND_TAG)
+        /** 動畫平移的路線，格式見 [MotionSlideText]。 */
+        private val ANIMATION_SLIDE: EntityDataAccessor<String> =
+            SynchedEntityData.defineId(MahjongTileEntity::class.java, EntityDataSerializers.STRING)
     }
 }
 

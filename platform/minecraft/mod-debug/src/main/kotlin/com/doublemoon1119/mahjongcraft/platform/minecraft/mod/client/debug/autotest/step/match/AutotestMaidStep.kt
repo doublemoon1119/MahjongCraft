@@ -32,6 +32,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.aut
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.LoaderPlatform
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.OptionalModCalls
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.MahjongChannels
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.readInt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.resourceId
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.coroutineScope
@@ -421,7 +422,7 @@ internal object AutotestMaidStep : AutotestStep {
     private fun AutotestContext.clientMaid(): LivingEntity? = client.level?.entitiesForRendering()?.firstOrNull { it.typeId() == MAID } as? LivingEntity
 
     /** @return 女僕存檔中的好感度。 */
-    private fun Entity.favorability(): Int = saveWithoutId(CompoundTag()).getInt("MaidFavorability")
+    private fun Entity.favorability(): Int = saveWithoutId(CompoundTag()).readInt("MaidFavorability")
 
     /** @return 實體類型的 ID。 */
     private fun Entity.typeId(): String = BuiltInRegistries.ENTITY_TYPE.getKey(type).toString()

@@ -1,8 +1,8 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.theme
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.Identifier
 import com.doublemoon1119.mahjongcraft.platform.minecraft.theme.SelectedPack
 import net.minecraft.network.chat.Component
-import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.packs.resources.ResourceProvider
 
 /** 遊戲的資源包清單與重新載入。只在用戶端主執行緒使用。 */
@@ -45,7 +45,7 @@ interface ResourcePackSelection {
      * @param id 資源包的識別碼。
      * @return 檔案位置。資源包不存在時為空。
      */
-    fun appearanceFiles(id: String): Set<ResourceLocation>
+    fun appearanceFiles(id: String): Set<Identifier>
 
     /**
      * 依指定的順序疊放資源包並讀取資源，不改變選取的資源包，也不重新載入資源。

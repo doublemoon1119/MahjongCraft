@@ -7,6 +7,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.scal
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile.MahjongTileItemRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongBotArmAnimation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongStoolSeatGeometry
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.Identifier
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.resourceId
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.BuiltInMinecraftTileAppearances
 import com.mojang.blaze3d.vertex.PoseStack
@@ -15,7 +16,6 @@ import net.minecraft.client.Minecraft
 import net.minecraft.client.renderer.MultiBufferSource
 import net.minecraft.client.renderer.RenderType
 import net.minecraft.client.renderer.texture.OverlayTexture
-import net.minecraft.resources.ResourceLocation
 import net.minecraft.world.inventory.InventoryMenu
 import net.minecraft.world.item.ItemDisplayContext
 import kotlin.math.PI
@@ -24,7 +24,7 @@ import kotlin.math.sin
 /** 以標準牌體模型搭配方塊短手腳畫出麻將機器人，不需要實體，也不需要在世界中。 */
 object MahjongBotModel {
     /** 四肢模型繼承牌體圖集，六面都使用白色區域。 */
-    val LIMB_MODEL_ID: ResourceLocation = resourceId(BuiltInAiCharacters.TILE_MASCOT_LIMB_MODEL_ID)
+    val LIMB_MODEL_ID: Identifier = resourceId(BuiltInAiCharacters.TILE_MASCOT_LIMB_MODEL_ID)
 
     /** 牌體世界高度。 */
     private const val BODY_HEIGHT: Float = 0.8f

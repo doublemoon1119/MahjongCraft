@@ -5,6 +5,9 @@ import com.doublemoon1119.mahjongcraft.logic.tile.component.TileRegion
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableFacing
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.adoption.PresentedTableRecord
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.adoption.TableAdoptionRecord
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.compoundAt
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.readCompound
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.readList
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocationEntry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.ArrangedTile
@@ -64,7 +67,7 @@ class MahjongTableAdoptionSavedDataTest {
     fun `an unreadable or duplicate record is skipped without losing the rest`() {
         val valid = TableAdoptionRecord(entry(), MahjongTableFacing.EAST, "s", emptySet(), presented())
         val nbt = MahjongTableAdoptionSavedData.create { listOf(valid, valid.copy(stamp = "other")) }.writeData(CompoundTag())
-        nbt.getList("Tables", Tag.TAG_COMPOUND.toInt()).add(CompoundTag().apply { putString("TableId", "not-a-uuid") })
+        nbt.readList("Tables", Tag.TAG_COMPOUND).add(CompoundTag().apply { putString("TableId", "not-a-uuid") })
 
         assertEquals(listOf(valid), MahjongTableAdoptionSavedData.decodeRecords(nbt))
     }
@@ -85,11 +88,11 @@ class MahjongTableAdoptionSavedDataTest {
         val encoded = MahjongTableAdoptionSavedData.encode(valid)
         val wrongCohort = encoded.copy().apply { put("Cohort", ListTag().apply { add(CompoundTag()) }) }
         val duplicate = encoded.copy().apply {
-            val tiles = getCompound("Presented").getList("Arrangement", Tag.TAG_COMPOUND.toInt())
-            tiles.add(tiles.getCompound(0).copy())
+            val tiles = readCompound("Presented").readList("Arrangement", Tag.TAG_COMPOUND)
+            tiles.add(tiles.compoundAt(0).copy())
         }
         val infinite = encoded.copy().apply {
-            getCompound("Presented").getList("Arrangement", Tag.TAG_COMPOUND.toInt()).getCompound(0).putDouble("X", Double.POSITIVE_INFINITY)
+            readCompound("Presented").readList("Arrangement", Tag.TAG_COMPOUND).compoundAt(0).putDouble("X", Double.POSITIVE_INFINITY)
         }
 
         listOf(wrongCohort, duplicate, infinite).forEach { malformed ->

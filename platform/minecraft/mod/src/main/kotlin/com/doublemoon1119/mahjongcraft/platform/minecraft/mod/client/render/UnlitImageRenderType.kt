@@ -1,10 +1,10 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.Identifier
 import com.mojang.blaze3d.vertex.DefaultVertexFormat
 import com.mojang.blaze3d.vertex.VertexFormat
 import net.minecraft.client.renderer.RenderStateShard
 import net.minecraft.client.renderer.RenderType
-import net.minecraft.resources.ResourceLocation
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -15,7 +15,7 @@ import java.util.concurrent.ConcurrentHashMap
  */
 internal object UnlitImageRenderType {
     /** 依貼圖快取的繪製圖層。 */
-    private val layers = ConcurrentHashMap<ResourceLocation, RenderType>()
+    private val layers = ConcurrentHashMap<Identifier, RenderType>()
 
     /**
      * 取得指定貼圖的繪製圖層。同一張貼圖只建立一次。
@@ -23,7 +23,7 @@ internal object UnlitImageRenderType {
      * @param texture 貼圖識別碼。
      * @return 對應貼圖的繪製圖層。
      */
-    fun get(texture: ResourceLocation): RenderType = layers.computeIfAbsent(texture, ::create)
+    fun get(texture: Identifier): RenderType = layers.computeIfAbsent(texture, ::create)
 
     /**
      * 建立單一貼圖的繪製圖層。
@@ -31,7 +31,7 @@ internal object UnlitImageRenderType {
      * @param texture 此層使用的貼圖。
      * @return 使用此貼圖的繪製圖層。
      */
-    private fun create(texture: ResourceLocation): RenderType = RenderType.create(
+    private fun create(texture: Identifier): RenderType = RenderType.create(
         "mahjongcraft_unlit_image",
         DefaultVertexFormat.POSITION_COLOR_TEX_LIGHTMAP,
         VertexFormat.Mode.QUADS,

@@ -5,6 +5,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.Clie
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.HudBeforeChatHook
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.PlayerHudHidingHook
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.WorldRenderFinishedHook
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.Identifier
 import com.mojang.blaze3d.vertex.PoseStack
 import com.mojang.blaze3d.vertex.VertexFormat
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback
@@ -30,7 +31,6 @@ import net.minecraft.client.multiplayer.ClientLevel
 import net.minecraft.client.player.LocalPlayer
 import net.minecraft.client.renderer.MultiBufferSource
 import net.minecraft.client.renderer.ShaderInstance
-import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.packs.PackType
 import net.minecraft.server.packs.resources.ResourceManager
 import net.minecraft.world.InteractionHand
@@ -123,14 +123,14 @@ object FabricClientEvents : ClientEvents {
         }
     }
 
-    override fun onRegisterCoreShader(id: ResourceLocation, format: VertexFormat, onLoaded: (ShaderInstance) -> Unit) {
+    override fun onRegisterCoreShader(id: Identifier, format: VertexFormat, onLoaded: (ShaderInstance) -> Unit) {
         CoreShaderRegistrationCallback.EVENT.register { context -> context.register(id, format, onLoaded) }
     }
 
-    override fun onClientResourceReload(id: ResourceLocation, listener: (ResourceManager) -> Unit) {
+    override fun onClientResourceReload(id: Identifier, listener: (ResourceManager) -> Unit) {
         ResourceManagerHelper.get(PackType.CLIENT_RESOURCES).registerReloadListener(
             object : SimpleSynchronousResourceReloadListener {
-                override fun getFabricId(): ResourceLocation = id
+                override fun getFabricId(): Identifier = id
 
                 override fun onResourceManagerReload(manager: ResourceManager) {
                     listener(manager)

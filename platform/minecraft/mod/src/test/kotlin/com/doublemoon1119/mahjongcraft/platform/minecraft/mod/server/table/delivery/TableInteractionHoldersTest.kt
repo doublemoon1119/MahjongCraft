@@ -9,11 +9,11 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolde
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.connection.MinecraftObserverConnection
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.connection.ObserverConnectionRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntimeTestSupport
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.Identifier
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import net.minecraft.network.FriendlyByteBuf
 import net.minecraft.resources.ResourceKey
-import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.MinecraftServer
 import net.minecraft.server.level.ServerPlayer
 import net.minecraft.server.network.ServerGamePacketListenerImpl
@@ -211,11 +211,11 @@ class TableInteractionHoldersTest {
 
 /** 只接受頻道宣告的封包收送方式。 */
 private object DeclaringOnlyPacketTransport : PacketTransport {
-    override fun declareChannel(channelId: ResourceLocation, direction: ChannelDirection) = Unit
+    override fun declareChannel(channelId: Identifier, direction: ChannelDirection) = Unit
 
-    override fun prepare(channelId: ResourceLocation, buf: FriendlyByteBuf): PreparedPacket = PreparedPacket(channelId, buf)
+    override fun prepare(channelId: Identifier, buf: FriendlyByteBuf): PreparedPacket = PreparedPacket(channelId, buf)
 
-    override fun isAvailable(player: ServerPlayer, channelId: ResourceLocation): Boolean = true
+    override fun isAvailable(player: ServerPlayer, channelId: Identifier): Boolean = true
 
     override fun dispatch(player: ServerPlayer, packet: PreparedPacket) = record(player, packet.channelId, packet.native as FriendlyByteBuf)
 
@@ -226,10 +226,10 @@ private object DeclaringOnlyPacketTransport : PacketTransport {
      * @param channelId 頻道識別碼。
      * @param buf 封包內容。
      */
-    private fun record(player: ServerPlayer, channelId: ResourceLocation, buf: FriendlyByteBuf): Nothing = error("Not used in these tests")
+    private fun record(player: ServerPlayer, channelId: Identifier, buf: FriendlyByteBuf): Nothing = error("Not used in these tests")
 
     override fun registerServerReceiver(
-        channelId: ResourceLocation,
+        channelId: Identifier,
         receiver: (MinecraftServer, ServerGamePacketListenerImpl, FriendlyByteBuf) -> Unit,
     ) = error("Not used in these tests")
 }

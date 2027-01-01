@@ -1,10 +1,11 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.SavedDataStorage
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.computeSavedData
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.savedDataPath
 import net.minecraft.nbt.CompoundTag
 import net.minecraft.server.MinecraftServer
 import net.minecraft.world.level.saveddata.SavedData
-import net.minecraft.world.level.storage.DimensionDataStorage
 import net.minecraft.world.level.storage.LevelResource
 import java.nio.file.Files
 import java.nio.file.Path
@@ -29,7 +30,7 @@ internal fun <S : SavedData> loadSavedDataStrict(
     create: () -> S,
 ): S = loadSavedDataStrict(
     manager = server.overworld().dataStorage,
-    dataFile = server.getWorldPath(LevelResource.ROOT).resolve(SavedDataStoragePaths.DIRECTORY).resolve(key + SavedDataStoragePaths.EXTENSION),
+    dataFile = server.getWorldPath(LevelResource.ROOT).resolve(savedDataPath(key)),
     key = key,
     decode = decode,
     create = create,
@@ -50,7 +51,7 @@ internal fun <S : SavedData> loadSavedDataStrict(
  * @return 管理器持有的有效資料。
  */
 internal fun <S : SavedData> loadSavedDataStrict(
-    manager: DimensionDataStorage,
+    manager: SavedDataStorage,
     dataFile: Path,
     key: String,
     decode: (CompoundTag) -> S,
@@ -73,21 +74,4 @@ internal fun <S : SavedData> loadSavedDataStrict(
             create()
         },
     )
-}
-
-/**
- * 取得持久化資料相對於世界存檔目錄的檔案路徑，供提示玩家與記錄使用。
- *
- * @param key 存檔管理器的固定資料名稱。
- * @return 以 `/` 分隔的相對路徑，例如 `data/<key>.dat`。
- */
-internal fun savedDataDisplayPath(key: String): String = SavedDataStoragePaths.DIRECTORY + "/" + key + SavedDataStoragePaths.EXTENSION
-
-/** Minecraft overworld 持久化管理器使用的檔案位置。 */
-private object SavedDataStoragePaths {
-    /** 世界根目錄內的持久化資料目錄。 */
-    const val DIRECTORY = "data"
-
-    /** 原生管理器附加在資料名稱後的副檔名。 */
-    const val EXTENSION = ".dat"
 }

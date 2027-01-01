@@ -364,7 +364,7 @@ entity.tile.MahjongTileEntity #29 ANIMATION_EASE_ROTATION: BOOLEAN
 entity.tile.MahjongTileEntity #30 ANIMATION_START_YAW_OFFSET: FLOAT
 entity.tile.MahjongTileEntity #31 ANIMATION_LIFT_CARRY_LOWER: BOOLEAN
 entity.tile.MahjongTileEntity #32 ANIMATION_LEAN: FLOAT
-entity.tile.MahjongTileEntity #33 ANIMATION_SLIDE: COMPOUND_TAG
+entity.tile.MahjongTileEntity #33 ANIMATION_SLIDE: STRING
 entity.tile.MahjongTileSelectionConfirmEntity #8 HOLDER_ID: STRING
 entity.tile.MahjongTileSelectionConfirmEntity #9 IS_PRIMARY: BOOLEAN
 entity.tile.MahjongTileSelectionConfirmEntity #10 MANAGED_TABLE_ID: STRING

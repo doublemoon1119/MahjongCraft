@@ -1,9 +1,9 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.Identifier
 import net.minecraft.client.color.item.ItemColor
 import net.minecraft.client.renderer.entity.EntityRendererProvider
 import net.minecraft.client.renderer.item.ClampedItemPropertyFunction
-import net.minecraft.resources.ResourceLocation
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.EntityType
 import net.minecraft.world.item.Item
@@ -37,7 +37,7 @@ interface ClientRegistrar {
      * @param id 屬性 ID，物品模型以它選擇覆寫。
      * @param property 依物品計算 0 到 1 之間的屬性值。
      */
-    fun registerItemProperty(item: Item, id: ResourceLocation, property: ClampedItemPropertyFunction)
+    fun registerItemProperty(item: Item, id: Identifier, property: ClampedItemPropertyFunction)
 
     /**
      * 登記以程式繪製的物品。

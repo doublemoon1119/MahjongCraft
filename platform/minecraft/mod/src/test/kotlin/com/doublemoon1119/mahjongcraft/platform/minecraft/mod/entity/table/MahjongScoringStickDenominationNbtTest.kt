@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.readString
 import com.doublemoon1119.mahjongcraft.platform.minecraft.stick.MahjongScoringStickDenomination
 import net.minecraft.nbt.CompoundTag
 import kotlin.test.Test
@@ -18,7 +19,7 @@ class MahjongScoringStickDenominationNbtTest {
 
             MahjongScoringStickDenominationNbt.write(nbt, denomination)
 
-            assertEquals(denomination.name, nbt.getString(key), "denomination must be stored by name")
+            assertEquals(denomination.name, nbt.readString(key), "denomination must be stored by name")
             assertEquals(denomination, MahjongScoringStickDenominationNbt.read(nbt))
         }
     }

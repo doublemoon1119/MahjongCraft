@@ -17,6 +17,7 @@ import com.doublemoon1119.mahjongcraft.logic.table.setup.platform.GameInitialize
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.character.v0.AiCharacterFace
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterSelectionResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.BuiltInAiCharacters
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.readByteArray
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.STANDARD_TILE_ASSET_KEYS
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.testing.bundledComponentValidator
@@ -106,7 +107,7 @@ class AiCharacterPersistenceIntegrationTest {
         restored.update(updated)
         assertEquals(AiCharacterSelectionResult.DATA_UNAVAILABLE, restored.selectCharacter(updated, room.id, Uuid.random(), room.hostId, BuiltInAiCharacters.TILE_MASCOT_ID) { select -> select() })
         val written = restored.writeData(CompoundTag())
-        assertContentEquals(damaged, written.getByteArray(MahjongAuthoritativeSavedData.NBT_KEY_CHARACTERS))
+        assertContentEquals(damaged, written.readByteArray(MahjongAuthoritativeSavedData.NBT_KEY_CHARACTERS))
         assertEquals(updated, MahjongAuthoritativeSavedData.fromNbt(written, codec, testCharacterRegistry()).snapshot)
     }
 
@@ -121,7 +122,7 @@ class AiCharacterPersistenceIntegrationTest {
         nbt.putByteArray(MahjongAuthoritativeSavedData.NBT_KEY_CHARACTERS, bytes)
         val restored = MahjongAuthoritativeSavedData.fromNbt(nbt, codec, testCharacterRegistry())
         assertNotNull(restored.characterDataFailure)
-        assertContentEquals(bytes, restored.writeData(CompoundTag()).getByteArray(MahjongAuthoritativeSavedData.NBT_KEY_CHARACTERS))
+        assertContentEquals(bytes, restored.writeData(CompoundTag()).readByteArray(MahjongAuthoritativeSavedData.NBT_KEY_CHARACTERS))
     }
 
     /** 錯誤 NBT 型別也原樣保留。缺少區段不以空選擇偷偷補上。 */

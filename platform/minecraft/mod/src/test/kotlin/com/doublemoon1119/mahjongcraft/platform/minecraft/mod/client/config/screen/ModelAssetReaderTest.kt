@@ -1,8 +1,8 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.screen
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.Identifier
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.resourceId
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.testPackResources
-import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.packs.resources.Resource
 import java.io.InputStream
 import java.nio.file.Path
@@ -81,5 +81,5 @@ class ModelAssetReaderTest {
      * @param path 檔案路徑。
      * @return 檔案位置。
      */
-    private fun id(path: String): ResourceLocation = resourceId("mahjongcraft", path)
+    private fun id(path: String): Identifier = resourceId("mahjongcraft", path)
 }

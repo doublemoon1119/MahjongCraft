@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.model
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MinecraftTileResources
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MinecraftTileSetAppearanceDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.Identifier
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.resourceId
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.BuiltInMinecraftTileAppearances
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.MinecraftTileAssetRegistry
@@ -10,7 +11,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.allTileAsse
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import kotlinx.coroutines.CancellationException
-import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.packs.resources.Resource
 import net.minecraft.server.packs.resources.ResourceManager
 import java.io.IOException
@@ -27,7 +27,7 @@ data class FixedMahjongTileModelPreparedData(
     private val effectiveAppearances: Map<String, MinecraftTileSetAppearanceDefinition>,
 ) {
     /** 依 synthetic model ID 查詢的變體。 */
-    private val variantsById: Map<ResourceLocation, FixedMahjongTileModelVariant> = variants.associateBy { it.modelId }
+    private val variantsById: Map<Identifier, FixedMahjongTileModelVariant> = variants.associateBy { it.modelId }
 
     /**
      * 依 synthetic model ID 取得變體。
@@ -35,7 +35,7 @@ data class FixedMahjongTileModelPreparedData(
      * @param modelId 要載入的模型 ID。
      * @return 對應的變體。這個 ID 不是本次準備的變體時為 null。
      */
-    fun variant(modelId: ResourceLocation): FixedMahjongTileModelVariant? = variantsById[modelId]
+    fun variant(modelId: Identifier): FixedMahjongTileModelVariant? = variantsById[modelId]
 
     /**
      * 依本次資源重載結果取得有效外觀，完整外觀無法使用時回退內建預設。
@@ -131,7 +131,7 @@ data class FixedMahjongTileModelPreparedData(
          * @param assetKey 牌面素材 key。
          * @return 不會與未知牌模型碰撞的 synthetic model ID。
          */
-        fun syntheticModelId(appearanceId: String, assetKey: String): ResourceLocation = resourceId(appearanceId.substringBefore(':'), "mahjong_tile/appearance/visible/${encode(appearanceId)}/${encode(assetKey)}")
+        fun syntheticModelId(appearanceId: String, assetKey: String): Identifier = resourceId(appearanceId.substringBefore(':'), "mahjong_tile/appearance/visible/${encode(appearanceId)}/${encode(assetKey)}")
 
         /**
          * 建立只包含 appearance 的未知牌 synthetic model ID。
@@ -139,7 +139,7 @@ data class FixedMahjongTileModelPreparedData(
          * @param appearanceId 牌組外觀完整識別碼。
          * @return 該牌組專用的未知牌 synthetic model ID。
          */
-        fun syntheticUnknownModelId(appearanceId: String): ResourceLocation = resourceId(appearanceId.substringBefore(':'), "mahjong_tile/appearance/unknown/${encode(appearanceId)}")
+        fun syntheticUnknownModelId(appearanceId: String): Identifier = resourceId(appearanceId.substringBefore(':'), "mahjong_tile/appearance/unknown/${encode(appearanceId)}")
 
         /**
          * 將任意識別字串編成只含小寫十六進位字元的模型路徑片段。
@@ -157,7 +157,7 @@ data class FixedMahjongTileModelPreparedData(
  * @param textureId 要檢查的完整 texture resource ID。
  * @return 資源存在且路徑包含 `textures/` 與 `.png` 時為 `true`。
  */
-private fun ResourceManager.hasTexture(textureId: ResourceLocation): Boolean = textureId.isFullTextureResource() && getResource(textureId).isPresent
+private fun ResourceManager.hasTexture(textureId: Identifier): Boolean = textureId.isFullTextureResource() && getResource(textureId).isPresent
 
 /**
  * 檢查模型是否繼承固定基本模型，且沒有自行改變幾何或 display。
@@ -166,7 +166,7 @@ private fun ResourceManager.hasTexture(textureId: ResourceLocation): Boolean = t
  * @param onReadFailure 模型存在但無法讀取或解析時收到原因。
  * @return 模型符合固定牌模型契約時為 `true`。
  */
-private fun ResourceManager.isFixedTileModel(modelId: ResourceLocation, onReadFailure: (Exception) -> Unit): Boolean {
+private fun ResourceManager.isFixedTileModel(modelId: Identifier, onReadFailure: (Exception) -> Unit): Boolean {
     val json = getResource(modelId.toModelResourceId()).orElse(null)?.readJson(onReadFailure) ?: return false
     return try {
         json.get("parent")?.asString == CANONICAL_TILE_MODEL.toString() &&
@@ -207,10 +207,10 @@ private fun Resource.readJson(onReadFailure: (Exception) -> Unit): JsonObject? =
  *
  * @return 對應的 `models/...json` 資源 ID。
  */
-private fun ResourceLocation.toModelResourceId(): ResourceLocation = resourceId(getNamespace(), "models/${getPath()}.json")
+private fun Identifier.toModelResourceId(): Identifier = resourceId(getNamespace(), "models/${getPath()}.json")
 
 /** 判斷資源 ID 是否明確指向 `assets/<namespace>/textures/...png`。 */
-private fun ResourceLocation.isFullTextureResource(): Boolean = getPath().startsWith("textures/") && getPath().endsWith(".png")
+private fun Identifier.isFullTextureResource(): Boolean = getPath().startsWith("textures/") && getPath().endsWith(".png")
 
 /** 固定牌模板的 canonical model ID。 */
 private val CANONICAL_TILE_MODEL = resourceId("mahjongcraft", "item/mahjong_tile_base")

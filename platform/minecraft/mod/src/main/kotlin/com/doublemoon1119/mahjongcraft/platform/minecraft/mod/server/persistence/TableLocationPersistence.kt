@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistenc
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.dimensionId
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.savedDataPath
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocationEntry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocationRegistry
 import net.minecraft.server.MinecraftServer
@@ -81,7 +82,7 @@ class TableLocationPersistence(
             create = MahjongTableLocationsSavedData::create,
         )
     } catch (exception: Exception) {
-        val file = savedDataDisplayPath(MahjongTableLocationsSavedData.STORAGE_KEY)
+        val file = savedDataPath(MahjongTableLocationsSavedData.STORAGE_KEY)
         logger.error("Mahjong table location index {} could not be read; rebuilding it from loaded tables", file, exception)
         dataStatus.report(
             problem = MahjongDataProblem(

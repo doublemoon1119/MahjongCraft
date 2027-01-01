@@ -8,6 +8,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.HiddenDebug
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ManagedTableNbt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.SyncedDataDefiner
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.TablePresentationEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.readInt
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.readLong
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.readString
 import net.minecraft.nbt.CompoundTag
 import net.minecraft.network.syncher.EntityDataAccessor
 import net.minecraft.network.syncher.EntityDataSerializers
@@ -165,16 +168,16 @@ class MatchSettlementPresentationEntity(
      *
      * @param nbt entity 的持久化資料。
      */
-    override fun readAdditionalSaveData(nbt: CompoundTag) {
+    override fun readSavedData(nbt: CompoundTag) {
         readPresentation(nbt)
         entityData.set(TABLE_ID, ManagedTableNbt.read(nbt)?.toString().orEmpty())
-        entityData.set(START_GAME_TIME, nbt.getLong(NBT_START_GAME_TIME))
-        entityData.set(END_GAME_TIME, nbt.getLong(NBT_END_GAME_TIME))
-        entityData.set(TEMPLATE_KEY, nbt.getString(NBT_TEMPLATE_KEY))
-        entityData.set(PLAYERS, nbt.getString(NBT_PLAYERS))
-        entityData.set(REVEAL_ORDER, nbt.getString(NBT_REVEAL_ORDER))
-        entityData.set(ROW_REVEAL_INTERVAL, nbt.getInt(NBT_ROW_REVEAL_INTERVAL))
-        entityData.set(READING_TICKS, nbt.getInt(NBT_READING_TICKS))
+        entityData.set(START_GAME_TIME, nbt.readLong(NBT_START_GAME_TIME))
+        entityData.set(END_GAME_TIME, nbt.readLong(NBT_END_GAME_TIME))
+        entityData.set(TEMPLATE_KEY, nbt.readString(NBT_TEMPLATE_KEY))
+        entityData.set(PLAYERS, nbt.readString(NBT_PLAYERS))
+        entityData.set(REVEAL_ORDER, nbt.readString(NBT_REVEAL_ORDER))
+        entityData.set(ROW_REVEAL_INTERVAL, nbt.readInt(NBT_ROW_REVEAL_INTERVAL))
+        entityData.set(READING_TICKS, nbt.readInt(NBT_READING_TICKS))
         readAnimationQueueFromNbt(nbt)
     }
 
@@ -183,7 +186,7 @@ class MatchSettlementPresentationEntity(
      *
      * @param nbt 接收 entity 持久化資料的 NBT。
      */
-    override fun addAdditionalSaveData(nbt: CompoundTag) {
+    override fun writeSavedData(nbt: CompoundTag) {
         writePresentation(nbt)
         ManagedTableNbt.write(nbt, managedTableId)
         nbt.putLong(NBT_START_GAME_TIME, startGameTime)

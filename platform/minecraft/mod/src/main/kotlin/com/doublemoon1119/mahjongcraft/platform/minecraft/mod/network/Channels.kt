@@ -5,12 +5,12 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.metadata.v0.Minecr
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ChannelDirection
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ModPackets
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.Identifier
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.resourceId
 import io.netty.buffer.Unpooled
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.KSerializer
 import net.minecraft.network.FriendlyByteBuf
-import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.MinecraftServer
 import net.minecraft.server.level.ServerPlayer
 import net.minecraft.server.network.ServerGamePacketListenerImpl
@@ -131,7 +131,7 @@ internal fun <T> decodeBoundedPayload(
  */
 class S2CChannel<T>(id: String, internal val serializer: KSerializer<T>, internal val maxPayloadBytes: Int? = null) {
     /** 收送封包使用的頻道識別碼。 */
-    val channelId: ResourceLocation = resourceId(MinecraftModMetadata.MOD_ID, id).also { ModPackets.transport.declareChannel(it, ChannelDirection.TO_CLIENT) }
+    val channelId: Identifier = resourceId(MinecraftModMetadata.MOD_ID, id).also { ModPackets.transport.declareChannel(it, ChannelDirection.TO_CLIENT) }
 
     /** 記錄丟棄過大或無法解碼的回應的 logger。 */
     internal val logger = mahjongCraftLogger(S2CChannel::class)
@@ -213,7 +213,7 @@ class C2SChannel<T>(
     private val logger = mahjongCraftLogger(C2SChannel::class)
 
     /** 收送封包使用的頻道識別碼。 */
-    val channelId: ResourceLocation = resourceId(MinecraftModMetadata.MOD_ID, id).also { ModPackets.transport.declareChannel(it, ChannelDirection.TO_SERVER) }
+    val channelId: Identifier = resourceId(MinecraftModMetadata.MOD_ID, id).also { ModPackets.transport.declareChannel(it, ChannelDirection.TO_SERVER) }
 
     /** 依 `rateLimit` 判斷要求是否接受。由接收端自行准入時為 null。 */
     private val limiter: ConnectionRequestRateLimiter? = (rateLimit as? C2SRateLimit.PerPlayer)?.let(::ConnectionRequestRateLimiter)

@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.readString
 import net.minecraft.nbt.CompoundTag
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -16,7 +17,7 @@ class TileActionPopupKindNbtTest {
             val nbt = CompoundTag()
             TileActionPopupKindNbt.write(nbt, key, kind)
 
-            assertEquals(kind.name, nbt.getString(key))
+            assertEquals(kind.name, nbt.readString(key))
             assertEquals(kind, TileActionPopupKindNbt.read(nbt, key))
         }
     }

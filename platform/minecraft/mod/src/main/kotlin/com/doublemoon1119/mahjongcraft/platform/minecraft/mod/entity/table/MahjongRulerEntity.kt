@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.MahjongEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.SyncedDataDefiner
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.ModItems
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.readString
 import com.doublemoon1119.mahjongcraft.platform.minecraft.ruler.MahjongRulerColor
 import com.doublemoon1119.mahjongcraft.platform.minecraft.ruler.MahjongRulerDimensions
 import com.doublemoon1119.mahjongcraft.platform.minecraft.ruler.MahjongRulerPosture
@@ -139,9 +140,9 @@ class MahjongRulerEntity(
      *
      * @param nbt entity 的持久化資料。
      */
-    override fun readAdditionalSaveData(nbt: CompoundTag) {
-        color = MahjongRulerColor.fromNameOrDefault(nbt.getString(NBT_KEY_COLOR))
-        posture = MahjongRulerPosture.fromNameOrDefault(nbt.getString(NBT_KEY_POSTURE))
+    override fun readSavedData(nbt: CompoundTag) {
+        color = MahjongRulerColor.fromNameOrDefault(nbt.readString(NBT_KEY_COLOR))
+        posture = MahjongRulerPosture.fromNameOrDefault(nbt.readString(NBT_KEY_POSTURE))
     }
 
     /**
@@ -149,7 +150,7 @@ class MahjongRulerEntity(
      *
      * @param nbt 接收 entity 持久化資料的 NBT。
      */
-    override fun addAdditionalSaveData(nbt: CompoundTag) {
+    override fun writeSavedData(nbt: CompoundTag) {
         nbt.putString(NBT_KEY_COLOR, color.name)
         nbt.putString(NBT_KEY_POSTURE, posture.name)
     }

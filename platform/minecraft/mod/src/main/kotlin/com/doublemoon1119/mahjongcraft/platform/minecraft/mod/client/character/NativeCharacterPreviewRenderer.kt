@@ -6,6 +6,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.character.v0.c
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.character.v0.client.AiCharacterPreviewRegion
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.ModelViewMatrix
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.renderEntityLikeInventory
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.Identifier
 import com.mojang.blaze3d.pipeline.TextureTarget
 import com.mojang.blaze3d.platform.NativeImage
 import com.mojang.blaze3d.systems.RenderSystem
@@ -14,7 +15,6 @@ import com.mojang.blaze3d.vertex.VertexSorting
 import net.minecraft.client.Minecraft
 import net.minecraft.client.multiplayer.ClientLevel
 import net.minecraft.client.renderer.texture.DynamicTexture
-import net.minecraft.resources.ResourceLocation
 import net.minecraft.world.entity.LivingEntity
 import org.joml.Matrix4f
 import org.joml.Quaternionf
@@ -115,7 +115,7 @@ internal class NativeCharacterPreviewRenderer(private val registry: ClientAiChar
                         RenderSystem.bindTexture(target.colorTextureId)
                         val image = NativeImage(SIZE, SIZE, false)
                         var texture: DynamicTexture? = null
-                        var registered: ResourceLocation? = null
+                        var registered: Identifier? = null
                         AutoCloseable {
                             try {
                                 texture?.close()

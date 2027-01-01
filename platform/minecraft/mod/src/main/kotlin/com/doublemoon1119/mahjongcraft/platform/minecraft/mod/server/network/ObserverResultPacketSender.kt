@@ -22,13 +22,13 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.observer.co
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.entry.WorldEntryKind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.delivery.TableStateDelivery
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.delivery.TableStateTicket
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.Identifier
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.MatchResultPayloadDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.MatchResultPlayerDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.RoundResultKindDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.RoundResultPayloadDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.RoundResultPlayerDto
 import net.minecraft.network.FriendlyByteBuf
-import net.minecraft.resources.ResourceLocation
 import kotlin.uuid.Uuid
 
 /**
@@ -261,7 +261,7 @@ class ObserverResultPacketSender(
      * @property channelId 頻道識別碼。
      * @property buf 編碼好的封包內容。
      */
-    private class OutgoingPacket(val channelId: ResourceLocation, val buf: FriendlyByteBuf)
+    private class OutgoingPacket(val channelId: Identifier, val buf: FriendlyByteBuf)
 }
 
 /**

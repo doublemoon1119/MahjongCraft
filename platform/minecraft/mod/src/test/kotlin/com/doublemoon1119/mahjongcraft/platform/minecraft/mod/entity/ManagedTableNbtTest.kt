@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.readString
 import net.minecraft.nbt.CompoundTag
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -54,6 +55,6 @@ class ManagedTableNbtTest {
 
         ManagedTableNbt.write(nbt, Uuid.parse("00000000-0000-0000-0000-000000000001"))
 
-        assertEquals("value", nbt.getString("OtherKey"))
+        assertEquals("value", nbt.readString("OtherKey"))
     }
 }

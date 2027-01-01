@@ -22,11 +22,11 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.Wor
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.delivery.FakeTableStateDeliveryEnvironment
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.delivery.TableStateDelivery
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.delivery.TableStateTicket
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.Identifier
 import com.doublemoon1119.mahjongcraft.rules.testing.bundledNetworkJson
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import net.minecraft.network.FriendlyByteBuf
-import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.MinecraftServer
 import net.minecraft.server.level.ServerPlayer
 import net.minecraft.server.network.ServerGamePacketListenerImpl
@@ -270,10 +270,10 @@ class ObserverResultPacketSenderTest {
     /** 依腳本建立失敗、送出失敗或頻道不可用的收送方式。 */
     private class ScriptedTransport : PacketTransport {
         /** 依序建立的頻道。 */
-        val prepared = mutableListOf<ResourceLocation>()
+        val prepared = mutableListOf<Identifier>()
 
         /** 依序呼叫原生送出的頻道，包括丟錯的。 */
-        val dispatched = mutableListOf<ResourceLocation>()
+        val dispatched = mutableListOf<Identifier>()
 
         /** 客戶端會顯示成聊天訊息的正文數。 */
         var chatMessages = 0
@@ -291,14 +291,14 @@ class ObserverResultPacketSenderTest {
         var fatalPrepare = false
 
         /** 下一次送出時在原生送出之後丟錯的頻道，各一次。 */
-        val failDispatch = mutableSetOf<ResourceLocation>()
+        val failDispatch = mutableSetOf<Identifier>()
 
         /** 對方不能收的頻道。 */
-        val unavailable = mutableSetOf<ResourceLocation>()
+        val unavailable = mutableSetOf<Identifier>()
 
-        override fun declareChannel(channelId: ResourceLocation, direction: ChannelDirection) = Unit
+        override fun declareChannel(channelId: Identifier, direction: ChannelDirection) = Unit
 
-        override fun prepare(channelId: ResourceLocation, buf: FriendlyByteBuf): PreparedPacket {
+        override fun prepare(channelId: Identifier, buf: FriendlyByteBuf): PreparedPacket {
             if (fatalPrepare) throw AssertionError("fatal prepare")
             if (prepareCount++ == failPrepareAt) {
                 failPrepareAt = null
@@ -314,7 +314,7 @@ class ObserverResultPacketSenderTest {
             check(!failDispatch.remove(packet.channelId)) { "dispatch" }
         }
 
-        override fun isAvailable(player: ServerPlayer, channelId: ResourceLocation): Boolean {
+        override fun isAvailable(player: ServerPlayer, channelId: Identifier): Boolean {
             if (failAvailability) {
                 failAvailability = false
                 error("availability")
@@ -322,7 +322,7 @@ class ObserverResultPacketSenderTest {
             return channelId !in unavailable
         }
 
-        override fun registerServerReceiver(channelId: ResourceLocation, receiver: (MinecraftServer, ServerGamePacketListenerImpl, FriendlyByteBuf) -> Unit) = Unit
+        override fun registerServerReceiver(channelId: Identifier, receiver: (MinecraftServer, ServerGamePacketListenerImpl, FriendlyByteBuf) -> Unit) = Unit
     }
 
     /**

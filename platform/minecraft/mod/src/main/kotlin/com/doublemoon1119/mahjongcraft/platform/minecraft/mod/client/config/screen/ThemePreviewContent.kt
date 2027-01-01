@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.screen
 
-import net.minecraft.resources.ResourceLocation
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.Identifier
 
 /**
  * 一頁預覽用到的模型與圖片。
@@ -11,10 +11,10 @@ import net.minecraft.resources.ResourceLocation
  * @property backgrounds 一起畫出的面板底圖，由介面預覽代替，這裡只用來判斷主題有沒有更換這一頁。
  */
 internal data class ThemePreviewContent(
-    val definitions: Set<ResourceLocation> = emptySet(),
-    val textures: Set<ResourceLocation> = emptySet(),
-    val images: Set<ResourceLocation> = emptySet(),
-    val backgrounds: Set<ResourceLocation> = emptySet(),
+    val definitions: Set<Identifier> = emptySet(),
+    val textures: Set<Identifier> = emptySet(),
+    val images: Set<Identifier> = emptySet(),
+    val backgrounds: Set<Identifier> = emptySet(),
 ) {
     /**
      * 合併另一份內容。

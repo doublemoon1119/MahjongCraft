@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.Identifier
 import net.minecraft.client.resources.model.UnbakedModel
-import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.packs.resources.ResourceManager
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.Executor
@@ -37,7 +37,7 @@ object ModelLoadings {
      * @param resourceManager 本次重載的資源。
      * @return 要額外載入並烘焙的模型。
      */
-    fun prepare(resourceManager: ResourceManager): List<ResourceLocation> {
+    fun prepare(resourceManager: ResourceManager): List<Identifier> {
         prepared = loadings.map { prepareLoading(it, resourceManager) }
         return prepared.flatMap(PreparedModelLoading<*>::additionalModels)
     }
@@ -49,7 +49,7 @@ object ModelLoadings {
      * @return 程式提供的模型。沒有時為 null，照原版讀取模型檔。
      */
     @JvmStatic
-    fun resolve(id: ResourceLocation): UnbakedModel? = prepared.firstNotNullOfOrNull { it.resolve(id) }
+    fun resolve(id: Identifier): UnbakedModel? = prepared.firstNotNullOfOrNull { it.resolve(id) }
 
     /**
      * 準備一個模型載入的資料。
@@ -74,7 +74,7 @@ object ModelLoadings {
  */
 private class PreparedModelLoading<T : Any>(private val loading: ModelLoading<T>, private val data: T) {
     /** 要額外載入並烘焙的模型。 */
-    val additionalModels: Collection<ResourceLocation>
+    val additionalModels: Collection<Identifier>
         get() = loading.additionalModels(data)
 
     /**
@@ -83,5 +83,5 @@ private class PreparedModelLoading<T : Any>(private val loading: ModelLoading<T>
      * @param id 模型 ID。
      * @return 程式提供的模型。沒有時為 null。
      */
-    fun resolve(id: ResourceLocation): UnbakedModel? = loading.resolveModel(data, id)
+    fun resolve(id: Identifier): UnbakedModel? = loading.resolveModel(data, id)
 }

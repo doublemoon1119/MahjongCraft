@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.Identifier
 import net.minecraft.client.resources.model.UnbakedModel
-import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.packs.resources.ResourceManager
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.Executor
@@ -29,7 +29,7 @@ interface ModelLoading<T : Any> {
      * @param data 本次重載準備好的資料。
      * @return 要額外載入的模型 ID。
      */
-    fun additionalModels(data: T): Collection<ResourceLocation>
+    fun additionalModels(data: T): Collection<Identifier>
 
     /**
      * 為沒有模型檔的 ID 提供未烘焙模型。
@@ -38,5 +38,5 @@ interface ModelLoading<T : Any> {
      * @param id 要載入的模型 ID。
      * @return 這個 ID 的模型。不由這裡提供時為 null，交給其他來源處理。
      */
-    fun resolveModel(data: T, id: ResourceLocation): UnbakedModel?
+    fun resolveModel(data: T, id: Identifier): UnbakedModel?
 }

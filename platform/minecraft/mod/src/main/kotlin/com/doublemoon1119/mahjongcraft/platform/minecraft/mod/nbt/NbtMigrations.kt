@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.nbt
 
 import com.doublemoon1119.mahjongcraft.format.persistence.version.ConsecutiveMigrations
 import com.doublemoon1119.mahjongcraft.format.persistence.version.PersistenceVersionException
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.readInt
 import net.minecraft.nbt.CompoundTag
 
 /**
@@ -13,7 +14,7 @@ import net.minecraft.nbt.CompoundTag
  * @throws PersistenceVersionException 版本無效、較新或升級鏈不完整時。
  */
 internal fun ConsecutiveMigrations<CompoundTag>.migrateNbt(nbt: CompoundTag, versionKey: String): CompoundTag {
-    val version = nbt.getInt(versionKey)
+    val version = nbt.readInt(versionKey)
     preflight(version)
     if (version == currentVersion) return nbt
     return migrate(version, nbt.copy()).apply { putInt(versionKey, currentVersion) }

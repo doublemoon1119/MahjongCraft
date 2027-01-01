@@ -14,7 +14,11 @@ import com.doublemoon1119.mahjongcraft.logic.config.MahjongRuleConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterParticipantCapture
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterSnapshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.BuiltInAiCharacters
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.hasTag
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.readByteArray
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.readCompressedNbt
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.readInt
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.tagKeys
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.testing.bundledComponentValidator
 import com.doublemoon1119.mahjongcraft.rules.testing.bundledPersistenceRegistries
@@ -79,7 +83,7 @@ class MahjongAuthoritativeSavedDataTest {
         val saved = MahjongAuthoritativeSavedData.create(codec, testCharacterRegistry()).apply {
             update(AuthoritativeStateSnapshot(rooms = mapOf(room.id to room)))
         }.writeData(CompoundTag())
-        val text = saved.getByteArray(MahjongAuthoritativeSavedData.NBT_KEY_STATE).decodeToString()
+        val text = saved.readByteArray(MahjongAuthoritativeSavedData.NBT_KEY_STATE).decodeToString()
         val damaged = listOf<Pair<String, CompoundTag.() -> Unit>>(
             "missing" to { remove(MahjongAuthoritativeSavedData.NBT_KEY_STATE) },
             "text" to { putString(MahjongAuthoritativeSavedData.NBT_KEY_STATE, text) },
@@ -207,10 +211,10 @@ class MahjongAuthoritativeSavedDataTest {
     fun `state is written as a byte array`() {
         val nbt = MahjongAuthoritativeSavedData.create(codec, testCharacterRegistry()).writeData(CompoundTag())
 
-        assertEquals(setOf(MahjongAuthoritativeSavedData.NBT_KEY_VERSION, MahjongAuthoritativeSavedData.NBT_KEY_STATE, MahjongAuthoritativeSavedData.NBT_KEY_CHARACTERS), nbt.allKeys)
-        assertEquals(MahjongAuthoritativeSavedData.FORMAT_VERSION, nbt.getInt(MahjongAuthoritativeSavedData.NBT_KEY_VERSION))
-        assertEquals(Tag.TAG_BYTE_ARRAY, nbt.getTagType(MahjongAuthoritativeSavedData.NBT_KEY_CHARACTERS))
-        assertEquals(Tag.TAG_BYTE_ARRAY, nbt.getTagType(MahjongAuthoritativeSavedData.NBT_KEY_STATE))
+        assertEquals(setOf(MahjongAuthoritativeSavedData.NBT_KEY_VERSION, MahjongAuthoritativeSavedData.NBT_KEY_STATE, MahjongAuthoritativeSavedData.NBT_KEY_CHARACTERS), nbt.tagKeys)
+        assertEquals(MahjongAuthoritativeSavedData.FORMAT_VERSION, nbt.readInt(MahjongAuthoritativeSavedData.NBT_KEY_VERSION))
+        assertTrue(nbt.hasTag(MahjongAuthoritativeSavedData.NBT_KEY_CHARACTERS, Tag.TAG_BYTE_ARRAY))
+        assertTrue(nbt.hasTag(MahjongAuthoritativeSavedData.NBT_KEY_STATE, Tag.TAG_BYTE_ARRAY))
     }
 
     /** 驗證損壞 JSON 不會被當成空存檔而靜默接受。 */

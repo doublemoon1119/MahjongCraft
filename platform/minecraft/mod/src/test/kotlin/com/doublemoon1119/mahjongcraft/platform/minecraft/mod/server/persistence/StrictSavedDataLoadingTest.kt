@@ -7,8 +7,10 @@ import com.doublemoon1119.mahjongcraft.format.persistence.history.HistoryRecordi
 import com.doublemoon1119.mahjongcraft.format.persistence.state.AuthoritativeStatePersistenceCodec
 import com.doublemoon1119.mahjongcraft.format.persistence.version.ConsecutiveMigrations
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterMetadataCodec
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.SavedDataStorage
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.computeSavedData
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.dimensionDataStorage
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.readString
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.saveToFile
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.testing.bundledComponentValidator
@@ -21,7 +23,6 @@ import com.mojang.serialization.Dynamic
 import kotlinx.serialization.json.JsonObject
 import net.minecraft.SharedConstants
 import net.minecraft.nbt.CompoundTag
-import net.minecraft.world.level.storage.DimensionDataStorage
 import org.apache.logging.log4j.Level
 import org.apache.logging.log4j.LogManager
 import org.apache.logging.log4j.core.LogEvent
@@ -357,7 +358,7 @@ class StrictSavedDataLoadingTest {
      *
      * @param test 使用暫存目錄與管理器執行的測試。
      */
-    private fun withManager(test: (Path, DimensionDataStorage) -> Unit) {
+    private fun withManager(test: (Path, SavedDataStorage) -> Unit) {
         SharedConstants.tryDetectVersion()
         val directory = Files.createTempDirectory("mahjongcraft-strict-state-")
         try {
@@ -374,7 +375,7 @@ class StrictSavedDataLoadingTest {
      * @param nbt 已解壓的資料內容。
      * @return 保留原測試文字的狀態。
      */
-    private fun decode(nbt: CompoundTag): TestState = TestState(nbt.getString(VALUE_KEY))
+    private fun decode(nbt: CompoundTag): TestState = TestState(nbt.readString(VALUE_KEY))
 
     /**
      * 只保存一段文字的原生狀態。

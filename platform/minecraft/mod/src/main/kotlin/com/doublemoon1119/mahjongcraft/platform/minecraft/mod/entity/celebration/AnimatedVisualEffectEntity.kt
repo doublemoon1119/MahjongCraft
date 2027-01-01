@@ -4,6 +4,8 @@ import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.parseCanonicalUuidO
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ManagedTableNbt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.SyncedDataDefiner
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.TablePresentationEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.readLong
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.readString
 import net.minecraft.nbt.CompoundTag
 import net.minecraft.network.syncher.EntityDataAccessor
 import net.minecraft.network.syncher.EntityDataSerializers
@@ -152,19 +154,19 @@ abstract class AnimatedVisualEffectEntity(
     }
 
     /** 從世界存檔還原效果描述與絕對時間軸。 */
-    override fun readAdditionalSaveData(nbt: CompoundTag) {
+    override fun readSavedData(nbt: CompoundTag) {
         readPresentation(nbt)
         entityData.set(TABLE_ID, ManagedTableNbt.read(nbt)?.toString().orEmpty())
-        entityData.set(EFFECT_KEY, nbt.getString(NBT_KEY_EFFECT_KEY))
-        entityData.set(TARGET_ENTITY_ID, nbt.getString(NBT_KEY_TARGET_ENTITY_ID))
-        entityData.set(ANIMATION_SEED, nbt.getLong(NBT_KEY_ANIMATION_SEED))
-        entityData.set(START_GAME_TIME, nbt.getLong(NBT_KEY_START_GAME_TIME))
-        entityData.set(END_GAME_TIME, nbt.getLong(NBT_KEY_END_GAME_TIME))
+        entityData.set(EFFECT_KEY, nbt.readString(NBT_KEY_EFFECT_KEY))
+        entityData.set(TARGET_ENTITY_ID, nbt.readString(NBT_KEY_TARGET_ENTITY_ID))
+        entityData.set(ANIMATION_SEED, nbt.readLong(NBT_KEY_ANIMATION_SEED))
+        entityData.set(START_GAME_TIME, nbt.readLong(NBT_KEY_START_GAME_TIME))
+        entityData.set(END_GAME_TIME, nbt.readLong(NBT_KEY_END_GAME_TIME))
         readAnimationQueueFromNbt(nbt)
     }
 
     /** 將效果描述與絕對時間軸寫入世界存檔。位置與 entity UUID 由原版 entity 序列化負責。 */
-    override fun addAdditionalSaveData(nbt: CompoundTag) {
+    override fun writeSavedData(nbt: CompoundTag) {
         writePresentation(nbt)
         ManagedTableNbt.write(nbt, managedTableId)
         nbt.putString(NBT_KEY_EFFECT_KEY, effectKey)

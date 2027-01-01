@@ -9,12 +9,12 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scene
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scene.GuideSceneRoundInfo
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scene.GuideSceneTile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scene.GuideSceneView
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.Identifier
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.resourceId
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.BuiltInMinecraftTileAppearances
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.BuiltInMinecraftTileStyles
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.MinecraftTileAssetRegistryImpl
 import net.minecraft.core.BlockPos
-import net.minecraft.resources.ResourceLocation
 import net.minecraft.world.level.block.Blocks
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -137,5 +137,5 @@ class ThemePreviewContentsTest {
      * @param name 圖片名稱中牌面的部分。
      * @return 檔案位置。
      */
-    private fun texture(name: String): ResourceLocation = resourceId("mahjongcraft", "textures/item/mahjong_tile/mahjong_tile_$name.png")
+    private fun texture(name: String): Identifier = resourceId("mahjongcraft", "textures/item/mahjong_tile/mahjong_tile_$name.png")
 }

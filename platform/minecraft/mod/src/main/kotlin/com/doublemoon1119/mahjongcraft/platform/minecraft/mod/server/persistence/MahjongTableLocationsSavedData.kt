@@ -3,6 +3,12 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistenc
 import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.parseCanonicalUuid
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.metadata.v0.MinecraftModMetadata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.compoundAt
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.hasTag
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.readInt
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.readList
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.readLong
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.readString
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocationEntry
 import net.minecraft.nbt.CompoundTag
@@ -64,7 +70,7 @@ class MahjongTableLocationsSavedData private constructor(
     companion object {
         private val logger = mahjongCraftLogger(MahjongTableLocationsSavedData::class)
 
-        /** `DimensionDataStorage` 使用的世界存檔 key。 */
+        /** Minecraft 保存世界資料時使用的 key。 */
         const val STORAGE_KEY: String = "${MinecraftModMetadata.MOD_ID}_table_locations"
 
         /** 建立空的位置 state。 */
@@ -84,7 +90,7 @@ class MahjongTableLocationsSavedData private constructor(
          * @return 還原完成的位置索引。格式版本無效時為空索引。
          */
         fun fromNbt(nbt: CompoundTag): MahjongTableLocationsSavedData {
-            if (nbt.contains(NBT_KEY_VERSION) && !nbt.contains(NBT_KEY_VERSION, Tag.TAG_INT.toInt())) {
+            if (nbt.contains(NBT_KEY_VERSION) && !nbt.hasTag(NBT_KEY_VERSION, Tag.TAG_INT)) {
                 logger.error("Ignoring Mahjong table location index with an invalid format version type")
                 return create()
             }
@@ -92,7 +98,7 @@ class MahjongTableLocationsSavedData private constructor(
                 logger.error("Ignoring Mahjong table location index without a format version")
                 return create()
             }
-            val version = nbt.getInt(NBT_KEY_VERSION)
+            val version = nbt.readInt(NBT_KEY_VERSION)
             if (version != CURRENT_VERSION) {
                 logger.error(
                     "Ignoring Mahjong table location index with unsupported format version {} (supported: {})",
@@ -101,31 +107,31 @@ class MahjongTableLocationsSavedData private constructor(
                 )
                 return create()
             }
-            if (!nbt.contains(NBT_KEY_ENTRIES, Tag.TAG_LIST.toInt())) {
+            if (!nbt.hasTag(NBT_KEY_ENTRIES, Tag.TAG_LIST)) {
                 if (nbt.contains(NBT_KEY_ENTRIES)) logger.error("Ignoring Mahjong table location index with an invalid entries type")
                 return create()
             }
-            val entriesNbt = nbt.getList(NBT_KEY_ENTRIES, Tag.TAG_COMPOUND.toInt())
+            val entriesNbt = nbt.readList(NBT_KEY_ENTRIES, Tag.TAG_COMPOUND)
             val entries = buildList {
                 val seenTableIds = mutableSetOf<Uuid>()
                 repeat(entriesNbt.size) { index ->
-                    val entryNbt = entriesNbt.getCompound(index)
+                    val entryNbt = entriesNbt.compoundAt(index)
                     val entry = runCatching {
-                        require(entryNbt.contains(NBT_KEY_TABLE_ID, Tag.TAG_STRING.toInt())) { "Missing or invalid $NBT_KEY_TABLE_ID" }
-                        require(entryNbt.contains(NBT_KEY_DIMENSION, Tag.TAG_STRING.toInt())) { "Missing or invalid $NBT_KEY_DIMENSION" }
-                        require(entryNbt.contains(NBT_KEY_X, Tag.TAG_INT.toInt())) { "Missing or invalid $NBT_KEY_X" }
-                        require(entryNbt.contains(NBT_KEY_Y, Tag.TAG_INT.toInt())) { "Missing or invalid $NBT_KEY_Y" }
-                        require(entryNbt.contains(NBT_KEY_Z, Tag.TAG_INT.toInt())) { "Missing or invalid $NBT_KEY_Z" }
-                        require(entryNbt.contains(NBT_KEY_REVISION, Tag.TAG_LONG.toInt())) { "Missing or invalid $NBT_KEY_REVISION" }
+                        require(entryNbt.hasTag(NBT_KEY_TABLE_ID, Tag.TAG_STRING)) { "Missing or invalid $NBT_KEY_TABLE_ID" }
+                        require(entryNbt.hasTag(NBT_KEY_DIMENSION, Tag.TAG_STRING)) { "Missing or invalid $NBT_KEY_DIMENSION" }
+                        require(entryNbt.hasTag(NBT_KEY_X, Tag.TAG_INT)) { "Missing or invalid $NBT_KEY_X" }
+                        require(entryNbt.hasTag(NBT_KEY_Y, Tag.TAG_INT)) { "Missing or invalid $NBT_KEY_Y" }
+                        require(entryNbt.hasTag(NBT_KEY_Z, Tag.TAG_INT)) { "Missing or invalid $NBT_KEY_Z" }
+                        require(entryNbt.hasTag(NBT_KEY_REVISION, Tag.TAG_LONG)) { "Missing or invalid $NBT_KEY_REVISION" }
                         TableLocationEntry(
-                            tableId = parseCanonicalUuid(entryNbt.getString(NBT_KEY_TABLE_ID)),
+                            tableId = parseCanonicalUuid(entryNbt.readString(NBT_KEY_TABLE_ID)),
                             location = TableLocation(
-                                dimensionId = entryNbt.getString(NBT_KEY_DIMENSION),
-                                x = entryNbt.getInt(NBT_KEY_X),
-                                y = entryNbt.getInt(NBT_KEY_Y),
-                                z = entryNbt.getInt(NBT_KEY_Z),
+                                dimensionId = entryNbt.readString(NBT_KEY_DIMENSION),
+                                x = entryNbt.readInt(NBT_KEY_X),
+                                y = entryNbt.readInt(NBT_KEY_Y),
+                                z = entryNbt.readInt(NBT_KEY_Z),
                             ),
-                            revision = entryNbt.getLong(NBT_KEY_REVISION),
+                            revision = entryNbt.readLong(NBT_KEY_REVISION),
                         )
                     }.getOrElse { error ->
                         logger.error("Skipped an unreadable Mahjong table location entry at index {}", index, error)

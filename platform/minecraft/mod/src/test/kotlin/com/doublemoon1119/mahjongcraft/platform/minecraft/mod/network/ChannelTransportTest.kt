@@ -7,11 +7,11 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ChannelDire
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ModPackets
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.PacketTransport
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.PreparedPacket
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.Identifier
 import com.doublemoon1119.mahjongcraft.rules.testing.bundledNetworkJson
 import kotlinx.serialization.builtins.serializer
 import net.minecraft.client.multiplayer.ClientPacketListener
 import net.minecraft.network.FriendlyByteBuf
-import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.MinecraftServer
 import net.minecraft.server.level.ServerPlayer
 import net.minecraft.server.network.ServerGamePacketListenerImpl
@@ -79,15 +79,15 @@ class ChannelTransportTest {
     /** 只記錄宣告的頻道。這些測試不經過伺服器端的收送。 */
     private class RecordingPacketTransport : PacketTransport {
         /** 依宣告順序記錄的頻道與方向。 */
-        val declared = mutableListOf<Pair<ResourceLocation, ChannelDirection>>()
+        val declared = mutableListOf<Pair<Identifier, ChannelDirection>>()
 
-        override fun declareChannel(channelId: ResourceLocation, direction: ChannelDirection) {
+        override fun declareChannel(channelId: Identifier, direction: ChannelDirection) {
             declared += channelId to direction
         }
 
-        override fun prepare(channelId: ResourceLocation, buf: FriendlyByteBuf): PreparedPacket = PreparedPacket(channelId, buf)
+        override fun prepare(channelId: Identifier, buf: FriendlyByteBuf): PreparedPacket = PreparedPacket(channelId, buf)
 
-        override fun isAvailable(player: ServerPlayer, channelId: ResourceLocation): Boolean = true
+        override fun isAvailable(player: ServerPlayer, channelId: Identifier): Boolean = true
 
         override fun dispatch(player: ServerPlayer, packet: PreparedPacket) = record(player, packet.channelId, packet.native as FriendlyByteBuf)
 
@@ -98,20 +98,20 @@ class ChannelTransportTest {
          * @param channelId 頻道識別碼。
          * @param buf 封包內容。
          */
-        private fun record(player: ServerPlayer, channelId: ResourceLocation, buf: FriendlyByteBuf): Nothing = error("Not used in these tests")
+        private fun record(player: ServerPlayer, channelId: Identifier, buf: FriendlyByteBuf): Nothing = error("Not used in these tests")
 
-        override fun registerServerReceiver(channelId: ResourceLocation, receiver: (MinecraftServer, ServerGamePacketListenerImpl, FriendlyByteBuf) -> Unit) = error("Not used in these tests")
+        override fun registerServerReceiver(channelId: Identifier, receiver: (MinecraftServer, ServerGamePacketListenerImpl, FriendlyByteBuf) -> Unit) = error("Not used in these tests")
     }
 
     /** 記錄用戶端送出的封包。 */
     private class RecordingClientPacketTransport : ClientPacketTransport {
         /** 依送出順序記錄的頻道與封包內容。 */
-        val sent = mutableListOf<Pair<ResourceLocation, FriendlyByteBuf>>()
+        val sent = mutableListOf<Pair<Identifier, FriendlyByteBuf>>()
 
-        override fun sendToServer(channelId: ResourceLocation, buf: FriendlyByteBuf) {
+        override fun sendToServer(channelId: Identifier, buf: FriendlyByteBuf) {
             sent += channelId to buf
         }
 
-        override fun registerClientReceiver(channelId: ResourceLocation, receiver: (ClientPacketListener, FriendlyByteBuf) -> Unit) = error("Not used in these tests")
+        override fun registerClientReceiver(channelId: Identifier, receiver: (ClientPacketListener, FriendlyByteBuf) -> Unit) = error("Not used in these tests")
     }
 }

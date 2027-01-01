@@ -10,6 +10,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ManagedTabl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.RecheckedManagedEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.SyncedDataDefiner
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongRoundInfoEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.readBoolean
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.readInt
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.readString
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.MahjongTileTableLayout
 import net.minecraft.nbt.CompoundTag
 import net.minecraft.network.syncher.EntityDataAccessor
@@ -209,13 +212,13 @@ class MahjongTileSelectionConfirmEntity(
      *
      * @param nbt entity 的持久化資料。
      */
-    override fun readAdditionalSaveData(nbt: CompoundTag) {
-        holderId = nbt.getString(NBT_KEY_HOLDER_ID)
+    override fun readSavedData(nbt: CompoundTag) {
+        holderId = nbt.readString(NBT_KEY_HOLDER_ID)
             .takeIf(String::isNotBlank)
             ?.let { encoded -> parseCanonicalUuidOrNull(encoded) }
         managedTableId = ManagedTableNbt.read(nbt)
-        isPrimary = nbt.getBoolean(NBT_KEY_IS_PRIMARY)
-        segmentIndex = nbt.getInt(NBT_KEY_SEGMENT_INDEX)
+        isPrimary = nbt.readBoolean(NBT_KEY_IS_PRIMARY)
+        segmentIndex = nbt.readInt(NBT_KEY_SEGMENT_INDEX)
     }
 
     /**
@@ -223,7 +226,7 @@ class MahjongTileSelectionConfirmEntity(
      *
      * @param nbt 接收 entity 持久化資料的 NBT。
      */
-    override fun addAdditionalSaveData(nbt: CompoundTag) {
+    override fun writeSavedData(nbt: CompoundTag) {
         holderId?.let { nbt.putString(NBT_KEY_HOLDER_ID, it.toString()) }
         ManagedTableNbt.write(nbt, managedTableId)
         nbt.putBoolean(NBT_KEY_IS_PRIMARY, isPrimary)

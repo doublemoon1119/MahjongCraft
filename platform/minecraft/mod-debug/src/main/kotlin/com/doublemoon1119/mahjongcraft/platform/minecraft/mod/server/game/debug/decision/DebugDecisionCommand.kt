@@ -36,6 +36,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.support.DebugPreviewEntityLifecycle
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world.WorldCommands
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world.suggestAsync
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.IdentifierArgument
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.decision.DebugDecisionActionIds
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiDiscardReadinessAnalyzer
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.action.RiichiGameAction
@@ -52,7 +53,6 @@ import com.mojang.brigadier.suggestion.SuggestionsBuilder
 import net.minecraft.commands.CommandSourceStack
 import net.minecraft.commands.Commands.argument
 import net.minecraft.commands.Commands.literal
-import net.minecraft.commands.arguments.ResourceLocationArgument
 import net.minecraft.network.chat.Component
 import java.util.UUID
 import java.util.concurrent.CompletableFuture
@@ -659,7 +659,7 @@ class DebugDecisionCommand(
                     )
                     .then(
                         literal(CHOICE_ARGUMENT).then(
-                            argument(OPTION_ID_ARGUMENT, ResourceLocationArgument.id())
+                            argument(OPTION_ID_ARGUMENT, IdentifierArgument.id())
                                 .suggests { context, builder ->
                                     commands.suggest(context.source, builder) { it.suggestRuleDecisionOptions(context, builder) }
                                 }
@@ -668,7 +668,7 @@ class DebugDecisionCommand(
                                         it.submitRuleDecision(
                                             source = context.source,
                                             submission = RuleDecisionSubmission.Choice(
-                                                optionId = ResourceLocationArgument.getId(context, OPTION_ID_ARGUMENT).toString(),
+                                                optionId = IdentifierArgument.getId(context, OPTION_ID_ARGUMENT).toString(),
                                             ),
                                         )
                                     }

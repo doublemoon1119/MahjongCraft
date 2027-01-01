@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.capture
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.Identifier
 import net.minecraft.SharedConstants
-import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.packs.PackType
 import net.minecraft.server.packs.resources.ResourceManager
 import java.awt.image.BufferedImage
@@ -103,7 +103,7 @@ internal object AutotestThemePack {
      * @param file 檔案位置。
      * @return 檔案路徑，所在的資料夾已經建立。
      */
-    private fun create(root: Path, file: ResourceLocation): Path = root.resolve("assets/${file.namespace}/${file.path}").also { Files.createDirectories(it.parent) }
+    private fun create(root: Path, file: Identifier): Path = root.resolve("assets/${file.namespace}/${file.path}").also { Files.createDirectories(it.parent) }
 
     /**
      * 把顏色反轉，透明度不變。單一顏色的圖片也看得出不同。

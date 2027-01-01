@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.Identifier
 import com.mojang.blaze3d.vertex.PoseStack
 import com.mojang.blaze3d.vertex.VertexFormat
 import net.minecraft.client.Camera
@@ -11,7 +12,6 @@ import net.minecraft.client.multiplayer.ClientLevel
 import net.minecraft.client.player.LocalPlayer
 import net.minecraft.client.renderer.MultiBufferSource
 import net.minecraft.client.renderer.ShaderInstance
-import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.packs.resources.ResourceManager
 import net.minecraft.world.InteractionHand
 import net.minecraft.world.InteractionResult
@@ -144,7 +144,7 @@ interface ClientEvents {
      * @param id 這個處理的識別碼。
      * @param listener 收到重新載入後的資源管理器。
      */
-    fun onClientResourceReload(id: ResourceLocation, listener: (ResourceManager) -> Unit)
+    fun onClientResourceReload(id: Identifier, listener: (ResourceManager) -> Unit)
 
     /**
      * 登記一個自訂核心著色器。每次用戶端資源重新載入、原版重新建立著色器時都會重新建立並交給 [onLoaded]。
@@ -155,7 +155,7 @@ interface ClientEvents {
      * @param format 著色器接收的頂點格式。
      * @param onLoaded 收到建立好的著色器。
      */
-    fun onRegisterCoreShader(id: ResourceLocation, format: VertexFormat, onLoaded: (ShaderInstance) -> Unit)
+    fun onRegisterCoreShader(id: Identifier, format: VertexFormat, onLoaded: (ShaderInstance) -> Unit)
 
     /**
      * 登記一個按鍵綁定，讓它出現在按鍵設定中並由用戶端更新狀態。
