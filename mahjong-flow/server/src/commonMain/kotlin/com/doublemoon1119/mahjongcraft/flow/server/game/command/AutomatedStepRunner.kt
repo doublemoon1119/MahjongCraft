@@ -5,7 +5,6 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameCommand
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransition
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.GameAbortReasonIds
 import com.doublemoon1119.mahjongcraft.flow.common.game.service.GamePresentationBusyGate
 import com.doublemoon1119.mahjongcraft.flow.common.result.Outcome
@@ -171,7 +170,7 @@ internal class AutomatedStepRunner(
             ResumeResult.CONTINUED -> return PreparedStep.Done(stopped = false)
             ResumeResult.STOPPED -> return PreparedStep.Done(stopped = true)
         }
-        when (val opened = beginRuleDecisionUseCase(gameId, RuleDecisionTiming.DRAW_FOLLOW_UP)) {
+        when (val opened = beginRuleDecisionUseCase.beforeContinuing(gameId)) {
             // 開窗過期或已中止：不再替這一步做自動選擇或代打。
             is Outcome.Error -> return PreparedStep.Done(stopped = true)
             is Outcome.Success -> if (opened.value) return PreparedStep.Done(stopped = false)

@@ -62,11 +62,10 @@ object HongKongFlowerRuleDecisionResolver : RuleDecisionResolver {
             RuleDecisionTiming.ROUND_START -> RuleDecisionStep(HongKongFlowerRuleDecisionIds.PROCESS_OPENING_FLOWERS, 0, emptyMap()).takeIf {
                 tableState.players.any { player -> player.hand.standingTiles.any { FlowerTiles.isFlower(it.tile) } }
             }
-            RuleDecisionTiming.DRAW_FOLLOW_UP -> when {
-                tableState.components[HongKongTableComponents.PENDING_FLOWER] != null -> RuleDecisionStep(HongKongFlowerRuleDecisionIds.PROCESS_DRAWN_FLOWER, 0, emptyMap())
-                canWinBeforeFirstDraw(tableState) -> flowerWinStep(tableState, tableState.currentPlayer.id, stepIndex = 0)
-                else -> null
+            RuleDecisionTiming.DRAW_FOLLOW_UP -> RuleDecisionStep(HongKongFlowerRuleDecisionIds.PROCESS_DRAWN_FLOWER, 0, emptyMap()).takeIf {
+                tableState.components[HongKongTableComponents.PENDING_FLOWER] != null
             }
+            RuleDecisionTiming.BEFORE_DRAW -> if (canWinBeforeFirstDraw(tableState)) flowerWinStep(tableState, tableState.currentPlayer.id, stepIndex = 0) else null
             else -> null
         }
     }

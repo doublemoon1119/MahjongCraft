@@ -9,6 +9,11 @@ Changes to the MahjongCraft built-in rules. The rules for versions and for this 
 
 ### Deprecated
 
+### Changed
+
+- Hong Kong mahjong asks for the opening flower win at `RuleDecisionTiming.BEFORE_DRAW`. Players see no difference.
+- Uses the logic library 0.5.0 and the flow library 0.5.0.
+
 ## 0.4.1 - 2027-01-01
 
 ### Breaking changes

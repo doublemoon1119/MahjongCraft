@@ -7,7 +7,17 @@ Changes to the MahjongCraft flow library: rooms, matches and their services. The
 
 ### Breaking changes
 
+- `RuleDecisionTiming` is a class with one instance per timing instead of an enum, so that later versions can add timings.
+  The names stay the same. A `when` over it needs an `else`. Use `RuleDecisionTiming.find` instead of `valueOf`.
+- New timing `RuleDecisionTiming.BEFORE_DRAW`: a rule is asked at it before the current player draws, and no longer at
+  `DRAW_FOLLOW_UP`. Move decisions opened while the table awaits a draw to `BEFORE_DRAW`. A window that was already open in
+  a save of 0.4.x keeps `DRAW_FOLLOW_UP`, so keep resolving its steps there when your extension supports those saves.
+
 ### Deprecated
+
+### Changed
+
+- Uses the logic library 0.5.0.
 
 ## 0.4.2 - 2027-01-01
 

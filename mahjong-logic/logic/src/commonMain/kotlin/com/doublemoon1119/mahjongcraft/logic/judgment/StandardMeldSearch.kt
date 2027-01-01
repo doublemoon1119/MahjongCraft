@@ -2,7 +2,6 @@ package com.doublemoon1119.mahjongcraft.logic.judgment
 
 import com.doublemoon1119.mahjongcraft.logic.base.StandardTiles
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
-import com.doublemoon1119.mahjongcraft.logic.compatibility.RemoveIn
 import kotlin.math.min
 
 /**
@@ -74,18 +73,6 @@ class StandardMeldSearch(private val targetMelds: Int) {
         }
         return best
     }
-
-    /**
-     * 立牌中的面子與搭子能讓手牌最接近和牌的程度，不扣雀頭。算法與 [shantenWithoutPair] 相同。
-     *
-     * @param counts 34 格的立牌計數。搜尋時暫時取走牌，回傳前還原。
-     * @param initialMelds 已副露的面子數。
-     * @return 尚未扣除雀頭的向聽數。
-     * @throws IllegalArgumentException 若 [initialMelds] 為負數。
-     */
-    @RemoveIn("0.5.0", "Remove it; callers use standardShanten, and the tests use shantenWithoutPair.")
-    @Deprecated("Only a step of standardShanten. Use standardShanten for the shanten of a hand.")
-    fun meldShanten(counts: IntArray, initialMelds: Int): Int = shantenWithoutPair(counts, initialMelds)
 
     /**
      * 標準型的向聽數：選定每一種可能的雀頭後的 [shantenWithoutPair] 減 1，以及不選雀頭時的 [shantenWithoutPair]，取最小值。

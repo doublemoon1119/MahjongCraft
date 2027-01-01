@@ -172,7 +172,7 @@ class HongKongFlowerRuleDecisionResolverTest {
     /** 閒家開局後已有七張以上的花牌時，第一次摸牌前詢問。鳴過牌、打過牌、莊家、六張花，或已摸牌時不詢問。 */
     @Test
     fun `a player with opening flowers is asked before the first draw`() {
-        fun asks(state: TableState) = HongKongFlowerRuleDecisionResolver.begin(RuleDecisionTiming.DRAW_FOLLOW_UP, state, module) != null
+        fun asks(state: TableState) = HongKongFlowerRuleDecisionResolver.begin(RuleDecisionTiming.BEFORE_DRAW, state, module) != null
         fun waiting(player: MahjongPlayer) = table(player, current = player.seatWind).copy(turnPhase = TurnPhase.AwaitingDraw)
         val south = player(Wind.SOUTH, hand("123456789m1234p"), flowers = flowers.take(7), actions = listOf(GameAction.Draw))
 
@@ -190,16 +190,16 @@ class HongKongFlowerRuleDecisionResolverTest {
     fun `the opening flower win is offered once`() {
         val south = player(Wind.SOUTH, hand("123456789m1234p"), flowers = flowers.take(7))
         val state = table(south, current = Wind.SOUTH).copy(turnPhase = TurnPhase.AwaitingDraw)
-        val asked = RuleDecisionResolution(state, HongKongFlowerRuleDecisionResolver.begin(RuleDecisionTiming.DRAW_FOLLOW_UP, state, module))
+        val asked = RuleDecisionResolution(state, HongKongFlowerRuleDecisionResolver.begin(RuleDecisionTiming.BEFORE_DRAW, state, module))
 
-        val won = answer(asked, PublicGameActionIds.TSUMO, RuleDecisionTiming.DRAW_FOLLOW_UP)
+        val won = answer(asked, PublicGameActionIds.TSUMO, RuleDecisionTiming.BEFORE_DRAW)
         assertEquals(TurnPhase.RoundOver(RoundConclusion.Win(setOf(south.id))), won.tableState.turnPhase)
         assertEquals(HongKongRoundOutcomeIds.FLOWER_WIN, won.win?.outcome?.outcomeId)
-        val passed = answer(asked, HongKongFlowerRuleDecisionIds.PASS_FLOWER_WIN, RuleDecisionTiming.DRAW_FOLLOW_UP)
+        val passed = answer(asked, HongKongFlowerRuleDecisionIds.PASS_FLOWER_WIN, RuleDecisionTiming.BEFORE_DRAW)
         assertNull(passed.nextStep)
         assertEquals(state.tileWall, passed.tableState.tileWall)
         assertEquals(south.hand, passed.tableState.currentPlayer.hand)
-        assertNull(HongKongFlowerRuleDecisionResolver.begin(RuleDecisionTiming.DRAW_FOLLOW_UP, passed.tableState, module))
+        assertNull(HongKongFlowerRuleDecisionResolver.begin(RuleDecisionTiming.BEFORE_DRAW, passed.tableState, module))
     }
 
     /** 逾時當成放棄。只接受被詢問的玩家送出的兩種選項。 */

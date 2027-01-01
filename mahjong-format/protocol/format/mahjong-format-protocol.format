@@ -130,12 +130,6 @@ ENUM com.doublemoon1119.mahjongcraft.format.protocol.message.StatisticsSharingAc
   stop_sharing
   make_public
   make_private
-ENUM com.doublemoon1119.mahjongcraft.format.protocol.model.RuleDecisionTimingDto
-  ROUND_START
-  DRAW_FOLLOW_UP
-  BEFORE_EXHAUSTIVE_DRAW
-  WIN_CONTINUES
-  ROUND_END
 ENUM com.doublemoon1119.mahjongcraft.format.protocol.model.SuitDto
   CHARACTER
   DOT
@@ -625,7 +619,7 @@ CLASS room_snapshot
   excludedParticipantIdentities: Map<kotlin.String, room_participant_identity>
 CLASS rule_decision
   typeKey: kotlin.String
-  timing: com.doublemoon1119.mahjongcraft.format.protocol.model.RuleDecisionTimingDto
+  timing: kotlin.String
   stepId: kotlin.String
   stepIndex: kotlin.Int
   nextStepId: kotlin.String?
@@ -742,7 +736,7 @@ CLASS tile_pose_state
   pose: com.doublemoon1119.mahjongcraft.format.protocol.snapshot.TilePoseDto
 CLASS tile_replacement_round
   typeKey: kotlin.String
-  timing: com.doublemoon1119.mahjongcraft.format.protocol.model.RuleDecisionTimingDto
+  timing: kotlin.String
   round: kotlin.Int
   removals: List<removal>
 CLASS tile_selection

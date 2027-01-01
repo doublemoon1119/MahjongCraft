@@ -92,12 +92,6 @@ ENUM com.doublemoon1119.mahjongcraft.format.persistence.game.RoundCompletionClas
 ENUM com.doublemoon1119.mahjongcraft.format.persistence.game.RuleDecisionTimeSourcePersistenceDto
   RULE_DECISION_TIME
   ACTION_TIME
-ENUM com.doublemoon1119.mahjongcraft.format.persistence.game.RuleDecisionTimingPersistenceDto
-  ROUND_START
-  DRAW_FOLLOW_UP
-  BEFORE_EXHAUSTIVE_DRAW
-  WIN_CONTINUES
-  ROUND_END
 ENUM com.doublemoon1119.mahjongcraft.format.persistence.game.TileWallPlacementOrientationPersistenceDto
   DEFAULT
   CLOCKWISE_90
@@ -456,7 +450,7 @@ CLASS pending_robbing_reaction
   pendingFollowUpDraws: List<pending_follow_up_draw>
 CLASS pending_rule_decision
   id: kotlin.String
-  timing: com.doublemoon1119.mahjongcraft.format.persistence.game.RuleDecisionTimingPersistenceDto
+  timing: kotlin.String
   stepId: kotlin.String
   stepIndex: kotlin.Int
   timeSource: com.doublemoon1119.mahjongcraft.format.persistence.game.RuleDecisionTimeSourcePersistenceDto
@@ -558,7 +552,7 @@ SEALED round_transition_directive
   | pass_to_next_seat
   | repeat_dealer
 CLASS rule_decision_automatic_resolved
-  timing: com.doublemoon1119.mahjongcraft.format.persistence.game.RuleDecisionTimingPersistenceDto
+  timing: kotlin.String
   stepId: kotlin.String
   stepIndex: kotlin.Int
   nextStepId: kotlin.String?
@@ -569,7 +563,7 @@ SEALED rule_decision_input_spec
   | single_choice
   | tile_selection
 CLASS rule_decision_started
-  timing: com.doublemoon1119.mahjongcraft.format.persistence.game.RuleDecisionTimingPersistenceDto
+  timing: kotlin.String
   stepId: kotlin.String
   stepIndex: kotlin.Int
 SEALED rule_decision_submission
@@ -577,7 +571,7 @@ SEALED rule_decision_submission
   | confirmed
   | tiles
 CLASS rule_decision_submitted
-  timing: com.doublemoon1119.mahjongcraft.format.persistence.game.RuleDecisionTimingPersistenceDto
+  timing: kotlin.String
   stepId: kotlin.String
   stepIndex: kotlin.Int
   submission: rule_decision_submission
@@ -641,7 +635,7 @@ CLASS tile_faces
 CLASS tile_presentation_changed
   presentations: Map<kotlin.String, history_tile_presentation>
 CLASS tile_replacement_round_resolved
-  timing: com.doublemoon1119.mahjongcraft.format.persistence.game.RuleDecisionTimingPersistenceDto
+  timing: kotlin.String
   round: kotlin.Int
   removals: List<removal>
 CLASS tile_selection
@@ -827,12 +821,6 @@ ENUM com.doublemoon1119.mahjongcraft.format.persistence.game.RoundCompletionClas
   ABORTIVE_DRAW
   EXTENSION
   FORCED_END
-ENUM com.doublemoon1119.mahjongcraft.format.persistence.game.RuleDecisionTimingPersistenceDto
-  ROUND_START
-  DRAW_FOLLOW_UP
-  BEFORE_EXHAUSTIVE_DRAW
-  WIN_CONTINUES
-  ROUND_END
 ENUM com.doublemoon1119.mahjongcraft.format.persistence.game.TileWallPlacementOrientationPersistenceDto
   DEFAULT
   CLOCKWISE_90
@@ -1167,14 +1155,14 @@ SEALED round_transition_directive
   | pass_to_next_seat
   | repeat_dealer
 CLASS rule_decision_automatic_resolved
-  timing: com.doublemoon1119.mahjongcraft.format.persistence.game.RuleDecisionTimingPersistenceDto
+  timing: kotlin.String
   stepId: kotlin.String
   stepIndex: kotlin.Int
   nextStepId: kotlin.String?
 CLASS rule_decision_config
   base: kotlin.time.Duration
 CLASS rule_decision_started
-  timing: com.doublemoon1119.mahjongcraft.format.persistence.game.RuleDecisionTimingPersistenceDto
+  timing: kotlin.String
   stepId: kotlin.String
   stepIndex: kotlin.Int
 SEALED rule_decision_submission
@@ -1182,7 +1170,7 @@ SEALED rule_decision_submission
   | confirmed
   | tiles
 CLASS rule_decision_submitted
-  timing: com.doublemoon1119.mahjongcraft.format.persistence.game.RuleDecisionTimingPersistenceDto
+  timing: kotlin.String
   stepId: kotlin.String
   stepIndex: kotlin.Int
   submission: rule_decision_submission
@@ -1236,7 +1224,7 @@ CLASS tile_faces
 CLASS tile_presentation_changed
   presentations: Map<kotlin.String, history_tile_presentation>
 CLASS tile_replacement_round_resolved
-  timing: com.doublemoon1119.mahjongcraft.format.persistence.game.RuleDecisionTimingPersistenceDto
+  timing: kotlin.String
   round: kotlin.Int
   removals: List<removal>
 CLASS tile_wall

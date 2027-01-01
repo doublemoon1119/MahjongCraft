@@ -12,6 +12,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.repository.GameRepositor
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.RuleFailureLedger
 import com.doublemoon1119.mahjongcraft.flow.server.id.IdSource
 import com.doublemoon1119.mahjongcraft.logic.registry.MahjongModuleRegistry
+import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import kotlin.uuid.Uuid
 
 /**
@@ -50,6 +51,30 @@ class BeginRuleDecisionUseCase(
         gameId: Uuid,
         timing: RuleDecisionTiming,
         expectedBasis: RoundDecisionBasis? = null,
+    ): Outcome<Boolean, GameError> = begin(gameId, expectedBasis) { timing }
+
+    /**
+     * 上一個動作套用之後、牌局接續之前，在 [RuleDecisionTiming.BEFORE_DRAW] 或 [RuleDecisionTiming.DRAW_FOLLOW_UP] 開啟規則選擇視窗。
+     * 時間點依交易讀到的桌況決定，見 [continuationTiming]。其餘與指定時間點時相同。
+     *
+     * @param gameId 對局識別碼。
+     * @param expectedBasis 開窗所依據的局面。null 時依交易讀到的局面判斷。
+     * @return 是否開啟了視窗，失敗的情況與指定時間點時相同。
+     */
+    suspend fun beforeContinuing(gameId: Uuid, expectedBasis: RoundDecisionBasis? = null): Outcome<Boolean, GameError> = begin(gameId, expectedBasis, ::continuationTiming)
+
+    /**
+     * 開啟規則選擇視窗。
+     *
+     * @param gameId 對局識別碼。
+     * @param expectedBasis 開窗所依據的局面。null 時依交易讀到的局面判斷。
+     * @param timingOf 依交易讀到的桌況決定時間點。確定可以開窗後才呼叫。
+     * @return 是否開啟了視窗。
+     */
+    private suspend fun begin(
+        gameId: Uuid,
+        expectedBasis: RoundDecisionBasis?,
+        timingOf: (TableState) -> RuleDecisionTiming,
     ): Outcome<Boolean, GameError> {
         val ruleFailures = RuleFailureLedger.open()
         val result = try {
@@ -67,7 +92,7 @@ class BeginRuleDecisionUseCase(
                     if (game.pendingTransition != null || game.pendingRuleDecision != null) {
                         return@updateGame game to BeginUpdate(Outcome.Success(false), emptyList())
                     }
-                    val opened = RuleDecisionWindows.open(game, timing, moduleRegistry.getModule(game.tableState.config), resolverRegistry, ids)
+                    val opened = RuleDecisionWindows.open(game, timingOf(game.tableState), moduleRegistry.getModule(game.tableState.config), resolverRegistry, ids)
                     opened.game to BeginUpdate(Outcome.Success(opened.game.pendingRuleDecision != null), opened.historyDrafts)
                 }
             }

@@ -8,7 +8,6 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameError
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransition
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RoundDecisionBasis
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinCelebrationRequest
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinRoundDirective
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementPresentationRequest
@@ -174,7 +173,7 @@ class RoundConclusionFollowUp(
     internal suspend fun afterCommandApplied(gameId: Uuid, completed: Boolean, commandBasis: RoundDecisionBasis?): RoundFollowUpResult {
         if (completed) {
             // 命令最後移除了對局時沒有可開窗的局面，接續後結果為過期。
-            val opened = commandBasis?.let { beginRuleDecisionUseCase(gameId, RuleDecisionTiming.DRAW_FOLLOW_UP, expectedBasis = it) }
+            val opened = commandBasis?.let { beginRuleDecisionUseCase.beforeContinuing(gameId, expectedBasis = it) }
             if (opened is Outcome.Success && opened.value) return RoundFollowUpResult.Handled
             if (opened is Outcome.Error && opened.error is GameError.MatchAborted) return RoundFollowUpResult.Aborted(opened)
             if (opened !is Outcome.Success) {

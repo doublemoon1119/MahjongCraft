@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.HistoryFactTypeKeys
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryActionTypeKeys
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.BuiltInRuleEffectIds
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryPaymentReasonDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryReplayFactDto
@@ -10,7 +11,6 @@ import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryReplayPlay
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryReplayTransactionDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRoundEventsDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRoundOutcomeDto
-import com.doublemoon1119.mahjongcraft.format.protocol.model.RuleDecisionTimingDto
 import com.doublemoon1119.mahjongcraft.format.protocol.model.SuitDto
 import com.doublemoon1119.mahjongcraft.format.protocol.model.TileDto
 import com.doublemoon1119.mahjongcraft.format.protocol.model.TileFaceViewDto
@@ -134,7 +134,7 @@ class HistoryRoundEventPresentationTest {
         val presenter = presenter()
         val facts = listOf(
             HistoryReplayFactDto.Reaction(HistoryFactTypeKeys.REACTION_RESOLVED, "custom:reaction", 0),
-            HistoryReplayFactDto.RuleDecision(HistoryFactTypeKeys.RULE_DECISION_STARTED, RuleDecisionTimingDto.ROUND_START, "custom:step", 1, null, null, null, false),
+            HistoryReplayFactDto.RuleDecision(HistoryFactTypeKeys.RULE_DECISION_STARTED, RuleDecisionTiming.ROUND_START.name, "custom:step", 1, null, null, null, false),
             HistoryReplayFactDto.WinContinuation(HistoryFactTypeKeys.WIN_CONTINUATION_RESOLVED, roundContinues = true, revealsWinnerHands = false),
             HistoryReplayFactDto.RuleEffect(HistoryFactTypeKeys.RULE_EFFECT_RESOLVED, "custom:effect", null),
             HistoryReplayFactDto.Opaque("custom:opaque", 0, emptyList(), emptyList()),
@@ -416,12 +416,12 @@ class HistoryRoundEventPresentationTest {
     fun `rule decision wording respects the recorded stage`() {
         val stages = mapOf(HistoryFactTypeKeys.RULE_DECISION_STARTED to MinecraftHistoryScreenKeys.RULE_DECISION_STARTED, HistoryFactTypeKeys.RULE_DECISION_SUBMITTED to MinecraftHistoryScreenKeys.RULE_DECISION_SUBMITTED, HistoryFactTypeKeys.RULE_DECISION_AUTOMATIC_RESOLVED to MinecraftHistoryScreenKeys.RULE_DECISION_NONE)
         stages.forEach { (type, key) ->
-            val fact = presenter().present(events(HistoryReplayFactDto.RuleDecision(type, RuleDecisionTimingDto.ROUND_START, "custom:step", 0, null, null, null, false)), null).transactions.single().facts.single()
+            val fact = presenter().present(events(HistoryReplayFactDto.RuleDecision(type, RuleDecisionTiming.ROUND_START.name, "custom:step", 0, null, null, null, false)), null).transactions.single().facts.single()
             val stage = (fact.text.contents as TranslatableContents).args[1] as Component
             assertEquals(key, stage.string)
             assertTrue("custom:step" in fact.identifiers)
         }
-        val fact = presenter().present(events(HistoryReplayFactDto.RuleDecision(HistoryFactTypeKeys.RULE_DECISION_AUTOMATIC_RESOLVED, RuleDecisionTimingDto.ROUND_START, "custom:step", 0, "custom:next", null, null, false)), null).transactions.single().facts.single()
+        val fact = presenter().present(events(HistoryReplayFactDto.RuleDecision(HistoryFactTypeKeys.RULE_DECISION_AUTOMATIC_RESOLVED, RuleDecisionTiming.ROUND_START.name, "custom:step", 0, "custom:next", null, null, false)), null).transactions.single().facts.single()
         assertEquals(MinecraftHistoryScreenKeys.RULE_DECISION_NEXT, ((fact.text.contents as TranslatableContents).args[1] as Component).string)
         assertTrue("custom:next" in fact.identifiers)
     }
@@ -444,7 +444,7 @@ class HistoryRoundEventPresentationTest {
         )
 
         fun text(typeKey: String, stepId: String, nextStepId: String?): TranslatableContents = presenter.present(
-            events = events(HistoryReplayFactDto.RuleDecision(typeKey, RuleDecisionTimingDto.ROUND_START, stepId, 0, nextStepId, null, null, false)),
+            events = events(HistoryReplayFactDto.RuleDecision(typeKey, RuleDecisionTiming.ROUND_START.name, stepId, 0, nextStepId, null, null, false)),
             ruleId = null,
         ).transactions.single().facts.single().text.contents as TranslatableContents
 
@@ -553,7 +553,7 @@ class HistoryRoundEventPresentationTest {
         val catalog = listOf(extensionFace("test:autumn"), extensionFace("test:plum"), extensionFace("test:bamboo"))
         val fact = HistoryReplayFactDto.TileReplacementRound(
             typeKey = HistoryFactTypeKeys.TILE_REPLACEMENT_ROUND_RESOLVED,
-            timing = RuleDecisionTimingDto.ROUND_START,
+            timing = RuleDecisionTiming.ROUND_START.name,
             round = 1,
             removals = listOf(
                 HistoryReplayFactDto.TileReplacementRound.Removal(seat = 0, tiles = listOf(0, 1)),
@@ -578,7 +578,7 @@ class HistoryRoundEventPresentationTest {
         val presenter = replacementPresenter()
         val fact = HistoryReplayFactDto.TileReplacementRound(
             typeKey = HistoryFactTypeKeys.TILE_REPLACEMENT_ROUND_RESOLVED,
-            timing = RuleDecisionTimingDto.DRAW_FOLLOW_UP,
+            timing = RuleDecisionTiming.DRAW_FOLLOW_UP.name,
             round = 2,
             removals = listOf(HistoryReplayFactDto.TileReplacementRound.Removal(seat = 0, tiles = listOf(0))),
         )
@@ -596,7 +596,7 @@ class HistoryRoundEventPresentationTest {
         val otherStep = ruleDecision(HistoryFactTypeKeys.RULE_DECISION_STARTED, stepIndex = 1)
         val replacement = HistoryReplayFactDto.TileReplacementRound(
             typeKey = HistoryFactTypeKeys.TILE_REPLACEMENT_ROUND_RESOLVED,
-            timing = RuleDecisionTimingDto.ROUND_START,
+            timing = RuleDecisionTiming.ROUND_START.name,
             round = 1,
             removals = listOf(HistoryReplayFactDto.TileReplacementRound.Removal(seat = 0, tiles = listOf(0))),
         )
@@ -687,7 +687,7 @@ class HistoryRoundEventPresentationTest {
         passed: Boolean = false,
     ): HistoryReplayFactDto.RuleDecision = HistoryReplayFactDto.RuleDecision(
         typeKey = typeKey,
-        timing = RuleDecisionTimingDto.ROUND_START,
+        timing = RuleDecisionTiming.ROUND_START.name,
         stepId = "test:step",
         stepIndex = stepIndex,
         nextStepId = null,

@@ -164,6 +164,22 @@ class AuthoritativeStatePersistenceCodecTest {
         assertEquals(games.associateBy(Game::id), decoded.games)
     }
 
+    /** 每個時間點都依名稱保存並讀回同一個時間點；不認得的名稱視為無法讀取。 */
+    @Test
+    fun `every rule decision timing is saved by its name`() {
+        RuleDecisionTiming.entries.forEach { timing ->
+            val base = Game(createGame(), GameFlowConfig(ruleDecision = RuleDecisionConfig(15.seconds)))
+            val step = RuleDecisionStep("mahjongcraft:test_step", 0, mapOf(base.tableState.players.single().id to RuleDecisionInputSpec.Confirmation))
+            val game = base.copy(pendingRuleDecision = PendingRuleDecision.open(step = step, timing = timing))
+
+            val encoded = codec.encode(emptyList(), listOf(game))
+
+            assertTrue("\"timing\":\"${timing.name}\"" in encoded, encoded)
+            assertEquals(mapOf(game.id to game), codec.decode(encoded).games)
+            assertFailsWith<IllegalArgumentException> { codec.decode(encoded.replace("\"${timing.name}\"", "\"UNKNOWN\"")) }
+        }
+    }
+
     /** 驗證規則選擇流程剛成立、尚待結束本局流程取用的和牌結果能 round-trip。 */
     @Test
     fun `rule decision win round-trips through codec`() {

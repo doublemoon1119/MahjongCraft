@@ -7,7 +7,6 @@ import com.doublemoon1119.mahjongcraft.format.persistence.game.OpeningDiceRollPe
 import com.doublemoon1119.mahjongcraft.format.persistence.game.RoundCompletionSummaryPersistenceDto
 import com.doublemoon1119.mahjongcraft.format.persistence.game.RoundTotalPersistenceDto
 import com.doublemoon1119.mahjongcraft.format.persistence.game.RuleDecisionSubmissionPersistenceDto
-import com.doublemoon1119.mahjongcraft.format.persistence.game.RuleDecisionTimingPersistenceDto
 import com.doublemoon1119.mahjongcraft.format.persistence.game.SettlementPaymentReasonPersistenceDto
 import com.doublemoon1119.mahjongcraft.format.persistence.game.TableStatePersistenceDto
 import kotlinx.serialization.SerialName
@@ -57,14 +56,14 @@ sealed interface HistoryFactPersistenceDto {
     /**
      * 規則選擇流程開始執行一個步驟。
      *
-     * @property timing 選擇視窗開啟的時間點。
+     * @property timing 選擇視窗開啟的時間點名稱。
      * @property stepId 選擇步驟的穩定識別碼。
      * @property stepIndex 選擇步驟在流程中的索引。
      */
     @Serializable
     @SerialName(HistoryFactTypeKeys.RULE_DECISION_STARTED)
     data class RuleDecisionStarted(
-        val timing: RuleDecisionTimingPersistenceDto,
+        val timing: String,
         val stepId: String,
         val stepIndex: Int,
     ) : HistoryFactPersistenceDto
@@ -72,7 +71,7 @@ sealed interface HistoryFactPersistenceDto {
     /**
      * 玩家提交規則選擇內容後的結果。
      *
-     * @property timing 選擇視窗開啟的時間點。
+     * @property timing 選擇視窗開啟的時間點名稱。
      * @property stepId 被提交的選擇步驟識別碼。
      * @property stepIndex 被提交的選擇步驟索引。
      * @property submission 玩家提交的選擇內容。
@@ -82,7 +81,7 @@ sealed interface HistoryFactPersistenceDto {
     @Serializable
     @SerialName(HistoryFactTypeKeys.RULE_DECISION_SUBMITTED)
     data class RuleDecisionSubmitted(
-        val timing: RuleDecisionTimingPersistenceDto,
+        val timing: String,
         val stepId: String,
         val stepIndex: Int,
         val submission: RuleDecisionSubmissionPersistenceDto,
@@ -93,7 +92,7 @@ sealed interface HistoryFactPersistenceDto {
     /**
      * 系統自動完成規則選擇步驟後的結果。
      *
-     * @property timing 選擇視窗開啟的時間點。
+     * @property timing 選擇視窗開啟的時間點名稱。
      * @property stepId 被自動完成的選擇步驟識別碼。
      * @property stepIndex 被自動完成的選擇步驟索引。
      * @property nextStepId 下一個選擇步驟識別碼。沒有下一步時為 null。
@@ -101,7 +100,7 @@ sealed interface HistoryFactPersistenceDto {
     @Serializable
     @SerialName(HistoryFactTypeKeys.RULE_DECISION_AUTOMATIC_RESOLVED)
     data class RuleDecisionAutomaticallyResolved(
-        val timing: RuleDecisionTimingPersistenceDto,
+        val timing: String,
         val stepId: String,
         val stepIndex: Int,
         val nextStepId: String?,
@@ -110,14 +109,14 @@ sealed interface HistoryFactPersistenceDto {
     /**
      * 規則選擇流程中完成的一輪公開換牌。
      *
-     * @property timing 選擇視窗開啟的時間點。
+     * @property timing 選擇視窗開啟的時間點名稱。
      * @property round 輪次，從 1 開始。
      * @property removals 這一輪各玩家移出的牌，依處理順序排列。
      */
     @Serializable
     @SerialName(HistoryFactTypeKeys.TILE_REPLACEMENT_ROUND_RESOLVED)
     data class TileReplacementRoundResolved(
-        val timing: RuleDecisionTimingPersistenceDto,
+        val timing: String,
         val round: Int,
         val removals: List<Removal>,
     ) : HistoryFactPersistenceDto {

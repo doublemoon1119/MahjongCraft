@@ -20,7 +20,6 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementQuant
 import com.doublemoon1119.mahjongcraft.format.protocol.api.extension.v0.NetworkDtoConverter
 import com.doublemoon1119.mahjongcraft.format.protocol.conversion.platform.NetworkJson
 import com.doublemoon1119.mahjongcraft.format.protocol.conversion.toDto
-import com.doublemoon1119.mahjongcraft.format.protocol.model.RuleDecisionTimingDto
 import com.doublemoon1119.mahjongcraft.format.protocol.model.toDto
 import com.doublemoon1119.mahjongcraft.format.protocol.snapshot.toDto
 
@@ -131,7 +130,7 @@ private fun HistoryReplayFact.toDto(registries: NetworkDtoConverter): HistoryRep
     is HistoryReplayFact.Reaction -> HistoryReplayFactDto.Reaction(typeKey, actionType, resolvedActorSeat)
     is HistoryReplayFact.RuleDecision -> HistoryReplayFactDto.RuleDecision(
         typeKey = typeKey,
-        timing = RuleDecisionTimingDto.valueOf(timing.name),
+        timing = timing.name,
         stepId = stepId,
         stepIndex = stepIndex,
         nextStepId = nextStepId,
@@ -141,7 +140,7 @@ private fun HistoryReplayFact.toDto(registries: NetworkDtoConverter): HistoryRep
     )
     is HistoryReplayFact.TileReplacementRound -> HistoryReplayFactDto.TileReplacementRound(
         typeKey = typeKey,
-        timing = RuleDecisionTimingDto.valueOf(timing.name),
+        timing = timing.name,
         round = round,
         removals = removals.map { removal -> HistoryReplayFactDto.TileReplacementRound.Removal(removal.seat, removal.tiles.map { it.tileIndex }) },
     )

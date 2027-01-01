@@ -1979,7 +1979,6 @@ final class com.doublemoon1119.mahjongcraft.logic.judgment/StandardMeldSearch { 
     constructor <init>(kotlin/Int) // com.doublemoon1119.mahjongcraft.logic.judgment/StandardMeldSearch.<init>|<init>(kotlin.Int){}[0]
 
     final fun maxMelds(kotlin/IntArray): kotlin/Int // com.doublemoon1119.mahjongcraft.logic.judgment/StandardMeldSearch.maxMelds|maxMelds(kotlin.IntArray){}[0]
-    final fun meldShanten(kotlin/IntArray, kotlin/Int): kotlin/Int // com.doublemoon1119.mahjongcraft.logic.judgment/StandardMeldSearch.meldShanten|meldShanten(kotlin.IntArray;kotlin.Int){}[0]
     final fun standardShanten(kotlin/IntArray, kotlin/Int): kotlin/Int // com.doublemoon1119.mahjongcraft.logic.judgment/StandardMeldSearch.standardShanten|standardShanten(kotlin.IntArray;kotlin.Int){}[0]
 
     final object Companion { // com.doublemoon1119.mahjongcraft.logic.judgment/StandardMeldSearch.Companion|null[0]

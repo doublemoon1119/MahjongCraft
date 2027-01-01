@@ -7,7 +7,15 @@ Changes to the MahjongCraft format library: stored and network formats. The rule
 
 ### Breaking changes
 
+- `RuleDecisionTimingPersistenceDto` and `RuleDecisionTimingDto` are removed. The timing fields hold the name of the timing
+  as a string. The saved and sent text stays the same, so earlier saves and replays are readable. A save that holds the new
+  timing `BEFORE_DRAW` cannot be read by 0.4.x.
+
 ### Deprecated
+
+### Changed
+
+- Uses the logic library 0.5.0 and the flow library 0.5.0.
 
 ## 0.4.2 - 2027-01-01
 

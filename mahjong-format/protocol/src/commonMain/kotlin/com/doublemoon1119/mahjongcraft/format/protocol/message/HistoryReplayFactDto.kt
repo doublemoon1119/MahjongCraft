@@ -1,6 +1,5 @@
 package com.doublemoon1119.mahjongcraft.format.protocol.message
 
-import com.doublemoon1119.mahjongcraft.format.protocol.model.RuleDecisionTimingDto
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -77,7 +76,7 @@ sealed interface HistoryReplayFactDto {
      * 局選擇步驟的安全事實。
      *
      * @property typeKey 事實種類識別碼。
-     * @property timing 選擇視窗開啟的時間點。
+     * @property timing 選擇視窗開啟的時間點名稱。
      * @property stepId 步驟識別碼。
      * @property stepIndex 步驟索引。
      * @property nextStepId 下一步識別碼。
@@ -89,7 +88,7 @@ sealed interface HistoryReplayFactDto {
     @Serializable
     data class RuleDecision(
         override val typeKey: String,
-        val timing: RuleDecisionTimingDto,
+        val timing: String,
         val stepId: String,
         val stepIndex: Int,
         val nextStepId: String?,
@@ -102,7 +101,7 @@ sealed interface HistoryReplayFactDto {
      * 規則選擇流程中完成的一輪公開換牌。
      *
      * @property typeKey 事實種類識別碼。
-     * @property timing 選擇視窗開啟的時間點。
+     * @property timing 選擇視窗開啟的時間點名稱。
      * @property round 輪次，從 1 開始。
      * @property removals 這一輪各玩家移出的牌，依處理順序排列。
      */
@@ -110,7 +109,7 @@ sealed interface HistoryReplayFactDto {
     @Serializable
     data class TileReplacementRound(
         override val typeKey: String,
-        val timing: RuleDecisionTimingDto,
+        val timing: String,
         val round: Int,
         val removals: List<Removal>,
     ) : HistoryReplayFactDto {

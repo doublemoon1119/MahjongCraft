@@ -24,6 +24,7 @@ import com.doublemoon1119.mahjongcraft.format.persistence.config.toPersistenceDt
 import com.doublemoon1119.mahjongcraft.format.persistence.core.persistenceJson
 import com.doublemoon1119.mahjongcraft.format.persistence.game.HistoryWinDetailFieldPersistenceDto
 import com.doublemoon1119.mahjongcraft.format.persistence.game.TableStatePersistenceDto
+import com.doublemoon1119.mahjongcraft.format.persistence.game.parseRuleDecisionTiming
 import com.doublemoon1119.mahjongcraft.format.persistence.game.toDomain
 import com.doublemoon1119.mahjongcraft.format.persistence.game.toPersistenceDto
 import com.doublemoon1119.mahjongcraft.format.persistence.registry.PersistenceRegistries
@@ -226,9 +227,9 @@ class HistoryRecordingPersistenceMapper(
         )
         is HistoryFact.RoundStarted -> HistoryFactPersistenceDto.RoundStarted(encodeTable(fact.tableState))
         is HistoryFact.DiceRolled -> HistoryFactPersistenceDto.DiceRolled(fact.roll.toPersistenceDto())
-        is HistoryFact.RuleDecisionStarted -> HistoryFactPersistenceDto.RuleDecisionStarted(fact.timing.toPersistenceDto(), fact.stepId, fact.stepIndex)
+        is HistoryFact.RuleDecisionStarted -> HistoryFactPersistenceDto.RuleDecisionStarted(fact.timing.name, fact.stepId, fact.stepIndex)
         is HistoryFact.RuleDecisionSubmitted -> HistoryFactPersistenceDto.RuleDecisionSubmitted(
-            timing = fact.timing.toPersistenceDto(),
+            timing = fact.timing.name,
             stepId = fact.stepId,
             stepIndex = fact.stepIndex,
             submission = fact.submission.toPersistenceDto(),
@@ -236,13 +237,13 @@ class HistoryRecordingPersistenceMapper(
             passed = fact.passed,
         )
         is HistoryFact.RuleDecisionAutomaticallyResolved -> HistoryFactPersistenceDto.RuleDecisionAutomaticallyResolved(
-            timing = fact.timing.toPersistenceDto(),
+            timing = fact.timing.name,
             stepId = fact.stepId,
             stepIndex = fact.stepIndex,
             nextStepId = fact.nextStepId,
         )
         is HistoryFact.TileReplacementRoundResolved -> HistoryFactPersistenceDto.TileReplacementRoundResolved(
-            timing = fact.timing.toPersistenceDto(),
+            timing = fact.timing.name,
             round = fact.round.round,
             removals = fact.round.removals.map { removal ->
                 HistoryFactPersistenceDto.TileReplacementRoundResolved.Removal(removal.playerId.toString(), removal.tileIds.map(Uuid::toString))
@@ -329,9 +330,9 @@ class HistoryRecordingPersistenceMapper(
         )
         is HistoryFactPersistenceDto.RoundStarted -> HistoryFact.RoundStarted(decodeTable(dto.state))
         is HistoryFactPersistenceDto.DiceRolled -> HistoryFact.DiceRolled(dto.roll.toDomain())
-        is HistoryFactPersistenceDto.RuleDecisionStarted -> HistoryFact.RuleDecisionStarted(dto.timing.toDomain(), dto.stepId, dto.stepIndex)
+        is HistoryFactPersistenceDto.RuleDecisionStarted -> HistoryFact.RuleDecisionStarted(parseRuleDecisionTiming(dto.timing), dto.stepId, dto.stepIndex)
         is HistoryFactPersistenceDto.RuleDecisionSubmitted -> HistoryFact.RuleDecisionSubmitted(
-            timing = dto.timing.toDomain(),
+            timing = parseRuleDecisionTiming(dto.timing),
             stepId = dto.stepId,
             stepIndex = dto.stepIndex,
             submission = dto.submission.toDomain(),
@@ -339,13 +340,13 @@ class HistoryRecordingPersistenceMapper(
             passed = dto.passed,
         )
         is HistoryFactPersistenceDto.RuleDecisionAutomaticallyResolved -> HistoryFact.RuleDecisionAutomaticallyResolved(
-            timing = dto.timing.toDomain(),
+            timing = parseRuleDecisionTiming(dto.timing),
             stepId = dto.stepId,
             stepIndex = dto.stepIndex,
             nextStepId = dto.nextStepId,
         )
         is HistoryFactPersistenceDto.TileReplacementRoundResolved -> HistoryFact.TileReplacementRoundResolved(
-            timing = dto.timing.toDomain(),
+            timing = parseRuleDecisionTiming(dto.timing),
             round = TileReplacementRound(
                 round = dto.round,
                 removals = dto.removals.map { removal -> TileReplacementRemoval(parseCanonicalUuid(removal.playerId), removal.tileIds.map(::parseCanonicalUuid)) },

@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.qu
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryStepFrame
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.HistoryFactTypeKeys
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.hasPendingReaction
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryPaymentReasonDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryQueryErrorCodeDto
@@ -30,7 +31,6 @@ import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryWinDetailQ
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryWinDetailValueDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryWinnerDetailsDto
 import com.doublemoon1119.mahjongcraft.format.protocol.model.MeldTypeDto
-import com.doublemoon1119.mahjongcraft.format.protocol.model.RuleDecisionTimingDto
 import com.doublemoon1119.mahjongcraft.format.protocol.model.SuitDto
 import com.doublemoon1119.mahjongcraft.format.protocol.model.TileDto
 import com.doublemoon1119.mahjongcraft.format.protocol.model.TileFaceViewDto
@@ -150,13 +150,13 @@ class HistoryRoundResponseValidatorTest {
         val request = HistoryRoundEventsRequestDto("request", TEST_MATCH_ID, roundNumber = 1, scope = HistoryQueryScopeDto.OWN, startTransactionIndex = 0, limit = 20)
         fun replacement(seat: Int, tile: Int) = HistoryReplayFactDto.TileReplacementRound(
             typeKey = HistoryFactTypeKeys.TILE_REPLACEMENT_ROUND_RESOLVED,
-            timing = RuleDecisionTimingDto.ROUND_START,
+            timing = RuleDecisionTiming.ROUND_START.name,
             round = 1,
             removals = listOf(HistoryReplayFactDto.TileReplacementRound.Removal(seat, listOf(tile))),
         )
         fun choice(seat: Int) = HistoryReplayFactDto.RuleDecision(
             typeKey = HistoryFactTypeKeys.RULE_DECISION_SUBMITTED,
-            timing = RuleDecisionTimingDto.ROUND_START,
+            timing = RuleDecisionTiming.ROUND_START.name,
             stepId = "test:step",
             stepIndex = 0,
             nextStepId = null,
