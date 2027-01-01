@@ -4,6 +4,8 @@ import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
 import com.doublemoon1119.mahjongcraft.logic.registry.MahjongModuleRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MinecraftTileSetAppearanceDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.background.InterfaceBackground
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.CanvasEntityRenderer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.WorldCanvas
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongClientConfigStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.DecisionCardLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.ClaimedTileMarker
@@ -22,7 +24,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.cam
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTileEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTilePose
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.TileActionPopupKind
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.Identifier
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.MinecraftTileAssetRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.UNKNOWN_TILE_ASSET_KEY
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.toAssetKey
@@ -33,15 +34,10 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.resting
 import com.mojang.blaze3d.vertex.PoseStack
 import com.mojang.math.Axis
 import net.minecraft.client.multiplayer.ClientLevel
-import net.minecraft.client.renderer.MultiBufferSource
-import net.minecraft.client.renderer.RenderType
 import net.minecraft.client.renderer.culling.Frustum
-import net.minecraft.client.renderer.entity.EntityRenderer
 import net.minecraft.client.renderer.entity.EntityRendererProvider
-import net.minecraft.client.renderer.entity.ItemRenderer
 import net.minecraft.client.renderer.texture.OverlayTexture
 import net.minecraft.util.Mth
-import net.minecraft.world.inventory.InventoryMenu
 import net.minecraft.world.item.ItemDisplayContext
 import org.joml.Quaternionf
 import java.util.WeakHashMap
@@ -86,7 +82,7 @@ class MahjongTileEntityRenderer(
     private val dealInTiles: MouseModeDealInTiles,
     private val handTileLayoutController: ClientHandTileLayoutController,
     private val renderProbes: HandTileRenderProbes,
-) : EntityRenderer<MahjongTileEntity>(context) {
+) : CanvasEntityRenderer<MahjongTileEntity>(context) {
     /**
      * 每張管理中的牌最後讀到的牌面，以牌的邏輯識別碼核對，見 [resolvedTileAssetKey]。牌隱形、牌面朝下或實體消失後不再保留。
      */
@@ -106,15 +102,14 @@ class MahjongTileEntityRenderer(
     }
 
     /** 依 entity yaw 與姿態旋轉模型，並補償原點使牌底貼齊所在表面。 */
-    override fun render(
+    override fun draw(
         entity: MahjongTileEntity,
         yaw: Float,
         tickDelta: Float,
         matrices: PoseStack,
-        vertexConsumers: MultiBufferSource,
+        canvas: WorldCanvas,
         light: Int,
     ) {
-        super.render(entity, yaw, tickDelta, matrices, vertexConsumers, light)
         // 沿用 vanilla Entity.isInvisible（設計給裝甲架等既有機制的隱形旗標，本身就會自動同步給所有
         // 觀察者，不需要另外設計一套同步欄位）當作「動畫佇列還沒輪到、先隱形等待」的統一開關，見
         // AnimatedMahjongEntity KDoc；EntityRenderDispatcher 本身只用這個旗標控制陰影／除錯 hitbox，
@@ -181,7 +176,6 @@ class MahjongTileEntityRenderer(
         val appearance = TileRenderAppearanceContext(tileAppearanceResolver.resolve(entity.managedTableId))
         val highlighted = entity.isHighlighted()
         val effectiveLight = if (entity.isDimmedByTileSelection()) DIMMED_LIGHT else light
-        val consumers = if (highlighted) vertexConsumers.withGlint() else vertexConsumers
         renderTile(
             assetKey = assetKey,
             appearance = appearance,
@@ -189,7 +183,7 @@ class MahjongTileEntityRenderer(
             light = effectiveLight,
             overlay = if (dealInTiles.marks(entity)) DEAL_IN_OVERLAY else OverlayTexture.NO_OVERLAY,
             matrices = matrices,
-            consumers = consumers,
+            canvas = if (highlighted) canvas.withGlint() else canvas,
         )
         if (renderProbes.active) {
             renderProbes.tileSubmitted(
@@ -212,13 +206,13 @@ class MahjongTileEntityRenderer(
                 light = effectiveLight,
                 overlay = OverlayTexture.NO_OVERLAY,
                 matrices = matrices,
-                consumers = vertexConsumers.glintOnly(),
+                canvas = canvas.glintOnly(),
             )
         }
-        tileFaceRenderer.renderModelLabels(assetKey, matrices, vertexConsumers, effectiveLight)
+        tileFaceRenderer.renderModelLabels(assetKey, matrices, canvas, effectiveLight)
         matrices.popPose()
-        WorldPanelDeferral.draw(matrices, vertexConsumers) { panelMatrices, panelConsumers ->
-            renderActionPopup(entity, assetKey, appearance.definition, tickDelta, panelMatrices, panelConsumers)
+        WorldPanelDeferral.draw(matrices, canvas) { panelMatrices, panelCanvas ->
+            renderActionPopup(entity, assetKey, appearance.definition, tickDelta, panelMatrices, panelCanvas)
         }
     }
 
@@ -231,7 +225,7 @@ class MahjongTileEntityRenderer(
      * @param light 世界光照值。
      * @param overlay 覆蓋貼圖座標。
      * @param matrices 目前的模型矩陣。
-     * @param consumers 提供牌面頂點緩衝。
+     * @param canvas 繪製環境。
      */
     private fun renderTile(
         assetKey: String,
@@ -240,14 +234,14 @@ class MahjongTileEntityRenderer(
         light: Int,
         overlay: Int,
         matrices: PoseStack,
-        consumers: MultiBufferSource,
+        canvas: WorldCanvas,
     ) {
         if (assetKey == UNKNOWN_TILE_ASSET_KEY) {
             MahjongTileItemRenderer.renderUnknownWithAppearance(
                 appearanceId = appearance.appearanceId,
                 mode = mode,
                 matrices = matrices,
-                vertexConsumers = consumers,
+                canvas = canvas,
                 light = light,
                 overlay = overlay,
             )
@@ -257,7 +251,7 @@ class MahjongTileEntityRenderer(
                 assetKey = assetKey,
                 mode = mode,
                 matrices = matrices,
-                vertexConsumers = consumers,
+                canvas = canvas,
                 light = light,
                 overlay = overlay,
             )
@@ -272,7 +266,7 @@ class MahjongTileEntityRenderer(
      * @param appearance 目前牌局公開的牌組外觀。
      * @param tickDelta 本幀部分 tick 進度。
      * @param matrices 目前的模型矩陣。
-     * @param consumers 提供背景與牌面頂點緩衝。
+     * @param canvas 繪製環境。
      */
     private fun renderActionPopup(
         entity: MahjongTileEntity,
@@ -280,7 +274,7 @@ class MahjongTileEntityRenderer(
         appearance: MinecraftTileSetAppearanceDefinition,
         tickDelta: Float,
         matrices: PoseStack,
-        consumers: MultiBufferSource,
+        canvas: WorldCanvas,
     ) {
         val kind = entity.actionPopupKind
         val visibility = configStore.current.presentationVisibility
@@ -294,7 +288,7 @@ class MahjongTileEntityRenderer(
         val alpha = entity.actionPopupOpacity(tickDelta)
         if (alpha <= 0f) return
         if (kind == TileActionPopupKind.MELD) {
-            renderMeldActionPopup(entity, appearance, alpha, matrices, consumers)
+            renderMeldActionPopup(entity, appearance, alpha, matrices, canvas)
             return
         }
         if (assetKey == UNKNOWN_TILE_ASSET_KEY) return
@@ -312,7 +306,7 @@ class MahjongTileEntityRenderer(
             opacity = alpha,
             z = 0f,
             matrices = matrices,
-            consumers = consumers,
+            canvas = canvas,
         )
         tileFaceRenderer.renderWorldPanel(
             assetKey = assetKey,
@@ -323,7 +317,7 @@ class MahjongTileEntityRenderer(
             alpha = alpha,
             z = -0.02f,
             matrices = matrices,
-            consumers = consumers,
+            canvas = canvas,
             appearance = appearance,
         )
         matrices.popPose()
@@ -336,14 +330,14 @@ class MahjongTileEntityRenderer(
      * @param appearance 目前牌局公開的牌組外觀。
      * @param alpha 面板透明度。
      * @param matrices 目前的模型矩陣。
-     * @param consumers 提供背景、牌面與指標頂點緩衝。
+     * @param canvas 繪製環境。
      */
     private fun renderMeldActionPopup(
         entity: MahjongTileEntity,
         appearance: MinecraftTileSetAppearanceDefinition,
         alpha: Float,
         matrices: PoseStack,
-        consumers: MultiBufferSource,
+        canvas: WorldCanvas,
     ) {
         val popupTiles = entity.meldActionPopupTiles
         val managedTiles = (entity.level() as? ClientLevel)?.entitiesForRendering()?.filterIsInstance<MahjongTileEntity>().orEmpty()
@@ -382,13 +376,13 @@ class MahjongTileEntityRenderer(
             opacity = alpha,
             z = 0f,
             matrices = matrices,
-            consumers = consumers,
+            canvas = canvas,
         )
         // 有指標時整列牌往下讓出指標高度，面板仍以內容整體置中。
         val tileCenterY = markerHeight / 2f
         layout.placements.forEachIndexed { index, placement ->
             val z = -0.02f - index * 0.001f
-            renderPopupTile(placement.assetKey, placement.centerX, placement.centerY + tileCenterY, alpha, z, matrices, consumers, appearance)
+            renderPopupTile(placement.assetKey, placement.centerX, placement.centerY + tileCenterY, alpha, z, matrices, canvas, appearance)
             if (placement.claimed) {
                 renderClaimedTileMarker(
                     centerX = placement.centerX,
@@ -396,7 +390,7 @@ class MahjongTileEntityRenderer(
                     alpha = alpha,
                     z = z,
                     matrices = matrices,
-                    consumers = consumers,
+                    canvas = canvas,
                 )
             }
         }
@@ -412,7 +406,7 @@ class MahjongTileEntityRenderer(
      * @param alpha 顯示透明度。
      * @param z 局部深度。
      * @param matrices 目前的模型矩陣。
-     * @param consumers 提供牌面頂點緩衝。
+     * @param canvas 繪製環境。
      * @param appearance 目前牌局公開的牌組外觀。
      */
     private fun renderPopupTile(
@@ -422,7 +416,7 @@ class MahjongTileEntityRenderer(
         alpha: Float,
         z: Float,
         matrices: PoseStack,
-        consumers: MultiBufferSource,
+        canvas: WorldCanvas,
         appearance: MinecraftTileSetAppearanceDefinition,
     ) {
         matrices.pushPose()
@@ -436,7 +430,7 @@ class MahjongTileEntityRenderer(
             alpha = alpha,
             z = z,
             matrices = matrices,
-            consumers = consumers,
+            canvas = canvas,
             appearance = appearance,
         )
         matrices.popPose()
@@ -453,7 +447,7 @@ class MahjongTileEntityRenderer(
      * @param alpha 指標透明度。
      * @param z 局部深度。
      * @param matrices 目前的模型矩陣。
-     * @param consumers 提供色塊頂點緩衝。
+     * @param canvas 繪製環境。
      */
     private fun renderClaimedTileMarker(
         centerX: Float,
@@ -461,7 +455,7 @@ class MahjongTileEntityRenderer(
         alpha: Float,
         z: Float,
         matrices: PoseStack,
-        consumers: MultiBufferSource,
+        canvas: WorldCanvas,
     ) {
         val color = WorldPanelRenderer.withAlpha(ClaimedTileMarker.COLOR, alpha)
         ClaimedTileMarker.ROW_WIDTHS.forEachIndexed { row, width ->
@@ -475,18 +469,10 @@ class MahjongTileEntityRenderer(
                 color = color,
                 z = z,
                 matrices = matrices,
-                consumers = consumers,
+                canvas = canvas,
             )
         }
     }
-
-    /**
-     * ItemRenderer 自行解析材質，因此 entity renderer 不提供單一 texture。
-     *
-     * @param entity 正在繪製的牌張 entity。
-     * @return 方塊材質圖集（原版規定回傳值不可為空）。實際材質由 item model renderer 解析。
-     */
-    override fun getTextureLocation(entity: MahjongTileEntity): Identifier = InventoryMenu.BLOCK_ATLAS
 
     /**
      * 自由放置牌沿用 entity 自身 tracked data。牌局管理中的牌改查 [stateStore]：
@@ -538,26 +524,6 @@ class MahjongTileEntityRenderer(
         val module = moduleRegistry.getModule(snapshot.config)
         return module.isBonusTile(face, snapshot.tileWall.tiles.mapNotNull { it.face })
     }
-
-    /**
-     * 疊加附魔物品光暈疊圖層——用 [ItemRenderer.getFoilBufferDirect]（entity 世界渲染用的
-     * direct 版本，不是 GUI 用的 [ItemRenderer.getFoilBuffer]）包一層，讓
-     * item renderer 在同一次 render 呼叫裡連同正常牌面一起疊畫，也不用 `Entity.setGlowingTag()`（保留給其他用途）。
-     * 第三個參數為 `false`，光暈畫進 [RenderType.entityGlintDirect]，不是物品用的 [RenderType.glintDirect]。
-     *
-     * @return 將 layer 請求包裝為直接物品光暈 consumer 的 provider。
-     */
-    private fun MultiBufferSource.withGlint(): MultiBufferSource = MultiBufferSource { layer -> ItemRenderer.getFoilBufferDirect(this, layer, false, true) }
-
-    /**
-     * 純光暈疊圖層，不含正常牌面——所有 buffer 請求一律導向
-     * [RenderType.entityGlintDirect]，忽略呼叫端原本要求的 layer（正常牌面已經在第一次
-     * `renderItem` 呼叫時畫過一次），用來在 [render] 額外疊加第二次光暈幾何、加強亮度，見 [render]
-     * 內的呼叫點註解。
-     *
-     * @return 將緩衝請求導向純 entity 光暈 layer 的 provider。
-     */
-    private fun MultiBufferSource.glintOnly(): MultiBufferSource = MultiBufferSource { _ -> this.getBuffer(RenderType.entityGlintDirect()) }
 
     companion object {
         /**

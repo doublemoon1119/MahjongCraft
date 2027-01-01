@@ -1,12 +1,11 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.settlement
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.WorldCanvas
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.MouseModeHook
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel.WorldPanelRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftMessageKeys
 import com.mojang.blaze3d.vertex.PoseStack
 import net.minecraft.client.gui.Font
-import net.minecraft.client.renderer.LightTexture
-import net.minecraft.client.renderer.MultiBufferSource
 import net.minecraft.network.chat.Component
 
 /**
@@ -81,26 +80,21 @@ internal object SettlementInspectHint {
      * @param panelBottom 面板下界。
      * @param alpha 面板文字的不透明度。
      * @param matrices 目前的模型矩陣，原點在面板原點。
-     * @param consumers 文字頂點緩衝。
+     * @param canvas 繪製環境。
      */
-    fun render(font: Font, text: Component?, panelHalfWidth: Float, panelBottom: Float, alpha: Float, matrices: PoseStack, consumers: MultiBufferSource) {
+    fun render(font: Font, text: Component?, panelHalfWidth: Float, panelBottom: Float, alpha: Float, matrices: PoseStack, canvas: WorldCanvas) {
         if (text == null || alpha <= 0f) return
         val scale = minOf(SCALE, (panelHalfWidth - PADDING) * 2f / font.width(text))
         matrices.pushPose()
         matrices.translate(panelHalfWidth - PADDING, panelBottom - PADDING - WorldPanelRenderer.VISIBLE_TEXT_HEIGHT * scale, 0f)
         matrices.scale(scale, scale, 1f)
-        font.drawInBatch(
-            text,
+        canvas.text(
+            text = text,
             // 字寬含最後一個字右側的 1 格字距，扣掉後文字右緣才真的離面板右緣 PADDING。
-            1f - font.width(text),
-            0f,
-            WorldPanelRenderer.withAlpha(RGB, alpha * OPACITY),
-            false,
-            matrices.last().pose(),
-            consumers,
-            Font.DisplayMode.NORMAL,
-            0,
-            LightTexture.FULL_BRIGHT,
+            x = 1f - font.width(text),
+            y = 0f,
+            color = WorldPanelRenderer.withAlpha(RGB, alpha * OPACITY),
+            matrices = matrices,
         )
         matrices.popPose()
     }

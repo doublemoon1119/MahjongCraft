@@ -16,6 +16,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterC
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.isNearTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.toBlockPos
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.background.fillBackground
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.BatchedWorldCanvas
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.GuiCanvas
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.catalogue.RuleCatalogueScreenController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.character.GuiEntityModelRenderer
@@ -59,7 +60,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.RuleModuleDisplay
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.info.MahjongPlayerInfoEntry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.TableLayoutFitChecker
 import com.mojang.authlib.GameProfile
-import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.Font
 import net.minecraft.client.gui.components.Renderable
 import net.minecraft.client.gui.components.Tooltip
@@ -1049,7 +1049,7 @@ class RoomScreen(
             alpha = 1f,
             z = 200f,
             matrices = context.graphics.pose(),
-            consumers = Minecraft.getInstance().renderBuffers().bufferSource(),
+            canvas = BatchedWorldCanvas.shared(),
         )
     }
 

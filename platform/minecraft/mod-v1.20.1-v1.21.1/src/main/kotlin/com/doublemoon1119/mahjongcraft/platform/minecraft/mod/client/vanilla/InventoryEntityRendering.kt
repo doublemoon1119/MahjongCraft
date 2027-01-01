@@ -5,7 +5,6 @@ import com.mojang.blaze3d.systems.RenderSystem
 import com.mojang.blaze3d.vertex.PoseStack
 import net.minecraft.client.Minecraft
 import net.minecraft.client.renderer.LightTexture
-import net.minecraft.client.renderer.MultiBufferSource
 import net.minecraft.world.entity.Entity
 import org.joml.Quaternionf
 
@@ -18,7 +17,6 @@ import org.joml.Quaternionf
  * - 與原版不同，水平朝向與 tick 進度由呼叫端指定，因為非生物沒有身體朝向可以暫時改寫。
  *
  * @param matrices 座標轉換。返回時恢復成呼叫前的狀態。
- * @param consumers 頂點緩衝，繪製後立即送出。
  * @param x 實體原點的水平位置。
  * @param y 實體原點的垂直位置。
  * @param scale 縮放倍率。
@@ -30,7 +28,6 @@ import org.joml.Quaternionf
  */
 fun renderEntityLikeInventory(
     matrices: PoseStack,
-    consumers: MultiBufferSource.BufferSource,
     x: Float,
     y: Float,
     scale: Float,
@@ -40,6 +37,7 @@ fun renderEntityLikeInventory(
     yaw: Float,
     partialTick: Float,
 ) {
+    val consumers = Minecraft.getInstance().renderBuffers().bufferSource()
     val dispatcher = Minecraft.getInstance().entityRenderDispatcher
     matrices.pushPose()
     try {

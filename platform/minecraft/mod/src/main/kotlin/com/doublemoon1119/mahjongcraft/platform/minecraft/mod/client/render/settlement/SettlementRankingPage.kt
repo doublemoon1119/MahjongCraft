@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.settlement
 
 import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.parseCanonicalUuid
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.WorldCanvas
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.fitClientText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.MouseModeHook
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PlayerPortraitRenderer
@@ -13,8 +14,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.settlement.
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.PresentationLayoutSolver
 import com.mojang.blaze3d.vertex.PoseStack
 import net.minecraft.client.gui.Font
-import net.minecraft.client.renderer.LightTexture
-import net.minecraft.client.renderer.MultiBufferSource
 import net.minecraft.network.chat.Component
 import net.minecraft.world.entity.Entity
 import java.util.WeakHashMap
@@ -193,9 +192,9 @@ internal class SettlementRankingPage(
      * @param frame 這一幀要畫的內容。
      * @param alpha 排名頁的透明度。
      * @param matrices 目前的模型矩陣，原點在面板原點。
-     * @param consumers 頂點緩衝。
+     * @param canvas 繪製環境。
      */
-    fun render(frame: SettlementRankingFrame, alpha: Float, matrices: PoseStack, consumers: MultiBufferSource) {
+    fun render(frame: SettlementRankingFrame, alpha: Float, matrices: PoseStack, canvas: WorldCanvas) {
         val panel = frame.panel
         val timeline = frame.timeline
         if (panel.turnOrder.any { it.second > 0 }) {
@@ -204,7 +203,7 @@ internal class SettlementRankingPage(
                 y = dividerY(panel),
                 alpha = alpha,
                 matrices = matrices,
-                consumers = consumers,
+                canvas = canvas,
                 progress = SettlementRankingHighlightRenderer.dividerProgress(
                     elapsed = timeline.elapsed,
                     lastRowRevealedTick = timeline.rowRevealTick(panel.players.size - 1) + SettlementRankingTimeline.ROW_REVEAL_TICKS,
@@ -227,15 +226,15 @@ internal class SettlementRankingPage(
                     rankChanged = row.player in settled,
                 ),
                 matrices = matrices,
-                consumers = consumers,
+                canvas = canvas,
             )
         }
         frame.levels.forEach { (playerId, level) ->
             val areaAlpha = alpha * SettlementPaymentBreakdown.areaAlpha(level)
-            if (areaAlpha > MIN_VISIBLE_ALPHA) renderBreakdown(panel, playerId, areaAlpha, matrices, consumers)
+            if (areaAlpha > MIN_VISIBLE_ALPHA) renderBreakdown(panel, playerId, areaAlpha, matrices, canvas)
         }
         frame.indicator?.let { indicator ->
-            SettlementRankingHighlightRenderer.renderIndicator(indicator, panel.columns[SettlementRankingColumnId.DELTA].right, panel.areaTop, alpha, matrices, consumers)
+            SettlementRankingHighlightRenderer.renderIndicator(indicator, panel.columns[SettlementRankingColumnId.DELTA].right, panel.areaTop, alpha, matrices, canvas)
         }
     }
 
@@ -245,10 +244,10 @@ internal class SettlementRankingPage(
      * @param frame 這一幀要畫的內容。
      * @param alpha 面板文字的透明度。
      * @param matrices 目前的模型矩陣，原點在面板原點。
-     * @param consumers 文字頂點緩衝。
+     * @param canvas 繪製環境。
      */
-    fun renderHint(frame: SettlementRankingFrame, alpha: Float, matrices: PoseStack, consumers: MultiBufferSource) {
-        SettlementInspectHint.render(font, frame.hint, frame.panelHalfWidth, frame.panelBottom, alpha, matrices, consumers)
+    fun renderHint(frame: SettlementRankingFrame, alpha: Float, matrices: PoseStack, canvas: WorldCanvas) {
+        SettlementInspectHint.render(font, frame.hint, frame.panelHalfWidth, frame.panelBottom, alpha, matrices, canvas)
     }
 
     /**
@@ -261,7 +260,7 @@ internal class SettlementRankingPage(
      * @param focusLevel 這位玩家在明細區的展開程度，用來標示這一列。
      * @param effect 名次落定效果。
      * @param matrices 目前的模型矩陣。
-     * @param consumers 頂點緩衝。
+     * @param canvas 繪製環境。
      */
     private fun renderRow(
         panel: SettlementRankingPanel,
@@ -271,17 +270,17 @@ internal class SettlementRankingPage(
         focusLevel: Float,
         effect: SettlementRankingSettledEffect.State,
         matrices: PoseStack,
-        consumers: MultiBufferSource,
+        canvas: WorldCanvas,
     ) {
         val columns = panel.columns
-        SettlementRankingHighlightRenderer.renderFocus(panel.halfWidth, y, alpha * focusLevel, matrices, consumers)
+        SettlementRankingHighlightRenderer.renderFocus(panel.halfWidth, y, alpha * focusLevel, matrices, canvas)
         SettlementRankingHighlightRenderer.render(
             panelHalfWidth = panel.halfWidth,
             y = y,
             alpha = alpha,
             effect = effect,
             matrices = matrices,
-            consumers = consumers,
+            canvas = canvas,
         )
         matrices.pushPose()
         matrices.translate(0f, y, 0f)
@@ -290,7 +289,7 @@ internal class SettlementRankingPage(
         matrices.translate(columns[SettlementRankingColumnId.RANK].right, 0f, 0f)
         matrices.scale(effect.rankScale, effect.rankScale, 1f)
         val rankRgb = SettlementRankingHighlightRenderer.mixRgb(style.rankRgb, NAME_RGB, effect.rankWhiteness)
-        drawRight(Component.literal(row.rank.toString()), 0f, rankRgb, alpha, matrices, consumers)
+        drawRight(Component.literal(row.rank.toString()), 0f, rankRgb, alpha, matrices, canvas)
         matrices.popPose()
         renderIdentity(
             player = row.player,
@@ -299,13 +298,13 @@ internal class SettlementRankingPage(
             nameRgb = NAME_RGB,
             alpha = alpha,
             matrices = matrices,
-            consumers = consumers,
+            canvas = canvas,
         )
         panel.statuses?.get(row.player.playerId)?.let { status ->
-            draw(status, columns[SettlementRankingColumnId.STATUS].centerX - font.width(status) / 2f, STATUS_RGB, alpha, matrices, consumers)
+            draw(status, columns[SettlementRankingColumnId.STATUS].centerX - font.width(status) / 2f, STATUS_RGB, alpha, matrices, canvas)
         }
-        drawRight(Component.literal(row.score.toString()), columns[SettlementRankingColumnId.SCORE].right, SCORE_RGB, alpha, matrices, consumers)
-        SettlementPaymentBreakdown.drawTotalDelta(font, row.delta, columns[SettlementRankingColumnId.DELTA].right, alpha, matrices, consumers)
+        drawRight(Component.literal(row.score.toString()), columns[SettlementRankingColumnId.SCORE].right, SCORE_RGB, alpha, matrices, canvas)
+        SettlementPaymentBreakdown.drawTotalDelta(font, row.delta, columns[SettlementRankingColumnId.DELTA].right, alpha, matrices, canvas)
         matrices.popPose()
     }
 
@@ -316,9 +315,9 @@ internal class SettlementRankingPage(
      * @param playerId 玩家識別碼。
      * @param alpha 透明度。
      * @param matrices 目前的模型矩陣。
-     * @param consumers 頂點緩衝。
+     * @param canvas 繪製環境。
      */
-    private fun renderBreakdown(panel: SettlementRankingPanel, playerId: String, alpha: Float, matrices: PoseStack, consumers: MultiBufferSource) {
+    private fun renderBreakdown(panel: SettlementRankingPanel, playerId: String, alpha: Float, matrices: PoseStack, canvas: WorldCanvas) {
         val player = panel.players.firstOrNull { it.playerId == playerId } ?: return
         matrices.pushPose()
         matrices.translate(0f, panel.areaTop, 0f)
@@ -329,7 +328,7 @@ internal class SettlementRankingPage(
             nameRgb = AREA_NAME_RGB,
             alpha = alpha,
             matrices = matrices,
-            consumers = consumers,
+            canvas = canvas,
         )
         SettlementPaymentBreakdown.drawLines(
             font = font,
@@ -338,7 +337,7 @@ internal class SettlementRankingPage(
             columns = panel.breakdown,
             alpha = alpha,
             matrices = matrices,
-            consumers = consumers,
+            canvas = canvas,
         )
         matrices.popPose()
     }
@@ -352,7 +351,7 @@ internal class SettlementRankingPage(
      * @param nameRgb 名稱的顏色。
      * @param alpha 透明度。
      * @param matrices 目前的模型矩陣。
-     * @param consumers 頂點緩衝。
+     * @param canvas 繪製環境。
      */
     private fun renderIdentity(
         player: SettlementRankingSnapshot,
@@ -361,7 +360,7 @@ internal class SettlementRankingPage(
         nameRgb: Int,
         alpha: Float,
         matrices: PoseStack,
-        consumers: MultiBufferSource,
+        canvas: WorldCanvas,
     ) {
         portraitRenderer.render(
             playerId = parseCanonicalUuid(player.playerId),
@@ -372,10 +371,10 @@ internal class SettlementRankingPage(
             alpha = alpha,
             z = 0f,
             matrices = matrices,
-            consumers = consumers,
+            canvas = canvas,
         )
         val name = fitClientText(playerName(player), SettlementRankingLayout.NAME_MAX_WIDTH, font::width)
-        draw(Component.literal(name), nameLeftX, nameRgb, alpha, matrices, consumers)
+        draw(Component.literal(name), nameLeftX, nameRgb, alpha, matrices, canvas)
     }
 
     /**
@@ -386,10 +385,10 @@ internal class SettlementRankingPage(
      * @param rgb 文字顏色。
      * @param alpha 透明度。
      * @param matrices 目前的模型矩陣。
-     * @param consumers 文字頂點緩衝。
+     * @param canvas 繪製環境。
      */
-    private fun drawRight(text: Component, rightX: Float, rgb: Int, alpha: Float, matrices: PoseStack, consumers: MultiBufferSource) {
-        draw(text, rightX - font.width(text), rgb, alpha, matrices, consumers)
+    private fun drawRight(text: Component, rightX: Float, rgb: Int, alpha: Float, matrices: PoseStack, canvas: WorldCanvas) {
+        draw(text, rightX - font.width(text), rgb, alpha, matrices, canvas)
     }
 
     /**
@@ -400,10 +399,10 @@ internal class SettlementRankingPage(
      * @param rgb 文字顏色。
      * @param alpha 透明度。
      * @param matrices 目前的模型矩陣。
-     * @param consumers 文字頂點緩衝。
+     * @param canvas 繪製環境。
      */
-    private fun draw(text: Component, x: Float, rgb: Int, alpha: Float, matrices: PoseStack, consumers: MultiBufferSource) {
-        font.drawInBatch(text, x, 0f, WorldPanelRenderer.withAlpha(rgb, alpha), false, matrices.last().pose(), consumers, Font.DisplayMode.NORMAL, 0, LightTexture.FULL_BRIGHT)
+    private fun draw(text: Component, x: Float, rgb: Int, alpha: Float, matrices: PoseStack, canvas: WorldCanvas) {
+        canvas.text(text, x, 0f, WorldPanelRenderer.withAlpha(rgb, alpha), matrices)
     }
 
     /**

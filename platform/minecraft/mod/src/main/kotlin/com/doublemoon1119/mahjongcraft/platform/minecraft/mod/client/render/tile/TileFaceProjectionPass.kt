@@ -1,10 +1,10 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.BatchedWorldCanvas
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.ShaderShadowPass
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientTileAppearanceResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tile.ClientHandTileLayoutController
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.immediateBuffers
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.withIdentityModelView
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.MinecraftTileAssetRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.toAssetKey
@@ -32,7 +32,7 @@ class TileFaceProjectionPass(
     private val appearances: ClientTileAppearanceResolver,
 ) {
     /** 在實體之前繪製時使用的緩衝。原版的緩衝這時可能有其他模組還沒畫的內容，不能替它們提早畫出。 */
-    private val buffers by lazy { immediateBuffers(BUFFER_CAPACITY) }
+    private val canvas by lazy { BatchedWorldCanvas.separate(BUFFER_CAPACITY) }
 
     /** 最近一幀畫了幾張牌面。 */
     var drawnFaces: Int = 0
@@ -70,11 +70,11 @@ class TileFaceProjectionPass(
                     projection = tile.projection,
                     size = tile.size,
                     matrices = matrices,
-                    consumers = buffers,
+                    canvas = canvas,
                     appearance = appearances.resolve(tile.tableId),
                 )
             }
-            buffers.endBatch()
+            canvas.flush()
         }
         drawnFaces = projected.size
     }

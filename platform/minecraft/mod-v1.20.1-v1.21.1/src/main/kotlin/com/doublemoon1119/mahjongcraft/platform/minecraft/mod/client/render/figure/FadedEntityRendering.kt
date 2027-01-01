@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.figure
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.WorldCanvas
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.MouseModeHook
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.SceneEntityTranslucency
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel.WorldPanelDeferral
@@ -33,8 +34,8 @@ object FadedEntityRendering {
         if (opacity >= 1f) {
             draw(matrices, consumers)
         } else {
-            WorldPanelDeferral.drawFigure(matrices, consumers) { stack, buffers ->
-                SceneEntityTranslucency.render(opacity) { draw(stack, buffers) }
+            WorldPanelDeferral.drawFigure(matrices, WorldCanvas(consumers)) { stack, canvas ->
+                SceneEntityTranslucency.render(opacity) { draw(stack, canvas.consumers) }
             }
         }
     }

@@ -1,6 +1,6 @@
-package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla
+package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas
 
-import com.mojang.blaze3d.vertex.BufferBuilder
+import com.mojang.blaze3d.vertex.ByteBufferBuilder
 import net.minecraft.client.renderer.MultiBufferSource
 
 /**
@@ -9,4 +9,4 @@ import net.minecraft.client.renderer.MultiBufferSource
  * @param capacity 起始容量，以 byte 計。不夠時自動加大。
  * @return 繪製緩衝。
  */
-internal fun immediateBuffers(capacity: Int): MultiBufferSource.BufferSource = MultiBufferSource.immediate(BufferBuilder(capacity))
+internal fun immediateBuffers(capacity: Int): MultiBufferSource.BufferSource = MultiBufferSource.immediate(ByteBufferBuilder(capacity))

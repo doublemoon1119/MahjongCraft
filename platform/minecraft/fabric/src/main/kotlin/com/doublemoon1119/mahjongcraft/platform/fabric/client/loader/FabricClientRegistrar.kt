@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.fabric.client.loader
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.WorldCanvas
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ItemStackRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ModelLoading
@@ -32,7 +33,7 @@ object FabricClientRegistrar : ClientRegistrar {
 
     override fun registerItemRenderer(item: Item, renderer: ItemStackRenderer) {
         BuiltinItemRendererRegistry.INSTANCE.register(item) { stack, mode, matrices, vertexConsumers, light, overlay ->
-            renderer.render(stack, mode, matrices, vertexConsumers, light, overlay)
+            renderer.render(stack, mode, matrices, WorldCanvas(vertexConsumers), light, overlay)
         }
     }
 

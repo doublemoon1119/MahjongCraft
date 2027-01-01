@@ -10,6 +10,7 @@ mod](../v1.21.1/mod/README.md) compile it together with their own sources.
 
 - Turn the mouse and keyboard methods of these versions into the ones the shared screens override.
 - Draw screens, widgets and HUDs through `GuiCanvas`, the drawing surface the shared code uses.
+- Draw entities, panels and other content in the world through `WorldCanvas`, and define the custom render types it uses.
 - Turn the save methods of entities into the ones the shared entities override, and read saved fields.
 - Name the types that other versions call differently, such as `Identifier`.
 

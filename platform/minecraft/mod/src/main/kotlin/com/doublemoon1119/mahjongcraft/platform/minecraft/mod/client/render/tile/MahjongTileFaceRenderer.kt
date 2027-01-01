@@ -6,6 +6,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TileLabelC
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TileLabelText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.DecisionTileOrientationDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.GuiCanvas
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.WorldCanvas
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongClientConfigStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.model.MahjongTileModelLoadingPlugin
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.UnlitImageRenderType
@@ -27,11 +28,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.TileFac
 import com.mojang.blaze3d.vertex.PoseStack
 import com.mojang.math.Axis
 import net.minecraft.client.Minecraft
-import net.minecraft.client.gui.Font
 import net.minecraft.client.renderer.LightTexture
-import net.minecraft.client.renderer.MultiBufferSource
 import net.minecraft.network.chat.Component
-import org.joml.Matrix4f
 import kotlin.math.roundToInt
 
 /**
@@ -98,7 +96,7 @@ class MahjongTileFaceRenderer(
      * @param alpha 顯示透明度，會限制在 0 到 1。
      * @param z 局部深度。
      * @param matrices 目前的模型矩陣。
-     * @param consumers 提供牌面與標籤頂點緩衝。
+     * @param canvas 繪製環境。
      * @param appearance 公開規則指定的牌組外觀，不依隱藏牌種選擇。
      */
     fun renderWorldPanel(
@@ -110,29 +108,30 @@ class MahjongTileFaceRenderer(
         alpha: Float,
         z: Float,
         matrices: PoseStack,
-        consumers: MultiBufferSource,
+        canvas: WorldCanvas,
         appearance: MinecraftTileSetAppearanceDefinition = BuiltInMinecraftTileAppearances.DEFAULT,
     ) {
         val preview = resolvePreviewTexture(assetKey, appearance)
-        val buffer = consumers.getBuffer(UnlitImageRenderType.get(resourceId(preview.resourceId)))
-        val matrix = matrices.last().pose()
         val left = centerX - width / 2f
         val right = centerX + width / 2f
         val top = centerY - height / 2f
         val bottom = centerY + height / 2f
         val opacity = (alpha.coerceIn(0f, 1f) * 255).roundToInt()
-        fun vertex(x: Float, y: Float, u: Float, v: Float) {
-            buffer.addVertex(matrix, x, y, z).setColor(255, 255, 255, opacity).setUv(u, v)
-                .setLight(LightTexture.FULL_BRIGHT).finishVertex()
+        canvas.geometry(matrices, UnlitImageRenderType.get(resourceId(preview.resourceId))) { pose, buffer ->
+            val matrix = pose.pose()
+            fun vertex(x: Float, y: Float, u: Float, v: Float) {
+                buffer.addVertex(matrix, x, y, z).setColor(255, 255, 255, opacity).setUv(u, v)
+                    .setLight(LightTexture.FULL_BRIGHT).finishVertex()
+            }
+            vertex(left, top, preview.u0, preview.v0)
+            vertex(right, top, preview.u1, preview.v0)
+            vertex(right, bottom, preview.u1, preview.v1)
+            vertex(left, bottom, preview.u0, preview.v1)
         }
-        vertex(left, top, preview.u0, preview.v0)
-        vertex(right, top, preview.u1, preview.v0)
-        vertex(right, bottom, preview.u1, preview.v1)
-        vertex(left, bottom, preview.u0, preview.v1)
         val label = tileLabelRegistry.findFor(assetKey, tileAssetRegistry) ?: return
         if (!clientConfigStore.current.tileLabelsEnabled && !label.forced) return
-        label.topLeft?.let { renderWorldLabel(it, left, right, top, width, height, alpha, false, z, matrices, consumers) }
-        label.topRight?.let { renderWorldLabel(it, left, right, top, width, height, alpha, true, z, matrices, consumers) }
+        label.topLeft?.let { renderWorldLabel(it, left, right, top, width, height, alpha, false, z, matrices, canvas) }
+        label.topRight?.let { renderWorldLabel(it, left, right, top, width, height, alpha, true, z, matrices, canvas) }
     }
 
     /**
@@ -142,7 +141,7 @@ class MahjongTileFaceRenderer(
      * @param projection 圖案的朝向與濃淡，位置由 [matrices] 決定。
      * @param size 牌的大小。
      * @param matrices 原點已移到圖案中心的模型矩陣，X、Y、Z 與世界座標的方向相同。會保留呼叫後的旋轉。
-     * @param consumers 提供牌面與標籤頂點緩衝。
+     * @param canvas 繪製環境。
      * @param appearance 公開規則指定的牌組外觀，不依隱藏牌種選擇。
      */
     internal fun renderTableProjection(
@@ -150,7 +149,7 @@ class MahjongTileFaceRenderer(
         projection: TileFaceProjection,
         size: MahjongTileSize,
         matrices: PoseStack,
-        consumers: MultiBufferSource,
+        canvas: WorldCanvas,
         appearance: MinecraftTileSetAppearanceDefinition = BuiltInMinecraftTileAppearances.DEFAULT,
     ) {
         matrices.translate(0.0, PROJECTION_LIFT, 0.0)
@@ -166,7 +165,7 @@ class MahjongTileFaceRenderer(
             alpha = projection.opacity,
             z = 0f,
             matrices = matrices,
-            consumers = consumers,
+            canvas = canvas,
             appearance = appearance,
         )
     }
@@ -176,19 +175,19 @@ class MahjongTileFaceRenderer(
      *
      * @param assetKey 牌面資產 key。
      * @param matrices 目前的模型矩陣。
-     * @param consumers 提供標籤頂點緩衝。
+     * @param canvas 繪製環境。
      * @param light 世界光照值。
      */
     fun renderModelLabels(
         assetKey: String,
         matrices: PoseStack,
-        consumers: MultiBufferSource,
+        canvas: WorldCanvas,
         light: Int,
     ) {
         val label = tileLabelRegistry.findFor(assetKey, tileAssetRegistry) ?: return
         if (!clientConfigStore.current.tileLabelsEnabled && !label.forced) return
-        label.topLeft?.let { renderModelLabel(it, true, matrices, consumers, light) }
-        label.topRight?.let { renderModelLabel(it, false, matrices, consumers, light) }
+        label.topLeft?.let { renderModelLabel(it, true, matrices, canvas, light) }
+        label.topRight?.let { renderModelLabel(it, false, matrices, canvas, light) }
     }
 
     /**
@@ -197,14 +196,14 @@ class MahjongTileFaceRenderer(
      * @param label 標籤內容與顏色。
      * @param isLeft 是否靠左側對齊。
      * @param matrices 目前的模型矩陣。
-     * @param consumers 提供文字頂點緩衝。
+     * @param canvas 繪製環境。
      * @param light 世界光照值。
      */
     private fun renderModelLabel(
         label: TileLabelText,
         isLeft: Boolean,
         matrices: PoseStack,
-        consumers: MultiBufferSource,
+        canvas: WorldCanvas,
         light: Int,
     ) {
         val renderer = Minecraft.getInstance().font
@@ -221,12 +220,11 @@ class MahjongTileFaceRenderer(
         matrices.scale(metrics.scale, -metrics.scale, metrics.scale)
         val originX = if (isLeft) 0f else -renderer.width(label.text).toFloat()
         drawLabelWithOutline(
-            renderer = renderer,
             label = label,
             x = originX,
             y = 0f,
-            matrix = matrices.last().pose(),
-            consumers = consumers,
+            matrices = matrices,
+            canvas = canvas,
             light = light,
         )
         matrices.popPose()
@@ -245,7 +243,7 @@ class MahjongTileFaceRenderer(
      * @param alignRight 是否靠右側對齊。
      * @param z 標籤所在深度。
      * @param matrices 目前的模型矩陣。
-     * @param consumers 提供文字頂點緩衝。
+     * @param canvas 繪製環境。
      */
     private fun renderWorldLabel(
         label: TileLabelText,
@@ -258,7 +256,7 @@ class MahjongTileFaceRenderer(
         alignRight: Boolean,
         z: Float,
         matrices: PoseStack,
-        consumers: MultiBufferSource,
+        canvas: WorldCanvas,
     ) {
         val renderer = Minecraft.getInstance().font
         val metrics = tileLabelMetrics(width, height)
@@ -268,12 +266,11 @@ class MahjongTileFaceRenderer(
         matrices.translate(x.toDouble(), (top + metrics.marginY).toDouble(), (z - WORLD_LABEL_Z_OFFSET).toDouble())
         matrices.scale(metrics.scale, metrics.scale, 1f)
         drawLabelWithOutline(
-            renderer = renderer,
             label = label,
             x = 0f,
             y = 0f,
-            matrix = matrices.last().pose(),
-            consumers = consumers,
+            matrices = matrices,
+            canvas = canvas,
             light = LightTexture.FULL_BRIGHT,
             alpha = alpha,
         )
@@ -342,12 +339,11 @@ class MahjongTileFaceRenderer(
         context.graphics.pose().translate(drawX.toDouble(), (y + metrics.marginY).toDouble(), LABEL_Z)
         context.scale(metrics.scale, metrics.scale)
         drawLabelWithOutline(
-            renderer = renderer,
             label = label,
             x = 0f,
             y = 0f,
-            matrix = context.graphics.pose().last().pose(),
-            consumers = context.graphics.bufferSource(),
+            matrices = context.graphics.pose(),
+            canvas = WorldCanvas(context.graphics.bufferSource()),
             light = LightTexture.FULL_BRIGHT,
         )
         context.popPose()
@@ -358,34 +354,31 @@ class MahjongTileFaceRenderer(
     /**
      * 使用原版字型描邊管線繪製牌面輔助標籤。
      *
-     * @param renderer Minecraft 字型 renderer。
      * @param label 標籤內容與顏色。
      * @param x 文字基準 X 座標。
      * @param y 文字基準 Y 座標。
-     * @param matrix 目前的變換矩陣。
-     * @param consumers 提供文字頂點緩衝。
+     * @param matrices 目前的座標轉換。
+     * @param canvas 繪製環境。
      * @param light 世界光照值。
      * @param alpha 顯示透明度。
      */
     private fun drawLabelWithOutline(
-        renderer: Font,
         label: TileLabelText,
         x: Float,
         y: Float,
-        matrix: Matrix4f,
-        consumers: MultiBufferSource,
+        matrices: PoseStack,
+        canvas: WorldCanvas,
         light: Int,
         alpha: Float = 1f,
     ) {
-        renderer.drawInBatch8xOutline(
-            Component.literal(label.text).visualOrderText,
-            x,
-            y,
-            WorldPanelRenderer.withAlpha(label.color.toArgb(), alpha),
-            WorldPanelRenderer.withAlpha(LABEL_OUTLINE_COLOR, alpha),
-            matrix,
-            consumers,
-            light,
+        canvas.outlinedText(
+            text = Component.literal(label.text),
+            x = x,
+            y = y,
+            color = WorldPanelRenderer.withAlpha(label.color.toArgb(), alpha),
+            outlineColor = WorldPanelRenderer.withAlpha(LABEL_OUTLINE_COLOR, alpha),
+            light = light,
+            matrices = matrices,
         )
     }
 

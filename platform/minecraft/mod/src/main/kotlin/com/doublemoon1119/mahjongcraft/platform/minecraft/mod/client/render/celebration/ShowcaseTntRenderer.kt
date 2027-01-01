@@ -1,6 +1,8 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.celebration
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.animation.smoothStep
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.WorldCanvas
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.WorldLayers
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.celebration.ShowcaseFlightPath.horizontalRelative
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.celebration.ShowcaseFlightPath.seededUnit
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.celebration.ShowcaseQuads.texturedVertex
@@ -15,16 +17,11 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.cele
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.celebration.ShowcaseTimings.TNT_PLACEMENT_TICK
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.addVertex
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.finishVertex
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.render
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.setColor
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.celebration.WinCelebrationCinematicTimeline
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.celebration.WinCelebrationShowcaseEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.resourceId
 import com.mojang.blaze3d.vertex.PoseStack
-import net.minecraft.client.renderer.MultiBufferSource
-import net.minecraft.client.renderer.RenderType
-import net.minecraft.client.renderer.block.BlockRenderDispatcher
-import net.minecraft.client.renderer.texture.OverlayTexture
 import net.minecraft.world.level.block.Blocks
 import org.joml.Quaternionf
 import org.joml.Vector3f
@@ -34,12 +31,8 @@ import kotlin.math.sin
 
 /**
  * 和牌展示中的 TNT 演出：點火火花、引信閃光、爆炸光環與煙霧。
- *
- * @property blockRenderManager 繪製 TNT 方塊。
  */
-internal class ShowcaseTntRenderer(
-    private val blockRenderManager: BlockRenderDispatcher,
-) {
+internal class ShowcaseTntRenderer {
     /**
      * 播放 TNT 放置、引信點燃及爆炸煙霧的完整段落，使用單一低成本模型、引信閃白與向外擴張的白色爆炸。
      *
@@ -48,7 +41,7 @@ internal class ShowcaseTntRenderer(
      * @param elapsed 演出已經過的 tick。
      * @param billboardRotation 面板朝向觀看者的旋轉。
      * @param matrices 目前的模型矩陣。
-     * @param consumers 提供 TNT 與特效頂點緩衝。
+     * @param canvas 繪製環境。
      * @param light 世界光照值。
      */
     fun render(
@@ -57,7 +50,7 @@ internal class ShowcaseTntRenderer(
         elapsed: Double,
         billboardRotation: Quaternionf,
         matrices: PoseStack,
-        consumers: MultiBufferSource,
+        canvas: WorldCanvas,
         light: Int,
     ) {
         if (elapsed in TNT_PLACEMENT_TICK..<EXPLOSION_TICK) {
@@ -69,14 +62,14 @@ internal class ShowcaseTntRenderer(
             matrices.pushPose()
             matrices.translate(0.0, TABLE_SURFACE_HEIGHT + floatY, 0.0)
             matrices.scale((TNT_WORLD_SCALE * handoff * pulse).toFloat(), (TNT_WORLD_SCALE * handoff * pulse).toFloat(), (TNT_WORLD_SCALE * handoff * pulse).toFloat())
-            if (elapsed >= IGNITION_TICK && tntFlashVisible(fuse)) renderTntFlash(matrices, consumers, fuse)
+            if (elapsed >= IGNITION_TICK && tntFlashVisible(fuse)) renderTntFlash(matrices, canvas, fuse)
             matrices.translate(-0.5, 0.0, -0.5)
-            blockRenderManager.renderSingleBlock(Blocks.TNT.defaultBlockState(), matrices, consumers, light, OverlayTexture.NO_OVERLAY)
+            canvas.block(Blocks.TNT.defaultBlockState(), light, matrices)
             matrices.popPose()
         }
-        if (elapsed in IGNITION_TICK..<FUSE_TICK) renderIgnitionSparks(entity, elapsed, billboardRotation, matrices, consumers)
+        if (elapsed in IGNITION_TICK..<FUSE_TICK) renderIgnitionSparks(entity, elapsed, billboardRotation, matrices, canvas)
         if (elapsed in EXPLOSION_TICK..<TITLE_TEXT_START_TICK) {
-            renderTntExplosion(entity, formation, elapsed, billboardRotation, matrices, consumers)
+            renderTntExplosion(entity, formation, elapsed, billboardRotation, matrices, canvas)
         }
     }
 
@@ -84,26 +77,27 @@ internal class ShowcaseTntRenderer(
      * 繪製覆蓋 TNT 模型的白色閃光面。
      *
      * @param matrices 目前的模型矩陣。
-     * @param consumers 提供閃光頂點緩衝。
+     * @param canvas 繪製環境。
      * @param fuse 引信燃燒進度，用來調整範圍與透明度。
      */
-    private fun renderTntFlash(matrices: PoseStack, consumers: MultiBufferSource, fuse: Double) {
-        val buffer = consumers.getBuffer(RenderType.lightning())
-        val matrix = matrices.last().pose()
-        val extent = 0.505 + fuse * 0.012
-        val alpha = (155 + fuse * 100).toInt()
-        val faces = listOf(
-            arrayOf(doubleArrayOf(-extent, -0.005, -extent), doubleArrayOf(extent, -0.005, -extent), doubleArrayOf(extent, 1.005, -extent), doubleArrayOf(-extent, 1.005, -extent)),
-            arrayOf(doubleArrayOf(extent, -0.005, extent), doubleArrayOf(-extent, -0.005, extent), doubleArrayOf(-extent, 1.005, extent), doubleArrayOf(extent, 1.005, extent)),
-            arrayOf(doubleArrayOf(-extent, -0.005, extent), doubleArrayOf(-extent, -0.005, -extent), doubleArrayOf(-extent, 1.005, -extent), doubleArrayOf(-extent, 1.005, extent)),
-            arrayOf(doubleArrayOf(extent, -0.005, -extent), doubleArrayOf(extent, -0.005, extent), doubleArrayOf(extent, 1.005, extent), doubleArrayOf(extent, 1.005, -extent)),
-            arrayOf(doubleArrayOf(-extent, 1.005, -extent), doubleArrayOf(extent, 1.005, -extent), doubleArrayOf(extent, 1.005, extent), doubleArrayOf(-extent, 1.005, extent)),
-            arrayOf(doubleArrayOf(-extent, -0.005, extent), doubleArrayOf(extent, -0.005, extent), doubleArrayOf(extent, -0.005, -extent), doubleArrayOf(-extent, -0.005, -extent)),
-        )
-        faces.forEach { face ->
-            (face + face.reversedArray()).forEach { point ->
-                buffer.addVertex(matrix, point[0].toFloat(), point[1].toFloat(), point[2].toFloat())
-                    .setColor(255, 255, 255, alpha.coerceIn(0, 255)).finishVertex()
+    private fun renderTntFlash(matrices: PoseStack, canvas: WorldCanvas, fuse: Double) {
+        canvas.geometry(matrices, WorldLayers.lightning) { pose, buffer ->
+            val matrix = pose.pose()
+            val extent = 0.505 + fuse * 0.012
+            val alpha = (155 + fuse * 100).toInt()
+            val faces = listOf(
+                arrayOf(doubleArrayOf(-extent, -0.005, -extent), doubleArrayOf(extent, -0.005, -extent), doubleArrayOf(extent, 1.005, -extent), doubleArrayOf(-extent, 1.005, -extent)),
+                arrayOf(doubleArrayOf(extent, -0.005, extent), doubleArrayOf(-extent, -0.005, extent), doubleArrayOf(-extent, 1.005, extent), doubleArrayOf(extent, 1.005, extent)),
+                arrayOf(doubleArrayOf(-extent, -0.005, extent), doubleArrayOf(-extent, -0.005, -extent), doubleArrayOf(-extent, 1.005, -extent), doubleArrayOf(-extent, 1.005, extent)),
+                arrayOf(doubleArrayOf(extent, -0.005, -extent), doubleArrayOf(extent, -0.005, extent), doubleArrayOf(extent, 1.005, extent), doubleArrayOf(extent, 1.005, -extent)),
+                arrayOf(doubleArrayOf(-extent, 1.005, -extent), doubleArrayOf(extent, 1.005, -extent), doubleArrayOf(extent, 1.005, extent), doubleArrayOf(-extent, 1.005, extent)),
+                arrayOf(doubleArrayOf(-extent, -0.005, extent), doubleArrayOf(extent, -0.005, extent), doubleArrayOf(extent, -0.005, -extent), doubleArrayOf(-extent, -0.005, -extent)),
+            )
+            faces.forEach { face ->
+                (face + face.reversedArray()).forEach { point ->
+                    buffer.addVertex(matrix, point[0].toFloat(), point[1].toFloat(), point[2].toFloat())
+                        .setColor(255, 255, 255, alpha.coerceIn(0, 255)).finishVertex()
+                }
             }
         }
     }
@@ -115,24 +109,26 @@ internal class ShowcaseTntRenderer(
      * @param elapsed 演出已經過的 tick。
      * @param billboardRotation 面板朝向觀看者的旋轉。
      * @param matrices 目前的模型矩陣。
-     * @param consumers 提供火花頂點緩衝。
+     * @param canvas 繪製環境。
      */
     private fun renderIgnitionSparks(
         entity: WinCelebrationShowcaseEntity,
         elapsed: Double,
         billboardRotation: Quaternionf,
         matrices: PoseStack,
-        consumers: MultiBufferSource,
+        canvas: WorldCanvas,
     ) {
         val progress = ((elapsed - IGNITION_TICK) / (FUSE_TICK - IGNITION_TICK)).coerceIn(0.0, 1.0)
         val origin = Vector3f(0.0f, (TABLE_SURFACE_HEIGHT + TNT_WORLD_SCALE).toFloat(), 0.0f)
-        val buffer = consumers.getBuffer(RenderType.lightning())
-        val matrix = matrices.last().pose()
-        repeat(7) { index ->
-            val angle = seededUnit(entity.animationSeed, index * 37) * PI * 2.0
-            val radius = progress * (0.05 + seededUnit(entity.animationSeed, index * 71) * 0.13)
-            val end = horizontalRelative(cos(angle) * radius, origin.y + sin(progress * PI) * 0.08 + index * 0.004, sin(angle) * radius, billboardRotation)
-            thinQuad(buffer, matrix, origin.x.toDouble(), origin.y.toDouble(), origin.z.toDouble(), end.x.toDouble(), end.y.toDouble(), end.z.toDouble(), 0.004, ((1.0 - progress) * 220).toInt(), SPARK_COLOR)
+        val seed = entity.animationSeed
+        canvas.geometry(matrices, WorldLayers.lightning) { pose, buffer ->
+            val matrix = pose.pose()
+            repeat(7) { index ->
+                val angle = seededUnit(seed, index * 37) * PI * 2.0
+                val radius = progress * (0.05 + seededUnit(seed, index * 71) * 0.13)
+                val end = horizontalRelative(cos(angle) * radius, origin.y + sin(progress * PI) * 0.08 + index * 0.004, sin(angle) * radius, billboardRotation)
+                thinQuad(buffer, matrix, origin.x.toDouble(), origin.y.toDouble(), origin.z.toDouble(), end.x.toDouble(), end.y.toDouble(), end.z.toDouble(), 0.004, ((1.0 - progress) * 220).toInt(), SPARK_COLOR)
+            }
         }
     }
 
@@ -144,7 +140,7 @@ internal class ShowcaseTntRenderer(
      * @param elapsed 演出已經過的 tick。
      * @param billboardRotation 面板朝向觀看者的旋轉。
      * @param matrices 目前的模型矩陣。
-     * @param consumers 提供爆炸頂點緩衝。
+     * @param canvas 繪製環境。
      */
     private fun renderTntExplosion(
         entity: WinCelebrationShowcaseEntity,
@@ -152,29 +148,30 @@ internal class ShowcaseTntRenderer(
         elapsed: Double,
         billboardRotation: Quaternionf,
         matrices: PoseStack,
-        consumers: MultiBufferSource,
+        canvas: WorldCanvas,
     ) {
         val explosionProgress = ((elapsed - EXPLOSION_TICK) / EXPLOSION_VISUAL_TICKS).coerceIn(0.0, 1.0)
         val centerY = TABLE_SURFACE_HEIGHT + TNT_AIR_HEIGHT + TNT_WORLD_SCALE / 2.0
-        val buffer = consumers.getBuffer(RenderType.lightning())
-        val matrix = matrices.last().pose()
-        if (explosionProgress < 0.10) {
-            val flashRadius = 0.18 + explosionProgress / 0.10 * 1.15
-            repeat(16) { index ->
-                val angle = index * PI / 8.0
-                thinQuad(buffer, matrix, 0.0, centerY, 0.0, cos(angle) * flashRadius, centerY + sin(angle * 1.7) * flashRadius * 0.4, sin(angle) * flashRadius, 0.035, ((1.0 - explosionProgress / 0.10) * 255).toInt(), TNT_FLASH_COLOR)
+        canvas.geometry(matrices, WorldLayers.lightning) { pose, buffer ->
+            val matrix = pose.pose()
+            if (explosionProgress < 0.10) {
+                val flashRadius = 0.18 + explosionProgress / 0.10 * 1.15
+                repeat(16) { index ->
+                    val angle = index * PI / 8.0
+                    thinQuad(buffer, matrix, 0.0, centerY, 0.0, cos(angle) * flashRadius, centerY + sin(angle * 1.7) * flashRadius * 0.4, sin(angle) * flashRadius, 0.035, ((1.0 - explosionProgress / 0.10) * 255).toInt(), TNT_FLASH_COLOR)
+                }
             }
-        }
-        repeat(EXPLOSION_RING_COUNT) { ring ->
-            val local = ((explosionProgress - ring * EXPLOSION_RING_DELAY) / (1.0 - ring * EXPLOSION_RING_DELAY)).coerceIn(0.0, 1.0)
-            if (local <= 0.0 || local >= 1.0) return@repeat
-            val ringProgress = easeOut(local)
-            val radius = lerp(0.08, EXPLOSION_MAX_RADIUS, ringProgress)
-            repeat(EXPLOSION_RING_SEGMENTS) { index ->
-                val a = index * PI * 2.0 / EXPLOSION_RING_SEGMENTS
-                val b = (index + 1) * PI * 2.0 / EXPLOSION_RING_SEGMENTS
-                val waveY = centerY + sin(a * 2.0 + ring) * radius * 0.08
-                thinQuad(buffer, matrix, cos(a) * radius, waveY, sin(a) * radius, cos(b) * radius, waveY, sin(b) * radius, 0.022, (sin(local * PI) * 235).toInt(), TNT_FLASH_COLOR)
+            repeat(EXPLOSION_RING_COUNT) { ring ->
+                val local = ((explosionProgress - ring * EXPLOSION_RING_DELAY) / (1.0 - ring * EXPLOSION_RING_DELAY)).coerceIn(0.0, 1.0)
+                if (local <= 0.0 || local >= 1.0) return@repeat
+                val ringProgress = easeOut(local)
+                val radius = lerp(0.08, EXPLOSION_MAX_RADIUS, ringProgress)
+                repeat(EXPLOSION_RING_SEGMENTS) { index ->
+                    val a = index * PI * 2.0 / EXPLOSION_RING_SEGMENTS
+                    val b = (index + 1) * PI * 2.0 / EXPLOSION_RING_SEGMENTS
+                    val waveY = centerY + sin(a * 2.0 + ring) * radius * 0.08
+                    thinQuad(buffer, matrix, cos(a) * radius, waveY, sin(a) * radius, cos(b) * radius, waveY, sin(b) * radius, 0.022, (sin(local * PI) * 235).toInt(), TNT_FLASH_COLOR)
+                }
             }
         }
         val wingCount = entity.wings.size.coerceAtLeast(1)
@@ -205,7 +202,7 @@ internal class ShowcaseTntRenderer(
                 localZ = localZ,
                 billboardRotation = billboardRotation,
             )
-            renderSmokePuff(position, progress, index, billboardRotation, matrices, consumers)
+            renderSmokePuff(position, progress, index, billboardRotation, matrices, canvas)
         }
     }
 
@@ -217,7 +214,7 @@ internal class ShowcaseTntRenderer(
      * @param index 決定粒子尺寸與顏色的穩定索引。
      * @param billboardRotation 面板朝向觀看者的旋轉。
      * @param matrices 目前的模型矩陣。
-     * @param consumers 提供煙霧貼圖頂點緩衝。
+     * @param canvas 繪製環境。
      */
     private fun renderSmokePuff(
         position: Vector3f,
@@ -225,7 +222,7 @@ internal class ShowcaseTntRenderer(
         index: Int,
         billboardRotation: Quaternionf,
         matrices: PoseStack,
-        consumers: MultiBufferSource,
+        canvas: WorldCanvas,
     ) {
         val appear = smoothStep((progress / SMOKE_APPEAR_FRACTION).coerceIn(0.0, 1.0))
         val disappear = 1.0 - smoothStep(((progress - SMOKE_FADE_START_FRACTION) / (1.0 - SMOKE_FADE_START_FRACTION)).coerceIn(0.0, 1.0))
@@ -236,14 +233,14 @@ internal class ShowcaseTntRenderer(
         matrices.pushPose()
         matrices.translate(position.x.toDouble(), position.y.toDouble(), position.z.toDouble())
         matrices.mulPose(billboardRotation)
-        val entry = matrices.last()
         val smokeFrame = (progress * SMOKE_TEXTURES.size).toInt().coerceIn(0, SMOKE_TEXTURES.lastIndex)
-        val buffer = consumers.getBuffer(RenderType.entityTranslucent(SMOKE_TEXTURES[smokeFrame]))
-        val color = if (index % 4 == 0) EXPLOSION_WHITE_COLOR else SMOKE_COLOR
-        texturedVertex(buffer, entry.pose(), entry, -size, -size, 0f, 0f, 1f, 15728880, alpha / 255.0, color)
-        texturedVertex(buffer, entry.pose(), entry, size, -size, 0f, 1f, 1f, 15728880, alpha / 255.0, color)
-        texturedVertex(buffer, entry.pose(), entry, size, size, 0f, 1f, 0f, 15728880, alpha / 255.0, color)
-        texturedVertex(buffer, entry.pose(), entry, -size, size, 0f, 0f, 0f, 15728880, alpha / 255.0, color)
+        canvas.geometry(matrices, WorldLayers.entityTranslucent(SMOKE_TEXTURES[smokeFrame])) { pose, buffer ->
+            val color = if (index % 4 == 0) EXPLOSION_WHITE_COLOR else SMOKE_COLOR
+            texturedVertex(buffer, pose.pose(), pose, -size, -size, 0f, 0f, 1f, 15728880, alpha / 255.0, color)
+            texturedVertex(buffer, pose.pose(), pose, size, -size, 0f, 1f, 1f, 15728880, alpha / 255.0, color)
+            texturedVertex(buffer, pose.pose(), pose, size, size, 0f, 1f, 0f, 15728880, alpha / 255.0, color)
+            texturedVertex(buffer, pose.pose(), pose, -size, size, 0f, 0f, 0f, 15728880, alpha / 255.0, color)
+        }
         matrices.popPose()
     }
 

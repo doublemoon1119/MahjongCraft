@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.forge.client.loader
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.WorldCanvas
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ItemStackRenderer
 import com.mojang.blaze3d.vertex.PoseStack
 import net.minecraft.client.Minecraft
@@ -73,6 +74,6 @@ private class RegisteredItemRenderer(minecraft: Minecraft) : BlockEntityWithoutL
         packedLight: Int,
         packedOverlay: Int,
     ) {
-        ForgeItemRenderers.find(stack.item)?.render(stack, displayContext, poseStack, buffer, packedLight, packedOverlay)
+        ForgeItemRenderers.find(stack.item)?.render(stack, displayContext, poseStack, WorldCanvas(buffer), packedLight, packedOverlay)
     }
 }

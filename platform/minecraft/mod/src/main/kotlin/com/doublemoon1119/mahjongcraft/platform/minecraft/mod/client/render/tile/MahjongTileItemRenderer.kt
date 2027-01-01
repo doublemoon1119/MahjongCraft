@@ -3,11 +3,13 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.til
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.metadata.v0.MinecraftModMetadata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MinecraftTileSetAppearanceDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.tileTextureAssetPath
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.WorldCanvas
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.WorldLayer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.WorldLayers
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientModels
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ItemStackRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.model.FixedMahjongTileModelPreparedData
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.model.MahjongTileModelLoadingPlugin
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.ColorScalingVertexConsumer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.addVertex
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.finishVertex
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.setColor
@@ -24,10 +26,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.UNKNOWN_TIL
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.tileModelResourceId
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.tileTextureResourceId
 import com.mojang.blaze3d.vertex.PoseStack
-import com.mojang.blaze3d.vertex.VertexConsumer
 import net.minecraft.client.Minecraft
-import net.minecraft.client.renderer.MultiBufferSource
-import net.minecraft.client.renderer.RenderType
 import net.minecraft.client.resources.model.BakedModel
 import net.minecraft.world.inventory.InventoryMenu
 import net.minecraft.world.item.ItemDisplayContext
@@ -61,7 +60,7 @@ object MahjongTileItemRenderer : ItemStackRenderer {
         stack: ItemStack,
         mode: ItemDisplayContext,
         matrices: PoseStack,
-        vertexConsumers: MultiBufferSource,
+        canvas: WorldCanvas,
         light: Int,
         overlay: Int,
     ) {
@@ -70,7 +69,7 @@ object MahjongTileItemRenderer : ItemStackRenderer {
             appearanceId = null,
             mode = mode,
             matrices = matrices,
-            vertexConsumers = vertexConsumers,
+            canvas = canvas,
             light = light,
             overlay = overlay,
         )
@@ -83,7 +82,7 @@ object MahjongTileItemRenderer : ItemStackRenderer {
      * @param assetKey 牌面素材 key。
      * @param mode Minecraft item 顯示模式。
      * @param matrices 目前的模型矩陣。
-     * @param vertexConsumers 頂點緩衝提供者。
+     * @param canvas 繪製環境。
      * @param light 世界光照值。
      * @param overlay 覆蓋貼圖座標。
      * @param alpha 0 到 1 之間的不透明度。小於 1 時以半透明圖層畫出淡化的牌。
@@ -93,7 +92,7 @@ object MahjongTileItemRenderer : ItemStackRenderer {
         assetKey: String,
         mode: ItemDisplayContext,
         matrices: PoseStack,
-        vertexConsumers: MultiBufferSource,
+        canvas: WorldCanvas,
         light: Int,
         overlay: Int,
         alpha: Float = 1f,
@@ -106,7 +105,7 @@ object MahjongTileItemRenderer : ItemStackRenderer {
                 appearanceId = appearanceId,
                 mode = mode,
                 matrices = matrices,
-                vertexConsumers = vertexConsumers,
+                canvas = canvas,
                 light = light,
                 overlay = overlay,
                 alpha = alpha,
@@ -122,7 +121,7 @@ object MahjongTileItemRenderer : ItemStackRenderer {
      * @param appearanceId 牌組共用外觀的完整識別碼。
      * @param mode Minecraft item 顯示模式。
      * @param matrices 目前的模型矩陣。
-     * @param vertexConsumers 頂點緩衝提供者。
+     * @param canvas 繪製環境。
      * @param light 世界光照值。
      * @param overlay 覆蓋貼圖座標。
      */
@@ -130,7 +129,7 @@ object MahjongTileItemRenderer : ItemStackRenderer {
         appearanceId: String,
         mode: ItemDisplayContext,
         matrices: PoseStack,
-        vertexConsumers: MultiBufferSource,
+        canvas: WorldCanvas,
         light: Int,
         overlay: Int,
     ) {
@@ -144,7 +143,7 @@ object MahjongTileItemRenderer : ItemStackRenderer {
                     appearanceId = null,
                     mode = mode,
                     matrices = matrices,
-                    vertexConsumers = vertexConsumers,
+                    canvas = canvas,
                     light = light,
                     overlay = overlay,
                 )
@@ -154,7 +153,7 @@ object MahjongTileItemRenderer : ItemStackRenderer {
                 coverTextureId = resourceId(appearance.coverTextureId),
                 mode = mode,
                 matrices = matrices,
-                vertexConsumers = vertexConsumers,
+                canvas = canvas,
                 light = light,
                 overlay = overlay,
             )
@@ -197,7 +196,7 @@ object MahjongTileItemRenderer : ItemStackRenderer {
      * @param appearanceId 規則的牌組外觀識別碼。未指定且樣式沒有指定牌身時使用原生模型。
      * @param mode Minecraft item 顯示模式。
      * @param matrices 目前的模型矩陣。
-     * @param vertexConsumers 頂點緩衝提供者。
+     * @param canvas 繪製環境。
      * @param light 世界光照值。
      * @param overlay 覆蓋貼圖座標。
      * @param alpha 0 到 1 之間的不透明度。
@@ -207,7 +206,7 @@ object MahjongTileItemRenderer : ItemStackRenderer {
         appearanceId: String?,
         mode: ItemDisplayContext,
         matrices: PoseStack,
-        vertexConsumers: MultiBufferSource,
+        canvas: WorldCanvas,
         light: Int,
         overlay: Int,
         alpha: Float = 1f,
@@ -234,7 +233,7 @@ object MahjongTileItemRenderer : ItemStackRenderer {
             coverTextureId = coverTextureId,
             mode = mode,
             matrices = matrices,
-            vertexConsumers = vertexConsumers,
+            canvas = canvas,
             light = light,
             overlay = overlay,
             assetKey = assetKey,
@@ -252,7 +251,7 @@ object MahjongTileItemRenderer : ItemStackRenderer {
      * @param coverTextureId 缺少模型時使用的牌組共用牌體貼圖。
      * @param mode Minecraft item 顯示模式。
      * @param matrices 目前的模型矩陣。
-     * @param vertexConsumers 頂點緩衝提供者。
+     * @param canvas 繪製環境。
      * @param light 世界光照值。
      * @param overlay 覆蓋貼圖座標。
      * @param assetKey 用於缺少資源警告的素材 key。
@@ -266,7 +265,7 @@ object MahjongTileItemRenderer : ItemStackRenderer {
         coverTextureId: Identifier,
         mode: ItemDisplayContext,
         matrices: PoseStack,
-        vertexConsumers: MultiBufferSource,
+        canvas: WorldCanvas,
         light: Int,
         overlay: Int,
         assetKey: String = UNKNOWN_TILE_ASSET_KEY,
@@ -293,18 +292,18 @@ object MahjongTileItemRenderer : ItemStackRenderer {
         matrices.translate(-0.5, -0.5, -0.5)
 
         if (model != null) {
-            drawBakedModel(model, matrices, vertexConsumers, light, overlay, translucent, alpha)
+            drawBakedModel(model, matrices, canvas, light, overlay, translucent, alpha)
         } else if (fallbackModel != null && !client.resourceManager.getResource(fallbackTextureId).isPresent) {
-            drawBakedModel(fallbackModel, matrices, vertexConsumers, light, overlay, translucent, alpha)
+            drawBakedModel(fallbackModel, matrices, canvas, light, overlay, translucent, alpha)
         } else {
             if (client.resourceManager.getResource(fallbackTextureId).isPresent) {
-                drawDynamicCuboid(fallbackTextureId, coverTextureId, matrices, vertexConsumers, light, overlay, translucent, alpha)
+                drawDynamicCuboid(fallbackTextureId, coverTextureId, matrices, canvas, light, overlay, translucent, alpha)
             } else {
                 if (reportedMissingTextureKeys.add(assetKey)) {
                     logger.warn("No mahjong tile texture found for asset key '{}'; falling back to unknown", assetKey)
                 }
                 findBakedModel(UNKNOWN_TILE_ASSET_KEY)?.let { unknownModel ->
-                    drawBakedModel(unknownModel, matrices, vertexConsumers, light, overlay, alpha = alpha)
+                    drawBakedModel(unknownModel, matrices, canvas, light, overlay, alpha = alpha)
                 }
             }
         }
@@ -313,19 +312,18 @@ object MahjongTileItemRenderer : ItemStackRenderer {
     }
 
     /**
-     * 牌使用的頂點緩衝：一般牌用鏤空圖層。半透明牌用不剔除背面的半透明圖層，讓牌面從背面也看得到。淡化的牌用剔除背面的
-     * 半透明圖層並把不透明度乘上比例，與原版畫看得見的隱形生物相同。
+     * 牌使用的繪製方式：一般牌用鏤空圖層。半透明牌用不剔除背面的半透明圖層，讓牌面從背面也看得到。淡化的牌用剔除背面的
+     * 半透明圖層，與原版畫看得見的隱形生物相同。
      *
-     * @param vertexConsumers 頂點緩衝提供者。
      * @param texture 圖層使用的貼圖。
      * @param translucent 是否為半透明牌。
      * @param alpha 0 到 1 之間的不透明度。
-     * @return 頂點緩衝。
+     * @return 繪製方式。
      */
-    private fun tileBuffer(vertexConsumers: MultiBufferSource, texture: Identifier, translucent: Boolean, alpha: Float): VertexConsumer = when {
-        alpha < 1f -> ColorScalingVertexConsumer(delegate = vertexConsumers.getBuffer(RenderType.itemEntityTranslucentCull(texture)), opacity = alpha)
-        translucent -> vertexConsumers.getBuffer(RenderType.entityTranslucent(texture))
-        else -> vertexConsumers.getBuffer(RenderType.entityCutout(texture))
+    private fun tileLayer(texture: Identifier, translucent: Boolean, alpha: Float): WorldLayer = when {
+        alpha < 1f -> WorldLayers.itemEntityTranslucentCull(texture)
+        translucent -> WorldLayers.entityTranslucent(texture)
+        else -> WorldLayers.entityCutout(texture)
     }
 
     /**
@@ -358,7 +356,7 @@ object MahjongTileItemRenderer : ItemStackRenderer {
      *
      * @param model 要繪製的烘焙模型。
      * @param matrices 目前的模型矩陣。
-     * @param vertexConsumers 提供 atlas 頂點緩衝。
+     * @param canvas 繪製環境。
      * @param light 世界光照值。
      * @param overlay 覆蓋貼圖座標。
      * @param translucent 是否以不剔除背面的半透明圖層繪製。
@@ -367,20 +365,14 @@ object MahjongTileItemRenderer : ItemStackRenderer {
     private fun drawBakedModel(
         model: BakedModel,
         matrices: PoseStack,
-        vertexConsumers: MultiBufferSource,
+        canvas: WorldCanvas,
         light: Int,
         overlay: Int,
         translucent: Boolean = false,
         alpha: Float = 1f,
     ) {
-        Minecraft.getInstance().itemRenderer.renderModelLists(
-            model,
-            ItemStack.EMPTY,
-            light,
-            overlay,
-            matrices,
-            tileBuffer(vertexConsumers, BLOCK_ATLAS_TEXTURE, translucent, alpha),
-        )
+        val target = if (alpha < 1f) canvas.scaled(opacity = alpha) else canvas
+        target.bakedModel(model, tileLayer(BLOCK_ATLAS_TEXTURE, translucent, alpha), light, overlay, matrices)
     }
 
     /**
@@ -390,7 +382,7 @@ object MahjongTileItemRenderer : ItemStackRenderer {
      * @param faceTextureId 動態解析的正面貼圖。
      * @param coverTextureId 其餘五面使用的牌體材質圖集。
      * @param matrices 目前的模型矩陣。
-     * @param vertexConsumers 提供正面貼圖與牌體材質圖集的頂點緩衝。
+     * @param canvas 繪製環境。
      * @param light 世界光照值。
      * @param overlay 覆蓋貼圖座標。
      * @param translucent 是否以半透明圖層繪製。
@@ -400,7 +392,7 @@ object MahjongTileItemRenderer : ItemStackRenderer {
         faceTextureId: Identifier,
         coverTextureId: Identifier,
         matrices: PoseStack,
-        vertexConsumers: MultiBufferSource,
+        canvas: WorldCanvas,
         light: Int,
         overlay: Int,
         translucent: Boolean = false,
@@ -408,21 +400,21 @@ object MahjongTileItemRenderer : ItemStackRenderer {
     ) {
         // 此處只處理缺少有效模型的回退立方體，非正面五面沿用牌組共用 cover 牌體材質圖集。
         // 有效的自訂模型不經此流程，其各面材質與 UV 由模型 JSON 定義。
-        val entry = matrices.last()
-        val faceBuffer = tileBuffer(vertexConsumers, faceTextureId, translucent, alpha)
-        val coverBuffer = tileBuffer(vertexConsumers, coverTextureId, translucent, alpha)
-
-        CUBOID_FACES.forEach { face ->
-            val buffer = if (face.usesFaceTexture) faceBuffer else coverBuffer
-            face.corners.forEachIndexed { index, corner ->
-                val (u, v) = face.uvAt(index)
-                buffer.addVertex(entry.pose(), corner.x, corner.y, corner.z)
-                    .setColor(1.0f, 1.0f, 1.0f, 1.0f)
-                    .setUv(u, v)
-                    .setOverlay(overlay)
-                    .setLight(light)
-                    .setNormal(entry, face.normal.x, face.normal.y, face.normal.z)
-                    .finishVertex()
+        val target = if (alpha < 1f) canvas.scaled(opacity = alpha) else canvas
+        CUBOID_FACES.groupBy { if (it.usesFaceTexture) faceTextureId else coverTextureId }.forEach { (texture, faces) ->
+            target.geometry(matrices, tileLayer(texture, translucent, alpha)) { pose, buffer ->
+                faces.forEach { face ->
+                    face.corners.forEachIndexed { index, corner ->
+                        val (u, v) = face.uvAt(index)
+                        buffer.addVertex(pose.pose(), corner.x, corner.y, corner.z)
+                            .setColor(1.0f, 1.0f, 1.0f, 1.0f)
+                            .setUv(u, v)
+                            .setOverlay(overlay)
+                            .setLight(light)
+                            .setNormal(pose, face.normal.x, face.normal.y, face.normal.z)
+                            .finishVertex()
+                    }
+                }
             }
         }
     }

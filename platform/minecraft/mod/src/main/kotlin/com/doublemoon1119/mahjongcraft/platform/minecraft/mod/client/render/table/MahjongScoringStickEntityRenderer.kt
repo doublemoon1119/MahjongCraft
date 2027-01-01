@@ -1,14 +1,12 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.table
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.CanvasEntityRenderer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.WorldCanvas
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongScoringStickEntity
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.Identifier
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.TileMotionAnimation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.TileMotionAnimationSpec
 import com.mojang.blaze3d.vertex.PoseStack
-import net.minecraft.client.renderer.MultiBufferSource
-import net.minecraft.client.renderer.entity.EntityRenderer
 import net.minecraft.client.renderer.entity.EntityRendererProvider
-import net.minecraft.world.inventory.InventoryMenu
 
 /**
  * 使用既有點棒 item model 呈現面額的 client renderer。面額切換交給 vanilla item model predicate 解析。
@@ -17,17 +15,16 @@ import net.minecraft.world.inventory.InventoryMenu
  */
 class MahjongScoringStickEntityRenderer(
     context: EntityRendererProvider.Context,
-) : EntityRenderer<MahjongScoringStickEntity>(context) {
+) : CanvasEntityRenderer<MahjongScoringStickEntity>(context) {
     /** 依 entity yaw 旋轉模型，並讓點棒底面貼齊 entity 位置。 */
-    override fun render(
+    override fun draw(
         entity: MahjongScoringStickEntity,
         yaw: Float,
         tickDelta: Float,
         matrices: PoseStack,
-        vertexConsumers: MultiBufferSource,
+        canvas: WorldCanvas,
         light: Int,
     ) {
-        super.render(entity, yaw, tickDelta, matrices, vertexConsumers, light)
         if (entity.isInvisible) return
         val elapsedAnimationTicks = entity.level().gameTime.toDouble() + tickDelta - entity.animationStartGameTime
         val animationFrame = if (entity.animating) {
@@ -48,12 +45,9 @@ class MahjongScoringStickEntityRenderer(
             denomination = entity.denomination,
             yaw = entity.yRot,
             matrices = matrices,
-            vertexConsumers = vertexConsumers,
+            canvas = canvas,
             light = light,
         )
         matrices.popPose()
     }
-
-    /** ItemRenderer 依 model predicate 自行解析材質，因此 entity renderer 不提供單一 texture。原版規定回傳值不可為空，因此回傳方塊材質圖集。 */
-    override fun getTextureLocation(entity: MahjongScoringStickEntity): Identifier = InventoryMenu.BLOCK_ATLAS
 }

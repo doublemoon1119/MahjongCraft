@@ -53,7 +53,6 @@ internal object GuiEntityModelRenderer {
                     } else {
                         renderEntityLikeInventory(
                             matrices = matrices,
-                            consumers = client.renderBuffers().bufferSource(),
                             x = view.centerX.toFloat(),
                             y = view.feetY.toFloat(),
                             scale = scale.toFloat(),

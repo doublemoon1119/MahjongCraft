@@ -3,8 +3,9 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableFacing
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MahjongTileSize
 import com.doublemoon1119.mahjongcraft.platform.minecraft.camera.CameraShot
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.BatchedWorldCanvas
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.GuiCanvas
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.ColorScalingVertexConsumer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.WorldCanvas
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.SceneEntityTranslucency
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.celebration.WinCelebrationEffectGeometry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.PlayerInfoPanelContent
@@ -50,7 +51,6 @@ import net.minecraft.client.multiplayer.ClientLevel
 import net.minecraft.client.player.AbstractClientPlayer
 import net.minecraft.client.renderer.GameRenderer
 import net.minecraft.client.renderer.LightTexture
-import net.minecraft.client.renderer.MultiBufferSource
 import net.minecraft.client.renderer.entity.EntityRenderDispatcher
 import net.minecraft.client.renderer.entity.LivingEntityRenderer
 import net.minecraft.client.renderer.texture.OverlayTexture
@@ -326,44 +326,44 @@ internal class GuideSceneRenderer(
             Vector3f(SIDE_LIGHT, UP_LIGHT, FRONT_LIGHT).normalize(),
         )
         RenderSystem.enableDepthTest()
-        val consumers = client.renderBuffers().bufferSource()
+        val canvas = BatchedWorldCanvas.shared()
         try {
             scene.blocks.forEach { block ->
                 matrices.pushPose()
                 matrices.translate(block.position.x.toDouble(), block.position.y.toDouble(), block.position.z.toDouble())
-                client.blockRenderer.renderSingleBlock(block.state, matrices, consumers, FULL_LIGHT, OverlayTexture.NO_OVERLAY)
+                canvas.block(block.state, FULL_LIGHT, matrices)
                 matrices.popPose()
             }
             if (scene.tileProjections.isNotEmpty()) {
                 // 先把桌面畫進畫面，半透明的圖案才透得出桌面，之後畫的透明牌也才透得出圖案。
-                consumers.endBatch()
-                renderTileProjections(scene.tileProjections, context, consumers)
-                consumers.endBatch()
+                canvas.flush()
+                renderTileProjections(scene.tileProjections, context, canvas)
+                canvas.flush()
             }
-            renderFigures(scene.figures.filter { it.alpha >= 1f }, context, consumers)
-            renderEntities(client, scene.entities.filter { it.alpha >= 1f }, context, consumers)
+            renderFigures(scene.figures.filter { it.alpha >= 1f }, context, canvas)
+            renderEntities(client, scene.entities.filter { it.alpha >= 1f }, context, canvas)
             val tiles = GuideSceneTileDrawOrder.split(scene.tiles, sceneToScreen, ::isTranslucent)
-            tiles.opaque.forEach { tile -> renderTile(tile, context, consumers) }
-            scene.props.filter { it !is GuideSceneProp.Ruler }.forEach { prop -> renderProp(prop, context, consumers) }
+            tiles.opaque.forEach { tile -> renderTile(tile, context, canvas) }
+            scene.props.filter { it !is GuideSceneProp.Ruler }.forEach { prop -> renderProp(prop, context, canvas) }
             // 方塊等使用固定緩衝，最後才一起畫；先畫完它們，面板底色才不會被之後畫上的方塊蓋掉。
-            consumers.endBatch()
-            renderInfo(scene, rotation, context, consumers)
+            canvas.flush()
+            renderInfo(scene, rotation, context, canvas)
             // 半透明的牌與人物最後畫：不透明的東西先全部畫進畫面，半透明的部分才透得出它後面的東西。
-            consumers.endBatch()
-            tiles.translucentFarToNear.forEach { tile -> renderTile(tile, context, consumers) }
+            canvas.flush()
+            tiles.translucentFarToNear.forEach { tile -> renderTile(tile, context, canvas) }
             // 牌尺是半透明的，由遠到近畫，近的牌尺才透得出後面的牌尺。
             scene.props.filterIsInstance<GuideSceneProp.Ruler>()
                 .sortedBy { sceneToScreen.transformPosition(Vector3f(it.x.toFloat(), it.y.toFloat(), it.z.toFloat())).z }
                 .forEach { ruler ->
-                    renderProp(ruler, context, consumers)
-                    consumers.endBatch()
+                    renderProp(ruler, context, canvas)
+                    canvas.flush()
                 }
-            consumers.endBatch()
-            renderFigures(scene.figures.filter { it.alpha < 1f }, context, consumers)
-            renderEntities(client, scene.entities.filter { it.alpha < 1f }, context, consumers)
-            renderWinEffects(client, scene.winEffects, context, consumers)
+            canvas.flush()
+            renderFigures(scene.figures.filter { it.alpha < 1f }, context, canvas)
+            renderEntities(client, scene.entities.filter { it.alpha < 1f }, context, canvas)
+            renderWinEffects(client, scene.winEffects, context, canvas)
         } finally {
-            consumers.endBatch()
+            canvas.flush()
         }
     }
 
@@ -461,12 +461,12 @@ internal class GuideSceneRenderer(
      *
      * @param figures 要繪製的角色。
      * @param context GUI 繪製上下文，矩陣已套用場景視角。
-     * @param consumers 頂點緩衝。
+     * @param canvas 繪製環境。
      */
     private fun renderFigures(
         figures: List<GuideSceneFigure>,
         context: GuiCanvas,
-        consumers: MultiBufferSource,
+        canvas: WorldCanvas,
     ) {
         val matrices = context.graphics.pose()
         figures.forEach { figure ->
@@ -477,7 +477,7 @@ internal class GuideSceneRenderer(
                 faceAssetKey = figure.faceAssetKey,
                 yaw = figure.yaw,
                 matrices = matrices,
-                vertexConsumers = consumers,
+                canvas = canvas,
                 light = FULL_LIGHT,
                 seated = figure.seated,
                 swingProgress = figure.swingProgress,
@@ -492,9 +492,9 @@ internal class GuideSceneRenderer(
      *
      * @param prop 要繪製的用品。
      * @param context GUI 繪製上下文，矩陣已套用場景視角。
-     * @param consumers 頂點緩衝。
+     * @param canvas 繪製環境。
      */
-    private fun renderProp(prop: GuideSceneProp, context: GuiCanvas, consumers: MultiBufferSource) {
+    private fun renderProp(prop: GuideSceneProp, context: GuiCanvas, canvas: WorldCanvas) {
         val matrices = context.graphics.pose()
         val scale = prop.scale.toFloat()
         matrices.pushPose()
@@ -506,14 +506,14 @@ internal class GuideSceneRenderer(
                 yaw = prop.yaw,
                 rotation = null,
                 matrices = matrices,
-                vertexConsumers = consumers,
+                canvas = canvas,
                 light = FULL_LIGHT,
             )
             is GuideSceneProp.ScoringStick -> MahjongScoringStickModel.render(
                 denomination = prop.denomination,
                 yaw = prop.yaw,
                 matrices = matrices,
-                vertexConsumers = consumers,
+                canvas = canvas,
                 light = FULL_LIGHT,
             )
             is GuideSceneProp.Ruler -> MahjongRulerModel.render(
@@ -521,7 +521,7 @@ internal class GuideSceneRenderer(
                 posture = prop.posture,
                 yaw = prop.yaw,
                 matrices = matrices,
-                vertexConsumers = consumers,
+                canvas = canvas,
                 light = FULL_LIGHT,
             )
         }
@@ -534,13 +534,13 @@ internal class GuideSceneRenderer(
      * @param scene 場景。
      * @param rotation 場景視角。
      * @param context GUI 繪製上下文，矩陣已套用場景視角。
-     * @param consumers 頂點緩衝。
+     * @param canvas 繪製環境。
      */
     private fun renderInfo(
         scene: GuideScene,
         rotation: Matrix4f,
         context: GuiCanvas,
-        consumers: MultiBufferSource,
+        canvas: WorldCanvas,
     ) {
         val matrices = context.graphics.pose()
         scene.tableStatus?.let { status ->
@@ -556,7 +556,7 @@ internal class GuideSceneRenderer(
             )
             matrices.pushPose()
             matrices.translate(status.x, status.y, status.z)
-            tableStatusPanel.render(content = content, matrices = matrices, consumers = consumers)
+            tableStatusPanel.render(content = content, matrices = matrices, canvas = canvas)
             matrices.popPose()
         }
         scene.roundInfo?.let { info ->
@@ -570,7 +570,7 @@ internal class GuideSceneRenderer(
                 offlinePaused = false,
                 facing = UprightPanelFacing.rotation(facingScreen, toCamera = front),
                 matrices = matrices,
-                consumers = consumers,
+                canvas = canvas,
             )
             matrices.popPose()
         }
@@ -584,7 +584,7 @@ internal class GuideSceneRenderer(
             )
             matrices.pushPose()
             matrices.translate(info.x, info.y, info.z)
-            playerInfoPanel.render(content = content, matrices = matrices, consumers = consumers) { it in info.shownSeats }
+            playerInfoPanel.render(content = content, matrices = matrices, canvas = canvas) { it in info.shownSeats }
             matrices.popPose()
         }
     }
@@ -595,13 +595,13 @@ internal class GuideSceneRenderer(
      * @param client 目前客戶端。
      * @param effects 要畫的特效。
      * @param context GUI 繪製上下文，矩陣已套用場景視角。
-     * @param consumers 頂點緩衝。
+     * @param canvas 繪製環境。
      */
     private fun renderWinEffects(
         client: Minecraft,
         effects: List<GuideSceneWinEffect>,
         context: GuiCanvas,
-        consumers: MultiBufferSource,
+        canvas: WorldCanvas,
     ) {
         if (effects.isEmpty()) return
         val geometry = winEffectGeometry
@@ -614,7 +614,7 @@ internal class GuideSceneRenderer(
                 elapsedTicks = effect.elapsedTicks,
                 seed = effect.seed,
                 matrices = matrices,
-                vertexConsumers = consumers,
+                canvas = canvas,
                 light = FULL_LIGHT,
             )
             matrices.popPose()
@@ -626,9 +626,9 @@ internal class GuideSceneRenderer(
      *
      * @param projections 要畫的圖案。
      * @param context GUI 繪製上下文，矩陣已套用場景視角。
-     * @param consumers 頂點緩衝。
+     * @param canvas 繪製環境。
      */
-    private fun renderTileProjections(projections: List<GuideSceneTileProjection>, context: GuiCanvas, consumers: MultiBufferSource) {
+    private fun renderTileProjections(projections: List<GuideSceneTileProjection>, context: GuiCanvas, canvas: WorldCanvas) {
         val matrices = context.graphics.pose()
         projections.forEach { tile ->
             val center = tile.projection.center
@@ -639,7 +639,7 @@ internal class GuideSceneRenderer(
                 projection = tile.projection,
                 size = tile.size,
                 matrices = matrices,
-                consumers = consumers,
+                canvas = canvas,
             )
             matrices.popPose()
         }
@@ -660,9 +660,9 @@ internal class GuideSceneRenderer(
      *
      * @param tile 要繪製的牌。
      * @param context GUI 繪製上下文，矩陣已套用場景視角。
-     * @param consumers 頂點緩衝。
+     * @param canvas 繪製環境。
      */
-    private fun renderTile(tile: GuideSceneTile, context: GuiCanvas, consumers: MultiBufferSource) {
+    private fun renderTile(tile: GuideSceneTile, context: GuiCanvas, canvas: WorldCanvas) {
         val matrices = context.graphics.pose()
         matrices.pushPose()
         matrices.translate(tile.x, tile.y, tile.z)
@@ -676,7 +676,7 @@ internal class GuideSceneRenderer(
         matrices.mulPose(Axis.XP.rotationDegrees(poseDegrees))
         val (offsetX, offsetY, offsetZ) = poseOffset(tile)
         matrices.translate(offsetX, offsetY, offsetZ)
-        val tileConsumers = if (tile.dimmed) MultiBufferSource { ColorScalingVertexConsumer(delegate = consumers.getBuffer(it), brightness = DIMMED_BRIGHTNESS) } else consumers
+        val tileCanvas = if (tile.dimmed) canvas.scaled(brightness = DIMMED_BRIGHTNESS) else canvas
         val overlay = if (tile.reddened) REDDENED_OVERLAY else OverlayTexture.NO_OVERLAY
         val assetKey = tile.assetKey
         if (assetKey == null) {
@@ -684,7 +684,7 @@ internal class GuideSceneRenderer(
                 appearanceId = BuiltInMinecraftTileAppearances.DEFAULT.id,
                 mode = ItemDisplayContext.HEAD,
                 matrices = matrices,
-                vertexConsumers = tileConsumers,
+                canvas = tileCanvas,
                 light = FULL_LIGHT,
                 overlay = overlay,
             )
@@ -694,11 +694,11 @@ internal class GuideSceneRenderer(
                 assetKey = assetKey,
                 mode = ItemDisplayContext.HEAD,
                 matrices = matrices,
-                vertexConsumers = tileConsumers,
+                canvas = tileCanvas,
                 light = FULL_LIGHT,
                 overlay = overlay,
             )
-            tileFaces.renderModelLabels(assetKey, matrices, tileConsumers, FULL_LIGHT)
+            tileFaces.renderModelLabels(assetKey, matrices, tileCanvas, FULL_LIGHT)
         }
         matrices.popPose()
     }
@@ -747,9 +747,9 @@ internal class GuideSceneRenderer(
         BufferUploader.drawWithShader(buffer.buildOrThrow())
         RenderSystem.enableCull()
         RenderSystem.enableDepthTest()
-        val consumers = client.renderBuffers().bufferSource()
-        outlined.forEach { (tile, _) -> renderTile(tile, context, consumers) }
-        consumers.endBatch()
+        val canvas = BatchedWorldCanvas.shared()
+        outlined.forEach { (tile, _) -> renderTile(tile, context, canvas) }
+        canvas.flush()
     }
 
     /**
@@ -846,13 +846,13 @@ internal class GuideSceneRenderer(
      * @param client 目前客戶端。
      * @param entities 要畫的生物。
      * @param context GUI 繪製上下文，矩陣已套用場景視角。
-     * @param consumers 繪製用的頂點緩衝。
+     * @param canvas 繪製環境。
      */
     private fun renderEntities(
         client: Minecraft,
         entities: List<GuideSceneEntity>,
         context: GuiCanvas,
-        consumers: MultiBufferSource,
+        canvas: WorldCanvas,
     ) {
         if (entities.isEmpty()) return
         val world = client.level ?: return
@@ -862,7 +862,7 @@ internal class GuideSceneRenderer(
         try {
             entities.forEach { figure ->
                 if (!canDraw(figure, dispatcher)) return@forEach
-                val draw = { renderEntity(figure, seat, dispatcher, context, consumers) }
+                val draw = { renderEntity(figure, seat, dispatcher, context, canvas) }
                 val guard = figure.guard
                 if (guard == null) draw() else guard.run(draw)
             }
@@ -891,14 +891,14 @@ internal class GuideSceneRenderer(
      * @param seat 坐姿使用的座位。
      * @param dispatcher 原版實體繪製器。
      * @param context GUI 繪製上下文，矩陣已套用場景視角。
-     * @param consumers 繪製用的頂點緩衝。
+     * @param canvas 繪製環境。
      */
     private fun renderEntity(
         figure: GuideSceneEntity,
         seat: Entity,
         dispatcher: EntityRenderDispatcher,
         context: GuiCanvas,
-        consumers: MultiBufferSource,
+        canvas: WorldCanvas,
     ) {
         val entity = figure.entity
         entity.stopRiding()
@@ -920,7 +920,7 @@ internal class GuideSceneRenderer(
             entity.yRotO = figure.yaw
             entity.setXRot(0f)
             entity.xRotO = 0f
-            val render = { dispatcher.render(entity, figure.x, figure.y, figure.z, figure.yaw, 1f, context.graphics.pose(), consumers, FULL_LIGHT) }
+            val render = { dispatcher.render(entity, figure.x, figure.y, figure.z, figure.yaw, 1f, context.graphics.pose(), canvas.consumers, FULL_LIGHT) }
             if (figure.alpha < 1f) SceneEntityTranslucency.render(figure.alpha, render) else render()
         } finally {
             entity.stopRiding()
@@ -953,7 +953,7 @@ internal class GuideSceneRenderer(
     /**
      * 取得屬於 [world] 的座位實體。世界改變時重建。
      *
-     * @param world 目前客戶端世界。
+     * @param world 繪製環境。
      * @return 不在世界中的座位實體。
      */
     private fun seatEntity(world: ClientLevel): Entity {

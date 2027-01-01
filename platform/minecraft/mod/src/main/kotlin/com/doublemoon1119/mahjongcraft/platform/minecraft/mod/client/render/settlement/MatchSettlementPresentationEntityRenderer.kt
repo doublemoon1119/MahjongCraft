@@ -2,6 +2,8 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.set
 
 import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.parseCanonicalUuid
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.MatchSettlementPresentationTemplate
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.CanvasEntityRenderer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.WorldCanvas
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongClientConfigStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.fitClientText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.player.ClientPlayerDisplayNameResolver
@@ -15,20 +17,14 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.set
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.settlement.MatchSettlementPlayerSnapshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.settlement.MatchSettlementPresentationEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.Identifier
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.BUILT_IN_MATCH_SETTLEMENT_TEMPLATE_KEY
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.MatchSettlementPresentationTemplateRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftMessageKeys
 import com.mojang.blaze3d.vertex.PoseStack
 import com.mojang.blaze3d.vertex.VertexConsumer
-import net.minecraft.client.gui.Font
-import net.minecraft.client.renderer.LightTexture
-import net.minecraft.client.renderer.MultiBufferSource
 import net.minecraft.client.renderer.culling.Frustum
-import net.minecraft.client.renderer.entity.EntityRenderer
 import net.minecraft.client.renderer.entity.EntityRendererProvider
 import net.minecraft.network.chat.Component
-import net.minecraft.world.inventory.InventoryMenu
 import org.joml.Matrix4f
 import kotlin.math.roundToInt
 import kotlin.math.sin
@@ -51,7 +47,7 @@ class MatchSettlementPresentationEntityRenderer(
     private val playerNames: ClientPlayerDisplayNameResolver,
     private val configStore: MahjongClientConfigStore,
     private val continueClicks: SettlementContinueClicks,
-) : EntityRenderer<MatchSettlementPresentationEntity>(context) {
+) : CanvasEntityRenderer<MatchSettlementPresentationEntity>(context) {
     private val logger = mahjongCraftLogger(MatchSettlementPresentationEntityRenderer::class)
 
     private val textRenderer = context.font
@@ -64,19 +60,18 @@ class MatchSettlementPresentationEntityRenderer(
     override fun shouldRender(entity: MatchSettlementPresentationEntity, frustum: Frustum, x: Double, y: Double, z: Double): Boolean = SettlementPanelPlacement.followsScreen(entity.managedTableId) ||
         super.shouldRender(entity, frustum, x, y, z)
 
-    override fun render(
+    override fun draw(
         entity: MatchSettlementPresentationEntity,
         yaw: Float,
         tickDelta: Float,
         matrices: PoseStack,
-        vertexConsumers: MultiBufferSource,
+        canvas: WorldCanvas,
         light: Int,
     ) {
         if (!entity.displayConfirmed || SettlementPanelPlacement.hiddenWithInterface(entity.managedTableId)) return
         // 滑鼠模式中結算面板是畫面的一部分，一律顯示。
         if (!configStore.current.presentationVisibility.matchSettlementEnabled && !SettlementPanelPlacement.followsScreen(entity.managedTableId)) return
         currentTableId = entity.managedTableId
-        super.render(entity, yaw, tickDelta, matrices, vertexConsumers, light)
         val elapsed = entity.elapsedTicks(tickDelta)
         val duration = (entity.endGameTime - entity.startGameTime).toDouble()
         if (elapsed !in 0.0..duration) return
@@ -96,12 +91,12 @@ class MatchSettlementPresentationEntityRenderer(
             bounds = SettlementPanelPlacement.Bounds(halfWidth = layout.panelHalfWidth, top = PANEL_TOP, bottom = layout.panelBottom),
         )
 
-        WorldPanelDeferral.draw(matrices, vertexConsumers) { panelMatrices, panelConsumers ->
+        WorldPanelDeferral.draw(matrices, canvas) { panelMatrices, panelCanvas ->
             // 面板在世界畫完後才畫，期間其他實體可能已改過目前的桌子，畫之前重新指定。
             currentTableId = entity.managedTableId
             panelMatrices.pushPose()
             placement.apply(panelMatrices, position)
-            renderPanel(layout, template, alpha, placement.screenShare, panelMatrices, panelConsumers)
+            renderPanel(layout, template, alpha, placement.screenShare, panelMatrices, panelCanvas)
             drawText(
                 text = Component.translatable(template.titleTranslationKey),
                 anchorX = 0f,
@@ -109,14 +104,14 @@ class MatchSettlementPresentationEntityRenderer(
                 alignment = Alignment.CENTER,
                 color = withAlpha(template.titleRgb, alpha),
                 matrices = panelMatrices,
-                consumers = panelConsumers,
+                canvas = panelCanvas,
                 scale = TITLE_SCALE,
             )
             entity.players.sortedBy(MatchSettlementPlayerSnapshot::finalRank).forEach { player ->
                 val revealIndex = revealIndexByPlayer.getValue(player.playerId)
                 val progress = rowRevealProgress(elapsed, revealIndex, entity.rowRevealIntervalTicks)
                 if (progress <= 0f) return@forEach
-                renderPlacement(player, layout, template, alpha * progress, progress, panelMatrices, panelConsumers)
+                renderPlacement(player, layout, template, alpha * progress, progress, panelMatrices, panelCanvas)
             }
             SettlementInspectHint.render(
                 font = textRenderer,
@@ -125,7 +120,7 @@ class MatchSettlementPresentationEntityRenderer(
                 panelBottom = layout.panelBottom,
                 alpha = alpha,
                 matrices = panelMatrices,
-                consumers = panelConsumers,
+                canvas = panelCanvas,
             )
             panelMatrices.popPose()
         }
@@ -140,7 +135,7 @@ class MatchSettlementPresentationEntityRenderer(
      * @param alpha 此列透明度。
      * @param revealProgress 此列揭曉進度。
      * @param matrices 目前的模型矩陣。
-     * @param consumers 提供頭像、框線與文字頂點緩衝。
+     * @param canvas 繪製環境。
      */
     private fun renderPlacement(
         player: MatchSettlementPlayerSnapshot,
@@ -149,13 +144,13 @@ class MatchSettlementPresentationEntityRenderer(
         alpha: Float,
         revealProgress: Float,
         matrices: PoseStack,
-        consumers: MultiBufferSource,
+        canvas: WorldCanvas,
     ) {
         val champion = player.finalRank == 1
         val placement = layout.placements.getValue(player.finalRank)
         val displayName = fitPlayerName(resolvePlayerName(player), placement.nameWidth)
         val rankText = Component.translatable(MinecraftMessageKeys.MATCH_SETTLEMENT_RANK, player.finalRank)
-        if (champion) renderChampionHighlight(displayName, rankText, placement.y, alpha, revealProgress, matrices, consumers)
+        if (champion) renderChampionHighlight(displayName, rankText, placement.y, alpha, revealProgress, matrices, canvas)
         val bounce = if (champion) championScale(revealProgress) else 1f
         matrices.pushPose()
         matrices.translate(placement.x, placement.y - (1f - revealProgress) * PLACEMENT_REVEAL_OFFSET, 0f)
@@ -163,7 +158,7 @@ class MatchSettlementPresentationEntityRenderer(
         val faceSize = if (champion) CHAMPION_FACE_SIZE else PLACEMENT_FACE_SIZE
         val nameY = faceSize + 4f
         val rankY = nameY + 11f
-        renderPortrait(player, -faceSize / 2f, 0f, faceSize, alpha, matrices, consumers)
+        renderPortrait(player, -faceSize / 2f, 0f, faceSize, alpha, matrices, canvas)
         drawText(
             text = Component.literal(displayName),
             anchorX = 0f,
@@ -171,7 +166,7 @@ class MatchSettlementPresentationEntityRenderer(
             alignment = Alignment.CENTER,
             color = withAlpha(if (champion) template.championRgb else NAME_RGB, alpha),
             matrices = matrices,
-            consumers = consumers,
+            canvas = canvas,
         )
         drawText(
             text = rankText,
@@ -180,7 +175,7 @@ class MatchSettlementPresentationEntityRenderer(
             alignment = Alignment.CENTER,
             color = withAlpha(if (champion) template.championRgb else template.rankRgb, alpha),
             matrices = matrices,
-            consumers = consumers,
+            canvas = canvas,
         )
         matrices.popPose()
     }
@@ -194,7 +189,7 @@ class MatchSettlementPresentationEntityRenderer(
      * @param alpha 顯示透明度。
      * @param progress 揭曉動畫進度。
      * @param matrices 目前的模型矩陣。
-     * @param consumers 提供像素幾何頂點緩衝。
+     * @param canvas 繪製環境。
      */
     private fun renderChampionHighlight(
         displayName: String,
@@ -203,34 +198,35 @@ class MatchSettlementPresentationEntityRenderer(
         alpha: Float,
         progress: Float,
         matrices: PoseStack,
-        consumers: MultiBufferSource,
+        canvas: WorldCanvas,
     ) {
-        val matrix = matrices.last().pose()
-        val buffer = consumers.getBuffer(WorldPanelRenderType.layer)
-        val settle = 1f - (1f - progress) * (1f - progress)
-        val offset = (1f - settle) * CORNER_ENTRY_OFFSET
-        val contentWidth = maxOf(CHAMPION_FACE_SIZE, textRenderer.width(displayName).toFloat(), textRenderer.width(rankText).toFloat())
-        val halfWidth = contentWidth / 2f + CHAMPION_FRAME_HORIZONTAL_PADDING
-        val left = -halfWidth - offset
-        val right = halfWidth + offset
-        val top = y - CHAMPION_FRAME_VERTICAL_PADDING - offset
-        val bottom = y + CHAMPION_CARD_HEIGHT + CHAMPION_FRAME_VERTICAL_PADDING + offset
-        val a = (alpha * 210f).roundToInt().coerceIn(0, 255)
-        renderCorner(buffer, matrix, left, top, 1f, 1f, a)
-        renderCorner(buffer, matrix, right, top, -1f, 1f, a)
-        renderCorner(buffer, matrix, left, bottom, 1f, -1f, a)
-        renderCorner(buffer, matrix, right, bottom, -1f, -1f, a)
+        canvas.geometry(matrices, WorldPanelRenderType.layer) { pose, buffer ->
+            val matrix = pose.pose()
+            val settle = 1f - (1f - progress) * (1f - progress)
+            val offset = (1f - settle) * CORNER_ENTRY_OFFSET
+            val contentWidth = maxOf(CHAMPION_FACE_SIZE, textRenderer.width(displayName).toFloat(), textRenderer.width(rankText).toFloat())
+            val halfWidth = contentWidth / 2f + CHAMPION_FRAME_HORIZONTAL_PADDING
+            val left = -halfWidth - offset
+            val right = halfWidth + offset
+            val top = y - CHAMPION_FRAME_VERTICAL_PADDING - offset
+            val bottom = y + CHAMPION_CARD_HEIGHT + CHAMPION_FRAME_VERTICAL_PADDING + offset
+            val a = (alpha * 210f).roundToInt().coerceIn(0, 255)
+            renderCorner(buffer, matrix, left, top, 1f, 1f, a)
+            renderCorner(buffer, matrix, right, top, -1f, 1f, a)
+            renderCorner(buffer, matrix, left, bottom, 1f, -1f, a)
+            renderCorner(buffer, matrix, right, bottom, -1f, -1f, a)
 
-        val starAlpha = (alpha * sin(progress * Math.PI).toFloat() * 220f).roundToInt().coerceIn(0, 255)
-        if (starAlpha > 0) {
-            val starOffsets = listOf(
-                -halfWidth - STAR_DISTANCE to 7f,
-                halfWidth + STAR_DISTANCE to 11f,
-                -halfWidth - STAR_DISTANCE * 0.65f to 31f,
-                halfWidth + STAR_DISTANCE * 0.65f to 35f,
-            )
-            starOffsets.forEach { (starX, starY) ->
-                renderQuad(buffer, matrix, starX - 1f, y + starY - 1f, starX + 1f, y + starY + 1f, starAlpha)
+            val starAlpha = (alpha * sin(progress * Math.PI).toFloat() * 220f).roundToInt().coerceIn(0, 255)
+            if (starAlpha > 0) {
+                val starOffsets = listOf(
+                    -halfWidth - STAR_DISTANCE to 7f,
+                    halfWidth + STAR_DISTANCE to 11f,
+                    -halfWidth - STAR_DISTANCE * 0.65f to 31f,
+                    halfWidth + STAR_DISTANCE * 0.65f to 35f,
+                )
+                starOffsets.forEach { (starX, starY) ->
+                    renderQuad(buffer, matrix, starX - 1f, y + starY - 1f, starX + 1f, y + starY + 1f, starAlpha)
+                }
             }
         }
     }
@@ -281,7 +277,7 @@ class MatchSettlementPresentationEntityRenderer(
      * @param alpha 顯示透明度。
      * @param screenShare 面板固定在畫面上的程度。
      * @param matrices 目前的模型矩陣。
-     * @param consumers 提供背景頂點緩衝。
+     * @param canvas 繪製環境。
      */
     private fun renderPanel(
         layout: Layout,
@@ -289,7 +285,7 @@ class MatchSettlementPresentationEntityRenderer(
         alpha: Float,
         screenShare: Float,
         matrices: PoseStack,
-        consumers: MultiBufferSource,
+        canvas: WorldCanvas,
     ) {
         SettlementPanelBackground.draw(
             left = -layout.panelHalfWidth,
@@ -301,7 +297,7 @@ class MatchSettlementPresentationEntityRenderer(
             screenShare = screenShare,
             z = PANEL_Z,
             matrices = matrices,
-            consumers = consumers,
+            canvas = canvas,
         )
     }
 
@@ -314,7 +310,7 @@ class MatchSettlementPresentationEntityRenderer(
      * @param size 頭像邊長。
      * @param alpha 頭像透明度。
      * @param matrices 目前的模型矩陣。
-     * @param consumers 提供頭像頂點緩衝。
+     * @param canvas 繪製環境。
      */
     private fun renderPortrait(
         player: MatchSettlementPlayerSnapshot,
@@ -323,7 +319,7 @@ class MatchSettlementPresentationEntityRenderer(
         size: Float,
         alpha: Float,
         matrices: PoseStack,
-        consumers: MultiBufferSource,
+        canvas: WorldCanvas,
     ) = portraitRenderer.render(
         playerId = parseCanonicalUuid(player.playerId),
         isAi = player.isAi,
@@ -333,7 +329,7 @@ class MatchSettlementPresentationEntityRenderer(
         alpha = alpha,
         z = FACE_Z,
         matrices = matrices,
-        consumers = consumers,
+        canvas = canvas,
     )
 
     /**
@@ -443,7 +439,7 @@ class MatchSettlementPresentationEntityRenderer(
      * @param alignment 水平對齊方式。
      * @param color 文字 ARGB 顏色。
      * @param matrices 目前的模型矩陣。
-     * @param consumers 提供文字頂點緩衝。
+     * @param canvas 繪製環境。
      * @param scale 文字縮放倍率。
      */
     private fun drawText(
@@ -453,7 +449,7 @@ class MatchSettlementPresentationEntityRenderer(
         alignment: Alignment,
         color: Int,
         matrices: PoseStack,
-        consumers: MultiBufferSource,
+        canvas: WorldCanvas,
         scale: Float = 1f,
     ) {
         matrices.pushPose()
@@ -465,7 +461,7 @@ class MatchSettlementPresentationEntityRenderer(
             Alignment.CENTER -> -width / 2f
             Alignment.RIGHT -> -width
         }
-        textRenderer.drawInBatch(text, x, 0f, color, false, matrices.last().pose(), consumers, Font.DisplayMode.NORMAL, 0, LightTexture.FULL_BRIGHT)
+        canvas.text(text, x, 0f, color, matrices)
         matrices.popPose()
     }
 
@@ -477,9 +473,6 @@ class MatchSettlementPresentationEntityRenderer(
      * @return 合成後的 ARGB 顏色。
      */
     private fun withAlpha(rgb: Int, alpha: Float): Int = WorldPanelRenderer.withAlpha(rgb, alpha)
-
-    /** 繪製不使用單一材質。原版規定回傳值不可為空，因此回傳方塊材質圖集。 */
-    override fun getTextureLocation(entity: MatchSettlementPresentationEntity): Identifier = InventoryMenu.BLOCK_ATLAS
 
     private enum class Alignment { LEFT, CENTER, RIGHT }
 

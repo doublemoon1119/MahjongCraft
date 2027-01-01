@@ -1,4 +1,4 @@
-package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render
+package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas
 
 import com.mojang.blaze3d.vertex.VertexConsumer
 import kotlin.math.roundToInt

@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.pan
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.RoundInfoLine
 import com.doublemoon1119.mahjongcraft.platform.minecraft.background.InterfaceBackground
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.WorldCanvas
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongClientConfigStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel.WorldPanelRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
@@ -14,7 +15,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.TileEmojiRe
 import com.mojang.blaze3d.vertex.PoseStack
 import net.minecraft.ChatFormatting
 import net.minecraft.client.Minecraft
-import net.minecraft.client.renderer.MultiBufferSource
 import net.minecraft.network.chat.Component
 import org.joml.Quaternionf
 import kotlin.uuid.Uuid
@@ -81,14 +81,14 @@ class RoundInfoPanelRenderer(
      * @param offlinePaused 是否在最後加上一行離線暫停提示。
      * @param facing 面板的轉向。
      * @param matrices 目前的模型矩陣，原點在面板中心。
-     * @param consumers 頂點緩衝。
+     * @param canvas 繪製環境。
      */
     fun render(
         lines: List<RoundInfoLine>,
         offlinePaused: Boolean,
         facing: Quaternionf,
         matrices: PoseStack,
-        consumers: MultiBufferSource,
+        canvas: WorldCanvas,
     ) {
         if (!isEnabled) return
         val textRenderer = Minecraft.getInstance().font
@@ -108,18 +108,17 @@ class RoundInfoPanelRenderer(
             color = BACKGROUND_COLOR,
             z = 0f,
             matrices = matrices,
-            consumers = consumers,
+            canvas = canvas,
         )
         texts.forEachIndexed { index, text ->
             WorldPanelRenderer.drawText(
-                renderer = textRenderer,
                 text = text,
                 x = -textRenderer.width(text) / 2.0f,
                 y = -totalHeight / 2.0f + index * lineHeight,
                 color = TEXT_COLOR,
                 z = TEXT_Z,
                 matrices = matrices,
-                consumers = consumers,
+                canvas = canvas,
             )
         }
         matrices.popPose()

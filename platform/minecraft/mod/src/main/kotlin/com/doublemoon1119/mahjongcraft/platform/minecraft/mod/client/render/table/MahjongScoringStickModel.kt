@@ -1,12 +1,10 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.table
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.WorldCanvas
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongScoringStickEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.stick.MahjongScoringStickDenomination
 import com.mojang.blaze3d.vertex.PoseStack
 import com.mojang.math.Axis
-import net.minecraft.client.Minecraft
-import net.minecraft.client.renderer.MultiBufferSource
-import net.minecraft.client.renderer.texture.OverlayTexture
 import net.minecraft.world.item.ItemDisplayContext
 
 /** 畫出一支點棒，不需要實體，也不需要在世界中。 */
@@ -31,14 +29,14 @@ object MahjongScoringStickModel {
      * @param denomination 面額。
      * @param yaw 水平朝向。
      * @param matrices 目前模型矩陣，原點在點棒底面中心。
-     * @param vertexConsumers 頂點緩衝。
+     * @param canvas 繪製環境。
      * @param light 光照。
      */
     fun render(
         denomination: MahjongScoringStickDenomination,
         yaw: Float,
         matrices: PoseStack,
-        vertexConsumers: MultiBufferSource,
+        canvas: WorldCanvas,
         light: Int,
     ) {
         matrices.pushPose()
@@ -46,7 +44,7 @@ object MahjongScoringStickModel {
         matrices.mulPose(Axis.YP.rotationDegrees(-yaw + 180.0f))
         matrices.translate(0.0, MODEL_Y_CENTER_COMPENSATION, 0.0)
         val stack = MahjongScoringStickStacks.of(denomination)
-        Minecraft.getInstance().itemRenderer.renderStatic(stack, ItemDisplayContext.HEAD, light, OverlayTexture.NO_OVERLAY, matrices, vertexConsumers, null, 0)
+        canvas.item(stack, ItemDisplayContext.HEAD, light, matrices, null, 0)
         matrices.popPose()
     }
 }

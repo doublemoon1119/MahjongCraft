@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode
 import com.doublemoon1119.mahjongcraft.platform.minecraft.background.InterfaceBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.background.fillBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.GuiCanvas
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.WorldCanvas
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongClientConfigStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.MouseModeCameraView
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.MouseModeHook
@@ -128,7 +129,7 @@ class MouseModeDicePopupRenderer(private val configStore: MahjongClientConfigSto
             matrices.scale(1f, 1f, -1f)
             // 骰子正對畫面，光也從正面照，點數那一面才不會偏暗。
             Lighting.setupForFlatItems()
-            DiceRollPanel.renderDice(client.itemRenderer, points, frame.diceScale, matrices, context.graphics.bufferSource(), LightTexture.FULL_BRIGHT)
+            DiceRollPanel.renderDice(points, frame.diceScale, matrices, WorldCanvas(context.graphics.bufferSource()), LightTexture.FULL_BRIGHT)
             matrices.popPose()
             context.graphics.flush()
             Lighting.setupFor3DItems()

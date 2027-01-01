@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.GuiCanvas
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.WorldCanvas
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.UnlitImageRenderType
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.addVertex
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.finishVertex
@@ -11,7 +12,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.Identifier
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.resourceId
 import com.mojang.blaze3d.vertex.PoseStack
 import net.minecraft.client.renderer.LightTexture
-import net.minecraft.client.renderer.MultiBufferSource
 import kotlin.math.roundToInt
 
 /**
@@ -54,22 +54,23 @@ object TileFaceRangeSeparator {
      * @param alpha 顯示透明度，會限制在 0 到 1。
      * @param z 局部深度。
      * @param matrices 目前的模型矩陣。
-     * @param consumers 提供頂點緩衝。
+     * @param canvas 繪製環境。
      */
-    fun renderWorldPanel(left: Float, centerY: Float, colorRgb: Int, alpha: Float, z: Float, matrices: PoseStack, consumers: MultiBufferSource) {
-        val buffer = consumers.getBuffer(UnlitImageRenderType.get(TEXTURE))
-        val matrix = matrices.last().pose()
-        val top = centerY - HEIGHT / 2f
-        val red = colorRgb shr 16 and 0xFF
-        val green = colorRgb shr 8 and 0xFF
-        val blue = colorRgb and 0xFF
-        val opacity = (alpha.coerceIn(0f, 1f) * 255).roundToInt()
-        fun vertex(x: Float, y: Float, u: Float, v: Float) {
-            buffer.addVertex(matrix, x, y, z).setColor(red, green, blue, opacity).setUv(u, v).setLight(LightTexture.FULL_BRIGHT).finishVertex()
+    fun renderWorldPanel(left: Float, centerY: Float, colorRgb: Int, alpha: Float, z: Float, matrices: PoseStack, canvas: WorldCanvas) {
+        canvas.geometry(matrices, UnlitImageRenderType.get(TEXTURE)) { pose, buffer ->
+            val matrix = pose.pose()
+            val top = centerY - HEIGHT / 2f
+            val red = colorRgb shr 16 and 0xFF
+            val green = colorRgb shr 8 and 0xFF
+            val blue = colorRgb and 0xFF
+            val opacity = (alpha.coerceIn(0f, 1f) * 255).roundToInt()
+            fun vertex(x: Float, y: Float, u: Float, v: Float) {
+                buffer.addVertex(matrix, x, y, z).setColor(red, green, blue, opacity).setUv(u, v).setLight(LightTexture.FULL_BRIGHT).finishVertex()
+            }
+            vertex(left, top, 0f, 0f)
+            vertex(left + WIDTH, top, 1f, 0f)
+            vertex(left + WIDTH, top + HEIGHT, 1f, 1f)
+            vertex(left, top + HEIGHT, 0f, 1f)
         }
-        vertex(left, top, 0f, 0f)
-        vertex(left + WIDTH, top, 1f, 0f)
-        vertex(left + WIDTH, top + HEIGHT, 1f, 1f)
-        vertex(left, top + HEIGHT, 0f, 1f)
     }
 }

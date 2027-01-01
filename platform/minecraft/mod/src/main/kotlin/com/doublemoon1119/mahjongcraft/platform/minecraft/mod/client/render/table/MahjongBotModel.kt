@@ -1,8 +1,9 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.table
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.BuiltInAiCharacters
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.WorldCanvas
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.WorldLayers
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientModels
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.ColorScalingVertexConsumer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.scaleKeepingNormals
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile.MahjongTileItemRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongBotArmAnimation
@@ -13,8 +14,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.BuiltInMine
 import com.mojang.blaze3d.vertex.PoseStack
 import com.mojang.math.Axis
 import net.minecraft.client.Minecraft
-import net.minecraft.client.renderer.MultiBufferSource
-import net.minecraft.client.renderer.RenderType
 import net.minecraft.client.renderer.texture.OverlayTexture
 import net.minecraft.world.inventory.InventoryMenu
 import net.minecraft.world.item.ItemDisplayContext
@@ -85,7 +84,7 @@ object MahjongBotModel {
      * @param faceAssetKey 牌體正面的牌面資源鍵。
      * @param yaw 水平朝向。
      * @param matrices 目前模型矩陣，原點在腳底。
-     * @param vertexConsumers 頂點緩衝。
+     * @param canvas 繪製環境。
      * @param light 光照。
      * @param seated 是否以坐姿繪製。
      * @param swingProgress 揮手進度，0 到 1。
@@ -96,7 +95,7 @@ object MahjongBotModel {
         faceAssetKey: String,
         yaw: Float,
         matrices: PoseStack,
-        vertexConsumers: MultiBufferSource,
+        canvas: WorldCanvas,
         light: Int,
         seated: Boolean,
         swingProgress: Float = 0f,
@@ -109,18 +108,18 @@ object MahjongBotModel {
         val idleRight = sin(idleTime + PI).toFloat() * IDLE_SWING_ANGLE
         matrices.pushPose()
         matrices.mulPose(Axis.YP.rotationDegrees(180f - yaw))
-        renderLeg(-LEG_OFFSET, hipY, seated, SEATED_LEG_SPREAD, matrices, vertexConsumers, light, alpha)
-        renderLeg(LEG_OFFSET, hipY, seated, -SEATED_LEG_SPREAD, matrices, vertexConsumers, light, alpha)
+        renderLeg(-LEG_OFFSET, hipY, seated, SEATED_LEG_SPREAD, matrices, canvas, light, alpha)
+        renderLeg(LEG_OFFSET, hipY, seated, -SEATED_LEG_SPREAD, matrices, canvas, light, alpha)
         matrices.pushPose()
         matrices.translate(0f, hipY, 0f)
-        renderLimb(arm, -ARM_OFFSET, SHOULDER_HEIGHT, idleLeft, matrices, vertexConsumers, light, alpha = alpha)
+        renderLimb(arm, -ARM_OFFSET, SHOULDER_HEIGHT, idleLeft, matrices, canvas, light, alpha = alpha)
         renderLimb(
             dimensions = arm,
             x = ARM_OFFSET,
             y = SHOULDER_HEIGHT,
             angle = swing + idleRight,
             matrices = matrices,
-            consumers = vertexConsumers,
+            canvas = canvas,
             light = light,
             yaw = MahjongBotArmAnimation.yawDegrees(swingProgress),
             roll = MahjongBotArmAnimation.rollDegrees(swingProgress),
@@ -133,7 +132,7 @@ object MahjongBotModel {
             assetKey = faceAssetKey,
             mode = ItemDisplayContext.HEAD,
             matrices = matrices,
-            vertexConsumers = vertexConsumers,
+            canvas = canvas,
             light = light,
             overlay = OverlayTexture.NO_OVERLAY,
             alpha = alpha,
@@ -150,7 +149,7 @@ object MahjongBotModel {
      * @param seated 是否正在乘坐。
      * @param spread 坐姿外展角度。
      * @param matrices 目前模型矩陣。
-     * @param consumers 頂點緩衝。
+     * @param canvas 繪製環境。
      * @param light 世界光照。
      * @param alpha 0 到 1 之間的不透明度。
      */
@@ -160,14 +159,14 @@ object MahjongBotModel {
         seated: Boolean,
         spread: Float,
         matrices: PoseStack,
-        consumers: MultiBufferSource,
+        canvas: WorldCanvas,
         light: Int,
         alpha: Float,
     ) {
         matrices.pushPose()
         matrices.translate(x, y, 0f)
         if (seated) matrices.mulPose(Axis.YP.rotationDegrees(spread))
-        renderLimb(leg, 0f, 0f, if (seated) SEATED_LEG_ANGLE else 0f, matrices, consumers, light, alpha = alpha)
+        renderLimb(leg, 0f, 0f, if (seated) SEATED_LEG_ANGLE else 0f, matrices, canvas, light, alpha = alpha)
         matrices.popPose()
     }
 
@@ -179,7 +178,7 @@ object MahjongBotModel {
      * @param y 肩膀或臀部的高度。
      * @param angle 相對直立方向的前擺角度。
      * @param matrices 目前模型矩陣。
-     * @param consumers 頂點緩衝。
+     * @param canvas 繪製環境。
      * @param light 世界光照。
      * @param yaw 手臂的水平旋轉角度。
      * @param roll 手臂向身體內側的旋轉角度。
@@ -191,7 +190,7 @@ object MahjongBotModel {
         y: Float,
         angle: Float,
         matrices: PoseStack,
-        consumers: MultiBufferSource,
+        canvas: WorldCanvas,
         light: Int,
         yaw: Float = 0f,
         roll: Float = 0f,
@@ -206,21 +205,11 @@ object MahjongBotModel {
         matrices.translate(-0.5, -1.0, -0.5)
         val client = Minecraft.getInstance()
         val model = ClientModels.find(LIMB_MODEL_ID) ?: client.modelManager.missingModel
-        client.blockRenderer.modelRenderer.renderModel(
-            matrices.last(),
-            if (alpha < 1f) {
-                ColorScalingVertexConsumer(delegate = consumers.getBuffer(RenderType.itemEntityTranslucentCull(InventoryMenu.BLOCK_ATLAS)), opacity = alpha)
-            } else {
-                consumers.getBuffer(RenderType.entityCutout(InventoryMenu.BLOCK_ATLAS))
-            },
-            null,
-            model,
-            1f,
-            1f,
-            1f,
-            light,
-            OverlayTexture.NO_OVERLAY,
-        )
+        if (alpha < 1f) {
+            canvas.scaled(opacity = alpha).bakedModel(model, WorldLayers.itemEntityTranslucentCull(InventoryMenu.BLOCK_ATLAS), light, OverlayTexture.NO_OVERLAY, matrices)
+        } else {
+            canvas.bakedModel(model, WorldLayers.entityCutout(InventoryMenu.BLOCK_ATLAS), light, OverlayTexture.NO_OVERLAY, matrices)
+        }
         matrices.popPose()
     }
 

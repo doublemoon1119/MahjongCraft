@@ -1,9 +1,9 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.BatchedWorldCanvas
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.ShaderShadowPass
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.framePartialTick
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.immediateBuffers
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.withIdentityModelView
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongTableStatusEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.status.TableStatusPages
@@ -31,7 +31,7 @@ class TableStatusPanelPass(private val panel: TableStatusPanelRenderer) {
     private val drawn = mutableSetOf<Int>()
 
     /** 在實體之前繪製時使用的緩衝。原版的緩衝這時可能有其他模組還沒畫的內容，不能替它們提早畫出。 */
-    private val buffers by lazy { immediateBuffers(BUFFER_CAPACITY) }
+    private val canvas by lazy { BatchedWorldCanvas.separate(BUFFER_CAPACITY) }
 
     /**
      * 登記繪製的時間點。
@@ -75,10 +75,10 @@ class TableStatusPanelPass(private val panel: TableStatusPanelRenderer) {
                 matrices.last().pose().set(cameraRotation)
                 matrices.last().normal().set(Matrix3f(cameraRotation))
                 matrices.translate(offset.x, offset.y, offset.z)
-                panel.render(content = contentOf(entity, camera, tickDelta), matrices = matrices, consumers = buffers)
+                panel.render(content = contentOf(entity, camera, tickDelta), matrices = matrices, canvas = canvas)
                 drawn += entity.id
             }
-            buffers.endBatch()
+            canvas.flush()
         }
     }
 

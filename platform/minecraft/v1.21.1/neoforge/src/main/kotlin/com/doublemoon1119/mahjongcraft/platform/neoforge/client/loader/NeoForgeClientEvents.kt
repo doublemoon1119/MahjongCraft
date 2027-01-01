@@ -1,7 +1,9 @@
 package com.doublemoon1119.mahjongcraft.platform.neoforge.client.loader
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.metadata.v0.MinecraftModMetadata
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.BatchedWorldCanvas
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.GuiCanvas
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.WorldCanvas
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.PlayerHudHidingHook
@@ -16,7 +18,6 @@ import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.client.multiplayer.ClientLevel
 import net.minecraft.client.player.LocalPlayer
-import net.minecraft.client.renderer.MultiBufferSource
 import net.minecraft.client.renderer.ShaderInstance
 import net.minecraft.commands.CommandSourceStack
 import net.minecraft.network.protocol.game.ServerboundInteractPacket
@@ -226,10 +227,10 @@ object NeoForgeClientEvents : ClientEvents {
         listen<ScreenEvent.Render.Post> { event -> listener(event.screen, GuiCanvas(event.guiGraphics), event.mouseX, event.mouseY) }
     }
 
-    override fun onWorldRenderBeforeDebug(listener: (PoseStack, MultiBufferSource, Camera) -> Unit) {
+    override fun onWorldRenderBeforeDebug(listener: (PoseStack, WorldCanvas, Camera) -> Unit) {
         listen<RenderLevelStageEvent> { event ->
             if (event.stage == RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES) {
-                listener(event.poseStack, Minecraft.getInstance().renderBuffers().bufferSource(), event.camera)
+                listener(event.poseStack, BatchedWorldCanvas.shared(), event.camera)
             }
         }
     }

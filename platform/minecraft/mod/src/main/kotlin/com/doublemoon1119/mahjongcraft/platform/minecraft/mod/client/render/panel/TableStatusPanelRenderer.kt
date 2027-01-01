@@ -7,6 +7,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.background.BackgroundS
 import com.doublemoon1119.mahjongcraft.platform.minecraft.background.InterfaceBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.background.BackgroundImage
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.background.InterfaceBackgroundImages
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.WorldCanvas
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongClientConfigStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel.WorldPanelRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.time.RealTimeClientMonotonicClock
@@ -32,7 +33,6 @@ import net.minecraft.ChatFormatting
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.Font
 import net.minecraft.client.renderer.LightTexture
-import net.minecraft.client.renderer.MultiBufferSource
 import net.minecraft.network.chat.Component
 import kotlin.math.PI
 import kotlin.math.abs
@@ -83,27 +83,27 @@ class TableStatusPanelRenderer(
      *
      * @param content 這一幀的內容。
      * @param matrices 目前的模型矩陣，原點在桌面正中央。
-     * @param consumers 頂點緩衝。
+     * @param canvas 繪製環境。
      */
-    internal fun render(content: TableStatusPanelContent, matrices: PoseStack, consumers: MultiBufferSource) {
+    internal fun render(content: TableStatusPanelContent, matrices: PoseStack, canvas: WorldCanvas) {
         val image = InterfaceBackgroundImages.select(InterfaceBackground.WORLD_TABLE_STATUS)?.image
         val hasImage = image != null
         val millis = clock.now().inWholeMilliseconds
-        val canvas = Canvas(matrices, consumers, millis)
+        val surface = Canvas(matrices, canvas, millis)
         val pulse = pulseAt(millis.toDouble())
         val seatYaws = seatYaws(content)
-        onSide(matrices, yaw = 0f) { drawBase(image, canvas) }
+        onSide(matrices, yaw = 0f) { drawBase(image, surface) }
         seatYaws.forEachIndexed { seat, yaw ->
             onSide(matrices, yaw) {
                 val opacity = content.turnOpacity(seat)
-                if (opacity > 0f) drawTurnMarker(pulse, opacity, hasImage, canvas)
-                if (seat == content.dealerSeat) canvas.rect(DEALER_LEFT, DEALER_TOP, DEALER_RIGHT, DEALER_BOTTOM, DEALER_COLOR)
+                if (opacity > 0f) drawTurnMarker(pulse, opacity, hasImage, surface)
+                if (seat == content.dealerSeat) surface.rect(DEALER_LEFT, DEALER_TOP, DEALER_RIGHT, DEALER_BOTTOM, DEALER_COLOR)
             }
         }
         // 文字在所有底色之後才送出，不會被後畫的半透明圖形蓋住。
-        content.seats.zip(seatYaws).forEach { (seat, yaw) -> onSide(matrices, yaw) { drawSeatTexts(seat, canvas) } }
+        content.seats.zip(seatYaws).forEach { (seat, yaw) -> onSide(matrices, yaw) { drawSeatTexts(seat, surface) } }
         val page = content.page
-        if (page is TableStatusPages.Page.Text) onSide(matrices, content.viewerYaw) { drawCenterTexts(page, content.remainingCount, canvas) }
+        if (page is TableStatusPages.Page.Text) onSide(matrices, content.viewerYaw) { drawCenterTexts(page, content.remainingCount, surface) }
     }
 
     /**
@@ -141,7 +141,7 @@ class TableStatusPanelRenderer(
      * 畫底圖，沒有底圖時畫底色、框線與四個角落的斜線。
      *
      * @param image 資源包提供的底圖。沒有時為 null。
-     * @param canvas 繪製目標。
+     * @param canvas 繪製環境。
      */
     private fun drawBase(image: BackgroundImage?, canvas: Canvas) {
         if (image != null) {
@@ -166,7 +166,7 @@ class TableStatusPanelRenderer(
      * @param pulse 目前的亮度。
      * @param opacity 淡入淡出的不透明度。
      * @param hasImage 資源包是否提供底圖，底圖的框線較粗。
-     * @param canvas 繪製目標。
+     * @param canvas 繪製環境。
      */
     private fun drawTurnMarker(pulse: Float, opacity: Float, hasImage: Boolean, canvas: Canvas) {
         val outer = HALF - if (hasImage) IMAGE_LINE else OUTER_LINE
@@ -181,7 +181,7 @@ class TableStatusPanelRenderer(
      * 畫一家的風位與分數。
      *
      * @param seat 這一家的資料。
-     * @param canvas 繪製目標。
+     * @param canvas 繪製環境。
      */
     private fun drawSeatTexts(seat: TableStatusSeat, canvas: Canvas) {
         val color = if (seat.isFinished) FINISHED_TEXT_COLOR else TEXT_COLOR
@@ -195,7 +195,7 @@ class TableStatusPanelRenderer(
      *
      * @param page 目前的文字頁。
      * @param remainingCount 剩餘張數。沒有時為 null。
-     * @param canvas 繪製目標。
+     * @param canvas 繪製環境。
      */
     private fun drawCenterTexts(page: TableStatusPages.Page.Text, remainingCount: Int?, canvas: Canvas) {
         page.lines.forEachIndexed { index, line ->
@@ -216,10 +216,10 @@ class TableStatusPanelRenderer(
      * 在面板平面上依送出順序疊圖形，文字略高於平面。
      *
      * @property matrices 目前的模型矩陣。
-     * @property consumers 頂點緩衝。
+     * @property world 繪製環境。
      * @property millis 目前時間的毫秒數，決定放不下的文字捲動到哪裡。
      */
-    private class Canvas(val matrices: PoseStack, private val consumers: MultiBufferSource, private val millis: Long) {
+    private class Canvas(val matrices: PoseStack, private val world: WorldCanvas, private val millis: Long) {
         /** 畫矩形。 */
         fun rect(left: Float, top: Float, right: Float, bottom: Float, color: Int) = quad(left, top, right, top, right, bottom, left, bottom, color)
 
@@ -233,29 +233,31 @@ class TableStatusPanelRenderer(
 
         /** 畫滿整個面板的底圖。 */
         fun image(image: BackgroundImage) {
-            val buffer = consumers.getBuffer(TablePanelRenderType.image(image.texture))
-            BackgroundSlicer.slice(image.scaling, 2 * HALF, 2 * HALF).forEach { (x, y) ->
-                buffer.vertex(x.start - HALF, y.start - HALF, OPAQUE_WHITE, x.textureStart, y.textureStart)
-                buffer.vertex(x.start - HALF, y.end - HALF, OPAQUE_WHITE, x.textureStart, y.textureEnd)
-                buffer.vertex(x.end - HALF, y.end - HALF, OPAQUE_WHITE, x.textureEnd, y.textureEnd)
-                buffer.vertex(x.end - HALF, y.start - HALF, OPAQUE_WHITE, x.textureEnd, y.textureStart)
+            world.geometry(matrices, TablePanelRenderType.image(image.texture)) { pose, buffer ->
+                BackgroundSlicer.slice(image.scaling, 2 * HALF, 2 * HALF).forEach { (x, y) ->
+                    buffer.vertex(pose, x.start - HALF, y.start - HALF, OPAQUE_WHITE, x.textureStart, y.textureStart)
+                    buffer.vertex(pose, x.start - HALF, y.end - HALF, OPAQUE_WHITE, x.textureStart, y.textureEnd)
+                    buffer.vertex(pose, x.end - HALF, y.end - HALF, OPAQUE_WHITE, x.textureEnd, y.textureEnd)
+                    buffer.vertex(pose, x.end - HALF, y.start - HALF, OPAQUE_WHITE, x.textureEnd, y.textureStart)
+                }
             }
         }
 
         /** 以左上、右上、右下、左下四個頂點畫四邊形。 */
         fun quad(x1: Float, y1: Float, x2: Float, y2: Float, x3: Float, y3: Float, x4: Float, y4: Float, color: Int) {
             val faint = isFaint(color ushr 24)
-            val buffer = consumers.getBuffer(if (faint) TablePanelRenderType.faintColor else TablePanelRenderType.color)
-            fun corner(x: Float, y: Float) = if (faint) buffer.faintVertex(x, y, color) else buffer.vertex(x, y, color)
-            corner(x1, y1)
-            corner(x4, y4)
-            corner(x3, y3)
-            corner(x2, y2)
+            world.geometry(matrices, if (faint) TablePanelRenderType.faintColor else TablePanelRenderType.color) { pose, buffer ->
+                fun corner(x: Float, y: Float) = if (faint) buffer.faintVertex(pose, x, y, color) else buffer.vertex(pose, x, y, color)
+                corner(x1, y1)
+                corner(x4, y4)
+                corner(x3, y3)
+                corner(x2, y2)
+            }
         }
 
         /** 送出一個頂點。純色圖形的貼圖全白，取哪個位置都一樣。 */
-        private fun VertexConsumer.vertex(x: Float, y: Float, color: Int, u: Float = 0.5f, v: Float = 0.5f) {
-            addVertex(matrices.last().pose(), x, y, 0f)
+        private fun VertexConsumer.vertex(pose: PoseStack.Pose, x: Float, y: Float, color: Int, u: Float = 0.5f, v: Float = 0.5f) {
+            addVertex(pose.pose(), x, y, 0f)
                 .setColor(color ushr 16 and 0xFF, color ushr 8 and 0xFF, color and 0xFF, color ushr 24)
                 .setUv(u, v)
                 .setLight(LightTexture.FULL_BRIGHT)
@@ -263,8 +265,8 @@ class TableStatusPanelRenderer(
         }
 
         /** 送出 [TablePanelRenderType.faintColor] 的一個頂點。 */
-        private fun VertexConsumer.faintVertex(x: Float, y: Float, color: Int) {
-            addVertex(matrices.last().pose(), x, y, 0f)
+        private fun VertexConsumer.faintVertex(pose: PoseStack.Pose, x: Float, y: Float, color: Int) {
+            addVertex(pose.pose(), x, y, 0f)
                 .setColor(color ushr 16 and 0xFF, color ushr 8 and 0xFF, color and 0xFF, color ushr 24)
                 .finishVertex()
         }
@@ -278,14 +280,13 @@ class TableStatusPanelRenderer(
             matrices.translate(x, y, -TEXT_LIFT)
             matrices.scale(scale, scale, scale)
             WorldPanelRenderer.drawText(
-                renderer = font,
                 text = shown,
                 x = -(font.width(shown) - 1) / 2f,
                 y = -WorldPanelRenderer.VISIBLE_TEXT_HEIGHT / 2f,
                 color = color,
                 z = 0f,
                 matrices = matrices,
-                consumers = consumers,
+                canvas = world,
             )
             matrices.popPose()
         }

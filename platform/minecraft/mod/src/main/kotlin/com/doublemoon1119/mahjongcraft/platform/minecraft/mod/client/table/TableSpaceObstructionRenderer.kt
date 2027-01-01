@@ -3,8 +3,6 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.table
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.dimensionId
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientEvents
 import net.minecraft.client.Minecraft
-import net.minecraft.client.renderer.LevelRenderer
-import net.minecraft.client.renderer.RenderType
 import net.minecraft.world.phys.AABB
 
 /**
@@ -21,12 +19,11 @@ class TableSpaceObstructionRenderer(
      * @param events 登記用戶端事件用的事件來源。
      */
     fun registerEvents(events: ClientEvents) {
-        events.onWorldRenderBeforeDebug { matrices, consumers, cameraState ->
+        events.onWorldRenderBeforeDebug { matrices, canvas, cameraState ->
             val world = Minecraft.getInstance().level ?: return@onWorldRenderBeforeDebug
             val cells = store.cellsIn(world.dimensionId)
             if (cells.isEmpty()) return@onWorldRenderBeforeDebug
             val camera = cameraState.position
-            val lines = consumers.getBuffer(RenderType.lines())
             cells.forEach { cell ->
                 val box = AABB(
                     cell.x.toDouble(),
@@ -36,7 +33,7 @@ class TableSpaceObstructionRenderer(
                     cell.y + 1.0,
                     cell.z + 1.0,
                 ).inflate(OUTLINE_INFLATION).move(-camera.x, -camera.y, -camera.z)
-                LevelRenderer.renderLineBox(matrices, lines, box, RED, GREEN, BLUE, ALPHA)
+                canvas.lineBox(box, RED, GREEN, BLUE, ALPHA, matrices)
             }
         }
     }

@@ -1,6 +1,6 @@
 @file:Suppress("EXTENSION_SHADOWED_BY_MEMBER")
 
-package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla
+package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas
 
 import com.mojang.blaze3d.vertex.PoseStack
 import com.mojang.blaze3d.vertex.VertexConsumer

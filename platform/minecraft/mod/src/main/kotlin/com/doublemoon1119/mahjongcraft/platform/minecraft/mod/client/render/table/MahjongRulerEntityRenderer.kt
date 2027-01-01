@@ -1,10 +1,9 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.table
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.CanvasEntityRenderer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.WorldCanvas
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongRulerEntity
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.Identifier
 import com.mojang.blaze3d.vertex.PoseStack
-import net.minecraft.client.renderer.MultiBufferSource
-import net.minecraft.client.renderer.entity.EntityRenderer
 import net.minecraft.client.renderer.entity.EntityRendererProvider
 
 /**
@@ -14,27 +13,23 @@ import net.minecraft.client.renderer.entity.EntityRendererProvider
  */
 class MahjongRulerEntityRenderer(
     context: EntityRendererProvider.Context,
-) : EntityRenderer<MahjongRulerEntity>(context) {
-    override fun render(
+) : CanvasEntityRenderer<MahjongRulerEntity>(context) {
+    override fun draw(
         entity: MahjongRulerEntity,
         yaw: Float,
         tickDelta: Float,
         matrices: PoseStack,
-        vertexConsumers: MultiBufferSource,
+        canvas: WorldCanvas,
         light: Int,
     ) {
-        super.render(entity, yaw, tickDelta, matrices, vertexConsumers, light)
         if (entity.isInvisible) return
         MahjongRulerModel.render(
             color = entity.color,
             posture = entity.posture,
             yaw = entity.yRot,
             matrices = matrices,
-            vertexConsumers = vertexConsumers,
+            canvas = canvas,
             light = light,
         )
     }
-
-    /** 牌尺使用一張純白貼圖，顏色由頂點決定。 */
-    override fun getTextureLocation(entity: MahjongRulerEntity): Identifier = MahjongRulerModel.TEXTURE
 }
