@@ -8,6 +8,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.Exha
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.ExhaustiveDrawSettlementStatusLabels
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.settlement.v0.ExhaustiveDrawSettlementStatusLabelsDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.automatic.AutomaticControlDisplayRegistryImpl
+import com.doublemoon1119.mahjongcraft.platform.minecraft.catalogue.DefaultRuleConfigs
 import com.doublemoon1119.mahjongcraft.platform.minecraft.catalogue.RuleCatalogueRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.DecisionStatusDisplayNameRegistryImpl
@@ -122,7 +123,7 @@ class MinecraftPresentationRegistriesTest {
         tileDisplayNameRegistry = TileDisplayNameRegistryImpl(),
         tileEmojiRegistry = TileEmojiRegistryImpl(),
         tileLabelRegistry = TileLabelRegistryImpl(),
-        ruleCatalogueRegistry = RuleCatalogueRegistryImpl(ExtensionFailurePolicy.Default),
+        ruleCatalogueRegistry = RuleCatalogueRegistryImpl(ExtensionFailurePolicy.Default, DefaultRuleConfigs { null }),
         gameActionVocabularyRegistry = GameActionVocabularyRegistryImpl(),
         automaticControlDisplayRegistry = AutomaticControlDisplayRegistryImpl(),
         decisionStatusDisplayNameRegistry = DecisionStatusDisplayNameRegistryImpl(),

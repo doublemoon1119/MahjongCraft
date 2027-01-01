@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.rules.taiwan.platform.minecraft
 
-import com.doublemoon1119.mahjongcraft.logic.compatibility.RemoveIn
+import com.doublemoon1119.mahjongcraft.logic.base.FlowerTiles
 import com.doublemoon1119.mahjongcraft.logic.judgment.WaitingTileAvailabilityIds
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.metadata.MahjongCraftMetadata
@@ -29,7 +29,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.Ro
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.RuleCatalogueRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.RuleModuleDisplayNameRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.TableTileLayoutProfileRegistrar
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.TileDisplayNameRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.WinCelebrationShowcaseRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.WinSettlementPresentationTemplateRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.rule.v0.RuleModuleDisplayNameDefinition
@@ -56,14 +55,12 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.RoundInfo
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.RoundInfoLineProviderDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.BuiltInMinecraftTileAppearanceIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MinecraftRuleTileAppearanceDefinition
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MinecraftTileAssetDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableAddedKanPlacement
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableDiscardArea
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableMeldArea
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableTileLayoutProfile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableTileLayoutProfileDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableWallStagger
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TileDisplayNameDefinition
 import com.doublemoon1119.mahjongcraft.rules.taiwan.flow.TaiwanRoundOutcomeIds
 import com.doublemoon1119.mahjongcraft.rules.taiwan.flow.TaiwanStatisticsItems
 import com.doublemoon1119.mahjongcraft.rules.taiwan.flow.TaiwanWinSettlementIds
@@ -74,7 +71,6 @@ import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanExhaustiv
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanPlayerTileAreaIds
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanPublicIndicatorIds
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanRuleModuleIds
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tile.TaiwanTileTypes
 import com.doublemoon1119.mahjongcraft.rules.taiwan.platform.minecraft.achievement.TaiwanGameAchievementResolver
 import com.doublemoon1119.mahjongcraft.rules.taiwan.platform.minecraft.catalogue.TaiwanCatalogueProvider
 import com.doublemoon1119.mahjongcraft.rules.taiwan.platform.minecraft.text.TaiwanTranslationKeys
@@ -92,25 +88,6 @@ object TaiwanMinecraftMahjongExtension : MinecraftMahjongExtension {
 
     override fun registerTileAssets(registry: MinecraftTileAssetRegistrar) {
         registry.register(MinecraftRuleTileAppearanceDefinition(TaiwanRuleModuleIds.TAIWAN, BuiltInMinecraftTileAppearanceIds.DEFAULT))
-        registerFlowerAssets(registry)
-    }
-
-    /**
-     * 登記台灣麻將花牌的圖片。
-     *
-     * @param registry 要登記的牌面圖片 registry。
-     */
-    @RemoveIn("0.5.0", "Use FlowerTiles in the rule, keep its seat winds, and read taiwan/* tiles of older saves and replays.")
-    @Suppress("DEPRECATION")
-    private fun registerFlowerAssets(registry: MinecraftTileAssetRegistrar) {
-        registry.register(MinecraftTileAssetDefinition(TaiwanTileTypes.SPRING, "flower_spring"))
-        registry.register(MinecraftTileAssetDefinition(TaiwanTileTypes.SUMMER, "flower_summer"))
-        registry.register(MinecraftTileAssetDefinition(TaiwanTileTypes.AUTUMN, "flower_autumn"))
-        registry.register(MinecraftTileAssetDefinition(TaiwanTileTypes.WINTER, "flower_winter"))
-        registry.register(MinecraftTileAssetDefinition(TaiwanTileTypes.PLUM, "flower_plum"))
-        registry.register(MinecraftTileAssetDefinition(TaiwanTileTypes.ORCHID, "flower_orchid"))
-        registry.register(MinecraftTileAssetDefinition(TaiwanTileTypes.BAMBOO, "flower_bamboo"))
-        registry.register(MinecraftTileAssetDefinition(TaiwanTileTypes.CHRYSANTHEMUM, "flower_chrysanthemum"))
     }
 
     override fun registerRuleModuleDisplayNames(registry: RuleModuleDisplayNameRegistrar) {
@@ -278,29 +255,6 @@ object TaiwanMinecraftMahjongExtension : MinecraftMahjongExtension {
         )
     }
 
-    /** 花牌以文字列出時（例如牌譜的補花紀錄）顯示牌名。 */
-    override fun registerTileDisplayNames(registry: TileDisplayNameRegistrar) {
-        registerFlowerNames(registry)
-    }
-
-    /**
-     * 登記台灣麻將花牌的牌名。
-     *
-     * @param registry 要登記的牌名 registry。
-     */
-    @RemoveIn("0.5.0", "Use FlowerTiles in the rule, keep its seat winds, and read taiwan/* tiles of older saves and replays.")
-    @Suppress("DEPRECATION")
-    private fun registerFlowerNames(registry: TileDisplayNameRegistrar) {
-        registry.register(TileDisplayNameDefinition(TaiwanTileTypes.SPRING, TaiwanTranslationKeys.TILE_SPRING))
-        registry.register(TileDisplayNameDefinition(TaiwanTileTypes.SUMMER, TaiwanTranslationKeys.TILE_SUMMER))
-        registry.register(TileDisplayNameDefinition(TaiwanTileTypes.AUTUMN, TaiwanTranslationKeys.TILE_AUTUMN))
-        registry.register(TileDisplayNameDefinition(TaiwanTileTypes.WINTER, TaiwanTranslationKeys.TILE_WINTER))
-        registry.register(TileDisplayNameDefinition(TaiwanTileTypes.PLUM, TaiwanTranslationKeys.TILE_PLUM))
-        registry.register(TileDisplayNameDefinition(TaiwanTileTypes.ORCHID, TaiwanTranslationKeys.TILE_ORCHID))
-        registry.register(TileDisplayNameDefinition(TaiwanTileTypes.BAMBOO, TaiwanTranslationKeys.TILE_BAMBOO))
-        registry.register(TileDisplayNameDefinition(TaiwanTileTypes.CHRYSANTHEMUM, TaiwanTranslationKeys.TILE_CHRYSANTHEMUM))
-    }
-
     override fun registerGameConfigPresentations(registry: GameConfigPresentationRegistrar) {
         registry.register(taiwanGameConfigPresentation())
     }
@@ -310,14 +264,13 @@ object TaiwanMinecraftMahjongExtension : MinecraftMahjongExtension {
         registry.register(TaiwanCatalogueProvider())
     }
 
-    @Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
     override fun registerTableTileLayoutProfiles(registry: TableTileLayoutProfileRegistrar) {
         // 一位玩家最多補出一副牌的全部花牌。
         registry.register(
             definition = TableTileLayoutProfileDefinition(
                 ruleModuleId = TaiwanRuleModuleIds.TAIWAN,
                 profile = TAIWAN_TABLE_TILE_LAYOUT,
-                setAsideTileLimit = TaiwanTileTypes.ALL.size,
+                setAsideTileLimit = FlowerTiles.ALL.size,
             ),
         )
     }

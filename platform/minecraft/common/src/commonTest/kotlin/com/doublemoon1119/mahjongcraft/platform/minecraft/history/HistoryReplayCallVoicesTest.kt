@@ -1,9 +1,9 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.history
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryActionTypeKeys
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryReplayFactDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryReplayTransactionDto
-import com.doublemoon1119.mahjongcraft.format.protocol.model.RuleDecisionTimingDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.sound.GameActionSoundPresentationRegistryImpl
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.action.RiichiGameAction
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleModuleIds
@@ -226,7 +226,7 @@ class HistoryReplayCallVoicesTest {
      */
     private fun round(vararg removals: Pair<Int, List<Int>>): HistoryReplayFactDto = HistoryReplayFactDto.TileReplacementRound(
         typeKey = "tile_replacement_round_resolved",
-        timing = RuleDecisionTimingDto.ROUND_START,
+        timing = RuleDecisionTiming.ROUND_START.name,
         round = 1,
         removals = removals.map { (seat, tiles) -> HistoryReplayFactDto.TileReplacementRound.Removal(seat, tiles) },
     )

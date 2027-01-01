@@ -20,6 +20,7 @@ import com.doublemoon1119.mahjongcraft.logic.module.WinExtraPaymentContext
 import com.doublemoon1119.mahjongcraft.logic.module.WinResolutionResult
 import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
 import com.doublemoon1119.mahjongcraft.logic.table.MatchProgressionPolicy
+import com.doublemoon1119.mahjongcraft.logic.table.PlainDiscardPile
 import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionClassification
 import com.doublemoon1119.mahjongcraft.logic.table.RoundTransitionContext
 import com.doublemoon1119.mahjongcraft.logic.table.RoundTransitionDirective
@@ -31,7 +32,6 @@ import com.doublemoon1119.mahjongcraft.logic.table.TilePose
 import com.doublemoon1119.mahjongcraft.logic.tile.component.BuiltInTileComponents
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TileAreaEntry
 import com.doublemoon1119.mahjongcraft.logic.tile.component.TileFaceAccess
-import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.component.SichuanDiscardPile
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.component.SichuanPlayerComponents
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.component.SichuanTableComponents
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanPlayerTileAreaIds
@@ -115,8 +115,7 @@ class SichuanRuleModule(
     override fun createActionScoringPolicy(): ActionScoringPolicy = SichuanKanScoringPolicy(config.scoreConfig)
 
     /** 建立四川麻將的牌河。 */
-    @Suppress("DEPRECATION") // 0.5.0 改用 PlainDiscardPile 之前仍使用這個牌河。
-    override fun createDiscardPile(): SichuanDiscardPile = SichuanDiscardPile()
+    override fun createDiscardPile(): PlainDiscardPile = PlainDiscardPile()
 
     /** 建立依設定判斷七對的向聽數計算器。 */
     override fun createShantenCalculator(): SichuanShantenCalculator = SichuanShantenCalculator(sevenPairs = config.sevenPairs)

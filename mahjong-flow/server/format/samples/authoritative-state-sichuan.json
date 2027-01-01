@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "state": {
     "rooms": {},
     "games": {
@@ -150,7 +150,7 @@
               "lastDrawn": null
             },
             "discardPile": {
-              "typeKey": "mahjongcraft:sichuan/discard_pile",
+              "typeKey": "mahjongcraft:discard_pile",
               "payload": {
                 "entries": [
                   {
@@ -460,7 +460,7 @@
               "lastDrawn": null
             },
             "discardPile": {
-              "typeKey": "mahjongcraft:sichuan/discard_pile",
+              "typeKey": "mahjongcraft:discard_pile",
               "payload": {
                 "entries": [
                   {
@@ -720,7 +720,7 @@
               "lastDrawn": null
             },
             "discardPile": {
-              "typeKey": "mahjongcraft:sichuan/discard_pile",
+              "typeKey": "mahjongcraft:discard_pile",
               "payload": {
                 "entries": [
                   {
@@ -959,7 +959,7 @@
               "lastDrawn": null
             },
             "discardPile": {
-              "typeKey": "mahjongcraft:sichuan/discard_pile",
+              "typeKey": "mahjongcraft:discard_pile",
               "payload": {
                 "entries": [
                   {
@@ -2260,7 +2260,7 @@
       }
     },
     "historyRecordingState": {
-      "formatVersion": 1,
+      "formatVersion": 2,
       "nextSequenceByMatchId": {},
       "pendingEvents": [],
       "firstMissingSequenceByMatchId": {},

@@ -340,7 +340,7 @@ class DrawTileUseCaseTest {
             tableState: TableState,
             ruleModule: MahjongRuleModule<*>,
         ): RuleDecisionStep? = RuleDecisionStep("test:before_draw", 0, mapOf(tableState.players.first().id to RuleDecisionInputSpec.Confirmation))
-            .takeIf { timing == RuleDecisionTiming.DRAW_FOLLOW_UP && tableState.turnPhase == TurnPhase.AwaitingDraw }
+            .takeIf { timing == RuleDecisionTiming.BEFORE_DRAW }
 
         override fun resolve(
             tableState: TableState,

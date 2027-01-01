@@ -23,30 +23,6 @@ object TaiwanTranslationKeys {
     /** 宣告聽牌在操作說明中的文字。 */
     const val ACTION_DECLARE_READY_DESCRIPTION: String = "mahjongcraft.taiwan.action.declare_ready.description"
 
-    /** 花牌「春」的名稱。 */
-    const val TILE_SPRING: String = "mahjongcraft.taiwan.tile.spring"
-
-    /** 花牌「夏」的名稱。 */
-    const val TILE_SUMMER: String = "mahjongcraft.taiwan.tile.summer"
-
-    /** 花牌「秋」的名稱。 */
-    const val TILE_AUTUMN: String = "mahjongcraft.taiwan.tile.autumn"
-
-    /** 花牌「冬」的名稱。 */
-    const val TILE_WINTER: String = "mahjongcraft.taiwan.tile.winter"
-
-    /** 花牌「梅」的名稱。 */
-    const val TILE_PLUM: String = "mahjongcraft.taiwan.tile.plum"
-
-    /** 花牌「蘭」的名稱。 */
-    const val TILE_ORCHID: String = "mahjongcraft.taiwan.tile.orchid"
-
-    /** 花牌「竹」的名稱。 */
-    const val TILE_BAMBOO: String = "mahjongcraft.taiwan.tile.bamboo"
-
-    /** 花牌「菊」的名稱。 */
-    const val TILE_CHRYSANTHEMUM: String = "mahjongcraft.taiwan.tile.chrysanthemum"
-
     /** 局況資訊的圈風與局數行。 */
     const val ROUND_INFO_TITLE: String = "mahjongcraft.taiwan.round_info.title"
 
@@ -137,14 +113,6 @@ object TaiwanTranslationKeys {
         ACTION_REVEAL_FLOWER_DESCRIPTION,
         ACTION_DECLARE_READY,
         ACTION_DECLARE_READY_DESCRIPTION,
-        TILE_SPRING,
-        TILE_SUMMER,
-        TILE_AUTUMN,
-        TILE_WINTER,
-        TILE_PLUM,
-        TILE_ORCHID,
-        TILE_BAMBOO,
-        TILE_CHRYSANTHEMUM,
         ROUND_INFO_TITLE,
         ROUND_INFO_TABLE_WIND,
         ROUND_INFO_TABLE_HAND,

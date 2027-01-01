@@ -28,7 +28,6 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementDetai
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementQuantity
 import com.doublemoon1119.mahjongcraft.format.protocol.conversion.platform.DefaultNetworkDtoRegistries
 import com.doublemoon1119.mahjongcraft.format.protocol.conversion.toDto
-import com.doublemoon1119.mahjongcraft.format.protocol.model.RuleDecisionTimingDto
 import com.doublemoon1119.mahjongcraft.format.protocol.model.toDto
 import com.doublemoon1119.mahjongcraft.format.protocol.snapshot.toDto
 import com.doublemoon1119.mahjongcraft.logic.base.MeldType
@@ -119,10 +118,10 @@ class HistoryReplayMapperTest {
                 HistoryReplayFactDto.KnownAction("known", 0, "discard", listOf(1), listOf(2, 3), "test:action"),
                 HistoryReplayFactDto.ActionScored("scored", 1, "kan", null, "test:kan_payment", mapOf(1 to 300, 2 to -300), 0),
                 HistoryReplayFactDto.Reaction("reaction", "pon", 2),
-                HistoryReplayFactDto.RuleDecision("decision", RuleDecisionTimingDto.ROUND_START, "test:step", 1, "test:next", actorSeat = 3, optionId = "test:option", passed = false),
+                HistoryReplayFactDto.RuleDecision("decision", RuleDecisionTiming.ROUND_START.name, "test:step", 1, "test:next", actorSeat = 3, optionId = "test:option", passed = false),
                 HistoryReplayFactDto.TileReplacementRound(
                     typeKey = "replacement",
-                    timing = RuleDecisionTimingDto.ROUND_START,
+                    timing = RuleDecisionTiming.ROUND_START.name,
                     round = 2,
                     removals = listOf(HistoryReplayFactDto.TileReplacementRound.Removal(seat = 1, tiles = listOf(4, 5))),
                 ),

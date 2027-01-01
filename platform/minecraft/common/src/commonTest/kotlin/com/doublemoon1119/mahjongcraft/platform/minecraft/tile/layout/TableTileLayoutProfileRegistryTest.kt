@@ -2,6 +2,8 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout
 
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
 import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallLayout
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableFacing
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableSeatLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableAddedKanPlacement
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableDiscardArea
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableMeldArea
@@ -20,6 +22,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
+import kotlin.uuid.Uuid
 /** 驗證桌面牌位配置的登記、查詢與內建規則的登記。 */
 class TableTileLayoutProfileRegistryTest {
     /** 已登記的規則取得自己的配置，未登記的規則取得標準配置。 */
@@ -110,29 +113,54 @@ class TableTileLayoutProfileRegistryTest {
     }
 
     /**
-     * 散放的牌河避開桌面局況的中央方塊就排不出位置時，改放進中央方塊，仍登記得進去，也列為已棄用。
-     * 連中央方塊都放不下一張牌時，開局前依實際的牌牆拒絕：同樣的配置配上更長的牌牆就放得下。
-     * 牌牆沒有實際擺出來時也依規則的牌牆布局判斷，與擺牌時一致。規則沒有牌牆布局時，中央那一排公開牌再占去剩下的位置。
+     * 標準牌牆下，散放的牌河避開桌面局況的中央方塊就排不出位置的配置，登記時就被拒絕，訊息寫出規則與調整方式。
+     * 開局前依實際的牌牆再檢查一次：同樣的配置配上更長的牌牆就放得下。牌牆沒有實際擺出來時也依規則的牌牆布局判斷，與擺牌時一致。
+     * 規則沒有牌牆布局時，中央那一排公開牌再占去剩下的位置。
      */
     @Test
-    fun `scattered rivers use the centre block before the match is refused`() {
+    fun `scattered rivers without room outside the centre block are rejected`() {
         fun profile(inset: Double) = TableTileLayoutProfile(wallInset = inset, discardArea = TableDiscardArea.SCATTERED)
         val registry = TableTileLayoutProfileRegistryImpl()
-        registry.register(TableTileLayoutProfileDefinition("example:full", profile(NO_ROOM_INSET)))
-        registry.register(TableTileLayoutProfileDefinition("example:centre", profile(CENTRE_BLOCK_INSET)))
+        val error = assertFailsWith<IllegalArgumentException> { registry.register(TableTileLayoutProfileDefinition("example:full", profile(NO_ROOM_INSET))) }
+        assertTrue(listOf("example:full", "lower the wall inset or the wall yaw").all { it in error.message.orEmpty() }, error.message)
+        val closed = assertFailsWith<IllegalArgumentException> { registry.register(TableTileLayoutProfileDefinition("example:closed", profile(NOTHING_FITS_INSET))) }
+        assertTrue("lower the wall inset or the wall yaw" in closed.message.orEmpty(), closed.message)
         registry.register(TableTileLayoutProfileDefinition("example:roomy", profile(inset = 0.0)))
-        assertEquals(setOf("example:full", "example:centre"), registry.centreDiscardReasons().keys)
-        assertFailsWith<IllegalArgumentException> { MahjongTileTableLayout.requireScatterRoom(profile(NO_ROOM_INSET), MahjongTileTableLayout.STANDARD_WALL_STACKS_PER_SIDE, centerRowTileLimit = 0) }
+        assertEquals(setOf("example:roomy"), registry.registrationKeys)
         MahjongTileTableLayout.requireScatterRoom(profile(NO_ROOM_INSET), VERY_LONG_WALL_STACKS, centerRowTileLimit = 0)
 
         val walled = RiichiRuleModule(RiichiRuleModuleIds.RIICHI, RiichiRuleConfig())
         assertTrue(MahjongTileTableLayout.tableFitProblem(walled, playerCount = 4, tileLayout = profile(NO_ROOM_INSET)) != null)
-        assertNull(MahjongTileTableLayout.tableFitProblem(walled, playerCount = 4, tileLayout = profile(CENTRE_BLOCK_INSET)))
+        assertNull(MahjongTileTableLayout.tableFitProblem(walled, playerCount = 4, tileLayout = profile(FITTING_INSET)))
 
         val longWallNotBuilt = WalllessRule(wallStacks = VERY_LONG_WALL_STACKS)
         assertNull(MahjongTileTableLayout.tableFitProblem(longWallNotBuilt, playerCount = 4, tileLayout = profile(NO_ROOM_INSET)))
-        assertTrue(MahjongTileTableLayout.tableFitProblem(WalllessRule(wallStacks = null), playerCount = 4, tileLayout = profile(CENTRE_BLOCK_INSET)) != null)
+        assertTrue(MahjongTileTableLayout.tableFitProblem(WalllessRule(wallStacks = null), playerCount = 4, tileLayout = profile(FITTING_INSET)) != null)
         assertNull(MahjongTileTableLayout.tableFitProblem(WalllessRule(wallStacks = null), playerCount = 4, tileLayout = profile(inset = 0.0)))
+    }
+
+    /** 放不下牌的配置不能開局，但舊版本已經開局的對局與牌譜仍能擺出每一張捨牌。桌心也放不下時疊在一起。 */
+    @Test
+    fun `rounds that an earlier version started without room still place every discard`() {
+        val discards = List(DISCARD_COUNT) { index -> ScatteredDiscardEntry(tileId = Uuid.random(), seatIndex = index % 4, isTaken = false) }
+        fun positions(inset: Double) = MahjongTileTableLayout.scatteredDiscardPlacements(
+            controllerX = 0,
+            controllerY = 0,
+            controllerZ = 0,
+            tableFacing = MahjongTableFacing.NORTH,
+            seatLayout = MahjongTableSeatLayout.forPlayerCount(4),
+            tileLayout = TableTileLayoutProfile(wallInset = inset, discardArea = TableDiscardArea.SCATTERED),
+            wallStacksPerSide = null,
+            centerRowTileLimit = 0,
+            patternSeed = ScatteredDiscardLayout.PATTERN_SEEDS.first(),
+            discards = discards,
+        )
+
+        listOf(NO_ROOM_INSET, NOTHING_FITS_INSET).forEach { inset ->
+            val placements = positions(inset)
+            assertEquals(discards.map { it.tileId }.toSet(), placements.keys)
+            assertEquals(DISCARD_COUNT, placements.values.map { Triple(it.x, it.y, it.z) }.toSet().size, "inset $inset")
+        }
     }
 
     /**
@@ -152,13 +180,12 @@ class TableTileLayoutProfileRegistryTest {
         }
     }
 
-    /** 內建規則整齊排列的牌河都放得下角落，散放的牌河都避得開桌子中央，沒有已棄用的配置。 */
+    /** 內建規則整齊排列的牌河都放得下角落，散放的牌河都登記得進去。 */
     @Test
-    fun `built in rules fit the corner and keep the centre free`() {
+    fun `built in rows fit the corner`() {
         val registry = TableTileLayoutProfileRegistryImpl()
         BundledMinecraftTestExtensions.all.forEach { it.registerTableTileLayoutProfiles(registry) }
 
-        assertEquals(emptyMap(), registry.centreDiscardReasons())
         val rows = (registry.registrationKeys.map(registry::profileFor) + TableTileLayoutProfile.STANDARD).filter { it.discardArea == TableDiscardArea.ROWS }
         rows.forEach { assertTrue(MahjongTileTableLayout.discardCornerFits(it), "$it") }
     }
@@ -220,11 +247,17 @@ class TableTileLayoutProfileRegistryTest {
         /** 比標準牌牆長得多的墩數。 */
         const val VERY_LONG_WALL_STACKS = 21
 
-        /** 標準牌牆下，散放的牌河在桌心與牌牆之間一張牌都放不下的內縮距離。 */
-        const val NO_ROOM_INSET = 0.7
+        /** 標準牌牆下，散放的牌河避開中央方塊就排不出位置的內縮距離。 */
+        const val NO_ROOM_INSET = 0.58
 
-        /** 散放的牌河只有放進中央方塊才排得出位置的內縮距離。 */
-        const val CENTRE_BLOCK_INSET = 0.58
+        /** 連桌心都排不出位置的內縮。 */
+        const val NOTHING_FITS_INSET = 1.0
+
+        /** 一局打出的捨牌張數。 */
+        const val DISCARD_COUNT = 24
+
+        /** 標準牌牆下，散放的牌河在中央方塊以外還有位置，但容不下再多一排公開牌的內縮距離。 */
+        const val FITTING_INSET = 0.56
 
         /** 縮小的牌。 */
         const val SMALL_SCALE = 0.6

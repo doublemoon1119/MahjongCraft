@@ -1,9 +1,9 @@
 package com.doublemoon1119.mahjongcraft.rules.taiwan.logic.declaration
 
+import com.doublemoon1119.mahjongcraft.logic.base.FlowerTiles
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.judgment.ShantenResult
 import com.doublemoon1119.mahjongcraft.logic.judgment.ShantenTestFixtures.handOf
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tile.TaiwanTileTypes
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeHandFactory
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -44,10 +44,9 @@ class TaiwanShantenKnownCasesTest {
 
     /** 花牌不參與向聽計算，加入整套花牌前後結果應相同。 */
     @Test
-    @Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
     fun `flowers do not affect shanten`() {
         val hand = FakeHandFactory.create(listOf(m(1), m(1), m(1)))
-        val withFlowers = FakeHandFactory.create(hand.standingTiles.map { it.tile } + TaiwanTileTypes.createAll())
+        val withFlowers = FakeHandFactory.create(hand.standingTiles.map { it.tile } + FlowerTiles.ALL.map(Tile::Extension))
 
         assertEquals(calculator.calculate(hand), calculator.calculate(withFlowers))
     }

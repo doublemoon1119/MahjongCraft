@@ -136,17 +136,21 @@ core extension behavior through one adapter. For example, see the Minecraft guid
 
 ## Rule Decision Windows
 
-- A rule decision resolver is asked at five timings, and returns a step only when players should choose:
+- A rule decision resolver is asked at six timings, and returns a step only when players should choose:
   - `ROUND_START`: after the deal; play starts once the window closes.
   - `DRAW_FOLLOW_UP`: after the rule's follow-ups to a draw, such as replacing flower tiles, have been
     applied and before ordinary play resumes; the rule finishes those follow-ups once the window closes.
+  - `BEFORE_DRAW`: before the current player draws from the wall; the draw follows once the window closes,
+    unless the rule ended the round. The rule is asked again after the window, so `resolve` has to leave
+    a mark in table state that makes `begin` return `null`; otherwise the same window opens again.
   - `BEFORE_EXHAUSTIVE_DRAW`: the wall has run out and before the ordinary draw is settled; the draw is
     settled once the window closes.
   - `WIN_CONTINUES`: after a win that does not end the round; the remaining players continue once the
     window closes.
   - `ROUND_END`: after the round is settled; the next round, or the end of the match, follows once the
     window closes.
-- Return `null` for every timing the rule does not use. A resolver that only checks its own options and
+- Return `null` for every timing the rule does not use. `RuleDecisionTiming` may gain timings in any version,
+  so a `when` needs an `else`. A resolver that only checks its own options and
   ignores the timing opens the same choice at every one of them.
 - A window holds every step from opening until the last step resolves. Each step gets its own window ID;
   a submission naming another window is rejected, even when the step ID repeats. Do not rely on step IDs

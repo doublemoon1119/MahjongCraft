@@ -12,7 +12,6 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryWi
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryWinnerDetails
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
 import com.doublemoon1119.mahjongcraft.format.protocol.conversion.platform.DefaultNetworkDtoRegistries
-import com.doublemoon1119.mahjongcraft.format.protocol.model.RuleDecisionTimingDto
 import com.doublemoon1119.mahjongcraft.format.protocol.model.SuitDto
 import com.doublemoon1119.mahjongcraft.format.protocol.model.TileDto
 import com.doublemoon1119.mahjongcraft.format.protocol.model.TileFaceViewDto
@@ -50,7 +49,7 @@ class HistoryQueryDtosTest {
 
         val dto = events.toDto(DefaultNetworkDtoRegistries()).transactions.single().facts.single()
 
-        assertEquals(RuleDecisionTimingDto.BEFORE_EXHAUSTIVE_DRAW, (dto as HistoryReplayFactDto.RuleDecision).timing)
+        assertEquals(RuleDecisionTiming.BEFORE_EXHAUSTIVE_DRAW.name, (dto as HistoryReplayFactDto.RuleDecision).timing)
     }
 
     /** 獨立牌面不需局內牌目錄，轉換與傳輸仍保留擴充牌種、外觀、順序及重複值。 */
@@ -125,10 +124,10 @@ class HistoryQueryDtosTest {
         val facts = listOf<HistoryReplayFactDto>(
             HistoryReplayFactDto.KnownAction("a", 0, "discard", listOf(1), listOf(2), null),
             HistoryReplayFactDto.Reaction("r", "pon", 1),
-            HistoryReplayFactDto.RuleDecision("p", RuleDecisionTimingDto.BEFORE_EXHAUSTIVE_DRAW, "deal", 0, "draw", actorSeat = 1, optionId = "test:option", passed = true),
+            HistoryReplayFactDto.RuleDecision("p", RuleDecisionTiming.BEFORE_EXHAUSTIVE_DRAW.name, "deal", 0, "draw", actorSeat = 1, optionId = "test:option", passed = true),
             HistoryReplayFactDto.TileReplacementRound(
                 typeKey = "t",
-                timing = RuleDecisionTimingDto.ROUND_START,
+                timing = RuleDecisionTiming.ROUND_START.name,
                 round = 2,
                 removals = listOf(HistoryReplayFactDto.TileReplacementRound.Removal(seat = 0, tiles = listOf(4, 5))),
             ),

@@ -7,6 +7,10 @@ Changes to the MahjongCraft storage modules. The rules for versions and for this
 
 ### Breaking changes
 
+- Uses the logic library 0.5.0 and the flow library 0.5.0, which have breaking changes.
+- Pending history events are stored as version 2 of the format library 0.5.0. Events that 0.4.x stored stay as they are and
+  are upgraded while they are read. Version 0.4.x cannot read the new events and keeps them.
+
 ### Deprecated
 
 ## 0.4.2 - 2027-01-01

@@ -15,6 +15,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.v0.RuleC
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.v0.RuleCatalogueLabel
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.v0.RuleCatalogueTileGroup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.v0.RuleCatalogueTileGroupRole
+import com.doublemoon1119.mahjongcraft.platform.minecraft.catalogue.DefaultRuleConfigs
 import com.doublemoon1119.mahjongcraft.platform.minecraft.catalogue.RuleCatalogueRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.catalogue.RuleCatalogueResolution
 import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.BuiltInMinecraftMahjongExtension
@@ -135,7 +136,6 @@ class RiichiCatalogueProviderTest {
         val provider = RiichiCatalogueProvider(
             ruleModuleId = RiichiRuleModuleIds.THREE_PLAYER,
             configClass = ThreePlayerRiichiRuleConfig::class,
-            defaultConfig = ::ThreePlayerRiichiRuleConfig,
         )
         assertNull(provider.catalogue(RiichiRuleConfig()))
         assertNull(RiichiCatalogueProvider().catalogue(ThreePlayerRiichiRuleConfig()))
@@ -211,7 +211,7 @@ class RiichiCatalogueProviderTest {
     /** 一般說明仍標記為預設配置，台麻不冒用日麻目錄。 */
     @Test
     fun `built in registration resolves only riichi and remains frozen`() {
-        val registry = RuleCatalogueRegistryImpl(ExtensionFailurePolicy.Default)
+        val registry = RuleCatalogueRegistryImpl(ExtensionFailurePolicy.Default, DefaultRuleConfigs { RiichiRuleConfig() })
         RiichiMinecraftMahjongExtension.registerRuleCatalogues(registry)
         registry.freeze()
         assertTrue(assertIs<RuleCatalogueResolution.Available>(registry.resolve(RiichiRuleModuleIds.RIICHI)).usesDefaultConfig)
@@ -257,7 +257,6 @@ class RiichiCatalogueProviderTest {
         val provider = RiichiCatalogueProvider(
             ruleModuleId = RiichiRuleModuleIds.THREE_PLAYER,
             configClass = ThreePlayerRiichiRuleConfig::class,
-            defaultConfig = ::ThreePlayerRiichiRuleConfig,
         )
         val config = ThreePlayerRiichiRuleConfig()
         val wallTiles = ThreePlayerRiichiRuleModule(RiichiRuleModuleIds.THREE_PLAYER, config)
@@ -386,5 +385,4 @@ private fun exampleMeld(group: RuleCatalogueTileGroup): Meld {
 private fun threePlayerProvider(): RiichiCatalogueProvider = RiichiCatalogueProvider(
     ruleModuleId = RiichiRuleModuleIds.THREE_PLAYER,
     configClass = ThreePlayerRiichiRuleConfig::class,
-    defaultConfig = ::ThreePlayerRiichiRuleConfig,
 )

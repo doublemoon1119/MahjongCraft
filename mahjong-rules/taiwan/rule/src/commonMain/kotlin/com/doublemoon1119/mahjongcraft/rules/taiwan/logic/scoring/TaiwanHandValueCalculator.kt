@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.rules.taiwan.logic.scoring
 
+import com.doublemoon1119.mahjongcraft.logic.base.FlowerTiles
 import com.doublemoon1119.mahjongcraft.logic.base.MeldType
 import com.doublemoon1119.mahjongcraft.logic.base.StandardTiles
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
@@ -18,7 +19,6 @@ import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tai.standard.calculate
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tai.standard.calculateTaiwanAllTriplets
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tai.standard.calculateTaiwanConcealedTriplets
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tai.standard.calculateTaiwanFlush
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tile.TaiwanTileTypes
 
 /**
  * 計算台灣麻將五面子一雀頭的台數，從全部拆法選出最高的合法結果。
@@ -74,11 +74,10 @@ class TaiwanHandValueCalculator(private val config: TaiwanRuleConfig) : HandValu
      * @param context 計台輸入。
      * @return 資料可用於標準型計台時為true。
      */
-    @Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
     private fun validTiles(context: TaiwanHandValueContext): Boolean {
         val all = context.hand.allTiles.map { it.tile } + context.winningTile
         if (all.any { it !is Tile.Numeric && it !is Tile.Honor } || all.groupingBy { it }.eachCount().values.any { it > 4 }) return false
-        if (context.flowers.distinct().size != context.flowers.size || context.flowers.any { !TaiwanTileTypes.isFlower(it) }) return false
+        if (context.flowers.distinct().size != context.flowers.size || context.flowers.any { !FlowerTiles.isFlower(it) }) return false
         if (!config.useFlowerTiles && context.flowers.isNotEmpty()) return false
         val situation = context.situation
         if (situation.isRobbingKong && context.isTsumo) return false

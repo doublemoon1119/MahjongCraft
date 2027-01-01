@@ -20,10 +20,6 @@ import com.doublemoon1119.mahjongcraft.rules.sichuan.platform.minecraft.text.Sic
 class SichuanCatalogueProvider : RuleCatalogueProvider {
     override val ruleModuleId: String = SichuanRuleModuleIds.SICHUAN
 
-    /** 建立一般說明使用的四川麻將預設設定。 */
-    @Suppress("OVERRIDE_DEPRECATION")
-    override fun defaultRuleConfig(): MahjongRuleConfig = SichuanRuleConfig()
-
     /**
      * 依四川麻將設定建立圖鑑。
      *

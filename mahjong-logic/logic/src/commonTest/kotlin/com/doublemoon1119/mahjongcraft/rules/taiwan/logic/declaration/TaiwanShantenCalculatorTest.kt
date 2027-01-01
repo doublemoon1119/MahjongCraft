@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.rules.taiwan.logic.declaration
 
+import com.doublemoon1119.mahjongcraft.logic.base.FlowerTiles
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.judgment.ShantenResult
 import com.doublemoon1119.mahjongcraft.logic.judgment.ShantenTestFixtures.assertDrawProperties
@@ -7,7 +8,6 @@ import com.doublemoon1119.mahjongcraft.logic.judgment.ShantenTestFixtures.fullWa
 import com.doublemoon1119.mahjongcraft.logic.judgment.ShantenTestFixtures.handOf
 import com.doublemoon1119.mahjongcraft.logic.judgment.ShantenTestFixtures.randomCompleteTiles
 import com.doublemoon1119.mahjongcraft.logic.judgment.ShantenTestFixtures.randomHand
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tile.TaiwanTileTypes
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeHandFactory
 import kotlin.random.Random
 import kotlin.test.Test
@@ -119,10 +119,9 @@ class TaiwanShantenCalculatorTest {
 
     /** 驗證台灣花牌 Extension 不會參與向聽數計算。 */
     @Test
-    @Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
     fun `test taiwan flower extensions are ignored`() {
         val emptyHand = FakeHandFactory.create(emptyList())
-        val flowerHand = FakeHandFactory.create(TaiwanTileTypes.createAll())
+        val flowerHand = FakeHandFactory.create(FlowerTiles.ALL.map(Tile::Extension))
 
         assertEquals(calculator.calculate(emptyHand), calculator.calculate(flowerHand))
     }

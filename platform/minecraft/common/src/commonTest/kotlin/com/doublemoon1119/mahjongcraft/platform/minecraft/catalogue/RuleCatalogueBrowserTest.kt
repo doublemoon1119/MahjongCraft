@@ -50,7 +50,7 @@ class RuleCatalogueBrowserTest {
         )
 
         assertEquals(PROVIDER_C, browser.snapshot(::translate).selectedRuleModuleId)
-        val fallback = RuleCatalogueBrowser(RuleCatalogueRegistryImpl(ExtensionFailurePolicy.Default), names(), listOf(PROVIDER_D))
+        val fallback = RuleCatalogueBrowser(RuleCatalogueRegistryImpl(ExtensionFailurePolicy.Default, DefaultRuleConfigs { null }), names(), listOf(PROVIDER_D))
         assertEquals(PROVIDER_D, fallback.snapshot(::translate).selectedRuleModuleId)
     }
 
@@ -121,7 +121,7 @@ class RuleCatalogueBrowserTest {
         assertEquals(
             expected = RuleCatalogueBrowseStatus.MISSING_PROVIDER,
             actual = RuleCatalogueBrowser(
-                catalogues = RuleCatalogueRegistryImpl(ExtensionFailurePolicy.Default),
+                catalogues = RuleCatalogueRegistryImpl(ExtensionFailurePolicy.Default, DefaultRuleConfigs { null }),
                 ruleNames = names(),
                 knownRuleIds = listOf(PROVIDER_A),
                 context = RuleCatalogueBrowseContext(PROVIDER_A),
@@ -141,7 +141,7 @@ class RuleCatalogueBrowserTest {
         assertTrue(noResults.setSearch("not-present"))
         assertEquals(RuleCatalogueBrowseStatus.NO_RESULTS, noResults.snapshot(::translate).status)
 
-        val noRules = RuleCatalogueBrowser(RuleCatalogueRegistryImpl(ExtensionFailurePolicy.Default), names(), emptyList())
+        val noRules = RuleCatalogueBrowser(RuleCatalogueRegistryImpl(ExtensionFailurePolicy.Default, DefaultRuleConfigs { null }), names(), emptyList())
         assertEquals(RuleCatalogueBrowseStatus.NO_RULES, noRules.snapshot(::translate).status)
     }
 
@@ -406,7 +406,7 @@ class RuleCatalogueBrowserTest {
     @Test
     fun `invalid known and context identifiers are rejected`() {
         assertFailsWith<IllegalArgumentException> {
-            RuleCatalogueBrowser(RuleCatalogueRegistryImpl(ExtensionFailurePolicy.Default), names(), listOf("invalid"))
+            RuleCatalogueBrowser(RuleCatalogueRegistryImpl(ExtensionFailurePolicy.Default, DefaultRuleConfigs { null }), names(), listOf("invalid"))
         }
         assertFailsWith<IllegalArgumentException> {
             RuleCatalogueBrowseContext("invalid")
@@ -440,7 +440,10 @@ class RuleCatalogueBrowserTest {
      * @param failurePolicy 判斷來源失敗能否隔離。
      * @return 可供瀏覽器解析的 registry。
      */
-    private fun registry(vararg providers: RecordingProvider, failurePolicy: ExtensionFailurePolicy = ExtensionFailurePolicy.Default): RuleCatalogueRegistry = RuleCatalogueRegistryImpl(failurePolicy).also { registry ->
+    private fun registry(vararg providers: RecordingProvider, failurePolicy: ExtensionFailurePolicy = ExtensionFailurePolicy.Default): RuleCatalogueRegistry = RuleCatalogueRegistryImpl(
+        failurePolicy = failurePolicy,
+        defaultConfigs = DefaultRuleConfigs { ruleModuleId -> providers.find { it.ruleModuleId == ruleModuleId }?.createDefaultConfig() },
+    ).also { registry ->
         providers.forEach(registry::register)
     }
 
@@ -505,8 +508,7 @@ class RuleCatalogueBrowserTest {
         val received = mutableListOf<MahjongRuleConfig>()
 
         /** 回傳測試用預設配置並記錄呼叫。 */
-        @Suppress("OVERRIDE_DEPRECATION")
-        override fun defaultRuleConfig(): MahjongRuleConfig {
+        fun createDefaultConfig(): MahjongRuleConfig {
             defaultCalls++
             return defaultConfig
         }

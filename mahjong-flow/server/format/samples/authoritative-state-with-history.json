@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "state": {
     "rooms": {},
     "games": {
@@ -2259,7 +2259,7 @@
       }
     },
     "historyRecordingState": {
-      "formatVersion": 1,
+      "formatVersion": 2,
       "nextSequenceByMatchId": {
         "00000000-0000-0000-0000-000000000142": 16
       },

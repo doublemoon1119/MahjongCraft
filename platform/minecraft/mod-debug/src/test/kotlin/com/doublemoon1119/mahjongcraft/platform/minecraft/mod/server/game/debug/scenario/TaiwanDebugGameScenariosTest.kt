@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.scenario
 
+import com.doublemoon1119.mahjongcraft.logic.base.FlowerTiles
 import com.doublemoon1119.mahjongcraft.logic.base.MeldType
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.judgment.ShantenResult
@@ -18,7 +19,6 @@ import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanRuleModul
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.declaration.TaiwanShantenCalculator
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.flower.TaiwanFlowerFlow
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tai.TaiwanTaiType
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tile.TaiwanTileTypes
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -34,7 +34,6 @@ class TaiwanDebugGameScenariosTest {
 
     /** 莊家先摸開門牌，再逐輪補花：莊家兩輪共三張、下家與上家各一張。之後下家摸到的花補到的又是花。 */
     @Test
-    @Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
     fun `flower replacement scenario chains opening and mid-game replacements`() {
         val (state) = build("mahjongcraft:taiwan/debug/flower_replacement")
         val dealer = state.dealerIndex
@@ -44,9 +43,9 @@ class TaiwanDebugGameScenariosTest {
         val opened = assertIs<TaiwanFlowerFlow.Result.Completed>(TaiwanFlowerFlow.process(drawn.tableState, openingOrder(state)))
 
         assertEquals(listOf(3, 1, 0, 1), (0 until PLAYERS).map { offset -> flowerCount(opened.tableState, dealer + offset) })
-        assertTrue(!TaiwanTileTypes.isFlower(drawn.tile.tile))
-        assertTrue(TaiwanTileTypes.isFlower(opened.tableState.tileWall.getAllTiles().first().tile))
-        assertTrue(TaiwanTileTypes.isFlower(opened.tableState.reservedWallTiles.first().tile))
+        assertTrue(!FlowerTiles.isFlower(drawn.tile.tile))
+        assertTrue(FlowerTiles.isFlower(opened.tableState.tileWall.getAllTiles().first().tile))
+        assertTrue(FlowerTiles.isFlower(opened.tableState.reservedWallTiles.first().tile))
     }
 
     /** 呼叫者當莊家、起手一張花。摸開門牌後補一次花就結束，補到的牌與開門牌都不是花，其他人沒有花。 */
@@ -89,7 +88,6 @@ class TaiwanDebugGameScenariosTest {
      * 補花規則把最後一張補牌留在摸牌位；開局流程再把閒家的補牌併入立牌，那一步由自動測試在遊戲中確認。
      */
     @Test
-    @Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
     fun `unsorted replacements scenario waits for a non-dealer invoker with no drawn tile`() {
         val (state, invokerId) = build("mahjongcraft:taiwan/debug/unsorted_replacements")
 
@@ -98,16 +96,15 @@ class TaiwanDebugGameScenariosTest {
         assertNotEquals(invokerId, state.players[state.dealerIndex].id)
         assertEquals(TaiwanTaiType.EightFlowers, opened.pending.opportunity.taiResult.type)
         assertEquals(invokerId, opened.pending.opportunity.winnerId)
-        assertEquals(TaiwanTileTypes.ALL.size, state.players.single { it.id == invokerId }.hand.allTiles.count { TaiwanTileTypes.isFlower(it.tile) })
+        assertEquals(FlowerTiles.ALL.size, state.players.single { it.id == invokerId }.hand.allTiles.count { FlowerTiles.isFlower(it.tile) })
         val paused = opened.pending.tableState.players.single { it.id == invokerId }.hand
         val replacementIds = opened.steps.filterIsInstance<TileReplacementRounds.Step.Replaced>().filter { it.playerId == invokerId }.flatMap { step -> step.tiles.map { it.id } }
-        assertEquals(TaiwanTileTypes.ALL.size, replacementIds.size)
+        assertEquals(FlowerTiles.ALL.size, replacementIds.size)
         assertEquals(replacementIds, (paused.tiles + listOfNotNull(paused.lastDrawn)).takeLast(replacementIds.size).map { it.id })
     }
 
     /** 呼叫者起手聽牌，沒有任何人起手有花。 */
     @Test
-    @Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
     fun `ready declaration scenario deals the invoker a ready hand without opening flowers`() {
         val (state, invokerId) = build("mahjongcraft:taiwan/debug/ready_declaration")
         val invoker = state.players.single { it.id == invokerId }
@@ -115,13 +112,12 @@ class TaiwanDebugGameScenariosTest {
 
         assertEquals(READY_HAND_SIZE, sixteen.tiles.size)
         assertIs<ShantenResult.Tenpai>(TaiwanShantenCalculator().calculate(sixteen))
-        assertTrue(state.players.none { player -> player.hand.allTiles.any { TaiwanTileTypes.isFlower(it.tile) } })
+        assertTrue(state.players.none { player -> player.hand.allTiles.any { FlowerTiles.isFlower(it.tile) } })
         assertIs<TaiwanFlowerFlow.Result.Completed>(TaiwanFlowerFlow.process(state, openingOrder(state)))
     }
 
     /** 呼叫者剛摸到牌。活牌只剩一張花，其餘七張花已在花區。下家摸到那張花後沒有牌可以補。 */
     @Test
-    @Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
     fun `last tile flower scenario leaves one flower and no replacement`() {
         val (state, invokerId) = build("mahjongcraft:taiwan/debug/last_tile_flower")
         val drawer = state.players[(state.players.indexOfFirst { it.id == invokerId } + 1) % PLAYERS]
@@ -135,14 +131,13 @@ class TaiwanDebugGameScenariosTest {
             physicalWallLayout = state.physicalWallLayout?.retainOnly(state.reservedWallTiles.mapTo(mutableSetOf()) { it.id }),
         )
 
-        assertTrue(TaiwanTileTypes.isFlower(lastTile.tile))
+        assertTrue(FlowerTiles.isFlower(lastTile.tile))
         assertEquals(SEVEN, (0 until PLAYERS).sumOf { flowerCount(state, it) })
         assertIs<TaiwanFlowerFlow.Result.Exhausted>(TaiwanFlowerFlow.process(drawn, listOf(drawer.id)))
     }
 
     /** 上家剛打出白，呼叫者已碰發、中。碰白後上家成為大三元的包牌者，活牌最前端交錯排著一、四萬，花在活牌尾端。 */
     @Test
-    @Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
     fun `pao scenario lets the invoker pon the third dragon from the upstream player`() {
         val (state, invokerId) = build("mahjongcraft:taiwan/debug/before_pao_pon")
         val config = state.config as TaiwanRuleConfig
@@ -164,7 +159,7 @@ class TaiwanDebugGameScenariosTest {
             expected = List(PAO_WINNING_DRAWS) { index -> Tile.Numeric(Tile.Suit.Character, if (index % 2 == 0) 4 else 1) },
             actual = state.tileWall.getAllTiles().take(PAO_WINNING_DRAWS).map { it.tile },
         )
-        assertTrue(state.tileWall.getAllTiles().takeLast(TaiwanTileTypes.ALL.size).all { TaiwanTileTypes.isFlower(it.tile) })
+        assertTrue(state.tileWall.getAllTiles().takeLast(FlowerTiles.ALL.size).all { FlowerTiles.isFlower(it.tile) })
 
         val module = TaiwanRuleModule(TaiwanRuleModuleIds.TAIWAN, config)
         val direction = state.relativeDirectionOf(invokerId, discarder.id)
@@ -175,7 +170,6 @@ class TaiwanDebugGameScenariosTest {
 
     /** 副露擁擠情境：呼叫者有三組明槓、一組碰與八張花，可以碰上家打出的白。全桌不到四個槓，其他人不能碰或胡。 */
     @Test
-    @Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
     fun `crowded melds scenario offers a fifth meld without four kongs`() {
         val (state, invokerId) = build("mahjongcraft:taiwan/debug/crowded_melds")
         val invoker = state.players.single { it.id == invokerId }
@@ -185,7 +179,7 @@ class TaiwanDebugGameScenariosTest {
 
         assertEquals(listOf(MeldType.OpenKan, MeldType.OpenKan, MeldType.OpenKan, MeldType.Pon), invoker.hand.melds.map { it.type })
         assertTrue(invoker.hand.melds.all { meld -> meld.tiles.map { it.tile }.distinct().size == 1 && meld.sourceTile in meld.tiles })
-        assertEquals(TaiwanTileTypes.ALL.size, flowerCount(state, state.players.indexOf(invoker)))
+        assertEquals(FlowerTiles.ALL.size, flowerCount(state, state.players.indexOf(invoker)))
         assertEquals(Tile.Honor.White, calledTile.tile)
         assertEquals(calledTile.id, reaction.tileId)
         assertEquals(2, invoker.hand.tiles.count { it.tile == Tile.Honor.White })
@@ -195,7 +189,6 @@ class TaiwanDebugGameScenariosTest {
 
     /** 最擠的局末情境：呼叫者當莊家、輪到打牌，四家各有五組明槓，八張花都在呼叫者那裡，牌牆摸完只剩保留區。 */
     @Test
-    @Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
     fun `crowded late round scenario gives every seat five open kongs`() {
         val (state, invokerId) = build("mahjongcraft:taiwan/debug/crowded_late_round")
         val invokerIndex = state.players.indexOfFirst { it.id == invokerId }
@@ -208,7 +201,7 @@ class TaiwanDebugGameScenariosTest {
             assertTrue(player.hand.melds.all { meld -> meld.tiles.size == 4 && meld.tiles.map { it.tile }.distinct().size == 1 })
             assertEquals(1, player.hand.tiles.size)
         }
-        assertEquals(TaiwanTileTypes.ALL.size, flowerCount(state, invokerIndex))
+        assertEquals(FlowerTiles.ALL.size, flowerCount(state, invokerIndex))
         assertTrue(state.tileWall.getAllTiles().isEmpty())
         assertTrue(assertNotNull(state.physicalWallLayout).placements.isNotEmpty())
         assertTrue(state.players.all { it.discardPile.entries.isNotEmpty() })
@@ -216,7 +209,6 @@ class TaiwanDebugGameScenariosTest {
 
     /** 和牌時翻開暗槓情境：呼叫者當莊家，帶著不公開的暗槓聽南、剛摸到南。對家也有一組不公開的暗槓，其他人沒有聽牌。 */
     @Test
-    @Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
     fun `closed kan win scenario lets the dealer win with a hidden closed kan`() {
         val (state, invokerId) = build("mahjongcraft:taiwan/debug/closed_kan_win")
         val invoker = state.players.single { it.id == invokerId }
@@ -236,7 +228,7 @@ class TaiwanDebugGameScenariosTest {
         }
         assertEquals(false, state.config.revealsClosedKanTiles)
         assertTrue(state.players.filterNot { it.id == invokerId }.none { TaiwanShantenCalculator().calculate(it.hand) is ShantenResult.Tenpai })
-        assertTrue(state.players.none { player -> player.hand.allTiles.any { TaiwanTileTypes.isFlower(it.tile) } })
+        assertTrue(state.players.none { player -> player.hand.allTiles.any { FlowerTiles.isFlower(it.tile) } })
     }
 
     /**

@@ -139,20 +139,6 @@ final enum class com.doublemoon1119.mahjongcraft.flow.common.game.model/RuleDeci
     final fun values(): kotlin/Array<com.doublemoon1119.mahjongcraft.flow.common.game.model/RuleDecisionTimeSource> // com.doublemoon1119.mahjongcraft.flow.common.game.model/RuleDecisionTimeSource.values|values#static(){}[0]
 }
 
-final enum class com.doublemoon1119.mahjongcraft.flow.common.game.model/RuleDecisionTiming : kotlin/Enum<com.doublemoon1119.mahjongcraft.flow.common.game.model/RuleDecisionTiming> { // com.doublemoon1119.mahjongcraft.flow.common.game.model/RuleDecisionTiming|null[0]
-    enum entry BEFORE_EXHAUSTIVE_DRAW // com.doublemoon1119.mahjongcraft.flow.common.game.model/RuleDecisionTiming.BEFORE_EXHAUSTIVE_DRAW|null[0]
-    enum entry DRAW_FOLLOW_UP // com.doublemoon1119.mahjongcraft.flow.common.game.model/RuleDecisionTiming.DRAW_FOLLOW_UP|null[0]
-    enum entry ROUND_END // com.doublemoon1119.mahjongcraft.flow.common.game.model/RuleDecisionTiming.ROUND_END|null[0]
-    enum entry ROUND_START // com.doublemoon1119.mahjongcraft.flow.common.game.model/RuleDecisionTiming.ROUND_START|null[0]
-    enum entry WIN_CONTINUES // com.doublemoon1119.mahjongcraft.flow.common.game.model/RuleDecisionTiming.WIN_CONTINUES|null[0]
-
-    final val entries // com.doublemoon1119.mahjongcraft.flow.common.game.model/RuleDecisionTiming.entries|#static{}entries[0]
-        final fun <get-entries>(): kotlin.enums/EnumEntries<com.doublemoon1119.mahjongcraft.flow.common.game.model/RuleDecisionTiming> // com.doublemoon1119.mahjongcraft.flow.common.game.model/RuleDecisionTiming.entries.<get-entries>|<get-entries>#static(){}[0]
-
-    final fun valueOf(kotlin/String): com.doublemoon1119.mahjongcraft.flow.common.game.model/RuleDecisionTiming // com.doublemoon1119.mahjongcraft.flow.common.game.model/RuleDecisionTiming.valueOf|valueOf#static(kotlin.String){}[0]
-    final fun values(): kotlin/Array<com.doublemoon1119.mahjongcraft.flow.common.game.model/RuleDecisionTiming> // com.doublemoon1119.mahjongcraft.flow.common.game.model/RuleDecisionTiming.values|values#static(){}[0]
-}
-
 final enum class com.doublemoon1119.mahjongcraft.flow.common.game.model/SpectatingPolicy : kotlin/Enum<com.doublemoon1119.mahjongcraft.flow.common.game.model/SpectatingPolicy> { // com.doublemoon1119.mahjongcraft.flow.common.game.model/SpectatingPolicy|null[0]
     enum entry DISABLED // com.doublemoon1119.mahjongcraft.flow.common.game.model/SpectatingPolicy.DISABLED|null[0]
     enum entry ENABLED // com.doublemoon1119.mahjongcraft.flow.common.game.model/SpectatingPolicy.ENABLED|null[0]
@@ -1693,6 +1679,32 @@ final class com.doublemoon1119.mahjongcraft.flow.common.game.model/RuleDecisionS
     final fun equals(kotlin/Any?): kotlin/Boolean // com.doublemoon1119.mahjongcraft.flow.common.game.model/RuleDecisionStep.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // com.doublemoon1119.mahjongcraft.flow.common.game.model/RuleDecisionStep.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // com.doublemoon1119.mahjongcraft.flow.common.game.model/RuleDecisionStep.toString|toString(){}[0]
+}
+
+final class com.doublemoon1119.mahjongcraft.flow.common.game.model/RuleDecisionTiming { // com.doublemoon1119.mahjongcraft.flow.common.game.model/RuleDecisionTiming|null[0]
+    final val name // com.doublemoon1119.mahjongcraft.flow.common.game.model/RuleDecisionTiming.name|{}name[0]
+        final fun <get-name>(): kotlin/String // com.doublemoon1119.mahjongcraft.flow.common.game.model/RuleDecisionTiming.name.<get-name>|<get-name>(){}[0]
+
+    final fun toString(): kotlin/String // com.doublemoon1119.mahjongcraft.flow.common.game.model/RuleDecisionTiming.toString|toString(){}[0]
+
+    final object Companion { // com.doublemoon1119.mahjongcraft.flow.common.game.model/RuleDecisionTiming.Companion|null[0]
+        final val BEFORE_DRAW // com.doublemoon1119.mahjongcraft.flow.common.game.model/RuleDecisionTiming.Companion.BEFORE_DRAW|{}BEFORE_DRAW[0]
+            final fun <get-BEFORE_DRAW>(): com.doublemoon1119.mahjongcraft.flow.common.game.model/RuleDecisionTiming // com.doublemoon1119.mahjongcraft.flow.common.game.model/RuleDecisionTiming.Companion.BEFORE_DRAW.<get-BEFORE_DRAW>|<get-BEFORE_DRAW>(){}[0]
+        final val BEFORE_EXHAUSTIVE_DRAW // com.doublemoon1119.mahjongcraft.flow.common.game.model/RuleDecisionTiming.Companion.BEFORE_EXHAUSTIVE_DRAW|{}BEFORE_EXHAUSTIVE_DRAW[0]
+            final fun <get-BEFORE_EXHAUSTIVE_DRAW>(): com.doublemoon1119.mahjongcraft.flow.common.game.model/RuleDecisionTiming // com.doublemoon1119.mahjongcraft.flow.common.game.model/RuleDecisionTiming.Companion.BEFORE_EXHAUSTIVE_DRAW.<get-BEFORE_EXHAUSTIVE_DRAW>|<get-BEFORE_EXHAUSTIVE_DRAW>(){}[0]
+        final val DRAW_FOLLOW_UP // com.doublemoon1119.mahjongcraft.flow.common.game.model/RuleDecisionTiming.Companion.DRAW_FOLLOW_UP|{}DRAW_FOLLOW_UP[0]
+            final fun <get-DRAW_FOLLOW_UP>(): com.doublemoon1119.mahjongcraft.flow.common.game.model/RuleDecisionTiming // com.doublemoon1119.mahjongcraft.flow.common.game.model/RuleDecisionTiming.Companion.DRAW_FOLLOW_UP.<get-DRAW_FOLLOW_UP>|<get-DRAW_FOLLOW_UP>(){}[0]
+        final val ROUND_END // com.doublemoon1119.mahjongcraft.flow.common.game.model/RuleDecisionTiming.Companion.ROUND_END|{}ROUND_END[0]
+            final fun <get-ROUND_END>(): com.doublemoon1119.mahjongcraft.flow.common.game.model/RuleDecisionTiming // com.doublemoon1119.mahjongcraft.flow.common.game.model/RuleDecisionTiming.Companion.ROUND_END.<get-ROUND_END>|<get-ROUND_END>(){}[0]
+        final val ROUND_START // com.doublemoon1119.mahjongcraft.flow.common.game.model/RuleDecisionTiming.Companion.ROUND_START|{}ROUND_START[0]
+            final fun <get-ROUND_START>(): com.doublemoon1119.mahjongcraft.flow.common.game.model/RuleDecisionTiming // com.doublemoon1119.mahjongcraft.flow.common.game.model/RuleDecisionTiming.Companion.ROUND_START.<get-ROUND_START>|<get-ROUND_START>(){}[0]
+        final val WIN_CONTINUES // com.doublemoon1119.mahjongcraft.flow.common.game.model/RuleDecisionTiming.Companion.WIN_CONTINUES|{}WIN_CONTINUES[0]
+            final fun <get-WIN_CONTINUES>(): com.doublemoon1119.mahjongcraft.flow.common.game.model/RuleDecisionTiming // com.doublemoon1119.mahjongcraft.flow.common.game.model/RuleDecisionTiming.Companion.WIN_CONTINUES.<get-WIN_CONTINUES>|<get-WIN_CONTINUES>(){}[0]
+        final val entries // com.doublemoon1119.mahjongcraft.flow.common.game.model/RuleDecisionTiming.Companion.entries|{}entries[0]
+            final fun <get-entries>(): kotlin.collections/List<com.doublemoon1119.mahjongcraft.flow.common.game.model/RuleDecisionTiming> // com.doublemoon1119.mahjongcraft.flow.common.game.model/RuleDecisionTiming.Companion.entries.<get-entries>|<get-entries>(){}[0]
+
+        final fun find(kotlin/String): com.doublemoon1119.mahjongcraft.flow.common.game.model/RuleDecisionTiming? // com.doublemoon1119.mahjongcraft.flow.common.game.model/RuleDecisionTiming.Companion.find|find(kotlin.String){}[0]
+    }
 }
 
 final class com.doublemoon1119.mahjongcraft.flow.common.game.model/RuleDecisionWinOutcome { // com.doublemoon1119.mahjongcraft.flow.common.game.model/RuleDecisionWinOutcome|null[0]

@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.format.persistence.game
 import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.toDomain
 import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.toPersistenceDto
+import com.doublemoon1119.mahjongcraft.logic.base.FlowerTiles
 import com.doublemoon1119.mahjongcraft.logic.base.Hand
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
 import com.doublemoon1119.mahjongcraft.logic.base.Meld
@@ -9,7 +10,6 @@ import com.doublemoon1119.mahjongcraft.logic.base.RelativeDirection
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.table.TileWall
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.tile.RiichiTileValues
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tile.TaiwanTileTypes
 import com.doublemoon1119.mahjongcraft.rules.testing.bundledPersistenceRegistries
 import kotlinx.serialization.json.Json
 import kotlin.test.Test
@@ -20,14 +20,13 @@ import kotlin.uuid.Uuid
 class AuthoritativeTileStatePersistenceTest {
     /** 驗證 UUID、赤牌、Extension 花牌、最後摸牌與副露來源完整恢復。 */
     @Test
-    @Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
     fun `hand round-trips with complete authoritative tile state`() {
         val source = tile(Tile.Honor.East)
         val ponTiles = listOf(tile(Tile.Honor.East), tile(Tile.Honor.East), source)
         val hand = Hand(
             tiles = listOf(
                 redFive(Tile.Suit.Character),
-                tile(Tile.Extension(TaiwanTileTypes.PLUM)),
+                tile(Tile.Extension(FlowerTiles.PLUM)),
             ),
             melds = listOf(
                 element = Meld(
@@ -51,13 +50,12 @@ class AuthoritativeTileStatePersistenceTest {
 
     /** 驗證牌山的每張牌 UUID 與前後順序完整恢復。 */
     @Test
-    @Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
     fun `tile wall round-trips without exposing a snapshot projection`() {
         val wall = TileWall(
             tiles = listOf(
                 tile(Tile.Honor.White),
                 tile(Tile.Numeric(Tile.Suit.Bamboo, 1)),
-                tile(Tile.Extension(TaiwanTileTypes.CHRYSANTHEMUM)),
+                tile(Tile.Extension(FlowerTiles.CHRYSANTHEMUM)),
             ),
         )
 

@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.rules.taiwan.logic.flower
 
+import com.doublemoon1119.mahjongcraft.logic.base.FlowerTiles
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.drawFromReservedWall
@@ -10,7 +11,6 @@ import com.doublemoon1119.mahjongcraft.logic.table.revealTileToArea
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanPlayerTileAreaIds
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.layout.TaiwanPhysicalWallLayoutPolicy
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tile.TaiwanTileTypes
 import kotlin.uuid.Uuid
 
 /** 台灣麻將公開花牌與從保留區補牌的純狀態操作。 */
@@ -34,13 +34,12 @@ object TaiwanFlowerReplacement {
      * @param flower 要公開的花牌。
      * @return 更新後桌況。牌不在該玩家手中或不是花牌時為 null。
      */
-    @Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
     fun reveal(
         tableState: TableState,
         playerId: Uuid,
         flower: IdentifiedTile,
     ): TableState? {
-        if (!TaiwanTileTypes.isFlower(flower.tile)) return null
+        if (!FlowerTiles.isFlower(flower.tile)) return null
         return tableState.revealTileToArea(playerId, flower, TaiwanPlayerTileAreaIds.FLOWERS, TAIWAN_REVEAL_FLOWER_ACTION)
     }
 

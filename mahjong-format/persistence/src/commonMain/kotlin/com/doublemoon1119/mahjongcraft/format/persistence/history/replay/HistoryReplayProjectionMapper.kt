@@ -21,7 +21,6 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryTr
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryWinDetailField
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryWinDetailValue
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryWinnerDetails
-import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementDetailEntry
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementQuantity
 import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.RelativeDirectionPersistenceDto
@@ -33,6 +32,7 @@ import com.doublemoon1119.mahjongcraft.format.persistence.game.MatchRoundPositio
 import com.doublemoon1119.mahjongcraft.format.persistence.game.MeldTypePersistenceDto
 import com.doublemoon1119.mahjongcraft.format.persistence.game.TileFaceViewPersistenceDto
 import com.doublemoon1119.mahjongcraft.format.persistence.game.TurnPhaseSerialNames
+import com.doublemoon1119.mahjongcraft.format.persistence.game.parseRuleDecisionTiming
 import com.doublemoon1119.mahjongcraft.format.persistence.game.toDomain
 import com.doublemoon1119.mahjongcraft.format.persistence.history.WinRoundDirectivePersistenceDto
 import com.doublemoon1119.mahjongcraft.logic.base.Wind
@@ -258,7 +258,7 @@ internal object HistoryReplayProjectionMapper {
                 HistoryFactTypeKeys.RULE_DECISION_STARTED, HistoryFactTypeKeys.RULE_DECISION_SUBMITTED, HistoryFactTypeKeys.RULE_DECISION_AUTOMATIC_RESOLVED ->
                     HistoryReplayFact.RuleDecision(
                         typeKey = type,
-                        timing = RuleDecisionTiming.valueOf(string(fact.getValue(ReplaySourceKeys.TIMING))),
+                        timing = parseRuleDecisionTiming(string(fact.getValue(ReplaySourceKeys.TIMING))),
                         stepId = string(fact.getValue(ReplaySourceKeys.STEP_ID)),
                         stepIndex = integer(fact.getValue(ReplaySourceKeys.STEP_INDEX)).also { require(it >= 0) { "Replay rule decision index must not be negative" } },
                         nextStepId = fact[ReplaySourceKeys.NEXT_STEP_ID]?.takeUnless { it == JsonNull }?.let(::string),
@@ -268,7 +268,7 @@ internal object HistoryReplayProjectionMapper {
                     )
                 HistoryFactTypeKeys.TILE_REPLACEMENT_ROUND_RESOLVED -> HistoryReplayFact.TileReplacementRound(
                     typeKey = type,
-                    timing = RuleDecisionTiming.valueOf(string(fact.getValue(ReplaySourceKeys.TIMING))),
+                    timing = parseRuleDecisionTiming(string(fact.getValue(ReplaySourceKeys.TIMING))),
                     round = integer(fact.getValue(ReplaySourceKeys.REPLACEMENT_ROUND)).also { require(it >= 1) { "Replay replacement round must start at one" } },
                     removals = array(fact.getValue(ReplaySourceKeys.REMOVALS)).map { raw ->
                         val removal = obj(raw)

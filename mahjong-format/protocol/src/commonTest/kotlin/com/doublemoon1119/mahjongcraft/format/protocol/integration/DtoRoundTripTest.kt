@@ -39,6 +39,7 @@ import com.doublemoon1119.mahjongcraft.format.protocol.snapshot.RoomSnapshotDto
 import com.doublemoon1119.mahjongcraft.format.protocol.snapshot.TableStateSnapshotDto
 import com.doublemoon1119.mahjongcraft.format.protocol.snapshot.toDomain
 import com.doublemoon1119.mahjongcraft.format.protocol.snapshot.toDto
+import com.doublemoon1119.mahjongcraft.logic.base.FlowerTiles
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.Hand
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
@@ -86,7 +87,6 @@ import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiTableComponent
 import com.doublemoon1119.mahjongcraft.rules.taiwan.flow.TaiwanDeclareReadyCommand
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanExhaustiveDrawReason
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanRuleConfig
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tile.TaiwanTileTypes
 import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledNetworkDtos
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeMeldFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
@@ -348,10 +348,9 @@ class DtoRoundTripTest {
     }
 
     @Test
-    @Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
     fun `test TableStateSnapshot round-trips with a real TaiwanRuleConfig`() {
         val taiwanPlayer = FakeMahjongPlayerFactory.create(
-            hand = Hand(tiles = TaiwanTileTypes.createAll().map { IdentifiedTile(Uuid.random(), it) }),
+            hand = Hand(tiles = FlowerTiles.ALL.map(Tile::Extension).map { IdentifiedTile(Uuid.random(), it) }),
             discardPile = PlainDiscardPile(
                 entries = listOf(DiscardPile.DiscardEntry(IdentifiedTile(Uuid.random(), Tile.Numeric(Tile.Suit.Dot, 3)))),
             ),
@@ -370,9 +369,8 @@ class DtoRoundTripTest {
 
     /** 驗證八張台灣花牌皆以穩定 Extension ID 通過網路 DTO 往返。 */
     @Test
-    @Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
     fun `test Taiwanese flower extensions round-trip through network DTOs`() {
-        TaiwanTileTypes.createAll().forEach { flower ->
+        FlowerTiles.ALL.map(Tile::Extension).forEach { flower ->
             val encoded = json.encodeToString(TileDto.serializer(), flower.toDto())
             val restored = json.decodeFromString(TileDto.serializer(), encoded).toDomain()
 

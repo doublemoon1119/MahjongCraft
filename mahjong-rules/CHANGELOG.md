@@ -7,7 +7,19 @@ Changes to the MahjongCraft built-in rules. The rules for versions and for this 
 
 ### Breaking changes
 
+- `TaiwanTileTypes` is removed. Taiwan mahjong uses `FlowerTiles` of the logic library, as Guobiao and Hong Kong mahjong
+  do. The seat flowers are unchanged: spring and plum for east, summer and orchid for south, autumn and chrysanthemum for
+  west, winter and bamboo for north.
+- `TaiwanDiscardPile` and `SichuanDiscardPile` are removed. Both rules create a `PlainDiscardPile` of the logic library.
+- Saves of Taiwan and Sichuan mahjong hold the shared tile and discard pile ids. Read earlier saves and replays with the
+  format library 0.5.0, which replaces the old ids.
+
 ### Deprecated
+
+### Changed
+
+- Hong Kong mahjong asks for the opening flower win at `RuleDecisionTiming.BEFORE_DRAW`. Players see no difference.
+- Uses the logic library 0.5.0 and the flow library 0.5.0.
 
 ## 0.4.1 - 2027-01-01
 

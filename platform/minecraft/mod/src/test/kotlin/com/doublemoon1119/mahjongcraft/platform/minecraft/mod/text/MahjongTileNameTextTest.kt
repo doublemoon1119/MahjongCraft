@@ -1,15 +1,16 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text
 
+import com.doublemoon1119.mahjongcraft.logic.base.FlowerTiles
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.TileFaceView
 import com.doublemoon1119.mahjongcraft.logic.base.TileTypeId
+import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.BuiltInMinecraftMahjongExtension
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.extension.BundledMinecraftMahjongExtensions
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.literalText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftMessageKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.TileDisplayNameRegistryImpl
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.tile.RiichiTileValues
 import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.text.RiichiTranslationKeys
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tile.TaiwanTileTypes
 import net.minecraft.network.chat.contents.TranslatableContents
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -17,7 +18,7 @@ import kotlin.test.assertEquals
 /** 驗證不帶 emoji 的牌名文字。 */
 class MahjongTileNameTextTest {
     /** 內建規則登記的牌名。 */
-    private val displayNames = TileDisplayNameRegistryImpl().apply { BundledMinecraftMahjongExtensions.all.forEach { it.registerTileDisplayNames(this) } }
+    private val displayNames = TileDisplayNameRegistryImpl().apply { (listOf(BuiltInMinecraftMahjongExtension) + BundledMinecraftMahjongExtensions.all).forEach { it.registerTileDisplayNames(this) } }
 
     /** 數牌與字牌使用共用牌名，數牌帶數字。 */
     @Test
@@ -30,11 +31,10 @@ class MahjongTileNameTextTest {
 
     /** 花牌使用規則登記的牌名，不加 emoji。 */
     @Test
-    @Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
     fun `flower tiles use the rule's names without emoji`() {
-        val name = Tile.Extension(TaiwanTileTypes.SPRING).toNameText(displayNames)
+        val name = Tile.Extension(FlowerTiles.SPRING).toNameText(displayNames)
 
-        assertEquals(displayNames.find(TaiwanTileTypes.SPRING), (name.contents as TranslatableContents).key)
+        assertEquals(displayNames.find(FlowerTiles.SPRING), (name.contents as TranslatableContents).key)
         assertEquals(emptyList(), name.siblings)
     }
 

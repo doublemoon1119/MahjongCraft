@@ -19,9 +19,6 @@ import com.doublemoon1119.mahjongcraft.rules.guobiao.platform.minecraft.text.Guo
 class GuobiaoCatalogueProvider : RuleCatalogueProvider {
     override val ruleModuleId: String = GuobiaoRuleModuleIds.GUOBIAO
 
-    @Suppress("OVERRIDE_DEPRECATION")
-    override fun defaultRuleConfig(): MahjongRuleConfig = GuobiaoRuleConfig()
-
     override fun catalogue(config: MahjongRuleConfig): RuleCatalogue? {
         if (config !is GuobiaoRuleConfig) return null
         return RuleCatalogue(

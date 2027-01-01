@@ -1123,7 +1123,6 @@ public final class com/doublemoon1119/mahjongcraft/logic/judgment/StandardMeldSe
 	public static final field Companion Lcom/doublemoon1119/mahjongcraft/logic/judgment/StandardMeldSearch$Companion;
 	public fun <init> (I)V
 	public final fun maxMelds ([I)I
-	public final fun meldShanten ([II)I
 	public final fun standardShanten ([II)I
 }
 

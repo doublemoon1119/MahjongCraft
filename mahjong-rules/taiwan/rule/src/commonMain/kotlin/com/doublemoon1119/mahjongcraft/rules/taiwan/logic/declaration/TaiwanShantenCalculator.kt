@@ -1,11 +1,11 @@
 package com.doublemoon1119.mahjongcraft.rules.taiwan.logic.declaration
 
+import com.doublemoon1119.mahjongcraft.logic.base.FlowerTiles
 import com.doublemoon1119.mahjongcraft.logic.base.Hand
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.judgment.ShantenCalculator
 import com.doublemoon1119.mahjongcraft.logic.judgment.ShantenResult
 import com.doublemoon1119.mahjongcraft.logic.judgment.StandardMeldSearch
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tile.TaiwanTileTypes
 
 /**
  * 台灣麻將規則的向聽數計算器。
@@ -19,14 +19,13 @@ class TaiwanShantenCalculator : ShantenCalculator {
      * @param hand 待分析的玩家手牌。
      * @return 包含計算結果的 [ShantenResult]。
      */
-    @Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
     override fun calculate(hand: Hand): ShantenResult {
         // 統計手牌中每種牌的數量
         val counts = IntArray(34)
         hand.standingTiles.forEach { identifiedTile ->
             val tileKey = when (val tile = identifiedTile.tile) {
                 is Tile.Numeric -> tile
-                is Tile.Extension -> if (TaiwanTileTypes.isFlower(tile)) return@forEach else tile
+                is Tile.Extension -> if (FlowerTiles.isFlower(tile)) return@forEach else tile
                 else -> tile
             }
             StandardMeldSearch.indexOf(tileKey)?.let { index ->

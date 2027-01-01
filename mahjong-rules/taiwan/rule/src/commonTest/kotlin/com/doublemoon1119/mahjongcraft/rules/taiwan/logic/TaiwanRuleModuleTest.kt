@@ -26,7 +26,6 @@ import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.TileWall
 import com.doublemoon1119.mahjongcraft.logic.table.internal.NoOpWallRevealPolicy
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.action.TAIWAN_DECLARE_READY_ACTION
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.component.TaiwanDiscardPile
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.component.TaiwanPlayerComponents
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.component.TaiwanReadyKind
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanExhaustiveDrawReason
@@ -108,11 +107,10 @@ class TaiwanRuleModuleTest {
     /**
      * 驗證建立的牌河是否為台灣麻將實作。
      */
-    @Suppress("DEPRECATION") // 0.5.0 改用 PlainDiscardPile 之前仍使用這個牌河。
     @Test
     fun `test create discard pile returns taiwan implementation`() {
         val discardPile = module.createDiscardPile()
-        assertTrue(discardPile is TaiwanDiscardPile)
+        assertTrue(discardPile is PlainDiscardPile)
     }
 
     /**

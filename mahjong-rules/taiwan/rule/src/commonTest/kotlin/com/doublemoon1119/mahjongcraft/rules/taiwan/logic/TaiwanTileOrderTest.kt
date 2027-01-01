@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.rules.taiwan.logic
 
+import com.doublemoon1119.mahjongcraft.logic.base.FlowerTiles
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tile.TaiwanTileTypes
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -32,10 +32,9 @@ class TaiwanTileOrderTest {
      * 花牌應排在字牌之後，且遵循春夏秋冬、梅蘭竹菊的順序。
      */
     @Test
-    @Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
     fun `test Taiwan style flower sorting`() {
-        val spring = Tile.Extension(TaiwanTileTypes.SPRING)
-        val autumn = Tile.Extension(TaiwanTileTypes.AUTUMN)
+        val spring = Tile.Extension(FlowerTiles.SPRING)
+        val autumn = Tile.Extension(FlowerTiles.AUTUMN)
         val east = Tile.Honor.East
         val nineDot = Tile.Numeric(Tile.Suit.Dot, 9)
 

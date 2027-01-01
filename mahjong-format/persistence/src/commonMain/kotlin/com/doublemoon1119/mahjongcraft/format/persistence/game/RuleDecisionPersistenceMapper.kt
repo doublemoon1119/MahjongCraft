@@ -18,7 +18,7 @@ import kotlin.uuid.Uuid
  */
 fun PendingRuleDecision.toPersistenceDto(): PendingRuleDecisionPersistenceDto = PendingRuleDecisionPersistenceDto(
     id = id.toString(),
-    timing = timing.toPersistenceDto(),
+    timing = timing.name,
     stepId = stepId,
     stepIndex = stepIndex,
     timeSource = step.timeSource.toPersistenceDto(),
@@ -33,7 +33,7 @@ fun PendingRuleDecision.toPersistenceDto(): PendingRuleDecisionPersistenceDto = 
  */
 fun PendingRuleDecisionPersistenceDto.toDomain(): PendingRuleDecision = PendingRuleDecision(
     id = parseCanonicalUuid(id),
-    timing = timing.toDomain(),
+    timing = parseRuleDecisionTiming(timing),
     step = RuleDecisionStep(
         stepId = stepId,
         stepIndex = stepIndex,
@@ -44,18 +44,13 @@ fun PendingRuleDecisionPersistenceDto.toDomain(): PendingRuleDecision = PendingR
 )
 
 /**
- * 將規則選擇視窗的時間點轉為持久化資料。
+ * 依存檔或牌譜記錄的名稱還原規則選擇視窗的時間點。
  *
- * @return 同名的持久化時間點。
+ * @param name 時間點的名稱。
+ * @return 對應的時間點。
+ * @throws IllegalArgumentException 沒有這個名稱時，內容視為無法讀取。
  */
-fun RuleDecisionTiming.toPersistenceDto(): RuleDecisionTimingPersistenceDto = RuleDecisionTimingPersistenceDto.valueOf(name)
-
-/**
- * 將持久化的時間點還原為規則選擇視窗的時間點。
- *
- * @return 同名的時間點。
- */
-fun RuleDecisionTimingPersistenceDto.toDomain(): RuleDecisionTiming = RuleDecisionTiming.valueOf(name)
+internal fun parseRuleDecisionTiming(name: String): RuleDecisionTiming = requireNotNull(RuleDecisionTiming.find(name)) { "Unknown rule decision timing: $name" }
 
 /** 將規則選擇的思考時間來源轉成持久化資料。 */
 private fun RuleDecisionTimeSource.toPersistenceDto(): RuleDecisionTimeSourcePersistenceDto = RuleDecisionTimeSourcePersistenceDto.valueOf(name)

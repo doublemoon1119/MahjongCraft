@@ -74,6 +74,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateUpdat
 import com.doublemoon1119.mahjongcraft.flow.server.state.installRecordingSaveTarget
 import com.doublemoon1119.mahjongcraft.flow.server.state.venue.updateVenue
 import com.doublemoon1119.mahjongcraft.flow.server.time.MonotonicClockImpl
+import com.doublemoon1119.mahjongcraft.logic.base.FlowerTiles
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.Hand
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
@@ -94,7 +95,6 @@ import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiDeclarationCom
 import com.doublemoon1119.mahjongcraft.rules.taiwan.flow.server.TaiwanFlowerRuleDecisionResolver
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.flower.TaiwanFlowerRuleDecisionIds
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tile.TaiwanTileTypes
 import com.doublemoon1119.mahjongcraft.rules.testing.bundledCoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.rules.testing.bundledExtensionGameCommandExecutor
 import com.doublemoon1119.mahjongcraft.rules.testing.bundledGameActionRouter
@@ -784,7 +784,6 @@ class RoomToRoomFullLifecycleIntegrationTest {
      * 即使開局一提交就有另一個自動推進接著執行，也不會先以一般摸牌摸到它。
      */
     @Test
-    @Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
     fun `a Taiwan opening flower is drawn and replaced in the round start step`() = runTest {
         val fixtures = Fixtures(historyRecordingEnabled = true, resolverRegistry = singleResolverRegistry(TaiwanFlowerRuleDecisionResolver))
         val config = GameConfig(ruleConfig = TaiwanRuleConfig(), flowConfig = GameFlowConfig(ruleDecision = RuleDecisionConfig(30.seconds)))
@@ -795,12 +794,12 @@ class RoomToRoomFullLifecycleIntegrationTest {
             val start = (fixtures.startGameUseCase.prepare(room, hostId, testMatchSeed(index), aiIds + hostId) as? Outcome.Success)?.value
             val table = start?.initializationResult?.tableState ?: return@firstNotNullOfOrNull null
             val openingTile = table.tileWall.draw().tile ?: return@firstNotNullOfOrNull null
-            val flowersInHands = table.players.map { player -> player.hand.tiles.count { TaiwanTileTypes.isFlower(it.tile) } }
+            val flowersInHands = table.players.map { player -> player.hand.tiles.count { FlowerTiles.isFlower(it.tile) } }
             start.takeIf {
                 table.dealerPlayerId in aiIds &&
                     table.currentPlayer.id == table.dealerPlayerId &&
                     table.turnPhase == TurnPhase.AwaitingDraw &&
-                    TaiwanTileTypes.isFlower(openingTile.tile) &&
+                    FlowerTiles.isFlower(openingTile.tile) &&
                     flowersInHands.sum() > 0 &&
                     flowersInHands.max() + 1 < FLOWER_WIN_THRESHOLD
             }

@@ -1221,15 +1221,21 @@ public final class com/doublemoon1119/mahjongcraft/flow/common/game/model/RuleDe
 	public static fun values ()[Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/RuleDecisionTimeSource;
 }
 
-public final class com/doublemoon1119/mahjongcraft/flow/common/game/model/RuleDecisionTiming : java/lang/Enum {
+public final class com/doublemoon1119/mahjongcraft/flow/common/game/model/RuleDecisionTiming {
+	public static final field BEFORE_DRAW Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/RuleDecisionTiming;
 	public static final field BEFORE_EXHAUSTIVE_DRAW Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/RuleDecisionTiming;
+	public static final field Companion Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/RuleDecisionTiming$Companion;
 	public static final field DRAW_FOLLOW_UP Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/RuleDecisionTiming;
 	public static final field ROUND_END Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/RuleDecisionTiming;
 	public static final field ROUND_START Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/RuleDecisionTiming;
 	public static final field WIN_CONTINUES Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/RuleDecisionTiming;
-	public static fun getEntries ()Lkotlin/enums/EnumEntries;
-	public static fun valueOf (Ljava/lang/String;)Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/RuleDecisionTiming;
-	public static fun values ()[Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/RuleDecisionTiming;
+	public final fun getName ()Ljava/lang/String;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/doublemoon1119/mahjongcraft/flow/common/game/model/RuleDecisionTiming$Companion {
+	public final fun find (Ljava/lang/String;)Lcom/doublemoon1119/mahjongcraft/flow/common/game/model/RuleDecisionTiming;
+	public final fun getEntries ()Ljava/util/List;
 }
 
 public final class com/doublemoon1119/mahjongcraft/flow/common/game/model/RuleDecisionWinOutcome {

@@ -15,7 +15,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.wall.fullWallSide
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
-import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /** 驗證整齊排列的牌河：三排之後放到玩家右手邊的角落，再往上疊，不碰到其他玩家的牌河與還沒摸走的牌牆。 */
@@ -130,7 +129,6 @@ class RowDiscardLayoutTest {
 
         accepted.forEach { profile ->
             val usesCorner = profile in withCorner
-            assertNull(MahjongTileTableLayout.centreDiscardReason(profile), "$profile")
             val layerTiles = if (usesCorner) TILES_PER_LAYER else MAIN_TILES
             val wall = standingWall(profile, MahjongTileTableLayout.STANDARD_WALL_STACKS_PER_SIDE)
             (0 until layerTiles).forEach { sidewaysIndex ->

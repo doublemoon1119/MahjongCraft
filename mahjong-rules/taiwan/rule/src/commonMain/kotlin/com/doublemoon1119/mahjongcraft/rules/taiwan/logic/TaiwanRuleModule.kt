@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.rules.taiwan.logic
 
 import com.doublemoon1119.mahjongcraft.logic.base.ExhaustiveDrawReason
+import com.doublemoon1119.mahjongcraft.logic.base.FlowerTiles
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
 import com.doublemoon1119.mahjongcraft.logic.base.MeldType
@@ -27,6 +28,7 @@ import com.doublemoon1119.mahjongcraft.logic.table.DrawFollowUpPolicy
 import com.doublemoon1119.mahjongcraft.logic.table.ForcedRoundEndDeclaration
 import com.doublemoon1119.mahjongcraft.logic.table.MahjongPlayer
 import com.doublemoon1119.mahjongcraft.logic.table.MatchProgressionPolicy
+import com.doublemoon1119.mahjongcraft.logic.table.PlainDiscardPile
 import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionClassification
 import com.doublemoon1119.mahjongcraft.logic.table.RoundTransitionContext
 import com.doublemoon1119.mahjongcraft.logic.table.RoundTransitionDirective
@@ -39,7 +41,6 @@ import com.doublemoon1119.mahjongcraft.logic.table.layout.policy.PhysicalWallLay
 import com.doublemoon1119.mahjongcraft.logic.util.isKan
 import com.doublemoon1119.mahjongcraft.logic.util.isWind
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.action.TAIWAN_DECLARE_READY_ACTION
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.component.TaiwanDiscardPile
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.component.TaiwanPaoHand
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.component.TaiwanPaoLiability
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.component.TaiwanPendingFlowerFollowUp
@@ -61,7 +62,6 @@ import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.scoring.TaiwanHandValu
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.scoring.TaiwanHandValueContextCalculator
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.scoring.TaiwanHandValueResult
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.scoring.TaiwanPaymentCalculator
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tile.TaiwanTileTypes
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.wall.TaiwanWallFactory
 import kotlin.uuid.Uuid
 
@@ -139,10 +139,9 @@ class TaiwanRuleModule(
     /**
      * 建立台灣麻將專用的牌河。
      *
-     * @return [TaiwanDiscardPile] 實體。
+     * @return [PlainDiscardPile] 實體。
      */
-    @Suppress("DEPRECATION") // 0.5.0 改用 PlainDiscardPile 之前仍使用這個牌河。
-    override fun createDiscardPile(): TaiwanDiscardPile = TaiwanDiscardPile()
+    override fun createDiscardPile(): PlainDiscardPile = PlainDiscardPile()
 
     /**
      * 建立台灣麻將的向聽數計算器。
@@ -257,11 +256,10 @@ class TaiwanRuleModule(
     override fun createHandValueContextCalculator(): TaiwanHandValueContextCalculator = TaiwanHandValueContextCalculator()
 
     /** 從摸牌位或立牌中找出本次要公開的花牌。 */
-    @Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
     override fun tileSetAsideBy(player: MahjongPlayer, action: GameAction.Extension): IdentifiedTile? {
         if (action != TAIWAN_REVEAL_FLOWER_ACTION) return null
-        return player.hand.lastDrawn?.takeIf { TaiwanTileTypes.isFlower(it.tile) }
-            ?: player.hand.tiles.firstOrNull { TaiwanTileTypes.isFlower(it.tile) }
+        return player.hand.lastDrawn?.takeIf { FlowerTiles.isFlower(it.tile) }
+            ?: player.hand.tiles.firstOrNull { FlowerTiles.isFlower(it.tile) }
     }
 
     /** 將花牌移到公開花區並記錄補花動作。公開證據由共用的移出流程記錄。 */

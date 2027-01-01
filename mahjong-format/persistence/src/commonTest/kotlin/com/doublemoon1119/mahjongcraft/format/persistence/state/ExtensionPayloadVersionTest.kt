@@ -6,6 +6,7 @@ import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.Persi
 import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.PersistenceDtoVersioning
 import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.TypedPersistenceDto
 import com.doublemoon1119.mahjongcraft.format.persistence.core.PersistenceDtoRegistry
+import com.doublemoon1119.mahjongcraft.format.persistence.core.PersistenceSchema
 import com.doublemoon1119.mahjongcraft.format.persistence.migration.PersistenceMigration
 import com.doublemoon1119.mahjongcraft.format.persistence.migration.PersistenceMigrationRegistry
 import com.doublemoon1119.mahjongcraft.format.persistence.migration.buildBuiltInPersistenceMigrationRegistry
@@ -72,7 +73,9 @@ class ExtensionPayloadVersionTest {
                 migrations = mapOf(1 to PersistenceMigration { state -> state.also { trace += "state 1" } }),
             ),
         )
-        val saved = withOlderRuleConfig(bundledCodec.encode(listOf(room), emptyList()))
+        val saved = withOlderRuleConfig(bundledCodec.encode(listOf(room), emptyList())).let { text ->
+            JsonObject(Json.parseToJsonElement(text).jsonObject + ("schemaVersion" to JsonPrimitive(1))).toString()
+        }
 
         assertEquals(room, codec.decode(saved).rooms.getValue(room.id))
         assertEquals(listOf("state 1", "rule config 1"), trace)
@@ -93,7 +96,7 @@ class ExtensionPayloadVersionTest {
     fun `a newer envelope stops before any rule config step`() {
         val trace = mutableListOf<String>()
         val saved = withOlderRuleConfig(bundledCodec.encode(listOf(room), emptyList())).let { text ->
-            JsonObject(Json.parseToJsonElement(text).jsonObject + ("schemaVersion" to JsonPrimitive(2))).toString()
+            JsonObject(Json.parseToJsonElement(text).jsonObject + ("schemaVersion" to JsonPrimitive(PersistenceSchema.CURRENT_VERSION + 1))).toString()
         }
 
         assertFailsWith<UnsupportedPersistenceSchemaVersionException> { codec(versionedRegistries(trace)).decode(saved) }

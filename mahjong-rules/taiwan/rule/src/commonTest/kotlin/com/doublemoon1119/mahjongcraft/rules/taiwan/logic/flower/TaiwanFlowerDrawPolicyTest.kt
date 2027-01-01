@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.rules.taiwan.logic.flower
 
+import com.doublemoon1119.mahjongcraft.logic.base.FlowerTiles
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.table.DrawFollowUpContext
@@ -7,7 +8,6 @@ import com.doublemoon1119.mahjongcraft.logic.table.DrawFollowUpDecision
 import com.doublemoon1119.mahjongcraft.logic.table.DrawSource
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.TileWall
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tile.TaiwanTileTypes
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
 import kotlin.test.Test
@@ -26,9 +26,8 @@ class TaiwanFlowerDrawPolicyTest {
 
     /** 花牌尚有補牌來源時自動公開。 */
     @Test
-    @Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
     fun `flower is set aside while a replacement remains`() {
-        val flower = FakeIdentifiedTileFactory.create(Tile.Extension(TaiwanTileTypes.SPRING))
+        val flower = FakeIdentifiedTileFactory.create(Tile.Extension(FlowerTiles.SPRING))
         val replacement = FakeIdentifiedTileFactory.create(Tile.Honor.East)
         val state = FakeTableStateFactory.create(tileWall = TileWall(listOf(replacement)))
 
@@ -40,9 +39,8 @@ class TaiwanFlowerDrawPolicyTest {
 
     /** 花牌沒有合法補牌來源時仍先公開，流局由補花流程在公開之後判定。 */
     @Test
-    @Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
     fun `flower is set aside even when no replacement remains`() {
-        val flower = FakeIdentifiedTileFactory.create(Tile.Extension(TaiwanTileTypes.SPRING))
+        val flower = FakeIdentifiedTileFactory.create(Tile.Extension(FlowerTiles.SPRING))
         val state = FakeTableStateFactory.create(tileWall = TileWall(emptyList()))
 
         assertEquals(

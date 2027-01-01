@@ -17,7 +17,6 @@ class RiichiCatalogueLanguageTest {
         val threePlayer = RiichiCatalogueProvider(
             ruleModuleId = RiichiRuleModuleIds.THREE_PLAYER,
             configClass = ThreePlayerRiichiRuleConfig::class,
-            defaultConfig = ::ThreePlayerRiichiRuleConfig,
         )
         val keys = buildSet {
             listOf(

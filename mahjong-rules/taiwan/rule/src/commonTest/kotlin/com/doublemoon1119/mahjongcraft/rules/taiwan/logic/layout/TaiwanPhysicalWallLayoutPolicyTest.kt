@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.rules.taiwan.logic.layout
 
+import com.doublemoon1119.mahjongcraft.logic.base.FlowerTiles
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.table.PlayerTileAreas
@@ -22,7 +23,6 @@ import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanPlayerTil
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.flower.TAIWAN_REVEAL_FLOWER_ACTION
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.flower.TaiwanFlowerReplacement
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tile.TaiwanTileTypes
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.coversEveryCase
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
@@ -282,12 +282,11 @@ class TaiwanPhysicalWallLayoutPolicyTest {
      * @param state 補牌前的桌況。
      * @return 補牌後、尚未套用實體布局的桌況。
      */
-    @Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
     private fun withSupplementalDraw(state: TableState): TableState {
         val drawn = requireNotNull(drawFromReservedWall(state))
         val player = state.players.first()
         val flowers = player.tileAreas[TaiwanPlayerTileAreaIds.FLOWERS]?.tiles.orEmpty() +
-            FakeIdentifiedTileFactory.create(Tile.Extension(TaiwanTileTypes.ALL.first()))
+            FakeIdentifiedTileFactory.create(Tile.Extension(FlowerTiles.ALL.first()))
         return state.copy(
             players = state.players.toMutableList().apply {
                 this[0] = player.copy(tileAreas = PlayerTileAreas.EMPTY.withArea(TaiwanPlayerTileAreaIds.FLOWERS, flowers))
@@ -335,12 +334,11 @@ class TaiwanPhysicalWallLayoutPolicyTest {
 
     /** 一般動作路徑會依公開花牌數辨認補牌，無須由呼叫端傳入補牌序號。 */
     @Test
-    @Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
     fun `normal transition counts revealed flowers`() {
         val fixture = fixture(WallOpening(0, 2), useFlowerTiles = true)
         val before = fixture.tableState
         val supplement = requireNotNull(drawFromReservedWall(before))
-        val flower = FakeIdentifiedTileFactory.create(Tile.Extension(TaiwanTileTypes.ALL.first()))
+        val flower = FakeIdentifiedTileFactory.create(Tile.Extension(FlowerTiles.ALL.first()))
         val player = before.players.first()
         val updatedPlayer = player.copy(
             tileAreas = PlayerTileAreas.EMPTY.withArea(TaiwanPlayerTileAreaIds.FLOWERS, listOf(flower)),
@@ -370,10 +368,9 @@ class TaiwanPhysicalWallLayoutPolicyTest {
 
     /** 局前一次亮出多張花牌後逐張補牌，會依實際補牌進度更新權威實體布局。 */
     @Test
-    @Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
     fun `opening flower replacements update physical layout in order`() {
         val fixture = fixture(WallOpening(1, 5), useFlowerTiles = true)
-        val flowers = TaiwanTileTypes.ALL.take(2).map { type -> FakeIdentifiedTileFactory.create(Tile.Extension(type)) }
+        val flowers = FlowerTiles.ALL.take(2).map { type -> FakeIdentifiedTileFactory.create(Tile.Extension(type)) }
         val player = fixture.tableState.players.first()
         val before = fixture.tableState.copy(
             players = fixture.tableState.players.toMutableList().apply {

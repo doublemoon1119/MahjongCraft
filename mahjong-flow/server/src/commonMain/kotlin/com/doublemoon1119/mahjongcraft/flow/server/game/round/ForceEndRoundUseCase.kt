@@ -17,6 +17,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.game.repository.stoppingWhenS
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.withExpectedMatch
 import com.doublemoon1119.mahjongcraft.flow.server.game.repository.withOwnedPresentationReservation
 import com.doublemoon1119.mahjongcraft.flow.server.game.ruledecision.RuleDecisionResolverRegistry
+import com.doublemoon1119.mahjongcraft.flow.server.game.ruledecision.continuationTiming
 import com.doublemoon1119.mahjongcraft.flow.server.game.step.isSameRoundAs
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
 import com.doublemoon1119.mahjongcraft.logic.registry.MahjongModuleRegistry
@@ -305,7 +306,7 @@ class ForceEndRoundUseCase(
  *
  * - 整場未結束、本局未結束也還沒有結算摘要、沒有待完成流程、沒有開著的規則選擇。
  * - 階段是等待摸牌、等待動作或等待打牌；兩種反應階段拒絕。
- * - 規則在摸牌後不會開選擇視窗（摸牌後的視窗由另一筆寫入開，兩筆寫入之間不能結束本局）。
+ * - 規則在摸牌後或下一次摸牌前不會開選擇視窗（視窗由另一筆寫入開，兩筆寫入之間不能結束本局）。
  *
  * @param game 要結束的對局。
  * @param opensWindow 規則在這個時間點會不會開規則選擇視窗。
@@ -317,7 +318,7 @@ internal fun forcedRoundEndRejection(game: Game, opensWindow: (RuleDecisionTimin
     game.pendingTransition != null -> "A transition is already pending"
     game.pendingRuleDecision != null -> "A rule decision is open"
     game.tableState.turnPhase !in STABLE_TURN_PHASES -> "Other players are deciding whether to respond to the last action"
-    opensWindow(RuleDecisionTiming.DRAW_FOLLOW_UP) -> "A rule decision is about to open after the draw"
+    opensWindow(continuationTiming(game.tableState)) -> "A rule decision is about to open"
     else -> null
 }
 

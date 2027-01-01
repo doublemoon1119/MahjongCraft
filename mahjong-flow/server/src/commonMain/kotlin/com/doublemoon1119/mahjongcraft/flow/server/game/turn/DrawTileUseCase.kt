@@ -109,7 +109,7 @@ class DrawTileUseCase(
      */
     private fun opensDecisionBeforeDraw(state: TableState): Boolean {
         val module = moduleRegistry.getModule(state.config)
-        return ruleDecisionResolverRegistry.find(module.id)?.begin(RuleDecisionTiming.DRAW_FOLLOW_UP, state, module) != null
+        return ruleDecisionResolverRegistry.find(module.id)?.begin(RuleDecisionTiming.BEFORE_DRAW, state, module) != null
     }
 
     /**

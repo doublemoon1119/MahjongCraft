@@ -438,7 +438,7 @@ class HistoryRecordingPersistenceDtoTest {
     @Test
     fun `history format version is always serialized`() {
         val encoded = Json.encodeToString(HistoryRecordingPersistenceDto.serializer(), HistoryRecordingPersistenceDto(nextSequenceByMatchId = emptyMap(), pendingEvents = emptyList(), firstMissingSequenceByMatchId = emptyMap(), decisionsByMatchId = emptyMap(), terminalByMatchId = emptyMap(), transfersByMatchId = emptyMap(), formatVersion = HistoryRecordingPersistenceDto.FORMAT_VERSION))
-        assertTrue(encoded.contains("\"formatVersion\":1"))
+        assertTrue(encoded.contains("\"formatVersion\":${HistoryRecordingPersistenceDto.FORMAT_VERSION}"))
     }
 
     /** 驗證含待寫事件、下一序號與缺口 checkpoint 的完整 round-trip。 */

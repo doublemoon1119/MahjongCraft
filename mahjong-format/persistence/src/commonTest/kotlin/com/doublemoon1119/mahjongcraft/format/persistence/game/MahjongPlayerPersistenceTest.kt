@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.format.persistence.game
 import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.toDomain
 import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.toPersistenceDto
+import com.doublemoon1119.mahjongcraft.logic.base.FlowerTiles
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.Hand
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
@@ -22,12 +23,10 @@ import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.isRiichiDecl
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiExhaustiveDrawReason
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.tile.RiichiTileValues
 import com.doublemoon1119.mahjongcraft.rules.riichi.testing.riichiDeclarationComponents
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.component.TaiwanDiscardPile
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.component.TaiwanPaoHand
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.component.TaiwanPaoLiability
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.component.TaiwanPlayerComponents
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.component.TaiwanReadyKind
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tile.TaiwanTileTypes
 import com.doublemoon1119.mahjongcraft.rules.testing.bundledPersistenceRegistries
 import kotlinx.serialization.json.Json
 import kotlin.test.Test
@@ -93,12 +92,12 @@ class MahjongPlayerPersistenceTest {
     @Suppress("DEPRECATION")
     @Test
     fun `taiwan player round-trips without rule components`() {
-        val discard = identified(Tile.Extension(TaiwanTileTypes.PLUM))
+        val discard = identified(Tile.Extension(FlowerTiles.PLUM))
         val player = MahjongPlayer(
             id = Uuid.random(),
             initialSeatIndex = Wind.EAST.ordinal,
             seatWind = Wind.EAST,
-            discardPile = TaiwanDiscardPile().discard(DiscardPile.DiscardEntry(discard, isTaken = true)),
+            discardPile = PlainDiscardPile().discard(DiscardPile.DiscardEntry(discard, isTaken = true)),
             score = 16,
         )
 
@@ -106,16 +105,15 @@ class MahjongPlayerPersistenceTest {
 
         assertPlayerCommonState(player, restored)
         assertEquals(ComponentSet.EMPTY, restored.components)
-        val restoredEntry = assertIs<TaiwanDiscardPile>(restored.discardPile).entries.single()
+        val restoredEntry = assertIs<PlainDiscardPile>(restored.discardPile).entries.single()
         assertEquals(discard, restoredEntry.tile)
         assertEquals(true, restoredEntry.isTaken)
     }
 
     /** 驗證使用共用牌河的玩家能完整還原，包括被取走的捨牌。 */
     @Test
-    @Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
     fun `player with a plain discard pile round-trips`() {
-        val discard = identified(Tile.Extension(TaiwanTileTypes.PLUM))
+        val discard = identified(Tile.Extension(FlowerTiles.PLUM))
         val player = MahjongPlayer(
             id = Uuid.random(),
             initialSeatIndex = Wind.EAST.ordinal,

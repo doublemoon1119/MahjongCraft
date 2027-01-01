@@ -29,10 +29,12 @@ import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.ReplayR
 import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.ReplayReadResult
 import com.doublemoon1119.mahjongcraft.format.persistence.history.replay.ReplayRoundVisitor
 import com.doublemoon1119.mahjongcraft.format.persistence.version.ConsecutiveMigrations
+import com.doublemoon1119.mahjongcraft.logic.base.FlowerTiles
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.Wind
 import com.doublemoon1119.mahjongcraft.logic.component.ComponentViewSet
 import com.doublemoon1119.mahjongcraft.logic.registry.platform.MahjongModuleRegistryImpl
+import com.doublemoon1119.mahjongcraft.logic.table.PlainDiscardPile
 import com.doublemoon1119.mahjongcraft.logic.table.TilePose
 import com.doublemoon1119.mahjongcraft.logic.table.TileWall
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.component.RiichiDiscardPile
@@ -529,7 +531,7 @@ class HistoryArchiveServiceTest {
         val other = Uuid.random()
         val readable = newer.map { it.copy(matchId = other) }
         fixture.database.appendPendingBatch(
-            records = newer.map(fixture::record).mapIndexed { index, record -> if (index == 1) record.copy(payloadVersion = 2) else record } +
+            records = newer.map(fixture::record).mapIndexed { index, record -> if (index == 1) record.copy(payloadVersion = NEWER_VERSION) else record } +
                 readable.map(fixture::record),
         )
 
@@ -551,7 +553,7 @@ class HistoryArchiveServiceTest {
     @Test
     fun `a pending event this build cannot read by version is not recorded as a gap`() = runTest {
         val cases = listOf(
-            "newer" to (PendingHistoryEvents() to 2),
+            "newer" to (PendingHistoryEvents() to NEWER_VERSION),
             "missing step" to (PendingHistoryEvents(ConsecutiveMigrations("history event", currentVersion = 3, steps = mapOf(2 to { it }))) to 1),
         )
         cases.forEach { (name, case) ->
@@ -574,9 +576,9 @@ class HistoryArchiveServiceTest {
         }
 
         val fixture = openArchive("mahjongcraft-history-version-readable-later-")
-        fixture.database.appendPendingBatch(fixture.matchEvents().map { fixture.record(it).copy(payloadVersion = 2) })
+        fixture.database.appendPendingBatch(fixture.matchEvents().map { fixture.record(it).copy(payloadVersion = NEWER_VERSION) })
         fixture.service.reconcile(fixture.database, HistoryRecordingState())
-        val later = fixture.newService(PendingHistoryEvents(ConsecutiveMigrations("history event", currentVersion = 2, steps = mapOf(1 to { it }))))
+        val later = fixture.newService(PendingHistoryEvents(ConsecutiveMigrations("history event", currentVersion = NEWER_VERSION, steps = emptyMap())))
 
         later.reconcile(fixture.database, HistoryRecordingState())
         assertTrue(later.blockedMatchIds.isEmpty(), later.lastArchiveError)
@@ -600,7 +602,7 @@ class HistoryArchiveServiceTest {
                 ),
             ),
         )
-        val older = failingStep.matchEvents().map { failingStep.record(it) }
+        val older = failingStep.matchEvents().map { failingStep.record(it).copy(payloadVersion = 1) }
         failingStep.database.appendPendingBatch(older)
 
         val damagedGaps = damaged.service.reconcile(damaged.database, HistoryRecordingState(nextSequenceByMatchId = mapOf(damaged.matchId to 5L)))
@@ -658,6 +660,44 @@ class HistoryArchiveServiceTest {
         assertEquals("History event identity conflicts with existing content", conflict.message)
     }
 
+    /** 0.4.x 以舊識別碼寫入的花牌與牌河，和以目前識別碼重送的是同一筆事件：對帳不算衝突、不記缺口，也能照常封存。 */
+    @Test
+    fun `events stored with the old tile and discard pile ids are resent and archived`() = runTest {
+        val fixture = openArchive("mahjongcraft-history-renamed-ids-")
+        val table = FakeRiichiTableStateFactory.create(
+            id = fixture.tableId,
+            players = Wind.entries.map { FakeMahjongPlayerFactory.create(it, discardPile = PlainDiscardPile()) },
+            config = RiichiRuleConfig(),
+            roundNumber = 1,
+            tileWall = TileWall(FlowerTiles.ALL.map { FakeIdentifiedTileFactory.create(Tile.Extension(it)) }),
+        )
+        val events = fixture.matchEvents().map { event ->
+            when (event.fact) {
+                is HistoryFact.MatchStarted -> event.copy(fact = HistoryFact.MatchStarted(table, GameFlowConfig(), emptyMap()))
+                is HistoryFact.RoundStarted -> event.copy(fact = HistoryFact.RoundStarted(table))
+                else -> event
+            }
+        }
+        val stored = events.map { event ->
+            val current = fixture.currentRecord(event)
+            val payload = current.payload.replace("mahjongcraft:flower/", "mahjongcraft:taiwan/").replace("mahjongcraft:discard_pile", "mahjongcraft:taiwan/discard_pile")
+            current.copy(payloadVersion = 1, payload = payload)
+        }
+        assertTrue("mahjongcraft:taiwan/plum" in stored.first().payload && "mahjongcraft:taiwan/discard_pile" in stored.first().payload)
+        fixture.database.appendPendingBatch(stored)
+
+        fixture.database.appendPendingBatch(events.map(fixture::currentRecord), fixture.service.pendingEvents::sameEvent)
+        val gaps = fixture.service.reconcile(
+            database = fixture.database,
+            recording = HistoryRecordingState(pendingEvents = events, nextSequenceByMatchId = mapOf(fixture.matchId to events.size + 1L)),
+        )
+
+        assertEquals(stored, fixture.database.readPending(fixture.matchId.toString()))
+        assertEquals(emptyMap(), gaps)
+        assertTrue(fixture.service.blockedMatchIds.isEmpty(), fixture.service.lastArchiveError)
+        assertEquals(1, fixture.service.archiveReady(fixture.database, AuthoritativeStateSnapshot(), scanAllPending = true), fixture.service.lastArchiveError)
+    }
+
     /** 對帳時，待寫佇列的事件與資料庫中舊版本寫出的同一事件一致；資料庫內容版本較新時，該場停止寫入並回報讀取失敗。 */
     @Test
     fun `reconciliation compares upgraded stored events`() = runTest {
@@ -666,7 +706,7 @@ class HistoryArchiveServiceTest {
         older.database.appendPendingBatch(olderEvents.take(2).map { older.olderRecord(it) })
         val newer = openArchive("mahjongcraft-history-reconcile-newer-")
         val newerEvents = newer.matchEvents()
-        newer.database.appendPendingBatch(newerEvents.take(2).map { newer.record(it).copy(payloadVersion = 2) })
+        newer.database.appendPendingBatch(newerEvents.take(2).map { newer.record(it).copy(payloadVersion = NEWER_VERSION) })
 
         older.service.reconcile(
             database = older.database,
@@ -1001,7 +1041,7 @@ class HistoryArchiveServiceTest {
             sequence = event.sequence,
             roundNumber = event.roundNumber,
             occurredAtEpochMillis = event.occurredAtEpochMillis,
-            payloadVersion = 1,
+            payloadVersion = HistoryOutboxEventPersistenceDto.FORMAT_VERSION,
             payload = Json.encodeToString(HistoryOutboxEventPersistenceDto.serializer(), mapper.encodePendingEvent(event)),
         )
 
@@ -1019,6 +1059,9 @@ class HistoryArchiveServiceTest {
     private companion object {
         /** [ArchiveFixture.framedMatchEvents] 每一局開局後的交易數。 */
         const val FRAMED_TRANSACTIONS_PER_ROUND = 8
+
+        /** 比目前程式能讀的還新一版的待寫事件版本。 */
+        const val NEWER_VERSION = HistoryOutboxEventPersistenceDto.FORMAT_VERSION + 1
 
         /** 測試升級鏈第 1 版中對局 ID 欄位的名稱。 */
         const val LEGACY_MATCH_ID_KEY = "legacyMatchId"

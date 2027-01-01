@@ -24,7 +24,6 @@ import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.Compo
 import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.PersistenceDtoDefinition
 import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.toDomain
 import com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.toPersistenceDto
-import com.doublemoon1119.mahjongcraft.format.persistence.api.registration.v0.PersistenceDtoRegistrar
 import com.doublemoon1119.mahjongcraft.format.persistence.api.registration.v0.PersistenceRegistrars
 import com.doublemoon1119.mahjongcraft.format.persistence.component.ComponentUnitPersistenceDto
 import com.doublemoon1119.mahjongcraft.format.protocol.api.extension.v0.DtoDefinition
@@ -32,11 +31,7 @@ import com.doublemoon1119.mahjongcraft.format.protocol.api.registration.v0.Netwo
 import com.doublemoon1119.mahjongcraft.format.protocol.component.ComponentViewNetworkDefinition
 import com.doublemoon1119.mahjongcraft.logic.api.registration.v0.ComponentRegistrar
 import com.doublemoon1119.mahjongcraft.logic.api.registration.v0.MahjongModuleRegistrar
-import com.doublemoon1119.mahjongcraft.logic.api.registration.v0.TileTypeRegistrar
-import com.doublemoon1119.mahjongcraft.logic.compatibility.RemoveIn
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongModuleDefinition
-import com.doublemoon1119.mahjongcraft.logic.table.DiscardPile
-import com.doublemoon1119.mahjongcraft.logic.tile.TileTypeDefinition
 import com.doublemoon1119.mahjongcraft.metadata.MahjongCraftMetadata
 import com.doublemoon1119.mahjongcraft.rules.taiwan.ai.TaiwanOpponentModel
 import com.doublemoon1119.mahjongcraft.rules.taiwan.ai.TaiwanReadyDeclarationAiHandler
@@ -47,13 +42,11 @@ import com.doublemoon1119.mahjongcraft.rules.taiwan.flow.server.TaiwanFlowerRule
 import com.doublemoon1119.mahjongcraft.rules.taiwan.flow.server.TaiwanFourKansResolver
 import com.doublemoon1119.mahjongcraft.rules.taiwan.flow.server.TaiwanFourWindsResolver
 import com.doublemoon1119.mahjongcraft.rules.taiwan.flow.server.TaiwanWinSettlementDetailResolver
-import com.doublemoon1119.mahjongcraft.rules.taiwan.format.persistence.TaiwanDiscardPilePersistenceDto
 import com.doublemoon1119.mahjongcraft.rules.taiwan.format.persistence.TaiwanExhaustiveDrawReasonPersistenceDto
 import com.doublemoon1119.mahjongcraft.rules.taiwan.format.persistence.TaiwanExhaustiveDrawReasonPersistenceValue
 import com.doublemoon1119.mahjongcraft.rules.taiwan.format.persistence.TaiwanGameActionPersistenceDto
 import com.doublemoon1119.mahjongcraft.rules.taiwan.format.persistence.TaiwanPaoLiabilityPersistenceDto
 import com.doublemoon1119.mahjongcraft.rules.taiwan.format.persistence.TaiwanPendingFlowerFollowUpPersistenceDto
-import com.doublemoon1119.mahjongcraft.rules.taiwan.format.persistence.TaiwanPersistenceKeys
 import com.doublemoon1119.mahjongcraft.rules.taiwan.format.persistence.TaiwanReadyDeclarationPersistenceDto
 import com.doublemoon1119.mahjongcraft.rules.taiwan.format.persistence.TaiwanRuleConfigPersistenceDto
 import com.doublemoon1119.mahjongcraft.rules.taiwan.format.persistence.toDomain
@@ -72,7 +65,6 @@ import com.doublemoon1119.mahjongcraft.rules.taiwan.format.protocol.toTaiwanDto
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleModule
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.action.TAIWAN_DECLARE_READY_ACTION
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.action.TaiwanGameAction
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.component.TaiwanDiscardPile
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.component.TaiwanPlayerComponentViews
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.component.TaiwanPlayerComponents
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.component.TaiwanTableComponents
@@ -83,7 +75,6 @@ import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanGameLengt
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanRuleModuleIds
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanScoreConfig
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tile.TaiwanTileTypes
 import kotlin.uuid.Uuid
 
 /**
@@ -99,12 +90,6 @@ object TaiwanMahjongExtension : MahjongExtension {
 
     override fun registerRuleModules(registry: MahjongModuleRegistrar) {
         registry.register(MahjongModuleDefinition(TaiwanRuleConfig::class, TaiwanRuleModuleIds.TAIWAN) { config, id -> TaiwanRuleModule(id, config) })
-    }
-
-    @RemoveIn("0.5.0", "Use FlowerTiles in the rule, keep its seat winds, and read taiwan/* tiles of older saves and replays.")
-    @Suppress("DEPRECATION")
-    override fun registerTileTypes(registry: TileTypeRegistrar) {
-        TaiwanTileTypes.ALL.forEach { id -> registry.register(TileTypeDefinition(id)) }
     }
 
     override fun registerComponents(registry: ComponentRegistrar) {
@@ -369,7 +354,6 @@ object TaiwanMahjongExtension : MahjongExtension {
                 compactInReplay = true,
             ),
         )
-        registerDiscardPile(registries.discardPiles)
         registries.exhaustiveDrawReasons.register(
             definition = PersistenceDtoDefinition(
                 typeKey = TaiwanExhaustiveDrawReason.Normal.id,
@@ -404,26 +388,6 @@ object TaiwanMahjongExtension : MahjongExtension {
                 serializer = TaiwanExhaustiveDrawReasonPersistenceDto.serializer(),
                 toDto = { TaiwanExhaustiveDrawReasonPersistenceDto(TaiwanExhaustiveDrawReasonPersistenceValue.FOUR_WINDS) },
                 toDomain = { TaiwanExhaustiveDrawReason.FourWinds },
-            ),
-        )
-    }
-
-    /**
-     * 登記台灣麻將牌河的存檔轉換。
-     *
-     * @param registry 要登記的牌河 registry。
-     */
-    @RemoveIn("0.5.0", "Use PlainDiscardPile in the rule and read the discard piles of older saves and replays.")
-    @Suppress("DEPRECATION")
-    private fun registerDiscardPile(registry: PersistenceDtoRegistrar<DiscardPile<*>>) {
-        registry.register(
-            definition = PersistenceDtoDefinition(
-                typeKey = TaiwanPersistenceKeys.DISCARD_PILE,
-                domainClass = TaiwanDiscardPile::class,
-                serializer = TaiwanDiscardPilePersistenceDto.serializer(),
-                toDto = { value, converter -> value.toPersistenceDto(converter.components) },
-                toDomain = { dto, converter -> dto.toDomain(converter.components) },
-                compactInReplay = true,
             ),
         )
     }

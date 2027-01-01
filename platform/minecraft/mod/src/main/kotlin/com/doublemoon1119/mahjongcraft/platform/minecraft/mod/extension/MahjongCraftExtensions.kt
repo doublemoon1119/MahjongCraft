@@ -13,7 +13,6 @@ import com.doublemoon1119.mahjongcraft.extension.mergeRegistrationSources
 import com.doublemoon1119.mahjongcraft.extension.platform.CoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.extension.platform.aiRuleDefaultRegistrationId
 import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
-import com.doublemoon1119.mahjongcraft.logic.compatibility.RemoveIn
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.extension.v0.MinecraftMahjongExtension
 import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.MinecraftMahjongExtensionBootstrap
 import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.MinecraftPresentationRegistries
@@ -57,9 +56,6 @@ internal object MahjongCraftExtensions {
             )
             coreRegistries.aiStrategyRegistry.unusableRuleDefaults().forEach { logger.warn(unusableRuleDefaultMessage(it, result.sources)) }
             coreRegistries.aiStrategyRegistry.conflictingRuleDefaults().forEach { logger.warn(conflictingRuleDefaultMessage(it, result.sources)) }
-            presentationRegistries.tableTileLayoutProfileRegistry.centreDiscardReasons().forEach { (ruleModuleId, reason) ->
-                logger.warn(centreDiscardMessage(ruleModuleId, reason))
-            }
             val report = ExtensionRegistrationReport(result.sources)
             logger.info(ExtensionRegistrationReportFormatter.formatSummary(report))
             if (logger.isDebugEnabled) {
@@ -71,16 +67,6 @@ internal object MahjongCraftExtensions {
             throw cause
         }
     }
-
-    /**
-     * 說明規則的桌面牌位配置已棄用，因為散放的牌河要放進桌子中央才有位置。
-     *
-     * @param ruleModuleId 規則模組識別碼。
-     * @param reason 放進桌子中央的原因與調整方式。
-     * @return 記錄用的訊息。
-     */
-    @RemoveIn("0.5.0", "Remove the warning; registration rejects such profiles.")
-    internal fun centreDiscardMessage(ruleModuleId: String, reason: String): String = "The table tile layout profile of $ruleModuleId is deprecated: $reason. MahjongCraft 0.5.0 will reject it."
 
     /**
      * 說明規則指定的預設 AI 策略為什麼不能使用。

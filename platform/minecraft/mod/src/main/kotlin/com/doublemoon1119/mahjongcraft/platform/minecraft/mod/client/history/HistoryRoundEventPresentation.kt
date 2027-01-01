@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.HistoryFactTypeKeys
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.replay.HistoryActionTypeKeys
+import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.BuiltInRoundOutcomeIds
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.BuiltInRuleEffectIds
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.GameAbortReasonIds
@@ -12,7 +13,6 @@ import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRoundEvent
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryRoundOutcomeDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryWinDetailFieldDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryWinDetailValueDto
-import com.doublemoon1119.mahjongcraft.format.protocol.model.RuleDecisionTimingDto
 import com.doublemoon1119.mahjongcraft.format.protocol.model.TileFaceViewDto
 import com.doublemoon1119.mahjongcraft.logic.module.PublicPlayerIndicator
 import com.doublemoon1119.mahjongcraft.logic.table.BuiltInMatchEndReasonIds
@@ -175,7 +175,7 @@ internal class HistoryRoundEventPresenter(
      */
     private fun replacementText(fact: HistoryReplayFactDto.TileReplacementRound, ruleId: String?): Component {
         val name = replacementName(ruleId)
-        return if (fact.timing == RuleDecisionTimingDto.ROUND_START) Component.translatable(MinecraftHistoryScreenKeys.ROUND_REPLACEMENT_ROUND, fact.round, name) else name
+        return if (fact.timing == RuleDecisionTiming.ROUND_START.name) Component.translatable(MinecraftHistoryScreenKeys.ROUND_REPLACEMENT_ROUND, fact.round, name) else name
     }
 
     /**
@@ -731,12 +731,12 @@ internal data class HistorySeatLinePresentation(
 /**
  * 同一局內識別一個規則選擇步驟。
  *
- * @property timing 選擇視窗開啟的時間點。
+ * @property timing 選擇視窗開啟的時間點名稱。
  * @property stepId 步驟識別碼。
  * @property stepIndex 局內步驟順序。
  */
 private data class RuleDecisionStepKey(
-    val timing: RuleDecisionTimingDto,
+    val timing: String,
     val stepId: String,
     val stepIndex: Int,
 )

@@ -9,6 +9,19 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
 
 ### Breaking changes
 
+- Back up your worlds before updating. Matches, rooms and replays of 0.4 keep working, but once 0.5.0 has saved a world,
+  0.4 can no longer use mahjong in it. To go back, restore the backup.
+- Extension API `TableTileLayoutProfile`: discards never lie in the block at the centre of the table anymore. A profile
+  with scattered discards whose tilted or inset wall leaves no room elsewhere is rejected at registration. When a rule has
+  no wall layout and only its room options leave too little room, the match does not start. Lower `wallYaw` or
+  `wallInset`.
+- Extension API: removed the settings without an effect, `MatchSettlementPresentationTemplate.scoreRgb`,
+  `PresentationContainerStyle.dividerArgb` and `dividerWidth`, and `GameConfigEditorSpec.IntegerInput.unitTranslationKey`.
+  Stop setting them.
+- Extension API: removed `RuleCatalogueProvider.defaultRuleConfig()`. Delete the implementation. The rule catalogue now
+  uses `GameConfigPresentationDefinition.defaultRuleConfig`, and a rule that registers a catalogue without that definition
+  fails at startup.
+
 ### Deprecated
 
 ### Changed
@@ -25,6 +38,15 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
 - Room settings: turning spectating off and on again keeps whether spectators see the hands.
 
 ### 不相容改動
+
+- 更新前請先備份世界。0.4 的對局、房間與牌譜都能繼續使用，但世界由 0.5.0 保存過之後，就不能再用 0.4 遊玩其中的麻將。
+  要換回 0.4 時，請還原備份。
+- 擴充 API `TableTileLayoutProfile`：捨牌不再放進桌子中央的方塊。散放的牌河因為牌牆斜擺或內縮，在其他地方放不下牌的配置，
+  登記時會被拒絕。沒有牌牆布局的規則因房間選項而放不下時，不能開局。請調低 `wallYaw` 或 `wallInset`。
+- 擴充 API：移除沒有作用的設定：`MatchSettlementPresentationTemplate.scoreRgb`、`PresentationContainerStyle.dividerArgb` 與
+  `dividerWidth`，以及 `GameConfigEditorSpec.IntegerInput.unitTranslationKey`。不再填寫即可。
+- 擴充 API：移除 `RuleCatalogueProvider.defaultRuleConfig()`，請刪掉實作。規則說明改用
+  `GameConfigPresentationDefinition.defaultRuleConfig`，登記了說明目錄卻沒有登記這個定義的規則會使啟動失敗。
 
 ### 已棄用
 

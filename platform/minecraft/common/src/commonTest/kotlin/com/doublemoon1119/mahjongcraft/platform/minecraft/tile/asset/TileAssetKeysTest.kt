@@ -1,4 +1,5 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset
+import com.doublemoon1119.mahjongcraft.logic.base.FlowerTiles
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.TileFaceView
 import com.doublemoon1119.mahjongcraft.logic.base.TileTypeId
@@ -10,7 +11,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.standardAs
 import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.BuiltInMinecraftMahjongExtension
 import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.BundledMinecraftTestExtensions
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.tile.RiichiTileValues
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tile.TaiwanTileTypes
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -49,13 +49,12 @@ class TileAssetKeysTest {
 
     /** 帶透明牌特性的已知牌面使用透明版素材。沒有透明版的牌面退回基本牌面的素材。 */
     @Test
-    @Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
     fun `test transparent faces use the transparent style`() {
         val views = ComponentViewSet.EMPTY.with(BuiltInTileComponentViews.TRANSPARENT, Unit)
 
         assertEquals("transparent_m1", TileFaceView(Tile.Numeric(Tile.Suit.Character, 1), views).toAssetKey(registry))
         assertEquals("transparent_east", TileFaceView(Tile.Honor.East, views).toAssetKey(registry))
-        assertEquals("flower_spring", TileFaceView(Tile.Extension(TaiwanTileTypes.SPRING), views).toAssetKey(registry))
+        assertEquals("flower_spring", TileFaceView(Tile.Extension(FlowerTiles.SPRING), views).toAssetKey(registry))
         assertEquals(BuiltInMinecraftTileAppearances.TRANSPARENT, registry.findBodyAppearance("transparent_m1"))
         assertEquals(true, registry.findBodyAppearance("transparent_m1")?.translucent)
     }
@@ -88,10 +87,9 @@ class TileAssetKeysTest {
     }
 
     @Test
-    @Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
     fun `test toAssetKey maps Taiwanese flower extensions`() {
-        assertEquals("flower_spring", Tile.Extension(TaiwanTileTypes.SPRING).toAssetKey(registry))
-        assertEquals("flower_chrysanthemum", Tile.Extension(TaiwanTileTypes.CHRYSANTHEMUM).toAssetKey(registry))
+        assertEquals("flower_spring", Tile.Extension(FlowerTiles.SPRING).toAssetKey(registry))
+        assertEquals("flower_chrysanthemum", Tile.Extension(FlowerTiles.CHRYSANTHEMUM).toAssetKey(registry))
     }
 
     /** 基本牌在前、擴充牌種依登記順序接在後面，最後是 unknown。內建 extension 登記後共 46 個不重複的 key。 */

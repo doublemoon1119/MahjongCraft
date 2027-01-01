@@ -1,6 +1,5 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.v0
 
-import com.doublemoon1119.mahjongcraft.logic.compatibility.RemoveIn
 import com.doublemoon1119.mahjongcraft.logic.id.NamespacedId
 
 /** 設定欄位可使用的受控編輯器種類。 */
@@ -50,7 +49,6 @@ sealed interface GameConfigEditorSpec {
      * @property step 輸入步進值。
      * @property multipleOf 值必須是這個數的倍數，例如點數只能以 100 為單位時為 100。預設為 1，不限制。
      * @property nullable 是否允許空值。
-     * @property unitTranslationKey 沒有作用，房間設定不顯示單位。
      */
     data class IntegerInput(
         val minimum: Int,
@@ -58,9 +56,6 @@ sealed interface GameConfigEditorSpec {
         val step: Int = 1,
         val multipleOf: Int = 1,
         val nullable: Boolean = false,
-        @RemoveIn("0.5.0", "Remove it; it has no effect.")
-        @Deprecated("Has no effect: the room settings show no units.")
-        val unitTranslationKey: String? = null,
     ) : GameConfigEditorSpec {
         init {
             require(minimum <= maximum) { "Config integer minimum must not exceed maximum" }
