@@ -1,12 +1,12 @@
 package com.doublemoon1119.mahjongcraft.rules.taiwan.logic.wall
 
+import com.doublemoon1119.mahjongcraft.logic.base.FlowerTiles
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.TileValue
 import com.doublemoon1119.mahjongcraft.logic.table.TileComposition
 import com.doublemoon1119.mahjongcraft.logic.table.TileCompositionEntry
 import com.doublemoon1119.mahjongcraft.logic.table.TileWallFactory
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanRuleConfig
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tile.TaiwanTileTypes
 
 /**
  * 台灣麻將牌山生成工廠。
@@ -28,7 +28,6 @@ class TaiwanWallFactory(private val config: TaiwanRuleConfig) : TileWallFactory 
      *
      * @return 包含 136 或 144 張牌值的組成，不產生牌張身分。
      */
-    @Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
     override fun composition(): TileComposition {
         val tiles = mutableListOf<TileValue>()
 
@@ -60,7 +59,7 @@ class TaiwanWallFactory(private val config: TaiwanRuleConfig) : TileWallFactory 
 
         // 3. 根據配置決定是否加入花牌
         if (config.useFlowerTiles) {
-            TaiwanTileTypes.createAll().forEach { flower ->
+            FlowerTiles.ALL.map(Tile::Extension).forEach { flower ->
                 tiles.add(TileValue(flower))
             }
         }

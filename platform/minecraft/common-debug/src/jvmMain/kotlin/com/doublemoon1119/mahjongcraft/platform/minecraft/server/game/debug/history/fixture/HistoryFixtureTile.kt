@@ -1,9 +1,9 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.history.fixture
 
+import com.doublemoon1119.mahjongcraft.logic.base.FlowerTiles
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.tile.RiichiTileComponents
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tile.TaiwanTileTypes
 
 /**
  * 測試牌譜指定的一張牌。
@@ -69,15 +69,14 @@ data class HistoryFixtureTile(val tile: Tile, val red: Boolean = false) {
          * @param notation 錯誤訊息使用的原始寫法。
          * @return 指定的牌。
          */
-        @Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
         private fun tile(digit: Int, suit: Char, notation: String): HistoryFixtureTile {
             if (suit == 'z') {
                 require(digit in 1..HONORS.size) { "Honor tiles are 1z to 7z: $notation" }
                 return HistoryFixtureTile(HONORS[digit - 1])
             }
             if (suit == 'f') {
-                require(digit in 1..TaiwanTileTypes.ALL.size) { "Flower tiles are 1f to ${TaiwanTileTypes.ALL.size}f: $notation" }
-                return HistoryFixtureTile(Tile.Extension(TaiwanTileTypes.ALL[digit - 1]))
+                require(digit in 1..FlowerTiles.ALL.size) { "Flower tiles are 1f to ${FlowerTiles.ALL.size}f: $notation" }
+                return HistoryFixtureTile(Tile.Extension(FlowerTiles.ALL[digit - 1]))
             }
             val numericSuit = when (suit) {
                 'm' -> Tile.Suit.Character

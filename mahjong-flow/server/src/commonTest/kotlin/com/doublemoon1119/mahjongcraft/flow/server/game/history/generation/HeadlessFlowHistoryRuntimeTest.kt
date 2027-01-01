@@ -3,10 +3,10 @@ package com.doublemoon1119.mahjongcraft.flow.server.game.history.generation
 import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.flow.server.game.automation.AiDecisionExecutor
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateStore
+import com.doublemoon1119.mahjongcraft.logic.base.FlowerTiles
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanGameLength
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanPlayerTileAreaIds
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanRuleConfig
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tile.TaiwanTileTypes
 import com.doublemoon1119.mahjongcraft.rules.testing.bundledHeadlessFlowRegistries
 import com.doublemoon1119.mahjongcraft.rules.testing.seededRandomMoveHeadlessFlowRegistries
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.testMatchSeed
@@ -68,7 +68,6 @@ class HeadlessFlowHistoryRuntimeTest {
      * 驗證台灣麻將東風圈可由四個初級 AI 自動完成（流局時莊家連莊，隨機出牌幾乎不和牌而打不完），且花牌都經補花移到花區、從不打出。一將走同一條流程，只確認它使用東南西北圈。
      */
     @Test
-    @Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
     fun `taiwan match completes through cold history flow`() = runTest {
         val runtime = HeadlessFlowHistoryRuntime.create(TestHeadlessHistoryScenarios.TAIWAN_EAST, bundledHeadlessFlowRegistries(), decisionExecutor = AiDecisionExecutor.direct(failurePolicy = ExtensionFailurePolicy.Default), matchSeed = testMatchSeed(MATCH_SEED))
         var terminal = false
@@ -77,7 +76,7 @@ class HeadlessFlowHistoryRuntimeTest {
             runtime.store.acknowledgeHistoryEvents(progress.events.map { it.matchId to it.sequence }.toSet())
             if (progress.terminal && progress.events.isEmpty()) terminal = true
             runtime.currentGame()?.tableState?.players?.forEach { player ->
-                val discardedFlowers = player.discardPile.entries.filter { TaiwanTileTypes.isFlower(it.tile.tile) }
+                val discardedFlowers = player.discardPile.entries.filter { FlowerTiles.isFlower(it.tile.tile) }
                 assertTrue(discardedFlowers.isEmpty(), "Flowers must be set aside, not discarded: $discardedFlowers")
                 if (player.tileAreas[TaiwanPlayerTileAreaIds.FLOWERS]?.tiles.orEmpty().isNotEmpty()) flowersSetAside = true
             }

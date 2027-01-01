@@ -32,6 +32,6 @@ data class HistoryOutboxEventPersistenceDto(
     /** 單獨保存時的格式版本。 */
     companion object {
         /** 目前的事件格式版本。 */
-        const val FORMAT_VERSION: Int = 1
+        const val FORMAT_VERSION: Int = 2
     }
 }

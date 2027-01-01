@@ -66,7 +66,6 @@ components/mahjongcraft:taiwan/player/pao_liability -> taiwan_pao_liability
 components/mahjongcraft:taiwan/player/passed_win -> component_unit
 components/mahjongcraft:taiwan/player/ready_declaration -> taiwan_ready_declaration
 components/mahjongcraft:taiwan/table/pending_flower_follow_up -> taiwan_pending_flower_follow_up
-discardPiles/mahjongcraft:taiwan/discard_pile -> taiwan_discard_pile (compact in replay)
 exhaustiveDrawReasons/mahjongcraft:taiwan/exhaustive_draw/four_kans -> taiwan_exhaustive_draw_reason
 exhaustiveDrawReasons/mahjongcraft:taiwan/exhaustive_draw/four_winds -> taiwan_exhaustive_draw_reason
 exhaustiveDrawReasons/mahjongcraft:taiwan/exhaustive_draw/no_supplemental_tile -> taiwan_exhaustive_draw_reason
@@ -76,28 +75,16 @@ extensionGameActions/mahjongcraft:taiwan/reveal_flower -> reveal_flower
 ruleConfigs/mahjongcraft:taiwan/rule_config -> taiwan_rule_config (compact in replay)
 
 ## persistence types
-roots: component_unit, declare_ready, reveal_flower, taiwan_discard_pile, taiwan_exhaustive_draw_reason, taiwan_exhaustive_draw_reason, taiwan_exhaustive_draw_reason, taiwan_exhaustive_draw_reason, taiwan_pao_liability, taiwan_pending_flower_follow_up, taiwan_ready_declaration, taiwan_rule_config
+roots: component_unit, declare_ready, reveal_flower, taiwan_exhaustive_draw_reason, taiwan_exhaustive_draw_reason, taiwan_exhaustive_draw_reason, taiwan_exhaustive_draw_reason, taiwan_pao_liability, taiwan_pending_flower_follow_up, taiwan_ready_declaration, taiwan_rule_config
 ENUM com.doublemoon1119.mahjongcraft.format.persistence.api.config.v0.RonResolutionPersistenceDto
   NEAREST_WINNER
   ALL_WINNERS
   ABORTIVE_DRAW
-ENUM com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.HonorPersistenceValue
-  EAST
-  SOUTH
-  WEST
-  NORTH
-  RED
-  GREEN
-  WHITE
 ENUM com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.RelativeDirectionPersistenceDto
   LEFT
   ACROSS
   RIGHT
   SELF
-ENUM com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.SuitPersistenceDto
-  CHARACTER
-  DOT
-  BAMBOO
 ENUM com.doublemoon1119.mahjongcraft.rules.taiwan.format.persistence.TaiwanExhaustiveDrawReasonPersistenceValue
   NORMAL
   NO_SUPPLEMENTAL_TILE
@@ -117,28 +104,10 @@ ENUM com.doublemoon1119.mahjongcraft.rules.taiwan.format.persistence.TaiwanReady
   EARTHLY
 OBJECT component_unit
 OBJECT declare_ready
-CLASS discard_entry
-  tile: identified_tile
-  isTaken: kotlin.Boolean
-  components: List<typed>
-CLASS extension
-  typeId: kotlin.String
-CLASS honor
-  value: com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.HonorPersistenceValue
-CLASS identified_tile
-  id: kotlin.String
-  tile: tile
-  components: List<typed>
-SEALED kotlinx.serialization.json.JsonElement
 CLASS multi_ron_policy
   doubleRonResolution: com.doublemoon1119.mahjongcraft.format.persistence.api.config.v0.RonResolutionPersistenceDto
   tripleRonResolution: com.doublemoon1119.mahjongcraft.format.persistence.api.config.v0.RonResolutionPersistenceDto
-CLASS numeric
-  suit: com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0.SuitPersistenceDto
-  value: kotlin.Int
 OBJECT reveal_flower
-CLASS taiwan_discard_pile
-  entries: List<discard_entry>
 CLASS taiwan_exhaustive_draw_reason
   value: com.doublemoon1119.mahjongcraft.rules.taiwan.format.persistence.TaiwanExhaustiveDrawReasonPersistenceValue
 CLASS taiwan_pao_liability
@@ -164,11 +133,3 @@ CLASS taiwan_rule_config
   bustThreshold: kotlin.Int?
   gameLength: com.doublemoon1119.mahjongcraft.rules.taiwan.format.persistence.TaiwanGameLengthPersistenceDto
   multiRonPolicy: multi_ron_policy
-SEALED tile
-  | extension
-  | honor
-  | numeric
-CLASS typed
-  typeKey: kotlin.String
-  payload: Map<kotlin.String, kotlinx.serialization.json.JsonElement>
-  typeVersion: kotlin.Int (optional)

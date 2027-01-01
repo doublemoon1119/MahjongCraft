@@ -3,6 +3,8 @@ package com.doublemoon1119.mahjongcraft.format.persistence.state
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.HistoryFact
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.HistoryOutboxEvent
 import com.doublemoon1119.mahjongcraft.flow.common.game.history.platform.HistoryRecordingState
+import com.doublemoon1119.mahjongcraft.format.persistence.core.PersistenceSchema
+import com.doublemoon1119.mahjongcraft.format.persistence.history.HistoryRecordingPersistenceDto
 import com.doublemoon1119.mahjongcraft.format.persistence.migration.PersistenceMigration
 import com.doublemoon1119.mahjongcraft.format.persistence.migration.PersistenceMigrationRegistry
 import com.doublemoon1119.mahjongcraft.format.persistence.migration.buildBuiltInHistoryRecordingMigrations
@@ -40,7 +42,7 @@ class AuthoritativeStatePersistenceMigrationTest {
                 migrations = mapOf(1 to PersistenceMigration { state -> state.renamed(from = OLD_RECORDING_KEY, to = RECORDING_KEY) }),
             ),
         )
-        val saved = currentCodec.encode(emptyList(), emptyList(), RECORDING).editState { state ->
+        val saved = savedWithVersions(state = 1).editState { state ->
             state.renamed(from = RECORDING_KEY, to = OLD_RECORDING_KEY)
         }
 
@@ -50,7 +52,7 @@ class AuthoritativeStatePersistenceMigrationTest {
     /** 較新版本的存檔在解碼封套之前就被拒絕，即使封套的形狀已經讀不懂。 */
     @Test
     fun `a newer state is refused before its envelope is read`() {
-        val saved = """{"schemaVersion":2,"renamedState":[]}"""
+        val saved = """{"schemaVersion":${PersistenceSchema.CURRENT_VERSION + 1},"renamedState":[]}"""
 
         val failure = assertFailsWith<UnsupportedPersistenceSchemaVersionException> { currentCodec.decode(saved) }
 
@@ -64,7 +66,7 @@ class AuthoritativeStatePersistenceMigrationTest {
             migrationRegistry = PersistenceMigrationRegistry(currentVersion = 3, migrations = mapOf(2 to PersistenceMigration { it })),
         )
 
-        assertFailsWith<MissingPersistenceMigrationException> { codec.decode(currentCodec.encode(emptyList(), emptyList())) }
+        assertFailsWith<MissingPersistenceMigrationException> { codec.decode(savedWithVersions(state = 1)) }
     }
 
     /** 舊版的歷史記錄快照在封套升級之後、解碼權威狀態之前升級。 */
@@ -77,7 +79,7 @@ class AuthoritativeStatePersistenceMigrationTest {
                 steps = mapOf(1 to { recording: JsonObject -> recording.renamed(from = OLD_EVENTS_KEY, to = EVENTS_KEY) }),
             ),
         )
-        val saved = currentCodec.encode(emptyList(), emptyList(), RECORDING).editState { state ->
+        val saved = savedWithVersions(history = 1).editState { state ->
             JsonObject(state + (RECORDING_KEY to state.getValue(RECORDING_KEY).jsonObject.renamed(from = EVENTS_KEY, to = OLD_EVENTS_KEY)))
         }
 
@@ -87,10 +89,7 @@ class AuthoritativeStatePersistenceMigrationTest {
     /** 較新版本的歷史記錄快照被拒絕，錯誤指出是歷史記錄。 */
     @Test
     fun `a newer history recording is refused`() {
-        val saved = currentCodec.encode(emptyList(), emptyList(), RECORDING).editState { state ->
-            val recording = state.getValue(RECORDING_KEY).jsonObject
-            JsonObject(state + (RECORDING_KEY to JsonObject(recording + ("formatVersion" to JsonPrimitive(2)))))
-        }
+        val saved = savedWithVersions(history = HistoryRecordingPersistenceDto.FORMAT_VERSION + 1)
 
         val failure = assertFailsWith<UnsupportedPersistenceSchemaVersionException> { currentCodec.decode(saved) }
 
@@ -118,7 +117,7 @@ class AuthoritativeStatePersistenceMigrationTest {
                 ),
             ),
         )
-        val saved = currentCodec.encode(emptyList(), emptyList(), RECORDING).editState { state ->
+        val saved = savedWithVersions(state = 1, history = 1).editState { state ->
             val recording = state.getValue(RECORDING_KEY).jsonObject.renamed(from = EVENTS_KEY, to = OLDEST_EVENTS_KEY)
             JsonObject(state + (RECORDING_KEY to recording)).renamed(from = RECORDING_KEY, to = OLDEST_RECORDING_KEY)
         }
@@ -134,7 +133,7 @@ class AuthoritativeStatePersistenceMigrationTest {
             migrationRegistry = PersistenceMigrationRegistry(currentVersion = 2, migrations = mapOf(1 to PersistenceMigration { fail() })),
             historyRecordingMigrations = ConsecutiveMigrations(formatName = HISTORY_FORMAT, currentVersion = 2, steps = mapOf(1 to { _: JsonObject -> fail() })),
         )
-        val saved = currentCodec.encode(emptyList(), emptyList(), RECORDING).withVersions(state = JsonPrimitive(2), history = JsonPrimitive(2))
+        val saved = savedWithVersions(state = 2, history = 2)
 
         assertEquals(RECORDING, codec.decode(saved).historyRecordingState)
     }
@@ -148,7 +147,7 @@ class AuthoritativeStatePersistenceMigrationTest {
         val historyGap = codec(
             historyRecordingMigrations = ConsecutiveMigrations(formatName = HISTORY_FORMAT, currentVersion = 3, steps = mapOf(1 to { _: JsonObject -> fail() })),
         )
-        val saved = currentCodec.encode(emptyList(), emptyList(), RECORDING)
+        val saved = savedWithVersions(history = 1)
         val undecodableEnvelope = """{"schemaVersion":1,"renamedState":[]}"""
 
         val stateFailure = assertFailsWith<MissingPersistenceMigrationException> { stateGap.decode(undecodableEnvelope) }
@@ -191,7 +190,7 @@ class AuthoritativeStatePersistenceMigrationTest {
             ),
         )
 
-        assertFailsWith<StepFailure> { codec.decode(currentCodec.encode(emptyList(), emptyList(), RECORDING)) }
+        assertFailsWith<StepFailure> { codec.decode(savedWithVersions(state = 1)) }
         assertEquals(listOf("state 1"), trace)
     }
 
@@ -215,6 +214,15 @@ class AuthoritativeStatePersistenceMigrationTest {
         migrationRegistry = migrationRegistry,
         historyRecordingMigrations = historyRecordingMigrations,
     )
+
+    /**
+     * 寫出含 [RECORDING] 的存檔，並標上指定的版本。內容仍是目前的寫法。
+     *
+     * @param state 封套的版本。
+     * @param history 歷史記錄快照的版本。
+     * @return 存檔文字。
+     */
+    private fun savedWithVersions(state: Int = PersistenceSchema.CURRENT_VERSION, history: Int = HistoryRecordingPersistenceDto.FORMAT_VERSION): String = currentCodec.encode(emptyList(), emptyList(), RECORDING).withVersions(state = JsonPrimitive(state), history = JsonPrimitive(history))
 
     /**
      * 改寫存檔中的權威狀態，其他欄位不變。

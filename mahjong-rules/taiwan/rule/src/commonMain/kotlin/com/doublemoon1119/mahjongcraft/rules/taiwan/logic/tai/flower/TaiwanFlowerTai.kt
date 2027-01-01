@@ -1,11 +1,11 @@
 package com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tai.flower
 
+import com.doublemoon1119.mahjongcraft.logic.base.FlowerTiles
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.TileTypeId
 import com.doublemoon1119.mahjongcraft.logic.base.Wind
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tai.TaiwanTaiResult
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tai.TaiwanTaiType
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tile.TaiwanTileTypes
 
 /**
  * 計算胡牌時花牌的台：正花每張一台，湊齊四季或四君子的花槓每組一台。
@@ -16,8 +16,8 @@ import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tile.TaiwanTileTypes
  */
 fun calculateTaiwanFlowerTai(flowers: List<Tile>, seatWind: Wind): List<TaiwanTaiResult> {
     val typeIds = flowers.filterIsInstance<Tile.Extension>().mapTo(mutableSetOf<TileTypeId>()) { it.typeId }
-    val seatFlowers = listOf(SEASONS[seatWind.ordinal], PLANTS[seatWind.ordinal]).count { it in typeIds }
-    val completeSets = listOf(SEASONS, PLANTS).count { typeIds.containsAll(it) }
+    val seatFlowers = SEAT_FLOWERS.getValue(seatWind).count { it in typeIds }
+    val completeSets = listOf(FlowerTiles.SEASONS, FlowerTiles.PLANTS).count { typeIds.containsAll(it) }
     return listOfNotNull(
         seatFlowers.takeIf { it > 0 }?.let { TaiwanTaiResult(TaiwanTaiType.SeatFlower, it) },
         completeSets.takeIf { it > 0 }?.let { TaiwanTaiResult(TaiwanTaiType.FlowerSet, it) },
@@ -38,10 +38,10 @@ fun calculateTaiwanEightFlowers(): TaiwanTaiResult = TaiwanTaiResult(TaiwanTaiTy
  */
 fun calculateTaiwanSevenFlowers(): TaiwanTaiResult = TaiwanTaiResult(TaiwanTaiType.SevenFlowers, 8)
 
-/** 依春夏秋冬排列的四季花。 */
-@Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
-private val SEASONS = listOf(TaiwanTileTypes.SPRING, TaiwanTileTypes.SUMMER, TaiwanTileTypes.AUTUMN, TaiwanTileTypes.WINTER)
-
-/** 依梅蘭菊竹排列的四君子花。 */
-@Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
-private val PLANTS = listOf(TaiwanTileTypes.PLUM, TaiwanTileTypes.ORCHID, TaiwanTileTypes.CHRYSANTHEMUM, TaiwanTileTypes.BAMBOO)
+/** 各門風的正花：東為春梅、南為夏蘭、西為秋菊、北為冬竹。 */
+private val SEAT_FLOWERS: Map<Wind, List<TileTypeId>> = mapOf(
+    Wind.EAST to listOf(FlowerTiles.SPRING, FlowerTiles.PLUM),
+    Wind.SOUTH to listOf(FlowerTiles.SUMMER, FlowerTiles.ORCHID),
+    Wind.WEST to listOf(FlowerTiles.AUTUMN, FlowerTiles.CHRYSANTHEMUM),
+    Wind.NORTH to listOf(FlowerTiles.WINTER, FlowerTiles.BAMBOO),
+)

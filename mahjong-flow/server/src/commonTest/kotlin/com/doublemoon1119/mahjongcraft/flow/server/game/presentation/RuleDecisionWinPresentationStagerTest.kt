@@ -8,6 +8,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementDetai
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.RuleDecisionWin
 import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.RoundConclusionClaims
 import com.doublemoon1119.mahjongcraft.flow.server.game.conclusion.RoundConclusionCredential
+import com.doublemoon1119.mahjongcraft.logic.base.FlowerTiles
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.TileFaceView
 import com.doublemoon1119.mahjongcraft.logic.registry.platform.MahjongModuleRegistryImpl
@@ -20,7 +21,6 @@ import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanPlayerTil
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tai.TaiwanTaiType
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tai.flower.calculateTaiwanSevenFlowers
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tile.TaiwanTileTypes
 import com.doublemoon1119.mahjongcraft.rules.testing.bundledCoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.rules.testing.registerBundledRuleModules
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
@@ -42,9 +42,8 @@ class RuleDecisionWinPresentationStagerTest {
      * 結算只列出自己的七張花與被搶的那張。歷史紀錄與自摸、榮和相同寫成胡牌結算。不攤牌時不記手牌，攤牌時記下立牌與和牌張。
      */
     @Test
-    @Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
     fun `stage presents special win identity and responsibility`() = runTest {
-        val flowers = TaiwanTileTypes.ALL.map { FakeIdentifiedTileFactory.create(Tile.Extension(it)) }
+        val flowers = FlowerTiles.ALL.map { FakeIdentifiedTileFactory.create(Tile.Extension(it)) }
         val ownFlowers = flowers.dropLast(1)
         val robbedFlower = flowers.last()
         val winner = FakeMahjongPlayerFactory.create().let { it.copy(tileAreas = it.tileAreas.withArea(TaiwanPlayerTileAreaIds.FLOWERS, ownFlowers)) }

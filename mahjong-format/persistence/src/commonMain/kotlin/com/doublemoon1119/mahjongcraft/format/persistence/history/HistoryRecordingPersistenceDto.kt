@@ -38,7 +38,7 @@ data class HistoryRecordingPersistenceDto(
     /** 待寫事件快照的格式版本與空值。 */
     companion object {
         /** 目前的待寫事件快照格式版本。 */
-        const val FORMAT_VERSION: Int = 1
+        const val FORMAT_VERSION: Int = 2
 
         /** 沒有任何待寫事件、決策與轉移的空快照。 */
         val EMPTY: HistoryRecordingPersistenceDto = HistoryRecordingPersistenceDto(

@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.scenario
 
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.Game
+import com.doublemoon1119.mahjongcraft.logic.base.FlowerTiles
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.base.Hand
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
@@ -32,7 +33,6 @@ import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanPlayerTil
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanRuleModuleIds
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.flower.TAIWAN_REVEAL_FLOWER_ACTION
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tile.TaiwanTileTypes
 import kotlin.uuid.Uuid
 
 /**
@@ -463,7 +463,6 @@ private object TaiwanClosedKanWinScenario : DebugGameScenario {
 private object TaiwanCrowdedLateRoundScenario : DebugGameScenario {
     override val id: String = "mahjongcraft:taiwan/debug/crowded_late_round"
 
-    @Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
     override fun build(context: DebugGameScenarioContext): DebugGameScenarioResult {
         val module = taiwanScenarioModule(context.currentGame)
         val initial = formalFirstRoundKeepingSeats(context, module, dealerPlayerId = context.invokingPlayerId).tableState
@@ -476,7 +475,7 @@ private object TaiwanCrowdedLateRoundScenario : DebugGameScenario {
                 claimedMeld(MeldType.OpenKan, takeTiles(available, List(KONG_SIZE) { face }), RelativeDirection.Left)
             }
         }
-        val flowers = takeTiles(available, TaiwanTileTypes.ALL.map(Tile::Extension))
+        val flowers = takeTiles(available, FlowerTiles.ALL.map(Tile::Extension))
         val standing = initial.players.indices.associateWith { takeDistinctFillers(available, 1) }
         val drawn = takeDistinctFillers(available, 1).single()
         val reserved = available.takeLast(module.config.reservedTileCount)
@@ -554,10 +553,9 @@ private fun taiwanScenarioModule(currentGame: Game): TaiwanRuleModule {
  * @param targets 要放花牌的牌張，不可超過八張。
  * @return 牌張與花牌牌面的對應。
  */
-@Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
 private fun flowerFaces(targets: List<IdentifiedTile>): List<Pair<Uuid, Tile>> {
     require(targets.size <= ALL_FLOWERS) { "There are only eight flowers" }
-    return targets.zip(TaiwanTileTypes.ALL.map(Tile::Extension)) { tile, face -> tile.id to face }
+    return targets.zip(FlowerTiles.ALL.map(Tile::Extension)) { tile, face -> tile.id to face }
 }
 
 /** 包牌情境呼叫者的十六張牌：前六張是發、中兩組碰，其餘為立牌，碰白並打出北後聽一、四萬。 */

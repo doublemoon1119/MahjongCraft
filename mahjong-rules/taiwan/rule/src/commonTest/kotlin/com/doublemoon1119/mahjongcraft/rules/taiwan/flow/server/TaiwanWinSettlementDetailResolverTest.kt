@@ -5,6 +5,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.RoundOutcomePresen
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementDetailEntry
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementDetailValue
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.WinSettlementQuantity
+import com.doublemoon1119.mahjongcraft.logic.base.FlowerTiles
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.TileFaceView
@@ -22,7 +23,6 @@ import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.scoring.TaiwanHandValu
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tai.TaiwanTaiResult
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tai.TaiwanTaiType
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tai.flower.calculateTaiwanEightFlowers
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tile.TaiwanTileTypes
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
@@ -39,8 +39,7 @@ class TaiwanWinSettlementDetailResolverTest {
     private val handValue = object : HandValueResult {}
 
     /** 八張花牌，依公開順序排列。 */
-    @Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
-    private val flowers = TaiwanTileTypes.ALL.map { FakeIdentifiedTileFactory.create(Tile.Extension(it)) }
+    private val flowers = FlowerTiles.ALL.map { FakeIdentifiedTileFactory.create(Tile.Extension(it)) }
 
     /** 一般胡牌列出贏家所有公開的花牌。沒有花牌時不提供欄位，不顯示那一行。 */
     @Test

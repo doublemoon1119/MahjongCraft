@@ -7,6 +7,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionInputS
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.TileReplacementRemoval
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.TileReplacementRound
+import com.doublemoon1119.mahjongcraft.logic.base.FlowerTiles
 import com.doublemoon1119.mahjongcraft.logic.base.Hand
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
@@ -26,7 +27,6 @@ import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanRuleConfi
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanRuleModuleIds
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.flower.TAIWAN_REVEAL_FLOWER_ACTION
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.flower.TaiwanFlowerRuleDecisionIds
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tile.TaiwanTileTypes
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
@@ -42,9 +42,8 @@ import kotlin.uuid.Uuid
 class TaiwanOpeningFlowerResolutionTest {
     /** 起手八張花時，胡牌的選項沿用自摸並展示這八張花。放棄的選項不展示牌，以一般的跳過呈現。 */
     @Test
-    @Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
     fun `the eight flowers choice shows the flowers on the win option`() {
-        val flowers = TaiwanTileTypes.ALL.map { FakeIdentifiedTileFactory.create(Tile.Extension(it)) }
+        val flowers = FlowerTiles.ALL.map { FakeIdentifiedTileFactory.create(Tile.Extension(it)) }
         val module = TaiwanRuleModule(TaiwanRuleModuleIds.TAIWAN, TaiwanRuleConfig())
         val players = Wind.entries.mapIndexed { index, wind ->
             val hand = if (index == 0) flowers + List(8) { ordinary() } else List(16) { ordinary() }
@@ -70,9 +69,8 @@ class TaiwanOpeningFlowerResolutionTest {
 
     /** 莊家先摸一張，第一輪莊家一次補兩張、下家補一張。莊家補到的花在第二輪再補，補完莊家直接保留摸牌位的牌。每一輪各家移出的花都留下紀錄。 */
     @Test
-    @Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
     fun `the dealer draws first and flowers are replaced round by round`() {
-        val flowers = TaiwanTileTypes.ALL.map { FakeIdentifiedTileFactory.create(Tile.Extension(it)) }
+        val flowers = FlowerTiles.ALL.map { FakeIdentifiedTileFactory.create(Tile.Extension(it)) }
         val openingTile = ordinary()
         val replacements = listOf(flowers[3]) + List(3) { ordinary() }
         val module = TaiwanRuleModule(TaiwanRuleModuleIds.TAIWAN, TaiwanRuleConfig())
@@ -139,9 +137,8 @@ class TaiwanOpeningFlowerResolutionTest {
 
     /** 牌局中摸到的花已經亮出。補到的牌又是花時依序呈現補牌、亮花與再補牌，第一張花不再移動也不再宣告。 */
     @Test
-    @Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
     fun `a mid-game chain does not present the drawn flower again`() {
-        val flowers = TaiwanTileTypes.ALL.map { FakeIdentifiedTileFactory.create(Tile.Extension(it)) }
+        val flowers = FlowerTiles.ALL.map { FakeIdentifiedTileFactory.create(Tile.Extension(it)) }
         val drawnFlower = flowers[0]
         val chainedFlower = flowers[1]
         val finalReplacement = ordinary()

@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.history
 
+import com.doublemoon1119.mahjongcraft.format.persistence.renaming.withCurrentTileTypeIds
 import com.doublemoon1119.mahjongcraft.format.protocol.conversion.platform.NetworkDtoRegistries
 import com.doublemoon1119.mahjongcraft.format.protocol.conversion.platform.NetworkJson
 import com.doublemoon1119.mahjongcraft.format.protocol.model.TileDto
@@ -112,7 +113,7 @@ internal object ReplayHandAnalysisFormat {
      */
     private fun decodeWait(element: JsonElement, json: NetworkJson): WaitingTileAvailability? {
         val parts = (element as? JsonArray)?.takeIf { it.size in 2..3 } ?: return null
-        val tile = runCatching { json.decodeFromString(TileDto.serializer(), parts[0].toString()).toDomain() }.getOrNull() ?: return null
+        val tile = runCatching { json.decodeFromString(TileDto.serializer(), parts[0].withCurrentTileTypeIds().toString()).toDomain() }.getOrNull() ?: return null
         return WaitingTileAvailability(
             tile = tile,
             remainingCount = parts[1].noteInteger?.takeIf { it >= 0 } ?: return null,

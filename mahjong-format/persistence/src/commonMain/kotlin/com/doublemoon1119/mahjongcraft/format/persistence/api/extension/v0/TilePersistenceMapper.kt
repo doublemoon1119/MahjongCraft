@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.format.persistence.api.extension.v0
 
+import com.doublemoon1119.mahjongcraft.format.persistence.renaming.currentTileTypeId
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.TileTypeId
 /**
@@ -20,13 +21,13 @@ fun Tile.toPersistenceDto(): TilePersistenceDto = when (this) {
 }
 
 /**
- * 將 [TilePersistenceDto] 還原成 [Tile]。
+ * 將 [TilePersistenceDto] 還原成 [Tile]。已更名的牌種換成目前的識別碼。
  *
  * @return 轉換後的結果。
  */
 fun TilePersistenceDto.toDomain(): Tile = when (this) {
     is TilePersistenceDto.Numeric -> Tile.Numeric(suit.toDomain(), value)
-    is TilePersistenceDto.Extension -> Tile.Extension(TileTypeId.parse(typeId))
+    is TilePersistenceDto.Extension -> Tile.Extension(TileTypeId.parse(currentTileTypeId(typeId)))
     is TilePersistenceDto.Honor -> value.toDomain()
 }
 

@@ -1,8 +1,9 @@
 package com.doublemoon1119.mahjongcraft.rules.taiwan.logic
 
+import com.doublemoon1119.mahjongcraft.logic.base.FlowerTiles
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.TileOrder
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tile.TaiwanTileTypes
+import com.doublemoon1119.mahjongcraft.logic.base.TileTypeId
 
 /**
  * 台灣麻將標準排序策略。
@@ -22,7 +23,6 @@ object TaiwanTileOrder : TileOrder {
      * @param tile 要排序的牌。
      * @return 依本檔規則排序的數值權重。
      */
-    @Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
     private fun getWeight(tile: Tile): Double = when (tile) {
         is Tile.Numeric -> {
             val suitBase = when (tile.suit) {
@@ -41,6 +41,18 @@ object TaiwanTileOrder : TileOrder {
             Tile.Honor.Green -> 46.0 // 發
             Tile.Honor.White -> 47.0 // 白
         }
-        is Tile.Extension -> TaiwanTileTypes.orderIndex(tile)?.let { 81.0 + it } ?: 100.0
+        is Tile.Extension -> FLOWER_ORDER.indexOf(tile.typeId).takeIf { it >= 0 }?.let { 81.0 + it } ?: 100.0
     }
+
+    /** 花牌的順序：春、夏、秋、冬、梅、蘭、菊、竹。 */
+    private val FLOWER_ORDER: List<TileTypeId> = listOf(
+        FlowerTiles.SPRING,
+        FlowerTiles.SUMMER,
+        FlowerTiles.AUTUMN,
+        FlowerTiles.WINTER,
+        FlowerTiles.PLUM,
+        FlowerTiles.ORCHID,
+        FlowerTiles.CHRYSANTHEMUM,
+        FlowerTiles.BAMBOO,
+    )
 }

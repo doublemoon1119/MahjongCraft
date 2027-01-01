@@ -49,7 +49,6 @@ import com.doublemoon1119.mahjongcraft.rules.taiwan.extension.TaiwanMahjongExten
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.TaiwanRuleModule
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanRuleModuleIds
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tile.TaiwanTileTypes
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -62,7 +61,6 @@ class BuiltInRuleExtensionsRegistrationTest {
 
     /** 日麻、台麻、四川麻將、國標麻將與香港麻將依序登記，各自的規則模組與牌種歸在自己名下，空的 registry 不會預先帶有任何規則。 */
     @Test
-    @Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
     fun `each built-in rule registers under its own source`() {
         val registries = registries()
 
@@ -77,7 +75,7 @@ class BuiltInRuleExtensionsRegistrationTest {
         assertEquals(listOf(HongKongRuleModuleIds.HONG_KONG), sources[5].ids("mahjongcraft:rule_module"))
         assertEquals(FlowerTiles.ALL.map { it.toString() }.sorted(), sources.first().ids("mahjongcraft:tile_type"))
         assertTrue(sources[1].ids("mahjongcraft:tile_type").isEmpty(), "Riichi red fives are ordinary fives with a tile feature")
-        assertEquals(TaiwanTileTypes.ALL.map { it.toString() }.sorted(), sources[2].ids("mahjongcraft:tile_type"))
+        assertTrue(sources[2].ids("mahjongcraft:tile_type").isEmpty(), "Taiwan mahjong uses the shared flower tiles")
         assertTrue(sources[4].ids("mahjongcraft:tile_type").isEmpty(), "Guobiao mahjong uses the shared flower tiles")
         assertTrue(sources[5].ids("mahjongcraft:tile_type").isEmpty(), "Hong Kong mahjong uses the shared flower tiles")
         assertIs<RiichiRuleModule>(registries.moduleRegistry.getModule(RiichiRuleConfig()))

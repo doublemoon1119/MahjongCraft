@@ -151,7 +151,6 @@ import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleModul
 import com.doublemoon1119.mahjongcraft.rules.riichi.platform.minecraft.text.RiichiTranslationKeys
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanRuleModuleIds
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanRuleModuleIds
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tile.TaiwanTileTypes
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import net.minecraft.SharedConstants
@@ -270,7 +269,6 @@ class FabricApplicationModuleTest {
 
     /** 驗證伺服器服務與內建擴充可解析，且不包含客戶端狀態儲存。 */
     @Test
-    @Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
     fun `server graph resolves gameplay services without client stores`() {
         val koin = startKoin {
             allowOverride(false)
@@ -347,7 +345,7 @@ class FabricApplicationModuleTest {
         assertTrue(presentationRegistries.ruleCatalogueRegistry.isFrozen)
         assertSame(koin.get<GameAchievementResolverRegistry>(), presentationRegistries.gameAchievementResolverRegistry)
         assertTrue(presentationRegistries.gameAchievementResolverRegistry.isFrozen)
-        assertEquals(FlowerTiles.ALL + TaiwanTileTypes.ALL, tileTypeRegistry.getAll().map { it.id })
+        assertEquals(FlowerTiles.ALL, tileTypeRegistry.getAll().map { it.id })
         assertTrue(minecraftTileAssetRegistry.isFrozen)
         assertTrue(aiStrategyDisplayNameRegistry.isFrozen)
         assertTrue(tileDisplayNameRegistry.isFrozen)

@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.rules.taiwan.logic.flower
 
+import com.doublemoon1119.mahjongcraft.logic.base.FlowerTiles
 import com.doublemoon1119.mahjongcraft.logic.base.Hand
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
@@ -10,7 +11,6 @@ import com.doublemoon1119.mahjongcraft.logic.table.TileWall
 import com.doublemoon1119.mahjongcraft.logic.table.TurnPhase
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanPlayerTileAreaIds
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanRuleConfig
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tile.TaiwanTileTypes
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
@@ -197,8 +197,7 @@ class TaiwanFlowerFlowTest {
     private fun flower(index: Int): IdentifiedTile = flowerTiles()[index]
 
     /** 建立八種花牌。 */
-    @Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
-    private fun flowerTiles(): List<IdentifiedTile> = TaiwanTileTypes.ALL.map { ordinary(Tile.Extension(it)) }
+    private fun flowerTiles(): List<IdentifiedTile> = FlowerTiles.ALL.map { ordinary(Tile.Extension(it)) }
 
     /** 建立一張指定牌面的牌。 */
     private fun ordinary(tile: Tile): IdentifiedTile = FakeIdentifiedTileFactory.create(tile)

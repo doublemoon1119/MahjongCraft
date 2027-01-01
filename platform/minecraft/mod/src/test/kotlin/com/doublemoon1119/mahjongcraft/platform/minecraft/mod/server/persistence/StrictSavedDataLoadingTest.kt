@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistenc
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameConfig
 import com.doublemoon1119.mahjongcraft.flow.common.room.model.platform.Room
 import com.doublemoon1119.mahjongcraft.flow.server.state.AuthoritativeStateSnapshot
+import com.doublemoon1119.mahjongcraft.format.persistence.history.HistoryRecordingPersistenceDto
 import com.doublemoon1119.mahjongcraft.format.persistence.state.AuthoritativeStatePersistenceCodec
 import com.doublemoon1119.mahjongcraft.format.persistence.version.ConsecutiveMigrations
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterMetadataCodec
@@ -217,9 +218,9 @@ class StrictSavedDataLoadingTest {
             skippedHistoryEventReporter = failOnSkippedHistoryEvent,
             historyRecordingMigrations = ConsecutiveMigrations(
                 formatName = "history recording",
-                currentVersion = 2,
+                currentVersion = HistoryRecordingPersistenceDto.FORMAT_VERSION + 1,
                 steps = mapOf(
-                    pair = 1 to { _: JsonObject ->
+                    pair = HistoryRecordingPersistenceDto.FORMAT_VERSION to { _: JsonObject ->
                         trace += "history"
                         throw sentinel
                     },

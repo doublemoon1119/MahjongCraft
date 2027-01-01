@@ -10,8 +10,15 @@ Changes to the MahjongCraft format library: stored and network formats. The rule
 - `RuleDecisionTimingPersistenceDto` and `RuleDecisionTimingDto` are removed. The timing fields hold the name of the timing
   as a string. The saved and sent text stays the same, so earlier saves and replays are readable. A save that holds the new
   timing `BEFORE_DRAW` cannot be read by 0.4.x.
+- The match save, the history recording in it and the pending history events are now version 2. Version 1 data is upgraded
+  while it is read: the flower tiles and the discard piles that Taiwan and Sichuan mahjong used to define become the shared
+  ones of the logic library. Version 0.4.x refuses version 2 data.
 
 ### Deprecated
+
+### Added
+
+- `withCurrentTileTypeIds` replaces the renamed tile ids in saved JSON that a platform keeps outside the built-in formats.
 
 ### Changed
 

@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.step.match
 
+import com.doublemoon1119.mahjongcraft.logic.base.FlowerTiles
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestContext
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestRuntime
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStep
@@ -15,7 +16,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.restoreSharedTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.tableScreenshots
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanPlayerTileAreaIds
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tile.TaiwanTileTypes
 import com.doublemoon1119.mahjongcraft.rules.taiwan.platform.minecraft.TaiwanGameActionVoiceSoundIds
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
@@ -48,7 +48,6 @@ internal object AutotestDealerFlowerStep : AutotestStep {
      *
      * @param tableId 牌桌。
      */
-    @Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
     private suspend fun AutotestContext.replaceDealerFlower(tableId: Uuid) {
         if (!check("A game is ready before the dealer flower scenario", ensureGameRunning())) return
         val sounds = AutotestRuntime.peekSounds().size
@@ -65,7 +64,7 @@ internal object AutotestDealerFlowerStep : AutotestStep {
         val player = game?.tableState?.players?.firstOrNull { it.id == playerId }
         if (!check("The round-start decision moves the dealer's flower to the flower area", replaced, player?.tileAreas.toString())) return
         val handTiles = player?.hand?.allTiles.orEmpty()
-        check("The dealer holds no flower after the replacement", handTiles.none { TaiwanTileTypes.isFlower(it.tile) }, handTiles.toString())
+        check("The dealer holds no flower after the replacement", handTiles.none { FlowerTiles.isFlower(it.tile) }, handTiles.toString())
         check("The replacement tile joins the dealer's hand", handTiles.size == DEALER_HAND_SIZE, "${handTiles.size} tiles")
         check("The local player is the dealer", game?.tableState?.let { it.players[it.dealerIndex].id } == playerId)
         if (checkHandOrderAtRest(label = "after the dealer's flower replacement", requireTimeline = true) == null) return

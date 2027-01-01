@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.format.persistence.migration
 
 import com.doublemoon1119.mahjongcraft.format.persistence.core.PersistenceEnvelopeDto
+import com.doublemoon1119.mahjongcraft.format.persistence.core.PersistenceSchema
 import com.doublemoon1119.mahjongcraft.format.persistence.version.InvalidPersistenceSchemaVersionException
 import com.doublemoon1119.mahjongcraft.format.persistence.version.MissingPersistenceMigrationException
 import com.doublemoon1119.mahjongcraft.format.persistence.version.UnsupportedPersistenceSchemaVersionException
@@ -17,7 +18,7 @@ class PersistenceMigrationRegistryTest {
     /** 驗證目前 schema version 不會執行 migration 或改變內容。 */
     @Test
     fun `current schema passes through unchanged`() {
-        val envelope = envelope(version = 1)
+        val envelope = envelope(version = PersistenceSchema.CURRENT_VERSION)
 
         assertEquals(envelope, PersistenceMigrationRegistry().migrate(envelope))
     }
@@ -87,7 +88,7 @@ class PersistenceMigrationRegistryTest {
     @Test
     fun `future schema is rejected`() {
         assertFailsWith<UnsupportedPersistenceSchemaVersionException> {
-            PersistenceMigrationRegistry().migrate(envelope(version = 2))
+            PersistenceMigrationRegistry().migrate(envelope(version = PersistenceSchema.CURRENT_VERSION + 1))
         }
     }
 

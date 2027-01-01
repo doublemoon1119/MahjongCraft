@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.history
 
+import com.doublemoon1119.mahjongcraft.format.persistence.renaming.withCurrentTileTypeIds
 import com.doublemoon1119.mahjongcraft.format.protocol.conversion.platform.NetworkDtoRegistries
 import com.doublemoon1119.mahjongcraft.format.protocol.conversion.platform.NetworkJson
 import com.doublemoon1119.mahjongcraft.format.protocol.model.TileFaceViewDto
@@ -168,7 +169,7 @@ internal object ReplayPanelNotesFormat {
         return when (string(parts[0])) {
             VARIANT -> string(parts[1])?.let { runCatching { TablePropContent.CustomVariant(it) }.getOrNull() }
             TILE -> runCatching {
-                TablePropContent.FaceUpTile(NetworkJson(registries).decodeFromString(TileFaceViewDto.serializer(), parts[1].toString()).toDomain(registries))
+                TablePropContent.FaceUpTile(NetworkJson(registries).decodeFromString(TileFaceViewDto.serializer(), parts[1].withCurrentTileTypeIds().toString()).toDomain(registries))
             }.getOrNull()
             else -> null
         }

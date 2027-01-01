@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.prop
 
 import com.doublemoon1119.mahjongcraft.format.persistence.component.platform.ComponentViewPersistenceRegistry
 import com.doublemoon1119.mahjongcraft.format.persistence.component.registerBuiltInComponentViewPersistence
+import com.doublemoon1119.mahjongcraft.logic.base.FlowerTiles
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.TileFaceView
 import com.doublemoon1119.mahjongcraft.logic.base.TileTypeId
@@ -32,6 +33,14 @@ class TablePropTileFaceCodecTest {
         )
 
         assertEquals(face, codec.decode(codec.encode(face)))
+    }
+
+    /** 0.4.x 世界中已放在桌上的台灣麻將花牌，讀成目前的花牌。 */
+    @Test
+    fun `flower tiles of earlier worlds are read as the current ones`() {
+        val saved = """{"tile":{"type":"extension","typeId":"mahjongcraft:taiwan/plum"},"views":[],"appearanceId":null}"""
+
+        assertEquals(TileFaceView(Tile.Extension(FlowerTiles.PLUM)), codec.decode(saved))
     }
 
     /** 無法辨識或含有未登記效果的衍生資料交由同步移除，不會變成新的牌面。 */

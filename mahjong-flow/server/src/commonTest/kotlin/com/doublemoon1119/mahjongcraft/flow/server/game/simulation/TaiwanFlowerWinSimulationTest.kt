@@ -6,6 +6,7 @@ import com.doublemoon1119.mahjongcraft.ai.RandomAiStrategy
 import com.doublemoon1119.mahjongcraft.ai.api.extension.v0.MahjongAiStrategyDefinition
 import com.doublemoon1119.mahjongcraft.ai.registerBuiltInAiStrategies
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.PendingGameTransition
+import com.doublemoon1119.mahjongcraft.logic.base.FlowerTiles
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
 import com.doublemoon1119.mahjongcraft.logic.component.table.platform.initializeRuleComponents
 import com.doublemoon1119.mahjongcraft.logic.table.RoundConclusion
@@ -17,7 +18,6 @@ import com.doublemoon1119.mahjongcraft.logic.table.toSnapshot
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanExhaustiveDrawReason
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanPlayerTileAreaIds
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanRuleConfig
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tile.TaiwanTileTypes
 import com.doublemoon1119.mahjongcraft.rules.testing.bundledCoreExtensionRegistries
 import com.doublemoon1119.mahjongcraft.testing.flow.common.game.testMatchSeed
 import com.doublemoon1119.mahjongcraft.testing.logic.table.testRoundRandomness
@@ -161,14 +161,13 @@ class TaiwanFlowerWinSimulationTest {
      * @param targets 要放花牌的牌張，張數必須等於花牌總數。
      * @return 交換牌面後的桌況。
      */
-    @Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
     private fun TableState.withFlowersIn(targets: List<IdentifiedTile>): TableState {
         val all = players.flatMap { it.hand.standingTiles } + tileWall.getAllTiles() + reservedWallTiles
-        val flowers = all.filter { TaiwanTileTypes.isFlower(it.tile) }
+        val flowers = all.filter { FlowerTiles.isFlower(it.tile) }
         require(flowers.size == targets.size) { "Every flower must have a target" }
         val targetIds = targets.mapTo(mutableSetOf()) { it.id }
         val misplacedFlowers = flowers.filterNot { it.id in targetIds }
-        val ordinaryTargets = targets.filterNot { TaiwanTileTypes.isFlower(it.tile) }
+        val ordinaryTargets = targets.filterNot { FlowerTiles.isFlower(it.tile) }
         val faceById = (misplacedFlowers.zip(ordinaryTargets) + ordinaryTargets.zip(misplacedFlowers))
             .associate { (tile, other) -> tile.id to other.tile }
 

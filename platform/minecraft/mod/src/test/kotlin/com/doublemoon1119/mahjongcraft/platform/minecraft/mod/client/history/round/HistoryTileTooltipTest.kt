@@ -2,6 +2,8 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.ro
 
 import com.doublemoon1119.mahjongcraft.format.protocol.model.TileDto
 import com.doublemoon1119.mahjongcraft.format.protocol.model.TileFaceViewDto
+import com.doublemoon1119.mahjongcraft.logic.base.FlowerTiles
+import com.doublemoon1119.mahjongcraft.platform.minecraft.extension.BuiltInMinecraftMahjongExtension
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.MinecraftHistoryScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryTileNote
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryTileNoteKind
@@ -10,7 +12,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.isL
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.toHistoryNameText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.extension.BundledMinecraftMahjongExtensions
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.TileDisplayNameRegistryImpl
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tile.TaiwanTileTypes
 import net.minecraft.network.chat.Component
 import net.minecraft.network.chat.contents.TranslatableContents
 import kotlin.test.Test
@@ -60,11 +61,10 @@ class HistoryTileTooltipTest {
 
     /** 牌譜牌面的牌名使用規則登記的名稱，而不是素材代號。 */
     @Test
-    @Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
     fun `history faces resolve registered names`() {
-        val displayNames = TileDisplayNameRegistryImpl().apply { BundledMinecraftMahjongExtensions.all.forEach { it.registerTileDisplayNames(this) } }
-        val face = TileFaceViewDto(TileDto.Extension(TaiwanTileTypes.SPRING.toString()), emptyList(), null)
+        val displayNames = TileDisplayNameRegistryImpl().apply { (listOf(BuiltInMinecraftMahjongExtension) + BundledMinecraftMahjongExtensions.all).forEach { it.registerTileDisplayNames(this) } }
+        val face = TileFaceViewDto(TileDto.Extension(FlowerTiles.SPRING.toString()), emptyList(), null)
 
-        assertEquals(displayNames.find(TaiwanTileTypes.SPRING), (face.toHistoryNameText(displayNames).contents as TranslatableContents).key)
+        assertEquals(displayNames.find(FlowerTiles.SPRING), (face.toHistoryNameText(displayNames).contents as TranslatableContents).key)
     }
 }

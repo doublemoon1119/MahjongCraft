@@ -5,6 +5,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.ActionTimeControl
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.GameCommand
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionSubmission
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.RuleDecisionTiming
+import com.doublemoon1119.mahjongcraft.logic.base.FlowerTiles
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestContext
@@ -30,7 +31,6 @@ import com.doublemoon1119.mahjongcraft.rules.taiwan.flow.TaiwanWinCelebrationCue
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.component.TaiwanTableComponents
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.flower.TaiwanSpecialFlowerWin
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tai.TaiwanTaiType
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tile.TaiwanTileTypes
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import net.minecraft.world.phys.Vec3
@@ -133,9 +133,8 @@ internal object AutotestFlowerWinShowcaseStep : AutotestStep {
      * @param playerId 玩家。
      * @return 花牌的素材 key。
      */
-    @Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
     private fun TableState.shownFlowerAssets(playerId: Uuid): List<String> = players.first { it.id == playerId }.setAsideTiles
-        .filter { TaiwanTileTypes.isFlower(it.tile) }
+        .filter { FlowerTiles.isFlower(it.tile) }
         .map { it.tile.toAssetKey(tileAssets()) }
 
     /**
@@ -155,8 +154,7 @@ internal object AutotestFlowerWinShowcaseStep : AutotestStep {
      *
      * @return 花牌的素材 key。
      */
-    @Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
-    private fun allFlowerAssets(): List<String> = TaiwanTileTypes.ALL.map { Tile.Extension(it).toAssetKey(tileAssets()) }
+    private fun allFlowerAssets(): List<String> = FlowerTiles.ALL.map { Tile.Extension(it).toAssetKey(tileAssets()) }
 
     /**
      * 牌面素材登記。

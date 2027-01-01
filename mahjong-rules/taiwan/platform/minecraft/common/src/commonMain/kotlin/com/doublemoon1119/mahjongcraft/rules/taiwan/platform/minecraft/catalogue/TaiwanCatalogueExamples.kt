@@ -1,12 +1,12 @@
 package com.doublemoon1119.mahjongcraft.rules.taiwan.platform.minecraft.catalogue
 
+import com.doublemoon1119.mahjongcraft.logic.base.FlowerTiles
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.TileFaceView
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.v0.RuleCatalogueExample
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.v0.RuleCatalogueTileGroup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.v0.RuleCatalogueTileGroupRole
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tai.TaiwanTaiType
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tile.TaiwanTileTypes
 
 /** 台灣麻將圖鑑使用的範例情境說明鍵。 */
 internal object TaiwanCatalogueExampleKeys {
@@ -301,33 +301,25 @@ private val green = TileFaceView(Tile.Honor.Green)
 private val white = TileFaceView(Tile.Honor.White)
 
 /** 範例用春。 */
-@Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
-private val spring = TileFaceView(Tile.Extension(TaiwanTileTypes.SPRING))
+private val spring = TileFaceView(Tile.Extension(FlowerTiles.SPRING))
 
 /** 範例用夏。 */
-@Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
-private val summer = TileFaceView(Tile.Extension(TaiwanTileTypes.SUMMER))
+private val summer = TileFaceView(Tile.Extension(FlowerTiles.SUMMER))
 
 /** 範例用秋。 */
-@Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
-private val autumn = TileFaceView(Tile.Extension(TaiwanTileTypes.AUTUMN))
+private val autumn = TileFaceView(Tile.Extension(FlowerTiles.AUTUMN))
 
 /** 範例用冬。 */
-@Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
-private val winter = TileFaceView(Tile.Extension(TaiwanTileTypes.WINTER))
+private val winter = TileFaceView(Tile.Extension(FlowerTiles.WINTER))
 
 /** 範例用梅。 */
-@Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
-private val plum = TileFaceView(Tile.Extension(TaiwanTileTypes.PLUM))
+private val plum = TileFaceView(Tile.Extension(FlowerTiles.PLUM))
 
 /** 範例用蘭。 */
-@Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
-private val orchid = TileFaceView(Tile.Extension(TaiwanTileTypes.ORCHID))
+private val orchid = TileFaceView(Tile.Extension(FlowerTiles.ORCHID))
 
 /** 範例用菊。 */
-@Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
-private val chrysanthemum = TileFaceView(Tile.Extension(TaiwanTileTypes.CHRYSANTHEMUM))
+private val chrysanthemum = TileFaceView(Tile.Extension(FlowerTiles.CHRYSANTHEMUM))
 
 /** 範例用竹。 */
-@Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
-private val bamboo = TileFaceView(Tile.Extension(TaiwanTileTypes.BAMBOO))
+private val bamboo = TileFaceView(Tile.Extension(FlowerTiles.BAMBOO))

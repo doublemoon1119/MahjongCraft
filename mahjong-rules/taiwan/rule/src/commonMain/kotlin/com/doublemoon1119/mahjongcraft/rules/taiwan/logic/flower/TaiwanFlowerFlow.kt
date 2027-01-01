@@ -1,12 +1,12 @@
 package com.doublemoon1119.mahjongcraft.rules.taiwan.logic.flower
 
+import com.doublemoon1119.mahjongcraft.logic.base.FlowerTiles
 import com.doublemoon1119.mahjongcraft.logic.base.IdentifiedTile
 import com.doublemoon1119.mahjongcraft.logic.module.WinSettlementResult
 import com.doublemoon1119.mahjongcraft.logic.table.PlayerDraw
 import com.doublemoon1119.mahjongcraft.logic.table.TableState
 import com.doublemoon1119.mahjongcraft.logic.table.TileReplacementRounds
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tai.TaiwanTaiType
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tile.TaiwanTileTypes
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tile.flowers
 import kotlin.uuid.Uuid
 
@@ -182,8 +182,7 @@ object TaiwanFlowerFlow {
 
     /** 台灣麻將補花的移出、補牌與花胡暫停方式。 */
     private object FlowerRules : TileReplacementRounds.Rules<FlowerPause> {
-        @Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
-        override fun isSetAside(tile: IdentifiedTile): Boolean = TaiwanTileTypes.isFlower(tile.tile)
+        override fun isSetAside(tile: IdentifiedTile): Boolean = FlowerTiles.isFlower(tile.tile)
 
         override fun setAside(tableState: TableState, playerId: Uuid, tile: IdentifiedTile): TableState = requireNotNull(TaiwanFlowerReplacement.reveal(tableState, playerId, tile)) { "Selected flower could not be revealed" }
 

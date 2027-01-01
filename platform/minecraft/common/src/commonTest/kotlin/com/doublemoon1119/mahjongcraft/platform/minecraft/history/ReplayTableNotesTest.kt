@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.history
 
 import com.doublemoon1119.mahjongcraft.flow.common.error.platform.ExtensionFailurePolicy
 import com.doublemoon1119.mahjongcraft.format.protocol.conversion.platform.DefaultNetworkDtoRegistries
+import com.doublemoon1119.mahjongcraft.logic.base.FlowerTiles
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
 import com.doublemoon1119.mahjongcraft.logic.base.TileFaceView
 import com.doublemoon1119.mahjongcraft.logic.judgment.HandReadinessAnalysis
@@ -127,6 +128,18 @@ class ReplayTableNotesTest {
 
         assertEquals(lines, notes.roundInfo)
         assertEquals(52, TableStatusPages.of(notes.tableInfo, hasObjects = false).remainingCount)
+    }
+
+    /** 0.4.x 台灣麻將的花牌，在桌上展示牌與聽牌分析中都讀成目前的花牌。 */
+    @Test
+    fun `earlier Taiwan replays show the current flower tiles`() {
+        val old = """{"type":"extension","typeId":"mahjongcraft:taiwan/spring"}"""
+        val prop = """["test:a","test:b",["t",{"tile":$old,"views":[],"appearanceId":null}],["c",0,0.0]]"""
+        val notes = assertNotNull(ReplayTableNotes.decode("""{"props":[$prop],"hands":{"w":{"0":[null,[$old,1]]}}}""", registries))
+
+        val spring = Tile.Extension(FlowerTiles.SPRING)
+        assertEquals(TablePropContent.FaceUpTile(TileFaceView(spring)), notes.tableProps.single().content)
+        assertEquals(listOf(spring), assertNotNull(notes.handAnalysis).readiness.getValue(0).waitingTiles.map { it.tile })
     }
 
     /** 沒有內容的附註不寫，讀回沒有附註時得到空附註。 */

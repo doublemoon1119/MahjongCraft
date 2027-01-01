@@ -19,6 +19,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.BuiltInEx
 import com.doublemoon1119.mahjongcraft.flow.common.game.model.platform.BuiltInRoundOutcomeIds
 import com.doublemoon1119.mahjongcraft.flow.server.game.accounting.RoundAccountingRecording
 import com.doublemoon1119.mahjongcraft.flow.server.game.presentation.RoundEndScoreTotal
+import com.doublemoon1119.mahjongcraft.logic.base.FlowerTiles
 import com.doublemoon1119.mahjongcraft.logic.base.MeldType
 import com.doublemoon1119.mahjongcraft.logic.base.RelativeDirection
 import com.doublemoon1119.mahjongcraft.logic.base.Tile
@@ -83,7 +84,6 @@ import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tai.TaiwanTaiResult
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tai.TaiwanTaiType
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tai.flower.calculateTaiwanEightFlowers
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tai.flower.calculateTaiwanSevenFlowers
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tile.TaiwanTileTypes
 import com.mojang.brigadier.arguments.IntegerArgumentType
 import com.mojang.brigadier.arguments.StringArgumentType
 import com.mojang.brigadier.builder.ArgumentBuilder
@@ -1009,7 +1009,6 @@ class DebugPresentationCommand(
      * @param preview 要呈現的結算情境。
      * @return 指令執行狀態碼。
      */
-    @Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
     private fun previewTaiwanWinSettlement(source: CommandSourceStack, preview: TaiwanWinSettlementPreview): Int {
         val player = source.player ?: return COMMAND_FAILURE
         val world = player.serverLevel()
@@ -1022,7 +1021,7 @@ class DebugPresentationCommand(
         )
         val playerIds = List(4) { index -> if (index == 0) player.uuid.toKotlinUuid() else Uuid.random() }
         val tileAssetsById = mutableMapOf<Uuid, String>()
-        val flowerFaces = TaiwanTileTypes.ALL.map { TileFaceView(Tile.Extension(it)) }
+        val flowerFaces = FlowerTiles.ALL.map { TileFaceView(Tile.Extension(it)) }
         val special = preview == TaiwanWinSettlementPreview.EIGHT_FLOWERS || preview == TaiwanWinSettlementPreview.SEVEN_FLOWERS
         val handIds = if (special) {
             emptyList()

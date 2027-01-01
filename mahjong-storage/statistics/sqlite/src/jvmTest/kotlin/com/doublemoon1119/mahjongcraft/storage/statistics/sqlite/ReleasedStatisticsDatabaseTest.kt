@@ -65,7 +65,7 @@ class ReleasedStatisticsDatabaseTest {
      * @param name 花牌名稱。
      * @return 完整識別碼。
      */
-    private fun flowerId(name: String): String = "mahjongcraft:taiwan/$name"
+    private fun flowerId(name: String): String = "mahjongcraft:flower/$name"
 
     private companion object {
         /** 範例中的規則。 */

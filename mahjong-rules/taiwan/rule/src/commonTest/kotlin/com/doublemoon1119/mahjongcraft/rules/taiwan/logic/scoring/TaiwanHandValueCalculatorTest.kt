@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.rules.taiwan.logic.scoring
 
+import com.doublemoon1119.mahjongcraft.logic.base.FlowerTiles
 import com.doublemoon1119.mahjongcraft.logic.base.Meld
 import com.doublemoon1119.mahjongcraft.logic.base.MeldType
 import com.doublemoon1119.mahjongcraft.logic.base.RelativeDirection
@@ -9,7 +10,6 @@ import com.doublemoon1119.mahjongcraft.logic.base.Wind
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.component.TaiwanWinSituation
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tai.TaiwanTaiType
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tile.TaiwanTileTypes
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeHandFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFactory
 import kotlin.test.Test
@@ -24,14 +24,13 @@ class TaiwanHandValueCalculatorTest {
 
     /** 五順子的兩面放槍符合平胡，門清可另外加台。 */
     @Test
-    @Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
     fun `all sequences permits concealed hand and rejects self draw and flowers`() {
         val context = context(sequences())
         val result = calculator.calculate(context)
         assertEquals(3, result.totalTai)
         assertEquals(setOf(TaiwanTaiType.ConcealedHand, TaiwanTaiType.AllSequences), types(result))
         assertFalse(TaiwanTaiType.AllSequences in types(calculator.calculate(context.copy(isTsumo = true))))
-        assertFalse(TaiwanTaiType.AllSequences in types(calculator.calculate(context.copy(flowers = listOf(Tile.Extension(TaiwanTileTypes.SUMMER))))))
+        assertFalse(TaiwanTaiType.AllSequences in types(calculator.calculate(context.copy(flowers = listOf(Tile.Extension(FlowerTiles.SUMMER))))))
     }
 
     /** 五暗刻只取最高暗刻獎勵，另計碰碰胡與門清自摸。 */
@@ -90,9 +89,8 @@ class TaiwanHandValueCalculatorTest {
 
     /** 花槓仍計正花，八花不在一般計台器中自動變成花胡。 */
     @Test
-    @Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
     fun `flower sets stack with matching seat flowers`() {
-        val flowers = TaiwanTileTypes.createAll()
+        val flowers = FlowerTiles.ALL.map(Tile::Extension)
         val result = calculator.calculate(context(sequences()).copy(flowers = flowers))
         assertEquals(2, result.taiResults.single { it.type == TaiwanTaiType.SeatFlower }.tai)
         assertEquals(2, result.taiResults.single { it.type == TaiwanTaiType.FlowerSet }.tai)

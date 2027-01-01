@@ -16,6 +16,7 @@ import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.RuleDecision
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.RuleDecisionWin
 import com.doublemoon1119.mahjongcraft.flow.server.api.extension.v0.TileReplacementFlow
 import com.doublemoon1119.mahjongcraft.flow.server.api.settlement.v0.WinSettlementScores
+import com.doublemoon1119.mahjongcraft.logic.base.FlowerTiles
 import com.doublemoon1119.mahjongcraft.logic.base.GameAction
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
 import com.doublemoon1119.mahjongcraft.logic.table.RoundConclusion
@@ -37,7 +38,6 @@ import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.flower.TaiwanFlowerFlo
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.flower.TaiwanFlowerRuleDecisionIds
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.flower.TaiwanSpecialFlowerWin
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tai.TaiwanTaiType
-import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tile.TaiwanTileTypes
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.tile.flowers
 import kotlin.uuid.Uuid
 
@@ -46,7 +46,6 @@ object TaiwanFlowerRuleDecisionResolver : RuleDecisionResolver {
     override val ruleModuleId: String = TaiwanRuleModuleIds.TAIWAN
 
     /** 發牌後若有人持有花牌，先建立不需玩家輸入的補花步驟。 */
-    @Suppress("DEPRECATION") // 台灣麻將在 0.5.0 改用 FlowerTiles 之前仍使用這些花牌。
     override fun begin(
         timing: RuleDecisionTiming,
         tableState: TableState,
@@ -55,7 +54,7 @@ object TaiwanFlowerRuleDecisionResolver : RuleDecisionResolver {
         if (ruleModule.config !is TaiwanRuleConfig) return null
         return when (timing) {
             RuleDecisionTiming.ROUND_START -> processStep(0).takeIf {
-                tableState.players.any { player -> player.hand.standingTiles.any { tile -> TaiwanTileTypes.isFlower(tile.tile) } }
+                tableState.players.any { player -> player.hand.standingTiles.any { tile -> FlowerTiles.isFlower(tile.tile) } }
             }
 
             RuleDecisionTiming.DRAW_FOLLOW_UP -> processDrawFollowUpStep(0).takeIf {
