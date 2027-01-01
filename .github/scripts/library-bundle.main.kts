@@ -159,12 +159,14 @@ fun requireCi(options: Map<String, String>) {
     // from the first attempt by its number, in case the run is repeated in this moment.
     fun firstJobs(run: Map<*, *>) = github(options, "actions/runs/${run["id"]}/attempts/1/jobs?per_page=100") as Map<*, *>
     val problems = options.required("workflows").split(",").mapNotNull { workflow ->
+        // The name of a run is its own title where the workflow sets "run-name", so the jobs are named after the workflow.
+        val name = (github(options, "actions/workflows/$workflow") as Map<*, *>)["name"]
         val runs = objects((github(options, "actions/workflows/$workflow/runs?head_sha=$commit&branch=main&per_page=100") as Map<*, *>)["workflow_runs"])
         val (run, answer) = runs.asSequence()
             .filter { it["head_sha"] == commit && it["head_branch"] == "main" && it["event"] in setOf("push", "workflow_dispatch") }
             .sortedByDescending { it["run_number"] as Long }
             .map { run -> run to if (run["status"] == "completed") firstJobs(run) else null }
-            .firstOrNull { (run, answer) -> answer == null || objects(answer["jobs"]).none { it["name"] == "${run["name"]} partial result" } }
+            .firstOrNull { (run, answer) -> answer == null || objects(answer["jobs"]).none { it["name"] == "$name partial result" } }
             ?: return@mapNotNull "$workflow has not run completely on $commit on main"
         val address = run["html_url"]
         if (answer == null || run["conclusion"] != "success") return@mapNotNull "$workflow: ${run["status"]}, ${run["conclusion"]} ($address)"
@@ -173,7 +175,7 @@ fun requireCi(options: Map<String, String>) {
         val unfinished = jobs.filter { it["conclusion"] != "success" }.map { "${it["name"]}: ${it["conclusion"]}" }
         when {
             answer["total_count"] != jobs.size.toLong() -> "$workflow has ${answer["total_count"]} jobs, but only ${jobs.size} were listed"
-            jobs.none { it["name"] == "${run["name"]} result" } -> "$workflow has no result job ($address)"
+            jobs.none { it["name"] == "$name result" } -> "$workflow has no result job ($address)"
             unfinished.isNotEmpty() -> "$workflow did not run everything: $unfinished. Start the workflow by hand on main to run every job ($address)"
             else -> null.also { println("$workflow passed with ${jobs.size} jobs: $address") }
         }

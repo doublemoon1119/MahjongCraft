@@ -203,10 +203,12 @@ try {
         check(!selected.exists()) { "A plan without releases was written" }
 
         val commit = "a".repeat(40)
-        fun runs(conclusion: String = "success", branch: String = "main", attempt: Int = 1, earlierConclusion: String = "failure") = 200 to """{"workflow_runs":[{"id":7,"name":"CI","run_number":3,"run_attempt":$attempt,"head_sha":"$commit","head_branch":"$branch","event":"push","status":"completed","conclusion":"$conclusion","html_url":"url"},""" +
-            """{"id":6,"name":"CI","run_number":2,"run_attempt":1,"head_sha":"$commit","head_branch":"main","event":"push","status":"completed","conclusion":"$earlierConclusion","html_url":"old"}]}"""
+        fun runs(conclusion: String = "success", branch: String = "main", attempt: Int = 1, earlierConclusion: String = "failure") = 200 to """{"workflow_runs":[{"id":7,"name":"Title of this run","run_number":3,"run_attempt":$attempt,"head_sha":"$commit","head_branch":"$branch","event":"push","status":"completed","conclusion":"$conclusion","html_url":"url"},""" +
+            """{"id":6,"name":"Title of this run","run_number":2,"run_attempt":1,"head_sha":"$commit","head_branch":"main","event":"push","status":"completed","conclusion":"$earlierConclusion","html_url":"old"}]}"""
         fun jobs(vararg jobs: Pair<String, String>, total: Int = jobs.size) = 200 to """{"total_count":$total,"jobs":[${jobs.joinToString(",") { (name, conclusion) -> """{"name":"$name","conclusion":"$conclusion"}""" }}]}"""
         fun requireCi(run: Pair<Int, String>, firstJobs: Pair<Int, String>): Outcome {
+            // GitHub gives the title that "run-name" sets as the name of the run; only the workflow has its own name.
+            answer("/repos/o/r/actions/workflows/ci.yml", 200 to """{"id":1,"name":"CI","path":".github/workflows/ci.yml"}""")
             answer("/repos/o/r/actions/workflows/ci.yml/runs", run)
             answer("/repos/o/r/actions/runs/7/attempts/1/jobs", firstJobs)
             // What GitHub lists once the run is repeated: never to be read.
@@ -233,7 +235,7 @@ try {
         expect("a partial run does not hide an earlier complete run", requireCiAfter(partial), passes = true, "ci.yml passed with 2 jobs: old")
         expect("a failed partial run does not hide it either", requireCiAfter(partial, newestConclusion = "failure"), passes = true, "ci.yml passed with 2 jobs: old")
         expect("a partial run does not make up for a failed complete run", requireCiAfter(partial, earlierConclusion = "failure"), passes = false, "ci.yml: completed, failure (old)")
-        val onlyPartial = 200 to """{"workflow_runs":[{"id":7,"name":"CI","run_number":3,"run_attempt":1,"head_sha":"$commit","head_branch":"main","event":"workflow_dispatch","status":"completed","conclusion":"success","html_url":"url"}]}"""
+        val onlyPartial = 200 to """{"workflow_runs":[{"id":7,"name":"Title of this run","run_number":3,"run_attempt":1,"head_sha":"$commit","head_branch":"main","event":"workflow_dispatch","status":"completed","conclusion":"success","html_url":"url"}]}"""
         expect("a partial run alone is not enough", requireCi(onlyPartial, partial), passes = false, "ci.yml has not run completely on $commit on main")
         val unfinished = onlyPartial.first to onlyPartial.second.replace(""""status":"completed","conclusion":"success"""", """"status":"in_progress","conclusion":null""")
         expect("a run in progress fails", requireCi(unfinished, partial), passes = false, "ci.yml: in_progress, null (url)")
