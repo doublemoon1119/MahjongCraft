@@ -189,7 +189,7 @@
   "mahjongcraft.client_config.presentation.win_settlement.description": "显示和牌结算面板",
   "mahjongcraft.client_config.reset_defaults": "恢复默认值",
   "mahjongcraft.client_config.reset_defaults.description": "将所有分页的设置恢复默认值",
-  "mahjongcraft.client_config.save_failed": "无法保存客户端设置",
+  "mahjongcraft.client_config.save_failed": "无法保存客户端设置，请检查设置文件 client.toml",
   "mahjongcraft.client_config.section.hud_positions": "HUD 位置",
   "mahjongcraft.client_config.section.mouse_mode_hud_positions": "鼠标模式的 HUD 位置",
   "mahjongcraft.client_config.tile_labels": "牌面辅助标签",

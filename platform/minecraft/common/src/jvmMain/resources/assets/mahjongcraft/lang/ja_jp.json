@@ -189,7 +189,7 @@
   "mahjongcraft.client_config.presentation.win_settlement.description": "和了精算パネルを表示します",
   "mahjongcraft.client_config.reset_defaults": "デフォルトに戻す",
   "mahjongcraft.client_config.reset_defaults.description": "すべてのタブの設定をデフォルトに戻します",
-  "mahjongcraft.client_config.save_failed": "クライアント設定を保存できませんでした",
+  "mahjongcraft.client_config.save_failed": "クライアント設定を保存できませんでした（client.toml を確認してください）",
   "mahjongcraft.client_config.section.hud_positions": "HUD の位置",
   "mahjongcraft.client_config.section.mouse_mode_hud_positions": "マウスモードの HUD の位置",
   "mahjongcraft.client_config.tile_labels": "牌面補助ラベル",

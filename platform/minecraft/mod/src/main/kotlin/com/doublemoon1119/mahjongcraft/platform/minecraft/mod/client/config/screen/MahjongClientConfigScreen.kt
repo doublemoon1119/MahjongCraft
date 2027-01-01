@@ -324,6 +324,8 @@ class MahjongClientConfigScreen internal constructor(
      * @return 本機套用完成或已送出本局設定請求時為 true。不代表伺服器已接受請求。
      */
     private fun applyDraft(closeAfterSave: Boolean): Boolean {
+        // 從未儲存變更的確認畫面返回時，這個畫面還沒有 tick，本局設定可能已經更新。
+        automaticDraft.applySnapshot(automaticCoordinator.snapshot())
         if (detectStaleDraft() || automaticDraft.state().pending) return false
         if (draft != baseline || preferenceService.hasPendingSync) {
             when (preferenceService.saveDraft(draft, minecraft?.connection != null)) {
@@ -376,7 +378,7 @@ class MahjongClientConfigScreen internal constructor(
     internal fun currentDraft(): MahjongClientConfigState = draft
 
     /**
-     * 將 HUD 配置併入完整草稿並透過既有原子保存流程套用。本機保存失敗時，這個畫面的草稿不變。
+     * 只保存 HUD 配置，這個畫面中其他還沒套用的變更維持未套用。本機保存失敗時，這個畫面的草稿不變。
      *
      * @param layout 欲套用的 HUD 配置。
      * @return 本機保存與同步的結果。設定已在別處變更，或上一筆自動操作仍待確認時，不嘗試保存。
@@ -384,11 +386,10 @@ class MahjongClientConfigScreen internal constructor(
     internal fun applyHudLayout(layout: MahjongHudLayoutConfig): HudLayoutApplyResult {
         if (detectStaleDraft()) return HudLayoutApplyResult.blocked(MinecraftClientConfigScreenKeys.DRAFT_STALE)
         if (automaticDraft.state().pending) return HudLayoutApplyResult.blocked(AutomaticControlError.PENDING.translationKey)
-        val requested = draft.copy(hudLayout = layout)
-        val update = preferenceService.saveDraft(requested, minecraft?.connection != null)
+        val update = preferenceService.saveDraft(configStore.current.copy(hudLayout = layout), minecraft?.connection != null)
         val result = HudLayoutApplyResult.of(update)
         if (result.saved) {
-            draft = requested
+            draft = draft.copy(hudLayout = layout)
             baseline = configStore.current
             baselineRevision = configStore.revision
             saveFailed = false

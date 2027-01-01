@@ -189,7 +189,7 @@
   "mahjongcraft.client_config.presentation.win_settlement.description": "Show the win settlement panel.",
   "mahjongcraft.client_config.reset_defaults": "Reset to Defaults",
   "mahjongcraft.client_config.reset_defaults.description": "Resets the settings on every tab.",
-  "mahjongcraft.client_config.save_failed": "Could not save the client settings.",
+  "mahjongcraft.client_config.save_failed": "Could not save the client settings. Check the client.toml file.",
   "mahjongcraft.client_config.section.hud_positions": "HUD Positions",
   "mahjongcraft.client_config.section.mouse_mode_hud_positions": "Mouse Mode HUD Positions",
   "mahjongcraft.client_config.tile_labels": "Tile Face Labels",

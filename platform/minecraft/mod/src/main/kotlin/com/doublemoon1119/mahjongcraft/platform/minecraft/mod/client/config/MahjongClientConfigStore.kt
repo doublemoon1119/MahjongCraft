@@ -81,6 +81,9 @@ class MahjongClientConfigStore private constructor(
     var revision: Long = 0L
         private set
 
+    /** 最近一次載入時檔案內容無法解析，[current] 不是檔案裡的設定。 */
+    private var unreadable = false
+
     /**
      * 從磁碟載入設定。檔案不存在時先原樣複製帶註解的 template，再讀取剛建立的檔案。複製、讀取或解析
      * 失敗時保留（不覆寫）記憶體內目前的有效設定，也不覆寫已存在但格式錯誤的檔案，理由同 server 設定
@@ -101,14 +104,23 @@ class MahjongClientConfigStore private constructor(
             val config = toml.decodeFromString<MahjongClientConfigState>(Files.readString(path, StandardCharsets.UTF_8))
             current = config
             revision += 1
+            unreadable = false
             MahjongClientConfigUpdateResult.Success(config, createdDefaultFile)
         } catch (exception: Exception) {
+            unreadable = true
             MahjongClientConfigUpdateResult.Failure(
                 message = "Unable to load client config at $displayPath: ${exception.message}",
                 cause = exception,
             )
         }
     }
+
+    /**
+     * 先前無法解析的檔案已經修好時，改用檔案裡的設定。
+     *
+     * @return 這次是否改用了檔案裡的設定。
+     */
+    private fun adoptRepairedFile(): Boolean = unreadable && load() is MahjongClientConfigUpdateResult.Success
 
     /** 將目前記憶體內的有效設定輸出成不含註解的標準 TOML，對應 server 設定的同名方法。 */
     fun formattedCurrentToml(): String = toml.encodeToString(current)
@@ -120,7 +132,10 @@ class MahjongClientConfigStore private constructor(
      * @param enabled 是否啟用牌面輔助標籤。
      * @return 設定保存結果。
      */
-    fun setTileLabelsEnabled(enabled: Boolean): MahjongClientConfigUpdateResult = save(current.copy(tileLabelsEnabled = enabled))
+    fun setTileLabelsEnabled(enabled: Boolean): MahjongClientConfigUpdateResult {
+        adoptRepairedFile()
+        return save(current.copy(tileLabelsEnabled = enabled))
+    }
 
     /**
      * 切換自動整理手牌開關並立即寫回磁碟，手法同 [setTileLabelsEnabled]。呼叫端（`HandSortCommand`）
@@ -129,7 +144,10 @@ class MahjongClientConfigStore private constructor(
      * @param enabled 是否啟用自動整理手牌。
      * @return 本機設定保存結果，不代表偏好已同步至伺服器。
      */
-    fun setAutoSortHandEnabled(enabled: Boolean): MahjongClientConfigUpdateResult = save(current.copy(autoSortHandEnabled = enabled))
+    fun setAutoSortHandEnabled(enabled: Boolean): MahjongClientConfigUpdateResult {
+        adoptRepairedFile()
+        return save(current.copy(autoSortHandEnabled = enabled))
+    }
 
     /**
      * 原子保存完整受控草稿。成功替換磁碟檔案後才更新 runtime 設定與 [revision]。
@@ -137,6 +155,8 @@ class MahjongClientConfigStore private constructor(
      * - 已知欄位只替換等號右側，因此保留模板註解、空行及欄位順序。
      * - 設定檔缺少受控欄位時，先從內附範本補上那幾行（連同說明註解），並記一行日誌，見
      *   [restoreMissingClientConfigFields]。
+     * - 設定檔目前的內容無法解析時不保存，避免以記憶體中的值蓋掉其他看得懂的設定。
+     * - 先前無法解析的檔案已經修好時，這份草稿不是依檔案內容修改的，所以改用檔案裡的設定並回傳失敗。
      *
      * @param config 要保存的完整設定草稿。
      * @return 成功套用的設定，或保留原有效設定的失敗結果。
@@ -144,8 +164,11 @@ class MahjongClientConfigStore private constructor(
     fun save(config: MahjongClientConfigState): MahjongClientConfigUpdateResult {
         var temporaryPath: Path? = null
         return try {
+            check(!adoptRepairedFile()) { "The repaired client config was loaded instead. Apply the change again" }
             createDefaultFileIfMissing()
-            val updated = restoreMissingFields(Files.readString(path, StandardCharsets.UTF_8))
+            val content = Files.readString(path, StandardCharsets.UTF_8)
+            if (content.isNotBlank()) toml.decodeFromString<MahjongClientConfigState>(content)
+            val updated = restoreMissingFields(content)
                 .let { updateBoolean(it, TILE_LABELS_ENABLED_KEY, section = null, TILE_LABELS_ENABLED_LINE, config.tileLabelsEnabled) }
                 .let { updateBoolean(it, AUTO_SORT_HAND_ENABLED_KEY, section = null, AUTO_SORT_HAND_ENABLED_LINE, config.autoSortHandEnabled) }
                 .let { updateBoolean(it, ROOM_INVITATIONS_ENABLED_KEY, section = null, ROOM_INVITATIONS_ENABLED_LINE, config.roomInvitationsEnabled) }

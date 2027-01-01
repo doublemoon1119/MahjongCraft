@@ -106,13 +106,16 @@ private fun sectionLineRange(lines: List<String>, section: String?): IntRange? {
 }
 
 /**
- * 找出段落標題所在的行。
+ * 找出段落標題所在的行，標題後面可以有註解。
  *
  * @param lines 設定檔的各行。
  * @param section 段落名稱。
  * @return 標題的行號。沒有這個段落時為 null。
  */
-private fun headerIndex(lines: List<String>, section: String): Int? = lines.indexOfFirst { it.trim() == "[$section]" }.takeIf { it >= 0 }
+private fun headerIndex(lines: List<String>, section: String): Int? {
+    val header = Regex("""^\s*\[\s*${Regex.escape(section)}\s*]\s*(#.*)?$""")
+    return lines.indexOfFirst(header::matches).takeIf { it >= 0 }
+}
 
 /**
  * 判斷一行是否是段落標題。

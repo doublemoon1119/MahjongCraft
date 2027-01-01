@@ -11,6 +11,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.Mous
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MouseModeDiscardStyle
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MouseModeHandTilt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MouseModeQuickInput
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.hud.MahjongHudLayoutConfig
 import net.minecraft.network.chat.Component
 import net.minecraft.network.chat.contents.TranslatableContents
 import kotlin.test.Test
@@ -37,6 +38,18 @@ class MahjongClientConfigDifferenceFormatterTest {
         }
 
         assertTrue(changeNames.any { it.key == "mahjongcraft.client_config.presentation.automatic_control_status" })
+    }
+
+    /** HUD 只移動一點點時，前後的百分比仍然不同；整數的百分比不帶小數。 */
+    @Test
+    fun `small hud layout changes show different percentages`() {
+        val from = MahjongClientConfigState(hudLayout = MahjongHudLayoutConfig(decisionPanelY = 0.5))
+        val to = MahjongClientConfigState(hudLayout = MahjongHudLayoutConfig(decisionPanelY = 0.5025))
+
+        val change = clientConfigDifferenceText(from, to).siblings.mapNotNull { it.contents as? TranslatableContents }
+            .single { it.key == "mahjongcraft.hud_layout.change.y" }
+
+        assertEquals(listOf<Any>("50", "50.25"), change.args.drop(1))
     }
 
     /** HUD 位置異動時顯示自動操作狀態的位置差異。 */

@@ -451,7 +451,7 @@ class MahjongHudLayoutEditorScreen(
     }
 
     /**
-     * 透過父畫面的完整草稿保存流程套用 HUD 配置。
+     * 透過父畫面保存 HUD 配置。
      *
      * @param returnAfterSave 沒有變更或已保存在本機時是否返回父畫面。同步失敗的訊息與重試由父畫面提供。
      */

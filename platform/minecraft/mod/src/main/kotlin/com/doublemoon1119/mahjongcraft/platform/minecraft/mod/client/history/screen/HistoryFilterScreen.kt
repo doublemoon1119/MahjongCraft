@@ -198,8 +198,10 @@ internal class HistoryFilterScreen(
         HistoryBrowseFilterField.PLAYER_NAME -> 16
         HistoryBrowseFilterField.MATCH_ID -> 36
         HistoryBrowseFilterField.RULE -> 128
-        HistoryBrowseFilterField.FROM_DATE, HistoryBrowseFilterField.THROUGH_DATE -> 10
-        HistoryBrowseFilterField.MIN_RANK, HistoryBrowseFilterField.MAX_RANK -> 9
+        // 日期與名次保留較長的輸入，讓貼上的錯誤內容顯示錯誤，不會被截成另一個可以接受的值。
+        HistoryBrowseFilterField.FROM_DATE, HistoryBrowseFilterField.THROUGH_DATE,
+        HistoryBrowseFilterField.MIN_RANK, HistoryBrowseFilterField.MAX_RANK,
+        -> 32
     }
 
     /**
