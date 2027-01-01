@@ -17,7 +17,6 @@ import com.doublemoon1119.mahjongcraft.testing.logic.base.FakeIdentifiedTileFact
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeDiscardPile
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeMahjongPlayerFactory
 import com.doublemoon1119.mahjongcraft.testing.logic.table.FakeTableStateFactory
-import kotlin.math.hypot
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -116,31 +115,22 @@ class ScatteredDiscardLayoutTest {
         }
     }
 
-    /**
-     * 牌牆離桌心越來越近時，每一張位置表都有位置，直到連範圍的角落都放不下一張牌。避開中央方塊就排不出位置時才放進去，
-     * 位置仍都在範圍內、互不重疊。
-     */
+    /** 牌牆離桌心越來越近時，位置都在範圍內、避開中央方塊、互不重疊，直到一個位置都排不出來。 */
     @Test
-    fun `patterns use the centre block only when nothing else is left`() {
+    fun `patterns keep the centre block free for every wall inset`() {
         val size = MahjongTileSize.BASE
         val patterns = (0..INSET_STEPS).flatMap { step ->
             val profile = TableTileLayoutProfile(wallInset = FIRST_INSET + step * INSET_STEP, discardArea = TableDiscardArea.SCATTERED)
             val bounds = MahjongTileTableLayout.scatterBounds(profile, null)
-            val patterns = ScatteredDiscardLayout.PATTERN_SEEDS.map { ScatteredDiscardLayout.pattern(it, bounds) }
-            val hasRoom = hypot(bounds.reach - size.width, bounds.reach - size.height) > bounds.centerClearance + TOLERANCE_DISTANCE
-            if (hasRoom) assertTrue(patterns.all { it.slots.isNotEmpty() }, "Inset ${profile.wallInset} has an empty pattern")
-            patterns.forEach { pattern ->
-                val inCentre = pattern.slots.any { ScatteredDiscardLayout.touchesCentreSquare(it, bounds.centerBlockReach, size) }
-                assertTrue(pattern.usesCentreBlock || !inCentre, "Inset ${profile.wallInset} reaches the centre block")
+            ScatteredDiscardLayout.PATTERN_SEEDS.map { ScatteredDiscardLayout.pattern(it, bounds) }.onEach { pattern ->
                 pattern.slots.forEachIndexed { index, first ->
                     assertTrue(ScatteredDiscardLayout.fits(first, bounds), "$first leaves the river")
+                    assertFalse(ScatteredDiscardLayout.touchesCentreSquare(first, bounds.centerBlockReach, size), "Inset ${profile.wallInset} reaches the centre block")
                     pattern.slots.drop(index + 1).forEach { second -> assertFalse(ScatteredDiscardLayout.overlaps(first, second, size)) }
                 }
             }
-            patterns
         }
-        assertTrue(patterns.any { it.usesCentreBlock && it.slots.isNotEmpty() })
-        assertTrue(patterns.any { !it.usesCentreBlock })
+        assertTrue(patterns.any { it.slots.isNotEmpty() })
         assertTrue(patterns.any { it.slots.isEmpty() })
     }
 

@@ -19,9 +19,6 @@ import com.doublemoon1119.mahjongcraft.rules.hongkong.platform.minecraft.text.Ho
 class HongKongCatalogueProvider : RuleCatalogueProvider {
     override val ruleModuleId: String = HongKongRuleModuleIds.HONG_KONG
 
-    @Suppress("OVERRIDE_DEPRECATION")
-    override fun defaultRuleConfig(): MahjongRuleConfig = HongKongRuleConfig()
-
     override fun catalogue(config: MahjongRuleConfig): RuleCatalogue? {
         if (config !is HongKongRuleConfig) return null
         return RuleCatalogue(

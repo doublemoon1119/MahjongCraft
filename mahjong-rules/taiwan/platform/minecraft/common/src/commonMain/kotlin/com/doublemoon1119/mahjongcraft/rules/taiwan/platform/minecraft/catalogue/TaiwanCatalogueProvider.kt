@@ -18,10 +18,6 @@ import com.doublemoon1119.mahjongcraft.rules.taiwan.platform.minecraft.text.Taiw
 class TaiwanCatalogueProvider : RuleCatalogueProvider {
     override val ruleModuleId: String = TaiwanRuleModuleIds.TAIWAN
 
-    /** 建立一般說明使用的台灣麻將預設設定。 */
-    @Suppress("OVERRIDE_DEPRECATION")
-    override fun defaultRuleConfig(): MahjongRuleConfig = TaiwanRuleConfig()
-
     /**
      * 依台灣麻將設定建立圖鑑。
      *

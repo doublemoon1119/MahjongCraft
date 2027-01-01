@@ -30,6 +30,7 @@ object MinecraftMahjongExtensionBootstrap {
      * @param failurePolicy 判斷登記回呼丟出的失敗能否包成帶擴充識別碼的註冊例外。無法隔離的失敗原樣往外傳。
      * @return 依來源分組的所有映射：內建映射在前，接著依 [extensions] 順序排列每個 extension，供呼叫端記錄診斷資訊。
      * @throws MinecraftMahjongExtensionRegistrationException 若任一 extension 註冊失敗。
+     * @throws IllegalStateException 有規則登記了說明目錄卻沒有登記設定呈現時。
      */
     fun registerAndFreeze(
         extensions: Iterable<MinecraftMahjongExtension>,
@@ -52,8 +53,20 @@ object MinecraftMahjongExtensionBootstrap {
             snapshot = after
         }
 
+        requireCatalogueDefaults(registries)
         registries.freezeAll()
         return MinecraftMahjongExtensionRegistrationResult(sources = sources)
+    }
+
+    /**
+     * 確認登記了說明目錄的規則都登記了設定呈現，一般說明需要它的預設設定。全部登記完才檢查，兩者的登記順序不受限制。
+     *
+     * @param registries 已完成登記的呈現 registries。
+     * @throws IllegalStateException 有規則缺少設定呈現時，訊息列出所有缺少的規則。
+     */
+    private fun requireCatalogueDefaults(registries: MinecraftPresentationRegistries) {
+        val missing = registries.ruleCatalogueRegistry.registrationKeys - registries.gameConfigPresentationRegistry.ruleModuleIds
+        check(missing.isEmpty()) { "Rule catalogues need a GameConfigPresentationDefinition of the same rule: ${missing.joinToString()}" }
     }
 
     /**

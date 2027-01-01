@@ -9,6 +9,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.ai.AiStrategyDisplayNa
 import com.doublemoon1119.mahjongcraft.platform.minecraft.ai.AiStrategyDisplayNameRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.automatic.AutomaticControlDisplayRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.automatic.AutomaticControlDisplayRegistryImpl
+import com.doublemoon1119.mahjongcraft.platform.minecraft.catalogue.DefaultRuleConfigs
 import com.doublemoon1119.mahjongcraft.platform.minecraft.catalogue.RuleCatalogueRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.catalogue.RuleCatalogueRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterRegistry
@@ -91,6 +92,10 @@ val minecraftCommonModule = module {
 
     single<AutomaticControlDisplayRegistryImpl>() bind AutomaticControlDisplayRegistry::class
 
+    single<DefaultRuleConfigs> {
+        val presentations = get<GameConfigPresentationRegistry>()
+        DefaultRuleConfigs { ruleModuleId -> presentations.find(ruleModuleId)?.defaultRuleConfig?.invoke() }
+    }
     single<RuleCatalogueRegistryImpl>() bind RuleCatalogueRegistry::class
 
     single<DecisionStatusDisplayNameRegistryImpl>() bind DecisionStatusDisplayNameRegistry::class

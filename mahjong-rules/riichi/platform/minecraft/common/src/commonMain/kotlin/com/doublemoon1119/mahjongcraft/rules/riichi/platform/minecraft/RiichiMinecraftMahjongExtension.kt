@@ -168,7 +168,6 @@ object RiichiMinecraftMahjongExtension : MinecraftMahjongExtension {
             provider = RiichiCatalogueProvider(
                 ruleModuleId = RiichiRuleModuleIds.THREE_PLAYER,
                 configClass = ThreePlayerRiichiRuleConfig::class,
-                defaultConfig = ::ThreePlayerRiichiRuleConfig,
             ),
         )
     }

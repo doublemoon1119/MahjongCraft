@@ -253,9 +253,9 @@ rules come from collisions that only showed up in game, so check them even when 
     discarder's side, and a claimed tile frees its spot. Spots outside the square at the table centre
     reserved for the match status are used first, then its outer ring. Its centre block has no spots.
     When every spot is taken, discards stack in the same order.
-  - The centre block gets spots only when the wall leaves scattered discards no room anywhere else. Such
-    profiles are deprecated: MahjongCraft logs a warning at startup, and 0.5.0 will reject them. When a rule has no wall layout and only its room options leave too little room, the warning
-    comes when somebody tries to start the match, and 0.5.0 will refuse to start it.
+  - A profile whose wall leaves scattered discards no room outside that centre block is rejected at
+    registration. When a rule has no wall layout and only its room options leave too little room, the match
+    does not start.
 - Hand rows and meld rows avoid the wall positions the rule reports through
   `PhysicalWallLayoutPolicy.roundReach`: the tiles still in the wall plus the positions its tiles may
   still move to this round. Rows therefore only gain room during a round and come back when the stacks in
@@ -754,6 +754,8 @@ any theme.
 
 - A rule registers a `RuleCatalogueProvider` that builds its categories and entries from a rule config.
   The catalogue only explains; examples are illustrations and never go through win or scoring checks.
+  Opened without a room or replay, it uses `GameConfigPresentationDefinition.defaultRuleConfig`, so a rule
+  with a catalogue must register that definition too; otherwise startup fails.
 - Each rule should offer a Basics category under `BuiltInRuleCatalogueCategoryIds.BASICS`, named with
   `MinecraftRuleCatalogueScreenKeys.CATEGORY_BASICS`. The screen shows it before All categories, keeps it
   selected when the player switches to another rule that has it, and other screens can open the catalogue

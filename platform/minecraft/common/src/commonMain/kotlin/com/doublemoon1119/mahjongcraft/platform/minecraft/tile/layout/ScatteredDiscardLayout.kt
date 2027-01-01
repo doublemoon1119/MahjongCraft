@@ -1,6 +1,5 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout
 
-import com.doublemoon1119.mahjongcraft.logic.compatibility.RemoveIn
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MahjongTileSize
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableDiscardArea
 import kotlin.concurrent.Volatile
@@ -15,7 +14,7 @@ import kotlin.uuid.Uuid
  * 散放牌河的位置，見 [TableDiscardArea.SCATTERED]。座標以桌子為準：X 往南側座位的右手邊為正，Z 往南側座位為正。
  *
  * - 每一局從 [PATTERN_SEEDS] 挑一張位置表。位置表事先在牌牆內側、擲骰區之外排滿互不重疊的位置，每個位置有自己的角度。
- *   先排滿桌面局況以外的地方，再排它的外圈，中央方塊沒有位置。這樣一個位置都排不出來時，才也排進中央方塊。
+ *   先排滿桌面局況以外的地方，再排它的外圈，中央方塊沒有位置。
  * - 打出的牌依全桌打牌順序逐張挑一個空位：先用桌面局況以外的空位，用完才用外圈。兩者都優先在打牌者那一側的空位中隨機挑，
  *   那一側滿了才挑最靠近打牌者的空位。
  * - 所有位置都有牌時，照同樣順序往上疊下一層。
@@ -80,9 +79,21 @@ internal object ScatteredDiscardLayout {
     }
 
     /**
-     * 排出位置表：先排滿桌面局況以外的地方，再排它的外圈。
+     * 已經開局的對局與牌譜使用的位置表。放不下牌的配置不能開局，但舊版本可能已經開局，這時每張牌仍要有位置：
      *
-     * 牌牆太靠近桌心而一個位置都排不出來時，不再避開中央方塊，見 [fillCentreBlock]。
+     * - 避開中央方塊就沒有位置時，改成也排進中央方塊。
+     * - 這樣仍沒有位置時，所有牌疊在桌心。
+     *
+     * @param seed 種子。
+     * @param bounds 牌河範圍。
+     * @return 至少有一個位置的位置表。
+     */
+    fun startedRoundPattern(seed: Int, bounds: ScatterBounds): ScatterPattern = pattern(seed, bounds).takeIf { it.slots.isNotEmpty() }
+        ?: pattern(seed, bounds.copy(centerBlockReach = 0.0)).takeIf { it.slots.isNotEmpty() }
+        ?: CENTRE_STACK
+
+    /**
+     * 排出位置表：先排滿桌面局況以外的地方，再排它的外圈，不排進中央方塊。牌牆太靠近桌心時可能一個位置都排不出來。
      *
      * @param seed 種子。
      * @param bounds 牌河範圍。
@@ -93,48 +104,14 @@ internal object ScatteredDiscardLayout {
         val slots = mutableListOf<ScatteredDiscard>()
         fill(slots, random, bounds, bounds.panelReach)
         fill(slots, random, bounds, bounds.centerBlockReach)
-        val usesCentreBlock = slots.isEmpty()
-        if (usesCentreBlock) fillCentreBlock(slots, random, bounds)
         // 排外圈時也可能補進不碰到桌面局況的位置，所以依實際位置分。
         val (onPanel, offPanel) = slots.partition { touchesCentreSquare(it, bounds.panelReach, bounds.tileSize) }
-        return ScatterPattern(offPanel + onPanel, offPanel.size, usesCentreBlock)
-    }
-
-    /**
-     * 不避開中央方塊排位置。先試範圍的四個角，那裡離桌心最遠，只要還放得下一張牌就不會因為隨機沒挑到而排不出位置。
-     *
-     * @param slots 還沒有位置的清單，新的位置加在後面。
-     * @param random 排位置表用的隨機序列。
-     * @param bounds 牌河範圍。
-     */
-    @RemoveIn("0.5.0", "Never fill the centre block; remove cornerSlots too.")
-    private fun fillCentreBlock(slots: MutableList<ScatteredDiscard>, random: Random, bounds: ScatterBounds) {
-        cornerSlots(bounds).filterTo(slots) { fits(it, bounds) }
-        fill(slots, random, bounds, emptySquareReach = 0.0)
-    }
-
-    /**
-     * 牌河範圍四個角各放一張、與範圍的邊平行的位置。
-     *
-     * @param bounds 牌河範圍。
-     * @return 四個位置。範圍太小時可能壓到桌心，由呼叫端以 [fits] 排除。
-     */
-    private fun cornerSlots(bounds: ScatterBounds): List<ScatteredDiscard> {
-        val across = bounds.reach - bounds.tileSize.width / 2.0 - CORNER_MARGIN
-        val depth = bounds.reach - bounds.tileSize.height / 2.0 - CORNER_MARGIN
-        return listOf(-1.0 to -1.0, 1.0 to -1.0, 1.0 to 1.0, -1.0 to 1.0).map { (sideX, sideZ) ->
-            ScatteredDiscard(
-                x = sideX * across * bounds.cos - sideZ * depth * bounds.sin,
-                y = 0.0,
-                z = sideX * across * bounds.sin + sideZ * depth * bounds.cos,
-                angleDegrees = bounds.yawDegrees.mod(FULL_TURN_DEGREES).toFloat(),
-            )
-        }
+        return ScatterPattern(offPanel + onPanel, offPanel.size)
     }
 
     /**
      * 在 [slots] 之外繼續排位置，直到排不下：隨機挑位置與角度，一半的位置貼著已經排好的位置找，讓位置自然聚在一起，
-     * 也比較不會留下放不進牌的零碎空隙。連續 [GENERATION_PATIENCE] 次都放不下時改為補空隙，再連續 [INFILL_PATIENCE] 次放不下時結束。
+     * 也比較不會留下放不進牌的零碎空隙。範圍縮到沒有空間時不排。連續 [GENERATION_PATIENCE] 次都放不下時改為補空隙，再連續 [INFILL_PATIENCE] 次放不下時結束。
      *
      * @param slots 已排好的位置，新的位置加在後面。
      * @param random 排位置表用的隨機序列。
@@ -143,6 +120,7 @@ internal object ScatteredDiscardLayout {
      */
     private fun fill(slots: MutableList<ScatteredDiscard>, random: Random, bounds: ScatterBounds, emptySquareReach: Double) {
         val reach = bounds.reach
+        if (reach <= 0.0) return
         val size = bounds.tileSize
         fun placeUntilFull(patience: Int, candidate: () -> ScatteredDiscard) {
             var failures = 0
@@ -354,8 +332,8 @@ internal object ScatteredDiscardLayout {
      */
     internal val PATTERN_SEEDS: List<Int> = listOf(128, 137, 277, 354, 476, 599, 788, 850)
 
-    /** 角落的位置與範圍邊緣之間留的距離，避免貼齊時因浮點誤差超出範圍。 */
-    private const val CORNER_MARGIN: Double = 1.0e-6
+    /** 只有桌心一個位置的位置表。 */
+    private val CENTRE_STACK: ScatterPattern = ScatterPattern(slots = listOf(ScatteredDiscard(x = 0.0, y = 0.0, z = 0.0, angleDegrees = 0f)), offPanelCount = 0)
 
     /** 排位置表時連續放不下幾次就結束。 */
     private const val GENERATION_PATIENCE: Int = 4_000
@@ -410,13 +388,10 @@ internal data class ScatteredDiscard(val x: Double, val y: Double, val z: Double
  *
  * @property slots 互不重疊的位置，先列不碰到桌面局況的，再列壓在它外圈上的。
  * @property offPanelCount 不碰到桌面局況的位置數。
- * @property usesCentreBlock 避開桌面局況的中央方塊就排不出位置，所以也放進中央方塊。
  */
 internal data class ScatterPattern(
     val slots: List<ScatteredDiscard>,
     val offPanelCount: Int,
-    @property:RemoveIn("0.5.0", "Remove it; no pattern uses the centre block anymore.")
-    val usesCentreBlock: Boolean,
 )
 
 /**
@@ -425,7 +400,7 @@ internal data class ScatterPattern(
  * @property reach 正方形中心到每一邊的距離。
  * @property yawDegrees 正方形相對桌邊斜擺的角度，與南側牌牆相同。
  * @property centerClearance 桌心不放牌的半徑：擲骰區，沒有實體牌牆時也包含排在桌子中央的公開牌。
- * @property centerBlockReach 桌面局況的中央方塊從桌心到每一邊的距離，還有其他位置時不放牌。四邊與桌邊平行，不跟著牌牆斜擺。
+ * @property centerBlockReach 桌面局況的中央方塊從桌心到每一邊的距離，裡面不放牌。四邊與桌邊平行，不跟著牌牆斜擺。
  * @property panelReach 整個桌面局況從桌心到每一邊的距離，其他位置都有牌時才放。四邊與桌邊平行，不跟著牌牆斜擺。
  * @property tileSize 牌的尺寸。
  */

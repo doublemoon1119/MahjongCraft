@@ -25,12 +25,14 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.Ai
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.AiStrategyDisplayNameRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.AutomaticControlDisplayRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.GameAchievementResolverRegistrar
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.GameConfigPresentationRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.MinecraftTileAssetRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.RuleCatalogueRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.RuleModuleDisplayNameRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.TileDisplayNameRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.TileEmojiRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.registration.v0.TileLabelRegistrar
+import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.v0.GameConfigPresentationDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.rule.v0.RuleModuleDisplayNameDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MinecraftTileAssetDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TileDisplayNameDefinition
@@ -41,6 +43,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TileLabelD
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TileLabelText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.automatic.AutomaticControlDisplayRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.automatic.AutomaticControlDisplayRegistryImpl
+import com.doublemoon1119.mahjongcraft.platform.minecraft.catalogue.DefaultRuleConfigs
 import com.doublemoon1119.mahjongcraft.platform.minecraft.catalogue.RuleCatalogueRegistryImpl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterRegistryImpl
@@ -162,7 +165,7 @@ class MinecraftMahjongExtensionBootstrapTest {
         tileEmojiRegistry: TileEmojiRegistry,
         tileLabelRegistry: TileLabelRegistry,
         automaticControlDisplayRegistry: AutomaticControlDisplayRegistry = AutomaticControlDisplayRegistryImpl(),
-        ruleCatalogueRegistry: RuleCatalogueRegistryImpl = RuleCatalogueRegistryImpl(ExtensionFailurePolicy.Default),
+        ruleCatalogueRegistry: RuleCatalogueRegistryImpl = RuleCatalogueRegistryImpl(ExtensionFailurePolicy.Default, DefaultRuleConfigs { null }),
         gameAchievementResolverRegistry: GameAchievementResolverRegistryImpl = GameAchievementResolverRegistryImpl(),
         characterRegistry: AiCharacterRegistry = AiCharacterRegistryImpl(),
         gameActionVocabularyRegistry: GameActionVocabularyRegistry = GameActionVocabularyRegistryImpl(),
@@ -264,13 +267,24 @@ class MinecraftMahjongExtensionBootstrapTest {
                         /** 第三方規則識別碼。 */
                         override val ruleModuleId: String = "example:my_rule"
 
-                        /** 一般說明配置。 */
-                        @Suppress("OVERRIDE_DEPRECATION")
-                        override fun defaultRuleConfig(): MahjongRuleConfig = RiichiRuleConfig()
-
                         /** 空的說明目錄仍是有效來源，不執行權威規則判定。 */
                         override fun catalogue(config: MahjongRuleConfig): RuleCatalogue = RuleCatalogue(emptyList(), emptyList())
                     },
+                )
+            }
+
+            /** 說明目錄需要同一條規則的設定呈現。 */
+            override fun registerGameConfigPresentations(registry: GameConfigPresentationRegistrar) {
+                registry.register(
+                    definition = GameConfigPresentationDefinition(
+                        ruleModuleId = "example:my_rule",
+                        descriptionTranslationKey = "example.rule_module.my_rule.description",
+                        selectable = false,
+                        unavailableReasonTranslationKey = "example.rule_module.my_rule.unavailable",
+                        defaultRuleConfig = ::RiichiRuleConfig,
+                        categories = emptyList(),
+                        fields = emptyList(),
+                    ),
                 )
             }
         }
@@ -359,7 +373,7 @@ class MinecraftMahjongExtensionBootstrapTest {
         val ruleModuleDisplayNameRegistry = RuleModuleDisplayNameRegistryImpl()
         val tileEmojiRegistry = TileEmojiRegistryImpl()
         val tileLabelRegistry = TileLabelRegistryImpl()
-        val ruleCatalogueRegistry = RuleCatalogueRegistryImpl(ExtensionFailurePolicy.Default)
+        val ruleCatalogueRegistry = RuleCatalogueRegistryImpl(ExtensionFailurePolicy.Default, DefaultRuleConfigs { null })
         val gameActionVocabularyRegistry = GameActionVocabularyRegistryImpl()
         val ruleDecisionDisplayNameRegistry = RuleDecisionDisplayNameRegistryImpl()
         val roundOutcomeDisplayNameRegistry = RoundOutcomeDisplayNameRegistryImpl()
@@ -464,6 +478,37 @@ class MinecraftMahjongExtensionBootstrapTest {
         assertTrue(tileLabelRegistry.find("flower_spring") != null)
         assertNull(tileAssetRegistry.findStyle(RiichiTileValues.RED_FIVE_APPEARANCE_ID, Tile.Numeric(Tile.Suit.Character, 5)))
         assertNull(ruleModuleDisplayNameRegistry.find(RiichiRuleModuleIds.RIICHI))
+    }
+
+    /** 規則登記了說明目錄卻沒有登記設定呈現時啟動失敗，訊息指出規則。 */
+    @Test
+    fun `a rule catalogue without a config presentation is rejected`() {
+        val extension = object : MinecraftMahjongExtension {
+            override val id: String = "example:catalogue_only"
+
+            override fun registerRuleCatalogues(registry: RuleCatalogueRegistrar) {
+                registry.register(
+                    provider = object : RuleCatalogueProvider {
+                        override val ruleModuleId: String = "example:catalogue_only"
+
+                        override fun catalogue(config: MahjongRuleConfig): RuleCatalogue = RuleCatalogue(emptyList(), emptyList())
+                    },
+                )
+            }
+        }
+
+        val error = assertFailsWith<IllegalStateException> {
+            registerAndFreeze(
+                extensions = BundledMinecraftTestExtensions.all + extension,
+                tileAssetRegistry = MinecraftTileAssetRegistryImpl(),
+                aiStrategyDisplayNameRegistry = AiStrategyDisplayNameRegistryImpl(),
+                tileDisplayNameRegistry = TileDisplayNameRegistryImpl(),
+                ruleModuleDisplayNameRegistry = RuleModuleDisplayNameRegistryImpl(),
+                tileEmojiRegistry = TileEmojiRegistryImpl(),
+                tileLabelRegistry = TileLabelRegistryImpl(),
+            )
+        }
+        assertTrue(error.message.orEmpty().endsWith("same rule: example:catalogue_only"), error.message)
     }
 
     /** 驗證註冊失敗時的例外會指出第三方 extension ID。 */

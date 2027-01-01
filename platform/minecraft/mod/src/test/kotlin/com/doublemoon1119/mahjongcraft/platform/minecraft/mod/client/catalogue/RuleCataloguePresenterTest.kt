@@ -14,6 +14,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.v0.RuleC
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.v0.RuleCatalogueTileGroup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.catalogue.v0.RuleCatalogueTileGroupRole
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.rule.v0.RuleModuleDisplayNameDefinition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.catalogue.DefaultRuleConfigs
 import com.doublemoon1119.mahjongcraft.platform.minecraft.catalogue.MinecraftRuleCatalogueScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.catalogue.RuleCatalogueBrowseStatus
 import com.doublemoon1119.mahjongcraft.platform.minecraft.catalogue.RuleCatalogueBrowser
@@ -215,7 +216,7 @@ class RuleCataloguePresenterTest {
                 ),
             ),
         )
-        val registry = RuleCatalogueRegistryImpl(ExtensionFailurePolicy.Default).apply { register(FixedProvider(THIRD_PARTY_RULE, catalogue)) }
+        val registry = RuleCatalogueRegistryImpl(ExtensionFailurePolicy.Default, DefaultRuleConfigs { TaiwanRuleConfig() }).apply { register(FixedProvider(THIRD_PARTY_RULE, catalogue)) }
         val names = RuleModuleDisplayNameRegistryImpl().apply { register(RuleModuleDisplayNameDefinition(THIRD_PARTY_RULE, "example.rule")) }
         val presenter = presenter(
             extra = mapOf(
@@ -394,10 +395,6 @@ class RuleCataloguePresenterTest {
         override val ruleModuleId: String,
         private val catalogue: RuleCatalogue,
     ) : RuleCatalogueProvider {
-        /** 回傳台灣規則的預設設定。 */
-        @Suppress("OVERRIDE_DEPRECATION")
-        override fun defaultRuleConfig(): MahjongRuleConfig = TaiwanRuleConfig()
-
         /** 回傳 fixture 保存的固定目錄，不依設定改變。 */
         override fun catalogue(config: MahjongRuleConfig): RuleCatalogue = catalogue
     }

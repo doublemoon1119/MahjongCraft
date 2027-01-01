@@ -22,17 +22,11 @@ import kotlin.reflect.KClass
  *
  * @property ruleModuleId 目錄所屬的規則模組識別碼。
  * @property configClass 這份目錄接受的規則配置型別。
- * @property defaultConfig 一般說明用的規則配置。
  */
 class RiichiCatalogueProvider(
     override val ruleModuleId: String = RiichiRuleModuleIds.RIICHI,
     private val configClass: KClass<out RiichiFamilyRuleConfig> = RiichiRuleConfig::class,
-    private val defaultConfig: () -> RiichiFamilyRuleConfig = ::RiichiRuleConfig,
 ) : RuleCatalogueProvider {
-    /** 建立一般說明用配置，不表示任一場對局的實際設定。 */
-    @Suppress("OVERRIDE_DEPRECATION")
-    override fun defaultRuleConfig(): MahjongRuleConfig = defaultConfig()
-
     /**
      * 依日麻配置調整說明條件。不支援其他規則配置。
      *

@@ -12,10 +12,11 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TableTileL
  * - 副露放在牌牆與手牌之間，標準 17 墩的牌牆卻沒有往桌心移動夠多。
  * - 斜擺的標準 17 墩牌牆超出桌面。
  * - 牌河排成整齊的列，牌牆內縮或斜擺得太多，牌河往桌心收到相鄰兩家碰在一起。
+ * - 牌河散放，標準 17 墩的牌牆內縮或斜擺得太多，桌子中央的方塊以外沒有位置。
  * - 有正要交給其他玩家的牌區，牌牆卻往桌心收到走道上。
  *
  * 墩數更多的牌牆要等擺牌時才知道墩數，留在建立牌牆投影時檢查，見 [MahjongTileTableLayout.requireWallFits]。
- * 散放的牌河放不放得下也取決於實際的墩數，留在開局前檢查，見 [MahjongTileTableLayout.requireScatterRoom]。
+ * 沒有牌牆布局的規則依房間選項才知道桌子中央要留多少位置，散放的牌河開局前再檢查一次，見 [MahjongTileTableLayout.requireScatterRoom]。
  */
 class TableTileLayoutProfileRegistryImpl : TableTileLayoutProfileRegistry {
     /** 依規則模組識別碼索引的登記內容。 */
@@ -44,10 +45,6 @@ class TableTileLayoutProfileRegistryImpl : TableTileLayoutProfileRegistry {
 
     override fun passingAreaIdsFor(ruleModuleId: String): Set<String> = definitions[ruleModuleId]?.passingAreaIds.orEmpty()
 
-    override fun centreDiscardReasons(): Map<String, String> = definitions.entries.mapNotNull { (ruleModuleId, definition) ->
-        MahjongTileTableLayout.centreDiscardReason(definition.profile)?.let { ruleModuleId to it }
-    }.toMap()
-
     /**
      * 拒絕只看配置就知道放不下的組合。
      *
@@ -55,7 +52,10 @@ class TableTileLayoutProfileRegistryImpl : TableTileLayoutProfileRegistry {
      * @param profile 登記的配置。
      */
     private fun requireFits(ruleModuleId: String, profile: TableTileLayoutProfile) {
-        runCatching { MahjongTileTableLayout.requireWallFits(MahjongTileTableLayout.STANDARD_WALL_STACKS_PER_SIDE, profile) }.onFailure { error ->
+        runCatching {
+            MahjongTileTableLayout.requireWallFits(MahjongTileTableLayout.STANDARD_WALL_STACKS_PER_SIDE, profile)
+            MahjongTileTableLayout.requireScatterRoom(profile, MahjongTileTableLayout.STANDARD_WALL_STACKS_PER_SIDE, centerRowTileLimit = 0)
+        }.onFailure { error ->
             throw IllegalArgumentException("Table tile layout profile of $ruleModuleId does not fit: ${error.message}", error)
         }
         if (profile.discardArea == TableDiscardArea.ROWS) {

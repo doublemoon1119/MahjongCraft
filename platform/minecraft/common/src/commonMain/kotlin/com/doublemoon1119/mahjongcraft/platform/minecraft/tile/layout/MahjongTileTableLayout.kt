@@ -1,7 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout
 
 import com.doublemoon1119.mahjongcraft.logic.base.RelativeDirection
-import com.doublemoon1119.mahjongcraft.logic.compatibility.RemoveIn
 import com.doublemoon1119.mahjongcraft.logic.module.MahjongRuleModule
 import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallPlacement
 import com.doublemoon1119.mahjongcraft.logic.table.layout.TileWallPlacementOrientation
@@ -541,7 +540,7 @@ object MahjongTileTableLayout {
         patternSeed: Int,
         discards: List<ScatteredDiscardEntry>,
     ): Map<Uuid, MahjongTileWallPlacement> {
-        val pattern = ScatteredDiscardLayout.pattern(patternSeed, scatterBounds(tileLayout, wallStacksPerSide, centerRowTileLimit))
+        val pattern = ScatteredDiscardLayout.startedRoundPattern(patternSeed, scatterBounds(tileLayout, wallStacksPerSide, centerRowTileLimit))
         val towards = discards.map { discard ->
             val toward = rotateForSide(TileTableVector(0.0, 0.0, 1.0), seatLayout.sideOf(discard.seatIndex))
             ScatterRequest(discard.tileId, toward.x, toward.z, discard.isTaken)
@@ -564,8 +563,7 @@ object MahjongTileTableLayout {
      * - 牌牆斜擺時，每面牌牆的內側線也繞牌牆中心斜擺，四條線圍出跟著斜擺的正方形。
      * - 錯開讓牌牆中心偏離桌邊中點，斜擺後內側線離桌心的距離也跟著改變，這裡以實際的線計算。
      * - 桌心留出擲骰區。沒有實體牌牆時，中央那一排公開牌會隨莊家轉向，桌心再留出這排牌轉到任何方向都放得下的圓。
-     * - 桌面局況的中央方塊不放牌，外圈等其他位置用完才放，見 [ScatterBounds.panelReach]。避開中央方塊就排不出位置時才放，
-     *   見 [ScatterPattern.usesCentreBlock]。
+     * - 桌面局況的中央方塊不放牌，外圈等其他位置用完才放，見 [ScatterBounds.panelReach]。
      *
      * @param tileLayout 該規則的桌面牌位配置。
      * @param wallStacksPerSide 牌牆最長一面的墩數。沒有實體牌牆時為 null，以標準牌牆計算。
@@ -1025,7 +1023,7 @@ object MahjongTileTableLayout {
      * 開局前確認這條規則在這個人數下擺得進桌子：
      *
      * - 有實體牌牆時，規則最長一面的墩數要符合 [requireWallFits]。
-     * - 散放牌河時，擲骰區與牌牆之間要放得下牌，見 [requireScatterRoom]。與擺牌時一樣依規則的牌牆布局計算，
+     * - 散放牌河時，桌子中央與牌牆之間要放得下牌，見 [requireScatterRoom]。與擺牌時一樣依規則的牌牆布局計算，
      *   不論牌牆有沒有實際擺出來。
      *
      * 墩數可能隨人數與房間選項改變，例如有花牌的玩法多出一墩，所以登記配置時只能先檢查標準牌牆。
@@ -1047,8 +1045,8 @@ object MahjongTileTableLayout {
     }
 
     /**
-     * 確認散放的牌河在擲骰區（與中央那一排公開牌）和牌牆之間放得下牌：每一局可能用到的位置表都至少有一個位置。
-     * 牌牆內縮或斜擺得太多時，放進中央方塊也排不出一張牌，打不出第一張牌。
+     * 確認散放的牌河在桌面局況的中央方塊（與中央那一排公開牌）和牌牆之間放得下牌：每一局可能用到的位置表都至少有一個位置。
+     * 牌牆內縮或斜擺得太多時一個位置都排不出來，打不出第一張牌。
      *
      * 整齊排列的牌河不檢查。
      *
@@ -1061,26 +1059,9 @@ object MahjongTileTableLayout {
         if (tileLayout.discardArea != TableDiscardArea.SCATTERED) return
         val bounds = scatterBounds(tileLayout, wallStacksPerSide, centerRowTileLimit)
         require(ScatteredDiscardLayout.PATTERN_SEEDS.all { seed -> ScatteredDiscardLayout.pattern(seed, bounds).slots.isNotEmpty() }) {
-            "Scattered discards have no room for a tile between the table centre, reserved up to ${bounds.centerClearance}, " +
+            "Scattered discards have no room for a tile between the block at the table centre, which reaches ${bounds.centerBlockReach} from it, " +
                 "and the discard area's edge at ${bounds.reach}; lower the wall inset or the wall yaw"
         }
-    }
-
-    /**
-     * 散放的牌河要放進桌面局況的中央方塊才有位置的原因：有位置表避開中央方塊就排不出位置。整齊排列的牌河不會放進去。
-     *
-     * 這樣的配置已棄用，0.5.0 起拒絕。以標準 17 墩的牌牆判斷，墩數更多的牌牆離桌心更遠，實際擺牌時可能不必用到中央方塊。
-     *
-     * @param tileLayout 該規則的桌面牌位配置。
-     * @param centerRowTileLimit 沒有實體牌牆時排在桌子中央那一排公開牌最多幾張。只看配置時為 `0`。
-     * @return 供記錄檔說明的原因與調整方式。避得開中央方塊時為 null。
-     */
-    @RemoveIn("0.5.0", "Reject profiles without a scattered spot outside the centre block at registration, or before the match starts when the rule has no wall layout.")
-    internal fun centreDiscardReason(tileLayout: TableTileLayoutProfile, centerRowTileLimit: Int = 0): String? {
-        if (tileLayout.discardArea != TableDiscardArea.SCATTERED) return null
-        val bounds = scatterBounds(tileLayout, null, centerRowTileLimit)
-        return "scattered discards have no room between the block at the table centre and a wall of 17 stacks, so they may use the centre; lower the wall inset or the wall yaw"
-            .takeIf { ScatteredDiscardLayout.PATTERN_SEEDS.any { seed -> ScatteredDiscardLayout.pattern(seed, bounds).usesCentreBlock } }
     }
 
     /**
