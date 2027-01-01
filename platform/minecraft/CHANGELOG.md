@@ -11,9 +11,33 @@ MahjongCraft Minecraft 模組的更新說明，以英文與繁體中文撰寫。
 
 ### Deprecated
 
+### Changed
+
+- Room settings: switching to another rule and back keeps what you changed before applying.
+- Room settings: when the changes cannot be applied, leaving the settings shows the reason on the screen.
+- Replays: the free view and the players' views have separate settings for round info and player info. Resetting in one of
+  them no longer resets these settings of the other.
+
+### Fixed
+
+- Room settings: after switching to another rule, the list of pending changes also shows the settings changed for the new
+  rule and those that return to their defaults.
+- Room settings: turning spectating off and on again keeps whether spectators see the hands.
+
 ### 不相容改動
 
 ### 已棄用
+
+### 變更
+
+- 房間設定：還沒套用前換成其他規則再換回來，會保留先前的修改。
+- 房間設定：修改不能套用時離開設定，畫面會直接顯示原因。
+- 牌譜回放：自由視角與玩家視角的本局資訊、玩家資訊各有一份顯示設定，在其中一種視角重設時，不再一併重設另一種。
+
+### 修正
+
+- 房間設定：換成其他規則後，尚未套用的變更也會列出新規則改過的設定，以及會恢復預設值的設定。
+- 房間設定：關閉旁觀再開啟，會保留旁觀者能否看到手牌的設定。
 
 ## 0.4.1 - 2027-01-01
 

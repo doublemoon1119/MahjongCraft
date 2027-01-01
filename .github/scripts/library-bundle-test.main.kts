@@ -206,14 +206,14 @@ try {
         fun runs(conclusion: String = "success", branch: String = "main", attempt: Int = 1, earlierConclusion: String = "failure") = 200 to """{"workflow_runs":[{"id":7,"name":"Title of this run","run_number":3,"run_attempt":$attempt,"head_sha":"$commit","head_branch":"$branch","event":"push","status":"completed","conclusion":"$conclusion","html_url":"url"},""" +
             """{"id":6,"name":"Title of this run","run_number":2,"run_attempt":1,"head_sha":"$commit","head_branch":"main","event":"push","status":"completed","conclusion":"$earlierConclusion","html_url":"old"}]}"""
         fun jobs(vararg jobs: Pair<String, String>, total: Int = jobs.size) = 200 to """{"total_count":$total,"jobs":[${jobs.joinToString(",") { (name, conclusion) -> """{"name":"$name","conclusion":"$conclusion"}""" }}]}"""
-        fun requireCi(run: Pair<Int, String>, firstJobs: Pair<Int, String>): Outcome {
+        fun requireCi(run: Pair<Int, String>, firstJobs: Pair<Int, String>, branch: String = "main"): Outcome {
             // GitHub gives the title that "run-name" sets as the name of the run; only the workflow has its own name.
             answer("/repos/o/r/actions/workflows/ci.yml", 200 to """{"id":1,"name":"CI","path":".github/workflows/ci.yml"}""")
             answer("/repos/o/r/actions/workflows/ci.yml/runs", run)
             answer("/repos/o/r/actions/runs/7/attempts/1/jobs", firstJobs)
             // What GitHub lists once the run is repeated: never to be read.
             answer("/repos/o/r/actions/runs/7/jobs", jobs("CI result" to "success"))
-            return script("require-ci", "--repository", "o/r", "--commit", commit, "--workflows", "ci.yml", "--api", address, environment = mapOf("GITHUB_TOKEN" to "token"))
+            return script("require-ci", "--repository", "o/r", "--commit", commit, "--branch", branch, "--workflows", "ci.yml", "--api", address, environment = mapOf("GITHUB_TOKEN" to "token"))
         }
         val complete = jobs("Verify" to "success", "CI result" to "success")
         expect("a complete run passes", requireCi(runs(), complete), passes = true, "ci.yml passed with 2 jobs")
@@ -221,6 +221,8 @@ try {
         expect("a repeated run fails, because its list of jobs may be incomplete", requireCi(runs(attempt = 2), jobs("CI result" to "success")), passes = false, "ci.yml was repeated")
         answer("/repos/o/r/actions/runs/6/attempts/1/jobs", complete)
         expect("a run on another branch does not count", requireCi(runs(branch = "topic"), complete), passes = false, "ci.yml: completed, failure (old)")
+        expect("a release branch uses its own runs", requireCi(runs(branch = "release/1.0.x"), complete, branch = "release/1.0.x"), passes = true, "ci.yml passed with 2 jobs")
+        expect("a run on main does not count for a release branch", requireCi(runs(), complete, branch = "release/1.0.x"), passes = false, "ci.yml has not run completely on $commit on release/1.0.x")
         expect("a skipped job fails", requireCi(runs(), jobs("Verify" to "skipped", "CI result" to "success")), passes = false, "ci.yml did not run everything: [Verify: skipped]")
         expect("a run without its result job fails", requireCi(runs(), jobs("Verify" to "success")), passes = false, "ci.yml has no result job")
         expect("an incomplete list of jobs fails", requireCi(runs(), jobs("CI result" to "success", total = 2)), passes = false, "only 1 were listed")

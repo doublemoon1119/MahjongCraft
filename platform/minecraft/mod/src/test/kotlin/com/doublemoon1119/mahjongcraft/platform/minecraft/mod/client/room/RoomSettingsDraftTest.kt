@@ -218,6 +218,63 @@ class RoomSettingsDraftTest {
         assertEquals(SpectatorHandVisibility.HIDDEN, draft.config?.flowConfig?.spectatorHandVisibility)
     }
 
+    /** 關閉旁觀再開啟時恢復原本的手牌公開。復原後不沿用先前記下的設定。 */
+    @Test
+    fun `restores spectator hands when spectating is turned on again`() {
+        val visible = AUTHORITATIVE.copy(flowConfig = AUTHORITATIVE.flowConfig.copy(spectatorHandVisibility = SpectatorHandVisibility.REVEALED))
+        val draft = RoomSettingsDraft()
+        draft.beginIfAbsent(visible)
+
+        draft.updateField(spectatingPolicyField(), GameConfigPresentationValue.BooleanValue(false))
+        draft.updateField(spectatingPolicyField(), GameConfigPresentationValue.BooleanValue(true))
+        assertEquals(visible, draft.config)
+
+        draft.updateField(spectatingPolicyField(), GameConfigPresentationValue.BooleanValue(false))
+        val closed = AUTHORITATIVE.copy(
+            flowConfig = AUTHORITATIVE.flowConfig.copy(
+                spectatingPolicy = SpectatingPolicy.DISABLED,
+                spectatorHandVisibility = SpectatorHandVisibility.HIDDEN,
+            ),
+        )
+        draft.restoreAuthoritative(closed)
+        draft.updateField(spectatingPolicyField(), GameConfigPresentationValue.BooleanValue(true))
+        assertEquals(SpectatorHandVisibility.HIDDEN, draft.config?.flowConfig?.spectatorHandVisibility)
+    }
+
+    /** 換成其他規則再換回來，保留原本的規則設定與規則選擇時間。共用的流程設定以最後的修改為準。 */
+    @Test
+    fun `keeps the settings of a rule when switching away and back`() {
+        val riichi = withRuleDecisionSeconds(45).copy(ruleConfig = RiichiRuleConfig(paoLiability = false))
+        val draft = RoomSettingsDraft()
+        draft.beginIfAbsent(AUTHORITATIVE)
+        draft.resetTo(riichi)
+
+        draft.switchRule(currentRuleModuleId = RIICHI, nextRuleModuleId = THREE_PLAYER_RIICHI, fresh = THREE_PLAYER)
+        assertEquals(THREE_PLAYER, draft.config)
+
+        draft.updateField(spectatingPolicyField(), GameConfigPresentationValue.BooleanValue(false))
+        val flowConfig = checkNotNull(draft.config).flowConfig
+        draft.switchRule(currentRuleModuleId = THREE_PLAYER_RIICHI, nextRuleModuleId = RIICHI, fresh = GameConfig(RiichiRuleConfig(), flowConfig))
+
+        assertEquals(riichi.ruleConfig, draft.config?.ruleConfig)
+        assertEquals(45.seconds, draft.config?.flowConfig?.ruleDecision?.base)
+        assertEquals(SpectatingPolicy.DISABLED, draft.config?.flowConfig?.spectatingPolicy)
+    }
+
+    /** 復原後再換規則，採用預設值，不沿用復原前的修改。 */
+    @Test
+    fun `forgets the settings of other rules after undo`() {
+        val draft = RoomSettingsDraft()
+        draft.beginIfAbsent(THREE_PLAYER)
+        draft.resetTo(GameConfig(RiichiRuleConfig(paoLiability = false), GameFlowConfig()))
+        draft.switchRule(currentRuleModuleId = RIICHI, nextRuleModuleId = THREE_PLAYER_RIICHI, fresh = THREE_PLAYER)
+
+        draft.restoreAuthoritative(THREE_PLAYER)
+        draft.switchRule(currentRuleModuleId = THREE_PLAYER_RIICHI, nextRuleModuleId = RIICHI, fresh = AUTHORITATIVE)
+
+        assertEquals(AUTHORITATIVE, draft.config)
+    }
+
     /** Reset 與規則切換清除既有的無效欄位標記。 */
     @Test
     fun `clears invalid marks when resetting`() {
@@ -229,6 +286,10 @@ class RoomSettingsDraftTest {
 
         assertFalse(draft.hasInvalidFields)
         assertFalse(draft.isFieldInvalid(REJECTING_FIELD_ID))
+
+        draft.updateField(rejectingField(), GameConfigPresentationValue.IntegerValue(1))
+        draft.switchRule(currentRuleModuleId = RIICHI, nextRuleModuleId = THREE_PLAYER_RIICHI, fresh = THREE_PLAYER)
+        assertFalse(draft.hasInvalidFields)
     }
 
     /** 權威設定沒有變動時不做任何反應。 */
@@ -382,6 +443,12 @@ class RoomSettingsDraftTest {
 
         /** 三人日麻的設定。 */
         val THREE_PLAYER = GameConfig(ThreePlayerRiichiRuleConfig(), GameFlowConfig())
+
+        /** 四人日麻的規則模組 ID。 */
+        const val RIICHI = "mahjongcraft:riichi"
+
+        /** 三人日麻的規則模組 ID。 */
+        const val THREE_PLAYER_RIICHI = "mahjongcraft:riichi_three_player"
 
         /** 四人坐滿的房間人數。 */
         const val FULL_ROOM = 4

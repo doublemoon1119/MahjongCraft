@@ -1197,6 +1197,7 @@
   "mahjongcraft.room.screen.title": "Mahjong Game",
   "mahjongcraft.room.screen.tooltip.changes": "Pending changes:",
   "mahjongcraft.room.screen.tooltip.disabled_by_dependency": "Disabled by another setting",
+  "mahjongcraft.room.screen.tooltip.reset_by_rule_change": "Reset to defaults by the rule change:",
   "mahjongcraft.room.screen.tooltip.reset_defaults": "Restore this rule's default settings",
   "mahjongcraft.room.screen.tooltip.reset_not_saved": "Changes are not saved immediately",
   "mahjongcraft.room.screen.tooltip.rule": "Rule",

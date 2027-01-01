@@ -120,6 +120,7 @@ object MinecraftRoomScreenKeys {
     const val RESET_DEFAULTS = "mahjongcraft.room.screen.tooltip.reset_defaults"
     const val RESET_NOT_SAVED = "mahjongcraft.room.screen.tooltip.reset_not_saved"
     const val CONFIG_CHANGES = "mahjongcraft.room.screen.tooltip.changes"
+    const val CONFIG_RESET_BY_RULE_CHANGE = "mahjongcraft.room.screen.tooltip.reset_by_rule_change"
     const val CONFIG_VALUE_CHANGE = "mahjongcraft.room.screen.tooltip.value_change"
 
     /** 「規則」：規則選擇器的標籤，也是設定差異清單中規則一列的名稱。 */

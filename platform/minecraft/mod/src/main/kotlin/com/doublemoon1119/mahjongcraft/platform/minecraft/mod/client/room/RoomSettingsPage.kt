@@ -495,13 +495,17 @@ internal class RoomSettingsPage(
     }
 
     /**
-     * 將草稿改為另一個規則的預設設定，保留一般流程設定。
+     * 將草稿改為另一個規則，保留一般流程設定。這次編輯中已經調整過該規則時沿用，否則採用預設設定。
      *
      * @param config 切換前的設定。
      * @param next 要切換到的規則。
      */
     private fun selectRule(config: GameConfig, next: GameConfigPresentationDefinition) {
-        draft.resetTo(configPresentations.switchRule(next, config))
+        draft.switchRule(
+            currentRuleModuleId = configResolver.resolve(config).ruleModuleId,
+            nextRuleModuleId = next.ruleModuleId,
+            fresh = configPresentations.switchRule(next, config),
+        )
         selectedCategoryId = null
         fieldScroll.reset()
         host.requestRebuild()

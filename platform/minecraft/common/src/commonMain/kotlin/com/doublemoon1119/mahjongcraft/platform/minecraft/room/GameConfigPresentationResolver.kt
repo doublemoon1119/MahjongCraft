@@ -29,4 +29,13 @@ class GameConfigPresentationResolver(
             variant = definition?.let { GameConfigVariantResolver.find(it, config) },
         )
     }
+
+    /**
+     * 建立採用某條規則預設值的設定，保留一般流程設定，與更換規則相同。
+     *
+     * @param ruleModuleId 規則模組 ID。
+     * @param current 提供一般流程設定的設定。
+     * @return 採用該規則預設值的設定。規則沒有登記時為 null。
+     */
+    fun withRuleDefaults(ruleModuleId: String, current: GameConfig): GameConfig? = presentations.find(ruleModuleId)?.let { presentations.switchRule(it, current) }
 }

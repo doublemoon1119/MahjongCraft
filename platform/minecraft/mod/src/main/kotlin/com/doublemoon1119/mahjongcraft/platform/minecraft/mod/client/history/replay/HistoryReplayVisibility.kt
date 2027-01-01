@@ -40,19 +40,22 @@ internal class HistoryReplayVisibility {
     /** 是否播放胡牌特效。不播放時它的聲音也不播放。 */
     var winEffect: Boolean = DEFAULT_WIN_EFFECT
 
-    /** 是否所有項目都是預設值。 */
-    val isDefault: Boolean
-        get() = figures.isEmpty() &&
-            freePanels.isDefault &&
-            seatPanels.isDefault &&
-            tableStatus == DEFAULT_TABLE_STATUS &&
-            tableProps == DEFAULT_TABLE_PROPS &&
-            wall == DEFAULT_WALL &&
-            tileProjection == DEFAULT_TILE_PROJECTION &&
-            drawnDiscards == DEFAULT_DRAWN_DISCARDS &&
-            waits == DEFAULT_WAITS &&
-            dealInTiles == DEFAULT_DEAL_IN_TILES &&
-            winEffect == DEFAULT_WIN_EFFECT
+    /**
+     * 一種視角能調整的項目是否都是預設值，包含各視角共用的項目。
+     *
+     * @param panels 該視角的面板，[freePanels] 或 [seatPanels]。
+     * @return 都是預設值時為 true。
+     */
+    fun isDefault(panels: HistoryReplayPanelVisibility): Boolean = figures.isEmpty() &&
+        panels.isDefault &&
+        tableStatus == DEFAULT_TABLE_STATUS &&
+        tableProps == DEFAULT_TABLE_PROPS &&
+        wall == DEFAULT_WALL &&
+        tileProjection == DEFAULT_TILE_PROJECTION &&
+        drawnDiscards == DEFAULT_DRAWN_DISCARDS &&
+        waits == DEFAULT_WAITS &&
+        dealInTiles == DEFAULT_DEAL_IN_TILES &&
+        winEffect == DEFAULT_WIN_EFFECT
 
     /**
      * 一家人物的顯示方式。
@@ -72,11 +75,14 @@ internal class HistoryReplayVisibility {
         if (visibility == DEFAULT_FIGURE) figures.remove(seat) else figures[seat] = visibility
     }
 
-    /** 所有項目恢復預設值。 */
-    fun reset() {
+    /**
+     * 一種視角能調整的項目恢復預設值，包含各視角共用的項目。另一種視角的面板不變。
+     *
+     * @param panels 該視角的面板，[freePanels] 或 [seatPanels]。
+     */
+    fun reset(panels: HistoryReplayPanelVisibility) {
         figures.clear()
-        freePanels.reset()
-        seatPanels.reset()
+        panels.reset()
         tableStatus = DEFAULT_TABLE_STATUS
         tableProps = DEFAULT_TABLE_PROPS
         wall = DEFAULT_WALL
