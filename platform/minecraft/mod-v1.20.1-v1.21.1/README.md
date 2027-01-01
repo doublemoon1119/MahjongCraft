@@ -9,6 +9,7 @@ mod](../v1.21.1/mod/README.md) compile it together with their own sources.
 ## Responsibilities
 
 - Turn the mouse and keyboard methods of these versions into the ones the shared screens override.
+- Draw screens, widgets and HUDs through `GuiCanvas`, the drawing surface the shared code uses.
 - Turn the save methods of entities into the ones the shared entities override, and read saved fields.
 - Name the types that other versions call differently, such as `Identifier`.
 

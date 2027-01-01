@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.screen
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftClientConfigScreenKeys
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.GuiCanvas
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.FormScreenLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.MahjongScreen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.PageArrowWidget
@@ -24,7 +25,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.MinecraftTi
 import com.mojang.blaze3d.platform.InputConstants
 import net.minecraft.ChatFormatting
 import net.minecraft.client.Minecraft
-import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.components.Button
 import net.minecraft.client.gui.components.Tooltip
 import net.minecraft.client.gui.screens.Screen
@@ -268,7 +268,7 @@ internal class ThemeScreen(
         }
     }
 
-    override fun render(context: GuiGraphics, mouseX: Int, mouseY: Int, delta: Float) {
+    override fun render(context: GuiCanvas, mouseX: Int, mouseY: Int, delta: Float) {
         renderScreenBackground(context, mouseX, mouseY, delta)
         renderContentBackground(context)
         ScreenRendering.title(context, font, title, width)
@@ -305,7 +305,7 @@ internal class ThemeScreen(
      * @param mouseX 游標水平座標。
      * @param mouseY 游標垂直座標。
      */
-    private fun renderStatus(context: GuiGraphics, mouseX: Int, mouseY: Int) {
+    private fun renderStatus(context: GuiCanvas, mouseX: Int, mouseY: Int) {
         val left = layout.frame.contentLeft
         val changed = theme.isChanged
         val text = Component.translatable(if (changed) MinecraftThemeScreenKeys.NOT_APPLIED else MinecraftThemeScreenKeys.IN_USE)

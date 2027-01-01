@@ -7,6 +7,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterC
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterSnapshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.BuiltInAiCharacters
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.portraitSource
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.GuiCanvas
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.character.ClientAiCharacterPreviews
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.character.RoomFigureArea
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.player.ClientPlayerProfileResolver
@@ -32,10 +33,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.MinecraftTi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.UNKNOWN_TILE_ASSET_KEY
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.isKnownTileAssetKey
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.tileTextureResourceId
-import com.mojang.blaze3d.systems.RenderSystem
 import com.mojang.blaze3d.vertex.PoseStack
 import net.minecraft.client.Minecraft
-import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.renderer.LightTexture
 import net.minecraft.client.renderer.MultiBufferSource
 import net.minecraft.client.renderer.RenderType
@@ -137,7 +136,7 @@ class PlayerPortraitRenderer internal constructor(
      * @param worldEntityId 同一授權快照中的即時實體 UUID。
      * @return 已直接畫出模型時為 true。
      */
-    internal fun renderActorModel(snapshot: AiCharacterSnapshot?, id: String?, context: GuiGraphics, area: RoomFigureArea, mouseX: Int, mouseY: Int, worldEntityId: Uuid?): Boolean {
+    internal fun renderActorModel(snapshot: AiCharacterSnapshot?, id: String?, context: GuiCanvas, area: RoomFigureArea, mouseX: Int, mouseY: Int, worldEntityId: Uuid?): Boolean {
         if (id != null && snapshot?.definition?.preview?.capabilityId != id) return false
         return previews.renderModel(snapshot, context, area, mouseX, mouseY, worldEntityId)
     }
@@ -188,7 +187,7 @@ class PlayerPortraitRenderer internal constructor(
     fun renderGui(
         playerId: Uuid,
         isAi: Boolean,
-        context: GuiGraphics,
+        context: GuiCanvas,
         x: Int,
         y: Int,
         size: Int,
@@ -209,7 +208,7 @@ class PlayerPortraitRenderer internal constructor(
      * @param y 左上角垂直位置。
      * @param size 頭像邊長。
      */
-    fun renderExcludedGui(tableId: Uuid, playerId: Uuid, isAi: Boolean, context: GuiGraphics, x: Int, y: Int, size: Int) {
+    fun renderExcludedGui(tableId: Uuid, playerId: Uuid, isAi: Boolean, context: GuiCanvas, x: Int, y: Int, size: Int) {
         val snapshot = characters.find(tableId)?.excludedPlayers?.get(playerId)
         renderPortraitWithFallback(
             resolved = runPresentationAttempt { resolvePortrait(playerId, isAi, snapshot) },
@@ -259,7 +258,7 @@ class PlayerPortraitRenderer internal constructor(
     private fun renderGuiSource(
         source: PlayerPortraitSource,
         playerId: Uuid,
-        context: GuiGraphics,
+        context: GuiCanvas,
         x: Int,
         y: Int,
         size: Int,
@@ -273,9 +272,7 @@ class PlayerPortraitRenderer internal constructor(
                     ?: defaultSkinTextures(playerId.toJavaUuid()).texture
                 context.blit(texture, x, y, size, size, 8f, 8f, 8, 8, 64, 64)
                 if (modelPartShown(playerId, PlayerModelPart.HAT)) {
-                    RenderSystem.enableBlend()
-                    context.blit(texture, x, y, size, size, 40f, 8f, 8, 8, 64, 64)
-                    RenderSystem.disableBlend()
+                    context.blit(texture, x, y, size, size, 40f, 8f, 8, 8, 64, 64, translucent = true)
                 }
             }
             is PlayerPortraitSource.TileFace -> {

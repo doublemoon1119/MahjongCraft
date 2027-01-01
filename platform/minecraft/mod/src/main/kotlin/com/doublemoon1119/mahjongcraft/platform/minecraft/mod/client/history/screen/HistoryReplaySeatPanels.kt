@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.screen
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.RoundInfoLine
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.GuiCanvas
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModeInfoPanels
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModePanelScale
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.player.resolvedPlayerNameText
@@ -8,7 +9,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.pane
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel.RoundInfoPanelRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.info.MahjongPlayerInfoEntry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.BuiltInMinecraftTileAppearances
-import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.navigation.ScreenRectangle
 import kotlin.uuid.Uuid
 
@@ -76,11 +76,11 @@ internal class HistoryReplaySeatPanels(
      * @param occupied 場景上的按鈕等，資訊讓開它們。
      * @param hand 移到鏡頭前面的手牌的範圍，有空間時資訊讓開它。沒有移動手牌時為 null。
      */
-    fun render(context: GuiGraphics, content: Content, bounds: ScreenRectangle, occupied: List<ScreenRectangle>, hand: ScreenRectangle?) {
+    fun render(context: GuiCanvas, content: Content, bounds: ScreenRectangle, occupied: List<ScreenRectangle>, hand: ScreenRectangle?) {
         clear()
         scale = MouseModePanelScale.current(width = bounds.width(), height = bounds.height())
-        context.pose().pushPose()
-        context.pose().scale(scale.factor, scale.factor, 1f)
+        context.pushPose()
+        context.scale(scale.factor, scale.factor)
         draw(
             context = context,
             content = content,
@@ -89,7 +89,7 @@ internal class HistoryReplaySeatPanels(
             hand = hand?.let(scale::around),
             screen = scale.inside(ScreenRectangle(0, 0, context.guiWidth(), context.guiHeight())),
         )
-        context.pose().popPose()
+        context.popPose()
     }
 
     /**
@@ -102,7 +102,7 @@ internal class HistoryReplaySeatPanels(
      * @param hand 有空間時才讓開的手牌的範圍。沒有移動手牌時為 null。
      * @param screen 整個畫面的範圍。
      */
-    private fun draw(context: GuiGraphics, content: Content, bounds: ScreenRectangle, occupied: List<ScreenRectangle>, hand: ScreenRectangle?, screen: ScreenRectangle) {
+    private fun draw(context: GuiCanvas, content: Content, bounds: ScreenRectangle, occupied: List<ScreenRectangle>, hand: ScreenRectangle?, screen: ScreenRectangle) {
         roundArea = content.lines.takeIf { it.isNotEmpty() }?.let { lines ->
             panels.drawRound(
                 context = context,

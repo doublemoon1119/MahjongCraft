@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionActionDto
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.GuiCanvas
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.hud.MouseModeHudElement
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.PlayerDecisionHudController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.MahjongScreen
@@ -15,7 +16,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mousemode.MinecraftMou
 import com.mojang.blaze3d.platform.InputConstants
 import net.minecraft.client.KeyMapping
 import net.minecraft.client.Minecraft
-import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.components.Button
 import net.minecraft.client.gui.components.Tooltip
 import net.minecraft.client.gui.navigation.ScreenRectangle
@@ -188,7 +188,7 @@ internal class MouseModeScreen(
      * @param mouseY 滑鼠的垂直位置。
      * @param delta 這一幀的時間進度。
      */
-    private fun renderEditor(context: GuiGraphics, mouseX: Int, mouseY: Int, delta: Float) {
+    private fun renderEditor(context: GuiCanvas, mouseX: Int, mouseY: Int, delta: Float) {
         val hand = controller.handArea(width, height)
         val shown = info.shownAreas(width, height)
         val drawn = shown.keys.toMutableSet()
@@ -201,7 +201,7 @@ internal class MouseModeScreen(
         editor.render(context, mouseX, mouseY, delta, drawn, awaitsPlayer = !controller.isSpectating && decisions.decisionKey != null)
     }
 
-    override fun render(context: GuiGraphics, mouseX: Int, mouseY: Int, delta: Float) {
+    override fun render(context: GuiCanvas, mouseX: Int, mouseY: Int, delta: Float) {
         val tooltip = controller.takeTooltip()
         if (editor.isActive) {
             renderEditor(context, mouseX, mouseY, delta)
@@ -214,10 +214,9 @@ internal class MouseModeScreen(
                 val pointer = if (pointsAtSettings) NO_POINTER to NO_POINTER else mouseX to mouseY
                 actions.render(context, pointer.first, pointer.second, delta, controller.handArea(width, height))
             }
-            context.pose().pushPose()
-            context.pose().translate(0.0, 0.0, SETTINGS_Z)
-            settings.render(context, mouseX, mouseY, delta)
-            context.pose().popPose()
+            context.layer(SETTINGS_Z) {
+                settings.render(context, mouseX, mouseY, delta)
+            }
         }
         renderWidgets(context, mouseX, mouseY, delta)
         if (!hidesInterface) controller.notice.render(context, bottom = noticeBottom())
@@ -530,7 +529,7 @@ internal class MouseModeScreen(
         const val NO_POINTER: Int = -1
 
         /** 設定按鈕與面板畫在操作按鈕上面，移到同一個地方時仍然看得到。 */
-        const val SETTINGS_Z: Double = 200.0
+        const val SETTINGS_Z: Float = 200f
 
         /** 點結算面板時，按下與放開之間最多可以移動多遠。 */
         const val SETTLEMENT_CLICK_TOLERANCE: Double = 6.0

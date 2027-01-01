@@ -1,8 +1,8 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.GuiCanvas
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.resourceId
 import com.doublemoon1119.mahjongcraft.platform.minecraft.statistics.StatisticsBadgeKind
-import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.resources.ResourceLocation
 
 /** 進度外框的邊長。 */
@@ -22,10 +22,10 @@ private val GOAL_FRAME: ResourceLocation = resourceId("minecraft", "advancements
  * @param x 左界。
  * @param y 上界。
  */
-fun drawAdvancementFrame(context: GuiGraphics, kind: StatisticsBadgeKind, x: Int, y: Int) {
+fun drawAdvancementFrame(context: GuiCanvas, kind: StatisticsBadgeKind, x: Int, y: Int) {
     val frame = when (kind) {
         StatisticsBadgeKind.CHALLENGE -> CHALLENGE_FRAME
         StatisticsBadgeKind.GOAL -> GOAL_FRAME
     }
-    context.blitSprite(frame, x, y, ADVANCEMENT_FRAME_SIZE, ADVANCEMENT_FRAME_SIZE)
+    context.graphics.blitSprite(frame, x, y, ADVANCEMENT_FRAME_SIZE, ADVANCEMENT_FRAME_SIZE)
 }

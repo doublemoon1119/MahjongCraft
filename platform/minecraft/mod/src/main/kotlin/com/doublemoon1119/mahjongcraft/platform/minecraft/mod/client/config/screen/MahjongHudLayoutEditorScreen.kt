@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.screen
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftClientConfigScreenKeys
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.GuiCanvas
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongClientConfigState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MouseModeConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.hud.MahjongHudBounds
@@ -27,7 +28,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.M
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.enclosing
 import net.minecraft.ChatFormatting
 import net.minecraft.client.Minecraft
-import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.components.Button
 import net.minecraft.client.gui.components.Tooltip
 import net.minecraft.client.gui.navigation.ScreenRectangle
@@ -103,7 +103,7 @@ class MahjongHudLayoutEditorScreen(
 
     /**
      * 按鈕各自的 tooltip 內容（每個元素一行），於 [renderControls] 結尾統一補畫在最上層。停用的按鈕也顯示，
-     * 讓玩家看得到停用的原因。用多行清單而不是單一 Text 內嵌 `\n`，因為 [GuiGraphics.renderTooltip] 的單行版本
+     * 讓玩家看得到停用的原因。用多行清單而不是單一 Text 內嵌 `\n`，因為 [GuiCanvas.renderTooltip] 的單行版本
      * 不會把 `\n` 拆成新的一行，只會把它當成一個缺字字元畫出來。
      */
     private val toolbarTooltips = mutableMapOf<Button, List<Component>>()
@@ -315,7 +315,7 @@ class MahjongHudLayoutEditorScreen(
     }
 
     /** 繪製背景、參考線與全部可拖曳的 HUD 預覽。 */
-    override fun render(context: GuiGraphics, mouseX: Int, mouseY: Int, delta: Float) {
+    override fun render(context: GuiCanvas, mouseX: Int, mouseY: Int, delta: Float) {
         measurePreviews()
         val showsTable = model.page == HudLayoutPage.MOUSE_MODE
         if (showsTable) renderDemoTable(context) else context.fill(0, 0, width, height, SCREEN_OVERLAY_COLOR)
@@ -336,21 +336,20 @@ class MahjongHudLayoutEditorScreen(
         applyFailureKey?.let { key -> renderApplyFailure(context, key, mouseX, mouseY) }
         if (!showsTable) context.drawCenteredString(font, title, width / 2, TITLE_Y, TITLE_COLOR)
         if (model.controlsVisible) {
-            context.pose().pushPose()
-            context.pose().translate(0.0, 0.0, EDITOR_CONTROLS_Z)
-            if (showsTable) {
-                renderTextPlate(context, (width - font.width(title)) / 2, TITLE_Y, font.width(title))
-                context.drawCenteredString(font, title, width / 2, TITLE_Y, TITLE_COLOR)
+            context.layer(EDITOR_CONTROLS_Z) {
+                if (showsTable) {
+                    renderTextPlate(context, (width - font.width(title)) / 2, TITLE_Y, font.width(title))
+                    context.drawCenteredString(font, title, width / 2, TITLE_Y, TITLE_COLOR)
+                }
+                renderControls(context, mouseX, mouseY, delta)
             }
-            renderControls(context, mouseX, mouseY, delta)
-            context.pose().popPose()
         } else if (model.controlsManuallyHidden && model.dragging == null) {
             context.drawCenteredString(
-                font,
-                Component.translatable(MinecraftClientConfigScreenKeys.HUD_LAYOUT_SHOW_CONTROLS_HINT),
-                width / 2,
-                height - 12,
-                0xB0B0B0,
+                font = font,
+                text = Component.translatable(MinecraftClientConfigScreenKeys.HUD_LAYOUT_SHOW_CONTROLS_HINT),
+                centerX = width / 2,
+                y = height - 12,
+                color = 0xB0B0B0,
             )
         }
         renderTrimmedPreviewTooltip(context, mouseX, mouseY)
@@ -365,7 +364,7 @@ class MahjongHudLayoutEditorScreen(
      * @param mouseX 游標水平座標。
      * @param mouseY 游標垂直座標。
      */
-    private fun renderTrimmedPreviewTooltip(context: GuiGraphics, mouseX: Int, mouseY: Int) {
+    private fun renderTrimmedPreviewTooltip(context: GuiCanvas, mouseX: Int, mouseY: Int) {
         if (model.dragging != null || model.page == HudLayoutPage.MOUSE_MODE) return
         if (model.controlsVisible && toolbarTooltips.keys.any { it.visible && it.isHovered(mouseX, mouseY) }) return
         val element = model.hitTest(
@@ -477,7 +476,7 @@ class MahjongHudLayoutEditorScreen(
      * @param mouseX 游標的水平座標。
      * @param mouseY 游標的垂直座標。
      */
-    private fun renderApplyFailure(context: GuiGraphics, key: String, mouseX: Int, mouseY: Int) {
+    private fun renderApplyFailure(context: GuiCanvas, key: String, mouseX: Int, mouseY: Int) {
         val y = toolbar.footerTop - APPLY_FAILURE_GAP
         val hovered = mouseX in APPLY_FAILURE_MARGIN until width - APPLY_FAILURE_MARGIN && mouseY in y until y + font.lineHeight
         MarqueeText.draw(
@@ -551,7 +550,7 @@ class MahjongHudLayoutEditorScreen(
      * @param mouseY 游標垂直座標。
      * @param delta 本次繪製使用的 tick 內插比例。
      */
-    private fun renderControls(context: GuiGraphics, mouseX: Int, mouseY: Int, delta: Float) {
+    private fun renderControls(context: GuiCanvas, mouseX: Int, mouseY: Int, delta: Float) {
         listOf(
             MahjongHudToolbarLayout.PAGE to MinecraftClientConfigScreenKeys.HUD_LAYOUT_SELECTOR_PAGE,
             MahjongHudToolbarLayout.HUD to MinecraftClientConfigScreenKeys.HUD_LAYOUT_SELECTOR_HUD,
@@ -587,12 +586,12 @@ class MahjongHudLayoutEditorScreen(
      * @param top 文字上界。
      * @param textWidth 文字寬度。
      */
-    private fun renderTextPlate(context: GuiGraphics, left: Int, top: Int, textWidth: Int) = context.fill(
-        left - PREVIEW_LABEL_PADDING,
-        top - PREVIEW_LABEL_PADDING,
-        left + textWidth + PREVIEW_LABEL_PADDING,
-        top + font.lineHeight,
-        EDITOR_BUTTON_BACKING_COLOR,
+    private fun renderTextPlate(context: GuiCanvas, left: Int, top: Int, textWidth: Int) = context.fill(
+        left = left - PREVIEW_LABEL_PADDING,
+        top = top - PREVIEW_LABEL_PADDING,
+        right = left + textWidth + PREVIEW_LABEL_PADDING,
+        bottom = top + font.lineHeight,
+        color = EDITOR_BUTTON_BACKING_COLOR,
     )
 
     /**
@@ -678,7 +677,7 @@ class MahjongHudLayoutEditorScreen(
      *
      * @param context 畫面繪製環境。
      */
-    private fun renderDemoTable(context: GuiGraphics) {
+    private fun renderDemoTable(context: GuiCanvas) {
         val window = Minecraft.getInstance().window
         val view = demoTable.view(mouseMode, aspect = window.width.coerceAtLeast(1).toDouble() / window.height.coerceAtLeast(1))
         sceneRenderer.render(context, view.scene, view.shot)
@@ -712,7 +711,7 @@ class MahjongHudLayoutEditorScreen(
      * @param mouseX 游標水平座標。
      * @param mouseY 游標垂直座標。
      */
-    private fun renderMouseModePreview(context: GuiGraphics, element: HudElement, mouseX: Int, mouseY: Int) {
+    private fun renderMouseModePreview(context: GuiCanvas, element: HudElement, mouseX: Int, mouseY: Int) {
         val area = bounds(element)
         previewRenderer.renderMouseModeAt(
             context = context,
@@ -741,7 +740,7 @@ class MahjongHudLayoutEditorScreen(
      * @param mouseY 游標垂直座標。
      */
     private fun renderPreview(
-        context: GuiGraphics,
+        context: GuiCanvas,
         element: HudElement,
         bounds: MahjongHudBounds,
         mouseX: Int,
@@ -768,7 +767,7 @@ class MahjongHudLayoutEditorScreen(
      * @param bounds 預覽框邊界。
      * @param hovered 游標是否位於預覽框內，影響文字顏色。
      */
-    private fun renderPreviewLabel(context: GuiGraphics, element: HudElement, bounds: MahjongHudBounds, hovered: Boolean) {
+    private fun renderPreviewLabel(context: GuiCanvas, element: HudElement, bounds: MahjongHudBounds, hovered: Boolean) {
         val label = Component.translatable(element.translationKey).append("  ").append(positionText(element))
         val labelWidth = (font.width(label) + PREVIEW_LABEL_PADDING * 2).coerceAtMost(width)
         val labelHeight = font.lineHeight + PREVIEW_LABEL_PADDING * 2
@@ -777,11 +776,11 @@ class MahjongHudLayoutEditorScreen(
         val top = (if (above >= 0) above else bounds.bottom + PREVIEW_LABEL_GAP).coerceIn(0, (height - labelHeight).coerceAtLeast(0))
         context.fill(left, top, left + labelWidth, top + labelHeight, PREVIEW_LABEL_BACKGROUND)
         context.drawCenteredString(
-            font,
-            label,
-            left + labelWidth / 2,
-            top + PREVIEW_LABEL_PADDING,
-            if (hovered) TITLE_COLOR else 0xFFFFFF,
+            font = font,
+            text = label,
+            centerX = left + labelWidth / 2,
+            y = top + PREVIEW_LABEL_PADDING,
+            color = if (hovered) TITLE_COLOR else 0xFFFFFF,
         )
     }
 
@@ -792,7 +791,7 @@ class MahjongHudLayoutEditorScreen(
      * @param element 欲繪製的 HUD 元件。
      * @param bounds 預覽框邊界。
      */
-    private fun renderOutline(context: GuiGraphics, element: HudElement, bounds: MahjongHudBounds) {
+    private fun renderOutline(context: GuiCanvas, element: HudElement, bounds: MahjongHudBounds) {
         context.fill(bounds.left, bounds.top, bounds.right, bounds.bottom, OUTLINE_BACKGROUND_COLOR)
         context.renderOutline(bounds.left, bounds.top, bounds.width, bounds.height, OUTLINE_COLOR)
         val label = trimToPreview(Component.translatable(element.translationKey), previewTextWidth(bounds))
@@ -859,7 +858,7 @@ class MahjongHudLayoutEditorScreen(
         const val EDITOR_BUTTON_BACKING_COLOR = 0xFF101820.toInt()
 
         /** Editor 控制項高於不同 GUI render layer 中 HUD 文字的 Z 位移。 */
-        const val EDITOR_CONTROLS_Z = 400.0
+        const val EDITOR_CONTROLS_Z = 400f
 
         /** 中心參考線。 */
         const val GUIDE_COLOR = 0x446A7C8C

@@ -8,6 +8,8 @@ import com.doublemoon1119.mahjongcraft.format.protocol.model.TileFaceViewDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.background.InterfaceBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.MinecraftHistoryScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.background.fillBackground
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.GuiCanvas
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.render
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.fitClientText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.ControlTooltip
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.FormScreenLayout
@@ -37,7 +39,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.pre
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.WinSettlementPresentationTemplateRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.MinecraftTileAssetRegistry
 import net.minecraft.ChatFormatting
-import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.components.Button
 import net.minecraft.client.gui.components.Tooltip
 import net.minecraft.network.chat.Component
@@ -231,7 +232,7 @@ internal class HistoryRoundEventsScreen(
      * @param mouseY 游標垂直座標。
      * @param delta 幀內插值。
      */
-    override fun render(context: GuiGraphics, mouseX: Int, mouseY: Int, delta: Float) {
+    override fun render(context: GuiCanvas, mouseX: Int, mouseY: Int, delta: Float) {
         renderScreenBackground(context, mouseX, mouseY, delta)
         renderContentBackground(context)
         val round = currentRound()
@@ -453,7 +454,7 @@ internal class HistoryRoundEventsScreen(
      * @param delta 畫面更新比例。
      * @return 可見列 tooltip。
      */
-    private fun renderCards(context: GuiGraphics, cards: List<Card>, mouseX: Int, mouseY: Int, delta: Float): List<Component>? {
+    private fun renderCards(context: GuiCanvas, cards: List<Card>, mouseX: Int, mouseY: Int, delta: Float): List<Component>? {
         var top = layout.contentTop - scrolling.offset.toInt()
         val pointerInside = !scrolling.isDragging && mouseX >= layout.left && mouseX < layout.right && mouseY >= layout.contentTop && mouseY < layout.contentBottom
         val pointerX = if (pointerInside) mouseX else OFFSCREEN_POINTER
@@ -515,7 +516,7 @@ internal class HistoryRoundEventsScreen(
      * @param pointerY 交給按鈕的游標垂直座標。游標不在內容區時在畫面外。
      * @param delta 畫面更新比例。
      */
-    private fun renderCardButton(context: GuiGraphics, button: RestartableMarqueeButtonWidget, active: Boolean, pointerX: Int, pointerY: Int, delta: Float) {
+    private fun renderCardButton(context: GuiCanvas, button: RestartableMarqueeButtonWidget, active: Boolean, pointerX: Int, pointerY: Int, delta: Float) {
         button.active = active
         button.visible = button.y + button.height > layout.contentTop && button.y < layout.contentBottom
         button.render(context, pointerX, pointerY, delta)
@@ -583,7 +584,7 @@ internal class HistoryRoundEventsScreen(
      * @param context 繪製上下文。
      * @param round 已確認局狀態。
      */
-    private fun renderPage(context: GuiGraphics, round: HistoryBrowseRoundState?) {
+    private fun renderPage(context: GuiCanvas, round: HistoryBrowseRoundState?) {
         val events = round?.takeIf { it.eventsStatus == HistoryBrowseStatus.Ready }?.events
         val first = events?.transactions?.firstOrNull()?.index?.plus(1)?.toString() ?: "—"
         val last = events?.transactions?.lastOrNull()?.index?.plus(1)?.toString() ?: "—"
@@ -602,7 +603,7 @@ internal class HistoryRoundEventsScreen(
      * @param context 繪製上下文。
      * @param contentHeight 本頁高度。
      */
-    private fun renderScrollbar(context: GuiGraphics, contentHeight: Int) {
+    private fun renderScrollbar(context: GuiCanvas, contentHeight: Int) {
         val bar = layout.scrollbar(contentHeight, scrolling.offset)
         if (bar.maximumScroll <= 0 || layout.contentBottom <= layout.contentTop) return
         VerticalScrollbar.render(context, layout.scrollbarBounds().x, bar)
@@ -616,7 +617,7 @@ internal class HistoryRoundEventsScreen(
      * @param y 上界。
      * @param color 文字色。
      */
-    private fun drawNotice(context: GuiGraphics, text: Component, y: Int, color: Int) {
+    private fun drawNotice(context: GuiCanvas, text: Component, y: Int, color: Int) {
         font.split(text, layout.contentWidth.coerceAtLeast(1)).forEachIndexed { index, line -> context.drawString(font, line, layout.left, y + index * HistoryCardStyle.LINE_HEIGHT, color) }
     }
 

@@ -6,6 +6,7 @@ import com.doublemoon1119.mahjongcraft.flow.client.automatic.ClientAutomaticCont
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftClientConfigScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.automatic.AutomaticControlDisplayResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.automatic.ClientAutomaticControlDraftSession
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.GuiCanvas
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongClientConfigState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongClientConfigStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongPresentationToggle
@@ -34,7 +35,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.theme.Theme
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftMessageKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.theme.MinecraftThemeScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.MinecraftTileAssetRegistry
-import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.components.Button
 import net.minecraft.client.gui.components.Tooltip
 import net.minecraft.client.gui.screens.Screen
@@ -193,7 +193,7 @@ class MahjongClientConfigScreen internal constructor(
         refreshButtons()
     }
 
-    override fun render(context: GuiGraphics, mouseX: Int, mouseY: Int, delta: Float) {
+    override fun render(context: GuiCanvas, mouseX: Int, mouseY: Int, delta: Float) {
         renderScreenBackground(context, mouseX, mouseY, delta)
         renderContentBackground(context)
         val layout = layout()
@@ -446,7 +446,7 @@ class MahjongClientConfigScreen internal constructor(
      * @param mouseY 游標垂直座標。
      * @return 游標下被截斷的文字全文。游標不在被截斷的文字上時為 null。
      */
-    private fun renderFieldLabels(context: GuiGraphics, layout: FormScreenLayout, mouseX: Int, mouseY: Int): Component? {
+    private fun renderFieldLabels(context: GuiCanvas, layout: FormScreenLayout, mouseX: Int, mouseY: Int): Component? {
         var hoveredLabel: Component? = null
         rows().drop(rowScroll.index).take(layout.visibleFieldCount).forEachIndexed { index, row ->
             val rowTop = layout.fieldRowTop(index)
@@ -488,11 +488,11 @@ class MahjongClientConfigScreen internal constructor(
             }
             if (row is ConfigRow.Number) {
                 context.drawCenteredString(
-                    font,
-                    row.text(row.value),
-                    layout.integerTextX + layout.integerTextWidth / 2,
-                    layout.fieldControlY(rowTop) + (FormScreenLayout.BUTTON_HEIGHT - FormScreenLayout.VISIBLE_TEXT_HEIGHT) / 2,
-                    ScreenRendering.TEXT_COLOR,
+                    font = font,
+                    text = row.text(row.value),
+                    centerX = layout.integerTextX + layout.integerTextWidth / 2,
+                    y = layout.fieldControlY(rowTop) + (FormScreenLayout.BUTTON_HEIGHT - FormScreenLayout.VISIBLE_TEXT_HEIGHT) / 2,
+                    color = ScreenRendering.TEXT_COLOR,
                 )
             }
             hovered?.let { hoveredLabel = it }
@@ -508,7 +508,7 @@ class MahjongClientConfigScreen internal constructor(
      * @param mouseX 游標水平座標。
      * @param mouseY 游標垂直座標。
      */
-    private fun renderStatus(context: GuiGraphics, layout: FormScreenLayout, mouseX: Int, mouseY: Int) {
+    private fun renderStatus(context: GuiCanvas, layout: FormScreenLayout, mouseX: Int, mouseY: Int) {
         val remote = automaticDraft.state()
         val error = ScreenRendering.ERROR_TEXT_COLOR
         val (status, color) = when {

@@ -5,6 +5,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MinecraftT
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TileLabelColor
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TileLabelText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.DecisionTileOrientationDto
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.GuiCanvas
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongClientConfigStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.model.MahjongTileModelLoadingPlugin
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.UnlitImageRenderType
@@ -23,12 +24,10 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.TileLabelRe
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.findFor
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.tilePreviewTexture
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.TileFaceProjection
-import com.mojang.blaze3d.systems.RenderSystem
 import com.mojang.blaze3d.vertex.PoseStack
 import com.mojang.math.Axis
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.Font
-import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.renderer.LightTexture
 import net.minecraft.client.renderer.MultiBufferSource
 import net.minecraft.network.chat.Component
@@ -63,7 +62,7 @@ class MahjongTileFaceRenderer(
      * @param appearance 公開規則指定的牌組外觀，不依隱藏牌種選擇。
      */
     fun renderGui(
-        context: GuiGraphics,
+        context: GuiCanvas,
         assetKey: String,
         x: Int,
         y: Int,
@@ -76,16 +75,16 @@ class MahjongTileFaceRenderer(
             renderUprightGui(context, assetKey, x, y, width, height, appearance)
             return
         }
-        context.pose().pushPose()
+        context.pushPose()
         if (orientation == DecisionTileOrientationDto.ROTATED_RIGHT) {
-            context.pose().translate((x + height).toDouble(), y.toDouble(), 0.0)
-            context.pose().mulPose(Axis.ZP.rotationDegrees(90f))
+            context.translate((x + height).toFloat(), y.toFloat())
+            context.rotate(90f)
         } else {
-            context.pose().translate(x.toDouble(), (y + width).toDouble(), 0.0)
-            context.pose().mulPose(Axis.ZP.rotationDegrees(-90f))
+            context.translate(x.toFloat(), (y + width).toFloat())
+            context.rotate(-90f)
         }
         renderUprightGui(context, assetKey, 0, 0, width, height, appearance)
-        context.pose().popPose()
+        context.popPose()
     }
 
     /**
@@ -293,7 +292,7 @@ class MahjongTileFaceRenderer(
      * @param appearance 公開規則指定的牌組外觀。
      */
     private fun renderUprightGui(
-        context: GuiGraphics,
+        context: GuiCanvas,
         assetKey: String,
         x: Int,
         y: Int,
@@ -303,22 +302,20 @@ class MahjongTileFaceRenderer(
     ) {
         val preview = resolvePreviewTexture(assetKey, appearance)
         // 平面預覽貼圖可帶半透明像素（例如透明牌墊的白底），繪製時開啟混合；不透明貼圖不受影響。
-        RenderSystem.enableBlend()
-        RenderSystem.defaultBlendFunc()
         context.blit(
-            resourceId(preview.resourceId),
-            x,
-            y,
-            width,
-            height,
-            preview.u0 * UV_DRAW_SCALE,
-            preview.v0 * UV_DRAW_SCALE,
-            ((preview.u1 - preview.u0) * UV_DRAW_SCALE).roundToInt(),
-            ((preview.v1 - preview.v0) * UV_DRAW_SCALE).roundToInt(),
-            UV_DRAW_SCALE,
-            UV_DRAW_SCALE,
+            texture = resourceId(preview.resourceId),
+            x = x,
+            y = y,
+            width = width,
+            height = height,
+            u = preview.u0 * UV_DRAW_SCALE,
+            v = preview.v0 * UV_DRAW_SCALE,
+            regionWidth = ((preview.u1 - preview.u0) * UV_DRAW_SCALE).roundToInt(),
+            regionHeight = ((preview.v1 - preview.v0) * UV_DRAW_SCALE).roundToInt(),
+            textureWidth = UV_DRAW_SCALE,
+            textureHeight = UV_DRAW_SCALE,
+            translucent = true,
         )
-        RenderSystem.disableBlend()
         val label = tileLabelRegistry.findFor(assetKey, tileAssetRegistry) ?: return
         if (!clientConfigStore.current.tileLabelsEnabled && !label.forced) return
         label.topLeft?.let { renderGuiLabel(context, it, x, y, width, height, alignRight = false) }
@@ -336,26 +333,26 @@ class MahjongTileFaceRenderer(
      * @param height 牌面高度。
      * @param alignRight 是否靠右側對齊。
      */
-    private fun renderGuiLabel(context: GuiGraphics, label: TileLabelText, x: Int, y: Int, width: Int, height: Int, alignRight: Boolean) {
+    private fun renderGuiLabel(context: GuiCanvas, label: TileLabelText, x: Int, y: Int, width: Int, height: Int, alignRight: Boolean) {
         val renderer = Minecraft.getInstance().font
         val metrics = tileLabelMetrics(width.toFloat(), height.toFloat())
         val labelWidth = renderer.width(label.text) * metrics.scale
         val drawX = if (alignRight) x + width - metrics.marginX - labelWidth else x + metrics.marginX
-        context.pose().pushPose()
-        context.pose().translate(drawX.toDouble(), (y + metrics.marginY).toDouble(), LABEL_Z)
-        context.pose().scale(metrics.scale, metrics.scale, 1f)
+        context.pushPose()
+        context.graphics.pose().translate(drawX.toDouble(), (y + metrics.marginY).toDouble(), LABEL_Z)
+        context.scale(metrics.scale, metrics.scale)
         drawLabelWithOutline(
             renderer = renderer,
             label = label,
             x = 0f,
             y = 0f,
-            matrix = context.pose().last().pose(),
-            consumers = context.bufferSource(),
+            matrix = context.graphics.pose().last().pose(),
+            consumers = context.graphics.bufferSource(),
             light = LightTexture.FULL_BRIGHT,
         )
-        context.pose().popPose()
+        context.popPose()
         // 與原版繪製文字相同，立即送出暫存的文字，讓標籤套用目前的裁切範圍與繪製順序。
-        context.flush()
+        context.graphics.flush()
     }
 
     /**

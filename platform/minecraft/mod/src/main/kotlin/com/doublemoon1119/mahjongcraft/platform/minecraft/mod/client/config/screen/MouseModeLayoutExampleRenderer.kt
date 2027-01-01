@@ -2,10 +2,10 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.scr
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.v0.BuiltInGameActionIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.automatic.AutomaticControlDisplayResolver
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.GuiCanvas
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.hud.MouseModeHudElement
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModeLayoutExamples
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModePanelScale
-import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.navigation.ScreenRectangle
 
 /**
@@ -36,7 +36,7 @@ class MouseModeLayoutExampleRenderer(
         return (size?.width ?: 0) to (size?.height ?: 0)
     }
 
-    override fun render(context: GuiGraphics, element: MouseModeHudElement, area: ScreenRectangle) = previews.renderMouseModeAt(
+    override fun render(context: GuiCanvas, element: MouseModeHudElement, area: ScreenRectangle) = previews.renderMouseModeAt(
         context = context,
         element = element,
         scenario = scenario,

@@ -1,11 +1,11 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.handbook
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.background.drawButtonImage
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.GuiCanvas
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.fitClientText
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.MahjongButton
 import net.minecraft.ChatFormatting
 import net.minecraft.client.Minecraft
-import net.minecraft.client.gui.GuiGraphics
-import net.minecraft.client.gui.components.Button
 import net.minecraft.client.gui.components.Tooltip
 import net.minecraft.network.chat.Component
 
@@ -27,14 +27,14 @@ internal class HandbookEntryButton(
     height: Int,
     private val entry: HandbookEntry,
     onPress: OnPress,
-) : Button(
-    x,
-    y,
-    width,
-    height,
-    Component.translatable(entry.titleKey),
-    onPress,
-    DEFAULT_NARRATION,
+) : MahjongButton(
+    x = x,
+    y = y,
+    width = width,
+    height = height,
+    message = Component.translatable(entry.titleKey),
+    onPress = onPress,
+    narration = DEFAULT_NARRATION,
 ) {
     /** 入口名稱。 */
     private val title: Component = Component.translatable(entry.titleKey)
@@ -51,12 +51,12 @@ internal class HandbookEntryButton(
     /** 上次設定提示框時說明是否被截斷，避免每幀重建提示框。 */
     private var descriptionTruncated: Boolean? = null
 
-    override fun renderWidget(context: GuiGraphics, mouseX: Int, mouseY: Int, delta: Float) {
+    override fun renderContents(context: GuiCanvas, mouseX: Int, mouseY: Int, delta: Float) {
         if (!context.drawButtonImage(button = this, alpha = alpha)) {
             val originalMessage = message
             try {
                 message = Component.empty()
-                super.renderWidget(context, mouseX, mouseY, delta)
+                super.renderContents(context, mouseX, mouseY, delta)
             } finally {
                 message = originalMessage
             }

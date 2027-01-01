@@ -2,6 +2,8 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.background.InterfaceBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.background.drawBackgroundImage
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.GuiCanvas
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.render
 import com.mojang.blaze3d.systems.RenderSystem
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.GuiGraphics
@@ -28,8 +30,8 @@ abstract class MahjongScreen(title: Component) : InputScreen(title) {
      * @param mouseY 滑鼠的垂直位置。
      * @param delta 這一幀的時間進度。
      */
-    protected fun renderScreenBackground(context: GuiGraphics, mouseX: Int, mouseY: Int, delta: Float) {
-        super.renderBackground(context, mouseX, mouseY, delta)
+    protected fun renderScreenBackground(context: GuiCanvas, mouseX: Int, mouseY: Int, delta: Float) {
+        super.renderBackground(context.graphics, mouseX, mouseY, delta)
     }
 
     /**
@@ -38,7 +40,7 @@ abstract class MahjongScreen(title: Component) : InputScreen(title) {
      * @param context 繪製環境。
      */
     final override fun renderMenuBackground(context: GuiGraphics) {
-        if (!context.drawBackgroundImage(InterfaceBackground.SCREEN, left = 0, top = 0, right = width, bottom = height)) super.renderMenuBackground(context)
+        if (!GuiCanvas(context).drawBackgroundImage(InterfaceBackground.SCREEN, left = 0, top = 0, right = width, bottom = height)) super.renderMenuBackground(context)
     }
 
     /**
@@ -51,9 +53,9 @@ abstract class MahjongScreen(title: Component) : InputScreen(title) {
      * @param width 寬度。
      * @param height 高度。
      */
-    protected fun renderScreenBackgroundIn(context: GuiGraphics, left: Int, top: Int, width: Int, height: Int) {
+    protected fun renderScreenBackgroundIn(context: GuiCanvas, left: Int, top: Int, width: Int, height: Int) {
         val replaced = context.drawBackgroundImage(InterfaceBackground.SCREEN, left = left, top = top, right = left + width, bottom = top + height)
-        if (!replaced) super.renderMenuBackground(context, left, top, width, height)
+        if (!replaced) super.renderMenuBackground(context.graphics, left, top, width, height)
         RenderSystem.enableBlend()
         renderListBackground(context, left, top, width, height)
         RenderSystem.disableBlend()
@@ -67,14 +69,14 @@ abstract class MahjongScreen(title: Component) : InputScreen(title) {
      *
      * @param context 繪製環境。
      */
-    protected fun renderContentBackground(context: GuiGraphics) {
+    protected fun renderContentBackground(context: GuiCanvas) {
         val top = ContentBackground.TOP
         val bottom = ContentBackground.bottom(height)
         val inWorld = minecraft?.level != null
         RenderSystem.enableBlend()
         renderListBackground(context, left = 0, top = top, width = width, height = bottom - top)
-        context.blit(if (inWorld) INWORLD_HEADER_SEPARATOR else HEADER_SEPARATOR, 0, top - SEPARATOR_HEIGHT, 0f, 0f, width, SEPARATOR_HEIGHT, TILE_SIZE, SEPARATOR_HEIGHT)
-        context.blit(if (inWorld) INWORLD_FOOTER_SEPARATOR else FOOTER_SEPARATOR, 0, bottom, 0f, 0f, width, SEPARATOR_HEIGHT, TILE_SIZE, SEPARATOR_HEIGHT)
+        context.graphics.blit(if (inWorld) INWORLD_HEADER_SEPARATOR else HEADER_SEPARATOR, 0, top - SEPARATOR_HEIGHT, 0f, 0f, width, SEPARATOR_HEIGHT, TILE_SIZE, SEPARATOR_HEIGHT)
+        context.graphics.blit(if (inWorld) INWORLD_FOOTER_SEPARATOR else FOOTER_SEPARATOR, 0, bottom, 0f, 0f, width, SEPARATOR_HEIGHT, TILE_SIZE, SEPARATOR_HEIGHT)
         RenderSystem.disableBlend()
     }
 
@@ -87,9 +89,9 @@ abstract class MahjongScreen(title: Component) : InputScreen(title) {
      * @param width 寬度。
      * @param height 高度。
      */
-    private fun renderListBackground(context: GuiGraphics, left: Int, top: Int, width: Int, height: Int) {
+    private fun renderListBackground(context: GuiCanvas, left: Int, top: Int, width: Int, height: Int) {
         val texture = if (minecraft?.level != null) INWORLD_LIST_BACKGROUND else LIST_BACKGROUND
-        context.blit(texture, left, top, (left + width).toFloat(), (top + height).toFloat(), width, height, TILE_SIZE, TILE_SIZE)
+        context.graphics.blit(texture, left, top, (left + width).toFloat(), (top + height).toFloat(), width, height, TILE_SIZE, TILE_SIZE)
     }
 
     /**
@@ -100,7 +102,7 @@ abstract class MahjongScreen(title: Component) : InputScreen(title) {
      * @param mouseY 交給元件的滑鼠垂直位置。
      * @param delta 這一幀的時間進度。
      */
-    protected fun renderWidgets(context: GuiGraphics, mouseX: Int, mouseY: Int, delta: Float) {
+    protected fun renderWidgets(context: GuiCanvas, mouseX: Int, mouseY: Int, delta: Float) {
         super.render(context, mouseX, mouseY, delta)
     }
 

@@ -7,6 +7,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.BuiltInRo
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.RoundInfoArgument
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.RoundInfoLine
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.automatic.AutomaticControlStatusHudRenderer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.GuiCanvas
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongClientConfigStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.hud.MouseModeHudElement
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.HandReadinessRows
@@ -26,9 +27,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.Mahjo
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mousemode.MouseModeSeat
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.info.MahjongPlayerInfoEntry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.info.shownChangesFor
-import com.mojang.blaze3d.systems.RenderSystem
 import net.minecraft.client.Minecraft
-import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.navigation.ScreenRectangle
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
@@ -164,7 +163,7 @@ class MouseModeInfoRenderer(
      *
      * @param context 本次 GUI 繪製環境。
      */
-    fun render(context: GuiGraphics) {
+    fun render(context: GuiCanvas) {
         boxAreas.clear()
         sideAreas.clear()
         roundArea = null
@@ -183,24 +182,23 @@ class MouseModeInfoRenderer(
         fade(visible = players?.isInvisible == false)
         val opacity = (visibility * camera.progress).toFloat()
         if (opacity < MINIMUM_OPACITY) return
-        context.setColor(1f, 1f, 1f, opacity)
-        RenderSystem.enableBlend()
-        scale = MouseModePanelScale.current(context.guiWidth(), context.guiHeight())
-        context.pose().pushPose()
-        context.pose().scale(scale.factor, scale.factor, 1f)
-        val screen = scale.inside(ScreenRectangle(0, 0, context.guiWidth(), context.guiHeight()))
-        roundArea = round?.let {
-            val tiles = wall.indicatorAssetKeys(Minecraft.getInstance(), shown.tableId, it.maximumFaceUpWallTiles)
-            panels.drawRound(
-                context = context,
-                round = MouseModeInfoPanels.Round(texts = roundInfo.texts(it.lines, it.offlinePaused), tiles = tiles),
-                bounds = screen,
-                appearance = appearances.resolve(shown.tableId),
-            )
+        context.tinted(opacity) {
+            scale = MouseModePanelScale.current(context.guiWidth(), context.guiHeight())
+            context.pushPose()
+            context.scale(scale.factor, scale.factor)
+            val screen = scale.inside(ScreenRectangle(0, 0, context.guiWidth(), context.guiHeight()))
+            roundArea = round?.let {
+                val tiles = wall.indicatorAssetKeys(Minecraft.getInstance(), shown.tableId, it.maximumFaceUpWallTiles)
+                panels.drawRound(
+                    context = context,
+                    round = MouseModeInfoPanels.Round(texts = roundInfo.texts(it.lines, it.offlinePaused), tiles = tiles),
+                    bounds = screen,
+                    appearance = appearances.resolve(shown.tableId),
+                )
+            }
+            if (players != null) drawPlayers(context, players, shown, screen, status?.turnSeat, drawsIcons = opacity >= ICON_OPACITY)
+            context.popPose()
         }
-        if (players != null) drawPlayers(context, players, shown, screen, status?.turnSeat, drawsIcons = opacity >= ICON_OPACITY)
-        context.pose().popPose()
-        context.setColor(1f, 1f, 1f, 1f)
     }
 
     /**
@@ -249,7 +247,7 @@ class MouseModeInfoRenderer(
      * @param area 範圍，大小與 [previewSize] 相同。
      * @param screen 整個畫面的範圍，與 [area] 使用相同的座標。
      */
-    internal fun renderPreview(context: GuiGraphics, element: MouseModeHudElement, area: ScreenRectangle, screen: ScreenRectangle) {
+    internal fun renderPreview(context: GuiCanvas, element: MouseModeHudElement, area: ScreenRectangle, screen: ScreenRectangle) {
         if (element == MouseModeHudElement.ROUND_INFO) {
             panels.drawRoundAt(context, previewRound(), area, appearances.resolve(seat?.tableId))
             return
@@ -304,7 +302,7 @@ class MouseModeInfoRenderer(
      * @param drawsIcons 是否畫物品圖示。圖示不會變透明，淡出時先不畫。
      */
     private fun drawPlayers(
-        context: GuiGraphics,
+        context: GuiCanvas,
         entity: MahjongPlayerInfoEntity,
         seat: MouseModeSeat,
         screen: ScreenRectangle,

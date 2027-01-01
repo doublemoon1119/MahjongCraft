@@ -5,6 +5,7 @@ import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryIntegrityF
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryOutcomeFilterDto
 import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryQueryFiltersDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.MinecraftHistoryScreenKeys
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.GuiCanvas
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.fitClientText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.ControlTooltip
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.CycleButtonInput
@@ -27,7 +28,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.inp
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.translationKey
 import com.mojang.blaze3d.platform.InputConstants
 import net.minecraft.ChatFormatting
-import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.components.AbstractWidget
 import net.minecraft.client.gui.components.Button
 import net.minecraft.client.gui.components.EditBox
@@ -475,7 +475,7 @@ internal class HistoryFilterScreen(
     /** 規則清單展開時不將放開滑鼠事件傳遞至背景控制項。放開左鍵時結束拖曳。 */
     override fun mouseButtonReleased(mouseX: Double, mouseY: Double, button: Int): Boolean = rowScrolling.mouseReleased(button) || super.mouseButtonReleased(mouseX, mouseY, button)
 
-    override fun render(context: GuiGraphics, mouseX: Int, mouseY: Int, delta: Float) {
+    override fun render(context: GuiCanvas, mouseX: Int, mouseY: Int, delta: Float) {
         renderScreenBackground(context, mouseX, mouseY, delta)
         renderContentBackground(context)
         ScreenRendering.title(context, font, title, width)

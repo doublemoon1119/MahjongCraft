@@ -2,11 +2,11 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.background.drawButtonImage
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.background.drawDarkButton
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.GuiCanvas
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.fitClientText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.text.MarqueeTiming
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.text.measuringTimeNow
 import net.minecraft.client.Minecraft
-import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipPositioner
 import net.minecraft.network.chat.Component
 import kotlin.time.Duration
@@ -70,7 +70,7 @@ internal class RestartableMarqueeButtonWidget private constructor(
     /** 本次提示框播放起點的單調時鐘時間。 */
     private var tooltipStartedAt = Duration.ZERO
 
-    override fun renderContents(context: GuiGraphics, mouseX: Int, mouseY: Int, delta: Float) {
+    override fun renderContents(context: GuiCanvas, mouseX: Int, mouseY: Int, delta: Float) {
         val originalMessage = message
         if (!context.drawButtonImage(button = this, alpha = alpha, selector = selectorExpanded != null)) {
             if (drawsDarkPlate) {
@@ -114,7 +114,7 @@ internal class RestartableMarqueeButtonWidget private constructor(
      * @param context 本幀繪製環境。
      * @param expanded 清單是否展開。展開時箭頭向上。
      */
-    private fun renderSelectorArrow(context: GuiGraphics, expanded: Boolean) {
+    private fun renderSelectorArrow(context: GuiCanvas, expanded: Boolean) {
         PixelIcons.arrow(
             context = context,
             x = x + width - SELECTOR_ARROW_RIGHT_INSET - PixelIcons.ARROW_WIDTH,
@@ -144,7 +144,7 @@ internal class RestartableMarqueeButtonWidget private constructor(
      * @param text 欲繪製的文字。
      * @param hovered 游標是否位於按鈕上。
      */
-    private fun renderMessage(context: GuiGraphics, text: Component, hovered: Boolean) {
+    private fun renderMessage(context: GuiCanvas, text: Component, hovered: Boolean) {
         val textRenderer = Minecraft.getInstance().font
         val padding = if (selectorExpanded == null) HORIZONTAL_PADDING else SELECTOR_TEXT_PADDING
         val iconSpace = leadingIcon?.let(::leadingIconSpace) ?: 0
@@ -177,7 +177,7 @@ internal class RestartableMarqueeButtonWidget private constructor(
      * @param left 圖示左界。
      * @param color 不含透明度的 RGB 顏色。
      */
-    private fun renderLeadingIcon(context: GuiGraphics, left: Int, color: Int) {
+    private fun renderLeadingIcon(context: GuiCanvas, left: Int, color: Int) {
         val shown = leadingIcon ?: return
         PixelIcons.icon(context = context, icon = shown, x = left, y = y + (height - shown.height) / 2, color = color)
     }

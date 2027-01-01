@@ -2,12 +2,11 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.background.InterfaceBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.background.drawBackgroundImage
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.enablePoseScissor
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.CanvasButton
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.GuiCanvas
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.text.MarqueeState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.text.MarqueeText
 import net.minecraft.client.Minecraft
-import net.minecraft.client.gui.GuiGraphics
-import net.minecraft.client.gui.components.AbstractButton
 import net.minecraft.client.gui.narration.NarrationElementOutput
 import net.minecraft.network.chat.Component
 
@@ -41,7 +40,7 @@ internal class TabWidget(
     private val clipRight: Int,
     private val onFocus: () -> Unit = {},
     private val onSelect: () -> Unit,
-) : AbstractButton(x, y, width, height, message) {
+) : CanvasButton(x, y, width, height, message) {
     /** 頁籤名稱的跑馬燈進度。 */
     private val labelMarquee = MarqueeState()
 
@@ -57,16 +56,15 @@ internal class TabWidget(
         if (gainedFocus && !fromMouse) onFocus()
     }
 
-    override fun onClick(mouseX: Double, mouseY: Double) {
+    override fun beforeMousePress() {
         clickedByMouse = true
-        super.onClick(mouseX, mouseY)
     }
 
-    override fun onPress() {
+    override fun press() {
         if (!selected) onSelect()
     }
 
-    override fun renderWidget(context: GuiGraphics, mouseX: Int, mouseY: Int, delta: Float) {
+    override fun renderWidget(context: GuiCanvas, mouseX: Int, mouseY: Int, delta: Float) {
         val visibleLeft = x.coerceAtLeast(clipLeft)
         val visibleRight = (x + width).coerceAtMost(clipRight)
         if (visibleLeft >= visibleRight) return
@@ -109,7 +107,7 @@ internal class TabWidget(
         context.disableScissor()
     }
 
-    override fun clicked(mouseX: Double, mouseY: Double): Boolean = mouseX >= clipLeft && mouseX < clipRight && super.clicked(mouseX, mouseY)
+    override fun acceptsPointer(mouseX: Double, mouseY: Double): Boolean = mouseX >= clipLeft && mouseX < clipRight
 
     override fun isMouseOver(mouseX: Double, mouseY: Double): Boolean = mouseX >= clipLeft && mouseX < clipRight && super.isMouseOver(mouseX, mouseY)
 

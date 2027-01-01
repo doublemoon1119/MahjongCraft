@@ -3,6 +3,8 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui
 import com.doublemoon1119.mahjongcraft.platform.minecraft.background.InterfaceBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.background.InterfaceBackgroundImages
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.background.drawBackgroundImage
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.GuiCanvas
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.render
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.network.chat.Component
@@ -27,11 +29,11 @@ abstract class MahjongScreen(title: Component) : InputScreen(title) {
      * @param mouseY 滑鼠的垂直位置。
      * @param delta 這一幀的時間進度。
      */
-    protected fun renderScreenBackground(context: GuiGraphics, mouseX: Int, mouseY: Int, delta: Float) {
+    protected fun renderScreenBackground(context: GuiCanvas, mouseX: Int, mouseY: Int, delta: Float) {
         val inWorld = minecraft?.level != null
-        if (!inWorld) renderBackground(context)
+        if (!inWorld) renderBackground(context.graphics)
         val replaced = context.drawBackgroundImage(InterfaceBackground.SCREEN, left = 0, top = 0, right = width, bottom = height)
-        if (inWorld && !replaced) renderBackground(context)
+        if (inWorld && !replaced) renderBackground(context.graphics)
     }
 
     /**
@@ -44,12 +46,12 @@ abstract class MahjongScreen(title: Component) : InputScreen(title) {
      * @param width 寬度。
      * @param height 高度。
      */
-    protected fun renderScreenBackgroundIn(context: GuiGraphics, left: Int, top: Int, width: Int, height: Int) {
+    protected fun renderScreenBackgroundIn(context: GuiCanvas, left: Int, top: Int, width: Int, height: Int) {
         val replaced = context.drawBackgroundImage(InterfaceBackground.SCREEN, left = left, top = top, right = left + width, bottom = top + height)
         if (replaced) {
             context.fill(left, top, left + width, top + height, CONTENT_COLOR)
         } else {
-            context.fillGradient(left, top, left + width, top + height, BACKGROUND_TOP_COLOR, BACKGROUND_BOTTOM_COLOR)
+            context.graphics.fillGradient(left, top, left + width, top + height, BACKGROUND_TOP_COLOR, BACKGROUND_BOTTOM_COLOR)
         }
     }
 
@@ -62,7 +64,7 @@ abstract class MahjongScreen(title: Component) : InputScreen(title) {
      *
      * @param context 繪製環境。
      */
-    protected fun renderContentBackground(context: GuiGraphics) {
+    protected fun renderContentBackground(context: GuiCanvas) {
         if (InterfaceBackgroundImages.select(InterfaceBackground.SCREEN) == null) return
         context.fill(0, ContentBackground.TOP, width, ContentBackground.bottom(height), CONTENT_COLOR)
     }
@@ -75,7 +77,7 @@ abstract class MahjongScreen(title: Component) : InputScreen(title) {
      * @param mouseY 交給元件的滑鼠垂直位置。
      * @param delta 這一幀的時間進度。
      */
-    protected fun renderWidgets(context: GuiGraphics, mouseX: Int, mouseY: Int, delta: Float) {
+    protected fun renderWidgets(context: GuiCanvas, mouseX: Int, mouseY: Int, delta: Float) {
         super.render(context, mouseX, mouseY, delta)
     }
 

@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.GuiCanvas
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.text.measuringTimeNow
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.GuiGraphics
@@ -56,8 +57,8 @@ internal abstract class MahjongButton(
      * @param mouseY 滑鼠 Y 座標。
      * @param delta 這一幀在目前遊戲刻中的進度。
      */
-    protected open fun renderContents(context: GuiGraphics, mouseX: Int, mouseY: Int, delta: Float) {
-        super.renderWidget(context, mouseX, mouseY, delta)
+    protected open fun renderContents(context: GuiCanvas, mouseX: Int, mouseY: Int, delta: Float) {
+        super.renderWidget(context.graphics, mouseX, mouseY, delta)
     }
 
     /**
@@ -68,8 +69,8 @@ internal abstract class MahjongButton(
      */
     protected open fun adjustTooltipPositioner(base: ClientTooltipPositioner): ClientTooltipPositioner = base
 
-    final override fun renderWidget(context: GuiGraphics, mouseX: Int, mouseY: Int, delta: Float) {
-        renderContents(context, mouseX, mouseY, delta)
+    final override fun renderWidget(graphics: GuiGraphics, mouseX: Int, mouseY: Int, delta: Float) {
+        renderContents(GuiCanvas(graphics), mouseX, mouseY, delta)
         refreshTooltip()
     }
 

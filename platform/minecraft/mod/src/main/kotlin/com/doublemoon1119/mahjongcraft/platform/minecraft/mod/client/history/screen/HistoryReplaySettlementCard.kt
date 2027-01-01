@@ -9,6 +9,7 @@ import com.doublemoon1119.mahjongcraft.logic.table.RoundCompletionClassification
 import com.doublemoon1119.mahjongcraft.platform.minecraft.background.InterfaceBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.MinecraftHistoryScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.background.fillBackground
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.GuiCanvas
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.scroll.PixelScrollArea
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.scroll.PixelScrollState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.scroll.VerticalScrollbar
@@ -23,7 +24,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.His
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryScreenLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryWinningHandSource
 import net.minecraft.client.gui.Font
-import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.network.chat.Component
 import kotlin.math.max
 
@@ -102,7 +102,7 @@ internal class HistoryReplaySettlementCard(
      * @param mouseY 游標垂直座標。
      * @return 游標指著的內容提示。沒有時為 null。
      */
-    fun render(context: GuiGraphics, scene: HistoryScreenLayout.Bounds, bottom: Int, replay: HistoryBrowseReplayState?, mouseX: Int, mouseY: Int): List<Component>? {
+    fun render(context: GuiCanvas, scene: HistoryScreenLayout.Bounds, bottom: Int, replay: HistoryBrowseReplayState?, mouseX: Int, mouseY: Int): List<Component>? {
         bounds = null
         pageButtons = null
         replay ?: return null
@@ -330,7 +330,7 @@ internal class HistoryReplaySettlementCard(
      * @param mouseX 游標水平座標。
      * @param mouseY 游標垂直座標。
      */
-    private fun renderPageButtons(context: GuiGraphics, left: Int, top: Int, count: Int, mouseX: Int, mouseY: Int) {
+    private fun renderPageButtons(context: GuiCanvas, left: Int, top: Int, count: Int, mouseX: Int, mouseY: Int) {
         val previousWidth = textRenderer.width(PREVIOUS_PAGE)
         val label = "${page + 1} / $count"
         val labelLeft = left + previousWidth + PAGE_GAP

@@ -2,6 +2,8 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.background.InterfaceBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.background.fillBackground
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.GuiCanvas
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.render
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MouseModeConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.row.ConfigRow
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.row.ConfigRowControls
@@ -15,7 +17,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.scroll.
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mousemode.MinecraftMouseModeKeys
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.Font
-import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.components.Tooltip
 import net.minecraft.client.gui.navigation.ScreenRectangle
 import net.minecraft.network.chat.Component
@@ -158,7 +159,7 @@ internal class MouseModeSettingsPanel(
      * @param mouseY 滑鼠的垂直位置。
      * @param delta 這一幀的時間進度。
      */
-    fun render(context: GuiGraphics, mouseX: Int, mouseY: Int, delta: Float) {
+    fun render(context: GuiCanvas, mouseX: Int, mouseY: Int, delta: Float) {
         var trimmed: Component? = null
         if (isOpen) {
             val panel = layout.panel
@@ -179,11 +180,11 @@ internal class MouseModeSettingsPanel(
                 if (hovered != null) trimmed = hovered
                 if (row is ConfigRow.Number) {
                     context.drawCenteredString(
-                        font,
-                        row.text(row.value),
-                        layout.controlLeft + MouseModeSettingsLayout.CONTROL_WIDTH / 2,
-                        textTop,
-                        ScreenRendering.TEXT_COLOR,
+                        font = font,
+                        text = row.text(row.value),
+                        centerX = layout.controlLeft + MouseModeSettingsLayout.CONTROL_WIDTH / 2,
+                        y = textTop,
+                        color = ScreenRendering.TEXT_COLOR,
                     )
                 }
             }
@@ -268,7 +269,7 @@ internal class MouseModeSettingsPanel(
          * @param area 按鈕的範圍，大小為 [buttonSize]。
          * @param opacity 不透明度。
          */
-        fun drawButton(context: GuiGraphics, area: ScreenRectangle, opacity: Float) {
+        fun drawButton(context: GuiCanvas, area: ScreenRectangle, opacity: Float) {
             openerButton(area) {}.also { it.setAlpha(opacity) }.render(context, NO_POINTER, NO_POINTER, 0f)
         }
 

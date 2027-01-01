@@ -8,6 +8,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.catalogue.RuleCatalogu
 import com.doublemoon1119.mahjongcraft.platform.minecraft.catalogue.RuleCatalogueBrowser
 import com.doublemoon1119.mahjongcraft.platform.minecraft.catalogue.RuleCatalogueConfigSource
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.background.fillBackground
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.GuiCanvas
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.ControlTooltip
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.DropdownOption
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.DropdownOverlay
@@ -22,7 +23,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import net.minecraft.ChatFormatting
 import net.minecraft.client.Minecraft
-import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.components.Button
 import net.minecraft.client.gui.components.EditBox
 import net.minecraft.client.gui.components.Tooltip
@@ -313,7 +313,7 @@ internal class RuleCatalogueScreen(
      * @param mouseY 游標垂直位置。
      * @param delta 畫面更新比例。
      */
-    override fun render(context: GuiGraphics, mouseX: Int, mouseY: Int, delta: Float) {
+    override fun render(context: GuiCanvas, mouseX: Int, mouseY: Int, delta: Float) {
         if (language !== Language.getInstance()) rebuildWidgets()
         renderScreenBackground(context, mouseX, mouseY, delta)
         renderContentBackground(context)
@@ -340,7 +340,7 @@ internal class RuleCatalogueScreen(
      * @return 游標指向的文字或牌面提示。沒有時為空集合。
      */
     private fun renderContent(
-        context: GuiGraphics,
+        context: GuiCanvas,
         mouseX: Int,
         mouseY: Int,
     ): List<Component> {
@@ -397,7 +397,7 @@ internal class RuleCatalogueScreen(
      *
      * @param context 繪製內容。
      */
-    private fun renderScrollbar(context: GuiGraphics) {
+    private fun renderScrollbar(context: GuiCanvas) {
         val bar = layout.scrollbar(contentHeight = contentHeight, scroll = scroll.offset)
         if (bar.maximumScroll == 0) return
         val track = layout.scrollbarBounds

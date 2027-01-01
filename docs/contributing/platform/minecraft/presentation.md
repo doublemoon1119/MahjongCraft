@@ -709,7 +709,7 @@ sprites: `stretch` (the default), `tile` or `nine_slice`. The mod reads it itsel
 version. Without `card_hover`, `tab_hover` or `tab_selected`, the normal image is used with a light overlay. Text stays
 bright, so images should be dark.
 
-To make another background replaceable, add it to `InterfaceBackground` and draw it with `GuiGraphics.fillBackground`
+To make another background replaceable, add it to `InterfaceBackground` and draw it with `GuiCanvas.fillBackground`
 or `WorldPanelRenderer.drawPanel`. The file names are what resource packs rely on; do not rename them.
 
 ## Themes

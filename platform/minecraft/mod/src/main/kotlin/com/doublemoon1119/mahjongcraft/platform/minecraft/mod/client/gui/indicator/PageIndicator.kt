@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.indicator
 
-import net.minecraft.client.gui.GuiGraphics
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.GuiCanvas
 import kotlin.math.roundToInt
 
 /**
@@ -74,14 +74,14 @@ internal object PageIndicator {
      * @param left 指示器左界。
      * @param top 指示器上界。
      */
-    fun draw(context: GuiGraphics, count: Int, current: Int, left: Float, top: Float) {
+    fun draw(context: GuiCanvas, count: Int, current: Int, left: Float, top: Float) {
         forEachRectangle(count, current, progress = 1f, left, top) { x1, x2, y1, y2, rgb, alpha ->
             // 介面的矩形只接受整數座標，以縮放畫出不到一像素的圓角。
-            context.pose().pushPose()
-            context.pose().translate(x1, y1, 0f)
-            context.pose().scale(x2 - x1, y2 - y1, 1f)
+            context.pushPose()
+            context.translate(x1, y1)
+            context.scale(x2 - x1, y2 - y1)
             context.fill(0, 0, 1, 1, ((alpha * 255).roundToInt() shl 24) or rgb)
-            context.pose().popPose()
+            context.popPose()
         }
     }
 

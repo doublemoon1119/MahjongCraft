@@ -17,6 +17,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisio
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.RuleDecisionPromptDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.automatic.AutomaticControlStatusHudRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.background.fillBackground
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.GuiCanvas
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongClientConfigStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.hud.MahjongHudPreviewScreen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.TableOperationScreen
@@ -42,7 +43,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.MinecraftTi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.toAssetKey
 import net.minecraft.client.KeyMapping
 import net.minecraft.client.Minecraft
-import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.resources.sounds.SimpleSoundInstance
 import net.minecraft.network.chat.Component
 import net.minecraft.world.InteractionResult
@@ -294,7 +294,7 @@ class PlayerDecisionHudController(
      * @param orientation 牌面朝向。
      */
     fun renderTileFace(
-        context: GuiGraphics,
+        context: GuiCanvas,
         assetKey: String,
         x: Int,
         y: Int,
@@ -651,7 +651,7 @@ class PlayerDecisionHudController(
      *
      * @param context 本幀繪製環境。
      */
-    private fun renderBeforeChat(context: GuiGraphics) {
+    private fun renderBeforeChat(context: GuiCanvas) {
         val client = Minecraft.getInstance()
         if (client.options.hideGui) return
         if (client.screen is MahjongHudPreviewScreen) return
@@ -671,7 +671,7 @@ class PlayerDecisionHudController(
      *
      * @param context 本幀繪製環境。
      */
-    private fun renderCompactDecisionHud(context: GuiGraphics) {
+    private fun renderCompactDecisionHud(context: GuiCanvas) {
         val client = Minecraft.getInstance()
         if (!configStore.current.presentationVisibility.compactPromptEnabled) return
         if (client.options.hideGui) return
@@ -709,7 +709,7 @@ class PlayerDecisionHudController(
      * @param ratioY 垂直位置比例。
      */
     internal fun renderCompactHud(
-        context: GuiGraphics,
+        context: GuiCanvas,
         content: CompactDecisionHudContent,
         timerParts: List<DecisionTimerPart>,
         ratioX: Double,
@@ -810,7 +810,7 @@ class PlayerDecisionHudController(
      * @param title 第一行提示。
      * @param detail 第二行提示。
      */
-    private fun renderCompactLines(context: GuiGraphics, layout: CompactDecisionHudLayout, title: Component, detail: Component) {
+    private fun renderCompactLines(context: GuiCanvas, layout: CompactDecisionHudLayout, title: Component, detail: Component) {
         val renderer = Minecraft.getInstance().font
         context.drawCenteredString(renderer, title, layout.centerX, layout.groupTop, COMPACT_HUD_TITLE_COLOR)
         context.drawCenteredString(renderer, detail, layout.centerX, layout.detailTextTop, COMPACT_HUD_DETAIL_COLOR)
@@ -833,7 +833,7 @@ class PlayerDecisionHudController(
      * @param scale 文字縮放。單獨顯示的精簡倒數放大以便辨識，操作面板標題列內與標題同尺寸。
      */
     fun renderTimerOverlay(
-        context: GuiGraphics,
+        context: GuiCanvas,
         y: Int,
         centerX: Int = context.guiWidth() / 2,
         scale: Float = TIMER_SCALE,
@@ -874,7 +874,7 @@ class PlayerDecisionHudController(
      * @param prompt 目前決策提示，沒有時為 null。
      * @param hit 準星命中結果，沒有時為 null。
      */
-    private fun renderHandAnalysis(context: GuiGraphics, prompt: PlayerDecisionPromptDto?, hit: HitResult?) {
+    private fun renderHandAnalysis(context: GuiCanvas, prompt: PlayerDecisionPromptDto?, hit: HitResult?) {
         val pointedTile = (hit as? EntityHitResult)?.entity as? MahjongTileEntity
         val client = Minecraft.getInstance()
         val playerId = client.player?.uuid?.toKotlinUuid()
@@ -941,7 +941,7 @@ class PlayerDecisionHudController(
      * @param content 手牌分析內容。
      * @param layout 由 [analysisLayout] 依相同內容計算的版位。
      */
-    internal fun renderAnalysisPanel(context: GuiGraphics, content: DiscardAnalysisContent, layout: DiscardAnalysisLayout) {
+    internal fun renderAnalysisPanel(context: GuiCanvas, content: DiscardAnalysisContent, layout: DiscardAnalysisLayout) {
         val renderer = Minecraft.getInstance().font
         context.fillBackground(
             background = InterfaceBackground.HUD_ANALYSIS,
@@ -956,11 +956,11 @@ class PlayerDecisionHudController(
         }
         if (content.statusTexts.isNotEmpty()) {
             context.fill(
-                layout.panelLeft + DiscardAnalysisLayout.PADDING,
-                layout.dividerTop,
-                layout.panelLeft + layout.panelWidth - DiscardAnalysisLayout.PADDING,
-                layout.dividerTop + 1,
-                ANALYSIS_DIVIDER_COLOR,
+                left = layout.panelLeft + DiscardAnalysisLayout.PADDING,
+                top = layout.dividerTop,
+                right = layout.panelLeft + layout.panelWidth - DiscardAnalysisLayout.PADDING,
+                bottom = layout.dividerTop + 1,
+                color = ANALYSIS_DIVIDER_COLOR,
             )
         }
         content.cells.forEachIndexed { index, cell ->

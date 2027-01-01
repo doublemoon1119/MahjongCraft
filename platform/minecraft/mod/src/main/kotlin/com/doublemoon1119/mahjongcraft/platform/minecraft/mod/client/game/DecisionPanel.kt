@@ -1,6 +1,8 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionPromptDto
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.GuiCanvas
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.render
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.RestartableMarqueeButtonWidget
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.text.MarqueeState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.text.drawWrappedDescription
@@ -9,9 +11,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.pre
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.releaseMouseButton
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.Font
-import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.components.Button
-import net.minecraft.client.gui.screens.inventory.tooltip.TooltipRenderUtil
 
 /**
  * 可以放進任何畫面的操作面板，列出玩家目前可以選擇的動作。
@@ -240,7 +240,7 @@ internal class DecisionPanel(
      * @param mouseY 滑鼠的垂直位置。
      * @param delta 這一幀的時間進度。
      */
-    fun render(context: GuiGraphics, mouseX: Int, mouseY: Int, delta: Float) {
+    fun render(context: GuiCanvas, mouseX: Int, mouseY: Int, delta: Float) {
         refreshSubmissionState()
         reservedTimerWidth = maxOf(reservedTimerWidth, controller.timerOverlayWidth(HEADER_TIMER_SCALE) ?: 0)
         val content = panelContent()
@@ -282,7 +282,7 @@ internal class DecisionPanel(
      * @param mouseY 游標垂直座標。
      */
     private fun renderDescriptionTooltip(
-        context: GuiGraphics,
+        context: GuiCanvas,
         layout: DecisionCardLayout,
         placements: List<DecisionBounds>,
         mouseX: Int,
@@ -309,22 +309,21 @@ internal class DecisionPanel(
         val width = if (lines.size > lineCount) maximumWidth else lines.maxOf(font::width).coerceIn(1, maximumWidth)
         val height = lineCount * font.lineHeight
         val position = layout.descriptionTooltipPosition(card = placements[index], width = width, height = height)
-        TooltipRenderUtil.renderTooltipBackground(context, position.x, position.y, width, height, DESCRIPTION_TOOLTIP_Z)
-        context.pose().pushPose()
-        context.pose().translate(0f, 0f, DESCRIPTION_TOOLTIP_Z.toFloat())
-        drawWrappedDescription(
-            context = context,
-            renderer = font,
-            lines = lines,
-            visibleLines = lineCount,
-            left = position.x,
-            top = position.y,
-            width = width,
-            color = DESCRIPTION_TEXT_COLOR,
-            marquee = descriptionMarquee,
-            subject = index,
-        )
-        context.pose().popPose()
+        context.layer(DESCRIPTION_TOOLTIP_Z) {
+            context.renderTooltipBackground(position.x, position.y, width, height)
+            drawWrappedDescription(
+                context = context,
+                renderer = font,
+                lines = lines,
+                visibleLines = lineCount,
+                left = position.x,
+                top = position.y,
+                width = width,
+                color = DESCRIPTION_TEXT_COLOR,
+                marquee = descriptionMarquee,
+                subject = index,
+            )
+        }
     }
 
     /** 目前畫面寬度下的面板內容。觸發文字依畫面寬度換行。 */
@@ -366,7 +365,7 @@ internal class DecisionPanel(
      * @param x 牌面左界。
      * @param y 牌面上界。
      */
-    private fun drawTile(context: GuiGraphics, assetKey: String, x: Int, y: Int) {
+    private fun drawTile(context: GuiCanvas, assetKey: String, x: Int, y: Int) {
         controller.renderTileFace(
             context = context,
             assetKey = assetKey,
@@ -393,7 +392,7 @@ internal class DecisionPanel(
 
     private companion object {
         /** 卡片說明提示框的繪製深度，與原生提示框相同，蓋在畫面其他內容上方。 */
-        const val DESCRIPTION_TOOLTIP_Z: Int = 400
+        const val DESCRIPTION_TOOLTIP_Z = 400f
 
         /** 卡片說明文字顏色，與原生提示框文字相同。 */
         const val DESCRIPTION_TEXT_COLOR: Int = 0xFFFFFF

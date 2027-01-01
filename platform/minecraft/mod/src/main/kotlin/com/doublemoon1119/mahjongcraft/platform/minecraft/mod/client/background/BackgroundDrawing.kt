@@ -2,11 +2,11 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.background
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.background.BackgroundSlicer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.background.InterfaceBackground
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.GuiCanvas
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.addVertex
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.finishVertex
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.setUv
 import com.mojang.blaze3d.vertex.PoseStack
-import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.renderer.MultiBufferSource
 import kotlin.math.roundToInt
 
@@ -24,7 +24,7 @@ private const val SUBSTITUTED_HIGHLIGHT_ALPHA = 0x20
  * @param color 沒有底圖時的 ARGB 顏色，已包含 [opacity]。
  * @param opacity 底圖的不透明度，0 到 1。
  */
-internal fun GuiGraphics.fillBackground(
+internal fun GuiCanvas.fillBackground(
     background: InterfaceBackground,
     left: Int,
     top: Int,
@@ -48,7 +48,7 @@ internal fun GuiGraphics.fillBackground(
  * @param highlightsSubstitute 以一般狀態的底圖代替時是否疊上淡白色。
  * @return 有底圖時為 true。為 false 時沒有畫任何東西，呼叫端以自己的顏色繪製。
  */
-internal fun GuiGraphics.drawBackgroundImage(
+internal fun GuiCanvas.drawBackgroundImage(
     background: InterfaceBackground,
     left: Int,
     top: Int,
@@ -66,10 +66,10 @@ internal fun GuiGraphics.drawBackgroundImage(
         z = 0f,
         opacity = opacity,
         writesDepth = true,
-        matrices = pose(),
-        consumers = bufferSource(),
+        matrices = graphics.pose(),
+        consumers = graphics.bufferSource(),
     )
-    flush()
+    graphics.flush()
     if (selected.substituted && highlightsSubstitute) fill(left, top, right, bottom, ((SUBSTITUTED_HIGHLIGHT_ALPHA * opacity).roundToInt() shl 24) or 0xFFFFFF)
     return true
 }

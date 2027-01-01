@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.neoforge.client.loader
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.metadata.v0.MinecraftModMetadata
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.GuiCanvas
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.PlayerHudHidingHook
@@ -12,7 +13,6 @@ import com.mojang.blaze3d.vertex.VertexFormat
 import net.minecraft.client.Camera
 import net.minecraft.client.KeyMapping
 import net.minecraft.client.Minecraft
-import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.client.multiplayer.ClientLevel
 import net.minecraft.client.player.LocalPlayer
@@ -68,7 +68,7 @@ object NeoForgeClientEvents : ClientEvents {
     private val pendingReloadListeners = mutableListOf<(ResourceManager) -> Unit>()
 
     /** 等待畫面圖層登記事件、要畫在聊天欄之前的畫面。 */
-    private val pendingHudBeforeChat = mutableListOf<(GuiGraphics) -> Unit>()
+    private val pendingHudBeforeChat = mutableListOf<(GuiCanvas) -> Unit>()
 
     /** 每次資源重載都要重新建立的核心著色器。 */
     private val coreShaders = CopyOnWriteArrayList<CoreShader>()
@@ -96,7 +96,7 @@ object NeoForgeClientEvents : ClientEvents {
         modBus.addListener(EventPriority.NORMAL, false, RegisterGuiLayersEvent::class.java) { event ->
             pendingHudBeforeChat.forEachIndexed { index, listener ->
                 event.registerBelow(VanillaGuiLayers.CHAT, resourceId(MinecraftModMetadata.MOD_ID, "hud_before_chat_$index")) { graphics, _ ->
-                    listener(graphics)
+                    listener(GuiCanvas(graphics))
                 }
             }
             pendingHudBeforeChat.clear()
@@ -206,7 +206,7 @@ object NeoForgeClientEvents : ClientEvents {
     }
 
     /** 以 NeoForge 的畫面圖層畫在原版聊天欄圖層的正下方。 */
-    override fun onHudRenderBeforeChat(listener: (GuiGraphics) -> Unit) {
+    override fun onHudRenderBeforeChat(listener: (GuiCanvas) -> Unit) {
         pendingHudBeforeChat += listener
     }
 
@@ -222,8 +222,8 @@ object NeoForgeClientEvents : ClientEvents {
         }
     }
 
-    override fun onScreenRenderAfter(listener: (Screen, GuiGraphics, Int, Int) -> Unit) {
-        listen<ScreenEvent.Render.Post> { event -> listener(event.screen, event.guiGraphics, event.mouseX, event.mouseY) }
+    override fun onScreenRenderAfter(listener: (Screen, GuiCanvas, Int, Int) -> Unit) {
+        listen<ScreenEvent.Render.Post> { event -> listener(event.screen, GuiCanvas(event.guiGraphics), event.mouseX, event.mouseY) }
     }
 
     override fun onWorldRenderBeforeDebug(listener: (PoseStack, MultiBufferSource, Camera) -> Unit) {

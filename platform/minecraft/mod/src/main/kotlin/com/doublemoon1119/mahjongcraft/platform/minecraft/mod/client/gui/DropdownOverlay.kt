@@ -2,6 +2,8 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.background.InterfaceBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.background.drawBackgroundImage
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.GuiCanvas
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.render
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.scroll.VerticalScrollbar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.text.MarqueeState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.text.MarqueeText
@@ -10,7 +12,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.text.wr
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftControlTooltipKeys
 import com.mojang.blaze3d.platform.InputConstants
 import net.minecraft.client.gui.Font
-import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.components.AbstractWidget
 import net.minecraft.network.chat.Component
 import net.minecraft.network.chat.FormattedText
@@ -130,7 +131,7 @@ internal class DropdownOverlay {
      * @param mouseX 游標的水平座標。
      * @param mouseY 游標的垂直座標。
      */
-    fun render(context: GuiGraphics, textRenderer: Font, windowHeight: Int, mouseX: Int, mouseY: Int) {
+    fun render(context: GuiCanvas, textRenderer: Font, windowHeight: Int, mouseX: Int, mouseY: Int) {
         val mouseMoved = mouseX != lastMouseX || mouseY != lastMouseY
         lastMouseX = mouseX
         lastMouseY = mouseY
@@ -141,72 +142,71 @@ internal class DropdownOverlay {
             list.keyboardHighlight = false
             layout.optionIndexAt(mouseX.toDouble(), mouseY.toDouble())?.let { list.highlightedIndex = it }
         }
-        context.pose().pushPose()
-        context.pose().translate(0f, 0f, OVERLAY_Z)
-        if (!context.drawBackgroundImage(InterfaceBackground.DROPDOWN, layout.left, layout.top, layout.right, layout.bottom)) {
-            context.fill(layout.left, layout.top, layout.right, layout.bottom, BORDER_COLOR)
-            context.fill(layout.left + 1, layout.top + 1, layout.right - 1, layout.bottom - 1, BACKGROUND_COLOR)
-        }
-        val scrollable = layout.maximumScroll > 0
-        val textRight = layout.right - 1 - TEXT_PADDING - if (scrollable) VerticalScrollbar.WIDTH + 1 else 0
-        repeat(layout.visibleCount) { visibleIndex ->
-            val index = layout.effectiveScroll + visibleIndex
-            val option = list.options.getOrNull(index) ?: return@repeat
-            val rowTop = layout.optionTop(visibleIndex)
-            if (index == list.highlightedIndex || index == list.selectedIndex) {
-                context.fill(
-                    layout.left + 1,
-                    rowTop,
-                    layout.right - 1,
-                    rowTop + DropdownListLayout.OPTION_HEIGHT,
-                    if (index == list.highlightedIndex) HIGHLIGHT_COLOR else SELECTED_COLOR,
-                )
+        context.layer(OVERLAY_Z) {
+            if (!context.drawBackgroundImage(InterfaceBackground.DROPDOWN, layout.left, layout.top, layout.right, layout.bottom)) {
+                context.fill(layout.left, layout.top, layout.right, layout.bottom, BORDER_COLOR)
+                context.fill(layout.left + 1, layout.top + 1, layout.right - 1, layout.bottom - 1, BACKGROUND_COLOR)
             }
-            val textY = rowTop + (DropdownListLayout.OPTION_HEIGHT - FormScreenLayout.VISIBLE_TEXT_HEIGHT) / 2
-            if (index == list.selectedIndex) {
-                PixelIcons.check(
+            val scrollable = layout.maximumScroll > 0
+            val textRight = layout.right - 1 - TEXT_PADDING - if (scrollable) VerticalScrollbar.WIDTH + 1 else 0
+            repeat(layout.visibleCount) { visibleIndex ->
+                val index = layout.effectiveScroll + visibleIndex
+                val option = list.options.getOrNull(index) ?: return@repeat
+                val rowTop = layout.optionTop(visibleIndex)
+                if (index == list.highlightedIndex || index == list.selectedIndex) {
+                    context.fill(
+                        left = layout.left + 1,
+                        top = rowTop,
+                        right = layout.right - 1,
+                        bottom = rowTop + DropdownListLayout.OPTION_HEIGHT,
+                        color = if (index == list.highlightedIndex) HIGHLIGHT_COLOR else SELECTED_COLOR,
+                    )
+                }
+                val textY = rowTop + (DropdownListLayout.OPTION_HEIGHT - FormScreenLayout.VISIBLE_TEXT_HEIGHT) / 2
+                if (index == list.selectedIndex) {
+                    PixelIcons.check(
+                        context = context,
+                        x = layout.left + 1 + TEXT_PADDING,
+                        y = rowTop + (DropdownListLayout.OPTION_HEIGHT - PixelIcons.CHECK_HEIGHT) / 2,
+                        color = TEXT_COLOR,
+                    )
+                }
+                val labelLeft = layout.left + 1 + TEXT_PADDING + CHECK_COLUMN_WIDTH
+                val label = option.unavailableReason?.let { reason ->
+                    Component.translatable(MinecraftControlTooltipKeys.UNAVAILABLE_OPTION, option.label, reason)
+                } ?: option.label
+                MarqueeText.draw(
                     context = context,
-                    x = layout.left + 1 + TEXT_PADDING,
-                    y = rowTop + (DropdownListLayout.OPTION_HEIGHT - PixelIcons.CHECK_HEIGHT) / 2,
-                    color = TEXT_COLOR,
+                    textRenderer = textRenderer,
+                    text = label,
+                    left = labelLeft,
+                    width = (textRight - labelLeft).coerceAtLeast(1),
+                    y = textY,
+                    color = if (option.unavailableReason == null) TEXT_COLOR else UNAVAILABLE_TEXT_COLOR,
+                    state = list.labelMarquees[index],
+                    subject = Unit.takeIf { index == list.highlightedIndex },
                 )
             }
-            val labelLeft = layout.left + 1 + TEXT_PADDING + CHECK_COLUMN_WIDTH
-            val label = option.unavailableReason?.let { reason ->
-                Component.translatable(MinecraftControlTooltipKeys.UNAVAILABLE_OPTION, option.label, reason)
-            } ?: option.label
-            MarqueeText.draw(
+            VerticalScrollbar.render(context, layout.scrollbarLeft, layout.scrollbar)
+            val shown = list.highlightedIndex ?: list.selectedIndex
+            val shownLines = footnotes.getOrNull(shown ?: -1).orEmpty()
+            if (layout.visibleFootnoteLines > 0) {
+                context.fill(layout.left + 1, layout.optionsBottom, layout.right - 1, layout.optionsBottom + 1, DIVIDER_COLOR)
+            }
+            val activated = list.keyboardHighlight || layout.optionIndexAt(mouseX.toDouble(), mouseY.toDouble()) == shown
+            drawWrappedDescription(
                 context = context,
-                textRenderer = textRenderer,
-                text = label,
-                left = labelLeft,
-                width = (textRight - labelLeft).coerceAtLeast(1),
-                y = textY,
-                color = if (option.unavailableReason == null) TEXT_COLOR else UNAVAILABLE_TEXT_COLOR,
-                state = list.labelMarquees[index],
-                subject = Unit.takeIf { index == list.highlightedIndex },
+                renderer = textRenderer,
+                lines = shownLines,
+                visibleLines = layout.visibleFootnoteLines,
+                left = layout.left + 1 + TEXT_PADDING,
+                top = layout.footnoteTop,
+                width = footnoteWidth(list),
+                color = FOOTNOTE_COLOR,
+                marquee = list.footnoteMarquee,
+                subject = shown.takeIf { activated },
             )
         }
-        VerticalScrollbar.render(context, layout.scrollbarLeft, layout.scrollbar)
-        val shown = list.highlightedIndex ?: list.selectedIndex
-        val shownLines = footnotes.getOrNull(shown ?: -1).orEmpty()
-        if (layout.visibleFootnoteLines > 0) {
-            context.fill(layout.left + 1, layout.optionsBottom, layout.right - 1, layout.optionsBottom + 1, DIVIDER_COLOR)
-        }
-        val activated = list.keyboardHighlight || layout.optionIndexAt(mouseX.toDouble(), mouseY.toDouble()) == shown
-        drawWrappedDescription(
-            context = context,
-            renderer = textRenderer,
-            lines = shownLines,
-            visibleLines = layout.visibleFootnoteLines,
-            left = layout.left + 1 + TEXT_PADDING,
-            top = layout.footnoteTop,
-            width = footnoteWidth(list),
-            color = FOOTNOTE_COLOR,
-            marquee = list.footnoteMarquee,
-            subject = shown.takeIf { activated },
-        )
-        context.pose().popPose()
     }
 
     /**

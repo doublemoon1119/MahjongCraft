@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableFacing
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.MahjongTileSize
 import com.doublemoon1119.mahjongcraft.platform.minecraft.camera.CameraShot
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.GuiCanvas
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.ColorScalingVertexConsumer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.SceneEntityTranslucency
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.celebration.WinCelebrationEffectGeometry
@@ -42,7 +43,6 @@ import com.mojang.blaze3d.vertex.VertexFormat
 import com.mojang.blaze3d.vertex.VertexSorting
 import com.mojang.math.Axis
 import net.minecraft.client.Minecraft
-import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.navigation.ScreenRectangle
 import net.minecraft.client.model.TridentModel
 import net.minecraft.client.model.geom.ModelLayers
@@ -119,7 +119,7 @@ internal class GuideSceneRenderer(
      * @return 滑鼠指著、離鏡頭最近的東西所屬的區塊與它在畫面上的範圍。沒有指著任何區塊時為 null。
      */
     fun render(
-        context: GuiGraphics,
+        context: GuiCanvas,
         scene: GuideScene,
         left: Int,
         top: Int,
@@ -153,10 +153,10 @@ internal class GuideSceneRenderer(
                 bottom = minOf(top + height, ceil(centerY + halfHeight).toInt()),
             )
         }
-        context.flush()
+        context.graphics.flush()
         RenderSystem.clear(GL11.GL_DEPTH_BUFFER_BIT, Minecraft.ON_OSX)
         context.enableScissor(clip.left, clip.top, clip.right, clip.bottom)
-        val matrices = context.pose()
+        val matrices = context.graphics.pose()
         matrices.pushPose()
         try {
             matrices.translate(centerX, centerY, SCENE_Z)
@@ -193,7 +193,7 @@ internal class GuideSceneRenderer(
      * @param pointer 滑鼠的水平與垂直位置，用來更新 [hoveredTileKey]。不需要時為 null。
      */
     fun render(
-        context: GuiGraphics,
+        context: GuiCanvas,
         scene: GuideScene,
         shot: CameraShot,
         area: ScreenRectangle = ScreenRectangle(0, 0, context.guiWidth(), context.guiHeight()),
@@ -211,9 +211,9 @@ internal class GuideSceneRenderer(
         val placement = Matrix4f()
             .translation((area.left() + area.right()).toFloat() / context.guiWidth() - 1f, 1f - (area.top() + area.bottom()).toFloat() / context.guiHeight(), 0f)
             .scale(widthShare, heightShare, 1f)
-        context.flush()
+        context.graphics.flush()
         RenderSystem.clear(GL11.GL_DEPTH_BUFFER_BIT, Minecraft.ON_OSX)
-        val matrices = context.pose()
+        val matrices = context.graphics.pose()
         matrices.pushPose()
         ModelViewMatrix.push()
         try {
@@ -318,9 +318,9 @@ internal class GuideSceneRenderer(
         scene: GuideScene,
         rotation: Matrix4f,
         sceneToScreen: Matrix4f,
-        context: GuiGraphics,
+        context: GuiCanvas,
     ) {
-        val matrices = context.pose()
+        val matrices = context.graphics.pose()
         RenderSystem.setShaderLights(
             Vector3f(-SIDE_LIGHT, UP_LIGHT, FRONT_LIGHT).normalize(),
             Vector3f(SIDE_LIGHT, UP_LIGHT, FRONT_LIGHT).normalize(),
@@ -465,10 +465,10 @@ internal class GuideSceneRenderer(
      */
     private fun renderFigures(
         figures: List<GuideSceneFigure>,
-        context: GuiGraphics,
+        context: GuiCanvas,
         consumers: MultiBufferSource,
     ) {
-        val matrices = context.pose()
+        val matrices = context.graphics.pose()
         figures.forEach { figure ->
             if (figure.alpha <= 0f) return@forEach
             matrices.pushPose()
@@ -494,8 +494,8 @@ internal class GuideSceneRenderer(
      * @param context GUI 繪製上下文，矩陣已套用場景視角。
      * @param consumers 頂點緩衝。
      */
-    private fun renderProp(prop: GuideSceneProp, context: GuiGraphics, consumers: MultiBufferSource) {
-        val matrices = context.pose()
+    private fun renderProp(prop: GuideSceneProp, context: GuiCanvas, consumers: MultiBufferSource) {
+        val matrices = context.graphics.pose()
         val scale = prop.scale.toFloat()
         matrices.pushPose()
         matrices.translate(prop.x, prop.y, prop.z)
@@ -539,10 +539,10 @@ internal class GuideSceneRenderer(
     private fun renderInfo(
         scene: GuideScene,
         rotation: Matrix4f,
-        context: GuiGraphics,
+        context: GuiCanvas,
         consumers: MultiBufferSource,
     ) {
-        val matrices = context.pose()
+        val matrices = context.graphics.pose()
         scene.tableStatus?.let { status ->
             val towardViewer = Matrix4f(rotation).invert().transformDirection(Vector3f(0f, 0f, 1f))
             val content = TableStatusPanelContent(
@@ -600,13 +600,13 @@ internal class GuideSceneRenderer(
     private fun renderWinEffects(
         client: Minecraft,
         effects: List<GuideSceneWinEffect>,
-        context: GuiGraphics,
+        context: GuiCanvas,
         consumers: MultiBufferSource,
     ) {
         if (effects.isEmpty()) return
         val geometry = winEffectGeometry
             ?: WinCelebrationEffectGeometry(TridentModel(client.entityModels.bakeLayer(ModelLayers.TRIDENT))).also { winEffectGeometry = it }
-        val matrices = context.pose()
+        val matrices = context.graphics.pose()
         effects.forEach { effect ->
             matrices.pushPose()
             matrices.translate(effect.x, effect.y, effect.z)
@@ -628,8 +628,8 @@ internal class GuideSceneRenderer(
      * @param context GUI 繪製上下文，矩陣已套用場景視角。
      * @param consumers 頂點緩衝。
      */
-    private fun renderTileProjections(projections: List<GuideSceneTileProjection>, context: GuiGraphics, consumers: MultiBufferSource) {
-        val matrices = context.pose()
+    private fun renderTileProjections(projections: List<GuideSceneTileProjection>, context: GuiCanvas, consumers: MultiBufferSource) {
+        val matrices = context.graphics.pose()
         projections.forEach { tile ->
             val center = tile.projection.center
             matrices.pushPose()
@@ -662,8 +662,8 @@ internal class GuideSceneRenderer(
      * @param context GUI 繪製上下文，矩陣已套用場景視角。
      * @param consumers 頂點緩衝。
      */
-    private fun renderTile(tile: GuideSceneTile, context: GuiGraphics, consumers: MultiBufferSource) {
-        val matrices = context.pose()
+    private fun renderTile(tile: GuideSceneTile, context: GuiCanvas, consumers: MultiBufferSource) {
+        val matrices = context.graphics.pose()
         matrices.pushPose()
         matrices.translate(tile.x, tile.y, tile.z)
         matrices.scale(tile.scale.toFloat(), tile.scale.toFloat(), tile.scale.toFloat())
@@ -725,11 +725,11 @@ internal class GuideSceneRenderer(
     private fun renderOutlines(
         client: Minecraft,
         outlined: List<Pair<GuideSceneTile, Int>>,
-        context: GuiGraphics,
+        context: GuiCanvas,
         expansionOf: (GuideSceneTile) -> Float,
     ) {
         if (outlined.isEmpty()) return
-        val sceneMatrix = context.pose().last().pose()
+        val sceneMatrix = context.graphics.pose().last().pose()
         RenderSystem.disableDepthTest()
         RenderSystem.disableCull()
         RenderSystem.setShader(GameRenderer::getPositionColorShader)
@@ -851,7 +851,7 @@ internal class GuideSceneRenderer(
     private fun renderEntities(
         client: Minecraft,
         entities: List<GuideSceneEntity>,
-        context: GuiGraphics,
+        context: GuiCanvas,
         consumers: MultiBufferSource,
     ) {
         if (entities.isEmpty()) return
@@ -897,7 +897,7 @@ internal class GuideSceneRenderer(
         figure: GuideSceneEntity,
         seat: Entity,
         dispatcher: EntityRenderDispatcher,
-        context: GuiGraphics,
+        context: GuiCanvas,
         consumers: MultiBufferSource,
     ) {
         val entity = figure.entity
@@ -920,7 +920,7 @@ internal class GuideSceneRenderer(
             entity.yRotO = figure.yaw
             entity.setXRot(0f)
             entity.xRotO = 0f
-            val render = { dispatcher.render(entity, figure.x, figure.y, figure.z, figure.yaw, 1f, context.pose(), consumers, FULL_LIGHT) }
+            val render = { dispatcher.render(entity, figure.x, figure.y, figure.z, figure.yaw, 1f, context.graphics.pose(), consumers, FULL_LIGHT) }
             if (figure.alpha < 1f) SceneEntityTranslucency.render(figure.alpha, render) else render()
         } finally {
             entity.stopRiding()

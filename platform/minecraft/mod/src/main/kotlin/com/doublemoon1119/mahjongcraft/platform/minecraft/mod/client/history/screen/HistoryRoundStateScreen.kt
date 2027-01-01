@@ -8,6 +8,8 @@ import com.doublemoon1119.mahjongcraft.format.protocol.message.HistoryWinDetailV
 import com.doublemoon1119.mahjongcraft.platform.minecraft.background.InterfaceBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.MinecraftHistoryScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.background.fillBackground
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.GuiCanvas
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.render
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.ControlTooltip
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.CycleButtonInput
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.FormScreenLayout
@@ -33,7 +35,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.His
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryTileNote
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.translationKey
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.pressMouseButton
-import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.components.Button
 import net.minecraft.client.gui.components.Tooltip
 import net.minecraft.network.chat.Component
@@ -162,7 +163,7 @@ internal class HistoryRoundStateScreen(
      * @param mouseY 游標垂直座標。
      * @param delta 幀內插值。
      */
-    override fun render(context: GuiGraphics, mouseX: Int, mouseY: Int, delta: Float) {
+    override fun render(context: GuiCanvas, mouseX: Int, mouseY: Int, delta: Float) {
         renderScreenBackground(context, mouseX, mouseY, delta)
         renderContentBackground(context)
         val round = currentRound()
@@ -376,7 +377,7 @@ internal class HistoryRoundStateScreen(
      * @param mouseY 游標垂直位置。
      * @return 游標指到的牌，沒有時為 null。
      */
-    private fun renderGroup(context: GuiGraphics, group: Row.Group, state: HistoryRoundStateDto, x: Int, y: Int, mouseX: Int, mouseY: Int): HistoryTileHit? = groups.render(context, group.layout, state.tileCatalog, x, y, mouseX, mouseY, group.taken, group.markers, group.notes, linkedTile, session.tileAppearance(state.identity.matchId))
+    private fun renderGroup(context: GuiCanvas, group: Row.Group, state: HistoryRoundStateDto, x: Int, y: Int, mouseX: Int, mouseY: Int): HistoryTileHit? = groups.render(context, group.layout, state.tileCatalog, x, y, mouseX, mouseY, group.taken, group.markers, group.notes, linkedTile, session.tileAppearance(state.identity.matchId))
 
     /**
      * 建立文字與牌面共同使用的測量列。

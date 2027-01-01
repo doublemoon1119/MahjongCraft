@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.fabric.client.loader
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.GuiCanvas
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.HudBeforeChatHook
@@ -25,7 +26,6 @@ import net.fabricmc.fabric.api.resource.SimpleSynchronousResourceReloadListener
 import net.minecraft.client.Camera
 import net.minecraft.client.KeyMapping
 import net.minecraft.client.Minecraft
-import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.client.multiplayer.ClientLevel
 import net.minecraft.client.player.LocalPlayer
@@ -92,7 +92,7 @@ object FabricClientEvents : ClientEvents {
     }
 
     /** Fabric 以原版 `Gui.render` 繪製遊戲畫面，由共用的 mixin 經 [HudBeforeChatHook] 通知。 */
-    override fun onHudRenderBeforeChat(listener: (GuiGraphics) -> Unit) {
+    override fun onHudRenderBeforeChat(listener: (GuiCanvas) -> Unit) {
         HudBeforeChatHook.addListener(listener)
     }
 
@@ -109,9 +109,9 @@ object FabricClientEvents : ClientEvents {
     }
 
     /** Fabric 的畫面事件跟著畫面，每次畫面初始化後登記到那個畫面上。 */
-    override fun onScreenRenderAfter(listener: (Screen, GuiGraphics, Int, Int) -> Unit) {
+    override fun onScreenRenderAfter(listener: (Screen, GuiCanvas, Int, Int) -> Unit) {
         ScreenEvents.AFTER_INIT.register { _, screen, _, _ ->
-            ScreenEvents.afterRender(screen).register { current, context, mouseX, mouseY, _ -> listener(current, context, mouseX, mouseY) }
+            ScreenEvents.afterRender(screen).register { current, context, mouseX, mouseY, _ -> listener(current, GuiCanvas(context), mouseX, mouseY) }
         }
     }
 

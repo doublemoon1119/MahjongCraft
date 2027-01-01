@@ -8,6 +8,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.v0.GameConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.v0.GameConfigPresentationValue
 import com.doublemoon1119.mahjongcraft.platform.minecraft.catalogue.RuleCatalogueBrowseContext
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.MinecraftHistoryScreenKeys
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.GuiCanvas
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.fitClientText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.ControlTooltip
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.FormScreenLayout
@@ -26,7 +27,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.optionText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.GameConfigVariantResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.ResolvedGameConfigPresentation
 import net.minecraft.ChatFormatting
-import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.components.Button
 import net.minecraft.client.gui.components.Tooltip
 import net.minecraft.network.chat.Component
@@ -249,7 +249,7 @@ internal class HistoryRuleSettingsScreen(
     override fun mouseButtonReleased(mouseX: Double, mouseY: Double, button: Int): Boolean = scroll.handleRelease(button) || super.mouseButtonReleased(mouseX, mouseY, button)
 
     /** 繪製規則名稱、唯讀說明、分類頁籤與目前分類的欄位。 */
-    override fun render(context: GuiGraphics, mouseX: Int, mouseY: Int, delta: Float) {
+    override fun render(context: GuiCanvas, mouseX: Int, mouseY: Int, delta: Float) {
         if (presentation() !== builtFor) rebuildWidgets()
         renderScreenBackground(context, mouseX, mouseY, delta)
         renderContentBackground(context)
@@ -283,7 +283,7 @@ internal class HistoryRuleSettingsScreen(
      * @param context 繪製上下文。
      * @param layout 目前版面。
      */
-    private fun renderHeader(context: GuiGraphics, layout: FormScreenLayout) {
+    private fun renderHeader(context: GuiCanvas, layout: FormScreenLayout) {
         val ruleId = session.controller.state.value.summary?.detail?.summary?.ruleId ?: resolved?.ruleModuleId
         val ruleName = HistoryScreenText.rule(ruleId, session.ruleNames)
         val variant = resolved?.takeIf { it.definition?.variants?.isNotEmpty() == true }?.variant
@@ -307,7 +307,7 @@ internal class HistoryRuleSettingsScreen(
      * @param text 說明文字。
      * @param color 文字顏色。
      */
-    private fun statusText(context: GuiGraphics, layout: FormScreenLayout, text: Component, color: Int) {
+    private fun statusText(context: GuiCanvas, layout: FormScreenLayout, text: Component, color: Int) {
         context.drawCenteredString(font, text, width / 2, layout.fieldsTop + STATUS_OFFSET, color)
     }
 
@@ -320,7 +320,7 @@ internal class HistoryRuleSettingsScreen(
      * @param mouseY 游標垂直座標。
      * @return 游標所指欄位的提示。沒有時為 null。
      */
-    private fun renderFields(context: GuiGraphics, layout: FormScreenLayout, mouseX: Int, mouseY: Int): List<Component>? {
+    private fun renderFields(context: GuiCanvas, layout: FormScreenLayout, mouseX: Int, mouseY: Int): List<Component>? {
         val presentation = builtFor ?: return null
         val fields = currentFields()
         scroll.clamp(maximumScroll())

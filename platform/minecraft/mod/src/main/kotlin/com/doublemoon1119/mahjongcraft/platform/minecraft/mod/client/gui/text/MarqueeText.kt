@@ -1,9 +1,8 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.text
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.enablePoseScissor
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.GuiCanvas
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.fitClientText
 import net.minecraft.client.gui.Font
-import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.network.chat.Component
 import kotlin.time.Duration
 
@@ -51,7 +50,7 @@ internal object MarqueeText {
      * @param centered 文字放得下或被截斷時是否在範圍內置中。否則靠左。
      */
     fun draw(
-        context: GuiGraphics,
+        context: GuiCanvas,
         textRenderer: Font,
         text: Component,
         left: Int,

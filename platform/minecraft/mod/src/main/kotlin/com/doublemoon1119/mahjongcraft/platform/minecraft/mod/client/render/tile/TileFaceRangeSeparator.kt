@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.GuiCanvas
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.UnlitImageRenderType
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.addVertex
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.finishVertex
@@ -8,9 +9,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.set
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.setUv
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.Identifier
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.resourceId
-import com.mojang.blaze3d.systems.RenderSystem
 import com.mojang.blaze3d.vertex.PoseStack
-import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.renderer.LightTexture
 import net.minecraft.client.renderer.MultiBufferSource
 import kotlin.math.roundToInt
@@ -40,13 +39,10 @@ object TileFaceRangeSeparator {
      * @param height 範圍高度。
      * @param scale 放大倍數。
      */
-    fun renderGui(context: GuiGraphics, x: Int, y: Int, width: Int, height: Int, scale: Int) {
+    fun renderGui(context: GuiCanvas, x: Int, y: Int, width: Int, height: Int, scale: Int) {
         val drawWidth = WIDTH * scale
         val drawHeight = HEIGHT * scale
-        RenderSystem.enableBlend()
-        RenderSystem.defaultBlendFunc()
-        context.blit(TEXTURE, x + (width - drawWidth) / 2, y + (height - drawHeight) / 2, drawWidth, drawHeight, 0f, 0f, WIDTH, HEIGHT, WIDTH, HEIGHT)
-        RenderSystem.disableBlend()
+        context.blit(TEXTURE, x + (width - drawWidth) / 2, y + (height - drawHeight) / 2, drawWidth, drawHeight, 0f, 0f, WIDTH, HEIGHT, WIDTH, HEIGHT, translucent = true)
     }
 
     /**

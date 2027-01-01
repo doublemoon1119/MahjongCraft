@@ -12,6 +12,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.v0.GameConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.v0.GameConfigPresentationDefinition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.v0.GameConfigPresentationValue
 import com.doublemoon1119.mahjongcraft.platform.minecraft.catalogue.RuleCatalogueBrowseContext
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.GuiCanvas
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.ControlTooltip
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.CycleButtonInput
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.DropdownOption
@@ -43,7 +44,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftControlT
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftMessageKeys
 import net.minecraft.ChatFormatting
 import net.minecraft.client.gui.Font
-import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.components.Button
 import net.minecraft.client.gui.components.Renderable
 import net.minecraft.client.gui.components.Tooltip
@@ -199,18 +199,18 @@ internal class RoomSettingsPage(
      * @param mouseY 游標的垂直座標。
      * @return 被截斷且正被游標指向的標籤全文。沒有時為 null。
      */
-    fun renderContent(context: GuiGraphics, mouseX: Int, mouseY: Int): Component? {
+    fun renderContent(context: GuiCanvas, mouseX: Int, mouseY: Int): Component? {
         val textRenderer = host.textRenderer
         val layout = layout()
         val config = draft.config ?: host.currentConfig() ?: return null
         val definition = configResolver.resolve(config).definition
         if (definition == null) {
             context.drawCenteredString(
-                textRenderer,
-                Component.translatable(MinecraftRoomScreenKeys.READ_ONLY),
-                host.screen.width / 2,
-                layout.fieldsTop,
-                ScreenRendering.MUTED_TEXT_COLOR,
+                font = textRenderer,
+                text = Component.translatable(MinecraftRoomScreenKeys.READ_ONLY),
+                centerX = host.screen.width / 2,
+                y = layout.fieldsTop,
+                color = ScreenRendering.MUTED_TEXT_COLOR,
             )
             return null
         }

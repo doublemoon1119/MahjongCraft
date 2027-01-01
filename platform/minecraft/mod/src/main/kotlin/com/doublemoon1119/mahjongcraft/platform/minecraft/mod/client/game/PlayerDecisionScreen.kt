@@ -1,11 +1,11 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.PlayerDecisionPromptDto
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.GuiCanvas
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.MahjongScreen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.matchesKey
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.matchesMouseButton
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftHudKeys
-import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.network.chat.Component
 
 /**
@@ -47,5 +47,5 @@ internal class PlayerDecisionScreen(
 
     override fun mouseButtonReleased(mouseX: Double, mouseY: Double, button: Int): Boolean = panel.mouseReleased(mouseX, mouseY, button)
 
-    override fun render(context: GuiGraphics, mouseX: Int, mouseY: Int, delta: Float) = panel.render(context, mouseX, mouseY, delta)
+    override fun render(context: GuiCanvas, mouseX: Int, mouseY: Int, delta: Float) = panel.render(context, mouseX, mouseY, delta)
 }

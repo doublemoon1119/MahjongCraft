@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.statistics
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.background.InterfaceBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.background.fillBackground
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.GuiCanvas
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.fitClientText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.CardBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.FormScreenLayout
@@ -9,7 +10,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.RowStri
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.ScreenRendering
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryScreenLayout.Bounds
 import net.minecraft.client.gui.Font
-import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.network.chat.Component
 
 /**
@@ -25,7 +25,7 @@ internal class StatisticsCardDrawing(private val font: Font) {
      * @param bounds 卡片範圍。
      * @param offset 內容偏移。
      */
-    fun card(context: GuiGraphics, bounds: Bounds, offset: Int) {
+    fun card(context: GuiCanvas, bounds: Bounds, offset: Int) {
         fill(context, bounds, offset, hovered = false)
     }
 
@@ -37,12 +37,12 @@ internal class StatisticsCardDrawing(private val font: Font) {
      * @param offset 內容偏移。
      * @param hovered 游標是否停在可以點擊的部分。
      */
-    fun clickableCard(context: GuiGraphics, bounds: Bounds, offset: Int, hovered: Boolean) {
+    fun clickableCard(context: GuiCanvas, bounds: Bounds, offset: Int, hovered: Boolean) {
         fill(context, bounds, offset, hovered)
     }
 
     /** 依游標是否停留填滿底色。 */
-    private fun fill(context: GuiGraphics, bounds: Bounds, offset: Int, hovered: Boolean) {
+    private fun fill(context: GuiCanvas, bounds: Bounds, offset: Int, hovered: Boolean) {
         context.fillBackground(
             background = if (hovered) InterfaceBackground.CARD_HOVER else InterfaceBackground.CARD,
             left = bounds.x,
@@ -61,7 +61,7 @@ internal class StatisticsCardDrawing(private val font: Font) {
      * @param offset 內容偏移。
      * @param text 標題。
      */
-    fun heading(context: GuiGraphics, card: Bounds, offset: Int, text: Component) {
+    fun heading(context: GuiCanvas, card: Bounds, offset: Int, text: Component) {
         val left = card.x + PlayerStatisticsLayout.CARD_PADDING
         context.drawString(font, text, left, offset + card.y + PlayerStatisticsLayout.CARD_PADDING, ScreenRendering.SECTION_TEXT_COLOR)
     }
@@ -77,7 +77,7 @@ internal class StatisticsCardDrawing(private val font: Font) {
      * @param name 名稱。
      * @param value 數值。
      */
-    fun cell(context: GuiGraphics, card: Bounds, bounds: Bounds, offset: Int, stripeRow: Int?, name: Component, value: Component) {
+    fun cell(context: GuiCanvas, card: Bounds, bounds: Bounds, offset: Int, stripeRow: Int?, name: Component, value: Component) {
         stripeRow?.let { row ->
             RowStripe(
                 left = card.x + STRIPE_INSET,

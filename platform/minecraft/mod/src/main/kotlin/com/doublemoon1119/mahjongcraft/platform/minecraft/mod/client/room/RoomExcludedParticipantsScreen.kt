@@ -4,13 +4,13 @@ import com.doublemoon1119.mahjongcraft.flow.common.room.model.platform.RoomSnaps
 import com.doublemoon1119.mahjongcraft.flow.common.time.MonotonicClock
 import com.doublemoon1119.mahjongcraft.platform.minecraft.background.InterfaceBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.background.fillBackground
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.GuiCanvas
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.fitClientText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.FormScreenLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.PixelIcon
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.RestartableMarqueeButtonWidget
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.ExcludedParticipantIdentity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.MinecraftRoomScreenKeys
-import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.components.Button
 import net.minecraft.client.gui.components.Tooltip
 import net.minecraft.client.gui.screens.ConfirmScreen
@@ -35,7 +35,7 @@ internal class RoomExcludedParticipantsScreen(
     parent: Screen,
     private val readRoom: () -> RoomSnapshot?,
     private val name: (Uuid) -> Component,
-    private val face: (GuiGraphics, Uuid, Int, Int, Int) -> Unit,
+    private val face: (GuiCanvas, Uuid, Int, Int, Int) -> Unit,
     private val allow: (Uuid) -> Unit,
     private val allowAll: () -> Unit,
     private val clock: MonotonicClock,
@@ -141,7 +141,7 @@ internal class RoomExcludedParticipantsScreen(
         if (room.excludedPlayerIds != entries || expired || entries.any { (it !in pending && labels[it] != name(it).string) || identities[it] != ExcludedParticipantIdentity.resolve(room, it) }) refreshRows()
     }
 
-    override fun render(context: GuiGraphics, mouseX: Int, mouseY: Int, delta: Float) {
+    override fun render(context: GuiCanvas, mouseX: Int, mouseY: Int, delta: Float) {
         val room = readRoom()
         if (room == null || !room.isHost) {
             onClose()
@@ -164,11 +164,11 @@ internal class RoomExcludedParticipantsScreen(
             identities[id]?.let { identity ->
                 val value = Component.translatable(MinecraftRoomScreenKeys.EXCLUDED_UUID, identity.id.toString())
                 context.drawString(
-                    font,
-                    fitClientText(font, value, listWidth - 70),
-                    left + TEXT_LEFT,
-                    RoomExcludedParticipantRowLayout.uuidTop(y),
-                    DETAIL_COLOR,
+                    font = font,
+                    text = fitClientText(font, value, listWidth - 70),
+                    x = left + TEXT_LEFT,
+                    y = RoomExcludedParticipantRowLayout.uuidTop(y),
+                    color = DETAIL_COLOR,
                 )
             }
         }
@@ -176,10 +176,10 @@ internal class RoomExcludedParticipantsScreen(
             if (mouseX in (left + TEXT_LEFT) until (left + listWidth - 28) && mouseY in (y + 17) until (y + 31)) {
                 identities[id]?.let {
                     context.renderTooltip(
-                        font,
-                        Component.translatable(MinecraftRoomScreenKeys.EXCLUDED_UUID, it.id.toString()),
-                        mouseX,
-                        mouseY,
+                        font = font,
+                        text = Component.translatable(MinecraftRoomScreenKeys.EXCLUDED_UUID, it.id.toString()),
+                        mouseX = mouseX,
+                        mouseY = mouseY,
                     )
                 }
             }

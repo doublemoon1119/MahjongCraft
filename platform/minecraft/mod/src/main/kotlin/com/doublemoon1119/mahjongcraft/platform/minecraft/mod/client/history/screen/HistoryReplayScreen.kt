@@ -6,6 +6,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.v0.GameActi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.background.InterfaceBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.MinecraftHistoryScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.background.fillBackground
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.GuiCanvas
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.fitClientText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.ControlTooltip
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.DropdownOption
@@ -34,7 +35,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.rep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.replay.HistoryReplaySpeed
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.translationKey
 import com.mojang.blaze3d.platform.InputConstants
-import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.components.Tooltip
 import net.minecraft.client.gui.navigation.ScreenRectangle
 import net.minecraft.network.chat.Component
@@ -286,7 +286,7 @@ internal class HistoryReplayScreen(
      * @param mouseY 游標垂直座標。
      * @param delta 幀內插值。
      */
-    override fun render(context: GuiGraphics, mouseX: Int, mouseY: Int, delta: Float) {
+    override fun render(context: GuiCanvas, mouseX: Int, mouseY: Int, delta: Float) {
         renderScreenBackground(context, mouseX, mouseY, delta)
         advancePlayback()
         val now = measuringTimeNow()
@@ -478,7 +478,7 @@ internal class HistoryReplayScreen(
      * @param mouseX 游標水平座標。
      * @param mouseY 游標垂直座標。
      */
-    private fun renderScene(context: GuiGraphics, replay: HistoryBrowseReplayState?, mouseX: Int, mouseY: Int) {
+    private fun renderScene(context: GuiCanvas, replay: HistoryBrowseReplayState?, mouseX: Int, mouseY: Int) {
         val bounds = layout.scene
         context.fillBackground(InterfaceBackground.REPLAY_SCENE, bounds.x, bounds.y, bounds.right, bounds.bottom, SCENE_BACKGROUND)
         val state = replay?.state
@@ -496,7 +496,7 @@ internal class HistoryReplayScreen(
         val panels = state?.takeIf { scene != null }?.let(tableScene::seatPanels)
         if (panels == null) seatPanels.clear()
         if (scene != null && shot != null) {
-            context.flush()
+            context.graphics.flush()
             context.enableScissor(bounds.x, bounds.y, bounds.right, bounds.bottom)
             renderer.render(
                 context = context,
@@ -661,7 +661,7 @@ internal class HistoryReplayScreen(
      *
      * @param context 繪製上下文。
      */
-    private fun renderSelectorLabels(context: GuiGraphics) {
+    private fun renderSelectorLabels(context: GuiCanvas) {
         listOf(MinecraftHistoryScreenKeys.REPLAY_VIEW to layout.viewSelector, MinecraftHistoryScreenKeys.REPLAY_HAND to layout.handSelector).forEach { (key, bounds) ->
             val label = Component.translatable(key)
             val y = bounds.y + (bounds.height - FormScreenLayout.VISIBLE_TEXT_HEIGHT) / 2
@@ -674,7 +674,7 @@ internal class HistoryReplayScreen(
      *
      * @param context 繪製上下文。
      */
-    private fun renderSpeedLabel(context: GuiGraphics) {
+    private fun renderSpeedLabel(context: GuiCanvas) {
         val speed = layout.speedSelector()
         val speedLabel = Component.translatable(MinecraftHistoryScreenKeys.REPLAY_SPEED)
         context.drawString(font, speedLabel, speed.x - LABEL_GAP - font.width(speedLabel), speed.y + (speed.height - FormScreenLayout.VISIBLE_TEXT_HEIGHT) / 2, faded(MUTED_COLOR))
@@ -690,7 +690,7 @@ internal class HistoryReplayScreen(
      * @param mouseY 游標垂直座標。
      * @return 游標指著進度條時那一步的說明。沒有時為 null。
      */
-    private fun renderProgress(context: GuiGraphics, replay: HistoryBrowseReplayState?, rows: List<HistoryReplayTransactionList.Row>, mouseX: Int, mouseY: Int): List<Component>? {
+    private fun renderProgress(context: GuiCanvas, replay: HistoryBrowseReplayState?, rows: List<HistoryReplayTransactionList.Row>, mouseX: Int, mouseY: Int): List<Component>? {
         val bounds = layout.progress
         val trackTop = bounds.y + (bounds.height - TRACK_HEIGHT) / 2
         context.fill(bounds.x, trackTop, bounds.right, trackTop + TRACK_HEIGHT, faded(TRACK_COLOR))
@@ -727,7 +727,7 @@ internal class HistoryReplayScreen(
      * @param context 繪製上下文。
      * @param replay 目前回放。
      */
-    private fun renderCounter(context: GuiGraphics, replay: HistoryBrowseReplayState?) {
+    private fun renderCounter(context: GuiCanvas, replay: HistoryBrowseReplayState?) {
         val stepCount = replay?.stepCount ?: return
         val text = Component.translatable(MinecraftHistoryScreenKeys.REPLAY_COUNTER, replay.step, stepCount - 1)
         val right = layout.speedSelector().x - LABEL_GAP * 2 - font.width(Component.translatable(MinecraftHistoryScreenKeys.REPLAY_SPEED))
@@ -742,7 +742,7 @@ internal class HistoryReplayScreen(
      * @param context 繪製上下文。
      * @param replay 目前回放。
      */
-    private fun renderRoundNumber(context: GuiGraphics, replay: HistoryBrowseReplayState?) {
+    private fun renderRoundNumber(context: GuiCanvas, replay: HistoryBrowseReplayState?) {
         val bounds = HistoryPageFrame(windowWidth = width, windowHeight = height).footerSlot(1)
         HistoryPaging.renderRange(
             context = context,
@@ -986,7 +986,7 @@ internal class HistoryReplayScreen(
      * @param mouseY 游標垂直座標。
      * @return 游標指著的內容提示。沒有時為 null。
      */
-    private fun renderSettlement(context: GuiGraphics, replay: HistoryBrowseReplayState?, mouseX: Int, mouseY: Int): List<Component>? {
+    private fun renderSettlement(context: GuiCanvas, replay: HistoryBrowseReplayState?, mouseX: Int, mouseY: Int): List<Component>? {
         val scene = layout.scene
         val bottom = layout.controlBar?.y ?: scene.bottom
         val available = settlementCard.available(replay)

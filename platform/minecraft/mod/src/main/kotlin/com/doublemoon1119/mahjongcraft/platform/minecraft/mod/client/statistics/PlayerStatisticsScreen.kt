@@ -6,6 +6,8 @@ import com.doublemoon1119.mahjongcraft.format.protocol.message.StatisticsHumanFi
 import com.doublemoon1119.mahjongcraft.format.protocol.message.StatisticsSharingActionDto
 import com.doublemoon1119.mahjongcraft.logic.MahjongCraftPlatformApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.MinecraftHistoryScreenKeys
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.GuiCanvas
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.render
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.fitClientText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.ControlTooltip
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.CycleButtonInput
@@ -23,7 +25,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.pane
 import com.doublemoon1119.mahjongcraft.platform.minecraft.statistics.MinecraftStatisticsScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.statistics.PlayerStatisticsItemDisplayRegistry
 import net.minecraft.client.gui.Font
-import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.components.Tooltip
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipPositioner
@@ -338,7 +339,7 @@ internal class PlayerStatisticsScreen(
     /** 以分鐘表示的時間，不足一分鐘算一分鐘。 */
     private fun ceilMinutes(duration: Duration): Int = ceil(duration.toDouble(DurationUnit.MINUTES)).toInt()
 
-    override fun render(context: GuiGraphics, mouseX: Int, mouseY: Int, delta: Float) {
+    override fun render(context: GuiCanvas, mouseX: Int, mouseY: Int, delta: Float) {
         val pointerX = dropdown.pointer(mouseX)
         val pointerY = dropdown.pointer(mouseY)
         val layout = layout
@@ -376,7 +377,7 @@ internal class PlayerStatisticsScreen(
     private var tileTooltip: List<Component>? = null
 
     /** 繪製可捲動的卡片與捲軸。 */
-    private fun renderCards(context: GuiGraphics, layout: PlayerStatisticsLayout, pointerX: Int, pointerY: Int, delta: Float) {
+    private fun renderCards(context: GuiCanvas, layout: PlayerStatisticsLayout, pointerX: Int, pointerY: Int, delta: Float) {
         val contentHeight = cardsHeight(layout)
         scrolling.clamp(layout = layout, contentHeight = contentHeight)
         val offset = contentOffset(layout)

@@ -1,10 +1,10 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.GuiCanvas
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.fitClientText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.text.MarqueeState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.text.MarqueeText
 import net.minecraft.client.gui.Font
-import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.network.chat.Component
 
 /** 各畫面共用的文字與線條繪製：標題、頁籤底線、分隔線、標籤與狀態文字。 */
@@ -41,7 +41,7 @@ internal object ScreenRendering {
      * @param title 標題文字。
      * @param windowWidth 視窗寬度。
      */
-    fun title(context: GuiGraphics, textRenderer: Font, title: Component, windowWidth: Int) {
+    fun title(context: GuiCanvas, textRenderer: Font, title: Component, windowWidth: Int) {
         context.drawCenteredString(textRenderer, title, windowWidth / 2, FormScreenLayout.TITLE_Y, FormScreenLayout.TITLE_COLOR)
     }
 
@@ -51,7 +51,7 @@ internal object ScreenRendering {
      * @param context 畫面繪製情境。
      * @param strip 頁籤列版面。
      */
-    fun tabLine(context: GuiGraphics, strip: TabStripLayout) {
+    fun tabLine(context: GuiCanvas, strip: TabStripLayout) {
         context.fill(strip.left, strip.lineY, strip.right, strip.lineY + 1, TAB_LINE_COLOR)
     }
 
@@ -62,7 +62,7 @@ internal object ScreenRendering {
      * @param layout 畫面版面。
      * @param y 分隔線的 Y 座標。
      */
-    fun divider(context: GuiGraphics, layout: FormScreenLayout, y: Int) {
+    fun divider(context: GuiCanvas, layout: FormScreenLayout, y: Int) {
         context.fill(layout.contentLeft, y, layout.contentRight, y + 1, DIVIDER_COLOR)
     }
 
@@ -81,7 +81,7 @@ internal object ScreenRendering {
      * @return 標籤被截斷且游標停在上面時為標籤全文，供提示框顯示。否則為 null。
      */
     fun label(
-        context: GuiGraphics,
+        context: GuiCanvas,
         textRenderer: Font,
         label: Component,
         x: Int,
@@ -111,7 +111,7 @@ internal object ScreenRendering {
      * @param mouseY 游標的垂直座標。
      */
     fun status(
-        context: GuiGraphics,
+        context: GuiCanvas,
         textRenderer: Font,
         layout: FormScreenLayout,
         message: Component,

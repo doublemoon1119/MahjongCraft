@@ -16,6 +16,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterC
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.isNearTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.toBlockPos
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.background.fillBackground
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.GuiCanvas
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.catalogue.RuleCatalogueScreenController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.character.GuiEntityModelRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.character.RoomFigureArea
@@ -60,7 +61,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.TableLayou
 import com.mojang.authlib.GameProfile
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.Font
-import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.components.Renderable
 import net.minecraft.client.gui.components.Tooltip
 import net.minecraft.client.gui.components.events.GuiEventListener
@@ -523,7 +523,7 @@ class RoomScreen(
         aiStrategyNames.find(key)?.let(Component::translatable) ?: Component.literal(key)
     } ?: Component.literal("AI")
 
-    override fun render(context: GuiGraphics, mouseX: Int, mouseY: Int, delta: Float) {
+    override fun render(context: GuiCanvas, mouseX: Int, mouseY: Int, delta: Float) {
         renderScreenBackground(context, mouseX, mouseY, delta)
         renderContentBackground(context)
         ScreenRendering.title(context, font, title, width)
@@ -708,7 +708,7 @@ class RoomScreen(
      * @param mouseX 游標水平座標，只用於人物看向游標。
      * @param mouseY 游標垂直座標，只用於人物看向游標。
      */
-    private fun renderRoom(context: GuiGraphics, mouseX: Int, mouseY: Int) {
+    private fun renderRoom(context: GuiCanvas, mouseX: Int, mouseY: Int) {
         val table = stateStore.tableOccupancy(tableId) ?: return
         when (table.kind) {
             ClientTableOccupancyKind.VACANT -> context.drawCenteredString(font, Component.translatable(MinecraftRoomScreenKeys.EMPTY), width / 2, 70, 0xFFFFFF)
@@ -716,11 +716,11 @@ class RoomScreen(
                 renderPlayingMembers(context, mouseX, mouseY)
                 val grid = playingGrid()
                 context.drawCenteredString(
-                    font,
-                    fitClientText(font, Component.translatable(MinecraftRoomScreenKeys.PLAYING), grid.contentRight - grid.contentLeft),
-                    width / 2,
-                    grid.statusY,
-                    STATUS_COLOR,
+                    font = font,
+                    text = fitClientText(font, Component.translatable(MinecraftRoomScreenKeys.PLAYING), grid.contentRight - grid.contentLeft),
+                    centerX = width / 2,
+                    y = grid.statusY,
+                    color = STATUS_COLOR,
                 )
             }
             ClientTableOccupancyKind.ROOM -> stateStore.roomSnapshot(tableId)?.let { room ->
@@ -747,7 +747,7 @@ class RoomScreen(
      * @param mouseY 游標垂直座標，用於模型預覽朝向。
      */
     private fun renderPlayingMembers(
-        context: GuiGraphics,
+        context: GuiCanvas,
         mouseX: Int,
         mouseY: Int,
     ) {
@@ -770,11 +770,11 @@ class RoomScreen(
             val infoTop = grid.infoTop(gridRow)
             renderMemberAppearance(context, player.playerId, player.isAi, figureArea(grid, x, y, infoTop), mouseX, mouseY)
             context.drawCenteredString(
-                font,
-                fitClientText(font, Component.literal(playerInfoDisplayName(player) { id -> displayNames.resolve(tableId, id.toString(), true) }), grid.cardWidth - 12),
-                x + grid.cardWidth / 2,
-                grid.nameTop(infoTop),
-                0xFFFFFF,
+                font = font,
+                text = fitClientText(font, Component.literal(playerInfoDisplayName(player) { id -> displayNames.resolve(tableId, id.toString(), true) }), grid.cardWidth - 12),
+                centerX = x + grid.cardWidth / 2,
+                y = grid.nameTop(infoTop),
+                color = 0xFFFFFF,
             )
             val rows = infoRows(player)
             val scroll = infoScroll(player.playerId)
@@ -798,18 +798,18 @@ class RoomScreen(
      * @param top 這一列的上緣，也是文字的上緣。
      * @param maxWidth 整列可用的寬度。
      */
-    private fun renderInfoRow(context: GuiGraphics, row: RoomMemberInfoRow, centerX: Int, top: Int, maxWidth: Int) {
+    private fun renderInfoRow(context: GuiCanvas, row: RoomMemberInfoRow, centerX: Int, top: Int, maxWidth: Int) {
         val iconWidth = if (row.icon == null) 0 else INFO_ICON_SIZE + INFO_ICON_GAP
         val rangeWidth = if (row.tileRange == null) 0 else INFO_ICON_GAP * 3 + INFO_RANGE_TILE_WIDTH * 2 + TileFaceRangeSeparator.WIDTH
         val text = fitClientText(font, row.text, (maxWidth - iconWidth - rangeWidth).coerceAtLeast(0))
         var left = centerX - (iconWidth + font.width(text) + rangeWidth) / 2
         val centerY = top + font.lineHeight / 2
         row.icon?.let { icon ->
-            context.pose().pushPose()
-            context.pose().translate(left.toFloat(), (centerY - INFO_ICON_SIZE / 2).toFloat(), 0f)
-            context.pose().scale(INFO_ICON_SIZE / ITEM_ICON_SIZE, INFO_ICON_SIZE / ITEM_ICON_SIZE, 1f)
+            context.pushPose()
+            context.translate(left.toFloat(), (centerY - INFO_ICON_SIZE / 2).toFloat())
+            context.scale(INFO_ICON_SIZE / ITEM_ICON_SIZE, INFO_ICON_SIZE / ITEM_ICON_SIZE)
             context.renderItem(icon, 0, 0)
-            context.pose().popPose()
+            context.popPose()
             left += iconWidth
         }
         context.drawString(font, text, left, top, row.color)
@@ -880,7 +880,7 @@ class RoomScreen(
      * @param mouseY 游標垂直座標，用於模型預覽朝向。
      */
     private fun renderMembers(
-        context: GuiGraphics,
+        context: GuiCanvas,
         playerIds: List<Uuid>,
         aiIds: Set<Uuid>,
         memberStatus: MemberStatus,
@@ -908,11 +908,11 @@ class RoomScreen(
             val statusTop = grid.statusTop(row)
             renderMemberAppearance(context, playerId, ai, figureArea(grid, x, y, statusTop), mouseX, mouseY)
             context.drawCenteredString(
-                font,
-                fitClientText(font, memberName(playerId, ai), grid.cardWidth - 12),
-                x + grid.cardWidth / 2,
-                grid.nameTop(statusTop),
-                0xFFFFFF,
+                font = font,
+                text = fitClientText(font, memberName(playerId, ai), grid.cardWidth - 12),
+                centerX = x + grid.cardWidth / 2,
+                y = grid.nameTop(statusTop),
+                color = 0xFFFFFF,
             )
             val status = when (memberStatus) {
                 MemberStatus.Playing -> null
@@ -942,7 +942,7 @@ class RoomScreen(
      * @param mouseY 游標垂直座標，用於模型朝向。
      */
     private fun renderMemberAppearance(
-        context: GuiGraphics,
+        context: GuiCanvas,
         playerId: Uuid,
         ai: Boolean,
         area: RoomFigureArea,
@@ -1008,7 +1008,7 @@ class RoomScreen(
      * @param context 畫面繪製情境。
      * @param grid 成員卡片版面幾何。
      */
-    private fun renderMemberGridScrollbar(context: GuiGraphics, grid: RoomMemberGridLayout) {
+    private fun renderMemberGridScrollbar(context: GuiCanvas, grid: RoomMemberGridLayout) {
         if (grid.scrollbar.maximumScroll == 0) return
         VerticalScrollbar.render(context, grid.scrollbarLeft, grid.scrollbar)
     }
@@ -1038,7 +1038,7 @@ class RoomScreen(
      * @param isAi 是否使用 AI 外觀。
      * @param area 卡片上畫人物的範圍與放大倍數。
      */
-    private fun renderPortrait(context: GuiGraphics, playerId: Uuid, isAi: Boolean, area: RoomFigureArea) {
+    private fun renderPortrait(context: GuiCanvas, playerId: Uuid, isAi: Boolean, area: RoomFigureArea) {
         if (area.portraitSize == 0) return
         portraitRenderer.render(
             playerId = playerId,
@@ -1048,7 +1048,7 @@ class RoomScreen(
             size = area.portraitSize.toFloat(),
             alpha = 1f,
             z = 200f,
-            matrices = context.pose(),
+            matrices = context.graphics.pose(),
             consumers = Minecraft.getInstance().renderBuffers().bufferSource(),
         )
     }

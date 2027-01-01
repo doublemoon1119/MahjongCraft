@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tile
 
 import com.doublemoon1119.mahjongcraft.logic.base.RelativeDirection
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.GuiCanvas
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongClientConfigStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.TableOperationScreen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.guiCursorX
@@ -11,7 +12,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.Mahjon
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftHudKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.layout.DiscardSource
 import net.minecraft.client.Minecraft
-import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.network.chat.Component
 import net.minecraft.world.phys.EntityHitResult
 import kotlin.uuid.toKotlinUuid
@@ -35,7 +35,7 @@ class DiscardSourceHudRenderer(
      *
      * @param context 本幀繪製環境。
      */
-    fun render(context: GuiGraphics) {
+    fun render(context: GuiCanvas) {
         if (!configStore.current.presentationVisibility.discardSourceEnabled) return
         val client = Minecraft.getInstance()
         val tile = (client.hitResult as? EntityHitResult)?.entity as? MahjongTileEntity ?: return

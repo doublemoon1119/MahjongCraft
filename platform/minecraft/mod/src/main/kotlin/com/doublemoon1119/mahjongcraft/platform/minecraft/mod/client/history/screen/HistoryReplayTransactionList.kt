@@ -6,6 +6,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.v0.GameActi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.background.InterfaceBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.MinecraftHistoryScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.background.fillBackground
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.GuiCanvas
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.fitClientText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.CardBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.FormScreenLayout
@@ -16,7 +17,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.His
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryScreenText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.toHistoryAssetKey
 import net.minecraft.client.gui.Font
-import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.network.chat.Component
 
 /**
@@ -51,7 +51,7 @@ internal class HistoryReplayTransactionList(
      * @param replay 目前回放。
      * @param rows 整局的交易列。
      */
-    fun renderCaption(context: GuiGraphics, font: Font, bounds: HistoryScreenLayout.Bounds, replay: HistoryBrowseReplayState?, rows: List<Row>) {
+    fun renderCaption(context: GuiCanvas, font: Font, bounds: HistoryScreenLayout.Bounds, replay: HistoryBrowseReplayState?, rows: List<Row>) {
         replay ?: return
         val row = rows.getOrNull(replay.step - 1)
         val label = if (replay.step == 0) {
@@ -87,7 +87,7 @@ internal class HistoryReplayTransactionList(
      * @return 游標指著的交易提示。沒有時為 null。
      */
     fun render(
-        context: GuiGraphics,
+        context: GuiCanvas,
         font: Font,
         bounds: HistoryScreenLayout.Bounds,
         scrollbarX: Int,
@@ -269,7 +269,7 @@ internal class HistoryReplayTransactionList(
      * @param x 左界。
      * @param y 上界。
      */
-    private fun renderTile(context: GuiGraphics, tile: TileFaceViewDto, x: Int, y: Int) {
+    private fun renderTile(context: GuiCanvas, tile: TileFaceViewDto, x: Int, y: Int) {
         val asset = tile.toHistoryAssetKey(registry = session.tileAssets, registries = session.networkRegistries)
         session.tileFaces.renderGui(context, asset, x, y, SMALL_TILE_WIDTH, SMALL_TILE_HEIGHT, appearance = session.tileAppearance())
     }

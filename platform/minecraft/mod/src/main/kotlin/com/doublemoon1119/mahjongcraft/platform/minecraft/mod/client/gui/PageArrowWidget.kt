@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui
 
-import net.minecraft.client.gui.GuiGraphics
-import net.minecraft.client.gui.components.AbstractButton
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.CanvasButton
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.GuiCanvas
 import net.minecraft.client.gui.components.Tooltip
 import net.minecraft.client.gui.narration.NarrationElementOutput
 import net.minecraft.network.chat.Component
@@ -25,14 +25,14 @@ internal class PageArrowWidget(
     message: Component,
     private val icon: PixelIcon,
     private val action: () -> Unit,
-) : AbstractButton(x, y, width, height, message) {
+) : CanvasButton(x, y, width, height, message) {
     init {
         tooltip = Tooltip.create(message)
     }
 
-    override fun onPress() = action()
+    override fun press() = action()
 
-    override fun renderWidget(context: GuiGraphics, mouseX: Int, mouseY: Int, delta: Float) {
+    override fun renderWidget(context: GuiCanvas, mouseX: Int, mouseY: Int, delta: Float) {
         context.fill(x, y, x + width, y + height, if (isHoveredOrFocused) ACTIVE_BACKGROUND_COLOR else IDLE_BACKGROUND_COLOR)
         PixelIcons.icon(
             context = context,

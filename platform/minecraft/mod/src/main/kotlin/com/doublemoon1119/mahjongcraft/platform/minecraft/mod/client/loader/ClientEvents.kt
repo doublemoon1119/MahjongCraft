@@ -1,12 +1,12 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.GuiCanvas
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.Identifier
 import com.mojang.blaze3d.vertex.PoseStack
 import com.mojang.blaze3d.vertex.VertexFormat
 import net.minecraft.client.Camera
 import net.minecraft.client.KeyMapping
 import net.minecraft.client.Minecraft
-import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.client.multiplayer.ClientLevel
 import net.minecraft.client.player.LocalPlayer
@@ -108,7 +108,7 @@ interface ClientEvents {
      *
      * @param listener 收到本幀繪製環境的處理。
      */
-    fun onHudRenderBeforeChat(listener: (GuiGraphics) -> Unit)
+    fun onHudRenderBeforeChat(listener: (GuiCanvas) -> Unit)
 
     /**
      * 條件成立期間不畫原版的準星、快捷欄、生命、飢餓、經驗與座騎的狀態。聊天欄、玩家列表與其他模組的介面照常顯示。
@@ -129,7 +129,7 @@ interface ClientEvents {
      *
      * @param listener 收到畫面、本幀繪製環境與滑鼠的 GUI 座標。
      */
-    fun onScreenRenderAfter(listener: (Screen, GuiGraphics, Int, Int) -> Unit)
+    fun onScreenRenderAfter(listener: (Screen, GuiCanvas, Int, Int) -> Unit)
 
     /**
      * 每一幀繪製除錯用線條之前，可以把線框畫進世界。

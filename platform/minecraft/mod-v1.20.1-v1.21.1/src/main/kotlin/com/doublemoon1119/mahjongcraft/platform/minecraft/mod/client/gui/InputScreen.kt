@@ -1,10 +1,12 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.GuiCanvas
+import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.network.chat.Component
 
 /**
- * [MahjongScreen] 的基底，讓畫面以相同的寫法處理滑鼠按鍵與鍵盤。
+ * [MahjongScreen] 的基底，讓畫面以相同的寫法繪製，並處理滑鼠按鍵與鍵盤。
  *
  * - 原版方法收到的事件，在不同 Minecraft 版本有不同的型別。畫面改為覆寫這裡的方法，由這個類別轉接到原版方法。
  * - 沒有處理的輸入要呼叫這裡的預設實作，交給原版與畫面中的元件。
@@ -12,6 +14,18 @@ import net.minecraft.network.chat.Component
  * @param title 畫面標題。
  */
 abstract class InputScreen(title: Component) : Screen(title) {
+    /**
+     * 畫出畫面。預設只畫原版的背景與元件。
+     *
+     * @param context 繪製環境。
+     * @param mouseX 滑鼠的水平位置。
+     * @param mouseY 滑鼠的垂直位置。
+     * @param delta 這一幀的時間進度。
+     */
+    open fun render(context: GuiCanvas, mouseX: Int, mouseY: Int, delta: Float) = super.render(context.graphics, mouseX, mouseY, delta)
+
+    final override fun render(graphics: GuiGraphics, mouseX: Int, mouseY: Int, delta: Float) = render(GuiCanvas(graphics), mouseX, mouseY, delta)
+
     final override fun mouseClicked(mouseX: Double, mouseY: Double, button: Int): Boolean = mouseButtonPressed(mouseX, mouseY, button)
 
     final override fun mouseDragged(mouseX: Double, mouseY: Double, button: Int, deltaX: Double, deltaY: Double): Boolean = mouseButtonDragged(mouseX, mouseY, button, deltaX, deltaY)

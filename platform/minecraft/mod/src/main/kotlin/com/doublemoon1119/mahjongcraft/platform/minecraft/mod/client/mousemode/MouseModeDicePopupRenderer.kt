@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.background.InterfaceBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.background.fillBackground
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.GuiCanvas
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongClientConfigStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.MouseModeCameraView
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.MouseModeHook
@@ -11,9 +12,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.fra
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.DiceRollPresentationEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongDiceEntity
 import com.mojang.blaze3d.platform.Lighting
-import com.mojang.blaze3d.systems.RenderSystem
 import net.minecraft.client.Minecraft
-import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.navigation.ScreenRectangle
 import net.minecraft.client.renderer.LightTexture
 import net.minecraft.world.phys.AABB
@@ -32,7 +31,7 @@ class MouseModeDicePopupRenderer(private val configStore: MahjongClientConfigSto
      *
      * @param context 本次 GUI 繪製環境。
      */
-    fun render(context: GuiGraphics) {
+    fun render(context: GuiCanvas) {
         val client = Minecraft.getInstance()
         val level = client.level ?: return
         if (!MouseModeHook.isAway() || !configStore.current.presentationVisibility.diceResultEnabled) return
@@ -59,7 +58,7 @@ class MouseModeDicePopupRenderer(private val configStore: MahjongClientConfigSto
      * @param width 提示的寬度。
      * @return 畫面上的範圍。
      */
-    private fun areaOf(context: GuiGraphics, view: MouseModeCameraView, dice: List<AABB>, width: Int): ScreenRectangle {
+    private fun areaOf(context: GuiCanvas, view: MouseModeCameraView, dice: List<AABB>, width: Int): ScreenRectangle {
         val points = dice.flatMap { box ->
             listOf(box.minX, box.maxX).flatMap { x ->
                 listOf(box.minZ, box.maxZ).mapNotNull { z -> view.shot.screenPosition(x, box.maxY, z, view.aspect) }
@@ -100,40 +99,38 @@ class MouseModeDicePopupRenderer(private val configStore: MahjongClientConfigSto
          * @param points 依骰子順序排列的點數。
          * @param frame 動畫狀態。
          */
-        internal fun draw(context: GuiGraphics, area: ScreenRectangle, points: List<Int>, frame: DiceRollPanel.Frame) {
+        internal fun draw(context: GuiCanvas, area: ScreenRectangle, points: List<Int>, frame: DiceRollPanel.Frame) {
             val client = Minecraft.getInstance()
             val centerX = area.left() + area.width() / 2f
             val centerY = area.top() + area.height() / 2f
-            context.setColor(1f, 1f, 1f, frame.opacity)
-            RenderSystem.enableBlend()
-            context.fillBackground(
-                background = InterfaceBackground.WORLD_DICE,
-                left = area.left(),
-                top = area.top(),
-                right = area.right(),
-                bottom = area.bottom(),
-                color = WorldPanelRenderer.withAlpha(DiceRollPanel.PANEL_RGB, DiceRollPanel.PANEL_BASE_ALPHA),
-            )
-            val text = DiceRollPanel.totalText(points)
-            context.drawString(
-                client.font,
-                text,
-                (centerX - client.font.width(text) / 2f).roundToInt(),
-                (centerY + DiceRollPanel.TOTAL_TEXT_Y).roundToInt(),
-                DiceRollPanel.TOTAL_TEXT_RGB,
-            )
-            context.flush()
-            context.setColor(1f, 1f, 1f, 1f)
-            val matrices = context.pose()
+            context.tinted(frame.opacity) {
+                context.fillBackground(
+                    background = InterfaceBackground.WORLD_DICE,
+                    left = area.left(),
+                    top = area.top(),
+                    right = area.right(),
+                    bottom = area.bottom(),
+                    color = WorldPanelRenderer.withAlpha(DiceRollPanel.PANEL_RGB, DiceRollPanel.PANEL_BASE_ALPHA),
+                )
+                val text = DiceRollPanel.totalText(points)
+                context.drawString(
+                    font = client.font,
+                    text = text,
+                    x = (centerX - client.font.width(text) / 2f).roundToInt(),
+                    y = (centerY + DiceRollPanel.TOTAL_TEXT_Y).roundToInt(),
+                    color = DiceRollPanel.TOTAL_TEXT_RGB,
+                )
+            }
+            val matrices = context.graphics.pose()
             matrices.pushPose()
             matrices.translate(centerX, centerY, DICE_Z)
             // 畫面的 Z 往觀看者，與面板座標相反。
             matrices.scale(1f, 1f, -1f)
             // 骰子正對畫面，光也從正面照，點數那一面才不會偏暗。
             Lighting.setupForFlatItems()
-            DiceRollPanel.renderDice(client.itemRenderer, points, frame.diceScale, matrices, context.bufferSource(), LightTexture.FULL_BRIGHT)
+            DiceRollPanel.renderDice(client.itemRenderer, points, frame.diceScale, matrices, context.graphics.bufferSource(), LightTexture.FULL_BRIGHT)
             matrices.popPose()
-            context.flush()
+            context.graphics.flush()
             Lighting.setupFor3DItems()
         }
     }

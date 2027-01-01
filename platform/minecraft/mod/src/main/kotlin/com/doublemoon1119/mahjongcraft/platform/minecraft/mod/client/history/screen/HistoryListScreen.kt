@@ -8,6 +8,7 @@ import com.doublemoon1119.mahjongcraft.format.protocol.message.HistorySortFieldD
 import com.doublemoon1119.mahjongcraft.platform.minecraft.background.InterfaceBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.MinecraftHistoryScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.background.fillBackground
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.GuiCanvas
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.fitClientText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.ControlTooltip
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.CycleButtonInput
@@ -34,7 +35,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.que
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.translationKey
 import net.minecraft.ChatFormatting
 import net.minecraft.client.Minecraft
-import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.components.Button
 import net.minecraft.client.gui.components.Tooltip
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipPositioner
@@ -362,7 +362,7 @@ internal class HistoryListScreen(
         session.controller.updateQuery(query.copy(sortDirection = direction).normalized())
     }
 
-    override fun render(context: GuiGraphics, mouseX: Int, mouseY: Int, delta: Float) {
+    override fun render(context: GuiCanvas, mouseX: Int, mouseY: Int, delta: Float) {
         val pointerX = dropdown.pointer(mouseX)
         val pointerY = dropdown.pointer(mouseY)
         renderScreenBackground(context, mouseX, mouseY, delta)
@@ -467,7 +467,7 @@ internal class HistoryListScreen(
      * @param mouseX 游標水平座標。
      * @param mouseY 游標垂直座標。
      */
-    private fun renderEntries(context: GuiGraphics, entries: List<HistoryMatchSummaryDto>, mouseX: Int, mouseY: Int) {
+    private fun renderEntries(context: GuiCanvas, entries: List<HistoryMatchSummaryDto>, mouseX: Int, mouseY: Int) {
         var hover: List<Component>? = null
         var y = layout.contentTop - scroll.toInt()
         entries.forEach { entry ->
@@ -539,7 +539,7 @@ internal class HistoryListScreen(
      * @param context 畫面繪製上下文。
      * @param entries 目前顯示的對局摘要。
      */
-    private fun renderScrollbar(context: GuiGraphics, entries: List<HistoryMatchSummaryDto>) {
+    private fun renderScrollbar(context: GuiCanvas, entries: List<HistoryMatchSummaryDto>) {
         val scrollbar = layout.scrollbar(contentHeight(entries), scroll)
         if (scrollbar.maximumScroll == 0 || !layout.hasContent) return
         VerticalScrollbar.render(context, layout.scrollbarBounds.x, scrollbar)

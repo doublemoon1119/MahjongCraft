@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.room
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.room.v0.GameConfigEditorSpec
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.GuiCanvas
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.fitClientText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.MahjongScreen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.PixelIcon
@@ -12,7 +13,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.optionText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.MinecraftRoomScreenKeys
 import com.mojang.blaze3d.platform.InputConstants
 import net.minecraft.ChatFormatting
-import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.components.Button
 import net.minecraft.client.gui.components.Tooltip
 import net.minecraft.client.gui.screens.Screen
@@ -191,21 +191,21 @@ internal class MultiChoiceScreen(
 
     override fun isPauseScreen(): Boolean = false
 
-    override fun render(context: GuiGraphics, mouseX: Int, mouseY: Int, delta: Float) {
+    override fun render(context: GuiCanvas, mouseX: Int, mouseY: Int, delta: Float) {
         renderScreenBackground(context, mouseX, mouseY, delta)
         renderContentBackground(context)
         val layout = layout()
         ScreenRendering.title(context, font, fitClientText(font, title, layout.contentWidth), width)
         context.drawCenteredString(
-            font,
-            fitClientText(
+            font = font,
+            text = fitClientText(
                 textRenderer = font,
                 text = Component.translatable(MinecraftRoomScreenKeys.SELECTION_LIMITS, selected.size, editor.minimumCount, editor.maximumCount),
                 maximumWidth = layout.contentWidth,
             ),
-            width / 2,
-            layout.countY,
-            COUNT_COLOR,
+            centerX = width / 2,
+            y = layout.countY,
+            color = COUNT_COLOR,
         )
         val hoveredIndex = layout.optionAt(mouseX.toDouble(), mouseY.toDouble())
         editor.optionIds.drop(scroll.index).take(layout.visibleCount).forEachIndexed { index, optionId ->
@@ -216,11 +216,11 @@ internal class MultiChoiceScreen(
             if (hovered && checkbox?.active == true) context.fill(area.left, area.top, area.right, area.bottom, HOVER_COLOR)
             if (checkbox != null) checkbox.outlined = hovered && checkbox.active
             context.drawString(
-                font,
-                fitClientText(font, editor.optionText(optionId), layout.labelWidth),
-                layout.contentLeft,
-                layout.rowTop(index) + (BUTTON_HEIGHT - VISIBLE_TEXT_HEIGHT) / 2,
-                if (checkbox?.active == true) LABEL_COLOR else DISABLED_LABEL_COLOR,
+                font = font,
+                text = fitClientText(font, editor.optionText(optionId), layout.labelWidth),
+                x = layout.contentLeft,
+                y = layout.rowTop(index) + (BUTTON_HEIGHT - VISIBLE_TEXT_HEIGHT) / 2,
+                color = if (checkbox?.active == true) LABEL_COLOR else DISABLED_LABEL_COLOR,
             )
         }
         val bar = layout.scrollbar
