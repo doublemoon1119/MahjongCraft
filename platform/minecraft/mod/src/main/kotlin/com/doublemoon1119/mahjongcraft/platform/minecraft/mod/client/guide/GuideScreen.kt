@@ -27,6 +27,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.resourceId
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.MinecraftTileAssetRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.TileDisplayNameRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.toAssetKey
+import com.mojang.blaze3d.platform.InputConstants
 import net.minecraft.ChatFormatting
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.GuiGraphics
@@ -39,7 +40,6 @@ import net.minecraft.network.chat.Component
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.util.FormattedCharSequence
 import net.minecraft.world.item.ItemStack
-import org.lwjgl.glfw.GLFW
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
@@ -559,14 +559,14 @@ internal class GuideScreen(
     }
 
     override fun mouseClicked(mouseX: Double, mouseY: Double, button: Int): Boolean {
-        if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT &&
+        if (button == InputConstants.MOUSE_BUTTON_LEFT &&
             layout.onScrollbar(mouseX, mouseY) &&
             scroll.press(mouseY = mouseY, layout = layout, contentHeight = content.height)
         ) {
             return true
         }
         if (super.mouseClicked(mouseX, mouseY, button)) return true
-        if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT && layout.inContent(mouseX, mouseY)) {
+        if (button == InputConstants.MOUSE_BUTTON_LEFT && layout.inContent(mouseX, mouseY)) {
             val originY = layout.contentTop - scroll.offset
             val index = content.elements.indices.firstOrNull { index ->
                 val element = content.elements[index]
@@ -586,7 +586,7 @@ internal class GuideScreen(
     }
 
     override fun mouseDragged(mouseX: Double, mouseY: Double, button: Int, deltaX: Double, deltaY: Double): Boolean {
-        if (button != GLFW.GLFW_MOUSE_BUTTON_LEFT) return super.mouseDragged(mouseX, mouseY, button, deltaX, deltaY)
+        if (button != InputConstants.MOUSE_BUTTON_LEFT) return super.mouseDragged(mouseX, mouseY, button, deltaX, deltaY)
         if (scroll.drag(mouseY = mouseY, layout = layout, contentHeight = content.height)) return true
         val index = draggingScene ?: return super.mouseDragged(mouseX, mouseY, button, deltaX, deltaY)
         yawOffsets[index] = ((yawOffsets[index] ?: 0f) + deltaX.toFloat() * DEGREES_PER_PIXEL) % FULL_TURN_DEGREES
@@ -594,7 +594,7 @@ internal class GuideScreen(
     }
 
     override fun mouseReleased(mouseX: Double, mouseY: Double, button: Int): Boolean {
-        if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
+        if (button == InputConstants.MOUSE_BUTTON_LEFT) {
             val wasDraggingScene = draggingScene != null
             draggingScene = null
             if (scroll.release() || wasDraggingScene) return true

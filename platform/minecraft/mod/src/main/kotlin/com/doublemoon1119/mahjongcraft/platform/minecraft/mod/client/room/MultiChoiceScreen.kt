@@ -10,6 +10,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.scroll.
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.scroll.VerticalScrollbar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.optionText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.MinecraftRoomScreenKeys
+import com.mojang.blaze3d.platform.InputConstants
 import net.minecraft.ChatFormatting
 import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.components.Button
@@ -18,7 +19,6 @@ import net.minecraft.client.gui.screens.Screen
 import net.minecraft.network.chat.CommonComponents
 import net.minecraft.network.chat.Component
 import net.minecraft.util.FormattedCharSequence
-import org.lwjgl.glfw.GLFW
 
 /**
  * 編輯單一多選欄位：一列一個選項，名稱靠左、按鈕外觀的勾選方塊靠右，整列都可以點。
@@ -162,7 +162,7 @@ internal class MultiChoiceScreen(
         if (scroll.handlePress(button, layout.isOverScrollbar(mouseX, mouseY), mouseY, layout.scrollbar, ::init)) return true
         if (super.mouseClicked(mouseX, mouseY, button)) return true
         val index = layout.optionAt(mouseX, mouseY)
-        if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT && index != null) {
+        if (button == InputConstants.MOUSE_BUTTON_LEFT && index != null) {
             val checkbox = checkboxes[editor.optionIds[index]]
             if (checkbox?.active == true) {
                 minecraft?.soundManager?.let(checkbox::playDownSound)

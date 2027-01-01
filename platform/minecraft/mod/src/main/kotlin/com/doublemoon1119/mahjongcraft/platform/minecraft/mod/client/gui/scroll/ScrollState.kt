@@ -1,6 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.scroll
 
-import org.lwjgl.glfw.GLFW
+import com.mojang.blaze3d.platform.InputConstants
 
 /**
  * 可捲動清單目前的捲動位置與 scrollbar 拖曳狀態。統一滾輪、拖曳與版面重建收斂共用的行為，
@@ -86,7 +86,7 @@ internal class ScrollState {
      * @return 是否由 scrollbar 處理。
      */
     fun handlePress(button: Int, overScrollbar: Boolean, mouseY: Double, layout: ScrollbarLayout, onScrolled: () -> Unit): Boolean {
-        if (button != GLFW.GLFW_MOUSE_BUTTON_LEFT || !overScrollbar) return false
+        if (button != InputConstants.MOUSE_BUTTON_LEFT || !overScrollbar) return false
         if (beginDrag(mouseY, layout)) onScrolled()
         return true
     }
@@ -101,7 +101,7 @@ internal class ScrollState {
      * @return 是否由 scrollbar 處理。
      */
     fun handleDrag(button: Int, mouseY: Double, layout: () -> ScrollbarLayout, onScrolled: () -> Unit): Boolean {
-        if (button != GLFW.GLFW_MOUSE_BUTTON_LEFT || !dragging) return false
+        if (button != InputConstants.MOUSE_BUTTON_LEFT || !dragging) return false
         if (dragTo(mouseY, layout())) onScrolled()
         return true
     }
@@ -113,7 +113,7 @@ internal class ScrollState {
      * @return 放開的是否為拖曳 scrollbar 中的左鍵。
      */
     fun handleRelease(button: Int): Boolean {
-        if (button != GLFW.GLFW_MOUSE_BUTTON_LEFT) return false
+        if (button != InputConstants.MOUSE_BUTTON_LEFT) return false
         val handled = dragging
         endDrag()
         return handled

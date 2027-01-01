@@ -23,6 +23,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.His
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryScreenText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistorySummaryLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.translationKey
+import com.mojang.blaze3d.platform.InputConstants
 import net.minecraft.ChatFormatting
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.GuiGraphics
@@ -32,7 +33,6 @@ import net.minecraft.client.resources.sounds.SimpleSoundInstance
 import net.minecraft.network.chat.Component
 import net.minecraft.sounds.SoundEvents
 import net.minecraft.util.FormattedCharSequence
-import org.lwjgl.glfw.GLFW
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
@@ -150,7 +150,7 @@ internal class HistorySummaryScreen(
      */
     override fun mouseClicked(mouseX: Double, mouseY: Double, button: Int): Boolean {
         val detail = detail()
-        if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT &&
+        if (button == InputConstants.MOUSE_BUTTON_LEFT &&
             layout.isOverScrollbar(mouseX, mouseY) &&
             scrolling.press(mouseY = mouseY, layout = layout, contentHeight = contentHeight(detail))
         ) {
@@ -160,7 +160,7 @@ internal class HistorySummaryScreen(
         if (detail != null && layout.containsContent(mouseX, mouseY)) {
             placeContentButtons(detail)
             if (copyButton.mouseClicked(mouseX, mouseY, button) || ruleSettingsButton.mouseClicked(mouseX, mouseY, button)) return true
-            if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
+            if (button == InputConstants.MOUSE_BUTTON_LEFT) {
                 val offset = scrollOffset(detail)
                 rows(detail).filterIsInstance<RoundRow>().firstOrNull { layout.containsRow(mouseX, mouseY, rowTop(it, offset), it.height) }?.let { row ->
                     playClickSound()
@@ -197,7 +197,7 @@ internal class HistorySummaryScreen(
      * @param deltaY 垂直位移。
      * @return 是否處理此輸入。
      */
-    override fun mouseDragged(mouseX: Double, mouseY: Double, button: Int, deltaX: Double, deltaY: Double): Boolean = if (scrolling.isDragging && button == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
+    override fun mouseDragged(mouseX: Double, mouseY: Double, button: Int, deltaX: Double, deltaY: Double): Boolean = if (scrolling.isDragging && button == InputConstants.MOUSE_BUTTON_LEFT) {
         updateDrag(mouseY)
         true
     } else {
@@ -213,7 +213,7 @@ internal class HistorySummaryScreen(
      * @return 是否處理此輸入。
      */
     override fun mouseReleased(mouseX: Double, mouseY: Double, button: Int): Boolean {
-        val handled = scrolling.release() && button == GLFW.GLFW_MOUSE_BUTTON_LEFT
+        val handled = scrolling.release() && button == InputConstants.MOUSE_BUTTON_LEFT
         return handled || super.mouseReleased(mouseX, mouseY, button)
     }
 

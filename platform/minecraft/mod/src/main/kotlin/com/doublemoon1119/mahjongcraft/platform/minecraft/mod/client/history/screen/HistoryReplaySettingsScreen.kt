@@ -11,12 +11,12 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.Restart
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.ScreenRendering
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.scroll.ScrollState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.scroll.VerticalScrollbar
+import com.mojang.blaze3d.platform.InputConstants
 import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.components.Tooltip
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipPositioner
 import net.minecraft.network.chat.Component
 import net.minecraft.util.FormattedCharSequence
-import org.lwjgl.glfw.GLFW
 
 /**
  * 牌譜回放的設定子頁，例如可見性與音效：每列左邊是名稱、右邊是選擇器，改了立即生效，可以用標題列分段。
@@ -188,7 +188,7 @@ internal abstract class HistoryReplaySettingsScreen(
 
     override fun keyPressed(keyCode: Int, scanCode: Int, modifiers: Int): Boolean {
         if (dropdown.keyPressed(font, height, keyCode)) return true
-        if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
+        if (keyCode == InputConstants.KEY_ESCAPE) {
             onClose()
             return true
         }

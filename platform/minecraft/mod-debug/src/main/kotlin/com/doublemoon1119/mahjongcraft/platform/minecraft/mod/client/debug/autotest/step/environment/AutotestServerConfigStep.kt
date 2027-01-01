@@ -20,13 +20,13 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.vanil
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.handbook.MahjongHandbookScreenController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.MinecraftRoomScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftMessageKeys
+import com.mojang.blaze3d.platform.InputConstants
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import net.minecraft.client.gui.screens.ChatScreen
 import net.minecraft.network.chat.Component
 import net.minecraft.network.chat.contents.TranslatableContents
 import org.koin.core.context.GlobalContext
-import org.lwjgl.glfw.GLFW
 import java.nio.file.Files
 
 /**
@@ -106,7 +106,7 @@ internal object AutotestServerConfigStep : AutotestStep {
         client.setScreen(ChatScreen("/$COMMAND "))
         waitClientTicks(SUGGESTION_TICKS)
         // 補全清單在按下 Tab 後才顯示，並填入第一項。
-        client.screen?.keyPressed(GLFW.GLFW_KEY_TAB, 0, 0)
+        client.screen?.keyPressed(InputConstants.KEY_TAB, 0, 0)
         waitClientTicks(SCREEN_SETTLE_TICKS)
         client.gui.chat.clearMessages(false)
         screenshot("server-config-chat-suggestions", keepChat = true)

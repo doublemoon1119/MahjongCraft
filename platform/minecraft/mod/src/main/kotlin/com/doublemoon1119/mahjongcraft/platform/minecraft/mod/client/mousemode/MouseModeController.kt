@@ -87,7 +87,6 @@ import net.minecraft.world.level.ClipContext
 import net.minecraft.world.phys.EntityHitResult
 import net.minecraft.world.phys.HitResult
 import net.minecraft.world.phys.Vec3
-import org.lwjgl.glfw.GLFW
 import kotlin.math.floor
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -376,7 +375,7 @@ class MouseModeController(
             mapping = KeyMapping(
                 MinecraftMouseModeKeys.TOGGLE_KEY,
                 InputConstants.Type.KEYSYM,
-                GLFW.GLFW_KEY_APOSTROPHE,
+                InputConstants.KEY_APOSTROPHE,
                 MinecraftClientConfigScreenKeys.KEY_CATEGORY,
             ),
         )

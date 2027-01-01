@@ -24,13 +24,13 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.GuideScreenController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.TablePresentationEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.DiceRollPresentationEntity
+import com.mojang.blaze3d.platform.InputConstants
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import net.minecraft.server.MinecraftServer
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.phys.Vec3
 import org.koin.core.context.GlobalContext
-import org.lwjgl.glfw.GLFW
 import java.awt.image.BufferedImage
 import java.util.UUID
 import javax.imageio.ImageIO
@@ -118,11 +118,11 @@ internal object AutotestBackgroundsStep : AutotestStep {
         val shots = mutableListOf(capture("hud-1") ?: return)
         if (!check("The scenario list opens", pressButton(MinecraftClientConfigScreenKeys.HUD_LAYOUT_SCENARIO_CALL))) return
         checkShown("hud-scenario-list", InterfaceBackground.DROPDOWN)
-        checkNotNull(client.screen).keyPressed(GLFW.GLFW_KEY_ENTER, 0, 0)
+        checkNotNull(client.screen).keyPressed(InputConstants.KEY_RETURN, 0, 0)
         HUDS.zipWithNext().forEachIndexed { index, (current, next) ->
             if (!check("The HUD list opens", pressButton(current.first))) return
-            checkNotNull(client.screen).keyPressed(GLFW.GLFW_KEY_DOWN, 0, 0)
-            checkNotNull(client.screen).keyPressed(GLFW.GLFW_KEY_ENTER, 0, 0)
+            checkNotNull(client.screen).keyPressed(InputConstants.KEY_DOWN, 0, 0)
+            checkNotNull(client.screen).keyPressed(InputConstants.KEY_RETURN, 0, 0)
             if (!check("The editor switches to HUD ${index + 2}", waitUntil { screenButtons().any { it.message.usesKey(next.first) } })) return
             shots += capture("hud-${index + 2}") ?: return
         }

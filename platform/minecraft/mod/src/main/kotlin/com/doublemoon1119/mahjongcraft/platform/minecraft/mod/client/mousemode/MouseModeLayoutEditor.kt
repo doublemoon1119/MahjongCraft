@@ -7,6 +7,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.hud.
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.ControlTooltip
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.RestartableMarqueeButtonWidget
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mousemode.MinecraftMouseModeKeys
+import com.mojang.blaze3d.platform.InputConstants
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.Font
 import net.minecraft.client.gui.GuiGraphics
@@ -14,7 +15,6 @@ import net.minecraft.client.gui.components.Tooltip
 import net.minecraft.client.gui.navigation.ScreenRectangle
 import net.minecraft.network.chat.CommonComponents
 import net.minecraft.network.chat.Component
-import org.lwjgl.glfw.GLFW
 import kotlin.math.roundToInt
 
 /**
@@ -202,7 +202,7 @@ internal class MouseModeLayoutEditor(
      * @param button 滑鼠按鈕。
      */
     fun mouseClicked(mouseX: Double, mouseY: Double, button: Int) {
-        if (button != GLFW.GLFW_MOUSE_BUTTON_LEFT) return
+        if (button != InputConstants.MOUSE_BUTTON_LEFT) return
         val pressed = controls.firstOrNull { it.x <= mouseX && mouseX < it.x + it.width && it.y <= mouseY && mouseY < it.y + it.height }
         if (pressed != null) {
             pressed.mouseClicked(mouseX, mouseY, button)

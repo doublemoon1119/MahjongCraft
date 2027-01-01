@@ -148,6 +148,8 @@ style:
     forbiddenImports:
       - value: 'org.junit.*'
         reason: 'Use kotlin.test instead of JUnit APIs.'
+      - value: 'org.lwjgl.glfw.*'
+        reason: 'Use the constants of InputConstants, which Minecraft keeps in step with its window library.'
   # Fully qualified names that an import and the simple name can replace.
   UnnecessaryFullyQualifiedName:
     active: true

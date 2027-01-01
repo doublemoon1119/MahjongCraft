@@ -1,8 +1,8 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.mixin.accessor.MouseHandlerAccessor
+import com.mojang.blaze3d.platform.InputConstants
 import net.minecraft.client.Minecraft
-import org.lwjgl.glfw.GLFW
 
 /**
  * 以原版的滑鼠按鍵處理送出一次點擊。
@@ -30,12 +30,12 @@ object AutotestMouse {
      * @param guiY 畫面座標的垂直位置。
      * @param button 要按的按鍵，預設為左鍵。
      */
-    fun click(client: Minecraft, guiX: Int, guiY: Int, button: Int = GLFW.GLFW_MOUSE_BUTTON_LEFT) {
+    fun click(client: Minecraft, guiX: Int, guiY: Int, button: Int = InputConstants.MOUSE_BUTTON_LEFT) {
         val handler = moveTo(client, guiX, guiY)
         pressing = true
         try {
-            handler.`mahjongcraft$onPress`(client.window.window, button, GLFW.GLFW_PRESS, 0)
-            handler.`mahjongcraft$onPress`(client.window.window, button, GLFW.GLFW_RELEASE, 0)
+            handler.`mahjongcraft$onPress`(client.window.window, button, InputConstants.PRESS, 0)
+            handler.`mahjongcraft$onPress`(client.window.window, button, InputConstants.RELEASE, 0)
         } finally {
             pressing = false
         }

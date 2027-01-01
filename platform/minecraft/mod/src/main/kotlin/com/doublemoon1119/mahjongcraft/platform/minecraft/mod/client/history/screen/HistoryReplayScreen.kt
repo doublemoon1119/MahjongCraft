@@ -33,11 +33,11 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.rep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.replay.HistoryReplaySeatViewState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.replay.HistoryReplaySpeed
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.translationKey
+import com.mojang.blaze3d.platform.InputConstants
 import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.components.Tooltip
 import net.minecraft.client.gui.navigation.ScreenRectangle
 import net.minecraft.network.chat.Component
-import org.lwjgl.glfw.GLFW
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.pow
@@ -929,11 +929,11 @@ internal class HistoryReplayScreen(
      */
     override fun mouseClicked(mouseX: Double, mouseY: Double, button: Int): Boolean {
         if (dropdown.mouseClicked(font, height, mouseX, mouseY, button)) return true
-        if (button == GLFW.GLFW_MOUSE_BUTTON_RIGHT && tableScene.viewSeat != null && isOverScene(mouseX, mouseY)) {
+        if (button == InputConstants.MOUSE_BUTTON_RIGHT && tableScene.viewSeat != null && isOverScene(mouseX, mouseY)) {
             drag = HistoryReplayDrag.TURN
             return true
         }
-        if (button == GLFW.GLFW_MOUSE_BUTTON_RIGHT && tableScene.viewSeat == null && zoom > 1f && isOverScene(mouseX, mouseY)) {
+        if (button == InputConstants.MOUSE_BUTTON_RIGHT && tableScene.viewSeat == null && zoom > 1f && isOverScene(mouseX, mouseY)) {
             drag = HistoryReplayDrag.PAN
             return true
         }
@@ -1159,19 +1159,19 @@ internal class HistoryReplayScreen(
     override fun keyPressed(keyCode: Int, scanCode: Int, modifiers: Int): Boolean {
         if (dropdown.keyPressed(font, height, keyCode)) return true
         when (keyCode) {
-            GLFW.GLFW_KEY_SPACE -> togglePlay()
-            GLFW.GLFW_KEY_LEFT, GLFW.GLFW_KEY_RIGHT, GLFW.GLFW_KEY_HOME, GLFW.GLFW_KEY_END -> {
+            InputConstants.KEY_SPACE -> togglePlay()
+            InputConstants.KEY_LEFT, InputConstants.KEY_RIGHT, InputConstants.KEY_HOME, InputConstants.KEY_END -> {
                 // 換步時讓全螢幕的控制區短暫出現，看得到進度。
                 lastActivity = measuringTimeNow()
                 when (keyCode) {
-                    GLFW.GLFW_KEY_LEFT -> previous()
-                    GLFW.GLFW_KEY_RIGHT -> next()
-                    GLFW.GLFW_KEY_HOME -> first()
+                    InputConstants.KEY_LEFT -> previous()
+                    InputConstants.KEY_RIGHT -> next()
+                    InputConstants.KEY_HOME -> first()
                     else -> last()
                 }
             }
-            GLFW.GLFW_KEY_F -> toggleFullscreen()
-            GLFW.GLFW_KEY_ESCAPE -> if (fullscreen) toggleFullscreen() else return super.keyPressed(keyCode, scanCode, modifiers)
+            InputConstants.KEY_F -> toggleFullscreen()
+            InputConstants.KEY_ESCAPE -> if (fullscreen) toggleFullscreen() else return super.keyPressed(keyCode, scanCode, modifiers)
             else -> return super.keyPressed(keyCode, scanCode, modifiers)
         }
         return true

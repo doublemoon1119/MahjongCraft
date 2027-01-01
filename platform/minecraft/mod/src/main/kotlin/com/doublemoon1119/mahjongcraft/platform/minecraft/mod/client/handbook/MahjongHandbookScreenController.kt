@@ -21,7 +21,6 @@ import net.minecraft.network.chat.Component
 import net.minecraft.world.InteractionResultHolder
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.Items
-import org.lwjgl.glfw.GLFW
 
 /**
  * 開啟麻將手冊快捷畫面：按鍵（預設分號）、拿著麻將手冊按右鍵與指令三種入口。
@@ -64,7 +63,7 @@ class MahjongHandbookScreenController internal constructor(
             mapping = KeyMapping(
                 MinecraftHandbookScreenKeys.OPEN_KEY,
                 InputConstants.Type.KEYSYM,
-                GLFW.GLFW_KEY_SEMICOLON,
+                InputConstants.KEY_SEMICOLON,
                 MinecraftClientConfigScreenKeys.KEY_CATEGORY,
             ),
         )

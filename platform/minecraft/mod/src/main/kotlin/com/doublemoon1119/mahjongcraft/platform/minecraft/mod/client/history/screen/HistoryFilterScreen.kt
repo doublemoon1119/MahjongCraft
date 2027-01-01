@@ -25,6 +25,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.cov
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.inputDescriptionKey
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.inputExampleKey
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.translationKey
+import com.mojang.blaze3d.platform.InputConstants
 import net.minecraft.ChatFormatting
 import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.components.AbstractWidget
@@ -34,7 +35,6 @@ import net.minecraft.client.gui.components.Tooltip
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipPositioner
 import net.minecraft.network.chat.Component
 import net.minecraft.util.FormattedCharSequence
-import org.lwjgl.glfw.GLFW
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -520,11 +520,11 @@ internal class HistoryFilterScreen(
 
     override fun keyPressed(keyCode: Int, scanCode: Int, modifiers: Int): Boolean {
         if (dropdown.keyPressed(font, height, keyCode)) return true
-        if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
+        if (keyCode == InputConstants.KEY_ESCAPE) {
             session.backToList()
             return true
         }
-        if (keyCode == GLFW.GLFW_KEY_ENTER) validateAndApply()
+        if (keyCode == InputConstants.KEY_RETURN) validateAndApply()
         return super.keyPressed(keyCode, scanCode, modifiers)
     }
 

@@ -6,6 +6,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.Clie
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.CommandSuggestionListState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.mixin.client.ChatScreenAccessor
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftMessageKeys
+import com.mojang.blaze3d.platform.InputConstants
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.screens.ChatScreen
@@ -13,7 +14,6 @@ import net.minecraft.client.gui.screens.Screen
 import net.minecraft.client.resources.sounds.SimpleSoundInstance
 import net.minecraft.network.chat.Component
 import net.minecraft.sounds.SoundEvents
-import org.lwjgl.glfw.GLFW
 import kotlin.math.floor
 
 /**
@@ -70,7 +70,7 @@ class AutomaticControlStatusHudClicks(
      * @return 點到 HUD 的一列並已處理時為 true。
      */
     private fun mouseClicked(screen: Screen, mouseX: Double, mouseY: Double, button: Int): Boolean {
-        if (button != GLFW.GLFW_MOUSE_BUTTON_LEFT) return false
+        if (button != InputConstants.MOUSE_BUTTON_LEFT) return false
         val target = target(screen, mouseX, mouseY) ?: return false
         val client = Minecraft.getInstance()
         client.soundManager.play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0f))

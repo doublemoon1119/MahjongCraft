@@ -21,6 +21,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.showSystem
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftMessageKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.theme.MinecraftThemeScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.MinecraftTileAssetRegistry
+import com.mojang.blaze3d.platform.InputConstants
 import net.minecraft.ChatFormatting
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.GuiGraphics
@@ -30,7 +31,6 @@ import net.minecraft.client.gui.screens.Screen
 import net.minecraft.client.gui.screens.packs.PackSelectionScreen
 import net.minecraft.network.chat.Component
 import net.minecraft.network.chat.ComponentUtils
-import org.lwjgl.glfw.GLFW
 
 /**
  * 選擇主題的畫面，從客戶端設定開啟。以左右按鈕換主題，下方的預覽立即跟著改變，不必先套用。
@@ -394,18 +394,18 @@ internal class ThemeScreen(
     override fun mouseClicked(mouseX: Double, mouseY: Double, button: Int): Boolean {
         if (super.mouseClicked(mouseX, mouseY, button)) return true
         val inPreview = mouseX >= layout.previewLeft && mouseX < layout.previewRight && mouseY >= layout.previewTop && mouseY < layout.previewBottom
-        draggingScene = button == GLFW.GLFW_MOUSE_BUTTON_LEFT && inPreview && pages[page] is ThemePreviewPage.Scene && pageState?.isVisible == true
+        draggingScene = button == InputConstants.MOUSE_BUTTON_LEFT && inPreview && pages[page] is ThemePreviewPage.Scene && pageState?.isVisible == true
         return draggingScene
     }
 
     override fun mouseDragged(mouseX: Double, mouseY: Double, button: Int, deltaX: Double, deltaY: Double): Boolean {
-        if (!draggingScene || button != GLFW.GLFW_MOUSE_BUTTON_LEFT) return super.mouseDragged(mouseX, mouseY, button, deltaX, deltaY)
+        if (!draggingScene || button != InputConstants.MOUSE_BUTTON_LEFT) return super.mouseDragged(mouseX, mouseY, button, deltaX, deltaY)
         sceneYaw = (sceneYaw + deltaX.toFloat() * DEGREES_PER_PIXEL) % FULL_TURN_DEGREES
         return true
     }
 
     override fun mouseReleased(mouseX: Double, mouseY: Double, button: Int): Boolean {
-        if (draggingScene && button == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
+        if (draggingScene && button == InputConstants.MOUSE_BUTTON_LEFT) {
             draggingScene = false
             return true
         }

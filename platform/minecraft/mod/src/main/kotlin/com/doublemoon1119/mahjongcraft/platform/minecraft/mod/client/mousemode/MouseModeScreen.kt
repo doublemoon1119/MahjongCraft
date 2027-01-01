@@ -17,7 +17,6 @@ import net.minecraft.client.gui.components.Button
 import net.minecraft.client.gui.components.Tooltip
 import net.minecraft.client.gui.navigation.ScreenRectangle
 import net.minecraft.network.chat.Component
-import org.lwjgl.glfw.GLFW
 import kotlin.math.abs
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
@@ -131,7 +130,7 @@ internal class MouseModeScreen(
     val comparesScores: Boolean get() = (held as? HeldPress.OnTable)?.let(::comparesScores) == true
 
     /** 按住的是不是空白處，而且已經按得夠久。 */
-    private fun comparesScores(press: HeldPress.OnTable): Boolean = press.button == GLFW.GLFW_MOUSE_BUTTON_LEFT && press.target.isBlank && measuringTimeNow() - press.pressedAt >= COMPARING_DELAY
+    private fun comparesScores(press: HeldPress.OnTable): Boolean = press.button == InputConstants.MOUSE_BUTTON_LEFT && press.target.isBlank && measuringTimeNow() - press.pressedAt >= COMPARING_DELAY
 
     /** 視窗失去焦點時不再處理按住的東西，回來後放開也不會打出牌。 */
     private fun releaseWithoutFocus() {
@@ -287,7 +286,7 @@ internal class MouseModeScreen(
             }
 
             // 編輯畫面配置時不開啟聊天或設定，也不隱藏介面。
-            editor.isActive && (keyCode == GLFW.GLFW_KEY_F1 || blockedWhileEditing().any { it.matches(keyCode, scanCode) }) -> true
+            editor.isActive && (keyCode == InputConstants.KEY_F1 || blockedWhileEditing().any { it.matches(keyCode, scanCode) }) -> true
 
             controller.settingsKey.matches(keyCode, scanCode) -> {
                 toggleSettings()
@@ -302,13 +301,13 @@ internal class MouseModeScreen(
             }
 
             // 原版只在沒有開啟畫面時處理這個按鍵。
-            keyCode == GLFW.GLFW_KEY_F1 -> {
+            keyCode == InputConstants.KEY_F1 -> {
                 if (heldKeys.add(keyCode)) options.hideGui = !options.hideGui
                 true
             }
 
-            keyCode == GLFW.GLFW_KEY_LEFT || keyCode == GLFW.GLFW_KEY_RIGHT -> {
-                if (heldKeys.add(keyCode)) controller.lookFromNextSeat(clockwise = keyCode == GLFW.GLFW_KEY_LEFT)
+            keyCode == InputConstants.KEY_LEFT || keyCode == InputConstants.KEY_RIGHT -> {
+                if (heldKeys.add(keyCode)) controller.lookFromNextSeat(clockwise = keyCode == InputConstants.KEY_LEFT)
                 true
             }
 
@@ -363,8 +362,8 @@ internal class MouseModeScreen(
             settings.mouseClicked(mouseX, mouseY, button)
             return true
         }
-        if (client == null || button != GLFW.GLFW_MOUSE_BUTTON_LEFT && button != GLFW.GLFW_MOUSE_BUTTON_RIGHT) return super.mouseClicked(mouseX, mouseY, button)
-        val action = if (hidesInterface || button != GLFW.GLFW_MOUSE_BUTTON_LEFT) null else actions.buttonAt(mouseX, mouseY)
+        if (client == null || button != InputConstants.MOUSE_BUTTON_LEFT && button != InputConstants.MOUSE_BUTTON_RIGHT) return super.mouseClicked(mouseX, mouseY, button)
+        val action = if (hidesInterface || button != InputConstants.MOUSE_BUTTON_LEFT) null else actions.buttonAt(mouseX, mouseY)
         if (settings.isOpen && !hidesInterface) {
             settings.close()
             // 點牌桌只收起設定，不會同時打出牌。操作按鈕有時間限制，照常作用。
@@ -384,7 +383,7 @@ internal class MouseModeScreen(
      * @param action 按到的操作按鈕。沒有時為 null。
      */
     private fun press(client: Minecraft, mouseX: Double, mouseY: Double, button: Int, action: Button?) {
-        val left = button == GLFW.GLFW_MOUSE_BUTTON_LEFT
+        val left = button == InputConstants.MOUSE_BUTTON_LEFT
         val seat = if (hidesInterface || !left) null else info.seatAt(mouseX, mouseY)
         if (seat != null && controller.isSpectating) {
             controller.lookFrom(seat)
@@ -437,7 +436,7 @@ internal class MouseModeScreen(
                 // 結算面板上點不同的地方有不同的作用，拖動之後不算點擊。
                 val dragged = abs(mouseX - press.mouseX) > SETTLEMENT_CLICK_TOLERANCE || abs(mouseY - press.mouseY) > SETTLEMENT_CLICK_TOLERANCE
                 if (!press.clickable || !pointsAtTable(mouseX, mouseY) || press.target.settlement && dragged) return
-                if (press.button == GLFW.GLFW_MOUSE_BUTTON_LEFT) controller.releaseTable(client, press.target) else controller.releaseSecondary(client, press.target)
+                if (press.button == InputConstants.MOUSE_BUTTON_LEFT) controller.releaseTable(client, press.target) else controller.releaseSecondary(client, press.target)
             }
         }
     }
@@ -453,7 +452,7 @@ internal class MouseModeScreen(
 
     override fun mouseDragged(mouseX: Double, mouseY: Double, button: Int, deltaX: Double, deltaY: Double): Boolean {
         if (editor.isActive) {
-            if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT) editor.mouseDragged(mouseX, mouseY)
+            if (button == InputConstants.MOUSE_BUTTON_LEFT) editor.mouseDragged(mouseX, mouseY)
             return true
         }
         return settings.mouseDragged(mouseY, button) || super.mouseDragged(mouseX, mouseY, button, deltaX, deltaY)
@@ -474,7 +473,7 @@ internal class MouseModeScreen(
             return
         }
         // 點擊時手稍微晃動不算拖曳。
-        val startsArranging = press is HeldPress.OnTable && press.button == GLFW.GLFW_MOUSE_BUTTON_LEFT && abs(mouseX - press.mouseX) > ARRANGING_TOLERANCE
+        val startsArranging = press is HeldPress.OnTable && press.button == InputConstants.MOUSE_BUTTON_LEFT && abs(mouseX - press.mouseX) > ARRANGING_TOLERANCE
         if (press is HeldPress.OnTable && startsArranging && controller.canArrange(client, press.target)) {
             // 手牌正在讓位時還不能拿起，繼續拖曳時再試一次。已經拖動過，放開時不會打出。
             held = if (controller.startArranging(client, press.target, press.mouseX)) HeldPress.Arranging(press.button) else press.copy(clickable = false)
@@ -483,7 +482,7 @@ internal class MouseModeScreen(
     }
 
     override fun mouseReleased(mouseX: Double, mouseY: Double, button: Int): Boolean {
-        if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
+        if (button == InputConstants.MOUSE_BUTTON_LEFT) {
             settings.endDrag()
             editor.endDrag()
         }

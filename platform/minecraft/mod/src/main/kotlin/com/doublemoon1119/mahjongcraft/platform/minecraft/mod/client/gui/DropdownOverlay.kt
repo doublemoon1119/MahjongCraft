@@ -8,12 +8,12 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.text.Ma
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.text.drawWrappedDescription
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.text.wrapDescription
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftControlTooltipKeys
+import com.mojang.blaze3d.platform.InputConstants
 import net.minecraft.client.gui.Font
 import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.components.AbstractWidget
 import net.minecraft.network.chat.Component
 import net.minecraft.network.chat.FormattedText
-import org.lwjgl.glfw.GLFW
 
 /**
  * 選擇器展開清單中的一個選項。
@@ -226,7 +226,7 @@ internal class DropdownOverlay {
             close()
             return true
         }
-        if (button != GLFW.GLFW_MOUSE_BUTTON_LEFT) return true
+        if (button != InputConstants.MOUSE_BUTTON_LEFT) return true
         layout.optionIndexAt(mouseX, mouseY)?.let { select(list, it) }
         return true
     }
@@ -257,9 +257,9 @@ internal class DropdownOverlay {
     fun keyPressed(textRenderer: Font, windowHeight: Int, keyCode: Int): Boolean {
         val list = open ?: return false
         when (keyCode) {
-            GLFW.GLFW_KEY_ESCAPE -> close()
-            GLFW.GLFW_KEY_UP, GLFW.GLFW_KEY_DOWN -> {
-                val step = if (keyCode == GLFW.GLFW_KEY_DOWN) 1 else -1
+            InputConstants.KEY_ESCAPE -> close()
+            InputConstants.KEY_UP, InputConstants.KEY_DOWN -> {
+                val step = if (keyCode == InputConstants.KEY_DOWN) 1 else -1
                 val next = ((list.highlightedIndex ?: if (step > 0) -1 else list.options.size) + step).coerceIn(0, list.options.lastIndex)
                 list.highlightedIndex = next
                 list.keyboardHighlight = true
@@ -270,7 +270,7 @@ internal class DropdownOverlay {
                     else -> layout.effectiveScroll
                 }
             }
-            GLFW.GLFW_KEY_ENTER, GLFW.GLFW_KEY_KP_ENTER, GLFW.GLFW_KEY_SPACE -> list.highlightedIndex?.let { select(list, it) }
+            InputConstants.KEY_RETURN, InputConstants.KEY_NUMPADENTER, InputConstants.KEY_SPACE -> list.highlightedIndex?.let { select(list, it) }
         }
         return true
     }
