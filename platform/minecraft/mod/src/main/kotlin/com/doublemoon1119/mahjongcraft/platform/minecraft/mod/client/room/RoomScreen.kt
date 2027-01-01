@@ -16,8 +16,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterC
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.isNearTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.toBlockPos
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.background.fillBackground
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.BatchedWorldCanvas
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.GuiCanvas
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.embedded
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.catalogue.RuleCatalogueScreenController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.character.GuiEntityModelRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.character.RoomFigureArea
@@ -1040,17 +1040,19 @@ class RoomScreen(
      */
     private fun renderPortrait(context: GuiCanvas, playerId: Uuid, isAi: Boolean, area: RoomFigureArea) {
         if (area.portraitSize == 0) return
-        portraitRenderer.render(
-            playerId = playerId,
-            isAi = isAi,
-            x = area.portraitLeft.toFloat(),
-            y = area.portraitTop.toFloat(),
-            size = area.portraitSize.toFloat(),
-            alpha = 1f,
-            z = 200f,
-            matrices = context.graphics.pose(),
-            canvas = BatchedWorldCanvas.shared(),
-        )
+        context.embedded { matrices, canvas ->
+            portraitRenderer.render(
+                playerId = playerId,
+                isAi = isAi,
+                x = area.portraitLeft.toFloat(),
+                y = area.portraitTop.toFloat(),
+                size = area.portraitSize.toFloat(),
+                alpha = 1f,
+                z = 200f,
+                matrices = matrices,
+                canvas = canvas,
+            )
+        }
     }
 
     /** 取得房間設定，沒有房間快照時改用進行中對局的設定。兩者皆無時為 null。 */

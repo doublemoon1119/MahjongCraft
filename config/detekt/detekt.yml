@@ -139,6 +139,10 @@ mahjongcraft:
   DirectSystemTime:
     active: true
     excludes: ['**/src/test/**', '**/src/*Test/**', '**/.github/scripts/**']
+  # Code compiled by every Minecraft version draws through GuiCanvas and WorldCanvas.
+  VersionSpecificDrawing:
+    active: true
+    includes: ['**/platform/minecraft/mod/src/main/**']
 
 style:
   active: true

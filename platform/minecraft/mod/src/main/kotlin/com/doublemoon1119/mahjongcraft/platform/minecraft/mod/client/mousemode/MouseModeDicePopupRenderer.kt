@@ -3,7 +3,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode
 import com.doublemoon1119.mahjongcraft.platform.minecraft.background.InterfaceBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.background.fillBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.GuiCanvas
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.WorldCanvas
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.frontLit
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongClientConfigStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.MouseModeCameraView
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.MouseModeHook
@@ -12,7 +12,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.framePartialTick
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.DiceRollPresentationEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongDiceEntity
-import com.mojang.blaze3d.platform.Lighting
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.navigation.ScreenRectangle
 import net.minecraft.client.renderer.LightTexture
@@ -122,17 +121,13 @@ class MouseModeDicePopupRenderer(private val configStore: MahjongClientConfigSto
                     color = DiceRollPanel.TOTAL_TEXT_RGB,
                 )
             }
-            val matrices = context.graphics.pose()
-            matrices.pushPose()
-            matrices.translate(centerX, centerY, DICE_Z)
-            // 畫面的 Z 往觀看者，與面板座標相反。
-            matrices.scale(1f, 1f, -1f)
             // 骰子正對畫面，光也從正面照，點數那一面才不會偏暗。
-            Lighting.setupForFlatItems()
-            DiceRollPanel.renderDice(points, frame.diceScale, matrices, WorldCanvas(context.graphics.bufferSource()), LightTexture.FULL_BRIGHT)
-            matrices.popPose()
-            context.graphics.flush()
-            Lighting.setupFor3DItems()
+            context.frontLit { matrices, canvas ->
+                matrices.translate(centerX, centerY, DICE_Z)
+                // 畫面的 Z 往觀看者，與面板座標相反。
+                matrices.scale(1f, 1f, -1f)
+                DiceRollPanel.renderDice(points, frame.diceScale, matrices, canvas, LightTexture.FULL_BRIGHT)
+            }
         }
     }
 }

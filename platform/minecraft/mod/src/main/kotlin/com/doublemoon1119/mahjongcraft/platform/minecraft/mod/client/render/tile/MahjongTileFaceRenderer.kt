@@ -7,6 +7,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.tile.v0.TileLabelT
 import com.doublemoon1119.mahjongcraft.platform.minecraft.decision.DecisionTileOrientationDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.GuiCanvas
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.WorldCanvas
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.embedded
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.MahjongClientConfigStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.model.MahjongTileModelLoadingPlugin
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.UnlitImageRenderType
@@ -335,20 +336,18 @@ class MahjongTileFaceRenderer(
         val metrics = tileLabelMetrics(width.toFloat(), height.toFloat())
         val labelWidth = renderer.width(label.text) * metrics.scale
         val drawX = if (alignRight) x + width - metrics.marginX - labelWidth else x + metrics.marginX
-        context.pushPose()
-        context.graphics.pose().translate(drawX.toDouble(), (y + metrics.marginY).toDouble(), LABEL_Z)
-        context.scale(metrics.scale, metrics.scale)
-        drawLabelWithOutline(
-            label = label,
-            x = 0f,
-            y = 0f,
-            matrices = context.graphics.pose(),
-            canvas = WorldCanvas(context.graphics.bufferSource()),
-            light = LightTexture.FULL_BRIGHT,
-        )
-        context.popPose()
-        // 與原版繪製文字相同，立即送出暫存的文字，讓標籤套用目前的裁切範圍與繪製順序。
-        context.graphics.flush()
+        context.embedded { matrices, canvas ->
+            matrices.translate(drawX.toDouble(), (y + metrics.marginY).toDouble(), LABEL_Z)
+            matrices.scale(metrics.scale, metrics.scale, 1f)
+            drawLabelWithOutline(
+                label = label,
+                x = 0f,
+                y = 0f,
+                matrices = matrices,
+                canvas = canvas,
+                light = LightTexture.FULL_BRIGHT,
+            )
+        }
     }
 
     /**

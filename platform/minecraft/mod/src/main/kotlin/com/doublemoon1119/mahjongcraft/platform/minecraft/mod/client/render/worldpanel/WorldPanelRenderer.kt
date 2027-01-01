@@ -4,10 +4,10 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.background.InterfaceBa
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.background.InterfaceBackgroundImages
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.background.draw
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.WorldCanvas
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.ViewMatrices
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.addVertex
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.finishVertex
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.setColor
-import com.mojang.blaze3d.systems.RenderSystem
 import com.mojang.blaze3d.vertex.PoseStack
 import net.minecraft.network.chat.Component
 import kotlin.math.roundToInt
@@ -127,7 +127,7 @@ object WorldPanelRenderer {
      * @param matrices 面板正面的座標轉換。
      * @return 在正面那一側時為 true。
      */
-    fun facesViewer(matrices: PoseStack): Boolean = PanelFacing.facesViewer(matrices.last().pose(), RenderSystem.getProjectionMatrix())
+    fun facesViewer(matrices: PoseStack): Boolean = PanelFacing.facesViewer(matrices.last().pose(), ViewMatrices.projection())
 
     /**
      * 不帶陰影的文字看得見的字高：英數字從頂端到基線，不含下伸部分。圖示與同列文字以這段高度互相置中。

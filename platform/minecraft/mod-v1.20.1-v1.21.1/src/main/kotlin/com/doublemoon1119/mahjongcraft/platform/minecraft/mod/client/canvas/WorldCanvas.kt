@@ -14,6 +14,7 @@ import net.minecraft.client.renderer.entity.ItemRenderer
 import net.minecraft.client.renderer.texture.OverlayTexture
 import net.minecraft.client.resources.model.BakedModel
 import net.minecraft.network.chat.Component
+import net.minecraft.world.entity.Entity
 import net.minecraft.world.item.ItemDisplayContext
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.level.Level
@@ -108,6 +109,19 @@ open class WorldCanvas(val consumers: MultiBufferSource) {
      * @param matrices 目前的座標轉換。
      */
     fun modelPart(part: ModelPart, layer: WorldLayer, light: Int, color: Int, matrices: PoseStack) = part.render(matrices, consumers.getBuffer(layer), light, OverlayTexture.NO_OVERLAY, color)
+
+    /**
+     * 以原版的繪製器畫出實體。
+     *
+     * @param entity 實體。
+     * @param x 水平位置。
+     * @param y 垂直位置。
+     * @param z 水平位置。
+     * @param yaw 朝向。
+     * @param light 光照值。
+     * @param matrices 目前的座標轉換。
+     */
+    fun entity(entity: Entity, x: Double, y: Double, z: Double, yaw: Float, light: Int, matrices: PoseStack) = Minecraft.getInstance().entityRenderDispatcher.render(entity, x, y, z, yaw, 1f, matrices, consumers, light)
 
     /**
      * 畫出沒有陰影的文字。

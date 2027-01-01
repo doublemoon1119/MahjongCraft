@@ -94,7 +94,7 @@ internal class ThemePreviewRenderer(
                 renderPage(context, layout, height, pages[pageIndex], yawOffset)
             }
             // 底圖與文字分別累積在不同的緩衝，換回原本的底圖前先全部送出。
-            context.graphics.flush()
+            context.flush()
         }
         context.layer(CAPTION_Z) {
             renderCaption(context, layout, pages, pageIndex, note)
@@ -118,20 +118,20 @@ internal class ThemePreviewRenderer(
     private fun renderPage(context: GuiCanvas, layout: ThemeScreenLayout, height: Int, page: ThemePreviewPage, yawOffset: Float) {
         val sample = (page as? ThemePreviewPage.Interface)?.sample
         if (sample == InterfacePreviewSample.HUD) {
-            context.graphics.flush()
+            context.flush()
             models.draw {
                 renderHud(context, layout, height)
-                context.graphics.flush()
+                context.flush()
             }
             return
         }
         screenBackground.draw(context, layout.previewLeft, layout.previewTop, layout.previewWidth, layout.previewHeight)
         if (sample == InterfacePreviewSample.MOUSE_MODE) {
-            context.graphics.flush()
+            context.flush()
             models.draw {
                 val left = layout.previewLeft + ThemeScreenLayout.PAGE_ARROW_WIDTH
                 mouseMode.render(context, scenes, ScreenRectangle(left, layout.previewTop, layout.previewWidth - ThemeScreenLayout.PAGE_ARROW_WIDTH * 2, height))
-                context.graphics.flush()
+                context.flush()
             }
             return
         }
@@ -139,7 +139,7 @@ internal class ThemePreviewRenderer(
             is ThemePreviewPage.Interface -> fit(context, layout, height, MENU_WIDTH, MENU_HEIGHT) { renderMenus(context) }
             is ThemePreviewPage.Scene -> {
                 // 先送出畫面的底，換上預覽圖片期間只畫場景。
-                context.graphics.flush()
+                context.flush()
                 models.draw {
                     scenes.render(
                         context = context,
@@ -152,14 +152,14 @@ internal class ThemePreviewRenderer(
                         mouseY = NO_POINTER,
                         yawOffset = yawOffset,
                     )
-                    context.graphics.flush()
+                    context.flush()
                 }
             }
             is ThemePreviewPage.Items -> {
-                context.graphics.flush()
+                context.flush()
                 models.draw {
                     renderItems(context, layout, height, page)
-                    context.graphics.flush()
+                    context.flush()
                 }
             }
         }

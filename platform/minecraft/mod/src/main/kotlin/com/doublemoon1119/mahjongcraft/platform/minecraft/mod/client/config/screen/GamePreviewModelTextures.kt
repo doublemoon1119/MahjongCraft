@@ -1,12 +1,9 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.screen
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.mixin.client.AbstractTextureAccessor
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.Identifier
 import com.mojang.blaze3d.platform.NativeImage
-import com.mojang.blaze3d.platform.TextureUtil
 import net.minecraft.client.Minecraft
-import net.minecraft.client.renderer.texture.AbstractTexture
 import net.minecraft.client.renderer.texture.MissingTextureAtlasSprite
 import net.minecraft.client.renderer.texture.TextureAtlas
 import net.minecraft.client.renderer.texture.TextureAtlasSprite
@@ -23,17 +20,14 @@ import java.io.IOException
 internal class GamePreviewModelTextures : PreviewModelTextures {
     private val logger = mahjongCraftLogger(GamePreviewModelTextures::class)
 
-    /** 合併圖片的複本。還沒有需要時為 null。 */
-    private var atlasCopy: PreviewAtlasCopy? = null
-
-    /** 直接以圖片檔案畫出的圖片，以及代替它們的圖片編號。 */
-    private val standalone = mutableMapOf<AbstractTexture, Int>()
+    /** 代替遊戲圖片的新圖片。 */
+    private val replacements = TextureReplacements()
 
     override fun add(modelImages: Map<Identifier, Resource>, images: Map<Identifier, Resource>) {
         addModelImages(modelImages)
         val textures = Minecraft.getInstance().textureManager
         images.forEach { (file, resource) ->
-            standalone.put(textures.getTexture(file), read(file, resource).use(::upload))?.let(TextureUtil::releaseTextureId)
+            read(file, resource).use { replacements.put(textures.getTexture(file), it) }
         }
     }
 
@@ -50,29 +44,15 @@ internal class GamePreviewModelTextures : PreviewModelTextures {
                 val sprite = sprite(atlas, file) ?: return@forEach
                 sprites[sprite] = read(file, resource, ::firstFrame)
             }
-            if (sprites.isNotEmpty()) (atlasCopy ?: PreviewAtlasCopy(atlas).also { atlasCopy = it }).put(sprites)
+            if (sprites.isNotEmpty()) replacements.put(atlas, sprites)
         } finally {
             sprites.values.forEach(NativeImage::close)
         }
     }
 
-    override fun draw(draw: () -> Unit) {
-        val replacements = standalone + listOfNotNull(atlasCopy?.let { it.atlas to it.id })
-        val originals = replacements.keys.associateWith(AbstractTexture::getId)
-        replacements.forEach { (texture, id) -> texture.use(id) }
-        try {
-            draw()
-        } finally {
-            originals.forEach { (texture, id) -> texture.use(id) }
-        }
-    }
+    override fun draw(draw: () -> Unit) = replacements.draw(draw)
 
-    override fun release() {
-        atlasCopy?.close()
-        atlasCopy = null
-        standalone.values.forEach(TextureUtil::releaseTextureId)
-        standalone.clear()
-    }
+    override fun release() = replacements.close()
 
     /**
      * 讀取一張圖片。
@@ -143,22 +123,4 @@ internal class GamePreviewModelTextures : PreviewModelTextures {
         val name = file.withPath { it.removePrefix("textures/").removeSuffix(".png") }
         return atlas.getSprite(name).takeIf { it.contents().name() == name }
     }
-
-    /**
-     * 建立一張獨立的圖片。
-     *
-     * @param image 圖片內容。
-     * @return 圖片編號。
-     */
-    private fun upload(image: NativeImage): Int = TextureUtil.generateTextureId().also { id ->
-        TextureUtil.prepareImage(id, image.width, image.height)
-        image.upload(0, 0, 0, false)
-    }
-
-    /**
-     * 改用另一張圖片，不釋放原本的圖片。
-     *
-     * @param id 圖片編號。
-     */
-    private fun AbstractTexture.use(id: Int) = (this as AbstractTextureAccessor).`mahjongcraft$setId`(id)
 }

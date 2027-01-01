@@ -496,7 +496,7 @@ internal class HistoryReplayScreen(
         val panels = state?.takeIf { scene != null }?.let(tableScene::seatPanels)
         if (panels == null) seatPanels.clear()
         if (scene != null && shot != null) {
-            context.graphics.flush()
+            context.flush()
             context.enableScissor(bounds.x, bounds.y, bounds.right, bounds.bottom)
             renderer.render(
                 context = context,

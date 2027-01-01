@@ -4,9 +4,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.Batc
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.WorldCanvas
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.ShaderShadowPass
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.ViewMatrices
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.withIdentityModelView
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.withModelView
-import com.mojang.blaze3d.systems.RenderSystem
 import com.mojang.blaze3d.vertex.PoseStack
 import org.joml.Matrix3f
 import org.joml.Matrix4f
@@ -45,7 +45,7 @@ internal object WorldPanelDeferral {
     fun draw(matrices: PoseStack, canvas: WorldCanvas, panel: (PoseStack, WorldCanvas) -> Unit) {
         if (ShaderShadowPass.active()) return
         val entry = matrices.last()
-        val (position, normal) = cameraSpaceTransform(RenderSystem.getModelViewMatrix(), entry.pose(), entry.normal())
+        val (position, normal) = cameraSpaceTransform(ViewMatrices.modelView(), entry.pose(), entry.normal())
         val queued = queue.submit(distanceSquared(position)) {
             val stack = PoseStack()
             stack.last().pose().set(position)
@@ -68,7 +68,7 @@ internal object WorldPanelDeferral {
      */
     fun drawFigure(matrices: PoseStack, canvas: WorldCanvas, figure: (PoseStack, WorldCanvas) -> Unit) {
         if (ShaderShadowPass.active()) return
-        val modelView = Matrix4f(RenderSystem.getModelViewMatrix())
+        val modelView = ViewMatrices.modelView()
         val stack = PoseStack()
         stack.last().pose().set(matrices.last().pose())
         stack.last().normal().set(matrices.last().normal())

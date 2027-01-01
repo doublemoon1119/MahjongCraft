@@ -1,6 +1,5 @@
-package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla
+package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas
 
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.GuiCanvas
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.resourceId
 import com.doublemoon1119.mahjongcraft.platform.minecraft.statistics.StatisticsBadgeKind
 import net.minecraft.advancements.FrameType

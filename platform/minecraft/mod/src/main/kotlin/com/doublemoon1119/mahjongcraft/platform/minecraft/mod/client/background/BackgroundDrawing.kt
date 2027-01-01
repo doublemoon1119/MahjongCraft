@@ -4,6 +4,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.background.BackgroundS
 import com.doublemoon1119.mahjongcraft.platform.minecraft.background.InterfaceBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.GuiCanvas
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.WorldCanvas
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.embedded
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.addVertex
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.finishVertex
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.setUv
@@ -58,18 +59,19 @@ internal fun GuiCanvas.drawBackgroundImage(
     highlightsSubstitute: Boolean = true,
 ): Boolean {
     val selected = InterfaceBackgroundImages.select(background) ?: return false
-    selected.image.draw(
-        left = left.toFloat(),
-        top = top.toFloat(),
-        right = right.toFloat(),
-        bottom = bottom.toFloat(),
-        z = 0f,
-        opacity = opacity,
-        writesDepth = true,
-        matrices = graphics.pose(),
-        canvas = WorldCanvas(graphics.bufferSource()),
-    )
-    graphics.flush()
+    embedded { matrices, canvas ->
+        selected.image.draw(
+            left = left.toFloat(),
+            top = top.toFloat(),
+            right = right.toFloat(),
+            bottom = bottom.toFloat(),
+            z = 0f,
+            opacity = opacity,
+            writesDepth = true,
+            matrices = matrices,
+            canvas = canvas,
+        )
+    }
     if (selected.substituted && highlightsSubstitute) fill(left, top, right, bottom, ((SUBSTITUTED_HIGHLIGHT_ALPHA * opacity).roundToInt() shl 24) or 0xFFFFFF)
     return true
 }

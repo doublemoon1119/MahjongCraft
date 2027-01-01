@@ -1,10 +1,10 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.statistics
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.GuiCanvas
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.drawAdvancementFrame
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.PixelIcons
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.ScreenRendering
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.text.wrapDescription
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.drawAdvancementFrame
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.decodeItem
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.decodeText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.statistics.MinecraftStatisticsScreenKeys

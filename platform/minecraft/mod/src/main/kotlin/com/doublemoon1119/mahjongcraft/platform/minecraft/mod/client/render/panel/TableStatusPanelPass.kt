@@ -3,11 +3,11 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.pan
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.BatchedWorldCanvas
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.ShaderShadowPass
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.ViewMatrices
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.framePartialTick
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.withIdentityModelView
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongTableStatusEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.status.TableStatusPages
-import com.mojang.blaze3d.systems.RenderSystem
 import com.mojang.blaze3d.vertex.PoseStack
 import net.minecraft.client.Camera
 import net.minecraft.client.Minecraft
@@ -61,7 +61,7 @@ class TableStatusPanelPass(private val panel: TableStatusPanelRenderer) {
         if (!panel.isEnabled || ShaderShadowPass.active()) return
         val client = Minecraft.getInstance()
         val eye = camera.position
-        val view = FrustumIntersection(Matrix4f(RenderSystem.getProjectionMatrix()).mul(cameraRotation))
+        val view = FrustumIntersection(ViewMatrices.projection().mul(cameraRotation))
         val panels = client.level?.entitiesForRendering()
             ?.filterIsInstance<MahjongTableStatusEntity>()
             ?.filter { it.shouldRender(eye.x, eye.y, eye.z) && view.sees(it.boundingBoxForCulling.inflate(CULLING_MARGIN).move(eye.reverse())) }

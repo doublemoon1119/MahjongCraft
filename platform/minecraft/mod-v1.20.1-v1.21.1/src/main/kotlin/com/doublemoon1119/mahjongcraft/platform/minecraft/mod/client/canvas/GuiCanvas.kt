@@ -21,7 +21,7 @@ import kotlin.math.roundToInt
  * - 座標是目前平移與縮放下的畫面座標，顏色是 ARGB。文字顏色沒有指定不透明度時視為不透明。
  * - 沒有「目前顏色」可以設定。要讓一段內容變淡時使用 [tinted]。
  *
- * @property graphics 這個版本的原版繪製環境，供尚未有對應方法的 3D 內容使用。
+ * @property graphics 這個版本的原版繪製環境，供同樣只屬於特定版本的程式使用。
  */
 class GuiCanvas(val graphics: GuiGraphics) {
     /** 目前的著色。沒有時為 null。 */
@@ -32,6 +32,9 @@ class GuiCanvas(val graphics: GuiGraphics) {
 
     /** 畫面高度。 */
     fun guiHeight(): Int = graphics.guiHeight()
+
+    /** 送出累積的內容，之後改變圖片或裁切範圍不影響它們。 */
+    fun flush() = graphics.flush()
 
     /** 保存目前的平移與縮放，以 [popPose] 還原。 */
     fun pushPose() = graphics.pose().pushPose()
