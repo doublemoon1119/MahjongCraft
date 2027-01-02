@@ -31,6 +31,10 @@ platform/minecraft/v*/mod/src/main/kotlin/**/block/entity/MahjongBlockEntity.kt
 platform/minecraft/v*/mod/src/main/kotlin/**/client/gui/MahjongButton.kt
 platform/minecraft/v*/mod/src/main/kotlin/**/entity/MahjongEntity.kt
 platform/minecraft/v*/mod/src/main/kotlin/**/client/canvas/*VertexConsumer.kt
+platform/minecraft/v26.1.2/mod/src/main/kotlin/**/client/canvas/SceneDrawing.kt
+platform/minecraft/mod-v1.20.1-v1.21.1/src/main/kotlin/**/client/canvas/SceneDrawing.kt
+platform/minecraft/v26.1.2/mod/src/main/kotlin/**/client/character/GuiEntityModelRenderer.kt
+platform/minecraft/mod-v1.20.1-v1.21.1/src/main/kotlin/**/client/character/GuiEntityModelRenderer.kt
 
 # Development tools: debug commands, scenarios, the automated test steps and the debug loader entry points.
 # They are not shipped in the release build, so their duplicates are the lowest priority.

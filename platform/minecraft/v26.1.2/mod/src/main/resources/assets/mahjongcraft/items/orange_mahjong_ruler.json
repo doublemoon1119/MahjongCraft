@@ -1,0 +1,12 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "mahjongcraft:item/orange_mahjong_ruler",
+    "tints": [
+      {
+        "type": "minecraft:constant",
+        "value": 16351261
+      }
+    ]
+  }
+}

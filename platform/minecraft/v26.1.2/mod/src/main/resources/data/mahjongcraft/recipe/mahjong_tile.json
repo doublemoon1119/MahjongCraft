@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " BM",
+    "DBM",
+    " BM"
+  ],
+  "key": {
+    "B": "minecraft:bone",
+    "M": "minecraft:bamboo",
+    "D": "#c:dyes"
+  },
+  "result": {
+    "id": "mahjongcraft:mahjong_tile",
+    "count": 32
+  }
+}

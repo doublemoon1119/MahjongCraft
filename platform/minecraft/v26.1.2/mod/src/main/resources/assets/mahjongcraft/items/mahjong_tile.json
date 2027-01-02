@@ -1,0 +1,9 @@
+{
+  "model": {
+    "type": "minecraft:special",
+    "base": "mahjongcraft:item/mahjong_tile_base",
+    "model": {
+      "type": "mahjongcraft:mahjong_tile"
+    }
+  }
+}

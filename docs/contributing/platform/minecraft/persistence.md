@@ -20,8 +20,7 @@ the first release too.
     classes. It lives in code shared by every version, written and tested once.
   - The code that reads and writes the Minecraft format lives in the folder shared by every version of that
     format. The item component format starts at 1.20.5; within the supported range only 1.20.1 still uses
-    item NBT. A shared folder for component versions is created when a second one is added, and the 1.21.1
-    component code moves into it; until then it stays in the 1.21.1 module.
+    item NBT. The component code is in `platform/minecraft/mod-v1.21.1-v26.1.2`.
   - Conversion has to know where Minecraft's upgrade moves the data. When items became components in
     1.20.5, NBT that vanilla does not know moved unchanged into `minecraft:custom_data`. Every older version
     passes through that step, so the converter does not depend on which version a world comes from.

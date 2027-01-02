@@ -7,6 +7,7 @@ plugins {
     alias(libs.plugins.kotlin.jvm) apply false
     alias(libs.plugins.kotlin.serialization) apply false
     alias(mc.plugins.fabric.loom) apply false
+    alias(mc.plugins.fabric.loom.unobfuscated) apply false
     alias(mc.plugins.moddev.legacyforge) apply false
     alias(mc.plugins.moddev) apply false
 }
@@ -18,7 +19,11 @@ val libraryRepository: File = rootDir.resolve(providers.gradleProperty("mahjongc
 val bundlePublications: List<String> = providers.gradleProperty("mahjongcraft.bundlePublications").orNull.orEmpty().split(",").filter { it.isNotEmpty() }
 
 /** 取得一個 Minecraft 版本使用的 Java 版本。與 Minecraft 無關的部分使用最舊的版本，每個 Minecraft 版本才都能使用。 */
-fun minecraftJavaVersion(minecraftVersion: String): Int = if (minecraftVersion == "v1.21.1") 21 else 17
+fun minecraftJavaVersion(minecraftVersion: String): Int = when (minecraftVersion) {
+    "v26.1.2" -> 25
+    "v1.21.1" -> 21
+    else -> 17
+}
 
 // 檢查即將上傳的檔案時，要發布的函式庫只能是那些檔案的版本。依賴要求同一個或更新的版本號碼、卻不是它時失敗，否則 Gradle 會改從
 // Maven Central 取得較新的版本，實際測到的就不是要發布的檔案。

@@ -1,0 +1,45 @@
+package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel
+
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.CanvasPipelines
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.VersionedTextures
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.Identifier
+import net.minecraft.client.renderer.rendertype.RenderSetup
+import net.minecraft.client.renderer.rendertype.RenderType
+import java.util.concurrent.ConcurrentHashMap
+
+/**
+ * 平放在桌上的面板，底色與底圖使用的繪製圖層。
+ *
+ * - 著色器與世界中的文字相同。光影模組依著色器決定明暗，底色與文字才會有一致的亮度，文字不會和底色混在一起。
+ * - 文字的著色器會丟掉不透明度低於 0.1 的像素。這麼淡的純色圖形改用 [faintColor]，淡入淡出時才不會突然出現或消失。
+ *   底圖中這麼淡的像素不會畫出來。
+ * - 依送出的順序繪製，好幾層半透明圖形可以疊在同一平面。
+ * - 只做深度測試、不寫入深度，同一平面的圖形不會互相擋住。
+ * - 只畫朝上的一面，頂點要依文字的順序送出：左上、左下、右下、右上。
+ */
+internal object TablePanelRenderType {
+    /** 依貼圖快取的繪製圖層。 */
+    private val layers = ConcurrentHashMap<Identifier, RenderType>()
+
+    /** 純色底色的繪製圖層，顏色由頂點決定。 */
+    val color: RenderType = image(VersionedTextures.WHITE)
+
+    /** 不透明度低於 0.1 的純色底色使用的繪製圖層，頂點只有位置與顏色。光影下的亮度與 [color] 略有不同，只適合這麼淡的顏色。 */
+    val faintColor: RenderType = RenderType.create(
+        "mahjongcraft_table_panel_faint",
+        RenderSetup.builder(CanvasPipelines.TABLE_PANEL_FAINT).createRenderSetup(),
+    )
+
+    /**
+     * 取得畫底圖的繪製圖層。
+     *
+     * @param texture 底圖的資源識別碼。
+     * @return 繪製圖層。
+     */
+    fun image(texture: Identifier): RenderType = layers.computeIfAbsent(texture) {
+        RenderType.create(
+            "mahjongcraft_table_panel",
+            RenderSetup.builder(CanvasPipelines.TABLE_PANEL).withTexture("Sampler0", it).useLightmap().createRenderSetup(),
+        )
+    }
+}

@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "group": "mahjong_ruler_dye",
+  "ingredients": [
+    "#mahjongcraft:mahjong_rulers",
+    "minecraft:cyan_dye"
+  ],
+  "result": {
+    "id": "mahjongcraft:cyan_mahjong_ruler"
+  }
+}

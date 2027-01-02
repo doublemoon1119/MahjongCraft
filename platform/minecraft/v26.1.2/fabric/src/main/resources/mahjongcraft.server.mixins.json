@@ -1,0 +1,11 @@
+{
+  "required": true,
+  "package": "com.doublemoon1119.mahjongcraft.platform.minecraft.mod.mixin.server",
+  "compatibilityLevel": "JAVA_25",
+  "mixins": [
+    "LevelChunkMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

@@ -1,0 +1,40 @@
+{
+  "model": {
+    "type": "minecraft:range_dispatch",
+    "property": "mahjongcraft:denomination",
+    "fallback": {
+      "type": "minecraft:model",
+      "model": "mahjongcraft:item/mahjong_scoring_stick/100"
+    },
+    "entries": [
+      {
+        "threshold": 0.0,
+        "model": {
+          "type": "minecraft:model",
+          "model": "mahjongcraft:item/mahjong_scoring_stick/100"
+        }
+      },
+      {
+        "threshold": 0.3,
+        "model": {
+          "type": "minecraft:model",
+          "model": "mahjongcraft:item/mahjong_scoring_stick/1000"
+        }
+      },
+      {
+        "threshold": 0.6,
+        "model": {
+          "type": "minecraft:model",
+          "model": "mahjongcraft:item/mahjong_scoring_stick/5000"
+        }
+      },
+      {
+        "threshold": 0.9,
+        "model": {
+          "type": "minecraft:model",
+          "model": "mahjongcraft:item/mahjong_scoring_stick/10000"
+        }
+      }
+    ]
+  }
+}

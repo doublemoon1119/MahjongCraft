@@ -5,8 +5,9 @@
 This folder holds the Fabric side of the development-only debug tools that is the same for every supported
 Minecraft version: the Fabric client entrypoint and the Koin assembly of the debug services, with their tests.
 It is not a Gradle project: each version's Fabric debug module, such as
-[Minecraft 1.20.1 Fabric debug tools](../v1.20.1/fabric-debug/README.md) and
-[Minecraft 1.21.1 Fabric debug tools](../v1.21.1/fabric-debug/README.md), compiles it together with its own
+[Minecraft 1.20.1 Fabric debug tools](../v1.20.1/fabric-debug/README.md),
+[Minecraft 1.21.1 Fabric debug tools](../v1.21.1/fabric-debug/README.md) and
+[Minecraft 26.1.2 Fabric debug tools](../v26.1.2/fabric-debug/README.md), compiles it together with its own
 sources.
 
 ## Connection to the adapter

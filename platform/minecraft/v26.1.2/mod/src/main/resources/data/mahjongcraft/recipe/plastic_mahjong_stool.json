@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "minecraft:red_dye",
+    "minecraft:scaffolding"
+  ],
+  "result": {
+    "id": "mahjongcraft:plastic_mahjong_stool",
+    "count": 1
+  }
+}

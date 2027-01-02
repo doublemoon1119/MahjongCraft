@@ -6,9 +6,12 @@ with their entities, items and renderers, the public game-event chat, and the pl
 waterlogging rules. The code uses the `com.doublemoon1119.mahjongcraft.example.minecraft.mod` package.
 
 It is not a Gradle project: each version's example mod module, the
-[Minecraft 1.20.1 mod example](../v1.20.1/mod/README.md) and the
-[Minecraft 1.21.1 mod example](../v1.21.1/mod/README.md), compiles it together with its own sources against
-vanilla Minecraft only, so using a loader API fails its build. Each loader's example adapter, such as the
+[Minecraft 1.20.1 mod example](../v1.20.1/mod/README.md), the
+[Minecraft 1.21.1 mod example](../v1.21.1/mod/README.md) and the
+[Minecraft 26.1.2 mod example](../v26.1.2/mod/README.md), compiles it together with its own sources against
+vanilla Minecraft only, so using a loader API fails its build. The neighboring `mod-v1.20.1-v1.21.1` and
+`fabric-v1.20.1-v1.21.1` folders hold code that only those two versions share, such as their renderers, and
+`mod-v1.21.1-v26.1.2` holds what 1.21.1 and 26.1.2 share, such as the loot tables. Each loader's example adapter, such as the
 [shared Fabric example](../fabric/README.md) built for each version, the
 [Forge 1.20.1 example](../v1.20.1/forge/README.md) and the
 [NeoForge 1.21.1 example](../v1.21.1/neoforge/README.md), compiles these sources together with its own and packages

@@ -31,8 +31,7 @@ controller, which returns its own position. MahjongCraft uses the structure bloc
 when any of its blocks is broken; the break policy then applies to the whole table.
 
 The table's own callbacks call `MahjongTables`; no built-in table class needs to be extended. For
-example, with the method names of Minecraft 1.20.1, where 1.21.1 names the block's `use` method
-`useWithoutItem`:
+example, with the method names of Minecraft 1.20.1:
 
 ```kotlin
 override fun use(/* ... */): InteractionResult = MahjongTables.interact(world, pos, state, player, hit)
@@ -43,6 +42,15 @@ override fun onRemove(state: BlockState, world: Level, pos: BlockPos, newState: 
     super.onRemove(state, world, pos, newState, moved)
 }
 ```
+
+Two of these methods have other names on newer versions:
+
+- From 1.21.1 the block's `use` method is `useWithoutItem`.
+- On 26.1.2 a block learns of its removal only after its block entity is gone. Call `onControllerRemoved`
+  from the block entity's `preRemoveSideEffects` instead, which runs only when the block is replaced by a
+  different one. Minecraft skips that method for commands such as `/setblock`; MahjongCraft then
+  calls it on the controller's block entity. If the block entity is a `Container`, MahjongCraft calls only
+  `onControllerRemoved`, so that no items drop.
 
 Call `onControllerRemoved` once per removal, while the controller block entity still exists.
 The block entity passes the state to the `readNbt` and `writeNbt` functions from its own load and save

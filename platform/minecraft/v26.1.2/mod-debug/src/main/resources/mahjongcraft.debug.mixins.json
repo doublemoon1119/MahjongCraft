@@ -1,0 +1,32 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "client": [
+    "CameraEyeHeightMixin",
+    "ChatComponentMixin",
+    "ClientLevelBlockAckMixin",
+    "ClientLevelTickRateMixin",
+    "ClientPacketListenerTickingStateMixin",
+    "DeltaTrackerTimerTickRateMixin",
+    "GameRendererFrameCaptureMixin",
+    "IntegratedServerTickRateMixin",
+    "ItemInHandRendererMixin",
+    "KeyboardHandlerMixin",
+    "MinecraftFrameCaptureMixin",
+    "MinecraftMixin",
+    "MinecraftTickRateMixin",
+    "accessor.ChatScreenAccessor",
+    "accessor.MouseHandlerAccessor",
+    "accessor.TextureManagerAccessor",
+    "MouseHandlerMixin",
+    "RenderTargetFrameCaptureMixin",
+    "ScreenFrameCaptureMixin",
+    "SoundManagerMixin",
+    "WindowMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

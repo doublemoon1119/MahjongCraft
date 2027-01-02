@@ -12,6 +12,7 @@ moddev = "2.0.150"
 
 # Loader build plugins
 fabric-loom = { id = "fabric-loom", version.ref = "fabric-loom" }
+fabric-loom-unobfuscated = { id = "net.fabricmc.fabric-loom", version.ref = "fabric-loom" }
 moddev-legacyforge = { id = "net.neoforged.moddev.legacyforge", version.ref = "moddev" }
 moddev = { id = "net.neoforged.moddev", version.ref = "moddev" }
 

@@ -19,11 +19,9 @@ Its Gradle project path is `:minecraft_v1.21.1_mod`, and its code uses the
 - Provide the 1.21.1 side of every adapter the shared code calls: the `vanilla` package and the version base
   classes, such as the entity, block, screen, button, saved data and item bases. Adapters named after a 1.21.1
   method only call that method, so that the shared code's imports resolve.
-- Register the item data components that store the tile and scoring stick values.
 - Hold the files that each Minecraft version keeps its own copy of, such as the entity type factory, the
   achievement trigger and the translucent vertex consumer.
-- Store version-specific data formats: recipes, advancements, loot tables and item tags, and the access
-  transformer.
+- Store the recipes in this version's format and the access transformer.
 - Hold the client mixins every loader applies, in the `mixin.client` package. Each loader lists them in its
   own mixin configuration; this module compiles them against the Mixin and MixinExtras annotations only.
   A point in the frame that no loader exposes, such as the end of world rendering, is published through

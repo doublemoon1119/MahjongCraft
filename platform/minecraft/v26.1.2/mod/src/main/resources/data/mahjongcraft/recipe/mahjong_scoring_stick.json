@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " D ",
+    "BBB"
+  ],
+  "key": {
+    "B": "minecraft:bone",
+    "D": [
+      "minecraft:red_dye",
+      "minecraft:black_dye"
+    ]
+  },
+  "result": {
+    "id": "mahjongcraft:mahjong_scoring_stick",
+    "count": 6
+  }
+}
