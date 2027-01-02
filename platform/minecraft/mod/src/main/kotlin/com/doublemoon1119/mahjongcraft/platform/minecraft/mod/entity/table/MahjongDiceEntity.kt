@@ -116,7 +116,7 @@ class MahjongDiceEntity(
     }
 
     /** 骰子只提供視線選取，不阻擋玩家或其他 entity。 */
-    override fun canBeCollidedWith(): Boolean = false
+    override fun blocksEntities(): Boolean = false
 
     /** 骰子不參與一般 entity 推擠。 */
     override fun isPushable(): Boolean = false
@@ -133,7 +133,7 @@ class MahjongDiceEntity(
     override fun isAttackable(): Boolean = !isRemoved && !managedByGame && !rolling
 
     /** 右鍵自由放置骰子時循環朝上點數。 */
-    override fun interact(player: Player, hand: InteractionHand): InteractionResult {
+    override fun interactWith(player: Player, hand: InteractionHand): InteractionResult {
         if (managedByGame || rolling) return InteractionResult.PASS
         if (!level().isClientSide) point = point.next()
         return if (level().isClientSide) InteractionResult.SUCCESS else InteractionResult.CONSUME
@@ -144,7 +144,7 @@ class MahjongDiceEntity(
         val player = attacker as? Player ?: return false
         if (managedByGame || rolling) return false
         if (!level().isClientSide) {
-            if (!player.abilities.instabuild) spawnAtLocation(ItemStack(ModItems.MAHJONG_DICE))
+            if (!player.abilities.instabuild) dropItem(ItemStack(ModItems.MAHJONG_DICE))
             playSound(SoundEvents.ITEM_FRAME_BREAK, 1.0f, 1.0f)
             discard()
         }

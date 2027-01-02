@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.vanilla.applyGuiSize
 import net.minecraft.client.gui.navigation.ScreenRectangle
 
 /** 畫面的高度少於幾個 GUI 單位。低於這個高度時資訊面板會縮小。 */
@@ -15,11 +16,11 @@ internal suspend fun <T> AutotestContext.withSmallInterface(action: suspend () -
     val guiScale = client.options.guiScale().get()
     try {
         client.options.guiScale().set(client.window.height / SMALL_INTERFACE_HEIGHT + 1)
-        client.resizeDisplay()
+        client.applyGuiSize()
         return action()
     } finally {
         client.options.guiScale().set(guiScale)
-        client.resizeDisplay()
+        client.applyGuiSize()
     }
 }
 

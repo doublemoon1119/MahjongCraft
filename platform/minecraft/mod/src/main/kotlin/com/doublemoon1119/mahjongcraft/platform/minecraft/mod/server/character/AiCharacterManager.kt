@@ -30,6 +30,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.ent
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.SeatCollisionScope
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.SeatingSession
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.SeatingSessionFactory
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.placeAt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.participant.SeatedParticipantSources
 import com.doublemoon1119.mahjongcraft.platform.minecraft.seating.SeatAssignmentResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableInteractionReach
@@ -442,7 +443,7 @@ class AiCharacterManager internal constructor(
                     }
                 }
             },
-            position = { geometry -> actor.entity.moveTo(geometry.x, geometry.y, geometry.z, geometry.yaw, 0f) },
+            position = { geometry -> actor.entity.placeAt(geometry.x, geometry.y, geometry.z, geometry.yaw, 0f) },
             spawn = { spawnGateway.spawn(seating.world, actor.entity, SPAWN_SOURCE, tableId) },
             seat = {
                 val result = seating.coordinator.assign(seating.world, actor.entity, request)

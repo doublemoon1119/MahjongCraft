@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.gameServer
 import net.minecraft.server.level.ServerPlayer
 
 /**
@@ -12,6 +13,6 @@ import net.minecraft.server.level.ServerPlayer
  * @return 沒有其他仍連通的連線時為 `true`。
  */
 internal fun ServerPlayer.hasNoOtherLiveConnection(): Boolean {
-    val current = server.playerList.getPlayer(uuid) ?: return true
+    val current = gameServer.playerList.getPlayer(uuid) ?: return true
     return current.connection === connection
 }

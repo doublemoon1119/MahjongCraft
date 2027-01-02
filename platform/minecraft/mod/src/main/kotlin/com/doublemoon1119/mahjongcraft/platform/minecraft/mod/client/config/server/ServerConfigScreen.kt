@@ -25,6 +25,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.scroll.
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.text.MarqueeState
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.room.CenteredIntegerEditBox
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.room.MultiChoiceScreen
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.isShiftHeld
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.nameText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.valueText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.MinecraftRoomScreenKeys
@@ -119,11 +120,11 @@ class ServerConfigScreen internal constructor(
         when {
             current != null && requests.isPending -> Unit
             current == null || !current.hasChanges -> close()
-            else -> minecraft?.setScreen(
+            else -> gameClient?.setScreen(
                 UnsavedChangesConfirmationScreen(
                     previousScreen = this,
                     onApply = {
-                        minecraft?.setScreen(this)
+                        gameClient?.setScreen(this)
                         apply(closeAfterApply = true)
                     },
                     onDiscard = ::close,
@@ -136,7 +137,7 @@ class ServerConfigScreen internal constructor(
     /** 放棄等待中的要求並返回。 */
     private fun close() {
         requests.clear()
-        minecraft?.setScreen(parent)
+        gameClient?.setScreen(parent)
     }
 
     override fun tick() {
@@ -210,9 +211,9 @@ class ServerConfigScreen internal constructor(
     /** 說明草稿的後果，確認後送出。[closeAfterApply] 為套用完成後是否關閉畫面。 */
     private fun confirm(closeAfterApply: Boolean) {
         val warnings = draft?.warningKeys.orEmpty().map(Component::translatable)
-        minecraft?.setScreen(
+        gameClient?.setScreen(
             ServerConfigConfirmationScreen(previousScreen = this, warnings = warnings) {
-                minecraft?.setScreen(this)
+                gameClient?.setScreen(this)
                 submit(closeAfterApply = closeAfterApply, confirmed = true)
             },
         )
@@ -268,7 +269,7 @@ class ServerConfigScreen internal constructor(
                     active = editable && row.unavailableReason == null,
                 ).forEach { control ->
                     addRenderableWidget(control)
-                    row.unavailableReason?.let { control.tooltip = Tooltip.create(ControlTooltip.description((row.row as? ConfigRow.Toggle)?.description ?: row.name, notice = it)) }
+                    row.unavailableReason?.let { control.setTooltip(Tooltip.create(ControlTooltip.description((row.row as? ConfigRow.Toggle)?.description ?: row.name, notice = it))) }
                 }
                 is ServerConfigRow.Number -> addNumberControls(row, current, layout, y)
                 is ServerConfigRow.Rules -> addRulesControl(row, current, layout, y)
@@ -291,12 +292,14 @@ class ServerConfigScreen internal constructor(
             .dimensions(layout.controlLeft, y, layout.controlWidth, FormScreenLayout.BUTTON_HEIGHT)
             .build()
         button.active = editable && current.ruleModuleIds.isNotEmpty()
-        button.tooltip = Tooltip.create(
-            ControlTooltip.options(
-                description = Component.translatable(row.setting.descriptionKey),
-                options = current.ruleModuleIds.map { ControlTooltip.Option(label = ruleNames.nameText(it), current = it in open) },
-                hints = if (button.active) ControlTooltip.chooseHints() else emptyList(),
-                title = Component.translatable(MinecraftControlTooltipKeys.OPTIONS_SELECTED, open.size, MINIMUM_OPEN_RULES, current.ruleModuleIds.size),
+        button.setTooltip(
+            tooltip = Tooltip.create(
+                ControlTooltip.options(
+                    description = Component.translatable(row.setting.descriptionKey),
+                    options = current.ruleModuleIds.map { ControlTooltip.Option(label = ruleNames.nameText(it), current = it in open) },
+                    hints = if (button.active) ControlTooltip.chooseHints() else emptyList(),
+                    title = Component.translatable(MinecraftControlTooltipKeys.OPTIONS_SELECTED, open.size, MINIMUM_OPEN_RULES, current.ruleModuleIds.size),
+                ),
             ),
         )
         addRenderableWidget(button)
@@ -304,7 +307,7 @@ class ServerConfigScreen internal constructor(
 
     /** 開啟 [row] 的多選畫面，完成時寫回草稿 [current]。 */
     private fun openRuleSelection(row: ServerConfigRow.Rules, current: ServerConfigDraft) {
-        minecraft?.setScreen(
+        gameClient?.setScreen(
             MultiChoiceScreen(
                 parent = this,
                 fieldName = row.setting.nameKey,
@@ -317,7 +320,7 @@ class ServerConfigScreen internal constructor(
                 initialSelection = current.openRules,
             ) { selected ->
                 edit { it.selectRules(selected) }
-                minecraft?.setScreen(this)
+                gameClient?.setScreen(this)
             },
         )
     }
@@ -337,14 +340,14 @@ class ServerConfigScreen internal constructor(
             addRenderableWidget(
                 RestartableMarqueeButtonWidget.builder(Component.literal(if (upward) "+" else "−")) {
                     val value = (current.valueOf(row.setting) ?: current.baseline.getValue(row.setting)).toLong()
-                    edit { it.set(row.setting, row.next(current = value, upward = upward, shiftHeld = hasShiftDown()).toString()) }
+                    edit { it.set(row.setting, row.next(current = value, upward = upward, shiftHeld = isShiftHeld()).toString()) }
                     rebuildRequested = true
                 }.dimensions(
                     x = if (upward) layout.integerPlusX else layout.integerMinusX,
                     y = y,
                     width = FormScreenLayout.INTEGER_BUTTON_WIDTH,
                     height = FormScreenLayout.BUTTON_HEIGHT,
-                ).build().also { it.tooltip = tooltip },
+                ).build().also { it.setTooltip(tooltip) },
             )
         }
         val field = addRenderableWidget(
@@ -370,7 +373,7 @@ class ServerConfigScreen internal constructor(
         field.setEditable(active)
         field.active = active
         field.setTextColorUneditable(ScreenRendering.MUTED_TEXT_COLOR)
-        field.tooltip = tooltip
+        field.setTooltip(tooltip)
         refresh()
         field.setResponder { text ->
             edit { it.set(row.setting, text) }
@@ -426,11 +429,11 @@ class ServerConfigScreen internal constructor(
         footerButtons[SettingsFooterButtons.RESET].active = editable && current?.differsFromDefaults == true
         footerButtons[SettingsFooterButtons.UNDO].also {
             it.active = !requests.isPending && (needsReload || changed)
-            it.tooltip = changes
+            it.setTooltip(changes)
         }
         footerButtons[SettingsFooterButtons.APPLY].also {
             it.active = editable && changed
-            it.tooltip = changes
+            it.setTooltip(changes)
         }
         footerButtons[SettingsFooterButtons.DONE].active = current == null || !requests.isPending
     }

@@ -4,9 +4,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.Control
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.CycleButtonInput
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.FormScreenLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.RestartableMarqueeButtonWidget
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.isShiftHeld
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.clientBooleanText
 import net.minecraft.client.gui.components.Tooltip
-import net.minecraft.client.gui.screens.Screen
 import net.minecraft.network.chat.Component
 
 /** 依設定列的種類建立控制項，供設定畫面與滑鼠模式的設定面板共用。 */
@@ -38,14 +38,16 @@ internal object ConfigRowControls {
             .build()
             .also {
                 it.active = active
-                it.tooltip = Tooltip.create(
-                    ControlTooltip.options(
-                        description = row.description,
-                        options = listOf(
-                            ControlTooltip.Option(label = clientBooleanText(true), current = enabled),
-                            ControlTooltip.Option(label = clientBooleanText(false), current = !enabled),
+                it.setTooltip(
+                    tooltip = Tooltip.create(
+                        ControlTooltip.options(
+                            description = row.description,
+                            options = listOf(
+                                ControlTooltip.Option(label = clientBooleanText(true), current = enabled),
+                                ControlTooltip.Option(label = clientBooleanText(false), current = !enabled),
+                            ),
+                            hints = if (active) ControlTooltip.toggleHints() else emptyList(),
                         ),
-                        hints = if (active) ControlTooltip.toggleHints() else emptyList(),
                     ),
                 )
             }
@@ -59,12 +61,14 @@ internal object ConfigRowControls {
         .build()
         .also {
             it.active = active
-            it.tooltip = Tooltip.create(
-                ControlTooltip.options(
-                    description = row.description,
-                    labels = row.labels,
-                    currentIndex = row.selected,
-                    hints = CycleButtonInput.hintTexts(optionCount = row.labels.size, active = active),
+            it.setTooltip(
+                tooltip = Tooltip.create(
+                    ControlTooltip.options(
+                        description = row.description,
+                        labels = row.labels,
+                        currentIndex = row.selected,
+                        hints = CycleButtonInput.hintTexts(optionCount = row.labels.size, active = active),
+                    ),
                 ),
             )
         }
@@ -87,7 +91,7 @@ internal object ConfigRowControls {
         )
         return listOf(false, true).map { upward ->
             RestartableMarqueeButtonWidget.builder(Component.literal(if (upward) "+" else "−")) {
-                row.change(row.range.next(current = row.value, upward = upward, shiftHeld = Screen.hasShiftDown()))
+                row.change(row.range.next(current = row.value, upward = upward, shiftHeld = isShiftHeld()))
             }.dimensions(
                 x = if (upward) x + width - FormScreenLayout.INTEGER_BUTTON_WIDTH else x,
                 y = y,
@@ -95,7 +99,7 @@ internal object ConfigRowControls {
                 height = height,
             ).build().also {
                 it.active = active && row.value != if (upward) row.range.values.last else row.range.values.first
-                it.tooltip = tooltip
+                it.setTooltip(tooltip)
             }
         }
     }

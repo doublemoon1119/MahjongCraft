@@ -12,6 +12,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.command.COMMAND_FA
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.command.COMMAND_SUCCESS
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.configSaveFailureMessage
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.toggledMessage
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.showMessage
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftMessageKeys
 import com.mojang.brigadier.builder.LiteralArgumentBuilder
 import com.mojang.brigadier.builder.LiteralArgumentBuilder.literal
@@ -51,33 +52,33 @@ class HandSortCommand(
      */
     private fun set(enabled: Boolean): Int = when (val result = preferenceService.set(enabled)) {
         is ClientAutoSortHandPreferenceUpdateResult.Updated -> {
-            Minecraft.getInstance().player?.displayClientMessage(handSortToggledMessage(result.enabled), false)
+            Minecraft.getInstance().player?.showMessage(handSortToggledMessage(result.enabled), false)
             COMMAND_SUCCESS
         }
 
         is ClientAutoSortHandPreferenceUpdateResult.Unchanged -> {
-            Minecraft.getInstance().player?.displayClientMessage(
-                clientSettingUnchangedMessage(settingName = Component.translatable(MinecraftClientConfigScreenKeys.AUTO_SORT_HAND), enabled = enabled),
-                false,
+            Minecraft.getInstance().player?.showMessage(
+                message = clientSettingUnchangedMessage(settingName = Component.translatable(MinecraftClientConfigScreenKeys.AUTO_SORT_HAND), enabled = enabled),
+                aboveHotbar = false,
             )
             COMMAND_SUCCESS
         }
 
         is ClientAutoSortHandPreferenceUpdateResult.SaveFailed -> {
-            Minecraft.getInstance().player?.displayClientMessage(
-                configSaveFailureMessage(
+            Minecraft.getInstance().player?.showMessage(
+                message = configSaveFailureMessage(
                     settingName = Component.translatable(MinecraftClientConfigScreenKeys.AUTO_SORT_HAND),
                     details = result.failure.message,
                 ),
-                false,
+                aboveHotbar = false,
             )
             COMMAND_FAILURE
         }
 
         is ClientAutoSortHandPreferenceUpdateResult.SyncFailed -> {
-            Minecraft.getInstance().player?.displayClientMessage(
-                Component.translatable(MinecraftMessageKeys.AUTOMATIC_CONTROL_PREFERENCE_SYNC_FAILED),
-                false,
+            Minecraft.getInstance().player?.showMessage(
+                message = Component.translatable(MinecraftMessageKeys.AUTOMATIC_CONTROL_PREFERENCE_SYNC_FAILED),
+                aboveHotbar = false,
             )
             COMMAND_FAILURE
         }

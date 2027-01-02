@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.table
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block.table.dimensionId
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientEvents
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.eye
 import net.minecraft.client.Minecraft
 import net.minecraft.world.phys.AABB
 
@@ -23,7 +24,7 @@ class TableSpaceObstructionRenderer(
             val world = Minecraft.getInstance().level ?: return@onWorldRenderBeforeDebug
             val cells = store.cellsIn(world.dimensionId)
             if (cells.isEmpty()) return@onWorldRenderBeforeDebug
-            val camera = cameraState.position
+            val camera = cameraState.eye
             cells.forEach { cell ->
                 val box = AABB(
                     cell.x.toDouble(),

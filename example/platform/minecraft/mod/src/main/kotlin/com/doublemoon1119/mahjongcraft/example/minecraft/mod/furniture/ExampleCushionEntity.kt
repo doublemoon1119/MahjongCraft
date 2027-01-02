@@ -3,7 +3,7 @@ package com.doublemoon1119.mahjongcraft.example.minecraft.mod.furniture
 import com.doublemoon1119.mahjongcraft.example.minecraft.furniture.entity.ExampleSeatGeometry
 import com.doublemoon1119.mahjongcraft.example.minecraft.furniture.seating.ExampleFurnitureSeatRules
 import com.doublemoon1119.mahjongcraft.example.minecraft.mod.vanilla.ExampleEntity
-import net.minecraft.nbt.CompoundTag
+import com.doublemoon1119.mahjongcraft.example.minecraft.mod.vanilla.dropsEntityItems
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.world.InteractionHand
 import net.minecraft.world.InteractionResult
@@ -12,7 +12,6 @@ import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.EntityType
 import net.minecraft.world.entity.player.Player
 import net.minecraft.world.item.ItemStack
-import net.minecraft.world.level.GameRules
 import net.minecraft.world.level.Level
 
 /**
@@ -32,14 +31,11 @@ class ExampleCushionEntity(
     /** 坐墊不參與一般實體推擠。 */
     override fun isPushable(): Boolean = false
 
-    /** 坐墊不提供實體碰撞。 */
-    override fun canBeCollidedWith(): Boolean = false
-
     /** 即使坐墊不參與碰撞，也允許玩家用準星選取它來互動。 */
     override fun isPickable(): Boolean = !isRemoved
 
     /** 右鍵坐下。潛行右鍵不移除家具。 */
-    override fun interact(player: Player, hand: InteractionHand): InteractionResult {
+    override fun interactWith(player: Player, hand: InteractionHand): InteractionResult {
         if (player.isShiftKeyDown) return InteractionResult.PASS
         if (level().isClientSide) return InteractionResult.SUCCESS
         val serverWorld = level() as? ServerLevel ?: return InteractionResult.FAIL
@@ -48,13 +44,12 @@ class ExampleCushionEntity(
     }
 
     /**
-     * 玩家直接左鍵攻擊時拆除空坐墊，不接受投射物或其他傷害代替拆除。
+     * 玩家直接左鍵攻擊時拆除空坐墊，不依傷害量累積，也不接受投射物或其他傷害代替拆除。
      *
      * @param source 傷害來源，須為可修改此位置的玩家直接攻擊。
-     * @param amount 傷害量。拆除不依傷害量累積。
      * @return 完成拆除時為 true。有人乘坐或權限不足時為 false。
      */
-    override fun hurt(source: DamageSource, amount: Float): Boolean {
+    override fun takeDamage(source: DamageSource): Boolean {
         val serverWorld = level() as? ServerLevel ?: return false
         val player = source.entity as? Player ?: return false
         if (source.directEntity !== player || !serverWorld.chunkSource.hasChunk(blockX shr 4, blockZ shr 4)) return false
@@ -82,14 +77,8 @@ class ExampleCushionEntity(
         if (isRemoved) return
         ejectPassengers()
         discard()
-        if (dropItem && level().gameRules.getBoolean(GameRules.RULE_DOENTITYDROPS)) spawnAtLocation(ItemStack(ExampleFurnitureItems.cushion))
+        if (dropItem && level().dropsEntityItems) this.dropItem(ItemStack(ExampleFurnitureItems.cushion))
     }
-
-    /** 坐墊 entity 沒有額外的持久化欄位。UUID 與位置由原版保存。 */
-    override fun readAdditionalSaveData(nbt: CompoundTag) = Unit
-
-    /** 坐墊 entity 沒有額外的持久化欄位。UUID 與位置由原版保存。 */
-    override fun addAdditionalSaveData(nbt: CompoundTag) = Unit
 
     /** 依坐姿高度定位乘客，使坐姿模型落在坐墊表面。 */
     override fun positionRider(passenger: Entity, positionUpdater: MoveFunction) {

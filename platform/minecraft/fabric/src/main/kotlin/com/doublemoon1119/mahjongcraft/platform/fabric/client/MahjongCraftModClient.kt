@@ -6,6 +6,8 @@ import com.doublemoon1119.mahjongcraft.platform.fabric.client.loader.FabricClien
 import com.doublemoon1119.mahjongcraft.platform.fabric.client.loader.FabricClientEvents
 import com.doublemoon1119.mahjongcraft.platform.fabric.client.loader.FabricClientPacketTransport
 import com.doublemoon1119.mahjongcraft.platform.fabric.client.loader.FabricClientRegistrar
+import com.doublemoon1119.mahjongcraft.platform.fabric.client.loader.installRecipeSource
+import com.doublemoon1119.mahjongcraft.platform.fabric.client.loader.registerBuiltInPack
 import com.doublemoon1119.mahjongcraft.platform.fabric.loader.FabricExtensionDiscovery
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.metadata.v0.MinecraftModMetadata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.bootstrap.MahjongCraftClientBootstrap
@@ -17,8 +19,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.Report
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.resourceId
 import net.fabricmc.api.ClientModInitializer
-import net.fabricmc.fabric.api.resource.ResourceManagerHelper
-import net.fabricmc.fabric.api.resource.ResourcePackActivationType
 import net.fabricmc.loader.api.FabricLoader
 import org.koin.core.context.GlobalContext
 
@@ -31,6 +31,7 @@ class MahjongCraftModClient : ClientModInitializer {
         ClientModPackets.install(FabricClientPacketTransport)
         ClientModels.install(FabricBakedModelLookup)
         registerResourcePacks()
+        installRecipeSource()
         val koin = GlobalContext.get()
         FabricClientConnectionVersionCheck.register(koin.get<ReportedClientVersion>())
         NativeMahjongClientExtensionBootstrap.registerAndReport(koin, FabricExtensionDiscovery.discoverClient(koin.get<ExtensionFailurePolicy>()), logger)
@@ -42,7 +43,7 @@ class MahjongCraftModClient : ClientModInitializer {
         val container = FabricLoader.getInstance().getModContainer(MinecraftModMetadata.MOD_ID).orElseThrow()
         BuiltInResourcePack.entries.forEach { pack ->
             val id = resourceId(MinecraftModMetadata.MOD_ID, pack.folder)
-            if (!ResourceManagerHelper.registerBuiltinResourcePack(id, container, pack.title, ResourcePackActivationType.NORMAL)) {
+            if (!registerBuiltInPack(id, container, pack.title)) {
                 logger.warn("The built-in resource pack {} is missing from the mod file", pack.folder)
             }
         }

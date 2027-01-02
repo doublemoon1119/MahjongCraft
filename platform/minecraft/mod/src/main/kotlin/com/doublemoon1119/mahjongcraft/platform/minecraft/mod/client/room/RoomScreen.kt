@@ -66,10 +66,8 @@ import net.minecraft.client.gui.components.Tooltip
 import net.minecraft.client.gui.components.events.GuiEventListener
 import net.minecraft.client.gui.narration.NarratableEntry
 import net.minecraft.client.gui.screens.Screen
-import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipPositioner
 import net.minecraft.client.player.RemotePlayer
 import net.minecraft.network.chat.Component
-import net.minecraft.util.FormattedCharSequence
 import net.minecraft.world.entity.LivingEntity
 import net.minecraft.world.phys.AABB
 import java.util.UUID
@@ -208,7 +206,7 @@ class RoomScreen(
 
     /** 本地玩家是否為這張桌子目前對局的在場玩家。 */
     private fun isLocalPlayerSeated(): Boolean {
-        val localPlayerId = minecraft?.player?.uuid?.toKotlinUuid() ?: return false
+        val localPlayerId = gameClient?.player?.uuid?.toKotlinUuid() ?: return false
         return stateStore.gameSnapshot(tableId)?.players?.any { it.id == localPlayerId } == true
     }
 
@@ -231,7 +229,7 @@ class RoomScreen(
                     y = FormScreenLayout.PAGE_SWITCH_Y,
                     count = { stateStore.roomSnapshot(tableId)?.excludedPlayerIds?.size ?: 0 },
                     open = {
-                        minecraft?.setScreen(
+                        gameClient?.setScreen(
                             RoomExcludedParticipantsScreen(
                                 parent = this,
                                 readRoom = { stateStore.roomSnapshot(tableId) },
@@ -314,7 +312,7 @@ class RoomScreen(
                     )
                     button(MinecraftRoomScreenKeys.DISBAND, RoomActionDto.Disband(table.tableId.toString()))
                 } else {
-                    val selfId = minecraft?.player?.uuid?.let(UUID::toString)
+                    val selfId = gameClient?.player?.uuid?.let(UUID::toString)
                     val ready = room.readyPlayerIds.any { it.toString() == selfId }
                     button(
                         key = if (ready) MinecraftRoomScreenKeys.CANCEL_READY else MinecraftRoomScreenKeys.READY,
@@ -367,7 +365,7 @@ class RoomScreen(
                     send(RoomActionDto.Kick(tableIdText, targetId.toString()))
                 }.dimensions(cardX + grid.cardWidth - RoomMemberGridLayout.CARD_RIGHT_INSET - KICK_BUTTON_SIZE - KICK_BUTTON_INSET, cardY + KICK_BUTTON_INSET, KICK_BUTTON_SIZE, KICK_BUTTON_SIZE).build().also {
                     it.icon = PixelIcon.CROSS
-                    it.tooltip = Tooltip.create(Component.translatable(MinecraftRoomScreenKeys.KICK))
+                    it.setTooltip(Tooltip.create(Component.translatable(MinecraftRoomScreenKeys.KICK)))
                 },
             )
         }
@@ -408,12 +406,12 @@ class RoomScreen(
     /** 開啟選擇線上玩家的畫面。 */
     private fun openInviteScreen() {
         invitations.clear()
-        minecraft?.setScreen(
+        gameClient?.setScreen(
             RoomInviteScreen(
                 parent = this,
                 readRoom = { stateStore.roomSnapshot(tableId) },
-                onlinePlayers = { minecraft?.connection?.listedOnlinePlayers.orEmpty().map { InvitablePlayer(it.profile.id.toKotlinUuid(), it.profile.name) } },
-                selfId = minecraft?.player?.uuid?.toKotlinUuid(),
+                onlinePlayers = { gameClient?.connection?.listedOnlinePlayers.orEmpty().map { InvitablePlayer(it.profile.id.toKotlinUuid(), it.profile.name) } },
+                selfId = gameClient?.player?.uuid?.toKotlinUuid(),
                 face = { context, id, x, y, size -> portraitRenderer.renderExcludedGui(tableId, id, false, context, x, y, size) },
                 obstacles = { invitations.obstaclesAt(tableId) },
                 replies = invitations::invitationReplies,
@@ -477,11 +475,13 @@ class RoomScreen(
         }.dimensions(x, y, width, AI_STRATEGY_BUTTON_HEIGHT).build()
         selector.active = editable && keys.isNotEmpty()
         selector.selectorExpanded = { dropdown.isOpenFor(selectorKey) }
-        selector.tooltip = Tooltip.create(
-            ControlTooltip.options(
-                description = Component.translatable(MinecraftRoomScreenKeys.AI_STRATEGY_TITLE),
-                labels = keys.map(::aiStrategyText),
-                currentIndex = keys.indexOf(current),
+        selector.setTooltip(
+            tooltip = Tooltip.create(
+                ControlTooltip.options(
+                    description = Component.translatable(MinecraftRoomScreenKeys.AI_STRATEGY_TITLE),
+                    labels = keys.map(::aiStrategyText),
+                    currentIndex = keys.indexOf(current),
+                ),
             ),
         )
         addRenderableWidget(selector)
@@ -501,7 +501,7 @@ class RoomScreen(
                 send(button.action)
             }.dimensions(x, y, width, 20).build().also { widget ->
                 widget.active = button.active
-                button.tooltipKey?.let { widget.tooltip = Tooltip.create(Component.translatable(it)) }
+                button.tooltipKey?.let { widget.setTooltip(Tooltip.create(Component.translatable(it))) }
             },
         )
     }
@@ -630,9 +630,7 @@ class RoomScreen(
     }
 
     /** 下拉清單展開時不讓底層元件排入提示框。 */
-    override fun setTooltipForNextRenderPass(lines: List<FormattedCharSequence>, positioner: ClientTooltipPositioner, focused: Boolean) {
-        if (!dropdown.isOpen) super.setTooltipForNextRenderPass(lines, positioner, focused)
-    }
+    override val hidesTooltips: Boolean get() = dropdown.isOpen
 
     override fun keyboardKeyPressed(keyCode: Int, scanCode: Int, modifiers: Int): Boolean {
         if (dropdown.keyPressed(font, height, keyCode)) return true
@@ -695,8 +693,8 @@ class RoomScreen(
     internal fun isTableStillAvailable(): Boolean {
         if (!hasCurrentAccess()) return false
         val table = stateStore.tableOccupancy(tableId) ?: return false
-        val player = minecraft?.player ?: return false
-        val world = minecraft?.level ?: return false
+        val player = gameClient?.player ?: return false
+        val world = gameClient?.level ?: return false
         if (!player.isNearTable(table.location)) return false
         return world.getBlockEntity(table.location.toBlockPos()) is MahjongTableController
     }
@@ -860,7 +858,7 @@ class RoomScreen(
      */
     private fun resolvePlayerInfoEntity(): MahjongPlayerInfoEntity? {
         val table = stateStore.tableOccupancy(tableId) ?: return null
-        val world = minecraft?.level ?: return null
+        val world = gameClient?.level ?: return null
         val (_, x, y, z) = table.location
         return world.getEntitiesOfClass(
             MahjongPlayerInfoEntity::class.java,
@@ -956,9 +954,9 @@ class RoomScreen(
         val character = characters.find(tableId)?.players?.get(playerId)
         val worldEntityId = characters.find(tableId)?.worldEntityIds?.get(playerId)
         val liveAvailable = if (ai) {
-            worldEntityId != null && minecraft?.level?.entitiesForRendering()?.any { it.uuid == worldEntityId.toJavaUuid() && !it.isRemoved } == true
+            worldEntityId != null && gameClient?.level?.entitiesForRendering()?.any { it.uuid == worldEntityId.toJavaUuid() && !it.isRemoved } == true
         } else {
-            minecraft?.level?.getPlayerByUUID(playerId.toJavaUuid()) != null
+            gameClient?.level?.getPlayerByUUID(playerId.toJavaUuid()) != null
         }
         val resolution = appearanceResolver.resolve(playerId, ai, character?.definition, liveAvailable)
         when (val warning = resolution.warning) {
@@ -1112,10 +1110,10 @@ class RoomScreen(
      * @return 可用的玩家或預覽模型。客戶端世界不可用時為 null。
      */
     private fun resolvePlayerPreview(playerId: Uuid): LivingEntity? {
-        val minecraft = minecraft ?: return null
-        minecraft.level?.getPlayerByUUID(playerId.toJavaUuid())?.let { return it }
-        val world = minecraft.level ?: return null
-        val listEntry = minecraft.connection?.getPlayerInfo(playerId.toJavaUuid())
+        val gameClient = gameClient ?: return null
+        gameClient.level?.getPlayerByUUID(playerId.toJavaUuid())?.let { return it }
+        val world = gameClient.level ?: return null
+        val listEntry = gameClient.connection?.getPlayerInfo(playerId.toJavaUuid())
         val profile = listEntry?.profile ?: profileResolver.resolvedProfile(playerId)
         if (profile == null) {
             profileResolver.requestResolve(playerId)
@@ -1134,7 +1132,7 @@ class RoomScreen(
 
     /** 關閉整個 RoomScreen，不套用設定頁的階層式 Esc 行為。 */
     private fun closeEntireScreen() {
-        minecraft?.setScreen(null)
+        gameClient?.setScreen(null)
     }
 
     /** 在目前輸入事件完成後安全重建 widgets，避免舊 widget 被重新設為 focus。 */
@@ -1162,11 +1160,11 @@ class RoomScreen(
         }
 
         override fun openScreen(screen: Screen) {
-            minecraft?.setScreen(screen)
+            gameClient?.setScreen(screen)
         }
 
         override fun openRuleCatalogue(context: RuleCatalogueBrowseContext) {
-            minecraft?.setScreen(ruleCatalogue.createScreen(context = context, exit = RoomRuleCatalogueExit(this@RoomScreen)))
+            gameClient?.setScreen(ruleCatalogue.createScreen(context = context, exit = RoomRuleCatalogueExit(this@RoomScreen)))
         }
 
         override fun currentConfig(): GameConfig? = this@RoomScreen.currentConfig()

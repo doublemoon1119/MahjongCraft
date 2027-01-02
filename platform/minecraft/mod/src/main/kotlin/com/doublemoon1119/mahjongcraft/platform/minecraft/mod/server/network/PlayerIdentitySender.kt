@@ -6,6 +6,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.MahjongCha
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.ServerHolder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.player.ServerPlayerIdentityStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world.PlayerReplyTarget
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.gameServer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.player.PlayerIdentityEntry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.player.PlayerIdentityPayload
 import kotlinx.coroutines.withContext
@@ -48,7 +49,7 @@ class PlayerIdentitySender(
      * @param playerIds 已授權內容中的真人 UUID，不得傳入全伺服器名單。
      */
     fun sendNow(player: ServerPlayer, playerIds: Collection<Uuid>) {
-        check(player.server.isSameThread) { "Player identity delivery requires the server thread" }
+        check(player.gameServer.isSameThread) { "Player identity delivery requires the server thread" }
         val entries = playerIds.distinct().mapNotNull { id -> names.resolveKnownName(id)?.let { PlayerIdentityEntry(id.toString(), it) } }
         entries.chunked(PlayerIdentityPayload.MAX_ENTRIES).forEach { batch ->
             MahjongChannels.playerIdentity.sendTo(player, json, PlayerIdentityPayload(batch))

@@ -21,6 +21,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.Wor
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntime
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntimeHolder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world.WorldCommands
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.hasOperatorLevel
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.ExhaustiveDrawReasonDisplayNameRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.showcase.WinCelebrationShowcaseRegistry
 import com.mojang.brigadier.builder.LiteralArgumentBuilder
@@ -93,7 +94,7 @@ class DebugCommand internal constructor(
         )
         return literal(MinecraftModMetadata.MOD_ID).then(
             literal(DEBUG_SUBCOMMAND)
-                .requires { it.hasPermission(OP_PERMISSION_LEVEL) }
+                .requires { it.hasOperatorLevel(OP_PERMISSION_LEVEL) }
                 .then(DebugScenarioCommand.build(commands { it.scenario }, scenarioRegistry))
                 .then(presentation.buildWinCommand())
                 .then(presentation.buildShowcaseCommand())

@@ -123,7 +123,12 @@ object MahjongTables {
     /**
      * 控制方塊被取代或拆除時呼叫，清理這張桌子的整局呈現並交由 MahjongCraft 處理其房間或對局。
      *
-     * 必須在控制方塊的方塊實體仍存在時呼叫，例如方塊 `onRemove` 中呼叫 `super` 之前。同一次移除只呼叫一次。
+     * 必須在控制方塊的方塊實體仍存在時呼叫，同一次移除只呼叫一次：
+     *
+     * - Minecraft 1.20.1 與 1.21.1：方塊的 `onRemove` 中，呼叫 `super` 之前。
+     * - Minecraft 26.1.2：方塊實體的 `preRemoveSideEffects`。這個版本在通知方塊之前就移除方塊實體。
+     *   `/setblock` 等指令會略過它，這時由 MahjongCraft 呼叫控制方塊實體的 `preRemoveSideEffects`。
+     *   控制方塊實體是容器時不呼叫它，以免掉出物品，只由 MahjongCraft 代為呼叫這個函式。
      *
      * - 客戶端呼叫不做任何事。
      * - 就緒時清理：清除世界中的呈現、登記位置並排入權威清理。

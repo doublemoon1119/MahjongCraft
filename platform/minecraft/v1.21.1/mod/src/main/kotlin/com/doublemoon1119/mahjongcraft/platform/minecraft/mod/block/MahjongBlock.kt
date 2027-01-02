@@ -1,7 +1,11 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.block
 
 import com.mojang.serialization.MapCodec
+import net.minecraft.core.BlockPos
+import net.minecraft.core.Direction
+import net.minecraft.world.level.LevelAccessor
 import net.minecraft.world.level.block.Block
+import net.minecraft.world.level.block.state.BlockState
 
 /**
  * 本 mod 一般方塊的基底。
@@ -16,4 +20,18 @@ abstract class MahjongBlock(properties: Properties) : Block(properties) {
     private val blockCodec: MapCodec<MahjongBlock> = MapCodec.unit(this)
 
     final override fun codec(): MapCodec<out Block> = blockCodec
+
+    /** 鄰居改變時，含水的方塊排程水流更新。 */
+    @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
+    final override fun updateShape(
+        state: BlockState,
+        direction: Direction,
+        neighborState: BlockState,
+        world: LevelAccessor,
+        pos: BlockPos,
+        neighborPos: BlockPos,
+    ): BlockState {
+        state.scheduleWaterTickIfWaterlogged(world, pos)
+        return super.updateShape(state, direction, neighborState, world, pos, neighborPos)
+    }
 }

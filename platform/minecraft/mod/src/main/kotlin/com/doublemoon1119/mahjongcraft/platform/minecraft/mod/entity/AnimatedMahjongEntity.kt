@@ -7,6 +7,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.Mahjo
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTileEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.Identifier
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.broadcastExactPosition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.placeAt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.readBoolean
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.readCompound
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.readDouble
@@ -20,7 +22,6 @@ import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.nbt.CompoundTag
 import net.minecraft.nbt.ListTag
 import net.minecraft.nbt.Tag
-import net.minecraft.network.protocol.game.ClientboundTeleportEntityPacket
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.sounds.SoundSource
 import net.minecraft.world.entity.EntityType
@@ -219,22 +220,10 @@ abstract class AnimatedMahjongEntity<C>(
     }
 
     /**
-     * 用戶端收到新位置時直接停在新位置，不在上一個 tick 的位置與新位置之間做畫面補間。
-     *
-     * 這類實體只會因伺服器排定的傳送而改變位置，看得到的移動都由自己的動畫繪製。
+     * 直接停在新位置。這類實體只會因伺服器排定的傳送而改變位置，看得到的移動都由自己的動畫繪製。
      * 保留補間會讓單純的傳送在一個 tick 內閃過一段平移。
      */
-    override fun lerpTo(
-        x: Double,
-        y: Double,
-        z: Double,
-        yRot: Float,
-        xRot: Float,
-        steps: Int,
-    ) {
-        super.lerpTo(x, y, z, yRot, xRot, steps)
-        setOldPosAndRot()
-    }
+    override val skipsPositionTween: Boolean get() = true
 
     /**
      * 到期／推進的判斷邏輯本身（哪些 step 該套用、佇列該推進到哪裡）委派給不依賴 Minecraft API 的
@@ -248,7 +237,7 @@ abstract class AnimatedMahjongEntity<C>(
         result.appliedInstantSteps.forEach { step ->
             when (step) {
                 is AnimationStep.Teleport -> {
-                    moveTo(step.x, step.y, step.z, step.yaw, 0.0f)
+                    placeAt(step.x, step.y, step.z, step.yaw, 0.0f)
                     pendingTrackerResyncGameTime = level().gameTime + TRACKER_RESYNC_DELAY_TICKS
                 }
 
@@ -295,14 +284,14 @@ abstract class AnimatedMahjongEntity<C>(
      *
      * 延遲（[TRACKER_RESYNC_DELAY_TICKS]，需大於 entity type 註冊的 `updateInterval`）是為了確保
      * `ServerEntity` 自己的基準已經追上這次 `Teleport` 之後，再主動廣播一次完整定位封包
-     * （[ClientboundTeleportEntityPacket]，不是相對位移）覆蓋掉任何可能已經算歪的中間狀態，讓所有追蹤中的
+     * （不是相對位移）覆蓋掉任何可能已經算歪的中間狀態，讓所有追蹤中的
      * client 都收斂回真實座標。
      */
     private fun resyncTrackerIfDue() {
         val dueAt = pendingTrackerResyncGameTime ?: return
         if (level().gameTime < dueAt) return
         pendingTrackerResyncGameTime = null
-        (level() as ServerLevel).chunkSource.broadcastAndSend(this, ClientboundTeleportEntityPacket(this))
+        broadcastExactPosition()
     }
 
     /**

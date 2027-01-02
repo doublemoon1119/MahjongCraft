@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.capture
 
-import net.minecraft.client.gui.GuiGraphics
-import net.minecraft.client.gui.screens.Screen
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.GuiCanvas
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.InputScreen
 import net.minecraft.network.chat.Component
 
 /**
@@ -9,9 +9,9 @@ import net.minecraft.network.chat.Component
  *
  * @property color 顏色（ARGB）。
  */
-internal class AutotestSolidScreen(val color: Int) : Screen(Component.literal("Autotest solid screen")) {
-    override fun render(graphics: GuiGraphics, mouseX: Int, mouseY: Int, partialTick: Float) {
-        graphics.fill(0, 0, width, height, color)
+internal class AutotestSolidScreen(val color: Int) : InputScreen(Component.literal("Autotest solid screen")) {
+    override fun render(context: GuiCanvas, mouseX: Int, mouseY: Int, delta: Float) {
+        context.fill(0, 0, width, height, color)
     }
 
     override fun isPauseScreen(): Boolean = false

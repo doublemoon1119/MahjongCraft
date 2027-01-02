@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.queue
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.enqueueTickTask
 import net.minecraft.server.MinecraftServer
-import net.minecraft.server.TickTask
 
 /**
  * 以 Minecraft 伺服器實作的 [PresentationServerThread]。
@@ -15,7 +15,7 @@ class MinecraftPresentationServerThread(val server: MinecraftServer) : Presentat
     override val isCurrentThread: Boolean get() = server.isSameThread
 
     override fun post(task: Runnable) {
-        server.tell(TickTask(server.tickCount, task))
+        server.enqueueTickTask(task::run)
     }
 
     override fun execute(task: Runnable) {

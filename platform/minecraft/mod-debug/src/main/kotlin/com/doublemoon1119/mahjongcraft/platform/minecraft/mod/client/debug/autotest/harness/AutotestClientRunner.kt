@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.vanilla.applyGuiSize
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.vanilla.setMenuBackgroundBlur
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestCheck
@@ -231,7 +232,7 @@ internal class AutotestClientRunner(
         options.save()
         // 從啟動器執行時視窗可能很小，各步驟的截圖與操作都以一般大小的視窗為準。
         if (client.window.screenWidth < MINIMUM_WINDOW_WIDTH || client.window.screenHeight < MINIMUM_WINDOW_HEIGHT) client.window.setWindowed(WINDOW_WIDTH, WINDOW_HEIGHT)
-        client.resizeDisplay()
+        client.applyGuiSize()
     }
 
     /**

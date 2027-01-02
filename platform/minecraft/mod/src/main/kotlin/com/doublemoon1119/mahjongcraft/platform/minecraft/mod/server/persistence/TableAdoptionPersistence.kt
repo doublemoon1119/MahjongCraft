@@ -4,6 +4,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ActiveTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.adoption.TableAdoptionCandidates
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.adoption.TableAdoptionCapture
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.replaceSavedData
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.worldSavedData
 import net.minecraft.server.MinecraftServer
 
 /**
@@ -49,7 +51,7 @@ class TableAdoptionPersistence(
             )
         } catch (failure: Exception) {
             logger.warn("Mahjong table adoption data could not be read; tables will be rebuilt", failure)
-            MahjongTableAdoptionSavedData.create().also { server.overworld().dataStorage.set(MahjongTableAdoptionSavedData.STORAGE_KEY, it) }
+            MahjongTableAdoptionSavedData.create().also { server.worldSavedData.replaceSavedData(MahjongTableAdoptionSavedData.STORAGE_KEY, it) }
         }
         val loaded = data.records()
         candidates.load(loaded)

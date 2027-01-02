@@ -38,7 +38,10 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.table.statu
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tile.ClientHandTileLayoutController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tile.calledHandTiles
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.time.RealTimeClientMonotonicClock
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.drawsLivingEntities
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.entityInteractionReach
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.isKeyHeld
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.modKeyMapping
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.TablePresentationEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.celebration.WinCelebrationShowcaseEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.settlement.ExhaustiveDrawSettlementPresentationEntity
@@ -51,6 +54,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.Mahjon
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTileSelectionConfirmEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.configSaveFailureMessage
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.Identifier
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.showMessage
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mousemode.AccidentalClickGuard
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mousemode.DoubleClickDetector
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mousemode.MinecraftMouseModeKeys
@@ -77,7 +81,6 @@ import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.navigation.ScreenRectangle
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.client.player.LocalPlayer
-import net.minecraft.client.renderer.entity.LivingEntityRenderer
 import net.minecraft.core.BlockPos
 import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.network.chat.Component
@@ -248,7 +251,7 @@ class MouseModeController(
      */
     private fun fades(entity: Entity): Boolean = entity is MahjongBotEntity ||
         BuiltInRegistries.ENTITY_TYPE.getKey(entity.type).namespace == Identifier.DEFAULT_NAMESPACE &&
-        Minecraft.getInstance().entityRenderDispatcher.getRenderer(entity) is LivingEntityRenderer<*, *>
+        Minecraft.getInstance().entityRenderDispatcher.getRenderer(entity).drawsLivingEntities
 
     /** 這一幀世界中的面板要在游標旁顯示的文字。沒有時為 null。 */
     private var tooltip: Component? = null
@@ -372,11 +375,9 @@ class MouseModeController(
      */
     fun register(events: ClientEvents) {
         toggleKey = events.registerKeyMapping(
-            mapping = KeyMapping(
-                MinecraftMouseModeKeys.TOGGLE_KEY,
-                InputConstants.Type.KEYSYM,
-                InputConstants.KEY_APOSTROPHE,
-                MinecraftClientConfigScreenKeys.KEY_CATEGORY,
+            mapping = modKeyMapping(
+                name = MinecraftMouseModeKeys.TOGGLE_KEY,
+                keyCode = InputConstants.KEY_APOSTROPHE,
             ),
         )
         MouseModeHook.activate(View())
@@ -411,7 +412,7 @@ class MouseModeController(
         if (holdingKey) return
         holdingKey = true
         if (session == null) {
-            enter(client).messageKey?.let { client.player?.displayClientMessage(Component.translatable(it), true) }
+            enter(client).messageKey?.let { client.player?.showMessage(Component.translatable(it), true) }
         } else {
             leave()
             if (client.screen is MouseModeScreen) client.setScreen(null)
@@ -933,7 +934,7 @@ class MouseModeController(
         current.condition = condition
         if (reason != null) {
             leave(reason)
-            reason.messageKey?.let { player.displayClientMessage(Component.translatable(it), true) }
+            reason.messageKey?.let { player.showMessage(Component.translatable(it), true) }
             if (client.screen is MouseModeScreen) client.setScreen(null)
             return
         }
@@ -1025,7 +1026,7 @@ class MouseModeController(
             enter(client)
         } else if (config.keyHintEnabled && !toggleKey.isUnbound) {
             val key = toggleKey.translatedKeyMessage.copy().withStyle(ChatFormatting.YELLOW)
-            player.displayClientMessage(Component.translatable(MinecraftMouseModeKeys.KEY_HINT, key), true)
+            player.showMessage(Component.translatable(MinecraftMouseModeKeys.KEY_HINT, key), true)
         }
     }
 
@@ -1441,7 +1442,7 @@ class MouseModeController(
     private fun isKeyHeld(client: Minecraft): Boolean {
         val key = InputConstants.getKey(toggleKey.saveString())
         if (toggleKey.isUnbound || key.type != InputConstants.Type.KEYSYM) return false
-        return InputConstants.isKeyDown(client.window.window, key.value)
+        return client.isKeyHeld(key.value)
     }
 
     private companion object {

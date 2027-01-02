@@ -1,7 +1,8 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.model
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.unbakedModelOf
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.Identifier
-import net.minecraft.client.renderer.block.model.BlockModel
+import net.minecraft.client.resources.model.UnbakedModel
 
 /**
  * 固定牌模型的材質變體描述。
@@ -25,8 +26,9 @@ class FixedMahjongTileModelVariant(
      *
      * @return 只覆寫材質槽、並保留模板 parent 的未烘焙模型。
      */
-    fun toUnbakedModel(): BlockModel = BlockModel.fromString(
-        """
+    fun toUnbakedModel(): UnbakedModel = unbakedModelOf(
+        name = modelId.toString(),
+        json = """
         {
           "parent": "$templateModelId",
           "textures": {
@@ -36,7 +38,7 @@ class FixedMahjongTileModelVariant(
           }
         }
         """.trimIndent(),
-    ).also { it.name = modelId.toString() }
+    )
 
     /**
      * 將完整貼圖資源 ID 轉換為 Minecraft model JSON 的材質參照格式。

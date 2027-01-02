@@ -1,11 +1,11 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.screen
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.background.InterfaceBackground
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.imageTexture
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.Identifier
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.resourceId
 import com.mojang.blaze3d.platform.NativeImage
 import net.minecraft.client.Minecraft
-import net.minecraft.client.renderer.texture.DynamicTexture
 import java.io.InputStream
 
 /** 登記與釋放主題預覽的貼圖。 */
@@ -30,7 +30,7 @@ internal interface PreviewTextures {
     /** 把貼圖登記在遊戲中。每種介面背景固定使用同一個識別碼。 */
     object Game : PreviewTextures {
         override fun register(background: InterfaceBackground, stream: InputStream): Identifier {
-            val texture = DynamicTexture(NativeImage.read(stream))
+            val texture = imageTexture("MahjongCraft theme preview ${background.fileName}", NativeImage.read(stream))
             return id(background).also { Minecraft.getInstance().textureManager.register(it, texture) }
         }
 

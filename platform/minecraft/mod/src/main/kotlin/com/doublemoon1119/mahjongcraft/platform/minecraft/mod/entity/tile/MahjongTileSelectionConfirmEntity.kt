@@ -130,7 +130,7 @@ class MahjongTileSelectionConfirmEntity(
     )
 
     /** 純互動用途，不提供物理阻擋、不參與推擠。 */
-    override fun canBeCollidedWith(): Boolean = false
+    override fun blocksEntities(): Boolean = false
 
     override fun isPushable(): Boolean = false
 

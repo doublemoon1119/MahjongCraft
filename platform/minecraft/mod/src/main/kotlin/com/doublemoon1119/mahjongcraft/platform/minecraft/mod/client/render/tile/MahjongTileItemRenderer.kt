@@ -10,8 +10,11 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.Clie
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ItemStackRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.model.FixedMahjongTileModelPreparedData
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.model.MahjongTileModelLoadingPlugin
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.ResourceModel
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.addVertex
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.applyDisplay
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.finishVertex
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.missingResourceModel
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.setColor
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.setLight
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.setNormal
@@ -27,8 +30,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.tileModelRe
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.tileTextureResourceId
 import com.mojang.blaze3d.vertex.PoseStack
 import net.minecraft.client.Minecraft
-import net.minecraft.client.resources.model.BakedModel
-import net.minecraft.world.inventory.InventoryMenu
 import net.minecraft.world.item.ItemDisplayContext
 import net.minecraft.world.item.ItemStack
 import org.joml.Vector3f
@@ -50,9 +51,6 @@ object MahjongTileItemRenderer : ItemStackRenderer {
     /** 已回報缺少材質警告的 asset key，避免同一個 key 每幀重複記錄。 */
     private val reportedMissingTextureKeys = mutableSetOf<String>()
 
-    /** vanilla 供已烘焙模型使用的共用材質 atlas，item／block model 的 sprite 皆繪製於此。 */
-    private val BLOCK_ATLAS_TEXTURE: Identifier = InventoryMenu.BLOCK_ATLAS
-
     /** 半透明牌繪製時的縮放倍率。略小於 1，避免貼著桌面的面與桌面重疊閃爍，肉眼看不出大小差異。 */
     private const val TRANSLUCENT_TILE_SCALE: Float = 0.995f
 
@@ -63,9 +61,35 @@ object MahjongTileItemRenderer : ItemStackRenderer {
         canvas: WorldCanvas,
         light: Int,
         overlay: Int,
+    ) = render(
+        assetKey = MahjongTileItem.readTileAssetKey(stack),
+        mode = mode,
+        matrices = matrices,
+        canvas = canvas,
+        light = light,
+        overlay = overlay,
+    )
+
+    /**
+     * 以預設的牌組外觀繪製一張牌。原點在模型的角落。
+     *
+     * @param assetKey 牌面素材 key。
+     * @param mode Minecraft item 顯示模式。
+     * @param matrices 目前的模型矩陣。
+     * @param canvas 繪製環境。
+     * @param light 世界光照值。
+     * @param overlay 覆蓋貼圖座標。
+     */
+    fun render(
+        assetKey: String,
+        mode: ItemDisplayContext,
+        matrices: PoseStack,
+        canvas: WorldCanvas,
+        light: Int,
+        overlay: Int,
     ) {
         renderInternal(
-            assetKey = MahjongTileItem.readTileAssetKey(stack),
+            assetKey = assetKey,
             appearanceId = null,
             mode = mode,
             matrices = matrices,
@@ -259,8 +283,8 @@ object MahjongTileItemRenderer : ItemStackRenderer {
      * @param alpha 0 到 1 之間的不透明度。
      */
     private fun renderModel(
-        model: BakedModel?,
-        fallbackModel: BakedModel? = null,
+        model: ResourceModel?,
+        fallbackModel: ResourceModel? = null,
         fallbackTextureId: Identifier,
         coverTextureId: Identifier,
         mode: ItemDisplayContext,
@@ -285,8 +309,8 @@ object MahjongTileItemRenderer : ItemStackRenderer {
         matrices.translate(0.5, 0.5, 0.5)
         // 所有內建子模型共用同一個 display transform；找不到已烘焙模型時借用 unknown 子模型的
         // transform，避免手動抄寫 mahjong_tile_base.json 的 8 組數值造成打字誤差。
-        val referenceTransform = (model ?: fallbackModel ?: findBakedModel(UNKNOWN_TILE_ASSET_KEY))?.transforms
-        referenceTransform?.getTransform(mode)?.apply(false, matrices)
+        val referenceModel = (model ?: fallbackModel ?: findBakedModel(UNKNOWN_TILE_ASSET_KEY))
+        referenceModel?.applyDisplay(mode, matrices)
         // 半透明牌貼著桌面的面若與桌面同一平面會閃爍；以模型中心略微縮小，讓每一面都離開所接觸的平面。
         if (translucent) matrices.scale(TRANSLUCENT_TILE_SCALE, TRANSLUCENT_TILE_SCALE, TRANSLUCENT_TILE_SCALE)
         matrices.translate(-0.5, -0.5, -0.5)
@@ -332,7 +356,7 @@ object MahjongTileItemRenderer : ItemStackRenderer {
      * @param assetKey 要查詢的牌面資產 key。
      * @return 找到的有效烘焙模型。缺少或為 missing model 時回傳 `null`。
      */
-    private fun findBakedModel(assetKey: String): BakedModel? {
+    private fun findBakedModel(assetKey: String): ResourceModel? {
         val registry = GlobalContext.get().get<MinecraftTileAssetRegistry>()
         return findBakedModel(resourceId(tileModelResourceId(assetKey, registry)))
     }
@@ -343,9 +367,9 @@ object MahjongTileItemRenderer : ItemStackRenderer {
      * @param modelId 要查詢的模型 ID。
      * @return 找到的有效烘焙模型。缺少或為 missing model 時回傳 `null`。
      */
-    private fun findBakedModel(modelId: Identifier): BakedModel? {
+    private fun findBakedModel(modelId: Identifier): ResourceModel? {
         val model = ClientModels.find(modelId) ?: return null
-        return if (model === Minecraft.getInstance().modelManager.missingModel) null else model
+        return if (model === missingResourceModel) null else model
     }
 
     /**
@@ -363,7 +387,7 @@ object MahjongTileItemRenderer : ItemStackRenderer {
      * @param alpha 0 到 1 之間的不透明度。
      */
     private fun drawBakedModel(
-        model: BakedModel,
+        model: ResourceModel,
         matrices: PoseStack,
         canvas: WorldCanvas,
         light: Int,
@@ -372,7 +396,7 @@ object MahjongTileItemRenderer : ItemStackRenderer {
         alpha: Float = 1f,
     ) {
         val target = if (alpha < 1f) canvas.scaled(opacity = alpha) else canvas
-        target.bakedModel(model, tileLayer(BLOCK_ATLAS_TEXTURE, translucent, alpha), light, overlay, matrices)
+        target.bakedModel(model, light, overlay, matrices) { atlas -> tileLayer(atlas, translucent, alpha) }
     }
 
     /**

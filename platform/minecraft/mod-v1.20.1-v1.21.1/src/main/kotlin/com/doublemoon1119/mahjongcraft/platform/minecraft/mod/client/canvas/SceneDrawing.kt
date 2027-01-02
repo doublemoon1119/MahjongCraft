@@ -6,7 +6,9 @@ import com.mojang.blaze3d.systems.RenderSystem
 import com.mojang.blaze3d.vertex.PoseStack
 import com.mojang.blaze3d.vertex.VertexSorting
 import net.minecraft.client.Minecraft
+import net.minecraft.client.gui.navigation.ScreenPosition
 import net.minecraft.client.gui.navigation.ScreenRectangle
+import net.minecraft.world.item.ItemStack
 import org.joml.Matrix3f
 import org.joml.Matrix4f
 import org.joml.Vector3f
@@ -159,3 +161,12 @@ private fun Matrix3f.normalizeColumns(): Matrix3f = apply {
 
 /** 清除畫面的深度，之後的內容不被先前的擋住。 */
 private fun clearDepth() = RenderSystem.clear(GL11.GL_DEPTH_BUFFER_BIT, Minecraft.ON_OSX)
+
+/**
+ * 以目前的圖片畫出物品圖示，每個圖示邊長 16 像素。
+ *
+ * 這個版本的物品圖示每次都重新繪製，與一般的圖示相同。
+ *
+ * @param icons 物品與圖示左上角的位置。
+ */
+internal fun GuiCanvas.currentItemIcons(icons: List<Pair<ItemStack, ScreenPosition>>) = icons.forEach { (stack, position) -> renderItem(stack, position.x, position.y) }

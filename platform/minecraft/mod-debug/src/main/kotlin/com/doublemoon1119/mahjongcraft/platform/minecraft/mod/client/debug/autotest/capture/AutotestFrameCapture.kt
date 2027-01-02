@@ -1,10 +1,14 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.capture
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.vanilla.followedEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.vanilla.readMainTarget
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.eye
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.horizontalAngle
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.verticalAngle
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestWaitAnchors
 import com.mojang.blaze3d.pipeline.RenderTarget
 import net.minecraft.client.Camera
 import net.minecraft.client.Minecraft
-import net.minecraft.client.Screenshot
 import java.util.UUID
 
 /**
@@ -50,6 +54,7 @@ internal object AutotestFrameCapture {
      */
     fun finish(capture: PendingCapture, taken: Boolean) {
         if (pending === capture) pending = null
+        capture.abandoned = true
         if (!taken) (capture.outcome as? CaptureOutcome.Captured)?.image?.close()
     }
 
@@ -82,13 +87,13 @@ internal object AutotestFrameCapture {
      */
     @JvmStatic
     fun beforeWorldDraw(camera: Camera) {
-        val position = camera.position
+        val position = camera.eye
         val removed = pending?.removed.orEmpty()
         val level = Minecraft.getInstance().level
         val present = if (removed.isEmpty() || level == null) emptyList() else level.entitiesForRendering().map { it.uuid }.filter { it in removed }
         record.world = WorldDraw(
-            cameraEntity = camera.entity,
-            pose = CameraPose(x = position.x, y = position.y, z = position.z, yaw = camera.yRot, pitch = camera.xRot),
+            cameraEntity = camera.followedEntity,
+            pose = CameraPose(x = position.x, y = position.y, z = position.z, yaw = camera.horizontalAngle, pitch = camera.verticalAngle),
             detached = camera.isDetached,
             generation = generation,
             removedPresent = present,
@@ -101,6 +106,12 @@ internal object AutotestFrameCapture {
     fun afterWorldDraw() {
         if (record.world != null) record.worldComplete = true
         hooks.remove(FrameHookPoint.AFTER_WORLD_DRAW)?.invoke()
+    }
+
+    /** 有世界時，介面與畫面開始畫之前。 */
+    @JvmStatic
+    fun beforeScreenDraw() {
+        hooks.remove(FrameHookPoint.BEFORE_SCREEN_DRAW)?.invoke()
     }
 
     /** 畫了載入覆蓋層。 */
@@ -150,8 +161,20 @@ internal object AutotestFrameCapture {
         when (decision) {
             is FrameDecision.Skip -> capture.skipped(decision)
             is FrameDecision.Fail -> complete(capture, CaptureOutcome.Failed(decision.reason))
-            FrameDecision.Accept -> complete(capture, CaptureOutcome.Captured(image = Screenshot.takeScreenshot(client.mainRenderTarget), world = record.world))
+            FrameDecision.Accept -> read(capture, client)
         }
+    }
+
+    /**
+     * 讀出這一幀的像素。影像可能在之後才收到；那時請求已經結束就直接釋放。
+     *
+     * @param capture 請求。
+     * @param client 用戶端。
+     */
+    private fun read(capture: PendingCapture, client: Minecraft) {
+        val world = record.world
+        pending = null
+        readMainTarget(client) { image -> if (capture.abandoned) image.close() else capture.outcome = CaptureOutcome.Captured(image = image, world = world) }
     }
 
     /**

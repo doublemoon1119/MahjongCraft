@@ -4,6 +4,7 @@ import com.doublemoon1119.mahjongcraft.flow.common.concurrency.CoroutineDispatch
 import com.doublemoon1119.mahjongcraft.logic.MahjongCraftPlatformApi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.entry.WorldEntryKind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.get
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.gameServer
 import kotlinx.coroutines.CoroutineDispatcher
 import net.minecraft.server.level.ServerPlayer
 
@@ -41,5 +42,5 @@ class WorldReplyGate(
      * @param player 送出請求的玩家（重驗過的目前玩家）。
      * @return 回覆對象。
      */
-    fun replyTo(player: ServerPlayer): PlayerReplyTarget = PlayerReplyTarget(gate = this, server = player.server, listener = player.connection)
+    fun replyTo(player: ServerPlayer): PlayerReplyTarget = PlayerReplyTarget(gate = this, server = player.gameServer, listener = player.connection)
 }

@@ -28,12 +28,12 @@ internal class RoomExcludedParticipantsButton(
 
     override fun renderContents(context: GuiCanvas, mouseX: Int, mouseY: Int, delta: Float) {
         val label = Component.translatable(MinecraftRoomScreenKeys.EXCLUDED_COUNT, count())
-        tooltip = Tooltip.create(label)
-        message = Component.empty()
+        setTooltip(Tooltip.create(label))
+        setMessage(Component.empty())
         try {
             if (!context.drawButtonImage(button = this, alpha = alpha)) super.renderContents(context, mouseX, mouseY, delta)
         } finally {
-            message = label
+            setMessage(label)
         }
         context.renderItem(icon, x + 2, y + 2)
     }

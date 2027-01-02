@@ -21,8 +21,8 @@ import kotlin.uuid.toJavaUuid
 /**
  * 客戶端直接模型預覽與小型頭像圖片，工廠只在有界 tick 工作中執行。
  *
- * @property registry 客戶端自己的能力登記。
- * @property renderer 獨立模型建立與頭像擷取。
+ * @property registry 客戶端自己的能力登記，也負責建立獨立模型。
+ * @property renderer 頭像擷取。
  * @param failures 擴充錯誤的隔離規則。
  * @property platform 確認只在用戶端初始化的載入器資訊。
  */
@@ -70,7 +70,7 @@ internal class ClientAiCharacterPreviews(
             val current = world ?: return@onClientTickEnd
             models.processOne { character ->
                 if (modelRetries.isWaiting(character)) return@processOne null
-                attempt(character) { renderer.create(current, character)?.let { PreviewModel(it) } }.also { model -> modelRetries.record(character, created = model != null) }
+                attempt(character) { registry.create(current, character)?.let { PreviewModel(it) } }.also { model -> modelRetries.record(character, created = model != null) }
             }
             cache.processOne { character ->
                 if (portraitRetries.isWaiting(character)) return@processOne null

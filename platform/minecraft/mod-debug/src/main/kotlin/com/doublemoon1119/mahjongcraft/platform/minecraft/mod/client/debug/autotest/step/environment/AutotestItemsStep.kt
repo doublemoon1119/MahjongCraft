@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.auto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.metadata.v0.MinecraftModMetadata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestContext
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStep
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.registeredItem
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.item.ModItemTags
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.resourceId
 import net.minecraft.core.BlockPos
@@ -42,7 +43,7 @@ internal object AutotestItemsStep : AutotestStep {
         context.screenshot("blocks")
         BLOCKS.forEach { placed ->
             checkTool(context, placed)
-            val inTag = context.onServer { ItemStack(BuiltInRegistries.ITEM.get(resourceId(MinecraftModMetadata.MOD_ID, placed.block))).`is`(placed.itemTag) }
+            val inTag = context.onServer { ItemStack(registeredItem(resourceId(MinecraftModMetadata.MOD_ID, placed.block))).`is`(placed.itemTag) }
             context.check("${placed.block} is in ${placed.itemTag.location}", inTag)
         }
     }

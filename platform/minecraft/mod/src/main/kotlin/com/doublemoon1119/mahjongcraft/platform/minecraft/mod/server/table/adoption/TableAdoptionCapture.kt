@@ -13,12 +13,13 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.state
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.source.state.TableSource
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.source.state.TableSourceRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.worldOf
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.commandTags
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.packChunkPos
 import net.minecraft.core.BlockPos
 import net.minecraft.core.SectionPos
 import net.minecraft.server.MinecraftServer
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.world.entity.Entity
-import net.minecraft.world.level.ChunkPos
 import net.minecraft.world.phys.AABB
 import kotlin.uuid.Uuid
 import kotlin.uuid.toKotlinUuid
@@ -112,6 +113,9 @@ class TableAdoptionCapture(
         /** 保存名單與接手判斷的搜尋半徑，與一次性演出的清除範圍相同。 */
         const val SEARCH_RADIUS: Double = 32.0
 
+        /** 查詢實體時，區塊比搜尋範圍多出的距離，與原版的實體查詢相同。 */
+        internal const val SECTION_MARGIN: Double = 2.0
+
         /**
          * 桌子搜尋範圍內、所屬場地是 [tableId]、只帶 [stamp] 這個標記的受管理實體。
          *
@@ -126,13 +130,21 @@ class TableAdoptionCapture(
             .mapTo(LinkedHashSet()) { it.uuid.toKotlinUuid() }
 
         /**
-         * 桌子搜尋範圍內的全部實體。
+         * 桌子搜尋範圍內已載入的全部實體。
+         *
+         * 直接讀取實體區段，包含隱藏的區段。最後一位玩家離開後、世界關閉前，沒有其他東西保持載入的區塊已經隱藏，
+         * 世界的實體查詢這時找不到它們。查詢的區塊比範圍多出 [SECTION_MARGIN]，實體可以存放在範圍外的區塊、碰撞箱卻伸進範圍。
          *
          * @param world 桌子所在的世界。
          * @param pos 控制方塊位置。
          * @return 實體。
          */
-        fun entitiesNear(world: ServerLevel, pos: BlockPos): List<Entity> = world.getEntitiesOfClass(Entity::class.java, AABB(pos).inflate(SEARCH_RADIUS)) { true }
+        fun entitiesNear(world: ServerLevel, pos: BlockPos): List<Entity> {
+            val bounds = AABB(pos).inflate(SEARCH_RADIUS)
+            return chunksIn(bounds.inflate(SECTION_MARGIN)).flatMap { chunk -> world.entityManager.sectionStorage.getExistingSectionsInChunk(chunk).toList() }
+                .flatMap { section -> section.entities.toList() }
+                .filter { it.boundingBox.intersects(bounds) }
+        }
 
         /**
          * 桌子搜尋範圍內每個區塊的實體都已載入。
@@ -141,13 +153,18 @@ class TableAdoptionCapture(
          * @param pos 控制方塊位置。
          * @return 都已載入時為 true。
          */
-        fun entitiesLoaded(world: ServerLevel, pos: BlockPos): Boolean {
-            val bounds = AABB(pos).inflate(SEARCH_RADIUS)
-            val minX = SectionPos.blockToSectionCoord(bounds.minX)
-            val maxX = SectionPos.blockToSectionCoord(bounds.maxX)
-            val minZ = SectionPos.blockToSectionCoord(bounds.minZ)
-            val maxZ = SectionPos.blockToSectionCoord(bounds.maxZ)
-            return (minX..maxX).all { x -> (minZ..maxZ).all { z -> world.areEntitiesLoaded(ChunkPos.asLong(x, z)) } }
+        fun entitiesLoaded(world: ServerLevel, pos: BlockPos): Boolean = chunksIn(AABB(pos).inflate(SEARCH_RADIUS)).all(world::areEntitiesLoaded)
+
+        /**
+         * 一個範圍涵蓋的區塊。
+         *
+         * @param bounds 範圍。
+         * @return 合併成一個數字的區塊座標。
+         */
+        internal fun chunksIn(bounds: AABB): List<Long> {
+            val xs = SectionPos.blockToSectionCoord(bounds.minX)..SectionPos.blockToSectionCoord(bounds.maxX)
+            val zs = SectionPos.blockToSectionCoord(bounds.minZ)..SectionPos.blockToSectionCoord(bounds.maxZ)
+            return xs.flatMap { x -> zs.map { z -> packChunkPos(x, z) } }
         }
 
         /**
@@ -156,6 +173,6 @@ class TableAdoptionCapture(
          * @param entity 實體。
          * @return 以 [TableActivations.STAMP_PREFIX] 開頭的標記。
          */
-        fun activationStamps(entity: Entity): List<String> = entity.tags.filter { it.startsWith(TableActivations.STAMP_PREFIX) }
+        fun activationStamps(entity: Entity): List<String> = entity.commandTags.filter { it.startsWith(TableActivations.STAMP_PREFIX) }
     }
 }

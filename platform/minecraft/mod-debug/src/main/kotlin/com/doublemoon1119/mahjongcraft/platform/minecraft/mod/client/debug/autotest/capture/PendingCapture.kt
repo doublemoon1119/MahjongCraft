@@ -15,6 +15,9 @@ internal class PendingCapture(val request: FrameCaptureRequest, val level: Any?,
     /** 結果；還沒結束時為 null。 */
     var outcome: CaptureOutcome? = null
 
+    /** 等待已經結束，之後收到的影像沒有人接手。 */
+    var abandoned: Boolean = false
+
     /** 不符合的幀數。 */
     var skipCount: Int = 0
 

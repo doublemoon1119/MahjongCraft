@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.panel
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.VersionedTextures
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.Identifier
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.resourceId
 import com.mojang.blaze3d.vertex.DefaultVertexFormat
 import com.mojang.blaze3d.vertex.VertexFormat
 import net.minecraft.client.renderer.GameRenderer
@@ -20,9 +20,6 @@ import java.util.concurrent.ConcurrentHashMap
  * - 只畫朝上的一面，頂點要依文字的順序送出：左上、左下、右下、右上。
  */
 internal object TablePanelRenderType {
-    /** 純色底色使用的全白貼圖。 */
-    private val WHITE = resourceId("minecraft", "textures/misc/white.png")
-
     /** 頂點緩衝的初始容量。 */
     private const val BUFFER_SIZE = 256
 
@@ -30,7 +27,7 @@ internal object TablePanelRenderType {
     private val layers = ConcurrentHashMap<Identifier, RenderType>()
 
     /** 純色底色的繪製圖層，顏色由頂點決定。 */
-    val color: RenderType = image(WHITE)
+    val color: RenderType = image(VersionedTextures.WHITE)
 
     /** 不透明度低於 0.1 的純色底色使用的繪製圖層，頂點只有位置與顏色。光影下的亮度與 [color] 略有不同，只適合這麼淡的顏色。 */
     val faintColor: RenderType = RenderType.create(

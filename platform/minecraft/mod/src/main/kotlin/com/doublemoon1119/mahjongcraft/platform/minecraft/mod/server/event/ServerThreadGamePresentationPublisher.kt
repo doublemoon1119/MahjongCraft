@@ -75,6 +75,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.prop.
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.tile.TileAnimationSteps
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.tile.spawnTableTile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.worldOf
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.placeAt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.seating.MahjongSeatingPresenter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.seating.MahjongSeatingTableLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.sound.GameActionSoundPresentationRegistry
@@ -243,7 +244,7 @@ class ServerThreadGamePresentationPublisher(
             tableFacing = resolved.facing,
         )[actorSeatIndex]
         val entity = MahjongSoundTimelineEntity(type = ModEntities.mahjongSoundTimeline, world = resolved.world).apply {
-            moveTo(seat.x, seat.y + SEATED_HEAD_HEIGHT, seat.z, seat.yaw, 0.0f)
+            placeAt(seat.x, seat.y + SEATED_HEAD_HEIGHT, seat.z, seat.yaw, 0.0f)
             configure(gameId, sound.soundId, sound.volume, sound.pitch, playAtGameTime)
             bindPresentation(presentationKey)
         }

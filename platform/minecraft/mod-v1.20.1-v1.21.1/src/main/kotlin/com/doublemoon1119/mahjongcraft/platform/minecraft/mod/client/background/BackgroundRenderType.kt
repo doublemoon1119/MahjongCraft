@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.background
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.Identifier
 import com.mojang.blaze3d.systems.RenderSystem
 import com.mojang.blaze3d.vertex.DefaultVertexFormat
+import com.mojang.blaze3d.vertex.VertexConsumer
 import com.mojang.blaze3d.vertex.VertexFormat
 import net.minecraft.client.Minecraft
 import net.minecraft.client.renderer.GameRenderer
@@ -87,3 +88,12 @@ internal object BackgroundRenderType {
      */
     private data class Key(val texture: Identifier, val alpha: Int, val writesDepth: Boolean)
 }
+
+/**
+ * 指定底圖頂點的不透明度。這些版本由圖層決定，頂點不需要指定。
+ *
+ * @param alpha 不透明度，0 到 255，與取得圖層時相同。
+ * @return 同一個頂點接收者。
+ */
+@Suppress("UnusedParameter")
+internal fun VertexConsumer.setBackgroundAlpha(alpha: Int): VertexConsumer = this

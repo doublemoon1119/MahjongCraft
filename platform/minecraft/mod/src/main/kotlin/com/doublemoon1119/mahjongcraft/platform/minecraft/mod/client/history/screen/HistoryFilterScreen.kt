@@ -32,9 +32,7 @@ import net.minecraft.client.gui.components.AbstractWidget
 import net.minecraft.client.gui.components.Button
 import net.minecraft.client.gui.components.EditBox
 import net.minecraft.client.gui.components.Tooltip
-import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipPositioner
 import net.minecraft.network.chat.Component
-import net.minecraft.util.FormattedCharSequence
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -495,14 +493,14 @@ internal class HistoryFilterScreen(
                 context.drawString(font, RANGE_DASH, dashX, controlY + (FormScreenLayout.BUTTON_HEIGHT - FormScreenLayout.VISIBLE_TEXT_HEIGHT) / 2, LABEL_COLOR)
             }
         }
-        fields.forEach { (field, widget) -> widget.tooltip = Tooltip.create(inputTooltip(field)) }
+        fields.forEach { (field, widget) -> widget.setTooltip(Tooltip.create(inputTooltip(field))) }
         outcomeButton?.message = choiceLabel(input.outcome?.translationKey)
         integrityButton?.message = choiceLabel(input.integrity?.translationKey)
         aiButton?.message = choiceLabel(input.ai?.translationKey)
-        outcomeButton?.tooltip = choiceTooltip(MinecraftHistoryScreenKeys.FILTER_OUTCOME, HistoryOutcomeFilterDto.entries.map { it.translationKey }, input.outcome?.ordinal)
-        integrityButton?.tooltip = choiceTooltip(MinecraftHistoryScreenKeys.FILTER_INTEGRITY, HistoryIntegrityFilterDto.entries.map { it.translationKey }, input.integrity?.ordinal)
-        aiButton?.tooltip = choiceTooltip(MinecraftHistoryScreenKeys.FILTER_AI, HistoryAiFilterDto.entries.map { it.translationKey }, input.ai?.ordinal)
-        ruleButton?.tooltip = Tooltip.create(ruleTooltip())
+        outcomeButton?.setTooltip(choiceTooltip(MinecraftHistoryScreenKeys.FILTER_OUTCOME, HistoryOutcomeFilterDto.entries.map { it.translationKey }, input.outcome?.ordinal))
+        integrityButton?.setTooltip(choiceTooltip(MinecraftHistoryScreenKeys.FILTER_INTEGRITY, HistoryIntegrityFilterDto.entries.map { it.translationKey }, input.integrity?.ordinal))
+        aiButton?.setTooltip(choiceTooltip(MinecraftHistoryScreenKeys.FILTER_AI, HistoryAiFilterDto.entries.map { it.translationKey }, input.ai?.ordinal))
+        ruleButton?.setTooltip(Tooltip.create(ruleTooltip()))
         ruleButton?.message = ruleDisplayLabel()
         resetButton?.active = input != HistoryBrowseFilterInput()
         VerticalScrollbar.render(context, layout.scrollbarLeft, rowScrolling.scrollbar())
@@ -514,9 +512,7 @@ internal class HistoryFilterScreen(
     private fun ruleDisplayLabel(): Component = ruleLabel(session.filterDraft.input.ruleId)
 
     /** 下拉清單展開時不讓底層元件排入提示框。 */
-    override fun setTooltipForNextRenderPass(lines: List<FormattedCharSequence>, positioner: ClientTooltipPositioner, focused: Boolean) {
-        if (!dropdown.isOpen) super.setTooltipForNextRenderPass(lines, positioner, focused)
-    }
+    override val hidesTooltips: Boolean get() = dropdown.isOpen
 
     override fun keyboardKeyPressed(keyCode: Int, scanCode: Int, modifiers: Int): Boolean {
         if (dropdown.keyPressed(font, height, keyCode)) return true

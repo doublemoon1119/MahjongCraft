@@ -51,6 +51,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room.Mahjon
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world.PlayerReplyTarget
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world.WorldReplyGate
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.canReachEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.gameServer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.serverWorld
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.GameTurnStatus
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftPlayerFeedback
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftPlayerFeedbackPublisher
@@ -143,7 +145,7 @@ class MahjongTableGameActionService(
         val matchId = parseCanonicalUuidOrNull(click.matchId) ?: return
         val tileId = parseCanonicalUuidOrNull(click.tileId) ?: return
         if (player.isSpectator) return
-        val entity = player.serverLevel().getEntity(entityId.toJavaUuid()) as? MahjongTileEntity ?: return
+        val entity = player.serverWorld.getEntity(entityId.toJavaUuid()) as? MahjongTileEntity ?: return
         val sameTile = entity.managedByGame && entity.managedTableId == tableId && entity.managedMatchId == matchId && entity.logicalTileId == tileId
         if (!sameTile || !entity.level().worldBorder.isWithinBounds(entity.blockPosition()) || !canReachEntity(player, entity)) return
         discardClickedTile(player, tableId, matchId, tileId, click.decisionKey)
@@ -201,7 +203,7 @@ class MahjongTableGameActionService(
      * @return 送出回饋的動作。
      */
     private fun replyFeedback(reply: PlayerReplyTarget): (MinecraftPlayerFeedback) -> Unit = { feedback ->
-        scope.launch { reply.send { player -> immediateFeedback.publishNow(player.server, reply.playerId, feedback) } }
+        scope.launch { reply.send { player -> immediateFeedback.publishNow(player.gameServer, reply.playerId, feedback) } }
     }
 
     /**

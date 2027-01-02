@@ -4,8 +4,6 @@ import com.doublemoon1119.mahjongcraft.example.minecraft.furniture.entity.Exampl
 import com.doublemoon1119.mahjongcraft.example.minecraft.mod.vanilla.ExampleEntity
 import net.minecraft.core.BlockPos
 import net.minecraft.core.Direction
-import net.minecraft.nbt.CompoundTag
-import net.minecraft.world.damagesource.DamageSource
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.Entity.MoveFunction
 import net.minecraft.world.entity.EntityType
@@ -65,15 +63,6 @@ class ExampleChairSeatEntity(
                 DismountHelper.findSafeDismountLocation(passenger.type, level(), blockPosition().relative(direction), false)
             }
     } ?: super.getDismountLocationForPassenger(passenger)
-
-    /** 隱形座位不接受傷害。 */
-    override fun hurt(source: DamageSource, amount: Float): Boolean = false
-
-    /** 方塊位置與乘客由原版保存，沒有額外欄位。 */
-    override fun readAdditionalSaveData(nbt: CompoundTag) = Unit
-
-    /** 方塊位置與乘客由原版保存，沒有額外欄位。 */
-    override fun addAdditionalSaveData(nbt: CompoundTag) = Unit
 
     /** 查詢指定方塊上的範例椅子座位。 */
     companion object {

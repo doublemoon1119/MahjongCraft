@@ -1,5 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.clickNow
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.pressNow
 import net.minecraft.network.chat.Component
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -17,7 +19,7 @@ class ScrollingTabsTest {
         val created = tabs.create(labels, selectedIndex = TAB_COUNT - 1, onSelect = selections::add)
         assertEquals(RIGHT, created.last().x + created.last().width)
 
-        created.first().onPress()
+        created.first().pressNow()
         assertEquals(listOf(0), selections)
         assertEquals(LEFT, tabs.create(labels, selectedIndex = 0, onSelect = selections::add).first().x)
     }
@@ -60,7 +62,7 @@ class ScrollingTabsTest {
         tabs.mouseScrolled(TAB_COUNT, LEFT + 1.0, TOP + 1.0, amount = -1.0)
         val before = created.first().x
 
-        created.first().onClick(LEFT + 1.0, TOP + 1.0)
+        created.first().clickNow(LEFT + 1.0, TOP + 1.0)
         created.first().isFocused = true
         assertEquals(before, created.first().x)
 

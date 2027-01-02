@@ -5,6 +5,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.Clie
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.ShaderShadowPass
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientTileAppearanceResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tile.ClientHandTileLayoutController
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.eye
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.withIdentityModelView
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.MinecraftTileAssetRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.toAssetKey
@@ -57,7 +58,7 @@ class TileFaceProjectionPass(
     private fun drawBeforeEntities(cameraRotation: Matrix4f, camera: Camera) {
         val projected = layout.projectedFaces
         if (projected.isEmpty() || ShaderShadowPass.active()) return
-        val eye = camera.position
+        val eye = camera.eye
         withIdentityModelView {
             projected.forEach { tile ->
                 val center = tile.projection.center

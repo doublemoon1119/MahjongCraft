@@ -4,6 +4,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.background.InterfaceBa
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftClientConfigScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.background.fillBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.GuiCanvas
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.currentItemIcons
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.render
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.CardBackground
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.DropdownListLayout
@@ -18,6 +19,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.indicat
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.guide.scene.GuideSceneRendererFactory
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.MinecraftTileAssetRegistry
 import net.minecraft.client.Minecraft
+import net.minecraft.client.gui.navigation.ScreenPosition
 import net.minecraft.client.gui.navigation.ScreenRectangle
 import net.minecraft.network.chat.Component
 import kotlin.math.floor
@@ -175,14 +177,15 @@ internal class ThemePreviewRenderer(
      */
     private fun renderItems(context: GuiCanvas, layout: ThemeScreenLayout, height: Int, page: ThemePreviewPage.Items) {
         fit(context, layout, height, ThemePreviewItemGrid.WIDTH, ThemePreviewItemGrid.height(page.stacks.size), enlarge = true) {
-            page.stacks.forEachIndexed { index, stack ->
+            val icons = page.stacks.mapIndexed { index, stack ->
                 val column = index % ThemePreviewItemGrid.COLUMNS
                 val row = index / ThemePreviewItemGrid.COLUMNS
                 val left = column * ThemePreviewItemGrid.CELL_SIZE + ThemePreviewItemGrid.ICON_INSET
                 val top = row * ThemePreviewItemGrid.CELL_SIZE + ThemePreviewItemGrid.ICON_INSET
                 context.fill(left, top, left + ThemePreviewItemGrid.ICON_SIZE, top + ThemePreviewItemGrid.ICON_SIZE, SLOT_COLOR)
-                context.renderItem(stack, left, top)
+                stack to ScreenPosition(left, top)
             }
+            context.currentItemIcons(icons)
         }
     }
 

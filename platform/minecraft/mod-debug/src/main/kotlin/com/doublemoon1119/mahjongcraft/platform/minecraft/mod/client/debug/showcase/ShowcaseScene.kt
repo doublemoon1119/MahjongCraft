@@ -20,18 +20,27 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.waitForAction
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.waitUntilTableIdle
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.winSettlement
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.vanilla.STILL_WORLD_COMMANDS
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.vanilla.addClientOnlyEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.vanilla.commandFeedbackCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.vanilla.hasRenderedAllTerrain
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.vanilla.selectFirstHotbarSlot
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.vanilla.timeOfDay
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.network.sendToServer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.room.RoomScreen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientMahjongStateStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientTableOccupancyKind
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.spawnPosition
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.sunPosition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.celebration.WinCelebrationEffectEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongStoolSeatEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.MahjongChannels
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.entity.ModEntities
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.autotest.AutotestBotPlayer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room.MahjongTableRoomService
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.placeAt
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.rideForced
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.sendTo
 import com.doublemoon1119.mahjongcraft.platform.minecraft.seating.MahjongSeatingTableLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.motion.MahjongTileMotionTimings
 import com.mojang.authlib.GameProfile
@@ -256,7 +265,7 @@ internal class ShowcaseScene(private val context: AutotestContext) {
      */
     private fun tableSunlight(level: ServerLevel, site: ShowcaseSite): Double {
         val pos = BlockPos.MutableBlockPos()
-        return ShowcaseSunlight.litFraction(site.x, site.level, site.z, ShowcaseSunlight.sunDirection(level.getTimeOfDay(1f))) { x, y, z ->
+        return ShowcaseSunlight.litFraction(site.x, site.level, site.z, ShowcaseSunlight.sunDirection(level.sunPosition)) { x, y, z ->
             pos.set(x, y, z)
             !level.getBlockState(pos).getCollisionShape(level, pos).isEmpty
         }
@@ -272,7 +281,7 @@ internal class ShowcaseScene(private val context: AutotestContext) {
         if (!context.waitToEnterWorld("Entered the showcase world", ShowcaseWorld.createAndEnter(client))) return false
         if (!SETUP_COMMANDS.all { context.runCheckedCommand(it) }) return false
         val level = checkNotNull(client.level)
-        return context.check("The client shows the fixed time and clear weather", context.waitUntil { level.dayTime == FIXED_TIME && !level.isRaining })
+        return context.check("The client shows the fixed time and clear weather", context.waitUntil { level.timeOfDay == FIXED_TIME && !level.isRaining })
     }
 
     /**
@@ -291,7 +300,7 @@ internal class ShowcaseScene(private val context: AutotestContext) {
     private suspend fun findSite(): ShowcaseSiteSurvey? {
         val found = context.onServer { server ->
             val level = server.overworld()
-            level.findClosestBiome3d({ it.`is`(Biomes.CHERRY_GROVE) }, level.sharedSpawnPos, SEARCH_RADIUS, SEARCH_HORIZONTAL_STEP, SEARCH_VERTICAL_STEP)?.first
+            level.findClosestBiome3d({ it.`is`(Biomes.CHERRY_GROVE) }, level.spawnPosition, SEARCH_RADIUS, SEARCH_HORIZONTAL_STEP, SEARCH_VERTICAL_STEP)?.first
         }
         if (!context.check("A cherry grove is found near the spawn", found != null, found?.toShortString()) || found == null) return null
         if (!startFlying(found)) return null
@@ -443,7 +452,7 @@ internal class ShowcaseScene(private val context: AutotestContext) {
     private suspend fun startGame(site: BlockPos): Boolean {
         val client = context.client
         val player = checkNotNull(client.player)
-        player.inventory.selected = 0
+        player.selectFirstHotbarSlot()
         if (!context.clearInventory()) return false
         if (!context.runCheckedCommand("give @s $TABLE_ITEM")) return false
         val holding = context.waitUntil { BuiltInRegistries.ITEM.getKey(player.mainHandItem.item).toString() == TABLE_ITEM }
@@ -581,7 +590,7 @@ internal class ShowcaseScene(private val context: AutotestContext) {
         val beside = Vec3.atBottomCenterOf(site.offset(x, 0, z))
         val joined = context.onServer { server ->
             val player = AutotestBotPlayer.join(server, GameProfile(GUEST_ID.toJavaUuid(), GUEST_NAME)).also { guest = it }
-            player.teleportTo(server.overworld(), beside.x, beside.y, beside.z, 0f, 0f)
+            player.sendTo(server.overworld(), beside.x, beside.y, beside.z, 0f, 0f)
             AutotestWorldServices.services(server).roomService.joinFromScreen(tableId, player)
         }
         if (!context.awaitJob("The second player's room request finishes", joined)) return false
@@ -660,10 +669,10 @@ internal class ShowcaseScene(private val context: AutotestContext) {
         if (!context.check("The player sits on a stool", seat != null) || seat == null) return false
         val center = Vec3.atBottomCenterOf(site)
         val yaw = Math.toDegrees(atan2(-(center.x - seat.x), center.z - seat.z)).toFloat()
-        val standInSeat = MahjongStoolSeatEntity(type = ModEntities.mahjongStoolSeat, world = level).apply { moveTo(seat.x, seat.y, seat.z, yaw, 0f) }
+        val standInSeat = MahjongStoolSeatEntity(type = ModEntities.mahjongStoolSeat, world = level).apply { placeAt(seat.x, seat.y, seat.z, yaw, 0f) }
         addClientOnlyEntity(level, standInSeat)
         val standIn = ShowcaseStandIn(level).apply {
-            moveTo(seat.x, seat.y, seat.z, yaw, READING_PITCH)
+            placeAt(seat.x, seat.y, seat.z, yaw, READING_PITCH)
             yHeadRot = yaw
             yHeadRotO = yaw
             yBodyRot = yaw
@@ -671,7 +680,7 @@ internal class ShowcaseScene(private val context: AutotestContext) {
         }
         addClientOnlyEntity(level, standIn)
         standIns += listOf(standInSeat, standIn)
-        return context.check("The stand-in sits at the player's seat", standIn.startRiding(standInSeat, true))
+        return context.check("The stand-in sits at the player's seat", standIn.rideForced(standInSeat))
     }
 
     /**
@@ -870,17 +879,7 @@ internal class ShowcaseScene(private val context: AutotestContext) {
         const val FIXED_TIME = 12000L
 
         /** 進入世界後設定拍攝環境的指令，與自動測試相同，只有時間不同。 */
-        val SETUP_COMMANDS = listOf(
-            "gamerule sendCommandFeedback false",
-            "gamerule announceAdvancements false",
-            "gamerule doDaylightCycle false",
-            "gamerule doWeatherCycle false",
-            "gamerule doMobSpawning false",
-            "gamerule randomTickSpeed 0",
-            "gamerule doFireTick false",
-            "time set $FIXED_TIME",
-            "weather clear",
-        )
+        val SETUP_COMMANDS = listOf(commandFeedbackCommand(shown = false)) + STILL_WORLD_COMMANDS + listOf("time set $FIXED_TIME", "weather clear")
 
         /** 等櫻花林的區塊載入時，玩家在上空的高度。 */
         const val SURVEY_HEIGHT = 200.0

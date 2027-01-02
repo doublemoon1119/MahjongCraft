@@ -32,6 +32,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.Clien
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.addVertex
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.finishVertex
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.setColor
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.worldCamera
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.settlement.WinSettlementPresentationEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.settlement.WinSettlementRankingSnapshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.settlement.WinSettlementWinnerSnapshot
@@ -178,7 +179,7 @@ class WinSettlementPresentationEntityRenderer(
                 elapsed < rankingStart -> renderWinnerPhase(entity, elapsed, panelMatrices, panelCanvas, appearance)
                 ranking != null -> {
                     val aim = SettlementPanelGaze.aim(
-                        camera = entityRenderDispatcher.camera,
+                        camera = entityRenderDispatcher.worldCamera,
                         tableId = entity.managedTableId,
                         placement = placement,
                         raise = raise,

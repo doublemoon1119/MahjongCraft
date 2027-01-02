@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.literalText
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.shownText
 import net.minecraft.commands.CommandSourceStack
 import net.minecraft.network.chat.Component
 import net.minecraft.network.chat.ComponentContents
@@ -43,7 +44,7 @@ private fun expand(node: Component, inheritedHover: HoverEvent?, precedingText: 
         copy.append(expand(node = child, inheritedHover = hover ?: inheritedHover, precedingText = lastText))
         child.string.trim().takeIf(String::isNotEmpty)?.let { lastText = it }
     }
-    val hoverText = hover?.getValue(HoverEvent.Action.SHOW_TEXT)
+    val hoverText = hover?.shownText
     if (!ownsHover || hoverText == null) return copy
     return Component.empty().append(copy).append(expandedHoverText(hoverText, label = node.string.trim().removeSurrounding("[", "]"), precedingText = precedingText))
 }

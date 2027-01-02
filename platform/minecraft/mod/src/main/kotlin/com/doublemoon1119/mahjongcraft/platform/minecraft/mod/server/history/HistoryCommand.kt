@@ -18,6 +18,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.historyStatus
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.historyStorageMessage
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.prefixedConfigMessage
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.readableBy
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.hasOperatorLevel
 import com.doublemoon1119.mahjongcraft.storage.common.sqlite.JdbcSqliteConnections
 import com.doublemoon1119.mahjongcraft.storage.history.sqlite.HistoryOutboxWriter
 import kotlinx.coroutines.launch
@@ -223,7 +224,7 @@ class HistoryCommand(
                     literal(MinecraftModMetadata.MOD_ID)
                         .then(
                             literal(HISTORY_SUBCOMMAND)
-                                .requires { source -> source.hasPermission(ADMIN_PERMISSION_LEVEL) }
+                                .requires { source -> source.hasOperatorLevel(ADMIN_PERMISSION_LEVEL) }
                                 .then(
                                     literal(STATUS_SUBCOMMAND).executes { context ->
                                         commands.execute(context.source) { it.status(context.source) }

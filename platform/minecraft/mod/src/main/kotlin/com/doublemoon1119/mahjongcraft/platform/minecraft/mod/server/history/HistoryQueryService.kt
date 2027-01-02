@@ -58,6 +58,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world.Playe
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world.WorldPacketHandlers
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world.WorldReplyGate
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world.hasNoOtherLiveConnection
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.hasOperatorLevel
 import com.doublemoon1119.mahjongcraft.storage.history.sqlite.HistoryOutboxWriter
 import com.doublemoon1119.mahjongcraft.storage.history.sqlite.archiveStatus
 import com.doublemoon1119.mahjongcraft.storage.history.sqlite.confirmRoundPublication
@@ -740,7 +741,7 @@ class HistoryQueryService(
  *
  * @return 目前 UUID 與 OP 2 資格。
  */
-private fun ServerPlayer.queryAccess(): HistoryQueryAccess = HistoryQueryAccess(uuid.toKotlinUuid(), hasPermissions(ADMIN_PERMISSION_LEVEL))
+private fun ServerPlayer.queryAccess(): HistoryQueryAccess = HistoryQueryAccess(uuid.toKotlinUuid(), hasOperatorLevel(ADMIN_PERMISSION_LEVEL))
 
 /**
  * 判斷目前連線是否可使用全部對局查詢範圍。

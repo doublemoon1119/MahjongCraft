@@ -18,6 +18,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.clean
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.cleanup.TableCleanupQueue
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.prop.TablePropRefreshQueue
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.source.TableSourceEvents
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.keyId
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.prop.TablePropPresenter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.DimensionChunkKey
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocation
@@ -152,7 +153,7 @@ class TableLocationValidationService(
             logger.error(
                 "Mahjong table at {} in {} has unreadable data ({}); it stays out of matches and keeps its data unchanged",
                 request.pos,
-                request.world.dimension().location(),
+                request.world.dimension().keyId,
                 reason,
             )
             return

@@ -8,6 +8,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.entity.Mo
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.EntitySpawnGateway
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.TableWorldEntityClearer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.worldOf
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.placeAt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.info.MahjongPlayerInfoPresentation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.info.MahjongPlayerInfoPresentationResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.info.MahjongPlayerInfoPresenter
@@ -40,7 +41,7 @@ class EntityMahjongPlayerInfoPresenter(private val server: MinecraftServer, priv
             ?: return MahjongPlayerInfoPresentationResult.TABLE_NOT_FOUND
 
         val entity = find(world, presentation.tableId, presentation.matchId, controllerPos) ?: MahjongPlayerInfoEntity(type = ModEntities.mahjongPlayerInfo, world = world).apply {
-            moveTo(controllerPos.x + 0.5, controllerPos.y.toDouble(), controllerPos.z + 0.5, 0f, 0f)
+            placeAt(controllerPos.x + 0.5, controllerPos.y.toDouble(), controllerPos.z + 0.5, 0f, 0f)
             assignToTable(presentation.tableId, presentation.matchId, controllerPos)
             if (!spawnGateway.spawn(world, this, "player-info", presentation.tableId)) return MahjongPlayerInfoPresentationResult.SPAWN_FAILED
         }

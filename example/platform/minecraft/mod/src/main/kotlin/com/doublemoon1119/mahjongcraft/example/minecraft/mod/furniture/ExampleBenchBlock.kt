@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.example.minecraft.mod.furniture
 
 import com.doublemoon1119.mahjongcraft.example.minecraft.mod.vanilla.ExampleBlock
+import com.doublemoon1119.mahjongcraft.example.minecraft.mod.vanilla.handledInteraction
 import net.minecraft.core.BlockPos
 import net.minecraft.core.Direction
 import net.minecraft.server.level.ServerLevel
@@ -10,7 +11,7 @@ import net.minecraft.world.entity.player.Player
 import net.minecraft.world.item.context.BlockPlaceContext
 import net.minecraft.world.level.BlockGetter
 import net.minecraft.world.level.Level
-import net.minecraft.world.level.LevelAccessor
+import net.minecraft.world.level.LevelReader
 import net.minecraft.world.level.block.Block
 import net.minecraft.world.level.block.Mirror
 import net.minecraft.world.level.block.Rotation
@@ -119,28 +120,7 @@ class ExampleBenchBlock(settings: Properties) :
     }
 
     /** 鄰格變動時立即重算局部連接，未載入的格子不查詢。 */
-    @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
-    override fun updateShape(
-        state: BlockState,
-        direction: Direction,
-        neighborState: BlockState,
-        world: LevelAccessor,
-        pos: BlockPos,
-        neighborPos: BlockPos,
-    ): BlockState {
-        if (state.getValue(BlockStateProperties.WATERLOGGED)) {
-            world.scheduleTick(
-                pos,
-                Fluids.WATER,
-                Fluids.WATER.getTickDelay(world),
-            )
-        }
-        return connected(
-            state = state,
-            world = world,
-            pos = pos,
-        )
-    }
+    override fun stateAfterNeighborChange(state: BlockState, world: LevelReader, pos: BlockPos): BlockState = connected(state, world, pos)
 
     /** 玩家使用本格時只嘗試本格，不轉到鄰座或搶走乘客。 */
     override fun useWithoutItem(
@@ -159,31 +139,15 @@ class ExampleBenchBlock(settings: Properties) :
                 yaw = state.getValue(BlockStateProperties.HORIZONTAL_FACING).toYRot(),
             )
         }
-        return InteractionResult.sidedSuccess(world.isClientSide)
+        return handledInteraction(world.isClientSide)
     }
 
     /** 拆除本格立即釋放本格支撐。連接狀態更新不影響乘客。 */
-    @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
-    override fun onRemove(
-        state: BlockState,
-        world: Level,
-        pos: BlockPos,
-        newState: BlockState,
-        moved: Boolean,
-    ) {
-        if (!state.`is`(newState.block) && !world.isClientSide) {
-            ExampleChairSeatEntity.seatsAt(world, pos).forEach { seat ->
-                seat.ejectPassengers()
-                seat.discard()
-            }
+    override fun beforeReplaced(state: BlockState, world: ServerLevel, pos: BlockPos) {
+        ExampleChairSeatEntity.seatsAt(world, pos).forEach { seat ->
+            seat.ejectPassengers()
+            seat.discard()
         }
-        super.onRemove(
-            state,
-            world,
-            pos,
-            newState,
-            moved,
-        )
     }
 
     /** 含水長凳回報原生水源。 */
@@ -215,9 +179,10 @@ class ExampleBenchBlock(settings: Properties) :
     }
 
     /** 以兩個已載入的同高度鄰格產生連接狀態。 */
+    @Suppress("DEPRECATION")
     private fun connected(
         state: BlockState,
-        world: LevelAccessor,
+        world: LevelReader,
         pos: BlockPos,
     ): BlockState {
         val facing = state.getValue(BlockStateProperties.HORIZONTAL_FACING)

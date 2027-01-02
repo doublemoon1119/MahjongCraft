@@ -4,9 +4,9 @@ import com.doublemoon1119.mahjongcraft.example.minecraft.character.ExampleCharac
 import com.doublemoon1119.mahjongcraft.example.minecraft.furniture.ExampleFurnitureIds
 import com.doublemoon1119.mahjongcraft.example.minecraft.mod.furniture.ExampleFurniture
 import com.doublemoon1119.mahjongcraft.example.minecraft.mod.registry.ExampleRegistrar
+import com.doublemoon1119.mahjongcraft.example.minecraft.mod.vanilla.registeredItem
 import com.doublemoon1119.mahjongcraft.example.minecraft.mod.vanilla.resourceId
 import com.doublemoon1119.mahjongcraft.example.minecraft.text.ExampleFurnitureMessageKeys
-import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.core.registries.Registries
 import net.minecraft.network.chat.Component
 import net.minecraft.world.item.ItemStack
@@ -37,7 +37,7 @@ object ExampleItemGroups {
                 registrar.creativeModeTabBuilder()
                     .icon { ItemStack(ExampleFurniture.chairItem) }
                     .title(Component.translatable(ExampleFurnitureMessageKeys.ITEM_GROUP))
-                    .displayItems { _, entries -> itemIds().forEach { entries.accept(BuiltInRegistries.ITEM.get(resourceId(it))) } }
+                    .displayItems { _, entries -> itemIds().forEach { entries.accept(registeredItem(resourceId(it))) } }
                     .build()
             },
         )

@@ -70,7 +70,7 @@ internal class StatisticsPlayersScreen(
             height = FormScreenLayout.BUTTON_HEIGHT,
         ).build()
         button.active = item.hasMatches
-        noteKey(item)?.let { button.tooltip = Tooltip.create(Component.translatable(it)) }
+        noteKey(item)?.let { button.setTooltip(Tooltip.create(Component.translatable(it))) }
         return button
     }
 

@@ -11,6 +11,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCra
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.EntitySpawnGateway
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.TableWorldEntityClearer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.worldOf
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.showMessage
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.prop.TablePropLayoutResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.prop.TablePropPresentation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.prop.TablePropPresentationResult
@@ -224,7 +225,7 @@ class EntityTablePropPresenter(
         if (previousFailure != diagnostic) logger.warn("Cleared rule props for table {} rule {}: {}", presentation.tableId, presentation.ruleModuleId, diagnostic)
         if (previousFailure == null) {
             world.players().filter { it.distanceToSqr(presentation.tableLocation.x.toDouble(), presentation.tableLocation.y.toDouble(), presentation.tableLocation.z.toDouble()) <= 32.0 * 32.0 }.forEach {
-                it.displayClientMessage(Component.translatable(MinecraftMessageKeys.TABLE_RULE_PROPS_UNAVAILABLE).withStyle(ChatFormatting.YELLOW), false)
+                it.showMessage(Component.translatable(MinecraftMessageKeys.TABLE_RULE_PROPS_UNAVAILABLE).withStyle(ChatFormatting.YELLOW), false)
             }
         }
         return TablePropPresentationResult.SPAWN_FAILED

@@ -4,6 +4,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.Batc
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.ShaderShadowPass
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.ViewMatrices
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.eye
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.framePartialTick
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.withIdentityModelView
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongTableStatusEntity
@@ -60,11 +61,11 @@ class TableStatusPanelPass(private val panel: TableStatusPanelRenderer) {
     private fun drawBeforeEntities(cameraRotation: Matrix4f, camera: Camera) {
         if (!panel.isEnabled || ShaderShadowPass.active()) return
         val client = Minecraft.getInstance()
-        val eye = camera.position
+        val eye = camera.eye
         val view = FrustumIntersection(ViewMatrices.projection().mul(cameraRotation))
         val panels = client.level?.entitiesForRendering()
             ?.filterIsInstance<MahjongTableStatusEntity>()
-            ?.filter { it.shouldRender(eye.x, eye.y, eye.z) && view.sees(it.boundingBoxForCulling.inflate(CULLING_MARGIN).move(eye.reverse())) }
+            ?.filter { it.shouldRender(eye.x, eye.y, eye.z) && view.sees(it.visibleBounds().inflate(CULLING_MARGIN).move(eye.reverse())) }
             .orEmpty()
         if (panels.isEmpty()) return
         val tickDelta = client.framePartialTick
@@ -91,7 +92,7 @@ class TableStatusPanelPass(private val panel: TableStatusPanelRenderer) {
      * @return 內容。
      */
     private fun contentOf(entity: MahjongTableStatusEntity, camera: Camera, tickDelta: Float): TableStatusPanelContent {
-        val eye = camera.position
+        val eye = camera.eye
         val pages = TableStatusPages.of(entity.lines, hasObjects = entity.centerEntityIds.isNotEmpty())
         return TableStatusPanelContent(
             seats = entity.seats,

@@ -1,8 +1,8 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.isShiftHeld
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftCycleButtonKeys
 import net.minecraft.ChatFormatting
-import net.minecraft.client.gui.screens.Screen
 import net.minecraft.network.chat.Component
 
 /**
@@ -26,7 +26,7 @@ internal object CycleButtonInput {
      *
      * @return 右鍵或按住 Shift 時為 -1（上一項），否則為 1（下一項）。
      */
-    fun step(): Int = direction(shiftHeld = Screen.hasShiftDown(), secondaryClick = secondaryClickActive)
+    fun step(): Int = direction(shiftHeld = isShiftHeld(), secondaryClick = secondaryClickActive)
 
     /**
      * 依按鍵狀態決定點擊的方向。

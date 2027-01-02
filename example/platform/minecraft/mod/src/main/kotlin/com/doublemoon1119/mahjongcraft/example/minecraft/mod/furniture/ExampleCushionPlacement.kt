@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.example.minecraft.mod.furniture
 
+import com.doublemoon1119.mahjongcraft.example.minecraft.mod.vanilla.placeAt
 import net.minecraft.core.BlockPos
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.server.level.ServerPlayer
@@ -38,7 +39,7 @@ internal object ExampleCushionPlacement {
         val pos = BlockPos.containing(position)
         if (!world.mayInteract(player, pos) || !player.mayInteract(world, pos)) return false
         val entity = ExampleCushionEntity(ExampleFurnitureEntities.cushion, world).apply {
-            moveTo(position.x, position.y, position.z, snapYaw(yaw), 0.0f)
+            placeAt(position.x, position.y, position.z, snapYaw(yaw), 0.0f)
         }
         if (hasSupport(world, entity.boundingBox) != true) return false
         if (!ExampleFurnitureSpace.isClear(world, ignoredActor ?: entity, entity.boundingBox)) return false

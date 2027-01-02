@@ -37,6 +37,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world.WorldCommands
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world.suggestAsync
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.IdentifierArgument
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.placeAt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.decision.DebugDecisionActionIds
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.RiichiDiscardReadinessAnalyzer
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.action.RiichiGameAction
@@ -134,12 +135,12 @@ class DebugDecisionCommand(
             val direction = player.lookAngle
             MahjongTileEntity(type = ModEntities.mahjongTile, world = source.level).also { tile ->
                 tile.setUUID(Uuid.random().toJavaUuid())
-                tile.moveTo(
-                    player.x + direction.x * 2.0,
-                    player.eyeY - 0.5,
-                    player.z + direction.z * 2.0,
-                    player.yRot,
-                    0f,
+                tile.placeAt(
+                    x = player.x + direction.x * 2.0,
+                    y = player.eyeY - 0.5,
+                    z = player.z + direction.z * 2.0,
+                    yRot = player.yRot,
+                    xRot = 0f,
                 )
                 tile.tilePose = MahjongTilePose.FACE_UP
                 tile.tileAssetKey = "m9"

@@ -8,6 +8,9 @@ internal enum class FrameHookPoint {
     /** 世界畫完（`LevelRenderer.renderLevel` 返回）之後。 */
     AFTER_WORLD_DRAW,
 
+    /** 有世界時，介面與畫面開始畫之前。各版本不一定在世界畫完之後，例如 26.1.2 先整理介面才畫世界。 */
+    BEFORE_SCREEN_DRAW,
+
     /** `GameRenderer.render` 返回之後、判斷與擷取之前。 */
     AFTER_RENDER,
 }

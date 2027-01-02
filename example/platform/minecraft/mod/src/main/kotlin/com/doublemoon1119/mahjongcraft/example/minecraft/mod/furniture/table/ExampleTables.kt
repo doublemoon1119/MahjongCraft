@@ -3,11 +3,12 @@ package com.doublemoon1119.mahjongcraft.example.minecraft.mod.furniture.table
 import com.doublemoon1119.mahjongcraft.example.minecraft.furniture.ExampleFurnitureIds
 import com.doublemoon1119.mahjongcraft.example.minecraft.mod.registry.ExampleBlockEntityTypes
 import com.doublemoon1119.mahjongcraft.example.minecraft.mod.registry.ExampleRegistrar
+import com.doublemoon1119.mahjongcraft.example.minecraft.mod.vanilla.blockItemProperties
 import com.doublemoon1119.mahjongcraft.example.minecraft.mod.vanilla.copyBlockProperties
+import com.doublemoon1119.mahjongcraft.example.minecraft.mod.vanilla.registeredAs
 import com.doublemoon1119.mahjongcraft.example.minecraft.mod.vanilla.resourceId
 import net.minecraft.core.registries.Registries
 import net.minecraft.world.item.BlockItem
-import net.minecraft.world.item.Item
 import net.minecraft.world.level.block.Block
 import net.minecraft.world.level.block.Blocks
 import net.minecraft.world.level.block.entity.BlockEntityType
@@ -33,12 +34,12 @@ object ExampleTables {
      */
     fun register(registrar: ExampleRegistrar) {
         val tables = mutableListOf<Block>()
-        registerTable(registrar, ExampleFurnitureIds.ONE_BLOCK_TABLE, tables) { ExampleOneBlockTableBlock(tableSettings(Blocks.OAK_PLANKS)) }
+        registerTable(registrar, ExampleFurnitureIds.ONE_BLOCK_TABLE, tables) { ExampleOneBlockTableBlock(tableSettings(ExampleFurnitureIds.ONE_BLOCK_TABLE, Blocks.OAK_PLANKS)) }
         registerTable(registrar, ExampleFurnitureIds.LOW_TABLE, tables) {
-            ExampleFlatTableBlock(tableSettings(Blocks.SPRUCE_PLANKS), ExampleFlatTableDesign.LOW)
+            ExampleFlatTableBlock(tableSettings(ExampleFurnitureIds.LOW_TABLE, Blocks.SPRUCE_PLANKS), ExampleFlatTableDesign.LOW)
         }
         registerTable(registrar, ExampleFurnitureIds.ROUND_TABLE, tables) {
-            ExampleFlatTableBlock(tableSettings(Blocks.DARK_OAK_PLANKS), ExampleFlatTableDesign.ROUND)
+            ExampleFlatTableBlock(tableSettings(ExampleFurnitureIds.ROUND_TABLE, Blocks.DARK_OAK_PLANKS), ExampleFlatTableDesign.ROUND)
         }
         registrar.register(
             registry = Registries.BLOCK_ENTITY_TYPE,
@@ -51,10 +52,12 @@ object ExampleTables {
     /**
      * 建立桌子共用的方塊設定。
      *
+     * @param id 方塊的登記 ID。
      * @param baseBlock 提供材質設定基礎的原版方塊。
      * @return 桌子的方塊設定。
      */
-    private fun tableSettings(baseBlock: Block): BlockBehaviour.Properties = copyBlockProperties(baseBlock)
+    private fun tableSettings(id: String, baseBlock: Block): BlockBehaviour.Properties = copyBlockProperties(baseBlock)
+        .registeredAs(resourceId(id))
         .strength(2.5f)
         .pushReaction(PushReaction.BLOCK)
         .forceSolidOn()
@@ -78,6 +81,6 @@ object ExampleTables {
                 tables += it
             },
         )
-        registrar.register(Registries.ITEM, resourceId(id), { BlockItem(table, Item.Properties()) })
+        registrar.register(Registries.ITEM, resourceId(id), { BlockItem(table, blockItemProperties(resourceId(id))) })
     }
 }

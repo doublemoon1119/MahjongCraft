@@ -5,6 +5,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.bootstrap.WorldRun
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntimeHolder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntimePlayerContract
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.entry.WorldEntryKind
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.gameServer
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerBlockEntityEvents
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents
@@ -62,7 +63,7 @@ class FabricWorldRuntimeAssemblyTest : WorldRuntimePlayerContract() {
             val server = schedulingServer(queue)
             MinecraftServer::class.java.getDeclaredField("stopped").apply { isAccessible = true }.setBoolean(server, stopped)
             val left = mutableListOf<ServerPlayer>()
-            FabricServerEvents.onPlayerDisconnect { if (it.server === server) left += it }
+            FabricServerEvents.onPlayerDisconnect { if (it.gameServer === server) left += it }
 
             val player = disconnect(server)
 
@@ -79,7 +80,7 @@ class FabricWorldRuntimeAssemblyTest : WorldRuntimePlayerContract() {
         val server = schedulingServer(queue)
         put(server, MinecraftServer::class.java, "serverThread", Thread.currentThread())
         val left = mutableListOf<ServerPlayer>()
-        FabricServerEvents.onPlayerDisconnect { if (it.server === server) left += it }
+        FabricServerEvents.onPlayerDisconnect { if (it.gameServer === server) left += it }
 
         val player = disconnect(server)
 

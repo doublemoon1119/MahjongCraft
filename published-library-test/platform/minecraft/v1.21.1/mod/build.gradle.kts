@@ -5,7 +5,7 @@ plugins {
 
 // 範例中使用 Minecraft 1.21.1、但不使用任何載入器的部分，以原版 Minecraft 編譯。
 val example: File = rootDir.resolve("../../../example/platform/minecraft")
-val sources: List<File> = listOf(example.resolve("mod/src/main"), example.resolve("v1.21.1/mod/src/main"), rootDir.resolve("mod/src/main"))
+val sources: List<File> = (listOf("mod", "mod-v1.20.1-v1.21.1", "mod-v1.21.1-v26.1.2", "v1.21.1/mod").map(example::resolve) + rootDir.resolve("mod")).map { it.resolve("src/main") }
 sourceSets.main {
     java.srcDirs(sources.map { it.resolve("java") })
     kotlin.srcDirs(sources.map { it.resolve("kotlin") })

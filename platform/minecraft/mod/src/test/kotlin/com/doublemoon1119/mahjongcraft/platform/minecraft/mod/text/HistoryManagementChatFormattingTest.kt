@@ -8,9 +8,9 @@ import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryRetent
 import com.doublemoon1119.mahjongcraft.flow.server.history.storage.HistoryStorageSnapshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftConfigCommandKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.MinecraftTestBootstrap
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.shownText
 import net.minecraft.ChatFormatting
 import net.minecraft.network.chat.Component
-import net.minecraft.network.chat.HoverEvent
 import net.minecraft.network.chat.contents.TranslatableContents
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -50,7 +50,7 @@ class HistoryManagementChatFormattingTest {
 
         assertEquals(4, labels.size)
         labels.forEach { label ->
-            val hover = assertNotNull(label.style.hoverEvent?.getValue(HoverEvent.Action.SHOW_TEXT))
+            val hover = assertNotNull(label.style.hoverEvent?.shownText)
             assertTrue(hover.string.length < 500, "Each category hover must remain short")
         }
     }

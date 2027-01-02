@@ -4,6 +4,7 @@ import com.doublemoon1119.mahjongcraft.example.minecraft.furniture.ExampleFurnit
 import com.doublemoon1119.mahjongcraft.example.minecraft.furniture.entity.ExampleSeatGeometry
 import com.doublemoon1119.mahjongcraft.example.minecraft.furniture.seating.ExampleFurnitureSeatRules
 import com.doublemoon1119.mahjongcraft.example.minecraft.furniture.seating.ExampleSeatSupportCleanup
+import com.doublemoon1119.mahjongcraft.example.minecraft.mod.vanilla.keyId
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.seating.v0.RegisteredSeatProvider
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.seating.v0.SeatGeometry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.seating.v0.SeatIdentity
@@ -51,7 +52,7 @@ private class ExampleChairSeatProvider(
 ) : SeatProvider<ServerLevel, Entity> {
     /** 建立指定位置的單一椅子座位目標。 */
     override fun resolve(world: ServerLevel, request: SeatRequest): List<SeatTarget<ServerLevel, Entity>> {
-        if (request.dimensionId != world.dimension().location().toString()) return emptyList()
+        if (request.dimensionId != world.dimension().keyId.toString()) return emptyList()
         if (!ExampleFurnitureEntities.isRegistered()) return emptyList()
         if (!ExampleFurnitureBlocks.isRegistered()) return emptyList()
         val pos = BlockPos.containing(
@@ -88,7 +89,7 @@ private class ExampleChairSeatTarget(
     private val service: ExampleChairSeatService,
 ) : SeatTarget<ServerLevel, Entity> {
     override val identity: SeatIdentity = SeatIdentity(
-        dimensionId = world.dimension().location().toString(),
+        dimensionId = world.dimension().keyId.toString(),
         kind = "minecraft:block",
         key = "${pos.x},${pos.y},${pos.z}",
     )
@@ -145,7 +146,7 @@ private class ExampleChairSeatTarget(
 private class ExampleCushionSeatProvider : SeatProvider<ServerLevel, Entity> {
     /** 只查標準席位附近已載入的坐墊。實際乘坐幾何由本體再次篩選。 */
     override fun resolve(world: ServerLevel, request: SeatRequest): List<SeatTarget<ServerLevel, Entity>> {
-        if (request.dimensionId != world.dimension().location().toString()) return emptyList()
+        if (request.dimensionId != world.dimension().keyId.toString()) return emptyList()
         if (!ExampleFurnitureEntities.isRegistered()) return emptyList()
         val center = request.seat
         val box = AABB(
@@ -180,7 +181,7 @@ private class ExampleCushionSeatTarget(
     private val request: SeatRequest,
 ) : SeatTarget<ServerLevel, Entity> {
     override val identity: SeatIdentity = ExampleFurnitureSeatRules.cushionIdentity(
-        dimensionId = world.dimension().location().toString(),
+        dimensionId = world.dimension().keyId.toString(),
         uuidAsString = cushion.stringUUID,
     )
 

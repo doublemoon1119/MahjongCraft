@@ -24,13 +24,18 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.handScreenshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.standNorthOfTable
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.tableScreenshots
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.vanilla.selectFirstHotbarSlot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.network.sendToServer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.objectinfo.ClientObjectInfo
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.room.RoomScreen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientMahjongStateStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientTableOccupancyKind
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.pressKey
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.pressNow
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.registeredBlock
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.MahjongChannels
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.character.DebugSeatedParticipantAdapter
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.commandTags
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.resourceId
 import com.doublemoon1119.mahjongcraft.platform.minecraft.player.aiPlayerDisplayName
 import com.doublemoon1119.mahjongcraft.platform.minecraft.room.GameConfigPresentationRegistry
@@ -76,7 +81,7 @@ internal object AutotestTableStep : AutotestStep {
         val position = stepTable.position
         val player = checkNotNull(client.player)
         if (!context.standNorthOfTable(distance = 2.5, pitch = 30f)) return
-        player.inventory.selected = 0
+        player.selectFirstHotbarSlot()
         if (!context.clearInventory()) return
         if (!context.runCheckedCommand("give @s $TABLE_ITEM")) return
         val holding = context.waitUntil { BuiltInRegistries.ITEM.getKey(player.mainHandItem.item).toString() == TABLE_ITEM }
@@ -154,7 +159,7 @@ internal object AutotestTableStep : AutotestStep {
             stool = onServer { server ->
                 val seat = AutotestWorldServices.services(server).seatingSessionFactory.prepareTable(tableId)?.requests?.getOrNull(PARTICIPANT_SEAT)?.seat
                 seat?.let { BlockPos(floor(it.x).toInt(), floor(it.y).toInt(), floor(it.z).toInt()) }
-                    ?.also { position -> server.overworld().setBlockAndUpdate(position, BuiltInRegistries.BLOCK.get(resourceId(MinecraftModMetadata.MOD_ID, STOOL_BLOCK)).defaultBlockState()) }
+                    ?.also { position -> server.overworld().setBlockAndUpdate(position, registeredBlock(resourceId(MinecraftModMetadata.MOD_ID, STOOL_BLOCK)).defaultBlockState()) }
             }
             if (!check("A stool is placed at the participant's seat", stool != null)) return false
             val feedback = runCommand("mahjongcraft debug seated_participant rule_bound")
@@ -177,7 +182,7 @@ internal object AutotestTableStep : AutotestStep {
             withContext(NonCancellable) {
                 onServer { server ->
                     server.overworld().allEntities
-                        .filter { it is ArmorStand && DebugSeatedParticipantAdapter.TAG in it.tags }
+                        .filter { it is ArmorStand && DebugSeatedParticipantAdapter.TAG in it.commandTags }
                         .forEach { it.discard() }
                     stool?.let { position -> server.overworld().setBlockAndUpdate(position, Blocks.AIR.defaultBlockState()) }
                 }
@@ -352,7 +357,7 @@ internal object AutotestTableStep : AutotestStep {
                 val seat = services.seatingSessionFactory.prepareTable(tableId)?.requests?.getOrNull(HOST_SEAT)?.seat ?: return@onServer null
                 val position = BlockPos(floor(seat.x).toInt(), floor(seat.y).toInt(), floor(seat.z).toInt())
                 val level = server.overworld()
-                level.setBlockAndUpdate(position, BuiltInRegistries.BLOCK.get(resourceId(MinecraftModMetadata.MOD_ID, STOOL_BLOCK)).defaultBlockState())
+                level.setBlockAndUpdate(position, registeredBlock(resourceId(MinecraftModMetadata.MOD_ID, STOOL_BLOCK)).defaultBlockState())
                 val serverPlayer = checkNotNull(server.playerList.getPlayer(player.uuid))
                 position.takeIf { services.stoolSeatService.sit(level, it, serverPlayer) }
             }
@@ -406,7 +411,7 @@ internal object AutotestTableStep : AutotestStep {
             // 設定頁打開時已經選在第一個分類；之後每切換一次分頁都會重建畫面上的元件，舊的分頁按鈕消失代表新的分頁已經畫好。
             if (index > 0) {
                 val tab = tabs()[index]
-                tab.onPress()
+                tab.pressNow()
                 if (!check("Room settings category ${index + 1} opens", waitUntil { tab !in screenButtons() })) return false
             }
             waitTicks(SCREEN_SETTLE_TICKS)
@@ -445,19 +450,19 @@ internal object AutotestTableStep : AutotestStep {
         val targetKey = checkNotNull(ruleNames.find(candidates[targetIndex].ruleModuleId))
 
         // 與玩家用鍵盤操作相同：打開規則選單，從目前的規則移到目標規則再按 Enter。
-        checkNotNull(selector).onPress()
+        checkNotNull(selector).pressNow()
         val currentIndex = candidates.indexOfFirst { ruleNames.find(it.ruleModuleId) == currentKey }
         val screen = checkNotNull(client.screen)
         val key = if (targetIndex > currentIndex) InputConstants.KEY_DOWN else InputConstants.KEY_UP
-        repeat(abs(targetIndex - currentIndex)) { screen.keyPressed(key, 0, 0) }
-        screen.keyPressed(InputConstants.KEY_RETURN, 0, 0)
+        repeat(abs(targetIndex - currentIndex)) { screen.pressKey(key, 0, 0) }
+        screen.pressKey(InputConstants.KEY_RETURN, 0, 0)
         val switched = waitUntil { screenButtons().any { it.message.usesKey(targetKey) } }
         if (!check("The settings page switches to a rule with a multi-choice setting", switched)) return false
 
         // 改選規則後顯示第一個分類；多選欄位不在這個分類時依序切換分頁直到出現。
         for (tab in tabs()) {
             if (screenButtons().any { it.message.usesKey(MinecraftRoomScreenKeys.SELECTED_COUNT) }) break
-            tab.onPress()
+            tab.pressNow()
             waitUntil { tab !in screenButtons() }
         }
         if (!check("The multi-choice setting button is pressed", pressButton(MinecraftRoomScreenKeys.SELECTED_COUNT))) return false

@@ -6,6 +6,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.Mahjon
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.ManagedTileEntityIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.entity.ModEntities
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.EntitySpawnGateway
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.placeAt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.MahjongTileWallPlacement
 import net.minecraft.server.level.ServerLevel
 import kotlin.uuid.Uuid
@@ -32,7 +33,7 @@ internal fun spawnTableTile(
         }
         ?.discard()
     val tile = ManagedTileEntityIds.create(ModEntities.mahjongTile, world, tableId, matchId, tileId, tileScale).apply {
-        moveTo(placement.x, placement.y, placement.z, placement.yaw, 0.0f)
+        placeAt(placement.x, placement.y, placement.z, placement.yaw, 0.0f)
         isInvisible = true
     }
     return tile.takeIf { gateway.spawn(world, it, "table-tile", tableId) }

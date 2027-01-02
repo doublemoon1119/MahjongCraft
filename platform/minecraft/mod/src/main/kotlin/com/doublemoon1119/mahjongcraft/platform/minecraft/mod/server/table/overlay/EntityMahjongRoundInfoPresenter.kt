@@ -8,6 +8,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.Enti
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.TableWorldEntityClearer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.tile.EntityMahjongTileWallPresenter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.worldOf
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.placeAt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.info.MahjongRoundInfoPresentation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.info.MahjongRoundInfoPresentationResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.info.MahjongRoundInfoPresenter
@@ -46,11 +47,11 @@ class EntityMahjongRoundInfoPresenter(
         val existing = findManagedDisplays(world, presentation.tableId, presentation.matchId, controllerPos).firstOrNull()
         if (existing != null) {
             existing.applyPresentation(presentation)
-            existing.moveTo(placement.x, placement.y, placement.z, placement.yaw, 0.0f)
+            existing.placeAt(placement.x, placement.y, placement.z, placement.yaw, 0.0f)
         } else {
             val display = MahjongRoundInfoEntity(type = ModEntities.mahjongRoundInfo, world = world).apply {
                 applyPresentation(presentation)
-                moveTo(placement.x, placement.y, placement.z, placement.yaw, 0.0f)
+                placeAt(placement.x, placement.y, placement.z, placement.yaw, 0.0f)
                 assignToTable(presentation.tableId, presentation.matchId)
             }
             if (!spawnGateway.spawn(world, display, "round-info", presentation.tableId)) {

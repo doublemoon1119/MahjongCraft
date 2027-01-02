@@ -450,7 +450,7 @@ class MahjongTileEntity(
     }
 
     /** 依 server policy 決定是否提供物理阻擋。展示交接後的隱形牌不得繼續形成看不見的牆。 */
-    override fun canBeCollidedWith(): Boolean = !isInvisible && physicalCollisionEnabled
+    override fun blocksEntities(): Boolean = !isInvisible && physicalCollisionEnabled
 
     /** 麻將牌彼此永遠不產生物理碰撞，其他 entity 則依目前 server policy 與原版規則處理。 */
     override fun canCollideWith(other: Entity): Boolean = !isInvisible &&
@@ -470,8 +470,8 @@ class MahjongTileEntity(
     /**
      * 判斷是否在畫面內的範圍。實體固定在動畫終點，移動途中的牌畫在別處，因此範圍涵蓋起點、途中的轉折點與終點。
      */
-    override fun getBoundingBoxForCulling(): AABB {
-        val box = super.getBoundingBoxForCulling()
+    override fun visibleBounds(): AABB {
+        val box = super.visibleBounds()
         if (!animating) return box
         val start = animationStartOffset
         return animationSlide?.corners.orEmpty().fold(box.minmax(box.move(start.x, start.y, start.z))) { covered, corner ->
@@ -510,7 +510,7 @@ class MahjongTileEntity(
      * @param player 互動的玩家。
      * @param hand 使用的手。此 entity 的互動不區分主手與副手。
      */
-    override fun interact(player: Player, hand: InteractionHand): InteractionResult {
+    override fun interactWith(player: Player, hand: InteractionHand): InteractionResult {
         if (managedByGame) return interactManaged(player)
         if (level().isClientSide) return InteractionResult.SUCCESS
 
@@ -547,7 +547,7 @@ class MahjongTileEntity(
         val player = attacker as? Player ?: return false
         if (!level().isClientSide) {
             if (!player.abilities.instabuild) {
-                spawnAtLocation(asItemStack())
+                dropItem(asItemStack())
             }
             playSound(SoundEvents.ITEM_FRAME_BREAK, 1.0f, 1.0f)
             discard()

@@ -10,6 +10,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.adopt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.adoption.TableAdoptionRecord
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.compoundAt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.hasTag
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.holdsOnly
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.readBoolean
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.readByteArray
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.readCompound
@@ -269,7 +270,7 @@ class MahjongTableAdoptionSavedData private constructor(
          */
         private fun CompoundTag.requireList(key: String, elementType: Int): ListTag {
             val list = get(key) as? ListTag
-            require(list != null && (list.isEmpty() || list.elementType.toInt() == elementType)) { "Missing or invalid $key" }
+            require(list != null && list.holdsOnly(elementType.toByte())) { "Missing or invalid $key" }
             return list
         }
     }

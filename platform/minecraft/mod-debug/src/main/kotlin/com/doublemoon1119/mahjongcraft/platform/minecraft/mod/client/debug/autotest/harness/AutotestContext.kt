@@ -9,7 +9,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.capture.FrameCaptureResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.capture.ScreenExpectation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.submit
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.vanilla.clearToasts
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.vanilla.clientWorldFrozen
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.vanilla.stopsRendering
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestCheck
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestChecks
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.AutotestPendingWaits
@@ -32,6 +34,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.Debu
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.performCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.autotest.AutotestReplayArchive
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.commandTags
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -527,7 +530,7 @@ internal class AutotestContext(
         return onServer { server ->
             server.allLevels.flatMap { level ->
                 val strays = level.allEntities.toList().filter {
-                    it !is Player && KEEP_ENTITY_TAG !in it.tags && BuiltInRegistries.ENTITY_TYPE.getKey(it.type).namespace != MinecraftModMetadata.MOD_ID
+                    it !is Player && KEEP_ENTITY_TAG !in it.commandTags && BuiltInRegistries.ENTITY_TYPE.getKey(it.type).namespace != MinecraftModMetadata.MOD_ID
                 }
                 strays.forEach(Entity::discard)
                 if (level.dimension() == dimension) strays.map(Entity::getUUID) else emptyList()
@@ -556,7 +559,7 @@ internal class AutotestContext(
         if (!sameSession(name, anchors)) return false
         // 聊天訊息與右上角的提示會遮住畫面，截圖前清掉。
         if (!keepChat) client.gui.chat.clearMessages(false)
-        if (!keepToasts) client.toasts.clear()
+        if (!keepToasts) client.clearToasts()
         if (!timedPhase(SETTLE_PHASE) { settle(name, anchors) }) return false
         val screen = expectedScreen?.let(ScreenExpectation::Exactly) ?: ScreenExpectation.Unspecified
         return capture(name, FrameCaptureRequest(generation = AutotestFrameCapture.generation, screen = screen, camera = null), removed, anchors)
@@ -616,7 +619,7 @@ internal class AutotestContext(
             val removed = removeStrayEntities()
             if (!sameSession(name, anchors)) return false
             client.gui.chat.clearMessages(false)
-            client.toasts.clear()
+            client.clearToasts()
             if (!settle(name, anchors)) return false
             if (client.cameraEntity !== camera) return check("Screenshot $name keeps its temporary camera until capture", passed = false, detail = "${client.cameraEntity}")
             // 等待中鏡頭的眼高可能被原版的刻更新；送出前再設一次。
@@ -674,7 +677,7 @@ internal class AutotestContext(
         try {
             val result = awaitOutcome(operation, anchors) {
                 when (val outcome = capture.outcome) {
-                    null -> AutotestWaitOutcome.Pending(if (client.noRender) "Rendering is off" else capture.lastSkip ?: "No frame finished since the request")
+                    null -> AutotestWaitOutcome.Pending(if (client.stopsRendering) "Rendering is off" else capture.lastSkip ?: "No frame finished since the request")
                     else -> AutotestWaitOutcome.Ready(outcome)
                 }
             }

@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.example.minecraft.mod.character
 
+import com.doublemoon1119.mahjongcraft.example.minecraft.mod.vanilla.writeRotations
 import net.minecraft.core.Rotations
 import net.minecraft.nbt.CompoundTag
 import net.minecraft.world.entity.decoration.ArmorStand
@@ -38,12 +39,12 @@ internal data class ExampleActorPose(
     /** 沿用原版 Pose 格式寫入原始狀態，不修改正在顯示的世界實體。 */
     fun writeOriginal(nbt: CompoundTag) {
         val pose = CompoundTag()
-        pose.put(HEAD, head.save())
-        pose.put(BODY, body.save())
-        pose.put(RIGHT_ARM, rightArm.save())
-        pose.put(LEFT_ARM, leftArm.save())
-        pose.put(RIGHT_LEG, rightLeg.save())
-        pose.put(LEFT_LEG, leftLeg.save())
+        pose.writeRotations(HEAD, head)
+        pose.writeRotations(BODY, body)
+        pose.writeRotations(RIGHT_ARM, rightArm)
+        pose.writeRotations(LEFT_ARM, leftArm)
+        pose.writeRotations(RIGHT_LEG, rightLeg)
+        pose.writeRotations(LEFT_LEG, leftLeg)
         nbt.put(POSE, pose)
         nbt.putBoolean(NO_GRAVITY, noGravity)
     }

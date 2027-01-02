@@ -46,6 +46,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile.MahjongTileItemRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile.TileRenderAppearanceContext
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientTileAppearanceResolver
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.VersionedTextures
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.addVertex
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.cameraFacingRotation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.finishVertex
@@ -67,7 +68,6 @@ import net.minecraft.client.model.geom.ModelPart
 import net.minecraft.client.renderer.entity.EntityRendererProvider
 import net.minecraft.client.renderer.texture.OverlayTexture
 import net.minecraft.network.chat.Component
-import net.minecraft.util.FastColor
 import net.minecraft.world.item.ItemDisplayContext
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.Items
@@ -98,9 +98,9 @@ class WinCelebrationShowcaseEntityRenderer(
     private val elytraRoot: ModelPart = context.bakeLayer(ModelLayers.ELYTRA)
     private val leftWing: ModelPart = elytraRoot.getChild("left_wing")
     private val rightWing: ModelPart = elytraRoot.getChild("right_wing")
-    private val fireworkStack = ItemStack(Items.FIREWORK_ROCKET)
-    private val tntStack = ItemStack(Items.TNT)
-    private val flintAndSteelStack = ItemStack(Items.FLINT_AND_STEEL)
+    private val fireworkStack by lazy { ItemStack(Items.FIREWORK_ROCKET) }
+    private val tntStack by lazy { ItemStack(Items.TNT) }
+    private val flintAndSteelStack by lazy { ItemStack(Items.FLINT_AND_STEEL) }
     private val tnt = ShowcaseTntRenderer()
 
     override fun draw(
@@ -434,7 +434,7 @@ class WinCelebrationShowcaseEntityRenderer(
         matrices.translate(0.0, ELYTRA_ROOT_Y, ELYTRA_BACK_Z)
         matrices.mulPose(Axis.ZP.rotationDegrees(180.0f))
         matrices.scale((ELYTRA_SCALE * scale).toFloat(), (ELYTRA_SCALE * scale).toFloat(), (ELYTRA_SCALE * scale).toFloat())
-        canvas.modelPart(elytraRoot, WorldLayers.entityTranslucent(ELYTRA_TEXTURE), light, FastColor.ARGB32.color((appearance * visibility * 255).roundToInt().coerceIn(0, 255), 255, 255, 255), matrices)
+        canvas.modelPart(elytraRoot, WorldLayers.entityTranslucent(VersionedTextures.ELYTRA), light, ((appearance * visibility * 255).roundToInt().coerceIn(0, 255) shl 24) or 0xFFFFFF, matrices)
         matrices.popPose()
     }
 
@@ -935,7 +935,6 @@ class WinCelebrationShowcaseEntityRenderer(
     private data class CardLayout(val targetX: Double, val returnStart: Double)
 
     private companion object {
-        val ELYTRA_TEXTURE = resourceId("minecraft", "textures/entity/elytra.png")
         val GLOW_TEXTURE = resourceId("mahjongcraft", "textures/showcase/glow.png")
         const val FULL_BRIGHT_LIGHT = 15728880
         const val ARMING_START_TICK = 0.0

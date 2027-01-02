@@ -1,6 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.cameraFacingRotation
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.cameraPosition
 import net.minecraft.client.renderer.entity.EntityRenderDispatcher
 import net.minecraft.world.phys.Vec3
 import org.joml.Matrix3f
@@ -27,7 +28,7 @@ object UprightPanelFacing {
      * @return 新的轉向，取代面向鏡頭轉向使用。
      */
     fun rotation(dispatcher: EntityRenderDispatcher, panelOrigin: Vec3): Quaternionf {
-        val toCamera = dispatcher.camera.position.subtract(panelOrigin)
+        val toCamera = dispatcher.cameraPosition.subtract(panelOrigin)
         return rotation(dispatcher.cameraFacingRotation(), Vector3f(toCamera.x.toFloat(), toCamera.y.toFloat(), toCamera.z.toFloat()))
     }
 

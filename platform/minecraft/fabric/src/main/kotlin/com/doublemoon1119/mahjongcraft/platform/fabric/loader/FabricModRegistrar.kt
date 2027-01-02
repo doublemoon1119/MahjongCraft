@@ -3,9 +3,7 @@ package com.doublemoon1119.mahjongcraft.platform.fabric.loader
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ModRegistrar
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.RegisteredEntry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.Identifier
-import net.fabricmc.fabric.api.itemgroup.v1.FabricItemGroup
 import net.minecraft.core.Registry
-import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.resources.ResourceKey
 import net.minecraft.world.item.CreativeModeTab
 
@@ -16,10 +14,7 @@ object FabricModRegistrar : ModRegistrar {
         id: Identifier,
         factory: () -> T,
     ): RegisteredEntry<T> {
-        @Suppress("UNCHECKED_CAST")
-        val target = checkNotNull(BuiltInRegistries.REGISTRY.get(registry.location()) as Registry<R>?) {
-            "Unknown registry ${registry.location()}"
-        }
+        val target = checkNotNull(registryOf(registry)) { "Unknown registry $registry" }
         val value = Registry.register(target, id, factory())
         return RegisteredEntry { value }
     }
@@ -28,5 +23,5 @@ object FabricModRegistrar : ModRegistrar {
         action()
     }
 
-    override fun creativeModeTabBuilder(): CreativeModeTab.Builder = FabricItemGroup.builder()
+    override fun creativeModeTabBuilder(): CreativeModeTab.Builder = newCreativeModeTab()
 }

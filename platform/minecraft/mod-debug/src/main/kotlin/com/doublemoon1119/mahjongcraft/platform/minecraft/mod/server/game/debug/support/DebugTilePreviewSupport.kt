@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTileEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTilePose
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.entity.ModEntities
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.placeAt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.support.DebugRandomness
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.BuiltInMinecraftTileAppearances
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.MinecraftTileAssetRegistry
@@ -111,7 +112,7 @@ class DebugTilePreviewSupport(private val tileAssetRegistry: MinecraftTileAssetR
     ): MahjongTileEntity {
         val tile = MahjongTileEntity(type = ModEntities.mahjongTile, world = world).apply {
             setUUID(Uuid.random().toJavaUuid())
-            moveTo(placement.x, placement.y, placement.z, placement.yaw, 0.0f)
+            placeAt(placement.x, placement.y, placement.z, placement.yaw, 0.0f)
             tilePose = pose
             tileAssetKey = assetKey
         }

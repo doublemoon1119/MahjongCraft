@@ -32,6 +32,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.result.DebugResultMarkerScope
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.result.DebugResultMarkerTarget
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.room.DebugRoomCommand
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.placeAt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftMessageKeys
 import net.minecraft.network.chat.Component
 import net.minecraft.server.MinecraftServer
@@ -236,7 +237,7 @@ internal object AutotestResultChatStep : AutotestStep {
         val leftover = onServer { server ->
             val level = server.overworld()
             val center = Vec3.atCenterOf(stepTable.position)
-            ManagedTileEntityIds.create(ModEntities.mahjongTile, level, tableId, ended.matchId, Uuid.random(), TableTileLayoutProfile.STANDARD.tileScale).also { it.moveTo(center.x, center.y + 1.0, center.z, 0f, 0f) }.takeIf { level.addFreshEntity(it) }
+            ManagedTileEntityIds.create(ModEntities.mahjongTile, level, tableId, ended.matchId, Uuid.random(), TableTileLayoutProfile.STANDARD.tileScale).also { it.placeAt(center.x, center.y + 1.0, center.z, 0f, 0f) }.takeIf { level.addFreshEntity(it) }
         }
         if (!check("A leftover tile of the ended match is placed on the table", leftover != null)) return null
         val removed = awaitWhileMatchAt("The leftover tile of the ended match removes itself while the next match waits", tableId, nextMatchId) {

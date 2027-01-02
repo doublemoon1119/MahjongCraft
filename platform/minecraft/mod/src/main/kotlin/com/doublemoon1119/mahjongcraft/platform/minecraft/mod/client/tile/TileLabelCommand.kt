@@ -13,6 +13,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.command.COMMAND_FA
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.command.COMMAND_SUCCESS
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.configSaveFailureMessage
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.toggledMessage
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.showMessage
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftMessageKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.TileLabelRegistry
 import com.mojang.brigadier.builder.LiteralArgumentBuilder
@@ -54,25 +55,25 @@ class TileLabelCommand(
      */
     private fun set(enabled: Boolean): Int {
         if (enabled == configStore.current.tileLabelsEnabled) {
-            Minecraft.getInstance().player?.displayClientMessage(
-                clientSettingUnchangedMessage(settingName = Component.translatable(MinecraftClientConfigScreenKeys.TILE_LABELS), enabled = enabled),
-                false,
+            Minecraft.getInstance().player?.showMessage(
+                message = clientSettingUnchangedMessage(settingName = Component.translatable(MinecraftClientConfigScreenKeys.TILE_LABELS), enabled = enabled),
+                aboveHotbar = false,
             )
             return COMMAND_SUCCESS
         }
         return when (val result = configStore.setTileLabelsEnabled(enabled)) {
             is MahjongClientConfigUpdateResult.Success -> {
-                Minecraft.getInstance().player?.displayClientMessage(tileLabelsToggledMessage(enabled), false)
+                Minecraft.getInstance().player?.showMessage(tileLabelsToggledMessage(enabled), false)
                 COMMAND_SUCCESS
             }
 
             is MahjongClientConfigUpdateResult.Failure -> {
-                Minecraft.getInstance().player?.displayClientMessage(
-                    configSaveFailureMessage(
+                Minecraft.getInstance().player?.showMessage(
+                    message = configSaveFailureMessage(
                         settingName = Component.translatable(MinecraftClientConfigScreenKeys.TILE_LABELS),
                         details = result.message,
                     ),
-                    false,
+                    aboveHotbar = false,
                 )
                 COMMAND_FAILURE
             }

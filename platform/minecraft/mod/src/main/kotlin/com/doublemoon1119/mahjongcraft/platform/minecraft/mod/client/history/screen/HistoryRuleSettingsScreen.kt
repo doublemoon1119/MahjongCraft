@@ -90,7 +90,7 @@ internal class HistoryRuleSettingsScreen(
             }
                 .dimensions(footer.buttonX(0), layout.footerY, footer.buttonWidth(0), FormScreenLayout.BUTTON_HEIGHT)
                 .build()
-                .also { it.tooltip = Tooltip.create(Component.translatable(MinecraftHistoryScreenKeys.RULE_CATALOGUE_TOOLTIP).withStyle(ChatFormatting.GRAY)) },
+                .also { it.setTooltip(Tooltip.create(Component.translatable(MinecraftHistoryScreenKeys.RULE_CATALOGUE_TOOLTIP).withStyle(ChatFormatting.GRAY))) },
         )
         addRenderableWidget(
             RestartableMarqueeButtonWidget.builder(Component.translatable(MinecraftHistoryScreenKeys.BACK)) { session.backToSummary() }
@@ -260,7 +260,7 @@ internal class HistoryRuleSettingsScreen(
         retryButton?.active = session.controller.canRetry()
         retryButton?.visible = status is HistoryBrowseStatus.Failed
         catalogueButton?.visible = status == HistoryBrowseStatus.Ready && ruleCatalogueContext(state.ruleSettings?.config) != null
-        retryButton?.tooltip = if (session.controller.isRefreshCoolingDown()) Tooltip.create(Component.translatable(MinecraftHistoryScreenKeys.QUERY_COOLDOWN_TOOLTIP)) else null
+        retryButton?.setTooltip(if (session.controller.isRefreshCoolingDown()) Tooltip.create(Component.translatable(MinecraftHistoryScreenKeys.QUERY_COOLDOWN_TOOLTIP)) else null)
         renderHeader(context, layout)
         var hoveredTooltip: List<Component>? = null
         when (status) {

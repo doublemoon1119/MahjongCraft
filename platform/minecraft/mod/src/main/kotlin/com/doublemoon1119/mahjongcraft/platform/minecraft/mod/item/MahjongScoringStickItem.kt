@@ -4,13 +4,12 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.Mahjo
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.item.data.MahjongScoringStickItemStackData
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.ModSounds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.entity.ModEntities
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.handledInteraction
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.placeAt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.stick.MahjongScoringStickDenomination
 import net.minecraft.server.level.ServerLevel
-import net.minecraft.world.InteractionHand
 import net.minecraft.world.InteractionResult
-import net.minecraft.world.InteractionResultHolder
 import net.minecraft.world.entity.player.Player
-import net.minecraft.world.item.Item
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.context.UseOnContext
 import net.minecraft.world.level.Level
@@ -24,19 +23,18 @@ import net.minecraft.world.level.Level
  *
  * @param settings 原版物品設定。
  */
-class MahjongScoringStickItem(settings: Properties) : Item(settings) {
+class MahjongScoringStickItem(settings: Properties) : MahjongUsableItem(settings) {
     /**
      * 非蹲下右鍵空氣時切換面額。蹲下時交由方塊互動入口判斷是否放置。
      *
      * @param world 互動所在世界。
      * @param user 使用物品的玩家。
-     * @param hand 玩家使用的手。
+     * @param stack 手上的物品。
      */
-    override fun use(world: Level, user: Player, hand: InteractionHand): InteractionResultHolder<ItemStack> {
-        val stack = user.getItemInHand(hand)
-        if (user.isShiftKeyDown) return InteractionResultHolder.pass(stack)
+    override fun useInAir(world: Level, user: Player, stack: ItemStack): InteractionResult {
+        if (user.isShiftKeyDown) return InteractionResult.PASS
         if (!world.isClientSide) advanceDenomination(stack)
-        return InteractionResultHolder.sidedSuccess(stack, world.isClientSide)
+        return handledInteraction(world.isClientSide)
     }
 
     /**
@@ -57,7 +55,7 @@ class MahjongScoringStickItem(settings: Properties) : Item(settings) {
         val entity = MahjongScoringStickEntity(type = ModEntities.mahjongScoringStick, world = world).apply {
             denomination = readDenomination(context.itemInHand)
             val hitPos = context.clickLocation
-            moveTo(hitPos.x, hitPos.y, hitPos.z, context.rotation + 180.0f, 0.0f)
+            placeAt(hitPos.x, hitPos.y, hitPos.z, context.rotation + 180.0f, 0.0f)
         }
         val intersectsBlock = world.getBlockCollisions(entity, entity.boundingBox).iterator().hasNext()
         if (intersectsBlock || !world.addFreshEntity(entity)) return InteractionResult.FAIL

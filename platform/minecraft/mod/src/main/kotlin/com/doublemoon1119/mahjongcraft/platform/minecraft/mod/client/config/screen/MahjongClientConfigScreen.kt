@@ -137,16 +137,16 @@ class MahjongClientConfigScreen internal constructor(
     override fun onClose() {
         if (automaticDraft.state().pending) return
         if (!hasChanges()) {
-            minecraft?.setScreen(parent)
+            gameClient?.setScreen(parent)
         } else {
-            minecraft?.setScreen(
+            gameClient?.setScreen(
                 UnsavedChangesConfirmationScreen(
                     previousScreen = this,
                     onApply = {
-                        minecraft?.setScreen(this)
+                        gameClient?.setScreen(this)
                         applyDraft(closeAfterSave = true)
                     },
-                    onDiscard = { minecraft?.setScreen(parent) },
+                    onDiscard = { gameClient?.setScreen(parent) },
                     changesPreview = differenceText(),
                 ),
             )
@@ -184,7 +184,7 @@ class MahjongClientConfigScreen internal constructor(
                 val result = automaticDraft.applyCompletion(completion)
                 automaticError = if (result?.accepted == true) null else completion.result.toAutomaticControlError()
                 if (result?.closeAfterAcceptance == true) {
-                    minecraft?.setScreen(parent)
+                    gameClient?.setScreen(parent)
                     return
                 }
                 rebuild()
@@ -266,7 +266,7 @@ class MahjongClientConfigScreen internal constructor(
                         .build()
                         .also {
                             it.active = active
-                            it.tooltip = Tooltip.create(ControlTooltip.description(row.description))
+                            it.setTooltip(Tooltip.create(ControlTooltip.description(row.description)))
                         },
                 )
                 is ConfigRow.Toggle, is ConfigRow.Choice, is ConfigRow.Number ->
@@ -303,8 +303,10 @@ class MahjongClientConfigScreen internal constructor(
             saveFailed = false
             rebuild()
         }
-        resetButton?.tooltip = Tooltip.create(
-            ControlTooltip.description(Component.translatable(MinecraftClientConfigScreenKeys.RESET_DEFAULTS_DESCRIPTION)),
+        resetButton?.setTooltip(
+            Tooltip.create(
+                ControlTooltip.description(Component.translatable(MinecraftClientConfigScreenKeys.RESET_DEFAULTS_DESCRIPTION)),
+            ),
         )
         undoButton = button(SettingsFooterButtons.UNDO, MinecraftClientConfigScreenKeys.UNDO) { undoDraft() }
         applyButton = button(SettingsFooterButtons.APPLY, MinecraftClientConfigScreenKeys.APPLY) { applyDraft(closeAfterSave = false) }
@@ -328,7 +330,7 @@ class MahjongClientConfigScreen internal constructor(
         automaticDraft.applySnapshot(automaticCoordinator.snapshot())
         if (detectStaleDraft() || automaticDraft.state().pending) return false
         if (draft != baseline || preferenceService.hasPendingSync) {
-            when (preferenceService.saveDraft(draft, minecraft?.connection != null)) {
+            when (preferenceService.saveDraft(draft, gameClient?.connection != null)) {
                 is ClientAutoSortHandPreferenceUpdateResult.SaveFailed -> {
                     saveFailed = true
                     refreshButtons()
@@ -370,7 +372,7 @@ class MahjongClientConfigScreen internal constructor(
             refreshButtons()
             return false
         }
-        if (closeAfterSave) minecraft?.setScreen(parent) else rebuild()
+        if (closeAfterSave) gameClient?.setScreen(parent) else rebuild()
         return true
     }
 
@@ -386,7 +388,7 @@ class MahjongClientConfigScreen internal constructor(
     internal fun applyHudLayout(layout: MahjongHudLayoutConfig): HudLayoutApplyResult {
         if (detectStaleDraft()) return HudLayoutApplyResult.blocked(MinecraftClientConfigScreenKeys.DRAFT_STALE)
         if (automaticDraft.state().pending) return HudLayoutApplyResult.blocked(AutomaticControlError.PENDING.translationKey)
-        val update = preferenceService.saveDraft(configStore.current.copy(hudLayout = layout), minecraft?.connection != null)
+        val update = preferenceService.saveDraft(configStore.current.copy(hudLayout = layout), gameClient?.connection != null)
         val result = HudLayoutApplyResult.of(update)
         if (result.saved) {
             draft = draft.copy(hudLayout = layout)
@@ -407,8 +409,8 @@ class MahjongClientConfigScreen internal constructor(
         undoButton?.active = !remote.pending && (draftStale || hasChanges() || remote.stale)
         doneButton?.active = !remote.pending
         val changes = if (hasChanges()) Tooltip.create(differenceText()) else null
-        applyButton?.tooltip = changes
-        undoButton?.tooltip = changes
+        applyButton?.setTooltip(changes)
+        undoButton?.setTooltip(changes)
     }
 
     /** 復原未套用變更。草稿過期時改以 store 最新權威值為基準。 */
@@ -594,7 +596,7 @@ class MahjongClientConfigScreen internal constructor(
 
     /** 開啟 HUD 位置編輯器，返回時回到這個畫面。這個畫面必須已經顯示。 */
     internal fun openHudLayoutEditor() {
-        minecraft?.setScreen(
+        gameClient?.setScreen(
             MahjongHudLayoutEditorScreen(
                 parent = this,
                 initialLayout = currentDraft().hudLayout,
@@ -608,7 +610,7 @@ class MahjongClientConfigScreen internal constructor(
 
     /** 開啟主題畫面，返回時回到這個畫面。這個畫面必須已經顯示。 */
     internal fun openThemeScreen() {
-        minecraft?.setScreen(
+        gameClient?.setScreen(
             ThemeScreen(
                 parent = this,
                 switcher = themeSwitcher,

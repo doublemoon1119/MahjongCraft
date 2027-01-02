@@ -8,6 +8,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.camera.TableCameraFram
 import com.doublemoon1119.mahjongcraft.platform.minecraft.camera.TableCameraMotion
 import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.DiceAnimationVector
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.time.RealTimeClientMonotonicClock
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.eye
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.horizontalAngle
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.verticalAngle
 import net.minecraft.client.Camera
 import kotlin.time.Duration
 
@@ -91,14 +94,14 @@ class MouseModeCamera(private val clock: RealTimeClientMonotonicClock) {
             handMotion.cut()
             return null
         }
-        val position = camera.position
+        val position = camera.eye
         return motion.blend(
             player = CameraPose(
                 x = position.x,
                 y = position.y,
                 z = position.z,
-                yaw = camera.yRot.toDouble(),
-                pitch = camera.xRot.toDouble(),
+                yaw = camera.horizontalAngle.toDouble(),
+                pitch = camera.verticalAngle.toDouble(),
             ),
         ).also { lastPose = it }
     }

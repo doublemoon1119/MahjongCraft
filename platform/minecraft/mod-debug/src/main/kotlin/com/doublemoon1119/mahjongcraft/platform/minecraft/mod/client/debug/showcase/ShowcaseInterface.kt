@@ -13,6 +13,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.offeredActions
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.waitForAction
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.waitUntilDecisionSynced
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.vanilla.interactWith
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.vanilla.showHand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.game.PlayerDecisionHudController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.screen.HistoryScreenAutomationPage
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.screen.HistoryScreenController
@@ -22,7 +24,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.Aut
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.MahjongChannels
 import com.doublemoon1119.mahjongcraft.platform.minecraft.server.game.debug.history.fixture.ShowcaseHistoryFixture
 import net.minecraft.core.BlockPos
-import net.minecraft.world.InteractionHand
 import net.minecraft.world.phys.Vec3
 import org.koin.core.context.GlobalContext
 import kotlin.math.atan2
@@ -110,7 +111,7 @@ internal class ShowcaseInterface(
         val drawn = players?.firstOrNull { it.id == playerId }?.hand?.lastDrawn
         val tile = drawn?.let { currentMatchTiles(client, tableId)[it.id] }
         if (!context.check("The drawn tile is on the client", tile != null) || tile == null) return false
-        client.gameMode?.interact(player, tile, InteractionHand.MAIN_HAND)
+        interactWith(client, player, tile)
         val pon = context.waitForAction(BuiltInGameActionIds.PON)
         if (!context.check("Pon is offered", pon != null, context.offeredActions())) return false
         client.setScreen(null)
@@ -213,12 +214,12 @@ internal class ShowcaseInterface(
     suspend fun shootOwnView(name: String, showHand: Boolean = false, hidePlayer: Boolean = true): Boolean {
         val player = checkNotNull(context.client.player)
         player.isInvisible = hidePlayer && !showHand
-        context.client.gameRenderer.setRenderHand(showHand)
+        context.client.showHand(showHand)
         return try {
             context.screenshot(name, context.client.screen)
         } finally {
             player.isInvisible = false
-            context.client.gameRenderer.setRenderHand(true)
+            context.client.showHand(true)
         }
     }
 

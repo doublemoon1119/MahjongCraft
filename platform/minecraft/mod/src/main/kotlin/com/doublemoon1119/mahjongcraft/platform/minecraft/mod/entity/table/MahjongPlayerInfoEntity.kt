@@ -161,7 +161,7 @@ class MahjongPlayerInfoEntity(
         if (MahjongTableLookup.find(level(), pos, expectedId) == null) discard()
     }
 
-    override fun canBeCollidedWith(): Boolean = false
+    override fun blocksEntities(): Boolean = false
     override fun isPushable(): Boolean = false
     override fun isPickable(): Boolean = false
     override fun applyCustomStep(step: Nothing) = error("Player info has no custom animation step")

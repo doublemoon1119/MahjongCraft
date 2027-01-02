@@ -28,6 +28,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.prefixedConfi
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.readableBy
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.serverConfigShowMessage
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.valueText
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.suggestCommandOnClick
 import com.doublemoon1119.mahjongcraft.platform.minecraft.rule.RuleModuleDisplayNameRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftMessageKeys
 import com.mojang.brigadier.arguments.StringArgumentType
@@ -39,7 +40,6 @@ import net.minecraft.ChatFormatting
 import net.minecraft.commands.CommandSourceStack
 import net.minecraft.commands.Commands.argument
 import net.minecraft.commands.Commands.literal
-import net.minecraft.network.chat.ClickEvent
 import net.minecraft.network.chat.Component
 import java.util.concurrent.CompletableFuture
 
@@ -250,7 +250,7 @@ class ServerConfigCommand internal constructor(
         val label = bracketedInteractiveLabel(
             label = Component.translatable(MinecraftServerConfigScreenKeys.COMMAND_CONFIRM_LABEL),
             hoverText = Component.literal(command),
-            clickEvent = ClickEvent(ClickEvent.Action.SUGGEST_COMMAND, command),
+            clickEvent = suggestCommandOnClick(command),
         )
         return Component.translatable(MinecraftServerConfigScreenKeys.COMMAND_CONFIRM, setting.nameText, warnings, label)
             .withStyle(ChatFormatting.YELLOW)

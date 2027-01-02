@@ -5,6 +5,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.development.Initia
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTileEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.ManagedTileEntityIds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.entity.ModEntities
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.placeAt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.placement.MahjongTileWallPlacement
 import net.minecraft.server.level.ServerLevel
 import kotlin.uuid.Uuid
@@ -67,7 +68,7 @@ internal class DebugDealOccupantProbe : InitialDealProbe {
         val uuid = ManagedTileEntityIds.entityId(matchId, tileId).toJavaUuid()
         val occupant = ManagedTileEntityIds.create(ModEntities.mahjongTile, world, tableId, current.occupantMatchId, tileId, TableTileLayoutProfile.STANDARD.tileScale).apply {
             setUUID(uuid)
-            moveTo(placement.x, placement.y, placement.z, placement.yaw, 0.0f)
+            placeAt(placement.x, placement.y, placement.z, placement.yaw, 0.0f)
         }
         world.addFreshEntity(occupant)
         placed = Placed(tileId = tileId, occupant = occupant, inWorld = world.getEntity(uuid) === occupant && !occupant.isRemoved)

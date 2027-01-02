@@ -14,6 +14,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.selectPacks
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.usesKey
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.waitForScreen
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.vanilla.hasRegisteredTexture
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ResourcePacksClearedHook
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.theme.BuiltInResourcePack
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.theme.ResourcePackSelection
@@ -28,7 +29,6 @@ import kotlinx.coroutines.withContext
 import net.minecraft.ChatFormatting
 import net.minecraft.client.gui.components.AbstractWidget
 import net.minecraft.client.gui.screens.packs.PackSelectionScreen
-import net.minecraft.client.renderer.texture.MissingTextureAtlasSprite
 import net.minecraft.network.chat.TextColor
 import net.minecraft.server.packs.resources.ReloadableResourceManager
 import net.minecraft.server.packs.resources.ResourceManagerReloadListener
@@ -190,7 +190,7 @@ internal object AutotestThemesStep : AutotestStep {
      */
     private fun AutotestContext.previewed(): List<InterfaceBackground> = InterfaceBackground.entries.filter { background ->
         val id = resourceId("mahjongcraft", "theme_preview/${background.fileName}")
-        client.textureManager.getTexture(id, MissingTextureAtlasSprite.getTexture()) !== MissingTextureAtlasSprite.getTexture()
+        hasRegisteredTexture(client, id)
     }
 
     /**

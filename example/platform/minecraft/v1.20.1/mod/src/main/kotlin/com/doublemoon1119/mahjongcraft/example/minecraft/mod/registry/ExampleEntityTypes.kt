@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.example.minecraft.mod.registry
 
+import com.doublemoon1119.mahjongcraft.example.minecraft.mod.vanilla.Identifier
 import com.google.common.collect.ImmutableSet
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.EntityDimensions
@@ -17,6 +18,7 @@ internal object ExampleEntityTypes {
      * 建立一種範例實體類型。
      *
      * @param T 實體型別。
+     * @param id 實體的登記 ID。部分版本的原版要求建立型別時就指定，用來決定名稱。
      * @param factory 建立實體的方式。
      * @param width 碰撞箱寬度。
      * @param height 碰撞箱高度。
@@ -27,6 +29,7 @@ internal object ExampleEntityTypes {
      * @return 尚未登記的實體類型。
      */
     fun <T : Entity> create(
+        id: Identifier,
         factory: EntityType.EntityFactory<T>,
         width: Float,
         height: Float,

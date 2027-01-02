@@ -11,7 +11,6 @@ import com.doublemoon1119.mahjongcraft.format.protocol.message.toDomainOrNull
 import com.doublemoon1119.mahjongcraft.logic.registry.MahjongModuleRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.action.GameActionVocabularyRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.ai.AiStrategyDisplayNameRegistry
-import com.doublemoon1119.mahjongcraft.platform.minecraft.api.metadata.v0.MinecraftModMetadata
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterClientStateStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterSyncPayload
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.toCharacterSnapshot
@@ -50,10 +49,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.que
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.query.HistoryQueryKind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.screen.HistoryScreenCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.screen.HistoryScreenController
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.item.toModelPredicateValue
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.item.ItemModelRegistration
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientEvents
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.ClientRegistrar
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.model.MahjongTileModelLoadingPlugin
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModeCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.mousemode.MouseModeController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.network.registerClientReceiver
@@ -82,13 +80,11 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tabl
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.table.MahjongBotEntityRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.table.MahjongDiceEntityRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.table.MahjongRulerEntityRenderer
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.table.MahjongRulerTint
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.table.MahjongScoringStickEntityRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.table.MahjongSoundTimelineEntityRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.table.MahjongStoolSeatEntityRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile.MahjongTileEntityRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile.MahjongTileFaceRenderer
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile.MahjongTileItemRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile.MahjongTileSelectionConfirmEntityRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile.TablePropTileEntityRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile.TileFaceProjectionPass
@@ -121,11 +117,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tile.Latest
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tile.MatchingTileHighlightController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tile.TileLabelCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.time.PauseAwareClientMonotonicClock
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.item.MahjongScoringStickItem
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.MahjongChannels
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.ResultMatchKey
-import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.ModItems
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.entity.ModEntities
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.resourceId
 import com.doublemoon1119.mahjongcraft.platform.minecraft.participant.toCharacterSnapshot
@@ -179,15 +173,7 @@ class MahjongCraftClientBootstrap(
             events = events,
         )
 
-        registrar.registerModelLoading(MahjongTileModelLoadingPlugin)
-        registrar.registerItemRenderer(ModItems.MAHJONG_TILE, MahjongTileItemRenderer)
-        registrar.registerItemProperty(
-            item = ModItems.MAHJONG_SCORING_STICK,
-            id = resourceId(MinecraftModMetadata.MOD_ID, "denomination"),
-        ) { stack, _, _, _ -> MahjongScoringStickItem.readDenomination(stack).toModelPredicateValue() }
-        ModItems.MAHJONG_RULERS.forEach { (color, item) ->
-            registrar.registerItemColor(color = { _, _ -> MahjongRulerTint.itemTint(color) }, items = listOf(item))
-        }
+        ItemModelRegistration.register(registrar)
         val clientConfigStore = koin.get<MahjongClientConfigStore>()
         koin.get<RoomConfigScreenCommand>().register(events)
         initializeClientConfig(clientConfigStore)

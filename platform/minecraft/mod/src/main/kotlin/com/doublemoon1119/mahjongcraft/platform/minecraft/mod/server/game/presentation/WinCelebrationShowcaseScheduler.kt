@@ -14,6 +14,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.entity.Mo
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.EntitySpawnGateway
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.action.TileEntityLookup
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.overlay.PersistentTableOverlayCoordinator
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.placeAt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.showcase.WinCelebrationShowcaseRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.UNKNOWN_TILE_ASSET_KEY
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.celebration.winningHandFaceDownIndices
@@ -196,7 +197,7 @@ class WinCelebrationShowcaseScheduler(
         val stage = WinCelebrationShowcaseEntity(type = ModEntities.winCelebrationShowcase, world = world).apply {
             bindPresentation(presentationKey)
             configure(tableId, startGameTime, endGameTime, Random.nextLong(), winningTile.tileScale, winningTileSnapshot, snapshots, extraSounds)
-            moveTo(stagePlacement.x, stagePlacement.y, stagePlacement.z, stagePlacement.yaw, 0.0f)
+            placeAt(stagePlacement.x, stagePlacement.y, stagePlacement.z, stagePlacement.yaw, 0.0f)
         }
         if (!spawnGateway.spawn(world, stage, "win-celebration-showcase", tableId)) return null
         overlays.hideUntil(world, tableId, matchId, controllerPos, endGameTime)

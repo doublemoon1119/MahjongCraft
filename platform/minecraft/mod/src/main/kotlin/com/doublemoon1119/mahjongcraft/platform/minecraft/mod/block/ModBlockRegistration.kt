@@ -6,14 +6,16 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.ModRegistra
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.RegisteredEntry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.MahjongBlockEntityTypes
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.ModBlocks
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.Identifier
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.blockItemProperties
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.copyBlockProperties
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.registeredAs
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.resourceId
 import net.minecraft.core.BlockPos
 import net.minecraft.core.registries.Registries
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.world.entity.player.Player
 import net.minecraft.world.item.BlockItem
-import net.minecraft.world.item.Item
 import net.minecraft.world.level.block.Block
 import net.minecraft.world.level.block.Blocks
 import net.minecraft.world.level.block.SoundType
@@ -90,9 +92,10 @@ object ModBlockRegistration {
         path: String,
         design: MahjongTableDesign,
         baseBlock: Block,
-    ): RegisteredEntry<Block> = registerWithItem(path) {
+    ): RegisteredEntry<Block> = registerWithItem(path) { id ->
         MahjongTableBlock(
             settings = copyBlockProperties(baseBlock)
+                .registeredAs(id)
                 .strength(2.5f)
                 .pushReaction(PushReaction.BLOCK)
                 .forceSolidOn(),
@@ -114,9 +117,9 @@ object ModBlockRegistration {
         design: MahjongStoolDesign,
         settings: () -> BlockBehaviour.Properties,
         sitOnStool: (ServerLevel, BlockPos, Player) -> Unit,
-    ): RegisteredEntry<Block> = registerWithItem(path) {
+    ): RegisteredEntry<Block> = registerWithItem(path) { id ->
         MahjongStoolBlock(
-            settings = settings(),
+            settings = settings().registeredAs(id),
             design = design,
             sitOnStool = sitOnStool,
         )
@@ -126,13 +129,13 @@ object ModBlockRegistration {
      * 以同一個 ID 登記方塊與它的 BlockItem。
      *
      * @param path 方塊與物品的登記路徑。
-     * @param factory 建立方塊的函式。
+     * @param factory 以登記 ID 建立方塊的函式。
      * @return 登記完成後可讀取方塊的項目。
      */
-    private fun ModRegistrar.registerWithItem(path: String, factory: () -> Block): RegisteredEntry<Block> {
+    private fun ModRegistrar.registerWithItem(path: String, factory: (Identifier) -> Block): RegisteredEntry<Block> {
         val id = resourceId(MinecraftModMetadata.MOD_ID, path)
-        val block = register(registry = Registries.BLOCK, id = id, factory = factory)
-        register(registry = Registries.ITEM, id = id) { BlockItem(block.get(), Item.Properties()) }
+        val block = register(registry = Registries.BLOCK, id = id) { factory(id) }
+        register(registry = Registries.ITEM, id = id) { BlockItem(block.get(), blockItemProperties(id)) }
         return block
     }
 }

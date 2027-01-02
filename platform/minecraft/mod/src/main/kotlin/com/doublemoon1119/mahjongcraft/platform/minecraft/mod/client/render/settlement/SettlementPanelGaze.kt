@@ -2,6 +2,8 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.set
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.dice.DiceAnimationVector
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.MouseModeHook
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.eye
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.lookDirection
 import net.minecraft.client.Camera
 import net.minecraft.client.Minecraft
 import net.minecraft.world.phys.Vec3
@@ -38,10 +40,10 @@ object SettlementPanelGaze {
      */
     internal fun aim(camera: Camera, tableId: Uuid?, placement: SettlementPanelPlacement, raise: Float): SettlementPanelAim {
         val click = tableId?.let(MouseModeHook::settlementClick)
-        val look = MouseModeHook.cursorDirection() ?: camera.lookVector.let { Vec3(it.x().toDouble(), it.y().toDouble(), it.z().toDouble()) }
+        val look = MouseModeHook.cursorDirection() ?: camera.lookDirection.let { Vec3(it.x().toDouble(), it.y().toDouble(), it.z().toDouble()) }
         return SettlementPanelAim(
-            look = placement.pointOnPanel(camera.position, look),
-            clicked = click?.direction?.let { placement.pointOnPanel(camera.position, it) },
+            look = placement.pointOnPanel(camera.eye, look),
+            clicked = click?.direction?.let { placement.pointOnPanel(camera.eye, it) },
             clickCount = click?.count,
         ).raised(raise)
     }

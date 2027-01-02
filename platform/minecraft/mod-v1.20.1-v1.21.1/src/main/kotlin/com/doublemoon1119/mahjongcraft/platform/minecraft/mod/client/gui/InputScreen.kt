@@ -1,9 +1,12 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.GuiCanvas
+import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.screens.Screen
+import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipPositioner
 import net.minecraft.network.chat.Component
+import net.minecraft.util.FormattedCharSequence
 
 /**
  * [MahjongScreen] 的基底，讓畫面以相同的寫法繪製，並處理滑鼠按鍵與鍵盤。
@@ -14,6 +17,9 @@ import net.minecraft.network.chat.Component
  * @param title 畫面標題。
  */
 abstract class InputScreen(title: Component) : Screen(title) {
+    /** 遊戲用戶端。畫面還沒打開時可能為 null。 */
+    protected val gameClient: Minecraft? get() = minecraft
+
     /**
      * 畫出畫面。預設只畫原版的背景與元件。
      *
@@ -98,4 +104,11 @@ abstract class InputScreen(title: Component) : Screen(title) {
      * @return 已處理時為 true。
      */
     protected open fun characterTyped(chr: Char, modifiers: Int): Boolean = super.charTyped(chr, modifiers)
+
+    /** 畫面上有內容蓋住元件時為 true，這時不顯示元件的提示框。 */
+    protected open val hidesTooltips: Boolean get() = false
+
+    final override fun setTooltipForNextRenderPass(lines: List<FormattedCharSequence>, positioner: ClientTooltipPositioner, focused: Boolean) {
+        if (!hidesTooltips) super.setTooltipForNextRenderPass(lines, positioner, focused)
+    }
 }

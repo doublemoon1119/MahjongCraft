@@ -29,6 +29,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.text.Ma
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.network.sendToServer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientMahjongStateStore
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientTableOccupancyKind
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.isShiftHeld
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.MahjongChannels
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.nameText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.optionText
@@ -429,16 +430,18 @@ internal class RoomSettingsPage(
         }.dimensions(row.ruleSelectorX, row.selectorY, row.selectorWidth, FormScreenLayout.BUTTON_HEIGHT).build().also { button ->
             button.active = canEditRoom
             button.selectorExpanded = { dropdown.isOpenFor(RULE_SELECTOR_KEY) }
-            button.tooltip = Tooltip.create(
-                ControlTooltip.options(
-                    description = Component.translatable(MinecraftRoomScreenKeys.RULE_SELECTOR_DESCRIPTION),
-                    options = candidates.zip(ruleOptions).map { (candidate, option) ->
-                        ControlTooltip.Option(
-                            label = option.label,
-                            current = candidate.ruleModuleId == moduleId,
-                            unavailableReason = option.unavailableReason,
-                        )
-                    },
+            button.setTooltip(
+                tooltip = Tooltip.create(
+                    ControlTooltip.options(
+                        description = Component.translatable(MinecraftRoomScreenKeys.RULE_SELECTOR_DESCRIPTION),
+                        options = candidates.zip(ruleOptions).map { (candidate, option) ->
+                            ControlTooltip.Option(
+                                label = option.label,
+                                current = candidate.ruleModuleId == moduleId,
+                                unavailableReason = option.unavailableReason,
+                            )
+                        },
+                    ),
                 ),
             )
         }
@@ -448,11 +451,13 @@ internal class RoomSettingsPage(
                 .dimensions(row.catalogueX, row.catalogueY, row.catalogueSize, row.catalogueSize)
                 .build()
                 .also {
-                    it.tooltip = Tooltip.create(
-                        Component.empty()
-                            .append(Component.translatable(MinecraftRoomScreenKeys.RULE_CATALOGUE_BUTTON).withStyle(ChatFormatting.GOLD))
-                            .append("\n")
-                            .append(Component.translatable(MinecraftRoomScreenKeys.RULE_CATALOGUE_BUTTON_DESCRIPTION).withStyle(ChatFormatting.GRAY)),
+                    it.setTooltip(
+                        tooltip = Tooltip.create(
+                            Component.empty()
+                                .append(Component.translatable(MinecraftRoomScreenKeys.RULE_CATALOGUE_BUTTON).withStyle(ChatFormatting.GOLD))
+                                .append("\n")
+                                .append(Component.translatable(MinecraftRoomScreenKeys.RULE_CATALOGUE_BUTTON_DESCRIPTION).withStyle(ChatFormatting.GRAY)),
+                        ),
                     )
                 },
         )
@@ -482,12 +487,14 @@ internal class RoomSettingsPage(
         }.dimensions(row.variantSelectorX, row.selectorY, row.selectorWidth, FormScreenLayout.BUTTON_HEIGHT).build().also { button ->
             button.active = editable
             button.selectorExpanded = { dropdown.isOpenFor(VARIANT_SELECTOR_KEY) }
-            button.tooltip = Tooltip.create(
-                ControlTooltip.options(
-                    description = Component.translatable(currentVariant.descriptionTranslationKey),
-                    options = variants.zip(variantOptions).map { (variant, option) ->
-                        ControlTooltip.Option(label = option.label, current = variant.id == currentVariant.id)
-                    },
+            button.setTooltip(
+                tooltip = Tooltip.create(
+                    ControlTooltip.options(
+                        description = Component.translatable(currentVariant.descriptionTranslationKey),
+                        options = variants.zip(variantOptions).map { (variant, option) ->
+                            ControlTooltip.Option(label = option.label, current = variant.id == currentVariant.id)
+                        },
+                    ),
                 ),
             )
         }
@@ -568,7 +575,7 @@ internal class RoomSettingsPage(
                         updateDraft(field, GameConfigPresentationValue.BooleanValue(!enabled))
                     }.pressesOnSecondaryClick().dimensions(layout.controlLeft, y, layout.controlWidth, FormScreenLayout.BUTTON_HEIGHT).build().also {
                         it.active = editable
-                        it.tooltip = tooltip
+                        it.setTooltip(tooltip)
                     },
                 )
             }
@@ -584,7 +591,7 @@ internal class RoomSettingsPage(
                         updateDraft(field, GameConfigPresentationValue.ChoiceValue(editor.optionIds[index]))
                     }.pressesOnSecondaryClick().dimensions(layout.controlLeft, y, layout.controlWidth, FormScreenLayout.BUTTON_HEIGHT).build().also {
                         it.active = editable
-                        it.tooltip = tooltip
+                        it.setTooltip(tooltip)
                     },
                 )
             }
@@ -595,7 +602,7 @@ internal class RoomSettingsPage(
                         openMultiChoice(field, editor, config, selected)
                     }.dimensions(layout.controlLeft, y, layout.controlWidth, FormScreenLayout.BUTTON_HEIGHT).build().also {
                         it.active = editable
-                        it.tooltip = tooltip
+                        it.setTooltip(tooltip)
                     },
                 )
             }
@@ -630,11 +637,11 @@ internal class RoomSettingsPage(
             ?: (field.read(draft.config ?: config) as GameConfigPresentationValue.IntegerValue).number
 
         val decrease = RestartableMarqueeButtonWidget.builder(Component.literal("−")) {
-            val next = RoomConfigIntegerControl.decrement(current = number(), editor = editor, shiftHeld = Screen.hasShiftDown())
+            val next = RoomConfigIntegerControl.decrement(current = number(), editor = editor, shiftHeld = isShiftHeld())
             updateDraft(field, GameConfigPresentationValue.IntegerValue(next))
         }.dimensions(layout.integerMinusX, y, FormScreenLayout.INTEGER_BUTTON_WIDTH, FormScreenLayout.BUTTON_HEIGHT).build()
         val increase = RestartableMarqueeButtonWidget.builder(Component.literal("+")) {
-            val next = RoomConfigIntegerControl.increment(current = number(), editor = editor, shiftHeld = Screen.hasShiftDown())
+            val next = RoomConfigIntegerControl.increment(current = number(), editor = editor, shiftHeld = isShiftHeld())
             updateDraft(field, GameConfigPresentationValue.IntegerValue(next))
         }.dimensions(layout.integerPlusX, y, FormScreenLayout.INTEGER_BUTTON_WIDTH, FormScreenLayout.BUTTON_HEIGHT).build()
         val input = CenteredIntegerEditBox(
@@ -662,7 +669,7 @@ internal class RoomSettingsPage(
             refresh()
         }
         listOf(decrease, input, increase).forEach { widget ->
-            widget.tooltip = tooltip
+            widget.setTooltip(tooltip)
             host.addWidget(widget = widget)
         }
     }
@@ -744,7 +751,7 @@ internal class RoomSettingsPage(
         resetButton = button(SettingsFooterButtons.RESET, MinecraftRoomScreenKeys.RESET_DEFAULTS_BUTTON) {
             draft.resetTo(defaults)
             host.requestRebuild()
-        }.also { it.tooltip = Tooltip.create(resetTooltip()) }
+        }.also { it.setTooltip(Tooltip.create(resetTooltip())) }
         undoButton = button(SettingsFooterButtons.UNDO, MinecraftRoomScreenKeys.UNDO) {
             draft.restoreAuthoritative(authoritative)
             host.requestRebuild()
@@ -868,9 +875,9 @@ internal class RoomSettingsPage(
         val playerLimit = current?.takeIf { draft.exceedsPlayerLimit(roomPlayerCount) }?.let { config ->
             Tooltip.create(playerLimitExceededText(config, roomPlayerCount).copy().withStyle(ChatFormatting.RED))
         }
-        applyButton?.tooltip = playerLimit ?: changes
-        doneButton?.tooltip = playerLimit
-        undoButton?.tooltip = changes ?: Tooltip.create(undoTooltip())
+        applyButton?.setTooltip(playerLimit ?: changes)
+        doneButton?.setTooltip(playerLimit)
+        undoButton?.setTooltip(changes ?: Tooltip.create(undoTooltip()))
     }
 
     /**

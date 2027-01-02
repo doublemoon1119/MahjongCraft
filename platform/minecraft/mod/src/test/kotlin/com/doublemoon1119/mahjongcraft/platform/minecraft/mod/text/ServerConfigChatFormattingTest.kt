@@ -4,8 +4,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfig
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MissingAiPlayerPolicy
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.MinecraftTestBootstrap
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.shownText
 import net.minecraft.network.chat.Component
-import net.minecraft.network.chat.HoverEvent
 import net.minecraft.network.chat.contents.TranslatableContents
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -56,14 +56,14 @@ class ServerConfigChatFormattingTest {
         val sections = serverConfigSections(MinecraftServerConfig())
         assertEquals(sections.size, labels.size)
         labels.zip(sections).forEach { (label, section) ->
-            val hover = assertNotNull(label.style.hoverEvent).getValue(HoverEvent.Action.SHOW_TEXT)
+            val hover = assertNotNull(label.style.hoverEvent).shownText
             assertNotNull(hover)
             assertEquals((section.name.contents as TranslatableContents).key, (hover.contents as TranslatableContents).key)
             assertEquals(section.entries.size * 4, hover.siblings.single().siblings.size)
         }
         val header = message.siblings.first().contents as TranslatableContents
         val pathLabel = header.args[1] as Component
-        assertEquals("test/server.toml", assertNotNull(pathLabel.style.hoverEvent).getValue(HoverEvent.Action.SHOW_TEXT)?.string)
+        assertEquals("test/server.toml", assertNotNull(pathLabel.style.hoverEvent).shownText?.string)
     }
 
     /** 沒設定開放規則時顯示全部規則，有設定時依序列出規則 ID。 */

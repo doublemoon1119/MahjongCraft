@@ -1,12 +1,14 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.autotest
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.config.MinecraftServerConfigTomlCodec
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.spawnPosition
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.MahjongTileEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.entity.ModEntities
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldEntryServices
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntime
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.entry.WorldAdmission
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.entry.WorldEntryKind
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.placeAt
 import net.minecraft.server.MinecraftServer
 import java.nio.file.Files
 import java.util.UUID
@@ -74,8 +76,8 @@ internal class AutotestCollisionConfig {
         }
         runtime.events.onServerStarted { server ->
             val level = server.overworld()
-            val spawn = level.sharedSpawnPos
-            val tile = MahjongTileEntity(type = ModEntities.mahjongTile, world = level).apply { moveTo(spawn.x + 0.5, spawn.y.toDouble(), spawn.z + 0.5, 0f, 0f) }
+            val spawn = level.spawnPosition
+            val tile = MahjongTileEntity(type = ModEntities.mahjongTile, world = level).apply { placeAt(spawn.x + 0.5, spawn.y.toDouble(), spawn.z + 0.5, 0f, 0f) }
             val added = level.addFreshEntity(tile)
             lateTile = added to tile.physicalCollisionEnabled
             tile.discard()

@@ -16,6 +16,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.configSaveFai
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.onOffText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.Identifier
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.IdentifierArgument
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.showMessage
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftMessageKeys
 import com.mojang.brigadier.builder.LiteralArgumentBuilder
 import com.mojang.brigadier.builder.LiteralArgumentBuilder.literal
@@ -199,7 +200,7 @@ class AutomaticControlCommand(
             } else if (!pending.resyncReported && commandService.isResyncing(pending.requestId)) {
                 pendingFeedback = pending.copy(resyncReported = true)
                 // 重新同步只是進度，安靜的請求不顯示，結果失敗時才在聊天欄顯示。
-                if (!pending.quiet) client.player?.displayClientMessage(Component.translatable(MinecraftMessageKeys.AUTOMATIC_CONTROL_RESYNCING), false)
+                if (!pending.quiet) client.player?.showMessage(Component.translatable(MinecraftMessageKeys.AUTOMATIC_CONTROL_RESYNCING), false)
             }
             return
         }
@@ -220,7 +221,7 @@ class AutomaticControlCommand(
             ClientAutomaticControlResultKind.NOT_APPLIED -> Component.translatable(MinecraftMessageKeys.AUTOMATIC_CONTROL_NOT_APPLIED)
             ClientAutomaticControlResultKind.UNCONFIRMED -> Component.translatable(MinecraftMessageKeys.AUTOMATIC_CONTROL_UNCONFIRMED)
         }
-        message?.let { client.player?.displayClientMessage(it, false) }
+        message?.let { client.player?.showMessage(it, false) }
     }
 
     /**

@@ -11,7 +11,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.SavedDataS
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.computeSavedData
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.dimensionDataStorage
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.readString
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.saveNow
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.saveToFile
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.savedDataPath
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.testing.bundledComponentValidator
 import com.doublemoon1119.mahjongcraft.rules.testing.bundledPersistenceRegistries
@@ -46,23 +48,23 @@ class StrictSavedDataLoadingTest {
     @Test
     fun `missing state can be created saved and loaded`() = withManager { directory, manager ->
         var created = 0
-        val state = loadSavedDataStrict(manager, directory.resolve(FILE_NAME), KEY, ::decode) {
+        val state = loadSavedDataStrict(manager, directory.resolve(savedDataPath(KEY)), KEY, ::decode) {
             created++
             TestState("new-world")
         }
         assertEquals(1, created)
         assertEquals("new-world", state.value)
         state.setDirty()
-        manager.save()
-        assertTrue(Files.exists(directory.resolve(FILE_NAME)))
+        manager.saveNow()
+        assertTrue(Files.exists(directory.resolve(savedDataPath(KEY))))
         val second = dimensionDataStorage(directory, IdentityDataFixer)
-        assertEquals("new-world", loadSavedDataStrict(second, directory.resolve(FILE_NAME), KEY, ::decode) { error("Saved data must not use the create function") }.value)
+        assertEquals("new-world", loadSavedDataStrict(second, directory.resolve(savedDataPath(KEY)), KEY, ::decode) { error("Saved data must not use the create function") }.value)
     }
 
     /** 原版吞掉解碼例外後，嚴格入口仍拒絕建立空資料。後續 save 不改寫原始位元組。 */
     @Test
     fun `decode failure cannot register or save an empty replacement`() = withManager { directory, manager ->
-        val file = directory.resolve(FILE_NAME)
+        val file = directory.resolve(savedDataPath(KEY))
         TestState("original").apply {
             setDirty()
             saveToFile(file)
@@ -84,14 +86,14 @@ class StrictSavedDataLoadingTest {
         }
         assertSame(expected, actual)
         assertFalse(created)
-        manager.save()
+        manager.saveNow()
         assertContentEquals(before, Files.readAllBytes(file))
     }
 
     /** 原生管理器連解碼器都未呼叫的 I/O 失敗，也不能退回新世界。 */
     @Test
     fun `corrupt file cannot fall back to a newly created state`() = withManager { directory, manager ->
-        val file = directory.resolve(FILE_NAME)
+        val file = directory.resolve(savedDataPath(KEY))
         val corrupt = byteArrayOf(1, 2, 3, 4)
         Files.write(file, corrupt)
         var created = false
@@ -102,14 +104,14 @@ class StrictSavedDataLoadingTest {
             }
         }
         assertFalse(created)
-        manager.save()
+        manager.saveNow()
         assertContentEquals(corrupt, Files.readAllBytes(file))
     }
 
     /** 世界資料的升級步驟失敗時，讀取以那個錯誤結束，不建立空資料，之後的保存也不改寫原檔。 */
     @Test
     fun `a failing authoritative upgrade step keeps the file`() = withManager { directory, manager ->
-        val file = directory.resolve(FILE_NAME)
+        val file = directory.resolve(savedDataPath(KEY))
         RawState(authoritativeSave().apply { putInt(MahjongAuthoritativeSavedData.NBT_KEY_VERSION, 1) }).apply {
             setDirty()
             saveToFile(file)
@@ -138,14 +140,14 @@ class StrictSavedDataLoadingTest {
             )
         }
         assertFalse(created)
-        manager.save()
+        manager.saveNow()
         assertContentEquals(before, Files.readAllBytes(file))
     }
 
     /** 舊版世界資料只在記憶體中升級：讀取後不標記為待保存，保存時不改寫原檔。 */
     @Test
     fun `an upgraded authoritative state does not rewrite the file by itself`() = withManager { directory, manager ->
-        val file = directory.resolve(FILE_NAME)
+        val file = directory.resolve(savedDataPath(KEY))
         RawState(
             content = authoritativeSave().apply {
                 putInt(MahjongAuthoritativeSavedData.NBT_KEY_VERSION, 1)
@@ -180,14 +182,14 @@ class StrictSavedDataLoadingTest {
 
         assertEquals(AuthoritativeStateSnapshot(rooms = mapOf(room.id to room)), loaded.snapshot)
         assertFalse(loaded.isDirty)
-        manager.save()
+        manager.saveNow()
         assertContentEquals(before, Files.readAllBytes(file))
     }
 
     /** 外層升級成功後歷史記錄的升級失敗時，讀取以同一個錯誤結束，不建立空資料，之後的保存也不改寫原檔。 */
     @Test
     fun `a failing history step after an upgraded wrapper keeps the file`() = withManager { directory, manager ->
-        val file = directory.resolve(FILE_NAME)
+        val file = directory.resolve(savedDataPath(KEY))
         RawState(
             content = authoritativeSave().apply {
                 putInt(MahjongAuthoritativeSavedData.NBT_KEY_VERSION, 1)
@@ -246,14 +248,14 @@ class StrictSavedDataLoadingTest {
         assertSame(sentinel, failure)
         assertEquals(listOf("wrapper", "history"), trace)
         assertFalse(created)
-        manager.save()
+        manager.saveNow()
         assertContentEquals(before, Files.readAllBytes(file))
     }
 
     /** 名稱索引的升級失敗時世界照常載入：索引是空的，log 帶原本的錯誤，保存時不改寫原檔。 */
     @Test
     fun `a failing identity step is logged and keeps the file`() = withManager { directory, manager ->
-        val file = directory.resolve(FILE_NAME)
+        val file = directory.resolve(savedDataPath(KEY))
         RawState(MahjongPlayerIdentitySavedData.create().apply { remember(PLAYER_ID, "Steve") }.writeData(CompoundTag())).apply {
             setDirty()
             saveToFile(file)
@@ -285,7 +287,7 @@ class StrictSavedDataLoadingTest {
         assertEquals(1, ran)
         assertEquals(emptyMap(), loaded.snapshot())
         assertSame(sentinel, logged.single())
-        manager.save()
+        manager.saveNow()
         assertContentEquals(before, Files.readAllBytes(file))
     }
 
@@ -354,18 +356,18 @@ class StrictSavedDataLoadingTest {
     private class StepFailure : RuntimeException("step failed")
 
     /**
-     * 建立隔離的原生管理器，只刪除本測試建立的單一檔案與空目錄。
+     * 建立隔離的原生管理器，結束後刪除本測試建立的暫存資料夾。
      *
-     * @param test 使用暫存目錄與管理器執行的測試。
+     * @param test 使用暫存的世界存檔目錄與管理器執行的測試。
      */
     private fun withManager(test: (Path, SavedDataStorage) -> Unit) {
         SharedConstants.tryDetectVersion()
         val directory = Files.createTempDirectory("mahjongcraft-strict-state-")
+        Files.createDirectories(directory.resolve(savedDataPath(KEY)).parent)
         try {
             test(directory, dimensionDataStorage(directory, IdentityDataFixer))
         } finally {
-            Files.deleteIfExists(directory.resolve(FILE_NAME))
-            Files.deleteIfExists(directory)
+            directory.toFile().deleteRecursively()
         }
     }
 
@@ -405,9 +407,6 @@ class StrictSavedDataLoadingTest {
     private companion object {
         /** 管理器使用的保存 key。 */
         const val KEY = "strict_state"
-
-        /** 原生管理器在暫存目錄下建立的檔名。 */
-        const val FILE_NAME = "$KEY.dat"
 
         /** 測試 NBT 的內容欄位。 */
         const val VALUE_KEY = "value"

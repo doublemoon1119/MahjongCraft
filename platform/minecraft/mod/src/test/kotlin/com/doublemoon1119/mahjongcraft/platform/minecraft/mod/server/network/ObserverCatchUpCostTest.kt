@@ -46,6 +46,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.deliv
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.delivery.TableStateDelivery
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.time.WorldSimulationTicks
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.Identifier
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.emptyServerServices
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.handorder.HandOrderEntryPayloadDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.handorder.HandOrderResetPayloadDto
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.handorder.PrivateHandOrder
@@ -64,7 +65,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import net.minecraft.network.FriendlyByteBuf
 import net.minecraft.server.MinecraftServer
-import net.minecraft.server.Services
 import net.minecraft.server.level.ServerPlayer
 import net.minecraft.server.network.ServerGamePacketListenerImpl
 import net.minecraft.world.entity.player.Player
@@ -95,7 +95,7 @@ class ObserverCatchUpCostTest {
     /** 伺服器。測試執行緒當作它的主執行緒，讓正式的送出端照主執行緒的條件送出；沒有玩家名稱快取。 */
     private val server = WorldRuntimeTestSupport.server().also { server ->
         WorldRuntimeTestSupport.put(server, MinecraftServer::class.java, "serverThread", Thread.currentThread())
-        WorldRuntimeTestSupport.put(server, MinecraftServer::class.java, "services", WorldRuntimeTestSupport.allocate(Services::class.java))
+        WorldRuntimeTestSupport.put(server, MinecraftServer::class.java, "services", emptyServerServices())
     }
 
     /** 目前的伺服器。 */

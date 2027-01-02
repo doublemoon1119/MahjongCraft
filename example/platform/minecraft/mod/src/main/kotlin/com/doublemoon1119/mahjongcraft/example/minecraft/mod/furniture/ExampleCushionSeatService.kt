@@ -3,6 +3,8 @@ package com.doublemoon1119.mahjongcraft.example.minecraft.mod.furniture
 import com.doublemoon1119.mahjongcraft.example.minecraft.furniture.entity.ExampleSeatGeometry
 import com.doublemoon1119.mahjongcraft.example.minecraft.furniture.seating.ExampleFurnitureSeatRules
 import com.doublemoon1119.mahjongcraft.example.minecraft.furniture.seating.ExampleSeatAttempt
+import com.doublemoon1119.mahjongcraft.example.minecraft.mod.vanilla.placeAt
+import com.doublemoon1119.mahjongcraft.example.minecraft.mod.vanilla.rideForced
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.seating.v0.SeatState
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.server.level.ServerPlayer
@@ -79,7 +81,7 @@ internal object ExampleCushionSeatService {
         return ExampleSeatAttempt.run(
             create = { cushion },
             spawn = { true },
-            mount = { rider.startRiding(it, true) },
+            mount = { rider.rideForced(it) },
             finish = {
                 it.positionRider(rider)
                 if (rider is ServerPlayer) {
@@ -91,12 +93,12 @@ internal object ExampleCushionSeatService {
                         pitch,
                     )
                 } else {
-                    rider.moveTo(
-                        rider.x,
-                        rider.y,
-                        rider.z,
-                        yaw,
-                        pitch,
+                    rider.placeAt(
+                        x = rider.x,
+                        y = rider.y,
+                        z = rider.z,
+                        yRot = yaw,
+                        xRot = pitch,
                     )
                 }
                 rider.vehicle === it
@@ -112,12 +114,12 @@ internal object ExampleCushionSeatService {
                         pitch,
                     )
                 } else {
-                    rider.moveTo(
-                        original.x,
-                        original.y,
-                        original.z,
-                        originalYaw,
-                        pitch,
+                    rider.placeAt(
+                        x = original.x,
+                        y = original.y,
+                        z = original.z,
+                        yRot = originalYaw,
+                        xRot = pitch,
                     )
                 }
             },

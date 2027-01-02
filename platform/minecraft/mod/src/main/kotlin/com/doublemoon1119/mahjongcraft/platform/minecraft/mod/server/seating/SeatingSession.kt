@@ -2,6 +2,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.seating.v0.SeatRequest
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.MahjongTableFacing
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.showMessage
 import com.doublemoon1119.mahjongcraft.platform.minecraft.seating.SeatAssignmentCoordinator
 import com.doublemoon1119.mahjongcraft.platform.minecraft.seating.SeatAssignmentResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocation
@@ -60,6 +61,6 @@ class SeatingSession internal constructor(
             SeatAssignmentResult.RIDING -> MinecraftSeatingKeys.RIDING
             SeatAssignmentResult.FAILED -> MinecraftSeatingKeys.FAILED
         }
-        if (key != null) player.displayClientMessage(Component.translatable(key).withStyle(ChatFormatting.YELLOW), false)
+        if (key != null) player.showMessage(Component.translatable(key).withStyle(ChatFormatting.YELLOW), false)
     }
 }

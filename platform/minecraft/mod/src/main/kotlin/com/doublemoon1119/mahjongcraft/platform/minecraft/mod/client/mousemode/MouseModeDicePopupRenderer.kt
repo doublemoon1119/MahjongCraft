@@ -9,12 +9,12 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.Mous
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.loader.MouseModeHook
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.table.DiceRollPanel
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel.WorldPanelRenderer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.FULL_BRIGHT_LIGHT
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.framePartialTick
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.DiceRollPresentationEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongDiceEntity
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.navigation.ScreenRectangle
-import net.minecraft.client.renderer.LightTexture
 import net.minecraft.world.phys.AABB
 import kotlin.math.roundToInt
 
@@ -126,7 +126,7 @@ class MouseModeDicePopupRenderer(private val configStore: MahjongClientConfigSto
                 matrices.translate(centerX, centerY, DICE_Z)
                 // 畫面的 Z 往觀看者，與面板座標相反。
                 matrices.scale(1f, 1f, -1f)
-                DiceRollPanel.renderDice(points, frame.diceScale, matrices, canvas, LightTexture.FULL_BRIGHT)
+                DiceRollPanel.renderDice(points, frame.diceScale, matrices, canvas, FULL_BRIGHT_LIGHT)
             }
         }
     }

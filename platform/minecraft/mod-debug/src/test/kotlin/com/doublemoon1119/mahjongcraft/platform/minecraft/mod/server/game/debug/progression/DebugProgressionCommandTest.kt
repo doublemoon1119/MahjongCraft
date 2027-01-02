@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.progression
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.MinecraftTestBootstrap
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.command.testDebugWorldCommands
 import com.mojang.brigadier.tree.CommandNode
 import net.minecraft.commands.CommandSourceStack
@@ -10,6 +11,10 @@ import kotlin.test.assertNull
 
 /** 驗證終局推進預覽子指令樹的情境 literal 結構。 */
 class DebugProgressionCommandTest {
+    init {
+        MinecraftTestBootstrap.ensure()
+    }
+
     /** `match_progression` 本身不可執行，必須指定一個情境。 */
     @Test
     fun `match progression requires an explicit scenario`() {

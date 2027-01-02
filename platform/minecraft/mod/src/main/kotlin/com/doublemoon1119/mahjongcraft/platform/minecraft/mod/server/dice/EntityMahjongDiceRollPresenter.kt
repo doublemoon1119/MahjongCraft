@@ -15,6 +15,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.entity.Mo
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.EntitySpawnGateway
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.entity.TableWorldEntityClearer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.worldOf
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.placeAt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocation
 import net.minecraft.core.BlockPos
 import net.minecraft.server.MinecraftServer
@@ -76,12 +77,12 @@ class EntityMahjongDiceRollPresenter(
         val newDice = placements.zip(presentation.dice).map { (placement, dicePresentation) ->
             MahjongDiceEntity(type = ModEntities.mahjongDice, world = world).apply {
                 setUUID(dicePresentation.entityId.toJavaUuid())
-                moveTo(
-                    placement.finalPosition.x,
-                    placement.finalPosition.y,
-                    placement.finalPosition.z,
-                    world.random.nextFloat() * FULL_YAW_DEGREES,
-                    0.0f,
+                placeAt(
+                    x = placement.finalPosition.x,
+                    y = placement.finalPosition.y,
+                    z = placement.finalPosition.z,
+                    yRot = world.random.nextFloat() * FULL_YAW_DEGREES,
+                    xRot = 0.0f,
                 )
                 assignToTable(presentation.tableId, presentation.matchId, presentation.rollKey)
                 confirmDisplay()
@@ -96,12 +97,12 @@ class EntityMahjongDiceRollPresenter(
         }
         val stage = DiceRollPresentationEntity(type = ModEntities.diceRollPresentation, world = world).apply {
             setUUID(presentation.stageEntityId.toJavaUuid())
-            moveTo(
-                controllerPos.x + BLOCK_CENTER,
-                controllerPos.y + TABLETOP_HEIGHT + DiceRollPresentationEntity.HEIGHT_ABOVE_TABLETOP,
-                controllerPos.z + BLOCK_CENTER,
-                0.0f,
-                0.0f,
+            placeAt(
+                x = controllerPos.x + BLOCK_CENTER,
+                y = controllerPos.y + TABLETOP_HEIGHT + DiceRollPresentationEntity.HEIGHT_ABOVE_TABLETOP,
+                z = controllerPos.z + BLOCK_CENTER,
+                yRot = 0.0f,
+                xRot = 0.0f,
             )
             configure(
                 tableId = presentation.tableId,

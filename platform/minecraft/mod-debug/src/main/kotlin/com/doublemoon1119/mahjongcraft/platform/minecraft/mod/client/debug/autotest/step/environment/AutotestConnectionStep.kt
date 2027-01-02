@@ -10,6 +10,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestStep
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestWorldServices
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.endMatchAt
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.vanilla.selectFirstHotbarSlot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.network.sendToServer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.room.RoomScreen
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.state.ClientMahjongStateStore
@@ -24,6 +25,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.autotest.exe
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.DebugClientLevelAccess
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.network.MahjongChannels
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldEventRouter
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.gameServer
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanRuleConfig
 import com.doublemoon1119.mahjongcraft.rules.taiwan.logic.config.TaiwanRuleModuleIds
@@ -100,7 +102,7 @@ internal object AutotestConnectionStep : AutotestStep {
         val client = context.client
         val player = checkNotNull(client.player)
         if (!context.teleport(x = TABLE.x + 0.5, y = -60.0, z = TABLE.z - 2.5, yaw = 0f, pitch = 30f)) return null
-        player.inventory.selected = 0
+        player.selectFirstHotbarSlot()
         if (!context.clearInventory()) return null
         if (!context.runCheckedCommand("give @s $TABLE_ITEM")) return null
         if (!context.check("Holding a wooden table", context.waitUntil { BuiltInRegistries.ITEM.getKey(player.mainHandItem.item).toString() == TABLE_ITEM })) return null
@@ -222,7 +224,7 @@ internal object AutotestConnectionStep : AutotestStep {
         val previous = router.breakDecisionObserver
         router.breakDecisionObserver = { player, pos, allowed ->
             // 判斷在伺服器主執行緒上，記進目前開著的要求範圍；範圍外的判斷不算。
-            if (player.server === server) tracker.decide(player.uuid, pos, allowed)
+            if (player.gameServer === server) tracker.decide(player.uuid, pos, allowed)
             previous?.invoke(player, pos, allowed)
         }
         tracker.sink = mailbox

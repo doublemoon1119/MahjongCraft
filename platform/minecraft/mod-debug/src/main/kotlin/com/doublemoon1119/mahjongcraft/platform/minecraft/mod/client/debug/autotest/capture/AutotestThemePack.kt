@@ -1,8 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.capture
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.vanilla.resourcePackFormatFields
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.Identifier
-import net.minecraft.SharedConstants
-import net.minecraft.server.packs.PackType
 import net.minecraft.server.packs.resources.ResourceManager
 import java.awt.image.BufferedImage
 import java.nio.file.Files
@@ -49,8 +48,7 @@ internal object AutotestThemePack {
      */
     fun write(packs: Path, resources: ResourceManager) {
         val root = packs.resolve(FOLDER)
-        val format = SharedConstants.getCurrentVersion().getPackVersion(PackType.CLIENT_RESOURCES)
-        write(root, "pack.mcmeta", """{"pack":{"pack_format":$format,"description":"MahjongCraft autotest theme"},"mahjongcraft_theme":{}}""")
+        write(root, "pack.mcmeta", """{"pack":{$resourcePackFormatFields,"description":"MahjongCraft autotest theme"},"mahjongcraft_theme":{}}""")
         listOf("textures/block", "textures/item", "textures/entity").forEach { folder ->
             resources.listResources(folder) { (it.namespace == "mahjongcraft" || it.path == WOOD) && it.path.endsWith(".png") }.forEach { (file, resource) ->
                 val image = if (file.path == SURFACE) stripes() else inverted(resource.open().use(ImageIO::read))
@@ -69,7 +67,7 @@ internal object AutotestThemePack {
      */
     fun damage(packs: Path) {
         val root = packs.resolve(FOLDER)
-        write(root, "assets/mahjongcraft/$TILES/mahjong_tile_east.png.mcmeta", "{")
+        write(root, "assets/mahjongcraft/$TILES/mahjong_tile_east.png.mcmeta", """{"animation":5}""")
         write(root, "assets/mahjongcraft/$TILES/mahjong_tile_transparent_m1.png", "not a picture")
         write(root, "assets/mahjongcraft/$STOOL", "{")
     }

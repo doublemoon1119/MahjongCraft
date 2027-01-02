@@ -2,6 +2,9 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.seating.v0
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.seating.v0.SeatRequest
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.loader.BlockUseInterception
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.blockYLimit
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.isSolidObstacle
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.lowestBlockY
 import com.doublemoon1119.mahjongcraft.platform.minecraft.seating.SeatCollisionPolicy
 import net.minecraft.core.BlockPos
 import net.minecraft.core.Direction
@@ -48,7 +51,7 @@ class SeatPlacementContext private constructor(
     fun canModify(box: AABB): Boolean {
         check(world.server.isSameThread) { "Seat placement requires the server thread" }
         if (player.isSpectator || !player.abilities.mayBuild || player.level() !== world) return false
-        if (box.minY < world.minBuildHeight || box.maxY >= world.maxBuildHeight || !world.worldBorder.isWithinBounds(box)) return false
+        if (box.minY < world.lowestBlockY || box.maxY >= world.blockYLimit || !world.worldBorder.isWithinBounds(box)) return false
         val minimum = BlockPos.containing(box.minX - 1.0, box.minY - 1.0, box.minZ - 1.0)
         val maximum = BlockPos.containing(box.maxX + 1.0, box.maxY, box.maxZ + 1.0)
         for (x in (minimum.x shr 4)..(maximum.x shr 4)) {
@@ -76,7 +79,7 @@ class SeatPlacementContext private constructor(
             SeatCollisionPolicy.blocks(
                 removed = it.isRemoved,
                 spectator = it.isSpectator,
-                physical = it is LivingEntity || it.canBeCollidedWith(),
+                physical = it is LivingEntity || it.isSolidObstacle,
             )
         }.isEmpty()
 

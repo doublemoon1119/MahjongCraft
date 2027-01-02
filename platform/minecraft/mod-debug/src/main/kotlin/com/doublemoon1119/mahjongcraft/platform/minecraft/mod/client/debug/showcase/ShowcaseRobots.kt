@@ -6,6 +6,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterC
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterSnapshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.AiCharacterSyncSnapshot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.character.BuiltInAiCharacters
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.nearestDirection
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongBotEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongPlayerInfoEntity
 import net.minecraft.client.multiplayer.ClientLevel
@@ -54,7 +55,7 @@ internal class ShowcaseRobots(private val characters: AiCharacterClientStateStor
      */
     fun emptySide(level: ClientLevel, center: Vec3): Direction? {
         val taken = level.entitiesForRendering().filterIsInstance<MahjongBotEntity>().mapTo(mutableSetOf()) { robot ->
-            Direction.getNearest(robot.x - center.x, 0.0, robot.z - center.z)
+            nearestDirection(robot.x - center.x, 0.0, robot.z - center.z)
         }
         return Direction.Plane.HORIZONTAL.filterNot(taken::contains).singleOrNull()
     }

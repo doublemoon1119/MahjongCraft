@@ -2,11 +2,12 @@ package com.doublemoon1119.mahjongcraft.example.minecraft.mod.furniture
 
 import com.doublemoon1119.mahjongcraft.example.minecraft.furniture.ExampleFurnitureIds
 import com.doublemoon1119.mahjongcraft.example.minecraft.mod.registry.ExampleRegistrar
+import com.doublemoon1119.mahjongcraft.example.minecraft.mod.vanilla.blockItemProperties
 import com.doublemoon1119.mahjongcraft.example.minecraft.mod.vanilla.copyBlockProperties
+import com.doublemoon1119.mahjongcraft.example.minecraft.mod.vanilla.registeredAs
 import com.doublemoon1119.mahjongcraft.example.minecraft.mod.vanilla.resourceId
 import net.minecraft.core.registries.Registries
 import net.minecraft.world.item.BlockItem
-import net.minecraft.world.item.Item
 import net.minecraft.world.level.block.Block
 import net.minecraft.world.level.block.Blocks
 import net.minecraft.world.level.block.state.BlockBehaviour
@@ -37,23 +38,24 @@ object ExampleFurnitureBlocks {
         registrar.register(
             registry = Registries.BLOCK,
             id = resourceId(ExampleFurnitureIds.CHAIR),
-            factory = { ExampleChairBlock(settings = seatSettings()) },
+            factory = { ExampleChairBlock(settings = seatSettings(ExampleFurnitureIds.CHAIR)) },
             onRegistered = { chair = it },
         )
-        registrar.register(Registries.ITEM, resourceId(ExampleFurnitureIds.CHAIR), { BlockItem(chair, Item.Properties()) })
+        registrar.register(Registries.ITEM, resourceId(ExampleFurnitureIds.CHAIR), { BlockItem(chair, blockItemProperties(resourceId(ExampleFurnitureIds.CHAIR))) })
         registrar.register(
             registry = Registries.BLOCK,
             id = resourceId(ExampleFurnitureIds.BENCH),
-            factory = { ExampleBenchBlock(seatSettings()) },
+            factory = { ExampleBenchBlock(seatSettings(ExampleFurnitureIds.BENCH)) },
             onRegistered = { bench = it },
         )
-        registrar.register(Registries.ITEM, resourceId(ExampleFurnitureIds.BENCH), { BlockItem(bench, Item.Properties()) })
+        registrar.register(Registries.ITEM, resourceId(ExampleFurnitureIds.BENCH), { BlockItem(bench, blockItemProperties(resourceId(ExampleFurnitureIds.BENCH))) })
     }
 
     /**
      * 座位方塊共用的設定。
      *
+     * @param id 方塊的登記 ID。
      * @return 以橡木木材為基礎、保持實心的設定。
      */
-    private fun seatSettings(): BlockBehaviour.Properties = copyBlockProperties(Blocks.OAK_PLANKS).strength(1.5f).forceSolidOn()
+    private fun seatSettings(id: String): BlockBehaviour.Properties = copyBlockProperties(Blocks.OAK_PLANKS).registeredAs(resourceId(id)).strength(1.5f).forceSolidOn()
 }

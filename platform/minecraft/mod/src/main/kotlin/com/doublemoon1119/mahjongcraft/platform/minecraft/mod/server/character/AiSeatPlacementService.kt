@@ -15,6 +15,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.ent
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.SeatPlacementRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.SeatingSessionFactory
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world.hasNoOtherLiveConnection
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.showMessage
 import com.doublemoon1119.mahjongcraft.platform.minecraft.seating.SeatItemPlacementCoordinator
 import com.doublemoon1119.mahjongcraft.platform.minecraft.seating.SeatItemPlacementResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftSeatPlacementKeys
@@ -184,7 +185,7 @@ internal class AiSeatPlacementService(
      * @param key 翻譯鍵。
      */
     private fun notify(player: ServerPlayer, key: String) {
-        player.displayClientMessage(Component.translatable(key).withStyle(ChatFormatting.YELLOW), false)
+        player.showMessage(Component.translatable(key).withStyle(ChatFormatting.YELLOW), false)
     }
 
     /** 與原生實體互動相同的最遠距離。 */

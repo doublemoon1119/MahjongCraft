@@ -105,10 +105,10 @@ internal fun BackgroundImage.draw(
     canvas.geometry(matrices, BackgroundRenderType.get(texture, alpha, writesDepth)) { pose, buffer ->
         val matrix = pose.pose()
         BackgroundSlicer.slice(scaling, right - left, bottom - top).forEach { (x, y) ->
-            buffer.addVertex(matrix, left + x.start, top + y.end, z).setUv(x.textureStart, y.textureEnd).finishVertex()
-            buffer.addVertex(matrix, left + x.end, top + y.end, z).setUv(x.textureEnd, y.textureEnd).finishVertex()
-            buffer.addVertex(matrix, left + x.end, top + y.start, z).setUv(x.textureEnd, y.textureStart).finishVertex()
-            buffer.addVertex(matrix, left + x.start, top + y.start, z).setUv(x.textureStart, y.textureStart).finishVertex()
+            buffer.addVertex(matrix, left + x.start, top + y.end, z).setUv(x.textureStart, y.textureEnd).setBackgroundAlpha(alpha).finishVertex()
+            buffer.addVertex(matrix, left + x.end, top + y.end, z).setUv(x.textureEnd, y.textureEnd).setBackgroundAlpha(alpha).finishVertex()
+            buffer.addVertex(matrix, left + x.end, top + y.start, z).setUv(x.textureEnd, y.textureStart).setBackgroundAlpha(alpha).finishVertex()
+            buffer.addVertex(matrix, left + x.start, top + y.start, z).setUv(x.textureStart, y.textureStart).setBackgroundAlpha(alpha).finishVertex()
         }
     }
 }

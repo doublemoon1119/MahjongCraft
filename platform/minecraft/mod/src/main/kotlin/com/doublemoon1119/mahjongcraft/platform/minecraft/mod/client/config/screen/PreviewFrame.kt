@@ -1,7 +1,8 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.screen
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.animationSettings
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.shownFrames
 import com.google.gson.JsonParseException
-import net.minecraft.client.resources.metadata.animation.AnimationMetadataSection
 import net.minecraft.server.packs.resources.Resource
 import java.io.IOException
 
@@ -29,7 +30,7 @@ internal data class PreviewFrame(val x: Int, val y: Int, val width: Int, val hei
          */
         fun first(resource: Resource, imageWidth: Int, imageHeight: Int): PreviewFrame? {
             val animation = try {
-                resource.metadata().getSection(AnimationMetadataSection.SERIALIZER).orElse(null)
+                resource.animationSettings
             } catch (exception: JsonParseException) {
                 throw IOException("The animation settings are invalid", exception)
             } catch (exception: IllegalArgumentException) {
@@ -40,9 +41,7 @@ internal data class PreviewFrame(val x: Int, val y: Int, val width: Int, val hei
             if (!fits) return null
             val columns = imageWidth / size.width()
             val count = columns * (imageHeight / size.height())
-            val order = buildList {
-                animation.forEachFrame { index, ticks -> if (index in 0 until count && ticks > 0) add(index) }
-            }
+            val order = animation.shownFrames.filter { it in 0 until count }
             val index = order.takeIf { it.size > 1 }?.first() ?: 0
             return PreviewFrame(x = index % columns * size.width(), y = index / columns * size.height(), width = size.width(), height = size.height())
         }

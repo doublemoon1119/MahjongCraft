@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.item
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongRulerEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.ModSounds
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.entity.ModEntities
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.placeAt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.ruler.MahjongRulerColor
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.world.InteractionResult
@@ -33,7 +34,7 @@ class MahjongRulerItem(
         val entity = MahjongRulerEntity(type = ModEntities.mahjongRuler, world = world).apply {
             color = this@MahjongRulerItem.color
             val hitPos = context.clickLocation
-            moveTo(hitPos.x, hitPos.y, hitPos.z, context.rotation + HALF_TURN_DEGREES, 0.0f)
+            placeAt(hitPos.x, hitPos.y, hitPos.z, context.rotation + HALF_TURN_DEGREES, 0.0f)
         }
         val intersectsBlock = world.getBlockCollisions(entity, entity.boundingBox).iterator().hasNext()
         if (intersectsBlock || !world.addFreshEntity(entity)) return InteractionResult.FAIL

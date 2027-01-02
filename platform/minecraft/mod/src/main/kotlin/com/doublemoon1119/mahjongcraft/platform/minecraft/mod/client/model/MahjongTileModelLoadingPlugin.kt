@@ -33,7 +33,7 @@ object MahjongTileModelLoadingPlugin : ModelLoading<FixedMahjongTileModelPrepare
     override fun additionalModels(data: FixedMahjongTileModelPreparedData): Collection<Identifier> {
         preparedData = data
         val registry = GlobalContext.get().get<MinecraftTileAssetRegistry>()
-        return buildList {
+        return buildSet {
             registry.allTileAssetKeys().mapTo(this) { assetKey ->
                 resourceId(tileModelResourceId(assetKey, registry))
             }

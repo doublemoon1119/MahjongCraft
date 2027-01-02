@@ -5,6 +5,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence.AuthoritativeStatePersistence
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.seating.SeatingSessionFactory
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world.WorldCommands
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.placeAt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.seating.SeatAssignmentResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableInteractionReach
 import com.mojang.brigadier.builder.LiteralArgumentBuilder
@@ -50,7 +51,7 @@ internal class DebugSeatedParticipantCommand(
         }
         for (request in seating.requests) {
             val actor = ArmorStand(seating.world, request.seat.x, request.seat.y, request.seat.z)
-            actor.moveTo(request.seat.x, request.seat.y, request.seat.z, request.seat.yaw, 0f)
+            actor.placeAt(request.seat.x, request.seat.y, request.seat.z, request.seat.yaw, 0f)
             actor.addTag(DebugSeatedParticipantAdapter.TAG)
             actor.addTag("${DebugSeatedParticipantAdapter.OWNER_TAG_PREFIX}${player.uuid.toKotlinUuid()}")
             if (ruleBound) actor.addTag(DebugSeatedParticipantAdapter.RULE_BOUND_TAG)

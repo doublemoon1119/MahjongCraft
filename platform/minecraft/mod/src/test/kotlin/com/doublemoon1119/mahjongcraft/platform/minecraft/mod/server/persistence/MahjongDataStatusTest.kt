@@ -1,17 +1,16 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.persistence
 
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.MinecraftTestBootstrap
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.shownText
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.textToCopy
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftMessageKeys
 import net.minecraft.ChatFormatting
-import net.minecraft.network.chat.ClickEvent
 import net.minecraft.network.chat.Component
-import net.minecraft.network.chat.HoverEvent
 import net.minecraft.network.chat.contents.TranslatableContents
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
-import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 /** [MahjongDataStatus] 的停用範圍、通知對象與詳細資訊內容測試。 */
@@ -86,9 +85,7 @@ class MahjongDataStatusTest {
         val fileLine = dataProblemMessages(listOf(problem(MahjongDataSource.HISTORY_DATABASE)))[2]
 
         val path = translatable(fileLine).args.single() as Component
-        val click = assertNotNull(path.style.clickEvent)
-        assertEquals(ClickEvent.Action.COPY_TO_CLIPBOARD, click.action)
-        assertEquals("data/test.dat", click.value)
+        assertEquals("data/test.dat", path.style.clickEvent?.textToCopy)
     }
 
     /** 相同命名空間中的不同型別在主訊息中也能區分，不需要先展開詳情。 */
@@ -118,7 +115,7 @@ class MahjongDataStatusTest {
         val causeLine = mainText(dataProblemMessages(listOf(problem(MahjongDataSource.HISTORY_DATABASE))).last())
 
         assertEquals(MinecraftMessageKeys.DATA_CAUSE_UNREADABLE, (causeLine.contents as TranslatableContents).key)
-        val hover = causeLine.siblings.firstNotNullOf { it.style.hoverEvent?.getValue(HoverEvent.Action.SHOW_TEXT) }
+        val hover = causeLine.siblings.firstNotNullOf { it.style.hoverEvent?.shownText }
         assertTrue(hover.string.startsWith("IOException: locked"))
     }
 

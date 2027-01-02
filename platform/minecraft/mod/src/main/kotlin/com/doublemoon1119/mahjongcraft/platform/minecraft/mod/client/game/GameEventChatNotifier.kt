@@ -8,6 +8,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.action.v0.BuiltInG
 import com.doublemoon1119.mahjongcraft.platform.minecraft.history.MinecraftHistoryScreenKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.buildMatchResultChatText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.text.buildRoundResultChatText
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.runCommandOnClick
 import com.doublemoon1119.mahjongcraft.platform.minecraft.player.aiPlayerDisplayName
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.ExhaustiveDrawReasonDisplayNameRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.MatchResultPayloadDto
@@ -17,7 +18,6 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.settlement.RoundResult
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftMessageKeys
 import net.minecraft.ChatFormatting
 import net.minecraft.client.Minecraft
-import net.minecraft.network.chat.ClickEvent
 import net.minecraft.network.chat.Component
 import net.minecraft.network.chat.MutableComponent
 import kotlin.uuid.Uuid
@@ -158,7 +158,7 @@ fun buildMatchResultChatMessage(
         )
     }
     if (historyCommand != null) details.append(Component.literal("\n").append(Component.translatable(HISTORY_OPEN_HINT_KEY).withStyle(ChatFormatting.AQUA)))
-    return buildMatchResultChatText(details, historyCommand?.let { ClickEvent(ClickEvent.Action.RUN_COMMAND, it) })
+    return buildMatchResultChatText(details, historyCommand?.let { runCommandOnClick(it) })
 }
 
 /** 對局歷史畫面入口說明的翻譯鍵。 */

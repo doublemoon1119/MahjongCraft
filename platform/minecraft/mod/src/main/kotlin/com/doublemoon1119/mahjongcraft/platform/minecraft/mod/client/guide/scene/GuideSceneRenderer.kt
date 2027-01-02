@@ -27,25 +27,28 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.worldpanel.UprightPanelFacing
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tile.LatestDiscardHighlightController
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.tile.MatchingTileHighlightController
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.EntityShadows
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.FULL_BRIGHT_LIGHT
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.TridentModel
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.addVertex
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.alignCloak
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.drawsLivingEntities
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.finishVertex
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.framePartialTick
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.setColor
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongStoolSeatEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.entity.ModEntities
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.rideForced
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.BuiltInMinecraftTileAppearances
 import com.mojang.blaze3d.vertex.PoseStack
 import com.mojang.blaze3d.vertex.VertexConsumer
 import com.mojang.math.Axis
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.navigation.ScreenRectangle
-import net.minecraft.client.model.TridentModel
 import net.minecraft.client.model.geom.ModelLayers
 import net.minecraft.client.multiplayer.ClientLevel
 import net.minecraft.client.player.AbstractClientPlayer
-import net.minecraft.client.renderer.LightTexture
 import net.minecraft.client.renderer.entity.EntityRenderDispatcher
-import net.minecraft.client.renderer.entity.LivingEntityRenderer
 import net.minecraft.client.renderer.texture.OverlayTexture
 import net.minecraft.world.InteractionHand
 import net.minecraft.world.entity.Entity
@@ -796,16 +799,13 @@ internal class GuideSceneRenderer(
         val world = client.level ?: return
         val dispatcher = client.entityRenderDispatcher
         val seat = seatEntity(world)
-        dispatcher.setRenderShadow(false)
-        try {
+        EntityShadows.without {
             entities.forEach { figure ->
                 if (!canDraw(figure, dispatcher)) return@forEach
                 val draw = { renderEntity(figure, seat, dispatcher, matrices, canvas) }
                 val guard = figure.guard
                 if (guard == null) draw() else guard.run(draw)
             }
-        } finally {
-            dispatcher.setRenderShadow(true)
         }
     }
 
@@ -819,7 +819,7 @@ internal class GuideSceneRenderer(
     private fun canDraw(figure: GuideSceneEntity, dispatcher: EntityRenderDispatcher): Boolean = when {
         figure.alpha <= 0f -> false
         figure.alpha >= 1f -> true
-        else -> figure.entity is LivingEntity && dispatcher.getRenderer(figure.entity) is LivingEntityRenderer<*, *>
+        else -> figure.entity is LivingEntity && dispatcher.getRenderer(figure.entity).drawsLivingEntities
     }
 
     /**
@@ -840,11 +840,11 @@ internal class GuideSceneRenderer(
     ) {
         val entity = figure.entity
         entity.stopRiding()
-        if (figure.seated) entity.startRiding(seat, true)
+        if (figure.seated) entity.rideForced(seat)
         try {
             entity.setPos(0.0, DETACHED_Y, 0.0)
             // 披風角度取決於披風位置落後實體位置多少；場景實體不跑遊戲刻，對齊後披風像靜止的玩家一樣自然垂下。
-            if (entity is AbstractClientPlayer) alignCloak(entity)
+            if (entity is AbstractClientPlayer) entity.alignCloak()
             if (entity is LivingEntity) {
                 entity.yBodyRot = figure.yaw
                 entity.yBodyRotO = figure.yaw
@@ -867,25 +867,6 @@ internal class GuideSceneRenderer(
                 entity.oAttackAnim = 0f
             }
         }
-    }
-
-    /**
-     * 把披風位置與前一刻位置都對齊到玩家目前的位置，並清除走路晃動，讓披風照原版靜止時的角度垂下。
-     *
-     * @param player 場景中的玩家模型。
-     */
-    private fun alignCloak(player: AbstractClientPlayer) {
-        player.xCloak = player.x
-        player.yCloak = player.y
-        player.zCloak = player.z
-        player.xCloakO = player.x
-        player.yCloakO = player.y
-        player.zCloakO = player.z
-        player.xo = player.x
-        player.yo = player.y
-        player.zo = player.z
-        player.bob = 0f
-        player.oBob = 0f
     }
 
     /**
@@ -1090,7 +1071,7 @@ internal class GuideSceneRenderer(
         const val SCENE_Z: Double = 200.0
 
         /** 最亮的方塊與天空光照。 */
-        const val FULL_LIGHT: Int = LightTexture.FULL_BRIGHT
+        const val FULL_LIGHT: Int = FULL_BRIGHT_LIGHT
 
         /** 調暗的牌相對原本的亮度。 */
         const val DIMMED_BRIGHTNESS: Float = 0.7f

@@ -8,6 +8,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.hud.
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.config.hud.draggedHudRatio
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.ControlTooltip
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.RestartableMarqueeButtonWidget
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.pressMouseButton
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mousemode.MinecraftMouseModeKeys
 import com.mojang.blaze3d.platform.InputConstants
 import net.minecraft.client.Minecraft
@@ -133,7 +134,7 @@ internal class MouseModeLayoutEditor(
                 .build()
                 .also {
                     it.drawsDarkPlate = true
-                    if (index == UNDO) it.tooltip = Tooltip.create(ControlTooltip.description(Component.translatable(MinecraftMouseModeKeys.LAYOUT_UNDO_DESCRIPTION)))
+                    if (index == UNDO) it.setTooltip(Tooltip.create(ControlTooltip.description(Component.translatable(MinecraftMouseModeKeys.LAYOUT_UNDO_DESCRIPTION))))
                 }
         }
     }
@@ -205,7 +206,7 @@ internal class MouseModeLayoutEditor(
         if (button != InputConstants.MOUSE_BUTTON_LEFT) return
         val pressed = controls.firstOrNull { it.x <= mouseX && mouseX < it.x + it.width && it.y <= mouseY && mouseY < it.y + it.height }
         if (pressed != null) {
-            pressed.mouseClicked(mouseX, mouseY, button)
+            pressed.pressMouseButton(mouseX, mouseY, button)
             return
         }
         val element = elementAt(mouseX, mouseY) ?: return

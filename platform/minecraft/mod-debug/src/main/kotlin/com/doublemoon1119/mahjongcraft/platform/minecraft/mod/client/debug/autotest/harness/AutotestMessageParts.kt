@@ -1,7 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.shownText
 import net.minecraft.network.chat.Component
-import net.minecraft.network.chat.HoverEvent
 import net.minecraft.network.chat.contents.TranslatableContents
 
 /**
@@ -35,7 +35,7 @@ internal fun Component.arguments(key: String): List<List<String>> = parts()
  */
 private fun Component.parts(): Sequence<Component> {
     val shown = shownParts().toList()
-    val hovers = shown.mapNotNull { it.style.hoverEvent?.getValue(HoverEvent.Action.SHOW_TEXT) }.distinct()
+    val hovers = shown.mapNotNull { it.style.hoverEvent?.shownText }.distinct()
     return shown.asSequence() + hovers.asSequence().flatMap { it.shownParts() }
 }
 

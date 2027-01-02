@@ -3,6 +3,7 @@ package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.canvas.GuiCanvas
 import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.components.Button
+import net.minecraft.client.gui.components.Tooltip
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipPositioner
 import net.minecraft.network.chat.Component
 
@@ -46,9 +47,35 @@ internal abstract class MahjongButton(
      */
     protected open fun adjustTooltipPositioner(base: ClientTooltipPositioner): ClientTooltipPositioner = base
 
+    /**
+     * 是否接受在這個位置的點擊。範圍外的位置一律不接受。
+     *
+     * @param mouseX 滑鼠的水平位置。
+     * @param mouseY 滑鼠的垂直位置。
+     * @return 接受時為 true。
+     */
+    protected open fun acceptsPointer(mouseX: Double, mouseY: Double): Boolean = true
+
+    /**
+     * 在按鈕上按下滑鼠按鍵。預設以左鍵觸發按鈕。
+     *
+     * @param mouseX 滑鼠的水平位置。
+     * @param mouseY 滑鼠的垂直位置。
+     * @param button 滑鼠按鍵。
+     * @return 已處理時為 true。
+     */
+    protected open fun mouseButtonPressed(mouseX: Double, mouseY: Double, button: Int): Boolean = super.mouseClicked(mouseX, mouseY, button)
+
+    final override fun clicked(mouseX: Double, mouseY: Double): Boolean = acceptsPointer(mouseX, mouseY) && super.clicked(mouseX, mouseY)
+
+    final override fun mouseClicked(mouseX: Double, mouseY: Double, button: Int): Boolean = mouseButtonPressed(mouseX, mouseY, button)
+
     final override fun renderWidget(graphics: GuiGraphics, mouseX: Int, mouseY: Int, delta: Float) {
         renderContents(GuiCanvas(graphics), mouseX, mouseY, delta)
     }
+
+    /** 與原版相同。由 Kotlin 宣告，共用的程式在每個版本才能以參數名稱呼叫。 */
+    override fun setTooltip(tooltip: Tooltip?) = super.setTooltip(tooltip)
 
     final override fun createTooltipPositioner(): ClientTooltipPositioner = adjustTooltipPositioner(super.createTooltipPositioner())
 }

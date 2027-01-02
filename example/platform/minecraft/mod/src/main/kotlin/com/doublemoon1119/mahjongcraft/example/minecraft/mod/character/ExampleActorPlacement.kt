@@ -6,7 +6,9 @@ import com.doublemoon1119.mahjongcraft.example.minecraft.mod.furniture.ExampleCu
 import com.doublemoon1119.mahjongcraft.example.minecraft.mod.furniture.ExampleCushionSeatService
 import com.doublemoon1119.mahjongcraft.example.minecraft.mod.furniture.ExampleFurnitureBlocks
 import com.doublemoon1119.mahjongcraft.example.minecraft.mod.furniture.ExampleFurnitureSpace
+import com.doublemoon1119.mahjongcraft.example.minecraft.mod.vanilla.createDetached
 import com.doublemoon1119.mahjongcraft.example.minecraft.mod.vanilla.hasCustomName
+import com.doublemoon1119.mahjongcraft.example.minecraft.mod.vanilla.placeAt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.api.seating.v0.SeatState
 import net.minecraft.core.BlockPos
 import net.minecraft.server.level.ServerLevel
@@ -128,14 +130,14 @@ internal object ExampleActorPlacement {
         mount: (ExampleActorEntity) -> Boolean,
     ): Boolean {
         if (stack.isEmpty || !stack.`is`(ExampleActors.item) || player.level() !== world || player.isSpectator || !player.abilities.mayBuild) return false
-        val actor = ExampleActors.actorType.create(world) ?: return false
+        val actor = ExampleActors.actorType.createDetached(world) ?: return false
         actor.ownerId = player.uuid.toKotlinUuid()
-        actor.moveTo(
-            position.x,
-            position.y,
-            position.z,
-            yaw,
-            0f,
+        actor.placeAt(
+            x = position.x,
+            y = position.y,
+            z = position.z,
+            yRot = yaw,
+            xRot = 0f,
         )
         actor.yHeadRot = yaw
         actor.yBodyRot = yaw

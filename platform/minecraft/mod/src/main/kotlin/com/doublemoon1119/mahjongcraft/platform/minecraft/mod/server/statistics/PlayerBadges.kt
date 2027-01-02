@@ -6,6 +6,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.badgeKind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.displayOf
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.encodeItem
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.encodeText
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.iconStack
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.lastObtainedAtEpochMillis
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.rootAdvancementId
 import com.doublemoon1119.mahjongcraft.platform.minecraft.statistics.PlayerStatisticsItemDisplayRegistry
@@ -115,7 +116,7 @@ internal class PlayerBadges(
                 isRuleSpecific = root != GENERAL_ROOT,
                 title = encodeText(display.title, registries),
                 description = encodeText(display.description, registries),
-                icon = encodeItem(display.icon, registries),
+                icon = encodeItem(display.iconStack, registries),
                 earnedAtEpochMillis = completion.atEpochMillis,
             )
         }

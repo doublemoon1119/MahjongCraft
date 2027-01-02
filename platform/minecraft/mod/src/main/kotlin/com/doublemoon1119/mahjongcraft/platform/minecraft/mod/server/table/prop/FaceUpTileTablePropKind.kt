@@ -5,6 +5,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.api.table.v0.TableProp
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.api.tableprop.v0.TablePropKind
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.tile.TablePropTileEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.entity.ModEntities
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.placeAt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.prop.BuiltInTablePropDefinitions
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.MinecraftTileAssetRegistry
 import com.doublemoon1119.mahjongcraft.platform.minecraft.tile.asset.toAssetKey
@@ -53,7 +54,7 @@ internal class FaceUpTileTablePropKind(
             appearanceId = appearance.id
             tablePropRuleModuleId = target.ruleModuleId
             tileScale = tileLayoutProfiles.profileFor(target.ruleModuleId).tileScale
-            moveTo(target.x, target.y, target.z, target.yaw, 0f)
+            placeAt(target.x, target.y, target.z, target.yaw, 0f)
         }
     }
 }

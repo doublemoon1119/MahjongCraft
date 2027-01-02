@@ -4,6 +4,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.AutotestWorldServices
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.WorldPace
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.harness.waitUntil
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.loadSavedData
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.debug.vanilla.savedData
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.TablePresentationEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.celebration.WinCelebrationEffectEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.celebration.WinCelebrationShowcaseEntity
@@ -12,6 +14,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.settlement.
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.settlement.WinSettlementPresentationEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.table.MahjongSoundTimelineEntity
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.entity.ModEntities
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.placeAt
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import net.minecraft.nbt.CompoundTag
@@ -57,7 +60,7 @@ internal fun saveTablePresentation(entity: TablePresentationEntity): SavedTableP
         is MahjongSoundTimelineEntity -> { level -> MahjongSoundTimelineEntity(type = ModEntities.mahjongSoundTimeline, world = level) }
         else -> error("Not a known table presentation: ${entity.type}")
     },
-    data = CompoundTag().also(entity::saveWithoutId),
+    data = entity.savedData(),
 )
 
 /**
@@ -80,7 +83,7 @@ private fun reloadTablePresentationEntities(server: MinecraftServer, saved: List
     val level = server.overworld()
     return saved.map { presentation ->
         val entity = presentation.create(level).apply {
-            load(presentation.data)
+            loadSavedData(presentation.data)
             setUUID(UUID.randomUUID())
         }
         check(level.addFreshEntity(entity)) { "The reloaded ${entity.type} was not added" }
@@ -169,7 +172,7 @@ private suspend fun AutotestContext.checkConfirmationControl(confirmations: Auto
         val level = server.overworld()
         val position = server.playerList.players.first().position()
         val entity = MahjongSoundTimelineEntity(type = ModEntities.mahjongSoundTimeline, world = level).apply {
-            moveTo(position.x, position.y + 1.0, position.z, 0f, 0f)
+            placeAt(position.x, position.y + 1.0, position.z, 0f, 0f)
             configure(tableId = previewTable, soundId = CONTROL_SOUND_ID, volume = 0f, pitch = 1f, playAtGameTime = level.gameTime + CONTROL_PLAY_TICKS)
             bindPresentation(active.previewKey(previewTable))
         }

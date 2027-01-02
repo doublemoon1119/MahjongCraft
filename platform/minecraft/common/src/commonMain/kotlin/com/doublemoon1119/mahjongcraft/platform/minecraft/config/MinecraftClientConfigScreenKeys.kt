@@ -481,5 +481,5 @@ object MinecraftClientConfigScreenKeys {
     const val OPEN_KEY: String = OPEN_CLIENT_CONFIG_KEY
 
     /** MahjongCraft 按鍵分類。 */
-    const val KEY_CATEGORY: String = "key.category.mahjongcraft"
+    const val KEY_CATEGORY: String = "key.category.mahjongcraft.main"
 }

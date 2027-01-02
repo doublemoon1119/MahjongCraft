@@ -81,7 +81,7 @@ internal class RoomInviteScreen(
             height = FormScreenLayout.BUTTON_HEIGHT,
         ).build()
         button.active = current != null && obstacle == null && item.id !in waiting
-        obstacle?.let { button.tooltip = Tooltip.create(Component.translatable(it.translationKey)) }
+        obstacle?.let { button.setTooltip(Tooltip.create(Component.translatable(it.translationKey))) }
         return button
     }
 

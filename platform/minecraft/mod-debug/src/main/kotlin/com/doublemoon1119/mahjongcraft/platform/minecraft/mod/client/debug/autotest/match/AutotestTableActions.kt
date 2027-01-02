@@ -25,6 +25,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.progression.DebugRoundCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.room.DebugRoomCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.room.MahjongTableRoomService
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.commandTags
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.resourceId
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Deferred
@@ -679,7 +680,7 @@ private suspend fun AutotestContext.tableCharacters(tableId: Uuid): TableCharact
         val session = current.services.seatingSessionFactory.prepare(tableId, roster) ?: return@onServer null
         val seats = session.requests.map { it.seat }
         val bots = session.world.allEntities.filter {
-            BuiltInRegistries.ENTITY_TYPE.getKey(it.type) == BOT_ENTITY_ID || (KEEP_ENTITY_TAG in it.tags && MahjongRooms.findMembership(it)?.tableId == tableId)
+            BuiltInRegistries.ENTITY_TYPE.getKey(it.type) == BOT_ENTITY_ID || (KEEP_ENTITY_TAG in it.commandTags && MahjongRooms.findMembership(it)?.tableId == tableId)
         }
         fun seatHasBot(index: Int): Boolean = seats.getOrNull(index)?.let { seat -> bots.any { hypot(it.x - seat.x, it.z - seat.z) <= SEAT_TOLERANCE } } == true
         TableCharacters(

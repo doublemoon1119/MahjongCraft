@@ -1,8 +1,8 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.prop
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.packChunkPos
 import net.minecraft.core.BlockPos
 import net.minecraft.server.level.ServerLevel
-import net.minecraft.world.level.ChunkPos
 import net.minecraft.world.phys.AABB
 
 /** 原生規則物件的共同搜尋範圍與實體載入條件，不強制載入區塊。 */
@@ -70,7 +70,7 @@ internal object TablePropSearchArea {
         val min = BlockPos.containing(bounds.minX, bounds.minY, bounds.minZ)
         val max = BlockPos.containing(bounds.maxX, bounds.maxY, bounds.maxZ)
         return ((min.x shr 4)..(max.x shr 4)).all { x ->
-            ((min.z shr 4)..(max.z shr 4)).all { z -> blocksLoaded(x, z) && savedEntitiesLoaded(ChunkPos.asLong(x, z)) }
+            ((min.z shr 4)..(max.z shr 4)).all { z -> blocksLoaded(x, z) && savedEntitiesLoaded(packChunkPos(x, z)) }
         }
     }
 }

@@ -173,7 +173,7 @@ internal class ThemeScreen(
                 .dimensions(x, layout.pagerTop, FormScreenLayout.BUTTON_HEIGHT, FormScreenLayout.BUTTON_HEIGHT)
                 .build()
             button.icon = icon
-            button.tooltip = Tooltip.create(Component.translatable(key))
+            button.setTooltip(Tooltip.create(Component.translatable(key)))
             button.active = theme.choices.size > 1
             addRenderableWidget(button)
         }
@@ -226,7 +226,7 @@ internal class ThemeScreen(
         val button = RestartableMarqueeButtonWidget.builder(Component.translatable(MinecraftThemeScreenKeys.OPEN_RESOURCE_PACKS)) { openResourcePacks() }
             .dimensions(layout.packButtonLeft, layout.packButtonTop, layout.packButtonWidth, FormScreenLayout.BUTTON_HEIGHT)
             .build()
-        button.tooltip = Tooltip.create(Component.translatable(MinecraftThemeScreenKeys.OPEN_RESOURCE_PACKS_DESCRIPTION))
+        button.setTooltip(Tooltip.create(Component.translatable(MinecraftThemeScreenKeys.OPEN_RESOURCE_PACKS_DESCRIPTION)))
         addRenderableWidget(button)
     }
 
@@ -256,7 +256,7 @@ internal class ThemeScreen(
     /** 資源載入完成後重新讀取主題，並處理延後的重建。 */
     override fun tick() {
         super.tick()
-        val reloadingNow = minecraft?.overlay != null
+        val reloadingNow = gameClient?.overlay != null
         if (reloading && !reloadingNow) {
             theme.read()
             rebuildRequested = true
@@ -336,17 +336,17 @@ internal class ThemeScreen(
     /** 沒有變更時返回上層畫面。有尚未套用的選擇時先詢問。 */
     override fun onClose() {
         if (!theme.isChanged) {
-            minecraft?.setScreen(parent)
+            gameClient?.setScreen(parent)
             return
         }
-        minecraft?.setScreen(
+        gameClient?.setScreen(
             UnsavedChangesConfirmationScreen(
                 previousScreen = this,
                 onApply = {
-                    minecraft?.setScreen(this)
+                    gameClient?.setScreen(this)
                     apply(closeAfterStart = true)
                 },
-                onDiscard = { minecraft?.setScreen(parent) },
+                onDiscard = { gameClient?.setScreen(parent) },
                 changesPreview = changes(),
             ),
         )
@@ -368,7 +368,7 @@ internal class ThemeScreen(
         nameWidget?.let { widget ->
             widget.message = themeName(theme.chosen)
             widget.position = "${theme.chosenIndex + 1}/${theme.choices.size}"
-            widget.tooltip = theme.chosen?.incompatibility?.let(Tooltip::create)
+            widget.setTooltip(theme.chosen?.incompatibility?.let(Tooltip::create))
         }
         previewImages.show(themeId = theme.chosen?.id, activeId = theme.active?.id)
         previewModels.choose(themeId = theme.chosen?.id, activeId = theme.active?.id)
@@ -382,9 +382,9 @@ internal class ThemeScreen(
     }
 
     /** 視窗大小改變後，頁籤列捲到選中的頁籤。 */
-    override fun resize(client: Minecraft, width: Int, height: Int) {
+    override fun aroundResize(rebuild: () -> Unit) {
         tabs.revealSelectedNext()
-        super.resize(client, width, height)
+        rebuild()
     }
 
     /** 滾輪在放不下的頁籤列上左右捲動。 */
@@ -423,7 +423,7 @@ internal class ThemeScreen(
             val accepted = theme.apply(::onFinished)
             if (!accepted || failure != null) return
         }
-        if (closeAfterStart) minecraft?.setScreen(parent) else refreshButtons()
+        if (closeAfterStart) gameClient?.setScreen(parent) else refreshButtons()
     }
 
     /**
@@ -453,9 +453,9 @@ internal class ThemeScreen(
         val applied = changes?.copy()?.append("\n\n")?.append(
             Component.translatable(MinecraftThemeScreenKeys.RELOAD_WARNING).withStyle(ChatFormatting.YELLOW),
         )
-        undoButton?.tooltip = changes?.let(Tooltip::create)
-        applyButton?.tooltip = applied?.let(Tooltip::create)
-        doneButton?.tooltip = applied?.let(Tooltip::create)
+        undoButton?.setTooltip(changes?.let(Tooltip::create))
+        applyButton?.setTooltip(applied?.let(Tooltip::create))
+        doneButton?.setTooltip(applied?.let(Tooltip::create))
         applyButton?.message = applyText(MinecraftClientConfigScreenKeys.APPLY)
         doneButton?.message = applyText(MinecraftClientConfigScreenKeys.DONE)
     }

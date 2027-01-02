@@ -19,6 +19,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autot
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.inMouseMode
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.leaveMouseMode
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.autotest.match.mouseMode
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.vanilla.chatScreenWith
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.debug.vanilla.commandFeedbackCommand
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mousemode.MinecraftMouseModeKeys
 import com.doublemoon1119.mahjongcraft.platform.minecraft.text.MinecraftMessageKeys
 import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiRuleConfig
@@ -26,7 +28,6 @@ import com.doublemoon1119.mahjongcraft.rules.riichi.logic.config.RiichiScoreConf
 import com.doublemoon1119.mahjongcraft.rules.sichuan.logic.config.SichuanRuleConfig
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
-import net.minecraft.client.gui.screens.ChatScreen
 import org.koin.core.context.GlobalContext
 import kotlin.uuid.Uuid
 
@@ -70,14 +71,14 @@ internal object AutotestCommandsStep : AutotestStep {
         context.refuseMouseMode()
         if (!context.check("A game is ready for the administration commands", context.ensureGameRunning())) return
         // 測試世界平常關閉指令回饋，這裡要檢查管理指令印在聊天中的回覆。
-        if (!context.runCheckedCommand("gamerule sendCommandFeedback true")) return
+        if (!context.runCheckedCommand(commandFeedbackCommand(shown = true))) return
         try {
             context.holdLocalTurn()?.use {
                 context.switchMouseMode()
                 context.listAndAbort(tableId)
             }
         } finally {
-            withContext(NonCancellable) { context.runCommand("gamerule sendCommandFeedback false") }
+            withContext(NonCancellable) { context.runCommand(commandFeedbackCommand(shown = false)) }
         }
     }
 
@@ -257,7 +258,7 @@ internal object AutotestCommandsStep : AutotestStep {
             // 還沒保存就開啟聊天時先保存，之後設定的遠近不會被滾輪的值蓋掉。
             val settled = store.current.mouseMode.zoomPercent
             mouseMode.zoomBy(-1.0)
-            client.setScreen(ChatScreen(""))
+            client.setScreen(chatScreenWith(""))
             check("Opening the chat keeps the scrolled zoom", store.current.mouseMode.zoomPercent < settled, store.current.mouseMode.toString())
             runFromChatScreen("mahjongcraft_client config set mouse_mode_zoom 100")
             check("Mouse mode returns after the chat", waitUntil(MOUSE_MODE_TICKS) { inMouseMode() }, client.screen?.javaClass?.name)
@@ -276,7 +277,7 @@ internal object AutotestCommandsStep : AutotestStep {
      * @param command 不含開頭斜線的指令。
      */
     private fun AutotestContext.runFromChatScreen(command: String) {
-        client.setScreen(ChatScreen(""))
+        client.setScreen(chatScreenWith(""))
         runClientCommand(command)
         client.setScreen(null)
     }

@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.Identifier
 import com.google.common.collect.ImmutableSet
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.EntityDimensions
@@ -20,6 +21,7 @@ object MahjongEntityTypes {
     /**
      * 建立實體型別。
      *
+     * @param id 實體的登記 ID。部分版本的原版要求建立型別時就指定，用來決定名稱。
      * @param factory 建立實體的函式。
      * @param width 碰撞箱寬度。
      * @param height 碰撞箱高度。
@@ -28,7 +30,9 @@ object MahjongEntityTypes {
      * @param saveable 是否隨區塊寫入存檔。
      * @return 新的實體型別。
      */
+    @Suppress("UnusedParameter")
     fun <T : Entity> create(
+        id: Identifier,
         factory: EntityType.EntityFactory<T>,
         width: Float,
         height: Float,

@@ -87,7 +87,7 @@ class TablePropTileEntity(
     }
 
     /** 展示副本不阻擋物件。 */
-    override fun canBeCollidedWith(): Boolean = false
+    override fun blocksEntities(): Boolean = false
 
     /** 展示副本不參與推擠。 */
     override fun isPushable(): Boolean = false

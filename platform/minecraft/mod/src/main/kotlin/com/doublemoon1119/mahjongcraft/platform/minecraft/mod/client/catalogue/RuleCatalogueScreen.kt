@@ -22,15 +22,12 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.gui.scroll.
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.render.tile.MahjongTileFaceRenderer
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.logging.mahjongCraftLogger
 import net.minecraft.ChatFormatting
-import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.components.Button
 import net.minecraft.client.gui.components.EditBox
 import net.minecraft.client.gui.components.Tooltip
 import net.minecraft.client.gui.screens.Screen
-import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipPositioner
 import net.minecraft.locale.Language
 import net.minecraft.network.chat.Component
-import net.minecraft.util.FormattedCharSequence
 
 /**
  * 可切換規則、分類與搜尋的唯讀規則一覽。上方控制區、分類頁籤與底部按鈕固定，只有中間的條目會捲動。
@@ -89,10 +86,10 @@ internal class RuleCatalogueScreen(
     private lateinit var clear: Button
 
     /** 視窗大小改變後重建控制項，捲到選中的頁籤，並保留原本有鍵盤焦點的頁籤。 */
-    override fun resize(client: Minecraft, width: Int, height: Int) {
+    override fun aroundResize(rebuild: () -> Unit) {
         val focusedIndex = children().filterIsInstance<TabWidget>().indexOfFirst { it === focused }
         tabs.revealSelectedNext()
-        super.resize(client, width, height)
+        rebuild()
         children().filterIsInstance<TabWidget>().getOrNull(focusedIndex)?.let { tab ->
             setFocused(tab)
         }
@@ -146,7 +143,7 @@ internal class RuleCatalogueScreen(
         }
         selector.active = options.size > 1
         selector.selectorExpanded = { dropdown.isOpenFor(RULE_SELECTOR_KEY) }
-        selector.tooltip = Tooltip.create(optionTooltip(descriptionKeys = description, current = name, options = options.map { it.displayName }))
+        selector.setTooltip(Tooltip.create(optionTooltip(descriptionKeys = description, current = name, options = options.map { it.displayName })))
     }
 
     /** 分類頁籤，「全部分類」排第一。頁籤放不下時可左右捲動，選中的頁籤保持看得見。 */
@@ -184,7 +181,7 @@ internal class RuleCatalogueScreen(
         search.setMaxLength(MAX_SEARCH_LENGTH)
         search.setValue(state.searchText)
         search.setHint(Component.literal(presenter.text(MinecraftRuleCatalogueScreenKeys.SEARCH_HINT)).withStyle(ChatFormatting.DARK_GRAY))
-        search.tooltip = Tooltip.create(Component.literal(presenter.text(MinecraftRuleCatalogueScreenKeys.SEARCH_TOOLTIP)).withStyle(ChatFormatting.GRAY))
+        search.setTooltip(Tooltip.create(Component.literal(presenter.text(MinecraftRuleCatalogueScreenKeys.SEARCH_TOOLTIP)).withStyle(ChatFormatting.GRAY)))
         search.setResponder(::searchChanged)
         addRenderableWidget(search)
         clear = button(label = presenter.text(MinecraftRuleCatalogueScreenKeys.CLEAR), bounds = layout.clear) { search.setValue("") }
@@ -218,7 +215,7 @@ internal class RuleCatalogueScreen(
         }
         selector.active = onOpeningRule
         selector.selectorExpanded = { dropdown.isOpenFor(SOURCE_SELECTOR_KEY) }
-        selector.tooltip = Tooltip.create(optionTooltip(descriptionKeys = description, current = current, options = names))
+        selector.setTooltip(Tooltip.create(optionTooltip(descriptionKeys = description, current = current, options = names)))
     }
 
     /** 設定來源選擇器左側的標籤。 */
@@ -468,9 +465,7 @@ internal class RuleCatalogueScreen(
     }
 
     /** 下拉清單展開時不讓底層元件排入提示框。 */
-    override fun setTooltipForNextRenderPass(lines: List<FormattedCharSequence>, positioner: ClientTooltipPositioner, focused: Boolean) {
-        if (!dropdown.isOpen) super.setTooltipForNextRenderPass(lines, positioner, focused)
-    }
+    override val hidesTooltips: Boolean get() = dropdown.isOpen
 
     override fun keyboardKeyPressed(keyCode: Int, scanCode: Int, modifiers: Int): Boolean {
         if (dropdown.keyPressed(font, height, keyCode)) return true
@@ -481,13 +476,13 @@ internal class RuleCatalogueScreen(
 
     /** 依開啟來源返回原畫面或回到遊戲。 */
     override fun onClose() {
-        minecraft?.let(exit::back)
+        gameClient?.let(exit::back)
     }
 
     /** 開啟規則一覽的來源失效時直接關回遊戲。 */
     override fun tick() {
         super.tick()
-        val client = minecraft ?: return
+        val client = gameClient ?: return
         if (!exit.isValid(client)) client.setScreen(null)
     }
 

@@ -8,6 +8,8 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.registry.entity.Mo
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntime
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.WorldRuntimeHolder
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.runtime.entry.WorldEntryKind
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.gameServer
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.placeAt
 import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.server.MinecraftServer
 import net.minecraft.server.level.ServerPlayer
@@ -92,10 +94,10 @@ internal class AutotestShutdownOrder(private val holder: WorldRuntimeHolder) {
         val scopeId = runtime.resources.scopeId
         runtimeId = scopeId
         runtime.events.withEntryKind(WorldEntryKind.CLEANUP).onPlayerDisconnect { player ->
-            if (armed && player.server === runtime.server && player.uuid.toKotlinUuid() == botId) disconnects += nextOrder++ to scopeId
+            if (armed && player.gameServer === runtime.server && player.uuid.toKotlinUuid() == botId) disconnects += nextOrder++ to scopeId
         }
         runtime.events.onPlayerDisconnect { player ->
-            if (armed && player.server === runtime.server && player.uuid.toKotlinUuid() == botId) businessDisconnects += nextOrder++
+            if (armed && player.gameServer === runtime.server && player.uuid.toKotlinUuid() == botId) businessDisconnects += nextOrder++
         }
         runtime.resources.onReleased { if (this.runtime === runtime) this.runtime = null }
     }
@@ -128,7 +130,7 @@ internal class AutotestShutdownOrder(private val holder: WorldRuntimeHolder) {
      * @param bot 要觀察的機器人，連線開啟。
      */
     fun AutotestServerContext.armFor(bot: ServerPlayer) {
-        check("The observed bot is first in the player list", bot.server.playerList.players.firstOrNull() === bot)
+        check("The observed bot is first in the player list", bot.gameServer.playerList.players.firstOrNull() === bot)
         check("The observed bot's connection is open", bot.connection.isAcceptingMessages)
         botId = bot.uuid.toKotlinUuid()
         armed = true
@@ -239,7 +241,7 @@ internal class AutotestShutdownOrder(private val holder: WorldRuntimeHolder) {
         val level = server.overworld()
         val pos = table.position.above()
         val tile = ManagedTileEntityIds.create(ModEntities.mahjongTile, level, checkNotNull(table.tableId), matchId, Uuid.random(), TableTileLayoutProfile.STANDARD.tileScale).apply {
-            moveTo(pos.x + 0.5, pos.y.toDouble(), pos.z + 0.5, 0f, 0f)
+            placeAt(pos.x + 0.5, pos.y.toDouble(), pos.z + 0.5, 0f, 0f)
         }
         return tile.uuid.takeIf { level.addFreshEntity(tile) }
     }

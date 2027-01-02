@@ -5,7 +5,7 @@ plugins {
 
 // 範例在 Minecraft 1.20.1 的 Forge 上使用的全部程式。照著範例撰寫 Forge 擴充的專案也只需要這些依賴。
 val example: File = rootDir.resolve("../../../example/platform/minecraft")
-val sources: List<File> = listOf("mod", "v1.20.1/mod", "v1.20.1/forge").map { example.resolve("$it/src/main") }
+val sources: List<File> = listOf("mod", "mod-v1.20.1-v1.21.1", "v1.20.1/mod", "v1.20.1/forge").map { example.resolve("$it/src/main") }
 sourceSets.main {
     java.srcDirs(sources.map { it.resolve("java") })
     kotlin.srcDirs(sources.map { it.resolve("kotlin") })

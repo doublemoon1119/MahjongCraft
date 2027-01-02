@@ -25,6 +25,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.His
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistoryScreenText
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.HistorySummaryLayout
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.history.translationKey
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.pressMouseButton
 import com.mojang.blaze3d.platform.InputConstants
 import net.minecraft.ChatFormatting
 import net.minecraft.client.Minecraft
@@ -87,7 +88,7 @@ internal class HistorySummaryScreen(
         )
         copyButton = miniButton(Component.translatable(MinecraftHistoryScreenKeys.SUMMARY_COPY)) { copyMatchId() }
         ruleSettingsButton = miniButton(Component.translatable(MinecraftHistoryScreenKeys.RULE_SETTINGS_TITLE)) { session.openRuleSettings() }.also {
-            it.tooltip = Tooltip.create(ControlTooltip.description(Component.translatable(MinecraftHistoryScreenKeys.RULE_SETTINGS_OPEN_HINT)))
+            it.setTooltip(Tooltip.create(ControlTooltip.description(Component.translatable(MinecraftHistoryScreenKeys.RULE_SETTINGS_OPEN_HINT))))
         }
     }
 
@@ -160,7 +161,7 @@ internal class HistorySummaryScreen(
         }
         if (detail != null && layout.containsContent(mouseX, mouseY)) {
             placeContentButtons(detail)
-            if (copyButton.mouseClicked(mouseX, mouseY, button) || ruleSettingsButton.mouseClicked(mouseX, mouseY, button)) return true
+            if (copyButton.pressMouseButton(mouseX, mouseY, button) || ruleSettingsButton.pressMouseButton(mouseX, mouseY, button)) return true
             if (button == InputConstants.MOUSE_BUTTON_LEFT) {
                 val offset = scrollOffset(detail)
                 rows(detail).filterIsInstance<RoundRow>().firstOrNull { layout.containsRow(mouseX, mouseY, rowTop(it, offset), it.height) }?.let { row ->
@@ -231,7 +232,7 @@ internal class HistorySummaryScreen(
         var hoveredTooltip: List<Component>? = null
         retryButton?.active = session.controller.canRetry()
         retryButton?.visible = status is HistoryBrowseStatus.Failed
-        retryButton?.tooltip = if (session.controller.isRefreshCoolingDown()) Tooltip.create(Component.translatable(MinecraftHistoryScreenKeys.QUERY_COOLDOWN_TOOLTIP)) else null
+        retryButton?.setTooltip(if (session.controller.isRefreshCoolingDown()) Tooltip.create(Component.translatable(MinecraftHistoryScreenKeys.QUERY_COOLDOWN_TOOLTIP)) else null)
         context.enableScissor(layout.left, layout.contentTop, layout.right, layout.contentBottom)
         when (status) {
             HistoryBrowseStatus.Idle, HistoryBrowseStatus.Loading -> message(context, Component.translatable(MinecraftHistoryScreenKeys.LOADING), STATUS_COLOR)
@@ -280,12 +281,14 @@ internal class HistorySummaryScreen(
         val pointerX = if (pointerInside) mouseX else OFFSCREEN_POINTER
         val pointerY = if (pointerInside) mouseY else OFFSCREEN_POINTER
         val copied = copiedAt?.let { session.clock.now() - it < COPIED_NOTICE } == true
-        copyButton.tooltip = Tooltip.create(
-            if (copied) {
-                Component.translatable(MinecraftHistoryScreenKeys.SUMMARY_MATCH_ID_COPIED).withStyle(ChatFormatting.GREEN)
-            } else {
-                Component.translatable(MinecraftHistoryScreenKeys.SUMMARY_COPY_MATCH_ID).withStyle(ChatFormatting.GRAY)
-            },
+        copyButton.setTooltip(
+            tooltip = Tooltip.create(
+                if (copied) {
+                    Component.translatable(MinecraftHistoryScreenKeys.SUMMARY_MATCH_ID_COPIED).withStyle(ChatFormatting.GREEN)
+                } else {
+                    Component.translatable(MinecraftHistoryScreenKeys.SUMMARY_COPY_MATCH_ID).withStyle(ChatFormatting.GRAY)
+                },
+            ),
         )
         copyButton.render(context, pointerX, pointerY, delta)
         ruleSettingsButton.render(context, pointerX, pointerY, delta)

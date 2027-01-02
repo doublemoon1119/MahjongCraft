@@ -48,5 +48,6 @@ fun openExistingWorld(client: Minecraft, levelId: String, returnScreen: Screen) 
  * @param message 存檔時顯示的訊息。
  */
 fun leaveWorld(client: Minecraft, message: Component) {
+    client.level?.disconnect()
     client.disconnect(GenericMessageScreen(message))
 }

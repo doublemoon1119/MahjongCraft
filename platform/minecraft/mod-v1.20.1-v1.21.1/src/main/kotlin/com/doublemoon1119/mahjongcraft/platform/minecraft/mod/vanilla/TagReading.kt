@@ -103,3 +103,11 @@ fun ListTag.compoundAt(index: Int): CompoundTag = getCompound(index)
  * @return 元素的文字。元素不存在或型別不符時為空字串。
  */
 fun ListTag.stringAt(index: Int): String = getString(index)
+
+/**
+ * 清單的元素是否都是指定的型別。空清單一律為 true。
+ *
+ * @param elementType 元素型別，使用 `Tag.TAG_*` 常數。
+ * @return 沒有其他型別的元素時為 true。
+ */
+fun ListTag.holdsOnly(elementType: Byte): Boolean = isEmpty() || this.elementType == elementType

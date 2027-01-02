@@ -18,6 +18,7 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.clean
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.cleanup.TableCleanupQueue
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.prop.TablePropRefreshQueue
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.table.source.TableSourceEvents
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.chunkPosOf
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.prop.TablePropPresenter
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocation
 import com.doublemoon1119.mahjongcraft.platform.minecraft.table.space.TableLocationRegistry
@@ -30,7 +31,6 @@ import com.doublemoon1119.mahjongcraft.testing.flow.common.game.service.FakeGame
 import com.doublemoon1119.mahjongcraft.testing.logic.config.FakeMahjongRuleConfig
 import kotlinx.coroutines.test.runTest
 import net.minecraft.core.BlockPos
-import net.minecraft.world.level.ChunkPos
 import net.minecraft.world.level.Level
 import net.minecraft.world.level.block.entity.BlockEntity
 import net.minecraft.world.level.chunk.ChunkAccess
@@ -179,7 +179,7 @@ class TableLocationValidationServiceTest {
                 ),
             )
             val chunk = WorldRuntimeTestSupport.allocate(LevelChunk::class.java)
-            WorldRuntimeTestSupport.put(target = chunk, owner = ChunkAccess::class.java, name = "chunkPos", value = ChunkPos(TABLE))
+            WorldRuntimeTestSupport.put(target = chunk, owner = ChunkAccess::class.java, name = "chunkPos", value = chunkPosOf(TABLE))
             events.chunkLoad.forEach { it(level, chunk) }
         }
 

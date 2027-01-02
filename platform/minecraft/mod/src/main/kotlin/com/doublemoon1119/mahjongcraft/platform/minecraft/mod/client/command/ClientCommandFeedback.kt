@@ -1,5 +1,7 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.command
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.narrateNow
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.client.vanilla.showInChat
 import net.minecraft.ChatFormatting
 import net.minecraft.client.Minecraft
 import net.minecraft.network.chat.Component
@@ -13,8 +15,8 @@ object ClientCommandFeedback {
      */
     fun send(message: Component) {
         val client = Minecraft.getInstance()
-        client.gui.chat.addMessage(message)
-        client.narrator.sayNow(message)
+        client.showInChat(message)
+        client.narrateNow(message)
     }
 
     /**

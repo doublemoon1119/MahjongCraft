@@ -1,5 +1,6 @@
 package com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.world
 
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.messageReceiver
 import net.minecraft.commands.CommandSourceStack
 import net.minecraft.server.level.ServerPlayer
 
@@ -15,5 +16,5 @@ import net.minecraft.server.level.ServerPlayer
 internal fun CommandSourceStack.forCurrentConnection(): CommandSourceStack? {
     val player = entity as? ServerPlayer ?: return this
     val current = server.playerList.getPlayer(player.uuid) ?: return null
-    return if (current.connection.isAcceptingMessages) withSource(current) else null
+    return if (current.connection.isAcceptingMessages) withSource(current.messageReceiver) else null
 }

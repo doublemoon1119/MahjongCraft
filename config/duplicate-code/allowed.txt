@@ -23,6 +23,14 @@ platform/minecraft/mod/src/main/kotlin/**/block/BlockWaterlogging.kt
 platform/minecraft/mod/src/main/kotlin/**/server/seating/SeatSupportCleanup.kt
 platform/minecraft/v*/mod/src/main/kotlin/**/block/MahjongBlock.kt
 platform/minecraft/v*/mod/src/main/kotlin/**/block/MahjongEntityBlock.kt
+platform/minecraft/v*/mod/src/main/kotlin/**/block/entity/MahjongBlockEntity.kt
+
+# Base classes and adapters that extend a vanilla class or wrap a vanilla call have one implementation per Minecraft
+# version under the same name. Their constructors, documentation and forwarded calls read alike, but what they extend
+# or call differs, so they cannot move into one file.
+platform/minecraft/v*/mod/src/main/kotlin/**/client/gui/MahjongButton.kt
+platform/minecraft/v*/mod/src/main/kotlin/**/entity/MahjongEntity.kt
+platform/minecraft/v*/mod/src/main/kotlin/**/client/canvas/*VertexConsumer.kt
 
 # Development tools: debug commands, scenarios, the automated test steps and the debug loader entry points.
 # They are not shipped in the release build, so their duplicates are the lowest priority.

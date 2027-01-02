@@ -4,6 +4,7 @@ import com.doublemoon1119.mahjongcraft.flow.api.extension.v0.parseCanonicalUuidO
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.ManagedTableNbt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.SyncedDataDefiner
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.entity.TablePresentationEntity
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.placeAt
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.readLong
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.readString
 import net.minecraft.nbt.CompoundTag
@@ -110,7 +111,7 @@ abstract class AnimatedVisualEffectEntity(
     }
 
     /** 純視覺 entity 不阻擋其他 entity。 */
-    override fun canBeCollidedWith(): Boolean = false
+    override fun blocksEntities(): Boolean = false
 
     /** 純視覺 entity 不參與推擠。 */
     override fun isPushable(): Boolean = false
@@ -133,7 +134,7 @@ abstract class AnimatedVisualEffectEntity(
         val serverWorld = level() as? ServerLevel ?: return
         val targetId = targetEntityId ?: return
         val target = serverWorld.getEntity(targetId.toJavaUuid()) ?: return
-        moveTo(target.x, target.y, target.z, 0.0f, 0.0f)
+        placeAt(target.x, target.y, target.z, 0.0f, 0.0f)
     }
 
     /**

@@ -12,9 +12,9 @@ import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.busy.
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.context.ResolvedTableContext
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.event.context.TableContextResolver
 import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.server.game.debug.support.findManagedTile
+import com.doublemoon1119.mahjongcraft.platform.minecraft.mod.vanilla.enqueueTickTask
 import kotlinx.coroutines.CancellationException
 import net.minecraft.server.MinecraftServer
-import net.minecraft.server.TickTask
 import kotlin.uuid.Uuid
 
 /**
@@ -241,7 +241,7 @@ internal class DebugWinPresentationProbe(
             record.wins += snapshot
             record.afterWinInstalled.also { record.afterWinInstalled = null }
         } ?: return
-        serverHolder.current()?.let { server -> server.tell(TickTask(server.tickCount) { afterInstalled(server) }) }
+        serverHolder.current()?.let { server -> server.enqueueTickTask { afterInstalled(server) } }
     }
 
     override fun onSettled(venueId: Uuid, matchId: Uuid, operation: String, failure: Throwable?) {

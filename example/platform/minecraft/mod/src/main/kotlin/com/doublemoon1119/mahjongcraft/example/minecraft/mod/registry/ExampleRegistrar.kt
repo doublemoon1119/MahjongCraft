@@ -1,8 +1,8 @@
 package com.doublemoon1119.mahjongcraft.example.minecraft.mod.registry
 
+import com.doublemoon1119.mahjongcraft.example.minecraft.mod.vanilla.Identifier
 import net.minecraft.core.Registry
 import net.minecraft.resources.ResourceKey
-import net.minecraft.resources.ResourceLocation
 import net.minecraft.world.item.CreativeModeTab
 
 /**
@@ -24,7 +24,7 @@ interface ExampleRegistrar {
      * @param factory 建立物件的函式。載入器寫入登記表時呼叫一次。
      * @param onRegistered 物件寫入後收到它，用來保存供其他程式使用。
      */
-    fun <T : Any> register(registry: ResourceKey<out Registry<in T>>, id: ResourceLocation, factory: () -> T, onRegistered: (T) -> Unit = {})
+    fun <T : Any> register(registry: ResourceKey<out Registry<in T>>, id: Identifier, factory: () -> T, onRegistered: (T) -> Unit = {})
 
     /**
      * 建立創造模式物品分頁的建構器。分頁在物品欄中的位置由載入器安排。
