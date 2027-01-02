@@ -42,11 +42,7 @@ internal fun Project.configureKoinCompilerPlugin() {
             property = providers.gradleProperty(KOIN_STRICT_SAFETY_PROPERTY).orNull,
             ci = providers.environmentVariable("CI").orNull,
         )
-        if (!enabled) {
-            // 外掛只在兩者都設定時才關閉：strictSafety 設為 false，並以 strictSafetyForceOff 確認。
-            extension.property<Boolean>("getStrictSafety").set(false)
-            extension.property<Boolean>("getStrictSafetyForceOff").set(true)
-        }
+        if (!enabled) extension.property<Boolean>("getStrictSafety").set(false)
     }
 }
 
